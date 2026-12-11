@@ -4334,6 +4334,10 @@
       "description": "Unable to load your available balance.",
       "retry": "Try again"
     },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
+    },
     "unavailable_in_region": "Not available in your region",
     "venue_unavailable": {
       "title": "Unavailable in your region",

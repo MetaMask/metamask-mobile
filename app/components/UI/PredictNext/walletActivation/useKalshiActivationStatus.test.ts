@@ -1,5 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useEffect as mockUseEffect } from 'react';
+import {
+  getKalshiOnboardingStatusSnapshot,
+  resetKalshiOnboardingStatusForTesting,
+} from '../accountReadiness';
 import { useKalshiActivationStatus } from './useKalshiActivationStatus';
 
 jest.mock('@react-navigation/native', () => ({
@@ -7,6 +11,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 describe('useKalshiActivationStatus', () => {
+  beforeEach(resetKalshiOnboardingStatusForTesting);
+
   it('reads and refreshes the focused account status', async () => {
     const client = {
       activate: jest.fn(),
@@ -21,6 +27,10 @@ describe('useKalshiActivationStatus', () => {
     await waitFor(() => expect(result.current.status).toBe('approved'));
     act(() => result.current.refresh());
     await waitFor(() => expect(result.current.status).toBe('active'));
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      state: 'active',
+      read: 'idle',
+    });
   });
   it('keeps the approved status while a refresh is in flight', async () => {
     // ES2022 has no Promise.withResolvers; keep the test barrier explicit.
@@ -44,6 +54,10 @@ describe('useKalshiActivationStatus', () => {
     act(() => result.current.refresh());
 
     expect(result.current.status).toBe('approved');
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      state: 'approved',
+      read: 'reading',
+    });
 
     await act(async () => resolveRefresh({ state: 'active' }));
 
@@ -66,5 +80,31 @@ describe('useKalshiActivationStatus', () => {
     rerender({ enabled: false });
     await act(async () => resolve({ state: 'approved' }));
     expect(result.current.status).toBe('idle');
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      state: undefined,
+      read: 'unavailable',
+    });
+  });
+
+  it('records a failed read without discarding the last successful state', async () => {
+    const client = {
+      activate: jest.fn(),
+      getStatus: jest
+        .fn()
+        .mockResolvedValueOnce({ state: 'active' })
+        .mockRejectedValueOnce(new Error('Status unavailable')),
+    };
+    const { result } = renderHook(() =>
+      useKalshiActivationStatus({ client, enabled: true }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('active'));
+
+    act(() => result.current.refresh());
+
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      state: 'active',
+      read: 'failed',
+    });
   });
 });

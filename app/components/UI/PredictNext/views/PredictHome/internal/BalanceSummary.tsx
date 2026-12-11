@@ -62,7 +62,7 @@ const PnlLine = ({
   </Box>
 );
 
-const SummarySkeleton = () => (
+export const SummarySkeleton = (): React.JSX.Element => (
   <Box gap={1} testID={PredictHomeTestIds.BALANCE_LOADING}>
     <Skeleton
       height={typography.sAmountDisplayLg.lineHeight}

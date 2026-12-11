@@ -37,10 +37,13 @@ const sentEvents = (trackEvent: jest.SpyInstance): Sent[] =>
 const named = (trackEvent: jest.SpyInstance, event: { category: string }) =>
   sentEvents(trackEvent).filter(({ name }) => name === event.category);
 
-const renderKalshiPredict = () =>
+const renderKalshiPredict = ({
+  readyKalshi = false,
+}: { readyKalshi?: boolean } = {}): ReturnType<typeof renderPredictRoot> =>
   renderPredictRoot({
     predictConfig: KALSHI_ONLY,
     venueState: KALSHI_SESSION,
+    readyKalshi,
     entryParams: {
       predictEntry: {
         entryPoint: 'homepage_new_prediction',
@@ -221,7 +224,7 @@ describe('Predict discovery analytics', () => {
 
   it('reports Home with its sections, balance and positions, and the first view as the start of the visit', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
-    const view = renderKalshiPredict();
+    const view = renderKalshiPredict({ readyKalshi: true });
     await view.findByTestId(PredictHomeTestIds.HOME);
 
     await waitFor(() =>

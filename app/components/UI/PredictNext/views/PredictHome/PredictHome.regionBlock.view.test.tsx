@@ -124,7 +124,10 @@ describe('PredictHome where Kalshi is blocked by location', () => {
 
   it('opens the unavailable sheet from the get-started banner instead of onboarding', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
-    const view = renderHomeIn(PORTUGAL);
+    const view = renderPredictNext(false, {
+      geolocation: PORTUGAL,
+      kalshiAccount: { step: 'terms', status: null },
+    });
     // The block applies once the catalog has loaded.
     await view.findByTestId(PredictHomeTestIds.BALANCE_GEO_BLOCKED);
 

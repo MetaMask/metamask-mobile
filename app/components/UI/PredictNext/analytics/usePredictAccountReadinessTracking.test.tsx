@@ -6,9 +6,10 @@ import { MetaMetricsEvents } from '../../../../core/Analytics';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { PredictConfiguredVenue } from '../implementation/types';
 import {
+  recordKalshiOnboardingRead,
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
-} from './accountReadiness';
+} from '../accountReadiness';
 import { resetLastPredictAccountReadinessForTesting } from './accountReadinessChange';
 import { usePredictAccountReadinessTracking } from './usePredictAccountReadinessTracking';
 
@@ -153,6 +154,9 @@ describe('usePredictAccountReadinessTracking', () => {
     stored = 'setup_in_progress';
     const store = createStore({ step: { id: 'decision' }, status: 'approved' });
     render(store);
+
+    act(() => recordKalshiOnboardingRead('reading'));
+    act(() => recordKalshiOnboardingRead('failed'));
 
     expect(readinessEvents()).toHaveLength(0);
 

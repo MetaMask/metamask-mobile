@@ -6,7 +6,7 @@ import {
 import type { PredictConfiguredVenue } from '../implementation/types';
 import { getVenueImplementation } from '../implementation/venueImplementations';
 import type { PredictVenueId } from '../types';
-import { selectPredictAccountReadiness } from './accountReadiness';
+import { selectPredictAccountReadiness } from '../accountReadiness';
 import { getPredictSessionId } from './predictSession';
 import type { PredictVisitSnapshot } from './PredictVisitContext';
 import type {

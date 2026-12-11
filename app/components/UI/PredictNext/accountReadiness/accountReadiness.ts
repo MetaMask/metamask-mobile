@@ -4,7 +4,7 @@ import { selectSelectedInternalAccount } from '../../../../selectors/accountsCon
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
-import type { PredictAccountReadiness } from './sharedProperties';
+import type { PredictAccountReadiness } from '../analytics/sharedProperties';
 
 /**
  * The one mapping from a Kalshi onboarding state to `account_readiness`.
@@ -34,8 +34,42 @@ export const getKalshiAccountReadiness = (
   }
 };
 
-let onboardingStatusRead: KalshiOnboardingState | undefined;
+/**
+ * Where Predict's own onboarding read is. `idle` before the first read and
+ * between reads, `reading` while one is in flight, `failed` when the last
+ * one failed, `unavailable` while it cannot run (no auth profile, signed out
+ * or locked).
+ */
+export type KalshiOnboardingStatusReadPhase =
+  | 'idle'
+  | 'reading'
+  | 'failed'
+  | 'unavailable';
+
+export interface KalshiOnboardingStatusSnapshot {
+  /** The state the last successful read answered, kept across reads. */
+  state: KalshiOnboardingState | undefined;
+  read: KalshiOnboardingStatusReadPhase;
+}
+
+const NO_STATUS_READ: KalshiOnboardingStatusSnapshot = {
+  state: undefined,
+  read: 'idle',
+};
+
+let onboardingStatus = NO_STATUS_READ;
 const onboardingStatusListeners = new Set<() => void>();
+
+const setOnboardingStatus = (next: KalshiOnboardingStatusSnapshot): void => {
+  if (
+    next.state === onboardingStatus.state &&
+    next.read === onboardingStatus.read
+  ) {
+    return;
+  }
+  onboardingStatus = next;
+  onboardingStatusListeners.forEach((listener) => listener());
+};
 
 /**
  * Records the Kalshi onboarding state Predict last read from its own API
@@ -44,17 +78,20 @@ const onboardingStatusListeners = new Set<() => void>();
  */
 export const recordKalshiOnboardingStatus = (
   state: KalshiOnboardingState | undefined,
-): void => {
-  if (state === onboardingStatusRead) {
-    return;
-  }
-  onboardingStatusRead = state;
-  onboardingStatusListeners.forEach((listener) => listener());
-};
+): void => setOnboardingStatus({ state, read: 'idle' });
+
+/** Records where the onboarding read is, keeping the last state it read. */
+export const recordKalshiOnboardingRead = (
+  read: KalshiOnboardingStatusReadPhase,
+): void => setOnboardingStatus({ state: onboardingStatus.state, read });
 
 export const getRecordedKalshiOnboardingStatus = ():
   | KalshiOnboardingState
-  | undefined => onboardingStatusRead;
+  | undefined => onboardingStatus.state;
+
+/** The recorded state and read phase, stable until either changes. */
+export const getKalshiOnboardingStatusSnapshot =
+  (): KalshiOnboardingStatusSnapshot => onboardingStatus;
 
 export const subscribeToKalshiOnboardingStatus = (
   listener: () => void,
@@ -76,7 +113,7 @@ export const subscribeToKalshiOnboardingStatus = (
 export const getKalshiOnboardingStateFromKyc = (
   step: KycStepObject | null | undefined,
   status: KycStepStatus | null | undefined,
-  onboardingStatus: KalshiOnboardingState | undefined = undefined,
+  recordedState?: KalshiOnboardingState,
 ): KalshiOnboardingState | undefined => {
   switch (step?.id) {
     case 'terms':
@@ -90,8 +127,8 @@ export const getKalshiOnboardingStateFromKyc = (
       return 'kyc_pending';
     case 'decision':
       if (status === 'approved') {
-        return onboardingStatus === 'approved' || onboardingStatus === 'active'
-          ? onboardingStatus
+        return recordedState === 'approved' || recordedState === 'active'
+          ? recordedState
           : undefined;
       }
       return status === 'rejected' ? 'unsupported' : 'kyc_review';
@@ -115,7 +152,7 @@ export const selectKalshiOnboardingState = (
   return getKalshiOnboardingStateFromKyc(
     vendor?.step,
     vendor?.status,
-    onboardingStatusRead,
+    onboardingStatus.state,
   );
 };
 
@@ -135,6 +172,6 @@ export const selectPredictAccountReadiness = (
 
 /** Forgets the recorded onboarding read. For tests. */
 export const resetKalshiOnboardingStatusForTesting = (): void => {
-  onboardingStatusRead = undefined;
+  onboardingStatus = NO_STATUS_READ;
   onboardingStatusListeners.clear();
 };
