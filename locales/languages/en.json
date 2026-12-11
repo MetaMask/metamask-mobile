@@ -129,6 +129,10 @@
     "pay_amount_too_low": {
       "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "No funds available. Use a different account.",
       "title": "Insufficient funds"
