@@ -460,7 +460,7 @@ describe('startPayDeposit', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('falls back to the external browser, then Activity, when the in-app browser fails', async () => {
+    it('falls back to the external browser when the in-app browser fails', async () => {
       jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
       jest
         .mocked(InAppBrowser.open)
@@ -479,6 +479,27 @@ describe('startPayDeposit', () => {
         `https://basescan.org/tx/${TX_HASH}`,
       );
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens Activity when both the in-app and external browsers fail', async () => {
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      jest
+        .mocked(InAppBrowser.open)
+        .mockRejectedValue(new Error('browser unavailable'));
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockRejectedValue(new Error('no handler'));
+      await start({ network: BASE_DEPOSIT_NETWORK });
+      withPlan();
+
+      await settle([], paid);
+      pressToastAction(mockToast.mock.calls[0][0]);
+      await flushMicrotasks();
+
+      expect(openURL).toHaveBeenCalledWith(
+        `https://basescan.org/tx/${TX_HASH}`,
+      );
+      expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTIONS_VIEW);
     });
 
     it('opens Activity when building an explorer URL throws', async () => {

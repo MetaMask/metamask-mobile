@@ -83,6 +83,35 @@ describe('openPredictLink', () => {
     expect(openURL).not.toHaveBeenCalled();
   });
 
+  it('ignores a second link while the first is still on screen', async () => {
+    jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+    let closeBrowser: (value: { type: 'cancel' }) => void = () => undefined;
+    jest.mocked(InAppBrowser.open).mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          closeBrowser = resolve;
+        }),
+    );
+
+    const first = openPredictLink(TERMS_URL);
+    await openPredictLink(TERMS_URL);
+
+    expect(InAppBrowser.open).toHaveBeenCalledTimes(1);
+    expect(openURL).not.toHaveBeenCalled();
+    closeBrowser({ type: 'cancel' });
+    await first;
+  });
+
+  it('opens a new link once the previous browser has closed', async () => {
+    jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+    jest.mocked(InAppBrowser.open).mockResolvedValue({ type: 'cancel' });
+
+    await openPredictLink(TERMS_URL);
+    await openPredictLink(TERMS_URL);
+
+    expect(InAppBrowser.open).toHaveBeenCalledTimes(2);
+  });
+
   it('logs and resolves, never rejects, when the fallback fails', async () => {
     const error = new Error('cannot open');
     jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(false);
