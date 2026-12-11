@@ -14,6 +14,7 @@ import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
 import useMoneyVaultApy from './useMoneyVaultApy';
 import useMoneyVaultState, {
+  CurrentVaultReadiness,
   getVaultPositionsRefetchInterval,
 } from './useMoneyVaultState';
 
@@ -199,6 +200,9 @@ describe('useMoneyVaultState', () => {
     expect(result.current.apyDecimal).toBe(0.08);
     expect(result.current.apyPercent).toBe(8);
     expect(result.current.isLoading).toBe(true);
+    expect(result.current.currentVaultReadiness).toBe(
+      CurrentVaultReadiness.Loading,
+    );
   });
 
   it('falls back to the entitlement when the positions query errors with no cache', () => {
@@ -212,6 +216,9 @@ describe('useMoneyVaultState', () => {
 
     expect(result.current.status).toBe('base');
     expect(result.current.apyDecimal).toBe(0.05);
+    expect(result.current.currentVaultReadiness).toBe(
+      CurrentVaultReadiness.Error,
+    );
   });
 
   it('keeps cached positions when a positions refetch errors', () => {
@@ -232,6 +239,9 @@ describe('useMoneyVaultState', () => {
 
     expect(result.current.status).toBe('downgrading');
     expect(result.current.apyDecimal).toBe(0.08);
+    expect(result.current.currentVaultReadiness).toBe(
+      CurrentVaultReadiness.Ready,
+    );
   });
 
   it('returns upgrading with the base APY when entitled funds are still in base', async () => {

@@ -17,12 +17,12 @@ jest.mock('@tanstack/react-query', () => ({
   useQueryClient: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
-  selectMoneyAccountVaultConfig: jest.fn(),
-}));
-
 jest.mock('../../../../selectors/moneyAccountController', () => ({
   selectPrimaryMoneyAccount: jest.fn(),
+}));
+
+jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
+  selectMoneyAccountVaultConfig: jest.fn(),
 }));
 
 const mockUseSelector = jest.mocked(useSelector);
@@ -30,22 +30,21 @@ const mockUseQuery = jest.mocked(useQuery);
 const mockUseQueryClient = jest.mocked(useQueryClient);
 
 const MOCK_ADDRESS = '0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B';
-const MOCK_CHAIN_ID = 143;
+const MONEY_VAULT_CONFIG = { chainId: '0x8f' };
 
 const setSelectors = ({
   address = MOCK_ADDRESS,
-  chainId = '0x8f',
+  vaultConfig = MONEY_VAULT_CONFIG,
 }: {
   address?: string;
-  chainId?: string;
+  vaultConfig?: { chainId: string } | null;
 } = {}): void => {
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectPrimaryMoneyAccount) {
       return address ? { address } : undefined;
     }
-
     if (selector === selectMoneyAccountVaultConfig) {
-      return chainId === undefined ? undefined : { chainId };
+      return vaultConfig ?? undefined;
     }
 
     return undefined;
@@ -62,7 +61,7 @@ describe('useMoneyHistoricalEarnings', () => {
     } as never);
   });
 
-  it('queries historical earnings with normalized account and chain ID', () => {
+  it('queries historical earnings with the normalized account and configured Money chain', () => {
     renderHook(() => useMoneyHistoricalEarnings());
 
     expect(mockUseQuery).toHaveBeenCalledWith(
@@ -70,7 +69,7 @@ describe('useMoneyHistoricalEarnings', () => {
         queryKey: [
           MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
           MOCK_ADDRESS.toLowerCase(),
-          { chainId: MOCK_CHAIN_ID },
+          { chainId: 143 },
         ],
         enabled: true,
       }),
@@ -103,8 +102,8 @@ describe('useMoneyHistoricalEarnings', () => {
     );
   });
 
-  it('disables the query when the vault chain ID is invalid', () => {
-    setSelectors({ chainId: 'invalid' });
+  it('disables the query when the Money vault config is unavailable', () => {
+    setSelectors({ vaultConfig: null });
 
     renderHook(() => useMoneyHistoricalEarnings());
 

@@ -1,45 +1,50 @@
 import { useQuery } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react-native';
-import { useSelector } from 'react-redux';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { useMoneyVaultComposition } from './useMoneyVaultComposition';
-
-jest.mock('react-redux', () => ({
-  ...jest.requireActual('react-redux'),
-  useSelector: jest.fn(),
-}));
+import useMoneyVaultState, {
+  CurrentVaultReadiness,
+  type CurrentVaultReadiness as CurrentVaultReadinessType,
+} from './useMoneyVaultState';
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: jest.fn(),
 }));
 
-jest.mock('../../../../selectors/featureFlagController/moneyAccount', () => ({
-  selectMoneyAccountVaultConfig: jest.fn(),
-}));
+jest.mock('./useMoneyVaultState');
 
-const mockUseSelector = jest.mocked(useSelector);
 const mockUseQuery = jest.mocked(useQuery);
+const mockUseMoneyVaultState = jest.mocked(useMoneyVaultState);
 
-const VAULT_CONFIG = {
-  boringVault: '0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa',
-  chainId: '0x8f',
+const STANDARD_VAULT = {
+  address: '0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa',
+  chainId: 143,
 };
-
-interface VaultConfig {
-  boringVault?: string;
-  chainId?: string;
-}
+const PREMIUM_VAULT = {
+  address: '0xBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBb',
+  chainId: 1,
+};
 
 interface QueryOptions {
   queryKey: readonly unknown[];
   enabled: boolean;
+  staleTime: number;
 }
 
-const setSelector = (vaultConfig: VaultConfig = VAULT_CONFIG): void => {
-  mockUseSelector.mockImplementation((selector) =>
-    selector === selectMoneyAccountVaultConfig ? vaultConfig : undefined,
-  );
+const setCurrentVault = ({
+  address,
+  chainId,
+  readiness = CurrentVaultReadiness.Ready,
+}: {
+  address: string | undefined;
+  chainId: number | undefined;
+  readiness?: CurrentVaultReadinessType;
+}): void => {
+  mockUseMoneyVaultState.mockReturnValue({
+    currentVaultAddress: address,
+    currentVaultChainId: chainId,
+    currentVaultReadiness: readiness,
+  } as ReturnType<typeof useMoneyVaultState>);
 };
 
 const getQueryOptions = (): QueryOptions => {
@@ -54,20 +59,38 @@ const getQueryOptions = (): QueryOptions => {
 describe('useMoneyVaultComposition', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    setSelector();
+    setCurrentVault(STANDARD_VAULT);
   });
 
-  it('uses the configured vault address and chain ID', () => {
+  it('uses the current standard vault address and chain ID', () => {
     renderHook(() => useMoneyVaultComposition());
 
     const queryOptions = getQueryOptions();
 
     expect(queryOptions.queryKey).toEqual([
       MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
-      VAULT_CONFIG.boringVault.toLowerCase(),
-      { chainId: 143 },
+      STANDARD_VAULT.address.toLowerCase(),
+      { chainId: STANDARD_VAULT.chainId },
     ]);
     expect(queryOptions.enabled).toBe(true);
+  });
+
+  it('uses the current premium vault address and chain ID', () => {
+    setCurrentVault(PREMIUM_VAULT);
+
+    renderHook(() => useMoneyVaultComposition());
+
+    expect(getQueryOptions().queryKey).toEqual([
+      MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
+      PREMIUM_VAULT.address.toLowerCase(),
+      { chainId: PREMIUM_VAULT.chainId },
+    ]);
+  });
+
+  it('sets 15-minute query freshness', () => {
+    renderHook(() => useMoneyVaultComposition());
+
+    expect(getQueryOptions().staleTime).toBe(15 * 60 * 1000);
   });
 
   it('uses the shared query function without UI retries', () => {
@@ -83,16 +106,30 @@ describe('useMoneyVaultComposition', () => {
     expect(getQueryOptions().enabled).toBe(false);
   });
 
+  it.each([CurrentVaultReadiness.Loading, CurrentVaultReadiness.Error])(
+    'disables the query when current vault readiness is %s',
+    (readiness) => {
+      setCurrentVault({ ...STANDARD_VAULT, readiness });
+
+      renderHook(() => useMoneyVaultComposition());
+
+      expect(getQueryOptions().enabled).toBe(false);
+    },
+  );
+
   it('disables the query when configuration is missing', () => {
-    setSelector({});
+    setCurrentVault({ address: undefined, chainId: undefined });
 
     renderHook(() => useMoneyVaultComposition());
 
     expect(getQueryOptions().enabled).toBe(false);
   });
 
-  it('disables the query when the vault chain ID is invalid', () => {
-    setSelector({ ...VAULT_CONFIG, chainId: 'invalid' });
+  it('disables the query when the current vault chain ID is unavailable', () => {
+    setCurrentVault({
+      address: STANDARD_VAULT.address,
+      chainId: undefined,
+    });
 
     renderHook(() => useMoneyVaultComposition());
 

@@ -10,6 +10,7 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { Skeleton } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
+import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics/MetaMetrics.events';
@@ -119,13 +120,15 @@ describe('MoneyEarningsView', () => {
     clearMoneyEarningsApiMocks();
   });
 
-  it('loads complete earnings data for the primary Money account', async () => {
+  it('loads complete earnings data for the primary Money account without fetching current vault data', async () => {
     let requestedUrl = '';
     setupMoneyEarningsApiMock({
       onRequest: (url) => {
         requestedUrl = url;
       },
     });
+    const messengerCall = jest.mocked(Engine.controllerMessenger.call);
+    const callsBeforeRender = messengerCall.mock.calls.length;
 
     const { findByTestId, getByTestId, getByText } = renderMoneyEarningsView();
 
@@ -182,6 +185,11 @@ describe('MoneyEarningsView', () => {
     expect(requestedUrl).toBe(
       'https://money.api.cx.metamask.io/v1/positions/0x1234567890abcdef1234567890abcdef12345678/interest-history?chain_id=143',
     );
+    const actions = messengerCall.mock.calls
+      .slice(callsBeforeRender)
+      .map(([action]) => action);
+    expect(actions).not.toContain('MoneyAccountApiDataService:fetchPositions');
+    expect(actions).not.toContain('MoneyAccountApiDataService:fetchVaults');
   });
 
   it('changes the selected range when a range filter is pressed', async () => {

@@ -30,7 +30,8 @@ export type UseMoneyHistoricalEarningsResult = Omit<
 const FIFTEEN_MINUTES_IN_MS = 15 * 60 * 1000;
 
 /**
- * Fetches historical earnings for the primary Money account.
+ * Fetches account-wide historical earnings on the configured Money chain,
+ * independent of which vault currently holds funds.
  *
  * @returns Query state (without `refetch`) plus a `refresh` function that
  * invalidates both the service-side and UI-side caches before refetching.

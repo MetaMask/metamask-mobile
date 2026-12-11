@@ -6,6 +6,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
+import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
 import type {
   HardwareTier,
   NetworkTier,
@@ -22,7 +23,7 @@ import {
   getMoneyVaultState,
   hasPositiveUsd,
   matchesVault,
-  type MoneyVaultKind,
+  MoneyVaultKind,
   MoneyVaultStatus,
 } from '../utils/moneyVaultState';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
@@ -35,6 +36,15 @@ import {
 
 const THIRTY_SECONDS_MS = 30 * 1000;
 const SIXTY_SECONDS_MS = 60 * 1000;
+
+export const CurrentVaultReadiness = {
+  Loading: 'loading',
+  Ready: 'ready',
+  Error: 'error',
+} as const;
+
+export type CurrentVaultReadiness =
+  (typeof CurrentVaultReadiness)[keyof typeof CurrentVaultReadiness];
 
 /**
  * Positions poll interval for the device-capability matrix.
@@ -64,9 +74,12 @@ export const getVaultPositionsRefetchInterval = (
 export interface UseMoneyVaultStateResult {
   status: MoneyVaultStatus;
   currentVault: MoneyVaultKind;
+  currentVaultAddress: string | undefined;
+  currentVaultChainId: number | undefined;
   apyDecimal: number | undefined;
   apyPercent: number | undefined;
   isLoading: boolean;
+  currentVaultReadiness: CurrentVaultReadiness;
   positionsQuery: UseQueryResult<PositionResponse>;
 }
 
@@ -130,6 +143,15 @@ const useMoneyVaultState = (
   }) as UseQueryResult<PositionResponse>;
 
   const positions = positionsQuery.data?.positions;
+  // Cached positions remain authoritative while a background refetch runs or
+  // fails. Without positions, entitlement only provides a display fallback and
+  // cannot identify the vault that currently holds funds.
+  const currentVaultReadiness =
+    positions !== undefined
+      ? CurrentVaultReadiness.Ready
+      : positionsQuery.isError
+        ? CurrentVaultReadiness.Error
+        : CurrentVaultReadiness.Loading;
   const hasPremiumPosition =
     positions?.some(
       (position) =>
@@ -194,12 +216,23 @@ const useMoneyVaultState = (
       vaultRateQuery.isLoading &&
       premiumApyDecimal === undefined);
 
+  const currentVaultConfig =
+    currentVault === MoneyVaultKind.Premium
+      ? premiumVaultConfig
+      : baseVaultConfig;
+
+  const currentVaultAddress = currentVaultConfig?.boringVault;
+  const currentVaultChainId = getMoneyVaultChainId(currentVaultConfig);
+
   return {
     status,
     currentVault,
+    currentVaultAddress,
+    currentVaultChainId,
     apyDecimal: effectiveApyDecimal,
     apyPercent: toApyPercent(effectiveApyDecimal),
     isLoading,
+    currentVaultReadiness,
     positionsQuery,
   };
 };

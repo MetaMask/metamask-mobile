@@ -2,6 +2,7 @@ import type {
   ApyHistoryDailyApy,
   ApyHistoryResponse,
   InterestHistoryResponse,
+  PositionResponse,
   VaultCompositionResponse,
 } from '@metamask/money-account-api-data-service';
 import Engine from '../../../app/core/Engine';
@@ -27,6 +28,16 @@ const messengerCall = (
 const pristineMessengerImplementation = messengerCall.getMockImplementation();
 let earningsMessengerMockActive = false;
 let allocationMessengerMockActive = false;
+
+const moneyPositionsResponse = {
+  positions: [
+    {
+      vault_address: moneyVaultCompositionResponse.vault_address,
+      vault_key: 'standard',
+      current_value_usd: '100',
+    },
+  ],
+} as PositionResponse;
 
 const moneyHistoricalVaultApyDailyPoints: ApyHistoryDailyApy[] = [
   {
@@ -278,6 +289,10 @@ const setupMoneyApiMessengerMock = (): void => {
         }
 
         return await response.json();
+      }
+
+      if (action === 'MoneyAccountApiDataService:fetchPositions') {
+        return moneyPositionsResponse;
       }
 
       return await callPristineMessenger(action, args);
