@@ -133,10 +133,7 @@ const ProHub = () => {
   const { tokens: depositTokens } = useMoneyDepositTokens({
     overrideToUsd: true,
   });
-  const { totalAssetsFiat } = useProjectedEarnings(
-    depositTokens,
-    ratePercent !== undefined ? ratePercent / 100 : undefined,
-  );
+  const { totalAssetsFiat } = useProjectedEarnings(depositTokens, undefined);
   const membershipAnnualPrice = getAnnualMembershipPrice(subscription);
   const moneyUpsell = useMemo(
     () =>

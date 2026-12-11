@@ -72,19 +72,25 @@ export const getMoneyUpsell = ({
   if (membershipAnnualPrice !== undefined && membershipAnnualPrice > 0) {
     const gap =
       getBreakEvenBalance(membershipAnnualPrice, apyPercent) - moneyBalance;
+    const roundedGap = Number(gap.toFixed(2));
 
-    if (gap > 0 && stablecoinsElsewhere >= gap) {
+    if (roundedGap > 0 && stablecoinsElsewhere >= roundedGap) {
       return {
         kind: MoneyUpsellKind.PayForItself,
-        amount: formatUpsellAmount(Number(gap.toFixed(2))),
+        amount: formatUpsellAmount(roundedGap),
       };
     }
   }
 
-  const yearlyEarnings = stablecoinsElsewhere * (apyPercent / 100);
+  const yearlyEarnings = Number(
+    (stablecoinsElsewhere * (apyPercent / 100)).toFixed(2),
+  );
+  if (yearlyEarnings <= 0) {
+    return moneyBalance <= 0 ? { kind: MoneyUpsellKind.AddFunds } : undefined;
+  }
 
   return {
     kind: MoneyUpsellKind.EarnMore,
-    amount: `${formatUpsellAmount(Number(yearlyEarnings.toFixed(2)))}/y`,
+    amount: `${formatUpsellAmount(yearlyEarnings)}/y`,
   };
 };

@@ -96,4 +96,29 @@ describe('getMoneyUpsell', () => {
       getMoneyUpsell({ ...baseParams, membershipAnnualPrice: undefined }),
     ).toEqual({ kind: MoneyUpsellKind.EarnMore, amount: '+$350/y' });
   });
+
+  it('skips pay-for-itself when the gap rounds to zero', () => {
+    expect(getMoneyUpsell({ ...baseParams, moneyBalance: 884.996 })).toEqual({
+      kind: MoneyUpsellKind.EarnMore,
+      amount: '+$350/y',
+    });
+  });
+
+  it('falls back when yearly earnings round to zero', () => {
+    expect(
+      getMoneyUpsell({
+        ...baseParams,
+        moneyBalance: 0,
+        stablecoinsElsewhere: 0.05,
+      }),
+    ).toEqual({ kind: MoneyUpsellKind.AddFunds });
+
+    expect(
+      getMoneyUpsell({
+        ...baseParams,
+        moneyBalance: 50,
+        stablecoinsElsewhere: 0.05,
+      }),
+    ).toBeUndefined();
+  });
 });
