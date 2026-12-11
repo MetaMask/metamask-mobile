@@ -777,7 +777,7 @@ describe('useTransakRouting', () => {
       expect(mockNavigate).toHaveBeenCalledWith('RampEnterEmail');
     });
 
-    it('handles 401 in headless mode by passing amount, currency, and assetId to EnterEmail', async () => {
+    it('does not fall back to selectedToken assetId on 401 in headless mode when the session has no assetId', async () => {
       const error = new Error('Unauthorized') as Error & {
         httpStatus: number;
       };
@@ -806,7 +806,7 @@ describe('useTransakRouting', () => {
           headlessSessionId: 'headless-buy-reauth',
           amount: '100',
           currency: 'USD',
-          assetId: 'eip155:1/erc20:0xasset',
+          assetId: undefined,
         }),
       );
     });

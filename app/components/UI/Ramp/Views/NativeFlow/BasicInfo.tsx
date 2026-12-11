@@ -281,12 +281,13 @@ const V2BasicInfo = (): React.JSX.Element => {
       // TransakBuyQuote uses plain strings for fiatCurrency / cryptoCurrency
       // (not `{ symbol }` / `{ assetId }` objects).
       currency: quote?.fiatCurrency,
-      // CAIP asset id for post-logout OTP quote fetch: prefer the live headless
-      // session's assetId over controller selectedToken (which may be unset or
-      // stale in headless mode).
-      assetId:
-        getSession(headlessSessionId)?.params?.assetId ??
-        selectedToken?.assetId,
+      // CAIP asset id for post-logout OTP quote fetch. A headless flow only
+      // uses its own session's assetId: the controller selectedToken may be
+      // unset or belong to a different flow, and an unresolved id makes
+      // OtpCode fail explicitly instead of quoting the wrong asset.
+      assetId: headlessSessionId
+        ? getSession(headlessSessionId)?.params?.assetId
+        : selectedToken?.assetId,
     }),
     [headlessSessionId, quote, selectedToken?.assetId],
   );
