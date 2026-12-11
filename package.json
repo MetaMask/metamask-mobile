@@ -442,7 +442,7 @@
     "@metamask/keyring-internal-api": "^12.2.0",
     "@metamask/keyring-sdk": "^4.3.1",
     "@metamask/keyring-utils": "^5.0.0",
-    "@metamask/kyc-controller": "^6.0.0",
+    "@metamask/kyc-controller": "^6.0.1",
     "@metamask/logging-controller": "^10.0.0",
     "@metamask/message-signing-snap": "^1.1.2",
     "@metamask/messenger": "^3.0.0",
