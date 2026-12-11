@@ -89,13 +89,18 @@ const SHEET_LOAD = { timeout: 10000 };
 
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>();
 
-/** The one-shot resolver for the next preview response the stub serves;
- * `awaitNextQuoteServed` arms it. Null when nothing is waiting. */
-let notifyQuoteServed: (() => void) | null = null;
+/** How many preview requests have reached the stub. */
+let quotesRequested = 0;
 
-/** The one-shot resolver for the next preview request that reaches the
- * stub; `awaitNextQuoteRequested` arms it. Null when nothing is waiting. */
-let notifyQuoteRequested: (() => void) | null = null;
+/** How many preview responses the app has consumed (read through the
+ * stub's `json()`), not merely served onto the wire. */
+let quotesServed = 0;
+
+/** Counts a preview request a test's own stub parked instead of answering
+ * through `stubFetch`; the counters stay the one source of truth. */
+const noteQuoteRequested = () => {
+  quotesRequested += 1;
+};
 
 interface FetchReply {
   status?: number;
@@ -141,6 +146,9 @@ const pressKeypadKey = (key: string) => {
 const COMMIT_URL = /\/orders\/[^/]+\/commit$/u;
 /** `GET /v1/venues/:venueId/orders/:previewId`: observing the operation. */
 const OBSERVE_URL = /\/orders\/[0-9a-f-]{36}$/u;
+/** `POST /v1/venues/:venueId/orders/preview`, query string or trailing
+ * slash tolerated. */
+const PREVIEW_URL = /\/orders\/preview(?:$|[/?#])/u;
 
 const quotedBuyContracts = (
   body: unknown,
@@ -200,11 +208,10 @@ const stubFetch = (
     const isCommitPost = COMMIT_URL.test(String(url));
     const isCommit =
       isCommitPost || (OBSERVE_URL.test(String(url)) && init?.method === 'GET');
-    const isPreview = !isCommit && String(url).endsWith('/orders/preview');
-    if (isPreview && notifyQuoteRequested) {
+    const isPreview = !isCommit && PREVIEW_URL.test(String(url));
+    if (isPreview) {
       // The debounced request reached the transport, before any answer.
-      notifyQuoteRequested();
-      notifyQuoteRequested = null;
+      quotesRequested += 1;
     }
     if (isCommit && commitGate) {
       await commitGate;
@@ -225,19 +232,26 @@ const stubFetch = (
     if (quoted) {
       quotes.set(quoted.previewId, quoted.estimatedContracts);
     }
+    // The served response is counted where the app consumes it: json() is
+    // the client's single body read for both the success and the error
+    // path, so the count marks the moment the quote is in the app's hands,
+    // not merely on the wire. The guard keeps any repeat read (the clone
+    // aliasing below) from counting one response twice.
+    let servedCounted = false;
     const response = {
       ok: status >= 200 && status < 300,
       status,
-      json: async () => body,
+      json: async () => {
+        if (isPreview && !servedCounted) {
+          servedCounted = true;
+          quotesServed += 1;
+        }
+        return body;
+      },
     } as Response;
     // The signed exchange inspects an error response and then may still
     // return it, so it reads the body twice; a real Response supports that.
     response.clone = () => response;
-    // The quote is now on the wire: settle whatever waits on it.
-    if (isPreview) {
-      notifyQuoteServed?.();
-      notifyQuoteServed = null;
-    }
     return response;
   });
 };
@@ -260,7 +274,7 @@ const observeCalls = (): string[] =>
 
 const previewCalls = (): { url: string; body: unknown }[] =>
   fetchMock.mock.calls
-    .filter(([url]) => String(url).endsWith('/orders/preview'))
+    .filter(([url]) => PREVIEW_URL.test(String(url)))
     .map(([url, init]) => ({
       url: String(url),
       body: init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined,
@@ -511,28 +525,53 @@ const replaceAmount = (previous: string, next: string) => {
   }
 };
 
-/** Resolves when the stub has served the next preview response, outside any
- * waitFor budget: the sheet's QUOTE_DEBOUNCE_MS debounce is a real timer, and
- * a stalled worker can push its fire — and the quote's render — past a
- * deadline waitFor would then check first (see SHEET_LOAD). */
+/** Deadline for one quote-event wait: far above the 500ms debounce and its
+ * observed loaded-worker pushes, and below the suite's 30s test timeout, so
+ * a flow that never quotes is diagnosed here instead of hanging to Jest. */
+const QUOTE_EVENT_TIMEOUT_MS = 15000;
+
+/** Resolves once the stub's counter passes the value captured at arming,
+ * and rejects with a diagnostic when no such event arrives. Capturing the
+ * count at arming leaves nothing for a single slot to drop: concurrent
+ * waiters each watch their own baseline, and an event that fired before
+ * arming is not mistaken for the awaited one — that wait then fails fast
+ * with the reason instead of hanging to the test's timeout. */
+const awaitQuoteEvent = async (count: () => number, event: string) => {
+  const baseline = count();
+  const deadline = Date.now() + QUOTE_EVENT_TIMEOUT_MS;
+  while (count() <= baseline && Date.now() < deadline) {
+    // A zero-delay flush yields the event loop between reads, so the real
+    // debounce timer fires within one of them; a stalled worker slows the
+    // yield and delays the deadline's check, never firing it early.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  if (count() <= baseline) {
+    throw new Error(
+      `Timed out after ${QUOTE_EVENT_TIMEOUT_MS}ms waiting for a ${event}: the sheet's QUOTE_DEBOUNCE_MS debounce produced no further quote. Check that the action before this wait re-quotes and that no await lands between it and this wait.`,
+    );
+  }
+};
+
+/** Resolves when the next preview response is consumed after arming —
+ * outside any waitFor budget the same way, for waits on the response's
+ * arrival itself. */
 const awaitNextQuoteServed = async () =>
-  new Promise<void>((resolve) => {
-    notifyQuoteServed = resolve;
-  });
+  awaitQuoteEvent(() => quotesServed, 'served preview response');
 
-/** Resolves when the next preview request reaches the stub, outside any
- * waitFor budget — the same deadline-free event for waits on the request
- * itself, such as a quote held in flight by the test. */
+/** Resolves when the next preview request reaches the stub after arming —
+ * the same wait for the request itself, such as a quote held in flight. */
 const awaitNextQuoteRequested = async () =>
-  new Promise<void>((resolve) => {
-    notifyQuoteRequested = resolve;
-  });
+  awaitQuoteEvent(() => quotesRequested, 'preview request');
 
-/** Settles the pending quote inside act: the served response's render
- * completes before this returns, whatever the worker was doing meanwhile. */
+/** Settles the pending quote inside act. The wait fires once the app has
+ * consumed the served body; from there only microtasks separate it from
+ * setPreview, so the macrotask yield below lets the quote's state change
+ * land inside act and the exit flush renders it, passive effects included.
+ * Reads of the quote chain that follow see settled state. */
 const awaitQuote = async () => {
   await act(async () => {
     await awaitNextQuoteServed();
+    await new Promise((resolve) => setTimeout(resolve, 0));
   });
 };
 
@@ -571,9 +610,10 @@ const stubEchoingPreview = () => {
 describe('PredictOrderFlow', () => {
   beforeEach(() => {
     fetchMock.mockClear();
-    // No test may inherit another's armed quote waiter.
-    notifyQuoteServed = null;
-    notifyQuoteRequested = null;
+    // Each test baselines its quote-event waits off fresh counters, so no
+    // test inherits another's settle events.
+    quotesRequested = 0;
+    quotesServed = 0;
     resetPredictNextCatalog();
     stubBalance();
     globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -1644,10 +1684,9 @@ describe('PredictOrderFlow', () => {
     fetchMock.mockImplementation(
       async () =>
         new Promise<Response>((resolve) => {
-          // The response is held until the test releases it, so this fires
-          // the requested event itself: the quote is on the wire.
-          notifyQuoteRequested?.();
-          notifyQuoteRequested = null;
+          // The response is held until the test releases it, so this counts
+          // the request itself: the quote is on the wire.
+          noteQuoteRequested();
           resolveQuote = (reply) =>
             resolve({
               ok: true,
@@ -2232,7 +2271,7 @@ describe('PredictOrderFlow', () => {
     ) => {
       stubFetch((url, init) => {
         const ask =
-          url.endsWith('/orders/preview') && typeof init?.body === 'string'
+          PREVIEW_URL.test(String(url)) && typeof init?.body === 'string'
             ? (JSON.parse(init.body) as { allowFractionalContracts?: boolean })
             : {};
         return {
