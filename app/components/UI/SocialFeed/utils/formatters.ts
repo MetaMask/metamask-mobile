@@ -174,13 +174,15 @@ export function formatUnsignedFullUsdNoDecimals(
 
 /** `$137.28` under $1K, compact from there (`$1.2K`, `$1M`). */
 function shortenAbsCurrency(abs: number): string {
-  const { formatCurrency } = getFormatters();
-  return abs < 1e3
-    ? formatCurrency(abs, 'USD', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })
-    : formatCurrency(abs, 'USD', SOCIAL_COMPACT_OPTIONS);
+  const options: Intl.NumberFormatOptions =
+    abs < 1e3
+      ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+      : SOCIAL_COMPACT_OPTIONS;
+  // Plain `$` like the Perps helpers, so a row never mixes `US$` and `$`.
+  return getFormatters().formatCurrency(abs, 'USD', {
+    ...options,
+    currencyDisplay: 'narrowSymbol',
+  });
 }
 
 /**
@@ -259,8 +261,9 @@ export function formatPercent(
   if (value == null || !Number.isFinite(value)) return fallback;
 
   const { formatNumber, formatPercentWithMinThreshold } = getFormatters();
-  // -0 would print as `-0.00%`.
-  const ratio = value === 0 ? 0 : value / 100;
+  // A value that rounds to zero would print `-0.0%`, so show it as zero.
+  const roundsToZero = decimals < 2 && Number(value.toFixed(decimals)) === 0;
+  const ratio = value === 0 || roundsToZero ? 0 : value / 100;
   const percentOptions: Intl.NumberFormatOptions = {
     signDisplay: showSign ? 'always' : 'never',
     minimumFractionDigits: decimals,

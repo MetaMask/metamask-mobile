@@ -11,9 +11,8 @@ import {
 import { formatSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { getFormatters } from '../../../../hooks/useFormatters';
 
-const ABBREVIATION_DIVISORS = [1e12, 1e9, 1e6, 1e3] as const;
-/** Most decimals an abbreviated label shows (`$1.2345M`). */
-const MAX_ABBREVIATED_DECIMALS = 4;
+/** Most digits an abbreviated label shows (`$1.2345M`). */
+const MAX_SIGNIFICANT_DIGITS = 5;
 
 /**
  * A price tick in the sheet header's price style (`formatTradeUnitPrice`).
@@ -33,24 +32,27 @@ export function formatSheetAxisPrice(
 }
 
 /**
- * A market-cap tick in the header's abbreviated style (`$1.2M`), with as many
- * decimals as the tick step needs so `$1.25M` does not round to `$1.3M`.
+ * A market-cap tick in the header's abbreviated style (`$1.2M`), with enough
+ * digits for the tick step so `$1.25M` does not round to `$1.3M`. Counting
+ * significant digits works for any grouping, including 万 and 億.
  */
 export function formatSheetAxisMarketCap(
   value: number,
   { step }: PriceTicks,
 ): string {
-  for (const divisor of ABBREVIATION_DIVISORS) {
-    if (value < divisor) continue;
-    const decimals =
-      step > 0
-        ? Math.max(0, -Math.floor(Math.log10(step / divisor) + 1e-9))
-        : 1;
-    return getFormatters().formatCurrency(value, 'USD', {
-      notation: 'compact',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: Math.min(decimals, MAX_ABBREVIATED_DECIMALS),
-    });
+  if (value < 1e3 || !(step > 0)) {
+    return formatAbbreviatedUsd(value);
   }
-  return formatAbbreviatedUsd(value);
+  const significantDigits =
+    Math.floor(Math.log10(value) + 1e-9) -
+    Math.floor(Math.log10(step) + 1e-9) +
+    1;
+  return getFormatters().formatCurrency(value, 'USD', {
+    notation: 'compact',
+    currencyDisplay: 'narrowSymbol',
+    maximumSignificantDigits: Math.min(
+      Math.max(significantDigits, 1),
+      MAX_SIGNIFICANT_DIGITS,
+    ),
+  });
 }

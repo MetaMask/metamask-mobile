@@ -22,12 +22,12 @@ import {
   formatPerpsFiat,
   PRICE_RANGES_UNIVERSAL,
 } from '../../../../UI/Perps/utils/formatUtils';
-import { formatCompactUsd } from '../../../../UI/Rewards/utils/formatUtils';
 import { getFormatters } from '../../../../hooks/useFormatters';
 import PerpBadges from '../../components/PerpBadges';
 import PositionTokenAvatar from '../../../../UI/SocialFeed/components/PositionTokenAvatar';
 import {
   EM_DASH,
+  formatAbbreviatedUsd,
   formatPercent,
 } from '../../../../UI/SocialFeed/utils/formatters';
 import {
@@ -185,7 +185,7 @@ const TraderHeaderStat: React.FC<TraderHeaderStatProps> = ({
         })
       : EM_DASH
     : marketCap != null
-      ? formatCompactUsd(marketCap)
+      ? formatAbbreviatedUsd(marketCap)
       : EM_DASH;
 
   return (

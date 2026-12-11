@@ -295,6 +295,11 @@ describe('formatPercent', () => {
   it('uses a custom fallback for null', () => {
     expect(formatPercent(null, { fallback: '-' })).toBe('-');
   });
+
+  it('shows a tiny loss that rounds away as zero, not -0', () => {
+    expect(formatPercent(-0.04, { decimals: 1 })).toBe('+0.0%');
+    expect(formatPercent(-0.4, { decimals: 0 })).toBe('+0%');
+  });
 });
 
 describe('in another app language', () => {
@@ -329,6 +334,14 @@ describe('in another app language', () => {
     expect(formatPercent(62, { showSign: false, decimals: 0 })).toBe(
       '62\u00a0%',
     );
+  });
+
+  it('uses the same plain $ for compact and full amounts', () => {
+    I18n.locale = 'pt';
+
+    expect(formatSignedAbbreviatedUsd(1234)).toBe('+$\u00a01,2\u00a0mil');
+    expect(formatSignedAbbreviatedUsd(137.28)).toBe('+$\u00a0137,28');
+    expect(formatSignedUsd(137.28)).toBe('+$\u00a0137,28');
   });
 });
 

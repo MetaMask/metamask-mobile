@@ -81,4 +81,20 @@ describe('formatSheetAxisMarketCap', () => {
       '1,35\u00a0Mio.\u00a0$',
     ]);
   });
+
+  it('keeps ticks distinct in languages that group by \u4e07 and \u5104', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'ja';
+
+    const labels = labelsFor(121e6, 125e6, formatSheetAxisMarketCap);
+
+    I18n.locale = originalLocale;
+    expect(labels).toEqual([
+      '$1.21\u5104',
+      '$1.22\u5104',
+      '$1.23\u5104',
+      '$1.24\u5104',
+      '$1.25\u5104',
+    ]);
+  });
 });
