@@ -26,6 +26,7 @@ describe('socialActivityStorage', () => {
     it('returns true for Quick Buy social sources', () => {
       expect(isSocialTradeSource('profile_position')).toBe(true);
       expect(isSocialTradeSource('trader_feed')).toBe(true);
+      expect(isSocialTradeSource('token_details_feed')).toBe(true);
       expect(isSocialTradeSource('social_trending')).toBe(true);
       expect(isSocialTradeSource('social_following')).toBe(true);
       expect(isSocialTradeSource('social_live_trades')).toBe(true);

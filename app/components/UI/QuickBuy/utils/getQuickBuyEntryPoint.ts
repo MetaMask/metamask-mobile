@@ -11,6 +11,7 @@ export function getQuickBuyEntryPoint(
       return MetaMetricsSwapsEventSource.TokenView;
     case 'leaderboard':
     case 'trader_feed':
+    case 'token_details_feed':
     case 'social_trending':
     case 'social_following':
     case 'social_live_trades':
