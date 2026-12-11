@@ -20,16 +20,9 @@ import {
 } from '../../utils/openPerpsModeSelection';
 import PerpsModeSelectionView from './PerpsModeSelectionView';
 
-const proEntrySequence: string[] = [];
-const mockGoBack = jest.fn(() => {
-  proEntrySequence.push('leave');
-});
-const mockNavigate = jest.fn(() => {
-  proEntrySequence.push('continue');
-});
-const mockGetParentReset = jest.fn(() => {
-  proEntrySequence.push('leave');
-});
+const mockGoBack = jest.fn();
+const mockNavigate = jest.fn();
+const mockGetParentReset = jest.fn();
 const mockGetParentGetState = jest.fn(() => ({
   index: 2,
   routes: [
@@ -84,30 +77,6 @@ jest.mock('react-redux', () => ({
   useSelector: (selector: () => unknown) => selector(),
 }));
 
-const mockReact = React;
-
-jest.mock('../../../../../hooks/useABTest', () => ({
-  useABTest: (
-    _flagKey: string,
-    variants: { control: { destination: 'lastViewedMarket' } },
-    metadata?: { trackExposure?: boolean },
-  ) => {
-    // Mirrors useABTest: Experiment Viewed is an effect, so it only runs
-    // after a commit where trackExposure is true.
-    mockReact.useEffect(() => {
-      if (metadata?.trackExposure) {
-        proEntrySequence.push('experiment-viewed');
-      }
-    }, [metadata?.trackExposure]);
-
-    return {
-      variant: variants.control,
-      variantName: 'control',
-      isActive: false,
-    };
-  },
-}));
-
 jest.mock('../../selectors/perpsController', () => ({
   selectPerpsLastViewedMarketSymbol: () => 'BTC',
   selectPerpsWatchlistMarkets: () => [],
@@ -145,7 +114,6 @@ jest.mock('../../utils/perpsModeSelectionStorage', () => ({
 }));
 
 jest.mock('../../utils/perpsModeSwitch', () => ({
-  buildDefaultProMarket: () => ({ symbol: 'BTC', name: 'Bitcoin' }),
   toPerpsNavigatorScreenParams: (target: unknown) => target,
   resolvePerpsHomeNavigationTarget: jest.requireActual(
     '../../utils/perpsModeSwitch',
@@ -155,7 +123,6 @@ jest.mock('../../utils/perpsModeSwitch', () => ({
   ).dropPerpsHomeFromStackHistory,
   useIsPerpsProModeActive: jest.requireActual('../../utils/perpsModeSwitch')
     .useIsPerpsProModeActive,
-  PERPS_DEFAULT_PRO_MARKET_SYMBOL: 'BTC',
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
@@ -188,7 +155,6 @@ describe('PerpsModeSelectionView', () => {
     mockIsProModeEnabled = true;
     mockPerpsMode = PerpsMode.Lite;
     mockRouteParams = {};
-    proEntrySequence.length = 0;
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
       cb(0);
       return 0;
@@ -314,7 +280,6 @@ describe('PerpsModeSelectionView', () => {
     );
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(proEntrySequence).not.toContain('experiment-viewed');
   });
 
   it('dismisses only when selecting Lite from a market header', async () => {
@@ -469,12 +434,34 @@ describe('PerpsModeSelectionView', () => {
     fireNavigationEvent('beforeRemove');
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
+      screen: Routes.PERPS.MARKET_LIST,
       params: {
-        market: expect.objectContaining({ symbol: 'BTC' }),
         source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
+        showWatchlistOnly: false,
+        defaultMarketTypeFilter: 'all',
       },
     });
+  });
+
+  it('goes back and opens the market list when Pro is selected from the Trade menu', async () => {
+    render(<PerpsModeSelectionView />);
+
+    fireEvent.press(
+      screen.getByTestId(PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION),
+    );
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_LIST,
+        params: {
+          source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
+          showWatchlistOnly: false,
+          defaultMarketTypeFilter: 'all',
+        },
+      });
+    });
+    expect(mockSetMode).toHaveBeenCalledWith(PerpsMode.Pro);
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 
   it('continues at most once across repeated dismissal events', () => {

@@ -90,13 +90,12 @@ Code: `app/components/UI/Perps/utils/openPerpsModeSelection.ts`; `app/components
 
 `enrichWithABTests` adds the user's variant to `active_ab_tests` on the listed events. `useABTest` emits `Experiment Viewed` as the exposure signal. Flag keys and their hooks are in [feature-flags.md](./feature-flags.md#ab-test-flags).
 
-| Flag key                                            | Experiment                        | Events tagged                                                                                         |
-| --------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `perpsTAT4021AbtestPerpsHeaderMarketList`           | Perps Header Market List Redirect | UI Interaction, Screen Viewed, Trade Transaction, only when `perps_mode` is `pro`                     |
-| `perpsTAT3793AbtestPerpsHomeExplore`                | Perps Home Explore Table          | Screen Viewed, UI Interaction, Transaction Considered, Trade Transaction, Error                       |
-| `perpsTAT4046AbtestFeeDisplayFormat`                | Perps Fee Display Format          | Screen Viewed, Trade Transaction                                                                      |
-| `perpsTAT4267AbtestLiveTrades`                      | Perps Home Live Trades            | Screen Viewed, UI Interaction, Transaction Considered, Trade Transaction, Error                       |
-| `perpsTAT3597AbtestPerpsSectionPriority` (Homepage) | Perps section priority            | Home Viewed, Perp UI Interaction, Perp Trade Transaction, Action Button Clicked, Token Details Opened |
+| Flag key                                            | Experiment               | Events tagged                                                                                         |
+| --------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `perpsTAT3793AbtestPerpsHomeExplore`                | Perps Home Explore Table | Screen Viewed, UI Interaction, Transaction Considered, Trade Transaction, Error                       |
+| `perpsTAT4046AbtestFeeDisplayFormat`                | Perps Fee Display Format | Screen Viewed, Trade Transaction                                                                      |
+| `perpsTAT4267AbtestLiveTrades`                      | Perps Home Live Trades   | Screen Viewed, UI Interaction, Transaction Considered, Trade Transaction, Error                       |
+| `perpsTAT3597AbtestPerpsSectionPriority` (Homepage) | Perps section priority   | Home Viewed, Perp UI Interaction, Perp Trade Transaction, Action Button Clicked, Token Details Opened |
 
 Code: `app/components/UI/Perps/abTestConfig.ts`; `app/components/Views/Homepage/abTestConfig.ts` `PERPS_SECTION_PRIORITY_AB_TEST_ANALYTICS_MAPPING`; `app/util/analytics/abTestAnalyticsRegistry.ts` `AB_TEST_ANALYTICS_MAPPINGS`; `app/hooks/useABTest.ts`.
 

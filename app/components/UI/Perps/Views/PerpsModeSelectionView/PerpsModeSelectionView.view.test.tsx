@@ -5,74 +5,39 @@
 import '../../../../../../tests/component-view/mocks';
 
 import React from 'react';
-import { Text } from 'react-native';
-import { useRoute } from '@react-navigation/native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
 import { strings } from '../../../../../../locales/i18n';
-import { MetaMetricsEvents } from '../../../../../core/Analytics';
-import { clearTrackedABTestExposureForTests } from '../../../../../hooks/useABTest';
-import { analytics } from '../../../../../util/analytics/analytics';
 import { DesignSystemBottomSheetMockSelectorsIDs } from '../../../../../../tests/component-view/designSystemBottomSheetMock.testIds';
-import { renderPerpsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
-import { getRouteParamsProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  renderPerpsView,
+  type PerpsExtraRoute,
+} from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  createRouteParamsProbe,
+  getRouteParamsProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import { PerpsModeSelectionBottomSheetSelectorsIDs } from '../../Perps.testIds';
 import Routes from '../../../../../constants/navigation/Routes';
-import {
-  PERPS_HEADER_AB_TEST_KEY,
-  PerpsHeaderNavVariant,
-} from '../../abTestConfig';
 import PerpsModeSelectionView from './PerpsModeSelectionView';
-
-/**
- * Registers a landing probe at `routeName` that renders its params (like
- * `createRouteParamsProbe`) and also pushes `landed:<routeName>` onto
- * `sequence` from an effect, so tests can prove real exposure fires before
- * the sheet's navigation reset/navigate lands on the destination screen.
- */
-const makeLandingProbe = (
-  routeName: string,
-  sequence: string[],
-): React.ComponentType<unknown> => {
-  const LandingProbe: React.FC = () => {
-    const route = useRoute();
-    React.useEffect(() => {
-      sequence.push(`landed:${routeName}`);
-    }, []);
-    return (
-      <Text testID={getRouteParamsProbeTestId(routeName)}>
-        {JSON.stringify(route.params)}
-      </Text>
-    );
-  };
-  return LandingProbe as React.ComponentType<unknown>;
-};
 
 const readLandedParams = async (routeName: string) => {
   const probe = await screen.findByTestId(getRouteParamsProbeTestId(routeName));
   return JSON.parse(String(probe.props.children)) as Record<string, unknown>;
 };
 
-const activeProTreatmentFlags = {
+const proModeEnabledFlags = {
   perpsProModeEnabled: {
     enabled: true,
     minimumVersion: '0.0.0',
   },
-  [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Treatment,
 };
-
-const isHeaderExperimentViewed = (event: {
-  name?: string;
-  properties?: Record<string, unknown>;
-}) =>
-  event.name === MetaMetricsEvents.EXPERIMENT_VIEWED.category &&
-  event.properties?.experiment_id === PERPS_HEADER_AB_TEST_KEY;
 
 /**
  * Backdrop dismiss. The shared design-system sheet stub renders a pressable
- * close control that runs this screen's `goBack` (`handleClose`): dismiss,
- * continue as the pre-selected mode, and do not arm exposure.
+ * close control that runs this screen's `goBack` (`handleClose`): dismiss and
+ * continue as the pre-selected mode.
  */
 const dismissModeChooser = () => {
   fireEvent.press(
@@ -155,30 +120,11 @@ describe('PerpsModeSelectionView', () => {
     expect(setPerpsMode).toHaveBeenCalledTimes(1);
   });
 
-  // Real assignment and exposure for Trade-menu Pro selections, driven
-  // by Redux flag, mode, and watchlist state through the real hook.
-  describe('Pro selection routing and exposure', () => {
-    let sequence: string[];
-    let trackEventSpy: jest.SpyInstance;
-
-    beforeEach(() => {
-      clearTrackedABTestExposureForTests();
-      sequence = [];
-      trackEventSpy = jest
-        .spyOn(analytics, 'trackEvent')
-        .mockImplementation((event) => {
-          if (isHeaderExperimentViewed(event)) {
-            sequence.push('experiment-viewed');
-          }
-        });
-    });
-
-    afterEach(() => {
-      trackEventSpy.mockRestore();
-      clearTrackedABTestExposureForTests();
-    });
-
-    const renderTradeChooserWithActiveTreatment = () => {
+  describe('Pro selection routing', () => {
+    const renderTradeChooser = (
+      flags: Record<string, { enabled: boolean; minimumVersion: string }>,
+      routes: string[],
+    ) => {
       renderPerpsView(
         PerpsModeSelectionView as unknown as React.ComponentType,
         Routes.PERPS.MODALS.MODE_SELECTION,
@@ -188,55 +134,26 @@ describe('PerpsModeSelectionView', () => {
             engine: {
               backgroundState: {
                 RemoteFeatureFlagController: {
-                  remoteFeatureFlags: activeProTreatmentFlags,
+                  remoteFeatureFlags: flags,
                 },
               },
             },
           },
-          extraRoutes: [
-            {
-              name: Routes.PERPS.PERPS_HOME,
+          extraRoutes: routes.map(
+            (name): PerpsExtraRoute => ({
+              name,
               mount: 'perps-root',
-              Component: makeLandingProbe(Routes.PERPS.PERPS_HOME, sequence),
-            },
-          ],
+              Component: createRouteParamsProbe(
+                name,
+              ) as React.ComponentType<unknown>,
+            }),
+          ),
         },
       );
     };
 
-    it('emits real Experiment Viewed exposure before resetting onto the default Pro market, for a control Trade-menu Pro selection', async () => {
-      renderPerpsView(
-        PerpsModeSelectionView as unknown as React.ComponentType,
-        Routes.PERPS.MODALS.MODE_SELECTION,
-        {
-          mainMount: 'perps-modal',
-          overrides: {
-            engine: {
-              backgroundState: {
-                RemoteFeatureFlagController: {
-                  remoteFeatureFlags: {
-                    perpsProModeEnabled: {
-                      enabled: true,
-                      minimumVersion: '0.0.0',
-                    },
-                    [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Control,
-                  },
-                },
-              },
-            },
-          },
-          extraRoutes: [
-            {
-              name: Routes.PERPS.MARKET_DETAILS,
-              mount: 'perps-root',
-              Component: makeLandingProbe(
-                Routes.PERPS.MARKET_DETAILS,
-                sequence,
-              ),
-            },
-          ],
-        },
-      );
+    it('opens the market list for a Trade-menu Pro selection', async () => {
+      renderTradeChooser(proModeEnabledFlags, [Routes.PERPS.MARKET_LIST]);
 
       fireEvent.press(
         await screen.findByTestId(
@@ -244,24 +161,17 @@ describe('PerpsModeSelectionView', () => {
         ),
       );
 
-      expect(await readLandedParams(Routes.PERPS.MARKET_DETAILS)).toEqual(
+      expect(await readLandedParams(Routes.PERPS.MARKET_LIST)).toEqual(
         expect.objectContaining({
-          market: expect.objectContaining({ symbol: 'BTC' }),
           source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
+          showWatchlistOnly: false,
+          defaultMarketTypeFilter: 'all',
         }),
       );
-
-      // Real exposure (from the actual useABTest effect) commits before the
-      // "leave" effect's navigate() lands on the destination screen — both
-      // fire in the same render flush, in hook declaration order.
-      expect(sequence).toEqual([
-        'experiment-viewed',
-        `landed:${Routes.PERPS.MARKET_DETAILS}`,
-      ]);
     });
 
-    it('does not emit header-experiment exposure when a Trade-menu selection stays on Lite and Pro treatment is active', async () => {
-      renderTradeChooserWithActiveTreatment();
+    it('lands on Perps Home when a Trade-menu selection stays on Lite', async () => {
+      renderTradeChooser(proModeEnabledFlags, [Routes.PERPS.PERPS_HOME]);
 
       fireEvent.press(
         await screen.findByTestId(
@@ -272,12 +182,10 @@ describe('PerpsModeSelectionView', () => {
       await screen.findByTestId(
         getRouteParamsProbeTestId(Routes.PERPS.PERPS_HOME),
       );
-
-      expect(sequence).not.toContain('experiment-viewed');
     });
 
-    it('does not emit header-experiment exposure when the Trade-menu chooser is dismissed and Pro treatment is active', async () => {
-      renderTradeChooserWithActiveTreatment();
+    it('lands on Perps Home when the Trade-menu chooser is dismissed', async () => {
+      renderTradeChooser(proModeEnabledFlags, [Routes.PERPS.PERPS_HOME]);
 
       await screen.findByTestId(
         PerpsModeSelectionBottomSheetSelectorsIDs.LITE_OPTION,
@@ -287,39 +195,12 @@ describe('PerpsModeSelectionView', () => {
       await screen.findByTestId(
         getRouteParamsProbeTestId(Routes.PERPS.PERPS_HOME),
       );
-
-      expect(sequence).not.toContain('experiment-viewed');
     });
 
-    it('does not emit exposure and falls back to Perps Home when Pro is selected but the Pro-mode flag is off', async () => {
-      renderPerpsView(
-        PerpsModeSelectionView as unknown as React.ComponentType,
-        Routes.PERPS.MODALS.MODE_SELECTION,
-        {
-          mainMount: 'perps-modal',
-          overrides: {
-            engine: {
-              backgroundState: {
-                RemoteFeatureFlagController: {
-                  remoteFeatureFlags: {
-                    perpsProModeEnabled: {
-                      enabled: false,
-                      minimumVersion: '0.0.0',
-                    },
-                    [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Treatment,
-                  },
-                },
-              },
-            },
-          },
-          extraRoutes: [
-            {
-              name: Routes.PERPS.PERPS_HOME,
-              mount: 'perps-root',
-              Component: makeLandingProbe(Routes.PERPS.PERPS_HOME, sequence),
-            },
-          ],
-        },
+    it('falls back to Perps Home when Pro is selected but the Pro-mode flag is off', async () => {
+      renderTradeChooser(
+        { perpsProModeEnabled: { enabled: false, minimumVersion: '0.0.0' } },
+        [Routes.PERPS.PERPS_HOME],
       );
 
       fireEvent.press(
@@ -331,8 +212,6 @@ describe('PerpsModeSelectionView', () => {
       await screen.findByTestId(
         getRouteParamsProbeTestId(Routes.PERPS.PERPS_HOME),
       );
-
-      expect(sequence).not.toContain('experiment-viewed');
     });
   });
 });

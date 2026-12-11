@@ -2,11 +2,10 @@ import Routes from '../../../../constants/navigation/Routes';
 import { resolvePerpsHeaderEntryTarget } from './perpsHeaderEntryNavigation';
 
 describe('resolvePerpsHeaderEntryTarget', () => {
-  it('keeps casual mode on Perps Home even when the assignment is treatment', () => {
+  it('keeps casual mode on Perps Home', () => {
     expect(
       resolvePerpsHeaderEntryTarget({
         isEligible: false,
-        destination: 'marketList',
         watchlistCount: 2,
         extraParams: { source: 'home_section' },
       }),
@@ -16,45 +15,10 @@ describe('resolvePerpsHeaderEntryTarget', () => {
     });
   });
 
-  it('sends an eligible control user to the last-viewed market', () => {
+  it('opens the Watchlist tab for a Pro user with a non-empty watchlist', () => {
     expect(
       resolvePerpsHeaderEntryTarget({
         isEligible: true,
-        destination: 'lastViewedMarket',
-        watchlistCount: 3,
-        lastViewedMarketSymbol: 'ETH',
-        extraParams: { source: 'home_section' },
-      }),
-    ).toEqual({
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: {
-        market: { symbol: 'ETH' },
-        source: 'home_section',
-      },
-    });
-  });
-
-  it('falls back to BTC when an eligible control user has no last-viewed market', () => {
-    expect(
-      resolvePerpsHeaderEntryTarget({
-        isEligible: true,
-        destination: 'lastViewedMarket',
-        watchlistCount: 0,
-        lastViewedMarketSymbol: '',
-      }),
-    ).toEqual({
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: {
-        market: { symbol: 'BTC' },
-      },
-    });
-  });
-
-  it('opens the Watchlist tab for a treatment user with a non-empty watchlist', () => {
-    expect(
-      resolvePerpsHeaderEntryTarget({
-        isEligible: true,
-        destination: 'marketList',
         watchlistCount: 1,
         extraParams: { source: 'home_section' },
       }),
@@ -71,7 +35,6 @@ describe('resolvePerpsHeaderEntryTarget', () => {
     expect(
       resolvePerpsHeaderEntryTarget({
         isEligible: true,
-        destination: 'marketList',
         watchlistCount: 2,
         isWatchlistEnabled: false,
         extraParams: { source: 'home_section' },
@@ -86,11 +49,10 @@ describe('resolvePerpsHeaderEntryTarget', () => {
     });
   });
 
-  it('opens the All tab for a treatment user with an empty watchlist', () => {
+  it('opens the All tab for a Pro user with an empty watchlist', () => {
     expect(
       resolvePerpsHeaderEntryTarget({
         isEligible: true,
-        destination: 'marketList',
         watchlistCount: 0,
         extraParams: { button_location: 'perps_section_header' },
       }),

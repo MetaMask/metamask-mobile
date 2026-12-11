@@ -74,8 +74,7 @@ export const usePerpsNavigationHandlers = ({
           : {}),
       };
 
-      // Resolve the Pro-aware target up front (Home vs. default Pro market
-      // vs. market list) so first-time users are redirected consistently
+      // Resolve the Pro-aware target up front (Home vs. market list) so first-time users are redirected consistently
       // with returning users once they complete the tutorial (TAT-3612).
       const target = getTarget(homeParams);
 
