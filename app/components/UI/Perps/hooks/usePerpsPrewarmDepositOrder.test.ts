@@ -2,7 +2,10 @@ import { renderHook } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
 import type { TransactionActiveAbTestEntry } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import { PROVIDER_CONFIG } from '../constants/perpsConfig';
-import { selectPerpsProvider } from '../selectors/perpsController';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
 import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
 import {
   discardPrewarmedDepositOrder,
@@ -10,6 +13,7 @@ import {
   releasePrewarmedDepositOrderClaim,
 } from '../utils/prewarmedDepositOrder';
 import { usePerpsConnection } from './usePerpsConnection';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
 import { usePerpsPrewarmDepositOrder } from './usePerpsPrewarmDepositOrder';
 import { usePerpsTrading } from './usePerpsTrading';
 
@@ -28,6 +32,9 @@ jest.mock('@react-navigation/native', () => {
 
 jest.mock('./usePerpsTrading', () => ({ usePerpsTrading: jest.fn() }));
 jest.mock('./usePerpsConnection', () => ({ usePerpsConnection: jest.fn() }));
+jest.mock('./usePerpsLighterAvailable', () => ({
+  usePerpsLighterAvailable: jest.fn(),
+}));
 
 jest.mock('../utils/prewarmedDepositOrder', () => ({
   ...jest.requireActual('../utils/prewarmedDepositOrder'),
@@ -39,6 +46,7 @@ jest.mock('../utils/prewarmedDepositOrder', () => ({
 const mockUseSelector = jest.mocked(useSelector);
 const mockUsePerpsTrading = jest.mocked(usePerpsTrading);
 const mockUsePerpsConnection = jest.mocked(usePerpsConnection);
+const mockUsePerpsLighterAvailable = jest.mocked(usePerpsLighterAvailable);
 const mockPrewarmDepositOrder = jest.mocked(prewarmDepositOrder);
 const mockDiscardPrewarmedDepositOrder = jest.mocked(
   discardPrewarmedDepositOrder,
@@ -50,6 +58,7 @@ const mockReleasePrewarmedDepositOrderClaim = jest.mocked(
 describe('usePerpsPrewarmDepositOrder', () => {
   const mockDepositWithOrder = jest.fn();
   let mockActiveProvider: string | undefined;
+  let mockDefaultProvider: string | undefined;
   let mockAccountAddress: string | undefined;
   let mockIsInitialized: boolean;
   let deferredIdleTask: (() => void) | undefined;
@@ -58,8 +67,10 @@ describe('usePerpsPrewarmDepositOrder', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockActiveProvider = PROVIDER_CONFIG.DefaultProvider;
+    mockDefaultProvider = undefined;
     mockAccountAddress = '0xabc';
     mockIsInitialized = true;
+    mockUsePerpsLighterAvailable.mockReturnValue(true);
     deferredIdleTask = undefined;
     Reflect.set(globalThis, 'requestIdleCallback', (callback: () => void) => {
       callback();
@@ -69,6 +80,7 @@ describe('usePerpsPrewarmDepositOrder', () => {
 
     mockUseSelector.mockImplementation((selector: unknown) => {
       if (selector === selectPerpsProvider) return mockActiveProvider;
+      if (selector === selectPerpsDefaultProvider) return mockDefaultProvider;
       if (selector === selectPerpsSelectedAccountAddress)
         return mockAccountAddress;
       return undefined;
@@ -103,6 +115,40 @@ describe('usePerpsPrewarmDepositOrder', () => {
 
   it('prewarms against the default provider while aggregated', () => {
     mockActiveProvider = PROVIDER_CONFIG.AggregatedProvider;
+
+    renderHook(() => usePerpsPrewarmDepositOrder({ enabled: true }));
+
+    expect(mockPrewarmDepositOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: PROVIDER_CONFIG.DefaultProvider }),
+      expect.any(Function),
+    );
+  });
+
+  it('does not prewarm while aggregated with Lighter saved as the default, which has no deposit-with-order route', () => {
+    mockActiveProvider = PROVIDER_CONFIG.AggregatedProvider;
+    mockDefaultProvider = PROVIDER_CONFIG.LighterProvider;
+
+    renderHook(() => usePerpsPrewarmDepositOrder({ enabled: true }));
+
+    expect(mockPrewarmDepositOrder).not.toHaveBeenCalled();
+  });
+
+  it('prewarms against Hyperliquid when the saved Lighter default is unavailable', () => {
+    mockActiveProvider = PROVIDER_CONFIG.AggregatedProvider;
+    mockDefaultProvider = PROVIDER_CONFIG.LighterProvider;
+    mockUsePerpsLighterAvailable.mockReturnValue(false);
+
+    renderHook(() => usePerpsPrewarmDepositOrder({ enabled: true }));
+
+    expect(mockPrewarmDepositOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: PROVIDER_CONFIG.DefaultProvider }),
+      expect.any(Function),
+    );
+  });
+
+  it('prewarms against the saved default while aggregated', () => {
+    mockActiveProvider = PROVIDER_CONFIG.AggregatedProvider;
+    mockDefaultProvider = PROVIDER_CONFIG.DefaultProvider;
 
     renderHook(() => usePerpsPrewarmDepositOrder({ enabled: true }));
 

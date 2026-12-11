@@ -27,6 +27,7 @@ import { HOME_SCREEN_CONFIG } from '../constants/perpsConfig';
 import { selectPerpsWatchlistMarkets } from '../selectors/perpsController';
 import { usePerpsConnection } from './usePerpsConnection';
 import { getSuggestedWatchlistMarkets } from '../utils/marketUtils';
+import { usePerpsIsMarketWatchlisted } from './usePerpsIsMarketWatchlisted';
 import { filterMarketsByCategory } from '../utils/marketCategoryMapping';
 import { isRecentlyListed } from '../utils/time';
 import { useNowOnScreenFocus } from './useNowOnScreenFocus';
@@ -185,18 +186,27 @@ export const usePerpsHomeData = ({
   // Get watchlist symbols from Redux
   const watchlistSymbols = useSelector(selectPerpsWatchlistMarkets);
 
+  // Saved references are venue- or market-key-based, so match each grouped
+  // row with the shared predicate; the row shows the default exchange's data.
+  const isMarketWatchlisted = usePerpsIsMarketWatchlisted();
+
   // Filter markets that are in watchlist
   const watchlistMarkets = useMemo(
-    () =>
-      allMarkets.filter((market) => watchlistSymbols.includes(market.symbol)),
-    [allMarkets, watchlistSymbols],
+    () => allMarkets.filter(isMarketWatchlisted),
+    [allMarkets, isMarketWatchlisted],
   );
 
   // Top markets by volume — shown as suggestions below the watchlist.
   // Excludes already-watchlisted markets so the list shrinks as items are added.
   const suggestedWatchlistMarkets = useMemo(
-    () => getSuggestedWatchlistMarkets(allMarkets, watchlistSymbols),
-    [allMarkets, watchlistSymbols],
+    () =>
+      getSuggestedWatchlistMarkets(
+        allMarkets,
+        watchlistSymbols,
+        undefined,
+        isMarketWatchlisted,
+      ),
+    [allMarkets, watchlistSymbols, isMarketWatchlisted],
   );
 
   const sortBy = MARKET_SORTING_CONFIG.SortFields.Volume;

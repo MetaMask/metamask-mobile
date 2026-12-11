@@ -47,6 +47,7 @@ import PerpsMarketListView from '../../../app/components/UI/Perps/Views/PerpsMar
 import PerpsSelectModifyActionView from '../../../app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView';
 import PerpsPositionsView from '../../../app/components/UI/Perps/Views/PerpsPositionsView/PerpsPositionsView';
 import PerpsHomeView from '../../../app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView';
+import PerpsSettingsView from '../../../app/components/UI/Perps/Views/PerpsSettingsView/PerpsSettingsView';
 import PerpsOrderBookView from '../../../app/components/UI/Perps/Views/PerpsOrderBookView/PerpsOrderBookView';
 import PerpsWithdrawView from '../../../app/components/UI/Perps/Views/PerpsWithdrawView/PerpsWithdrawView';
 import PerpsTransactionsView from '../../../app/components/UI/Perps/Views/PerpsTransactionsView/PerpsTransactionsView';
@@ -1201,6 +1202,15 @@ export function renderPerpsHomeView(options: RenderPerpsViewOptions = {}) {
     Routes.PERPS.PERPS_HOME,
     options,
   );
+}
+
+/**
+ * Renders PerpsSettingsView. Use in PerpsSettingsView.view.test.tsx.
+ */
+export function renderPerpsSettingsView(
+  options: RenderPerpsViewOptions = {},
+): ReturnType<typeof renderPerpsView> {
+  return renderPerpsView(PerpsSettingsView, Routes.PERPS.SETTINGS, options);
 }
 
 /** Default market for PerpsOrderBookView. */

@@ -42,6 +42,7 @@ import {
 import {
   createPerpsControllerStateHarness,
   getModifyActionLabels,
+  perpsProviderState,
   withLighterBuildEnabled,
 } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
@@ -530,6 +531,60 @@ describe('PerpsMarketDetailsView', () => {
       ).toBeOnTheScreen();
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.ROW)).toBeNull();
     });
+  });
+
+  describe('deposit routing with a saved default exchange', () => {
+    withLighterBuildEnabled();
+
+    // Later tests assert these were never called, so leave no history behind.
+    afterEach(() => {
+      jest.mocked(Engine.context.PerpsController.switchProvider).mockClear();
+      jest
+        .mocked(Engine.context.PerpsController.depositWithConfirmation)
+        .mockClear();
+    });
+
+    it.each([
+      {
+        savedDefault: 'lighter' as const,
+        description: 'when the saved default is the other exchange',
+      },
+      {
+        savedDefault: 'hyperliquid' as const,
+        description: 'when the saved default is the market exchange',
+      },
+    ])(
+      'deposits to the market exchange $description',
+      async ({ savedDefault }) => {
+        const { switchProvider, depositWithConfirmation } =
+          Engine.context.PerpsController;
+        jest.mocked(switchProvider).mockClear();
+        jest.mocked(depositWithConfirmation).mockClear();
+        renderPerpsMarketDetailsView({
+          initialParams: {
+            market: createEthMarketForViews({ providerId: 'hyperliquid' }),
+          },
+          streamOverrides: { positions: [] },
+          overrides: perpsProviderState('aggregated', savedDefault, {
+            isEligible: true,
+          }),
+        });
+
+        fireEvent.press(
+          await screen.findByTestId(
+            PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON,
+          ),
+        );
+
+        await waitFor(() => {
+          expect(depositWithConfirmation).toHaveBeenCalledWith({
+            placeOrder: true,
+            providerId: 'hyperliquid',
+          });
+        });
+        expect(switchProvider).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it('removes long and short when the market hits its open interest cap', async () => {
