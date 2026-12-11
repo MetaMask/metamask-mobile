@@ -47,7 +47,7 @@ describe('useProgressiveFirstRender', () => {
     expect(result.current).toBe(false);
   });
 
-  it('renders only the headline for the first quote in treatment until the next frame, across re-renders', () => {
+  it('defers checks for the first quote in treatment until the next frame, across re-renders', () => {
     mockVariant = 'treatment';
     const { result, rerender } = renderWithQuote(false);
 

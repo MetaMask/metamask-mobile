@@ -247,10 +247,10 @@ describe('BridgeMarketViewFooter', () => {
       });
     });
 
-    it('renders the confirm button placeholder while only the headline quote renders', () => {
+    it('renders the confirm button placeholder on the first quote frame', () => {
       const { getByTestId, queryByTestId } = renderFooter(
         buildActiveQuoteState(),
-        { isHeadlineOnly: true },
+        { isFirstQuoteFrame: true },
       );
 
       expect(getByTestId('mock-confirm-button-placeholder')).toBeTruthy();

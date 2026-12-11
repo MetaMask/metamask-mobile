@@ -46,7 +46,7 @@ interface Props {
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
   rebatePercent?: number | null;
   onGetNewQuote: () => void;
-  isHeadlineOnly?: boolean;
+  isFirstQuoteFrame?: boolean;
 }
 
 export const BridgeMarketViewFooter = ({
@@ -54,7 +54,7 @@ export const BridgeMarketViewFooter = ({
   transactionActiveAbTests,
   rebatePercent,
   onGetNewQuote,
-  isHeadlineOnly,
+  isFirstQuoteFrame,
 }: Props) => {
   const { styles } = useStyles(createStyles);
   const { colors } = useTheme();
@@ -110,7 +110,7 @@ export const BridgeMarketViewFooter = ({
             testID={SWAPS_REBATE_BANNER_TEST_ID}
           />
         ) : null}
-        {isHeadlineOnly ? (
+        {isFirstQuoteFrame ? (
           <SwapsMarketOrderConfirmButtonPlaceholder />
         ) : (
           <SwapsMarketOrderConfirmButton

@@ -325,6 +325,26 @@ describe('QuoteDetailsCard', () => {
     expect(getByTestId('price-impact-info-button')).toBeOnTheScreen();
   });
 
+  it('renders a network fee skeleton and the other rows while the network fee is loading', () => {
+    const { getByText, getByTestId, queryByText } = renderScreen(
+      () => (
+        <QuoteDetailsCard
+          location={MetaMetricsSwapsEventSource.MainView}
+          hasInsufficientBalance={false}
+          isNetworkFeeLoading
+        />
+      ),
+      { name: Routes.BRIDGE.ROOT },
+      { state: testState },
+    );
+
+    expect(getByTestId('quote-details-network-fee-skeleton')).toBeOnTheScreen();
+    expect(queryByText(strings('bridge.network_fee'))).toBeNull();
+    expect(getByText('1 ETH = 24.4 USDC')).toBeOnTheScreen();
+    expect(getByText('0.5%')).toBeOnTheScreen();
+    expect(getByTestId('price-impact-info-button')).toBeOnTheScreen();
+  });
+
   it('renders the relayer fee when the selected quote includes one', () => {
     const mockModule = jest.requireMock('../../hooks/useBridgeQuoteData');
     const originalImpl = mockModule.useBridgeQuoteData.getMockImplementation();

@@ -14,17 +14,18 @@ const selectIsProgressiveFirstRenderTreatment = (state: RootState): boolean =>
 /**
  * In the progressive first render treatment, returns true from the commit
  * where the first usable quote of a fetch appears until the next frame, so
- * quote details and checks mount after the headline paints.
+ * the gas/balance checks, network fee and confirm button mount after the
+ * quote paints.
  *
  * @param hasUsableQuote - Whether a quote for the current pair is available.
- * @returns Whether to render only the headline quote.
+ * @returns Whether the checks, network fee and confirm button are deferred.
  */
 export const useProgressiveFirstRender = (hasUsableQuote: boolean): boolean => {
   const isTreatment = useSelector(selectIsProgressiveFirstRenderTreatment);
   // A ref, not state, so clearing quotes doesn't re-render the view.
   const isAwaitingFirstQuoteRef = useRef(!hasUsableQuote);
   const [, showDetails] = useReducer((count: number) => count + 1, 0);
-  const isHeadlineOnly =
+  const isFirstQuoteFrame =
     isTreatment && hasUsableQuote && isAwaitingFirstQuoteRef.current;
 
   useLayoutEffect(() => {
@@ -32,7 +33,7 @@ export const useProgressiveFirstRender = (hasUsableQuote: boolean): boolean => {
       isAwaitingFirstQuoteRef.current = true;
       return;
     }
-    if (!isHeadlineOnly) {
+    if (!isFirstQuoteFrame) {
       isAwaitingFirstQuoteRef.current = false;
       return;
     }
@@ -41,7 +42,7 @@ export const useProgressiveFirstRender = (hasUsableQuote: boolean): boolean => {
       showDetails();
     });
     return (): void => cancelAnimationFrame(frame);
-  }, [hasUsableQuote, isHeadlineOnly]);
+  }, [hasUsableQuote, isFirstQuoteFrame]);
 
-  return isHeadlineOnly;
+  return isFirstQuoteFrame;
 };

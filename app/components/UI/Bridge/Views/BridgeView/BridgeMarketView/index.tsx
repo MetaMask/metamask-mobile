@@ -287,10 +287,10 @@ const BridgeMarketViewContent = ({
     isActiveQuoteForCurrentTokenPair,
   } = useBridgeQuoteDataContext();
 
-  const isHeadlineOnly = useProgressiveFirstRender(
+  const isFirstQuoteFrame = useProgressiveFirstRender(
     Boolean(activeQuote && isActiveQuoteForCurrentTokenPair),
   );
-  const detailsQuote = isHeadlineOnly ? undefined : activeQuote;
+  const detailsQuote = isFirstQuoteFrame ? undefined : activeQuote;
 
   const rebatePercent = useSwapsRebate(detailsQuote?.quote);
 
@@ -446,7 +446,7 @@ const BridgeMarketViewContent = ({
     isPriceImpactWarningVisible: shouldShowPriceImpactWarning,
     hasDestAssetRequireActivate: isDestAssetRequireActivate,
     hasUsableQuote: Boolean(activeQuote && isActiveQuoteForCurrentTokenPair),
-    isQuoteDetailsDeferred: isHeadlineOnly,
+    isQuoteDetailsDeferred: isFirstQuoteFrame,
   });
 
   const isZeroState = !sourceAmount || !(Number(sourceAmount) > 0);
@@ -539,7 +539,6 @@ const BridgeMarketViewContent = ({
 
   const getContentMode = () => {
     if (isZeroState) return 'zero';
-    if (isHeadlineOnly) return 'loading';
     if (
       !activeQuote &&
       !needsNewQuote &&
@@ -716,6 +715,7 @@ const BridgeMarketViewContent = ({
                   location={location}
                   hasInsufficientBalance={hasInsufficientBalance}
                   networkFeeAsset={networkFeeAsset}
+                  isNetworkFeeLoading={isFirstQuoteFrame}
                 />
               </Box>
             ) : null}
@@ -739,7 +739,7 @@ const BridgeMarketViewContent = ({
           transactionActiveAbTests={transactionActiveAbTests}
           rebatePercent={rebatePercent}
           onGetNewQuote={handleGetNewQuote}
-          isHeadlineOnly={isHeadlineOnly}
+          isFirstQuoteFrame={isFirstQuoteFrame}
         />
       </Box>
 
@@ -760,7 +760,7 @@ const BridgeMarketViewContent = ({
                 className="-mt-3"
               />
             ) : null}
-            {isHeadlineOnly ? (
+            {isFirstQuoteFrame ? (
               <SwapsMarketOrderConfirmButtonPlaceholder
                 testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
               />
