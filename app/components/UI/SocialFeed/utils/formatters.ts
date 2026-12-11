@@ -1,21 +1,37 @@
+import { NumberFormatPresets } from '@metamask/client-utils';
 import {
-  formatPerpsFiat,
-  formatPercentage,
+  formatPerpsFiat as formatPerpsFiatInEnglish,
   PRICE_RANGES_UNIVERSAL,
 } from '../../Perps/utils/formatUtils';
-import {
-  formatAmountWithThreshold,
-  localizeLargeNumber,
-} from '../../../../util/number/bigint';
 import { formatSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { DAY, HOUR, MINUTE } from '../../../../constants/time';
 import { toDateFormat, formatTimestampToYYYYMMDD } from '../../../../util/date';
-import { getIntlNumberFormatter } from '../../../../util/intl';
-import I18n, { strings } from '../../../../../locales/i18n';
+import { strings } from '../../../../../locales/i18n';
+import { getFormatters } from '../../../hooks/useFormatters';
 import { tradeTimestampToMs } from './tradeTimestamp';
 
 /** Placeholder rendered wherever a numeric value is unavailable. */
 export const EM_DASH = '\u2014';
+
+/** Compact amounts keep one decimal (`$1.2M`), the row rule for compact figures. */
+const SOCIAL_COMPACT_OPTIONS: Intl.NumberFormatOptions = {
+  ...NumberFormatPresets.compact,
+  maximumFractionDigits: 1,
+};
+
+// The Perps helper defaults to English, so pass the app-language formatters.
+function formatPerpsFiat(
+  value: number,
+  options?: Omit<
+    NonNullable<Parameters<typeof formatPerpsFiatInEnglish>[1]>,
+    'formatters'
+  >,
+): string {
+  return formatPerpsFiatInEnglish(value, {
+    ...options,
+    formatters: getFormatters(),
+  });
+}
 
 /**
  * Whole count with locale digit grouping (e.g. `48,707`). Use for tallies such
@@ -23,9 +39,7 @@ export const EM_DASH = '\u2014';
  */
 export function formatCount(value: number | null | undefined): string {
   if (value == null) return EM_DASH;
-  return getIntlNumberFormatter(I18n.locale, {
-    maximumFractionDigits: 0,
-  }).format(value);
+  return getFormatters().formatNumber(value, { maximumFractionDigits: 0 });
 }
 
 /**
@@ -38,15 +52,10 @@ export function formatAbbreviatedCount(
   if (value == null || !Number.isFinite(value)) {
     return EM_DASH;
   }
-  const absValue = Math.abs(value);
-  if (absValue < 1000) {
+  if (Math.abs(value) < 1000) {
     return formatCount(value);
   }
-  const i18n = { t: (key: string) => strings(key) };
-  const sign = value < 0 ? '-' : '';
-  return (
-    sign + localizeLargeNumber(i18n, absValue, { decimals: 1, includeK: true })
-  );
+  return getFormatters().formatNumber(value, SOCIAL_COMPACT_OPTIONS);
 }
 
 /** Localized `{count} follower(s)` using the compact count from the mock. */
@@ -163,35 +172,15 @@ export function formatUnsignedFullUsdNoDecimals(
   });
 }
 
-// Ordered largest → smallest. Walk down and promote when rounding pushes a
-// value past the bucket boundary (e.g. `999_999` rounds to `1000K`, which
-// we want as `$1M`, not `$1000K`).
-const CURRENCY_BUCKETS: readonly (readonly [number, string])[] = [
-  [1e12, 'T'],
-  [1e9, 'B'],
-  [1e6, 'M'],
-  [1e3, 'K'],
-];
-
-function renderBucket(value: number, suffix: string): string {
-  const str = value % 1 === 0 ? value.toFixed(0) : value.toFixed(1);
-  return `$${str}${suffix}`;
-}
-
+/** `$137.28` under $1K, compact from there (`$1.2K`, `$1M`). */
 function shortenAbsCurrency(abs: number): string {
-  if (abs < 1e3) return `$${abs.toFixed(2)}`;
-  for (let i = 0; i < CURRENCY_BUCKETS.length; i++) {
-    const [divisor, suffix] = CURRENCY_BUCKETS[i];
-    if (abs < divisor) continue;
-    const value = Math.round((abs / divisor) * 10) / 10;
-    if (value >= 1_000 && i > 0) {
-      const [nextDivisor, nextSuffix] = CURRENCY_BUCKETS[i - 1];
-      const promoted = Math.round((abs / nextDivisor) * 10) / 10;
-      return renderBucket(promoted, nextSuffix);
-    }
-    return renderBucket(value, suffix);
-  }
-  return `$${abs.toFixed(2)}`;
+  const { formatCurrency } = getFormatters();
+  return abs < 1e3
+    ? formatCurrency(abs, 'USD', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : formatCurrency(abs, 'USD', SOCIAL_COMPACT_OPTIONS);
 }
 
 /**
@@ -224,24 +213,31 @@ export function formatAbbreviatedUsd(value: number | null | undefined): string {
   return formatSubscriptUsd(absoluteValue) ?? shortenAbsCurrency(absoluteValue);
 }
 
+const TOKEN_DUST_THRESHOLD = 0.00001;
+const TOKEN_AMOUNT_OPTIONS: Intl.NumberFormatOptions = {
+  maximumFractionDigits: 5,
+};
+
 /**
  * Formats a raw token quantity for display in list rows.
  * - Values >= 1,000 are abbreviated with K/M/B/T suffixes (e.g. 216.65M).
- * - Smaller values are capped at 4 decimal places, with "< 0.00001" for dust.
+ * - Smaller values are capped at 5 decimal places, with `<0.00001` for dust.
  * - Returns "0" for zero, NaN, or non-finite inputs.
  */
 export function formatTokenAmount(value: number): string {
   if (!Number.isFinite(value) || value === 0) return '0';
+  const { formatNumber } = getFormatters();
   const absValue = Math.abs(value);
   if (absValue >= 1000) {
-    const sign = value < 0 ? '-' : '';
-    const i18n = { t: (key: string) => strings(key) };
-    return (
-      sign +
-      localizeLargeNumber(i18n, absValue, { decimals: 2, includeK: true })
-    );
+    return formatNumber(value, {
+      ...NumberFormatPresets.compact,
+      maximumFractionDigits: 2,
+    });
   }
-  return String(formatAmountWithThreshold(value, 5));
+  if (value > 0 && value < TOKEN_DUST_THRESHOLD) {
+    return `<${formatNumber(TOKEN_DUST_THRESHOLD, TOKEN_AMOUNT_OPTIONS)}`;
+  }
+  return formatNumber(value, TOKEN_AMOUNT_OPTIONS);
 }
 
 export interface FormatPercentOptions {
@@ -250,16 +246,30 @@ export interface FormatPercentOptions {
   fallback?: string;
 }
 
+/**
+ * Percent in the app language, from a percent number (`5.25` is `+5.25%`).
+ * Two-decimal values show `<0.01%` rather than `0.00%` for a tiny change.
+ */
 export function formatPercent(
   value: number | null | undefined,
   options?: FormatPercentOptions,
 ): string {
   const { showSign = true, decimals = 2, fallback = EM_DASH } = options ?? {};
 
-  if (value == null) return fallback;
+  if (value == null || !Number.isFinite(value)) return fallback;
 
-  const formatted = formatPercentage(value, decimals);
-  return showSign ? formatted : formatted.replace(/^[+-]/, '');
+  const { formatNumber, formatPercentWithMinThreshold } = getFormatters();
+  // -0 would print as `-0.00%`.
+  const ratio = value === 0 ? 0 : value / 100;
+  const percentOptions: Intl.NumberFormatOptions = {
+    signDisplay: showSign ? 'always' : 'never',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  };
+  // The library's `<0.01%` floor only reads right at two decimals.
+  return decimals >= 2
+    ? formatPercentWithMinThreshold(ratio, percentOptions)
+    : formatNumber(ratio, { style: 'percent', ...percentOptions });
 }
 
 /**

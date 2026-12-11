@@ -1,5 +1,6 @@
 import { generatePriceTicks } from '../../../../UI/Charts/PriceAxis';
 import { formatSheetAxisMarketCap, formatSheetAxisPrice } from './axisLabels';
+import I18n from '../../../../../../locales/i18n';
 
 const labelsFor = (
   min: number,
@@ -63,5 +64,21 @@ describe('formatSheetAxisMarketCap', () => {
     const label = formatSheetAxisMarketCap(600, ticks);
 
     expect(label).toBe('$600.00');
+  });
+
+  it('uses the app language', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+
+    const labels = labelsFor(1_120_000, 1_380_000, formatSheetAxisMarketCap);
+
+    I18n.locale = originalLocale;
+    expect(labels).toEqual([
+      '1,15\u00a0Mio.\u00a0$',
+      '1,2\u00a0Mio.\u00a0$',
+      '1,25\u00a0Mio.\u00a0$',
+      '1,3\u00a0Mio.\u00a0$',
+      '1,35\u00a0Mio.\u00a0$',
+    ]);
   });
 });

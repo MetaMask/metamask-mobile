@@ -8,6 +8,7 @@ import {
   TextColor,
 } from '@metamask/design-system-react-native';
 import { useTheme } from '../../../../../../util/theme';
+import { getFormatters } from '../../../../../hooks/useFormatters';
 import { TX_AMOUNT_THRESHOLDS, type TxAmountThreshold } from '../../hooks';
 
 const radioStyles = StyleSheet.create({
@@ -26,30 +27,14 @@ const radioStyles = StyleSheet.create({
   },
 });
 
-// One formatter per currency code; created once and reused across renders.
-const thresholdFormatterCache = new Map<string, Intl.NumberFormat>();
-
 export const formatThreshold = (
   amount: number,
   currency: string | undefined,
-): string => {
-  const code = (currency ?? 'USD').toUpperCase();
-  try {
-    let formatter = thresholdFormatterCache.get(code);
-    if (!formatter) {
-      formatter = new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: code,
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      });
-      thresholdFormatterCache.set(code, formatter);
-    }
-    return formatter.format(amount);
-  } catch {
-    return `${code} ${amount}`;
-  }
-};
+): string =>
+  getFormatters().formatCurrency(amount, (currency ?? 'USD').toUpperCase(), {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  });
 
 interface ThresholdRowProps {
   label: string;
