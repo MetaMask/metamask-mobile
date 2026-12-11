@@ -12,6 +12,7 @@ import styleSheet from './DeveloperOptions.styles';
 import { DeveloperOptionsSelectorsIDs } from './DeveloperOptions.testIds';
 import SentryTest from './SentryTest';
 import HapticsDeveloperOptionsSection from './HapticsDeveloperOptionsSection';
+import ToastDeveloperOptionsSection from './ToastDeveloperOptionsSection';
 import IdentityDeveloperOptionsSection from './IdentityDeveloperOptionsSection';
 import ProfileMetricsDeveloperOptionsSection from './ProfileMetricsDeveloperOptionsSection';
 import SubscriptionDeveloperOptionsSection from './SubscriptionDeveloperOptionsSection';
@@ -104,6 +105,7 @@ const DeveloperOptions = () => {
             })}
       />
       <ScrollView contentContainerStyle={styles.contentContainer}>
+        <ToastDeveloperOptionsSection />
         <SentryTest />
         <SampleFeatureDevSettingsEntryPoint />
         {isPerpsEnabled && <PerpsDeveloperOptionsSection />}
