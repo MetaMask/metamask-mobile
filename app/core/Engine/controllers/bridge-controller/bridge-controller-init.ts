@@ -21,6 +21,7 @@ import ReduxService from '../../../redux';
 import {
   FirstQuoteAbTestVariant,
   IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
+  REQUEST_FIRST_QUOTE_FETCH_AB_KEY,
   YIELD_AFTER_FIRST_QUOTE_AB_KEY,
   selectFirstQuoteAbTestVariant,
 } from '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
@@ -141,6 +142,11 @@ export const bridgeControllerInit: MessengerClientInitFunction<
         selectFirstQuoteAbTestVariant(
           ReduxService.store.getState(),
           YIELD_AFTER_FIRST_QUOTE_AB_KEY,
+        ) === FirstQuoteAbTestVariant.Treatment,
+      getShouldSendRequestFirst: () =>
+        selectFirstQuoteAbTestVariant(
+          ReduxService.store.getState(),
+          REQUEST_FIRST_QUOTE_FETCH_AB_KEY,
         ) === FirstQuoteAbTestVariant.Treatment,
     });
 

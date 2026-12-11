@@ -119,6 +119,7 @@ describe('swapQuoteFetchTrace', () => {
         swapsSWAPS5348AbtestYieldAfterFirstQuote: { name: 'treatment' },
         swapsAbtestConnectionWarmup: { name: 'treatment' },
         swapsAbtestSelectAssetInputCache: { name: 'treatment' },
+        swapsAbtestRequestFirstQuoteFetch: { name: 'treatment' },
       },
       'treatment',
     ],
@@ -137,6 +138,7 @@ describe('swapQuoteFetchTrace', () => {
           yield_after_first_quote_variant: variant,
           connection_warmup_variant: variant,
           select_asset_input_cache_variant: variant,
+          request_first_quote_fetch_variant: variant,
           is_first_fetch: true,
         },
       );
@@ -188,6 +190,7 @@ describe('swapQuoteFetchTrace', () => {
         yield_after_first_quote_variant: 'control',
         connection_warmup_variant: 'control',
         select_asset_input_cache_variant: 'control',
+        request_first_quote_fetch_variant: 'control',
         is_first_fetch: true,
       },
     );

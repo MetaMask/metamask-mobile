@@ -52,7 +52,8 @@ jest.mock(
       '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig',
     ),
     selectFirstQuoteAbTestVariant: (_state: unknown, flagKey: string) =>
-      flagKey.includes('Immediate') ? 'treatment' : 'control',
+      flagKey.includes('Immediate') || flagKey.includes('RequestFirst')
+        ? 'treatment' : 'control',
   }),
 );
 
@@ -333,6 +334,7 @@ describe('BridgeController Init', () => {
         .calls[0][0] as unknown as Record<string, () => boolean>;
       expect(options.getShouldFetchFirstQuoteImmediately()).toBe(true);
       expect(options.getShouldYieldAfterFirstQuote()).toBe(false);
+      expect(options.getShouldSendRequestFirst()).toBe(true);
     });
 
     it('handles trackMetaMetricsFn with no properties', () => {
