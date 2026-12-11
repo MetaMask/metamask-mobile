@@ -145,6 +145,24 @@ describe('useMoneySlice', () => {
     );
   });
 
+  it('hides a geo-ineligible row when the balance fetch failed without a cache', () => {
+    mockUseSelector.mockReturnValue(false);
+    mockUseMoneyAccountBalance.mockReturnValue({
+      tokenTotal: undefined,
+      isBalanceFetchError: true,
+      lastKnownTotalFiat: undefined,
+    } as ReturnType<typeof useMoneyAccountBalance>);
+
+    const { result } = renderHook(() => useMoneySlice((amount) => amount));
+
+    expect(result.current).toEqual(
+      expect.objectContaining({
+        isVisible: false,
+        status: 'ineligible',
+      }),
+    );
+  });
+
   it('shows the cached balance while the live fetch is loading', () => {
     mockUseMoneyAccountBalance.mockReturnValue({
       tokenTotal: undefined,

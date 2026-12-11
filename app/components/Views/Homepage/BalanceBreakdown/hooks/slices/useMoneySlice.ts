@@ -54,7 +54,9 @@ export function useMoneySlice(toUserCurrency: FiatConverter): BalanceSlice {
   const hasNonZeroBalance =
     tokenTotal?.isZero() === false || (lastKnownTotalFiat ?? 0) > 0;
   const isBalanceUnknown =
-    tokenTotal === undefined && lastKnownTotalFiat === undefined;
+    tokenTotal === undefined &&
+    lastKnownTotalFiat === undefined &&
+    !isBalanceFetchError;
   const isMoneyAccountVisible =
     isMoneyAccountAvailable ||
     (isMoneyAccountFeatureEnabled &&
