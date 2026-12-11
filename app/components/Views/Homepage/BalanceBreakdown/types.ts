@@ -40,6 +40,8 @@ export interface BalanceSlice {
   apyPercent?: number;
   apyLoading?: boolean;
   value1dAgoFiat?: number;
+  valueSource?: 'live' | 'cached' | 'none';
+  apySource?: 'override' | 'premium' | 'live' | 'fallback' | 'none';
 }
 
 export interface SliceData extends BalanceSlice {

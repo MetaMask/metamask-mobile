@@ -17,7 +17,10 @@ import {
   writeCachedFirstPage,
 } from '../utils/moneyActivityCache';
 import { useMoneyActivityValuations } from './useMoneyActivityValuations';
-import { useMoneyAccountApiActivity } from './useMoneyAccountApiActivity';
+import {
+  MONEY_ACTIVITY_FETCH_TIMEOUT_MS,
+  useMoneyAccountApiActivity,
+} from './useMoneyAccountApiActivity';
 import { MUSD_MONEY_ACCOUNT_CHAIN_IDS } from '../../Earn/constants/musd';
 import { MINUTE } from '../../../../constants/time';
 import type { AccountsApiActivity } from '../types/moneyActivity';
@@ -165,6 +168,10 @@ beforeEach(() => {
 });
 
 describe('useMoneyAccountApiActivity', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('composes query options from the checksummed money address on Monad', () => {
     renderHook(() => useMoneyAccountApiActivity());
 
@@ -255,14 +262,36 @@ describe('useMoneyAccountApiActivity', () => {
       {
         name: TraceName.MoneyActivityFetch,
         op: TraceOperation.MoneyAccountDataFetch,
-        tags: { is_initial_page: true },
+        tags: { is_initial_page: true, surface: 'unknown' },
       },
       expect.any(Function),
     );
     expect(mockTrace).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ tags: { is_initial_page: false } }),
+      expect.objectContaining({
+        tags: { is_initial_page: false, surface: 'unknown' },
+      }),
       expect.any(Function),
+    );
+  });
+
+  it('tags both activity fetch spans with the caller surface', async () => {
+    mockFetchV1AccountTransactions.mockResolvedValue(PAGE_MOCK);
+    renderHook(() => useMoneyAccountApiActivity({ surface: 'money_home' }));
+    const { queryFn } = mockUseInfiniteQuery.mock.calls[0][0] as unknown as {
+      queryFn: (ctx: { pageParam?: string }) => Promise<unknown>;
+    };
+
+    await queryFn({});
+
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tags: expect.objectContaining({ surface: 'money_home' }),
+      }),
+      expect.any(Function),
+    );
+    expect(mockUseMoneyActivityValuations).toHaveBeenCalledWith(
+      expect.objectContaining({ surface: 'money_home' }),
     );
   });
 
@@ -279,6 +308,34 @@ describe('useMoneyAccountApiActivity', () => {
       row_count: PAGE_MOCK.data.length,
       has_next_page: true,
     });
+  });
+
+  it('times out a stalled page fetch after five seconds', async () => {
+    jest.useFakeTimers();
+    mockFetchV1AccountTransactions.mockReturnValue(
+      new Promise(() => undefined),
+    );
+    renderHook(() => useMoneyAccountApiActivity());
+    const { queryFn } = mockUseInfiniteQuery.mock.calls[0][0] as unknown as {
+      queryFn: (ctx: { pageParam?: string }) => Promise<unknown>;
+    };
+
+    const request = queryFn({});
+    const rejection = request.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+    await act(async () => {
+      jest.advanceTimersByTime(MONEY_ACTIVITY_FETCH_TIMEOUT_MS);
+    });
+    const error = await rejection;
+
+    expect(error).toHaveProperty('message', 'Money activity fetch timed out');
+    expect(mockAnnotateTrace).toHaveBeenCalledWith(undefined, {
+      timed_out: true,
+    });
+    expect(mockWriteCachedFirstPage).not.toHaveBeenCalled();
   });
 
   describe('disk cache', () => {

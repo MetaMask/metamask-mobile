@@ -18,6 +18,13 @@ import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
 import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
 import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 
+export type MoneyApySource =
+  | 'override'
+  | 'premium'
+  | 'live'
+  | 'fallback'
+  | 'none';
+
 export interface UseMoneyVaultApyResult {
   /**
    * Query that backs the displayed APY: the premium positions query when the
@@ -29,6 +36,7 @@ export interface UseMoneyVaultApyResult {
   /** Effective APY decimal shown across Money surfaces. */
   apyDecimal: number | undefined;
   apyPercent: number | undefined;
+  apySource: MoneyApySource;
   apyPercentFormatted: string | undefined;
   /** Base vault APY as a decimal (before entitlement override). */
   baseApyDecimal: number | undefined;
@@ -120,11 +128,23 @@ const useMoneyVaultApy = ({
   const baseApyPercent = toApyPercent(baseApyDecimal);
   const isBaseApyLoading =
     baseVaultApyQuery.isLoading && baseApyDecimal === undefined;
+  const apySource: MoneyApySource = isEntitled
+    ? apyDecimal !== undefined
+      ? 'premium'
+      : 'none'
+    : vaultApyOverride !== undefined
+      ? 'override'
+      : serviceApy !== undefined
+        ? 'live'
+        : baseApyDecimal !== undefined
+          ? 'fallback'
+          : 'none';
 
   return {
     vaultApyQuery: isEntitled ? vaultRateQuery : baseVaultApyQuery,
     apyDecimal,
     apyPercent,
+    apySource,
     apyPercentFormatted,
     baseApyDecimal,
     baseApyPercent,

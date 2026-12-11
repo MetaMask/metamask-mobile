@@ -1252,6 +1252,7 @@ describe('useMoneyActivityItems', () => {
     const { result } = renderHook(() => useMoneyActivityItems());
 
     expect(result.current.error).toBe(true);
+    expect(result.current.isSettling).toBe(false);
     result.current.refetch();
     expect(refetch).toHaveBeenCalled();
   });
@@ -1570,7 +1571,16 @@ describe('useMoneyActivityItems', () => {
 
     expect(mockUseMoneyAccountApiActivity).toHaveBeenCalledWith({
       refetchIntervalMs: 30_000,
+      surface: 'unknown',
     });
+  });
+
+  it('forwards the caller surface to the activity fetch', () => {
+    renderHook(() => useMoneyActivityItems({ surface: 'money_home' }));
+
+    expect(mockUseMoneyAccountApiActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ surface: 'money_home' }),
+    );
   });
 
   it('clears a cashback claim once the API reports the settlement', () => {

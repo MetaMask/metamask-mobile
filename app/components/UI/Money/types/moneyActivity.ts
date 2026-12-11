@@ -3,6 +3,12 @@ import type { Hex } from '@metamask/utils';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import type { CardCashbackClaim } from '../../../../core/Engine/controllers/card-controller/types';
 
+export type MoneyActivitySurface =
+  | 'money_home'
+  | 'money_activity'
+  | 'api_activity_details'
+  | 'unknown';
+
 export type AccountsApiDisplayAmount =
   | {
       type: 'historical' | 'approximate';

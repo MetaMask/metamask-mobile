@@ -51,6 +51,7 @@ interface UseMoneyAccountBalanceResult {
   /** Whether the last successful balance used the secondary source. */
   usedFallback: boolean;
   lastKnownTotalFiatFormatted: string | undefined;
+  lastKnownTotalFiat?: number;
   refetchBalance: () => Promise<void>;
   tokenTotal: BigNumber | undefined;
   totalFiatFormatted: string | undefined;
@@ -221,12 +222,14 @@ const useMoneyAccountBalance = ({
       moneyAccountAddress &&
       !isBalanceFetchError &&
       !isBalanceLoading &&
-      totalFiatFormatted !== undefined
+      totalFiatFormatted !== undefined &&
+      totalFiat !== undefined
     ) {
       dispatch(
         setLastKnownMoneyBalance({
           address: moneyAccountAddress,
           value: totalFiatFormatted,
+          rawValue: totalFiat.toString(),
           currency: currentCurrency,
           updatedAt: Date.now(),
         }),
@@ -237,6 +240,7 @@ const useMoneyAccountBalance = ({
     enabled,
     moneyAccountAddress,
     isBalanceFetchError,
+    totalFiat,
     totalFiatFormatted,
     currentCurrency,
     isBalanceLoading,
@@ -275,11 +279,19 @@ const useMoneyAccountBalance = ({
 
   // Last successfully fetched balance, but only when it still matches the
   // account and currency in view; otherwise it would be misleading.
-  const lastKnownTotalFiatFormatted = isPersistedMoneyBalanceUsable(
+  const isLastKnownBalanceUsable = isPersistedMoneyBalanceUsable(
     lastKnownBalance,
     { address: moneyAccountAddress, currency: currentCurrency },
-  )
+  );
+  const lastKnownTotalFiatFormatted = isLastKnownBalanceUsable
     ? lastKnownBalance.value
+    : undefined;
+  const lastKnownTotalFiatValue =
+    isLastKnownBalanceUsable && lastKnownBalance.rawValue !== undefined
+      ? Number(lastKnownBalance.rawValue)
+      : undefined;
+  const lastKnownTotalFiat = Number.isFinite(lastKnownTotalFiatValue)
+    ? lastKnownTotalFiatValue
     : undefined;
 
   return {
@@ -291,6 +303,7 @@ const useMoneyAccountBalance = ({
     balanceSource,
     usedFallback,
     lastKnownTotalFiatFormatted,
+    lastKnownTotalFiat,
     refetchBalance,
     tokenTotal,
     totalFiatFormatted,

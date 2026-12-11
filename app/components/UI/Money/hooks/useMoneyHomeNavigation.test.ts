@@ -24,6 +24,13 @@ jest.mock('../../../../core/NavigationService', () => ({
   navigation: { navigate: jest.fn() },
 }));
 
+jest.mock('../navigation/moneyHomeNavigationTrace', () => ({
+  startMoneyHomeNavigationTrace: jest.fn(),
+}));
+
+const { startMoneyHomeNavigationTrace: mockStartMoneyHomeNavigationTrace } =
+  jest.requireMock('../navigation/moneyHomeNavigationTrace');
+
 const mockUseSelector = jest.mocked(useSelector);
 const mockSelectMoneyEntryContext = jest.mocked(selectMoneyEntryContext);
 
@@ -62,6 +69,7 @@ describe('useMoneyHomeNavigation', () => {
 
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.SPLASH);
+      expect(mockStartMoneyHomeNavigationTrace).not.toHaveBeenCalled();
     });
 
     it('skips the splash redirect when the caller already showed it', () => {
@@ -77,6 +85,7 @@ describe('useMoneyHomeNavigation', () => {
         },
         { pop: true },
       );
+      expect(mockStartMoneyHomeNavigationTrace).toHaveBeenCalledWith('in_app');
     });
 
     it('forwards analytics context through the Money splash', () => {

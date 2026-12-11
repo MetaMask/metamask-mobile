@@ -62,6 +62,7 @@ function setupDefaultSelectors(
     lastKnownBalance?: {
       address: string;
       value: string;
+      rawValue?: string;
       currency: string;
       updatedAt: number;
     } | null;
@@ -512,6 +513,7 @@ describe('useMoneyAccountBalance', () => {
     const persistedBalance = {
       address: MOCK_ADDRESS,
       value: '$2,384.34',
+      rawValue: '2384.34',
       currency: 'usd',
       updatedAt: 1,
     };
@@ -544,6 +546,7 @@ describe('useMoneyAccountBalance', () => {
           payload: expect.objectContaining({
             address: MOCK_ADDRESS,
             currency: 'usd',
+            rawValue: '3',
           }),
         }),
       );
@@ -568,6 +571,18 @@ describe('useMoneyAccountBalance', () => {
       const { result } = renderHook(() => useMoneyAccountBalance());
 
       expect(result.current.lastKnownTotalFiatFormatted).toBe('$2,384.34');
+      expect(result.current.lastKnownTotalFiat).toBe(2384.34);
+    });
+
+    it('exposes no numeric cached value for an old persisted payload', () => {
+      setupDefaultSelectors({
+        lastKnownBalance: { ...persistedBalance, rawValue: undefined },
+      });
+
+      const { result } = renderHook(() => useMoneyAccountBalance());
+
+      expect(result.current.lastKnownTotalFiatFormatted).toBe('$2,384.34');
+      expect(result.current.lastKnownTotalFiat).toBeUndefined();
     });
 
     it('ignores a persisted balance from a different currency', () => {
@@ -578,6 +593,7 @@ describe('useMoneyAccountBalance', () => {
       const { result } = renderHook(() => useMoneyAccountBalance());
 
       expect(result.current.lastKnownTotalFiatFormatted).toBeUndefined();
+      expect(result.current.lastKnownTotalFiat).toBeUndefined();
     });
 
     it('ignores a persisted balance from a different account', () => {
@@ -588,6 +604,7 @@ describe('useMoneyAccountBalance', () => {
       const { result } = renderHook(() => useMoneyAccountBalance());
 
       expect(result.current.lastKnownTotalFiatFormatted).toBeUndefined();
+      expect(result.current.lastKnownTotalFiat).toBeUndefined();
     });
   });
 

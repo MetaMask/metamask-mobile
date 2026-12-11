@@ -30,10 +30,17 @@ export interface MoneyHomeSegment {
    * segment, so an early-ready segment can't latch a value derived from data
    * another segment is still loading.
    */
-  contentState: 'empty' | 'filled';
+  contentState: 'empty' | 'filled' | 'error';
+  /** Extra fields reported when the span ends. */
+  data?: Record<string, TraceValue>;
 }
 
 interface UseMoneyHomePerformanceConfig {
+  /**
+   * Operation shared by every segment span. Defaults to
+   * {@link TraceOperation.MoneyHomePerformance}.
+   */
+  op?: TraceOperation;
   /**
    * The parts of the screen to measure.
    **/
@@ -75,6 +82,7 @@ function endInFlightSegments(
  * duration via the shared Sentry integration.
  */
 export function useMoneyHomePerformance({
+  op = TraceOperation.MoneyHomePerformance,
   segments,
 }: UseMoneyHomePerformanceConfig): void {
   const tracesRef = useRef<Map<TraceName, SegmentTrace>>(new Map());
@@ -92,69 +100,74 @@ export function useMoneyHomePerformance({
   // Failure is checked first: an error that arrives with (or before) readiness
   // means the content never truly loaded, while an error after a successful
   // end is ignored (the span is already closed with an accurate duration).
-  const applySegments = useCallback((current: MoneyHomeSegment[]) => {
-    if (isBackgroundRef.current) {
-      return;
-    }
-    const traces = tracesRef.current;
-    for (const {
-      name,
-      enabled = true,
-      backdateToMount = false,
-      ready,
-      failed,
-      contentState,
-    } of current) {
-      if (!enabled) {
-        disabledSegmentsRef.current.add(name);
-        const segmentTrace = traces.get(name);
-        if (segmentTrace && !segmentTrace.ended) {
-          endSegment(name, segmentTrace, {
-            success: false,
-            reason: 'disabled',
-          });
-        }
-        continue;
+  const applySegments = useCallback(
+    (current: MoneyHomeSegment[]) => {
+      if (isBackgroundRef.current) {
+        return;
       }
+      const traces = tracesRef.current;
+      for (const {
+        name,
+        enabled = true,
+        backdateToMount = false,
+        ready,
+        failed,
+        contentState,
+        data,
+      } of current) {
+        // `enabled` only gates the start; a started segment still reports.
+        if (!enabled) {
+          disabledSegmentsRef.current.add(name);
+        }
 
-      let segmentTrace = traces.get(name);
-      if (segmentTrace?.cancelled) {
-        if (ready || failed) {
-          segmentTrace.cancelled = false;
+        let segmentTrace = traces.get(name);
+        if (segmentTrace?.cancelled) {
+          if (ready || failed) {
+            segmentTrace.cancelled = false;
+            continue;
+          }
+          traces.delete(name);
+          segmentTrace = undefined;
+        }
+
+        if (!segmentTrace) {
+          if (!enabled) {
+            continue;
+          }
+          const id = uuidv4();
+          trace({
+            name,
+            op,
+            id,
+            ...(backdateToMount && disabledSegmentsRef.current.has(name)
+              ? { startTime: screenMountTimeRef.current }
+              : {}),
+          });
+          segmentTrace = { id, ended: false };
+          traces.set(name, segmentTrace);
+        }
+
+        if (segmentTrace.ended) {
           continue;
         }
-        traces.delete(name);
-        segmentTrace = undefined;
-      }
 
-      if (!segmentTrace) {
-        const id = uuidv4();
-        trace({
-          name,
-          op: TraceOperation.MoneyHomePerformance,
-          id,
-          ...(backdateToMount && disabledSegmentsRef.current.has(name)
-            ? { startTime: screenMountTimeRef.current }
-            : {}),
-        });
-        segmentTrace = { id, ended: false };
-        traces.set(name, segmentTrace);
+        if (failed) {
+          endSegment(name, segmentTrace, {
+            ...data,
+            success: false,
+            reason: 'error',
+          });
+        } else if (ready) {
+          endSegment(name, segmentTrace, {
+            ...data,
+            success: true,
+            content_state: contentState,
+          });
+        }
       }
-
-      if (segmentTrace.ended) {
-        continue;
-      }
-
-      if (failed) {
-        endSegment(name, segmentTrace, { success: false, reason: 'error' });
-      } else if (ready) {
-        endSegment(name, segmentTrace, {
-          success: true,
-          content_state: contentState,
-        });
-      }
-    }
-  }, []);
+    },
+    [op],
+  );
 
   useEffect(() => {
     const traces = tracesRef.current;

@@ -10,6 +10,7 @@ import {
   type MoneyEntryDecision,
 } from '../navigation/moneyEntryDecision';
 import { navigateToMoneyHomeRoute } from '../navigation/navigateToMoneyHome';
+import { startMoneyHomeNavigationTrace } from '../navigation/moneyHomeNavigationTrace';
 import type { TrackMoneyEntry } from './useMoneyNavigation.types';
 
 interface NavigateToMoneyHomeOptions {
@@ -71,6 +72,7 @@ export const useMoneyHomeNavigation = () => {
         return;
       }
 
+      startMoneyHomeNavigationTrace('in_app');
       navigateToMoneyHomeRoute({ analyticsContext, pop });
     },
     [],

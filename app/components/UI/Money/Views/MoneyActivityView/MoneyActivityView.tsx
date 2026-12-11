@@ -182,6 +182,7 @@ const MoneyActivityView = () => {
     // Auto-fill the active tab's bucket to a screenful; switching tabs
     // re-evaluates for the new bucket.
     fill: { bucket: filter, count: INITIAL_FILL_COUNT },
+    surface: 'money_activity',
   });
 
   const handleFilterPress = useCallback(

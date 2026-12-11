@@ -8,7 +8,10 @@ import { TabBarIconKey } from '../../../../../component-library/components/Navig
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { useSelector } from 'react-redux';
 import { selectMoneyEntryContext } from '../../selectors/entry';
+import NavigationService from '../../../../../core/NavigationService/NavigationService';
+import Routes from '../../../../../constants/navigation/Routes';
 import { getMoneyEntryDecision } from '../../navigation/moneyEntryDecision';
+import { startMoneyHomeNavigationTrace } from '../../navigation/moneyHomeNavigationTrace';
 
 /**
  * Renders nothing — exists purely to host the Money analytics hook chain so it
@@ -31,8 +34,19 @@ const MoneyTabPressTracker = ({ onRegister }: MoneyTabPressTrackerProps) => {
 
   useEffect(() => {
     onRegister(() => {
+      const decision = getMoneyEntryDecision('home', entryContext);
       const { redirect_target: redirectTarget, button_intent: buttonIntent } =
-        getMoneyEntryDecision('home', entryContext);
+        decision;
+
+      // A re-tap on the active screen has no layout or focus change to close
+      // the span.
+      if (
+        decision.destination === 'home' &&
+        NavigationService.navigation.getCurrentRoute()?.name !==
+          Routes.MONEY.HOME
+      ) {
+        startMoneyHomeNavigationTrace('tab');
+      }
 
       const labelKey = LABEL_BY_TAB_BAR_ICON_KEY[TabBarIconKey.Money];
       trackButtonClicked({
