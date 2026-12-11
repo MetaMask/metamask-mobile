@@ -26,6 +26,7 @@ import { usePerpsTransactionHistory } from './usePerpsTransactionHistory';
 import {
   selectPerpsWatchlistMarkets,
   selectPerpsMarketFilterPreferences,
+  selectPerpsControllerState,
 } from '../selectors/perpsController';
 import { usePerpsConnection } from './usePerpsConnection';
 import Engine from '../../../../core/Engine';
@@ -324,6 +325,15 @@ describe('usePerpsHomeData', () => {
       if (selector === selectPerpsMarketFilterPreferences) {
         return mockSelectPerpsMarketFilterPreferences({} as never);
       }
+      if (selector === selectPerpsControllerState) {
+        return {
+          isTestnet: false,
+          watchlistMarkets: {
+            mainnet: mockSelectPerpsWatchlistMarkets({} as never),
+            testnet: [],
+          },
+        };
+      }
       throw new Error(`Unmocked selector called: ${selector.name || selector}`);
     });
 
@@ -540,6 +550,63 @@ describe('usePerpsHomeData', () => {
       const { result } = renderHook(() => usePerpsHomeData());
 
       expect(result.current.watchlistMarkets).toEqual([]);
+    });
+
+    it('keeps a grouped market saved under its market key or a venue reference', () => {
+      const groupedBtc = {
+        ...createMockMarket({ symbol: 'BTC' }),
+        marketKey: 'btc-usd',
+        venues: [
+          createMockMarket({
+            symbol: 'BTC',
+            providerId: 'hyperliquid',
+            marketKey: 'btc-usd',
+            priceScale: 1,
+          }),
+          createMockMarket({
+            symbol: 'BTC-USD',
+            providerId: 'lighter',
+            marketKey: 'btc-usd',
+            priceScale: 1,
+          }),
+        ],
+      };
+      const groupedEth = {
+        ...createMockMarket({ symbol: 'ETH' }),
+        marketKey: 'eth-usd',
+        venues: [
+          createMockMarket({
+            symbol: 'ETH',
+            providerId: 'hyperliquid',
+            marketKey: 'eth-usd',
+            priceScale: 1,
+          }),
+          createMockMarket({
+            symbol: 'ETH-USD',
+            providerId: 'lighter',
+            marketKey: 'eth-usd',
+            priceScale: 1,
+          }),
+        ],
+      };
+      mockUsePerpsMarkets.mockReturnValue({
+        markets: [groupedBtc, groupedEth],
+        isLoading: false,
+        isRefreshing: false,
+        error: null,
+        refresh: mockRefreshMarkets,
+      });
+      mockSelectPerpsWatchlistMarkets.mockReturnValue([
+        'market-key:btc-usd',
+        'venue:lighter:ETH-USD',
+      ]);
+
+      const { result } = renderHook(() => usePerpsHomeData());
+
+      expect(result.current.watchlistMarkets.map((m) => m.symbol)).toEqual([
+        'BTC',
+        'ETH',
+      ]);
     });
 
     it('returns all watchlist markets regardless of watchlistMarketsLimit', () => {
