@@ -17,6 +17,7 @@ import { analytics } from '../../analytics/analytics';
 import type { MfaEvent } from './engine/analytics';
 import type {
   EnrollOptions,
+  MfaControllerAdapter,
   MfaFlowOptions,
   MfaFlowResult,
   MfaMethod,
@@ -55,12 +56,17 @@ const clientOptions: Pick<
 
 export const verifyOrEnroll = ({
   reason,
+  controller,
   ...request
-}: VerifyOrEnrollOptions): Promise<MfaFlowResult> =>
+}: VerifyOrEnrollOptions & {
+  /** Replaces the controller adapter, for a feature that observes its calls. */
+  controller?: MfaControllerAdapter;
+}): Promise<MfaFlowResult> =>
   startMfaFlow({
     request: { kind: 'verifyOrEnroll', ...request },
     reason,
     ...clientOptions,
+    ...(controller && { controller }),
   });
 
 const enroll = ({ method, reason }: EnrollOptions): Promise<MfaFlowResult> =>

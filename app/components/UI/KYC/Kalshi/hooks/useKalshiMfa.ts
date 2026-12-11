@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import { strings } from '../../../../../../locales/i18n';
 import { useMfa } from '../../../../../util/identity/mfa';
+import { mobileMfaControllerAdapter } from '../../../../../util/identity/mfa/bindings';
+import type { MfaControllerAdapter } from '../../../../../util/identity/mfa/engine/types';
 
 /**
  * What MetaMask MFA hands from the confirm page to the email page. The router
@@ -43,6 +45,35 @@ export const createKalshiMfaSession = (): KalshiMfaSession => {
 };
 
 /**
+ * MetaMask's MFA controller, saving each email code it accepts to the
+ * session. A code the server refuses throws, so it is never saved.
+ *
+ * @param session - The router's MFA session.
+ * @returns The controller for the Kalshi MFA flow.
+ */
+const createCodeSavingController = (
+  session: KalshiMfaSession,
+): MfaControllerAdapter => ({
+  ...mobileMfaControllerAdapter,
+  completeCredentialEnrollment: async (request) => {
+    const credentials =
+      await mobileMfaControllerAdapter.completeCredentialEnrollment(request);
+    if (request.proof.type === 'email_otp') {
+      session.setMetaMaskCode(request.proof.code);
+    }
+    return credentials;
+  },
+  completeCredentialVerification: async (request) => {
+    const token =
+      await mobileMfaControllerAdapter.completeCredentialVerification(request);
+    if (request.proof.type === 'email_otp') {
+      session.setMetaMaskCode(request.proof.code);
+    }
+    return token;
+  },
+});
+
+/**
  * MetaMask MFA for the Kalshi flow.
  *
  * @param session - The router's MFA session.
@@ -57,6 +88,7 @@ export const useKalshiMfa = (session: KalshiMfaSession) => {
       methods: ['email_otp'],
       verifyWith: 'email_otp',
       reason: { operation: 'ukyc.kalshi.verifyEmail', presentation: 'card' },
+      controller: createCodeSavingController(session),
     });
     const token = result.token?.accessToken;
     if (!token) {
@@ -71,9 +103,6 @@ export const useKalshiMfa = (session: KalshiMfaSession) => {
       !session.getEmail()
     ) {
       session.setEmail(emailCredential.email);
-    }
-    if (result.emailCode) {
-      session.setMetaMaskCode(result.emailCode);
     }
     session.setToken(token);
     return token;

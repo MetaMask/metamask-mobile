@@ -78,7 +78,7 @@ describe('verifying with a social login while the wallet is locked', () => {
 
     expect(await outcome).toStrictEqual({
       ok: true,
-      value: { credentials, token, emailCode: '123456' },
+      value: { credentials, token },
     });
     expect(controller.refreshSocialLoginCredentials).toHaveBeenCalledTimes(1);
     expect(controller.beginSocialLoginVerification).toHaveBeenCalledTimes(1);

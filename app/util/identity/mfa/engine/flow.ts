@@ -56,7 +56,6 @@ export const createMfaFlow = ({
   const listeners = new Set<() => void>();
 
   let credentials: EnrolledCredential[] = [];
-  let acceptedEmailCode: string | undefined;
   let flowStartedAt = now();
   let introShown = false;
   let presented = false;
@@ -198,11 +197,8 @@ export const createMfaFlow = ({
     const wantsToken =
       request.kind === 'verifyOrEnroll' &&
       toList(request.verifyWith).length > 0;
-    const value: MfaFlowResult =
+    const value =
       wantsToken && token ? { credentials, token } : { credentials };
-    if (acceptedEmailCode) {
-      value.emailCode = acceptedEmailCode;
-    }
     settle(() => {
       tracker.completed();
       resolveResult(value);
@@ -695,9 +691,6 @@ export const createMfaFlow = ({
           proof,
           reason: tokenReason,
         });
-      }
-      if (proof.type === 'email_otp') {
-        acceptedEmailCode = code;
       }
       // The code was accepted: retrying must not submit it again.
       lastOperation = advance;
