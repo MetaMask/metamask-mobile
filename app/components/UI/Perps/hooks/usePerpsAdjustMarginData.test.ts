@@ -480,6 +480,30 @@ describe('usePerpsAdjustMarginData', () => {
       expect(result.current.exchangeMaxAmount).toBe(0);
     });
 
+    it('caps removals at the venue maxRemove when the local estimate is higher', () => {
+      mockUsePerpsMarginAdjustmentLimits.mockReturnValue({
+        status: 'available',
+        maxAdd: '315.35',
+        maxRemove: '12.5',
+      });
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [{ ...mockPosition, marginUsed: '8000' }],
+        isInitialLoading: false,
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsAdjustMarginData({
+          symbol: 'BTC',
+          mode: 'remove',
+          inputAmount: 0,
+        }),
+      );
+
+      // The local estimate is 3000; the venue's 12.5 wins.
+      expect(result.current.maxAmount).toBe(12.5);
+      expect(result.current.exchangeMaxAmount).toBe(12.5);
+    });
+
     it.each([
       ['add' as const, undefined],
       ['remove' as const, undefined],

@@ -94,6 +94,16 @@ describe('usePerpsMarginAdjustmentLimits', () => {
     expect(result.current).toEqual(limits);
   });
 
+  it('drops the last limits when the stream reports an error', () => {
+    const { result } = render();
+    act(() => lastSubscription().callback(limits));
+    expect(result.current).toEqual(limits);
+
+    act(() => lastSubscription().onError?.(new Error('closed')));
+
+    expect(result.current).toBeUndefined();
+  });
+
   it('drops the limits of another account and resubscribes', () => {
     const { result, rerender } = render();
     act(() => lastSubscription().callback(limits));

@@ -3,7 +3,9 @@
  */
 
 import { BigNumber } from 'bignumber.js';
+import { createFormatters } from '@metamask/client-utils';
 import I18n from '../../../../../locales/i18n';
+import { getFormatters } from '../../../hooks/useFormatters';
 import {
   formatPerpsBalance,
   formatPerpsFiat,
@@ -44,6 +46,14 @@ import {
   PERPS_CONSTANTS,
   roundToSignificantFigures,
 } from '@metamask/perps-controller';
+
+const mockActualGetFormatters = jest.requireActual<
+  typeof import('../../../hooks/useFormatters')
+>('../../../hooks/useFormatters').getFormatters;
+jest.mock('../../../hooks/useFormatters', () => ({
+  ...jest.requireActual('../../../hooks/useFormatters'),
+  getFormatters: jest.fn((...args) => mockActualGetFormatters(...args)),
+}));
 
 // Mock the formatWithThreshold utility
 jest.mock('../../../../util/assets', () => ({
@@ -2842,5 +2852,33 @@ describe('formatUtils', () => {
       // Assert
       expect(formatted).toBe(expected);
     });
+
+    it.each([
+      ['before', (money: string) => money.replace('$', '1US$'), '1US$1,234.5'],
+      [
+        'after',
+        (money: string) => `${money.replace('$', '')}\u00a0US$1`,
+        '1,234.5\u00a0US$1',
+      ],
+    ])(
+      'keeps a currency symbol %s the amount whole when it contains the digit 1',
+      (_position, decorate, expected) => {
+        // Arrange
+        const en = createFormatters({ locale: 'en' });
+        jest.mocked(getFormatters).mockReturnValue({
+          ...en,
+          formatCurrency: (...args) => decorate(en.formatCurrency(...args)),
+        });
+
+        // Act
+        const formatted = formatLimitPriceInput('1234.5');
+        jest
+          .mocked(getFormatters)
+          .mockImplementation((...args) => mockActualGetFormatters(...args));
+
+        // Assert
+        expect(formatted).toBe(expected);
+      },
+    );
   });
 });
