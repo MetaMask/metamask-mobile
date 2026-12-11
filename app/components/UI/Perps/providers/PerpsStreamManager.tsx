@@ -294,8 +294,7 @@ abstract class StreamChannel<T> {
     sourceProviderId?: PerpsProviderType,
   ) {
     if (source === 'fresh') {
-      this.providerErrors.delete(sourceProviderId ?? 'default');
-      this.streamError = this.providerErrors.values().next().value ?? null;
+      this.clearProviderError(sourceProviderId);
     }
     this.deliveryRevision += 1;
     // Block emission while any pause is held (WebSocket continues receiving updates)
@@ -823,6 +822,15 @@ abstract class StreamChannel<T> {
 
   public publish(data: T, source: StreamUpdateSource = 'fresh'): void {
     this.notifySubscribers(data, source);
+  }
+
+  /**
+   * Drop a provider's recorded stream error after a fresh delivery proves it
+   * recovered, falling back to any other provider's retained failure.
+   */
+  protected clearProviderError(sourceProviderId?: PerpsProviderType): void {
+    this.providerErrors.delete(sourceProviderId ?? 'default');
+    this.streamError = this.providerErrors.values().next().value ?? null;
   }
 
   protected notifyError(
@@ -2617,34 +2625,56 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
     const subscribedProviderId = this.currentProviderId;
     const subscriptionContext = this.getSubscriptionContext();
 
-    this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
-      symbols: [subscribedSymbol],
-      includeMarketData: true,
-      callback: (updates: PriceUpdate[]) => {
-        if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
-          return;
-        }
-        const update = updates.find(
-          (u) =>
-            u.symbol === subscribedSymbol &&
-            venueMatchesSubscription(
-              subscribedProviderId,
-              u.providerId,
-              getRoutingDefaultProvider(),
-            ),
-        );
-        if (update) {
-          this.cachedPriceUpdate = update;
-          // Scope dispatch to subscribers registered for this update's symbol.
-          // Prevents a stale subscriber left mounted after navigating to a
-          // different symbol (e.g. React Navigation keeping a prior screen
-          // mounted) from receiving/caching another symbol's price.
-          this.notifySubscribersForSymbols(update, [
-            buildVenueSymbolKey(subscribedSymbol, subscribedProviderId),
-          ]);
-        }
-      },
-    });
+    try {
+      this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
+        symbols: [subscribedSymbol],
+        includeMarketData: true,
+        callback: (updates: PriceUpdate[]) => {
+          if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
+            return;
+          }
+          const update = updates.find(
+            (u) =>
+              u.symbol === subscribedSymbol &&
+              venueMatchesSubscription(
+                subscribedProviderId,
+                u.providerId,
+                getRoutingDefaultProvider(),
+              ),
+          );
+          if (update) {
+            // A fresh tick from this provider proves the stream recovered, so
+            // the error recorded by an earlier failure no longer applies to
+            // new subscribers (base subscribe() replays getError()).
+            this.clearProviderError(subscribedProviderId);
+            this.cachedPriceUpdate = update;
+            // Scope dispatch to subscribers registered for this update's symbol.
+            // Prevents a stale subscriber left mounted after navigating to a
+            // different symbol (e.g. React Navigation keeping a prior screen
+            // mounted) from receiving/caching another symbol's price.
+            this.notifySubscribersForSymbols(update, [
+              buildVenueSymbolKey(subscribedSymbol, subscribedProviderId),
+            ]);
+          }
+        },
+        onError: (error: Error) => {
+          if (this.isSubscriptionGenerationCurrent(subscriptionContext)) {
+            this.notifyError(error, subscribedProviderId);
+          }
+        },
+      });
+    } catch (error) {
+      // Base StreamChannel.subscribe() registers the subscriber before calling
+      // connect(), so a throw here would escape subscribe() with the subscriber
+      // still registered: the caller never receives its unsubscribe function
+      // and the entry leaks on every effect re-run. Surface the failure to
+      // subscribers through onError instead; wsSubscription stays unset so the
+      // next subscribe retries the connection.
+      this.notifyError(
+        error instanceof Error ? error : new Error(String(error)),
+        subscribedProviderId,
+      );
+    }
   }
 
   protected getCachedData(): PriceUpdate | undefined {

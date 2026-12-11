@@ -4997,7 +4997,97 @@ describe('PerpsStreamManager', () => {
         symbols: ['BTC'],
         includeMarketData: true,
         callback: expect.any(Function),
+        onError: expect.any(Function),
       });
+    });
+
+    it('forwards controller stream errors to subscribers through onError', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        onError,
+      });
+
+      const streamError = new Error('focused price stream dropped');
+      mockSubscribeToPrices.mock.calls[0][0].onError(streamError);
+
+      expect(onError).toHaveBeenCalledWith(streamError);
+      // The failed stream reports through onError, never through the data path.
+      expect(callback).not.toHaveBeenCalled();
+    });
+
+    it('clears the recorded error once a fresh tick proves the stream recovered', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        onError,
+      });
+
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('stream drop'));
+      expect(testStreamManager.focusedPrice.getError()).not.toBeNull();
+
+      mockSubscribeToPrices.mock.calls[0][0].callback([
+        { symbol: 'BTC', price: '50000' },
+      ]);
+
+      // A recovered stream must not replay its old error to the next subscriber.
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+      const lateOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: lateOnError,
+      });
+      expect(lateOnError).not.toHaveBeenCalled();
+    });
+
+    it('does not throw out of subscribeToSymbol when the controller subscription fails synchronously', () => {
+      // Base StreamChannel.subscribe() registers the subscriber before calling
+      // connect(), so a throw here would escape with the subscriber registered
+      // and its unsubscribe function never returned: one leaked subscriber per
+      // effect re-run.
+      const callback = jest.fn();
+      const onError = jest.fn();
+      mockSubscribeToPrices.mockImplementationOnce(() => {
+        throw new Error('controller not ready');
+      });
+
+      let unsubscribe: (() => void) | undefined;
+      expect(() => {
+        unsubscribe = testStreamManager.focusedPrice.subscribeToSymbol({
+          symbol: 'BTC',
+          callback,
+          onError,
+        });
+      }).not.toThrow();
+
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'controller not ready' }),
+      );
+      expect(typeof unsubscribe).toBe('function');
+
+      // The failed connection is not cached, so the next subscriber retries it.
+      const retryCallback = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: retryCallback,
+      });
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(2);
+
+      mockSubscribeToPrices.mock.calls[1][0].callback([
+        { symbol: 'BTC', price: '50000' },
+      ]);
+      expect(retryCallback).toHaveBeenCalledWith(
+        expect.objectContaining({ symbol: 'BTC', price: '50000' }),
+      );
+
+      unsubscribe?.();
     });
 
     it('serves every consumer of one market from a single subscription', () => {
