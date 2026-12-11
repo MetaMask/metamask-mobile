@@ -21,6 +21,7 @@ import {
   isValidTxHash,
 } from '../funding/deposit/reconcileDepositTransfer';
 import type { PredictFundingServiceDepositResolvedEvent } from '../services/PredictFundingService';
+import { openPredictLink } from '../utils/openPredictLink';
 import {
   showDepositFailedToast,
   showDepositPendingToast,
@@ -60,9 +61,17 @@ const trackPayDeposit = (
       );
       const { url } = getBlockExplorerTxUrl(RPC, fallback.hash, explorer);
       if (url) {
-        Linking.openURL(url).catch(() =>
-          navigateToTransactionDetails(NavigationService.navigation),
-        );
+        // The in-app browser first. If it cannot open the explorer, keep the
+        // old chain: the external browser, then Activity.
+        openPredictLink(url, {
+          fallback: async () => {
+            try {
+              await Linking.openURL(url);
+            } catch {
+              navigateToTransactionDetails(NavigationService.navigation);
+            }
+          },
+        }).catch(() => undefined);
         return;
       }
     } catch {

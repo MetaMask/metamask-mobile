@@ -7,9 +7,10 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, { useCallback } from 'react';
-import { Linking, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictMarket, PredictSettlementSource } from '../../../types';
+import { openPredictLink } from '../../../utils/openPredictLink';
 import { EventInfoSheet } from './EventInfoSheet';
 import { RulesBottomSheetTestIds } from './RulesBottomSheet.testIds';
 
@@ -37,7 +38,7 @@ const RulesBottomSheet = ({
 
   const handleSourcePress = useCallback(
     (url: PredictSettlementSource['url']) => {
-      Linking.openURL(url).catch(() => undefined);
+      openPredictLink(url).catch(() => undefined);
     },
     [],
   );
