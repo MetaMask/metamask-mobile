@@ -202,7 +202,7 @@ export function renderExploreSearchScreenWithBackStack(
 
   return renderScreenWithRoutes(
     SearchEntry,
-    { name: Routes.WALLET_VIEW },
+    { name: Routes.WALLET.HOME },
     [
       {
         name: Routes.EXPLORE_SEARCH,
