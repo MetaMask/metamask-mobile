@@ -48,6 +48,7 @@ import GifPickerSheet from '../../../app/components/Views/SocialLeaderboard/Soci
 import SocialPostDecisionView from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView';
 import type { SocialPostDecisionViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostDecisionView/SocialPostDecisionView.types';
 import SocialPostAppealView from '../../../app/components/Views/SocialLeaderboard/SocialPostAppealView';
+import SocialPostPage from '../../../app/components/Views/SocialLeaderboard/SocialPostPage';
 import type { SocialPostAppealViewParams } from '../../../app/components/Views/SocialLeaderboard/SocialPostAppealView/SocialPostAppealView.types';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import NotificationSettingsSection from '../../../app/components/Views/Settings/NotificationsSettings/NotificationSettingsSection';
@@ -70,6 +71,14 @@ function SocialV1ViewWithCompliance() {
   return (
     <AccessRestrictedProvider>
       <SocialV1View />
+    </AccessRestrictedProvider>
+  );
+}
+
+function SocialPostPageWithCompliance() {
+  return (
+    <AccessRestrictedProvider>
+      <SocialPostPage />
     </AccessRestrictedProvider>
   );
 }
@@ -146,6 +155,47 @@ export function renderSocialPostAppealView(
   );
 }
 
+export interface RenderSocialPostPageOptions
+  extends RenderSocialLeaderboardOptions {
+  /** Shared comment ID from the `social/post/<commentId>` link. */
+  commentId: string;
+  /** Author's trader ID from the link's `traderId` query, when present. */
+  traderId?: string;
+  /** Routes the page may navigate to, for navigation assertions. */
+  extraRoutes?: ExtraRoute[];
+}
+
+/**
+ * Renders the standalone Post page with the linked-profile preset, its
+ * compliance gate, and the Profile route as a navigation probe. Pair with
+ * `setupLeaderboardApiMock` to choose the fetched post and the block lists.
+ */
+export function renderSocialPostPage(options: RenderSocialPostPageOptions) {
+  const {
+    commentId,
+    traderId,
+    extraRoutes = [],
+    presetOptions,
+    overrides,
+  } = options;
+  // The Post page is a Social V1 route, and its analytics only fire when V1 is on.
+  let builder = initialStateSocialLeaderboard({
+    ...presetOptions,
+    linkedSocialProfile: presetOptions?.linkedSocialProfile ?? true,
+  }).withRemoteFeatureFlags({
+    [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
+  });
+  if (overrides) builder = builder.withOverrides(overrides);
+
+  return renderScreenWithRoutes(
+    SocialPostPageWithCompliance,
+    { name: Routes.SOCIAL.POST_PAGE },
+    [{ name: Routes.SOCIAL.V1_PROFILE }, ...extraRoutes],
+    { state: builder.build() },
+    { commentId, ...(traderId ? { traderId } : {}) },
+  );
+}
+
 /** Renders the owner profile with the shared linked-profile Redux preset. */
 export function renderMyProfileView(
   options: RenderSocialLeaderboardOptions = {},
@@ -157,7 +207,7 @@ export function renderMyProfileView(
   if (options.overrides) builder.withOverrides(options.overrides);
 
   return renderComponentViewScreen(
-    MyProfileView as unknown as React.ComponentType,
+    MyProfileView,
     { name: Routes.SOCIAL.MY_PROFILE },
     { state: builder.build() },
   );
@@ -267,7 +317,7 @@ export function renderHomeTopTradersSection(
   );
 
   const result = renderScreenWithRoutes(
-    HomeTopTradersSectionScreen as unknown as React.ComponentType,
+    HomeTopTradersSectionScreen,
     { name: HOMEPAGE_SECTION_ROUTE },
     extraRoutes,
     { state },
@@ -482,7 +532,7 @@ export function renderSocialProfileOnboarding(
     .build();
 
   return renderScreenWithRoutes(
-    SocialProfileOnboardingView as unknown as React.ComponentType,
+    SocialProfileOnboardingView,
     { name: Routes.SOCIAL.PROFILE_ONBOARDING },
     extraRoutes,
     { state },
@@ -542,7 +592,7 @@ export function renderSocialV1ViewWithRoutes(
   const state = builder.build();
 
   return renderScreenWithRoutes(
-    SocialV1ViewWithCompliance as unknown as React.ComponentType,
+    SocialV1ViewWithCompliance,
     { name: Routes.SOCIAL.V1 },
     extraRoutes,
     { state },
@@ -576,7 +626,7 @@ export function renderGifPickerSheet(
   const state = builder.build();
 
   return renderComponentViewScreen(
-    GifPickerSheetHarness as unknown as React.ComponentType,
+    GifPickerSheetHarness,
     { name: 'GifPickerSheet' },
     { state },
   );
