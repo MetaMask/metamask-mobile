@@ -46,7 +46,10 @@ describe('usePostTradeShareReopen', () => {
       requestPostTradeShareReopen();
     });
 
-    expect(onReopen).toHaveBeenCalledWith(target, undefined, 'buy', undefined);
+    expect(onReopen).toHaveBeenCalledWith({
+      target,
+      tradeMode: 'buy',
+    });
   });
 
   it('calls onReopen with the copy-trade origin when the session has one', () => {
@@ -63,17 +66,48 @@ describe('usePostTradeShareReopen', () => {
         preview,
         copyTradeOrigin,
         traderAddress: '0xtrader',
+        isCopyTrade: true,
         owner: PostTradeShareOwner.socialV1Feed,
       });
       requestPostTradeShareReopen();
     });
 
-    expect(onReopen).toHaveBeenCalledWith(
+    expect(onReopen).toHaveBeenCalledWith({
       target,
       copyTradeOrigin,
-      'buy',
-      '0xtrader',
+      tradeMode: 'buy',
+      traderAddress: '0xtrader',
+      isCopyTrade: true,
+    });
+  });
+
+  it('reopens a failed reversed swap on Sell with the original copy entry', () => {
+    const onReopen = jest.fn();
+    const origin = { commentId: 'comment-1' };
+    renderHook(() =>
+      usePostTradeShareReopen(onReopen, PostTradeShareOwner.socialV1Feed),
     );
+
+    act(() => {
+      beginPostTradeShareSession({
+        target,
+        status: 'failed',
+        tradeMode: 'sell',
+        preview: { ...preview, side: 'sell' },
+        isCopyTrade: false,
+        copyTradeEntry: { tradeMode: 'buy', origin },
+        owner: PostTradeShareOwner.socialV1Feed,
+      });
+      requestPostTradeShareReopen();
+    });
+
+    expect(onReopen).toHaveBeenCalledWith({
+      target,
+      tradeMode: 'sell',
+      copyTradeOrigin: origin,
+      copyTradeMode: 'buy',
+      isCopyTrade: true,
+    });
   });
 
   it('leaves a position retry for the position screen while the feed is mounted', () => {
@@ -100,12 +134,10 @@ describe('usePostTradeShareReopen', () => {
     });
 
     expect(feedReopen).not.toHaveBeenCalled();
-    expect(positionReopen).toHaveBeenCalledWith(
+    expect(positionReopen).toHaveBeenCalledWith({
       target,
-      undefined,
-      'sell',
-      undefined,
-    );
+      tradeMode: 'sell',
+    });
   });
 
   it('registers the owner while mounted and unregisters on unmount', () => {

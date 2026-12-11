@@ -107,17 +107,13 @@ import { useRequireSocialProfileOnboarding } from '../hooks/useRequireSocialProf
 import { markSocialTabVisited } from '../utils/socialTabVisit';
 import type { SocialV1FeedItem } from '../../../UI/SocialFeed/types';
 import { toSpotCopyTradeTarget } from '../../../UI/SocialFeed/utils/copyTrade';
-import {
-  TOP_TRADERS_QUICK_BUY_FEATURES,
-  type QuickBuyTarget,
-  type QuickBuyTradeMode,
-} from '../../../UI/QuickBuy';
+import { TOP_TRADERS_QUICK_BUY_FEATURES } from '../../../UI/QuickBuy';
 import type { QuickBuySheetSource } from '../../../UI/QuickBuy/analytics';
 import { useQuickBuySheet } from '../../../UI/QuickBuy/QuickBuySheetHost';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
 import {
   PostTradeShareOwner,
   usePostTradeShareReopen,
+  type PostTradeShareReopen,
 } from '../PostTradeShareBottomSheet';
 import { useQuoteTokensQuery } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
@@ -502,50 +498,38 @@ const SocialV1ViewContent: React.FC = () => {
   );
   const openQuickBuy = useCallback(
     (
-      target: QuickBuyTarget,
-      copyTradeOrigin?: CopyTradeOrigin,
-      tradeMode: QuickBuyTradeMode = 'buy',
+      {
+        target,
+        copyTradeOrigin,
+        copyTradeMode,
+        tradeMode,
+        traderAddress,
+        isCopyTrade = true,
+      }: PostTradeShareReopen,
       source?: QuickBuySheetSource,
-      traderAddress?: string,
     ) => {
       const resolvedSource = source ?? quickBuySourceRef.current;
       quickBuySourceRef.current = resolvedSource;
       showQuickBuy({
         target,
         copyTradeOrigin,
+        copyTradeMode,
         features: TOP_TRADERS_QUICK_BUY_FEATURES,
         initialTradeMode: tradeMode,
         analyticsContext: {
           source: resolvedSource,
-          isCopyTrade: true,
+          isCopyTrade,
           ...(traderAddress ? { traderAddress } : {}),
         },
-        postTradeShare: true,
+        postTradeShare: isCopyTrade,
         postTradeShareOwner: PostTradeShareOwner.socialV1Feed,
       });
     },
     [showQuickBuy],
   );
-  const reopenQuickBuy = useCallback(
-    (
-      target: QuickBuyTarget,
-      copyTradeOrigin: CopyTradeOrigin | undefined,
-      tradeMode: QuickBuyTradeMode | undefined,
-      traderAddress?: string,
-    ) => {
-      openQuickBuy(
-        target,
-        copyTradeOrigin,
-        tradeMode,
-        undefined,
-        traderAddress,
-      );
-    },
-    [openQuickBuy],
-  );
   // The Social tab stays mounted under a pushed feed route; only the visible feed may reopen.
   usePostTradeShareReopen(
-    reopenQuickBuy,
+    openQuickBuy,
     isFocused ? PostTradeShareOwner.socialV1Feed : undefined,
   );
   const handleCopyTrade = useCallback(
@@ -560,11 +544,15 @@ const SocialV1ViewContent: React.FC = () => {
       }
 
       openQuickBuy(
-        target,
-        commentId ? { commentId, authorId: item.author.id } : undefined,
-        'buy',
+        {
+          target,
+          copyTradeOrigin: commentId
+            ? { commentId, authorId: item.author.id }
+            : undefined,
+          tradeMode: 'buy',
+          traderAddress: item.author.address,
+        },
         source,
-        item.author.address,
       );
     },
     [openQuickBuy],

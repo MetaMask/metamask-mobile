@@ -65,6 +65,7 @@ interface QuickBuyProviderProps {
   analyticsContext: QuickBuyAnalyticsContext;
   postTradeShare?: boolean;
   postTradeShareOwner?: string;
+  copyTradeMode?: QuickBuyTradeMode;
   copyTradeOrigin?: CopyTradeOrigin;
   activeScreen: QuickBuyScreen;
   setActiveScreen: (screen: QuickBuyScreen) => void;
@@ -79,6 +80,7 @@ export const QuickBuyProvider: React.FC<QuickBuyProviderProps> = ({
   analyticsContext,
   postTradeShare,
   postTradeShareOwner,
+  copyTradeMode,
   copyTradeOrigin,
   activeScreen,
   setActiveScreen,
@@ -92,6 +94,7 @@ export const QuickBuyProvider: React.FC<QuickBuyProviderProps> = ({
     postTradeShare,
     copyTradeOrigin,
     postTradeShareOwner,
+    copyTradeMode,
   );
   // Open the keypad by default so the sheet matches the taller Figma layout
   // (footer + keypad visible together).

@@ -282,12 +282,25 @@ export function useQuickBuyAnalytics(
     [trackQuickBuyInteracted],
   );
 
+  const buildTradeProperties = useCallback(
+    (props: Record<string, unknown>) => ({
+      // Sheet events describe where the user entered. An opposite-side
+      // execution is a regular swap and must not inherit the copied post.
+      ...(props[QuickBuyEventProperties.IS_COPY_TRADE] === false
+        ? buildQuickBuySharedAnalyticsProperties({
+            source: analyticsSource,
+            originalEntryPoint,
+            marketCap,
+          })
+        : sharedAnalyticsProps),
+      ...props,
+    }),
+    [analyticsSource, originalEntryPoint, marketCap, sharedAnalyticsProps],
+  );
+
   const trackTradeSubmitted = useCallback(
     (props: Record<string, unknown>) => {
-      const submittedProperties = {
-        ...sharedAnalyticsProps,
-        ...props,
-      };
+      const submittedProperties = buildTradeProperties(props);
       track(
         MetaMetricsEvents.SOCIAL_QUICK_BUY_TRADE_SUBMITTED,
         submittedProperties,
@@ -303,17 +316,17 @@ export function useQuickBuyAnalytics(
         );
       }
     },
-    [track, sharedAnalyticsProps],
+    [track, buildTradeProperties],
   );
 
   const trackTradeCompleted = useCallback(
     (props: Record<string, unknown>) => {
-      track(MetaMetricsEvents.SOCIAL_QUICK_BUY_TRADE_COMPLETED, {
-        ...sharedAnalyticsProps,
-        ...props,
-      });
+      track(
+        MetaMetricsEvents.SOCIAL_QUICK_BUY_TRADE_COMPLETED,
+        buildTradeProperties(props),
+      );
     },
-    [track, sharedAnalyticsProps],
+    [track, buildTradeProperties],
   );
 
   const markTradeSubmitted = useCallback(() => {

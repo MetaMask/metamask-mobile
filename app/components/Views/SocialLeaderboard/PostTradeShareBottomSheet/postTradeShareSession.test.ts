@@ -129,6 +129,7 @@ describe('postTradeShareSession', () => {
       copyTradeOrigin: undefined,
       tradeMode: 'buy',
       traderAddress: undefined,
+      isCopyTrade: undefined,
     });
     expect(getPostTradeShareSession()).toBeNull();
   });
@@ -139,6 +140,7 @@ describe('postTradeShareSession', () => {
       target,
       tradeMode: 'buy',
       copyTradeOrigin,
+      isCopyTrade: true,
       preview: {
         tokenSymbol: 'PUMP',
         tokenAddress: '0xpump',
@@ -155,6 +157,7 @@ describe('postTradeShareSession', () => {
       copyTradeOrigin,
       tradeMode: 'buy',
       traderAddress: undefined,
+      isCopyTrade: true,
     });
     expect(getPostTradeShareSession()).toBeNull();
   });
