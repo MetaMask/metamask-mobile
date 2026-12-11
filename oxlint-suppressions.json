@@ -21522,25 +21522,6 @@
       "count": 1
     }
   },
-  "app/core/RPCMethods/getSessionCapabilities.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 7
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/core/RPCMethods/getSessionCapabilities.ts": {
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/core/RPCMethods/networkChecker.test.ts": {
     "typescript/promise-function-async": {
       "count": 10
@@ -21921,9 +21902,6 @@
     }
   },
   "app/core/Snaps/SnapBridge.test.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 2
     }
@@ -21936,7 +21914,7 @@
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 2
     }
   },
   "app/core/Snaps/location/npm.test.ts": {
