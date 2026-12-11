@@ -9,7 +9,6 @@ import { ETH_ACTIONS } from '../../../constants/deeplinks';
 import formattedDeeplinkParsedValue from '../../../util/formattedDeeplinkParsedValue';
 import { NetworkSwitchErrorType } from '../../../constants/error';
 import { getDecimalChainId } from '../../../util/networks';
-import { MAINNET } from '../../../constants/network';
 import Engine from '../../Engine';
 import ReduxService from '../../redux';
 import Routes from '../../../constants/navigation/Routes';
@@ -24,7 +23,6 @@ import { selectAssetsBySelectedAccountGroup } from '../../../selectors/assets/as
 import NavigationService from '../../NavigationService';
 import handleApproveUrl from './legacy/handleApproveUrl';
 import { mapDeeplinkOriginToInitSendLocation } from './handleSolanaUrl';
-import switchNetwork from '../../../util/networks/switchNetwork';
 import AppConstants from '../../AppConstants';
 import NotificationManager from '../../NotificationManager';
 import { getPermittedAccounts } from '../../Permissions';
@@ -170,11 +168,6 @@ async function handleEthereumUrl({
   const txMeta = { ...ethUrl, source: url };
 
   try {
-    const { MultichainNetworkController } = Engine.context;
-
-    if (!MultichainNetworkController.state.isEvmSelected) {
-      await MultichainNetworkController.setActiveNetwork(MAINNET);
-    }
     // If the deeplink has a goerli chainId, show deprecation modal and return
     if (
       ethUrl.chain_id === getDecimalChainId(CHAIN_IDS.GOERLI) ||
@@ -205,11 +198,6 @@ async function handleEthereumUrl({
       });
       return;
     }
-
-    /**
-     * Validate and switch network before performing any other action
-     */
-    switchNetwork({ switchToChainId: ethUrl.chain_id });
 
     switch (ethUrl.function_name) {
       case ETH_ACTIONS.TRANSFER: {

@@ -2,12 +2,9 @@ import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { parse, type ParseOutput } from 'eth-url-parser';
 import { Alert } from 'react-native';
 import { ETH_ACTIONS } from '../../../../constants/deeplinks';
-import { NetworkSwitchErrorType } from '../../../../constants/error';
-
 import handleEthereumUrl from '../handleEthereumUrl';
 import { getDecimalChainId } from '../../../../util/networks';
 import Engine from '../../../Engine';
-import { MAINNET } from '../../../../constants/network';
 import {
   addTransactionForDeeplink,
   isDeeplinkConfirmationCompatible,
@@ -119,10 +116,9 @@ describe('handleEthereumUrl', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    // Reset shared mock state mutated by other tests (e.g. the "switches to
-    // mainnet" test sets isEvmSelected = false). jest.clearAllMocks() does not
-    // restore plain object properties, so without this the handler would await
-    // setActiveNetwork and navigate asynchronously, breaking unawaited tests.
+    // Reset shared mock state mutated by other tests (e.g. the non-EVM test
+    // sets isEvmSelected = false). jest.clearAllMocks() does not restore plain
+    // object properties.
     (
       Engine.context.MultichainNetworkController.state as {
         isEvmSelected: boolean;
@@ -197,32 +193,6 @@ describe('handleEthereumUrl', () => {
     expect(switchNetwork).toHaveBeenCalledTimes(0);
   });
 
-  it('shows alert when there is a network switch error', () => {
-    const spyAlert = jest.spyOn(Alert, 'alert');
-
-    const url = 'ethereum:transfer';
-    const origin = 'test_origin';
-
-    mockParse.mockReturnValue(
-      parsedUrl({
-        function_name: ETH_ACTIONS.TRANSFER,
-        chain_id: 1,
-        parameters: { uint256: '1' },
-      }),
-    );
-
-    mockSwitchNetwork.mockImplementation(() => {
-      throw new Error(NetworkSwitchErrorType.missingNetworkId);
-    });
-
-    handleEthereumUrl({ url, origin });
-
-    expect(spyAlert).toHaveBeenCalledWith(
-      'send.network_not_found_title',
-      'send.network_missing_id',
-    );
-  });
-
   it('calls _approveTransaction for APPROVE action', () => {
     const url = 'ethereum:approve';
     const origin = 'test_origin';
@@ -240,6 +210,24 @@ describe('handleEthereumUrl', () => {
       ethUrl: expect.any(Object),
       origin,
     });
+  });
+
+  it('does not change the selected network for an APPROVE link', async () => {
+    mockParse.mockReturnValue(
+      parsedUrl({
+        function_name: ETH_ACTIONS.APPROVE,
+        chain_id: '8453',
+        parameters: { uint256: '1' },
+      }),
+    );
+
+    await handleEthereumUrl({ url: 'ethereum:approve', origin: 'test_origin' });
+
+    expect(mockHandleApproveUrl).toHaveBeenCalled();
+    expect(mockSwitchNetwork).not.toHaveBeenCalled();
+    expect(
+      Engine.context.MultichainNetworkController.setActiveNetwork,
+    ).not.toHaveBeenCalled();
   });
 
   it('navigates to SendFlowView for default action', () => {
@@ -378,31 +366,6 @@ describe('handleEthereumUrl', () => {
     });
   });
 
-  it('shows alert when there is a generic error during network switch', () => {
-    const url = 'ethereum:sign';
-    const origin = 'test_origin';
-    const mockError = new Error('Generic network switch error');
-    const spyAlert = jest.spyOn(Alert, 'alert');
-
-    mockParse.mockReturnValue(
-      parsedUrl({
-        function_name: 'unknown',
-        chain_id: 1,
-      }),
-    );
-
-    mockSwitchNetwork.mockImplementation(() => {
-      throw mockError;
-    });
-
-    handleEthereumUrl({ url, origin });
-
-    expect(spyAlert).toHaveBeenCalledWith(
-      'send.network_not_found_title',
-      'send.network_not_found_description',
-    );
-  });
-
   it('shows an alert when approval process fails', () => {
     const url = 'ethereum:approve';
     const origin = 'test_origin';
@@ -429,31 +392,46 @@ describe('handleEthereumUrl', () => {
     );
   });
 
-  it('switches to mainnet when isEvmSelected is false', async () => {
-    const url = 'ethereum:transfer';
-    const origin = 'test_origin';
-    const mockSetActiveNetwork = jest.fn();
+  it.each([
+    {
+      name: 'an approval',
+      functionName: ETH_ACTIONS.APPROVE,
+      isConfirmationCompatible: false,
+    },
+    {
+      name: 'a transfer',
+      functionName: ETH_ACTIONS.TRANSFER,
+      isConfirmationCompatible: true,
+    },
+  ])(
+    'keeps a non-EVM network selected for $name',
+    async ({ functionName, isConfirmationCompatible }) => {
+      const mockSetActiveNetwork = jest.fn();
+      mockIsDeeplinkConfirmationCompatible.mockReturnValue(
+        isConfirmationCompatible,
+      );
+      mockParse.mockReturnValue(
+        parsedUrl({
+          function_name: functionName,
+          chain_id: '8453',
+          parameters: { uint256: '1' },
+        }),
+      );
 
-    mockParse.mockReturnValue(
-      parsedUrl({
-        function_name: ETH_ACTIONS.TRANSFER,
-        chain_id: 1,
-        parameters: {},
-      }),
-    );
+      // Override the mock for this specific test
+      const mockState = Engine.context.MultichainNetworkController.state as {
+        isEvmSelected: boolean;
+      };
+      mockState.isEvmSelected = false;
+      Engine.context.MultichainNetworkController.setActiveNetwork =
+        mockSetActiveNetwork;
 
-    // Override the mock for this specific test
-    const mockState = Engine.context.MultichainNetworkController.state as {
-      isEvmSelected: boolean;
-    };
-    mockState.isEvmSelected = false;
-    Engine.context.MultichainNetworkController.setActiveNetwork =
-      mockSetActiveNetwork;
+      await handleEthereumUrl({ url: 'ethereum:x', origin: 'test_origin' });
 
-    await handleEthereumUrl({ url, origin });
-
-    expect(mockSetActiveNetwork).toHaveBeenCalledWith(MAINNET);
-  });
+      expect(mockSetActiveNetwork).not.toHaveBeenCalled();
+      expect(mockSwitchNetwork).not.toHaveBeenCalled();
+    },
+  );
 
   // Regression test for https://github.com/MetaMask/metamask-mobile/issues/23672
   it('sanitizes scientific notation uint256 before forwarding to addTransactionForDeeplink', () => {
