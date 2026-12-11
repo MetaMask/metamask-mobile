@@ -78,6 +78,16 @@ describe('useProgressiveFirstRender', () => {
     expect(result.current).toBe(true);
   });
 
+  it('does not defer a quote already shown when the variant flips to treatment', () => {
+    const { result, rerender } = renderWithQuote(false);
+    rerender({ hasQuote: true });
+
+    mockVariant = 'treatment';
+    rerender({ hasQuote: true });
+
+    expect(result.current).toBe(false);
+  });
+
   it('does not defer a quote already shown on mount in treatment', () => {
     mockVariant = 'treatment';
 

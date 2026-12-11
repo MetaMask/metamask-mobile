@@ -33,6 +33,7 @@ export const useProgressiveFirstRender = (hasUsableQuote: boolean): boolean => {
       return;
     }
     if (!isHeadlineOnly) {
+      isAwaitingFirstQuoteRef.current = false;
       return;
     }
     const frame = requestAnimationFrame(() => {
