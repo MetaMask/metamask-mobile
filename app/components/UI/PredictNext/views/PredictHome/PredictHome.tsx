@@ -55,13 +55,11 @@ import {
 } from '../../walletActivation';
 import { usePredictAccountReadiness } from '../../accountReadiness';
 import { useVenueActionGuard } from '../../venueRestrictions';
-import { AccountStatusUnavailable } from './internal/AccountStatusUnavailable';
+import { HomeBalanceSlot } from './internal/HomeBalanceSlot';
 import {
-  BalanceSummary,
-  BalanceUnavailableInRegion,
-  SummarySkeleton,
-} from './internal/BalanceSummary';
-import { getHomePortfolioMode } from './internal/homePortfolioMode';
+  getHomeBalanceState,
+  getHomePortfolioMode,
+} from './internal/homePortfolioMode';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
 import { resolveHomeCategories } from './internal/homeCategories';
@@ -100,8 +98,6 @@ import {
   useHomeViewed,
   useTrackFeedInteraction,
 } from './internal/useHomeAnalytics';
-import { PredictError, PredictErrorCode } from '../../errors';
-
 const NO_SECTIONS: readonly PredictHomeSection[] = [];
 
 interface PredictHomeViewProps {
@@ -624,25 +620,15 @@ const PredictHomeView = ({
     [capabilities],
   );
   useHomeViewed(isHomeSettled, () => {
-    const summaryError = summaryQuery.error;
-    let balanceState: string = 'ready';
-    if (venueGuard.isBlocked) {
-      balanceState = 'geo_blocked';
-    } else if (portfolioMode === 'checking') {
-      balanceState = 'loading';
-    } else if (portfolioMode !== 'ready') {
-      balanceState = 'not_ready';
-    } else if (summaryQuery.isPending) {
-      balanceState = 'loading';
-    } else if (
-      !summaryQuery.data &&
-      summaryError instanceof PredictError &&
-      summaryError.code === PredictErrorCode.GEO_BLOCKED
-    ) {
-      balanceState = 'geo_blocked';
-    } else if (!summaryQuery.data) {
-      balanceState = 'error';
-    }
+    const balanceState = getHomeBalanceState({
+      isBlocked: venueGuard.isBlocked,
+      portfolioMode,
+      summary: {
+        isPending: summaryQuery.isPending,
+        hasData: summaryQuery.data !== undefined,
+        error: summaryQuery.error,
+      },
+    });
     return {
       sections_rendered: getRenderedHomeSections(home.sections, hasCategories),
       has_open_positions:
@@ -703,8 +689,13 @@ const PredictHomeView = ({
     trackFeedInteraction('retry_clicked', { retry_target: 'balance' });
     summaryQuery.refetch().catch(() => undefined);
   }, [summaryQuery, trackFeedInteraction]);
-  const refreshAccountStatus = activationStatus.refresh;
   const withdrawResolution = usePredictWithdrawAvailable();
+  const headerVariant = isGlassHeader ? 'glass' : 'standard';
+  const openPositionCount =
+    openPositions.status === 'ready' ? openPositions.count : undefined;
+  const onAddFundsPress = canDeposit ? openDeposit : undefined;
+  const onWithdrawPress =
+    withdrawResolution.status === 'ready' ? openWithdraw : undefined;
   const openSearch = useCallback(
     () =>
       navigation.navigate(PredictNextRoutes.SEARCH, {
@@ -725,7 +716,7 @@ const PredictHomeView = ({
         titleSectionHeight={titleSectionHeightSv}
         endAccessory={
           <HomeHeaderActions
-            variant={isGlassHeader ? 'glass' : 'standard'}
+            variant={headerVariant}
             onSearch={
               isVenueSearchSupported(capabilities) ? openSearch : undefined
             }
@@ -761,34 +752,25 @@ const PredictHomeView = ({
               <Text variant={TextVariant.HeadingMd}>{homeTitle}</Text>
             </Box>
             <Box className="gap-6">
-              {venueGuard.isBlocked ? (
-                <BalanceUnavailableInRegion venueId={venueId} />
-              ) : portfolioMode === 'ready' ? (
-                <BalanceSummary
-                  venueId={venueId}
-                  summary={summaryQuery.data}
-                  isLoading={summaryQuery.isPending}
-                  error={summaryQuery.error}
-                  onRetry={retryBalance}
-                  openPositions={openPositions}
-                  depositStatus={
-                    <DepositStatusLine
-                      venueId={venueId}
-                      testID={PredictHomeTestIds.DEPOSIT_STATUS}
-                    />
-                  }
-                />
-              ) : portfolioMode === 'checking' ? (
-                <SummarySkeleton />
-              ) : portfolioMode === 'check_failed' ? (
-                <AccountStatusUnavailable
-                  onRetry={
-                    accountReadiness.check === 'failed' && !isOffline
-                      ? refreshAccountStatus
-                      : undefined
-                  }
-                />
-              ) : null}
+              <HomeBalanceSlot
+                venueId={venueId}
+                isBlocked={venueGuard.isBlocked}
+                portfolioMode={portfolioMode}
+                accountCheck={accountReadiness.check}
+                isOffline={isOffline}
+                summary={summaryQuery.data}
+                isSummaryLoading={summaryQuery.isPending}
+                summaryError={summaryQuery.error}
+                onRetryBalance={retryBalance}
+                onRefreshAccountStatus={activationStatus.refresh}
+                openPositions={openPositions}
+                depositStatus={
+                  <DepositStatusLine
+                    venueId={venueId}
+                    testID={PredictHomeTestIds.DEPOSIT_STATUS}
+                  />
+                }
+              />
               <GetStartedBanner setupGuard={venueGuard} />
               <KalshiWalletActivationCard
                 venueId={venueId}
@@ -797,19 +779,11 @@ const PredictHomeView = ({
               />
               {portfolioMode === 'ready' ? (
                 <PortfolioActions
-                  variant={isGlassHeader ? 'glass' : 'standard'}
+                  variant={headerVariant}
                   onPositionsPress={openPortfolio}
-                  openPositionCount={
-                    openPositions.status === 'ready'
-                      ? openPositions.count
-                      : undefined
-                  }
-                  onAddFundsPress={canDeposit ? openDeposit : undefined}
-                  onWithdrawPress={
-                    withdrawResolution.status === 'ready'
-                      ? openWithdraw
-                      : undefined
-                  }
+                  openPositionCount={openPositionCount}
+                  onAddFundsPress={onAddFundsPress}
+                  onWithdrawPress={onWithdrawPress}
                 />
               ) : null}
             </Box>

@@ -1,4 +1,5 @@
 import type { PredictAccountReadinessView } from '../../../accountReadiness';
+import { PredictError, PredictErrorCode } from '../../../errors';
 
 /**
  * What Home's portfolio block shows, from Account Readiness alone:
@@ -37,4 +38,46 @@ export const getHomePortfolioMode = ({
     default:
       return 'setup';
   }
+};
+
+export type HomeBalanceState =
+  | 'ready'
+  | 'loading'
+  | 'error'
+  | 'geo_blocked'
+  | 'not_ready';
+
+/**
+ * Predict Home Viewed's `balance_state`: what the balance slot showed. It
+ * follows the same decisions as the slot, so an account that is not set up
+ * reports `not_ready`, not the error its unread balance would give.
+ */
+export const getHomeBalanceState = ({
+  isBlocked,
+  portfolioMode,
+  summary,
+}: {
+  isBlocked: boolean;
+  portfolioMode: HomePortfolioMode;
+  summary: { isPending: boolean; hasData: boolean; error: unknown };
+}): HomeBalanceState => {
+  if (isBlocked) {
+    return 'geo_blocked';
+  }
+  if (portfolioMode === 'checking') {
+    return 'loading';
+  }
+  if (portfolioMode !== 'ready') {
+    return 'not_ready';
+  }
+  if (summary.isPending) {
+    return 'loading';
+  }
+  if (summary.hasData) {
+    return 'ready';
+  }
+  return summary.error instanceof PredictError &&
+    summary.error.code === PredictErrorCode.GEO_BLOCKED
+    ? 'geo_blocked'
+    : 'error';
 };

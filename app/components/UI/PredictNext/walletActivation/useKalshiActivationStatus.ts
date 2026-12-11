@@ -69,7 +69,11 @@ export const useKalshiActivationStatus = ({
       .catch(() => {
         if (request.current === id) {
           recordKalshiOnboardingRead('failed');
-          setStatus('error');
+          // A failed refresh does not undo the last answer: an approved user
+          // keeps the activation card, the entry point to finish setup.
+          setStatus((current) =>
+            current === 'approved' || current === 'active' ? current : 'error',
+          );
         }
       });
   }, [client, enabled]);

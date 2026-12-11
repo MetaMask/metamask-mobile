@@ -86,24 +86,45 @@ describe('useKalshiActivationStatus', () => {
     });
   });
 
-  it('records a failed read without discarding the last successful state', async () => {
+  it.each(['approved', 'active'] as const)(
+    'keeps the %s status and its recorded state when a refresh fails',
+    async (state) => {
+      const client = {
+        activate: jest.fn(),
+        getStatus: jest
+          .fn()
+          .mockResolvedValueOnce({ state })
+          .mockRejectedValueOnce(new Error('Status unavailable')),
+      };
+      const { result } = renderHook(() =>
+        useKalshiActivationStatus({ client, enabled: true }),
+      );
+      await waitFor(() => expect(result.current.status).toBe(state));
+
+      act(() => result.current.refresh());
+
+      await waitFor(() =>
+        expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+          state,
+          read: 'failed',
+        }),
+      );
+      expect(result.current.status).toBe(state);
+    },
+  );
+
+  it('reports an error when the first read fails', async () => {
     const client = {
       activate: jest.fn(),
-      getStatus: jest
-        .fn()
-        .mockResolvedValueOnce({ state: 'active' })
-        .mockRejectedValueOnce(new Error('Status unavailable')),
+      getStatus: jest.fn().mockRejectedValue(new Error('Status unavailable')),
     };
     const { result } = renderHook(() =>
       useKalshiActivationStatus({ client, enabled: true }),
     );
-    await waitFor(() => expect(result.current.status).toBe('active'));
-
-    act(() => result.current.refresh());
 
     await waitFor(() => expect(result.current.status).toBe('error'));
     expect(getKalshiOnboardingStatusSnapshot()).toEqual({
-      state: 'active',
+      state: undefined,
       read: 'failed',
     });
   });

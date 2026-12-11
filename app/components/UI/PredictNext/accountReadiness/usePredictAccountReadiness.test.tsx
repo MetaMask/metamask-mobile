@@ -39,25 +39,58 @@ const renderReadiness = (
 describe('usePredictAccountReadiness', () => {
   beforeEach(resetKalshiOnboardingStatusForTesting);
 
-  it('updates the approved KYC decision as the onboarding read changes', () => {
+  it('checks an approved KYC decision before any onboarding read', () => {
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
     expect(result.current).toEqual({ readiness: 'unknown', check: 'checking' });
-    act(() => recordKalshiOnboardingRead('reading'));
-    expect(result.current).toEqual({ readiness: 'unknown', check: 'checking' });
-    act(() => recordKalshiOnboardingRead('failed'));
-    expect(result.current).toEqual({ readiness: 'unknown', check: 'failed' });
-    act(() => recordKalshiOnboardingRead('unavailable'));
-    expect(result.current).toEqual({
-      readiness: 'unknown',
-      check: 'unavailable',
-    });
-    act(() => recordKalshiOnboardingStatus('approved'));
+  });
+
+  it.each([
+    ['reading', 'checking'],
+    ['failed', 'failed'],
+    ['unavailable', 'unavailable'],
+  ] as const)(
+    'maps a %s onboarding read of an approved KYC decision to a %s check',
+    (read, check) => {
+      recordKalshiOnboardingRead(read);
+
+      const { result } = renderReadiness('kalshi' as PredictVenueId);
+
+      expect(result.current).toEqual({ readiness: 'unknown', check });
+    },
+  );
+
+  it.each([
+    ['approved', 'setup_in_progress'],
+    ['active', 'ready'],
+  ] as const)(
+    'settles an approved KYC decision read as %s to %s',
+    (state, readiness) => {
+      recordKalshiOnboardingStatus(state);
+
+      const { result } = renderReadiness('kalshi' as PredictVenueId);
+
+      expect(result.current).toEqual({ readiness, check: 'settled' });
+    },
+  );
+
+  it('stays settled when a refresh fails after an approved read', () => {
+    recordKalshiOnboardingStatus('approved');
+    recordKalshiOnboardingRead('failed');
+
+    const { result } = renderReadiness('kalshi' as PredictVenueId);
+
     expect(result.current).toEqual({
       readiness: 'setup_in_progress',
       check: 'settled',
     });
+  });
+
+  it('re-renders when the onboarding read records a new state', () => {
+    const { result } = renderReadiness('kalshi' as PredictVenueId);
+
     act(() => recordKalshiOnboardingStatus('active'));
+
     expect(result.current).toEqual({ readiness: 'ready', check: 'settled' });
   });
 
