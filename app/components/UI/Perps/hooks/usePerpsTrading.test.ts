@@ -672,8 +672,18 @@ describe('usePerpsTrading', () => {
 
       expect(
         Engine.context.PerpsController.subscribeToPrices,
-      ).toHaveBeenCalledWith(subscription);
+      ).toHaveBeenCalledWith({
+        ...subscription,
+        callback: expect.any(Function),
+      });
       expect(typeof unsubscribe).toBe('function');
+
+      // Rows still reach the caller's callback unchanged.
+      const rows = [{ symbol: 'BTC', price: '50000' }];
+      (
+        Engine.context.PerpsController.subscribeToPrices as jest.Mock
+      ).mock.calls[0][0].callback(rows);
+      expect(subscription.callback).toHaveBeenCalledWith(rows);
 
       // Test unsubscribe
       unsubscribe();

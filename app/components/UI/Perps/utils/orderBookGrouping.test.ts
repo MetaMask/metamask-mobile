@@ -634,6 +634,9 @@ describe('getProOrderBookCadence', () => {
     ['SLOW_CELLULAR', null, 500, true],
     ['SLOW_CELLULAR', 'MID', 500, true],
     ['SLOW_CELLULAR', 'LOW', 1000, false],
+    ['NONE', 'HIGH', 1000, false],
+    ['NONE', null, 1000, false],
+    [null, null, 250, true],
   ] as const)(
     'on %s with %s hardware updates every %i ms, animating: %s',
     (networkTier, hardwareTier, throttleMs, animateDepth) => {
