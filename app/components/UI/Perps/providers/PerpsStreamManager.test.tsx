@@ -5047,6 +5047,44 @@ describe('PerpsStreamManager', () => {
       expect(lateOnError).not.toHaveBeenCalled();
     });
 
+    it('scopes errors to the focused venue when both venues stream the symbol', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback,
+        onError,
+      });
+      const { onError: streamOnError, callback: streamCallback } =
+        mockSubscribeToPrices.mock.calls[0][0];
+      const lighterRow = {
+        symbol: 'BTC',
+        price: '50000',
+        providerId: 'lighter',
+      };
+      streamCallback([lighterRow]);
+      callback.mockClear();
+
+      // Hyperliquid fails while Lighter stays healthy.
+      streamOnError(new Error('hyperliquid dropped'), 'hyperliquid');
+      expect(onError).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+
+      // Lighter fails; a Hyperliquid tick then re-sends Lighter's last row
+      // from the merged cache. That row is not new Lighter data.
+      const lighterError = new Error('lighter dropped');
+      streamOnError(lighterError, 'lighter');
+      streamCallback([
+        { symbol: 'BTC', price: '50010', providerId: 'hyperliquid' },
+        lighterRow,
+      ]);
+
+      expect(onError).toHaveBeenCalledWith(lighterError);
+      expect(callback).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
+    });
+
     it('does not replay a previous market error after the focus changes', () => {
       const ethOnError = jest.fn();
       testStreamManager.focusedPrice.subscribeToSymbol({

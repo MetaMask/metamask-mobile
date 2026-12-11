@@ -423,6 +423,39 @@ describe('usePerpsMarketStats', () => {
     expect(result.current.volume24h).toBe('$1.23B');
   });
 
+  it('drops cleared stats on a same-market reconnect until the next fresh tick', () => {
+    let priceCallback: ((updates: unknown[]) => void) | undefined;
+    mockSubscribeToPrices.mockImplementation(({ callback }) => {
+      priceCallback = callback;
+      return jest.fn();
+    });
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+    const { result } = renderHook(() => usePerpsMarketStats('BTC'));
+    act(() => priceCallback?.([mockPriceData.BTC]));
+    expect(result.current.hasLiveData).toBe(true);
+
+    // The focused channel reconnects to BTC and clears its data.
+    act(() => priceCallback?.([]));
+
+    expect(result.current.volume24h).toBe(PERPS_CONSTANTS.FallbackPriceDisplay);
+    expect(result.current.dataSymbol).toBeUndefined();
+    expect(result.current.hasLiveData).toBe(false);
+
+    // The first fresh tick carries the same stats as before the reconnect.
+    act(() => priceCallback?.([mockPriceData.BTC]));
+
+    expect(result.current.volume24h).toBe('$1.23B');
+    expect(result.current.dataSymbol).toBe('BTC');
+    expect(result.current.hasLiveData).toBe(true);
+  });
+
   it('does not combine prior-symbol stats with the first tick after a switch', () => {
     const callbacks = new Map<
       string,

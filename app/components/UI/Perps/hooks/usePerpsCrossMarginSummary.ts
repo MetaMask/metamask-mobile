@@ -15,7 +15,10 @@ import {
   getCrossMarginSummaryThrottleMs,
   type CrossMarginRatioTone,
 } from '../utils/crossMarginSummary';
-import { CROSS_MARGIN_SUMMARY_THROTTLE_MS } from '../constants/perpsConfig';
+import {
+  CROSS_MARGIN_SUMMARY_THROTTLE_MS,
+  PROVIDER_CONFIG,
+} from '../constants/perpsConfig';
 import { matchesPerpsProvider } from '../utils/marketUtils';
 
 export interface UsePerpsCrossMarginSummaryOptions {
@@ -53,7 +56,11 @@ export const usePerpsCrossMarginSummary = (
   const { enabled = true, throttleMs = CROSS_MARGIN_SUMMARY_THROTTLE_MS } =
     options;
   const orderProviderId = useSelector(selectPerpsOrderProvider);
-  const providerId = options.providerId ?? orderProviderId;
+  // Before the controller resolves a venue, read the product default, as the
+  // streams do: otherwise an aggregated account has no venue to summarize
+  // while every venue's cross positions still count as exposure.
+  const providerId =
+    options.providerId ?? orderProviderId ?? PROVIDER_CONFIG.DefaultProvider;
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
   const isActive = enabled && isCrossMarginEnabled;
   // UX matrix (app/util/deviceCapability/README.md): the tiers are read
@@ -79,7 +86,7 @@ export const usePerpsCrossMarginSummary = (
       positions.some(
         (position) =>
           position.leverage?.type === 'cross' &&
-          matchesPerpsProvider(position.providerId, providerId ?? undefined),
+          matchesPerpsProvider(position.providerId, providerId),
       ),
     [positions, providerId],
   );

@@ -34,6 +34,7 @@ import {
 } from '../../../../components/UI/Perps/utils/perpsModeSwitch';
 import type { DeeplinkIntent } from '../../types/DeeplinkIntent';
 import { executeDeeplinkIntent } from '../../utils/executeDeeplinkIntent';
+import { PROVIDER_CONFIG } from '../../../../components/UI/Perps/constants/perpsConfig';
 import { analytics } from '../../../../util/analytics/analytics';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
 import { MetaMetricsEvents } from '../../../Analytics';
@@ -274,10 +275,11 @@ const resolvePerpsSymbol = async (
     }
     // The details screen falls back to a fixed venue, not the saved default,
     // so carry the venue of the row that is opened: the saved default's when
-    // it lists the market, otherwise the venue that does.
-    const defaultProvider = selectPerpsDefaultProvider(
-      ReduxService.store.getState(),
-    );
+    // it lists the market, otherwise the venue that does. An unresolved
+    // default is the product default, as on the details screen and streams.
+    const defaultProvider =
+      selectPerpsDefaultProvider(ReduxService.store.getState()) ??
+      PROVIDER_CONFIG.DefaultProvider;
     const market =
       matches.find((match) => match.providerId === defaultProvider) ??
       matches[0];

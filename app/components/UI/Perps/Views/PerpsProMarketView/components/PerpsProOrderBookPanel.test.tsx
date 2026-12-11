@@ -937,6 +937,47 @@ describe('PerpsProOrderBookPanel', () => {
     timing.mockRestore();
   });
 
+  it('animates depth bars on the native driver and stops each animation on cleanup', () => {
+    const stop = jest.fn();
+    const timing = jest.spyOn(Animated, 'timing').mockImplementation(() => ({
+      start: jest.fn(),
+      stop,
+      reset: jest.fn(),
+    }));
+
+    const view = renderLadder('right');
+    const started = timing.mock.calls.length;
+
+    expect(started).toBeGreaterThan(0);
+    expect(
+      timing.mock.calls.every(([, config]) => config.useNativeDriver),
+    ).toBe(true);
+    expect(stop).not.toHaveBeenCalled();
+
+    // A new depth target stops the running animation before starting the next.
+    const deeperBook: OrderBookData = {
+      ...mockOrderBook,
+      bids: [{ ...mockOrderBook.bids[0], total: '0.5' }, mockOrderBook.bids[1]],
+    };
+    mockUsePerpsLiveOrderBook.mockImplementation(() => ({
+      orderBook: deeperBook,
+      isLoading: false,
+      error: null,
+      connectionStatus: 'connected',
+      reconnect: mockReconnect,
+    }));
+    view.rerender(<PerpsProOrderBookPanel symbol="BTC" marketPrice={50000} />);
+    const retargeted = timing.mock.calls.length - started;
+
+    expect(retargeted).toBeGreaterThan(0);
+    expect(stop).toHaveBeenCalledTimes(retargeted);
+
+    view.unmount();
+
+    expect(stop).toHaveBeenCalledTimes(timing.mock.calls.length);
+    timing.mockRestore();
+  });
+
   it('snaps depth bars when Reduce Motion is on', () => {
     mockUseReducedMotion.mockReturnValue(true);
     const timing = jest.spyOn(Animated, 'timing');
@@ -1030,6 +1071,47 @@ describe('PerpsProOrderBookPanel', () => {
 
     expect(getByTestId(`${testID}-bid-row-0-price`)).toHaveTextContent('$64K');
     expect(getByTestId(`${testID}-bid-row-1-price`)).toHaveTextContent('$63K');
+    expect(getByTestId(`${testID}-ask-row-0-price`)).toHaveTextContent('$66K');
+  });
+
+  it('reformats the live ladder when a new grouping is applied', () => {
+    const btcOrderBook: OrderBookData = {
+      ...mockOrderBook,
+      midPrice: '64500',
+      bids: [
+        { ...mockOrderBook.bids[0], price: '64000' },
+        { ...mockOrderBook.bids[1], price: '63000' },
+      ],
+      asks: [
+        { ...mockOrderBook.asks[0], price: '65000' },
+        { ...mockOrderBook.asks[1], price: '66000' },
+      ],
+    };
+    mockUsePerpsLiveOrderBook.mockImplementation(() => ({
+      orderBook: btcOrderBook,
+      isLoading: false,
+      error: null,
+      connectionStatus: 'connected',
+      reconnect: mockReconnect,
+    }));
+    const { getByTestId } = renderWithProvider(
+      <PerpsProOrderBookPanel
+        symbol="BTC"
+        marketPrice={64500}
+        szDecimals={5}
+      />,
+      { state: { engine: { backgroundState } } },
+    );
+    expect(getByTestId(`${testID}-bid-row-0-price`)).not.toHaveTextContent(
+      '$64K',
+    );
+
+    fireEvent.press(getByTestId(`${testID}-grouping-trigger`));
+    fireEvent.press(getByTestId(`${testID}-config-sheet-grouping-1000`));
+    fireEvent.press(getByTestId(`${testID}-config-sheet-apply`));
+
+    // Core's ladder format for a 1,000 step on a $64.5K mid.
+    expect(getByTestId(`${testID}-bid-row-0-price`)).toHaveTextContent('$64K');
     expect(getByTestId(`${testID}-ask-row-0-price`)).toHaveTextContent('$66K');
   });
 

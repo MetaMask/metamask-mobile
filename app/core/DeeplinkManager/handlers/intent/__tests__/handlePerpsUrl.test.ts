@@ -639,6 +639,18 @@ describe('handlePerpsUrl', () => {
       expect(getNavigatedMarket().providerId).toBe('hyperliquid');
     });
 
+    it('opens a market both venues list on the product default before a default is saved', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue(null);
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'BTC', providerId: 'lighter' },
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=BTC' });
+
+      expect(getNavigatedMarket().providerId).toBe('hyperliquid');
+    });
+
     it('keeps the venue of a Pro link when Lighter is the saved default', async () => {
       jest.mocked(selectPerpsProModeEnabledFlag).mockReturnValue(true);
       jest.mocked(selectPerpsDefaultProvider).mockReturnValue('lighter');

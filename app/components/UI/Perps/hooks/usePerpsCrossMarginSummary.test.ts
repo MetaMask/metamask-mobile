@@ -183,6 +183,17 @@ describe('usePerpsCrossMarginSummary', () => {
       expect(result.current.accountRatio).toBe(0.63);
     });
 
+    it('summarizes the product default venue before the order venue resolves', () => {
+      mockUseSelector.mockImplementation((selector: unknown) =>
+        selector === selectPerpsOrderProvider ? null : true,
+      );
+
+      const { result } = renderHook(() => usePerpsCrossMarginSummary());
+
+      expect(result.current.accountRatio).toBe(0.63);
+      expect(result.current.tone).toBe('warning');
+    });
+
     it('ignores a cross position held on another venue', () => {
       givenAccount(
         aggregateOf({

@@ -70,6 +70,8 @@ let mockTotalFee = 5;
 // (includeFeeRateBreakdown: false) result.
 let mockTakerFeeRate: number | undefined;
 let mockMakerFeeRate: number | undefined;
+let mockTotalFeeRate: number | undefined;
+let mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
 const mockUsePerpsOrderFees = jest.fn((_params: unknown) => ({
   totalFee: mockTotalFee,
   undiscountedTotalFee: 6,
@@ -82,6 +84,7 @@ const mockUsePerpsOrderFees = jest.fn((_params: unknown) => ({
   estimatedPoints: 100,
   takerFeeRate: mockTakerFeeRate,
   makerFeeRate: mockMakerFeeRate,
+  totalFeeRate: mockTotalFeeRate,
 }));
 const mockComplianceGate = jest.fn((action: () => Promise<unknown>) =>
   action(),
@@ -420,7 +423,7 @@ jest.mock('../../../../hooks/stream', () => ({
       percentChange24h: '1',
     },
   }),
-  usePerpsTopOfBook: () => ({ bestBid: '89999', bestAsk: '90001' }),
+  usePerpsTopOfBook: () => mockTopOfBook,
   usePerpsLiveAccount: () => ({
     account: mockLiveAccount,
     isInitialLoading: false,
@@ -803,6 +806,8 @@ describe('usePerpsProOrderForm', () => {
     mockLiveOraclePrice = '90000';
     mockTotalFee = 5;
     mockTakerFeeRate = undefined;
+    mockTotalFeeRate = undefined;
+    mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
     mockMakerFeeRate = undefined;
     mockFeeDisplayMode = 'dollar';
     mockSizeDecimals = 3;
@@ -5103,6 +5108,34 @@ describe('usePerpsProOrderForm', () => {
   });
 
   describe('limit orders', () => {
+    it('moves the MAX fee reservation to taker when the throttled quote shows the limit crossing', () => {
+      const { usePerpsQuotedFeeReservation } =
+        jest.requireMock('../../../../hooks');
+      mockOrderForm.type = 'limit';
+      mockOrderForm.limitPrice = '90000';
+      // A long limit below the best ask rests: the fee hook quotes maker.
+      mockTotalFeeRate = 0.00015;
+      const { rerender } = renderProForm();
+      expect(usePerpsQuotedFeeReservation).toHaveBeenLastCalledWith(0.00015);
+
+      // Before confirmation, the next throttled quote puts the ask under the
+      // limit, so the order would cross and the fee hook quotes taker.
+      mockTopOfBook = { bestBid: '89989', bestAsk: '89990' };
+      mockTotalFeeRate = 0.00045;
+      rerender({});
+
+      expect(mockUsePerpsOrderFees).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          orderType: 'limit',
+          limitPrice: '90000',
+          currentAskPrice: 89990,
+          currentBidPrice: 89989,
+        }),
+      );
+      expect(usePerpsQuotedFeeReservation).toHaveBeenLastCalledWith(0.00045);
+      expect(mockExecuteOrder).not.toHaveBeenCalled();
+    });
+
     it('forwards attached Lighter limit protection without a position update', async () => {
       mockOrderForm.type = 'limit';
       mockOrderForm.limitPrice = '85000';

@@ -2647,7 +2647,11 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
                 getRoutingDefaultProvider(),
               ),
           );
-          if (update) {
+          // In aggregated mode every venue's tick re-sends the other venues'
+          // last rows as the same objects. The same row is not new data for
+          // this venue: it must not re-render subscribers or clear this
+          // venue's error while its own stream is down.
+          if (update && update !== this.cachedPriceUpdate) {
             // A fresh tick from this provider proves the stream recovered, so
             // the error recorded by an earlier failure no longer applies to
             // new subscribers (base subscribe() replays getError()).
@@ -2662,8 +2666,17 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
             ]);
           }
         },
-        onError: (error: Error) => {
-          if (this.isSubscriptionGenerationCurrent(subscriptionContext)) {
+        // Aggregated mode reports each venue's failure with that venue's id.
+        // Another venue failing leaves the focused venue's market healthy.
+        onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
+          if (
+            this.isSubscriptionGenerationCurrent(subscriptionContext) &&
+            venueMatchesSubscription(
+              subscribedProviderId,
+              sourceProviderId,
+              getRoutingDefaultProvider(),
+            )
+          ) {
             this.notifyError(error, subscribedProviderId);
           }
         },

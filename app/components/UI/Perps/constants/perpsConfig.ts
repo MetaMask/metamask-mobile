@@ -212,9 +212,12 @@ export const CROSS_MARGIN_RATIO_DANGER_THRESHOLD = 0.75;
 export const CROSS_MARGIN_SUMMARY_THROTTLE_MS = 1000;
 
 /**
- * Top-of-book throttle for the Pro order form. Best bid/ask only classifies
- * maker/taker fees and far-price warnings, so one update per second is enough;
- * every update re-renders the whole form.
+ * Top-of-book throttle for the Pro order form. Best bid/ask classifies a limit
+ * order as maker or taker, which sets the fee estimate and the fee MAX reserves,
+ * and drives the far-price and Scale warnings. Every update re-renders the
+ * whole form, so one per second is enough: a limit the book crosses moves to
+ * the taker fee and reservation on the next update, and the venue prices the
+ * order it receives.
  */
 export const PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS = 1000;
 
