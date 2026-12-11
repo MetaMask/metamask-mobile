@@ -1,5 +1,5 @@
 diff --git a/dist/components/ActionListItem/ActionListItem.cjs b/dist/components/ActionListItem/ActionListItem.cjs
-index bbf98a23e41098028e57878febde04e8ad153b94..3660cb43aca9523b2b744f909c9eb263af55a627 100644
+index ac26604afe3e19d698fc67677bd5ef82345c0261..1488c9686029872d3dc5027a10d0003e3b3312b6 100644
 --- a/dist/components/ActionListItem/ActionListItem.cjs
 +++ b/dist/components/ActionListItem/ActionListItem.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -12,7 +12,7 @@ index bbf98a23e41098028e57878febde04e8ad153b94..3660cb43aca9523b2b744f909c9eb263
  const react_native_1 = require("react-native");
  const Box_1 = require("../Box/index.cjs");
 diff --git a/dist/components/ActionListItem/ActionListItem.mjs b/dist/components/ActionListItem/ActionListItem.mjs
-index b48440c7723a77fe28b2a20acaf9765837df0eb0..57e274141aeaf51ee7d64b4f6a79ad6c9d52798b 100644
+index d77a0131bd5623963930b591804cfcf618348bae..5194450fa1d876e9b76d1dca965995234150008b 100644
 --- a/dist/components/ActionListItem/ActionListItem.mjs
 +++ b/dist/components/ActionListItem/ActionListItem.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -161,7 +161,7 @@ index 0895b6487fde73bd6f1f10a7e20515420ce3201f..f089af88f9f9d233cc36d16c23be9d75
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/AvatarBase/AvatarBase.cjs b/dist/components/AvatarBase/AvatarBase.cjs
-index 261a9b610308defb76e14e5c4b70598e467d8f8c..3cdc9fa7a403a8e58f694779ea5824a1430c9010 100644
+index ca1e45a558f364507bc7ad2b497b27ebcf502d5f..0832d30f563af5224609451ec874805b1e6646f0 100644
 --- a/dist/components/AvatarBase/AvatarBase.cjs
 +++ b/dist/components/AvatarBase/AvatarBase.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -174,7 +174,7 @@ index 261a9b610308defb76e14e5c4b70598e467d8f8c..3cdc9fa7a403a8e58f694779ea5824a1
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
  const react_native_1 = require("react-native");
- const Text_1 = require("../Text/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/AvatarBase/AvatarBase.constants.cjs b/dist/components/AvatarBase/AvatarBase.constants.cjs
 index 0bf70918284b93f89f874515acddc33b3d27b250..8ec981d047ea1660857f80c9d3b4c18d54734fd3 100644
 --- a/dist/components/AvatarBase/AvatarBase.constants.cjs
@@ -219,22 +219,22 @@ index db6d4b76c5f8e0525a7013641de264b71908c3db..e8d1aee3946a9b4480a1351fc521389d
      [AvatarBaseSize.Xs]: 'h-4 w-4', // 16px
      [AvatarBaseSize.Sm]: 'h-6 w-6', // 24px
 diff --git a/dist/components/AvatarBase/AvatarBase.mjs b/dist/components/AvatarBase/AvatarBase.mjs
-index 15822849c701136bee55ba125994d1c18a07e1ad..6dcca804c71bd7d89e1bdbc8b70725f2cbb5b24f 100644
+index c43ef39ae1d44fb4ce83daa367f6b77faa5ffcce..0cbcb4e3fb6c257bf11829a1cdf7347137a67b28 100644
 --- a/dist/components/AvatarBase/AvatarBase.mjs
 +++ b/dist/components/AvatarBase/AvatarBase.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { AvatarBaseShape, AvatarBaseSize, resolveClassName } from "@metamask-previews/design-system-shared";
+-import { AvatarBaseShape, AvatarBaseSize } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { AvatarBaseShape, AvatarBaseSize, resolveClassName } from "@metamask/design-system-shared";
++import { AvatarBaseShape, AvatarBaseSize } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
  import { View } from "react-native";
 diff --git a/dist/components/AvatarBase/AvatarBase.types.d.cts b/dist/components/AvatarBase/AvatarBase.types.d.cts
-index a716a3f665994490da838ad598ebd87bfad4ee17..40d6b903e54955c80d13c9ccbbc9eb9161335e0a 100644
+index f1dba735ed0c0dd8c3becd810fe230c6a5c960c4..53d9abab99f6320f43c65b136182bb5a2a06dc62 100644
 --- a/dist/components/AvatarBase/AvatarBase.types.d.cts
 +++ b/dist/components/AvatarBase/AvatarBase.types.d.cts
 @@ -1,4 +1,4 @@
@@ -244,7 +244,7 @@ index a716a3f665994490da838ad598ebd87bfad4ee17..40d6b903e54955c80d13c9ccbbc9eb91
  import type { TextProps } from "../Text/index.cjs";
  /**
 diff --git a/dist/components/AvatarBase/AvatarBase.types.d.mts b/dist/components/AvatarBase/AvatarBase.types.d.mts
-index c1484fbf53e75eabcd7f25475bd29720fe7840c6..061ea77208eb1931d62878177452934b94deb177 100644
+index e11f4596c44eec666e9e1a6b2db80248ed3198c7..2bbfbb0732b3ea2fb008208d98287c7fa6e40da6 100644
 --- a/dist/components/AvatarBase/AvatarBase.types.d.mts
 +++ b/dist/components/AvatarBase/AvatarBase.types.d.mts
 @@ -1,4 +1,4 @@
@@ -402,7 +402,7 @@ index 14e1860d597f091d3f3135dc1888361f1b006c15..8bea464670beaa8fb4cc301a5d67bac8
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/AvatarGroup/AvatarGroup.cjs b/dist/components/AvatarGroup/AvatarGroup.cjs
-index a36a1e9186dd3db50603880e786e30a6a2a44bc7..e0abb2842b2ec025450ee3861f015aafd3e2eb7f 100644
+index 94238f8aec137c666a45999a1fd6423932572b90..8fea43989435c44c493055a6c6d3e5a00697f806 100644
 --- a/dist/components/AvatarGroup/AvatarGroup.cjs
 +++ b/dist/components/AvatarGroup/AvatarGroup.cjs
 @@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -415,7 +415,7 @@ index a36a1e9186dd3db50603880e786e30a6a2a44bc7..e0abb2842b2ec025450ee3861f015aaf
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
  const react_native_1 = require("react-native");
- const AvatarAccount_1 = require("../AvatarAccount/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/AvatarGroup/AvatarGroup.constants.cjs b/dist/components/AvatarGroup/AvatarGroup.constants.cjs
 index 03c9bd6c2e771fb487b25e7ea86f192aaf98f882..1013f2c18e2efc9709b328db4f277a34145d917a 100644
 --- a/dist/components/AvatarGroup/AvatarGroup.constants.cjs
@@ -462,22 +462,22 @@ index 2413b14c9216bbd49e920b899f6498a61f5f701a..dd7ea8a703635df62352a7a777d9fff6
  export const TWCLASSMAP_AVATARGROUP_SIZE_SPACEBETWEENAVATARS = {
      [AvatarGroupSize.Xs]: 'gap-[-6px]',
 diff --git a/dist/components/AvatarGroup/AvatarGroup.mjs b/dist/components/AvatarGroup/AvatarGroup.mjs
-index 28cad0d159848e9ff0e9ec8eb2c01e129ac32866..56765c1c76b77e3e041218d443ef482e63c162a3 100644
+index 990631f16c0805f232252de6a7596f16d8bae777..647131917e6fefd0f292847e94a73429f8488c7f 100644
 --- a/dist/components/AvatarGroup/AvatarGroup.mjs
 +++ b/dist/components/AvatarGroup/AvatarGroup.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { AvatarBaseShape, AvatarGroupSize, AvatarGroupVariant, resolveClassName, TextColor } from "@metamask-previews/design-system-shared";
+-import { AvatarBaseShape, AvatarGroupSize, AvatarGroupVariant, TextColor } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { AvatarBaseShape, AvatarGroupSize, AvatarGroupVariant, resolveClassName, TextColor } from "@metamask/design-system-shared";
++import { AvatarBaseShape, AvatarGroupSize, AvatarGroupVariant, TextColor } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React, { useCallback } from "react";
  const React = $importDefault($React);
  import { View } from "react-native";
 diff --git a/dist/components/AvatarGroup/AvatarGroup.types.d.cts b/dist/components/AvatarGroup/AvatarGroup.types.d.cts
-index 64824a6b23e435c67dba630952266ce72a9f7646..5c4024ed6e1679a42fd5b071337c7335a4b116b8 100644
+index 78f72f8eb0050f83b5281076b2ff554dd30d8c73..f52c6c2b115a57a08aadf802259da46c97c352ce 100644
 --- a/dist/components/AvatarGroup/AvatarGroup.types.d.cts
 +++ b/dist/components/AvatarGroup/AvatarGroup.types.d.cts
 @@ -1,4 +1,4 @@
@@ -487,7 +487,7 @@ index 64824a6b23e435c67dba630952266ce72a9f7646..5c4024ed6e1679a42fd5b071337c7335
  import type { AvatarAccountProps } from "../AvatarAccount/index.cjs";
  import type { AvatarBaseProps } from "../AvatarBase/index.cjs";
 diff --git a/dist/components/AvatarGroup/AvatarGroup.types.d.mts b/dist/components/AvatarGroup/AvatarGroup.types.d.mts
-index 53e23c02aa645a090c2a58b37f56335bd57a11aa..bccfb4428eefca9561bb1601d9ada49568303c8b 100644
+index 3ddb39c3a7da788af853f47817bd60a7d3027189..bbee4cfe27a6272d49e3a65bb771487535d259db 100644
 --- a/dist/components/AvatarGroup/AvatarGroup.types.d.mts
 +++ b/dist/components/AvatarGroup/AvatarGroup.types.d.mts
 @@ -1,4 +1,4 @@
@@ -542,7 +542,7 @@ index 11109631a49a6ffc970ecbbcd09da3f0311697e8..d0e7f86b8349071629570076dd23b95a
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/AvatarIcon/AvatarIcon.cjs b/dist/components/AvatarIcon/AvatarIcon.cjs
-index 58278a0b3dae1f4d0fbcc066361c1c32e16d64c3..2f8ee057e3dd8b7320bb50ba7a1a9a722b8f966e 100644
+index 2303c3404be75a847304bb047c782c2b3c65a814..172a23356cfcc5b86e097ee07526b8781d17aaba 100644
 --- a/dist/components/AvatarIcon/AvatarIcon.cjs
 +++ b/dist/components/AvatarIcon/AvatarIcon.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -600,7 +600,7 @@ index fb6bda7b9f25e9a370b71831b0577003b96829e0..1888e17b4c10778bf89e7e9cdc5cf9d8
  export const TWCLASSMAP_AVATARICON_SEVERITY_BACKGROUNDCOLOR = {
      [AvatarIconSeverity.Neutral]: 'bg-muted',
 diff --git a/dist/components/AvatarIcon/AvatarIcon.mjs b/dist/components/AvatarIcon/AvatarIcon.mjs
-index cf86f4f1ccd4b7879532934470d89254b27b423b..8d62236f520174f80d6be9eb189bb80170a6ef66 100644
+index 16f417c7df16198e8f77381d2d0a684f5992bb0a..fe7485cb689e57afc3a39dd7ea1580e444e64bd6 100644
 --- a/dist/components/AvatarIcon/AvatarIcon.mjs
 +++ b/dist/components/AvatarIcon/AvatarIcon.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -680,7 +680,7 @@ index 481831f384a7dbbc846beb0217f6d0d7e07b39a1..e941020d590191731dbd77d7ee7008fe
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/AvatarNetwork/AvatarNetwork.cjs b/dist/components/AvatarNetwork/AvatarNetwork.cjs
-index 11b9509dc78995349c7e3795eb40457601ffb378..42b05dd36b60f52115adac6aac7ae933163fc8fa 100644
+index 0e861464548c30b59e3c3329ef5ad0fbd9ff1e5a..cb2c77767f46beadd32ef543f5129761c8def01c 100644
 --- a/dist/components/AvatarNetwork/AvatarNetwork.cjs
 +++ b/dist/components/AvatarNetwork/AvatarNetwork.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -690,21 +690,21 @@ index 11b9509dc78995349c7e3795eb40457601ffb378..42b05dd36b60f52115adac6aac7ae933
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const AvatarBase_1 = require("../AvatarBase/index.cjs");
- const ImageOrSvg_1 = require("../temp-components/ImageOrSvg/index.cjs");
 diff --git a/dist/components/AvatarNetwork/AvatarNetwork.mjs b/dist/components/AvatarNetwork/AvatarNetwork.mjs
-index 1236ad2f2d98cc859236f2d819c064828760ffac..1354c5fe7cf1c951623b4c436e154068d3f46d4d 100644
+index a8c3257928205f815e0c34ba69a80431f82eadaf..b77449e5a80c52282de46e77c7afa4ff3f90d5d7 100644
 --- a/dist/components/AvatarNetwork/AvatarNetwork.mjs
 +++ b/dist/components/AvatarNetwork/AvatarNetwork.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { AvatarBaseShape, AvatarNetworkSize, mergeTwClassName } from "@metamask-previews/design-system-shared";
-+import { AvatarBaseShape, AvatarNetworkSize, mergeTwClassName } from "@metamask/design-system-shared";
+-import { AvatarBaseShape, AvatarNetworkSize } from "@metamask-previews/design-system-shared";
++import { AvatarBaseShape, AvatarNetworkSize } from "@metamask/design-system-shared";
  import $React, { useState } from "react";
  const React = $importDefault($React);
- import { AvatarBase } from "../AvatarBase/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/AvatarNetwork/AvatarNetwork.types.d.cts b/dist/components/AvatarNetwork/AvatarNetwork.types.d.cts
 index 7e4eed74176583098eacbad7672fcd4f13d78219..8e1592112221cfb3a1014804c6f9385e2dc7d5c4 100644
 --- a/dist/components/AvatarNetwork/AvatarNetwork.types.d.cts
@@ -783,7 +783,7 @@ index 80f8bdde2dad68d19bf306dc47e998524417d228..cb0925e7c7cd4ad5de8bcede93286c3b
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/AvatarToken/AvatarToken.cjs b/dist/components/AvatarToken/AvatarToken.cjs
-index 79b220ff971a9ee91bbf68fa8eac9f18bd3f09e4..caf5911651f7b2329e032a2086fb2b047508ff45 100644
+index 0ab2470a4a2cfcb437e7bf9bc54686bab8d64b41..56008fb9b964cee5625f2d2d3c4d3f29b1b81530 100644
 --- a/dist/components/AvatarToken/AvatarToken.cjs
 +++ b/dist/components/AvatarToken/AvatarToken.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -793,21 +793,21 @@ index 79b220ff971a9ee91bbf68fa8eac9f18bd3f09e4..caf5911651f7b2329e032a2086fb2b04
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const AvatarBase_1 = require("../AvatarBase/index.cjs");
- const ImageOrSvg_1 = require("../temp-components/ImageOrSvg/index.cjs");
 diff --git a/dist/components/AvatarToken/AvatarToken.mjs b/dist/components/AvatarToken/AvatarToken.mjs
-index 0d39304522b489d12bef13f8201b4e8a3f80bf10..f70df497a78b0d0e532fb9e382558d9c681c3ee9 100644
+index da6e744777b923de479f57f044387a43df210949..54344e9f11d4424c7b005e3cc31104a7cc469506 100644
 --- a/dist/components/AvatarToken/AvatarToken.mjs
 +++ b/dist/components/AvatarToken/AvatarToken.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { AvatarBaseShape, AvatarTokenSize, mergeTwClassName } from "@metamask-previews/design-system-shared";
-+import { AvatarBaseShape, AvatarTokenSize, mergeTwClassName } from "@metamask/design-system-shared";
+-import { AvatarBaseShape, AvatarTokenSize } from "@metamask-previews/design-system-shared";
++import { AvatarBaseShape, AvatarTokenSize } from "@metamask/design-system-shared";
  import $React, { useState } from "react";
  const React = $importDefault($React);
- import { AvatarBase } from "../AvatarBase/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/AvatarToken/AvatarToken.types.d.cts b/dist/components/AvatarToken/AvatarToken.types.d.cts
 index 5c7fd023f2d186ab34fe245d2b571e3531004582..d6c3a7dd8270959de72a8aba25478507a1f553a9 100644
 --- a/dist/components/AvatarToken/AvatarToken.types.d.cts
@@ -886,7 +886,7 @@ index 226e387e9a36fd5ba2d66560dcc90ae8c942fbf7..cfe8f6a1e810e2d0d03a1b2a14a6f976
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/BadgeCount/BadgeCount.cjs b/dist/components/BadgeCount/BadgeCount.cjs
-index 96abbfc8cc98439f15003f1a532aef62740549f4..93deee656711b0d5871fc02bd56657df31550905 100644
+index 85f9a6499760c2a8009b4392773c0c6ca36d0f47..28d2e1120e897a4128875c11347d71ed0c9bd14e 100644
 --- a/dist/components/BadgeCount/BadgeCount.cjs
 +++ b/dist/components/BadgeCount/BadgeCount.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -899,7 +899,7 @@ index 96abbfc8cc98439f15003f1a532aef62740549f4..93deee656711b0d5871fc02bd56657df
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
  const react_native_1 = require("react-native");
- const Text_1 = require("../Text/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/BadgeCount/BadgeCount.constants.cjs b/dist/components/BadgeCount/BadgeCount.constants.cjs
 index 2096dcf6b5d960a2696d13c26d13d2e3ac66cddc..da37ffc76d2ee6a1a91aa4d377fe0383205227e6 100644
 --- a/dist/components/BadgeCount/BadgeCount.constants.cjs
@@ -944,22 +944,22 @@ index 2973a44a90506ff2f12034b9b7a8bf4077dd012f..c3fd47094b64916a6b5b9aa564509736
  // Mappings
  export const MAP_BADGECOUNT_SIZE_TEXTVARIANT = {
 diff --git a/dist/components/BadgeCount/BadgeCount.mjs b/dist/components/BadgeCount/BadgeCount.mjs
-index 69d014e777eb8d0fc925863dea6d962a75a22616..fb5a81dc20334a3cb745663ac8ea0671125aadf2 100644
+index 30e838a0bb06a57c26657c2d11a04c2969d433ae..ef1c57e6188cbb5ffcac0e34b3346566811509eb 100644
 --- a/dist/components/BadgeCount/BadgeCount.mjs
 +++ b/dist/components/BadgeCount/BadgeCount.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BadgeCountSize, resolveClassName } from "@metamask-previews/design-system-shared";
+-import { BadgeCountSize } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { BadgeCountSize, resolveClassName } from "@metamask/design-system-shared";
++import { BadgeCountSize } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
  import { View } from "react-native";
 diff --git a/dist/components/BadgeCount/BadgeCount.types.d.cts b/dist/components/BadgeCount/BadgeCount.types.d.cts
-index 7daf644eb512aaaa7537f80f593bfc4b3c69b326..53e78e78c4336549ac301eab78ec3ecaac42d9c8 100644
+index d465b4b8f49596145e146c2d398a137359bb9645..e17531eca41f80c1c5420196f24792c56161fbd2 100644
 --- a/dist/components/BadgeCount/BadgeCount.types.d.cts
 +++ b/dist/components/BadgeCount/BadgeCount.types.d.cts
 @@ -1,4 +1,4 @@
@@ -969,7 +969,7 @@ index 7daf644eb512aaaa7537f80f593bfc4b3c69b326..53e78e78c4336549ac301eab78ec3eca
  import type { TextProps } from "../Text/index.cjs";
  /**
 diff --git a/dist/components/BadgeCount/BadgeCount.types.d.mts b/dist/components/BadgeCount/BadgeCount.types.d.mts
-index bd1c5e584990f329048bfed3735ef3e4f74f7ce4..d909de2e0a971998c8ee036995213d417a4f6611 100644
+index 27fa01b8e8e8a72c48ba3546ab6e02cae91b0661..914c4064b15a4412ef821e89c3de94d232dac3a3 100644
 --- a/dist/components/BadgeCount/BadgeCount.types.d.mts
 +++ b/dist/components/BadgeCount/BadgeCount.types.d.mts
 @@ -1,4 +1,4 @@
@@ -1024,7 +1024,7 @@ index 9070b55758afd0120ddf9338fd5843e1342741ab..5b409e894b141e874cdb17c8b6faedc8
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/BadgeIcon/BadgeIcon.cjs b/dist/components/BadgeIcon/BadgeIcon.cjs
-index 658414e3b9c8a80717909c30d7b029ca9f193143..f84d3c18f32d3110dac292544cb4a13b521542ad 100644
+index 8510a65f8d1e37569fbab38622be3ad1006f94bc..02579a8d551a3ca65eeee2062995a4b90c2e18cd 100644
 --- a/dist/components/BadgeIcon/BadgeIcon.cjs
 +++ b/dist/components/BadgeIcon/BadgeIcon.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -1039,7 +1039,7 @@ index 658414e3b9c8a80717909c30d7b029ca9f193143..f84d3c18f32d3110dac292544cb4a13b
  const react_native_1 = require("react-native");
  const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/BadgeIcon/BadgeIcon.mjs b/dist/components/BadgeIcon/BadgeIcon.mjs
-index e1dc67808378493baa16512f42f05880c2e1a242..afdbb3081c0b93029c81cfd9072f3c03425da11d 100644
+index ab7ba1311f7c4d180012d30fdf5555d0090ccdfe..80e4a1eaf0dde471485ca2bf795f0c801807e809 100644
 --- a/dist/components/BadgeIcon/BadgeIcon.mjs
 +++ b/dist/components/BadgeIcon/BadgeIcon.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -1054,7 +1054,7 @@ index e1dc67808378493baa16512f42f05880c2e1a242..afdbb3081c0b93029c81cfd9072f3c03
  const React = $importDefault($React);
  import { View } from "react-native";
 diff --git a/dist/components/BadgeIcon/BadgeIcon.types.d.cts b/dist/components/BadgeIcon/BadgeIcon.types.d.cts
-index 0b79d72005bb25e1fac3e8d81d89578fccc1712a..3aeaec373cb7a77fab9e96dda99a3f70cd51ed48 100644
+index f8dfb266cdea74a3ad4a6b42c03b007892008385..f94e27fc9a5aff17f95f009694137e91cbbb5d09 100644
 --- a/dist/components/BadgeIcon/BadgeIcon.types.d.cts
 +++ b/dist/components/BadgeIcon/BadgeIcon.types.d.cts
 @@ -1,9 +1,9 @@
@@ -1070,7 +1070,7 @@ index 0b79d72005bb25e1fac3e8d81d89578fccc1712a..3aeaec373cb7a77fab9e96dda99a3f70
  export type BadgeIconProps = BadgeIconPropsShared & {
      /**
 diff --git a/dist/components/BadgeIcon/BadgeIcon.types.d.mts b/dist/components/BadgeIcon/BadgeIcon.types.d.mts
-index cff097894f4620a308c663b09f177cd3899fcae5..736c3f23a5ccb71e41f8567df95569ae4eef55b0 100644
+index 04dfdac79f8c2718202683203361301898fdbb0a..6f341c59c3ee99b35a066ac241f79e375d42bbcd 100644
 --- a/dist/components/BadgeIcon/BadgeIcon.types.d.mts
 +++ b/dist/components/BadgeIcon/BadgeIcon.types.d.mts
 @@ -1,9 +1,9 @@
@@ -1118,7 +1118,7 @@ index 6e84d3f00001809ec7b7d8fbc1b42dfa8d1cd165..d25b4c4c84324414cab1592c466c3097
  //# sourceMappingURL=BadgeNetwork.types.d.mts.map
 \ No newline at end of file
 diff --git a/dist/components/BadgeStatus/BadgeStatus.cjs b/dist/components/BadgeStatus/BadgeStatus.cjs
-index 112dcbc71fb6c7ea5ae847d2ebef85807029e5ef..0cabc9eb7c9a9d593a27f5427ecb2316502e6dd8 100644
+index a19dda9380859f000ba27ffc0da8f8c7e33403a5..6029abbdcbc57143ca62c8252d452ef56597d3e8 100644
 --- a/dist/components/BadgeStatus/BadgeStatus.cjs
 +++ b/dist/components/BadgeStatus/BadgeStatus.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -1178,7 +1178,7 @@ index bb680ee865c4e09fb6c25e7608bbc89694ba4f57..a472e6dc38da3197a371a3178633cfb2
  export const TWCLASSMAP_BADGESTATUS_STATUS_CIRCLE = {
      [BadgeStatusStatus.Active]: 'bg-success-default border-success-default',
 diff --git a/dist/components/BadgeStatus/BadgeStatus.mjs b/dist/components/BadgeStatus/BadgeStatus.mjs
-index eacc2e69381382450eba446b5bb07136394e762e..c7607a1aca76b5cdb35854d2c307e018e7eead11 100644
+index 739d0ad33bf5f0ea4d264439c871943b0588d40b..c2bee85f9ec23bdfd14fa525347cc992354369be 100644
 --- a/dist/components/BadgeStatus/BadgeStatus.mjs
 +++ b/dist/components/BadgeStatus/BadgeStatus.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -1193,7 +1193,7 @@ index eacc2e69381382450eba446b5bb07136394e762e..c7607a1aca76b5cdb35854d2c307e018
  const React = $importDefault($React);
  import { View } from "react-native";
 diff --git a/dist/components/BadgeStatus/BadgeStatus.types.d.cts b/dist/components/BadgeStatus/BadgeStatus.types.d.cts
-index 62a2b5d63c3357b8823a221ed464b74ef50b5257..df9403396d7da6b3841a8725bb65f170da646e2d 100644
+index 0a0b4e8321166f1e25501aafc0ce34c2bf3f0d52..32f70ce51a3f2ed8e6e0941ef172dbf4710ac22a 100644
 --- a/dist/components/BadgeStatus/BadgeStatus.types.d.cts
 +++ b/dist/components/BadgeStatus/BadgeStatus.types.d.cts
 @@ -1,8 +1,8 @@
@@ -1208,7 +1208,7 @@ index 62a2b5d63c3357b8823a221ed464b74ef50b5257..df9403396d7da6b3841a8725bb65f170
  export type BadgeStatusProps = BadgeStatusPropsShared & Omit<ViewProps, 'children'> & {
      /**
 diff --git a/dist/components/BadgeStatus/BadgeStatus.types.d.mts b/dist/components/BadgeStatus/BadgeStatus.types.d.mts
-index b18de050ae740518e45a8bff01335b8f041fc47b..f9ad68ef0fb96ba717d51d389ed2b4e84bb848d3 100644
+index d461070b116766360b535be05c7affff7373bb28..8e0d2908bc371805ccef5d87dc02ac09cbed2024 100644
 --- a/dist/components/BadgeStatus/BadgeStatus.types.d.mts
 +++ b/dist/components/BadgeStatus/BadgeStatus.types.d.mts
 @@ -1,8 +1,8 @@
@@ -1268,7 +1268,7 @@ index b8661dc60797570e8d8f4c62b64e1c35f7f6bca5..fbf424ea6f1e651b5b2171e9c32653fd
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/BadgeWrapper/BadgeWrapper.cjs b/dist/components/BadgeWrapper/BadgeWrapper.cjs
-index 3d1666fe497801bd873adc18fbc81d39bf869eb1..28eedac0ad2360b19584784fcaf3674abebb550d 100644
+index b105f0aa4dc9b6ad00e911f4d5c005d7c594627b..43d090ce2dac67752b26d5825ad0f5b5309628b6 100644
 --- a/dist/components/BadgeWrapper/BadgeWrapper.cjs
 +++ b/dist/components/BadgeWrapper/BadgeWrapper.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -1283,7 +1283,7 @@ index 3d1666fe497801bd873adc18fbc81d39bf869eb1..28eedac0ad2360b19584784fcaf3674a
  const react_native_1 = require("react-native");
  const CIRCULAR_ANCHOR_EDGE_INSET = '7%';
 diff --git a/dist/components/BadgeWrapper/BadgeWrapper.mjs b/dist/components/BadgeWrapper/BadgeWrapper.mjs
-index dac4a2c6bbefe5e41774ce04bf44ed04824f368b..d9dbc8b553d9c7b6ba4c4232ce14544f875c6693 100644
+index 704c9315b6b615b461dc62df4b5cb1e63de7c32f..0338e1831b7502c6932f68df5ee1841ce09bc7cc 100644
 --- a/dist/components/BadgeWrapper/BadgeWrapper.mjs
 +++ b/dist/components/BadgeWrapper/BadgeWrapper.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -1298,7 +1298,7 @@ index dac4a2c6bbefe5e41774ce04bf44ed04824f368b..d9dbc8b553d9c7b6ba4c4232ce14544f
  const React = $importDefault($React);
  import { View } from "react-native";
 diff --git a/dist/components/BadgeWrapper/BadgeWrapper.types.d.cts b/dist/components/BadgeWrapper/BadgeWrapper.types.d.cts
-index 76546b1c3f7bc1bb97eb1645e5645b90c1b60293..cb3f637151664c9dd6af62434dac22d176c7ab66 100644
+index bfdb7073b675e8eb21fe97ec9bda730c6775f764..b67588536b0c980563feb9f3faa00d2507342fda 100644
 --- a/dist/components/BadgeWrapper/BadgeWrapper.types.d.cts
 +++ b/dist/components/BadgeWrapper/BadgeWrapper.types.d.cts
 @@ -1,8 +1,8 @@
@@ -1313,7 +1313,7 @@ index 76546b1c3f7bc1bb97eb1645e5645b90c1b60293..cb3f637151664c9dd6af62434dac22d1
  export type BadgeWrapperProps = BadgeWrapperPropsShared & {
      /**
 diff --git a/dist/components/BadgeWrapper/BadgeWrapper.types.d.mts b/dist/components/BadgeWrapper/BadgeWrapper.types.d.mts
-index 33c8fd7fd810dc5225930beb56f67be21d1e9ecf..235773d5578f9897f33e12427beb8a5bd1f4314a 100644
+index 7b065db73ce51668bd6c91b1f62e66b37754c0b8..677f5247419b878bafe705bdf9cfde3325389984 100644
 --- a/dist/components/BadgeWrapper/BadgeWrapper.types.d.mts
 +++ b/dist/components/BadgeWrapper/BadgeWrapper.types.d.mts
 @@ -1,8 +1,8 @@
@@ -1507,7 +1507,7 @@ index 4b54f9481263dbe86b10005c8dbebeac221fdce6..05673b906c4f315a8a07e876b0ec39eb
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/BannerBase/BannerBase.cjs b/dist/components/BannerBase/BannerBase.cjs
-index abd7a1ada08060750ae315dbad7b99d127738cdd..db113e6da5c1066e54e1f9d7c458442a61351af6 100644
+index c929a795de116b3c050bd49cbf35e402191b33b0..f3d53ff4f77c1bc39a6180874d91112b2462853c 100644
 --- a/dist/components/BannerBase/BannerBase.cjs
 +++ b/dist/components/BannerBase/BannerBase.cjs
 @@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -1519,23 +1519,23 @@ index abd7a1ada08060750ae315dbad7b99d127738cdd..db113e6da5c1066e54e1f9d7c458442a
 +const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_tokens_1 = require("@metamask/design-tokens");
  const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- const Button_1 = require("../Button/index.cjs");
 diff --git a/dist/components/BannerBase/BannerBase.mjs b/dist/components/BannerBase/BannerBase.mjs
-index 2c6397177cc8a35fd528c11b42e79859f7b4df82..e2236794787a1c85b29740d485553d14e1bbd24c 100644
+index 9f2d838560fe55d4a7e8108e1cffd7d0d7679d45..812fefd0c5dd83553827f81bfb64d5dfe78cfd5f 100644
 --- a/dist/components/BannerBase/BannerBase.mjs
 +++ b/dist/components/BannerBase/BannerBase.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BannerBaseActionButtonLayout, BoxAlignItems, BoxBackgroundColor, BoxFlexDirection, ButtonIconSize, ButtonSize, ButtonVariant, FontWeight, IconName, mergeTwClassName, resolveClassName, TextVariant } from "@metamask-previews/design-system-shared";
+-import { BannerBaseActionButtonLayout, BoxAlignItems, BoxBackgroundColor, BoxFlexDirection, ButtonIconSize, ButtonSize, ButtonVariant, FontWeight, IconName, TextVariant } from "@metamask-previews/design-system-shared";
 -import { typography } from "@metamask-previews/design-tokens";
-+import { BannerBaseActionButtonLayout, BoxAlignItems, BoxBackgroundColor, BoxFlexDirection, ButtonIconSize, ButtonSize, ButtonVariant, FontWeight, IconName, mergeTwClassName, resolveClassName, TextVariant } from "@metamask/design-system-shared";
++import { BannerBaseActionButtonLayout, BoxAlignItems, BoxBackgroundColor, BoxFlexDirection, ButtonIconSize, ButtonSize, ButtonVariant, FontWeight, IconName, TextVariant } from "@metamask/design-system-shared";
 +import { typography } from "@metamask/design-tokens";
  import $React, { useState } from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/BannerBase/BannerBase.types.d.cts b/dist/components/BannerBase/BannerBase.types.d.cts
 index 9bdbcd4cb3e3b102c35b6e56df82310926681788..76cf036aa0d68f7d61870f373d982f84983fa150 100644
 --- a/dist/components/BannerBase/BannerBase.types.d.cts
@@ -1602,7 +1602,7 @@ index 604636033a601833d61eb3fae71a301703bbeb37..fde9bcc6dddd81b18cb7c5d0ff69eb27
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/BottomSheet/BottomSheet.cjs b/dist/components/BottomSheet/BottomSheet.cjs
-index 054439f102f28f5395c204a023db7ad0e77a6f8d..689040f1f52331f70737c69c29761933341052e1 100644
+index f9c0125f5e4483cfeef7184d737e0da61406297d..c0a3a3b540811b677618d3993696d1bccd826e0b 100644
 --- a/dist/components/BottomSheet/BottomSheet.cjs
 +++ b/dist/components/BottomSheet/BottomSheet.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -1615,7 +1615,7 @@ index 054439f102f28f5395c204a023db7ad0e77a6f8d..689040f1f52331f70737c69c29761933
  const react_native_1 = require("react-native");
  const react_native_safe_area_context_1 = require("react-native-safe-area-context");
 diff --git a/dist/components/BottomSheet/BottomSheet.mjs b/dist/components/BottomSheet/BottomSheet.mjs
-index b84394f1a1cb6f52a2a4529496b23bf781776103..65ac58f280fdf8f563573b5469e21ee2844072f2 100644
+index caa8b48505beb9b9fd97a9a82fdf588c90fdcc3c..a0178d8d3c32334007e2e56566d1b05416014c1f 100644
 --- a/dist/components/BottomSheet/BottomSheet.mjs
 +++ b/dist/components/BottomSheet/BottomSheet.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -1628,7 +1628,7 @@ index b84394f1a1cb6f52a2a4529496b23bf781776103..65ac58f280fdf8f563573b5469e21ee2
  const React = $importDefault($React);
  import { BackHandler, KeyboardAvoidingView, Platform } from "react-native";
 diff --git a/dist/components/BottomSheetDialog/BottomSheetDialog.cjs b/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
-index bdedad0837ba84e5e29b6b89f69ea418c32d013d..0066bbe38ec190ed4e1485ba935cbccc055f23fb 100644
+index c2b158e372c291e77fe5a5b65c732d5153a85b43..dcfcb29b34c9369d93d98e721c25b46cef0a3c3a 100644
 --- a/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
 +++ b/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
 @@ -37,8 +37,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -1686,7 +1686,7 @@ index 0b49be5cc770cea03779b3e0ec5c00d288a2f8be..cca18fa087970b411c40d32ab77cb0f8
  /**
   * The animation duration used for initial render.
 diff --git a/dist/components/BottomSheetDialog/BottomSheetDialog.mjs b/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
-index 7e24a1c2e8ca09fd940798bf62b452f17d93841c..7190836f24a69930df34f4c4f96345d8ccd875f1 100644
+index 62e7c6714d13ea801b49669ea6c9e61b3fbd1c40..1e10f8cc99d6c76dadf8063be445221d595b54df 100644
 --- a/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
 +++ b/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -1701,7 +1701,7 @@ index 7e24a1c2e8ca09fd940798bf62b452f17d93841c..7190836f24a69930df34f4c4f96345d8
  const debounce = $importDefault($debounce);
  import $React, { forwardRef, useCallback, useEffect, useMemo, useRef, useImperativeHandle } from "react";
 diff --git a/dist/components/BottomSheetFooter/BottomSheetFooter.cjs b/dist/components/BottomSheetFooter/BottomSheetFooter.cjs
-index ca460a8ab602611c57fc900091f31514b9daba9e..8c5332118ba6ce4ebb44e44cf24dcaac208c159d 100644
+index 3c1eeaf2cb0b48a5d82ef35e14a124d37217988b..54810cf31bce9e3459c7f718102729a6525bcf3e 100644
 --- a/dist/components/BottomSheetFooter/BottomSheetFooter.cjs
 +++ b/dist/components/BottomSheetFooter/BottomSheetFooter.cjs
 @@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -1714,7 +1714,7 @@ index ca460a8ab602611c57fc900091f31514b9daba9e..8c5332118ba6ce4ebb44e44cf24dcaac
  const react_native_1 = require("react-native");
  // External dependencies.
 diff --git a/dist/components/BottomSheetFooter/BottomSheetFooter.mjs b/dist/components/BottomSheetFooter/BottomSheetFooter.mjs
-index dc75f3ca824853f4e7ace65864bc5c780d643f38..648c0a97f8d23f9f4bcdd34ad8ac4926864ee45a 100644
+index fe80f5fd1b30f5e3e3cc0640be3978bf1a171834..4698c4a2f54a8fc23c6be6ad51d6e458f3cca968 100644
 --- a/dist/components/BottomSheetFooter/BottomSheetFooter.mjs
 +++ b/dist/components/BottomSheetFooter/BottomSheetFooter.mjs
 @@ -5,7 +5,7 @@ function $importDefault(module) {
@@ -1726,34 +1726,8 @@ index dc75f3ca824853f4e7ace65864bc5c780d643f38..648c0a97f8d23f9f4bcdd34ad8ac4926
  import $React from "react";
  const React = $importDefault($React);
  import { View } from "react-native";
-diff --git a/dist/components/BottomSheetHeader/BottomSheetHeader.cjs b/dist/components/BottomSheetHeader/BottomSheetHeader.cjs
-index a49acd821ed36cc61b45e04fbc2fd156019f7cc8..3cb6ecfded8c467027956fa4ef833a9f9833da5c 100644
---- a/dist/components/BottomSheetHeader/BottomSheetHeader.cjs
-+++ b/dist/components/BottomSheetHeader/BottomSheetHeader.cjs
-@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
- };
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.BottomSheetHeader = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importDefault(require("react"));
- // External dependencies.
- const ButtonIcon_1 = require("../ButtonIcon/index.cjs");
-diff --git a/dist/components/BottomSheetHeader/BottomSheetHeader.mjs b/dist/components/BottomSheetHeader/BottomSheetHeader.mjs
-index 8f3339b621cbcc7172fd37f0e3c78053c5514060..bea414f93504c941db4f52bc86a622e47c93851e 100644
---- a/dist/components/BottomSheetHeader/BottomSheetHeader.mjs
-+++ b/dist/components/BottomSheetHeader/BottomSheetHeader.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React from "react";
- const React = $importDefault($React);
- // External dependencies.
 diff --git a/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs b/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs
-index b18d5d2a7e9bc6d58cbf2fe7a7156818b032b417..27bc81d943687a19063e10666e651e7e99b4e878 100644
+index 803b4656499d4d0832513aa9fca28b7606201788..2a1fdb63166b035c083fd090067d83319873687e 100644
 --- a/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs
 +++ b/dist/components/BottomSheetOverlay/BottomSheetOverlay.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -1811,7 +1785,7 @@ index 75f88d62acf1b70efb0a9025061291c4886f4cfe..32ff043f52f682f22e5f4c78f31fe657
  //# sourceMappingURL=BottomSheetOverlay.constants.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs b/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs
-index f5df36c958d3c554b3283d55be145add2ff1fdbb..a45fdf715956bd15b4b3cf465f07331169c5e8de 100644
+index c03c8a70bb74a85067884e74b007475625deaadc..250c6eaaae5238b2c521d01c27c5cf838e0fbe52 100644
 --- a/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs
 +++ b/dist/components/BottomSheetOverlay/BottomSheetOverlay.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -1824,7 +1798,7 @@ index f5df36c958d3c554b3283d55be145add2ff1fdbb..a45fdf715956bd15b4b3cf465f073311
  const React = $importDefault($React);
  import { Animated, Easing, TouchableOpacity } from "react-native";
 diff --git a/dist/components/Box/Box.cjs b/dist/components/Box/Box.cjs
-index 68df34574ba22af5cb0eaf6eb7b5d460ffbe2853..a165e129eb9aa1c2904c414a2bea3aa7f9683c00 100644
+index 71f2037b0a038bcd9b1a9529b2ec6c981ca7df99..e134dd3f60cab40f509544da768ca230b8a275ef 100644
 --- a/dist/components/Box/Box.cjs
 +++ b/dist/components/Box/Box.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -1857,7 +1831,7 @@ index ed8d9ffc465e767a8f52d694bb16069056211ffb..13619116fb6a45c0c9215cbc7cb78e96
  export declare const TWCLASSMAP_BOX_MARGIN: Record<BoxSpacing, string>;
  export declare const TWCLASSMAP_BOX_MARGIN_TOP: Record<BoxSpacing, string>;
 diff --git a/dist/components/Box/Box.d.cts b/dist/components/Box/Box.d.cts
-index 37a61b31728b0062adfa88b01415f936c9134fc9..5dc10be69b7ec5255af63144f30ae69b552ee52e 100644
+index 60abfc2dedd05f18505d4fb401eeedaf599bceb5..344c3d2159f92731f24775312ef518d70340fef7 100644
 --- a/dist/components/Box/Box.d.cts
 +++ b/dist/components/Box/Box.d.cts
 @@ -1,6 +1,6 @@
@@ -1865,11 +1839,12 @@ index 37a61b31728b0062adfa88b01415f936c9134fc9..5dc10be69b7ec5255af63144f30ae69b
  import { View } from "react-native";
 -export declare const Box: React.ForwardRefExoticComponent<import("@metamask-previews/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
 +export declare const Box: React.ForwardRefExoticComponent<import("@metamask/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
-     twClassName?: string;
      className?: string;
  } & React.RefAttributes<View>>;
+ //# sourceMappingURL=Box.d.cts.map
+\ No newline at end of file
 diff --git a/dist/components/Box/Box.d.mts b/dist/components/Box/Box.d.mts
-index e3ea4a9d2465ec349b4bb40b68f364df8b32e109..ccee1e7acdf22a7348730bffaecb58b41ab5f0d0 100644
+index 5708257bee5adf5d2ba8448cc2ab3a8c27304e05..6872f627bdc82a664c8f42cbb884858b6cfbc40e 100644
 --- a/dist/components/Box/Box.d.mts
 +++ b/dist/components/Box/Box.d.mts
 @@ -1,6 +1,6 @@
@@ -1877,11 +1852,12 @@ index e3ea4a9d2465ec349b4bb40b68f364df8b32e109..ccee1e7acdf22a7348730bffaecb58b4
  import { View } from "react-native";
 -export declare const Box: React.ForwardRefExoticComponent<import("@metamask-previews/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
 +export declare const Box: React.ForwardRefExoticComponent<import("@metamask/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
-     twClassName?: string;
      className?: string;
  } & React.RefAttributes<View>>;
+ //# sourceMappingURL=Box.d.mts.map
+\ No newline at end of file
 diff --git a/dist/components/Box/Box.mjs b/dist/components/Box/Box.mjs
-index c2627649f0a7f5e24af30571d16651159a9a2a41..500a9a453c99d8f806b4abb4a22291738156b99e 100644
+index 58509358a2910c27de7824b744eb600820fd3a97..b381cc08cd462b4597eacec9e0442cc8fd1c951a 100644
 --- a/dist/components/Box/Box.mjs
 +++ b/dist/components/Box/Box.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -1894,7 +1870,7 @@ index c2627649f0a7f5e24af30571d16651159a9a2a41..500a9a453c99d8f806b4abb4a2229173
  const React = $importDefault($React);
  import { View } from "react-native";
 diff --git a/dist/components/Box/Box.types.d.cts b/dist/components/Box/Box.types.d.cts
-index ce3d1fd581042fdab3c62705fa068e528c61df9f..4a5d156876a6d584196f0aa0a5cd586c14ef1b16 100644
+index acf265499849a1bbd1da4482262463b348369d46..19f26f4da016953d15f36fe8dd54db70a9186dbc 100644
 --- a/dist/components/Box/Box.types.d.cts
 +++ b/dist/components/Box/Box.types.d.cts
 @@ -1,4 +1,4 @@
@@ -1904,7 +1880,7 @@ index ce3d1fd581042fdab3c62705fa068e528c61df9f..4a5d156876a6d584196f0aa0a5cd586c
  export type BoxProps = BoxPropsShared & ViewProps & {
      /**
 diff --git a/dist/components/Box/Box.types.d.mts b/dist/components/Box/Box.types.d.mts
-index 0be361c26921d56b0f6924f33e7cf61cb19af74a..9637c4350aab6608e07b582186317977d7e1d888 100644
+index ab58906562026ea0d0b9023251ceab5117677b4b..6b9621f3dba06d7524aafd5977cff1603189f3ba 100644
 --- a/dist/components/Box/Box.types.d.mts
 +++ b/dist/components/Box/Box.types.d.mts
 @@ -1,4 +1,4 @@
@@ -2049,86 +2025,8 @@ index 5105b23a298d537929e17ae928fa5a5f6693b57c..a863164f7427915690fe65424bd1e70a
  export { Button } from "./Button.mjs";
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
-diff --git a/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.cjs b/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.cjs
-index 3cb25bc5e7c92deee9579fd72990a7924ec851d7..4400100cbdcfc50644b780e3f0b95313d17d7830 100644
---- a/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.cjs
-+++ b/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.cjs
-@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
- })();
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.ButtonPrimary = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importStar(require("react"));
- const ButtonBase_1 = require("../../../ButtonBase/index.cjs");
- // Internal Button variant.
-diff --git a/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.mjs b/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.mjs
-index 2be1cee477acf9bbc56a9a139d7e88ddd6ef3da5..6172278ec00486e8478dc2419d1759312c737c82 100644
---- a/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.mjs
-+++ b/dist/components/Button/variants/ButtonPrimary/ButtonPrimary.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React, { useCallback } from "react";
- const React = $importDefault($React);
- import { ButtonBase } from "../../../ButtonBase/index.mjs";
-diff --git a/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.cjs b/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.cjs
-index 576ce7e11d4d635d4262e4657f7e54d5dc610ad6..8235408591cff40a0aee04904222b02b35521bdd 100644
---- a/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.cjs
-+++ b/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.cjs
-@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
- })();
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.ButtonSecondary = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importStar(require("react"));
- const ButtonBase_1 = require("../../../ButtonBase/index.cjs");
- // Internal Button variant.
-diff --git a/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.mjs b/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.mjs
-index b45a0194f6fb1ed3cd0fe5a4627b905a21476550..9d3143addf425c696ac9739232de9e0c483c9f98 100644
---- a/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.mjs
-+++ b/dist/components/Button/variants/ButtonSecondary/ButtonSecondary.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React, { useCallback } from "react";
- const React = $importDefault($React);
- import { ButtonBase } from "../../../ButtonBase/index.mjs";
-diff --git a/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.cjs b/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.cjs
-index 34aa8771d9964ab2f8aa747bfb0ae40501066fc2..1ac2b6a713d3d216de0dd97c7c1cbaee97807214 100644
---- a/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.cjs
-+++ b/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.cjs
-@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
- })();
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.ButtonTertiary = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importStar(require("react"));
- const ButtonBase_1 = require("../../../ButtonBase/index.cjs");
- // Internal Button variant.
-diff --git a/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.mjs b/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.mjs
-index 0ab0e749fbfc2ab835c223a57712264e85cddc76..d62cafd5795378ddd43748e6099938a3ddc07ec0 100644
---- a/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.mjs
-+++ b/dist/components/Button/variants/ButtonTertiary/ButtonTertiary.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React, { useCallback } from "react";
- const React = $importDefault($React);
- import { ButtonBase } from "../../../ButtonBase/index.mjs";
 diff --git a/dist/components/ButtonBase/ButtonBase.cjs b/dist/components/ButtonBase/ButtonBase.cjs
-index 9b880406dec98b959655cd1c3887d808cd745999..7a87a73cb017158d43bb4143b728093e60868b7b 100644
+index 981e1ddfe220919095bf3424f120024278b6cdbd..e3656ed36e6eb3a146fc7df82018028b721a0117 100644
 --- a/dist/components/ButtonBase/ButtonBase.cjs
 +++ b/dist/components/ButtonBase/ButtonBase.cjs
 @@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -2140,8 +2038,8 @@ index 9b880406dec98b959655cd1c3887d808cd745999..7a87a73cb017158d43bb4143b728093e
 +const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/ButtonBase/ButtonBase.constants.cjs b/dist/components/ButtonBase/ButtonBase.constants.cjs
 index d97f1542ccf790e2586635dfda056c7308aaf959..1af66f67033aa5a366d1f366c1b62f121c1f3468 100644
 --- a/dist/components/ButtonBase/ButtonBase.constants.cjs
@@ -2186,22 +2084,22 @@ index 116add0f4318ae2504d8ee52798f734c94a4811d..125ccdc581f7347eb7fac95cd2846965
      [ButtonBaseSize.Sm]: 'h-8', // size (32px).
      [ButtonBaseSize.Md]: 'h-10', // size (40px).
 diff --git a/dist/components/ButtonBase/ButtonBase.mjs b/dist/components/ButtonBase/ButtonBase.mjs
-index fa1e6e435c037370026584eef0c25a37010cf2b3..204a12febf55cb066f05534d8b723261e27f3bf7 100644
+index 30cbc414690e5fdc57ed0deffde00a0b8797c020..485690c3b2ad5bd6cb566e7648c5d305f6fcbd99 100644
 --- a/dist/components/ButtonBase/ButtonBase.mjs
 +++ b/dist/components/ButtonBase/ButtonBase.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BoxAlignItems, BoxFlexDirection, ButtonBaseSize, FontWeight, mergeTwClassName, resolveClassName, TextColor } from "@metamask-previews/design-system-shared";
+-import { BoxAlignItems, BoxFlexDirection, ButtonBaseSize, FontWeight, TextColor } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { BoxAlignItems, BoxFlexDirection, ButtonBaseSize, FontWeight, mergeTwClassName, resolveClassName, TextColor } from "@metamask/design-system-shared";
++import { BoxAlignItems, BoxFlexDirection, ButtonBaseSize, FontWeight, TextColor } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React, { useMemo } from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/ButtonBase/ButtonBase.types.d.cts b/dist/components/ButtonBase/ButtonBase.types.d.cts
-index e0b7ac21ce85f85449310d2b8c24d57b2e6182ca..8ec985503789763e9fd56ac25c10574f18f44f80 100644
+index fb0e83f6a46d91abcb8194e6eaa64e2b1af2cfc3..1806b29050465f992eb243c5260060b391931ecf 100644
 --- a/dist/components/ButtonBase/ButtonBase.types.d.cts
 +++ b/dist/components/ButtonBase/ButtonBase.types.d.cts
 @@ -1,4 +1,4 @@
@@ -2211,7 +2109,7 @@ index e0b7ac21ce85f85449310d2b8c24d57b2e6182ca..8ec985503789763e9fd56ac25c10574f
  import type { BoxProps } from "../Box/Box.types.cjs";
  import type { IconProps } from "../Icon/index.cjs";
 diff --git a/dist/components/ButtonBase/ButtonBase.types.d.mts b/dist/components/ButtonBase/ButtonBase.types.d.mts
-index bf42617623d9e2dbe50275853b5f47504e80cec1..60034ee05f3b799c39ea08161fee1c72a8aa5203 100644
+index ac1b4cf711d8c49770f357dbd90eb84d336d1c4a..1241fc6e5ec48fdbe7aabd3bab1898f86cfb20af 100644
 --- a/dist/components/ButtonBase/ButtonBase.types.d.mts
 +++ b/dist/components/ButtonBase/ButtonBase.types.d.mts
 @@ -1,4 +1,4 @@
@@ -2265,57 +2163,53 @@ index 74d7e007aaeb564a35dc047f9ea079f44eba1a5e..e5ce19fe3cf4253aed482e3953a49e2a
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/ButtonFilter/ButtonFilter.cjs b/dist/components/ButtonFilter/ButtonFilter.cjs
-index ec909802cd5d0f148572228332197ff502b4c2b7..2cc35df9b4a86f30eaa10e5464ef3c10c7ee7c7d 100644
+index 685c9d3158a6e91932ad593bcd1dcb325507dafc..6e8b6d797e870564fff96e67b9ab273e24fff5c4 100644
 --- a/dist/components/ButtonFilter/ButtonFilter.cjs
 +++ b/dist/components/ButtonFilter/ButtonFilter.cjs
-@@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
  };
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.ButtonFilter = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 -const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const ButtonBase_1 = require("../ButtonBase/index.cjs");
- /**
 diff --git a/dist/components/ButtonFilter/ButtonFilter.mjs b/dist/components/ButtonFilter/ButtonFilter.mjs
-index c052bf5186589dbdd7dba62673e08cace13f62c5..693252e825beedff53f0de3978a96d9d08850b65 100644
+index 6443328e913a7e98f3dfe52e3cf2a24624135d7e..f73b22f7a776cfdaece6c499a04b268870d3116f 100644
 --- a/dist/components/ButtonFilter/ButtonFilter.mjs
 +++ b/dist/components/ButtonFilter/ButtonFilter.mjs
-@@ -4,8 +4,8 @@ function $importDefault(module) {
+@@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { resolveClassName } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
- import { ButtonBase } from "../ButtonBase/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/ButtonFilter/ButtonFilter.types.d.cts b/dist/components/ButtonFilter/ButtonFilter.types.d.cts
-index db9736e7855be66b31b93f3c59bf156415aab6e7..0503cbf56a3714078af81ff50c29b5d54efdfc9a 100644
+index f15aa38f2fa06ff951ccf6b3195c67527540dadb..feceb847103e53e6cc3f9de61afe2c5e00e80707 100644
 --- a/dist/components/ButtonFilter/ButtonFilter.types.d.cts
 +++ b/dist/components/ButtonFilter/ButtonFilter.types.d.cts
 @@ -1,4 +1,4 @@
 -import type { ButtonFilterPropsShared } from "@metamask-previews/design-system-shared";
 +import type { ButtonFilterPropsShared } from "@metamask/design-system-shared";
  import type { ButtonBaseProps } from "../ButtonBase/index.cjs";
- export type ButtonFilterProps = Omit<ButtonBaseProps, 'twClassName' | 'textClassName' | 'className'> & ButtonFilterPropsShared & {
+ export type ButtonFilterProps = Omit<ButtonBaseProps, 'textClassName' | 'className'> & ButtonFilterPropsShared & {
      /**
 diff --git a/dist/components/ButtonFilter/ButtonFilter.types.d.mts b/dist/components/ButtonFilter/ButtonFilter.types.d.mts
-index 4f503eb47b1c9a29f1b97d3875ab37cb57a8bb29..50ce226d87142a1cc6a6e81e91087fef4fcc1296 100644
+index b9c8fde6a435ff3f9d8547e6e00d3213d41ec8bd..525c68ad0dd297c5cd8708fc71dd84ec4a5fe09e 100644
 --- a/dist/components/ButtonFilter/ButtonFilter.types.d.mts
 +++ b/dist/components/ButtonFilter/ButtonFilter.types.d.mts
 @@ -1,4 +1,4 @@
 -import type { ButtonFilterPropsShared } from "@metamask-previews/design-system-shared";
 +import type { ButtonFilterPropsShared } from "@metamask/design-system-shared";
  import type { ButtonBaseProps } from "../ButtonBase/index.mjs";
- export type ButtonFilterProps = Omit<ButtonBaseProps, 'twClassName' | 'textClassName' | 'className'> & ButtonFilterPropsShared & {
+ export type ButtonFilterProps = Omit<ButtonBaseProps, 'textClassName' | 'className'> & ButtonFilterPropsShared & {
      /**
 diff --git a/dist/components/ButtonIcon/ButtonIcon.cjs b/dist/components/ButtonIcon/ButtonIcon.cjs
-index 6301436af058adc1d2555ffbe0596fae25d16c45..1c60664f45ac27877b8be41fbfa52ca1a6a1b92d 100644
+index 44cca7af28ead9e8a5c2ec34b3d54eec2dd00176..b47c58aadc31a30a7a825cb64999f4df1917eb24 100644
 --- a/dist/components/ButtonIcon/ButtonIcon.cjs
 +++ b/dist/components/ButtonIcon/ButtonIcon.cjs
 @@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -2373,7 +2267,7 @@ index af80acfd08351c8b5ecf27718956be08fb0675ff..7377ed4fd26e9275d7e706e67f2d0d6f
  export const TWCLASSMAP_BUTTONICON_SIZE_DIMENSION = {
      [ButtonIconSize.Xs]: 'h-5 w-5',
 diff --git a/dist/components/ButtonIcon/ButtonIcon.mjs b/dist/components/ButtonIcon/ButtonIcon.mjs
-index 655bd613a5351889a9afe6c0a69d57dd80f0308d..a9bcb1f3e20d75e7920ced06a61b0ca89ce3750c 100644
+index 42553ac7c48935e25367fbfafa6b05faf3f91933..0e6f4378054381123d91aee571947f63e3d501f7 100644
 --- a/dist/components/ButtonIcon/ButtonIcon.mjs
 +++ b/dist/components/ButtonIcon/ButtonIcon.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -2388,7 +2282,7 @@ index 655bd613a5351889a9afe6c0a69d57dd80f0308d..a9bcb1f3e20d75e7920ced06a61b0ca8
  const React = $importDefault($React);
  import { Icon } from "../Icon/index.mjs";
 diff --git a/dist/components/ButtonIcon/ButtonIcon.types.d.cts b/dist/components/ButtonIcon/ButtonIcon.types.d.cts
-index 09a16307e02d0820eaec16b23a9c30158a803e93..72f7badbf2c8532b2aed50e1b79f5c724bcb0d51 100644
+index 99e38f40ff3fd2136a822d4f29f3a863eef66576..b8b163d05211b3cf25d1e00bae9fe97edb6af49f 100644
 --- a/dist/components/ButtonIcon/ButtonIcon.types.d.cts
 +++ b/dist/components/ButtonIcon/ButtonIcon.types.d.cts
 @@ -1,4 +1,4 @@
@@ -2398,7 +2292,7 @@ index 09a16307e02d0820eaec16b23a9c30158a803e93..72f7badbf2c8532b2aed50e1b79f5c72
  import type { IconProps } from "../Icon/index.cjs";
  import type { ButtonAnimatedProps } from "../temp-components/ButtonAnimated/index.cjs";
 diff --git a/dist/components/ButtonIcon/ButtonIcon.types.d.mts b/dist/components/ButtonIcon/ButtonIcon.types.d.mts
-index e0231ca53f23072921771e4a56545e1aac0690e9..0c73e75bba0dfdc02b2178fc8128df74b05ab848 100644
+index 28a2e6a92364dc1e0aaa6a938c518be4b233fad0..77e056fd66208350eb83957744b1b7bbd9e1df9e 100644
 --- a/dist/components/ButtonIcon/ButtonIcon.types.d.mts
 +++ b/dist/components/ButtonIcon/ButtonIcon.types.d.mts
 @@ -1,4 +1,4 @@
@@ -2452,32 +2346,6 @@ index dd6d22afca2d1db710357ba932b62577215bd8f8..d9ca944b690cb694b4d1778cf47c9729
  export { ButtonIcon } from "./ButtonIcon.mjs";
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
-diff --git a/dist/components/ButtonSemantic/ButtonSemantic.cjs b/dist/components/ButtonSemantic/ButtonSemantic.cjs
-index f03fe9652492d396f856aa3e385e3a9a530203df..b0e390d041e04188e1294fabe950292fb2b7eef4 100644
---- a/dist/components/ButtonSemantic/ButtonSemantic.cjs
-+++ b/dist/components/ButtonSemantic/ButtonSemantic.cjs
-@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
- })();
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.ButtonSemantic = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importStar(require("react"));
- const ButtonBase_1 = require("../ButtonBase/index.cjs");
- const ButtonSemantic_constants_1 = require("./ButtonSemantic.constants.cjs");
-diff --git a/dist/components/ButtonSemantic/ButtonSemantic.mjs b/dist/components/ButtonSemantic/ButtonSemantic.mjs
-index b7d12fe0505995f6c11e53ed6c3d23f4389ea899..34894c5a8d00e6aba642c2b90a8ca43b17a7b248 100644
---- a/dist/components/ButtonSemantic/ButtonSemantic.mjs
-+++ b/dist/components/ButtonSemantic/ButtonSemantic.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React, { useCallback } from "react";
- const React = $importDefault($React);
- import { ButtonBase } from "../ButtonBase/index.mjs";
 diff --git a/dist/components/ButtonSemantic/index.cjs b/dist/components/ButtonSemantic/index.cjs
 index b526481535fe61ff66ba8dea0090870a5dd31f63..21f6df6973f861239b86e2abd4aa23bf4a883f97 100644
 --- a/dist/components/ButtonSemantic/index.cjs
@@ -2523,7 +2391,7 @@ index e3bab0f66a41898ee82cf9ba0d6f4351b74c29ea..a6e8e3a0ff001e4ef83fd6cc213e6904
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Card/Card.cjs b/dist/components/Card/Card.cjs
-index 2cd2cf511b487befe1c2273a65ec08a7ffa8cc61..b03e7d70b1ec1c96c51ad83adb7a54a277cd171b 100644
+index 2e0dac7236f9c155bb442a812efc19eb4165e85e..4d3a65fc4f987b22e0f2ed66114f2bd73aa155fc 100644
 --- a/dist/components/Card/Card.cjs
 +++ b/dist/components/Card/Card.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -2534,9 +2402,9 @@ index 2cd2cf511b487befe1c2273a65ec08a7ffa8cc61..b03e7d70b1ec1c96c51ad83adb7a54a2
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
  const react_native_1 = require("react-native");
- const Card = ({ children, isInteractive = false, twClassName, className, style, accessibilityRole, ...props }) => {
+ const Card = ({ children, isInteractive = false, className, style, accessibilityRole, ...props }) => {
 diff --git a/dist/components/Card/Card.mjs b/dist/components/Card/Card.mjs
-index f62daceb7d8f2ce13ee85150eefabbc03aad9904..a7d0689fa17c4a022b04ab0bd6ed1313f7dcc75d 100644
+index 2fbfe03dccac18d909ed312c39ce57cdf28f947c..0bb5a7d1026394a51c5bf79443beb0d66406bce6 100644
 --- a/dist/components/Card/Card.mjs
 +++ b/dist/components/Card/Card.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -2549,22 +2417,20 @@ index f62daceb7d8f2ce13ee85150eefabbc03aad9904..a7d0689fa17c4a022b04ab0bd6ed1313
  const React = $importDefault($React);
  import { Pressable, View } from "react-native";
 diff --git a/dist/components/Checkbox/Checkbox.cjs b/dist/components/Checkbox/Checkbox.cjs
-index f2bcb20674ec6b92c255e048c89dc1af4ed404b7..020bbc936fea6609c812fb09ee0e94874d73e9fc 100644
+index fdd4a1c21d8f9fe55f48218777ebea9e142e1cd1..ea88e1f029401c9acf22084c8075b11bfd7ee35a 100644
 --- a/dist/components/Checkbox/Checkbox.cjs
 +++ b/dist/components/Checkbox/Checkbox.cjs
-@@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
+@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
  })();
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.Checkbox = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 -const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
  const react_native_1 = require("react-native");
- const Icon_1 = require("../Icon/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/Checkbox/Checkbox.d.cts b/dist/components/Checkbox/Checkbox.d.cts
-index c68cfcc642616017fca36f3a85fd1f4a8b278eb0..7af2f939569b350a6c7bcc460238cb232ce6619c 100644
+index 8dc7c9adc02cf574934d628ce98611aa5a3b70ff..413e46923dd89132c179ec02d9363c45d3b7af32 100644
 --- a/dist/components/Checkbox/Checkbox.d.cts
 +++ b/dist/components/Checkbox/Checkbox.d.cts
 @@ -1,5 +1,5 @@
@@ -2573,9 +2439,9 @@ index c68cfcc642616017fca36f3a85fd1f4a8b278eb0..7af2f939569b350a6c7bcc460238cb23
 +export declare const Checkbox: React.ForwardRefExoticComponent<import("@metamask/design-system-shared").CheckboxPropsShared & {
      labelProps?: Omit<Partial<import("../index.cjs").TextProps>, "children">;
      checkboxContainerProps?: Omit<Partial<import("react-native").ViewProps>, "children"> & {
-         twClassName?: string;
+         className?: string;
 diff --git a/dist/components/Checkbox/Checkbox.d.mts b/dist/components/Checkbox/Checkbox.d.mts
-index 10a315245c3281c17e719e1405bcda14661b5556..e1f6226a4c87f0b13e0dfdda87a67e12e4279301 100644
+index 38e87b3fb79f2124fae3cf2ad8db80b7fe78b1d1..4225c92864224b2d6c029d4e55cbc7c7eb227b2a 100644
 --- a/dist/components/Checkbox/Checkbox.d.mts
 +++ b/dist/components/Checkbox/Checkbox.d.mts
 @@ -1,5 +1,5 @@
@@ -2584,24 +2450,22 @@ index 10a315245c3281c17e719e1405bcda14661b5556..e1f6226a4c87f0b13e0dfdda87a67e12
 +export declare const Checkbox: React.ForwardRefExoticComponent<import("@metamask/design-system-shared").CheckboxPropsShared & {
      labelProps?: Omit<Partial<import("../index.mjs").TextProps>, "children">;
      checkboxContainerProps?: Omit<Partial<import("react-native").ViewProps>, "children"> & {
-         twClassName?: string;
+         className?: string;
 diff --git a/dist/components/Checkbox/Checkbox.mjs b/dist/components/Checkbox/Checkbox.mjs
-index 2229026e7da0efb84ae2a22cb8745538bf1b8c2e..ba49577e7f261a7f1521a6b45f361531cc7cb7ab 100644
+index 05303bf0319a71529fcee59eb0d7fc036f9ebeff..a4d2a72a32c9a0f66b73d4d7fd4584154397bd75 100644
 --- a/dist/components/Checkbox/Checkbox.mjs
 +++ b/dist/components/Checkbox/Checkbox.mjs
-@@ -4,8 +4,8 @@ function $importDefault(module) {
+@@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { resolveClassName } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React, { forwardRef, useRef, useImperativeHandle, useCallback, useEffect } from "react";
  const React = $importDefault($React);
  import { Pressable, Animated, Easing } from "react-native";
 diff --git a/dist/components/Checkbox/Checkbox.types.d.cts b/dist/components/Checkbox/Checkbox.types.d.cts
-index a5ac8261b8655f80e539bd9b69dddac4e95b4773..100b133ca6f2b79b0bdf57a9cd745156bc533c35 100644
+index 5c391eb3e107a172827237c6d51bb16ee1a9a9ac..a935a0a010b803289846e085d6c58d1c848cd539 100644
 --- a/dist/components/Checkbox/Checkbox.types.d.cts
 +++ b/dist/components/Checkbox/Checkbox.types.d.cts
 @@ -1,4 +1,4 @@
@@ -2611,7 +2475,7 @@ index a5ac8261b8655f80e539bd9b69dddac4e95b4773..100b133ca6f2b79b0bdf57a9cd745156
  import type { IconProps } from "../Icon/index.cjs";
  import type { TextProps } from "../Text/index.cjs";
 diff --git a/dist/components/Checkbox/Checkbox.types.d.mts b/dist/components/Checkbox/Checkbox.types.d.mts
-index f279ba8ed800bc01d392d4dd21c1a9724b1ec911..ad8c43dcb67d0a18ae256067770b647cbb84ea3d 100644
+index be56380fd3c1ff20c31685964db03f99149a3ce0..0d16db58ec450499b3d47d104fa79ee837072257 100644
 --- a/dist/components/Checkbox/Checkbox.types.d.mts
 +++ b/dist/components/Checkbox/Checkbox.types.d.mts
 @@ -1,4 +1,4 @@
@@ -2621,7 +2485,7 @@ index f279ba8ed800bc01d392d4dd21c1a9724b1ec911..ad8c43dcb67d0a18ae256067770b647c
  import type { IconProps } from "../Icon/index.mjs";
  import type { TextProps } from "../Text/index.mjs";
 diff --git a/dist/components/Content/Content.cjs b/dist/components/Content/Content.cjs
-index 888f2e168493b4e49ac7a57b2417429f6c1f7e0a..3a170d2a5b2914cc77245e7221b89433deaf0dfc 100644
+index bdea709d803e9753d55a36abf218b6cbe76a6e4e..1bd4120d17bf1ff885bc93daf73d4d9603eea406 100644
 --- a/dist/components/Content/Content.cjs
 +++ b/dist/components/Content/Content.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -2634,7 +2498,7 @@ index 888f2e168493b4e49ac7a57b2417429f6c1f7e0a..3a170d2a5b2914cc77245e7221b89433
  const Box_1 = require("../Box/index.cjs");
  const TextOrChildren_1 = require("../temp-components/TextOrChildren/index.cjs");
 diff --git a/dist/components/Content/Content.mjs b/dist/components/Content/Content.mjs
-index 4b497430f2fe021da2b4a80c53e187d098651907..18be42fec730b75a4998cd33a806cd654a4880fa 100644
+index f53edb5ebea7318c595f5a813fe9a82039133373..9249fb22fd0dfec8dc5465df627056e4eba445ed 100644
 --- a/dist/components/Content/Content.mjs
 +++ b/dist/components/Content/Content.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -2712,7 +2576,7 @@ index db42adc4fa2b516ce4806b3dd9aa814c88efabec..b7226cdc993beeedaa9fa9b58e843572
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/FilterButton/FilterButton.cjs b/dist/components/FilterButton/FilterButton.cjs
-index 425760af4cfdf5b061041e10494d21f5d56ab645..fb86bdd1bc7d7d0bffc2ccd7bcd16585aeb9ceda 100644
+index d34bed51d1afc3743398d8911ae4e1857e2aff80..f4791b885a35f8db516ffdd52c0aa6210bc27fe0 100644
 --- a/dist/components/FilterButton/FilterButton.cjs
 +++ b/dist/components/FilterButton/FilterButton.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -2722,21 +2586,21 @@ index 425760af4cfdf5b061041e10494d21f5d56ab645..fb86bdd1bc7d7d0bffc2ccd7bcd16585
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Button_1 = require("../Button/index.cjs");
- const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/FilterButton/FilterButton.mjs b/dist/components/FilterButton/FilterButton.mjs
-index d8aaf31cee4d1852d98da321dea9ffedfaab3f80..808c865f4e97b0936fa1e333cba88ae0f797cb15 100644
+index 024667d76c41b7e6a602a6d288682ff8be8b712c..472aaf7a09ebe4f8bb1fd377e995e5da2c8767a0 100644
 --- a/dist/components/FilterButton/FilterButton.mjs
 +++ b/dist/components/FilterButton/FilterButton.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { ButtonVariant, FilterButtonSize, FilterButtonVariant, FilterButtonGroupContext, mergeTwClassName, resolveClassName } from "@metamask-previews/design-system-shared";
-+import { ButtonVariant, FilterButtonSize, FilterButtonVariant, FilterButtonGroupContext, mergeTwClassName, resolveClassName } from "@metamask/design-system-shared";
+-import { ButtonVariant, FilterButtonSize, FilterButtonVariant, FilterButtonGroupContext } from "@metamask-previews/design-system-shared";
++import { ButtonVariant, FilterButtonSize, FilterButtonVariant, FilterButtonGroupContext } from "@metamask/design-system-shared";
  import $React, { useContext } from "react";
  const React = $importDefault($React);
- import { Button } from "../Button/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/FilterButton/FilterButton.types.d.cts b/dist/components/FilterButton/FilterButton.types.d.cts
 index 23654e5c0a41490907d0f646f5be5def83277470..06ecc087b5fc50ce61514fb2272d9a63d5b28411 100644
 --- a/dist/components/FilterButton/FilterButton.types.d.cts
@@ -2803,7 +2667,7 @@ index 13e2e7d44003df2b016d2e695b21c99bb606f0e0..0b24d19dbc4a248a3fafb2b4192bb7c5
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/FilterButtonGroup/FilterButtonGroup.cjs b/dist/components/FilterButtonGroup/FilterButtonGroup.cjs
-index 6031457da6f45f204a9bc59080a2b53f0fc0544c..b78bcd52a80025b99287f3896861abcb8aa250e1 100644
+index 5afe9e8944296d49b323cd6fc63f9a73ee34d322..e0546485e0c729a36651a6bd6ed7c1f05cd07f57 100644
 --- a/dist/components/FilterButtonGroup/FilterButtonGroup.cjs
 +++ b/dist/components/FilterButtonGroup/FilterButtonGroup.cjs
 @@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -2816,9 +2680,9 @@ index 6031457da6f45f204a9bc59080a2b53f0fc0544c..b78bcd52a80025b99287f3896861abcb
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
  const react_native_1 = require("react-native");
- const FilterButtonGroup = ({ value, onChange, variant, children, twClassName, className, style, contentContainerStyle, ...scrollRest }) => {
+ const FilterButtonGroup = ({ value, onChange, variant, children, className, style, contentContainerStyle, ...scrollRest }) => {
 diff --git a/dist/components/FilterButtonGroup/FilterButtonGroup.mjs b/dist/components/FilterButtonGroup/FilterButtonGroup.mjs
-index 53785627b3f171964bb132ed95bdeb6c562022fa..c064e16714f4b47c56097238374951bbb79db826 100644
+index 84c1dd8f70c7bb3928699d828a60cbf3fa5c7551..d5f5280861e44fb13fd399ac836193f992a1641f 100644
 --- a/dist/components/FilterButtonGroup/FilterButtonGroup.mjs
 +++ b/dist/components/FilterButtonGroup/FilterButtonGroup.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -2833,7 +2697,7 @@ index 53785627b3f171964bb132ed95bdeb6c562022fa..c064e16714f4b47c56097238374951bb
  const React = $importDefault($React);
  import { ScrollView } from "react-native";
 diff --git a/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.cts b/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.cts
-index 0549ba898305019ee846a8eff9e61bbfc3411b80..6bcdc513d8b9abfba5706ec68664648e9620d55c 100644
+index 7dc04347bf7a6817879de6db9afcb1efae238b6d..d6db437cde7cd7889e4e192c169a58eb1e262970 100644
 --- a/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.cts
 +++ b/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.cts
 @@ -1,4 +1,4 @@
@@ -2843,7 +2707,7 @@ index 0549ba898305019ee846a8eff9e61bbfc3411b80..6bcdc513d8b9abfba5706ec68664648e
  /**
   * FilterButtonGroup component props.
 diff --git a/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.mts b/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.mts
-index 3f77c31c934c6ddfb928890fb4158db579440961..8cc60880be820b8cd0e2caaee8fcee07a18602f4 100644
+index 37fa0e20f94edba71ae795f88c8984da0ff988de..9ac39215a2121d42e65ef51f13b90b12cb6c002c 100644
 --- a/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.mts
 +++ b/dist/components/FilterButtonGroup/FilterButtonGroup.types.d.mts
 @@ -1,4 +1,4 @@
@@ -2853,7 +2717,7 @@ index 3f77c31c934c6ddfb928890fb4158db579440961..8cc60880be820b8cd0e2caaee8fcee07
  /**
   * FilterButtonGroup component props.
 diff --git a/dist/components/HeaderBase/HeaderBase.cjs b/dist/components/HeaderBase/HeaderBase.cjs
-index 7055ea547914bec5ec29cfb5efda3ecb7107c43b..aa21ea5fee9ccae0e545b9926c79dae417abb19b 100644
+index 505431faa4d9d437cc5fd074d7aae77c77936285..eda79409aa94efb009c646ca0642d3f5cc565c1b 100644
 --- a/dist/components/HeaderBase/HeaderBase.cjs
 +++ b/dist/components/HeaderBase/HeaderBase.cjs
 @@ -35,8 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -2868,7 +2732,7 @@ index 7055ea547914bec5ec29cfb5efda3ecb7107c43b..aa21ea5fee9ccae0e545b9926c79dae4
  const react_native_1 = require("react-native");
  const react_native_safe_area_context_1 = require("react-native-safe-area-context");
 diff --git a/dist/components/HeaderBase/HeaderBase.mjs b/dist/components/HeaderBase/HeaderBase.mjs
-index 7ee042493f9ea2022c902d2c69c18018c9110e1f..55002244aceb31976b42c477f88ddf4fcd7b1c92 100644
+index b22fb2d5815490547eb7dc0fb67d2666b7ba51e2..28721c54e341ef8e87f53f5b71cdc3cca3170f64 100644
 --- a/dist/components/HeaderBase/HeaderBase.mjs
 +++ b/dist/components/HeaderBase/HeaderBase.mjs
 @@ -5,8 +5,8 @@ function $importDefault(module) {
@@ -2882,34 +2746,8 @@ index 7ee042493f9ea2022c902d2c69c18018c9110e1f..55002244aceb31976b42c477f88ddf4f
  import $React, { useCallback, useState } from "react";
  const React = $importDefault($React);
  import { View } from "react-native";
-diff --git a/dist/components/HeaderRoot/HeaderRoot.cjs b/dist/components/HeaderRoot/HeaderRoot.cjs
-index 5c66026a6c9d590408c3172e009a1e4a8c42a783..84142308406ee903ee2d2ce9476e82a2d5cc93ba 100644
---- a/dist/components/HeaderRoot/HeaderRoot.cjs
-+++ b/dist/components/HeaderRoot/HeaderRoot.cjs
-@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.HeaderRoot = void 0;
- // Third party dependencies.
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importDefault(require("react"));
- const react_native_safe_area_context_1 = require("react-native-safe-area-context");
- // External dependencies.
-diff --git a/dist/components/HeaderRoot/HeaderRoot.mjs b/dist/components/HeaderRoot/HeaderRoot.mjs
-index fa3d92a8091bb58029f3025ae5e5335dd01e0577..e5e37aacaef75d25cbb469e6f86544ffd9a40333 100644
---- a/dist/components/HeaderRoot/HeaderRoot.mjs
-+++ b/dist/components/HeaderRoot/HeaderRoot.mjs
-@@ -5,7 +5,7 @@ function $importDefault(module) {
-     return module;
- }
- // Third party dependencies.
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React from "react";
- const React = $importDefault($React);
- import { useSafeAreaInsets } from "react-native-safe-area-context";
 diff --git a/dist/components/HeaderSearch/HeaderSearch.cjs b/dist/components/HeaderSearch/HeaderSearch.cjs
-index d1b705a62537b39586e27b97e3b16b9a19fa3361..977a1912eec48ce019062b2ceee3f8a48210e78a 100644
+index b082a6a8eaba4ee7f67de8fed68f3263838ffb15..9b81bab7e129e7e6828a136ccc540f062013b682 100644
 --- a/dist/components/HeaderSearch/HeaderSearch.cjs
 +++ b/dist/components/HeaderSearch/HeaderSearch.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -2919,21 +2757,21 @@ index d1b705a62537b39586e27b97e3b16b9a19fa3361..977a1912eec48ce019062b2ceee3f8a4
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- const Button_1 = require("../Button/index.cjs");
 diff --git a/dist/components/HeaderSearch/HeaderSearch.mjs b/dist/components/HeaderSearch/HeaderSearch.mjs
-index 437e62966ae5d52630186fcab24d8d2585b2bff6..cd136f9f14e10fcc22b82f41a5b6dd686ce6bf0e 100644
+index a0eced017028ef45ff758b737cdffd1a0e8a52e5..8f4881c80a19ad74b1093274f5d672a9675b157f 100644
 --- a/dist/components/HeaderSearch/HeaderSearch.mjs
 +++ b/dist/components/HeaderSearch/HeaderSearch.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { HeaderSearchVariant, resolveClassName } from "@metamask-previews/design-system-shared";
-+import { HeaderSearchVariant, resolveClassName } from "@metamask/design-system-shared";
+-import { HeaderSearchVariant } from "@metamask-previews/design-system-shared";
++import { HeaderSearchVariant } from "@metamask/design-system-shared";
  import $React from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/HeaderSearch/HeaderSearch.types.d.cts b/dist/components/HeaderSearch/HeaderSearch.types.d.cts
 index 4c7b1ad991c91b907c38007aa57d48abe5b977e9..71929d606d31fcbbcc3155609668856eec3edfe0 100644
 --- a/dist/components/HeaderSearch/HeaderSearch.types.d.cts
@@ -2999,34 +2837,8 @@ index 585aa7046d8e603d7a9a86114061599f7f121a16..b72535fd62c188faffd63cdc525e5e3c
  export { HeaderSearch } from "./HeaderSearch.mjs";
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
-diff --git a/dist/components/HeaderStandard/HeaderStandard.cjs b/dist/components/HeaderStandard/HeaderStandard.cjs
-index 2d76319e66760e0cfa4e1ad287d103fce7b60213..5bbabece7887dfe69a59f51e6f1c5c864d0e8a19 100644
---- a/dist/components/HeaderStandard/HeaderStandard.cjs
-+++ b/dist/components/HeaderStandard/HeaderStandard.cjs
-@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.HeaderStandard = void 0;
- // Third party dependencies.
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importStar(require("react"));
- const HeaderBase_1 = require("../HeaderBase/index.cjs");
- const Icon_1 = require("../Icon/index.cjs");
-diff --git a/dist/components/HeaderStandard/HeaderStandard.mjs b/dist/components/HeaderStandard/HeaderStandard.mjs
-index af752556522c3090dfe3719ad9c0c245b386940c..f7431b8035dbfb0a39571576d11eaba398ed01a0 100644
---- a/dist/components/HeaderStandard/HeaderStandard.mjs
-+++ b/dist/components/HeaderStandard/HeaderStandard.mjs
-@@ -5,7 +5,7 @@ function $importDefault(module) {
-     return module;
- }
- // Third party dependencies.
--import { mergeTwClassName } from "@metamask-previews/design-system-shared";
-+import { mergeTwClassName } from "@metamask/design-system-shared";
- import $React, { useMemo } from "react";
- const React = $importDefault($React);
- import { HeaderBase } from "../HeaderBase/index.mjs";
 diff --git a/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs b/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs
-index 7b9a418343e35f0732a44644f1b93bcfcef048d6..c850e75b64ebec605b4c7f1389fa92b235ca72b3 100644
+index dbbca49ce5dffbcbf072b066cfc3bfb3940124b0..1bc36e03ac2ebc4f8486bb2d186fcd07d23e6584 100644
 --- a/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs
 +++ b/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.cjs
 @@ -38,7 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -3039,7 +2851,7 @@ index 7b9a418343e35f0732a44644f1b93bcfcef048d6..c850e75b64ebec605b4c7f1389fa92b2
  const react_native_reanimated_1 = __importStar(require("react-native-reanimated"));
  // External dependencies.
 diff --git a/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs b/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs
-index a6690ce685a3e857f599d1779500260104106b59..5dc10ecfbbdf896a4032246d240406074a789401 100644
+index 9c78d675ce34eca9ab558112d5fa6b95241e8189..a1951d2ccd7c4a2d71423cd644aa3b392b03b041 100644
 --- a/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs
 +++ b/dist/components/HeaderStandardAnimated/HeaderStandardAnimated.mjs
 @@ -5,7 +5,7 @@ function $importDefault(module) {
@@ -3052,31 +2864,27 @@ index a6690ce685a3e857f599d1779500260104106b59..5dc10ecfbbdf896a4032246d24040607
  const React = $importDefault($React);
  import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from "react-native-reanimated";
 diff --git a/dist/components/HeaderSubpage/HeaderSubpage.cjs b/dist/components/HeaderSubpage/HeaderSubpage.cjs
-index 62de54c96debce4678b327fed9e4a1b792f5fffd..fe4bcbc3742d858013e67b392376a729a646b5f1 100644
+index 9a23cfb3a35d54acb34a1740d2a1e37bafd93c14..86930dcae8164fabb65aec5f080d420e9b719596 100644
 --- a/dist/components/HeaderSubpage/HeaderSubpage.cjs
 +++ b/dist/components/HeaderSubpage/HeaderSubpage.cjs
-@@ -35,8 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.HeaderSubpage = void 0;
  // Third party dependencies.
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 -const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
  const react_native_1 = require("react-native");
  const react_native_safe_area_context_1 = require("react-native-safe-area-context");
 diff --git a/dist/components/HeaderSubpage/HeaderSubpage.mjs b/dist/components/HeaderSubpage/HeaderSubpage.mjs
-index 78a7bbf66f21203936ce7af047761bd862edea52..959e15c0ff58f0e3a57a93b089655633c2d9709b 100644
+index 68b4c7863a373014402b50d358f694a07e758202..b6d7e9b0e9c2052fd9d1de386d4c173db3d23faa 100644
 --- a/dist/components/HeaderSubpage/HeaderSubpage.mjs
 +++ b/dist/components/HeaderSubpage/HeaderSubpage.mjs
-@@ -5,8 +5,8 @@ function $importDefault(module) {
+@@ -5,7 +5,7 @@ function $importDefault(module) {
      return module;
  }
  // Third party dependencies.
--import { mergeTwClassName } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { mergeTwClassName } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React, { useMemo } from "react";
  const React = $importDefault($React);
@@ -3102,7 +2910,7 @@ index 815d767b672e9cac947743bdb96430e26b474d64..4ddc1f366b60c94bdae7efd3d4f9e50e
  import type { ListItemProps } from "../ListItem/index.mjs";
  /**
 diff --git a/dist/components/HelpText/HelpText.cjs b/dist/components/HelpText/HelpText.cjs
-index 550f08d0abd3a7f85654d6986450c0d162327a42..eff9f936456988ee683aed782c256acb86884961 100644
+index 069e673c5ce4d028de10054548e6d59f2dbf288e..9ee0ba6624af872428e004c6b3dff23586ec2bb1 100644
 --- a/dist/components/HelpText/HelpText.cjs
 +++ b/dist/components/HelpText/HelpText.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -3158,7 +2966,7 @@ index 14a7e37792e8c12ff185888a35b3541f0fcb1b6a..98c9f87e1b678f5850081a6042ff9db4
      [HelpTextSeverity.Danger]: TextColor.ErrorDefault,
      [HelpTextSeverity.Warning]: TextColor.WarningDefault,
 diff --git a/dist/components/HelpText/HelpText.mjs b/dist/components/HelpText/HelpText.mjs
-index af8b830d0a6b1c4d6b9e848d2e68847a6a38f4cb..3ae7b149027cb401cc483bebef5071ba7726484b 100644
+index 7a3ac5c7025cba84fca53bb6cdbeefbd8941b3af..8c08593d14fe3ca48ff3f9473048a6e700370e6d 100644
 --- a/dist/components/HelpText/HelpText.mjs
 +++ b/dist/components/HelpText/HelpText.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -3238,7 +3046,7 @@ index 1f095151d1af25d883c2f8e0239764ccea681611..e49fd909548664340b6ed65e85cacb67
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Icon/Icon.cjs b/dist/components/Icon/Icon.cjs
-index a97db049bd819c69446a4bf74b43215653e85ae7..14e1b714b1b4ae9b566d0e51822279ca86c6e7c3 100644
+index 94ca66e363a6d9f7c496eedbf0f8cb5548eaf916..8fa1e4d28b35e7fa17eb301c98217abedf0fd183 100644
 --- a/dist/components/Icon/Icon.cjs
 +++ b/dist/components/Icon/Icon.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -3296,7 +3104,7 @@ index 0239c9ec424363bda9623b3bc62f72e6e515bf07..a21ccabcac0dd441c1a20461996cdbef
      [IconSize.Xs]: 'w-3 h-3', // 12px
      [IconSize.Sm]: 'w-4 h-4', // 16px
 diff --git a/dist/components/Icon/Icon.mjs b/dist/components/Icon/Icon.mjs
-index 07eb0b91864d3ebe4d33e9baa156ac561474a1fc..06a41942f95c423c3d85b1fd102af659ac4bb9e1 100644
+index 4a2ea1563009a5c666fef9b0d720b7c76820589c..0a7219a50762e25554072018db02b7309ad076b4 100644
 --- a/dist/components/Icon/Icon.mjs
 +++ b/dist/components/Icon/Icon.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -3311,7 +3119,7 @@ index 07eb0b91864d3ebe4d33e9baa156ac561474a1fc..06a41942f95c423c3d85b1fd102af659
  const React = $importDefault($React);
  import { StyleSheet } from "react-native";
 diff --git a/dist/components/Icon/Icon.types.d.cts b/dist/components/Icon/Icon.types.d.cts
-index 8472c8a66c1d9fcaa9eae75098b48219a09342d3..8085ca8d12718c2aa7bf6f2cf45c4437ccd0c134 100644
+index eaa329d3de3c7eb5d2d66e4d4daa8485afb34d29..030a136940f6d5d0a543cb87113f3a0302a10481 100644
 --- a/dist/components/Icon/Icon.types.d.cts
 +++ b/dist/components/Icon/Icon.types.d.cts
 @@ -1,4 +1,4 @@
@@ -3321,7 +3129,7 @@ index 8472c8a66c1d9fcaa9eae75098b48219a09342d3..8085ca8d12718c2aa7bf6f2cf45c4437
  import type { SvgProps } from "react-native-svg";
  /**
 diff --git a/dist/components/Icon/Icon.types.d.mts b/dist/components/Icon/Icon.types.d.mts
-index 175e006100243f34e3adc3b33c561c7ba2c6b877..a9f0ec35a5247aa5bb233c138b1949a010898ef1 100644
+index 0f5c7b8d5b4924bdafe168a5aad5702f053a98c0..2657cf58a79d4343eeb1c6fa9c206f430b913c0b 100644
 --- a/dist/components/Icon/Icon.types.d.mts
 +++ b/dist/components/Icon/Icon.types.d.mts
 @@ -1,4 +1,4 @@
@@ -3486,7 +3294,7 @@ index 05ebd117871e5db9e02ed7d25ee6d2e72f6453db..2047958c5375dfce4016effd16b52c7e
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Input/Input.cjs b/dist/components/Input/Input.cjs
-index 42664145eb1d6ecd5b9922ec2a820e57293f1965..ccd0d6c0365c76cae644c792aab46b28fbe80974 100644
+index eb6f9b34e7ad312b37d4dd032170a52102dfad3f..173fa11b006f1d85fff49856337cbe747d5984b1 100644
 --- a/dist/components/Input/Input.cjs
 +++ b/dist/components/Input/Input.cjs
 @@ -1,9 +1,9 @@
@@ -3550,29 +3358,31 @@ index 130223b1ac63356db21652a0db1a0b81e3e7b4ea..9d46e343c72180e33641e71656909d3d
   * Typographic metrics for Input: same tokens as `text-*` utilities but **without** `lineHeight`.
   * React Native `TextInput` aligns single-line text more predictably when line height is not set
 diff --git a/dist/components/Input/Input.d.cts b/dist/components/Input/Input.d.cts
-index a411ad3bd1ec11c57b70ba37b29618b533401ea7..3115cf73de248585fc349500f979af113173ffbc 100644
+index 546ec85bdcd4c57652c9f8425792cd91529f7ba2..7ae09f768952aba324b40a819c6ef7fbc4cfd8d7 100644
 --- a/dist/components/Input/Input.d.cts
 +++ b/dist/components/Input/Input.d.cts
 @@ -1,5 +1,5 @@
  import { TextInput } from "react-native";
 -export declare const Input: import("react").ForwardRefExoticComponent<Omit<import("react-native").TextInputProps, "value" | "editable" | "defaultValue"> & import("@metamask-previews/design-system-shared").InputPropsShared & {
 +export declare const Input: import("react").ForwardRefExoticComponent<Omit<import("react-native").TextInputProps, "value" | "editable" | "defaultValue"> & import("@metamask/design-system-shared").InputPropsShared & {
-     twClassName?: string;
      className?: string;
  } & import("react").RefAttributes<TextInput>>;
+ //# sourceMappingURL=Input.d.cts.map
+\ No newline at end of file
 diff --git a/dist/components/Input/Input.d.mts b/dist/components/Input/Input.d.mts
-index 6ec5c05312c3c6586b666a8b3eafa124053c8693..7cdef8f7721c240329b797a8237b8dc3a5e5dd94 100644
+index c7a8065d27c40a22bc0c5e773143f9fbb643859c..da3fd1b925362e0a57ebd83687e28283fe1972a3 100644
 --- a/dist/components/Input/Input.d.mts
 +++ b/dist/components/Input/Input.d.mts
 @@ -1,5 +1,5 @@
  import { TextInput } from "react-native";
 -export declare const Input: import("react").ForwardRefExoticComponent<Omit<import("react-native").TextInputProps, "value" | "editable" | "defaultValue"> & import("@metamask-previews/design-system-shared").InputPropsShared & {
 +export declare const Input: import("react").ForwardRefExoticComponent<Omit<import("react-native").TextInputProps, "value" | "editable" | "defaultValue"> & import("@metamask/design-system-shared").InputPropsShared & {
-     twClassName?: string;
      className?: string;
  } & import("react").RefAttributes<TextInput>>;
+ //# sourceMappingURL=Input.d.mts.map
+\ No newline at end of file
 diff --git a/dist/components/Input/Input.mjs b/dist/components/Input/Input.mjs
-index ed1b7b4bd6e445ffbbde282ce18ed5718d3256df..360af81da904fda8ba0758c486d57f447cf3b709 100644
+index e3290709cabf916d41df96a56ede14a6d8cee257..f679110564ef9192e40ef088842ba1517dbfa2aa 100644
 --- a/dist/components/Input/Input.mjs
 +++ b/dist/components/Input/Input.mjs
 @@ -1,6 +1,6 @@
@@ -3586,7 +3396,7 @@ index ed1b7b4bd6e445ffbbde282ce18ed5718d3256df..360af81da904fda8ba0758c486d57f44
  import { Platform, TextInput } from "react-native";
  import { TWCLASSMAP_TEXT_VARIANT_FONTWEIGHT, TWCLASSMAP_TEXT_FONTWEIGHT } from "../Text/Text.constants.mjs";
 diff --git a/dist/components/Input/Input.types.d.cts b/dist/components/Input/Input.types.d.cts
-index 2bab2d6ba2a8a396b455393026fb40edfd434026..606f31e0a4ecf3f0a0632ac51fd28b4c28bdd2e2 100644
+index 245461f150ffddb2ae4ebd0bed5a1717163802d5..2a8fed49b8e934a07d90a150f5942842119b4d02 100644
 --- a/dist/components/Input/Input.types.d.cts
 +++ b/dist/components/Input/Input.types.d.cts
 @@ -1,4 +1,4 @@
@@ -3596,7 +3406,7 @@ index 2bab2d6ba2a8a396b455393026fb40edfd434026..606f31e0a4ecf3f0a0632ac51fd28b4c
  export type InputProps = Omit<TextInputProps, 'editable' | 'value' | 'defaultValue'> & InputPropsShared & {
      /**
 diff --git a/dist/components/Input/Input.types.d.mts b/dist/components/Input/Input.types.d.mts
-index 024ea38d3fc9b5549924c1f30ef05c8c86f712ca..d36fd6c38bfa52197049f721d8e0271da8b8945f 100644
+index b3c5018d5d277f26d1e74b5f149bbac8b7f3b5d3..3f166b00dc9fa4104d01854185911320a9f1a477 100644
 --- a/dist/components/Input/Input.types.d.mts
 +++ b/dist/components/Input/Input.types.d.mts
 @@ -1,4 +1,4 @@
@@ -3606,7 +3416,7 @@ index 024ea38d3fc9b5549924c1f30ef05c8c86f712ca..d36fd6c38bfa52197049f721d8e0271d
  export type InputProps = Omit<TextInputProps, 'editable' | 'value' | 'defaultValue'> & InputPropsShared & {
      /**
 diff --git a/dist/components/KeyValueColumn/KeyValueColumn.cjs b/dist/components/KeyValueColumn/KeyValueColumn.cjs
-index 1ef5a8058ae92dcf4e6a4246f4623cccf04fe2ab..690a15790e44fc8e39798ef5307e306d70e2b452 100644
+index 9cd90f2ec02d43293ff0a8757a935923b9909668..37d9516823b29ec546d8e57996727695bc12ca47 100644
 --- a/dist/components/KeyValueColumn/KeyValueColumn.cjs
 +++ b/dist/components/KeyValueColumn/KeyValueColumn.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -3619,7 +3429,7 @@ index 1ef5a8058ae92dcf4e6a4246f4623cccf04fe2ab..690a15790e44fc8e39798ef5307e306d
  const Box_1 = require("../Box/index.cjs");
  const ButtonIcon_1 = require("../ButtonIcon/index.cjs");
 diff --git a/dist/components/KeyValueColumn/KeyValueColumn.mjs b/dist/components/KeyValueColumn/KeyValueColumn.mjs
-index de0ecdeaae1d21ca9d0b72a642027f1caa574a73..196be966d11a8a12611ce0d9c51aa5317b55cf7e 100644
+index 5f4d030ffbe7de5b35df0b4f7d877a67c82ba058..e151bd72365e86ebc9b3de5300a8bc7ca4168b32 100644
 --- a/dist/components/KeyValueColumn/KeyValueColumn.mjs
 +++ b/dist/components/KeyValueColumn/KeyValueColumn.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -3632,7 +3442,7 @@ index de0ecdeaae1d21ca9d0b72a642027f1caa574a73..196be966d11a8a12611ce0d9c51aa531
  const React = $importDefault($React);
  import { Box } from "../Box/index.mjs";
 diff --git a/dist/components/KeyValueColumn/KeyValueColumn.types.d.cts b/dist/components/KeyValueColumn/KeyValueColumn.types.d.cts
-index fd881da0f62cfca4ddaa20ac75066209c83eb64d..e866675504a0316d57d9be0b6ad99b1969d9e254 100644
+index cd70cfc89c94b460d567e4b5f1d959b780e78640..4e9d5f13941028cb593cb7ddff60e5aafa5bc476 100644
 --- a/dist/components/KeyValueColumn/KeyValueColumn.types.d.cts
 +++ b/dist/components/KeyValueColumn/KeyValueColumn.types.d.cts
 @@ -1,4 +1,4 @@
@@ -3642,7 +3452,7 @@ index fd881da0f62cfca4ddaa20ac75066209c83eb64d..e866675504a0316d57d9be0b6ad99b19
  import type { ButtonIconProps } from "../ButtonIcon/ButtonIcon.types.cjs";
  import type { TextProps } from "../Text/Text.types.cjs";
 diff --git a/dist/components/KeyValueColumn/KeyValueColumn.types.d.mts b/dist/components/KeyValueColumn/KeyValueColumn.types.d.mts
-index 1545e1dba9ab66153fcf5c4bd252aeeed516bf9d..66285537e0e3f763560fcdc71e29054c378578a9 100644
+index 39a2139c17de1b17f39ea5772be375d97768d93f..7b01ebb7d84c4f35b2b308082fc7b50f19d66399 100644
 --- a/dist/components/KeyValueColumn/KeyValueColumn.types.d.mts
 +++ b/dist/components/KeyValueColumn/KeyValueColumn.types.d.mts
 @@ -1,4 +1,4 @@
@@ -3652,7 +3462,7 @@ index 1545e1dba9ab66153fcf5c4bd252aeeed516bf9d..66285537e0e3f763560fcdc71e29054c
  import type { ButtonIconProps } from "../ButtonIcon/ButtonIcon.types.mjs";
  import type { TextProps } from "../Text/Text.types.mjs";
 diff --git a/dist/components/KeyValueRow/KeyValueRow.cjs b/dist/components/KeyValueRow/KeyValueRow.cjs
-index 41053d6929de005cb45c4f97899dbc9673cac42b..b6e8170514f0ef72c0228f46aebd3c626f2a05d7 100644
+index 3acb169001da2a686e992cba45b0f3e4532dae1e..58aed69807d8246f8223d3000294844b4c54f548 100644
 --- a/dist/components/KeyValueRow/KeyValueRow.cjs
 +++ b/dist/components/KeyValueRow/KeyValueRow.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -3667,7 +3477,7 @@ index 41053d6929de005cb45c4f97899dbc9673cac42b..b6e8170514f0ef72c0228f46aebd3c62
  const Box_1 = require("../Box/index.cjs");
  const ButtonIcon_1 = require("../ButtonIcon/index.cjs");
 diff --git a/dist/components/KeyValueRow/KeyValueRow.mjs b/dist/components/KeyValueRow/KeyValueRow.mjs
-index a33487363256ca6adfd9a3cf3ceea5d8bc7f4929..51fcd9e793b1fbfea72688a8de632860a199847d 100644
+index 9b42231b796401343d9387b4ff7efd9ec6e4efc6..3575cd5aea00f565b2a0f47e0457f703cf7839ae 100644
 --- a/dist/components/KeyValueRow/KeyValueRow.mjs
 +++ b/dist/components/KeyValueRow/KeyValueRow.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -3682,25 +3492,25 @@ index a33487363256ca6adfd9a3cf3ceea5d8bc7f4929..51fcd9e793b1fbfea72688a8de632860
  const React = $importDefault($React);
  import { Box } from "../Box/index.mjs";
 diff --git a/dist/components/KeyValueRow/KeyValueRow.types.d.cts b/dist/components/KeyValueRow/KeyValueRow.types.d.cts
-index 0e290555686e0b053ad97a40379cc78aadc2a597..9440c77123fc4c977013a9f9ac9449f75221de4d 100644
+index b20c5a6132962367fa223d2891db31a0565073df..cf8d0f6e83c0806a296179d08e408790da32ef0c 100644
 --- a/dist/components/KeyValueRow/KeyValueRow.types.d.cts
 +++ b/dist/components/KeyValueRow/KeyValueRow.types.d.cts
 @@ -1,4 +1,4 @@
 -import type { KeyValueRowPropsShared } from "@metamask-previews/design-system-shared";
 +import type { KeyValueRowPropsShared } from "@metamask/design-system-shared";
  import type { ViewProps } from "react-native";
+ import type { BoxProps } from "../Box/Box.types.cjs";
  import type { ButtonIconProps } from "../ButtonIcon/ButtonIcon.types.cjs";
- import type { SensitiveTextProps } from "../SensitiveText/index.cjs";
 diff --git a/dist/components/KeyValueRow/KeyValueRow.types.d.mts b/dist/components/KeyValueRow/KeyValueRow.types.d.mts
-index 8b31745af66c2cfd74fc703be8ac6d25a946c351..534c34f20cd4bb4701799263ab696a8707a31556 100644
+index 36c42947ab1eb67dfebd1e3e8abffd09f30366e1..14da2d2e25d1526678ca13e5c93da8388d9fb8e7 100644
 --- a/dist/components/KeyValueRow/KeyValueRow.types.d.mts
 +++ b/dist/components/KeyValueRow/KeyValueRow.types.d.mts
 @@ -1,4 +1,4 @@
 -import type { KeyValueRowPropsShared } from "@metamask-previews/design-system-shared";
 +import type { KeyValueRowPropsShared } from "@metamask/design-system-shared";
  import type { ViewProps } from "react-native";
+ import type { BoxProps } from "../Box/Box.types.mjs";
  import type { ButtonIconProps } from "../ButtonIcon/ButtonIcon.types.mjs";
- import type { SensitiveTextProps } from "../SensitiveText/index.mjs";
 diff --git a/dist/components/KeyValueRow/index.cjs b/dist/components/KeyValueRow/index.cjs
 index bf8655669f559679478d14b98eebdaf299c07565..9a36e3795d0622765b464694f7eb1e8a1f861a2d 100644
 --- a/dist/components/KeyValueRow/index.cjs
@@ -3747,7 +3557,7 @@ index 61016c4b4a9886212dee8b5ab3b6823d680647ce..fbf69b4982fd23d04a1878ac647e242a
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/KeyValueSelect/KeyValueSelect.cjs b/dist/components/KeyValueSelect/KeyValueSelect.cjs
-index 261b7f78840357bf537c5f85d2aca79e63ea5fc0..4ae3faf7f2f3d41bebe5fc7908a8ad4b000b6170 100644
+index c1d4cea41ed4edb6bec5da1eaf0055f5bfc39446..cfe81fb762695c3c62414da2045edc7046fec349 100644
 --- a/dist/components/KeyValueSelect/KeyValueSelect.cjs
 +++ b/dist/components/KeyValueSelect/KeyValueSelect.cjs
 @@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -3760,9 +3570,9 @@ index 261b7f78840357bf537c5f85d2aca79e63ea5fc0..4ae3faf7f2f3d41bebe5fc7908a8ad4b
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
  const react_native_1 = require("react-native");
- const KeyValueRow_1 = require("../KeyValueRow/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/KeyValueSelect/KeyValueSelect.d.cts b/dist/components/KeyValueSelect/KeyValueSelect.d.cts
-index 2ba10fdc30b19b81a95c685d81a1e0c1d9965359..c771971e3b91b1b1eaa5e5311e08efb5cff4161c 100644
+index 40528c41cf18e1f94a18ab50d3c839e15af1b55e..76604ea13fafcffa5490f7434fde80a23ab39f83 100644
 --- a/dist/components/KeyValueSelect/KeyValueSelect.d.cts
 +++ b/dist/components/KeyValueSelect/KeyValueSelect.d.cts
 @@ -1,6 +1,6 @@
@@ -3774,7 +3584,7 @@ index 2ba10fdc30b19b81a95c685d81a1e0c1d9965359..c771971e3b91b1b1eaa5e5311e08efb5
      keyEndButtonIconProps?: Partial<import("../index.cjs").ButtonIconProps>;
      valueTextProps?: Partial<Omit<import("../index.cjs").TextProps, "children">>;
 diff --git a/dist/components/KeyValueSelect/KeyValueSelect.d.mts b/dist/components/KeyValueSelect/KeyValueSelect.d.mts
-index f9710f14b10d9ac5968adfada69d31d53d474e90..e15a4a62831d91f255de9389afcbed7a5eaa8a1c 100644
+index 56c2da2272bd1a16206fb5f218ed398e31a245d7..2fc28bdfa93a2ec25d621d75c2c0830736d30166 100644
 --- a/dist/components/KeyValueSelect/KeyValueSelect.d.mts
 +++ b/dist/components/KeyValueSelect/KeyValueSelect.d.mts
 @@ -1,6 +1,6 @@
@@ -3786,22 +3596,22 @@ index f9710f14b10d9ac5968adfada69d31d53d474e90..e15a4a62831d91f255de9389afcbed7a
      keyEndButtonIconProps?: Partial<import("../index.mjs").ButtonIconProps>;
      valueTextProps?: Partial<Omit<import("../index.mjs").TextProps, "children">>;
 diff --git a/dist/components/KeyValueSelect/KeyValueSelect.mjs b/dist/components/KeyValueSelect/KeyValueSelect.mjs
-index cfbc029e60d2ba6920894c3022b02c2c1a1301e1..43c41671d8b0cdbf589cd47c6d01c650593bae10 100644
+index 84e279a0fdd4d1f535f1efb62f843611e7597334..8e08db26afa7115ee84a5865b024b4be2fe18e92 100644
 --- a/dist/components/KeyValueSelect/KeyValueSelect.mjs
 +++ b/dist/components/KeyValueSelect/KeyValueSelect.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { resolveClassName, SelectButtonSize, SelectButtonVariant } from "@metamask-previews/design-system-shared";
+-import { SelectButtonSize, SelectButtonVariant } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { resolveClassName, SelectButtonSize, SelectButtonVariant } from "@metamask/design-system-shared";
++import { SelectButtonSize, SelectButtonVariant } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React, { forwardRef } from "react";
  const React = $importDefault($React);
  import { Pressable } from "react-native";
 diff --git a/dist/components/KeyValueSelect/KeyValueSelect.types.d.cts b/dist/components/KeyValueSelect/KeyValueSelect.types.d.cts
-index 6370894e2056d92c3fce7e160bb7fbcd482e007a..7c9c17a32cf04ac7ea62214b09b4218a1e8cf54b 100644
+index 2ac99732ce95bc841fc4fc183254a8f02674161f..a34284ec40aa8989392f47d220a1873579dc83cc 100644
 --- a/dist/components/KeyValueSelect/KeyValueSelect.types.d.cts
 +++ b/dist/components/KeyValueSelect/KeyValueSelect.types.d.cts
 @@ -1,4 +1,4 @@
@@ -3811,7 +3621,7 @@ index 6370894e2056d92c3fce7e160bb7fbcd482e007a..7c9c17a32cf04ac7ea62214b09b4218a
  import type { ButtonIconProps } from "../ButtonIcon/ButtonIcon.types.cjs";
  import type { IconProps } from "../Icon/Icon.types.cjs";
 diff --git a/dist/components/KeyValueSelect/KeyValueSelect.types.d.mts b/dist/components/KeyValueSelect/KeyValueSelect.types.d.mts
-index 0a6ce2ef293e9013e9f31aaf53b1896d894f9207..809a80e8461339cfa1791c296e6332cbb31388b3 100644
+index 7f0f598ed817e9abe1fb51a98888fe9bc3504f8b..dbe2e7f6d75b0cf026a1e000d4793b27f2e4cc31 100644
 --- a/dist/components/KeyValueSelect/KeyValueSelect.types.d.mts
 +++ b/dist/components/KeyValueSelect/KeyValueSelect.types.d.mts
 @@ -1,4 +1,4 @@
@@ -3866,7 +3676,7 @@ index 81c77e16ba460d5298fbc18ea81d9af5bdc76ec7..e685fae9a20eb44a905ea084b7c4e290
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/ListItem/ListItem.cjs b/dist/components/ListItem/ListItem.cjs
-index 6544d51ccabc95cd253fdce0fa1c3e19d75c6a51..79f5a053b38890b8b0fbe6663817bb0e14a9bbb9 100644
+index 46a03cbe4e91559cf5aa8ce737a8730a99acc1f8..2f8dcd646ba299495d49c772a53099e3bcfa3945 100644
 --- a/dist/components/ListItem/ListItem.cjs
 +++ b/dist/components/ListItem/ListItem.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -3879,18 +3689,18 @@ index 6544d51ccabc95cd253fdce0fa1c3e19d75c6a51..79f5a053b38890b8b0fbe6663817bb0e
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
  const react_native_1 = require("react-native");
- const Box_1 = require("../Box/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/ListItem/ListItem.mjs b/dist/components/ListItem/ListItem.mjs
-index f2044a0767251f392f577a9f064ba0d3c78ec47d..30a04069bb2332a87ee029b37b92302d32368718 100644
+index dd8044cbb3fba98e44905349ea50c4e2d450f86a..64c9e93c1b8fdebc825d2b11cc44b45334d8de88 100644
 --- a/dist/components/ListItem/ListItem.mjs
 +++ b/dist/components/ListItem/ListItem.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BoxAlignItems, BoxFlexDirection, ContentVariant, mergeTwClassName, resolveClassName } from "@metamask-previews/design-system-shared";
+-import { BoxAlignItems, BoxFlexDirection, ContentVariant } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { BoxAlignItems, BoxFlexDirection, ContentVariant, mergeTwClassName, resolveClassName } from "@metamask/design-system-shared";
++import { BoxAlignItems, BoxFlexDirection, ContentVariant } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
@@ -3960,32 +3770,6 @@ index 899e320c3599850808ae70bf6a4f482fcc0e1bb7..4e8bd598c55989f526acd12187b961a7
 +export { ContentVariant as ListItemVariant } from "@metamask/design-system-shared";
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
-diff --git a/dist/components/ListItemMultiSelect/ListItemMultiSelect.cjs b/dist/components/ListItemMultiSelect/ListItemMultiSelect.cjs
-index b0b5b095085ecd01252cc409f2727e9fc169bae3..fd1ce74f0d376019b863f560fb73152e24f4c617 100644
---- a/dist/components/ListItemMultiSelect/ListItemMultiSelect.cjs
-+++ b/dist/components/ListItemMultiSelect/ListItemMultiSelect.cjs
-@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
- };
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.ListItemMultiSelect = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importDefault(require("react"));
- const Checkbox_1 = require("../Checkbox/index.cjs");
- const ListItem_1 = require("../ListItem/index.cjs");
-diff --git a/dist/components/ListItemMultiSelect/ListItemMultiSelect.mjs b/dist/components/ListItemMultiSelect/ListItemMultiSelect.mjs
-index ba0854cc60a7069b76d7d827b8445fc4387b27dd..3761cf95fbcba09a552146ec4994760bb8bfe1ef 100644
---- a/dist/components/ListItemMultiSelect/ListItemMultiSelect.mjs
-+++ b/dist/components/ListItemMultiSelect/ListItemMultiSelect.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { mergeTwClassName } from "@metamask-previews/design-system-shared";
-+import { mergeTwClassName } from "@metamask/design-system-shared";
- import $React from "react";
- const React = $importDefault($React);
- import { Checkbox } from "../Checkbox/index.mjs";
 diff --git a/dist/components/ListItemMultiSelect/ListItemMultiSelect.types.d.cts b/dist/components/ListItemMultiSelect/ListItemMultiSelect.types.d.cts
 index 5983901556c69e23b6374684da26ae20d7332404..f090439ab9f82b4ed5f9c0a7ae109622f329cb60 100644
 --- a/dist/components/ListItemMultiSelect/ListItemMultiSelect.types.d.cts
@@ -4006,32 +3790,6 @@ index a8a3666852714da9789be457e79ca3fed30aaf50..1bc3c5855ad8a0e971242628138b1a1f
  import type { ListItemProps } from "../ListItem/ListItem.types.mjs";
  type ListItemInteractiveProps = Extract<ListItemProps, {
      isInteractive: true;
-diff --git a/dist/components/ListItemSelect/ListItemSelect.cjs b/dist/components/ListItemSelect/ListItemSelect.cjs
-index b996510c549dba4cbce1ccf914379073d9bb3145..17dbaa7513fc882872ed3763d4ab896bc5943ce9 100644
---- a/dist/components/ListItemSelect/ListItemSelect.cjs
-+++ b/dist/components/ListItemSelect/ListItemSelect.cjs
-@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
- };
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.ListItemSelect = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importDefault(require("react"));
- const Icon_1 = require("../Icon/index.cjs");
- const ListItem_1 = require("../ListItem/index.cjs");
-diff --git a/dist/components/ListItemSelect/ListItemSelect.mjs b/dist/components/ListItemSelect/ListItemSelect.mjs
-index f4d784cb5e16bc35f8845162374d090e09781c7a..1409b05695fbd6e7309c9c184000bda1403e8b3c 100644
---- a/dist/components/ListItemSelect/ListItemSelect.mjs
-+++ b/dist/components/ListItemSelect/ListItemSelect.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { mergeTwClassName } from "@metamask-previews/design-system-shared";
-+import { mergeTwClassName } from "@metamask/design-system-shared";
- import $React from "react";
- const React = $importDefault($React);
- import { Icon, IconColor, IconName, IconSize } from "../Icon/index.mjs";
 diff --git a/dist/components/ListItemSelect/ListItemSelect.types.d.cts b/dist/components/ListItemSelect/ListItemSelect.types.d.cts
 index b964ad31d9e2eefad6e6769239587e8535ca0e47..37209c442a8afac8581d8c34d440cd363e6962e9 100644
 --- a/dist/components/ListItemSelect/ListItemSelect.types.d.cts
@@ -4053,67 +3811,59 @@ index 5ab0a8bc37678c7de8e5880455e8a2f4cf0bcb99..260109c5dd89309c30628b6872ec0561
  import type { ListItemProps } from "../ListItem/ListItem.types.mjs";
  type ListItemInteractiveProps = Extract<ListItemProps, {
 diff --git a/dist/components/MainActionButton/MainActionButton.cjs b/dist/components/MainActionButton/MainActionButton.cjs
-index 4ff75713da31fca44752df9b46273d55acf928aa..c9629bab02d8937f0125eaa9ba54b41ed6dde86a 100644
+index 9641bf4b2e5f1ef7445f30c1b554cba7661f0539..53f0ec066ac37872c0992578a47d536c9a924971 100644
 --- a/dist/components/MainActionButton/MainActionButton.cjs
 +++ b/dist/components/MainActionButton/MainActionButton.cjs
-@@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
  };
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.MainActionButton = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 -const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/MainActionButton/MainActionButton.mjs b/dist/components/MainActionButton/MainActionButton.mjs
-index 2e87b662327f06c40e357eb2509bf6962b5bd28f..babacb53f1682c23d5ad151be34e1f771a2cffff 100644
+index f1922e0d37fa6123cf28bb4210cfd0e587d76276..8b1c691ca27fc501e3e64633dd5a61316a1b6d07 100644
 --- a/dist/components/MainActionButton/MainActionButton.mjs
 +++ b/dist/components/MainActionButton/MainActionButton.mjs
-@@ -4,8 +4,8 @@ function $importDefault(module) {
+@@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { resolveClassName } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/RadioButton/RadioButton.cjs b/dist/components/RadioButton/RadioButton.cjs
-index 6cce5f2a2336a21fb16160c4324b94e7bea4099a..302848e09f105773075351b255db9ad2a891f715 100644
+index e4623aee99ee939db7d9deafc626395f29f69cc8..793ff60cbefc364e5af23d44fed2976e05350961 100644
 --- a/dist/components/RadioButton/RadioButton.cjs
 +++ b/dist/components/RadioButton/RadioButton.cjs
-@@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
+@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
  };
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.RadioButton = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 -const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
  const react_native_1 = require("react-native");
- const TextOrChildren_1 = require("../temp-components/TextOrChildren/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/RadioButton/RadioButton.mjs b/dist/components/RadioButton/RadioButton.mjs
-index 6119617204fccf17413792e6dd87b6a84b35a1a2..5243e983c12b6d59686c942c078de832c4b9e11e 100644
+index 6384e685917fabc797517e7684682d67b98631cb..8fef65120f7d05e32572bcadc2c616417ccfe714 100644
 --- a/dist/components/RadioButton/RadioButton.mjs
 +++ b/dist/components/RadioButton/RadioButton.mjs
-@@ -4,8 +4,8 @@ function $importDefault(module) {
+@@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { resolveClassName } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
  import { View, TouchableOpacity } from "react-native";
 diff --git a/dist/components/SectionDivider/SectionDivider.cjs b/dist/components/SectionDivider/SectionDivider.cjs
-index 852a96a62d5d21020e36d51b492f8bb022798991..e1783c65c027f18f715fc037bf60f8cceccc3263 100644
+index cc2bde2a26b0ba3cfa801a210355be357f449397..1e0c2449953b5e5669bb6382bcd9fc519c94dcd7 100644
 --- a/dist/components/SectionDivider/SectionDivider.cjs
 +++ b/dist/components/SectionDivider/SectionDivider.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -4123,10 +3873,10 @@ index 852a96a62d5d21020e36d51b492f8bb022798991..e1783c65c027f18f715fc037bf60f8cc
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- exports.SectionDivider = (0, react_1.forwardRef)(({ borderWidth, borderColor, marginVertical, twClassName, className, style, ...props }, ref) => {
 diff --git a/dist/components/SectionDivider/SectionDivider.d.cts b/dist/components/SectionDivider/SectionDivider.d.cts
-index 74c819dd334ffb2c70170d82cbf54d3c6868da87..079595ca62e60c9d0da7bde6ea4a4b762a636c12 100644
+index 70c39964bbf3287efd07f3eab5df860031374de2..62d1dec8d4a65380d8240a6dc336c6638ab0e100 100644
 --- a/dist/components/SectionDivider/SectionDivider.d.cts
 +++ b/dist/components/SectionDivider/SectionDivider.d.cts
 @@ -1,6 +1,6 @@
@@ -4134,11 +3884,12 @@ index 74c819dd334ffb2c70170d82cbf54d3c6868da87..079595ca62e60c9d0da7bde6ea4a4b76
  import type { View } from "react-native";
 -export declare const SectionDivider: React.ForwardRefExoticComponent<import("@metamask-previews/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
 +export declare const SectionDivider: React.ForwardRefExoticComponent<import("@metamask/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
-     twClassName?: string;
      className?: string;
  } & React.RefAttributes<View>>;
+ //# sourceMappingURL=SectionDivider.d.cts.map
+\ No newline at end of file
 diff --git a/dist/components/SectionDivider/SectionDivider.d.mts b/dist/components/SectionDivider/SectionDivider.d.mts
-index b5928b3dfa32a5701c00971fe44880bd49269cf0..96268f82123415c9dbc3c49ed10e736106b4b7e3 100644
+index f4c6e4e53b8d19825380abf229680ddb49706a8f..67f5838673388a28aca67c001801ad1b5a29ec31 100644
 --- a/dist/components/SectionDivider/SectionDivider.d.mts
 +++ b/dist/components/SectionDivider/SectionDivider.d.mts
 @@ -1,6 +1,6 @@
@@ -4146,24 +3897,25 @@ index b5928b3dfa32a5701c00971fe44880bd49269cf0..96268f82123415c9dbc3c49ed10e7361
  import type { View } from "react-native";
 -export declare const SectionDivider: React.ForwardRefExoticComponent<import("@metamask-previews/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
 +export declare const SectionDivider: React.ForwardRefExoticComponent<import("@metamask/design-system-shared").BoxPropsShared & import("react-native").ViewProps & {
-     twClassName?: string;
      className?: string;
  } & React.RefAttributes<View>>;
+ //# sourceMappingURL=SectionDivider.d.mts.map
+\ No newline at end of file
 diff --git a/dist/components/SectionDivider/SectionDivider.mjs b/dist/components/SectionDivider/SectionDivider.mjs
-index 81d1d0d6a2c058065b8fc1a1fde03e6a7c00bd24..c07ecfb382b483a54b7e6f4ff10c230b1a11d06b 100644
+index 2f93dfda9e1bf5277c568b9a7426c72a90a2d733..edbdf8d4f1bfef667c05825133166b63113d005f 100644
 --- a/dist/components/SectionDivider/SectionDivider.mjs
 +++ b/dist/components/SectionDivider/SectionDivider.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BoxBorderColor, resolveClassName } from "@metamask-previews/design-system-shared";
-+import { BoxBorderColor, resolveClassName } from "@metamask/design-system-shared";
+-import { BoxBorderColor } from "@metamask-previews/design-system-shared";
++import { BoxBorderColor } from "@metamask/design-system-shared";
  import $React, { forwardRef } from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/SectionHeader/SectionHeader.cjs b/dist/components/SectionHeader/SectionHeader.cjs
-index 475373259d79510089203bbd05718ff8b320e5e2..1aee9c22d0d881a396bb4f1be293392bd709fbff 100644
+index 0eb817b551c889ed7e8ef1b032ccf236711aaa54..9dca963a58b3c580c494ca35640349139dbd9ec9 100644
 --- a/dist/components/SectionHeader/SectionHeader.cjs
 +++ b/dist/components/SectionHeader/SectionHeader.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -4176,24 +3928,24 @@ index 475373259d79510089203bbd05718ff8b320e5e2..1aee9c22d0d881a396bb4f1be293392b
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
  const react_native_1 = require("react-native");
- const Box_1 = require("../Box/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/SectionHeader/SectionHeader.mjs b/dist/components/SectionHeader/SectionHeader.mjs
-index 777c51038eb56aef63d2154624661006e6568a19..a12bc0602ee40ee4d50220fa06faf7ff188d1047 100644
+index 11f4d4dd08287753a2e6a9a08e1d5f0c6492746e..4c69dba87ef28ec5d630380eebed86e591d249bc 100644
 --- a/dist/components/SectionHeader/SectionHeader.mjs
 +++ b/dist/components/SectionHeader/SectionHeader.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BoxAlignItems, BoxFlexDirection, IconColor, IconName, IconSize, resolveClassName, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
+-import { BoxAlignItems, BoxFlexDirection, IconColor, IconName, IconSize, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { BoxAlignItems, BoxFlexDirection, IconColor, IconName, IconSize, resolveClassName, TextColor, TextVariant } from "@metamask/design-system-shared";
++import { BoxAlignItems, BoxFlexDirection, IconColor, IconName, IconSize, TextColor, TextVariant } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
  import { Pressable } from "react-native";
 diff --git a/dist/components/SectionHeader/SectionHeader.types.d.cts b/dist/components/SectionHeader/SectionHeader.types.d.cts
-index de1b83e08f05a606a679cad48941f8ed0c81a7ab..27c91592ecb20a33c8e3c56ad3738953be2d1687 100644
+index 78750a18a906d4f41fe5f9cb1eac05793fc651d6..6b5f66b1d82c52298db7ec4e0f490b4c26d0b116 100644
 --- a/dist/components/SectionHeader/SectionHeader.types.d.cts
 +++ b/dist/components/SectionHeader/SectionHeader.types.d.cts
 @@ -1,4 +1,4 @@
@@ -4203,7 +3955,7 @@ index de1b83e08f05a606a679cad48941f8ed0c81a7ab..27c91592ecb20a33c8e3c56ad3738953
  import type { BoxProps } from "../Box/Box.types.cjs";
  import type { IconProps } from "../Icon/index.cjs";
 diff --git a/dist/components/SectionHeader/SectionHeader.types.d.mts b/dist/components/SectionHeader/SectionHeader.types.d.mts
-index 56d75b7e9243a9d4f74989fddcbca098333cbd86..4745e9459e462e371de5c53fae44c3576bbdb8ec 100644
+index 29791388b00ba050e4ef1841ee03996e72933148..9903e44408c247da59806e838d06100f0fd60657 100644
 --- a/dist/components/SectionHeader/SectionHeader.types.d.mts
 +++ b/dist/components/SectionHeader/SectionHeader.types.d.mts
 @@ -1,4 +1,4 @@
@@ -4213,7 +3965,7 @@ index 56d75b7e9243a9d4f74989fddcbca098333cbd86..4745e9459e462e371de5c53fae44c357
  import type { BoxProps } from "../Box/Box.types.mjs";
  import type { IconProps } from "../Icon/index.mjs";
 diff --git a/dist/components/SegmentedControl/SegmentedControl.cjs b/dist/components/SegmentedControl/SegmentedControl.cjs
-index 44db985c081f3c208948ab66556894f2b8c90c82..6f898f15070ec0415c8327e971a2975162a27721 100644
+index efeb51b3798f0b966f415e9a9ab914c645bb76a6..786c81765a2f83035c17e8bc347405601fa8298a 100644
 --- a/dist/components/SegmentedControl/SegmentedControl.cjs
 +++ b/dist/components/SegmentedControl/SegmentedControl.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -4223,23 +3975,23 @@ index 44db985c081f3c208948ab66556894f2b8c90c82..6f898f15070ec0415c8327e971a29751
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importStar(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- const SegmentedControl = ({ value, onChange, size = design_system_shared_1.SegmentedControlSize.Sm, isFullWidth = false, children, className, twClassName, style, ...rest }) => {
 diff --git a/dist/components/SegmentedControl/SegmentedControl.mjs b/dist/components/SegmentedControl/SegmentedControl.mjs
-index a3d3ddfadbfca77c62379e2e5fbca3fdd8554820..9f84ab227c6f387f6a79ba3a3afe192c0d9ba836 100644
+index f68b2c9a6f299ad28976636c0cdc9d1a0881e7bd..bd1d293df458979484365b36a0f341ea4c9a7ebe 100644
 --- a/dist/components/SegmentedControl/SegmentedControl.mjs
 +++ b/dist/components/SegmentedControl/SegmentedControl.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { FilterButtonGroupContext, FilterButtonVariant, SegmentedControlSize, resolveClassName } from "@metamask-previews/design-system-shared";
-+import { FilterButtonGroupContext, FilterButtonVariant, SegmentedControlSize, resolveClassName } from "@metamask/design-system-shared";
+-import { FilterButtonGroupContext, FilterButtonVariant, SegmentedControlSize } from "@metamask-previews/design-system-shared";
++import { FilterButtonGroupContext, FilterButtonVariant, SegmentedControlSize } from "@metamask/design-system-shared";
  import $React, { Children, useMemo } from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/SegmentedControl/SegmentedControl.types.d.cts b/dist/components/SegmentedControl/SegmentedControl.types.d.cts
-index 42483b871f389b602eb58bed34c3c9161a253a48..31bdc7e58d8af955506d6d8fab2ad5e44cb0680b 100644
+index 1a622e3d5aeb01c1b6b0aa433752fb677bae40cd..0a457ae7400639915faf449d9fefbaeebf70b48b 100644
 --- a/dist/components/SegmentedControl/SegmentedControl.types.d.cts
 +++ b/dist/components/SegmentedControl/SegmentedControl.types.d.cts
 @@ -1,4 +1,4 @@
@@ -4249,7 +4001,7 @@ index 42483b871f389b602eb58bed34c3c9161a253a48..31bdc7e58d8af955506d6d8fab2ad5e4
  /**
   * SegmentedControl component props.
 diff --git a/dist/components/SegmentedControl/SegmentedControl.types.d.mts b/dist/components/SegmentedControl/SegmentedControl.types.d.mts
-index 991c79044333c9f6225309112f925ef9e3427984..2794d15b5c8d4a062f0fd3074262cf4090cd2216 100644
+index 363f76c056cdb7b96051d77c67a8aba9b98d7941..cdcadac6f3e294394e8f1e0d9ca57fc4c97d275e 100644
 --- a/dist/components/SegmentedControl/SegmentedControl.types.d.mts
 +++ b/dist/components/SegmentedControl/SegmentedControl.types.d.mts
 @@ -1,4 +1,4 @@
@@ -4304,7 +4056,7 @@ index b91267121a8181c9e05001819137387b17de13d7..acbbed58e30a29b2420e613654ba928f
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/SelectButton/SelectButton.cjs b/dist/components/SelectButton/SelectButton.cjs
-index 0e757bbe4b0491995d40fe45b7f311bc3445163e..3746d1922825b08af4961fcb2c0f16ac8ede36b3 100644
+index 85f6a336d85667553871d86efbd5df989b1a9ccf..3b786191836bba29f47ddb769bd63caaee3f7ecf 100644
 --- a/dist/components/SelectButton/SelectButton.cjs
 +++ b/dist/components/SelectButton/SelectButton.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -4314,8 +4066,8 @@ index 0e757bbe4b0491995d40fe45b7f311bc3445163e..3746d1922825b08af4961fcb2c0f16ac
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const ButtonBase_1 = require("../ButtonBase/index.cjs");
- const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/SelectButton/SelectButton.constants.cjs b/dist/components/SelectButton/SelectButton.constants.cjs
 index 0687d9c950af3b87a4816bd74fc6e07511821b4c..9936f7bd99e9c978462641933fc2e2d921917d6d 100644
 --- a/dist/components/SelectButton/SelectButton.constants.cjs
@@ -4360,18 +4112,18 @@ index 6d5f2c0370db30c8ef54a65a5537e637692e66ac..78a77151c5f8d9dd43d959cf3e78d57c
      [SelectButtonEndArrow.Up]: IconName.ArrowUp,
      [SelectButtonEndArrow.Down]: IconName.ArrowDown,
 diff --git a/dist/components/SelectButton/SelectButton.mjs b/dist/components/SelectButton/SelectButton.mjs
-index b4c5bd92c7e6e840bd7646c50d0ac6e594ba03ff..9c65c0bd719ca44532f939b31c8cdbb02a9bbeda 100644
+index 7f780902e05a0b834de5725cf4e7710b63cb2c11..cf98cef50530d3e871ffeb6181b8c7858abf07c5 100644
 --- a/dist/components/SelectButton/SelectButton.mjs
 +++ b/dist/components/SelectButton/SelectButton.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { resolveClassName, SelectButtonEndArrow, SelectButtonSize, SelectButtonVariant } from "@metamask-previews/design-system-shared";
-+import { resolveClassName, SelectButtonEndArrow, SelectButtonSize, SelectButtonVariant } from "@metamask/design-system-shared";
+-import { SelectButtonEndArrow, SelectButtonSize, SelectButtonVariant } from "@metamask-previews/design-system-shared";
++import { SelectButtonEndArrow, SelectButtonSize, SelectButtonVariant } from "@metamask/design-system-shared";
  import $React from "react";
  const React = $importDefault($React);
- import { ButtonBase } from "../ButtonBase/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/SelectButton/SelectButton.types.d.cts b/dist/components/SelectButton/SelectButton.types.d.cts
 index ab36d12427b7e520ac913ffa6ce0e68c7fa21315..1d6c953546cdd9fef13de2ea3219e862698d79c6 100644
 --- a/dist/components/SelectButton/SelectButton.types.d.cts
@@ -4464,7 +4216,7 @@ index b23a3b0baf4f5ddc7b9ca4c4fe7ab9440d8eca58..7e8fa90cd156298e05b9d10e330dd411
  const React = $importDefault($React);
  import { Text } from "../Text/index.mjs";
 diff --git a/dist/components/SensitiveText/SensitiveText.types.d.cts b/dist/components/SensitiveText/SensitiveText.types.d.cts
-index 121193123abd2d10e2082889b96fbec0eb4f54da..6c934e12fe1e5ac35c9638de096212df05b1f095 100644
+index f6a9f341abb9cfb5d889f5a24e75aa9e2600b7e0..dd352ecae38464a696909f23d98c84218be7e619 100644
 --- a/dist/components/SensitiveText/SensitiveText.types.d.cts
 +++ b/dist/components/SensitiveText/SensitiveText.types.d.cts
 @@ -1,9 +1,9 @@
@@ -4476,11 +4228,11 @@ index 121193123abd2d10e2082889b96fbec0eb4f54da..6c934e12fe1e5ac35c9638de096212df
   *
 - * Extends shared props from `@metamask-previews/design-system-shared` with the platform
 + * Extends shared props from `@metamask/design-system-shared` with the platform
-  * `TextProps` so consumers inherit `variant`, `color`, `fontWeight`, `twClassName`,
+  * `TextProps` so consumers inherit `variant`, `color`, `fontWeight`, `className`,
   * `style`, `testID`, `accessibilityLabel`, etc.
   */
 diff --git a/dist/components/SensitiveText/SensitiveText.types.d.mts b/dist/components/SensitiveText/SensitiveText.types.d.mts
-index 5fc5023b5bc66de90e2276d7e49df6e0b930d68f..108a8cd8b55d1fe1d420b216deaf5734e6524f0e 100644
+index 71c1c47c84e92cdfad4d0418dd91b1ddee5213e9..b21f7dda2e9427c2dac7e8b027073814705691c7 100644
 --- a/dist/components/SensitiveText/SensitiveText.types.d.mts
 +++ b/dist/components/SensitiveText/SensitiveText.types.d.mts
 @@ -1,9 +1,9 @@
@@ -4492,7 +4244,7 @@ index 5fc5023b5bc66de90e2276d7e49df6e0b930d68f..108a8cd8b55d1fe1d420b216deaf5734
   *
 - * Extends shared props from `@metamask-previews/design-system-shared` with the platform
 + * Extends shared props from `@metamask/design-system-shared` with the platform
-  * `TextProps` so consumers inherit `variant`, `color`, `fontWeight`, `twClassName`,
+  * `TextProps` so consumers inherit `variant`, `color`, `fontWeight`, `className`,
   * `style`, `testID`, `accessibilityLabel`, etc.
   */
 diff --git a/dist/components/SensitiveText/index.cjs b/dist/components/SensitiveText/index.cjs
@@ -4541,7 +4293,7 @@ index d759174024cbb087c3e2538da4b489729097a15e..e4cd0c9d82f126ec9c467f710141b476
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Skeleton/Skeleton.cjs b/dist/components/Skeleton/Skeleton.cjs
-index ab42ce4fb11e38c8f71d97acf1845c5c01e22dbc..d59405b56605b13a93a05c519e756ac3a2a8cbff 100644
+index f559132dc4f7d2a8c43c36883b39ecbc1cddb478..ee0bf473efb38eb36a201883dc4fc6f8944e2b7b 100644
 --- a/dist/components/Skeleton/Skeleton.cjs
 +++ b/dist/components/Skeleton/Skeleton.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -4552,9 +4304,9 @@ index ab42ce4fb11e38c8f71d97acf1845c5c01e22dbc..d59405b56605b13a93a05c519e756ac3
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
  const react_native_1 = require("react-native");
- const Skeleton = ({ height, width, children, hideChildren = false, style, childrenWrapperProps, animatedViewProps, twClassName, className, autoPlay = true, ...props }) => {
+ const Skeleton = ({ height, width, children, hideChildren = false, style, childrenWrapperProps, animatedViewProps, className, autoPlay = true, ...props }) => {
 diff --git a/dist/components/Skeleton/Skeleton.mjs b/dist/components/Skeleton/Skeleton.mjs
-index c00913d3e4c3e0abe06525256b5e69f0ac9fabdc..4878b1130241390ea48e939274fb95148ecf8fca 100644
+index 2e783f7245b65699b2a9f943ae222e6ef2748487..f03d02229ac821de7140d5c7a58403fb73e4186e 100644
 --- a/dist/components/Skeleton/Skeleton.mjs
 +++ b/dist/components/Skeleton/Skeleton.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -4567,7 +4319,7 @@ index c00913d3e4c3e0abe06525256b5e69f0ac9fabdc..4878b1130241390ea48e939274fb9514
  const React = $importDefault($React);
  import { Animated, View } from "react-native";
 diff --git a/dist/components/Slider/Slider.cjs b/dist/components/Slider/Slider.cjs
-index a220288b1468bcc4986e32109449db713db2f795..7670bddddee65227b89bee7e2ac6fdf14e6877bf 100644
+index 7e1d60d4a9ff2e28619ffad72e5e69dbb8b5d1ba..713bd40d0cd5be32d8b0866e7163d57cccc2a520 100644
 --- a/dist/components/Slider/Slider.cjs
 +++ b/dist/components/Slider/Slider.cjs
 @@ -37,8 +37,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -4602,7 +4354,7 @@ index 042c8357cc6d0f9ad88fce5881258f9d84be9711..308ffd550b231ae90d358ade3e6f4a42
  export declare const THUMB_SIZE = 32;
  export declare const THUMB_TOP_OFFSET = -13;
 diff --git a/dist/components/Slider/Slider.mjs b/dist/components/Slider/Slider.mjs
-index 9aa6e4b1380af4634b9a5015e2706834d5cfc2ec..8eed4878d6ff4f7d8c88caf8eccd97fc3da45fdd 100644
+index 58a28ef34ae7d1b106053227fe72a8dfbbf485e7..6348019ebc07edfcf8a829911e876d6b0602a19c 100644
 --- a/dist/components/Slider/Slider.mjs
 +++ b/dist/components/Slider/Slider.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -4617,7 +4369,7 @@ index 9aa6e4b1380af4634b9a5015e2706834d5cfc2ec..8eed4878d6ff4f7d8c88caf8eccd97fc
  const React = $importDefault($React);
  import { Pressable } from "react-native";
 diff --git a/dist/components/Slider/Slider.types.d.cts b/dist/components/Slider/Slider.types.d.cts
-index 8ac77589c12ee0bb762418a590160e70391125c2..9f37490a04ca544bb930f7eaf38ca4a3b9b13622 100644
+index 78f6dbfdf0eef3d7b658bab53654c2f122ae113a..5e9ff8eb4f63d94d8a725b0fb177a8cbcd4192b1 100644
 --- a/dist/components/Slider/Slider.types.d.cts
 +++ b/dist/components/Slider/Slider.types.d.cts
 @@ -1,4 +1,4 @@
@@ -4627,7 +4379,7 @@ index 8ac77589c12ee0bb762418a590160e70391125c2..9f37490a04ca544bb930f7eaf38ca4a3
  import type { Gesture } from "react-native-gesture-handler";
  import type { useAnimatedStyle } from "react-native-reanimated";
 diff --git a/dist/components/Slider/Slider.types.d.mts b/dist/components/Slider/Slider.types.d.mts
-index cc704c7d41a4552d63a6cf14bb73b366f3e96ed8..740cdb559c0431d8a8b2d6cb17ace02a786edebf 100644
+index 267e71a7d92050c6ceafebf038e9e6c70fc00721..05202a54b3550f2e166a2260ec4307d4dd2a34a2 100644
 --- a/dist/components/Slider/Slider.types.d.mts
 +++ b/dist/components/Slider/Slider.types.d.mts
 @@ -1,4 +1,4 @@
@@ -4715,7 +4467,7 @@ index a16ce6782ea9f7f2c8015a8080a74aea8b93db7c..5d280e12548adecfe1b5109023c56d59
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Spinner/Spinner.cjs b/dist/components/Spinner/Spinner.cjs
-index 1c46c25c5a56617e2df19f9d863eee3302dd891e..1c13b87a3601510fbcbd0869f66b43c559bf60b2 100644
+index 6604890627ee098e43605b6af217f7b293029fbd..9dfcb4d13f64f6f29d19a65c5f9ecd2377014977 100644
 --- a/dist/components/Spinner/Spinner.cjs
 +++ b/dist/components/Spinner/Spinner.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -4728,7 +4480,7 @@ index 1c46c25c5a56617e2df19f9d863eee3302dd891e..1c13b87a3601510fbcbd0869f66b43c5
  const react_native_1 = require("react-native");
  const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/Spinner/Spinner.mjs b/dist/components/Spinner/Spinner.mjs
-index 6f62ec3cbf16a0affe42fbfc7df7a97109157b75..2126defe25cd740ef588b0b7da80bdeabf4e9694 100644
+index 0e053eb5a50491747a19846fea840dccefec47a5..f8f67a1fe3d08c688aa4fd5477dfb1bc435c8ab5 100644
 --- a/dist/components/Spinner/Spinner.mjs
 +++ b/dist/components/Spinner/Spinner.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -4796,34 +4548,8 @@ index 3f6a40c2b99a3ef62e678145b223e9bca1594dbb..e06c23f5da560782918ac08c375fa721
   */
  export type SwitchProps = SwitchPropsShared & Omit<RNSwitchProps, 'value' | 'disabled' | 'onValueChange'> & {
      /**
-diff --git a/dist/components/TabEmptyState/TabEmptyState.cjs b/dist/components/TabEmptyState/TabEmptyState.cjs
-index 89d8bf4d74713e82e328b130d15cb715352dcd23..804a1b9777e14bef19febb61000e16f5dc07c158 100644
---- a/dist/components/TabEmptyState/TabEmptyState.cjs
-+++ b/dist/components/TabEmptyState/TabEmptyState.cjs
-@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
- };
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.TabEmptyState = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importDefault(require("react"));
- const Box_1 = require("../Box/index.cjs");
- const Button_1 = require("../Button/index.cjs");
-diff --git a/dist/components/TabEmptyState/TabEmptyState.mjs b/dist/components/TabEmptyState/TabEmptyState.mjs
-index 0647d60daa32a3985b5e95db3d49ece420b5673a..66d4e0e91190974effe1bed27e5976ea733d113c 100644
---- a/dist/components/TabEmptyState/TabEmptyState.mjs
-+++ b/dist/components/TabEmptyState/TabEmptyState.mjs
-@@ -4,7 +4,7 @@ function $importDefault(module) {
-     }
-     return module;
- }
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React from "react";
- const React = $importDefault($React);
- import { Box, BoxFlexDirection, BoxAlignItems, BoxJustifyContent, BoxBackgroundColor } from "../Box/index.mjs";
 diff --git a/dist/components/Tag/Tag.cjs b/dist/components/Tag/Tag.cjs
-index 8a5ddf404a69e1722c72ce2b77b7248b33a4c934..1952bff28ffdcf56dfcf84adb9a4110c5c96814d 100644
+index ef2108e87095e4f396f6a87e1445ee54931fafd5..405f50505d03193c6205ee5ceeb3afb879b698eb 100644
 --- a/dist/components/Tag/Tag.cjs
 +++ b/dist/components/Tag/Tag.cjs
 @@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -4835,8 +4561,8 @@ index 8a5ddf404a69e1722c72ce2b77b7248b33a4c934..1952bff28ffdcf56dfcf84adb9a4110c
 +const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/Tag/Tag.constants.cjs b/dist/components/Tag/Tag.constants.cjs
 index 587d2c449161798e3a7f051902ce5790b4124e11..f2cb172d2b02de6f123e6d725d1288d238495ec7 100644
 --- a/dist/components/Tag/Tag.constants.cjs
@@ -4881,22 +4607,22 @@ index 7789b700b27109658124181346f37033d37198a6..ca733eaafeb9b2cc26c59df370d1ac48
      [TagSeverity.Neutral]: BoxBackgroundColor.BackgroundMuted,
      [TagSeverity.Success]: BoxBackgroundColor.SuccessMuted,
 diff --git a/dist/components/Tag/Tag.mjs b/dist/components/Tag/Tag.mjs
-index a0f9a3543dba0b0d86ec285aad799f44d7026ce8..860b25b1f9578bc09ace11cad8847d13e33337a4 100644
+index b5b6f6651d9274e762bd37e974a226a7e51aeaec..e66bb5879b58604495f9c12a88125527c3b857bd 100644
 --- a/dist/components/Tag/Tag.mjs
 +++ b/dist/components/Tag/Tag.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BoxAlignItems, BoxFlexDirection, FontWeight, resolveClassName, TagSeverity, TextVariant } from "@metamask-previews/design-system-shared";
+-import { BoxAlignItems, BoxFlexDirection, FontWeight, TagSeverity, TextVariant } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { BoxAlignItems, BoxFlexDirection, FontWeight, resolveClassName, TagSeverity, TextVariant } from "@metamask/design-system-shared";
++import { BoxAlignItems, BoxFlexDirection, FontWeight, TagSeverity, TextVariant } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/Tag/Tag.types.d.cts b/dist/components/Tag/Tag.types.d.cts
-index 6dbae333e20b0a5a0302f6fd46e09fcb81d83b17..acdbb6fd2c8bb5d59d99f6ccfbd7f1a071d8fe13 100644
+index 1515c65d9630082413e106fbd84df61e518abe34..14921fade062b9a0ddb2595525f42db327376983 100644
 --- a/dist/components/Tag/Tag.types.d.cts
 +++ b/dist/components/Tag/Tag.types.d.cts
 @@ -1,10 +1,10 @@
@@ -4913,7 +4639,7 @@ index 6dbae333e20b0a5a0302f6fd46e09fcb81d83b17..acdbb6fd2c8bb5d59d99f6ccfbd7f1a0
  export type TagProps = TagPropsShared & {
      /**
 diff --git a/dist/components/Tag/Tag.types.d.mts b/dist/components/Tag/Tag.types.d.mts
-index 054b47a159f9123194689ddf0b610ef98511537b..33c2595c56e5ff1ce55e1b5233fb1e5ced141849 100644
+index d1b8552da16e6b7a2e102098360f326e06455ce4..415f46083bdbc86dc2aceee6db3ecaec2569bc03 100644
 --- a/dist/components/Tag/Tag.types.d.mts
 +++ b/dist/components/Tag/Tag.types.d.mts
 @@ -1,10 +1,10 @@
@@ -4975,7 +4701,7 @@ index 98c6c6484ef3344998c3a736ec2491685d8a8c2c..0926f1ad50f97840e724f2bc4584b8fc
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Text/Text.cjs b/dist/components/Text/Text.cjs
-index bf67970c9cc6c7ce551bd087d4ffe675e398c663..7a8329551ceb6d66d21962473a2108632c50baec 100644
+index 47153b58eb4316233dfd7547603ca471fa38674d..2972867234f1dfa38432732a2c567720cf368772 100644
 --- a/dist/components/Text/Text.cjs
 +++ b/dist/components/Text/Text.cjs
 @@ -34,8 +34,8 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -5033,7 +4759,7 @@ index 9eb321e19d0ac87601502578701e5b25db99c327..2bc30a0f57a2ea7f0dc2fad9a8aebcc4
  export const TWCLASSMAP_TEXT_FONTWEIGHT = {
      [FontWeight.Regular]: '-regular',
 diff --git a/dist/components/Text/Text.mjs b/dist/components/Text/Text.mjs
-index 9a47c9ae1e9a7c5edcd7d53a9e64a64bb61f2937..5c2452c09b359d3d3b5877c40a34730581762a78 100644
+index 0640e88d1c9b00e6d416fd4090c0c16d110a8f9b..296884951e7ca346ff5f9cef802f141c31cfc53e 100644
 --- a/dist/components/Text/Text.mjs
 +++ b/dist/components/Text/Text.mjs
 @@ -4,8 +4,8 @@ function $importDefault(module) {
@@ -5048,7 +4774,7 @@ index 9a47c9ae1e9a7c5edcd7d53a9e64a64bb61f2937..5c2452c09b359d3d3b5877c40a347305
  const React = $importDefault($React);
  import { Text as RNText } from "react-native";
 diff --git a/dist/components/Text/Text.types.d.cts b/dist/components/Text/Text.types.d.cts
-index 845a6570d6097c24277fb75a7eff5e50a9d6eaf8..f75a932fc526bbca9a0bfdab0b61d34d7c07191c 100644
+index c96280d6501772a150ff6c3871784a0f99232826..6b81140993d548a9af7039d11738a162c813a3f9 100644
 --- a/dist/components/Text/Text.types.d.cts
 +++ b/dist/components/Text/Text.types.d.cts
 @@ -1,4 +1,4 @@
@@ -5058,7 +4784,7 @@ index 845a6570d6097c24277fb75a7eff5e50a9d6eaf8..f75a932fc526bbca9a0bfdab0b61d34d
  /**
   * Text component props.
 diff --git a/dist/components/Text/Text.types.d.mts b/dist/components/Text/Text.types.d.mts
-index 14545f6a5cba26dbb1505f4f401975ba90538ae3..548593f21eb70cb0c5f8fd4870bd023f4988809f 100644
+index 7a0a30cd7bbca75b5a4560fbeba7ae078f8f7c75..35bf627a26c288b5d65a06dee133288f5de73914 100644
 --- a/dist/components/Text/Text.types.d.mts
 +++ b/dist/components/Text/Text.types.d.mts
 @@ -1,4 +1,4 @@
@@ -5113,7 +4839,7 @@ index f9ddc5207995b086def88f2989040526056bcb3c..e14e5dd260ec9112632713930aff670c
  //# sourceMappingURL=index.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/TextArea/TextArea.cjs b/dist/components/TextArea/TextArea.cjs
-index d091eb2c08ab637a131d68b270a5053637dd91b5..4e6b8de76a180b2185bacb9bf15af2f5c4258d54 100644
+index effcd75fc80d48705d86a5e52ce4c8784ac478c2..f47363161953519a8fa069fe308f1f650b22dcfb 100644
 --- a/dist/components/TextArea/TextArea.cjs
 +++ b/dist/components/TextArea/TextArea.cjs
 @@ -1,7 +1,7 @@
@@ -5126,7 +4852,7 @@ index d091eb2c08ab637a131d68b270a5053637dd91b5..4e6b8de76a180b2185bacb9bf15af2f5
  const react_native_1 = require("react-native");
  const Input_1 = require("../Input/index.cjs");
 diff --git a/dist/components/TextArea/TextArea.d.cts b/dist/components/TextArea/TextArea.d.cts
-index 5684552d35238a712e2e9a453b2fa8011c9119a6..da0c110a7337da3073c7ee4b4f7192fd72f19316 100644
+index 28417c60fa3c318e0a9c71ec332ea6a271da798e..4c77485ec670c682088da32cd62a9ff40a99de3e 100644
 --- a/dist/components/TextArea/TextArea.d.cts
 +++ b/dist/components/TextArea/TextArea.d.cts
 @@ -1,6 +1,6 @@
@@ -5138,7 +4864,7 @@ index 5684552d35238a712e2e9a453b2fa8011c9119a6..da0c110a7337da3073c7ee4b4f7192fd
  } & {
      children?: import("react").ReactNode;
 diff --git a/dist/components/TextArea/TextArea.d.mts b/dist/components/TextArea/TextArea.d.mts
-index 383b4af76af49a7a9116a16caaa022823e08ebe1..1297b80c8ed9593a18216bfe1403926e5ff0b800 100644
+index 80d2343c7c62ef110ff57d9c5e84a927a8250661..e9cabf28c8a56ad4945659b2aa0ffaa3a378791b 100644
 --- a/dist/components/TextArea/TextArea.d.mts
 +++ b/dist/components/TextArea/TextArea.d.mts
 @@ -1,6 +1,6 @@
@@ -5150,7 +4876,7 @@ index 383b4af76af49a7a9116a16caaa022823e08ebe1..1297b80c8ed9593a18216bfe1403926e
  } & {
      children?: import("react").ReactNode;
 diff --git a/dist/components/TextArea/TextArea.mjs b/dist/components/TextArea/TextArea.mjs
-index dbe0a692393a01e217c18ff8850c104c8ce76a33..8b3ee1dfac8588db49a75b6a3325509a6a655643 100644
+index 8920e84e02204c97e21ec4847b73b4087241c50c..dec23eacb7c5a5df3d6dc97ad88e69edab886c0f 100644
 --- a/dist/components/TextArea/TextArea.mjs
 +++ b/dist/components/TextArea/TextArea.mjs
 @@ -1,4 +1,4 @@
@@ -5180,7 +4906,7 @@ index a754f53570d67cee37009f798af492a4da396a54..c3f20c82745e5d649a306521ee1fb02d
  /**
   * Additional props merged onto the `Input` (`../Input/Input.tsx`).
 diff --git a/dist/components/TextButton/TextButton.cjs b/dist/components/TextButton/TextButton.cjs
-index 44c91c71fd8e8e51858f21247deec762310538fc..796333d929825532e3e3569aae2a7d6b87aa002a 100644
+index a8a3984caab07f54b33a5334a96b20308034f116..d2d9cc79896fe9dfa4039e61d3911fbda3695e6c 100644
 --- a/dist/components/TextButton/TextButton.cjs
 +++ b/dist/components/TextButton/TextButton.cjs
 @@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
@@ -5191,9 +4917,9 @@ index 44c91c71fd8e8e51858f21247deec762310538fc..796333d929825532e3e3569aae2a7d6b
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importStar(require("react"));
  const Text_1 = require("../Text/index.cjs");
- const TextButton = ({ children, variant = design_system_shared_1.TextVariant.BodyMd, fontWeight = Text_1.FontWeight.Medium, twClassName, accessibilityRole = 'link', onPress, onPressIn, onPressOut, suppressHighlighting = true, ...rest }) => {
+ const TextButton = ({ children, variant = design_system_shared_1.TextVariant.BodyMd, fontWeight = Text_1.FontWeight.Medium, accessibilityRole = 'link', onPress, onPressIn, onPressOut, suppressHighlighting = true, ...rest }) => {
 diff --git a/dist/components/TextButton/TextButton.mjs b/dist/components/TextButton/TextButton.mjs
-index c31a26e3400ccef7e6d544feb24851dc946977d1..64d0292ca11c79f4852b35af7209a58235a760c2 100644
+index c7b7e95b27749260a39e8536d46c46f9007f8c7f..48e2cc260e4d42d2762e38af05f4d2b2798d75a1 100644
 --- a/dist/components/TextButton/TextButton.mjs
 +++ b/dist/components/TextButton/TextButton.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -5206,22 +4932,20 @@ index c31a26e3400ccef7e6d544feb24851dc946977d1..64d0292ca11c79f4852b35af7209a582
  const React = $importDefault($React);
  import { Text, FontWeight } from "../Text/index.mjs";
 diff --git a/dist/components/TextField/TextField.cjs b/dist/components/TextField/TextField.cjs
-index 484f16d7d04f9d325779297a1155b4ab9e1ae01e..e1ea4a8b1012e6cc6dcb964c2c61fed76a8f1824 100644
+index c58ed9db4f8c68fc9c3d1e216b80e83acc28b584..ebaf34d13a6c9213a205166bf748eb023a4d0edc 100644
 --- a/dist/components/TextField/TextField.cjs
 +++ b/dist/components/TextField/TextField.cjs
-@@ -1,8 +1,8 @@
+@@ -1,7 +1,7 @@
  "use strict";
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.TextField = void 0;
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 -const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = require("react");
  const react_native_1 = require("react-native");
- const Box_1 = require("../Box/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/TextField/TextField.d.cts b/dist/components/TextField/TextField.d.cts
-index 346975ecd5827f0d009edb987af344388a83d9a8..d8ec195ee447aa1997bd17abaf98b9681835d26c 100644
+index 82044f7559b6cbc9f50f9ec276419d1c55936e90..ff4abfbd739295976a786e3d4ed3caae529f1b58 100644
 --- a/dist/components/TextField/TextField.d.cts
 +++ b/dist/components/TextField/TextField.d.cts
 @@ -1,6 +1,6 @@
@@ -5233,7 +4957,7 @@ index 346975ecd5827f0d009edb987af344388a83d9a8..d8ec195ee447aa1997bd17abaf98b968
      startAccessory?: import("react").ReactNode;
      endAccessory?: import("react").ReactNode;
 diff --git a/dist/components/TextField/TextField.d.mts b/dist/components/TextField/TextField.d.mts
-index df688ff99ccea833a9b3c7d9f87ae0fbf03e2e01..743870a654e4550f0df83bb6bd21a600fe04abc6 100644
+index 5324120f8e824609c161409ebf73ef06beb4ea8c..dd7083d2a9502b88358da969f2af9a733c009764 100644
 --- a/dist/components/TextField/TextField.d.mts
 +++ b/dist/components/TextField/TextField.d.mts
 @@ -1,6 +1,6 @@
@@ -5245,19 +4969,17 @@ index df688ff99ccea833a9b3c7d9f87ae0fbf03e2e01..743870a654e4550f0df83bb6bd21a600
      startAccessory?: import("react").ReactNode;
      endAccessory?: import("react").ReactNode;
 diff --git a/dist/components/TextField/TextField.mjs b/dist/components/TextField/TextField.mjs
-index cd820691ad3eccf1ceb8840e2f8fe880ea0784bb..b6f573473b4c761c01abb670054955790672d61f 100644
+index 1cc32777517d51eb6b6542c4aaa24aeb5ebfe4d0..2ec5aa9fb4d45fb71aacd98be8c2c7d705d1e95c 100644
 --- a/dist/components/TextField/TextField.mjs
 +++ b/dist/components/TextField/TextField.mjs
-@@ -1,5 +1,5 @@
--import { mergeTwClassName } from "@metamask-previews/design-system-shared";
+@@ -1,4 +1,4 @@
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { mergeTwClassName } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import { forwardRef, useCallback, useState } from "react";
  import { View } from "react-native";
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/TextField/TextField.types.d.cts b/dist/components/TextField/TextField.types.d.cts
-index 5e5f78e1bdcbf02056d1b3d84154bcc4d52c79ca..124bd5c71cad7f425d56917172a8fb5910e13020 100644
+index 610a957b639583e93b80339baa9acb96bb74d1ea..a59b00495a2fe4c9a34635b4ff7376f5563f2ac2 100644
 --- a/dist/components/TextField/TextField.types.d.cts
 +++ b/dist/components/TextField/TextField.types.d.cts
 @@ -1,4 +1,4 @@
@@ -5267,7 +4989,7 @@ index 5e5f78e1bdcbf02056d1b3d84154bcc4d52c79ca..124bd5c71cad7f425d56917172a8fb59
  import type { StyleProp, TextInput, ViewStyle } from "react-native";
  import type { BoxProps } from "../Box/Box.types.cjs";
 diff --git a/dist/components/TextField/TextField.types.d.mts b/dist/components/TextField/TextField.types.d.mts
-index 0d3ccc153c6a379fae8e63a8f77489c668eef3b1..a0245b113fe610c961bbe1c37c54621cc447a526 100644
+index 4c5690020adbff9fc0e0b80f3aa3ba2fa31396d4..35428361fd666b2501f923c5f966ce01e80d3c20 100644
 --- a/dist/components/TextField/TextField.types.d.mts
 +++ b/dist/components/TextField/TextField.types.d.mts
 @@ -1,4 +1,4 @@
@@ -5290,7 +5012,7 @@ index fa3530727b191c2828fc3a10bf11dd374fd02c97..c4cdb767e24008f555e4d9f33286bfb3
  const ButtonIcon_1 = require("../ButtonIcon/index.cjs");
  const Icon_1 = require("../Icon/index.cjs");
 diff --git a/dist/components/TextFieldSearch/TextFieldSearch.d.cts b/dist/components/TextFieldSearch/TextFieldSearch.d.cts
-index 306eb2bf7990153ed23aedde39a918ae1226ff98..1431bada1d0759a91d8576f5494d406a685f5706 100644
+index bb968d64ac545631fd3ad3e63f65844ba227eafd..55b8828d1a3abf5a585e9da1d054cae7b05468f4 100644
 --- a/dist/components/TextFieldSearch/TextFieldSearch.d.cts
 +++ b/dist/components/TextFieldSearch/TextFieldSearch.d.cts
 @@ -1,6 +1,6 @@
@@ -5302,7 +5024,7 @@ index 306eb2bf7990153ed23aedde39a918ae1226ff98..1431bada1d0759a91d8576f5494d406a
      startAccessory?: React.ReactNode;
      endAccessory?: React.ReactNode;
 diff --git a/dist/components/TextFieldSearch/TextFieldSearch.d.mts b/dist/components/TextFieldSearch/TextFieldSearch.d.mts
-index f633bd5507b384cc6b4fbdb92b761a1d5f3e8dda..67349b4ec0de429a11fc2bf59c9b5f83bbdf54c9 100644
+index 9ef5a348234fb373db972b6dbc2e953ad8c6306b..82ef0838c5944b3caa455812bbbf5c16d40c2402 100644
 --- a/dist/components/TextFieldSearch/TextFieldSearch.d.mts
 +++ b/dist/components/TextFieldSearch/TextFieldSearch.d.mts
 @@ -1,6 +1,6 @@
@@ -5327,7 +5049,7 @@ index 7a981b7ad45e9f8041fb13816e83f0c60f9271be..d5114e02ed8f908b179c15f44729e87a
  const React = $importDefault($React);
  import { ButtonIcon, ButtonIconSize } from "../ButtonIcon/index.mjs";
 diff --git a/dist/components/TitleAlert/TitleAlert.cjs b/dist/components/TitleAlert/TitleAlert.cjs
-index af2fec1090c31020c2fdc2fc97477b8a577699ca..6307232c41f7c8652743c7a11644817ceb4df2b9 100644
+index d35aa5ec5cbdf31130c60ff38f668c81dc8797e3..49fe025801408f39c86be5e36fa919d5eadc0805 100644
 --- a/dist/components/TitleAlert/TitleAlert.cjs
 +++ b/dist/components/TitleAlert/TitleAlert.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -5337,23 +5059,23 @@ index af2fec1090c31020c2fdc2fc97477b8a577699ca..6307232c41f7c8652743c7a11644817c
 -const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importDefault(require("react"));
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
  const Box_1 = require("../Box/index.cjs");
- const IconAlert_1 = require("../IconAlert/index.cjs");
 diff --git a/dist/components/TitleAlert/TitleAlert.mjs b/dist/components/TitleAlert/TitleAlert.mjs
-index 9bc21c573b40be627afd2c4db045c9dd9de6b2b1..9b752801c620ee5e1a65a19c49cbb50231b191dc 100644
+index 27cf5ccf9e2977166a613fa05851518b0fa888aa..72220fe253826f49f935165cf58a745346500bc4 100644
 --- a/dist/components/TitleAlert/TitleAlert.mjs
 +++ b/dist/components/TitleAlert/TitleAlert.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
      }
      return module;
  }
--import { BoxAlignItems, BoxFlexDirection, BoxJustifyContent, FontWeight, IconSize, resolveClassName, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
-+import { BoxAlignItems, BoxFlexDirection, BoxJustifyContent, FontWeight, IconSize, resolveClassName, TextColor, TextVariant } from "@metamask/design-system-shared";
+-import { BoxAlignItems, BoxFlexDirection, BoxJustifyContent, FontWeight, IconSize, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
++import { BoxAlignItems, BoxFlexDirection, BoxJustifyContent, FontWeight, IconSize, TextColor, TextVariant } from "@metamask/design-system-shared";
  import $React from "react";
  const React = $importDefault($React);
- import { Box } from "../Box/index.mjs";
+ import { resolveClassName } from "../../utils/resolve-class-name.mjs";
 diff --git a/dist/components/TitleAlert/TitleAlert.types.d.cts b/dist/components/TitleAlert/TitleAlert.types.d.cts
-index 886dc9dc89f512aedc2bc4e188e91a58ef2949e6..df999b784601a3f6138e0aa247df66a64010b218 100644
+index 94eb6aa7de5ea0589fbd0e8150f4dd522ba351ab..8ad902e87830a06fa64e64cd38b0d941adbcd2e0 100644
 --- a/dist/components/TitleAlert/TitleAlert.types.d.cts
 +++ b/dist/components/TitleAlert/TitleAlert.types.d.cts
 @@ -1,4 +1,4 @@
@@ -5363,7 +5085,7 @@ index 886dc9dc89f512aedc2bc4e188e91a58ef2949e6..df999b784601a3f6138e0aa247df66a6
  import type { BoxProps } from "../Box/Box.types.cjs";
  import type { TextProps } from "../Text/Text.types.cjs";
 diff --git a/dist/components/TitleAlert/TitleAlert.types.d.mts b/dist/components/TitleAlert/TitleAlert.types.d.mts
-index 2d69c78372068b8ac882afa109847899680235c8..c04b99ec39a04b2723e4a65944560921d9e27043 100644
+index a98061bdbaf5978f13f21b3e2ee4df7d61b2f3be..9c66bf5de9ae6b1280ec012bb8272fd0b15518de 100644
 --- a/dist/components/TitleAlert/TitleAlert.types.d.mts
 +++ b/dist/components/TitleAlert/TitleAlert.types.d.mts
 @@ -1,4 +1,4 @@
@@ -5373,7 +5095,7 @@ index 2d69c78372068b8ac882afa109847899680235c8..c04b99ec39a04b2723e4a65944560921
  import type { BoxProps } from "../Box/Box.types.mjs";
  import type { TextProps } from "../Text/Text.types.mjs";
 diff --git a/dist/components/TitleHub/TitleHub.cjs b/dist/components/TitleHub/TitleHub.cjs
-index 56bddb4726b0e364339385ffb05b297552bb0200..5df30f0f4be3e298815be053055f01c9c32ad8c8 100644
+index efa5c35002e3f2f6e531efe1aac271f8b43ee90d..2b8a2edc0c00955471e44ed49a52e0462cb42483 100644
 --- a/dist/components/TitleHub/TitleHub.cjs
 +++ b/dist/components/TitleHub/TitleHub.cjs
 @@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -5386,7 +5108,7 @@ index 56bddb4726b0e364339385ffb05b297552bb0200..5df30f0f4be3e298815be053055f01c9
  const Box_1 = require("../Box/index.cjs");
  const TextOrChildren_1 = require("../temp-components/TextOrChildren/index.cjs");
 diff --git a/dist/components/TitleHub/TitleHub.mjs b/dist/components/TitleHub/TitleHub.mjs
-index 772be687ff1767889bcd1426f8ebd4ab3c97d049..6d56676d5762a365aa14ebc221e722ede1d886fc 100644
+index 63126b5c8baf40896f1fdc72fb26f44fba47cf93..477af8dde536a9d563d57cd053e9f58baecc4968 100644
 --- a/dist/components/TitleHub/TitleHub.mjs
 +++ b/dist/components/TitleHub/TitleHub.mjs
 @@ -4,7 +4,7 @@ function $importDefault(module) {
@@ -5399,7 +5121,7 @@ index 772be687ff1767889bcd1426f8ebd4ab3c97d049..6d56676d5762a365aa14ebc221e722ed
  const React = $importDefault($React);
  import { Box } from "../Box/index.mjs";
 diff --git a/dist/components/TitleHub/TitleHub.types.d.cts b/dist/components/TitleHub/TitleHub.types.d.cts
-index 17ed5f5ddc66c53965482a887ec2b4faa169851a..1f7cd8df1243daf56bcc9de12ad2b84970cc5720 100644
+index 62adced35eda06e3871a65aa4735c55db2f00ee0..8577c09a4b2dc07e185164a25b587bd7648ebd92 100644
 --- a/dist/components/TitleHub/TitleHub.types.d.cts
 +++ b/dist/components/TitleHub/TitleHub.types.d.cts
 @@ -1,4 +1,4 @@
@@ -5409,7 +5131,7 @@ index 17ed5f5ddc66c53965482a887ec2b4faa169851a..1f7cd8df1243daf56bcc9de12ad2b849
  import type { BoxProps } from "../Box/Box.types.cjs";
  import type { SensitiveTextProps } from "../SensitiveText/index.cjs";
 diff --git a/dist/components/TitleHub/TitleHub.types.d.mts b/dist/components/TitleHub/TitleHub.types.d.mts
-index 351eba0cbb81c151d5cd3cbb616869702a832e69..43a8323d43c58dca309322b88799cafe3b4ea541 100644
+index eb6f6be8a7def6aef9c3fe3e8e4bfca48dfc61db..7a7ca6826e90bfe38c66388eecff18559a6b52fb 100644
 --- a/dist/components/TitleHub/TitleHub.types.d.mts
 +++ b/dist/components/TitleHub/TitleHub.types.d.mts
 @@ -1,4 +1,4 @@
@@ -5441,7 +5163,7 @@ index 3f860df11367f8b9cae4cec2557934a1eaa1fe40..7d9ca22ae7558809aa7266adad43926c
  //# sourceMappingURL=index.d.mts.map
 \ No newline at end of file
 diff --git a/dist/components/TitleStandard/TitleStandard.cjs b/dist/components/TitleStandard/TitleStandard.cjs
-index 99ac6b4bb3a500c1f922ce801adabd0f025c7ccd..a0cb196a8ab9e97e5a607017188d417348c740f0 100644
+index 4d2b23ab7a2f882bf79917686264746ae634e4da..8919ff0f2d39dc0da8fc5e99a8322a24d014ef1e 100644
 --- a/dist/components/TitleStandard/TitleStandard.cjs
 +++ b/dist/components/TitleStandard/TitleStandard.cjs
 @@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -5454,7 +5176,7 @@ index 99ac6b4bb3a500c1f922ce801adabd0f025c7ccd..a0cb196a8ab9e97e5a607017188d4173
  // Internal dependencies.
  const Box_1 = require("../Box/index.cjs");
 diff --git a/dist/components/TitleStandard/TitleStandard.mjs b/dist/components/TitleStandard/TitleStandard.mjs
-index 16252fb7318ee2c211c48a3d89a971427649212d..1c835c9e02ba95611744e9e52d8dc99b41e45597 100644
+index 157d6f7e52fb8cecc709cfe7170d96aa34f8ae82..3e67fc31e54430aeb403b2248ee80aeaef4b8aad 100644
 --- a/dist/components/TitleStandard/TitleStandard.mjs
 +++ b/dist/components/TitleStandard/TitleStandard.mjs
 @@ -5,7 +5,7 @@ function $importDefault(module) {
@@ -5467,7 +5189,7 @@ index 16252fb7318ee2c211c48a3d89a971427649212d..1c835c9e02ba95611744e9e52d8dc99b
  const React = $importDefault($React);
  // Internal dependencies.
 diff --git a/dist/components/TitleStandard/TitleStandard.types.d.cts b/dist/components/TitleStandard/TitleStandard.types.d.cts
-index 52db1f93965aca6fa0bceebeb122f07c6d7d7000..afae93a512e29b75e690530931705d008b69c92c 100644
+index d7b3c94ec8e690c3e527f214ddf624eaaceb2f31..db92c359a82d2b6e6e21c6524aebc7046e585ce6 100644
 --- a/dist/components/TitleStandard/TitleStandard.types.d.cts
 +++ b/dist/components/TitleStandard/TitleStandard.types.d.cts
 @@ -1,4 +1,4 @@
@@ -5477,7 +5199,7 @@ index 52db1f93965aca6fa0bceebeb122f07c6d7d7000..afae93a512e29b75e690530931705d00
  import type { BoxProps } from "../Box/Box.types.cjs";
  import type { TextProps } from "../Text/Text.types.cjs";
 diff --git a/dist/components/TitleStandard/TitleStandard.types.d.mts b/dist/components/TitleStandard/TitleStandard.types.d.mts
-index 3566089143b5446f6859aed89fafd1033653eba9..753b31b2e1364d03824bc4c953d07c2f099f89f0 100644
+index 125aab41a676eb8648b1448609ac72f4d65d2af6..4ed4c9195cf960bfd80ec0aaa219dec140712e4c 100644
 --- a/dist/components/TitleStandard/TitleStandard.types.d.mts
 +++ b/dist/components/TitleStandard/TitleStandard.types.d.mts
 @@ -1,4 +1,4 @@
@@ -5487,7 +5209,7 @@ index 3566089143b5446f6859aed89fafd1033653eba9..753b31b2e1364d03824bc4c953d07c2f
  import type { BoxProps } from "../Box/Box.types.mjs";
  import type { TextProps } from "../Text/Text.types.mjs";
 diff --git a/dist/components/TitleSubpage/TitleSubpage.cjs b/dist/components/TitleSubpage/TitleSubpage.cjs
-index 38c72dca2d78b92194c4f3a4091fe024851e2db5..3792824dd9ba6bed540b83e71d47d1762d8fbeab 100644
+index 46ea8aca6443f61cddcf3b27cf8e9fd4bd54c229..f971910a4c00fe3f7730b6a7928eba1b2aa87986 100644
 --- a/dist/components/TitleSubpage/TitleSubpage.cjs
 +++ b/dist/components/TitleSubpage/TitleSubpage.cjs
 @@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -5498,22 +5220,22 @@ index 38c72dca2d78b92194c4f3a4091fe024851e2db5..3792824dd9ba6bed540b83e71d47d176
 +const design_system_shared_1 = require("@metamask/design-system-shared");
  const react_1 = __importDefault(require("react"));
  // Internal dependencies.
- const Box_1 = require("../Box/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/TitleSubpage/TitleSubpage.mjs b/dist/components/TitleSubpage/TitleSubpage.mjs
-index bd597fe7c43db457ea4c8fc55abeb4d7afd8a7f7..91fa098f025b8b800a450abb6ad6a3ba1fb8e1cd 100644
+index 652d1f1fa0bf6338561680ee7b6db23f516f690d..3ac8d22736ea892e4bb73d372b677f49c277aaa9 100644
 --- a/dist/components/TitleSubpage/TitleSubpage.mjs
 +++ b/dist/components/TitleSubpage/TitleSubpage.mjs
 @@ -5,7 +5,7 @@ function $importDefault(module) {
      return module;
  }
  // Third party dependencies.
--import { BoxAlignItems, BoxFlexDirection, FontWeight, resolveClassName, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
-+import { BoxAlignItems, BoxFlexDirection, FontWeight, resolveClassName, TextColor, TextVariant } from "@metamask/design-system-shared";
+-import { BoxAlignItems, BoxFlexDirection, FontWeight, TextColor, TextVariant } from "@metamask-previews/design-system-shared";
++import { BoxAlignItems, BoxFlexDirection, FontWeight, TextColor, TextVariant } from "@metamask/design-system-shared";
  import $React from "react";
  const React = $importDefault($React);
  // Internal dependencies.
 diff --git a/dist/components/TitleSubpage/TitleSubpage.types.d.cts b/dist/components/TitleSubpage/TitleSubpage.types.d.cts
-index 7742b41c5ce9791e885644c454cafd44a554b4fb..9d5889324dbeea9a75b3e91054e15375a8a7ab36 100644
+index f322244cc7964a1102aa711c05d401eed26d2896..02e6a3b1eac5e498af4a5a4c6a0e45b394421868 100644
 --- a/dist/components/TitleSubpage/TitleSubpage.types.d.cts
 +++ b/dist/components/TitleSubpage/TitleSubpage.types.d.cts
 @@ -1,4 +1,4 @@
@@ -5523,7 +5245,7 @@ index 7742b41c5ce9791e885644c454cafd44a554b4fb..9d5889324dbeea9a75b3e91054e15375
  import type { BoxProps } from "../Box/Box.types.cjs";
  import type { TextProps } from "../Text/Text.types.cjs";
 diff --git a/dist/components/TitleSubpage/TitleSubpage.types.d.mts b/dist/components/TitleSubpage/TitleSubpage.types.d.mts
-index 344889e020361c32d3f0bdec30b0fe7ca76a9bc4..f9cfd84d92ca7d55f12118f1bae48b283c6f5dc5 100644
+index ba993bedf820dc1a9f265e38bcb7d3b9dce48f60..23000a38b9cff02defa7a192fd1d7ead5803b7f8 100644
 --- a/dist/components/TitleSubpage/TitleSubpage.types.d.mts
 +++ b/dist/components/TitleSubpage/TitleSubpage.types.d.mts
 @@ -1,4 +1,4 @@
@@ -5533,7 +5255,7 @@ index 344889e020361c32d3f0bdec30b0fe7ca76a9bc4..f9cfd84d92ca7d55f12118f1bae48b28
  import type { BoxProps } from "../Box/Box.types.mjs";
  import type { TextProps } from "../Text/Text.types.mjs";
 diff --git a/dist/components/Toast/Toast.cjs b/dist/components/Toast/Toast.cjs
-index 5f7f410a094b83e5f1797470191904616e0d8aae..f4ad379b51fd403383b92ec1a8096eb18c77a537 100644
+index 3a5ccf537ff5ee21525a3c36db17186a6b5e2d39..5bf47d4c2f5a05beb8b1e184e96692b74509dc16 100644
 --- a/dist/components/Toast/Toast.cjs
 +++ b/dist/components/Toast/Toast.cjs
 @@ -5,9 +5,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
@@ -5548,7 +5270,7 @@ index 5f7f410a094b83e5f1797470191904616e0d8aae..f4ad379b51fd403383b92ec1a8096eb1
 +const design_tokens_1 = require("@metamask/design-tokens");
  const react_1 = __importDefault(require("react"));
  // External dependencies.
- const BannerBase_1 = require("../BannerBase/index.cjs");
+ const resolve_class_name_1 = require("../../utils/resolve-class-name.cjs");
 diff --git a/dist/components/Toast/Toast.constants.cjs b/dist/components/Toast/Toast.constants.cjs
 index 40c7508f73727a5ba8d3584766d78de9d792ccb3..d0aaa1373ef682fdaa21e3107599bffd212e7c9f 100644
 --- a/dist/components/Toast/Toast.constants.cjs
@@ -5602,17 +5324,17 @@ index 2c91d1f291bf51799d6d4251eb6be3ebdcc48602..58f6bb4c13cf497b486fca22bf20b340
  /**
   * Spring tuned to approximate iOS system banner motion (inspired by UIKit
 diff --git a/dist/components/Toast/Toast.mjs b/dist/components/Toast/Toast.mjs
-index 2972222c9ae8e4536f81dc3d25c1c45afa76198c..4def4ff60f5c85db74738e5685f54616935fffdf 100644
+index 8fb32698fd0582dc9f262d541b7dc9a88aba2def..9cc7bb096b2072c846864c4334edfcd8c1c5dedf 100644
 --- a/dist/components/Toast/Toast.mjs
 +++ b/dist/components/Toast/Toast.mjs
 @@ -5,9 +5,9 @@ function $importDefault(module) {
      return module;
  }
  // Third party dependencies.
--import { BoxBackgroundColor, BoxBorderColor, ButtonSize, IconSize, resolveClassName, TextColor } from "@metamask-previews/design-system-shared";
+-import { BoxBackgroundColor, BoxBorderColor, ButtonSize, IconSize, TextColor } from "@metamask-previews/design-system-shared";
 -import { Theme, useTheme } from "@metamask-previews/design-system-twrnc-preset";
 -import { lightTheme } from "@metamask-previews/design-tokens";
-+import { BoxBackgroundColor, BoxBorderColor, ButtonSize, IconSize, resolveClassName, TextColor } from "@metamask/design-system-shared";
++import { BoxBackgroundColor, BoxBorderColor, ButtonSize, IconSize, TextColor } from "@metamask/design-system-shared";
 +import { Theme, useTheme } from "@metamask/design-system-twrnc-preset";
 +import { lightTheme } from "@metamask/design-tokens";
  import $React from "react";
@@ -5632,7 +5354,7 @@ index 0dae3cd56fa463bdda4e3fe9dd15b881a71fd791..66fd38343d447cdd62f0e88ee615a7b5
  //# sourceMappingURL=Toast.types.cjs.map
 \ No newline at end of file
 diff --git a/dist/components/Toast/Toast.types.d.cts b/dist/components/Toast/Toast.types.d.cts
-index 82db7e33cd2d182b106715e7d630d25db374ecd9..e7ea3da5e7b70633ec90ee6b37ab609a6eb8444b 100644
+index a18476747668e593de9de8f6a1b99b269f8eb861..b07c56262a2c6fb73140110e2e4e1ed3f6c2150c 100644
 --- a/dist/components/Toast/Toast.types.d.cts
 +++ b/dist/components/Toast/Toast.types.d.cts
 @@ -1,5 +1,5 @@
@@ -5644,7 +5366,7 @@ index 82db7e33cd2d182b106715e7d630d25db374ecd9..e7ea3da5e7b70633ec90ee6b37ab609a
  import type { ViewProps } from "react-native";
  import type { BannerBaseProps } from "../BannerBase/index.cjs";
 diff --git a/dist/components/Toast/Toast.types.d.mts b/dist/components/Toast/Toast.types.d.mts
-index 70609bcdde852b806ac137135bda37ed7c114794..0bfa3a1ad3a82a110260c52cee1545e05c1ceb12 100644
+index 4bf4ad411aad5398860247199035e96ffe9e7e3e..5112de5face6cb80ee68d6b4e8d242bf8e2330c7 100644
 --- a/dist/components/Toast/Toast.types.d.mts
 +++ b/dist/components/Toast/Toast.types.d.mts
 @@ -1,5 +1,5 @@
@@ -5666,31 +5388,27 @@ index d06443d7541b82bcf12f12fd27ca1e803cce0abd..d5c08e6dcbfd24e4b3e7cb41a66ea0cd
  //# sourceMappingURL=Toast.types.mjs.map
 \ No newline at end of file
 diff --git a/dist/components/Toast/Toaster.cjs b/dist/components/Toast/Toaster.cjs
-index 4c64de4f1816fd9d12dded003370073c0d051d2a..51a0f3a82b29ca4b79e5eba987094e9509ed87bb 100644
+index 3aff6b37475d3d06fa936380da241b98e545934b..2c1f4838c3e73c5f36d0ba53adb91210b063fbbc 100644
 --- a/dist/components/Toast/Toaster.cjs
 +++ b/dist/components/Toast/Toaster.cjs
-@@ -35,8 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
+@@ -35,7 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
  Object.defineProperty(exports, "__esModule", { value: true });
  exports.toast = exports.Toaster = void 0;
  // Third party dependencies.
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
 -const design_system_twrnc_preset_1 = require("@metamask-previews/design-system-twrnc-preset");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
 +const design_system_twrnc_preset_1 = require("@metamask/design-system-twrnc-preset");
  const react_1 = __importStar(require("react"));
  const react_native_1 = require("react-native");
  const react_native_gesture_handler_1 = require("react-native-gesture-handler");
 diff --git a/dist/components/Toast/Toaster.mjs b/dist/components/Toast/Toaster.mjs
-index 4435e95011cf35d2b9bb205ceef4ddf51135ef32..24e25e2eea27ed2ec29ca23795c16646fa360bbb 100644
+index 285675ac8ec87a678db2a3fbdb55ca63dd3fa921..0266904cf77ed41bb702ab50068cd76af4e478ac 100644
 --- a/dist/components/Toast/Toaster.mjs
 +++ b/dist/components/Toast/Toaster.mjs
-@@ -5,8 +5,8 @@ function $importDefault(module) {
+@@ -5,7 +5,7 @@ function $importDefault(module) {
      return module;
  }
  // Third party dependencies.
--import { resolveClassName } from "@metamask-previews/design-system-shared";
 -import { useTailwind } from "@metamask-previews/design-system-twrnc-preset";
-+import { resolveClassName } from "@metamask/design-system-shared";
 +import { useTailwind } from "@metamask/design-system-twrnc-preset";
  import $React, { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
  const React = $importDefault($React);
@@ -5772,32 +5490,6 @@ index 4b169118db1cd13162ae55288ea364ba552c4d6d..03642dd0cbec8c3269a3621a30709d92
  import $React from "react";
  const React = $importDefault($React);
  import { Image } from "react-native";
-diff --git a/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.cjs b/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.cjs
-index 3fcdd55359aa9311c7b2a66a0dc419553399ae4a..dd6251f60d55bee9b56035e6e7bc222e8f015e7a 100644
---- a/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.cjs
-+++ b/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.cjs
-@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
- Object.defineProperty(exports, "__esModule", { value: true });
- exports.HeaderStandardCenterColumn = HeaderStandardCenterColumn;
- // Third party dependencies.
--const design_system_shared_1 = require("@metamask-previews/design-system-shared");
-+const design_system_shared_1 = require("@metamask/design-system-shared");
- const react_1 = __importDefault(require("react"));
- // External dependencies.
- const Box_1 = require("../../Box/index.cjs");
-diff --git a/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.mjs b/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.mjs
-index 2982f6b2a318993318549f6ef7d8e4996ecf8df0..fd452b96feb4b296ee13dfd2a5d46c4f27ab2a0b 100644
---- a/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.mjs
-+++ b/dist/components/temp-components/HeaderStandardCenterColumn/HeaderStandardCenterColumn.mjs
-@@ -5,7 +5,7 @@ function $importDefault(module) {
-     return module;
- }
- // Third party dependencies.
--import { resolveClassName } from "@metamask-previews/design-system-shared";
-+import { resolveClassName } from "@metamask/design-system-shared";
- import $React from "react";
- const React = $importDefault($React);
- // External dependencies.
 diff --git a/dist/components/temp-components/Jazzicon/Jazzicon.cjs b/dist/components/temp-components/Jazzicon/Jazzicon.cjs
 index 3bbade42d3171a3ef962a370a9403e193c224a5b..4dbdf3856381057bebedc28bc2ad3f57e6423d08 100644
 --- a/dist/components/temp-components/Jazzicon/Jazzicon.cjs
@@ -5874,15 +5566,15 @@ index 61959bf5cafe6397e2e9f1345e751e526371c639..26f24309e0e8c77e0781ed20647683b4
  /**
   * TextOrChildren component props.
 diff --git a/package.json b/package.json
-index ddf274b4748a83fee8e8b5cb9599bbde2da692e7..54c31c6ba4b77fc2da0900e4e20ad67f07b12e14 100644
+index e629ef93ecb61a46a993a048cbc17267e58a9ff6..1f439bbd0ade219d11dee0864b7f369923bff702 100644
 --- a/package.json
 +++ b/package.json
 @@ -47,7 +47,7 @@
      "test:watch": "NODE_OPTIONS=--experimental-vm-modules jest --watch"
    },
    "dependencies": {
--    "@metamask-previews/design-system-shared": "0.48.0-preview-9bd1e117",
-+    "@metamask/design-system-shared": "0.48.0-preview-9bd1e117",
+-    "@metamask-previews/design-system-shared": "0.49.0-preview-ddde1c89",
++    "@metamask/design-system-shared": "0.49.0-preview-ddde1c89",
      "react-native-jazzicon": "^0.1.2"
    },
    "devDependencies": {
@@ -5890,10 +5582,10 @@ index ddf274b4748a83fee8e8b5cb9599bbde2da692e7..54c31c6ba4b77fc2da0900e4e20ad67f
      "@babel/preset-typescript": "^7.23.3",
      "@figma/code-connect": "^1.4.9",
      "@gorhom/bottom-sheet": "^5.1.3",
--    "@metamask-previews/design-system-twrnc-preset": "0.14.0-preview-9bd1e117",
--    "@metamask-previews/design-tokens": "13.0.0-preview-9bd1e117",
-+    "@metamask/design-system-twrnc-preset": "0.14.0-preview-9bd1e117",
-+    "@metamask/design-tokens": "13.0.0-preview-9bd1e117",
+-    "@metamask-previews/design-system-twrnc-preset": "0.14.0-preview-ddde1c89",
+-    "@metamask-previews/design-tokens": "13.0.0-preview-ddde1c89",
++    "@metamask/design-system-twrnc-preset": "0.14.0-preview-ddde1c89",
++    "@metamask/design-tokens": "13.0.0-preview-ddde1c89",
      "@metamask/auto-changelog": "^7.1.0",
      "@metamask/utils": "^11.12.1",
      "@react-native/babel-preset": "0.86.3",
