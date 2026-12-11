@@ -26,7 +26,11 @@ export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
  * (e.g. direct Hyperliquid mode). Both are formatted with the app-locale fiat
  * formatter so they match the other amounts on the screen.
  */
-export function usePerpsProviderBalance(): {
+export function usePerpsProviderBalance({
+  enableLighterFallback = true,
+}: {
+  enableLighterFallback?: boolean;
+} = {}): {
   hyperliquid: PerpsFormattedBalance;
   lighter: PerpsFormattedBalance;
 } {
@@ -36,7 +40,7 @@ export function usePerpsProviderBalance(): {
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
   const { accountState: lighterAccountState, status: lighterStatus } =
     useLighterAccountState({
-      enabled: controllerLighterBalance === undefined,
+      enabled: enableLighterFallback && controllerLighterBalance === undefined,
     });
 
   let lighter: PerpsFormattedBalance;

@@ -24,6 +24,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/selectors/featureFlags';
 import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsReceiveToSelectorsIDs } from '../../../ConfirmationView.testIds';
+import { useConfirmationFirstFrame } from '../../../context/confirmation-first-frame-context';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
@@ -48,9 +49,14 @@ const PerpsReceiveToSelect: React.FC<PerpsReceiveToRowProps> = ({
   destination,
   onDestinationChange,
 }) => {
-  const providerBalance = usePerpsProviderBalance();
+  const firstFrame = useConfirmationFirstFrame();
+  const isFirstFrameComplete = !firstFrame || firstFrame.isFirstFrameComplete;
   const sheetRef = useRef<BottomSheetRef>(null);
   const [isSheetVisible, setIsSheetVisible] = useState(false);
+  const providerBalance = usePerpsProviderBalance({
+    enableLighterFallback:
+      destination === 'lighter' || isSheetVisible || isFirstFrameComplete,
+  });
 
   const closeSheet = useCallback(() => {
     setIsSheetVisible(false);

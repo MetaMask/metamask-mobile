@@ -89,6 +89,16 @@ jest.mock('../info/money-account-deposit-info', () => ({
   MoneyAccountDepositInfo: () => null,
 }));
 
+jest.mock('../info/perps-deposit-info', () => ({
+  PerpsDepositInfo: () => null,
+}));
+
+jest.mock('../info/perps-withdraw-info', () => ({
+  PerpsWithdrawInfo: () => null,
+}));
+
+jest.mock('../../../../UI/Perps/Views/PerpsOrderView', () => () => null);
+
 const mockSetOptions = jest.fn();
 const mockNavigation = {
   addListener: jest.fn(),
@@ -376,6 +386,54 @@ describe('Confirm', () => {
 
       expect(useConfirmationAlerts).toHaveBeenCalled();
     });
+
+    it.each([
+      TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
+      TransactionType.perpsDepositAndOrder,
+      TransactionType.perpsLighterDepositAndOrder,
+      TransactionType.perpsWithdraw,
+      TransactionType.perpsLighterWithdraw,
+    ])(
+      'defers useConfirmationAlerts until after the first two frames for %s',
+      (type) => {
+        const isWithdraw =
+          type === TransactionType.perpsWithdraw ||
+          type === TransactionType.perpsLighterWithdraw;
+        if (isWithdraw) {
+          renderWithProvider(<Confirm />, {
+            state: getAppStateForConfirmation({
+              chainId: '0xa4b1',
+              id: `withdraw-batch-${type}`,
+              nestedTransactions: [
+                {
+                  data: '0xa9059cbb',
+                  to: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+                  type,
+                  value: '0x0',
+                },
+              ],
+              networkClientId: '1',
+              origin: 'metamask.github.io',
+              status: 'unapproved',
+              time: 1733143817088,
+              txParams: { from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477' },
+              type: TransactionType.batch,
+            } as never),
+          });
+        } else {
+          renderMoneyDepositConfirm(type);
+        }
+
+        expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+        act(() => frames[0](16));
+        expect(useConfirmationAlerts).not.toHaveBeenCalled();
+
+        act(() => frames[1](32));
+        expect(useConfirmationAlerts).toHaveBeenCalled();
+      },
+    );
   });
 
   describe('forced bottom sheet', () => {

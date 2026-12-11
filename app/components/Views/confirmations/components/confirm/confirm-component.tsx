@@ -11,7 +11,12 @@ import { useNavigation } from '@react-navigation/native';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../constants/confirmations';
 
 import { ConfirmationUIType } from '../../ConfirmationView.testIds';
 import {
@@ -64,7 +69,12 @@ const DEFAULT_BOTTOM_SHEET_HEIGHT = 60;
 
 const TRANSACTION_TYPES_DISABLE_SCROLL = [TransactionType.predictClaim];
 
-const FIRST_FRAME_TRANSACTION_TYPES = [...MONEY_ACCOUNT_DEPOSIT_TYPES];
+const FIRST_FRAME_TRANSACTION_TYPES = [
+  ...MONEY_ACCOUNT_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
+];
 
 const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsDeposit,

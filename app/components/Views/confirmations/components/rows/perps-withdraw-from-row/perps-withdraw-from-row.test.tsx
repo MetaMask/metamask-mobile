@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { fireEvent } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import { TransactionType } from '@metamask/transaction-controller';
 
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+import { ConfirmationFirstFrameProvider } from '../../../context/confirmation-first-frame-context';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import {
@@ -27,7 +28,8 @@ jest.mock('react-native-device-info', () => ({
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 const mockUseLighterAccountState = jest.fn();
 jest.mock('../../../hooks/pay/useLighterAccountState', () => ({
-  useLighterAccountState: () => mockUseLighterAccountState(),
+  useLighterAccountState: (options: unknown) =>
+    mockUseLighterAccountState(options),
 }));
 const mockUsePerpsLiveAccount = jest.fn();
 jest.mock('../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount', () => ({
@@ -61,6 +63,7 @@ function renderRow(
       lastUpdated: 1,
     },
   },
+  firstFrameEnabled = false,
 ) {
   mockUseTransactionMetadataRequest.mockReturnValue({
     id: 'tx-1',
@@ -79,7 +82,15 @@ function renderRow(
         }),
   };
 
-  return renderWithProvider(<ControlledRow />, {
+  const row = firstFrameEnabled ? (
+    <ConfirmationFirstFrameProvider enabled transactionId="tx-1">
+      <ControlledRow />
+    </ConfirmationFirstFrameProvider>
+  ) : (
+    <ControlledRow />
+  );
+
+  return renderWithProvider(row, {
     state: {
       engine: {
         backgroundState: {
@@ -266,5 +277,33 @@ describe('PerpsWithdrawFromRow', () => {
         includeHiddenElements: true,
       }),
     ).toBeOnTheScreen();
+  });
+
+  it('defers Lighter fallback lookup until after the first frame when Hyperliquid is selected', () => {
+    const frames: FrameRequestCallback[] = [];
+    jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation((callback) => frames.push(callback));
+    jest.spyOn(global, 'cancelAnimationFrame').mockImplementation(jest.fn());
+
+    try {
+      renderRow(true, TransactionType.perpsWithdraw, {}, true);
+
+      expect(mockUseLighterAccountState).toHaveBeenLastCalledWith({
+        enabled: false,
+      });
+
+      act(() => frames[0](16));
+      expect(mockUseLighterAccountState).toHaveBeenLastCalledWith({
+        enabled: false,
+      });
+
+      act(() => frames[1](32));
+      expect(mockUseLighterAccountState).toHaveBeenLastCalledWith({
+        enabled: true,
+      });
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 });

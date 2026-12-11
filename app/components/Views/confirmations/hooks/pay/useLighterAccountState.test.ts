@@ -405,4 +405,78 @@ describe('useLighterAccountState', () => {
     expect(result.current.status).toBe('ready');
     expect(result.current.accountState).toStrictEqual(refreshedState);
   });
+
+  it('deduplicates concurrent PerpsController:getAccountState calls across subscribers', async () => {
+    let resolveState: (state: AccountState) => void = () => undefined;
+    callMock.mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          resolveState = resolve;
+        }),
+    );
+
+    const { result } = renderHookWithProvider(
+      () => ({
+        first: useLighterAccountState({ address: SELECTED_ADDRESS }),
+        second: useLighterAccountState(),
+      }),
+      { state: createState() },
+    );
+
+    await waitFor(() => expect(callMock).toHaveBeenCalledTimes(1));
+    expect(result.current.first.status).toBe('loading');
+    expect(result.current.second.status).toBe('loading');
+
+    const accountState = createAccountStateMock();
+    await act(async () => {
+      resolveState(accountState);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const ready = { accountState, error: undefined, status: 'ready' };
+    expect(result.current.first).toStrictEqual(ready);
+    expect(result.current.second).toStrictEqual(ready);
+  });
+
+  it('shares loaded account state while a subscriber remains mounted and refetches after all unmount', async () => {
+    const firstState = createAccountStateMock({ withdrawableBalance: '4.2' });
+    const refreshedState = createAccountStateMock({
+      withdrawableBalance: '8.4',
+    });
+    callMock
+      .mockResolvedValueOnce(firstState)
+      .mockResolvedValueOnce(refreshedState);
+
+    const state = createState();
+    const firstHook = renderHookWithProvider(() => useLighterAccountState(), {
+      state,
+    });
+    await waitFor(() => expect(firstHook.result.current.status).toBe('ready'));
+
+    const secondHook = renderHookWithProvider(() => useLighterAccountState(), {
+      state,
+    });
+    expect(secondHook.result.current).toStrictEqual({
+      accountState: firstState,
+      error: undefined,
+      status: 'ready',
+    });
+    expect(callMock).toHaveBeenCalledTimes(1);
+
+    firstHook.unmount();
+    secondHook.unmount();
+
+    const thirdHook = renderHookWithProvider(() => useLighterAccountState(), {
+      state,
+    });
+    await waitFor(() =>
+      expect(thirdHook.result.current).toStrictEqual({
+        accountState: refreshedState,
+        error: undefined,
+        status: 'ready',
+      }),
+    );
+    expect(callMock).toHaveBeenCalledTimes(2);
+  });
 });
