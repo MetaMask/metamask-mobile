@@ -6445,11 +6445,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/components/PerpsCloseSummary/PerpsCloseSummary.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/components/PerpsCompetitionBanner/PerpsCompetitionBanner.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -24370,11 +24365,6 @@
   "tests/component-view/renderers/settings.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4
-    }
-  },
-  "tests/component-view/renderers/socialLeaderboard.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 5
     }
   },
   "tests/component-view/renderers/tokenDetailsV1.tsx": {
