@@ -41,6 +41,7 @@ import ExtendedKeyringTypes from '../../../constants/keyringTypes';
 import Routes from '../../../constants/navigation/Routes';
 import { RPC } from '../../../constants/network';
 import { selectSelectedInternalAccount } from '../../../selectors/accountsController';
+import { selectMoneyKeyringAddresses } from '../../../selectors/keyringController';
 import { selectNonEvmTransactionsForSelectedAccountGroup } from '../../../selectors/multichain/multichain';
 import { selectSelectedAccountGroupInternalAccounts } from '../../../selectors/multichainAccounts/accountTreeController';
 import {
@@ -86,6 +87,11 @@ import ActivityEmptyState from '../ActivityScreen/components/ActivityEmptyState'
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { useActivityScreenViewed } from '../ActivityScreen/hooks/useActivityScreenViewed';
 import type { ActivityScreenEntryPoint } from '../../../core/Analytics/events/activity';
+import {
+  ACTIVITY_DETAIL_EVENTS,
+  TransactionDetailLocation,
+  getActivityDetailsOpenedProperties,
+} from '../../../core/Analytics/events/transactions';
 import { ActivityListSelectorsIDs } from './ActivityList.testIds';
 import { useMultichainActivityMaliciousTokenKeys } from '../../hooks/useMultichainActivityMaliciousTokenKeys/useMultichainActivityMaliciousTokenKeys';
 import { filterMultichainTransactionsExcludingMaliciousTokenActivity } from '../../../util/multichain/multichainTransactionTokenScan';
@@ -274,6 +280,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     });
     const isInactivePredictVenueItem = predictSource.isInactiveVenueItem;
     const localTransactions = useSelector(selectLocalTransactions);
+    const moneyAccountAddresses = useSelector(selectMoneyKeyringAddresses);
     const localTransactionByLookupKey = useMemo(() => {
       const byKey = new Map<string, TransactionMeta>();
       for (const tx of localTransactions) {
@@ -817,6 +824,23 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       limitOrdersRefetch,
     ]);
 
+    const trackActivityDetailsOpened = useCallback(
+      (item: ActivityListItem) => {
+        trackEvent(
+          createEventBuilder(ACTIVITY_DETAIL_EVENTS.OPENED)
+            .addProperties(
+              getActivityDetailsOpenedProperties(
+                item,
+                TransactionDetailLocation.Home,
+                moneyAccountAddresses,
+              ),
+            )
+            .build(),
+        );
+      },
+      [trackEvent, createEventBuilder, moneyAccountAddresses],
+    );
+
     const handleActivityItemPress = useCallback(
       async (item: ActivityListItem) => {
         // Ramp rows own their redesign gate: flag ON → ActivityDetails /
@@ -855,6 +879,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
             }
 
             if (item.type === 'sell') {
+              trackActivityDetailsOpened(item);
               navigateToRampOrderTarget({
                 data: rawOrder,
                 navigation,
@@ -866,6 +891,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
           const detailsRoute = getActivityDetailsRoute(item);
           if (detailsRoute) {
+            trackActivityDetailsOpened(item);
             navigation.navigate(Routes.ACTIVITY_DETAILS, detailsRoute);
           }
           return;
@@ -873,10 +899,17 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
         const detailsRoute = getActivityDetailsRoute(item);
         if (detailsRoute) {
+          trackActivityDetailsOpened(item);
           navigation.navigate(Routes.ACTIVITY_DETAILS, detailsRoute);
         }
       },
-      [goToBuy, legacyFiatOrders, navigation, v2RampsOrders],
+      [
+        goToBuy,
+        legacyFiatOrders,
+        navigation,
+        trackActivityDetailsOpened,
+        v2RampsOrders,
+      ],
     );
 
     // Index of the last API-confirmed EVM item — used to trigger pagination.

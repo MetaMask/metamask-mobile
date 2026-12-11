@@ -7,7 +7,11 @@ import { KnownCaipNamespace, parseCaipChainId } from '@metamask/utils';
 import { Box } from '@metamask/design-system-react-native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
-import { TransactionDetailLocation } from '../../../../../core/Analytics/events/transactions';
+import {
+  ACTIVITY_DETAIL_EVENTS,
+  TransactionDetailLocation,
+  getActivityDetailsOpenedProperties,
+} from '../../../../../core/Analytics/events/transactions';
 import { getAddressUrl } from '../../../../../core/Multichain/utils';
 import { getBlockExplorerName } from '../../../../../util/networks';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
@@ -130,6 +134,17 @@ const NonEvmActivityRows = ({
             item={item}
             index={index}
             onPress={() => {
+              analytics.trackEvent(
+                analytics
+                  .createEventBuilder(ACTIVITY_DETAIL_EVENTS.OPENED)
+                  .addProperties(
+                    getActivityDetailsOpenedProperties(
+                      item,
+                      TransactionDetailLocation.AssetDetails,
+                    ),
+                  )
+                  .build(),
+              );
               const route = getActivityDetailsRoute(item);
               if (route) {
                 navigation.navigate(Routes.ACTIVITY_DETAILS, route);
