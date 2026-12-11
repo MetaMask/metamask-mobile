@@ -27,12 +27,8 @@ export interface SectionHeaderProps {
   predictActiveVenueProperties?: PredictActiveVenueAnalyticsProperties;
   /** Extra Tailwind classes for the title row (e.g. bottom padding overrides). */
   titleClassName?: string;
-  /** @deprecated Use `titleClassName` instead. */
-  titleTwClassName?: string;
   /** Extra Tailwind classes for the optional subtitle. */
   subtitleClassName?: string;
-  /** @deprecated Use `subtitleClassName` instead. */
-  subtitleTwClassName?: string;
 }
 
 const SectionHeader: React.FC<SectionHeaderProps> = ({
@@ -44,9 +40,7 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   sectionName,
   predictActiveVenueProperties,
   titleClassName,
-  titleTwClassName,
   subtitleClassName,
-  subtitleTwClassName,
 }) => {
   const handleViewAll = useCallback(() => {
     if (tabName && sectionName) {
@@ -60,11 +54,9 @@ const SectionHeader: React.FC<SectionHeaderProps> = ({
   }, [onViewAll, tabName, sectionName, predictActiveVenueProperties]);
 
   const resolvedTitleClassName =
-    titleClassName ?? titleTwClassName ?? (subtitle ? 'pb-1' : undefined);
+    titleClassName ?? (subtitle ? 'pb-1' : undefined);
   const resolvedSubtitleClassName =
-    subtitleClassName ??
-    subtitleTwClassName ??
-    (subtitle ? 'mb-3 px-4' : undefined);
+    subtitleClassName ?? (subtitle ? 'mb-3 px-4' : undefined);
 
   return (
     <Box>

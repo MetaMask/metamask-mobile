@@ -1,1 +1,1 @@
-export { default } from './MembershipVipBadge';
+export { default, MembershipMemberBadge } from './MembershipVipBadge';

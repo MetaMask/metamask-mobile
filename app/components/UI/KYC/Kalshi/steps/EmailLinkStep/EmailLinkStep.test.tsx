@@ -245,7 +245,7 @@ describe('EmailLinkStep', () => {
       expect(flow.startSession).not.toHaveBeenCalled();
     });
 
-    it('shows a retry dialog when the first code cannot be sent', async () => {
+    it('shows a session-start retry dialog when startSession fails', async () => {
       const alertSpy = jest
         .spyOn(Alert, 'alert')
         .mockImplementation(() => undefined);
@@ -254,7 +254,32 @@ describe('EmailLinkStep', () => {
 
       render();
 
-      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          "Couldn't start verification",
+          "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+          expect.any(Array),
+        ),
+      );
+      alertSpy.mockRestore();
+    });
+
+    it('shows a code-not-sent retry dialog when sendEmailOtp fails', async () => {
+      const alertSpy = jest
+        .spyOn(Alert, 'alert')
+        .mockImplementation(() => undefined);
+      flow.getPartnerEmail.mockResolvedValue('ann@example.com');
+      flow.sendEmailOtp.mockRejectedValueOnce(new Error('boom'));
+
+      render();
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          "Couldn't send your code",
+          "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+          expect.any(Array),
+        ),
+      );
       alertSpy.mockRestore();
     });
   });
@@ -376,6 +401,39 @@ describe('EmailLinkStep', () => {
           code: '123456',
         }),
       );
+    });
+
+    it('tells the user they typed the MetaMask code, without sending it to Kalshi', async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setMetaMaskCode('111111');
+      const screen = await reachEmailCode(mfaSession);
+
+      typeCode(screen, '111111');
+
+      const error = await screen.findByTestId(MfaFlowSelectorsIDs.ERROR);
+
+      expect(error.props.children).toMatchInlineSnapshot(
+        `"That’s your MetaMask code. Enter the code from Kalshi instead."`,
+      );
+      expect(flow.verifyEmailOtp).not.toHaveBeenCalled();
+    });
+
+    it("verifies Kalshi's code after the MetaMask code was typed", async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setMetaMaskCode('111111');
+      const screen = await reachEmailCode(mfaSession);
+      typeCode(screen, '111111');
+      await screen.findByTestId(MfaFlowSelectorsIDs.ERROR);
+
+      typeCode(screen, '123456');
+
+      await waitFor(() =>
+        expect(flow.verifyEmailOtp).toHaveBeenCalledWith({
+          vendor: 'kalshi',
+          code: '123456',
+        }),
+      );
+      expect(flow.verifyEmailOtp).toHaveBeenCalledTimes(1);
     });
 
     it('keeps a wrong code on the code page and says so', async () => {

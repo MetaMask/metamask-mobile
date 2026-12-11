@@ -105,6 +105,25 @@ describe('Remote Feature Flags Helper', () => {
       });
     });
 
+    it('pins Social V1 bundle to control and lets a test override win', () => {
+      const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
+        string,
+        unknown
+      >[];
+      const overrideResponse = createRemoteFeatureFlagsMock({
+        socialAiTSA1122AbtestSocialBundleV1: 'treatment',
+      }).response as Record<string, unknown>[];
+      const flagByName = (response: Record<string, unknown>[], name: string) =>
+        response.find((obj) => name in obj)?.[name];
+
+      expect(
+        flagByName(defaultResponse, 'socialAiTSA1122AbtestSocialBundleV1'),
+      ).toBe('control');
+      expect(
+        flagByName(overrideResponse, 'socialAiTSA1122AbtestSocialBundleV1'),
+      ).toBe('treatment');
+    });
+
     it('pins homeInterimHeaderNavBar off so floating tab bar does not hide trade-tab-bar-item-icon-container', () => {
       const flagByName = (response: Record<string, unknown>[], name: string) =>
         response.find((obj) => name in obj)?.[name];

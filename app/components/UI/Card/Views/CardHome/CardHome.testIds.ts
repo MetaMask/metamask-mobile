@@ -15,7 +15,6 @@ export const CardHomeSelectors = {
   SETUP_PENDING_STATUS_VIEW: 'card-home-setup-pending-status-view',
   SETUP_PENDING_DONE_BUTTON: 'card-home-setup-pending-done-button',
   SETUP_PENDING_LOG_IN_BUTTON: 'card-home-setup-pending-log-in-button',
-  SETUP_PENDING_REFRESH_CONTROL: 'card-home-setup-pending-refresh-control',
   MORE_BUTTON: 'card-home-more-button',
   MORE_SHEET: 'card-home-more-sheet',
   DASHBOARD_BANNERS: 'card-home-dashboard-banners',

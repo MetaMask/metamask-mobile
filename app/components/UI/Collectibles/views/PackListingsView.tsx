@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import React, { useRef, useState } from 'react';
 import { FlashList } from '@shopify/flash-list';
 import {
   ButtonIcon,
@@ -22,14 +21,15 @@ import { useAnnounce } from '../hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/PackCategoryFilter';
 import { PackListingTile } from '../components/PackListingTile';
 import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from '../components/Sheet';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
 export function PackListingsView() {
   const { packs, categories, isLoading } = usePacksCatalog();
-  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
-
+  const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -47,8 +47,10 @@ export function PackListingsView() {
 
   useAnnounce(isEmpty, strings('collectibles.packs.empty'));
 
-  const openBuySheet = (pack: ListedPack) =>
-    navigation.navigate(collectiblesRoutes.buySheet, { packType: pack.code });
+  const openBuySheet = (pack: ListedPack) => {
+    setBuyPackType(pack.code);
+    buySheetRef.current?.present();
+  };
 
   const renderItem = ({ item }: { item: ListedPack }) => (
     <View className="flex-1 px-2 pb-6">
@@ -84,7 +86,7 @@ export function PackListingsView() {
 
   return (
     <View
-      className="flex-1 gap-2 px-4 pt-2"
+      className="flex-1 gap-3 px-4 pt-2"
       testID={collectiblesTestIds.packsView}
     >
       <TextFieldSearch
@@ -111,7 +113,7 @@ export function PackListingsView() {
       </View>
 
       <Text
-        variant={TextVariant.BodyXs}
+        variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
         testID={collectiblesTestIds.packsFilterSortLine}
       >
@@ -130,6 +132,8 @@ export function PackListingsView() {
         keyExtractor={keyExtractor}
         testID={collectiblesTestIds.packsGrid}
       />
+
+      <BuySheet ref={buySheetRef} packType={buyPackType} />
     </View>
   );
 }

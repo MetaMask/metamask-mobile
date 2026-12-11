@@ -35,7 +35,7 @@ jest.mock('../../../../../../../locales/i18n', () => ({
       'confirm.pay_with_bottom_sheet.available_balance': `${
         params?.balance ?? ''
       } available`,
-      'confirm.pay_with_bottom_sheet.money_account': 'Money account',
+      'confirm.pay_with_bottom_sheet.money_account': 'MetaMask Money',
       'confirm.pay_with_bottom_sheet.no_deposit_fee': 'No deposit fee',
     };
     return translations[key] ?? key;
@@ -373,7 +373,7 @@ describe('usePayWithMoneyAccountSection', () => {
       expect(result.current?.rows[0]).toEqual(
         expect.objectContaining({
           id: 'money-account-musd',
-          title: 'Money account',
+          title: 'MetaMask Money',
           subtitle: '$100.00 available',
           isSelected: false,
           trailingElement: 'none',

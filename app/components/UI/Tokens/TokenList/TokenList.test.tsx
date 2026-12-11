@@ -103,11 +103,11 @@ jest.mock('@metamask/design-system-react-native', () => ({
   Box: ({
     children,
     testID,
-    twClassName: _twClassName,
+    className: _className,
   }: {
     children: React.ReactNode;
     testID?: string;
-    twClassName?: string;
+    className?: string;
   }) => {
     const React = jest.requireActual('react');
     const { View } = jest.requireActual('react-native');

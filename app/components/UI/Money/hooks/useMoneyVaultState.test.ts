@@ -377,7 +377,7 @@ describe('useMoneyVaultState', () => {
     expect(result.current.isLoading).toBe(true);
   });
 
-  it('stays loading during a split downgrade while the base vault APY is pending', () => {
+  it('returns base without fetching the premium rate when not entitled and funds are in both vaults', () => {
     setup({
       isEntitled: false,
       positions: [
@@ -392,16 +392,23 @@ describe('useMoneyVaultState', () => {
           current_value_usd: '75',
         },
       ],
-      premiumRate: '0.08',
-      baseApyDecimal: undefined,
-      baseApyLoading: true,
+      premiumRate: undefined,
+      premiumRateLoading: true,
     });
 
     const { result } = renderHook(() => useMoneyVaultState());
 
-    expect(result.current.status).toBe('downgrading');
-    expect(result.current.apyDecimal).toBeUndefined();
-    expect(result.current.isLoading).toBe(true);
+    expect(mockUseMoneyPremiumVaultRate).toHaveBeenCalledWith({
+      enabled: false,
+      vaultAddress: PREMIUM_VAULT,
+      refetchInterval: false,
+    });
+    expect(mockUseQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ refetchInterval: 5 * 60 * 1000 }),
+    );
+    expect(result.current.status).toBe('base');
+    expect(result.current.apyDecimal).toBe(0.05);
+    expect(result.current.isLoading).toBe(false);
   });
 
   it('does not wait on the base vault APY when funds are only in the premium vault', () => {

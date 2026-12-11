@@ -1,6 +1,5 @@
 import React from 'react';
 import { Share } from 'react-native';
-import { StackActions } from '@react-navigation/native';
 import {
   act,
   fireEvent,
@@ -51,6 +50,15 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: mockPayWithOptions }),
 }));
+
+const mockUsePackType = jest.fn();
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: (packType: string) => mockUsePackType(packType),
+  }),
+);
 
 jest.mock('../../primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
@@ -352,6 +360,7 @@ describe('CollectibleCard', () => {
   });
 
   it('opens the buy sheet for the same pack from the sold state', async () => {
+    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
     mockParams = { cardId: 'live-card' };
     mockGetRevealedCard.mockResolvedValue({
       ...mockRevealedCard,
@@ -368,11 +377,10 @@ describe('CollectibleCard', () => {
     );
     fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
 
-    expect(mockDispatch).toHaveBeenCalledWith(
-      StackActions.replace('CollectiblesBuySheet', {
-        packType: 'pokemon-elite',
-      }),
-    );
+    expect(
+      await screen.findByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).toBeOnTheScreen();
+    expect(mockUsePackType).toHaveBeenCalledWith('pokemon-elite');
     expect(mockGoBack).not.toHaveBeenCalled();
   });
 

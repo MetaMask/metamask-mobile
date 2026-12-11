@@ -5,7 +5,11 @@ import { merge } from 'lodash';
 
 import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
 import { SmokeWalletPlatform } from '../../tags.js';
-import { loginToAppPlaywright } from '../../flows/wallet.flow.js';
+import {
+  loginToAppPlaywright,
+  navigateBackFromTokensFullView,
+  navigateToTokensFullView,
+} from '../../flows/wallet.flow.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import FixtureBuilder, {
   DEFAULT_FIXTURE_ACCOUNT,
@@ -192,10 +196,10 @@ appiumTest.describe(SmokeWalletPlatform('Incoming Transactions'), () => {
         },
         async () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });
-          await NetworkManager.navigateToTokensFullView();
+          await navigateToTokensFullView();
           await NetworkManager.openNetworkManager();
           await NetworkManager.tapSelectAllPopularNetworks();
-          await NetworkManager.navigateBackFromTokensFullView();
+          await navigateBackFromTokensFullView();
 
           await TabBarComponent.tapActivity();
         },
@@ -261,10 +265,10 @@ appiumTest.describe(SmokeWalletPlatform('Incoming Transactions'), () => {
         },
         async () => {
           await loginToAppPlaywright({ scenarioType: 'e2e' });
-          await NetworkManager.navigateToTokensFullView();
+          await navigateToTokensFullView();
           await NetworkManager.openNetworkManager();
           await NetworkManager.tapSelectAllPopularNetworks();
-          await NetworkManager.navigateBackFromTokensFullView();
+          await navigateBackFromTokensFullView();
 
           await TabBarComponent.tapActivity();
         },
