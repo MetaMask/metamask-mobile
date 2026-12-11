@@ -98,6 +98,8 @@ import {
   PerpsOrderProvider,
   usePerpsOrderContext,
 } from '../../contexts/PerpsOrderContext';
+import { usePerpsLeverageExchangePrompt } from '../../hooks/usePerpsLeverageExchangePrompt';
+import { isMarketDataForProvider } from '../../utils/marketUtils';
 import {
   useHasExistingPosition,
   useMinimumOrderAmount,
@@ -641,14 +643,24 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
 
   // Market data hook with automatic error toast handling (deferred)
 
-  const { marketData, isLoading: isMarketDataLoading } = usePerpsMarketData({
-    asset: isDataReady ? orderForm.asset : '', // Defer until UI renders
-    providerId: orderVenueId,
-    showErrorToast: true,
-  });
+  const { marketData: fetchedMarketData, isLoading: isMarketDataLoading } =
+    usePerpsMarketData({
+      asset: isDataReady ? orderForm.asset : '', // Defer until UI renders
+      providerId: orderVenueId,
+      showErrorToast: true,
+    });
+  const marketData = isMarketDataForProvider(fetchedMarketData, orderVenueId)
+    ? fetchedMarketData
+    : null;
 
   const szDecimals = marketData?.szDecimals ?? defaultSzDecimals ?? null;
   const maxLeverage = marketData?.maxLeverage ?? defaultMaxLeverage ?? null;
+
+  const exchangePrompt = usePerpsLeverageExchangePrompt({
+    asset: orderForm.asset,
+    providerId: orderVenueId,
+    enabled: isDataReady,
+  });
   // The first frame requests no asset (`isDataReady` is still false). Treat
   // that as loading, not a failed market, so entries without route defaults
   // (Social copy trade) do not flash the error.
@@ -2936,6 +2948,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           leverage: (
             <PerpsTradeLeverageScreen
               providerId={orderVenueId}
+              exchangePrompt={exchangePrompt}
               onConfirm={handleLeverageConfirm}
               leverage={orderForm.leverage}
               minLeverage={1}

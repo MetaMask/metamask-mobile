@@ -24,6 +24,7 @@ import {
   PERPS_EVENT_VALUE,
   type CandleData,
   type CrossLiquidationEstimate,
+  type MarketInfo,
   type PriceUpdate,
   type OrderBookData,
   type OrderBookLevel,
@@ -59,8 +60,11 @@ import {
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import {
   PerpsAmountDisplaySelectorsIDs,
+  PerpsLeverageBottomSheetSelectorsIDs,
+  PerpsLeverageExchangePromptSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
+  getPerpsLeveragePickerItemTestId,
 } from '../../Perps.testIds';
 import {
   createCrossMarginAccountForViews,
@@ -77,7 +81,10 @@ import {
   PRICE_RANGES_UNIVERSAL,
 } from '../../utils/formatUtils';
 import { resetPerpsCufTraceForTests } from '../../utils/perpsCufTrace';
-import { PERPS_ANALYTICS_SIZE_UNIT } from '../../constants/perpsAnalytics';
+import {
+  PERPS_ANALYTICS_SIZE_UNIT,
+  PERPS_TRADE_ON_INTERACTION,
+} from '../../constants/perpsAnalytics';
 import { KeypadTestIds } from '../../../../Base/Keypad/Keypad.testIds';
 
 const GRANT_FEE_QUOTE = {
@@ -2314,5 +2321,268 @@ describe('PerpsOrderView', () => {
         perpsBalanceName,
       );
     });
+  });
+});
+
+describe('leverage exchange prompt', () => {
+  const ethOnBothExchanges = (
+    hyperliquidMax: number,
+    lighterMax: number,
+    lighterSzDecimals = crossMarginMarketInfo.szDecimals,
+  ): MarketInfo[] => [
+    { ...crossMarginMarketInfo, maxLeverage: hyperliquidMax },
+    {
+      ...crossMarginMarketInfo,
+      maxLeverage: lighterMax,
+      szDecimals: lighterSzDecimals,
+      providerId: 'lighter',
+    },
+  ];
+  let restoreGetMarkets: () => void = () => undefined;
+
+  const installMarkets = (
+    hyperliquidMax: number,
+    lighterMax: number,
+    lighterSzDecimals?: number,
+  ) => {
+    const getMarkets = jest.mocked(Engine.context.PerpsController.getMarkets);
+    const previous = getMarkets.getMockImplementation();
+    getMarkets.mockResolvedValue(
+      ethOnBothExchanges(hyperliquidMax, lighterMax, lighterSzDecimals),
+    );
+    restoreGetMarkets = () => {
+      if (previous) {
+        getMarkets.mockImplementation(previous);
+      }
+    };
+  };
+
+  afterEach(() => {
+    restoreGetMarkets();
+  });
+
+  const openLeverageAtMax = async (
+    leverage: number,
+    {
+      defaultSzDecimals,
+      lighterSymbol = 'ETH',
+    }: { defaultSzDecimals?: number; lighterSymbol?: string } = {},
+  ) => {
+    const twoExchange = perpsTwoExchangeState('sameMarketOnBoth');
+    const { stream } = renderPerpsOrderView({
+      ...twoExchange,
+      overrides: {
+        ...twoExchange.overrides,
+        engine: {
+          ...twoExchange.overrides.engine,
+          backgroundState: {
+            ...twoExchange.overrides.engine?.backgroundState,
+            PerpsController: {
+              ...twoExchange.overrides.engine?.backgroundState?.PerpsController,
+              isEligible: true,
+              isFirstTimeUser: { mainnet: false, testnet: false },
+            },
+          },
+        },
+      },
+      streamOverrides: {
+        ...twoExchange.streamOverrides,
+        positions: [],
+        marketData: (['hyperliquid', 'lighter'] as const).map((providerId) =>
+          createEthMarketForViews({
+            providerId,
+            symbol: providerId === 'lighter' ? lighterSymbol : 'ETH',
+            marketKey: 'ETH',
+            priceScale: 1,
+          }),
+        ),
+      },
+      initialParams: {
+        asset: 'ETH',
+        direction: 'long',
+        amount: '120',
+        leverage,
+        providerId: 'hyperliquid',
+        defaultSzDecimals,
+      },
+    });
+    await waitForDeferredOrderData();
+    emitEthPrice(stream);
+    fireEvent.press(
+      await screen.findByTestId(PerpsTradeSheetSelectorsIDs.LEVERAGE_ROW),
+    );
+    return stream;
+  };
+
+  describe('with both exchanges enabled', () => {
+    withLighterBuildEnabled();
+
+    it('suggests Lighter at the HyperLiquid max and switches the order to it', async () => {
+      installMarkets(20, 50);
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      try {
+        await openLeverageAtMax(20);
+
+        expect(
+          await screen.findByText(
+            strings('perps.leverage_exchange_prompt.message', {
+              current: 20,
+              other: 'Lighter',
+              higher: 50,
+            }),
+            { exact: false },
+          ),
+        ).toBeOnTheScreen();
+
+        fireEvent.press(
+          screen.getByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH),
+        );
+
+        expect(
+          await screen.findByTestId(getPerpsLeveragePickerItemTestId(50)),
+        ).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(
+            PerpsLeverageExchangePromptSelectorsIDs.CONTAINER,
+          ),
+        ).not.toBeOnTheScreen();
+
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              interaction_type: PERPS_TRADE_ON_INTERACTION.VENUE_CHANGED,
+              provider: 'lighter',
+              asset: 'ETH',
+            }),
+          }),
+        );
+      } finally {
+        trackEventSpy.mockRestore();
+      }
+    });
+
+    it('uses the new exchange max while its market data is still loading after a switch', async () => {
+      installMarkets(20, 50);
+      await openLeverageAtMax(20);
+      await screen.findByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH);
+
+      const getMarkets = jest.mocked(Engine.context.PerpsController.getMarkets);
+      let resolvePending: (markets: MarketInfo[]) => void = () => undefined;
+      getMarkets.mockImplementation(
+        async () =>
+          new Promise((resolve) => {
+            resolvePending = resolve;
+          }),
+      );
+
+      fireEvent.press(
+        screen.getByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(getPerpsLeveragePickerItemTestId(50)),
+        ).toBeOnTheScreen(),
+      );
+      expect(
+        screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
+
+      await act(async () => {
+        resolvePending(ethOnBothExchanges(20, 50));
+      });
+    });
+
+    it('sizes the order with the new exchange precision after a switch', async () => {
+      installMarkets(20, 50, 4);
+      const stream = await openLeverageAtMax(20, { defaultSzDecimals: 2 });
+      await screen.findByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH);
+      const lighterSize = calculatePositionSize({
+        amount: '120',
+        price: 2500,
+        szDecimals: 4,
+      });
+      const getMarkets = jest.mocked(Engine.context.PerpsController.getMarkets);
+      let resolvePending: (markets: MarketInfo[]) => void = () => undefined;
+      getMarkets.mockImplementation(
+        async () =>
+          new Promise((resolve) => {
+            resolvePending = resolve;
+          }),
+      );
+
+      fireEvent.press(
+        screen.getByTestId(PerpsLeverageExchangePromptSelectorsIDs.SWITCH),
+      );
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON,
+        ),
+      );
+      emitEthPrice(stream);
+
+      expect(
+        await screen.findByText(`${formatPositionSize(lighterSize)} ETH`),
+      ).toBeOnTheScreen();
+
+      await act(async () => {
+        resolvePending(ethOnBothExchanges(20, 50, 4));
+      });
+
+      expect(
+        await screen.findByText(`${formatPositionSize(lighterSize)} ETH`),
+      ).toBeOnTheScreen();
+    });
+
+    it('does not suggest an exchange that lists the market under another symbol', async () => {
+      installMarkets(20, 50);
+      await openLeverageAtMax(20, { lighterSymbol: '1000ETH' });
+
+      expect(
+        await screen.findByTestId(getPerpsLeveragePickerItemTestId(20)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('does not suggest an exchange that does not go higher', async () => {
+      installMarkets(20, 20);
+      await openLeverageAtMax(20);
+
+      expect(
+        await screen.findByTestId(getPerpsLeveragePickerItemTestId(20)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('hides the prompt when it is dismissed', async () => {
+      installMarkets(20, 50);
+      await openLeverageAtMax(20);
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsLeverageExchangePromptSelectorsIDs.CLOSE_BUTTON,
+        ),
+      );
+
+      expect(
+        screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  it('leaves the leverage sheet unchanged without the Lighter build flag', async () => {
+    installMarkets(20, 50);
+    await openLeverageAtMax(20);
+
+    expect(
+      await screen.findByTestId(getPerpsLeveragePickerItemTestId(20)),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER),
+    ).not.toBeOnTheScreen();
   });
 });

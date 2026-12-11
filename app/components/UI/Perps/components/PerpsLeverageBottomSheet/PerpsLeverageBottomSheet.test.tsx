@@ -7,8 +7,12 @@ import {
   playImpact,
   playSelection,
 } from '../../../../../util/haptics';
-import { PerpsLeverageBottomSheetSelectorsIDs } from '../../Perps.testIds';
+import {
+  PerpsLeverageBottomSheetSelectorsIDs,
+  PerpsLeverageExchangePromptSelectorsIDs,
+} from '../../Perps.testIds';
 import PerpsLeverageBottomSheet from './PerpsLeverageBottomSheet';
+import { strings } from '../../../../../../locales/i18n';
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -669,6 +673,101 @@ describe('PerpsLeverageBottomSheet', () => {
       expect(DevLogger.log).toHaveBeenCalledWith(
         'Confirming leverage: 10, method: preset',
       );
+    });
+  });
+
+  describe('exchange prompt', () => {
+    const exchangePrompt = {
+      otherProviderId: 'lighter' as const,
+      otherMaxLeverage: 50,
+      onSwitch: jest.fn(),
+      onDismiss: jest.fn(),
+    };
+
+    const queryPrompt = () =>
+      screen.queryByTestId(PerpsLeverageExchangePromptSelectorsIDs.CONTAINER);
+
+    it('does not show without an exchange prompt', () => {
+      render(<PerpsLeverageBottomSheet {...defaultProps} leverage={20} />);
+
+      expect(queryPrompt()).not.toBeOnTheScreen();
+    });
+
+    it('does not show below this exchange max', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          leverage={19}
+          exchangePrompt={exchangePrompt}
+        />,
+      );
+
+      expect(queryPrompt()).not.toBeOnTheScreen();
+    });
+
+    it('does not show when the other exchange does not go higher', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          leverage={20}
+          exchangePrompt={{ ...exchangePrompt, otherMaxLeverage: 20 }}
+        />,
+      );
+
+      expect(queryPrompt()).not.toBeOnTheScreen();
+    });
+
+    it('shows at this exchange max when the other exchange goes higher', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          leverage={20}
+          exchangePrompt={exchangePrompt}
+        />,
+      );
+
+      expect(queryPrompt()).toBeOnTheScreen();
+      expect(strings).toHaveBeenCalledWith(
+        'perps.leverage_exchange_prompt.message',
+        { current: 20, other: 'Lighter', higher: 50 },
+      );
+    });
+
+    it('shows once the picker reaches this exchange max', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          exchangePrompt={exchangePrompt}
+        />,
+      );
+      const picker = screen.getByTestId(
+        PerpsLeverageBottomSheetSelectorsIDs.PICKER,
+      );
+      expect(queryPrompt()).not.toBeOnTheScreen();
+
+      fireEvent(picker, 'momentumScrollEnd', {
+        nativeEvent: { contentOffset: { x: 19 * ITEM_WIDTH, y: 0 } },
+      });
+
+      expect(queryPrompt()).toBeOnTheScreen();
+    });
+
+    it('keeps leverage selection working with the prompt shown', () => {
+      const onConfirm = jest.fn();
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          leverage={20}
+          onConfirm={onConfirm}
+          exchangePrompt={exchangePrompt}
+        />,
+      );
+
+      fireEvent.press(
+        screen.getByTestId(PerpsLeverageBottomSheetSelectorsIDs.SET_BUTTON),
+      );
+
+      expect(onConfirm).toHaveBeenCalledWith(20, 'slider');
     });
   });
 });

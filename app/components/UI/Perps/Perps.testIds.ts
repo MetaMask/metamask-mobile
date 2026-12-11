@@ -1097,6 +1097,12 @@ export const PerpsOtherExchangePositionBannerSelectorsIDs = {
   CLOSE_BUTTON: 'perps-other-exchange-position-banner-close-button',
 } as const;
 
+export const PerpsLeverageExchangePromptSelectorsIDs = {
+  CONTAINER: 'perps-leverage-exchange-prompt',
+  SWITCH: 'perps-leverage-exchange-prompt-switch',
+  CLOSE_BUTTON: 'perps-leverage-exchange-prompt-close-button',
+} as const;
+
 // ========================================
 // PERPS GTM MODAL SELECTORS
 // ========================================

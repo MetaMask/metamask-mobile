@@ -24,6 +24,7 @@ import {
   type PerpsInlineInfoContentKey,
 } from '../PerpsInlineInfoScreen/PerpsInlineInfoScreen';
 import PerpsLeverageBottomSheet from '../PerpsLeverageBottomSheet';
+import type { PerpsLeverageExchangePromptConfig } from '../PerpsLeverageExchangePrompt';
 import { usePerpsTradeSheet } from './PerpsTradeBottomSheet';
 export { default as PerpsTradeTPSLScreen } from './PerpsTradeTPSLScreen';
 export { PerpsInlineInfoScreen, type PerpsInlineInfoContentKey };
@@ -39,6 +40,7 @@ interface PerpsTradeLeverageScreenProps {
   providerId?: PerpsProviderType;
   limitPrice?: string;
   orderType: OrderType;
+  exchangePrompt?: PerpsLeverageExchangePromptConfig;
 }
 
 export const PerpsTradeLeverageScreen: React.FC<

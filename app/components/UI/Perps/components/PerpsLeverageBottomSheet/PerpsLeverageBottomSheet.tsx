@@ -73,6 +73,9 @@ import {
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import PerpsLeverageExchangePrompt, {
+  type PerpsLeverageExchangePromptConfig,
+} from '../PerpsLeverageExchangePrompt';
 
 interface PerpsLeverageBottomSheetProps {
   isVisible: boolean;
@@ -93,6 +96,7 @@ interface PerpsLeverageBottomSheetProps {
   orderType?: OrderType;
   marginMode?: MarginMode;
   enableConfirmHaptics?: boolean;
+  exchangePrompt?: PerpsLeverageExchangePromptConfig;
 }
 
 const LEVERAGE_ITEM_WIDTH = 56;
@@ -128,6 +132,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
   orderType = 'market',
   marginMode = 'isolated',
   enableConfirmHaptics = false,
+  exchangePrompt,
 }) => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
@@ -495,6 +500,17 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
       >
         {strings('perps.order.leverage_modal.title')}
       </BottomSheetHeaderGlass>
+
+      {exchangePrompt &&
+      tempLeverage >= maxLeverage &&
+      exchangePrompt.otherMaxLeverage > maxLeverage ? (
+        <Box className="px-4 pt-3">
+          <PerpsLeverageExchangePrompt
+            {...exchangePrompt}
+            currentMaxLeverage={maxLeverage}
+          />
+        </Box>
+      ) : null}
 
       <Box paddingTop={3} accessible={false}>
         {currentPrice ? (

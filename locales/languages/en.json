@@ -2547,6 +2547,10 @@
       "message": "You have an open {{symbol}} position on {{exchange}}.",
       "view": "View position"
     },
+    "leverage_exchange_prompt": {
+      "message": "This exchange supports {{current}}x max leverage. Use {{other}} for up to {{higher}}x leverage.",
+      "switch": "Switch to {{other}}"
+    },
     "stop_loss_prompt": {
       "near_liquidation_title": "You are only {{distance}}% from liquidation",
       "near_liquidation_subtitle": "Add margin to derisk your position",
