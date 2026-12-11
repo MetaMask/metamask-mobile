@@ -61,10 +61,7 @@ import {
 import { CandleStreamChannel } from './channels/CandleStreamChannel';
 import { getPreloadedData } from '../hooks/stream/hasCachedPerpsData';
 import { InternalAccount } from '@metamask/keyring-internal-api';
-import {
-  getTerminalGlobalSnapshotUrl,
-  TERMINAL_GLOBAL_SNAPSHOT_DATA_SOURCE,
-} from '../constants/terminalApi';
+import { TERMINAL_GLOBAL_SNAPSHOT_DATA_SOURCE } from '../constants/terminalApi';
 import {
   createPerpsLoadingSessionIdentity,
   getActivePerpsLoadingSessionTraceData,
@@ -2760,14 +2757,8 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
   private fetchPromise: Promise<void> | null = null;
   private fetchGeneration = 0;
   private cachedSourceKey: string | null = null;
-  private readonly terminalGlobalSnapshotUrl: string | undefined;
   private readonly CACHE_DURATION =
     PERFORMANCE_CONFIG.MarketDataCacheDurationMs;
-
-  constructor(onDataPersist?: () => void, terminalGlobalSnapshotUrl?: string) {
-    super(onDataPersist);
-    this.terminalGlobalSnapshotUrl = terminalGlobalSnapshotUrl;
-  }
 
   private isCompleteGlobalSnapshot(data: PerpsMarketData[]): boolean {
     return (
@@ -2776,15 +2767,6 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
         (market) => market.dataSource === TERMINAL_GLOBAL_SNAPSHOT_DATA_SOURCE,
       )
     );
-  }
-
-  private isGlobalSnapshotActive(): boolean {
-    // TAT-4407: the gate is no longer tied to `activeProvider ===
-    // 'hyperliquid'`. The snapshot is active whenever a Terminal global
-    // snapshot URL is configured and at least one active venue can be read
-    // from it (after TAT-4395, Hyperliquid and Lighter). Which venues actually
-    // return snapshot rows is decided per venue by core.
-    return Boolean(this.terminalGlobalSnapshotUrl);
   }
 
   private getCurrentSourceKey(): string {
@@ -2797,24 +2779,14 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       activeProvider,
       controller.state.isTestnet,
     );
-    const source = this.isGlobalSnapshotActive()
-      ? 'global-snapshot'
-      : 'terminal';
-    return `${providerNetworkKey}:${hip3ConfigVersion}:${source}`;
+    return `${providerNetworkKey}:${hip3ConfigVersion}`;
   }
 
   protected connect() {
-    const hasGlobalSnapshot = this.isGlobalSnapshotActive();
     // Providers must be built before any fetch: a standalone read before that
     // falls back to a Hyperliquid-only provider, which would be cached as the
     // aggregated list.
     if (!this.ensureReady()) return;
-
-    // Check if connection manager is still connecting - retry later if so
-    if (!hasGlobalSnapshot && PerpsConnectionManager.isCurrentlyConnecting()) {
-      this.deferConnect(PERPS_CONSTANTS.ConnectRetryDelayMs);
-      return;
-    }
 
     const controller = Engine.context.PerpsController;
     const currentProviderId =
@@ -2881,7 +2853,6 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       try {
         const controller = Engine.context.PerpsController;
 
-        const hasGlobalSnapshot = this.isGlobalSnapshotActive();
         const sourceKey = this.getCurrentSourceKey();
 
         // One-time read of controller-level preloaded cache (REST snapshot).
@@ -2892,7 +2863,6 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
         const cachedForProvider =
           controller.getCachedMarketDataForActiveProvider?.();
         const controllerCacheSourceMatches =
-          hasGlobalSnapshot &&
           Array.isArray(cachedForProvider) &&
           this.isCompleteGlobalSnapshot(cachedForProvider);
         if (
@@ -2934,7 +2904,7 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
 
         const data = await controller.getMarketDataWithPrices({
           useTerminalApi: true,
-          ...(hasGlobalSnapshot ? { standalone: true } : {}),
+          standalone: true,
         });
         const fetchTime = Date.now() - fetchStartTime;
 
@@ -3160,10 +3130,9 @@ export class PerpsStreamManager {
     () => PerpsConnectionManager.getConnectionState().isInitialized,
   );
 
-  constructor(terminalGlobalSnapshotUrl?: string) {
-    this.marketData = new MarketDataChannel(
-      () => this.persistMarketDataToDisk(),
-      terminalGlobalSnapshotUrl,
+  constructor() {
+    this.marketData = new MarketDataChannel(() =>
+      this.persistMarketDataToDisk(),
     );
   }
 
@@ -3444,7 +3413,7 @@ export class PerpsStreamManager {
 }
 
 // Singleton instance
-const streamManager = new PerpsStreamManager(getTerminalGlobalSnapshotUrl());
+const streamManager = new PerpsStreamManager();
 
 // Export singleton for pre-warming in PerpsConnectionManager
 export const getStreamManagerInstance = () => streamManager;

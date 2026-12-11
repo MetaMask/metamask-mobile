@@ -25,7 +25,7 @@ Code: `app/components/UI/Perps/providers/PerpsStreamManager.tsx` `PerpsStreamMan
 | `orders`       | `'orders'`            | Account                 | Open orders                  | WebSocket and user snapshot |
 | `account`      | `'account'`           | Account                 | Account state                | WebSocket and user snapshot |
 | `fills`        | `'fills'`             | Account                 | Recent fills, max 100        | WebSocket                   |
-| `marketData`   | `'markets'`           | Global                  | Market list                  | REST or Terminal snapshot   |
+| `marketData`   | `'markets'`           | Global                  | Market list                  | Terminal snapshot           |
 | `oiCaps`       | `'oiCaps'`            | Global                  | Symbols at open-interest cap | WebSocket                   |
 | `topOfBook`    | `cachedTopOfBook`     | Per symbol              | Best bid, ask, spread        | WebSocket                   |
 | `focusedPrice` | `cachedPriceUpdate`   | Per symbol              | Price of the focused market  | WebSocket                   |
