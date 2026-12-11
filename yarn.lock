@@ -11324,7 +11324,7 @@ __metadata:
 
 "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch":
   version: 28.0.0
-  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch::version=28.0.0&hash=a40712"
+  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch::version=28.0.0&hash=1d95af"
   dependencies:
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11336,7 +11336,7 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/391202ce61959f86b1866a3720ad96b386de6285e28ad156c333f7b2cb2d7c4d725f7369afb47c5eb0c25164d3c8dcbf58b6faef43168eeff600a984ff1b6890
+  checksum: 10/4db6fc0c8afdb72b4533dff1c41c598d363a7deb14a42213b2c56fed37343de60894981ca4cc6f9d05ccddc6946b3597f89f22924acae75ba242d873d5a1cc4c
   languageName: node
   linkType: hard
 

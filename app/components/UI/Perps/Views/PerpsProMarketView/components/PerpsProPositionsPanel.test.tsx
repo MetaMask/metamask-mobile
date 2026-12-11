@@ -1228,6 +1228,29 @@ describe('PerpsProPositionsPanel', () => {
     expect(screen.getByText('ETH')).toBeOnTheScreen();
   });
 
+  it('renders one card per venue when both venues hold the same symbol', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
+    mockUsePerpsLivePositions.mockReturnValue({
+      positions: [
+        makePosition({ providerId: 'hyperliquid' }),
+        makePosition({ providerId: 'lighter' }),
+      ],
+      isInitialLoading: false,
+    });
+
+    renderPanel();
+
+    expectTabLabel('Positions (2)');
+    expect(screen.getAllByText('BTC')).toHaveLength(2);
+    // React reports duplicate keys through console.error.
+    expect(
+      consoleError.mock.calls.some(([message]) =>
+        String(message).includes('same key'),
+      ),
+    ).toBe(false);
+    consoleError.mockRestore();
+  });
+
   it('uses filtered count and filtered empty copy for ticker-only with no match', () => {
     mockUsePerpsLivePositions.mockReturnValue({
       positions: [makePosition({ symbol: 'BTC' })],

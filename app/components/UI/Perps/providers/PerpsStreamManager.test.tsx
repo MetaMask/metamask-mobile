@@ -4796,6 +4796,58 @@ describe('PerpsStreamManager', () => {
       });
     });
 
+    it('skips a tick that repeats the best bid, ask and spread', () => {
+      const callback = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+      });
+      const priceCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000', bestAsk: '50001', spread: '1' },
+      ]);
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000', bestAsk: '50001', spread: '1' },
+      ]);
+      priceCallback([
+        { symbol: 'BTC', bestBid: '50000.5', bestAsk: '50001', spread: '0.5' },
+      ]);
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenLastCalledWith({
+        bestBid: '50000.5',
+        bestAsk: '50001',
+        spread: '0.5',
+      });
+    });
+
+    it('throttles a subscriber that asks for it', () => {
+      jest.useFakeTimers();
+      const callback = jest.fn();
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        throttleMs: 1000,
+      });
+      const priceCallback = mockSubscribeToPrices.mock.calls[0][0].callback;
+
+      priceCallback([{ symbol: 'BTC', bestBid: '1', bestAsk: '2' }]);
+      priceCallback([{ symbol: 'BTC', bestBid: '1.1', bestAsk: '2' }]);
+      priceCallback([{ symbol: 'BTC', bestBid: '1.2', bestAsk: '2' }]);
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1000);
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(callback).toHaveBeenLastCalledWith({
+        bestBid: '1.2',
+        bestAsk: '2',
+        spread: undefined,
+      });
+      jest.useRealTimers();
+    });
+
     it('drops a late top-of-book callback after reconnect', () => {
       const callback = jest.fn();
       testStreamManager.topOfBook.subscribeToSymbol({
@@ -4945,7 +4997,267 @@ describe('PerpsStreamManager', () => {
         symbols: ['BTC'],
         includeMarketData: true,
         callback: expect.any(Function),
+        onError: expect.any(Function),
       });
+    });
+
+    it('forwards controller stream errors to subscribers through onError', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        onError,
+      });
+
+      const streamError = new Error('focused price stream dropped');
+      mockSubscribeToPrices.mock.calls[0][0].onError(streamError);
+
+      expect(onError).toHaveBeenCalledWith(streamError);
+      // The failed stream reports through onError, never through the data path.
+      expect(callback).not.toHaveBeenCalled();
+    });
+
+    it('clears the recorded error once a fresh tick proves the stream recovered', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback,
+        onError,
+      });
+
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('stream drop'));
+      expect(testStreamManager.focusedPrice.getError()).not.toBeNull();
+
+      mockSubscribeToPrices.mock.calls[0][0].callback([
+        { symbol: 'BTC', price: '50000' },
+      ]);
+
+      // A recovered stream must not replay its old error to the next subscriber.
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+      const lateOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: lateOnError,
+      });
+      expect(lateOnError).not.toHaveBeenCalled();
+    });
+
+    it('scopes errors to the focused venue when both venues stream the symbol', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback,
+        onError,
+      });
+      const { onError: streamOnError, callback: streamCallback } =
+        mockSubscribeToPrices.mock.calls[0][0];
+      const lighterRow = {
+        symbol: 'BTC',
+        price: '50000',
+        providerId: 'lighter',
+      };
+      streamCallback([lighterRow]);
+      callback.mockClear();
+
+      // Hyperliquid fails while Lighter stays healthy.
+      streamOnError(new Error('hyperliquid dropped'), 'hyperliquid');
+      expect(onError).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+
+      // Lighter fails; a Hyperliquid tick then re-sends Lighter's last row
+      // from the merged cache. That row is not new Lighter data.
+      const lighterError = new Error('lighter dropped');
+      streamOnError(lighterError, 'lighter');
+      streamCallback([
+        { symbol: 'BTC', price: '50010', providerId: 'hyperliquid' },
+        lighterRow,
+      ]);
+
+      expect(onError).toHaveBeenCalledWith(lighterError);
+      expect(callback).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
+    });
+
+    it('keeps the venue error when another price registration supplies the row', () => {
+      const callback = jest.fn();
+      const onError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback,
+        onError,
+      });
+      testStreamManager.topOfBook.subscribeToSymbol({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: jest.fn(),
+      });
+      const registrationFor = (includeKey: string) =>
+        mockSubscribeToPrices.mock.calls.find(
+          ([params]) => params[includeKey] === true,
+        )?.[0];
+      const focused = registrationFor('includeMarketData');
+      const book = registrationFor('includeOrderBook');
+      const lighterError = new Error('lighter dropped');
+      focused.onError(lighterError, 'lighter');
+      callback.mockClear();
+
+      // The book stream receives a Lighter row first; a Hyperliquid tick on the
+      // focused stream then re-sends it from the shared aggregated cache.
+      const bookRow = { symbol: 'BTC', price: '50010', providerId: 'lighter' };
+      book.callback([bookRow]);
+      focused.callback([
+        { symbol: 'BTC', price: '50020', providerId: 'hyperliquid' },
+        bookRow,
+      ]);
+
+      // The latest Lighter price is shown, but it does not prove the focused
+      // Lighter stream recovered.
+      expect(callback).toHaveBeenCalledWith(bookRow);
+      expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
+
+      // A Lighter row the focused stream receives first is its own tick.
+      focused.callback([
+        { symbol: 'BTC', price: '50030', providerId: 'lighter' },
+      ]);
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+    });
+
+    it('delivers a stream error only to the focused market subscribers', () => {
+      // BTC stays mounted under the ETH screen (React Navigation keeps it).
+      const btcOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: btcOnError,
+      });
+      const ethOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: ethOnError,
+      });
+
+      const ethError = new Error('ETH dropped');
+      mockSubscribeToPrices.mock.calls[1][0].onError(ethError);
+
+      expect(ethOnError).toHaveBeenCalledWith(ethError);
+      expect(btcOnError).not.toHaveBeenCalled();
+    });
+
+    it('does not replay a previous market error after the focus changes', () => {
+      const ethOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: ethOnError,
+      });
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('ETH dropped'));
+      expect(ethOnError).toHaveBeenCalledTimes(1);
+
+      const btcOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: jest.fn(),
+        onError: btcOnError,
+      });
+
+      expect(btcOnError).not.toHaveBeenCalled();
+      expect(testStreamManager.focusedPrice.getError()).toBeNull();
+    });
+
+    it('does not replay an error after the last subscriber leaves', () => {
+      const unsubscribe = testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: jest.fn(),
+      });
+      mockSubscribeToPrices.mock.calls[0][0].onError(new Error('ETH dropped'));
+      unsubscribe();
+
+      const nextOnError = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'ETH',
+        callback: jest.fn(),
+        onError: nextOnError,
+      });
+
+      expect(nextOnError).not.toHaveBeenCalled();
+    });
+
+    it('does not throw out of subscribeToSymbol when the controller subscription fails synchronously', () => {
+      // Base StreamChannel.subscribe() registers the subscriber before calling
+      // connect(), so a throw here would escape with the subscriber registered
+      // and its unsubscribe function never returned: one leaked subscriber per
+      // effect re-run.
+      const callback = jest.fn();
+      const onError = jest.fn();
+      mockSubscribeToPrices.mockImplementationOnce(() => {
+        throw new Error('controller not ready');
+      });
+
+      let unsubscribe: (() => void) | undefined;
+      expect(() => {
+        unsubscribe = testStreamManager.focusedPrice.subscribeToSymbol({
+          symbol: 'BTC',
+          callback,
+          onError,
+        });
+      }).not.toThrow();
+
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'controller not ready' }),
+      );
+      expect(typeof unsubscribe).toBe('function');
+
+      // The failed connection is not cached, so the next subscriber retries it.
+      const retryCallback = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: retryCallback,
+      });
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(2);
+
+      mockSubscribeToPrices.mock.calls[1][0].callback([
+        { symbol: 'BTC', price: '50000' },
+      ]);
+      expect(retryCallback).toHaveBeenCalledWith(
+        expect.objectContaining({ symbol: 'BTC', price: '50000' }),
+      );
+
+      unsubscribe?.();
+    });
+
+    it('serves every consumer of one market from a single subscription', () => {
+      const header = jest.fn();
+      const stats = jest.fn();
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: header,
+      });
+      testStreamManager.focusedPrice.subscribeToSymbol({
+        symbol: 'BTC',
+        callback: stats,
+      });
+
+      mockSubscribeToPrices.mock.calls[0][0].callback([
+        { symbol: 'BTC', price: '50000', funding: 0.01 },
+      ]);
+
+      expect(mockSubscribeToPrices).toHaveBeenCalledTimes(1);
+      expect(header).toHaveBeenCalledWith(
+        expect.objectContaining({ funding: 0.01 }),
+      );
+      expect(stats).toHaveBeenCalledWith(
+        expect.objectContaining({ funding: 0.01 }),
+      );
     });
 
     it('delivers a PriceUpdate for the subscribed symbol', () => {
