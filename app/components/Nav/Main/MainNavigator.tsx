@@ -223,6 +223,7 @@ import {
   SocialV0View,
   SocialV1View,
   SocialPostComposerView,
+  SocialPostPage,
   SocialPostDecisionView,
   SocialPostAppealView,
   MyProfileView,
@@ -1633,6 +1634,10 @@ const MainNavigator = () => {
           <NativeStack.Screen
             name={Routes.SOCIAL.POST_COMPOSER}
             component={SocialPostComposerView}
+          />
+          <NativeStack.Screen
+            name={Routes.SOCIAL.POST_PAGE}
+            component={SocialPostPage}
           />
           {isSocialPostAppealEnabled && (
             <NativeStack.Screen

@@ -42,7 +42,6 @@ import {
 } from '../utils/prewarmedDepositOrder';
 import { isVenueBalanceFunded } from '../utils/venueFunding';
 import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
-import { CONFIRMATION_HEADER_CONFIG } from '../constants/perpsConfig';
 import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
@@ -123,7 +122,7 @@ export interface PerpsNavigationHandlers {
   navigateToAdjustMargin: (
     position: Position,
     mode: 'add' | 'remove',
-    options?: { enableHaptics?: boolean; useBottomSheet?: boolean },
+    options?: { enableHaptics?: boolean },
   ) => void;
   navigateToClosePosition: (
     position: Position,
@@ -317,7 +316,6 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   >(
     (params, options) => {
       const onSettled = options?.onSettled;
-      const useBottomSheet = Boolean(params.useBottomSheet);
       const orderProvider = params.providerId ?? defaultOrderProvider;
       const handleOrderError = (error: unknown) => {
         const err = ensureError(error, 'usePerpsNavigation.navigateToOrder');
@@ -339,11 +337,9 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       };
       // Lighter has no deposit-with-order route; it trades from its own balance.
       if (isVenueBalanceFunded(orderProvider)) {
-        if (useBottomSheet) {
-          startPerpsTradeSheetInteractiveTrace(
-            params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
-          );
-        }
+        startPerpsTradeSheetInteractiveTrace(
+          params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+        );
         const balanceOrderParams = { ...params, providerId: orderProvider };
         // The order screen only lives in the Perps stack, which is not above
         // the transparent Perps modal stack (e.g. the modify sheet from Social).
@@ -368,11 +364,9 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
           providerId: (params.providerId ??
             depositProvider) as PerpsProviderType,
         });
-      if (useBottomSheet) {
-        startPerpsTradeSheetInteractiveTrace(
-          params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
-        );
-      }
+      startPerpsTradeSheetInteractiveTrace(
+        params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+      );
       // The market screen may already have prepared this transaction. Claiming it
       // skips both creation and approval queueing; the criteria encode the
       // provider, so a market needing a switch never matches and falls through.
@@ -408,19 +402,13 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
         .then(() => {
           navigation.navigate(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS, {
             ...params,
-            ...(useBottomSheet
-              ? { useBottomSheet: true, forceBottomSheet: true }
-              : {}),
-            showPerpsHeader: useBottomSheet
-              ? false
-              : CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
+            useBottomSheet: true,
+            forceBottomSheet: true,
           });
           onSettled?.(true);
         })
         .catch((error: unknown) => {
-          if (useBottomSheet) {
-            failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
-          }
+          failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
           handleOrderError(error);
           onSettled?.(false);
         });
@@ -450,13 +438,12 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
     (
       position: Position,
       mode: 'add' | 'remove',
-      options?: { enableHaptics?: boolean; useBottomSheet?: boolean },
+      options?: { enableHaptics?: boolean },
     ) => {
       navigation.navigate(Routes.PERPS.ADJUST_MARGIN, {
         position,
         mode,
         enableHaptics: options?.enableHaptics,
-        ...(options?.useBottomSheet ? { useBottomSheet: true } : {}),
       });
     },
     [navigation],

@@ -31,6 +31,7 @@ async function parseDeeplink({
   origin,
   browserCallBack,
   onHandled,
+  isColdStart,
   mode = 'execute',
   processedTraceToken = null,
 }: {
@@ -39,6 +40,7 @@ async function parseDeeplink({
   origin: string;
   browserCallBack?: (url: string) => void;
   onHandled?: () => void;
+  isColdStart?: boolean;
   mode?: DeeplinkParseMode;
   processedTraceToken?: DeeplinkTraceToken | null;
 }): Promise<boolean | DeeplinkIntent | null> {
@@ -78,6 +80,7 @@ async function parseDeeplink({
           browserCallBack,
           url: mappedUrl,
           source: origin,
+          isColdStart,
           mode,
         });
 

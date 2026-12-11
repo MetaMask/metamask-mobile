@@ -80,7 +80,6 @@ import {
   PerpsMarketHeaderSelectorsIDs,
   PerpsProMarketViewSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
-  PerpsAdjustMarginActionSheetSelectorsIDs,
   PerpsBottomSheetTooltipSelectorsIDs,
   PerpsPositionCardSelectorsIDs,
   PerpsTPSLViewSelectorsIDs,
@@ -602,6 +601,9 @@ describe('PerpsMarketDetailsView', () => {
     );
     expect(longButton).not.toBeDisabled();
     expect(shortButton).not.toBeDisabled();
+    // The approval prewarm on open calls depositWithOrder; only calls caused
+    // by the cap are of interest here.
+    depositWithOrder.mockClear();
 
     act(() => {
       stream.emitOICaps(['ETH']);
@@ -2804,12 +2806,6 @@ describe('Perps market details margin mode', () => {
 
     fireEvent.press(margin);
 
-    expect(
-      screen.queryByTestId(
-        PerpsAdjustMarginActionSheetSelectorsIDs.ADD_MARGIN_OPTION,
-      ),
-    ).not.toBeOnTheScreen();
-
     fireEvent.press(
       screen.getByLabelText(strings('perps.cross_position.liquidation_info')),
     );
@@ -2845,7 +2841,7 @@ describe('Perps market details margin mode', () => {
     );
   });
 
-  it('opens adjust margin from an isolated row and shows its mode', async () => {
+  it('shows the isolated mode tag on the margin row', async () => {
     renderPerpsMarketDetailsView({
       crossMarginEnabled: true,
       overrides: eligible,
@@ -2861,14 +2857,6 @@ describe('Perps market details margin mode', () => {
         getPerpsIsolatedMarginTagSelector('lite', 'ETH'),
       ),
     ).toHaveTextContent(strings('perps.margin_mode.isolated_title'));
-
-    fireEvent.press(margin);
-
-    expect(
-      await screen.findByTestId(
-        PerpsAdjustMarginActionSheetSelectorsIDs.ADD_MARGIN_OPTION,
-      ),
-    ).toBeOnTheScreen();
   });
 
   it('keeps a cross position margin read-only when the flag is off', async () => {
@@ -2886,11 +2874,6 @@ describe('Perps market details margin mode', () => {
     ).not.toBeOnTheScreen();
     expect(
       screen.queryByTestId(getPerpsCrossMarginTagSelector('lite', 'ETH')),
-    ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(
-        PerpsAdjustMarginActionSheetSelectorsIDs.ADD_MARGIN_OPTION,
-      ),
     ).not.toBeOnTheScreen();
   });
 });
