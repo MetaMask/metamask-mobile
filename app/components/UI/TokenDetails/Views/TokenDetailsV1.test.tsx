@@ -304,6 +304,11 @@ jest.mock('../../Tokens/hooks/useTokenSecurityQuery', () => ({
   useTokenSecurityQuery: () => mockSecurityQueryResult,
 }));
 
+// The SDUI tab list is a query of its own; these tests cover the native tab order.
+jest.mock('../hooks/useTdpSduiSpec', () => ({
+  useTdpSduiSpec: () => ({ data: undefined }),
+}));
+
 const mockUseIsPriceAlertsChainSupported = jest.fn(() => true);
 jest.mock(
   '../../Assets/PriceAlerts/hooks/useIsPriceAlertsChainSupported',

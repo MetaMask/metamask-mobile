@@ -47,6 +47,26 @@ jest.mock('../../../../../selectors/accountsController', () => ({
   selectSelectedInternalAccount: jest.fn(),
 }));
 
+jest.mock('../../../../../selectors/currencyRateController', () => ({
+  selectCurrentCurrency: jest.fn(),
+}));
+
+jest.mock('../../../../../selectors/preferencesController', () => ({
+  selectPrivacyMode: jest.fn(),
+}));
+
+jest.mock(
+  '../../../../../selectors/featureFlagController/sduiTokenDetails',
+  () => ({
+    selectSduiTokenDetailsEnabled: jest.fn(() => false),
+  }),
+);
+
+// The SDUI overview has its own tests; this suite covers the native overview.
+jest.mock('./sdui/SduiOverviewSections', () => ({
+  SduiOverviewSectionsContainer: () => null,
+}));
+
 jest.mock('../../../../../selectors/networkController', () => ({
   selectEvmNetworkConfigurationsByChainId: jest.fn(),
 }));

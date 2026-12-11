@@ -8118,6 +8118,30 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@json-render/core@npm:0.23.2, @json-render/core@npm:^0.23.2":
+  version: 0.23.2
+  resolution: "@json-render/core@npm:0.23.2"
+  dependencies:
+    zod: "npm:^4.3.6"
+  peerDependencies:
+    zod: ^4.0.0
+  checksum: 10/f861d1d57708cfe2e3b6380bf57d657954ea5cb3b4dadd6bdc45958532470139692b4f7ee5bc6f8686189dc23967bf5d3b6b6f8a792d1eda6d829bcfc28c04c1
+  languageName: node
+  linkType: hard
+
+"@json-render/react-native@npm:^0.23.2":
+  version: 0.23.2
+  resolution: "@json-render/react-native@npm:0.23.2"
+  dependencies:
+    "@json-render/core": "npm:0.23.2"
+  peerDependencies:
+    react: ^18.0.0 || ^19.0.0
+    react-native: ">=0.71.0"
+    zod: ^4.0.0
+  checksum: 10/d6535f0cdaf9b46a61991ce44b3578c6580c8fee99a00e226326e43f951261b0db2938267315897dbde865c4c3c515ae22249db0b40761c2dacd7a99232de203
+  languageName: node
+  linkType: hard
+
 "@json-schema-spec/json-pointer@npm:^0.1.2":
   version: 0.1.2
   resolution: "@json-schema-spec/json-pointer@npm:0.1.2"
@@ -37677,6 +37701,8 @@ __metadata:
     "@img/sharp-libvips-darwin-arm64": "npm:^1.2.1"
     "@img/sharp-libvips-linux-x64": "npm:^1.2.1"
     "@img/sharp-linux-x64": "npm:^0.34.3"
+    "@json-render/core": "npm:^0.23.2"
+    "@json-render/react-native": "npm:^0.23.2"
     "@keystonehq/bc-ur-registry-eth": "npm:^0.21.0"
     "@keystonehq/ur-decoder": "npm:^0.12.2"
     "@lavamoat/allow-scripts": "npm:^3.0.4"
@@ -38190,6 +38216,7 @@ __metadata:
     webpack-cli: "npm:^5.1.4"
     ws: "npm:^8.20.1"
     xhr2: "npm:^0.2.1"
+    zod: "npm:^4.0.0"
   dependenciesMeta:
     "@img/sharp-darwin-arm64":
       optional: true
@@ -51866,7 +51893,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zod@npm:4.6.7, zod@npm:^3.25 || ^4.0, zod@npm:^3.25.0 || ^4.0.0, zod@npm:^4.4.3, zod@npm:^4.6.6, zod@npm:^4.6.7":
+"zod@npm:4.6.7, zod@npm:^3.25 || ^4.0, zod@npm:^3.25.0 || ^4.0.0, zod@npm:^4.0.0, zod@npm:^4.3.6, zod@npm:^4.4.3, zod@npm:^4.6.6, zod@npm:^4.6.7":
   version: 4.6.7
   resolution: "zod@npm:4.6.7"
   checksum: 10/3ca8b8d6bb401538e59504c543db629ea7beaa775e504c3f22269b406fdffbf1431c856d59a597bf66d8487e4d2be12b03a55d76fc2c63d9f046eae1ca173bca

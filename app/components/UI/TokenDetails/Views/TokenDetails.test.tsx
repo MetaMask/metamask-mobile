@@ -313,6 +313,16 @@ const mockTokenDetailsV1 = jest.fn((_props: Record<string, unknown>) => null);
 jest.mock('./TokenDetailsV1', () => ({
   TokenDetailsV1: (props: Record<string, unknown>) => mockTokenDetailsV1(props),
 }));
+jest.mock('../hooks/useTdpSduiSpec', () => ({
+  useTdpSduiSpec: () => ({ data: undefined }),
+}));
+jest.mock('../components/tabs/sdui/SduiOverviewSections', () => ({
+  SduiOverviewSectionsContainer: ({
+    fallback,
+  }: {
+    fallback: React.ReactElement | null;
+  }) => fallback,
+}));
 
 const mockTokenDetailsInlineHeader = jest.fn(
   (_props: Record<string, unknown>) => null,
