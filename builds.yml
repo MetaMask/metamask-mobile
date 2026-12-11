@@ -128,12 +128,8 @@ _main_dev_env: &main_dev_env
 # android_keystore_path: filename in android/keystores/ (build.gradle expects fixed paths)
 # GH Environments vs AWS: build-production=prod signer; build-rc & build-beta=rc signer; build-uat/build-e2e/build-exp=uat signer; build-flask-prod=flask prod; build-flask-uat/build-flask-e2e=flask uat
 # MetaMask Internal (*-internal builds) uses the same role and Android keystore as the build it mirrors.
-# Its iOS signing (appstore-metamask-internal profile; CI passes the installed profile's UUID to Xcode) is rolled out in two steps:
-#   Step 1: aws_secret is the mirrored build's secret and ios_signing_from_environment: true replaces
-#           its iOS values with the job's GitHub Environment secrets IOS_SIGNING_PROFILE and, if set,
-#           IOS_SIGNING_KEYSTORE + IOS_SIGNING_KEYSTORE_PASSWORD. Main builds never read those.
-#   Step 2: aws_secret is metamask-mobile-internal-{rc,uat}-signer, which carries the internal iOS values,
-#           ios_signing_from_environment is removed and the GitHub Environment secrets are deleted.
+# Its secret, metamask-mobile-internal-{rc,uat}-signer, holds the mirrored secret's values except
+# IOS_SIGNING_PROFILE, the appstore-metamask-internal profile (CI passes its UUID to Xcode).
 _signing_prod: &signing_prod
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-prod-signer'
   aws_secret: 'metamask-mobile-main-prod-signer-v2'
@@ -144,18 +140,16 @@ _signing_rc: &signing_rc
   android_keystore_path: 'rc.keystore'
 _signing_internal_rc: &signing_internal_rc
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-rc-signer'
-  aws_secret: 'metamask-mobile-main-rc-signer'
+  aws_secret: 'metamask-mobile-internal-rc-signer'
   android_keystore_path: 'rc.keystore'
-  ios_signing_from_environment: true
 _signing_uat: &signing_uat
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
   aws_secret: 'metamask-mobile-main-uat-signer'
   android_keystore_path: 'internalRelease.keystore'
 _signing_internal_uat: &signing_internal_uat
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
-  aws_secret: 'metamask-mobile-main-uat-signer'
+  aws_secret: 'metamask-mobile-internal-uat-signer'
   android_keystore_path: 'internalRelease.keystore'
-  ios_signing_from_environment: true
 _signing_flask_prod: &signing_flask_prod
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-prod-signer'
   aws_secret: 'metamask-mobile-flask-prod-signer-v2'
@@ -184,7 +178,7 @@ _signing_flask_uat: &signing_flask_uat
 #
 # Rollout (MCRM-168):
 #   Setup:   rc, exp, dev, beta: [main]. Internal stays off until its App Store Connect app,
-#            iOS signing profile (GitHub Environment secret or AWS, see _signing_internal_rc)
+#            iOS signing secrets (see _signing_internal_rc)
 #            and Firebase apps exist.
 #   Phase 0: rc, exp, dev, beta: [main, internal]
 #   Phase 1: rc: [main]; exp, dev, beta: [internal]

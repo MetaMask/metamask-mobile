@@ -54,20 +54,6 @@ function validateAppVariant(name, build, errors) {
   }
 }
 
-// GitHub Environment iOS signing is only for the MetaMask Internal app, so production signing can't be overridden.
-function validateIosSigningFromEnvironment(name, build, errors) {
-  const value = build.signing?.ios_signing_from_environment;
-  if (value === undefined) {
-    return;
-  }
-  if (value !== true) {
-    errors.push(`${name}: signing.ios_signing_from_environment must be true or omitted`);
-  }
-  if (!name.endsWith(INTERNAL_BUILD_SUFFIX)) {
-    errors.push(`${name}: signing.ios_signing_from_environment is only allowed on *${INTERNAL_BUILD_SUFFIX} builds`);
-  }
-}
-
 function validateDistribution(config, errors) {
   const { distribution } = config;
   if (!distribution || typeof distribution !== 'object' || Array.isArray(distribution)) {
@@ -158,7 +144,6 @@ function validate() {
     }
 
     validateAppVariant(name, build, errors);
-    validateIosSigningFromEnvironment(name, build, errors);
   });
 
   validateDistribution(config, errors);
