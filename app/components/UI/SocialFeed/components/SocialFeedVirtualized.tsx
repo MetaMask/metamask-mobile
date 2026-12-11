@@ -91,6 +91,17 @@ const LIST_DRAW_DISTANCE = {
   low: 200,
 } as const;
 
+/**
+ * Cap loaded pages on unbounded global feeds (Live, Perps: `scope: 'all'`;
+ * Trending: `scope: 'trending'`) so deep scrolling does not grow memory
+ * without bound. Profile and following feeds stay uncapped.
+ */
+const SOCIAL_GLOBAL_FEED_MAX_PAGES = 10;
+const SOCIAL_GLOBAL_FEED_SCOPES: ReadonlySet<string> = new Set([
+  'all',
+  'trending',
+]);
+
 const MAINTAIN_VISIBLE_CONTENT_POSITION = { disabled: true } as const;
 
 const FeedCellSlideDurationContext = createContext(FEED_ITEM_ENTRY_DURATION_MS);
@@ -281,9 +292,16 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   const [gifVisibleIds, setGifVisibleIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const firstVisiblePostKeyRef = useRef<string | null>(null);
   const onGifViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ViewToken<SocialFeedListItem>[] }) => {
       const next = viewablePostIds(viewableItems);
+      const firstPost = viewableItems.find(
+        (token) => token.isViewable && token.item.kind === 'post',
+      );
+      firstVisiblePostKeyRef.current = firstPost
+        ? getSocialFeedListItemKey(firstPost.item)
+        : null;
       setGifVisibleIds((current) =>
         sameStringSet(current, next) ? current : next,
       );
@@ -318,11 +336,18 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     [isPerformanceEnabled, performanceTab],
   );
 
+  const maxPages =
+    SOCIAL_GLOBAL_FEED_SCOPES.has(scope) && profileId === undefined
+      ? SOCIAL_GLOBAL_FEED_MAX_PAGES
+      : undefined;
+
   const {
     posts,
     isLoading,
     isFetchingNextPage,
     loadMore,
+    hasPreviousPage,
+    loadPrevious,
     error,
     refresh,
     dataUpdatedAt,
@@ -335,6 +360,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
     holdNewPosts: networkTier === 'SLOW_CELLULAR',
     filterPost,
     performance: fetchPerformance,
+    maxPages,
   });
   // A disabled query (offline, locked) reports not loading and no error.
   // That is not an empty feed; wait until a fetch has settled.
@@ -403,6 +429,36 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
       ),
     [inlineRows, showInlineRows, visiblePosts],
   );
+
+  // When `maxPages` evicts or `loadPrevious` prepends a page at the top, keep
+  // the reader on the same post without toggling FlashList's MVCP prop.
+  const previousListItemsRef = useRef<SocialFeedListItem[]>(listItems);
+  useLayoutEffect(() => {
+    const previousItems = previousListItemsRef.current;
+    previousListItemsRef.current = listItems;
+    if (nearTop || maxPages === undefined) {
+      return;
+    }
+    const anchorKey = firstVisiblePostKeyRef.current;
+    if (!anchorKey) {
+      return;
+    }
+    const previousIndex = previousItems.findIndex(
+      (item) => getSocialFeedListItemKey(item) === anchorKey,
+    );
+    const nextIndex = listItems.findIndex(
+      (item) => getSocialFeedListItemKey(item) === anchorKey,
+    );
+    if (
+      previousIndex >= 0 &&
+      nextIndex >= 0 &&
+      Math.abs(nextIndex - previousIndex) > SOCIAL_FEED_REVEAL_BATCH_SIZE
+    ) {
+      listRef.current
+        ?.scrollToIndex({ index: nextIndex, animated: false })
+        .catch(() => undefined);
+    }
+  }, [listItems, maxPages, nearTop]);
 
   const firstContentState: SocialContentState | null =
     visiblePosts.length > 0
@@ -657,6 +713,10 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
                   scrollEventThrottle={16}
                   onMomentumScrollEnd={handleScrollSettled}
                   onScrollEndDrag={handleScrollSettled}
+                  onStartReached={
+                    enabled && hasPreviousPage ? loadPrevious : undefined
+                  }
+                  onStartReachedThreshold={0.5}
                   onEndReached={enabled ? loadMore : undefined}
                   onEndReachedThreshold={0.5}
                   extraData={gifVisibleIds}
