@@ -7914,6 +7914,9 @@
     "url_redirection_alert_title": "You are about to visit an external link",
     "url_redirection_alert_desc": "Links can be used to try to defraud or phish people, so make sure to only visit websites that you trust.",
     "label": "Scan a QR code",
+    "requested_by": "Requested by",
+    "sensitive_content_title": "This QR code can't be shared",
+    "sensitive_content_desc": "It looks like a Secret Recovery Phrase or private key. MetaMask never shares these with websites.",
     "open_settings": "Settings",
     "camera_not_available": "Camera not available",
     "tron_address_not_supported": "Tron addresses are not currently supported"

@@ -24,6 +24,7 @@ import {
   SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
 } from './RPCMethodMiddleware';
 import Routes from '../../constants/navigation/Routes';
+import AppConstants from '../AppConstants';
 import type { ScanSuccess } from '../../components/Views/QRTabSwitcher';
 import {
   Caveat,
@@ -1650,6 +1651,7 @@ describe('getRpcMethodMiddleware', () => {
      * @param options - Options.
      * @param options.params - Request params, e.g. a regex pattern.
      * @param options.middlewareOptions - Base middleware options.
+     * @param options.hostname - Requesting site's hostname or origin.
      * @returns The JSON-RPC response.
      */
     async function sendScanRequest(
@@ -1657,9 +1659,11 @@ describe('getRpcMethodMiddleware', () => {
       {
         params,
         middlewareOptions = getMinimalOptions(),
+        hostname = hostMock,
       }: {
         params?: JsonRpcParams;
         middlewareOptions?: ReturnType<typeof getMinimalOptions>;
+        hostname?: string;
       } = {},
     ) {
       mockNavigate.mockImplementation(
@@ -1667,7 +1671,7 @@ describe('getRpcMethodMiddleware', () => {
       );
       const middleware = getRpcMethodMiddleware({
         ...middlewareOptions,
-        hostname: hostMock,
+        hostname,
         navigation: { navigate: mockNavigate },
       });
       return await callMiddleware({
@@ -1681,17 +1685,64 @@ describe('getRpcMethodMiddleware', () => {
       });
     }
 
-    it('opens the QR scanner', async () => {
+    it('opens the QR scanner as a request from the site', async () => {
       await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'));
 
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.QR_TAB_SWITCHER,
         expect.objectContaining({
+          origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
+          requesterName: hostMock,
           onScanSuccess: expect.any(Function),
           onScanError: expect.any(Function),
         }),
       );
     });
+
+    it('passes only the host when the site is identified by its origin', async () => {
+      await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'), {
+        hostname: 'https://example.com',
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.QR_TAB_SWITCHER,
+        expect.objectContaining({ requesterName: 'example.com' }),
+      );
+    });
+
+    it.each([
+      ['WalletConnect', getMinimalWalletConnectOptions()],
+      [
+        'MetaMask SDK',
+        { ...getMinimalOptions(), analytics: { isRemoteConn: true } },
+      ],
+      [
+        'MetaMask Connect',
+        {
+          ...getMinimalOptions(),
+          analytics: { isRemoteConn: true, transport: 'mwp' },
+        },
+      ],
+    ])(
+      'does not pass the self-reported hostname for %s requests',
+      async (_transport, middlewareOptions) => {
+        const selfReportedHostname = 'claimed-site.example';
+
+        await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'), {
+          middlewareOptions,
+          hostname: selfReportedHostname,
+        });
+
+        const routeParams = mockNavigate.mock.calls.at(-1)?.[1];
+        expect(routeParams).toStrictEqual(
+          expect.objectContaining({
+            origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
+          }),
+        );
+        expect(routeParams.requesterName).toBeUndefined();
+        expect(JSON.stringify(routeParams)).not.toContain(selfReportedHostname);
+      },
+    );
 
     it('resolves with the raw scanned string', async () => {
       const response = await sendScanRequest(({ onScanSuccess }) =>
@@ -1809,6 +1860,19 @@ describe('getRpcMethodMiddleware', () => {
         }),
       );
       expect((response as JsonRpcSuccess<Json>).result).toBeUndefined();
+    });
+
+    it('rejects with the generic error when the scanner refuses the content', async () => {
+      const response = await sendScanRequest(({ onScanError }) =>
+        onScanError(AppConstants.QR_SCANNER.SENSITIVE_CONTENT_ERROR),
+      );
+
+      expect((response as JsonRpcFailure).error).toStrictEqual(
+        expect.objectContaining({
+          code: rpcErrors.invalidInput().code,
+          message: SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
+        }),
+      );
     });
 
     it('rejects with userRejectedRequest when the user closes the scanner', async () => {

@@ -69,6 +69,13 @@ export interface QRTabSwitcherParams {
   initialScreen?: QRTabSwitcherScreens;
   disableTabber?: boolean;
   origin?: string;
+  /**
+   * Verified hostname of the site that asked for the scan, shown on the
+   * camera screen when `origin` is `AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST`.
+   * Omit it when the requester's identity can't be verified (WalletConnect,
+   * SDK, MetaMask Connect); the scanner then shows "External app".
+   */
+  requesterName?: string;
   networkName?: string;
 }
 
@@ -80,7 +87,7 @@ const QRTabSwitcher = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const messenger = useMessenger<RouteMessengerInstance>();
-  const { onScanError, onScanSuccess, onStartScan, origin } =
+  const { onScanError, onScanSuccess, onStartScan, origin, requesterName } =
     route.params as QRTabSwitcherParams;
 
   const isAddDeviceOrigin = origin === Routes.ONBOARDING.ADD_DEVICE_TO_WALLET;
@@ -210,6 +217,7 @@ const QRTabSwitcher = () => {
           onScanSuccess={resolvedOnScanSuccess ?? (() => undefined)}
           onStartScan={onStartScan}
           origin={origin}
+          requesterName={requesterName}
           shouldDismissOnScan={
             origin !== Routes.ONBOARDING.ADD_DEVICE_TO_WALLET
           }
