@@ -298,6 +298,15 @@ const homeKalshiAccountOverrides = (
 // different tests just like the component-view Redux and query stores.
 beforeEach(resetKalshiOnboardingStatusForTesting);
 
+/**
+ * A trade-ready Kalshi account for a renderer that builds its own state:
+ * records the onboarding read and returns the Redux overrides to merge in.
+ */
+export const seedReadyKalshiAccount = (): DeepPartial<RootState> => {
+  recordKalshiOnboardingStatus(readyKalshiAccount.onboardingStatus);
+  return homeKalshiAccountOverrides(readyKalshiAccount);
+};
+
 export const renderPredictNext = (
   privacyMode = false,
   {
