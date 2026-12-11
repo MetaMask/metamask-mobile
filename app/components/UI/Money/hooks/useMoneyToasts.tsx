@@ -81,7 +81,7 @@ export type DepositDeclinedParams = ToastPressParams;
 
 export interface WithdrawSuccessParams {
   amountFiat?: string;
-  destination: string;
+  destination?: string;
 }
 
 export interface SendSuccessParams extends ToastPressParams {
@@ -208,16 +208,19 @@ const useMoneyToasts = (): {
             onPress: buildToastPress(params?.onPress),
           };
         },
-        success: ({ amountFiat, intent, onPress }: DepositSuccessParams) => ({
-          ...moneyBaseToastOptions.success,
-          title: strings(getDepositToastKeys(intent).successTitle),
-          description: amountFiat
-            ? strings('money.toasts.deposit_success_body', {
-                amount: amountFiat,
-              })
-            : strings('money.toasts.deposit_success_body_no_amount'),
-          onPress: buildToastPress(onPress),
-        }),
+        success: ({ amountFiat, intent, onPress }: DepositSuccessParams) => {
+          const keys = getDepositToastKeys(intent);
+          return {
+            ...moneyBaseToastOptions.success,
+            title: strings(keys.successTitle),
+            description: amountFiat
+              ? strings('money.toasts.deposit_success_body', {
+                  amount: amountFiat,
+                })
+              : strings('money.toasts.deposit_success_body_no_amount'),
+            onPress: buildToastPress(onPress),
+          };
+        },
         failed: (params?: DepositFailedParams) => {
           const keys = getDepositToastKeys(params?.intent);
           return {

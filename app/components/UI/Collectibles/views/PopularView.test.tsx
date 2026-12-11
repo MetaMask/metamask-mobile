@@ -5,12 +5,12 @@ import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { PopularView } from './PopularView';
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
-  usePopularPacks: () => ({ data: undefined }),
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: undefined }),
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
-  useEpicHuntPacks: () => ({ data: [], isPending: true }),
+  useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
 describe('PopularView', () => {

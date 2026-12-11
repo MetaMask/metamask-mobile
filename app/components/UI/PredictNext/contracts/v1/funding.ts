@@ -85,9 +85,9 @@ const clientOperationId = refine(
   (value) => UUID_V4.test(value),
 );
 
-/** What the routes send: decimal USD with exactly two decimals ("25.50"). */
+/** Server USD amounts have at least cents, and can settle up to six places. */
 const usdAmount = refine(string(), 'PredictUsdAmount', (value) =>
-  /^(?:0|[1-9]\d*)\.\d{2}$/u.test(value),
+  /^(?:0|[1-9]\d*)\.\d{2,6}$/u.test(value),
 );
 
 const address = refine(string(), 'PredictAddress', (value) =>
@@ -121,7 +121,10 @@ const STEP_SCHEMAS = {
     depositAddress: address,
     planExpiresAt: timestamp,
   }),
-  wait: object({ kind: literal('wait') }),
+  wait: object({
+    kind: literal('wait'),
+    reason: optional(size(string(), 1, 128)),
+  }),
   done: object({ kind: literal('done') }),
   review: object({
     kind: literal('review'),
@@ -136,9 +139,14 @@ const depositSchema = object({
   chainId: positiveInteger,
   tokenContract: address,
   depositAddress: nullable(address),
+  venueDepositId: optional(nullable(string())),
+  signature: optional(nullable(string())),
+  signatureType: optional(unknown()),
   planExpiresAt: nullable(timestamp),
   txHash: nullable(transactionHash),
   createdAt: timestamp,
+  actions: optional(object({ cancellable: boolean(), resumable: boolean() })),
+  serverTime: optional(timestamp),
   // Checked by kind below.
   next: nullable(unknown()),
 });
@@ -158,7 +166,7 @@ const parseNextStep = (value: unknown): PredictDepositNextStep => {
     throw new Error('Unknown next step kind.');
   }
   const schema = STEP_SCHEMAS[value.kind as keyof typeof STEP_SCHEMAS];
-  return mask(value, schema as AnyStruct) as PredictDepositNextStep;
+  return mask(value, schema as AnyStruct);
 };
 
 const parseDeposit = (value: unknown): PredictDepositOperation => {
@@ -188,6 +196,26 @@ const parseDeposit = (value: unknown): PredictDepositOperation => {
   ) {
     throw new Error('The support reference is not the operation ID.');
   }
+  // The API relays the selected address's signature at the top level. Keep
+  // it only on a transfer plan, never on status-only responses or notices.
+  const step: PredictDepositOperationStep | null =
+    next?.kind === 'wallet_transfer'
+      ? {
+          ...next,
+          ...(deposit.venueDepositId !== undefined && {
+            venueDepositId: deposit.venueDepositId,
+          }),
+          ...(deposit.signature !== undefined && {
+            signature: deposit.signature,
+          }),
+          ...(deposit.signatureType !== undefined && {
+            signatureType:
+              deposit.signatureType === null || deposit.signatureType === 'JWT'
+                ? deposit.signatureType
+                : ('unsupported' as const),
+          }),
+        }
+      : next;
   return {
     operationId: deposit.operationId as PredictEntityId,
     status: deposit.status,
@@ -198,7 +226,14 @@ const parseDeposit = (value: unknown): PredictDepositOperation => {
     planExpiresAt: deposit.planExpiresAt as PredictTimestamp | null,
     txHash: deposit.txHash as PredictHex | null,
     createdAt: deposit.createdAt as PredictTimestamp,
-    next: next as PredictDepositOperationStep | null,
+    ...(deposit.actions !== undefined ? { actions: deposit.actions } : {}),
+    ...(deposit.serverTime !== undefined
+      ? {
+          serverTime: deposit.serverTime as PredictTimestamp,
+          receivedAt: Date.now(),
+        }
+      : {}),
+    next: step,
   };
 };
 

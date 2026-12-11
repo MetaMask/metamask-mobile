@@ -19,7 +19,7 @@ import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
   selectAccountOverrideAddressByTransactionId,
   selectTransactionPaymentTokenByTransactionId,
@@ -392,7 +392,9 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
+  const recipient =
+    recipientOverride ??
+    selectSelectedAccountGroupEvmInternalAccount(state)?.address;
   if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const chainIdHex = transactionMeta.chainId as Hex;
@@ -480,8 +482,8 @@ export async function getMoneyAccountDepositTransactionsData(
  * @param chainId - Chain ID in hex
  * @param amountHuman - Human-readable withdrawal amount (e.g. "10.5")
  * @param recipientOverride - Optional EVM address to receive the withdrawn USDC.
- * When omitted, defaults to the currently selected EVM account.
- * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config or provider is unavailable
+ * When omitted, defaults to the EVM account in the selected account group.
+ * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config, the money account, the recipient or the provider is unavailable
  */
 export async function getMoneyAccountWithdrawTransactionsData(
   chainId: Hex,
@@ -491,8 +493,10 @@ export async function getMoneyAccountWithdrawTransactionsData(
   const state = ReduxService.store.getState() as RootState;
   const vaultConfig = selectMoneyAccountVaultConfig(state);
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const recipient = recipientOverride ?? selectEvmAddress(state);
-  if (!vaultConfig || !primaryMoneyAccount?.address) return [];
+  const recipient =
+    recipientOverride ??
+    selectSelectedAccountGroupEvmInternalAccount(state)?.address;
+  if (!vaultConfig || !primaryMoneyAccount?.address || !recipient) return [];
 
   const provider = getProviderByChainId(chainId);
   if (!provider) return [];

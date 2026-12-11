@@ -1058,7 +1058,7 @@ describe('Onboarding', () => {
       mockSeedlessOnboardingEnabled.mockReturnValue(true);
       (StorageWrapper.getItem as jest.Mock).mockResolvedValue(null);
 
-      const stateWithAddDeviceSync = {
+      const stateWithQrSync = {
         ...mockInitialState,
         engine: {
           backgroundState: {
@@ -1069,7 +1069,7 @@ describe('Onboarding', () => {
               remoteFeatureFlags: {
                 ...mockInitialState.engine.backgroundState
                   .RemoteFeatureFlagController?.remoteFeatureFlags,
-                [FeatureFlagNames.addDeviceSyncEnabled]: true,
+                [FeatureFlagNames.qrSyncEnabled]: true,
               },
             },
           },
@@ -1080,7 +1080,7 @@ describe('Onboarding', () => {
         Onboarding,
         { name: 'Onboarding' },
         {
-          state: stateWithAddDeviceSync,
+          state: stateWithQrSync,
         },
       );
 

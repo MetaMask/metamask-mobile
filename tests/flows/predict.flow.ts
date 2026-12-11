@@ -1,10 +1,16 @@
-import { Assertions, Utilities } from '../framework';
+import { Assertions, PlatformDetector, Utilities } from '../framework';
 import { withImplicitWait } from '../framework/AppiumUtilities';
+import { resolveE2EWaitTimeoutMs } from '../framework/Constants';
 import TransactionPayConfirmation from '../page-objects/Confirmation/TransactionPayConfirmation';
 import FooterActions from '../page-objects/Browser/Confirmations/FooterActions';
 import PredictHome from '../page-objects/Predict/PredictHome';
+import PredictPositions from '../page-objects/Predict/PredictPositions';
 import TabBarComponent from '../page-objects/wallet/TabBarComponent';
 import WalletActionsBottomSheet from '../page-objects/wallet/WalletActionsBottomSheet';
+import {
+  dismissToWalletHomePlaywright,
+  waitForWalletHomePlaywright,
+} from './wallet.flow';
 import {
   logSentinelMockDiagnosticsBeforeConfirm,
   resetSentinelMockDiagnostics,
@@ -28,6 +34,37 @@ export const openPredictHomeFromWallet = async (
   await PredictHome.waitForScreenToDisplay({
     description: options.description ?? 'Predict home should be visible',
   });
+};
+
+/**
+ * Opens Predict Positions from wallet via Trade -> Predict Home -> Positions.
+ * Prefer this over wallet-home Predictions-section scroll (MMQA-2676).
+ */
+export const openPredictPositionsFromWallet = async (
+  options: { homeDescription?: string; positionsDescription?: string } = {},
+): Promise<void> => {
+  await openPredictHomeFromWallet({
+    description: options.homeDescription,
+  });
+  await PredictHome.tapPositions();
+  await PredictPositions.waitForScreenToDisplay({
+    description: options.positionsDescription,
+  });
+};
+
+/**
+ * Leaves Predict Home and settles on wallet home.
+ * Nested Predict chrome can linger on Android after home back (L50), so
+ * Android uses `dismissToWalletHomePlaywright` (~30s) while iOS keeps
+ * `waitForWalletHomePlaywright` (~20s).
+ */
+export const returnToWalletHomeFromPredictHome = async (): Promise<void> => {
+  await PredictHome.tapBackButton();
+  if (PlatformDetector.isAndroid()) {
+    await dismissToWalletHomePlaywright(resolveE2EWaitTimeoutMs(30_000));
+  } else {
+    await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+  }
 };
 
 export const openPredictWithdrawPayConfirmation = async (): Promise<void> => {

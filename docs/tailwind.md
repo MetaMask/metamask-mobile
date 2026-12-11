@@ -59,7 +59,7 @@ const MyComponent = () => (
 );
 ```
 
-`twClassName` still works but is deprecated on every design system component. Rename it to `className`; nothing else changes. If both are passed during migration, classes merge in this order: the component's own classes, then `twClassName`, then `className`, so `className` wins on conflicts and the component's own classes are never dropped. `twClassName` will be removed in a future major version of the design system packages.
+Pass Tailwind classes to design system components with `className`. The component's own classes are kept, and `className` wins on conflicts.
 
 ### 2. Using with Standard React Native Components
 

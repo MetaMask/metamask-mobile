@@ -11,6 +11,9 @@ import AddBookmark from '../../Views/AddBookmark';
 import NftDetails from '../../Views/NftDetails';
 import NftDetailsFullImage from '../../Views/NftDetails/NFtDetailsFullImage';
 import { ExploreFeed } from '../../Views/TrendingView/TrendingView';
+import Browser from '../../Views/Browser';
+import type { BrowserParams } from '../../Views/Browser/Browser.types';
+import { AssetLoader } from '../../Views/AssetLoader';
 import OfflineMode from '../../Views/OfflineMode';
 import {
   slideFromRightNativeOptions,
@@ -23,6 +26,18 @@ import RewardsMoneyReferralAcceptedSplashView from '../../UI/Rewards/Views/Rewar
 import { REWARDS_TAB_SKELETON_TEST_IDS } from '../../UI/Rewards/components/RewardsTabSkeleton/RewardsTabSkeleton';
 import { QuickBuySheetHostProvider } from '../../UI/QuickBuy/QuickBuySheetHost';
 import { SOCIAL_TAB_BADGE_OVERLAY_TEST_ID } from './HomeTabs/NativeSocialTabBadge';
+
+interface BrowserTestProps {
+  route: { params: BrowserParams };
+  navigation: object;
+}
+
+const mockBrowserRender = jest.fn<null, [BrowserTestProps]>(() => null);
+jest.mock('../../Views/Browser', () => ({
+  __esModule: true,
+  default: (props: BrowserTestProps) => mockBrowserRender(props),
+}));
+
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '7.72.0'),
 }));
@@ -33,6 +48,11 @@ jest.mock('../../../util/deviceCapability', () => ({
 
 jest.mock('../../../hooks/useNetworkTier', () => ({
   useNetworkTier: jest.fn(() => 'WIFI'),
+}));
+
+jest.mock('../../../contexts/TabSelectionContext', () => ({
+  ...jest.requireActual('../../../contexts/TabSelectionContext'),
+  useIsTabRouteSelected: jest.fn(() => true),
 }));
 
 jest.mock('@react-navigation/native-stack', () => ({
@@ -355,11 +375,10 @@ describe('MainNavigator', () => {
       ).toHaveLength(1);
     });
 
-    it('sets the wallet tab stack background to the theme background', () => {
+    it('keeps the Wallet tab background and hides the header', () => {
       // Given HomeTabs is rendered
       const HomeTabs = getHomeTabsComponent();
 
-      // When the wallet tab stack is rendered
       const { root: homeRoot } = renderWithProvider(
         <HomeTabs route={{ params: {} }} />,
         { state: initialRootState },
@@ -369,38 +388,14 @@ describe('MainNavigator', () => {
           node.type?.toString?.() === 'TabScreen' &&
           node.props?.name === Routes.WALLET.HOME,
       )[0];
-      const WalletTabStack = homeTabScreen?.props?.component;
-
-      const { root: walletRoot } = renderWithProvider(
-        <WalletTabStack
-          route={{ params: {} }}
-          navigation={{ replaceParams: jest.fn() }}
-        />,
-        { state: initialRootState },
-      );
-
-      const stackNavigator = walletRoot.findAll(
-        (node: ReactTestInstance) =>
-          node.type?.toString?.() === 'Navigator' &&
-          node.props?.initialRouteName === 'WalletView',
+      const tabNavigator = homeRoot.findAll(
+        (node: ReactTestInstance) => node.type?.toString?.() === 'TabNavigator',
       )[0];
-      const revealPrivateCredentialScreen = walletRoot.findAll(
-        (node: ReactTestInstance) =>
-          node.type?.toString?.() === 'Screen' &&
-          node.props?.name === Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
-      );
 
-      // Then the wallet tab stack inherits the themed content background
-      // (native-stack uses contentStyle) and the hidden header.
-      expect(stackNavigator?.props?.screenOptions).toEqual(
-        expect.objectContaining({
-          headerShown: false,
-          contentStyle: {
-            backgroundColor: mockTheme.colors.background.default,
-          },
-        }),
-      );
-      expect(revealPrivateCredentialScreen).toHaveLength(0);
+      expect(homeTabScreen.props.options.sceneStyle).toEqual({
+        backgroundColor: mockTheme.colors.background.default,
+      });
+      expect(tabNavigator.props.screenOptions.headerShown).toBe(false);
     });
 
     it.each([
@@ -945,6 +940,7 @@ describe('MainNavigator', () => {
       expect(groupedScreenNames(group)).toEqual([
         Routes.SOCIAL.V1,
         Routes.SOCIAL.POST_COMPOSER,
+        Routes.SOCIAL.POST_PAGE,
         Routes.SOCIAL.POST_DECISION,
         Routes.SOCIAL.POST_APPEAL,
         Routes.SOCIAL.MY_PROFILE,
@@ -1911,7 +1907,7 @@ describe('MainNavigator', () => {
       expect(screen).toBeDefined();
     });
 
-    it('includes Browser home screen in main navigator', () => {
+    it('mounts Browser directly on the main stack', () => {
       const container = renderWithProvider(<MainNavigator />, {
         state: initialRootState,
       });
@@ -1919,7 +1915,34 @@ describe('MainNavigator', () => {
       const screenProps = getScreenProps(container);
       const screen = screenProps?.find((s) => s?.name === Routes.BROWSER.HOME);
 
-      expect(screen).toBeDefined();
+      expect(screen).toMatchObject({
+        component: Browser,
+        options: { ...slideFromRightNativeOptions, headerShown: false },
+      });
+    });
+
+    it('registers Browser assets as main-stack modals', () => {
+      const container = renderWithProvider(<MainNavigator />, {
+        state: initialRootState,
+      });
+
+      const screens = getScreenProps(container);
+
+      expect(
+        screens.find(({ name }) => name === Routes.BROWSER.ASSET_LOADER),
+      ).toMatchObject({
+        component: AssetLoader,
+        options: {
+          headerShown: false,
+          animation: 'none',
+          presentation: 'modal',
+        },
+      });
+      expect(
+        screens.find(({ name }) => name === Routes.BROWSER.ASSET_VIEW),
+      ).toMatchObject({
+        options: { headerShown: true, presentation: 'modal' },
+      });
     });
 
     it('includes Ramp processing info modal route', () => {
@@ -2162,6 +2185,7 @@ describe('MainNavigator', () => {
 
     expect(screenNames).not.toContain(Routes.SOCIAL.V1);
     expect(screenNames).not.toContain(Routes.SOCIAL.POST_COMPOSER);
+    expect(screenNames).not.toContain(Routes.SOCIAL.POST_PAGE);
     expect(screenNames).not.toContain(Routes.SOCIAL.MY_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
     expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
@@ -2632,49 +2656,29 @@ describe('MainNavigator', () => {
         homeTabsRoot = root;
       });
 
-      it('renders WalletTabModalFlow', () => {
-        const Component = getScreenComponent(
-          homeTabsRoot,
-          Routes.WALLET.HOME,
-          'TabScreen',
-        );
-        expect(renderInner(Component).toJSON()).toBeTruthy();
-      });
-
       it('points the TrendingView tab straight at the Explore feed', () => {
         expect(
           getScreenComponent(homeTabsRoot, Routes.TRENDING_VIEW, 'TabScreen'),
         ).toBe(ExploreFeed);
       });
 
-      it('renders BrowserFlow', () => {
+      it('wraps the Browser tab screen with unmount-on-tab-blur', () => {
         const Component = getScreenComponent(
           homeTabsRoot,
           Routes.BROWSER.HOME,
           'TabScreen',
         );
         const params = { newTabUrl: 'https://browser.example', timestamp: 1 };
-        const replaceParams = jest.fn();
-        const navigation = { replaceParams };
-        const rendered = renderInner(Component, {
+        const navigation = {};
+        mockBrowserRender.mockClear();
+        renderInner(Component, {
           route: { params },
           navigation,
         });
-        const getAssetParams = () =>
-          rendered.root.findAll(
-            (node: ReactTestInstance) =>
-              node.type?.toString?.() === 'Screen' &&
-              node.props?.name === Routes.BROWSER.ASSET_VIEW,
-          )[0].props.initialParams;
+        const [props] = mockBrowserRender.mock.calls[0];
 
-        expect(getAssetParams()).toBe(params);
-        rendered.rerender(
-          <Component
-            route={{ params: replaceParams.mock.calls[0][0] }}
-            navigation={navigation}
-          />,
-        );
-        expect(getAssetParams()).toBe(params);
+        expect(props.route.params).toBe(params);
+        expect(props.navigation).toBe(navigation);
       });
 
       it('renders TransactionsHome', () => {
@@ -3116,38 +3120,32 @@ describe('MainNavigator', () => {
     });
 
     describe('Nested navigator components', () => {
-      it('renders WalletView inside WalletTabStackFlow', () => {
+      it('registers the same Wallet screen for Wallet and Trade', () => {
         const { root: mainRoot } = renderWithProvider(<MainNavigator />, {
           state: initialRootState,
         });
         const HomeTabs = getScreenComponent(mainRoot, 'Home');
         const { root: homeRoot } = renderInner(HomeTabs);
-        const WalletTabStackFlow = getScreenComponent(
+        const WalletTab = getScreenComponent(
           homeRoot,
           Routes.WALLET.HOME,
           'TabScreen',
         );
-        const { root: walletStackRoot } = renderInner(WalletTabStackFlow);
+        const TradeTab = getScreenComponent(
+          homeRoot,
+          Routes.MODAL.TRADE_WALLET_ACTIONS,
+          'TabScreen',
+        );
 
-        // WalletTabStackFlow now directly contains WalletView (Wallet component)
-        // instead of a nested modal navigator. Verify the screen exists without
-        // rendering Wallet itself (which has many unmocked dependencies).
-        const WalletView = getScreenComponent(walletStackRoot, 'WalletView');
-        expect(WalletView).toBeTruthy();
+        expect(TradeTab).toBe(WalletTab);
       });
 
-      it('keeps RevealPrivateCredential off WalletTabStackFlow and SettingsFlow', () => {
+      it('leaves Reveal Private Credential to AppFlow', () => {
         const { root: mainRoot } = renderWithProvider(<MainNavigator />, {
           state: initialRootState,
         });
         const HomeTabs = getScreenComponent(mainRoot, 'Home');
         const { root: homeRoot } = renderInner(HomeTabs);
-        const WalletTabStackFlow = getScreenComponent(
-          homeRoot,
-          Routes.WALLET.HOME,
-          'TabScreen',
-        );
-        const { root: walletStackRoot } = renderInner(WalletTabStackFlow);
         const SettingsFlow = getScreenComponent(mainRoot, Routes.SETTINGS_VIEW);
         const { root: settingsRoot } = renderInner(SettingsFlow);
 
@@ -3155,12 +3153,12 @@ describe('MainNavigator', () => {
           root
             .findAll(
               (node: ReactTestInstance) =>
-                node.type?.toString?.() === 'Screen' &&
+                ['Screen', 'TabScreen'].includes(node.type.toString()) &&
                 typeof node.props?.name === 'string',
             )
             .map((node) => node.props.name as string);
 
-        expect(screenNames(walletStackRoot)).not.toContain(
+        expect(screenNames(homeRoot)).not.toContain(
           Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL,
         );
         expect(screenNames(settingsRoot)).not.toContain(

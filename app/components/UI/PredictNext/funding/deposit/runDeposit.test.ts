@@ -1,4 +1,9 @@
-import { TransactionStatus } from '@metamask/transaction-controller';
+import {
+  TransactionStatus,
+  TransactionType,
+} from '@metamask/transaction-controller';
+import { makeDepositTransferTx } from './testUtils';
+import { findMatchingDepositTransaction } from './reconcileDepositTransfer';
 import {
   BASE_DEPOSIT_NETWORK,
   BASE_SEPOLIA_DEPOSIT_NETWORK,
@@ -154,36 +159,26 @@ describe('startDeposit', () => {
     });
   });
 
-  it('opens the existing open deposit on deposit_in_progress and sends nothing', async () => {
-    const open = awaitingTransfer({ amount: '10.00' });
+  it('does not choose an operation from the list when a conflict names none', async () => {
     const { deps, funding, executor } = setup({
       funding: {
         prepareDeposit: jest.fn(async () => {
           throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
         }),
-        listOpenDeposits: jest.fn(async () => [open]),
       },
     });
 
     await expect(start(deps)).resolves.toStrictEqual({
       kind: 'in_progress',
-      deposit: open,
+      deposit: null,
     });
+    expect(funding.getDeposit).not.toHaveBeenCalled();
+    expect(funding.listOpenDeposits).not.toHaveBeenCalled();
     expect(executor.send).not.toHaveBeenCalled();
     expect(funding.cancelDeposit).not.toHaveBeenCalled();
   });
 
-  it('opens the deposit the refusal names, not the oldest open one', async () => {
-    const reviewed = {
-      ...awaitingTransfer({ amount: '5.00' }),
-      operationId: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60' as PredictEntityId,
-      status: 'under_review' as const,
-      planExpiresAt: null,
-      next: {
-        kind: 'review' as const,
-        supportReference: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60',
-      },
-    };
+  it('reads only the deposit named in the conflict', async () => {
     const blocked = awaitingTransfer({ amount: '2.00' });
     const { deps, funding, executor } = setup({
       funding: {
@@ -192,7 +187,7 @@ describe('startDeposit', () => {
             metadata: { depositOperationId: blocked.operationId },
           });
         }),
-        listOpenDeposits: jest.fn(async () => [reviewed, blocked]),
+        getDeposit: jest.fn(async () => blocked),
       },
     });
 
@@ -200,17 +195,19 @@ describe('startDeposit', () => {
       kind: 'in_progress',
       deposit: blocked,
     });
-    expect(funding.listOpenDeposits).toHaveBeenCalled();
+    expect(funding.getDeposit.mock.calls).toEqual([[blocked.operationId]]);
     expect(executor.send).not.toHaveBeenCalled();
   });
 
-  it('answers in_progress without a deposit when the open list cannot be read', async () => {
+  it('answers in_progress without a deposit when the exact detail cannot be read', async () => {
     const { deps } = setup({
       funding: {
         prepareDeposit: jest.fn(async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+            metadata: { depositOperationId: OPERATION_ID },
+          });
         }),
-        listOpenDeposits: jest.fn(async () => {
+        getDeposit: jest.fn(async () => {
           throw new Error('offline');
         }),
       },
@@ -433,7 +430,7 @@ describe('payDeposit', () => {
         PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
       );
       expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
-      expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
     },
   );
 
@@ -601,6 +598,45 @@ describe('payDeposit', () => {
     expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
   });
 
+  it('keeps the deposit open across a lost publish response and a second payment attempt', async () => {
+    const deposit = awaitingTransfer();
+    const { deps, funding, executor } = setup();
+    const tx = makeDepositTransferTx(deposit, {
+      type: TransactionType.predictKalshiDeposit,
+      hash: undefined,
+      status: TransactionStatus.signed,
+      rawTx: '0x02f8',
+    });
+    deps.findExistingTransfer = (query) => {
+      const match = findMatchingDepositTransaction({
+        ...query,
+        transactions: [tx],
+      });
+      return match?.kind === 'pending'
+        ? {
+            kind: 'pending',
+            status: tx.status,
+            wait: async () => {
+              tx.status = TransactionStatus.failed;
+              throw new Error('Publish response lost');
+            },
+          }
+        : match;
+    };
+
+    await expect(payDeposit(deps, deposit, AMOUNT)).resolves.toEqual({
+      kind: 'in_progress',
+      deposit,
+    });
+    await expect(payDeposit(deps, deposit, AMOUNT)).resolves.toEqual({
+      kind: 'in_progress',
+      deposit,
+    });
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+  });
+
   it('refuses and cancels an unapproved pending transfer when the plan has two minutes or less left', async () => {
     const deposit = awaitingTransfer({
       planExpiresAt: '2026-11-13T12:01:30.000Z',
@@ -714,6 +750,61 @@ describe('canReuseClientOperationId', () => {
 });
 
 describe('continueDeposit', () => {
+  it('answers with the deposit as read after a failed cancel of a closed plan', async () => {
+    const stale = awaitingTransfer();
+    const closed: PredictDepositOperation = {
+      ...stale,
+      depositAddress: null,
+      next: { kind: 'wait', reason: 'plan_closed' },
+      actions: { cancellable: true, resumable: false },
+    };
+    const observed = transferReported();
+    const { deps, funding, executor } = setup({
+      funding: {
+        getDeposit: jest
+          .fn()
+          .mockResolvedValueOnce(closed)
+          .mockResolvedValueOnce(closed)
+          .mockResolvedValueOnce(observed),
+        cancelDeposit: jest.fn(async () => {
+          throw new Error('offline');
+        }),
+      },
+    });
+    deps.newClientOperationId = jest.fn(() => CLIENT_OPERATION_ID);
+    deps.getTransactions = jest.fn(() => []);
+
+    await expect(continueDeposit(deps, stale)).resolves.toStrictEqual({
+      kind: 'in_progress',
+      deposit: observed,
+    });
+    expect(funding.getDeposit).toHaveBeenCalledTimes(3);
+    expect(funding.prepareDeposit).not.toHaveBeenCalled();
+    expect(executor.send).not.toHaveBeenCalled();
+  });
+
+  it('does not pay the stale address on a closed plan', async () => {
+    const stale = awaitingTransfer();
+    const latest: PredictDepositOperation = {
+      ...stale,
+      depositAddress: null,
+      next: { kind: 'wait', reason: 'plan_closed' },
+      actions: { cancellable: false, resumable: false },
+    };
+    const { deps, funding, executor } = setup({
+      funding: { getDeposit: jest.fn(async () => latest) },
+    });
+
+    await expect(continueDeposit(deps, stale)).resolves.toStrictEqual({
+      kind: 'in_progress',
+      deposit: latest,
+    });
+    expect(funding.getDeposit.mock.calls).toEqual([[OPERATION_ID]]);
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.prepareDeposit).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['completed', { status: 'completed' as const, next: null }],
     ['cancelled', { status: 'cancelled' as const, next: null }],

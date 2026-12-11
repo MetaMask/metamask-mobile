@@ -7,7 +7,7 @@ import type {
   CryptoCurrency,
   FiatCurrency,
   RegionsService,
-} from '@consensys/on-ramp-sdk';
+} from '@metamask/money-mvmt-sdk';
 import renderWithProvider, {
   type DeepPartial,
 } from '../../../app/util/test/renderWithProvider';

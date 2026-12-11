@@ -291,12 +291,8 @@ const showOrderPlacedToast = useCallback(() => {
     },
   });
 
-  toastRef?.current?.showToast({
-    variant: ToastVariants.Icon,
-    iconName: IconName.Check,
-    labelOptions: [
-      { label: strings('predict.order.prediction_placed'), isBold: true },
-    ],
+  showSuccessToast({
+    title: strings('predict.order.prediction_placed'),
   });
 
   endTrace({
@@ -304,7 +300,7 @@ const showOrderPlacedToast = useCallback(() => {
     id: traceId,
     data: { success: true },
   });
-}, [toastRef]);
+}, []);
 ```
 
 **Why track toasts:**
