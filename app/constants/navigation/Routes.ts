@@ -462,8 +462,6 @@ const Routes = {
   SOCIAL: {
     ROOT: 'Social',
     TAB: 'SocialLeaderboardTab',
-    V0: 'SocialV0View',
-    PROFILE: 'TraderProfileView',
     MY_PROFILE: 'MyProfileView',
     V1_PROFILE: 'SocialV1ProfileView',
     FOLLOW_CONNECTIONS: 'FollowConnectionsView',

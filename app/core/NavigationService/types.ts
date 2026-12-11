@@ -343,7 +343,7 @@ type TraderPositionViewParams =
   | {
       traderId: string;
       tokenSymbol: string;
-      /** Fast path: passed from TraderProfileView row-tap. No fetch fires. */
+      /** Fast path: passed from the trader row tap. No fetch fires. */
       position: Position;
       positionId?: string;
       /** Optional — fetched via useTraderProfile when absent. */
@@ -1043,22 +1043,9 @@ export type RootStackParamList = {
   PredictAddFundsSheet: PredictAppRouteParamList['PredictAddFundsSheet'];
 
   // Social Leaderboard routes
-  SocialV0View:
-    | {
-        /** Analytics entry-point that opened the leaderboard. Narrowed at the
-         * receiver to LeaderboardScreenViewedSource. */
-        source?: string;
-        /** Set by onboarding when the user tapped "Allow notifications" but the
-         * OS denied permission. Shows a one-shot, auto-dismissing nudge banner
-         * on the leaderboard with a CTA to open device settings. */
-        showNotificationsBanner?: boolean;
-      }
-    | undefined;
   /**
-   * Social tab root (SOCIAL.TAB). Mounts SocialV1View or SocialV0View from
-   * TSA-1122, matching `getFollowTradingHomeRoute()`. Params are the V0
-   * shape plus `initialTab`; V1 reads `source` / `showNotificationsBanner` /
-   * `initialTab`.
+   * Social tab root (SOCIAL.TAB). Mounts SocialV1View. Params are `source`,
+   * `showNotificationsBanner`, and `initialTab`.
    */
   SocialLeaderboardTab: SocialLeaderboardTabParams | undefined;
   SocialV1View:
@@ -1114,17 +1101,6 @@ export type RootStackParamList = {
   ManageProfileTradingActivityView: undefined;
   ManageProfileLinkedAccountView: undefined;
   EditProfileAvatarView: undefined;
-  TraderProfileView: {
-    traderId: string;
-    traderName: string;
-    /** Wallet address (LeaderboardEntry.addresses[0]); used as analytics key. */
-    traderAddress?: string;
-    /** Analytics entry-point that opened the profile. Narrowed at the
-     * receiver to TraderProfileScreenViewedSource. */
-    source?: string;
-    /** Leaderboard rank when arriving from leaderboard / home carousel. */
-    traderRank?: number;
-  };
   TraderPositionView: TraderPositionViewParams;
   SocialPositionDetailsSheet: PositionDetailsSheetParams;
   TradingSignalsSetupBottomSheet: TradingSignalsSetupParams | undefined;
