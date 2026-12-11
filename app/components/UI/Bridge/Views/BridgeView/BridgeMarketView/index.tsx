@@ -714,7 +714,8 @@ const BridgeMarketViewContent = ({
                 <QuoteDetailsCard
                   location={location}
                   hasInsufficientBalance={hasInsufficientBalance}
-                  networkFeeAsset={networkFeeAsset}                />
+                  networkFeeAsset={networkFeeAsset}
+                />
               </Box>
             ) : null}
             {shouldShowDiscoveryFeed && shouldShowRobinhoodBanner ? (
