@@ -12181,10 +12181,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/stellar-wallet-snap@npm:^2.2.0":
-  version: 2.2.0
-  resolution: "@metamask/stellar-wallet-snap@npm:2.2.0"
-  checksum: 10/7acee1a8b19f55125e5794fa489d2a34485de4216e4fac8d0bcc39c0d8092c495b8e0cb4fdd777a14a4024eb93c263beabe8ce26793effde0ad07607fc832f87
+"@metamask/stellar-wallet-snap@npm:@metamask-previews/stellar-wallet-snap@2.2.0-preview-889aae55":
+  version: 2.2.0-preview-889aae55
+  resolution: "@metamask-previews/stellar-wallet-snap@npm:2.2.0-preview-889aae55"
+  checksum: 10/d160b99bd1bd8fee50cb3dddf330b20e188a867d08dcae661ca073c268c59b50fd7ba6c353b355fe0f2a6ce88748dbe930e7c2bb7957aac9c1ced9ce43273483
   languageName: node
   linkType: hard
 
@@ -37769,7 +37769,7 @@ __metadata:
     "@metamask/solana-wallet-snap": "npm:^7.3.0"
     "@metamask/solana-wallet-standard": "npm:^0.6.0"
     "@metamask/stake-sdk": "npm:^3.4.0"
-    "@metamask/stellar-wallet-snap": "npm:^2.2.0"
+    "@metamask/stellar-wallet-snap": "npm:@metamask-previews/stellar-wallet-snap@2.2.0-preview-889aae55"
     "@metamask/storage-service": "npm:^2.0.0"
     "@metamask/subscription-controller": "npm:^17.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
