@@ -16,8 +16,10 @@ import {
   formatAbbreviatedCount,
   formatFollowerCountLabel,
   formatHoldDuration,
+  formatCount,
   EM_DASH,
 } from './formatters';
+import I18n from '../../../../../locales/i18n';
 
 describe('formatAbbreviatedCount', () => {
   it('returns an em dash for nullish or non-finite values', () => {
@@ -207,7 +209,7 @@ describe('formatUnsignedFullUsdNoDecimals', () => {
 
 describe('formatTokenAmount', () => {
   it('abbreviates billions (e.g. 1.5B)', () => {
-    expect(formatTokenAmount(1500000000)).toBe('1.50B');
+    expect(formatTokenAmount(1500000000)).toBe('1.5B');
   });
 
   it('abbreviates millions (e.g. 216.65M)', () => {
@@ -218,8 +220,8 @@ describe('formatTokenAmount', () => {
     expect(formatTokenAmount(63213.6435416642)).toBe('63.21K');
   });
 
-  it('abbreviates trillions (e.g. 1.50T)', () => {
-    expect(formatTokenAmount(1500000000000)).toBe('1.50T');
+  it('abbreviates trillions (e.g. 1.5T)', () => {
+    expect(formatTokenAmount(1500000000000)).toBe('1.5T');
   });
 
   it('caps decimals at 5 for small values below 1,000', () => {
@@ -235,7 +237,7 @@ describe('formatTokenAmount', () => {
   });
 
   it('returns dust threshold string for very small positive values', () => {
-    expect(formatTokenAmount(0.0000001)).toBe('< 0.00001');
+    expect(formatTokenAmount(0.0000001)).toBe('<0.00001');
   });
 
   it('returns 0 for zero input', () => {
@@ -255,7 +257,7 @@ describe('formatTokenAmount', () => {
   });
 
   it('abbreviates large negative values', () => {
-    expect(formatTokenAmount(-1500000000)).toBe('-1.50B');
+    expect(formatTokenAmount(-1500000000)).toBe('-1.5B');
   });
 });
 
@@ -292,6 +294,54 @@ describe('formatPercent', () => {
 
   it('uses a custom fallback for null', () => {
     expect(formatPercent(null, { fallback: '-' })).toBe('-');
+  });
+
+  it('shows a tiny loss that rounds away as zero, not -0', () => {
+    expect(formatPercent(-0.04, { decimals: 1 })).toBe('+0.0%');
+    expect(formatPercent(-0.4, { decimals: 0 })).toBe('+0%');
+  });
+});
+
+describe('in another app language', () => {
+  const originalLocale = I18n.locale;
+
+  beforeEach(() => {
+    I18n.locale = 'de';
+  });
+
+  afterEach(() => {
+    I18n.locale = originalLocale;
+  });
+
+  it('formats USD amounts with German separators', () => {
+    expect(formatUsd(1234.5)).toBe('1.234,50\u00a0$');
+    expect(formatSignedUsd(-1234.5)).toBe('-1.234,50\u00a0$');
+    expect(formatSignedFullUsdNoDecimals(82610666)).toBe('+82.610.666\u00a0$');
+  });
+
+  it('formats compact amounts and counts with German suffixes', () => {
+    expect(formatAbbreviatedUsd(1_234_567)).toBe('1,2\u00a0Mio.\u00a0$');
+    expect(formatSignedAbbreviatedUsd(1_234_567)).toBe('+1,2\u00a0Mio.\u00a0$');
+    expect(formatAbbreviatedCount(1_200_000)).toBe('1,2\u00a0Mio.');
+    expect(formatCount(48707)).toBe('48.707');
+    expect(formatTokenAmount(216649924.26742363)).toBe('216,65\u00a0Mio.');
+    expect(formatTokenAmount(1.23456789)).toBe('1,23457');
+  });
+
+  it('formats percents with the German percent pattern', () => {
+    expect(formatPercent(5.25)).toBe('+5,25\u00a0%');
+    expect(formatPercent(-0.52)).toBe('-0,52\u00a0%');
+    expect(formatPercent(62, { showSign: false, decimals: 0 })).toBe(
+      '62\u00a0%',
+    );
+  });
+
+  it('uses the same plain $ for compact and full amounts', () => {
+    I18n.locale = 'pt';
+
+    expect(formatSignedAbbreviatedUsd(1234)).toBe('+$\u00a01,2\u00a0mil');
+    expect(formatSignedAbbreviatedUsd(137.28)).toBe('+$\u00a0137,28');
+    expect(formatSignedUsd(137.28)).toBe('+$\u00a0137,28');
   });
 });
 
