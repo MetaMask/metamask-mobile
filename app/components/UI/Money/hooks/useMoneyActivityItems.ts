@@ -18,6 +18,7 @@ import { useMoneyAccountTransactions } from './useMoneyAccountTransactions';
 import { useMoneyAccountApiActivity } from './useMoneyAccountApiActivity';
 import { useMoneyVbaTransfers } from './useMoneyVbaTransfers';
 import { useMoneyMicrodeposits } from './useMoneyMicrodeposits';
+import { useMockWithdrawals } from '../Views/MoneyBankWithdraw/mockBankWithdraw';
 import {
   selectMoneyEnableCardActivityEnrichmentFlag,
   selectMoneyEnableMoneyAccountFlag,
@@ -407,7 +408,10 @@ export function useMoneyActivityItems({
     [],
   );
 
-  const buckets = useMemo(
+  // DESIGN PROTOTYPE: mocked VBA bank withdrawals mixed into the feed.
+  const mockWithdrawals = useMockWithdrawals();
+
+  const realBuckets = useMemo(
     () =>
       buildMoneyActivityBuckets(
         { all: allTransactions, deposits, transfers },
@@ -431,6 +435,24 @@ export function useMoneyActivityItems({
       visibleCashbackClaim,
     ],
   );
+
+  const buckets = useMemo(() => {
+    const withdrawalItems: MoneyActivityItem[] = mockWithdrawals.map((w) => ({
+      kind: 'bankWithdrawal',
+      id: w.id,
+      time: w.time,
+      withdrawal: w,
+    }));
+    const merge = (items: MoneyActivityItem[]) =>
+      [...items, ...withdrawalItems].sort(byTimeDescending);
+    return {
+      ...realBuckets,
+      [MoneyActivityFilter.All]: merge(realBuckets[MoneyActivityFilter.All]),
+      [MoneyActivityFilter.Transfers]: merge(
+        realBuckets[MoneyActivityFilter.Transfers],
+      ),
+    };
+  }, [realBuckets, mockWithdrawals]);
 
   const refetch = useCallback(() => {
     refetchApiActivity();

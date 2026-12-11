@@ -1623,7 +1623,9 @@ const MoneyHomeView = () => {
             onPress: handleTransferPress,
             // Keep Send available at $0 so pre-deposit users can inspect
             // withdrawal routes before adding funds.
-            disabled: !hasBalanceValue,
+            // DESIGN PROTOTYPE: always enabled so the mocked bank withdraw
+            // flow is reachable on a fresh simulator wallet.
+            disabled: false && !hasBalanceValue,
           }}
           card={{ onPress: handleActionButtonCardPress }}
           details={

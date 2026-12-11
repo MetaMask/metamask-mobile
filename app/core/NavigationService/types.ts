@@ -921,6 +921,8 @@ export type RootStackParamList = {
   MoneyCardTransactionDetails: MoneyNavigationParamList['MoneyCardTransactionDetails'];
   MoneyDepositDeeplink: MoneyNavigationParamList['MoneyDepositDeeplink'];
   MoneyAccountStatus: MoneyNavigationParamList['MoneyAccountStatus'];
+  MoneyBankWithdraw: MoneyNavigationParamList['MoneyBankWithdraw'];
+  MoneyBankWithdrawDetails: MoneyNavigationParamList['MoneyBankWithdrawDetails'];
   MoneyAddMoneySheet: MoneyNavigationParamList['MoneyAddMoneySheet'];
   MoneyMoreSheet: MoneyNavigationParamList['MoneyMoreSheet'];
   MoneyTransferSheet: MoneyNavigationParamList['MoneyTransferSheet'];

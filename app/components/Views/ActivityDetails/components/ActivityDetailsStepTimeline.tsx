@@ -39,11 +39,30 @@ export interface ActivityDetailsStep {
   label: string;
   subtext?: string;
   status: ActivityDetailsStepStatus;
+  /** DESIGN PROTOTYPE: per-step external link (overrides the explorer link). */
+  link?: ActivityExplorerLink;
 }
 
 export interface ActivityDetailsStepExplorerTarget {
   chainId: string;
   hash: string;
+}
+
+const WITHDRAW_CONNECTOR_DOT_COUNT = 7;
+
+/**
+ * DESIGN PROTOTYPE: connector that fills the whole row, so the dashes run
+ * from the bottom edge of this step's dot to the top edge of the next one
+ * (-my-2 reaches the dots' edges) with even gaps, centered on the dot.
+ */
+function WithdrawStepConnector() {
+  return (
+    <Box className="-my-2 flex-1 items-center justify-evenly">
+      {Array.from({ length: WITHDRAW_CONNECTOR_DOT_COUNT }).map((_, index) => (
+        <Box key={index} className="size-1 rounded-full bg-border-muted" />
+      ))}
+    </Box>
+  );
 }
 
 const DOT_STATUS: Record<ActivityDetailsStepStatus, StepDotStatus> = {
@@ -53,7 +72,17 @@ const DOT_STATUS: Record<ActivityDetailsStepStatus, StepDotStatus> = {
   upcoming: 'muted',
 };
 
-function getStepTextColor(status: ActivityDetailsStepStatus): TextColor {
+function getStepTextColor(
+  status: ActivityDetailsStepStatus,
+  isWithdrawStyle = false,
+): TextColor {
+  // DESIGN PROTOTYPE (VBA withdraw): failed title stays default, the red
+  // "Failed" line carries the error; a step not reached yet is grey like its dot.
+  if (isWithdrawStyle) {
+    return status === 'upcoming'
+      ? TextColor.TextAlternative
+      : TextColor.TextDefault;
+  }
   return status === 'failed' ? TextColor.ErrorDefault : TextColor.TextDefault;
 }
 
@@ -70,35 +99,41 @@ function getStepSubtextColor(status: ActivityDetailsStepStatus): TextColor {
   }
 }
 
-function useOpenExplorer(link: ActivityExplorerLink | undefined) {
+function useOpenExplorer() {
   const navigation = useNavigation<AppNavigationProp>();
 
-  return React.useCallback(() => {
-    if (!link) {
-      return;
-    }
+  return React.useCallback(
+    (link: ActivityExplorerLink | undefined) => {
+      if (!link) {
+        return;
+      }
 
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: link.url, title: link.title },
-    });
-  }, [link, navigation]);
+      navigation.navigate(Routes.WEBVIEW.MAIN, {
+        screen: Routes.WEBVIEW.SIMPLE,
+        params: { url: link.url, title: link.title },
+      });
+    },
+    [navigation],
+  );
 }
 
 export function ActivityDetailsStepTimeline({
   explorerTarget,
   steps,
   title,
+  isWithdrawStyle = false,
 }: {
   explorerTarget?: ActivityDetailsStepExplorerTarget;
   steps: ActivityDetailsStep[];
   title: string;
+  /** DESIGN PROTOTYPE: VBA withdraw step label colors. */
+  isWithdrawStyle?: boolean;
 }) {
   const explorerLink = useActivityBlockExplorer(
     explorerTarget?.chainId,
     explorerTarget?.hash,
   );
-  const openExplorer = useOpenExplorer(explorerLink);
+  const openExplorer = useOpenExplorer();
 
   return (
     <ActivityDetailSection>
@@ -112,26 +147,42 @@ export function ActivityDetailsStepTimeline({
       <Box className="gap-0">
         {steps.map((step, index) => {
           const isLast = index === steps.length - 1;
+          const stepLink = step.link ?? explorerLink;
 
           return (
             <Pressable
               key={`${step.label}-${index}`}
-              disabled={!explorerLink}
-              onPress={openExplorer}
+              disabled={!stepLink}
+              onPress={() => openExplorer(stepLink)}
               testID={getActivityDetailsStepTestId(index)}
             >
               <Box className="flex-row items-start gap-3">
-                <Box className="items-center">
+                <Box
+                  className={
+                    isWithdrawStyle
+                      ? 'items-center self-stretch'
+                      : 'items-center'
+                  }
+                >
                   <Box className="h-6 items-center justify-center">
-                    <StepDot status={DOT_STATUS[step.status]} />
+                    <StepDot
+                      status={
+                        isWithdrawStyle && step.status === 'upcoming'
+                          ? 'alternative'
+                          : DOT_STATUS[step.status]
+                      }
+                    />
                   </Box>
-                  {!isLast ? <StepConnector /> : null}
+                  {!isLast && isWithdrawStyle ? (
+                    <WithdrawStepConnector />
+                  ) : null}
+                  {!isLast && !isWithdrawStyle ? <StepConnector /> : null}
                 </Box>
                 <Box className="flex-1 pb-2">
                   <Text
                     variant={TextVariant.BodyMd}
                     fontWeight={FontWeight.Medium}
-                    color={getStepTextColor(step.status)}
+                    color={getStepTextColor(step.status, isWithdrawStyle)}
                   >
                     {step.label}
                   </Text>
@@ -144,7 +195,7 @@ export function ActivityDetailsStepTimeline({
                     </Text>
                   ) : null}
                 </Box>
-                {explorerLink ? (
+                {stepLink ? (
                   <Icon
                     name={IconName.ArrowSquareOut}
                     size={IconSize.Sm}

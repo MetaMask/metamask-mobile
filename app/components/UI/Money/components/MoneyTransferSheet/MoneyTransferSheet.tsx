@@ -1,5 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Animated, {
+  Easing,
+  useSharedValue,
+  withTiming,
+  type EntryExitAnimationFunction,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -38,14 +51,73 @@ import {
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyAccountAccessRedirect } from '../../hooks/useMoneyAccountAvailability';
+import { AccountRow } from '../../Views/MoneyBankWithdraw/BankWithdrawAccountsView';
+import {
+  BANK_WITHDRAW_SCREENS,
+  type AccountOwner,
+} from '../../Views/MoneyBankWithdraw/routes';
+import {
+  bankWithdrawActions,
+  getSavedAccounts,
+} from '../../Views/MoneyBankWithdraw/mockBankWithdraw';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 type TransferAction = 'withdraw' | 'perps' | 'predict' | 'rescueSend';
 
+// DESIGN PROTOTYPE: full horizontal slide (push) for the drill-in. Forward:
+// the new view slides in from the right while the old one slides out to the
+// left, each by the full sheet width; back reverses it. No fade.
+type ScreenDirection = 1 | -1;
+const drillStyles = StyleSheet.create({ clip: { overflow: 'hidden' } });
+const SLIDE_TIMING = { duration: 280, easing: Easing.out(Easing.cubic) };
+
+const makeScreenTransitions = (
+  direction: SharedValue<ScreenDirection>,
+): {
+  entering: EntryExitAnimationFunction;
+  exiting: EntryExitAnimationFunction;
+} => {
+  const entering: EntryExitAnimationFunction = (values: unknown) => {
+    'worklet';
+    const width = (values as { targetWidth?: number }).targetWidth ?? 0;
+    return {
+      initialValues: {
+        transform: [{ translateX: direction.value * width }],
+      },
+      animations: {
+        transform: [{ translateX: withTiming(0, SLIDE_TIMING) }],
+      },
+    };
+  };
+  const exiting: EntryExitAnimationFunction = (values: unknown) => {
+    'worklet';
+    const width = (values as { currentWidth?: number }).currentWidth ?? 0;
+    return {
+      initialValues: { transform: [{ translateX: 0 }] },
+      animations: {
+        transform: [
+          { translateX: withTiming(-direction.value * width, SLIDE_TIMING) },
+        ],
+      },
+    };
+  };
+  return { entering, exiting };
+};
+
 const MoneyTransferSheetContent = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const sheetRef = useRef<BottomSheetRef>(null);
+  // DESIGN PROTOTYPE: drill-in inside this sheet for own vs someone else
+  // (same pattern as Ramp RegionSelectorModal: swap content, back arrow).
+  const [isBankChoiceOpen, setIsBankChoiceOpen] = useState(false);
+  const [hasNavigated, setHasNavigated] = useState(false);
+  const [rootHeight, setRootHeight] = useState<number | null>(null);
+  const direction = useSharedValue<ScreenDirection>(1);
+  const { entering, exiting } = useMemo(
+    () => makeScreenTransitions(direction),
+    [direction],
+  );
   const navigation = useNavigation<AppNavigationProp>();
   const { styles } = useStyles(styleSheet, {});
   const { initiateWithdrawal } = useMoneyAccountWithdrawal();
@@ -210,6 +282,61 @@ const MoneyTransferSheetContent = () => {
     startAction('rescueSend');
   }, [startAction, trackSurfaceClicked]);
 
+  // DESIGN PROTOTYPE: "Withdraw to bank" drills into the own / someone else
+  // choice in this same sheet; each row opens the mocked withdraw flow.
+  const handleWithdrawToBank = useCallback(() => {
+    direction.value = 1;
+    setHasNavigated(true);
+    setIsBankChoiceOpen(true);
+  }, [direction]);
+
+  const handleBankChoiceBack = useCallback(() => {
+    direction.value = -1;
+    setHasNavigated(true);
+    setIsBankChoiceOpen(false);
+  }, [direction]);
+
+  // Hold the sheet at the Move funds height while drilled in (Perps pattern).
+  const handleContentLayout = useCallback(
+    ({ nativeEvent }: LayoutChangeEvent) => {
+      if (!isBankChoiceOpen && nativeEvent.layout.height > 0) {
+        setRootHeight(nativeEvent.layout.height);
+      }
+    },
+    [isBankChoiceOpen],
+  );
+  const isHeightLocked = isBankChoiceOpen && rootHeight !== null;
+
+  const handlePickBankOwner = useCallback(
+    (owner: AccountOwner) => {
+      sheetRef.current?.onCloseBottomSheet(() => {
+        // 0 saved accounts: straight to bank details. Own account with 1
+        // saved: straight to the amount with it preselected. Otherwise the
+        // account list, so someone else's account is always picked
+        // explicitly. The first screen opened is the stack's only one, so
+        // back returns to Move funds.
+        const saved = getSavedAccounts(owner === 'self');
+        if (saved.length === 0) {
+          navigation.navigate(Routes.MONEY.BANK_WITHDRAW, {
+            screen: BANK_WITHDRAW_SCREENS.ADD_ACCOUNT,
+            params: { owner },
+          });
+        } else if (owner === 'self' && saved.length === 1) {
+          bankWithdrawActions.selectAccount(saved[0]);
+          navigation.navigate(Routes.MONEY.BANK_WITHDRAW, {
+            screen: BANK_WITHDRAW_SCREENS.AMOUNT,
+          });
+        } else {
+          navigation.navigate(Routes.MONEY.BANK_WITHDRAW, {
+            screen: BANK_WITHDRAW_SCREENS.ACCOUNTS,
+            params: { owner },
+          });
+        }
+      });
+    },
+    [navigation],
+  );
+
   const options: MoneySheetOption[] = [
     {
       label: strings('money.transfer_sheet.withdraw_to_accounts'),
@@ -256,8 +383,7 @@ const MoneyTransferSheetContent = () => {
       label: strings('money.transfer_sheet.withdraw_to_bank'),
       icon: IconName.Bank,
       testID: MoneyTransferSheetTestIds.WITHDRAW_TO_BANK_ROW,
-      disabled: true,
-      comingSoon: true,
+      onPress: handleWithdrawToBank,
     },
   ];
 
@@ -276,14 +402,50 @@ const MoneyTransferSheetContent = () => {
     >
       <BottomSheetHeaderGlass
         isGlass={isGlassHeader}
+        onBack={isBankChoiceOpen ? handleBankChoiceBack : undefined}
         onClose={() => sheetRef.current?.onCloseBottomSheet()}
       >
         <Text variant={TextVariant.HeadingSm}>
-          {strings('money.transfer_sheet.move_title')}
+          {isBankChoiceOpen
+            ? 'Withdraw to bank'
+            : strings('money.transfer_sheet.move_title')}
         </Text>
       </BottomSheetHeaderGlass>
-      <View style={styles.list}>
-        <MoneySheetOptionsList options={orderedOptions} />
+      {/* Drill-in list: no extra bottom padding, sheet pads the safe area. */}
+      <View
+        onLayout={handleContentLayout}
+        style={[
+          drillStyles.clip,
+          isHeightLocked ? { height: rootHeight } : undefined,
+        ]}
+      >
+        <Animated.View
+          key={isBankChoiceOpen ? 'bank-choice' : 'move-funds'}
+          entering={hasNavigated ? entering : undefined}
+          exiting={hasNavigated ? exiting : undefined}
+          style={isBankChoiceOpen ? undefined : styles.list}
+        >
+          {isBankChoiceOpen ? (
+            <>
+              <AccountRow
+                title="Your own bank account"
+                subtitle="An account in your name"
+                icon={IconName.UserCircle}
+                onPress={() => handlePickBankOwner('self')}
+                testID="bank-withdraw-recipient-self"
+              />
+              <AccountRow
+                title="Someone else's bank account"
+                subtitle="Family, friends or others"
+                icon={IconName.People}
+                onPress={() => handlePickBankOwner('other')}
+                testID="bank-withdraw-recipient-other"
+              />
+            </>
+          ) : (
+            <MoneySheetOptionsList options={orderedOptions} />
+          )}
+        </Animated.View>
       </View>
     </BottomSheet>
   );

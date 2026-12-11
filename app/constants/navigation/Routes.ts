@@ -559,6 +559,9 @@ const Routes = {
     CARD_TRANSACTION_DETAILS: 'MoneyCardTransactionDetails',
     DEPOSIT_DEEPLINK: 'MoneyDepositDeeplink',
     ACCOUNT_STATUS: 'MoneyAccountStatus',
+    // DESIGN PROTOTYPE: mocked VBA withdraw (off-ramp) flow.
+    BANK_WITHDRAW: 'MoneyBankWithdraw',
+    BANK_WITHDRAW_DETAILS: 'MoneyBankWithdrawDetails',
     MODALS: {
       ROOT: 'MoneyModals',
       ADD_MONEY_SHEET: 'MoneyAddMoneySheet',

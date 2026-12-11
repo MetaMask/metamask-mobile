@@ -1,4 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { BankWithdrawStackParamList } from '../Views/MoneyBankWithdraw/routes';
 import type { Hex } from '@metamask/utils';
 import type {
   AccountsApiActivity,
@@ -183,6 +184,11 @@ export type MoneyNavigationParamList = MoneyScreensStackParamList &
         }
       | undefined;
     MoneyAccountStatus: undefined;
+    /** DESIGN PROTOTYPE: mocked bank withdraw flow. */
+    MoneyBankWithdraw:
+      | NavigatorScreenParams<BankWithdrawStackParamList>
+      | undefined;
+    MoneyBankWithdrawDetails: { withdrawalId: string; fromSubmitted?: boolean };
     MoneyScreens: NavigatorScreenParams<MoneyScreensStackParamList> | undefined;
     MoneyModals:
       | NavigatorScreenParams<MoneyModalsNavigationParamList>

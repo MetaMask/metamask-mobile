@@ -11094,12 +11094,12 @@
     },
     "transfer_sheet": {
       "move_title": "Move funds",
-      "withdraw_to_accounts": "Withdraw to accounts",
+      "withdraw_to_accounts": "Send to wallet account",
       "perps_account": "Perps account",
       "predictions_account": "Predictions account",
       "send_external": "External address",
       "back_to_account": "Back to account",
-      "withdraw_to_bank": "Bank account"
+      "withdraw_to_bank": "Withdraw to bank"
     },
     "musd_rescue_send": {
       "title": "Send",

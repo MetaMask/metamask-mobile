@@ -2,6 +2,7 @@ import type { TransactionMeta } from '@metamask/transaction-controller';
 import type { Hex } from '@metamask/utils';
 import type { CardTransaction } from '../../../../core/Engine/controllers/card-controller/provider-types';
 import type { CardCashbackClaim } from '../../../../core/Engine/controllers/card-controller/types';
+import type { MockWithdrawal } from '../Views/MoneyBankWithdraw/mockBankWithdraw';
 
 export type AccountsApiDisplayAmount =
   | {
@@ -131,6 +132,13 @@ export type MoneyActivityItem =
       id: string;
       time: number;
       claim: CardCashbackClaim;
+    }
+  /** DESIGN PROTOTYPE: mocked VBA bank withdrawal (off-ramp). */
+  | {
+      kind: 'bankWithdrawal';
+      id: string;
+      time: number;
+      withdrawal: MockWithdrawal;
     };
 
 export const onchainItem = (tx: TransactionMeta): MoneyActivityItem => ({

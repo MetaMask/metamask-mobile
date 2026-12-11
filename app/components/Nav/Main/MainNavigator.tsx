@@ -190,6 +190,10 @@ import MoneyEarningsView from '../../UI/Money/Views/MoneyEarningsView';
 import MoneyPotentialEarningsView from '../../UI/Money/Views/MoneyPotentialEarningsView';
 import MusdRescueSendScreen from '../../UI/Money/components/MusdRescueSendSheet';
 import MusdRescueRecipientScreen from '../../UI/Money/components/MusdRescueSendSheet/MusdRescueRecipientSelector';
+import {
+  MoneyBankWithdrawDetailsView,
+  MoneyBankWithdrawStack,
+} from '../../UI/Money/Views/MoneyBankWithdraw';
 import MoneyFirstTimeDepositView from '../../UI/Money/Views/MoneyFirstTimeDepositView';
 import {
   selectIsMoneyEarningsHistoryEnabledFlag,
@@ -1497,6 +1501,15 @@ const MainNavigator = () => {
             <NativeStack.Screen
               name={Routes.MONEY.ACCOUNT_STATUS}
               component={MoneyAccountStatusView}
+            />
+            {/* DESIGN PROTOTYPE: mocked VBA withdraw (off-ramp) flow */}
+            <NativeStack.Screen
+              name={Routes.MONEY.BANK_WITHDRAW}
+              component={MoneyBankWithdrawStack}
+            />
+            <NativeStack.Screen
+              name={Routes.MONEY.BANK_WITHDRAW_DETAILS}
+              component={MoneyBankWithdrawDetailsView}
             />
           </NativeStack.Group>
           <NativeStack.Screen
