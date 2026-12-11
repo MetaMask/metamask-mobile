@@ -42,6 +42,7 @@ interface BuildConfig {
 
 interface BuildsConfig {
   builds: Record<string, BuildConfig>;
+  distribution: Record<string, string[]>;
 }
 
 const loadBuilds = (): BuildsConfig =>
@@ -122,6 +123,16 @@ const settingsDiff = (
 
 describe('MetaMask Internal app', () => {
   describe('builds.yml', () => {
+    it('defines an internal build for every distribution environment', () => {
+      const { builds, distribution } = loadBuilds();
+
+      const missing = Object.keys(distribution).filter(
+        (environment) => !builds[`main-${environment}-internal`],
+      );
+
+      expect(missing).toEqual([]);
+    });
+
     it.each(internalBuildNames())(
       '%s matches the build it mirrors except for the app variant and iOS signing',
       (internalName) => {
