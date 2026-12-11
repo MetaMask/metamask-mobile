@@ -53,6 +53,7 @@ export const PredictOrderFlowTestIds = {
   RECEIPT_NEEDS_REVIEW_TITLE: 'predict-order-flow-receipt-needs-review-title',
   ORDER_NOT_PLACED: 'predict-order-flow-not-placed',
   CHECK_FAILED: 'predict-order-flow-check-failed',
+  CHECK_UNCHANGED: 'predict-order-flow-check-unchanged',
   FILLED_CONTRACTS: 'predict-order-flow-filled-contracts',
   ACTUAL_SPEND: 'predict-order-flow-actual-spend',
   AVERAGE_FILL_PRICE: 'predict-order-flow-average-fill-price',

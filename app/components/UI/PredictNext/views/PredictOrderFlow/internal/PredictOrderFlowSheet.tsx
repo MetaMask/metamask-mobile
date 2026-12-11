@@ -61,6 +61,7 @@ import { formatUsd } from '../../../utils/formatUsd';
 import { formatContractCount } from '../../../utils/formatShares';
 import { sanitizeContractsInput } from '../../../utils/sanitizeContractsInput';
 import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
+import { formatLastChecked } from '../../../utils/formatLastChecked';
 import {
   isPreviewExpired,
   type PredictOrderResolution,
@@ -83,6 +84,7 @@ import {
   OrderNotPlacedOutcome,
   OrderReceiptOutcome,
   OrderReconcilingOutcome,
+  type OrderCheckStatus,
 } from './OrderReceiptOutcome';
 import { OrderSummaryRows } from './OrderSummaryRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
@@ -160,6 +162,21 @@ type SubmitPhase =
   | 'receipt'
   | 'not_placed';
 
+type ManualCheck =
+  | { kind: 'idle' }
+  | { kind: 'unchanged'; at: number }
+  | { kind: 'failed' };
+
+const IDLE_CHECK: ManualCheck = { kind: 'idle' };
+
+const MINUTE_MS = 60_000;
+
+/** Receipt statuses whose true outcome the backend is still resolving. */
+const isUnresolvedReceipt = (receipt: PredictOrderReceipt): boolean =>
+  receipt.status === 'pending' ||
+  receipt.status === 'submitted' ||
+  receipt.status === 'reconciliation_required';
+
 /** The venue refused the Preview itself, not the order: the sheet offers
  * the same re-quote as for a locally expired quote, never a failure. */
 const isPreviewRefusal = (code: PredictErrorCode): boolean =>
@@ -215,10 +232,8 @@ export const PredictOrderFlowSheet = ({
   const [phase, setPhase] = useState<SubmitPhase>('input');
   const [receipt, setReceipt] = useState<PredictOrderReceipt | null>(null);
   const [isRechecking, setIsRechecking] = useState(false);
-  // The last manual check could not read the operation. Whether background
-  // observation is still running is not knowable here, so the copy promises
-  // nothing about it.
-  const [hasCheckFailed, setHasCheckFailed] = useState(false);
+  const [manualCheck, setManualCheck] = useState<ManualCheck>(IDLE_CHECK);
+  const [checkClock, setCheckClock] = useState(() => Date.now());
   const [commitError, setCommitError] = useState<PredictError | null>(null);
   const { reportBlocked, resetAttempts: resetBlockedAttempts } =
     useReportBlockedAction(intent.venueId, 'order_sheet');
@@ -259,11 +274,31 @@ export const PredictOrderFlowSheet = ({
   // handleCommit clears commitError before each attempt).
   const visibleCommitErrorMessage =
     commitError !== null && phase === 'input' ? commitError.message : null;
-  const checkFailureMessage = hasCheckFailed
-    ? strings('predict_next.order_receipt.check_failed')
-    : undefined;
+  const isReconciling =
+    phase === 'unconfirmed' ||
+    (phase === 'receipt' && receipt !== null && isUnresolvedReceipt(receipt));
+  const checkFailureMessage =
+    manualCheck.kind === 'failed'
+      ? strings('predict_next.order_receipt.check_failed')
+      : undefined;
+  const lastCheckedAt =
+    isReconciling && manualCheck.kind === 'unchanged'
+      ? manualCheck.at
+      : undefined;
+  let checkStatus: OrderCheckStatus | undefined;
+  if (checkFailureMessage) {
+    checkStatus = {
+      message: checkFailureMessage,
+      testID: PredictOrderFlowTestIds.CHECK_FAILED,
+    };
+  } else if (lastCheckedAt !== undefined) {
+    checkStatus = {
+      message: formatLastChecked(lastCheckedAt, checkClock),
+      testID: PredictOrderFlowTestIds.CHECK_UNCHANGED,
+    };
+  }
   let announcement = visibleCommitErrorMessage ?? checkFailureMessage;
-  if (phase === 'unconfirmed' && !checkFailureMessage) {
+  if (isReconciling && !checkFailureMessage) {
     announcement = strings('predict_next.order_receipt.reconciling_title');
   } else if (phase === 'not_placed') {
     announcement = strings('predict_next.order_notification.not_placed_title');
@@ -274,6 +309,18 @@ export const PredictOrderFlowSheet = ({
       AccessibilityInfo.announceForAccessibility(announcement);
     }
   }, [announcement]);
+
+  useEffect((): (() => void) | undefined => {
+    if (lastCheckedAt === undefined) {
+      return undefined;
+    }
+    const elapsed = Math.max(Date.now() - lastCheckedAt, 0);
+    const timeout = setTimeout(
+      () => setCheckClock(Date.now()),
+      MINUTE_MS - (elapsed % MINUTE_MS),
+    );
+    return () => clearTimeout(timeout);
+  }, [lastCheckedAt, checkClock]);
 
   // The sheet's Venue must still be the Active Venue. When it is not, the
   // service has already cancelled every uncommitted Preview, so the sheet
@@ -312,7 +359,7 @@ export const PredictOrderFlowSheet = ({
   const handleResolution = useCallback(
     ({ outcome, previewId }: PredictOrderResolution) => {
       resolutionCountRef.current += 1;
-      setHasCheckFailed(false);
+      setManualCheck(IDLE_CHECK);
       if (outcome.status === 'settled') {
         setCommitError(null);
         setReceipt(outcome.receipt);
@@ -366,7 +413,7 @@ export const PredictOrderFlowSheet = ({
     setPhase('input');
     setReceipt(null);
     setIsRechecking(false);
-    setHasCheckFailed(false);
+    setManualCheck(IDLE_CHECK);
     setCommitError(null);
     isOutcomeUnknownRef.current = false;
     setVenueExpired(false);
@@ -651,7 +698,7 @@ export const PredictOrderFlowSheet = ({
     }
     releasePresentation();
     isOutcomeUnknownRef.current = false;
-    setHasCheckFailed(false);
+    setManualCheck(IDLE_CHECK);
     setReceipt(null);
     setPhase('input');
     orderAnalytics.refreshRequested('requote_after_receipt');
@@ -793,7 +840,7 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     setIsRechecking(true);
-    setHasCheckFailed(false);
+    setManualCheck(IDLE_CHECK);
     const resolutions = resolutionCountRef.current;
     // The operation is already committed: this reads its receipt. It starts
     // first, so the recovery round below skips the operation rather than
@@ -808,11 +855,29 @@ export const PredictOrderFlowSheet = ({
     })().catch(() => undefined);
     try {
       const observed = await read;
+      if (
+        resolutionCountRef.current !== resolutions ||
+        !releasePresentationRef.current
+      ) {
+        return;
+      }
       setReceipt(observed);
       setPhase('receipt');
+      if (isUnresolvedReceipt(observed)) {
+        // Announce every manual check, even when the status text is unchanged.
+        const checkedAt = Date.now();
+        setCheckClock(checkedAt);
+        setManualCheck({ kind: 'unchanged', at: checkedAt });
+        AccessibilityInfo.announceForAccessibility(
+          strings('predict_next.order_receipt.check_unchanged_just_now'),
+        );
+      }
     } catch {
-      if (resolutionCountRef.current === resolutions) {
-        setHasCheckFailed(true);
+      if (
+        resolutionCountRef.current === resolutions &&
+        releasePresentationRef.current
+      ) {
+        setManualCheck({ kind: 'failed' });
       }
     } finally {
       setIsRechecking(false);
@@ -1159,7 +1224,7 @@ export const PredictOrderFlowSheet = ({
         quotedPrice={preview ? formatCents(preview.averagePrice) : ''}
         isRechecking={isRechecking}
         areActionsDisabled={isStale}
-        checkFailureMessage={checkFailureMessage}
+        checkStatus={checkStatus}
         onKeepChecking={keepChecking}
         onRequote={handleRequote}
         onDone={closeFromDone}
@@ -1170,7 +1235,7 @@ export const PredictOrderFlowSheet = ({
       <OrderReconcilingOutcome
         isRechecking={isRechecking}
         areActionsDisabled={isStale}
-        checkFailureMessage={checkFailureMessage}
+        checkStatus={checkStatus}
         onKeepChecking={keepChecking}
         onDone={closeFromDone}
       />
@@ -1190,6 +1255,7 @@ export const PredictOrderFlowSheet = ({
       <BottomSheet
         ref={sheetRef}
         onClose={closeFromSwipe}
+        isInteractable={phase !== 'submitting' && !isReconciling}
         testID={PredictOrderFlowTestIds.SHEET}
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
