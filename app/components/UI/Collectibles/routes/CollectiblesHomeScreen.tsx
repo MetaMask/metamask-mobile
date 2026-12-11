@@ -4,6 +4,7 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { HeaderStandard } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
@@ -15,7 +16,13 @@ import {
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function CollectiblesHomeScreen() {
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<
+      NativeStackNavigationProp<
+        CollectiblesStackParamList,
+        typeof collectiblesRoutes.home
+      >
+    >();
   const { params } =
     useRoute<
       RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.home>
@@ -29,7 +36,10 @@ export function CollectiblesHomeScreen() {
         onBack={() => navigation.goBack()}
         includesTopInset
       />
-      <HomeView key={params?.tab} initialTab={params?.tab} />
+      <HomeView
+        tab={params?.tab}
+        onTabChange={(tab) => navigation.setParams({ tab })}
+      />
     </View>
   );
 }
