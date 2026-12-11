@@ -265,7 +265,7 @@ describe('SumSubStep', () => {
     describe('from the retry page', () => {
       const resubmit = async () => {
         const screen = launch('retry');
-        fireEvent.press(screen.getByText('Continue'));
+        fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
         await waitFor(() =>
           expect(
             screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
@@ -573,8 +573,13 @@ describe('SumSubStep', () => {
 
       await waitFor(() =>
         expect(
-          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
         ).toBeOnTheScreen(),
+      );
+      // A retry right after a submission is treated as kyc-api lagging, so
+      // move off retry first; the retry below then shows the retry screen.
+      screen.rerender(
+        <SumSubStep onBack={screen.onBack} status="pending" />,
       );
       screen.rerender(
         <SumSubStep
