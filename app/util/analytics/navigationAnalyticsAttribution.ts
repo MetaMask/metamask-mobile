@@ -1,9 +1,9 @@
 import type { Route } from '@react-navigation/native';
-import Routes from '../../constants/navigation/Routes';
 import { ACTIVITY_SCREEN_EVENTS } from '../../core/Analytics/events/activity/events';
 import { CONFIRMATION_EVENTS } from '../../core/Analytics/events/confirmations/events';
 import { EVENT_NAME } from '../../core/Analytics/MetaMetrics.events';
 import NavigationService from '../../core/NavigationService';
+import { toNavigationTelemetryRouteName } from '../navigationTelemetryRouteName';
 
 export const NavigationAnalyticsAttribution = {
   HomepageBalanceBreakdown: 'homescreen_balance_breakdown',
@@ -119,17 +119,6 @@ const isSameFocusedRoute = (
   return left.name === right.name;
 };
 
-const toAnalyticsScreenName = (name: string): string => {
-  switch (name) {
-    case Routes.WALLET.HOME:
-      return Routes.WALLET_VIEW;
-    case Routes.BROWSER.HOME:
-      return Routes.BROWSER_VIEW;
-    default:
-      return name;
-  }
-};
-
 /**
  * Leaf of the focused route chain. The source screen is that child, which is
  * the same route deeplink performance treats as current.
@@ -171,7 +160,7 @@ export const recordFocusedRoute = (
     return;
   }
   earlierRouteName = previousRouteName;
-  previousRouteName = toAnalyticsScreenName(recordedRoute.name);
+  previousRouteName = toNavigationTelemetryRouteName(recordedRoute.name);
   recordedRoute = nextRoute;
 };
 
@@ -193,7 +182,7 @@ export const resolvePreviousScreenName = (
   if (!isSameFocusedRoute(recordedRoute, activeRoute)) {
     return options?.departure
       ? previousRouteName
-      : toAnalyticsScreenName(recordedRoute.name);
+      : toNavigationTelemetryRouteName(recordedRoute.name);
   }
   if (options?.departure) {
     return earlierRouteName;
