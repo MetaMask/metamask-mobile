@@ -18,11 +18,9 @@ jest.mock('react-redux', () => ({
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
 type FocusEffect = () => void | (() => void);
-type TransitionListener = (event: { data?: { closing?: boolean } }) => void;
 
 const focusEffectRuns: FocusEffect[] = [];
 const mockIsFocused = jest.fn(() => true);
-const mockTransitionEndListeners = new Set<TransitionListener>();
 
 const FOCUS_EFFECT_COUNT = 4;
 
@@ -66,14 +64,7 @@ jest.mock('@react-navigation/native', () => {
       canGoBack: mockCanGoBack,
       getParent: mockGetParent,
       isFocused: () => mockIsFocused(),
-      addListener: (event: string, listener: TransitionListener) => {
-        if (event === 'transitionEnd') {
-          mockTransitionEndListeners.add(listener);
-        }
-        return () => {
-          mockTransitionEndListeners.delete(listener);
-        };
-      },
+      addListener: () => () => undefined,
     }),
     useFocusEffect: (effect: FocusEffect) => {
       ReactActual.useEffect(() => {
@@ -414,7 +405,6 @@ describe('RewardsDashboard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     focusEffectRuns.length = 0;
-    mockTransitionEndListeners.clear();
     mockIsFocused.mockReturnValue(true);
     jest.spyOn(analytics, 'trackEvent').mockImplementation(() => undefined);
 
