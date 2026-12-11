@@ -1,13 +1,9 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
-import Routes from '../../../../../constants/navigation/Routes';
 import TraderPositionFallback from './TraderPositionFallback';
 import { TraderPositionViewSelectorsIDs } from '../TraderPositionView.testIds';
-import {
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../Onboarding/socialLeaderboardOnboardingNavigation';
+import { popToSocialTab } from '../../Onboarding/socialLeaderboardOnboardingNavigation';
 import { navigateToSocialV1Profile } from '../../navigation/navigateToSocialV1Profile';
 
 const mockNavigate = jest.fn();
@@ -17,8 +13,6 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../../Onboarding/socialLeaderboardOnboardingNavigation', () => ({
-  getFollowTradingHomeRoute: jest.fn(() => 'SocialV0View'),
-  isSocialV1Treatment: jest.fn(() => false),
   popToSocialTab: jest.fn(),
 }));
 
@@ -37,22 +31,13 @@ describe('TraderPositionFallback', () => {
 
   it.each([
     {
-      name: 'pops to the Social tab without a trader for the Social V1 treatment',
-      isV1: true,
+      name: 'pops to the Social tab when no trader is known',
       traderId: '',
       expectedMock: mockPopToSocialTab,
       expectedArgs: [navigation],
     },
     {
-      name: 'opens the V0 leaderboard without a trader for the control',
-      isV1: false,
-      traderId: '',
-      expectedMock: mockNavigate,
-      expectedArgs: [Routes.SOCIAL.V0],
-    },
-    {
-      name: 'opens the V1 profile when a trader is known',
-      isV1: true,
+      name: 'opens the Social V1 profile when a trader is known',
       traderId: 'trader-1',
       expectedMock: mockNavigateToSocialV1Profile,
       expectedArgs: [
@@ -60,8 +45,7 @@ describe('TraderPositionFallback', () => {
         { traderId: 'trader-1', traderName: 'trader1' },
       ],
     },
-  ])('$name', ({ isV1, traderId, expectedMock, expectedArgs }) => {
-    jest.mocked(isSocialV1Treatment).mockReturnValue(isV1);
+  ])('$name', ({ traderId, expectedMock, expectedArgs }) => {
     const { getByTestId } = renderWithProvider(
       <TraderPositionFallback traderId={traderId} traderName="trader1" />,
     );

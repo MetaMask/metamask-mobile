@@ -972,8 +972,6 @@ describe('MainNavigator', () => {
           child.props?.name === Routes.SOCIAL.V1,
       );
       expect(v1Screen?.props?.options?.freezeOnBlur).toBe(false);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.PROFILE);
     });
 
     it('leaves the decision and appeal screens out while the appeal flag is off', () => {
@@ -1064,14 +1062,10 @@ describe('MainNavigator', () => {
         state: stateWithSocialLeaderboard,
       });
 
-      const group = findGroupContaining(root, Routes.SOCIAL.PROFILE);
+      const group = findGroupContaining(root, Routes.SOCIAL.POSITION);
 
       expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
-      expect(groupedScreenNames(group)).toEqual([
-        Routes.SOCIAL.PROFILE,
-        Routes.SOCIAL.POSITION,
-      ]);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
+      expect(groupedScreenNames(group)).toEqual([Routes.SOCIAL.POSITION]);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
       expect(groupedScreenNames(group)).not.toContain(
         Routes.SOCIAL.TRADING_SIGNALS_SETUP,
@@ -2048,15 +2042,6 @@ describe('MainNavigator', () => {
         component: child.props.component,
       }));
 
-    const topTradersScreen = screenProps?.find(
-      (screen) => screen?.name === Routes.SOCIAL.V0,
-    );
-
-    expect(topTradersScreen).toBeDefined();
-    expect(topTradersScreen?.component.displayName).toBe(
-      'withSocialAccountGate(SocialV0View)',
-    );
-
     const bundleV1Screen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.V1,
     );
@@ -2130,7 +2115,7 @@ describe('MainNavigator', () => {
     );
   });
 
-  it('omits Social V1 screens for the control variant', () => {
+  it('registers Social V1 screens for the control variant when the leaderboard flag is on', () => {
     const stateWithSocialV1Control = {
       ...initialRootState,
       engine: {
@@ -2166,25 +2151,22 @@ describe('MainNavigator', () => {
       )
       .map((child) => child.props.name);
 
-    expect(screenNames).not.toContain(Routes.SOCIAL.V1);
-    expect(screenNames).not.toContain(Routes.SOCIAL.POST_COMPOSER);
-    expect(screenNames).not.toContain(Routes.SOCIAL.POST_PAGE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MY_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
-    expect(screenNames).not.toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
-    expect(screenNames).not.toContain(Routes.SOCIAL.TRADER_SEARCH);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
-    expect(screenNames).not.toContain(
+    expect(screenNames).toContain(Routes.SOCIAL.V1);
+    expect(screenNames).toContain(Routes.SOCIAL.POST_COMPOSER);
+    expect(screenNames).toContain(Routes.SOCIAL.POST_PAGE);
+    expect(screenNames).toContain(Routes.SOCIAL.MY_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.V1_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
+    expect(screenNames).toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
+    expect(screenNames).toContain(Routes.SOCIAL.TRADER_SEARCH);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
+    expect(screenNames).toContain(
       Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
     );
-    expect(screenNames).not.toContain(
-      Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT,
-    );
-    expect(screenNames).not.toContain(Routes.SOCIAL.EDIT_AVATAR);
-    expect(screenNames).not.toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
-    expect(screenNames).toContain(Routes.SOCIAL.V0);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT);
+    expect(screenNames).toContain(Routes.SOCIAL.EDIT_AVATAR);
+    expect(screenNames).toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
   });
 
   describe('Rewards route placement across the Header & NavBar arms', () => {
@@ -2347,7 +2329,7 @@ describe('MainNavigator', () => {
         Routes.MONEY.ROOT,
         Routes.SOCIAL.TAB,
       ]);
-      expect(rootStackScreenNames(container)).not.toContain(Routes.SOCIAL.V1);
+      expect(rootStackScreenNames(container)).toContain(Routes.SOCIAL.V1);
     });
 
     it.each([
@@ -2434,14 +2416,14 @@ describe('MainNavigator', () => {
     );
 
     it.each(['searchFocused', 'tradeFocused'])(
-      'mounts Social V0 as the Social tab in %s when TSA-1122 is control',
+      'keeps Social V1 as the Social tab in %s when TSA-1122 is control',
       (arm) => {
         const state = stateForArm(arm, 'control');
         const container = renderWithProvider(<MainNavigator />, { state });
 
         const componentName = socialTabComponentName(container, state);
 
-        expect(componentName).toBe('withSocialAccountGate(SocialV0View)');
+        expect(componentName).toBe('withSocialAccountGate(SocialV1View)');
       },
     );
   });

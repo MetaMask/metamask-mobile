@@ -49,7 +49,6 @@ import {
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
-import { isSocialV1Treatment } from '../Onboarding/socialLeaderboardOnboardingNavigation';
 import {
   buildSocialPositionOpenGraph,
   readTraderShareName,
@@ -386,18 +385,11 @@ const TraderPositionView = () => {
   ]);
 
   const handleTraderPress = useCallback(() => {
-    if (isSocialV1Treatment()) {
-      navigateToSocialV1Profile(navigation, {
-        traderId: authorProfileId,
-        traderName,
-        traderAddress,
-        traderAvatarUri: traderImageUrl,
-      });
-      return;
-    }
-    navigation.navigate(Routes.SOCIAL.PROFILE, {
+    navigateToSocialV1Profile(navigation, {
       traderId: authorProfileId,
       traderName,
+      traderAddress,
+      traderAvatarUri: traderImageUrl,
     });
   }, [authorProfileId, navigation, traderAddress, traderImageUrl, traderName]);
 

@@ -113,7 +113,8 @@ const LeaderboardShellTabPage: React.FC<LeaderboardShellTabPageProps> = ({
   const tw = useTailwind();
   const isFocused = useIsFocused();
   const floatingTabBarInset = useFloatingTabBarInset();
-  const route = useRoute<RouteProp<RootStackParamList, 'SocialV0View'>>();
+  const route =
+    useRoute<RouteProp<RootStackParamList, 'SocialLeaderboardTab'>>();
   const analyticsSource = getSocialEventSource(route.params?.source);
   const isPerpsEnabled = useSelector(selectSocialLeaderboardPerpsEnabled);
   const { track } = useSocialLeaderboardAnalytics();
