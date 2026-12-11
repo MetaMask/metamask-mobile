@@ -288,6 +288,72 @@ describe('AccountApproval', () => {
     );
   });
 
+  it('schedules a wallet connect notification when the connection is confirmed', () => {
+    const onScheduleWalletConnectNotification = jest.fn();
+    const { getByTestId } = renderWithProvider(
+      <AccountApproval
+        currentPageInformation={{ icon: '', url: '', title: 'Example' }}
+        onConfirm={jest.fn()}
+        walletConnectRequest
+        onScheduleWalletConnectNotification={
+          onScheduleWalletConnectNotification
+        }
+      />,
+      { state: mockInitialState },
+    );
+
+    fireEvent.press(getByTestId(CommonSelectorsIDs.CONNECT_BUTTON));
+
+    expect(onScheduleWalletConnectNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'simple_notification',
+        duration: 5000,
+      }),
+    );
+  });
+
+  it('schedules a rejected wallet connect notification when the connection is cancelled', () => {
+    const onScheduleWalletConnectNotification = jest.fn();
+    const { getByTestId } = renderWithProvider(
+      <AccountApproval
+        currentPageInformation={{ icon: '', url: '', title: 'Example' }}
+        onCancel={jest.fn()}
+        walletConnectRequest
+        onScheduleWalletConnectNotification={
+          onScheduleWalletConnectNotification
+        }
+      />,
+      { state: mockInitialState },
+    );
+
+    fireEvent.press(getByTestId(CommonSelectorsIDs.CANCEL_BUTTON));
+
+    expect(onScheduleWalletConnectNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'simple_notification_rejected',
+        duration: 5000,
+      }),
+    );
+  });
+
+  it('does not schedule a wallet connect notification for a regular connection', () => {
+    const onScheduleWalletConnectNotification = jest.fn();
+    const { getByTestId } = renderWithProvider(
+      <AccountApproval
+        currentPageInformation={{ icon: '', url: '', title: 'Example' }}
+        onConfirm={jest.fn()}
+        onScheduleWalletConnectNotification={
+          onScheduleWalletConnectNotification
+        }
+      />,
+      { state: mockInitialState },
+    );
+
+    fireEvent.press(getByTestId(CommonSelectorsIDs.CONNECT_BUTTON));
+
+    expect(onScheduleWalletConnectNotification).not.toHaveBeenCalled();
+  });
+
   it('tracks CONNECT_REQUEST_OTPFAILURE when connect is pressed with wrong OTP selected', () => {
     const onCancel = jest.fn();
     const mockNavigate = jest.fn();

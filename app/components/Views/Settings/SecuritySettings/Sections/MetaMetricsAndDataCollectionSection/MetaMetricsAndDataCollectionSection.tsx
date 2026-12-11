@@ -45,6 +45,10 @@ interface MetaMetricsAndDataCollectionSectionProps {
   metaMetricsRef?: React.Ref<View>;
   /** Ref to the marketing data collection sub-section, used as a scroll target. */
   dataCollectionRef?: React.Ref<View>;
+  /** Fires when the MetaMetrics sub-section lays out, including after the screen transition. */
+  onMetaMetricsLayout?: () => void;
+  /** Fires when the marketing sub-section lays out, including after the screen transition. */
+  onDataCollectionLayout?: () => void;
 }
 
 const MetaMetricsAndDataCollectionSection: React.FC<
@@ -54,6 +58,8 @@ const MetaMetricsAndDataCollectionSection: React.FC<
   analyticsLocation = 'settings',
   metaMetricsRef,
   dataCollectionRef,
+  onMetaMetricsLayout,
+  onDataCollectionLayout,
 }) => {
   const { styles, theme } = useStyles(createStyles, {});
   const { colors } = theme;
@@ -208,6 +214,7 @@ const MetaMetricsAndDataCollectionSection: React.FC<
       ref={metaMetricsRef}
       style={styles.halfSetting}
       testID={META_METRICS_SECTION}
+      onLayout={onMetaMetricsLayout}
     >
       <View style={styles.titleContainer}>
         <Text
@@ -255,6 +262,7 @@ const MetaMetricsAndDataCollectionSection: React.FC<
       ref={dataCollectionRef}
       style={styles.halfSetting}
       testID={META_METRICS_DATA_MARKETING_SECTION}
+      onLayout={onDataCollectionLayout}
     >
       <View style={styles.titleContainer}>
         <Text

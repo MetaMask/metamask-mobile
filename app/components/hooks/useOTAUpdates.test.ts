@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import {
   checkForUpdateAsync,
   fetchUpdateAsync,
@@ -31,6 +30,12 @@ const mockNavigation = {
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => mockNavigation,
+}));
+
+let mockIsShellTransitionComplete = true;
+jest.mock('./useScreenTransitionComplete', () => ({
+  __esModule: true,
+  default: () => mockIsShellTransitionComplete,
 }));
 
 // `App` renders inside NavigationProvider's `NavigationChildren` screen, so the
@@ -79,19 +84,6 @@ const mockManifest = {
   extra: undefined,
 };
 
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
-
 describe('useOTAUpdates', () => {
   const mockCheckForUpdateAsync = checkForUpdateAsync as jest.MockedFunction<
     typeof checkForUpdateAsync
@@ -110,6 +102,7 @@ describe('useOTAUpdates', () => {
     mockSelectCompletedOnboarding.mockReturnValue(true);
     mockGetState.mockReturnValue(homeState);
     mockStateListener = undefined;
+    mockIsShellTransitionComplete = true;
     (global as unknown as { __DEV__: boolean }).__DEV__ = false;
   });
 
@@ -202,7 +195,6 @@ describe('useOTAUpdates', () => {
     await waitFor(() => {
       expect(mockCheckForUpdateAsync).toHaveBeenCalledTimes(1);
       expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(
         'RootModalFlow',
         expect.objectContaining({
@@ -236,7 +228,6 @@ describe('useOTAUpdates', () => {
     await waitFor(() => {
       expect(mockCheckForUpdateAsync).toHaveBeenCalledTimes(1);
       expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(1);
       expect(mockReloadAsync).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockLoggerLog).toHaveBeenCalledWith(
@@ -272,6 +263,72 @@ describe('useOTAUpdates', () => {
       'RootModalFlow',
       expect.objectContaining({ screen: 'OTAUpdatesModal' }),
     );
+  });
+
+  it('waits for the shell transition before showing the OTA update modal', async () => {
+    mockIsShellTransitionComplete = false;
+    mockCheckForUpdateAsync.mockResolvedValue({
+      isAvailable: true,
+      manifest: mockManifest,
+      isRollBackToEmbedded: false,
+      reason: undefined,
+    });
+    mockFetchUpdateAsync.mockResolvedValue({
+      isNew: true,
+      isRollBackToEmbedded: false,
+      manifest: mockManifest,
+    });
+
+    const { rerender } = renderHook(() => useOTAUpdates());
+
+    await waitFor(() => {
+      expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    mockIsShellTransitionComplete = true;
+    rerender();
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'RootModalFlow',
+      expect.objectContaining({ screen: 'OTAUpdatesModal' }),
+    );
+  });
+
+  it('does not navigate when the update check finishes after unmount', async () => {
+    let resolveFetch: (
+      result: Awaited<ReturnType<typeof fetchUpdateAsync>>,
+    ) => void = () => undefined;
+    mockCheckForUpdateAsync.mockResolvedValue({
+      isAvailable: true,
+      manifest: mockManifest,
+      isRollBackToEmbedded: false,
+      reason: undefined,
+    });
+    jest.mocked(fetchUpdateAsync).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = (result) => {
+            resolve(result);
+          };
+        }),
+    );
+
+    const { unmount } = renderHook(() => useOTAUpdates());
+
+    await waitFor(() => {
+      expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
+    });
+    unmount();
+    await act(async () => {
+      resolveFetch({
+        isNew: true,
+        isRollBackToEmbedded: false,
+        manifest: mockManifest,
+      });
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('logs error on update check failure', async () => {
