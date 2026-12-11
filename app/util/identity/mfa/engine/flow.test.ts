@@ -1046,6 +1046,76 @@ describe('createMfaFlow', () => {
       expect(passkeyAdapter.get).toHaveBeenCalledTimes(2);
       await expect(flow.result).resolves.toBeDefined();
     });
+
+    it('asks for an immediate-only passkey and ends with flow_cancelled when this device has none', async () => {
+      const fake = createFakeController([passkey, authenticatorApp]);
+      passkeyAdapter.get.mockClear();
+      passkeyAdapter.get.mockRejectedValueOnce(
+        new MfaFlowError('passkey_ceremony_cancelled'),
+      );
+
+      const { flow, outcome } = await startFlow(
+        {
+          kind: 'verifyOrEnroll',
+          methods: ['passkey', 'totp'],
+          verifyWith: 'passkey',
+          verifyOnly: true,
+          passkeyImmediateOnly: true,
+        },
+        fake.controller,
+      );
+
+      expect(passkeyAdapter.get).toHaveBeenCalledWith(expect.anything(), {
+        immediateOnly: true,
+      });
+      expect(flow.getState().step).toStrictEqual({ name: 'idle' });
+      const result = await outcome;
+      expect(result.ok ? undefined : result.error).toMatchObject({
+        mfaCode: 'flow_cancelled',
+      });
+    });
+
+    it('opens the full passkey sheet when retrying from the passkey screen after an immediate-only attempt', async () => {
+      const fake = createFakeController([passkey]);
+      passkeyAdapter.get.mockClear();
+      passkeyAdapter.get.mockRejectedValueOnce(new Error('hardware failed'));
+      const { flow } = await startFlow(
+        {
+          kind: 'verifyOrEnroll',
+          methods: ['passkey'],
+          verifyWith: 'passkey',
+          passkeyImmediateOnly: true,
+        },
+        fake.controller,
+      );
+
+      await act(flow, { type: 'continue' });
+
+      expect(passkeyAdapter.get).toHaveBeenNthCalledWith(1, expect.anything(), {
+        immediateOnly: true,
+      });
+      expect(passkeyAdapter.get).toHaveBeenNthCalledWith(
+        2,
+        expect.anything(),
+        undefined,
+      );
+      await expect(flow.result).resolves.toBeDefined();
+    });
+
+    it('opens the full passkey sheet when immediate-only is not asked for', async () => {
+      const fake = createFakeController([passkey]);
+      passkeyAdapter.get.mockClear();
+
+      await startFlow(
+        { kind: 'verifyOrEnroll', methods: ['passkey'], verifyWith: 'passkey' },
+        fake.controller,
+      );
+
+      expect(passkeyAdapter.get).toHaveBeenCalledWith(
+        expect.anything(),
+        undefined,
+      );
+    });
   });
 
   it('retries only what failed after a code was accepted', async () => {
