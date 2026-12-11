@@ -21391,7 +21391,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 8
+      "count": 7
     }
   },
   "app/core/RPCMethods/TrustSignalsMiddleware.ts": {

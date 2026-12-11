@@ -30,6 +30,7 @@ import { setEventStageError, setEventStage } from '../../actions/rpcEvents';
 import { isWhitelistedRPC, RPCStageTypes } from '../../reducers/rpcEvents';
 import { regex } from '../../../app/util/regex';
 import { isSecretRecoveryPhraseOrPrivateKey } from '../../util/validators';
+import { getHost } from '../../util/browser';
 import type { ScanSuccess } from '../../components/Views/QRTabSwitcher';
 import Logger from '../../../app/util/Logger';
 import DevLogger from '../SDKConnect/utils/DevLogger';
@@ -47,6 +48,10 @@ import {
   requestPermittedChainsPermissionIncremental,
 } from '@metamask/chain-agnostic-permission';
 import { preprocessTypedSignRequest } from '../../components/Views/confirmations/utils/typed-sign-security';
+import {
+  isExternalAppOrigin,
+  isExternalAppRequestSource,
+} from '../../components/Views/confirmations/utils/origin';
 
 // TODO: Replace "any" with type
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -82,6 +87,7 @@ export enum ApprovalTypes {
   INSTALL_SNAP = 'wallet_installSnap',
   UPDATE_SNAP = 'wallet_updateSnap',
   SNAP_DIALOG = 'snap_dialog',
+  WALLET_SCAN_QR_CODE = 'wallet_scanQRCode',
 }
 
 export interface RPCMethodsMiddleParameters {
@@ -513,11 +519,17 @@ export const getRpcMethodMiddleware = ({
       Engine.context.ApprovalController.setFlowLoadingText(opts);
     };
 
-    const requestUserApproval = async ({ type = '', requestData = {} }) => {
+    const requestUserApproval = async ({
+      type = '',
+      requestData = {},
+      shouldClearPendingRequests = true,
+    }) => {
       checkTabActive();
-      await Engine.context.ApprovalController.clearRequests(
-        providerErrors.userRejectedRequest(),
-      );
+      if (shouldClearPendingRequests) {
+        await Engine.context.ApprovalController.clearRequests(
+          providerErrors.userRejectedRequest(),
+        );
+      }
 
       const responseData = await Engine.context.ApprovalController.add({
         origin: hostname,
@@ -973,11 +985,27 @@ export const getRpcMethodMiddleware = ({
         res.result = `MetaMask/${version}/Mobile`;
       },
 
-      wallet_scanQRCode: () =>
-        new Promise<void>((resolve, reject) => {
+      wallet_scanQRCode: async () => {
+        // Leave other pending approvals alone: a site must not be able to
+        // cancel an unrelated confirmation by asking for a scan.
+        await requestUserApproval({
+          type: ApprovalTypes.WALLET_SCAN_QR_CODE,
+          shouldClearPendingRequests: false,
+        });
+
+        return new Promise<void>((resolve, reject) => {
           checkTabActive();
           const [pattern] = Array.isArray(req.params) ? req.params : [];
+          // Same policy as the confirmation "Request from" rows: remote
+          // transports self-report their hostname, so it is not shown.
+          const isUnverifiableRequester =
+            isExternalAppOrigin(origin) ||
+            isExternalAppRequestSource(getSource());
           navigation.navigate(Routes.QR_TAB_SWITCHER, {
+            origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
+            requesterName: isUnverifiableRequester
+              ? undefined
+              : getHost(hostname),
             onScanSuccess: (data: ScanSuccess | string, content?: string) => {
               const scannedContent =
                 typeof data === 'string'
@@ -1033,6 +1061,14 @@ export const getRpcMethodMiddleware = ({
               resolve();
             },
             onScanError: (error: string) => {
+              if (error === AppConstants.QR_SCANNER.SENSITIVE_CONTENT_ERROR) {
+                reject(
+                  rpcErrors.invalidInput(
+                    SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
+                  ),
+                );
+                return;
+              }
               reject(
                 error === SCAN_QR_CODE_USER_CANCELLED
                   ? providerErrors.userRejectedRequest()
@@ -1040,7 +1076,8 @@ export const getRpcMethodMiddleware = ({
               );
             },
           });
-        }),
+        });
+      },
 
       wallet_watchAsset: async () =>
         RPCMethods.wallet_watchAsset({

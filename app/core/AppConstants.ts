@@ -168,6 +168,10 @@ export default {
     ORIGIN_BRAZE: 'braze',
     ORIGIN_PERPS_OUTREACH: 'perps-outreach',
   },
+  QR_SCANNER: {
+    ORIGIN_DAPP_REQUEST: 'dapp-request',
+    SENSITIVE_CONTENT_ERROR: 'SENSITIVE_CONTENT',
+  },
   WALLET_CONNECT: {
     //One day in hours
     SESSION_LIFETIME: 24,

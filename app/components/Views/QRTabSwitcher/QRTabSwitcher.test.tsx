@@ -267,6 +267,26 @@ describe('QRTabSwitcher', () => {
     consoleWarnSpy.mockRestore();
   });
 
+  it('passes the origin and requester name to the scanner', () => {
+    (useRoute as jest.Mock).mockReturnValue({
+      params: {
+        onScanError: jest.fn(),
+        onScanSuccess: jest.fn(),
+        origin: 'dapp-request',
+        requesterName: 'example.com',
+      },
+    });
+
+    renderWithQrSyncState({});
+
+    expect(MockQRScanner.mock.calls.at(-1)?.[0]).toStrictEqual(
+      expect.objectContaining({
+        origin: 'dapp-request',
+        requesterName: 'example.com',
+      }),
+    );
+  });
+
   it('renders scanner interface without tab controls', () => {
     (useRoute as jest.Mock).mockReturnValue({
       params: {
