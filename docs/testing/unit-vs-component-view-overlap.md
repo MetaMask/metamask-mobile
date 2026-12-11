@@ -1,5 +1,7 @@
 # Reducing unit vs component-view overlap
 
+> Bugbot reviews with condensed copies of these rules in [`.cursor/bugbot/component-view.md`](../../.cursor/bugbot/component-view.md) and [`.cursor/BUGBOT.md`](../../.cursor/BUGBOT.md). When you change a rule here, update each affected copy in the same PR.
+
 Prefer **component view** (`*.view.test.tsx`) for screen behavior driven by Redux. Keep **unit** tests for pure functions, selectors, reducers, and utils. Remove shallow screen unit tests that only re-assert what CV already covers.
 
 Agent playbook (inventory → classify → migrate → metrics → Jira/canvas report): Cursor skill **`test-layer-overlap-audit`**.
