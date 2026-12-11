@@ -319,6 +319,12 @@ export const selectHasUnapprovedTransactions = createSelector(
     transactions.some((tx) => tx.status === TransactionStatus.unapproved),
 );
 
+export const selectUnapprovedTransactions = createSelector(
+  selectTransactions,
+  (transactions) =>
+    transactions.filter((tx) => tx.status === TransactionStatus.unapproved),
+);
+
 /**
  * A transaction is "replaced" once its speed-up/cancel replacement has fully
  * committed: the controller sets `replacedBy` (replacement hash) and

@@ -29,6 +29,7 @@ import {
   selectTransactionsByIds,
   selectSortedTransactions,
   selectSortedEVMTransactionsForSelectedAccountGroup,
+  selectUnapprovedTransactions,
 } from './transactionController';
 
 jest.mock('./smartTransactionsController', () => ({
@@ -1658,6 +1659,32 @@ describe('TransactionController Selectors', () => {
       expect(
         selectSortedEVMTransactionsForSelectedAccountGroup(state),
       ).toStrictEqual(expectedSorted);
+    });
+  });
+
+  describe('selectUnapprovedTransactions', () => {
+    it('returns only unapproved transactions', () => {
+      const unapprovedTx = {
+        id: '1',
+        status: TransactionStatus.unapproved,
+        type: TransactionType.perpsDeposit,
+      };
+      const submittedTx = {
+        id: '2',
+        status: TransactionStatus.submitted,
+        type: TransactionType.perpsDeposit,
+      };
+      const state = {
+        engine: {
+          backgroundState: {
+            TransactionController: {
+              transactions: [unapprovedTx, submittedTx],
+            },
+          },
+        },
+      } as unknown as RootState;
+
+      expect(selectUnapprovedTransactions(state)).toStrictEqual([unapprovedTx]);
     });
   });
 });

@@ -163,6 +163,15 @@ export const PAY_TRANSACTION_TYPES = [
   TransactionType.predictWithdraw,
 ] as const;
 
+/**
+ * Pay transaction types that can be prewarmed on a market screen before the
+ * user opens the confirmation screen.
+ */
+export const PAY_PREWARM_ORDER_TYPES: TransactionType[] = [
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  TransactionType.predictDepositAndOrder,
+];
+
 export const RELAY_DEPOSIT_TYPES = [
   TransactionType.relayDeposit,
   TransactionType.musdRelayDeposit,
