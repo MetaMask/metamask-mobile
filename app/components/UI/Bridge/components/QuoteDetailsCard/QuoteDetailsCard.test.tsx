@@ -293,6 +293,9 @@ const QuoteDetailsCardSkeletonTestScreen = () => <QuoteDetailsCardSkeleton />;
 describe('QuoteDetailsCard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .requireMock('../../hooks/useIsNetworkFeeUnavailable')
+      .useIsNetworkFeePending.mockReturnValue(false);
   });
 
   it('renders a four-row loading skeleton', () => {
@@ -390,7 +393,6 @@ describe('QuoteDetailsCard', () => {
       getByTestId(BridgeViewSelectorsIDs.NETWORK_FEE_SKELETON),
     ).toBeOnTheScreen();
     expect(queryByText('0.01')).toBeNull();
-    useIsNetworkFeePending.mockReturnValue(false);
   });
 
   it('displays fee amount', () => {
