@@ -29,7 +29,11 @@ const KalshiOnboarding = () => {
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
   const step = flow?.step;
-  const screen = deriveKalshiScreen(step, flow?.status ?? 'none');
+  const screen = deriveKalshiScreen(
+    step,
+    flow?.status ?? 'none',
+    flow?.stepReadFailed,
+  );
 
   useEffect(() => {
     void refreshKalshiStep();

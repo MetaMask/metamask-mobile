@@ -82,17 +82,25 @@ const render = (
   status: KycStepStatus = 'none',
   mfaCompleted = false,
   reasons: string[] = [],
+  stepReadFailed = false,
 ) =>
   renderWithProvider(<KalshiOnboarding />, {
     state: {
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors: step
-              ? {
-                  kalshi: { step: { id: step }, status, mfaCompleted, reasons },
-                }
-              : {},
+            vendors:
+              step || stepReadFailed
+                ? {
+                    kalshi: {
+                      step: step ? { id: step } : null,
+                      status,
+                      mfaCompleted,
+                      reasons,
+                      stepReadFailed,
+                    },
+                  }
+                : {},
           },
         },
       },
@@ -122,6 +130,19 @@ describe('KalshiOnboarding', () => {
 
     await waitFor(() => expect(refreshStep).toHaveBeenCalled());
     expect(screen.getByText('confirm:false')).toBeOnTheScreen();
+  });
+
+  it('shows the error page when stepReadFailed is true and no step is saved', () => {
+    const screen = render(undefined, 'none', false, [], true);
+
+    expect(screen.getByText('error')).toBeOnTheScreen();
+    expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
+  });
+
+  it('shows the error page when stepReadFailed is true even if a step is saved', () => {
+    const screen = render('mfa', 'none', false, [], true);
+
+    expect(screen.getByText('error')).toBeOnTheScreen();
   });
 
   it.each([

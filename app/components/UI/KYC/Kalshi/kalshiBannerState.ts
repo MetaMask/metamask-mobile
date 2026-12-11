@@ -179,6 +179,7 @@ export const useKalshiBannerState = (): KalshiBanner => {
     useCallback(() => {
       Engine.context.VendorOnboardingController.refreshStep({
         vendor: KALSHI_KYC_VENDOR.id,
+        silent: true,
       }).catch((error: unknown) => {
         Logger.error(error as Error, {
           tags: { feature: KALSHI_KYC_VENDOR.loggerFeature },
