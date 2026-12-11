@@ -49,7 +49,6 @@ interface CrossGateCase {
   name: string;
   flag?: boolean;
   pro?: boolean;
-  terminal?: boolean;
   market?: Partial<PerpsMarketData>;
   metadata?: Partial<MarketInfo>;
 }
@@ -71,24 +70,7 @@ const blockedMarkets: CrossGateCase[] = [
     market: { marketSource: 'xyz' },
     metadata: { marginMode: 'strictIsolated' },
   },
-  {
-    name: 'Lighter market on the Terminal backend',
-    terminal: true,
-    market: { providerId: 'lighter' },
-  },
 ];
-
-const terminalBackendFlags = (enabled: boolean) => ({
-  engine: {
-    backgroundState: {
-      RemoteFeatureFlagController: {
-        remoteFeatureFlags: {
-          perpsTerminalBackendEnabled: { enabled, minimumVersion: '0.0.0' },
-        },
-      },
-    },
-  },
-});
 
 const SECOND_ACCOUNT_ID = 'cross-margin-second-account';
 const SECOND_ACCOUNT = '0x0000000000000000000000000000000000000002';
@@ -342,10 +324,9 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
     );
   });
 
-  it('selects Cross, updates the form and submits the chosen mode on the Terminal backend', async () => {
+  it('selects Cross, updates the form and submits the chosen mode', async () => {
     const { store } = renderPerpsCrossMarginOrderFormPanel({
       streamOverrides: { account: createFundedAccountForViews('1000') },
-      overrides: terminalBackendFlags(true),
     });
     unwire = wirePerpsControllerForStore(store);
     await openMarginModeSheet();
@@ -675,48 +656,38 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
     ).not.toHaveTextContent(strings('perps.margin_mode.cross_title'));
   });
 
-  it.each([
-    { name: 'HIP-3 market', terminal: false },
-    { name: 'HIP-3 market on the Terminal backend', terminal: true },
-  ])(
-    'offers Cross on an XYZ $name whose venue metadata permits it',
-    async ({ terminal }) => {
-      jest
-        .mocked(Engine.context.PerpsController.getMarkets)
-        .mockResolvedValue([{ ...crossMarginMarketInfo }]);
-      const market = createEthMarketForViews({ marketSource: 'xyz' });
-      renderPerpsCrossMarginOrderFormPanel({
-        crossMarginEnabled: true,
-        initialParams: { market },
-        streamOverrides: { marketData: [market] },
-        overrides: {
-          engine: {
-            backgroundState: {
-              RemoteFeatureFlagController: {
-                remoteFeatureFlags: {
-                  perpsProModeEnabled: {
-                    enabled: true,
-                    minimumVersion: '0.0.0',
-                  },
-                  perpsTerminalBackendEnabled: {
-                    enabled: terminal,
-                    minimumVersion: '0.0.0',
-                  },
+  it('offers Cross on an XYZ HIP-3 market whose venue metadata permits it', async () => {
+    jest
+      .mocked(Engine.context.PerpsController.getMarkets)
+      .mockResolvedValue([{ ...crossMarginMarketInfo }]);
+    const market = createEthMarketForViews({ marketSource: 'xyz' });
+    renderPerpsCrossMarginOrderFormPanel({
+      crossMarginEnabled: true,
+      initialParams: { market },
+      streamOverrides: { marketData: [market] },
+      overrides: {
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                perpsProModeEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.0',
                 },
               },
             },
           },
         },
-      });
+      },
+    });
 
-      await openMarginModeSheet();
-      await selectCrossMarginMode();
+    await openMarginModeSheet();
+    await selectCrossMarginMode();
 
-      expect(screen.getByTestId(formIds.MARGIN_MODE_BUTTON)).toHaveTextContent(
-        strings('perps.margin_mode.cross_title'),
-      );
-    },
-  );
+    expect(screen.getByTestId(formIds.MARGIN_MODE_BUTTON)).toHaveTextContent(
+      strings('perps.margin_mode.cross_title'),
+    );
+  });
 
   it.each(blockedMarkets)('keeps Cross unavailable for $name', async (gate) => {
     jest
@@ -734,10 +705,6 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
               remoteFeatureFlags: {
                 perpsProModeEnabled: {
                   enabled: gate.pro ?? true,
-                  minimumVersion: '0.0.0',
-                },
-                perpsTerminalBackendEnabled: {
-                  enabled: gate.terminal ?? false,
                   minimumVersion: '0.0.0',
                 },
               },
@@ -761,7 +728,7 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
     expect(Engine.context.PerpsController.placeOrder).not.toHaveBeenCalled();
   });
 
-  it('keeps Cross unavailable on the Terminal backend when only the venue reports an isolated-only asset', async () => {
+  it('keeps Cross unavailable when only the venue reports an isolated-only asset', async () => {
     // Terminal market lists carry no margin restriction; the venue read
     // (skipFilters) does.
     jest
@@ -771,9 +738,7 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
           ? { ...crossMarginMarketInfo, onlyIsolated: true }
           : crossMarginMarketInfo,
       ]);
-    renderPerpsCrossMarginOrderFormPanel({
-      overrides: terminalBackendFlags(true),
-    });
+    renderPerpsCrossMarginOrderFormPanel({});
 
     await openMarginModeSheet();
     fireEvent.press(screen.getByTestId(marginIds.CROSS_OPTION));

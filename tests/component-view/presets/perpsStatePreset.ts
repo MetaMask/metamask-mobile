@@ -74,10 +74,6 @@ export const initialStatePerps = (options: InitialStatePerpsOptions = {}) =>
           enabled: options.crossMarginEnabled,
           minimumVersion: '0.0.0',
         },
-        perpsTerminalBackendEnabled: {
-          enabled: false,
-          minimumVersion: '0.0.0',
-        },
       }),
       ...(options.socialEnabled !== undefined && {
         perpsSocialEnabled: {

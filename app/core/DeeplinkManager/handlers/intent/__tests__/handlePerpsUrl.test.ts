@@ -10,10 +10,7 @@ import {
   selectPerpsMode,
 } from '../../../../../components/UI/Perps/selectors/perpsController';
 import { shouldPopPerpsRoute } from '../../../../../components/UI/Perps/utils/perpsModeSwitch';
-import {
-  selectPerpsProModeEnabledFlag,
-  selectPerpsTerminalBackendEnabledFlag,
-} from '../../../../../components/UI/Perps/selectors/featureFlags';
+import { selectPerpsProModeEnabledFlag } from '../../../../../components/UI/Perps/selectors/featureFlags';
 import { PerpsMode } from '@metamask/perps-controller';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { PriceAlertAnalytics } from '../../../../../components/UI/Assets/PriceAlerts/constants';
@@ -32,7 +29,6 @@ jest.mock('../../../../redux', () => ({
 jest.mock('../../../../../components/UI/Perps/selectors/perpsController');
 jest.mock('../../../../../components/UI/Perps/selectors/featureFlags', () => ({
   selectPerpsProModeEnabledFlag: jest.fn(),
-  selectPerpsTerminalBackendEnabledFlag: jest.fn(),
 }));
 const mockGetCachedMarketDataForActiveProvider = jest.fn();
 const mockGetMarkets = jest.fn();
@@ -85,7 +81,6 @@ describe('handlePerpsUrl', () => {
     jest.mocked(selectPerpsMode).mockReturnValue(PerpsMode.Lite);
 
     // No market list by default: symbols keep the uppercase normalization.
-    jest.mocked(selectPerpsTerminalBackendEnabledFlag).mockReturnValue(false);
     mockGetCachedMarketDataForActiveProvider.mockReturnValue(null);
     mockGetMarkets.mockResolvedValue([]);
   });
@@ -613,7 +608,6 @@ describe('handlePerpsUrl', () => {
     );
 
     it('fetches standalone markets when the market cache is empty', async () => {
-      jest.mocked(selectPerpsTerminalBackendEnabledFlag).mockReturnValue(true);
       mockGetMarkets.mockResolvedValue([{ name: 'BTC' }, { name: 'kPEPE' }]);
 
       await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=kpepe' });
