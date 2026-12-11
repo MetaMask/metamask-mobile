@@ -1008,7 +1008,6 @@ export type RootStackParamList = {
   PerpsTPSL: PerpsNavigationParamList['PerpsTPSL'];
   PerpsAdjustMargin: PerpsNavigationParamList['PerpsAdjustMargin'];
   PerpsSelectModifyAction: PerpsNavigationParamList['PerpsSelectModifyAction'];
-  PerpsSelectAdjustMarginAction: PerpsNavigationParamList['PerpsSelectAdjustMarginAction'];
   PerpsSelectOrderType: PerpsNavigationParamList['PerpsSelectOrderType'];
   PerpsOrderDetailsView: PerpsNavigationParamList['PerpsOrderDetails'];
   PerpsPnlHeroCard: PerpsNavigationParamList['PerpsPnlHeroCard'];

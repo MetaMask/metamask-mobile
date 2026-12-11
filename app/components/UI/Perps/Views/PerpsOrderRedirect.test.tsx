@@ -11,8 +11,6 @@ import { usePerpsTrading } from '../hooks/usePerpsTrading';
 import usePerpsToasts from '../hooks/usePerpsToasts';
 import Routes from '../../../../constants/navigation/Routes';
 import Logger from '../../../../util/Logger';
-import { CONFIRMATION_HEADER_CONFIG } from '../constants/perpsConfig';
-import { usePerpsScreenVsBottomSheetAbTest } from '../hooks/usePerpsScreenVsBottomSheetAbTest';
 import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
@@ -46,10 +44,6 @@ jest.mock('../hooks/usePerpsTrading', () => ({
 jest.mock('../hooks/usePerpsToasts', () => ({
   __esModule: true,
   default: jest.fn(),
-}));
-
-jest.mock('../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: jest.fn(),
 }));
 
 jest.mock('../utils/perpsTradeSheetInteractiveTrace', () => ({
@@ -90,10 +84,6 @@ const mockUseRoute = jest.mocked(useRoute);
 const mockUsePerpsConnection = jest.mocked(usePerpsConnection);
 const mockUsePerpsTrading = jest.mocked(usePerpsTrading);
 const mockUsePerpsToasts = jest.mocked(usePerpsToasts);
-const mockUsePerpsScreenVsBottomSheetAbTest = jest.mocked(
-  usePerpsScreenVsBottomSheetAbTest,
-);
-
 describe('PerpsOrderRedirect', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -119,10 +109,6 @@ describe('PerpsOrderRedirect', () => {
       showToast: mockShowToast,
       PerpsToastOptions: mockToastOptions,
     } as never);
-
-    mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-      useBottomSheet: false,
-    });
   });
 
   it('renders loader with preparing message', () => {
@@ -234,10 +220,9 @@ describe('PerpsOrderRedirect', () => {
         {
           direction: 'long',
           asset: 'ETH',
-          fromTokenDetails: undefined,
           source: 'asset_detail_screen',
-          showPerpsHeader:
-            CONFIRMATION_HEADER_CONFIG.ShowPerpsHeaderForDepositAndTrade,
+          useBottomSheet: true,
+          forceBottomSheet: true,
         },
       );
       expect(mockDispatch).toHaveBeenCalledWith(mockReplaceAction);
@@ -299,41 +284,17 @@ describe('PerpsOrderRedirect', () => {
   });
 
   describe('venue-balance (Lighter) order', () => {
-    const arrange = (isBottomSheetExperiment: boolean) => {
+    const arrange = () => {
       mockOrderProvider = 'lighter';
       mockUsePerpsConnection.mockReturnValue({
         isConnected: true,
         isInitialized: true,
       } as never);
-      mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-        useBottomSheet: isBottomSheetExperiment,
-      });
       (StackActions.replace as jest.Mock).mockReturnValue({ type: 'REPLACE' });
     };
 
-    it('replaces with the balance order sheet in the sheet arm without a deposit', async () => {
-      arrange(true);
-
-      render(<PerpsOrderRedirect />);
-
-      await waitFor(() => {
-        expect(StackActions.replace).toHaveBeenCalledWith(
-          Routes.PERPS.BALANCE_ORDER,
-          expect.objectContaining({
-            providerId: 'lighter',
-            useBottomSheet: true,
-          }),
-        );
-      });
-      expect(startPerpsTradeSheetInteractiveTrace).toHaveBeenCalledWith(
-        PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN,
-      );
-      expect(mockDepositWithOrder).not.toHaveBeenCalled();
-      expect(mockGoBack).not.toHaveBeenCalled();
-    });
-
-    it('replaces with the full-screen balance order in the screen arm', async () => {
-      arrange(false);
+    it('replaces with the balance order sheet without a deposit', async () => {
+      arrange();
 
       render(<PerpsOrderRedirect />);
 
@@ -343,15 +304,15 @@ describe('PerpsOrderRedirect', () => {
           expect.objectContaining({ providerId: 'lighter' }),
         );
       });
-      expect(StackActions.replace).not.toHaveBeenCalledWith(
-        Routes.PERPS.BALANCE_ORDER,
-        expect.objectContaining({ useBottomSheet: true }),
+      expect(startPerpsTradeSheetInteractiveTrace).toHaveBeenCalledWith(
+        PERPS_EVENT_VALUE.SOURCE.ASSET_DETAIL_SCREEN,
       );
-      expect(startPerpsTradeSheetInteractiveTrace).not.toHaveBeenCalled();
+      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
     });
   });
 
-  it('forces the trade bottom sheet when the route asks for it', async () => {
+  it('always opens the trade bottom sheet', async () => {
     mockUseRoute.mockReturnValue({
       key: 'test',
       name: 'PerpsOrderRedirect',
@@ -359,16 +320,12 @@ describe('PerpsOrderRedirect', () => {
         direction: 'long',
         asset: 'ETH',
         leverage: 8,
-        useBottomSheet: true,
       },
     } as never);
     mockUsePerpsConnection.mockReturnValue({
       isConnected: true,
       isInitialized: true,
     } as never);
-    mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-      useBottomSheet: false,
-    });
     mockDepositWithOrder.mockResolvedValue(undefined);
     (StackActions.replace as jest.Mock).mockReturnValue({ type: 'REPLACE' });
 
@@ -394,7 +351,6 @@ describe('PerpsOrderRedirect', () => {
         direction: 'long',
         asset: 'ETH',
         leverage: 8,
-        useBottomSheet: true,
         stayOnCurrentScreen: true,
       },
     } as never);
@@ -402,9 +358,6 @@ describe('PerpsOrderRedirect', () => {
       isConnected: true,
       isInitialized: true,
     } as never);
-    mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-      useBottomSheet: false,
-    });
     mockDepositWithOrder.mockResolvedValue(undefined);
     (StackActions.replace as jest.Mock).mockReturnValue({ type: 'REPLACE' });
 
@@ -420,14 +373,11 @@ describe('PerpsOrderRedirect', () => {
     });
   });
 
-  it('forwards the treatment assignment from Token Details', async () => {
+  it('starts the Trade sheet trace for Token Details', async () => {
     mockUsePerpsConnection.mockReturnValue({
       isConnected: true,
       isInitialized: true,
     } as never);
-    mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-      useBottomSheet: true,
-    });
     mockDepositWithOrder.mockResolvedValue(undefined);
     (StackActions.replace as jest.Mock).mockReturnValue({ type: 'REPLACE' });
 
@@ -455,7 +405,6 @@ describe('PerpsOrderRedirect', () => {
         direction: 'long',
         asset: 'xyz:TSLA',
         source: 'trader_feed',
-        useBottomSheet: true,
       },
     } as never);
     mockUsePerpsConnection.mockReturnValue({
@@ -490,7 +439,6 @@ describe('PerpsOrderRedirect', () => {
         direction: 'long',
         asset: 'BTC',
         source: 'trader_feed',
-        useBottomSheet: true,
         copyTradeOrigin,
       },
     } as never);
@@ -538,7 +486,7 @@ describe('PerpsOrderRedirect', () => {
         params: {
           direction: 'long',
           asset: 'ETH',
-          useBottomSheet: true,
+          stayOnCurrentScreen: true,
         },
       } as never);
       mockUsePerpsConnection.mockReturnValue({
@@ -562,14 +510,11 @@ describe('PerpsOrderRedirect', () => {
     }
   });
 
-  it('ends the Trade sheet interactive span when depositWithOrder fails under treatment', async () => {
+  it('ends the Trade sheet interactive span when depositWithOrder fails', async () => {
     mockUsePerpsConnection.mockReturnValue({
       isConnected: true,
       isInitialized: true,
     } as never);
-    mockUsePerpsScreenVsBottomSheetAbTest.mockReturnValue({
-      useBottomSheet: true,
-    });
     mockDepositWithOrder.mockRejectedValue(new Error('Failed to create order'));
 
     render(<PerpsOrderRedirect />);
