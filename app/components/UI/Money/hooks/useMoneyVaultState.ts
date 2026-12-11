@@ -20,8 +20,7 @@ import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { parseApy, toApyPercent } from '../utils/apy';
 import {
   getMoneyVaultState,
-  hasPositiveUsd,
-  matchesVault,
+  getVaultPresence,
   type MoneyVaultKind,
   MoneyVaultStatus,
 } from '../utils/moneyVaultState';
@@ -115,20 +114,12 @@ const useMoneyVaultState = (): UseMoneyVaultStateResult => {
   }) as UseQueryResult<PositionResponse>;
 
   const positions = positionsQuery.data?.positions;
-  const hasBasePosition =
-    positions?.some(
-      (position) =>
-        matchesVault(position, baseVaultAddress, 'standard') &&
-        hasPositiveUsd(position.current_value_usd),
-    ) ?? false;
-  const hasPremiumPosition =
-    positions?.some(
-      (position) =>
-        matchesVault(position, premiumVaultAddress, 'premium') &&
-        hasPositiveUsd(position.current_value_usd),
-    ) ?? false;
-  const needsPremiumRate =
-    isEntitled || (hasPremiumPosition && !hasBasePosition);
+  const { inBase, inPremium } = getVaultPresence({
+    positions,
+    baseVaultAddress,
+    premiumVaultAddress,
+  });
+  const needsPremiumRate = isEntitled || (inPremium && !inBase);
 
   const { rate, vaultRateQuery } = useMoneyPremiumVaultRate({
     enabled: needsPremiumRate,

@@ -49,44 +49,18 @@ export interface MoneyVaultState {
   usesBaseApy: boolean;
 }
 
-const ZERO = new BigNumber(0);
-
 const normalizeAddress = (address: unknown): string | undefined =>
   typeof address === 'string' ? address.toLowerCase() : undefined;
 
-const parseUsd = (value: string | undefined): BigNumber => {
+const hasPositiveUsd = (value: string | undefined): boolean => {
   if (value === undefined) {
-    return ZERO;
+    return false;
   }
   const parsed = new BigNumber(value);
-  if (parsed.isNaN() || !parsed.isFinite() || parsed.lte(0)) {
-    return ZERO;
-  }
-  return parsed;
+  return !parsed.isNaN() && parsed.isFinite() && parsed.gt(0);
 };
 
-/**
- * Whether a position USD string is a positive finite amount.
- *
- * @param value - `current_value_usd` from a vault position.
- * @returns True when the value is a finite number greater than zero.
- */
-export const hasPositiveUsd = (value: string | undefined): boolean =>
-  parseUsd(value).gt(0);
-
-/**
- * Whether a position belongs to a vault.
- *
- * Address match wins when `vaultAddress` is set. Otherwise, and when the
- * address does not match, `vault_key` decides. Callers that must prefer a
- * known address over an earlier key hit have to check the address first.
- *
- * @param position - Position from the Money positions payload.
- * @param vaultAddress - Configured vault address, if the config has loaded.
- * @param vaultKey - Stable vault identity, such as `standard` or `premium`.
- * @returns True when the address matches, or the position key is `vaultKey`.
- */
-export const matchesVault = (
+const matchesVault = (
   position: MoneyVaultPositionLike,
   vaultAddress: string | undefined,
   vaultKey: string,
@@ -124,7 +98,13 @@ export const findVault = <Vault extends MoneyVaultPositionLike>(
   return addressMatch ?? vaults?.find((vault) => vault.vault_key === vaultKey);
 };
 
-const getVaultPresence = ({
+/**
+ * Checks whether positions hold positive USD in the base or premium vault.
+ *
+ * @param params - Positions payload and configured vault addresses.
+ * @returns Flags indicating presence in each vault.
+ */
+export const getVaultPresence = ({
   positions,
   baseVaultAddress,
   premiumVaultAddress,
