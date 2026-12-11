@@ -45,43 +45,56 @@ appiumTest.describe(
           },
           async () => {
             await loginToAppPlaywright({ scenarioType: 'e2e' });
-            await navigateToBrowserView();
 
-            // Connect to DApp (current network Optimism is permitted by default)
-            await connectToTestDapp();
+            await appiumTest.step(
+              'diag: connect dapp on Optimism',
+              async () => {
+                await navigateToBrowserView();
 
-            await Browser.tapCloseBrowserButton();
+                // Connect to DApp (current network Optimism is permitted by default)
+                await connectToTestDapp();
 
-            await TabBarComponent.tapWallet();
-            await WalletView.tapOnNewTokensSection();
-            await WalletView.tapTokenNetworkFilter();
-
-            await NetworkListModal.changeNetworkTo(
-              NetworkNonPemittedBottomSheetSelectorsText.ETHEREUM_MAIN_NET_NETWORK_NAME,
+                await Browser.tapCloseBrowserButton();
+              },
             );
-            await WalletView.tapTokenNetworkFilter();
 
-            await NetworkListModal.tapNetworkRowMenuButton(OPTIMISM);
-            await NetworkListModal.tapDeleteButton();
-            await NetworkListModal.confirmDeleteNetwork();
+            await appiumTest.step('diag: delete Optimism network', async () => {
+              await TabBarComponent.tapWallet();
+              await WalletView.tapOnNewTokensSection();
+              await WalletView.tapTokenNetworkFilter();
 
-            await NetworkListModal.closeNetworkManager();
-            await ToastModal.waitForToastToDismiss();
-            await NetworkManager.navigateBackFromTokensFullView();
+              await NetworkListModal.changeNetworkTo(
+                NetworkNonPemittedBottomSheetSelectorsText.ETHEREUM_MAIN_NET_NETWORK_NAME,
+              );
+              await WalletView.tapTokenNetworkFilter();
 
-            await navigateToBrowserView();
-            await Browser.navigateToTestDApp();
-            await waitForTestDappToLoad();
+              await NetworkListModal.tapNetworkRowMenuButton(OPTIMISM);
+              await NetworkListModal.tapDeleteButton();
+              await NetworkListModal.confirmDeleteNetwork();
 
-            await Browser.tapNetworkAvatarOrAccountButtonOnBrowser();
-            await ConnectedAccountsModal.tapPermissionsSummaryTab();
-            await ConnectedAccountsModal.tapNavigateToEditNetworksPermissionsButton();
+              await NetworkListModal.closeNetworkManager();
+              await ToastModal.waitForToastToDismiss();
+              await NetworkManager.navigateBackFromTokensFullView();
+            });
 
-            await Assertions.expectElementToNotBeVisible(
-              Matchers.getElementByID(`${OPTIMISM}-selected`),
-              {
-                description:
-                  'Optimism should not remain a selected dapp chain permission after network delete',
+            await appiumTest.step(
+              'diag: verify permission cleanup after reload',
+              async () => {
+                await navigateToBrowserView();
+                await Browser.navigateToTestDApp();
+                await waitForTestDappToLoad();
+
+                await Browser.tapNetworkAvatarOrAccountButtonOnBrowser();
+                await ConnectedAccountsModal.tapPermissionsSummaryTab();
+                await ConnectedAccountsModal.tapNavigateToEditNetworksPermissionsButton();
+
+                await Assertions.expectElementToNotBeVisible(
+                  Matchers.getElementByID(`${OPTIMISM}-selected`),
+                  {
+                    description:
+                      'Optimism should not remain a selected dapp chain permission after network delete',
+                  },
+                );
               },
             );
           },
