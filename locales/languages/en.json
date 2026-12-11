@@ -6147,7 +6147,7 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",

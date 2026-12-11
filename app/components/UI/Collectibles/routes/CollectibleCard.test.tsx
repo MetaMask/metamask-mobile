@@ -1,13 +1,8 @@
 import React from 'react';
 import { Share } from 'react-native';
-import {
-  act,
-  fireEvent,
-  renderHook,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
+import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import {
   fireGestureHandler,
   getByGestureTestId,
@@ -19,8 +14,8 @@ import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
 import { usdcSolana } from '#app/components/UI/PayWith/constants';
+import { buySheetName } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { useRevealedCard } from '../hooks/useRevealedCard';
 import { mockRevealedCard } from '../mocks/revealedCard';
 import type { CardParams } from '../routeNames';
 import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '../services/clients/collectiblesApiScope';
@@ -51,15 +46,6 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   usePayWithTokens: () => ({ options: mockPayWithOptions }),
 }));
 
-const mockUsePackType = jest.fn();
-
-jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
-  () => ({
-    usePackType: (packType: string) => mockUsePackType(packType),
-  }),
-);
-
 jest.mock('../../primitives/Image', () => ({
   Image: jest.requireActual('react-native').View,
 }));
@@ -76,6 +62,15 @@ function render(component: React.ReactElement) {
     },
     { defaultOptions: { queries: { gcTime: Infinity } } },
   );
+  queryClient.setQueryData(
+    [
+      'CollectiblesApiDataService:getCard',
+      collectiblesApiScope,
+      mockRevealedCard.cardId,
+      true,
+    ],
+    mockRevealedCard,
+  );
 
   return renderWithProvider(
     <QueryClientProvider client={queryClient}>{component}</QueryClientProvider>,
@@ -84,43 +79,15 @@ function render(component: React.ReactElement) {
 
 describe('CollectibleCard', () => {
   beforeEach(() => {
-    mockParams = { mockPurchase: true };
+    mockParams = { cardId: mockRevealedCard.cardId };
     mockNetworkTier = null;
-    mockGetRevealedCard.mockReset();
+    mockGetRevealedCard.mockReset().mockResolvedValue(mockRevealedCard);
     mockGoBack.mockClear();
     mockDispatch.mockClear();
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
-  });
-
-  it('returns a disabled query without cached fixture data for a mock purchase', () => {
-    const queryClient = createUIQueryClient(
-      ['CollectiblesApiDataService'],
-      {
-        call: (...args) => mockGetRevealedCard(...args),
-        subscribe: jest.fn(),
-        unsubscribe: jest.fn(),
-      },
-      { defaultOptions: { queries: { gcTime: Infinity } } },
-    );
-
-    const { result } = renderHook(
-      () => useRevealedCard({ mockPurchase: true }),
-      {
-        wrapper: ({ children }) => (
-          <QueryClientProvider client={queryClient}>
-            {children}
-          </QueryClientProvider>
-        ),
-      },
-    );
-
-    expect(result.current.data).toBeUndefined();
-    expect(result.current.status).toBe('pending');
-    expect(result.current.isEnabled).toBe(false);
-    expect(mockGetRevealedCard).not.toHaveBeenCalled();
   });
 
   it('keeps bobbing and twisting the loaded slab after the first cycle', () => {
@@ -184,7 +151,7 @@ describe('CollectibleCard', () => {
     ).toBeOnTheScreen();
     expect(screen.getByText(formatCurrency(37, 'USD'))).toBeOnTheScreen();
     expect(
-      screen.getByText(`Confirm buyback · ${formatCurrency(31.45, 'USD')}`),
+      screen.getByText(`Accept buyback · ${formatCurrency(31.45, 'USD')}`),
     ).toBeOnTheScreen();
     expect(mockGetRevealedCard).not.toHaveBeenCalled();
   });
@@ -359,32 +326,7 @@ describe('CollectibleCard', () => {
     expect(screen.queryByTestId(collectiblesTestIds.revealedCard)).toBeNull();
   });
 
-  it('opens the buy sheet for the same pack from the sold state', async () => {
-    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
-    mockParams = { cardId: 'live-card' };
-    mockGetRevealedCard.mockResolvedValue({
-      ...mockRevealedCard,
-      cardId: 'live-card',
-      imageUrl: 'https://example.com/slab.png',
-      sourcePackType: 'pokemon-elite',
-    });
-    render(<CollectibleCard />);
-
-    fireEvent(
-      await screen.findByTestId(collectiblesTestIds.buybackSlider),
-      'accessibilityAction',
-      { nativeEvent: { actionName: 'activate' } },
-    );
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
-
-    expect(
-      await screen.findByTestId(collectiblesTestIds.buySheetSkeleton),
-    ).toBeOnTheScreen();
-    expect(mockUsePackType).toHaveBeenCalledWith('pokemon-elite');
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-
-  it('goes back from the sold state when the pack is unknown', () => {
+  it('goes back and opens the buy sheet from the sold state', () => {
     render(<CollectibleCard />);
 
     fireEvent(
@@ -395,7 +337,7 @@ describe('CollectibleCard', () => {
     fireEvent.press(screen.getByTestId(collectiblesTestIds.soldCardOpenAgain));
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(TrueSheet.present).toHaveBeenCalledWith(buySheetName);
   });
 
   it('shows the detail skeleton while requesting the pulled card', async () => {

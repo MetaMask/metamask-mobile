@@ -5,6 +5,7 @@ import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import type { EpicHuntPack } from '#app/components/UI/Collectibles/types/packs';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 import { EpicHuntSection } from '#app/components/UI/Collectibles/components/EpicHuntSection';
 
 let mockResult: { data: EpicHuntPack[]; isLoading: boolean };
@@ -13,14 +14,12 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => mockResult,
 }));
 
-const mockUsePackType = jest.fn();
+const mockNavigate = jest.fn();
 
-jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
-  () => ({
-    usePackType: (packType: string) => mockUsePackType(packType),
-  }),
-);
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+}));
 
 const pack: EpicHuntPack = {
   code: 'pack-1',
@@ -39,7 +38,6 @@ const gaugeButtonName = strings('collectibles.epic_hunt.gauge_label', {
 describe('EpicHuntSection', () => {
   beforeEach(() => {
     mockResult = { data: [pack], isLoading: false };
-    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
   });
 
   it('shows skeleton tiles while loading', () => {
@@ -67,7 +65,7 @@ describe('EpicHuntSection', () => {
     expect(screen.getByText('1% chance at an Epic')).toBeOnTheScreen();
   });
 
-  it('opens the buy sheet for the selected pack', async () => {
+  it('opens the pack details for the selected pack', () => {
     render(<EpicHuntSection />);
 
     fireEvent.press(
@@ -80,10 +78,9 @@ describe('EpicHuntSection', () => {
       }),
     );
 
-    expect(
-      await screen.findByTestId(collectiblesTestIds.buySheetSkeleton),
-    ).toBeOnTheScreen();
-    expect(mockUsePackType).toHaveBeenCalledWith(pack.code);
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: pack.code,
+    });
   });
 
   it('shows the gauge in place of the pack counter', () => {

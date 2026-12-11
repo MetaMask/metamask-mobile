@@ -7,6 +7,7 @@ import type {
 } from './CollectiblesApi.types';
 import fixture from './fixtures/devnet.json';
 import walletCards from './fixtures/walletCards.json';
+import { mockRevealedCard } from '../../mocks/revealedCard';
 
 const packStats = new Map(Object.entries(fixture.packStats.byType));
 
@@ -76,8 +77,10 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     const { totalInsuredValue, asOf } = walletCards;
     return { totalInsuredValue, asOf };
   }
-  async getCard(): ReturnType<CollectiblesApiClient['getCard']> {
-    return fixture.card as ApiCard;
+  async getCard(cardId?: string): ReturnType<CollectiblesApiClient['getCard']> {
+    return cardId === mockRevealedCard.cardId
+      ? { ...mockRevealedCard, external_id: cardId }
+      : (fixture.card as ApiCard);
   }
   async getPackTypeCards(): ReturnType<
     CollectiblesApiClient['getPackTypeCards']

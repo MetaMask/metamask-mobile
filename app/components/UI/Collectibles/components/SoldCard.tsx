@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import React from 'react';
+import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import { useNavigation } from '@react-navigation/native';
 import {
   AvatarTokenSize,
@@ -14,12 +15,10 @@ import { View } from '../../primitives/View';
 import { usdcSolanaAssetId } from '../../PayWith/constants';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
-import { receivedAmountMarker } from '../Collectibles.constants';
+import { buySheetName, receivedAmountMarker } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
-import { BuySheet } from '../routes/BuySheet';
-import type { SheetRef } from './Sheet';
 
 interface Props {
   card: Omit<ApiCard, 'external_id'>;
@@ -52,20 +51,14 @@ export function SoldCardFooter({ card }: Props) {
   const navigation = useNavigation();
   const { formatNumber } = useFormatters();
   const amount = card.buyback?.amount;
-  const packType = card.sourcePackType;
   const [receivedStart, receivedEnd] = strings(
     'collectibles.sold_card.received',
     { amount: receivedAmountMarker },
   ).split(receivedAmountMarker);
 
-  const buySheetRef = useRef<SheetRef>(null);
-
   function openAgain() {
-    if (packType) {
-      buySheetRef.current?.present();
-      return;
-    }
     navigation.goBack();
+    void TrueSheet.present(buySheetName);
   }
 
   return (
@@ -96,8 +89,6 @@ export function SoldCardFooter({ card }: Props) {
       >
         {strings('collectibles.sold_card.open_again')}
       </Button>
-
-      <BuySheet ref={buySheetRef} packType={packType ?? undefined} />
     </>
   );
 }

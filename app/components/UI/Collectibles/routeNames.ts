@@ -24,7 +24,9 @@ export interface PackDetailParams {
   packType: string;
 }
 
-export type CardParams = { cardId: string } | { mockPurchase: true };
+export interface CardParams {
+  cardId: string;
+}
 
 export type CollectiblesStackParamList = Record<
   typeof collectiblesRoutes.home,

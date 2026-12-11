@@ -43,6 +43,8 @@ export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
   'disney-lorcana': DisneyLorcanaIcon,
 };
 
+export const buySheetName = 'collectibles-buy-sheet';
+
 export const receivedAmountMarker = '\u0000';
 
 export const minuteMs = 60 * 1000;

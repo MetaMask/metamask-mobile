@@ -35,13 +35,11 @@ import { SwipeToConfirmButton } from '../components/SwipeToConfirmButton';
 import { CardDetails, CardDetailsSkeleton } from '../components/CardDetails';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useRevealedCard } from '../hooks/useRevealedCard';
-import { mockRevealedCard } from '../mocks/revealedCard';
 import { useShareCard } from '../hooks/useShareCard';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '../routeNames';
-import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { SoldBalancePill, SoldCardFooter } from '../components/SoldCard';
 
@@ -53,10 +51,13 @@ export function CollectibleCard() {
     >();
   const navigation = useNavigation();
   const { formatCurrency } = useFormatters();
-  const { data, isEnabled, isFetching, isPaused, refetch } =
-    useRevealedCard(params);
-  const card: Omit<ApiCard, 'external_id'> | undefined =
-    params && 'mockPurchase' in params ? mockRevealedCard : data;
+  const {
+    data: card,
+    isEnabled,
+    isFetching,
+    isPaused,
+    refetch,
+  } = useRevealedCard(params);
   const isLoading = !card && isEnabled && isFetching;
   const { value: isSold, setTrue: setSold } = useBoolean();
   const { top: safeAreaTop } = useSafeAreaInsets();
