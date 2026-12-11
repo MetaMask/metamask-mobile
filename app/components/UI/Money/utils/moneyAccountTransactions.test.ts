@@ -1359,40 +1359,44 @@ describe('moneyAccountTransactions', () => {
       expect(result.transferTx.params.to).toBe(MOCK_MUSD_ADDRESS);
     });
 
-    it.each([
+    describe.each([
       [MOCK_BORING_VAULT, PREMIUM_VAULT_CONFIG.tellerAddress],
       [PREMIUM_VAULT_CONFIG.boringVault, MOCK_TELLER],
-    ])(
-      'isolates a failed balance read for %s',
-      async (failedVault, expectedTeller) => {
-        const error = new Error('Vault read failed');
+    ])('when the balance read fails for %s', (failedVault, expectedTeller) => {
+      const error = new Error('Vault read failed');
+      beforeEach(() => {
         mockBalanceOf.mockImplementation(async (address: string) => {
           if (address === failedVault) throw error;
           return ethers.BigNumber.from('5000000');
         });
         mockGetRate.mockResolvedValue(ethers.BigNumber.from('1000000'));
-        const options = {
-          chainId: MOCK_CHAIN_ID,
-          baseVaultConfig: MOCK_VAULT_CONFIG,
-          premiumVaultConfig: PREMIUM_VAULT_CONFIG,
-          moneyAccountAddress: MOCK_MONEY_ACCOUNT,
-          recipient: MOCK_RECIPIENT,
-          provider: MOCK_PROVIDER,
-        };
+      });
+      const options = {
+        chainId: MOCK_CHAIN_ID,
+        baseVaultConfig: MOCK_VAULT_CONFIG,
+        premiumVaultConfig: PREMIUM_VAULT_CONFIG,
+        moneyAccountAddress: MOCK_MONEY_ACCOUNT,
+        recipient: MOCK_RECIPIENT,
+        provider: MOCK_PROVIDER,
+      };
 
+      it('uses the other vault when it covers the full amount', async () => {
         const { withdrawTxs } = await buildMoneyAccountMultiVaultWithdrawBatch({
           ...options,
           amount: 5_000_000n,
         });
         expect(withdrawTxs.map((tx) => tx.params.to)).toEqual([expectedTeller]);
+      });
+
+      it('rethrows the original read error when the other vault is short', async () => {
         await expect(
           buildMoneyAccountMultiVaultWithdrawBatch({
             ...options,
             amount: 5_000_001n,
           }),
         ).rejects.toBe(error);
-      },
-    );
+      });
+    });
 
     it('throws when combined vault capacity is insufficient', async () => {
       mockBalanceOf.mockResolvedValue(ethers.BigNumber.from('1000000'));
