@@ -13,7 +13,7 @@ jest.mock('react-native-inappbrowser-reborn', () => ({
 
 jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
-  default: { error: jest.fn() },
+  default: { error: jest.fn(), log: jest.fn() },
 }));
 
 const TERMS_URL = 'https://kalshi.com/regulatory/agreement';
@@ -83,33 +83,35 @@ describe('openPredictLink', () => {
     expect(openURL).not.toHaveBeenCalled();
   });
 
-  it('ignores a second link while the first is still on screen', async () => {
+  it('skips a repeat tap while another in-app browser is on screen', async () => {
     jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
-    let closeBrowser: (value: { type: 'cancel' }) => void = () => undefined;
-    jest.mocked(InAppBrowser.open).mockImplementationOnce(
-      async () =>
-        new Promise((resolve) => {
-          closeBrowser = resolve;
-        }),
-    );
+    jest
+      .mocked(InAppBrowser.open)
+      .mockRejectedValue(
+        new Error('Another InAppBrowser is already being presented.'),
+      );
 
-    const first = openPredictLink(TERMS_URL);
     await openPredictLink(TERMS_URL);
 
-    expect(InAppBrowser.open).toHaveBeenCalledTimes(1);
     expect(openURL).not.toHaveBeenCalled();
-    closeBrowser({ type: 'cancel' });
-    await first;
+    expect(Logger.error).not.toHaveBeenCalled();
+    expect(Logger.log).toHaveBeenCalledTimes(1);
   });
 
-  it('opens a new link once the previous browser has closed', async () => {
+  it('opens a link after an earlier one, with no state held between calls', async () => {
     jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
-    jest.mocked(InAppBrowser.open).mockResolvedValue({ type: 'cancel' });
+    jest
+      .mocked(InAppBrowser.open)
+      .mockRejectedValueOnce(
+        new Error('Another InAppBrowser is already being presented.'),
+      )
+      .mockResolvedValue({ type: 'cancel' });
 
     await openPredictLink(TERMS_URL);
     await openPredictLink(TERMS_URL);
 
     expect(InAppBrowser.open).toHaveBeenCalledTimes(2);
+    expect(openURL).not.toHaveBeenCalled();
   });
 
   it('logs and resolves, never rejects, when the fallback fails', async () => {

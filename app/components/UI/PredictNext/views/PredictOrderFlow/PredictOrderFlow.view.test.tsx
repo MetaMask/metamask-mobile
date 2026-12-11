@@ -3380,6 +3380,10 @@ describe('PredictOrderFlow', () => {
       .spyOn(InAppBrowser, 'open')
       .mockResolvedValue({ type: 'cancel' });
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    // testSetup replaces Linking.openURL with a shared jest.fn, so spyOn
+    // returns that same mock and restoreAllMocks keeps its calls. Clear them,
+    // or another test's Learn more press is counted here.
+    openURL.mockClear();
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
