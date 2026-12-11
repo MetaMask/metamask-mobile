@@ -8,7 +8,7 @@ const HASH_HEX = `0x${'ab'.repeat(32)}`;
 
 const expectedRequest = {
   requestHash: HASH_HEX,
-  audiences: ['mpc-service.dev-api.cx.metamask.io'],
+  audiences: [getMpcApprovalAudience()],
   requireVerification: true,
   includeIdentifiers: false,
   reason: { operation: 'money.mpcSign' },

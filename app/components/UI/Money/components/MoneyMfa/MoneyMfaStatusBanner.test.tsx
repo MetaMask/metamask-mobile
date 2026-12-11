@@ -136,7 +136,7 @@ describe('MoneyMfaStatusBanner', () => {
     });
   });
 
-  it.each<MoneyMfaStatus>(['unavailable', 'not_set_up', 'enabled', 'off'])(
+  it.each<MoneyMfaStatus>(['unavailable', 'not_set_up', 'enabled'])(
     'renders nothing when the status is %s',
     (status) => {
       const { toJSON } = renderBanner(status);

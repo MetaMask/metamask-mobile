@@ -1,5 +1,9 @@
 import Logger from '../../../util/Logger';
-import { restoreMpcMoneyAccount } from './restoreMpcMoneyAccount';
+import {
+  MpcMoneyAccountMismatchError,
+  MpcMoneyAccountNoActiveKeyError,
+  restoreMpcMoneyAccount,
+} from './restoreMpcMoneyAccount';
 
 export type MoneyAccountRestoreStatus =
   | 'idle'
@@ -7,6 +11,16 @@ export type MoneyAccountRestoreStatus =
   | 'restoring'
   | 'restored'
   | 'failed';
+
+const getRestoreFailureTag = (error: unknown) => {
+  if (error instanceof MpcMoneyAccountMismatchError) {
+    return 'address_mismatch';
+  }
+  if (error instanceof MpcMoneyAccountNoActiveKeyError) {
+    return 'no_active_key';
+  }
+  return undefined;
+};
 
 let status: MoneyAccountRestoreStatus = 'idle';
 let statusBeforeVerifying: MoneyAccountRestoreStatus = 'idle';
@@ -48,7 +62,14 @@ export const moneyAccountRestore = {
       setStatus('restored');
       return 'restored';
     } catch (error) {
-      Logger.error(error as Error, 'Money MPC account restore failed');
+      const failure = getRestoreFailureTag(error);
+      if (failure) {
+        Logger.error(error as Error, {
+          tags: { feature: 'money-mfa', money_mfa_restore_failure: failure },
+        });
+      } else {
+        Logger.error(error as Error, 'Money MPC account restore failed');
+      }
       setStatus('failed');
       return 'failed';
     }

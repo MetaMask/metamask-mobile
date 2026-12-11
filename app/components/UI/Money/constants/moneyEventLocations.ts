@@ -40,7 +40,6 @@ export enum BOTTOM_SHEET_NAMES {
   MONEY_MFA_PROMPT_SHEET = 'money_mfa_prompt_sheet',
   MONEY_MFA_ENABLED_SHEET = 'money_mfa_enabled_sheet',
   MONEY_MFA_SETTING_UP_SHEET = 'money_mfa_setting_up_sheet',
-  MONEY_MFA_TURN_OFF_SHEET = 'money_mfa_turn_off_sheet',
 }
 
 export enum REDIRECT_TARGETS_TYPES {
