@@ -344,17 +344,6 @@ export type PerpsStackParamList = {
      */
     enableHaptics?: boolean;
     /**
-     * Presents TP/SL as a bottom sheet instead of a full screen. Position-edit
-     * entry points pass it; the Lite order sheet omits it so TP/SL does not
-     * stack a sheet on a sheet.
-     *
-     * The navigator needs this before the screen mounts, so it cannot be
-     * resolved inside the view: screen `options` is a plain function and the
-     * sheet must skip the stack animation that would otherwise slide its
-     * backdrop in.
-     */
-    useBottomSheet?: boolean;
-    /**
      * Claims the recovery owner's current reviewed action before dismissal.
      * When supplied, must return true to submit. The owner must still fence
      * forwarding in onConfirm after the editor has dismissed.

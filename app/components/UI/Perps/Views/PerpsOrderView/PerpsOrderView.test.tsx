@@ -1712,7 +1712,7 @@ describe('PerpsOrderView', () => {
 
         render(<PerpsOrderView />, { wrapper: TestWrapper });
         await act(async () => {
-          getMockTradeScreenProps().onSubmit();
+          await getMockTradeScreenProps().onSubmit();
         });
 
         await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalled());

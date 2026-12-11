@@ -279,7 +279,6 @@ export const usePerpsProPositionsPanelActions =
               initialStopLossPrice: position.stopLossPrice,
               leverage: position.leverage.value,
               enableHaptics: true,
-              useBottomSheet: true,
               onConfirm: async (
                 positionFromRoute?: Position,
                 takeProfitPrice?: string,

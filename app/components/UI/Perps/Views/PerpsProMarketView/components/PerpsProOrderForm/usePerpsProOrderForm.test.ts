@@ -8768,7 +8768,7 @@ describe('usePerpsProOrderForm', () => {
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PERPS.TPSL,
-        expect.objectContaining({ useBottomSheet: true }),
+        expect.objectContaining({ enableHaptics: true }),
       );
     });
 

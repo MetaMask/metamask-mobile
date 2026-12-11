@@ -175,23 +175,13 @@ export const getMarketListOptions = (
   animationDuration,
 });
 
-export const getTpslOptions = (
-  useBottomSheet: boolean | undefined,
-): NativeStackNavigationOptions =>
-  useBottomSheet
-    ? {
-        // The sheet draws its own backdrop fade and slide. Leaving the stack
-        // animation on would slide the whole transparent screen, backdrop
-        // included, which is what separates this from the modify modal.
-        ...clearNativeStackNavigatorOptions,
-        ...transparentModalScreenOptions,
-        title: strings('perps.tpsl.title'),
-      }
-    : {
-        ...transparentModalScreenOptions,
-        title: strings('perps.tpsl.title'),
-        headerShown: false,
-      };
+export const getTpslOptions = (): NativeStackNavigationOptions => ({
+  // The sheet draws its own backdrop fade and slide. Leaving the stack
+  // animation on would slide the whole transparent screen, backdrop included.
+  ...clearNativeStackNavigatorOptions,
+  ...transparentModalScreenOptions,
+  title: strings('perps.tpsl.title'),
+});
 
 const PerpsConfirmationSheetProviders = ({
   children,
@@ -596,13 +586,11 @@ const PerpsScreenStack = () => {
                 />
               )}
 
-              {/* TP/SL View - Regular screen */}
+              {/* TP/SL sheet */}
               <Stack.Screen
                 name={Routes.PERPS.TPSL}
                 component={PerpsTPSLRouter}
-                options={({ route }) =>
-                  getTpslOptions(route.params?.useBottomSheet)
-                }
+                options={getTpslOptions()}
               />
 
               {/* Adjust Margin sheet */}

@@ -1452,7 +1452,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         position: existingPosition,
         initialTakeProfitPrice: existingPosition.takeProfitPrice,
         initialStopLossPrice: existingPosition.stopLossPrice,
-        useBottomSheet: true,
         onConfirm: async (
           positionFromRoute?: Position,
           takeProfitPrice?: string,

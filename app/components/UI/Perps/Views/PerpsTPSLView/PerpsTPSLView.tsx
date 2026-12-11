@@ -246,8 +246,8 @@ const SectionHelpText: React.FC<{
 
 export interface PerpsTPSLViewProps {
   /**
-   * `screen` is the full-screen variant, still used by the Lite order sheet
-   * to avoid stacking a sheet on a sheet.
+   * `sheet` is the only variant the router renders. `screen` is the former
+   * full-screen presentation and no longer has a route-level caller.
    */
   variant?: 'screen' | 'sheet';
 }

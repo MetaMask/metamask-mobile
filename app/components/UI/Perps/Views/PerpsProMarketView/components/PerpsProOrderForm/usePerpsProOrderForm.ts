@@ -3738,7 +3738,6 @@ export const usePerpsProOrderForm = ({
       amount: effectiveUsdAmount,
       szDecimals,
       enableHaptics: true,
-      useBottomSheet: true,
       onConfirm: async (
         _position?: Position,
         takeProfitPrice?: string,
