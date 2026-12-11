@@ -1,10 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import {
-  useLinkProps,
-  useNavigation,
-  type NavigationProp,
-} from '@react-navigation/native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -43,6 +39,8 @@ import { useHomePacks } from '../hooks/useHomePacks';
 import type { HomePack } from '../types/packs';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from './Sheet';
 import {
   collectorCryptUrl,
   homeCarouselPacksLimit,
@@ -180,10 +178,7 @@ function PackCarouselContent({ packs }: Props) {
   const selectIndex = (nextIndex: number) =>
     setSelectedCode(packs[nextIndex].code);
 
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packType: pack.code },
-  });
+  const buySheetRef = useRef<SheetRef>(null);
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
   const handleCollectorCryptPress = useCallback(() => {
@@ -280,7 +275,7 @@ function PackCarouselContent({ packs }: Props) {
       </View>
       <View className="px-4 pt-6">
         <Button
-          {...buySheetLink}
+          onPress={() => buySheetRef.current?.present()}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
@@ -317,6 +312,8 @@ function PackCarouselContent({ packs }: Props) {
           />
         </Pressable>
       </View>
+
+      <BuySheet ref={buySheetRef} packType={pack.code} />
     </View>
   );
 }

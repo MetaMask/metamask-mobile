@@ -24,6 +24,46 @@ const ENV_KEYS_ALLOWED_EMPTY = new Set([
   'BRIDGE_USE_CUSTOM_BASE_URL',
 ]);
 
+// MM_APP_VARIANT values build.sh and rename-artifacts.js know how to package.
+const APP_VARIANTS = new Set(['internal']);
+// build.yml selects the MetaMask Internal Firebase iOS app by this build-name suffix.
+const INTERNAL_BUILD_SUFFIX = '-internal';
+
+function validateAppVariant(name, build, errors) {
+  const variant = build.env?.MM_APP_VARIANT;
+  const isInternalName = name.endsWith(INTERNAL_BUILD_SUFFIX);
+
+  if (variant === undefined) {
+    if (isInternalName) {
+      errors.push(`${name}: builds named *${INTERNAL_BUILD_SUFFIX} must set env.MM_APP_VARIANT: 'internal'`);
+    }
+    return;
+  }
+  if (!APP_VARIANTS.has(variant)) {
+    errors.push(`${name}: unknown env.MM_APP_VARIANT '${variant}' (expected: ${[...APP_VARIANTS].join(', ')})`);
+  }
+  if (!isInternalName) {
+    errors.push(`${name}: builds that set env.MM_APP_VARIANT must be named *${INTERNAL_BUILD_SUFFIX}`);
+  }
+  if (build.env?.METAMASK_BUILD_TYPE !== 'main') {
+    errors.push(`${name}: env.MM_APP_VARIANT is only supported for METAMASK_BUILD_TYPE 'main'`);
+  }
+}
+
+// GitHub Environment iOS signing is only for the MetaMask Internal app, so production signing can't be overridden.
+function validateIosSigningFromEnvironment(name, build, errors) {
+  const value = build.signing?.ios_signing_from_environment;
+  if (value === undefined) {
+    return;
+  }
+  if (value !== true) {
+    errors.push(`${name}: signing.ios_signing_from_environment must be true or omitted`);
+  }
+  if (!name.endsWith(INTERNAL_BUILD_SUFFIX)) {
+    errors.push(`${name}: signing.ios_signing_from_environment is only allowed on *${INTERNAL_BUILD_SUFFIX} builds`);
+  }
+}
+
 function validate() {
   if (!fs.existsSync(BUILDS_PATH)) {
     console.error('❌ builds.yml not found');
@@ -75,6 +115,9 @@ function validate() {
         issues.forEach((issue) => errors.push(issue.message));
       }
     }
+
+    validateAppVariant(name, build, errors);
+    validateIosSigningFromEnvironment(name, build, errors);
   });
 
   if (errors.length > 0) {

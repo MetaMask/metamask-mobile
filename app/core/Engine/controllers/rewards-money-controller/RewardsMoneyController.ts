@@ -390,6 +390,7 @@ export class RewardsMoneyController extends BaseController<
   readonly #referralMeReads = createLatestReadTrackers<ReferralMeDto>();
   readonly #claimHistoryReads = createLatestReadTrackers<ClaimHistoryPageDto>();
   readonly #taxMeReads = createLatestReadTrackers<TaxMeDto>();
+  readonly #commissionsReads = createLatestReadTrackers<CommissionsPageDto>();
   readonly #earningsSummaryInFlight = new Map<
     string,
     Promise<EarningsSummaryDto>
@@ -789,27 +790,22 @@ export class RewardsMoneyController extends BaseController<
       profileId,
       commissionsScopeKey(originType, fromDay),
     );
-    const fetchFresh = () =>
-      this.messenger.call(
-        'RewardsMoneyDataService:getCommissions',
-        originType,
-        null,
-        undefined,
-        fromDay,
-      );
 
-    if (forceFresh) {
-      const fresh = await fetchFresh();
-      this.#writeCommissionsFirstPage(key, fresh);
-      return fresh;
-    }
-
-    return wrapWithCache<CommissionsPageDto>({
+    return readLatest({
+      trackers: this.#commissionsReads,
       key,
+      forceFresh: forceFresh === true,
       ttl: COMMISSIONS_CACHE_THRESHOLD_MS,
       readCache: (cacheKey) => this.state.commissionsFirstPage[cacheKey],
-      fetchFresh,
-      writeCache: (cacheKey, payload) =>
+      load: () =>
+        this.messenger.call(
+          'RewardsMoneyDataService:getCommissions',
+          originType,
+          null,
+          undefined,
+          fromDay,
+        ),
+      write: (cacheKey, payload) =>
         this.#writeCommissionsFirstPage(cacheKey, payload),
     });
   }

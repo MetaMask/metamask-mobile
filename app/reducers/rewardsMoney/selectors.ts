@@ -42,7 +42,7 @@ const REFEREE_ROLES: readonly ReferralRole[] = [
  * can be forced to REFEREE for everyone, so it does not decide the persona.
  */
 export function moneyDashboardPersona(
-  referralMe: Pick<ReferralMeDto, 'roles'> | null | undefined,
+  referralMe: { readonly roles?: readonly ReferralRole[] } | null | undefined,
 ): MoneyDashboardPersona {
   const roles = referralMe?.roles ?? [];
   if (roles.includes('REFEREE')) {
@@ -114,6 +114,25 @@ export function isCopyTradingOnly(
 ): boolean {
   const sections = refereeMoneySections(roles);
   return sections.socialRewards && !sections.tradingRebates;
+}
+
+/**
+ * Copy-trading-only sharers and plain users (loaded with no roles, while
+ * Social V1 is on) have no trading rebates, so their empty Recent Activity
+ * uses the copy-trading copy and action. Missing roles stay on the trading
+ * copy until the payload loads.
+ */
+export function usesCopyTradingEmptyActivity(
+  roles: readonly ReferralRole[] | null | undefined,
+  socialEnabled: boolean,
+): boolean {
+  if (!roles) {
+    return false;
+  }
+  return (
+    isCopyTradingOnly(roles) ||
+    (socialEnabled && moneyDashboardPersona({ roles }) === 'plain')
+  );
 }
 
 /**
