@@ -1,18 +1,29 @@
 import React, { useCallback } from 'react';
+import { Linking } from 'react-native';
 import {
   Box,
+  BoxAlignItems,
+  BoxFlexDirection,
   Button,
+  ButtonIcon,
+  ButtonIconSize,
   ButtonSize,
   ButtonVariant,
+  FontWeight,
+  IconName,
   IconSize,
   Spinner,
   Text,
+  TextButton,
   TextColor,
   TextVariant,
   ToastSeverity,
   toast,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
+import Routes from '../../../../constants/navigation/Routes';
+import NavigationService from '../../../../core/NavigationService';
+import { BASIC_FUNCTIONALITY_MIGRATION_BLOG_POST_LINK } from '../../../UI/BasicFunctionality/BasicFunctionalityMigrationBottomSheet/BasicFunctionalityMigrationBottomSheet';
 
 interface ToastPreset {
   label: string;
@@ -41,6 +52,67 @@ const ToastDeveloperOptionsSection: React.FC = () => {
           severity: ToastSeverity.Success,
           hasNoTimeout: false,
           showCloseButton: false,
+        }),
+    },
+    {
+      label: 'Basic Functionality Migration',
+      onPress: () =>
+        toast({
+          hasNoTimeout: true,
+          showCloseButton: false,
+          title: (
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              gap={2}
+            >
+              <Text
+                variant={TextVariant.BodyMd}
+                fontWeight={FontWeight.Medium}
+                className="flex-1"
+              >
+                {strings('basic_functionality_migration.title')}
+              </Text>
+              <ButtonIcon
+                iconName={IconName.Close}
+                size={ButtonIconSize.Md}
+                accessibilityLabel={strings('navigation.close')}
+                className="-my-1 -mr-2"
+                onPress={() => {
+                  toast.dismiss();
+                }}
+              />
+            </Box>
+          ),
+          description: (
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+            >
+              {strings('basic_functionality_migration.toast_description')}{' '}
+              <TextButton
+                variant={TextVariant.BodySm}
+                onPress={() => {
+                  toast.dismiss();
+                  NavigationService.navigation.navigate(Routes.SETTINGS_VIEW, {
+                    screen: Routes.SETTINGS.SECURITY_SETTINGS,
+                  });
+                }}
+              >
+                {strings('basic_functionality_migration.settings_link')}
+              </TextButton>
+              <TextButton
+                variant={TextVariant.BodySm}
+                onPress={() => {
+                  void Linking.openURL(
+                    BASIC_FUNCTIONALITY_MIGRATION_BLOG_POST_LINK,
+                  );
+                }}
+              >
+                {strings('basic_functionality_migration.learn_more_link')}
+              </TextButton>
+            </Text>
+          ),
         }),
     },
     {

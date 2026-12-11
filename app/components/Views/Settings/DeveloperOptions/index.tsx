@@ -1,5 +1,17 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ScrollView } from 'react-native';
+import {
+  BottomSheet,
+  BottomSheetHeader,
+  Box,
+  Button,
+  ButtonSize,
+  ButtonVariant,
+  Text,
+  TextColor,
+  TextVariant,
+  toast,
+} from '@metamask/design-system-react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +25,7 @@ import { DeveloperOptionsSelectorsIDs } from './DeveloperOptions.testIds';
 import SentryTest from './SentryTest';
 import HapticsDeveloperOptionsSection from './HapticsDeveloperOptionsSection';
 import ToastDeveloperOptionsSection from './ToastDeveloperOptionsSection';
+import ToastOverlayChecksSection from './ToastOverlayChecksSection';
 import IdentityDeveloperOptionsSection from './IdentityDeveloperOptionsSection';
 import ProfileMetricsDeveloperOptionsSection from './ProfileMetricsDeveloperOptionsSection';
 import SubscriptionDeveloperOptionsSection from './SubscriptionDeveloperOptionsSection';
@@ -69,6 +82,7 @@ const DeveloperOptions = () => {
   const isSocialLeaderboardEnabled = useSelector(
     selectSocialLeaderboardEnabled,
   );
+  const [isToastOverlaySheetOpen, setIsToastOverlaySheetOpen] = useState(false);
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -106,6 +120,9 @@ const DeveloperOptions = () => {
       />
       <ScrollView contentContainerStyle={styles.contentContainer}>
         <ToastDeveloperOptionsSection />
+        <ToastOverlayChecksSection
+          onOpenDesignSystemBottomSheet={() => setIsToastOverlaySheetOpen(true)}
+        />
         <SentryTest />
         <SampleFeatureDevSettingsEntryPoint />
         {isPerpsEnabled && <PerpsDeveloperOptionsSection />}
@@ -127,6 +144,24 @@ const DeveloperOptions = () => {
         <HapticsDeveloperOptionsSection />
         <NewWalletDeveloperOptionsSection />
       </ScrollView>
+      {isToastOverlaySheetOpen && (
+        <BottomSheet
+          goBack={() => setIsToastOverlaySheetOpen(false)}
+          onClose={() => setIsToastOverlaySheetOpen(false)}
+        >
+          <BottomSheetHeader onClose={() => setIsToastOverlaySheetOpen(false)}>
+            Design System BottomSheet
+          </BottomSheetHeader>
+          <Box className="gap-4 p-4">
+            <Text
+              color={TextColor.TextAlternative}
+              variant={TextVariant.BodyMd}
+            >
+              The persistent toast should remain visible above this sheet.
+            </Text>
+          </Box>
+        </BottomSheet>
+      )}
     </SafeAreaView>
   );
 };
