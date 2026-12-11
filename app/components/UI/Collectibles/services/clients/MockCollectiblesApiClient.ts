@@ -16,7 +16,9 @@ function compareEpicRatios(
   b: number | null,
   direction: number,
 ) {
-  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  if (a === null || b === null) {
+    return Number(a === null) - Number(b === null);
+  }
   return (a - b) * direction;
 }
 
@@ -99,7 +101,9 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   async getPackTypes(
     request: Parameters<CollectiblesApiClient['getPackTypes']>[0],
   ): ReturnType<CollectiblesApiClient['getPackTypes']> {
-    if (request.sort !== 'epicRatio') return fixture.catalogue;
+    if (request.sort !== 'epicRatio') {
+      return fixture.catalogue;
+    }
     const direction = request.order === 'asc' ? 1 : -1;
     const items = [...fixture.catalogue.items].sort((a, b) =>
       compareEpicRatios(a.stats.epicRatio, b.stats.epicRatio, direction),

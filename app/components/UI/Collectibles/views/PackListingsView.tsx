@@ -63,8 +63,8 @@ export function PackListingsView() {
     <View className="flex-1 px-2 pb-6">
       <PackListingTile
         pack={item}
-        onOpenDetail={openPackDetail}
-        onOpenBuy={openBuySheet}
+        onPress={openPackDetail}
+        onBuyPress={openBuySheet}
       />
     </View>
   );

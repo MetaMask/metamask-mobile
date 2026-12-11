@@ -20,8 +20,8 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
-  onOpenDetail?: () => void;
-  onOpenBuy?: () => void;
+  onPress?: () => void;
+  onBuyPress?: () => void;
 }
 
 export function PackTile({
@@ -29,8 +29,8 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
-  onOpenDetail,
-  onOpenBuy,
+  onPress,
+  onBuyPress,
 }: Props) {
   const { formatCurrency } = useFormatters();
   const priceLabel = formatCurrency(pack.priceUsd, 'USD', {
@@ -47,9 +47,9 @@ export function PackTile({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={pack.name}
-          disabled={!onOpenDetail}
+          disabled={!onPress}
           pressedClassName="opacity-70"
-          onPress={onOpenDetail}
+          onPress={onPress}
         >
           <PackArt
             code={pack.code}
@@ -77,9 +77,9 @@ export function PackTile({
           ) : null}
         </View>
 
-        {onOpenBuy && (
+        {onBuyPress && (
           <Button
-            onPress={onOpenBuy}
+            onPress={onBuyPress}
             variant="secondary"
             size="sm"
             isFullWidth

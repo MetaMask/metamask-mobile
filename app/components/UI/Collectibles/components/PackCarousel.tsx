@@ -207,12 +207,15 @@ function PackCarouselContent({ packs }: Props) {
   const shouldOpenBuySheet = params?.openBuySheet;
 
   useEffect(() => {
-    if (!shouldOpenBuySheet) return;
+    if (!shouldOpenBuySheet) {
+      return;
+    }
     return navigation.addListener('transitionEnd', () => {
       navigation.setParams({ openBuySheet: undefined });
       buySheetRef.current?.present();
     });
   }, [navigation, shouldOpenBuySheet]);
+
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
   const handleCollectorCryptPress = useCallback(() => {
