@@ -245,7 +245,7 @@ describe('EmailLinkStep', () => {
       expect(flow.startSession).not.toHaveBeenCalled();
     });
 
-    it('shows a retry dialog when the first code cannot be sent', async () => {
+    it('shows a session-start retry dialog when startSession fails', async () => {
       const alertSpy = jest
         .spyOn(Alert, 'alert')
         .mockImplementation(() => undefined);
@@ -254,7 +254,32 @@ describe('EmailLinkStep', () => {
 
       render();
 
-      await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          "Couldn't start verification",
+          "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+          expect.any(Array),
+        ),
+      );
+      alertSpy.mockRestore();
+    });
+
+    it('shows a code-not-sent retry dialog when sendEmailOtp fails', async () => {
+      const alertSpy = jest
+        .spyOn(Alert, 'alert')
+        .mockImplementation(() => undefined);
+      flow.getPartnerEmail.mockResolvedValue('ann@example.com');
+      flow.sendEmailOtp.mockRejectedValueOnce(new Error('boom'));
+
+      render();
+
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith(
+          "Couldn't send your code",
+          "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+          expect.any(Array),
+        ),
+      );
       alertSpy.mockRestore();
     });
   });
