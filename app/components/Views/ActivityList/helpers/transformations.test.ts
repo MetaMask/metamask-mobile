@@ -9,6 +9,7 @@ import {
 import type { InfiniteData } from '@tanstack/react-query';
 import { buildV5TransactionRecord } from '#app/util/test/v5TransactionFixtures';
 import {
+  activityMatchesAssetId,
   isBridgeHistoryForEvmTransaction,
   mapNonEvmTransactions,
   mergeTransactionsByTime,
@@ -280,5 +281,84 @@ describe('ActivityList transformations', () => {
         },
       });
     });
+  });
+
+  describe('activityMatchesAssetId', () => {
+    it('matches token assetId case-insensitively and checks all token fields', () => {
+      const activityWithToken = {
+        chainId: 'eip155:1',
+        status: 'confirmed',
+        timestamp: 1234567890,
+        data: { token: { assetId: 'eip155:1/erc20:0xABC' } },
+      } as unknown as import('../../../../util/activity-adapters').ActivityListItem;
+
+      expect(
+        activityMatchesAssetId(activityWithToken, 'eip155:1/erc20:0xabc'),
+      ).toBe(true);
+      expect(
+        activityMatchesAssetId(activityWithToken, 'eip155:1/erc20:0xdef'),
+      ).toBe(false);
+
+      const activityWithSourceToken = {
+        chainId: 'eip155:137',
+        status: 'confirmed',
+        timestamp: 1234567890,
+        data: { sourceToken: { assetId: 'eip155:137/erc20:0xTOKEN' } },
+      } as unknown as import('../../../../util/activity-adapters').ActivityListItem;
+
+      expect(
+        activityMatchesAssetId(
+          activityWithSourceToken,
+          'eip155:137/erc20:0xtoken',
+        ),
+      ).toBe(true);
+
+      const activityWithDestToken = {
+        chainId: 'eip155:10',
+        status: 'confirmed',
+        timestamp: 1234567890,
+        data: { destinationToken: { assetId: 'eip155:10/erc20:0xDEST' } },
+      } as unknown as import('../../../../util/activity-adapters').ActivityListItem;
+
+      expect(
+        activityMatchesAssetId(activityWithDestToken, 'eip155:10/erc20:0xdest'),
+      ).toBe(true);
+    });
+
+    it.each([
+      ['eip155:43114/slip44:9005', 1],
+      ['eip155:43114/erc20:0xabc', 0],
+      ['eip155:1/slip44:60', 0],
+    ] as const)(
+      'keeps an API native AVAX receive on page asset %s: %i rows',
+      (pageAssetId, expectedRows) => {
+        const avaxReceive = buildV5TransactionRecord({
+          accountId: `eip155:43114:${address}`,
+          chainId: 'eip155:43114',
+          from: otherAddress,
+          to: address,
+          value: '1000000000000000000',
+          transactionCategory: 'STANDARD',
+          valueTransfers: [
+            {
+              assetClass: 'native',
+              from: otherAddress,
+              to: address,
+              assetId: 'eip155:43114/slip44:9005',
+              amount: '1000000000000000000',
+              decimal: 18,
+              symbol: 'AVAX',
+            },
+          ],
+        });
+
+        const result = selectApiEvmTransactions({
+          address,
+          assetId: pageAssetId,
+        })(buildV5Data([avaxReceive]));
+
+        expect(result.pages[0].data).toHaveLength(expectedRows);
+      },
+    );
   });
 });

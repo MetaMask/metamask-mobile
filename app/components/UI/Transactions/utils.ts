@@ -7,9 +7,11 @@ import { TransactionMeta } from '@metamask/transaction-controller';
  * @param transactions - Array of transaction objects to filter.
  * @returns Filtered array of transactions with redundant incoming transactions removed.
  */
-export const filterDuplicateOutgoingTransactions = (
-  transactions: TransactionMeta[],
-): TransactionMeta[] => {
+export const filterDuplicateOutgoingTransactions = <
+  Transaction extends TransactionMeta,
+>(
+  transactions: Transaction[],
+): Transaction[] => {
   if (!transactions || transactions.length === 0) {
     return transactions;
   }

@@ -13151,12 +13151,7 @@
   },
   "app/components/UI/TokenDetails/components/sections/ActivitySection.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
-  "app/components/UI/TokenDetails/components/sections/ActivitySection.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/TokenDetails/components/sections/TokenDetailsActionsSection.test.tsx": {
