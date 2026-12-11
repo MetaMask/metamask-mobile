@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { KycStepStatus } from '@metamask/kyc-controller';
 import {
@@ -17,29 +17,12 @@ import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
 import KalshiStatusScreen from '../../components/KalshiStatusScreen';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
 import { KALSHI_VENDOR } from '../../kalshiFlow';
+import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
 import {
   getRecentKalshiSumSubSubmission,
   markKalshiSumSubSubmitted,
 } from '../../kalshiSumSubSubmitted';
 import WaitingStep from '../WaitingStep/WaitingStep';
-
-/**
- * What SumSub still asks for is not known here, so the retry page names only
- * the first two checks and never changes with the missing piece.
- */
-const RETRY_ROWS = [
-  {
-    id: 'photograph-id',
-    icon: IconName.Card,
-    title: 'kyc.verify_identity.step_photograph_id',
-  },
-  {
-    id: 'take-selfie',
-    icon: IconName.FaceId,
-    title: 'kyc.verify_identity.step_take_selfie',
-  },
-] as const;
-import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
 
 /**
  * kyc-api can still report the SumSub step for a while after a submission,
@@ -229,10 +212,6 @@ const SumSubStep = ({ onBack, status, reasons }: SumSubStepProps) => {
   const handleContinue = useCallback(() => {
     launchSumSub(true);
   }, [launchSumSub]);
-
-  const handleLearnMore = useCallback(() => {
-    void Linking.openURL(IDENTITY_VERIFICATION_LEARN_MORE_URL);
-  }, []);
 
   if (awaitingDecision && !busy) {
     return <WaitingStep onBack={onBack} />;
