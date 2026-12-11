@@ -45,6 +45,7 @@ jest.mock('../Engine', () => ({
         loadKeyringEncryptionKey: jest.fn(),
         submitPassword: jest.fn(),
         refreshAuthTokens: jest.fn(),
+        state: { refreshToken: undefined },
       },
     },
   },
@@ -111,7 +112,10 @@ const mockSeedlessController = Engine.context
   loadKeyringEncryptionKey: jest.Mock;
   submitPassword: jest.Mock;
   refreshAuthTokens: jest.Mock;
+  state: { refreshToken?: string };
 };
+
+let mockRefreshTokenCounter = 0;
 
 const mockSelectSeedlessLoginFlow = jest.mocked(
   selectSeedlessOnboardingLoginFlow,
@@ -132,6 +136,8 @@ describe('seedlessPasswordSync', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
+    mockRefreshTokenCounter += 1;
+    mockSeedlessController.state.refreshToken = `refresh-token-${mockRefreshTokenCounter}`;
     mockSelectSeedlessLoginFlow.mockReturnValue(true);
     mockSignOutCardAfterPasswordChange.mockResolvedValue(undefined);
 
@@ -343,6 +349,45 @@ describe('seedlessPasswordSync', () => {
         error,
       );
       expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('reports a refused refresh token and skips later checks while that token is stored', async () => {
+      const error = new Error(
+        SeedlessOnboardingControllerErrorMessage.InvalidRefreshToken,
+      );
+      mockSeedlessController.resolvePasswordSyncState.mockRejectedValueOnce(
+        error,
+      );
+      await checkIsSeedlessPasswordOutdated();
+
+      const result = await checkIsSeedlessPasswordOutdated();
+
+      expect(result).toBe(false);
+      expect(
+        mockSeedlessController.resolvePasswordSyncState,
+      ).toHaveBeenCalledTimes(1);
+      expect(Logger.error).toHaveBeenCalledWith(
+        error,
+        'checkIsSeedlessPasswordOutdated: refresh refused',
+      );
+    });
+
+    it('checks again once a new sign-in replaces the refused refresh token', async () => {
+      mockSeedlessController.resolvePasswordSyncState.mockRejectedValueOnce(
+        new Error(SeedlessOnboardingControllerErrorMessage.InvalidRefreshToken),
+      );
+      await checkIsSeedlessPasswordOutdated();
+      mockSeedlessController.state.refreshToken = 'refresh-token-after-sign-in';
+      mockSeedlessController.resolvePasswordSyncState.mockResolvedValueOnce(
+        PasswordSyncInstruction.PasswordOutdated,
+      );
+
+      const result = await checkIsSeedlessPasswordOutdated();
+
+      expect(result).toBe(true);
+      expect(
+        mockSeedlessController.resolvePasswordSyncState,
+      ).toHaveBeenCalledTimes(2);
     });
   });
 
