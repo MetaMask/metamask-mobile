@@ -29,7 +29,7 @@ const offlineTransaction: Awaited<ReturnType<CollectiblesApiClient['submit']>> =
     amount: '0',
   };
 
-/** Fixed API responses. Devnet examples come from the anonymized partner capture. */
+/** Static API responses for UI development; signing is disabled. */
 export class MockCollectiblesApiClient implements CollectiblesApiClient {
   readonly signingEnabled = false;
   async preparePurchase(): ReturnType<
@@ -121,22 +121,7 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
   async getPackCategories(): ReturnType<
     CollectiblesApiClient['getPackCategories']
   > {
-    return {
-      categories: [
-        { id: 'pokemon', label: 'Pokémon', iconKey: 'pokemon', sortOrder: 1 },
-        {
-          id: 'one-piece',
-          label: 'One Piece',
-          iconKey: 'one-piece',
-          sortOrder: 2,
-        },
-      ],
-      categoryByPackType: {
-        'pack_partner:pokemon_25': 'pokemon',
-        'pack_partner:pokemon_50': 'pokemon',
-        'pack_partner:onepiece_50': 'one-piece',
-      },
-    };
+    return fixture.packCategories;
   }
   async getCardStats(): ReturnType<CollectiblesApiClient['getCardStats']> {
     return { lastOpening: null };
