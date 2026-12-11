@@ -7158,6 +7158,99 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
     });
   });
 
+  describe('provider reset for positions, orders and fills', () => {
+    const throttleMs = 1000;
+    const initialData = {
+      order: { orderId: 'old-order' },
+      position: { symbol: 'BTC', size: '1' },
+      fill: { orderId: 'old-fill', timestamp: 1 },
+    };
+    const nextData = {
+      order: { orderId: 'next-order' },
+      position: { symbol: 'BTC', size: '2' },
+      fill: { orderId: 'next-fill', timestamp: 2 },
+    };
+
+    function setupUserStreams(): {
+      onOrders: jest.Mock;
+      onPositions: jest.Mock;
+      onFills: jest.Mock;
+      publish: (data: typeof initialData) => void;
+      reset: () => void;
+    } {
+      const subscribeToFills = jest.fn().mockReturnValue(jest.fn());
+      mockEngine.context.PerpsController.subscribeToOrderFills =
+        subscribeToFills;
+      const onOrders = jest.fn();
+      const onPositions = jest.fn();
+      const onFills = jest.fn();
+      testStreamManager.orders.subscribe({ callback: onOrders, throttleMs });
+      testStreamManager.positions.subscribe({
+        callback: onPositions,
+        throttleMs,
+      });
+      testStreamManager.fills.subscribe({ callback: onFills, throttleMs });
+      const [orders] = mockSubscribeToOrders.mock.calls[0];
+      const [positions] = mockSubscribeToPositions.mock.calls[0];
+      const [fills] = subscribeToFills.mock.calls[0];
+
+      const publish = ({ order, position, fill }: typeof initialData): void => {
+        orders.callback([order]);
+        positions.callback([position]);
+        fills.callback([fill], true);
+      };
+      const reset = (): void => {
+        orders.onReset?.();
+        positions.onReset?.();
+        fills.onReset?.();
+      };
+      publish(initialData);
+
+      return { onOrders, onPositions, onFills, publish, reset };
+    }
+
+    it('clears cached data and notifies subscribers immediately on reset', () => {
+      const { onOrders, onPositions, onFills, reset } = setupUserStreams();
+
+      reset();
+
+      expect(onOrders).toHaveBeenLastCalledWith(null);
+      expect(onPositions).toHaveBeenLastCalledWith(null);
+      expect(onFills).toHaveBeenLastCalledWith([]);
+      expect(testStreamManager.orders.getSnapshot()).toBeNull();
+      expect(testStreamManager.positions.getSnapshot()).toBeNull();
+      expect(testStreamManager.fills.getSnapshot()).toBeNull();
+    });
+
+    it('drops queued throttled deliveries after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      publish(nextData);
+      reset();
+      onOrders.mockClear();
+      onPositions.mockClear();
+      onFills.mockClear();
+
+      jest.advanceTimersByTime(throttleMs);
+
+      expect(onOrders).not.toHaveBeenCalled();
+      expect(onPositions).not.toHaveBeenCalled();
+      expect(onFills).not.toHaveBeenCalled();
+    });
+
+    it('delivers replacement data to existing subscribers after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      reset();
+
+      publish(nextData);
+
+      expect(onOrders).toHaveBeenLastCalledWith([nextData.order]);
+      expect(onPositions).toHaveBeenLastCalledWith([nextData.position]);
+      expect(onFills).toHaveBeenLastCalledWith([nextData.fill]);
+    });
+  });
+
   describe('AccountStreamChannel per-venue view', () => {
     it('captures the aggregate metadata second argument', () => {
       const accountCallback = jest.fn();
@@ -7185,6 +7278,27 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
       expect(testStreamManager.account.getAggregateMetadata()).toEqual(
         aggregate,
       );
+    });
+
+    it('clears account data immediately on provider reset, including throttled deliveries', () => {
+      const callback = jest.fn();
+      testStreamManager.account.subscribe({ callback, throttleMs: 1000 });
+      const [source] = mockSubscribeToAccount.mock.calls[0];
+      const account = { totalBalance: '100', unrealizedPnl: '0' };
+      const metadata = {
+        status: 'complete',
+        availableProviders: ['hyperliquid'],
+        pendingProviders: [],
+        unavailableProviders: [],
+      };
+      source.callback(account, metadata);
+      source.callback({ ...account, totalBalance: '99' }, metadata);
+      source.onReset?.();
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getAggregateMetadata()).toBeNull();
+      jest.advanceTimersByTime(1000);
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getSnapshot()).toBeNull();
     });
 
     it('exposes per-venue states from providerStates', () => {

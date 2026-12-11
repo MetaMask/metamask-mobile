@@ -145,6 +145,11 @@ export interface PerpsToastOptionsConfig {
       editFailed: (rejection?: OrderEditRejection) => PerpsToastOptions;
     };
     chase: {
+      waiting: (
+        direction: OrderDirection,
+        amount: string,
+        assetSymbol: string,
+      ) => PerpsToastOptions;
       submitted: (
         direction: OrderDirection,
         amount: string,
@@ -666,11 +671,17 @@ const usePerpsToasts = (): {
             ),
           }),
         },
-        chase: createOrderLifecycleToasts(
-          perpsBaseToastOptions,
-          'perps.order.chase_started',
-          'perps.order.chase_submitted',
-        ),
+        chase: {
+          ...createOrderLifecycleToasts(
+            perpsBaseToastOptions,
+            'perps.order.chase_started',
+            'perps.order.chase_submitted',
+          ),
+          waiting: createOrderPlacementToast(
+            perpsBaseToastOptions.info,
+            'perps.order.chase.waiting',
+          ),
+        },
         twap: {
           submitted: (
             direction: OrderDirection,

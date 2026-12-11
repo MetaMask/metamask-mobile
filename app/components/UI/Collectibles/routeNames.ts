@@ -18,13 +18,16 @@ export type CollectiblesTab = (typeof collectiblesTabs)[number];
 
 export interface CollectiblesHomeParams {
   tab?: CollectiblesTab;
+  openBuySheet?: boolean;
 }
 
 export interface PackDetailParams {
   packType: string;
 }
 
-export type CardParams = { cardId: string } | { mockPurchase: true };
+export interface CardParams {
+  cardId: string;
+}
 
 export type CollectiblesStackParamList = Record<
   typeof collectiblesRoutes.home,

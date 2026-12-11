@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AvatarTokenSize,
   Button,
@@ -15,11 +16,13 @@ import { usdcSolanaAssetId } from '../../PayWith/constants';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { receivedAmountMarker } from '../Collectibles.constants';
+import {
+  collectiblesRoutes,
+  type CollectiblesStackParamList,
+} from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
-import { BuySheet } from '../routes/BuySheet';
-import type { SheetRef } from './Sheet';
 
 interface Props {
   card: Omit<ApiCard, 'external_id'>;
@@ -49,23 +52,21 @@ export function SoldBalancePill() {
 }
 
 export function SoldCardFooter({ card }: Props) {
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatNumber } = useFormatters();
   const amount = card.buyback?.amount;
-  const packType = card.sourcePackType;
   const [receivedStart, receivedEnd] = strings(
     'collectibles.sold_card.received',
     { amount: receivedAmountMarker },
   ).split(receivedAmountMarker);
 
-  const buySheetRef = useRef<SheetRef>(null);
-
   function openAgain() {
-    if (packType) {
-      buySheetRef.current?.present();
-      return;
-    }
-    navigation.goBack();
+    navigation.popTo(
+      collectiblesRoutes.home,
+      { openBuySheet: true },
+      { merge: true },
+    );
   }
 
   return (
@@ -96,8 +97,6 @@ export function SoldCardFooter({ card }: Props) {
       >
         {strings('collectibles.sold_card.open_again')}
       </Button>
-
-      <BuySheet ref={buySheetRef} packType={packType ?? undefined} />
     </>
   );
 }

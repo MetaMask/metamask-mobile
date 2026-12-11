@@ -16,11 +16,9 @@ import {
   collectiblesRoutes,
   type CollectiblesParamList,
 } from '#app/components/UI/Collectibles/routeNames';
+import { mockRevealedCard } from '#app/components/UI/Collectibles/mocks/revealedCard';
+import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/components/UI/Collectibles/services/clients/collectiblesApiScope';
 import { CollectiblesLayout } from './CollectiblesLayout';
-
-jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
-  useHomePacks: () => ({ data: undefined }),
-}));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
@@ -36,6 +34,10 @@ const mockPack = {
   subtitle: '',
 };
 let mockHasPack = false;
+
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: mockHasPack ? [mockPack] : undefined }),
+}));
 
 jest.mock(
   '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
@@ -53,10 +55,7 @@ jest.mock(
 );
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
-  useEpicHuntPacks: () => ({
-    data: mockHasPack ? [mockPack] : [],
-    isLoading: !mockHasPack,
-  }),
+  useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
@@ -140,6 +139,15 @@ function openFromEntry(button = 'open', mutationCache?: MutationCache) {
       mutations: { gcTime: Infinity },
     },
   });
+  queryClient.setQueryData(
+    [
+      'CollectiblesApiDataService:getCard',
+      collectiblesApiScope,
+      mockRevealedCard.cardId,
+      true,
+    ],
+    mockRevealedCard,
+  );
   renderWithProvider(
     <QueryClientProvider client={queryClient}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -204,7 +212,7 @@ describe('CollectiblesLayout', () => {
     ).toBeOnTheScreen();
   });
 
-  it('reveals a mock pull for a multi-pack purchase with dev mode off, then returns to Popular', async () => {
+  it('reveals a mock pull for a multi-pack purchase with dev mode off, then shows the collection', async () => {
     const devGlobal = globalThis as { __DEV__?: boolean };
     const originalDev = devGlobal.__DEV__;
     devGlobal.__DEV__ = false;
@@ -233,7 +241,7 @@ describe('CollectiblesLayout', () => {
       fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
 
       expect(
-        await screen.findByRole('button', { name: buyLink }),
+        await screen.findByTestId(collectiblesTestIds.collectionView),
       ).toBeOnTheScreen();
     } finally {
       mockHasPack = false;

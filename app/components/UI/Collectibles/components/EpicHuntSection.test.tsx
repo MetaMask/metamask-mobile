@@ -5,6 +5,7 @@ import { getFormatters } from '#app/components/hooks/useFormatters';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import type { EpicHuntPack } from '#app/components/UI/Collectibles/types/packs';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 import { EpicHuntSection } from '#app/components/UI/Collectibles/components/EpicHuntSection';
 
 let mockResult: { data: EpicHuntPack[]; isLoading: boolean };
@@ -21,6 +22,13 @@ jest.mock(
     usePackType: (packType: string) => mockUsePackType(packType),
   }),
 );
+
+const mockNavigate = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+}));
 
 const pack: EpicHuntPack = {
   code: 'pack-1',
@@ -65,6 +73,16 @@ describe('EpicHuntSection', () => {
     render(<EpicHuntSection />);
 
     expect(screen.getByText('1% chance at an Epic')).toBeOnTheScreen();
+  });
+
+  it('opens the pack details from the pack artwork', () => {
+    render(<EpicHuntSection />);
+
+    fireEvent.press(screen.getByRole('button', { name: pack.name }));
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: pack.code,
+    });
   });
 
   it('opens the buy sheet for the selected pack', async () => {

@@ -3,11 +3,12 @@ import Matchers from '../../framework/Matchers';
 import type { AppiumElement } from '../../framework/AppiumElement';
 
 /**
- * Rewards tab content surface.
+ * Points dashboard (`RewardsDashboard`) content surface.
  *
- * Opted-in and not-yet-joined accounts both land on the dashboard shell.
- * Permanent dashboard body content is still evolving, so performance gates
- * should treat the shell as "content ready".
+ * Shown only when the Money flag is off. With the flag on, every account,
+ * plain users included, lands on `RewardsMoneyView.dashboard`. Permanent
+ * dashboard body content is still evolving, so performance gates should treat
+ * the shell as "content ready".
  */
 class RewardsView {
   get title(): Promise<AppiumElement> {

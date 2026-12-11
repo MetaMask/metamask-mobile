@@ -21,7 +21,7 @@ const createTrade = (overrides: Partial<LighterTrade> = {}): LighterTrade => ({
 // Exercise the installed controller using the additional opening fill
 // observed on Lighter testnet. REST decoding is also covered by the live recipe.
 describe('Lighter fill normalization', () => {
-  it('reads an additional opening fill with omitted sign flags and PnL', () => {
+  it('keeps the side-only label for a buy that adds to a long', () => {
     const trade = createTrade();
 
     const fill = adaptFillFromLighterTrade(trade, 'ETH', 64);
@@ -32,18 +32,38 @@ describe('Lighter fill normalization', () => {
       providerId: 'lighter',
       size: '0.0021',
       direction: 'Buy',
+      startPosition: '0.0054',
     });
-    expect(fill.startPosition).toBeUndefined();
     expect(fill).not.toHaveProperty('pnl');
   });
 
-  it('retains an ambiguous sell without inventing a closing position', () => {
+  it('preserves the exact order ID and the fee paid on a fee-bearing fill', () => {
+    const bidIdStr = '9007199254740993';
+    const trade = createTrade({
+      bidId: Number(bidIdStr),
+      bidIdStr,
+      usdAmount: '5.5',
+      takerFee: 200,
+    });
+
+    const fill = adaptFillFromLighterTrade(trade, 'ETH', 64);
+
+    expect(fill).toMatchObject({
+      orderId: bidIdStr,
+      fee: '0.0011',
+      feeToken: 'USDC',
+    });
+  });
+
+  it('derives a close from the sign when a sell reduces a long', () => {
     const trade = createTrade({ makerPositionSizeBefore: '0.0054' });
 
     const fill = adaptFillFromLighterTrade(trade, 'ETH', 124);
 
-    expect(fill).toMatchObject({ direction: 'Sell' });
-    expect(fill.startPosition).toBeUndefined();
+    expect(fill).toMatchObject({
+      direction: 'Close Long',
+      startPosition: '0.0054',
+    });
     expect(fill).not.toHaveProperty('pnl');
   });
 
@@ -74,11 +94,11 @@ describe('Lighter fill normalization', () => {
     [124, '0.001', 'Close Long', '0.0054'],
     [124, '0.01', 'Long > Short', '0.0054'],
   ])(
-    'uses realized PnL for account %s and size %s to derive %s',
+    'derives account %s with size %s as %s from the signed position',
     (accountIndex, size, direction, startPosition) => {
       const trade = createTrade({
         size,
-        takerPositionSizeBefore: '0.0054',
+        takerPositionSizeBefore: '-0.0054',
         makerPositionSizeBefore: '0.0054',
         askAccountPnl: '-0.1',
         bidAccountPnl: '0.1',
@@ -92,20 +112,24 @@ describe('Lighter fill normalization', () => {
   );
 
   it.each([
-    [true, '0.0054', 'Close Short'],
-    [true, '0.01', 'Short > Long'],
-    [false, '0.001', 'Buy'],
-  ])('preserves flag %s with size %s as %s', (flag, size, direction) => {
-    const trade = createTrade({
-      takerPositionSignChanged: flag,
-      size,
-      bidAccountPnl: '0',
-    });
+    ['-0.0054', '0.0054', 'Close Short'],
+    ['-0.0054', '0.01', 'Short > Long'],
+    ['0.0054', '0.001', 'Buy'],
+  ])(
+    'derives a buy against a position of %s with size %s as %s regardless of the sign-change flag',
+    (positionBefore, size, direction) => {
+      const trade = createTrade({
+        takerPositionSizeBefore: positionBefore,
+        takerPositionSignChanged: false,
+        size,
+        bidAccountPnl: '0',
+      });
 
-    const fill = adaptFillFromLighterTrade(trade, 'ETH', 64);
+      const fill = adaptFillFromLighterTrade(trade, 'ETH', 64);
 
-    expect(fill.direction).toBe(direction);
-  });
+      expect(fill.direction).toBe(direction);
+    },
+  );
 
   it.each([
     ['takerPositionSignChanged', null, 64],
@@ -115,7 +139,7 @@ describe('Lighter fill normalization', () => {
     ['bidAccountPnl', '', 64],
     ['bidAccountPnl', '1oops', 64],
     ['takerPositionSizeBefore', undefined, 64],
-    ['takerPositionSizeBefore', '-1', 64],
+    ['takerPositionSizeBefore', 'oops', 64],
   ])('rejects supplied %s value %s for account %s', (field, value, account) => {
     const trade = {
       ...createTrade(),

@@ -19,16 +19,21 @@ import { REWARDS_MONEY_DASHBOARD_TEST_IDS } from './RewardsMoneyDashboard.testId
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants';
 import { CLAIMABLE_REWARDS_CARD_TEST_IDS } from '../components/Money/ClaimableRewardsCard.testIds';
 import { EARNINGS_HISTORY_TEST_IDS } from '../components/Money/EarningsHistoryRows.testIds';
+import { EARN_ACTION_SECTION_TEST_IDS } from '../components/Money/Tabs/EarnActionSection.testIds';
 import { REWARDS_OPT_IN_SECTION_TEST_IDS } from '../components/Money/RewardsOptInSection';
 import { SHARE_CODE_SHEET_TEST_IDS } from '../components/Money/ShareCodeSheet';
 import { BENEFITS_TAB_TEST_IDS } from '../components/Money/Tabs/BenefitsTab.testIds';
 import { WAYS_TO_EARN_TAB_TEST_IDS } from '../components/Money/Tabs/WaysToEarnTab.testIds';
+import { findTrackedEvent } from '../../../../../tests/component-view/helpers/analytics';
 import { getRouteProbeTestId } from '../../../../../tests/component-view/render';
+import { analytics } from '../../../../util/analytics/analytics';
+import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
 import { renderRewardsMoneyDashboard } from '../../../../../tests/component-view/renderers/rewardsMoney';
 import {
   CLAIMABLE_EARNINGS_SUMMARY,
   EARNINGS_HISTORY_ROW,
+  earningsSummaryFixture,
   referralMeFixture,
   REFERRAL_LOCALIZED_TEXT,
 } from '../../../../../tests/component-view/presets/rewardsMoney';
@@ -358,10 +363,13 @@ describe('RewardsMoneyDashboard settings', () => {
   });
 
   it('keeps Ways to earn and Earnings visible in an excluded region (A4)', async () => {
+    // A plain user has no Earnings tab, so the A4 invariant is checked for a
+    // referee, whose Earnings tab stays on screen.
     const { getByTestId, queryByTestId } = await openDashboard({
+      persona: 'referee',
       geoLocation: 'GB',
       referralMe: {
-        ...referralMeFixture('plain'),
+        ...referralMeFixture('referee'),
         excluded_regions: ['GB'],
       },
     });
@@ -390,6 +398,159 @@ describe('RewardsMoneyDashboard settings', () => {
     expect(
       await findByTestId(getRouteProbeTestId(Routes.REWARDS_SETTINGS_VIEW)),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('RewardsMoneyDashboard plain persona', () => {
+  it('shows Ways to earn, Campaigns and Benefits, and no Earn tab', async () => {
+    const { findByTestId, queryByTestId } = renderRewardsMoneyDashboard({
+      persona: 'plain',
+      subscriptionId: null,
+    });
+
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB),
+    ).toBeOnTheScreen();
+    await waitFor(() => {
+      expect(
+        queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  it('opens Campaigns from the Next steps opt-in row on the three-tab layout', async () => {
+    const { findByTestId } = renderRewardsMoneyDashboard({
+      persona: 'plain',
+      subscriptionId: null,
+    });
+
+    fireEvent.press(
+      await findByTestId(
+        `${EARN_ACTION_SECTION_TEST_IDS.NEXT_STEPS_ROW}-campaign`,
+      ),
+    );
+
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY),
+    ).toBeOnTheScreen();
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows the claim card with a zero balance', async () => {
+    const { findByTestId } = renderRewardsMoneyDashboard({
+      persona: 'plain',
+      subscriptionId: null,
+      summary: earningsSummaryFixture({ lifetimeTotal: '0', claimable: '0' }),
+    });
+
+    expect(
+      await findByTestId(CLAIMABLE_REWARDS_CARD_TEST_IDS.AMOUNT),
+    ).toHaveTextContent('$0.00');
+  });
+});
+
+describe('RewardsMoneyDashboard header actions', () => {
+  const shareCode = REFERRAL_LOCALIZED_TEXT.shareCode;
+
+  it('keeps the labelled Share pill and no VIP icon when VIP is off', async () => {
+    const { findByTestId, queryByTestId } = renderRewardsMoneyDashboard({
+      persona: 'referrer',
+      moneyControllerEnabled: true,
+      subscriptionId: 'sub-123',
+    });
+
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SHARE_BUTTON),
+    ).toHaveTextContent(shareCode);
+    await waitFor(() => {
+      expect(
+        queryByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+  });
+
+  it('merges VIP, Share and Settings into one icon-only group when VIP shows', async () => {
+    const { findByTestId } = renderRewardsMoneyDashboard({
+      persona: 'referrer',
+      moneyControllerEnabled: true,
+      subscriptionId: 'sub-123',
+      vipProgramEnabled: true,
+      vipSubscription: true,
+    });
+
+    expect(
+      await findByTestId(REWARDS_VIEW_SELECTORS.VIP_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SHARE_BUTTON),
+    ).not.toHaveTextContent(shareCode);
+    expect(
+      await findByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.SETTINGS_BUTTON),
+    ).toBeOnTheScreen();
+  });
+
+  it('unlocks VIP after three title taps when the subscription is not VIP', () => {
+    const { getAllByText, engine } = renderRewardsMoneyDashboard({
+      persona: 'referrer',
+      subscriptionId: 'sub-123',
+    });
+    const title = getAllByText(strings('rewards.main_title'))[0];
+
+    for (let tap = 0; tap < 3; tap++) {
+      fireEvent.press(title);
+    }
+
+    expect(callsFor(engine, 'RewardsController:getVIPDashboard')).toEqual([
+      ['RewardsController:getVIPDashboard', 'sub-123'],
+    ]);
+  });
+
+  it('does not attempt the VIP unlock once the subscription is already VIP', () => {
+    const { getAllByText, engine } = renderRewardsMoneyDashboard({
+      persona: 'referrer',
+      subscriptionId: 'sub-123',
+      vipProgramEnabled: true,
+      vipSubscription: true,
+    });
+    const title = getAllByText(strings('rewards.main_title'))[0];
+
+    for (let tap = 0; tap < 3; tap++) {
+      fireEvent.press(title);
+    }
+
+    expect(callsFor(engine, 'RewardsController:getVIPDashboard')).toEqual([]);
+  });
+});
+
+describe('RewardsMoneyDashboard plain persona analytics', () => {
+  it('tracks a plain user on the Money dashboard as rewards-money with persona plain', async () => {
+    const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+
+    renderRewardsMoneyDashboard({ persona: 'plain', subscriptionId: null });
+
+    await waitFor(() => {
+      expect(
+        findTrackedEvent(
+          trackEventSpy,
+          MetaMetricsEvents.REWARDS_DASHBOARD_VIEWED.category,
+        )?.properties,
+      ).toEqual(
+        expect.objectContaining({
+          dashboard: 'rewards-money',
+          persona: 'plain',
+        }),
+      );
+    });
+
+    trackEventSpy.mockRestore();
   });
 });
 

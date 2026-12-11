@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import {
+  useNavigation,
+  useRoute,
+  type NavigationProp,
+  type NavigationState,
+  type RouteProp,
+} from '@react-navigation/native';
+import type { NativeStackNavigationEventMap } from '@react-navigation/native-stack';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -37,7 +44,11 @@ import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
 import { useHomePacks } from '../hooks/useHomePacks';
 import type { HomePack } from '../types/packs';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+  type CollectiblesStackParamList,
+} from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { BuySheet } from '../routes/BuySheet';
 import type { SheetRef } from './Sheet';
@@ -161,7 +172,21 @@ interface Props {
 
 function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
-  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+  const navigation =
+    useNavigation<
+      NavigationProp<
+        CollectiblesParamList,
+        typeof collectiblesRoutes.home,
+        undefined,
+        NavigationState,
+        object,
+        NativeStackNavigationEventMap
+      >
+    >();
+  const { params } =
+    useRoute<
+      RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.home>
+    >();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
@@ -179,6 +204,18 @@ function PackCarouselContent({ packs }: Props) {
     setSelectedCode(packs[nextIndex].code);
 
   const buySheetRef = useRef<SheetRef>(null);
+  const shouldOpenBuySheet = params?.openBuySheet;
+
+  useEffect(() => {
+    if (!shouldOpenBuySheet) {
+      return;
+    }
+    return navigation.addListener('transitionEnd', () => {
+      navigation.setParams({ openBuySheet: undefined });
+      buySheetRef.current?.present();
+    });
+  }, [navigation, shouldOpenBuySheet]);
+
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
   const handleCollectorCryptPress = useCallback(() => {

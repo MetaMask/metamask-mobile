@@ -59,6 +59,11 @@ const buildNumber = readNativeBuildNumber();
 const buildType = process.env.METAMASK_BUILD_TYPE;
 const environment = process.env.METAMASK_ENVIRONMENT;
 const configuration = process.env.CONFIGURATION;
+// Set by builds.yml for the side-by-side MetaMask Internal app (*-internal builds); unset for every other build
+const isInternalVariant = process.env.MM_APP_VARIANT === 'internal';
+const artifactBuildType = isInternalVariant
+  ? `${buildType}-internal`
+  : buildType;
 
 if (!buildType || !environment) {
   console.error(
@@ -105,7 +110,7 @@ function renameAndroid() {
   let appFlavor;
   switch (buildType) {
     case 'main':
-      appFlavor = 'prod';
+      appFlavor = isInternalVariant ? 'internal' : 'prod';
       break;
     case 'flask':
       appFlavor = 'flask';
@@ -129,7 +134,7 @@ function renameAndroid() {
   );
 
   // Create new base name: metamask-{environment}-{buildType}-{version}-{buildNumber}
-  const newBaseName = `metamask-${environment}-${buildType}-${appVersion}-${buildNumber}`;
+  const newBaseName = `metamask-${environment}-${artifactBuildType}-${appVersion}-${buildNumber}`;
   console.log(`📝 Renaming artifacts to: ${newBaseName}`);
 
   // Rename APK
@@ -239,13 +244,21 @@ function renameIos() {
       process.exit(1);
   }
 
-  const baseSuffix = `-${environment}-${buildType}-${appVersion}-${buildNumber}`;
+  // The internal variant is the MetaMask target archived through the MetaMask-Internal scheme
+  // with the Release-Internal configuration (see scripts/build.sh buildIos).
+  const archiveName = isInternalVariant ? 'MetaMask-Internal' : appName;
+  const iosConfiguration =
+    isInternalVariant && configuration !== 'Debug'
+      ? 'Release-Internal'
+      : configuration || 'Release';
+
+  const baseSuffix = `-${environment}-${artifactBuildType}-${appVersion}-${buildNumber}`;
   const newSimBaseName = `metamask-simulator${baseSuffix}`;
   const newDeviceBaseName = `metamask-device${baseSuffix}`;
 
   const simProductsDir = path.join(
     __dirname,
-    `../ios/build/Build/Products/${configuration || 'Release'}-iphonesimulator`,
+    `../ios/build/Build/Products/${iosConfiguration}-iphonesimulator`,
   );
   const deviceOutputDir = path.join(__dirname, '../ios/build/output');
 
@@ -298,7 +311,10 @@ function renameIos() {
     setGithubOutput('ios_sourcemap_path', sourcemapPath);
     console.log(`✅ Sourcemap path: ${sourcemapPath}`);
 
-    const oldArchive = path.join(__dirname, `../ios/build/${appName}.xcarchive`);
+    const oldArchive = path.join(
+      __dirname,
+      `../ios/build/${archiveName}.xcarchive`,
+    );
     if (fs.existsSync(oldArchive)) {
       const archiveZip = path.join(
         __dirname,

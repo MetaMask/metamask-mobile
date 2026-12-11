@@ -18,11 +18,9 @@ jest.mock('react-redux', () => ({
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
 type FocusEffect = () => void | (() => void);
-type TransitionListener = (event: { data?: { closing?: boolean } }) => void;
 
 const focusEffectRuns: FocusEffect[] = [];
 const mockIsFocused = jest.fn(() => true);
-const mockTransitionEndListeners = new Set<TransitionListener>();
 
 const FOCUS_EFFECT_COUNT = 4;
 
@@ -35,12 +33,6 @@ function runLatestFocusEffects(): (() => void)[] {
     }
   });
   return cleanups;
-}
-
-function emitOpeningTransition() {
-  mockTransitionEndListeners.forEach((listener) => {
-    listener({ data: { closing: false } });
-  });
 }
 
 // Mock navigation
@@ -72,14 +64,7 @@ jest.mock('@react-navigation/native', () => {
       canGoBack: mockCanGoBack,
       getParent: mockGetParent,
       isFocused: () => mockIsFocused(),
-      addListener: (event: string, listener: TransitionListener) => {
-        if (event === 'transitionEnd') {
-          mockTransitionEndListeners.add(listener);
-        }
-        return () => {
-          mockTransitionEndListeners.delete(listener);
-        };
-      },
+      addListener: () => () => undefined,
     }),
     useFocusEffect: (effect: FocusEffect) => {
       ReactActual.useEffect(() => {
@@ -150,7 +135,6 @@ import { selectSettingsReferralAvailable } from '../../../../reducers/rewardsMon
 import { selectVipProgramEnabled } from '../../../../selectors/featureFlagController/vipProgram';
 import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../component-library/components-temp/HeaderGlass/HeaderGlass';
-import { SCREEN_TRANSITION_FALLBACK_MS } from '../../../hooks/useScreenTransitionComplete';
 import { resetNotSupportedSheetSession } from '../utils/notSupportedSheetSession';
 import { selectSelectedAccountGroup } from '../../../../selectors/multichainAccounts/accountTreeController';
 import { selectInternalAccountsByGroupId } from '../../../../selectors/multichainAccounts/accounts';
@@ -421,7 +405,6 @@ describe('RewardsDashboard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     focusEffectRuns.length = 0;
-    mockTransitionEndListeners.clear();
     mockIsFocused.mockReturnValue(true);
     jest.spyOn(analytics, 'trackEvent').mockImplementation(() => undefined);
 
@@ -1296,77 +1279,7 @@ describe('RewardsDashboard', () => {
     });
   });
 
-  describe('opt-in summary refresh', () => {
-    const refresh = jest.fn();
-
-    beforeEach(() => {
-      jest.useFakeTimers();
-      mockUseRewardOptinSummary.mockReturnValue({
-        ...defaultHookValues.useRewardOptinSummary,
-        refresh,
-      });
-    });
-
-    afterEach(() => {
-      jest.useRealTimers();
-    });
-
-    it('skips the refresh on the first focus', () => {
-      render(<RewardsDashboard />);
-
-      act(() => {
-        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
-        emitOpeningTransition();
-      });
-
-      expect(refresh).not.toHaveBeenCalled();
-    });
-
-    it('refreshes after the next focus transition ends', () => {
-      render(<RewardsDashboard />);
-
-      act(() => {
-        runLatestFocusEffects();
-      });
-      expect(refresh).not.toHaveBeenCalled();
-
-      act(() => {
-        emitOpeningTransition();
-      });
-
-      expect(refresh).toHaveBeenCalledTimes(1);
-    });
-
-    it('refreshes after the fallback when the next focus stays visible', () => {
-      render(<RewardsDashboard />);
-
-      act(() => {
-        runLatestFocusEffects();
-        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
-      });
-
-      expect(refresh).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not refresh when the next focus blurs before it settles', () => {
-      render(<RewardsDashboard />);
-
-      let cleanups: (() => void)[] = [];
-      act(() => {
-        cleanups = runLatestFocusEffects();
-      });
-
-      act(() => {
-        cleanups.forEach((cleanup) => cleanup());
-        emitOpeningTransition();
-        jest.advanceTimersByTime(SCREEN_TRANSITION_FALLBACK_MS);
-      });
-
-      expect(refresh).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('VIP unlock easter-egg (5 taps on title)', () => {
+  describe('VIP unlock easter-egg (3 taps on title)', () => {
     const tapTitle = (
       getByTestId: (id: string) => ReturnType<typeof render>['getByTestId'],
       times: number,
@@ -1389,12 +1302,12 @@ describe('RewardsDashboard', () => {
       jest.useRealTimers();
     });
 
-    it('calls getVIPDashboard once after 5 taps within the 3s window', async () => {
+    it('calls getVIPDashboard once after 3 taps within the 3s window', async () => {
       // Arrange
       const { getByTestId } = render(<RewardsDashboard />);
 
-      // Act — 5 quick taps
-      tapTitle(getByTestId as never, 5);
+      // Act — 3 quick taps
+      tapTitle(getByTestId as never, 3);
       await act(async () => {
         await jest.runAllTimersAsync();
       });
@@ -1407,12 +1320,12 @@ describe('RewardsDashboard', () => {
       );
     });
 
-    it('does not call getVIPDashboard before reaching 5 taps', () => {
+    it('does not call getVIPDashboard before reaching 3 taps', () => {
       // Arrange
       const { getByTestId } = render(<RewardsDashboard />);
 
       // Act
-      tapTitle(getByTestId as never, 4);
+      tapTitle(getByTestId as never, 2);
 
       // Assert
       expect(mockControllerMessengerCall).not.toHaveBeenCalled();
@@ -1439,7 +1352,7 @@ describe('RewardsDashboard', () => {
       const { getByTestId } = render(<RewardsDashboard />);
 
       // Act
-      tapTitle(getByTestId as never, 5);
+      tapTitle(getByTestId as never, 3);
 
       // Assert
       expect(mockControllerMessengerCall).not.toHaveBeenCalled();
@@ -1465,7 +1378,7 @@ describe('RewardsDashboard', () => {
       const { getByTestId } = render(<RewardsDashboard />);
 
       // Act
-      tapTitle(getByTestId as never, 5);
+      tapTitle(getByTestId as never, 3);
 
       // Assert
       expect(mockControllerMessengerCall).not.toHaveBeenCalled();
@@ -1475,12 +1388,12 @@ describe('RewardsDashboard', () => {
       // Arrange
       const { getByTestId } = render(<RewardsDashboard />);
 
-      // Act — 4 taps, then wait past the window, then 4 more
-      tapTitle(getByTestId as never, 4);
+      // Act — 2 taps, then wait past the window, then 2 more
+      tapTitle(getByTestId as never, 2);
       jest.advanceTimersByTime(3001);
-      tapTitle(getByTestId as never, 4);
+      tapTitle(getByTestId as never, 2);
 
-      // Assert — counter reset means we never reached 5 in a single window
+      // Assert — counter reset means we never reached 3 in a single window
       expect(mockControllerMessengerCall).not.toHaveBeenCalled();
     });
 
@@ -1488,12 +1401,12 @@ describe('RewardsDashboard', () => {
       // Arrange
       const { getByTestId } = render(<RewardsDashboard />);
 
-      // Act — first 5 taps trigger; another 5 should be ignored
-      tapTitle(getByTestId as never, 5);
+      // Act — first 3 taps trigger; another 3 should be ignored
+      tapTitle(getByTestId as never, 3);
       await act(async () => {
         await jest.runAllTimersAsync();
       });
-      tapTitle(getByTestId as never, 5);
+      tapTitle(getByTestId as never, 3);
 
       // Assert
       expect(mockControllerMessengerCall).toHaveBeenCalledTimes(1);
@@ -1504,13 +1417,13 @@ describe('RewardsDashboard', () => {
       mockControllerMessengerCall.mockRejectedValueOnce(new Error('network'));
       const { getByTestId } = render(<RewardsDashboard />);
 
-      // Act — first 5 taps fail; another 5 should be allowed
-      tapTitle(getByTestId as never, 5);
+      // Act — first 3 taps fail; another 3 should be allowed
+      tapTitle(getByTestId as never, 3);
       await act(async () => {
         await jest.runAllTimersAsync();
       });
       expect(mockControllerMessengerCall).toHaveBeenCalledTimes(1);
-      tapTitle(getByTestId as never, 5);
+      tapTitle(getByTestId as never, 3);
       await act(async () => {
         await jest.runAllTimersAsync();
       });

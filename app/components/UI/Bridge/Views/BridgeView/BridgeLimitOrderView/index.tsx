@@ -80,7 +80,7 @@ import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { formatSubscriptNotation } from '../../../../../../util/number/subscriptNotation';
 import {
-  formatMinimumReceived,
+  formatTokenAmount,
   getCurrencySymbol,
 } from '../../../utils/currencyUtils';
 import { formatAmountWithLocaleSeparators } from '../../../utils/formatAmountWithLocaleSeparators';
@@ -112,7 +112,7 @@ const FEE_TOKEN_ERROR_BANNER_TEST_IDS = {
 const formatTokenAmountValue = (
   amount: string | undefined,
   symbol: string | undefined,
-) => (amount && symbol ? `${formatMinimumReceived(amount)} ${symbol}` : '--');
+) => (amount && symbol ? `${formatTokenAmount(amount)} ${symbol}` : '--');
 
 const BridgeLimitOrderViewContent = ({
   location,
