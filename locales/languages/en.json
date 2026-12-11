@@ -1429,7 +1429,7 @@
     "kalshi_vendor_mfa_unsupported": {
       "title": "This sign-in method isn’t supported yet",
       "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to email codes, then come back to link your account."
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
     },
     "kalshi_continue_on_kalshi": {
       "title": "Finish setting up on Kalshi",
@@ -6169,6 +6169,25 @@
       "well_past_average": "Well past average",
       "far_past_average": "Far past average",
       "got_it": "Got it"
+    },
+    "collection": {
+      "value_label": "Collection value",
+      "no_value": "-",
+      "search": "Search collection",
+      "item_count": {
+        "one": "{{formattedCount}} item",
+        "other": "{{formattedCount}} items"
+      },
+      "newest": "Newest",
+      "filter": "Filter cards",
+      "sort": "Sort cards",
+      "card_label": "{{name}}, {{value}}",
+      "buyback_hours": "Buyback · {{count}}h left",
+      "buyback_minutes": "Buyback · {{count}}m left",
+      "empty": "No cards in your collection yet",
+      "browse_packs": "Browse packs",
+      "no_results": "No cards found",
+      "error": "Couldn't load your cards. Try again later."
     }
   },
   "collectible": {

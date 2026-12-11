@@ -15820,11 +15820,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProHub/hooks/useMoneyAccountPlusBenefits.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProHub/screens/CancelMembership/CancelMembership.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1

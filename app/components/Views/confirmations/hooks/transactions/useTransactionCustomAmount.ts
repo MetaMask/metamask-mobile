@@ -1,4 +1,4 @@
-import type { Hex } from '@metamask/utils';
+import { dotAndCommaDecimalFormatter, type Hex } from '@metamask/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTokenFiatRate } from '../tokens/useTokenFiatRates';
 import { BigNumber } from 'bignumber.js';
@@ -14,7 +14,6 @@ import { useTransactionPayPrefetch } from '../pay/useTransactionPayPrefetch';
 import { useUpdateTransactionPayAmount } from '../pay/useUpdateTransactionPayAmount';
 import { getTokenAddress } from '../../utils/transaction-pay';
 import { useParams } from '../../../../../util/navigation/navUtils';
-import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { debounce } from 'lodash';
 import Engine from '../../../../../core/Engine';
@@ -384,8 +383,11 @@ export function useTransactionCustomAmount({
       if (isMembershipSubscription) {
         return;
       }
-      let newAmount =
-        dotAndCommaDecimalFormatter(value).replace(/^0+/, '') || '0';
+      const strippedAmount = dotAndCommaDecimalFormatter(value).replace(
+        /^0+/,
+        '',
+      );
+      let newAmount = strippedAmount.length > 0 ? strippedAmount : '0';
 
       if (newAmount.startsWith('.')) {
         newAmount = '0' + newAmount;

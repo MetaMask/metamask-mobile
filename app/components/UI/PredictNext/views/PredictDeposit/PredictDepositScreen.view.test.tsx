@@ -1,6 +1,11 @@
 import '../../../../../../tests/component-view/mocks';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import {
+  Messenger,
+  MOCK_ANY_NAMESPACE,
+  type MockAnyNamespace,
+} from '@metamask/messenger';
 import { providerErrors } from '@metamask/rpc-errors';
 import {
   TransactionStatus,
@@ -21,6 +26,7 @@ import {
   messengerCall,
   mockPredictNextMessenger,
   resetPredictNextCatalog,
+  routeControllerMessengerEventsTo,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import Engine from '../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
@@ -110,9 +116,21 @@ type Handler = (...params: never[]) => unknown;
 /** Answers the funding routes; every other action resolves to nothing. */
 const mockFunding = (handlers: Record<string, Handler>): void => {
   mockPredictNextMessenger((action, ...params) =>
-    handlers[action] ? handlers[action](...params) : Promise.resolve(undefined),
+    handlers[action]?.(...params),
   );
 };
+
+const conflictWith = ({ operationId }: PredictDepositOperation) =>
+  PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+    metadata: { depositOperationId: operationId },
+  });
+
+const openDepositRoutes = (deposit: PredictDepositOperation) => ({
+  'PredictFundingService:prepareDeposit': async () => {
+    throw conflictWith(deposit);
+  },
+  'PredictFundingService:getDeposit': async () => deposit,
+});
 
 const mockUsdcBalance = (baseUnits: string): void => {
   jest
@@ -570,11 +588,7 @@ describe('PredictDepositScreen', () => {
       const prepareDeposit = jest
         .fn()
         .mockResolvedValueOnce(openDeposit)
-        .mockRejectedValueOnce(
-          PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
-            metadata: { depositOperationId: openDeposit.operationId },
-          }),
-        );
+        .mockRejectedValueOnce(conflictWith(openDeposit));
       const cancelDeposit = jest.fn(async () => ({
         ...openDeposit,
         status: 'cancelled',
@@ -593,7 +607,6 @@ describe('PredictDepositScreen', () => {
       mockFunding({
         'PredictFundingService:prepareDeposit': prepareDeposit,
         'PredictFundingService:getDeposit': async () => openDeposit,
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
         'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
         'PredictFundingService:cancelDeposit': cancelDeposit,
       });
@@ -687,11 +700,7 @@ describe('PredictDepositScreen', () => {
         environment: 'sandbox',
       });
       mockFunding({
-        'PredictFundingService:prepareDeposit': async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-        },
-        'PredictFundingService:getDeposit': async () => openDeposit,
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        ...openDepositRoutes(openDeposit),
         'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
       });
       mockWallet(async () => TX_HASH);
@@ -765,11 +774,7 @@ describe('PredictDepositScreen', () => {
         environment: 'production',
       });
       mockFunding({
-        'PredictFundingService:prepareDeposit': async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-        },
-        'PredictFundingService:getDeposit': async () => openDeposit,
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        ...openDepositRoutes(openDeposit),
         'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
         'PredictFundingService:cancelDeposit': cancelDeposit,
       });
@@ -867,6 +872,40 @@ describe('PredictDepositScreen', () => {
     expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
   });
 
+  it('uses the catalog minimum but keeps the keypad to whole cents', async () => {
+    mockFunding({});
+    configurePredictNextCatalog({
+      ...KALSHI_STATIC_VENUE_CATALOG,
+      environment: 'production',
+      funding: {
+        deposit: {
+          minimumAmount: '2.125',
+          amountCurrency: 'USD',
+          amountDecimals: 3,
+        },
+      },
+    });
+    const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+
+    await typeAmount(view, '2.12');
+    expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+    expect(view.getByTestId(TestIds.ALERT)).toHaveTextContent(
+      'The minimum deposit is $2.125.',
+    );
+
+    // The signing request takes integer cents, so a third decimal is ignored
+    // even though the catalog advertises three.
+    fireEvent.press(view.getByTestId(TestIds.KEYPAD_KEY('5')));
+    expect(view.getByTestId(TestIds.AMOUNT)).toHaveTextContent('$2.12');
+    expect(view.getByTestId(TestIds.AMOUNT)).not.toHaveTextContent('$2.125');
+    expect(view.getByTestId(TestIds.CONTINUE)).toBeDisabled();
+    view.unmount();
+
+    const next = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+    await typeAmount(next, '2.13');
+    expect(next.getByTestId(TestIds.CONTINUE)).toBeEnabled();
+  });
+
   it('shows the open deposit instead of starting another, and cancels it on request', async () => {
     const openDeposit = makeDeposit({ amount: '40.00' });
     const cancelDeposit = jest.fn(async () => ({
@@ -875,10 +914,7 @@ describe('PredictDepositScreen', () => {
       next: null,
     }));
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -899,10 +935,10 @@ describe('PredictDepositScreen', () => {
     await act(async () => {
       fireEvent.press(view.getByTestId(TestIds.IN_PROGRESS_CANCEL));
     });
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
     await waitFor(() =>
       expect(view.queryByTestId(TestIds.IN_PROGRESS)).not.toBeOnTheScreen(),
     );
+    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
   });
 
   it('pays an open deposit the user continues, for its own amount', async () => {
@@ -912,11 +948,7 @@ describe('PredictDepositScreen', () => {
       status: 'processing',
     }));
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     mockWallet(async () => TX_HASH);
@@ -1128,6 +1160,8 @@ describe('PredictDepositScreen', () => {
     mockFunding({
       'PredictFundingService:prepareDeposit': async () =>
         makeDeposit({ planAmount: '250.00' }),
+      'PredictFundingService:getDeposit': async () =>
+        makeDeposit({ planAmount: '250.00' }),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -1155,6 +1189,8 @@ describe('PredictDepositScreen', () => {
     const cancelDeposit = jest.fn(async () => undefined);
     mockFunding({
       'PredictFundingService:prepareDeposit': async () =>
+        makeDeposit({ planExpiresAt: minutesFromNow(1) }),
+      'PredictFundingService:getDeposit': async () =>
         makeDeposit({ planExpiresAt: minutesFromNow(1) }),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
@@ -1219,7 +1255,7 @@ describe('PredictDepositScreen', () => {
       strings('predict_next.deposit.transfer_mismatch'),
     );
     expect(reportDepositTransfer).not.toHaveBeenCalled();
-    expect(cancelDeposit).toHaveBeenCalledWith(KALSHI_VENUE_ID, 'op-1');
+    expect(cancelDeposit).not.toHaveBeenCalled();
   });
 
   it('cancels the deposit when the user rejects the confirmation, and lets them try again', async () => {
@@ -1227,6 +1263,7 @@ describe('PredictDepositScreen', () => {
     const prepareDeposit = jest.fn(async () => makeDeposit());
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
+      'PredictFundingService:getDeposit': async () => makeDeposit(),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
     mockWallet(async () => {
@@ -1249,6 +1286,10 @@ describe('PredictDepositScreen', () => {
     await act(async () => {
       fireEvent.press(view.getByTestId(TestIds.ADD_FUNDS));
     });
+    await waitFor(() => expect(cancelDeposit).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(view.getByTestId(TestIds.ADD_FUNDS)).toBeEnabled(),
+    );
     const [[, firstParams], [, secondParams]] = prepareDeposit.mock
       .calls as unknown as [string, { clientOperationId: string }][];
     expect(secondParams.clientOperationId).not.toBe(
@@ -1316,10 +1357,7 @@ describe('PredictDepositScreen', () => {
   it('announces when cancelling an open deposit fails', async () => {
     const openDeposit = makeDeposit({ amount: '40.00' });
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:cancelDeposit': async () => {
         throw new Error('cancel failed');
       },
@@ -1350,10 +1388,7 @@ describe('PredictDepositScreen', () => {
       next: { kind: 'review', supportReference: 'REF-12345' },
     };
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [reviewDeposit],
+      ...openDepositRoutes(reviewDeposit),
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
 
@@ -1404,16 +1439,169 @@ describe('PredictDepositScreen', () => {
     ).toHaveProp('accessibilityRole', 'header');
   });
 
+  describe('processing follows the submitted deposit', () => {
+    let rootMessenger: Messenger<MockAnyNamespace, never, never>;
+    let restoreControllerEvents: (() => void) | undefined;
+
+    /** A deposit in a final status, which needs nothing more from the app. */
+    const resolved = (
+      status: PredictDepositOperation['status'],
+      overrides: Partial<PredictDepositOperation> = {},
+    ): PredictDepositOperation => ({
+      ...makeDeposit({ status }),
+      next: null,
+      ...overrides,
+    });
+
+    const publishReported = (
+      deposit: PredictDepositOperation,
+      venueId: string = KALSHI_VENUE_ID,
+    ): void => {
+      act(() => {
+        (
+          rootMessenger as unknown as {
+            publish: (name: string, data: unknown) => void;
+          }
+        ).publish('PredictFundingService:depositStatusReported', {
+          venueId,
+          deposit,
+        });
+      });
+    };
+
+    /** Submits $25.00 through the production wallet path and waits for processing. */
+    const submitDeposit = async (): Promise<
+      ReturnType<typeof renderPredictDepositScreen>
+    > => {
+      mockFunding({
+        'PredictFundingService:prepareDeposit': async () => makeDeposit(),
+        'PredictFundingService:reportDepositTransfer': async () =>
+          makeDeposit({ status: 'processing' }),
+      });
+      mockWallet(async () => TX_HASH);
+      const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
+      await typeAmount(view, '25');
+      await addFunds(view);
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.PROCESSING)).toBeOnTheScreen(),
+      );
+      return view;
+    };
+
+    beforeEach(() => {
+      rootMessenger = new Messenger({ namespace: MOCK_ANY_NAMESPACE });
+      restoreControllerEvents = routeControllerMessengerEventsTo(rootMessenger);
+    });
+
+    afterEach(() => {
+      restoreControllerEvents?.();
+      restoreControllerEvents = undefined;
+    });
+
+    it('shows ready to trade with the amount when the deposit completes', async () => {
+      const view = await submitDeposit();
+
+      publishReported(resolved('completed'));
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.COMPLETED)).toBeOnTheScreen(),
+      );
+      expect(
+        view.getByText(strings('predict.deposit.ready_to_trade')),
+      ).toBeOnTheScreen();
+      expect(
+        view.getByText(
+          strings('predict.deposit.account_ready_description', {
+            amount: '$25.00',
+          }),
+        ),
+      ).toBeOnTheScreen();
+      expect(view.queryByTestId(TestIds.PROCESSING)).not.toBeOnTheScreen();
+    });
+
+    it('shows the support reference under review, copies it and announces it', async () => {
+      const view = await submitDeposit();
+
+      publishReported({
+        ...makeDeposit({ status: 'under_review' }),
+        next: { kind: 'review', supportReference: 'REF-12345' },
+      });
+
+      const review = await view.findByTestId(TestIds.UNDER_REVIEW);
+      expect(review).toHaveTextContent(/REF-12345/u);
+      expect(announceForAccessibility).toHaveBeenCalledWith(
+        strings('predict_next.deposit.status.under_review', {
+          reference: 'REF-12345',
+        }),
+      );
+      fireEvent.press(view.getByTestId(TestIds.UNDER_REVIEW_COPY));
+      expect(Clipboard.setString).toHaveBeenCalledWith('REF-12345');
+      expect(announceForAccessibility).toHaveBeenCalledWith(
+        strings('predict_next.deposit.status.reference_copied'),
+      );
+    });
+
+    it('shows the failure when the deposit fails and announces it', async () => {
+      const view = await submitDeposit();
+
+      publishReported(resolved('failed'));
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.FAILED)).toBeOnTheScreen(),
+      );
+      expect(
+        view.getByText(strings('predict_next.deposit.failed')),
+      ).toBeOnTheScreen();
+      expect(announceForAccessibility).toHaveBeenCalledWith(
+        strings('predict_next.deposit.failed'),
+      );
+    });
+
+    it('shows the cancellation when the deposit is cancelled', async () => {
+      const view = await submitDeposit();
+
+      publishReported(resolved('cancelled'));
+
+      await waitFor(() =>
+        expect(view.getByTestId(TestIds.CANCELLED)).toBeOnTheScreen(),
+      );
+      expect(
+        view.getByText(strings('predict_next.deposit.status.cancelled')),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the waiting view when another operation reports a status', async () => {
+      const view = await submitDeposit();
+
+      publishReported({
+        ...resolved('completed'),
+        operationId: 'op-2' as PredictEntityId,
+      });
+
+      expect(view.getByTestId(TestIds.PROCESSING)).toBeOnTheScreen();
+      expect(view.queryByTestId(TestIds.COMPLETED)).not.toBeOnTheScreen();
+    });
+
+    it('still closes the screen with Done from a final status', async () => {
+      const view = await submitDeposit();
+      publishReported(resolved('completed'));
+
+      fireEvent.press(await view.findByTestId(TestIds.DONE));
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(getRouteProbeTestId(PredictNextRoutes.HOME)),
+        ).toBeOnTheScreen(),
+      );
+    });
+  });
+
   it('reconciles a lost transfer report on re-entry and Continue without sending a second wallet transfer', async () => {
     const openDeposit = makeDeposit({ amount: '25.00' });
     const prepareDeposit = jest
       .fn()
       .mockResolvedValueOnce(openDeposit)
-      .mockRejectedValueOnce(
-        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
-          metadata: { depositOperationId: openDeposit.operationId },
-        }),
-      );
+      .mockRejectedValueOnce(conflictWith(openDeposit));
     const reportDepositTransfer = jest
       .fn()
       .mockRejectedValueOnce(PredictError.from(PredictErrorCode.NETWORK_ERROR))
@@ -1421,7 +1609,6 @@ describe('PredictDepositScreen', () => {
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
       'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     jest
@@ -1509,11 +1696,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -1579,11 +1762,7 @@ describe('PredictDepositScreen', () => {
       listeners.get(event)?.delete(handler);
     }) as never);
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     const view = renderPredictDepositScreen({ venueId: KALSHI_VENUE_ID });
@@ -1631,11 +1810,7 @@ describe('PredictDepositScreen', () => {
     const prepareDeposit = jest
       .fn()
       .mockResolvedValueOnce(openDeposit)
-      .mockRejectedValueOnce(
-        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
-          metadata: { depositOperationId: openDeposit.operationId },
-        }),
-      );
+      .mockRejectedValueOnce(conflictWith(openDeposit));
     const reportDepositTransfer = jest
       .fn()
       .mockRejectedValueOnce(PredictError.from(PredictErrorCode.NETWORK_ERROR))
@@ -1643,7 +1818,6 @@ describe('PredictDepositScreen', () => {
     mockFunding({
       'PredictFundingService:prepareDeposit': prepareDeposit,
       'PredictFundingService:getDeposit': async () => openDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     jest
@@ -1736,11 +1910,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => newDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [newDeposit],
+      ...openDepositRoutes(newDeposit),
       'PredictFundingService:reportDepositTransfer': reportDepositTransfer,
     });
     mockWallet(async () => newHash);
@@ -1814,10 +1984,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+      ...openDepositRoutes(openDeposit),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
 
@@ -1878,11 +2045,7 @@ describe('PredictDepositScreen', () => {
       } as TransactionMeta,
     ];
     mockFunding({
-      'PredictFundingService:prepareDeposit': async () => {
-        throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-      },
-      'PredictFundingService:getDeposit': async () => nearExpiryDeposit,
-      'PredictFundingService:listOpenDeposits': async () => [nearExpiryDeposit],
+      ...openDepositRoutes(nearExpiryDeposit),
       'PredictFundingService:cancelDeposit': cancelDeposit,
     });
 
@@ -2024,10 +2187,7 @@ describe('PredictDepositScreen', () => {
       const trackEvent = jest.spyOn(analytics, 'trackEvent');
       const openDeposit = makeDeposit({ amount: '40.00' });
       mockFunding({
-        'PredictFundingService:prepareDeposit': async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
-        },
-        'PredictFundingService:listOpenDeposits': async () => [openDeposit],
+        ...openDepositRoutes(openDeposit),
         'PredictFundingService:cancelDeposit': async () => ({
           ...openDeposit,
           status: 'cancelled',

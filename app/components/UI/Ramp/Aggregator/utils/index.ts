@@ -3,14 +3,13 @@ import {
   QuoteError,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
-import {
   AggregatorNetwork,
   CryptoCurrency,
   OrderOrderTypeEnum,
   QuoteSortMetadata,
   SellOrder,
-} from '@consensys/on-ramp-sdk/dist/API';
+  QuoteSortBy,
+} from '@metamask/money-mvmt-sdk';
 import {
   renderNumber,
   CaipChainId,
@@ -24,7 +23,6 @@ import { FiatOrder } from '../../../../../reducers/fiatOrders';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { getDecimalChainId } from '../../../../../util/networks';
-import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
 import { getIntlNumberFormatter } from '../../../../../util/intl';
 import { toEvmCaipChainId } from '@metamask/multichain-network-controller';
 import { toHex } from '@metamask/controller-utils';
