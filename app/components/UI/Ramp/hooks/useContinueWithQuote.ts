@@ -385,6 +385,7 @@ export function useContinueWithQuote(
             orderId: buyWidget.orderId,
             walletAddress: effectiveWalletAddress,
             chainId: effectiveChainId,
+            headlessSessionId: ctx.headlessSessionId,
           });
           return;
         }
