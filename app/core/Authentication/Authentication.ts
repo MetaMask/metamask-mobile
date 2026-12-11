@@ -1253,13 +1253,6 @@ class AuthenticationService {
       await SeedlessOnboardingController.setLocked();
     }
 
-    // async check seedless password outdated skip cache when app lock
-    // the function swallowed the error
-    this.checkIsSeedlessPasswordOutdated({
-      skipCache: true,
-      captureSentryError: false,
-    });
-
     // Reset authentication preference.
     // NOTE: This does not seem necessary as it's just setting the state rather than updating the keychain.
     this.authData = { currentAuthType: AUTHENTICATION_TYPE.UNKNOWN };

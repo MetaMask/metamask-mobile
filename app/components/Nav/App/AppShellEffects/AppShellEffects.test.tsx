@@ -81,12 +81,25 @@ jest.mock('../../../../store/storage-wrapper', () => ({
 const mockGetItem = jest.mocked(StorageWrapper.getItem);
 const mockSetItem = jest.mocked(StorageWrapper.setItem);
 
-const renderEffects = (existingUser = false): ReturnType<typeof render> => {
+const renderEffects = (
+  existingUser = false,
+  isUnlocked = false,
+): ReturnType<typeof render> => {
   const store = configureMockStore()({
     ...initialRootState,
     user: {
       ...initialRootState.user,
       existingUser,
+    },
+    engine: {
+      ...initialRootState.engine,
+      backgroundState: {
+        ...initialRootState.engine.backgroundState,
+        KeyringController: {
+          ...initialRootState.engine.backgroundState.KeyringController,
+          isUnlocked,
+        },
+      },
     },
   });
 
@@ -145,8 +158,8 @@ describe('AppShellEffects', () => {
     jest.mocked(selectSeedlessOnboardingLoginFlow).mockReturnValue(true);
   });
 
-  it('runs the OTA hook and the seedless password check on mount', async () => {
-    renderEffects();
+  it('runs the OTA hook and the cached seedless password check on mount when unlocked', async () => {
+    renderEffects(false, true);
 
     expect(useOTAUpdates).toHaveBeenCalledTimes(1);
 
@@ -154,10 +167,20 @@ describe('AppShellEffects', () => {
 
     expect(Authentication.checkIsSeedlessPasswordOutdated).toHaveBeenCalledWith(
       {
-        skipCache: true,
+        skipCache: false,
         captureSentryError: false,
       },
     );
+  });
+
+  it('skips the seedless password check on mount while locked', async () => {
+    renderEffects(false, false);
+
+    await settleStartApp();
+
+    expect(
+      Authentication.checkIsSeedlessPasswordOutdated,
+    ).not.toHaveBeenCalled();
   });
 
   describe('version storage', () => {
