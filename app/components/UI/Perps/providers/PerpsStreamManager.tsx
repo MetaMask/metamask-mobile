@@ -836,14 +836,23 @@ abstract class StreamChannel<T> {
   protected notifyError(
     error: Error,
     sourceProviderId?: PerpsProviderType,
+    symbolKey?: string,
   ): void {
     this.providerErrors.set(sourceProviderId ?? 'default', error);
     this.streamError = error;
     this.endOpenFirstDataTrace();
+    // A symbol-scoped error reaches only the subscribers indexed under that
+    // venue-symbol key, as data does through notifySubscribersForSymbols.
+    const scopedIds =
+      symbolKey === undefined
+        ? undefined
+        : this.symbolSubscribers.get(symbolKey);
     // A queued delivery can contain healthy-provider data. Keep its throttle
     // order; hooks read getError() so delivery cannot erase the provider error.
     for (const subscriber of this.subscribers.values()) {
-      subscriber.onError?.(error);
+      if (symbolKey === undefined || scopedIds?.has(subscriber.id)) {
+        subscriber.onError?.(error);
+      }
     }
   }
 
@@ -2628,6 +2637,11 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
 
     const subscribedSymbol = this.currentSymbol;
     const subscribedProviderId = this.currentProviderId;
+    // Data and errors both reach only the subscribers of this venue-symbol.
+    const subscribedKey = buildVenueSymbolKey(
+      subscribedSymbol,
+      subscribedProviderId,
+    );
     const subscriptionContext = this.getSubscriptionContext();
 
     try {
@@ -2661,9 +2675,7 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
             // Prevents a stale subscriber left mounted after navigating to a
             // different symbol (e.g. React Navigation keeping a prior screen
             // mounted) from receiving/caching another symbol's price.
-            this.notifySubscribersForSymbols(update, [
-              buildVenueSymbolKey(subscribedSymbol, subscribedProviderId),
-            ]);
+            this.notifySubscribersForSymbols(update, [subscribedKey]);
           }
         },
         // Aggregated mode reports each venue's failure with that venue's id.
@@ -2677,7 +2689,7 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
               getRoutingDefaultProvider(),
             )
           ) {
-            this.notifyError(error, subscribedProviderId);
+            this.notifyError(error, subscribedProviderId, subscribedKey);
           }
         },
       });
@@ -2691,6 +2703,7 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
       this.notifyError(
         error instanceof Error ? error : new Error(String(error)),
         subscribedProviderId,
+        subscribedKey,
       );
     }
   }
