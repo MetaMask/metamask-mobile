@@ -166,7 +166,6 @@ export const getPerpsPayWithRowSelector = {
 export const PerpsMarketListViewSelectorsIDs = {
   SEARCH_TOGGLE_BUTTON: 'perps-market-list-search-toggle-button',
   CLOSE_BUTTON: 'perps-market-list-close-button',
-  BACK_HEADER_BUTTON: 'perps-market-header-back-button',
   BACK_LIST_BUTTON: 'perps-market-list-back-button',
   BACK_BUTTON: 'perps-market-list-back-button',
   SEARCH_CLEAR_BUTTON: 'perps-market-list-search-bar-clear',
@@ -400,7 +399,6 @@ export const PerpsPositionDetailsViewSelectorsIDs = {
   TRADINGVIEW_CHART: 'tradingview-chart',
   // Bottom sheets
   TPSL_BOTTOMSHEET: 'perps-tpsl-bottomsheet',
-  CLOSE_POSITION_BOTTOMSHEET: 'perps-close-position-bottomsheet',
   CONFIRM_CLOSE_POSITION: 'confirm-close-position',
   CANDLE_PERIOD_BOTTOMSHEET: 'perps-candle-period-bottom-sheet',
   // Chart component mocks (for tests)
@@ -1110,23 +1108,14 @@ export const PerpsOrderViewSelectorsIDs = {
   NOTIFICATION_TOOLTIP: 'perps-order-view-notification-tooltip',
   TURN_ON_NOTIFICATION_BUTTON:
     'perps-order-view-notification-tooltip-turn-on-button',
-  LEVERAGE_INFO_ICON: 'perps-order-view-leverage-info-icon',
   LIMIT_PRICE_INFO_ICON: 'perps-order-view-limit-price-info-icon',
-  MARGIN_INFO_ICON: 'perps-order-view-margin-info-icon',
-  LIQUIDATION_PRICE_INFO_ICON: 'perps-order-view-liquidation-price-info-icon',
-  FEES_INFO_ICON: 'perps-order-view-fees-info-icon',
   MARGIN_VALUE: 'perps-order-view-margin-value',
   LIQUIDATION_PRICE_VALUE: 'perps-order-view-liquidation-price-value',
   FEES_VALUE: 'perps-order-view-fees-value',
-  ORIGINAL_FEES_VALUE: 'perps-order-view-fees-value-original',
   // Percentage mode: `PerpsFeesDisplay` derives these as
   // `${FEES_VALUE}-taker`/`-maker`.
-  FEES_VALUE_TAKER: 'perps-order-view-fees-value-taker',
-  FEES_VALUE_MAKER: 'perps-order-view-fees-value-maker',
-  TP_SL_INFO_ICON: 'perps-order-view-tp-sl-info-icon',
   // Buttons present in PerpsOrderView (TouchableOpacity with testID)
   TAKE_PROFIT_BUTTON: 'perps-order-view-take-profit-button',
-  STOP_LOSS_BUTTON: 'perps-order-view-stop-loss-button',
   PLACE_ORDER_BUTTON: 'perps-order-view-place-order-button',
   FOOTER: 'perps-order-view-footer',
   SCROLL_VIEW: 'perps-order-view-scroll-view',
@@ -1134,16 +1123,10 @@ export const PerpsOrderViewSelectorsIDs = {
   AMOUNT_SLIDER_LAYOUT: 'perps-order-view-amount-slider-layout',
   KEYPAD: 'perps-order-view-keypad',
   // Keypad action buttons
-  KEYPAD_25_PCT: 'perps-order-view-keypad-25pct',
-  KEYPAD_50_PCT: 'perps-order-view-keypad-50pct',
-  KEYPAD_MAX: 'perps-order-view-keypad-max',
-  KEYPAD_DONE: 'perps-order-view-keypad-done',
   // Row touchables that open bottom sheets
   LEVERAGE_ROW: 'perps-order-view-leverage-row',
   LIMIT_PRICE_ROW: 'perps-order-view-limit-price-row',
   // Slippage
-  SLIPPAGE_ROW: 'perps-order-view-slippage-row',
-  SLIPPAGE_VALUE: 'perps-order-view-slippage-value',
   SERVICE_INTERRUPTION_BANNER: 'perps-order-view-service-interruption-banner',
 };
 
@@ -1404,11 +1387,6 @@ export const getPerpsHeroCardViewSelector = {
 // ========================================
 
 export const PerpsGeneralSelectorsIDs = {
-  // TPSL screen primary action ("Set" / "Updating"); same id as PerpsTPSLViewSelectorsIDs.SET_BUTTON
-  BOTTOM_SHEET_FOOTER_BUTTON: 'perps-tpsl-set-button',
-  // Order success toast dismiss button on PerpsOrderView
-  ORDER_SUCCESS_TOAST_DISMISS_BUTTON:
-    'perps-order-success-toast-dismiss-button',
   // Common action buttons that may appear in flows (keep for E2E compatibility)
   CONTINUE_BUTTON: 'continue-button',
   DONE_BUTTON: 'done-button',

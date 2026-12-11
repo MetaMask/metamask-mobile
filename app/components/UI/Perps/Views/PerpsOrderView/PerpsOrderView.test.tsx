@@ -1198,7 +1198,6 @@ const useTradeSheetRoute = (params: Record<string, unknown> = {}): void => {
     params: {
       asset: 'ETH',
       direction: 'long',
-      useBottomSheet: true,
       ...params,
     },
   });

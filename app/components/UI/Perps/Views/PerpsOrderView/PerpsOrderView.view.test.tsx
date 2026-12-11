@@ -287,7 +287,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '120',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account,
@@ -376,7 +375,6 @@ describe('PerpsOrderView', () => {
         direction: 'long',
         amount: '120',
         leverage: 4,
-        useBottomSheet: true,
       },
       streamOverrides: {
         account,
@@ -498,7 +496,6 @@ describe('PerpsOrderView', () => {
       direction: 'long',
       amount: '120',
       leverage: 4,
-      useBottomSheet: true,
     };
     const cachedEthPrice: PriceUpdate = {
       symbol: 'ETH',
@@ -1080,7 +1077,6 @@ describe('PerpsOrderView', () => {
           direction: 'short',
           amount,
           leverage: 10,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account: accountWithBalance(SHORT_BALANCE),
@@ -1279,7 +1275,7 @@ describe('PerpsOrderView', () => {
       const { stream } = renderPerpsOrderView({
         overrides: eligibleOverrides,
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
         streamOverrides: existingCrossPositionStream,
       });
 
@@ -1332,7 +1328,6 @@ describe('PerpsOrderView', () => {
         initialParams: {
           ...existingCrossOrderParams,
           direction: 'short',
-          useBottomSheet: true,
         },
         streamOverrides: existingCrossPositionStream,
       });
@@ -1363,7 +1358,7 @@ describe('PerpsOrderView', () => {
   it('labels the lite trade sheet Isolated for an isolated position', async () => {
     const { stream } = renderPerpsOrderView({
       overrides: eligibleOverrides,
-      initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+      initialParams: { ...existingCrossOrderParams },
       streamOverrides: {
         ...existingCrossPositionStream,
         positions: [
@@ -1386,7 +1381,7 @@ describe('PerpsOrderView', () => {
   it('labels the lite trade sheet Isolated when no position is open', async () => {
     const { stream } = renderPerpsOrderView({
       overrides: eligibleOverrides,
-      initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+      initialParams: { ...existingCrossOrderParams },
       streamOverrides: {
         ...existingCrossPositionStream,
         positions: [],
@@ -1405,7 +1400,7 @@ describe('PerpsOrderView', () => {
     const { stream } = renderPerpsOrderView({
       overrides: eligibleOverrides,
       crossMarginEnabled: true,
-      initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+      initialParams: { ...existingCrossOrderParams },
       streamOverrides: {
         ...existingCrossPositionStream,
         positions: null,
@@ -1505,7 +1500,6 @@ describe('PerpsOrderView', () => {
         crossMarginEnabled: true,
         initialParams: {
           ...existingCrossOrderParams,
-          useBottomSheet: true,
           providerId: 'lighter',
         },
       });
@@ -1527,7 +1521,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'isolated' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -1549,7 +1543,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'isolated' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -1575,7 +1569,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'isolated' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -1595,7 +1589,7 @@ describe('PerpsOrderView', () => {
           hyperliquid: { value: 10, type: 'cross' },
         }),
         crossMarginEnabled: true,
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -1614,7 +1608,7 @@ describe('PerpsOrderView', () => {
           lighter: { value: 10, type: 'cross' },
           hyperliquid: { value: 10, type: 'isolated' },
         }),
-        initialParams: { ...existingCrossOrderParams, useBottomSheet: true },
+        initialParams: { ...existingCrossOrderParams },
       });
 
       await waitForDeferredOrderData();
@@ -1701,7 +1695,6 @@ describe('PerpsOrderView', () => {
             direction,
             amount: '120',
             leverage: 4,
-            useBottomSheet: true,
           },
           streamOverrides: {
             account,
@@ -1805,7 +1798,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '120',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account,
@@ -1887,7 +1879,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '0',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           account,
@@ -1943,7 +1934,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount,
           leverage: 4,
-          useBottomSheet: true,
           defaultSzDecimals: szDecimals,
         },
         streamOverrides: {
@@ -2251,7 +2241,6 @@ describe('PerpsOrderView', () => {
           direction: 'long',
           amount: '120',
           leverage: 4,
-          useBottomSheet: true,
         },
         streamOverrides: {
           positions: [],
