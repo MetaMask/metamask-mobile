@@ -480,6 +480,38 @@ describe('CodeStep', () => {
     },
   );
 
+  const getAutofillProps = (overrides?: CodeStepOverridesProps) => {
+    const { UNSAFE_getByType } = renderCode(
+      otp(true),
+      {},
+      jest.fn(),
+      overrides,
+    );
+    const { textContentType, autoComplete, importantForAutofill } =
+      UNSAFE_getByType(TextInput).props;
+    return { textContentType, autoComplete, importantForAutofill };
+  };
+
+  it('offers a code from a message', () => {
+    expect(getAutofillProps()).toMatchInlineSnapshot(`
+      {
+        "autoComplete": "one-time-code",
+        "importantForAutofill": undefined,
+        "textContentType": "oneTimeCode",
+      }
+    `);
+  });
+
+  it('does not offer a code from a message when autofill is off', () => {
+    expect(getAutofillProps({ disableAutofill: true })).toMatchInlineSnapshot(`
+      {
+        "autoComplete": "off",
+        "importantForAutofill": "no",
+        "textContentType": "none",
+      }
+    `);
+  });
+
   it('focuses the input on tap when it is not focused', () => {
     const { UNSAFE_getByType, getByTestId } = renderCode(otp(true));
     const input = UNSAFE_getByType(TextInput).instance as TextInput;

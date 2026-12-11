@@ -7,10 +7,18 @@ import WalletHeaderCompact, {
 } from './WalletHeaderCompact';
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
+import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
 
 jest.mock('../../../../hooks/useAccountsMenuAttention', () => ({
   useAccountsMenuAttention: jest.fn(() => false),
 }));
+
+jest.mock('../../../../UI/Rewards/hooks/useRewardsEarningsStatus');
+
+const rewardsStatus = (showClaimIndicator: boolean) => ({
+  showClaimIndicator,
+  claimableBaseUnits: showClaimIndicator ? '2000000' : undefined,
+});
 
 const defaultProps: WalletHeaderCompactProps = {
   accountAddress: '0x1234567890123456789012345678901234567890',
@@ -31,6 +39,31 @@ describe('WalletHeaderCompact', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(useAccountsMenuAttention).mockReturnValue(false);
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue(rewardsStatus(false));
+  });
+
+  it('shows no dot on the rewards button when there is nothing to claim', () => {
+    const { queryByTestId } = renderWithProvider(
+      <WalletHeaderCompact {...defaultProps} />,
+    );
+
+    expect(
+      queryByTestId(WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON_BADGE),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows a dot on the rewards button when Rewards shows Claim', () => {
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue(rewardsStatus(true));
+
+    const { getByTestId } = renderWithProvider(
+      <WalletHeaderCompact {...defaultProps} />,
+    );
+
+    expect(
+      getByTestId(WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON_BADGE),
+    ).toBeOnTheScreen();
+    fireEvent.press(getByTestId(WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON));
+    expect(defaultProps.handleRewardsPress).toHaveBeenCalledTimes(1);
   });
 
   it('renders the rewards button without a search button by default', () => {

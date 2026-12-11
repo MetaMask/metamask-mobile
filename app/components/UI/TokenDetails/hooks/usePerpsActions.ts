@@ -8,7 +8,6 @@ import {
 import Routes from '../../../../constants/navigation/Routes';
 import type { TokenDetailsRouteParams } from '../constants/constants';
 import { useIsPerpsProModeActive } from '../../Perps/utils/perpsModeSwitch';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../Perps/hooks/usePerpsScreenVsBottomSheetAbTest';
 import type { TransactionActiveAbTestEntry } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import {
   PERPS_EVENT_VALUE,
@@ -19,8 +18,6 @@ export interface UsePerpsActionsParams {
   /** Token symbol, or null to skip the perps market check */
   symbol: string | null;
   token?: Pick<TokenDetailsRouteParams, 'rwaData'>;
-  /** When true, signals that navigation originated from the token details screen */
-  fromTokenDetails?: boolean;
   /** Homepage / explicit flow tests for Transaction Added attribution */
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
 }
@@ -38,7 +35,7 @@ export interface UsePerpsActionsResult extends UsePerpsMarketForAssetResult {
  *
  * Navigation flow (Lite mode):
  * 1. User clicks Long/Short button in Token Details
- * 2. Navigate to PerpsOrderRedirect (inside Perps stack, so WebSocket initializes)
+ * 2. Navigate to PerpsOrderRedirect (inside the transparent Perps modal stack so WebSocket initializes and the Trade sheet opens over Token Details)
  * 3. PerpsOrderRedirect waits for connection, calls depositWithOrder()
  * 4. PerpsOrderRedirect navigates to confirmation screen with transaction ready
  *
@@ -57,14 +54,10 @@ export interface UsePerpsActionsResult extends UsePerpsMarketForAssetResult {
 export const usePerpsActions = ({
   symbol,
   token,
-  fromTokenDetails,
   transactionActiveAbTests,
 }: UsePerpsActionsParams): UsePerpsActionsResult => {
   const navigation = useNavigation<AppNavigationProp>();
   const isProModeActive = useIsPerpsProModeActive();
-  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest({
-    trackExposure: false,
-  });
 
   const rwaTicker = token?.rwaData?.ticker;
   const perpSymbol = rwaTicker?.length ? rwaTicker : (symbol ?? '');
@@ -97,44 +90,19 @@ export const usePerpsActions = ({
       // The modal stack is transparent, so the Trade sheet opens over Token
       // Details instead of on top of an empty Perps screen. After submit the
       // sheet dismisses back here; the Perps toasts report the order.
-      if (useBottomSheet) {
-        navigation.navigate(Routes.PERPS.MODALS.ROOT, {
-          screen: Routes.PERPS.ORDER_REDIRECT,
-          params: {
-            direction,
-            asset: marketData.symbol,
-            useBottomSheet: true,
-            stayOnCurrentScreen: true,
-            ...(transactionActiveAbTests?.length
-              ? { transactionActiveAbTests }
-              : {}),
-          },
-        });
-        return;
-      }
-
-      // Navigate to the Perps stack, targeting PerpsOrderRedirect
-      // This ensures WebSocket is initialized before calling depositWithOrder()
-      navigation.navigate(Routes.PERPS.ROOT, {
+      navigation.navigate(Routes.PERPS.MODALS.ROOT, {
         screen: Routes.PERPS.ORDER_REDIRECT,
         params: {
           direction,
           asset: marketData.symbol,
-          fromTokenDetails,
+          stayOnCurrentScreen: true,
           ...(transactionActiveAbTests?.length
             ? { transactionActiveAbTests }
             : {}),
         },
       });
     },
-    [
-      navigation,
-      marketData,
-      isProModeActive,
-      useBottomSheet,
-      fromTokenDetails,
-      transactionActiveAbTests,
-    ],
+    [navigation, marketData, isProModeActive, transactionActiveAbTests],
   );
 
   return useMemo(

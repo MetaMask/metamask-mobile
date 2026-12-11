@@ -13,7 +13,6 @@ import { useBatchedUnusedApprovalsAlert } from './useBatchedUnusedApprovalsAlert
 import { useInsufficientPayTokenBalanceAlert } from './useInsufficientPayTokenBalanceAlert';
 import { useNoPayTokenQuotesAlert } from './useNoPayTokenQuotesAlert';
 import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
-import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
 import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
 import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
 import { useLighterReceiveMinimumAlert } from './useLighterReceiveMinimumAlert';
@@ -29,6 +28,11 @@ import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useMMPayHardwareAccountAlert } from './useMMPayHardwareAccountAlert';
 import { useSuggestedGasFeeHighAlert } from './useSuggestedGasFeeHighAlert';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
+import { usePredictDepositConfirmation } from '../../../../UI/PredictNext';
+import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { usePredictDepositAccountAlert } from './usePredictDepositAccountAlert';
+import { usePredictDepositMinimumAlert } from './usePredictDepositMinimumAlert';
+import { usePredictDepositPlanAlert } from './usePredictDepositPlanAlert';
 import { useWatchOnlyAccountAlert } from './useWatchOnlyAccountAlert';
 
 function useSignatureAlerts(): Alert[] {
@@ -49,10 +53,6 @@ function useTransactionAlerts(): Alert[] {
     useInsufficientPayTokenBalanceAlert();
   const noPayTokenQuotesAlert = useNoPayTokenQuotesAlert();
   const fiatBuyLimitAlert = useFiatBuyLimitAlert();
-  // Reads the pending keypad amount from confirmation context, so the max
-  // deposit cap is captured in alert metrics even when the user backs out
-  // without ever committing the over-cap amount.
-  const depositLimitAlert = useTransactionDepositLimitAlert();
   const lighterDepositMinimumAlert = useLighterDepositMinimumAlert();
   const lighterWithdrawMinimumAlert = useLighterWithdrawMinimumAlert();
   const lighterReceiveMinimumAlert = useLighterReceiveMinimumAlert();
@@ -66,6 +66,13 @@ function useTransactionAlerts(): Alert[] {
   const mmPayHardwareAccountAlert = useMMPayHardwareAccountAlert();
   const suggestedGasFeeHighAlert = useSuggestedGasFeeHighAlert();
   const lighterAccountLookupAlert = useLighterAccountLookupAlert();
+  const transactionMeta = useTransactionMetadataRequest();
+  const deposit = usePredictDepositConfirmation(transactionMeta);
+  const predictAccountAlert = usePredictDepositAccountAlert(deposit);
+  const predictMinimumAlert = usePredictDepositMinimumAlert(
+    deposit.isPredictDeposit ? deposit.minimumAmountUsd : undefined,
+  );
+  const predictPlanAlert = usePredictDepositPlanAlert(deposit);
 
   return useMemo(
     () => [
@@ -80,7 +87,6 @@ function useTransactionAlerts(): Alert[] {
       ...insufficientPayTokenBalanceAlert,
       ...noPayTokenQuotesAlert,
       ...fiatBuyLimitAlert,
-      ...depositLimitAlert,
       ...lighterDepositMinimumAlert,
       ...lighterWithdrawMinimumAlert,
       ...lighterReceiveMinimumAlert,
@@ -92,6 +98,9 @@ function useTransactionAlerts(): Alert[] {
       ...tokenContractAlert,
       ...accountNoFundsAlert,
       ...mmPayHardwareAccountAlert,
+      ...predictAccountAlert,
+      ...predictMinimumAlert,
+      ...predictPlanAlert,
       ...lighterAccountLookupAlert,
     ],
     [
@@ -106,7 +115,6 @@ function useTransactionAlerts(): Alert[] {
       insufficientPayTokenBalanceAlert,
       noPayTokenQuotesAlert,
       fiatBuyLimitAlert,
-      depositLimitAlert,
       lighterDepositMinimumAlert,
       lighterWithdrawMinimumAlert,
       lighterReceiveMinimumAlert,
@@ -118,6 +126,9 @@ function useTransactionAlerts(): Alert[] {
       tokenContractAlert,
       accountNoFundsAlert,
       mmPayHardwareAccountAlert,
+      predictAccountAlert,
+      predictMinimumAlert,
+      predictPlanAlert,
       lighterAccountLookupAlert,
     ],
   );

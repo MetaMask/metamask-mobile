@@ -42,12 +42,10 @@ describe('useEpicHuntPacks', () => {
     expect(result.current.data[0].code).toBe('pack_partner:pokemon_50');
   });
 
-  it('labels each pack with its Epic odds and pulls since last Epic', () => {
+  it('labels each pack with its chance at an Epic', () => {
     const { result } = renderHook(() => useEpicHuntPacks());
 
-    expect(result.current.data[0].subtitle).toBe(
-      'Epic 1% · 32 pulls since last Epic',
-    );
+    expect(result.current.data[0].subtitle).toBe('1% chance at an Epic');
   });
 
   it('gives each pack its pulls over the average', () => {
