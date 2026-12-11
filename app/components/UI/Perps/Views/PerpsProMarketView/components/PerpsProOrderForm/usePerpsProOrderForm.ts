@@ -2684,11 +2684,9 @@ export const usePerpsProOrderForm = ({
             twapDuration,
           )
         : isChaseExecutionRef.current
-          ? PerpsToastOptions.orderManagement.chase.confirmed(
-              orderForm.direction,
-              confirmationPositionSize,
-              orderForm.asset,
-            )
+          ? PerpsToastOptions.orderManagement.chase[
+              result?.placement === 'waiting' ? 'waiting' : 'confirmed'
+            ](orderForm.direction, confirmationPositionSize, orderForm.asset)
           : standardOrderToastOptions.confirmed(
               orderForm.direction,
               confirmationPositionSize,

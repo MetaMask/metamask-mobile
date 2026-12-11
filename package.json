@@ -469,7 +469,7 @@
     "@metamask/network-enablement-controller": "^7.1.5",
     "@metamask/notification-services-controller": "^29.0.3",
     "@metamask/permission-controller": "^16.0.0",
-    "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch",
+    "@metamask/perps-controller": "^29.0.0",
     "@metamask/phishing-controller": "^18.3.1",
     "@metamask/post-message-stream": "^10.0.0",
     "@metamask/preferences-controller": "^24.0.0",

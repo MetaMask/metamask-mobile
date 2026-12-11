@@ -6,7 +6,10 @@ import type {
   Position,
   TwapOrder,
 } from '@metamask/perps-controller';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants';
+import {
+  PERPS_CONSTANTS,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller/constants';
 import React from 'react';
 import { strings } from '../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
@@ -129,6 +132,14 @@ const mockUsePerpsChaseOrders = jest.mocked(usePerpsChaseOrders);
 const mockUsePerpsTwapOrders = jest.mocked(usePerpsTwapOrders);
 const mockUsePerpsTerminateTwap = jest.mocked(usePerpsTerminateTwap);
 const mockReconcileCanceledChaseOrder = jest.fn().mockResolvedValue([]);
+const emptyChaseState: ReturnType<typeof usePerpsChaseOrders> = {
+  chaseOrders: [],
+  getChaseOrders: jest.fn(),
+  hasLiveChaseOrders: false,
+  isChaseOrderDiscoveryResolved: true,
+  reconcileCanceledChaseOrder: mockReconcileCanceledChaseOrder,
+  suspendChaseOrders: jest.fn(),
+};
 const mockRefreshTwapOrders = jest.fn().mockResolvedValue(undefined);
 const mockTerminateTwap = jest.fn();
 
@@ -300,10 +311,7 @@ describe('PerpsProPositionsPanel', () => {
       positions: [],
       isInitialLoading: false,
     } as ReturnType<typeof usePerpsLivePositions>);
-    mockUsePerpsChaseOrders.mockReturnValue({
-      chaseOrders: [],
-      reconcileCanceledChaseOrder: mockReconcileCanceledChaseOrder,
-    } as unknown as ReturnType<typeof usePerpsChaseOrders>);
+    mockUsePerpsChaseOrders.mockReturnValue(emptyChaseState);
     mockUsePerpsTwapOrders.mockReturnValue({
       twapOrders: [],
       isLoading: false,
@@ -1101,6 +1109,43 @@ describe('PerpsProPositionsPanel', () => {
     // Assert
     expect(screen.getByText('No short TWAP history.')).toBeOnTheScreen();
     expect(screen.queryByText('No short TWAPs.')).not.toBeOnTheScreen();
+  });
+
+  it('shows unavailable price and distance rather than progress for a waiting Chase', () => {
+    mockUsePerpsChaseOrders.mockReturnValue({
+      ...emptyChaseState,
+      hasLiveChaseOrders: true,
+      chaseOrders: [
+        {
+          ...chaseOrder,
+          restingOrderId: null,
+          restingPrice: undefined,
+          distanceChasedBps: undefined,
+          maxDistanceBps: 100,
+        },
+      ],
+    });
+    renderPanel();
+    fireEvent.press(
+      screen.getByTestId(
+        PerpsProMarketViewSelectorsIDs.POSITIONS_PANEL_TAB_CHASE,
+      ),
+    );
+
+    expect(
+      screen.getByText(strings('perps.order.chase.waiting')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(PERPS_CONSTANTS.FallbackPriceDisplay),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        strings('perps.order.chase.card.distance_chased_with_max', {
+          distance: PERPS_CONSTANTS.FallbackPercentageDisplay,
+          max: '1%',
+        }),
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('counts Chase rows after ticker and side filters', () => {

@@ -2035,11 +2035,15 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
   );
 
   itForPlatforms(
-    'shows canceled Chase without a terminate action',
+    'shows why a Chase stopped without a resting order or a terminate action',
     async () => {
       const canceledChase: ChaseOrder = {
         ...activeChase,
         status: 'canceled',
+        stopReason: 'duration_reached',
+        restingOrderId: null,
+        restingPrice: undefined,
+        distanceChasedBps: undefined,
       };
       const getChaseOrders = jest.mocked(
         Engine.context.PerpsController.getChaseOrders,
@@ -2066,7 +2070,9 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
             true,
           ),
         ),
-      ).toHaveTextContent(strings('perps.order.chase.status.canceled'));
+      ).toHaveTextContent(
+        strings('perps.order.chase.status.canceled_duration_reached'),
+      );
       expect(
         screen.queryByTestId(
           getPerpsProChaseTerminateSelector(

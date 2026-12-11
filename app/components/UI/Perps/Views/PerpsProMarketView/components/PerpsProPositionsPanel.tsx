@@ -70,6 +70,7 @@ import {
   getPerpsProPositionRowSelector,
   PerpsProMarketViewSelectorsIDs,
 } from '../../../Perps.testIds';
+import { getValidPerpsPrice } from '../../../utils/orderUtils';
 import { calculatePositionAggregateTotals } from '../../../utils/pnlCalculations';
 import {
   formatPerpsFiat,
@@ -185,8 +186,30 @@ const CHASE_STATUS_I18N_KEYS: Record<ChaseOrder['status'], string> = {
   [CHASE_ORDER_STATUS.Failed]: 'perps.order.chase.status.failed',
 };
 
-const getChaseStatusLabel = (status: ChaseOrder['status']) =>
-  strings(CHASE_STATUS_I18N_KEYS[status]);
+const getChaseStatusLabel = (order: ChaseOrder) => {
+  if (order.status === CHASE_ORDER_STATUS.Canceled) {
+    switch (order.stopReason) {
+      case CHASE_ORDER_STATUS.Backgrounded:
+        return strings('perps.order.chase.status.canceled_backgrounded');
+      case CHASE_ORDER_STATUS.DurationReached:
+        return strings('perps.order.chase.status.canceled_duration_reached');
+      case CHASE_ORDER_STATUS.MaxDistanceReached:
+        return strings(
+          'perps.order.chase.status.canceled_max_distance_reached',
+        );
+      default:
+        return strings(CHASE_STATUS_I18N_KEYS[order.status]);
+    }
+  }
+  if (
+    order.status === CHASE_ORDER_STATUS.Active &&
+    order.restingOrderId === null &&
+    order.restingPrice === undefined
+  ) {
+    return strings('perps.order.chase.waiting');
+  }
+  return strings(CHASE_STATUS_I18N_KEYS[order.status]);
+};
 
 const ChaseKeyValueItem = ({
   label,
@@ -1074,11 +1097,11 @@ const PerpsProPositionsPanel = ({
       .minus(order.remainingSize)
       .abs()
       .toString();
-    const statusLabel = getChaseStatusLabel(order.status);
+    const statusLabel = getChaseStatusLabel(order);
+    const price = getValidPerpsPrice(order.restingPrice);
     const restingPrice =
-      Number.isFinite(Number.parseFloat(order.restingPrice)) &&
-      Number.parseFloat(order.restingPrice) > 0
-        ? formatPerpsFiat(order.restingPrice, {
+      price !== null
+        ? formatPerpsFiat(price, {
             ranges: PRICE_RANGES_UNIVERSAL,
           })
         : PERPS_CONSTANTS.FallbackPriceDisplay;
@@ -1086,9 +1109,10 @@ const PerpsProPositionsPanel = ({
       order.maxDistanceBps === undefined
         ? PERPS_CONSTANTS.FallbackPercentageDisplay
         : `${chaseDistanceFormatter.format(order.maxDistanceBps / 100)}%`;
-    const distanceChased = `${chaseDistanceFormatter.format(
-      order.distanceChasedBps / 100,
-    )}%`;
+    const distanceChased =
+      order.distanceChasedBps === undefined
+        ? PERPS_CONSTANTS.FallbackPercentageDisplay
+        : `${chaseDistanceFormatter.format(order.distanceChasedBps / 100)}%`;
     const displayedDistanceLabel = isHistoryOrder
       ? strings('perps.order.chase.card.max_distance')
       : strings('perps.order.chase.card.distance_chased');
@@ -1102,6 +1126,7 @@ const PerpsProPositionsPanel = ({
           });
     const progressLabel =
       order.status === CHASE_ORDER_STATUS.Active &&
+      order.distanceChasedBps !== undefined &&
       order.maxDistanceBps !== undefined
         ? strings('perps.order.chase.running_with_progress', {
             progress: `${Math.min(
