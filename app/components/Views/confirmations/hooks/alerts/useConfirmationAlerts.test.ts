@@ -17,7 +17,6 @@ import { usePendingTransactionAlert } from './usePendingTransactionAlert';
 import { useInsufficientPayTokenBalanceAlert } from './useInsufficientPayTokenBalanceAlert';
 import { useNoPayTokenQuotesAlert } from './useNoPayTokenQuotesAlert';
 import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
-import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
 import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
 import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
 import { useLighterReceiveMinimumAlert } from './useLighterReceiveMinimumAlert';
@@ -57,7 +56,6 @@ jest.mock('./useBatchedUnusedApprovalsAlert');
 jest.mock('./useInsufficientPayTokenBalanceAlert');
 jest.mock('./useNoPayTokenQuotesAlert');
 jest.mock('./useFiatBuyLimitAlert');
-jest.mock('./useTransactionDepositLimitAlert');
 jest.mock('./useLighterDepositMinimumAlert');
 jest.mock('./useLighterWithdrawMinimumAlert');
 jest.mock('./useLighterReceiveMinimumAlert');
@@ -241,7 +239,6 @@ describe('useConfirmationAlerts', () => {
     (useInsufficientPayTokenBalanceAlert as jest.Mock).mockReturnValue([]);
     (useNoPayTokenQuotesAlert as jest.Mock).mockReturnValue([]);
     (useFiatBuyLimitAlert as jest.Mock).mockReturnValue([]);
-    (useTransactionDepositLimitAlert as jest.Mock).mockReturnValue([]);
     (useLighterDepositMinimumAlert as jest.Mock).mockReturnValue([]);
     (useLighterWithdrawMinimumAlert as jest.Mock).mockReturnValue([]);
     (useLighterReceiveMinimumAlert as jest.Mock).mockReturnValue([]);
@@ -415,25 +412,6 @@ describe('useConfirmationAlerts', () => {
       ...mockOriginTrustSignalAlerts,
       ...mockAddressTrustSignalAlerts,
     ]);
-  });
-
-  it('returns deposit limit alerts so the cap is captured in alert metrics', () => {
-    const mockDepositLimitAlert: Alert[] = [
-      {
-        key: AlertKeys.DepositLimit,
-        title: 'Max deposit: $100,000',
-        message: 'Max deposit: $100,000',
-        severity: Severity.Danger,
-        isBlocking: true,
-      },
-    ];
-    (useTransactionDepositLimitAlert as jest.Mock).mockReturnValue(
-      mockDepositLimitAlert,
-    );
-
-    const { result } = renderHookWithProvider(() => useConfirmationAlerts());
-
-    expect(result.current).toEqual(mockDepositLimitAlert);
   });
 
   it('returns the Lighter deposit minimum alert', () => {
