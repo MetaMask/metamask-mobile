@@ -12,7 +12,6 @@ import {
 } from '@testing-library/react-native';
 import Share from 'react-native-share';
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import Routes from '../../../../constants/navigation/Routes';
 import { ImpactMoment } from '../../../../util/haptics';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -489,9 +488,6 @@ const openPositionsTab = () => {
 describe('TraderProfileView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest
-      .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
-      .mockResolvedValue(false);
     mockProfileResult = {
       profile: fixtureProfile,
       isLoading: false,
@@ -1074,38 +1070,30 @@ describe('TraderProfileView', () => {
 
   describe('pull-to-refresh', () => {
     it('calls both profile refresh and positions refetch when pulled', async () => {
-      const screenReader = jest
-        .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
-        .mockResolvedValue(true);
-      try {
-        renderWithProvider(<TraderProfileView />);
+      renderWithProvider(<TraderProfileView />);
 
-        const control = () =>
-          screen.getByTestId(TraderProfileViewSelectorsIDs.SCROLL).props
-            .refreshControl.props;
-        await waitFor(() => {
-          expect(control().enabled).not.toBe(false);
-        });
+      const refreshControl = screen.UNSAFE_getByProps({
+        testID: TraderProfileViewSelectorsIDs.REFRESH_CONTROL,
+      });
 
-        await act(async () => {
-          control().onRefresh();
-        });
+      await act(async () => {
+        await refreshControl.props.onRefresh();
+      });
 
-        expect(mockRefresh).toHaveBeenCalledTimes(1);
-        expect(mockRefetchPositions).toHaveBeenCalledTimes(1);
-        expect(mockRefreshPosts).not.toHaveBeenCalled();
+      expect(mockRefresh).toHaveBeenCalledTimes(1);
+      expect(mockRefetchPositions).toHaveBeenCalledTimes(1);
+      expect(mockRefreshPosts).not.toHaveBeenCalled();
+      expect(mockPlayImpact).toHaveBeenCalledTimes(1);
+      expect(mockPlayImpact).toHaveBeenCalledWith(ImpactMoment.PullToRefresh);
 
-        fireEvent.press(
-          screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_POSTS),
-        );
-        await act(async () => {
-          control().onRefresh();
-        });
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_POSTS),
+      );
+      await act(async () => {
+        await refreshControl.props.onRefresh();
+      });
 
-        expect(mockRefreshPosts).toHaveBeenCalledTimes(1);
-      } finally {
-        screenReader.mockRestore();
-      }
+      expect(mockRefreshPosts).toHaveBeenCalledTimes(1);
     });
   });
 
