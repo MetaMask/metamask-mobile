@@ -241,7 +241,7 @@ const MARKET_FETCH_TIMEOUT_MS = 2_000;
 
 interface ResolvedPerpsMarket {
   symbol: string;
-  /** Venue to open, when the routing default venue does not list the market. */
+  /** Venue of the matched market row, when the list names one. */
   providerId?: PerpsProviderType;
 }
 
@@ -331,9 +331,9 @@ const resolvePerpsSymbol = async (
  * Supports both standard crypto symbols (BTC, kPEPE) and HIP-3 format (xyz:TSLA).
  * The PerpsMarketDetailsView fetches the full data; we only need the symbol
  * (and optional marketSource for HIP-3) to route.
- * @param market The resolved market symbol (dex:symbol for HIP-3, matching the API format) and the venue to open, if not the default
+ * @param market The resolved market symbol (dex:symbol for HIP-3, matching the API format) and the venue of the matched market, if any
  * @param market.symbol The market symbol
- * @param market.providerId The venue to open, when not the routing default
+ * @param market.providerId The venue of the matched market, if any
  */
 const buildPerpsMarket = ({
   symbol,

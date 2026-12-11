@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { fireEvent, within } from '@testing-library/react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import PerpsProOrderBookPanel from './PerpsProOrderBookPanel';
@@ -17,6 +18,17 @@ const mockSetOrderBookPosition = jest.fn();
 let mockOrderBookPosition: 'left' | 'right' = 'right';
 
 jest.mock('../../../../../../util/haptics');
+
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return {
+    __esModule: true,
+    ...actual,
+    default: actual.default,
+    useReducedMotion: jest.fn(() => false),
+  };
+});
+const mockUseReducedMotion = jest.mocked(useReducedMotion);
 
 jest.mock('../../../hooks/stream/usePerpsLiveOrderBook', () => ({
   usePerpsLiveOrderBook: (params: { symbol: string }) => {
@@ -152,6 +164,7 @@ describe('PerpsProOrderBookPanel', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseReducedMotion.mockReturnValue(false);
     mockOrderBookPosition = 'right';
     mockOrderBookMetric = 'total';
     mockSizeOnClickPreference = false;
@@ -910,6 +923,31 @@ describe('PerpsProOrderBookPanel', () => {
     );
 
     expect(bySize).not.toBe(byTotal);
+  });
+
+  it('animates depth bar changes when Reduce Motion is off', () => {
+    const timing = jest.spyOn(Animated, 'timing');
+
+    renderLadder('right');
+
+    expect(timing).toHaveBeenCalled();
+    expect(
+      timing.mock.calls.every(([, config]) => (config.duration ?? 0) > 0),
+    ).toBe(true);
+    timing.mockRestore();
+  });
+
+  it('snaps depth bars when Reduce Motion is on', () => {
+    mockUseReducedMotion.mockReturnValue(true);
+    const timing = jest.spyOn(Animated, 'timing');
+
+    renderLadder('right');
+
+    expect(timing).toHaveBeenCalled();
+    expect(timing.mock.calls.every(([, config]) => config.duration === 0)).toBe(
+      true,
+    );
+    timing.mockRestore();
   });
 
   it('shows the spread value alone, keeping the label for screen readers', () => {

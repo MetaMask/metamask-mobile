@@ -171,6 +171,8 @@ export const usePerpsMarketStats = (
 
     const reportError = (error: unknown) => {
       if (!isActive) return;
+      // Let the next tick clear the error once the stream recovers.
+      hasResolvedSubscription = false;
       setMarketDataErrorContextKey(marketContextKey);
       Logger.error(error instanceof Error ? error : new Error(String(error)), {
         tags: { feature: PERPS_CONSTANTS.FeatureName },

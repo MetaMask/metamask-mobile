@@ -724,6 +724,37 @@ describe('usePerpsMarketStats', () => {
     consoleError.mockRestore();
   });
 
+  it('clears a stream error when a later tick shows the stream recovered', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
+    mockSubscribeToPrices.mockImplementation(() => jest.fn());
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+    const { result } = renderHook(() => usePerpsMarketStats('BTC'));
+    const { callback, onError } = mockSubscribeToPrices.mock.calls[0][0];
+    const tick = [
+      { symbol: 'BTC', price: '45000', funding: 0.01, timestamp: Date.now() },
+    ];
+
+    act(() => {
+      callback(tick);
+      onError(new Error('focused price stream dropped'));
+    });
+    expect(result.current.hasError).toBe(true);
+
+    act(() => {
+      callback(tick);
+    });
+
+    expect(result.current.hasError).toBe(false);
+    consoleError.mockRestore();
+  });
+
   it('exposes a terminal candle subscription error', () => {
     mockSubscribeToPrices.mockReturnValue(jest.fn());
     mockedUsePerpsLiveCandles.mockReturnValue({

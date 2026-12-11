@@ -847,9 +847,14 @@ abstract class StreamChannel<T> {
     }
   }
 
-  public clearCache(): void {
+  /** Drop every recorded stream error, so subscribe() has nothing to replay. */
+  protected clearErrors(): void {
     this.providerErrors.clear();
     this.streamError = null;
+  }
+
+  public clearCache(): void {
+    this.clearErrors();
     this.invalidateSubscriptionContext();
     // End any first-data trace still open, so clearing the cache before first
     // data doesn't leave a span running until the 5-minute auto-clean.
@@ -2777,6 +2782,10 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
     this.currentSymbol = null;
     this.currentProviderId = undefined;
     this.cachedPriceUpdate = undefined;
+    // Errors belong to the stream that raised them. Every focus change and the
+    // final unsubscribe pass through here, so the next market's subscriber is
+    // not handed the previous market's failure by subscribe()'s replay.
+    this.clearErrors();
     super.disconnect();
   }
 
