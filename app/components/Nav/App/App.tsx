@@ -44,7 +44,7 @@ import {
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
 import AgentStepHud from '../../../dev-tools/AgenticService/AgentStepHud';
-import { ToasterOverlay } from './ToasterOverlay';
+import { Toaster } from '@metamask/design-system-react-native';
 import AppShellEffects from './AppShellEffects';
 import PerpsWebSocketHealthToast, {
   WebSocketHealthToastProvider,
@@ -1537,12 +1537,7 @@ const App: React.FC = () => {
         <RampsBootstrap />
         <AppFlow />
         <MfaFlowLauncher />
-        {/*
-          ToasterOverlay mounts FullWindowOverlay only while a toast is active
-          on iOS so idle RNSFullWindowOverlay / UIWindow is not left in the
-          native hierarchy. See ToasterOverlay.tsx and DSYS-931 / #32973.
-        */}
-        <ToasterOverlay />
+        <Toaster testID="toaster-toast" />
         <PerpsWebSocketHealthToast />
         {__DEV__ && <AgentStepHud />}
         <ControllerEventToastBridge registrations={toastRegistrations} />
