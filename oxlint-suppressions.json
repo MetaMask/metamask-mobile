@@ -6014,7 +6014,7 @@
   },
   "app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.tsx": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 8
+      "count": 7
     },
     "typescript/promise-function-async": {
       "count": 1

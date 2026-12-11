@@ -1009,7 +1009,9 @@ interface MockTradeScreenProps {
   hasAmountError: boolean;
   showAmountWarning: boolean;
   errorMessages: { key: string; message: React.ReactNode }[];
+  isAmountDisabled: boolean;
   onSliderValueChange: (value: number) => void;
+  onSliderDragEnd: (value: number) => void;
   onLimitPriceKeypadChange: (value: {
     value: string;
     valueAsNumber: number;
@@ -2444,6 +2446,24 @@ describe('PerpsOrderView', () => {
     act(() => getMockLeverageScreenProps().onConfirm(4, 'slider'));
 
     expect(setAmount).toHaveBeenCalledWith('25');
+  });
+
+  it('disables the Trade sheet slider and ignores drags while the max amount is unknown', () => {
+    const setAmount = jest.fn();
+    (usePerpsOrderContext as jest.Mock).mockReturnValue({
+      ...defaultMockHooks.usePerpsOrderContext,
+      setAmount,
+      maxPossibleAmount: 0,
+      isMaxAmountKnown: false,
+    });
+    useTradeSheetRoute();
+    render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+    expect(getMockTradeScreenProps().isAmountDisabled).toBe(true);
+    act(() => getMockTradeScreenProps().onSliderValueChange(25));
+    act(() => getMockTradeScreenProps().onSliderDragEnd(25));
+
+    expect(setAmount).not.toHaveBeenCalled();
   });
 
   it('uses Perps balance fallbacks when sheet metrics are unavailable', () => {
