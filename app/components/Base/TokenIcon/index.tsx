@@ -19,6 +19,8 @@ import RemoteImage from '../RemoteImage';
 import { useTheme } from '../../../util/theme';
 import imageIcons from '../../../images/image-icons';
 import ethLogo from '../../../images/eth-logo-new.png';
+import popcateumLogo from '../../../images/popcateum.png';
+import { NETWORK_CHAIN_ID } from '../../../util/networks/customNetworks';
 import { ThemeColors } from '@metamask/design-tokens';
 import { Text } from '@metamask/design-system-react-native';
 
@@ -117,6 +119,7 @@ EmptyIcon.propTypes = {
 };
 
 interface TokenIconProps extends EmptyIconProps {
+  nativeChainId?: string;
   symbol?: string;
   icon?: string;
   emptyIconTextStyle?: TextStyle;
@@ -124,6 +127,7 @@ interface TokenIconProps extends EmptyIconProps {
 }
 
 function TokenIcon({
+  nativeChainId,
   symbol,
   icon,
   medium,
@@ -137,12 +141,16 @@ function TokenIcon({
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
-  // Reset fallback state when icon or symbol changes
+  // Reset fallback state when the asset changes
   useEffect(() => {
     setShowFallback(false);
-  }, [icon, symbol]);
+  }, [icon, symbol, nativeChainId]);
 
   const getSource = useCallback(() => {
+    if (nativeChainId === NETWORK_CHAIN_ID.POPCATEUM) {
+      return popcateumLogo;
+    }
+
     if (symbol === 'ETH') {
       return ethLogo;
     }
@@ -164,7 +172,7 @@ function TokenIcon({
     }
 
     return undefined;
-  }, [symbol, icon]);
+  }, [symbol, icon, nativeChainId]);
 
   const source = getSource();
 
@@ -231,6 +239,7 @@ function TokenIcon({
 }
 
 TokenIcon.propTypes = {
+  nativeChainId: PropTypes.string,
   symbol: PropTypes.string,
   icon: PropTypes.string,
   medium: PropTypes.bool,
