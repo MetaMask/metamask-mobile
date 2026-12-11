@@ -174,18 +174,30 @@ describe('GetStartedBanner', () => {
   });
 
   it.each([
-    [['edd_required', 'selfie_required'], 'retry_step_up'],
-    [['edd_required', 'document_resubmit'], 'retry_step_up'],
-    [['document_required'], 'retry_identity'],
-    [['document_resubmit', 'selfie_resubmit'], 'retry_identity'],
-    [['selfie_required'], 'retry_selfie'],
-    [['invalid_address'], 'retry_details'],
-    [['document_resubmit', 'invalid_address'], 'retry_list'],
-    [['other'], 'retry_generic'],
-    [[], 'retry_generic'],
+    [
+      ['edd_required', 'selfie_required'],
+      'retry_step_up',
+      { skipRetryScreen: true },
+    ],
+    [
+      ['edd_required', 'document_resubmit'],
+      'retry_step_up',
+      { skipRetryScreen: true },
+    ],
+    [['document_required'], 'retry_identity', { skipRetryScreen: true }],
+    [
+      ['document_resubmit', 'selfie_resubmit'],
+      'retry_identity',
+      { skipRetryScreen: true },
+    ],
+    [['selfie_required'], 'retry_selfie', { skipRetryScreen: true }],
+    [['invalid_address'], 'retry_details', { skipRetryScreen: true }],
+    [['document_resubmit', 'invalid_address'], 'retry_list', undefined],
+    [['other'], 'retry_generic', { skipRetryScreen: true }],
+    [[], 'retry_generic', { skipRetryScreen: true }],
   ] as const)(
     'shows the retry banner for reasons %s and continues the onboarding',
-    (reasons, copyKey) => {
+    (reasons, copyKey, params) => {
       const screen = render('retry', [...reasons]);
 
       expect(screen.getByText(copy(copyKey, 'title'))).toBeOnTheScreen();
@@ -198,9 +210,11 @@ describe('GetStartedBanner', () => {
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
       );
-      expect(mockNavigate).toHaveBeenCalledWith(
-        PredictNextRoutes.KALSHI_ONBOARDING,
-      );
+      expect(mockNavigate.mock.calls).toEqual([
+        params
+          ? [PredictNextRoutes.KALSHI_ONBOARDING, params]
+          : [PredictNextRoutes.KALSHI_ONBOARDING],
+      ]);
     },
   );
 

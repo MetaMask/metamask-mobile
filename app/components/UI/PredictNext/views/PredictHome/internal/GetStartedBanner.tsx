@@ -162,6 +162,19 @@ const BANNER_STATE_CONFIG: Record<
   },
 };
 
+/**
+ * The retry banners that already say what to redo, so the tap goes straight to
+ * SumSub. The list banner only counts the groups, so its tap keeps the retry
+ * screen that names them.
+ */
+const SKIP_RETRY_SCREEN_STATES: ReadonlySet<KalshiBannerState> = new Set([
+  'retryStepUp',
+  'retryIdentity',
+  'retrySelfie',
+  'retryDetails',
+  'retryGeneric',
+]);
+
 interface BannerRowProps {
   /** Decorative art for the 72pt slot. The slot is left out when it is missing. */
   art?: ReactNode;
@@ -303,6 +316,12 @@ export const GetStartedBanner = ({
   // instead, and no onboarding follows to report a `returned`.
   const openOnboarding = () => {
     analytics.trackStarted();
+    if (SKIP_RETRY_SCREEN_STATES.has(bannerState)) {
+      navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING, {
+        skipRetryScreen: true,
+      });
+      return;
+    }
     navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
   };
   const handlePress = () => setupGuard.guard('setup', openOnboarding);
