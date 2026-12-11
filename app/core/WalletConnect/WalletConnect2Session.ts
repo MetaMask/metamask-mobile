@@ -7,7 +7,7 @@ import {
 import { IWalletKit, WalletKitTypes } from '@reown/walletkit';
 import { SessionTypes } from '@walletconnect/types';
 import { ImageSourcePropType, Linking, Platform } from 'react-native';
-import { isEqual } from 'lodash';
+import { isEqual, omit } from 'lodash';
 import type { OriginMetadata } from '@metamask/snaps-sdk';
 
 import {
@@ -15,6 +15,7 @@ import {
   CaipChainId,
   Hex,
   KnownCaipNamespace,
+  parseCaipAccountId,
   parseCaipChainId,
 } from '@metamask/utils';
 import Routes from '../../../app/constants/navigation/Routes';
@@ -62,10 +63,14 @@ import {
 import {
   handleRequestByAdapter as handleMultichainRequestByAdapter,
   normalizeCaipChainIdInboundByAdapter,
+  getDisabledAdapterSessionNamespaces,
+  getPermittedCaipAccountIds,
   getScopedPermissionsByAdapters,
   doesProposalOrSessionIncludeNamespace,
   filterNamespaces,
   isRedirectMethodByAdapterChain,
+  toWalletConnectErrorResponse,
+  type WalletConnectErrorResponse,
 } from './multichain';
 
 import { selectPerOriginChainId } from '../../selectors/selectedNetworkController';
@@ -376,8 +381,6 @@ class WalletConnect2Session {
   };
 
   rejectRequest = async ({ id, error }: { id: string; error: unknown }) => {
-    const topic = this.topicByRequestId[id];
-
     let errorMsg = '';
     if (error instanceof Error) {
       errorMsg = error.message;
@@ -387,10 +390,23 @@ class WalletConnect2Session {
       errorMsg = JSON.stringify(error);
     }
 
-    const errorResponse = {
-      code: ERROR_CODES.USER_REJECT_CODE,
-      message: errorMsg,
-    };
+    await this.respondWithError({
+      id,
+      errorResponse: {
+        code: ERROR_CODES.USER_REJECT_CODE,
+        message: errorMsg,
+      },
+    });
+  };
+
+  private readonly respondWithError = async ({
+    id,
+    errorResponse,
+  }: {
+    id: string;
+    errorResponse: WalletConnectErrorResponse;
+  }) => {
+    const topic = this.topicByRequestId[id];
 
     try {
       await this.web3Wallet.respondSessionRequest({
@@ -451,6 +467,9 @@ class WalletConnect2Session {
       const namespaces = {
         ...evmNamespaces,
         ...adaptersNamespaces,
+        // Requests for these are rejected while the adapter is disabled, but
+        // dropping them here would make the next restore revoke their scopes.
+        ...getDisabledAdapterSessionNamespaces(this.session.namespaces),
       };
 
       const onlyApprovedNamespaces = filterNamespaces({
@@ -458,15 +477,7 @@ class WalletConnect2Session {
         namespaces,
       });
 
-      if (!isEqual(this.session.namespaces, onlyApprovedNamespaces)) {
-        await this.web3Wallet.updateSession({
-          topic: this.session.topic,
-          namespaces: onlyApprovedNamespaces,
-        });
-
-        // Keep local session in sync with WalletConnect's canonical active session,
-        this.session.namespaces = onlyApprovedNamespaces;
-      }
+      await this.applySessionNamespaces(onlyApprovedNamespaces);
 
       // We decided not to support chain switching for non-EVM
       // We only keep the chainChanged emission logic for EVM though
@@ -495,6 +506,58 @@ class WalletConnect2Session {
     } catch (err) {
       console.warn(
         `WC2::updateSession can't update session topic=${this.session.topic}`,
+        err,
+      );
+    }
+  };
+
+  /**
+   * Push `namespaces` to WalletConnect. If WalletConnect refuses the update
+   * (e.g. a required non-EVM namespace lost all its accounts), retry with the
+   * session's current non-EVM namespaces so the EVM part still goes through.
+   */
+  private readonly applySessionNamespaces = async (
+    namespaces: SessionTypes.Namespaces,
+  ) => {
+    if (isEqual(this.session.namespaces, namespaces)) {
+      return;
+    }
+
+    try {
+      await this.web3Wallet.updateSession({
+        topic: this.session.topic,
+        namespaces,
+      });
+      // Keep local session in sync with WalletConnect's canonical active session,
+      this.session.namespaces = namespaces;
+      return;
+    } catch (err) {
+      console.warn(
+        `WC2::updateSession namespaces rejected topic=${this.session.topic}`,
+        err,
+      );
+    }
+
+    const namespacesKeepingNonEvm = {
+      ...namespaces,
+      ...omit(this.session.namespaces, KnownCaipNamespace.Eip155),
+    };
+    if (
+      isEqual(namespacesKeepingNonEvm, namespaces) ||
+      isEqual(namespacesKeepingNonEvm, this.session.namespaces)
+    ) {
+      return;
+    }
+
+    try {
+      await this.web3Wallet.updateSession({
+        topic: this.session.topic,
+        namespaces: namespacesKeepingNonEvm,
+      });
+      this.session.namespaces = namespacesKeepingNonEvm;
+    } catch (err) {
+      console.warn(
+        `WC2::updateSession namespaces rejected again topic=${this.session.topic}`,
         err,
       );
     }
@@ -851,10 +914,22 @@ class WalletConnect2Session {
   }) => {
     const { method, params } = requestEvent.params.request;
     const { namespace } = parseCaipChainId(scope);
-    const connectedAddresses = (this.session.namespaces?.[namespace]
-      ?.accounts ?? []) as CaipAccountId[];
+    const sessionAccounts = (this.session.namespaces?.[namespace]?.accounts ??
+      []) as CaipAccountId[];
 
     try {
+      // The session can still list accounts the user has since revoked from
+      // the CAIP-25 permission; only forward the ones still permitted.
+      const permittedAccounts = new Set(
+        getPermittedCaipAccountIds(this.channelId),
+      );
+      const connectedAddresses = sessionAccounts.filter((account) => {
+        const { chainId, address } = parseCaipAccountId(account);
+        return permittedAccounts.has(
+          `${normalizeCaipChainIdInboundByAdapter(chainId)}:${address}`,
+        );
+      });
+
       const result = await handleMultichainRequestByAdapter({
         origin,
         originMetadata,
@@ -869,7 +944,10 @@ class WalletConnect2Session {
         result,
       });
     } catch (error) {
-      await this.rejectRequest({ id: requestEvent.id + '', error });
+      await this.respondWithError({
+        id: requestEvent.id + '',
+        errorResponse: toWalletConnectErrorResponse(error),
+      });
     } finally {
       this._isHandlingRequest = false;
     }

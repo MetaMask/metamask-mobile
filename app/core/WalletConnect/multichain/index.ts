@@ -6,7 +6,10 @@
 export {
   buildSessionPropertiesByAdapters,
   enrichCaveatValueByAdapters,
+  getDisabledAdapterSessionNamespaces,
   getScopedPermissionsByAdapters,
+  getUnapprovableProposalError,
+  getUnsupportedProposalError,
   normalizeCaipChainIdInboundByAdapter,
   handleRequestByAdapter,
   isRedirectMethodByAdapterChain,
@@ -14,10 +17,13 @@ export {
 export {
   doesProposalOrSessionIncludeNamespace,
   filterNamespaces,
+  getPermittedCaipAccountIds,
+  toWalletConnectErrorResponse,
 } from './utils';
 export type {
   AdapterHandleRequestArgs,
   ChainAdapter,
   NamespaceConfig,
   ProposalParamsLight,
+  WalletConnectErrorResponse,
 } from './types';

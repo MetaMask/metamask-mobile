@@ -1,4 +1,5 @@
-import { KnownCaipNamespace } from '@metamask/utils';
+import type { Caip25CaveatValue } from '@metamask/chain-agnostic-permission';
+import { type CaipChainId, KnownCaipNamespace } from '@metamask/utils';
 import type { NamespaceConfig } from './types';
 
 import {
@@ -6,6 +7,7 @@ import {
   caipAccountIdHexToDecimal,
   caipChainIdDecimalToHex,
   caipChainIdHexToDecimal,
+  enrichCaveatValueForNamespace,
   filterNamespaces,
   doesProposalOrSessionIncludeNamespace,
 } from './utils';
@@ -366,6 +368,63 @@ describe('multichain/utils - CAIP normalizers', () => {
           'eip155:1:0xa85be355bc2ceed42f916159692cf516edf7e9bd',
         ),
       ).toBe('eip155:1:0xa85be355bc2ceed42f916159692cf516edf7e9bd');
+    });
+  });
+});
+
+describe('multichain/utils - enrichCaveatValueForNamespace', () => {
+  const baseCaveatValue = {
+    requiredScopes: {},
+    optionalScopes: {},
+    isMultichainOrigin: true,
+    sessionProperties: {},
+  } as Caip25CaveatValue;
+
+  const SOLANA_MAINNET =
+    'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as CaipChainId;
+  const SOLANA_DEVNET =
+    'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1' as CaipChainId;
+
+  it('omits unsupported chains without falling back when fallbackScope is omitted', () => {
+    const result = enrichCaveatValueForNamespace({
+      proposal: {
+        requiredNamespaces: {},
+        optionalNamespaces: {
+          solana: {
+            chains: [SOLANA_DEVNET],
+            methods: ['solana_signMessage'],
+            events: [],
+          },
+        },
+      },
+      caveatValue: baseCaveatValue,
+      namespace: KnownCaipNamespace.Solana,
+      supportedScopes: new Set([SOLANA_MAINNET]),
+    });
+
+    expect(result).toBe(baseCaveatValue);
+  });
+
+  it('falls back to fallbackScope when provided and no requested chain is supported', () => {
+    const result = enrichCaveatValueForNamespace({
+      proposal: {
+        requiredNamespaces: {},
+        optionalNamespaces: {
+          solana: {
+            chains: [SOLANA_DEVNET],
+            methods: ['solana_signMessage'],
+            events: [],
+          },
+        },
+      },
+      caveatValue: baseCaveatValue,
+      namespace: KnownCaipNamespace.Solana,
+      supportedScopes: new Set([SOLANA_MAINNET]),
+      fallbackScope: SOLANA_MAINNET,
+    });
+
+    expect(result.optionalScopes).toStrictEqual({
+      [SOLANA_MAINNET]: { accounts: [] },
     });
   });
 });
