@@ -72,6 +72,8 @@ class TimerStore {
     const now = Date.now();
     timer.start = now;
     timer.wallStart = now;
+    timer.end = null;
+    timer.duration = null;
   }
 
   /**

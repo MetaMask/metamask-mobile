@@ -263,11 +263,56 @@ describe('Benefits', () => {
       });
     });
 
-    it('renders the Join Orange button', () => {
+    it('renders the Join MetaMask Orange button when the user is not eligible for a trial', () => {
       const { getByTestId } = renderBenefits();
 
       expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
         strings('pro_subscription.join_orange'),
+      );
+      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
+        'Join MetaMask Orange',
+      );
+    });
+
+    it('renders the free trial button when the user is eligible for a trial', () => {
+      mockUseMoneyAccountPlusTrialEligibility.mockReturnValue({
+        isEligibleForTrial: true,
+        isLoading: false,
+      });
+      mockPricingState({ plusPricing: TRIAL_PRICING });
+
+      const { getByTestId } = renderBenefits();
+
+      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
+        strings('pro_subscription.plan_sheet.cta_trial', { days: '7' }),
+      );
+    });
+
+    it('renders the Join MetaMask Orange button while the trial check is loading', () => {
+      mockUseMoneyAccountPlusTrialEligibility.mockReturnValue({
+        isEligibleForTrial: true,
+        isLoading: true,
+      });
+      mockPricingState({ plusPricing: TRIAL_PRICING });
+
+      const { getByTestId } = renderBenefits();
+
+      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
+        'Join MetaMask Orange',
+      );
+    });
+
+    it('renders the Join MetaMask Orange button when pricing has an error even with cached trial data', () => {
+      mockUseMoneyAccountPlusTrialEligibility.mockReturnValue({
+        isEligibleForTrial: true,
+        isLoading: false,
+      });
+      mockPricingState({ hasError: true, plusPricing: TRIAL_PRICING });
+
+      const { getByTestId } = renderBenefits();
+
+      expect(getByTestId(BenefitsTestIds.CTA_BUTTON)).toHaveTextContent(
+        'Join MetaMask Orange',
       );
     });
 

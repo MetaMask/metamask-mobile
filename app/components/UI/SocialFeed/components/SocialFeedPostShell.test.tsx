@@ -1259,7 +1259,6 @@ describe('SocialFeedPostShell', () => {
             screen: Routes.PERPS.ORDER_REDIRECT,
             params: expect.objectContaining({
               source: 'trader_feed',
-              useBottomSheet: true,
               stayOnCurrentScreen: true,
               copyTradeOrigin: {
                 commentId: 'comment-1',
@@ -1288,7 +1287,6 @@ describe('SocialFeedPostShell', () => {
             asset: 'BTC',
             leverage: 40,
             source: 'trader_feed',
-            useBottomSheet: true,
             stayOnCurrentScreen: true,
             isCopyTrade: true,
             copyTradeOrigin: {

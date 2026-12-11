@@ -6,6 +6,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import {
@@ -15,6 +16,7 @@ import {
 } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../shared/ui';
+import { EventCardTestIds } from './EventCard.testIds';
 import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
@@ -66,7 +68,13 @@ const DefaultStandardCard = ({
   const subtitle = formatEventCardSubtitle(event);
 
   return (
-    <EventCard.Root testID={`predict-next-event-${event.venueId}-${event.id}`}>
+    <EventCard.Root
+      background={{
+        onPress,
+        testID: EventCardTestIds.background(event.venueId, event.id),
+      }}
+      testID={`predict-next-event-${event.venueId}-${event.id}`}
+    >
       <EventCard.Pressable
         onPress={onPress}
         testID={`predict-next-event-content-${event.venueId}-${event.id}`}
@@ -83,7 +91,7 @@ const DefaultStandardCard = ({
         </EventCard.Header>
       </EventCard.Pressable>
 
-      <EventCard.Body className="gap-3">
+      <EventCard.Body className="gap-3" pointerEvents="box-none">
         {isSingleMarket
           ? (['yes', 'no'] as const).map((side) => (
               <EventCard.OutcomeRow
@@ -93,6 +101,7 @@ const DefaultStandardCard = ({
                 outcome={getOutcome(event.markets[0], side)}
                 label={strings(SIDE_LABEL_IDS[side])}
                 imageUrl={event.imageUrl}
+                onPress={onPress}
                 onOrder={onOrder}
                 testID={`predict-next-outcome-${event.id}-${side}`}
               />
@@ -106,6 +115,7 @@ const DefaultStandardCard = ({
                   market={market}
                   outcome={getOutcome(market, 'yes')}
                   imageUrl={market.imageUrl}
+                  onPress={onPress}
                   onOrder={onOrder}
                   testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
                 />
@@ -161,7 +171,7 @@ const LiveMarker = ({ eventId }: { eventId: string }) => (
 
 interface TrendingMarketRowProps
   extends TrendingRow,
-    Pick<StandardCompositionProps, 'event' | 'onOrder'> {
+    Pick<StandardCompositionProps, 'event' | 'onPress' | 'onOrder'> {
   /** The muted second line under the name. */
   rank: string;
 }
@@ -175,20 +185,30 @@ const TrendingMarketRow = ({
   market,
   outcome,
   rank,
+  onPress,
   onOrder,
 }: TrendingMarketRowProps) => {
+  const tw = useTailwind();
   const isTradeable = isOutcomeTradeable(market, outcome);
   const canOrder = onOrder && isTradeable;
   const hasPrice = Boolean(
     outcome.askPrice && parsePredictDecimal(outcome.askPrice)?.gt(0),
   );
   const price = hasPrice ? formatAskPricePercent(outcome.askPrice) : undefined;
+  const quoteTestId = `predict-next-outcome-${event.id}-${market.id}-yes`;
 
   return (
     <SharedOutcomeRow.Root
+      pointerEvents="box-none"
       testID={`predict-next-outcome-row-${event.id}-${market.id}`}
     >
-      <Box className="min-w-0 flex-1">
+      <EventCard.Pressable
+        accessible={false}
+        focusable={false}
+        onPress={onPress}
+        testID={EventCardTestIds.outcomeContent(quoteTestId)}
+        style={tw.style('min-w-0 flex-1 justify-center self-stretch')}
+      >
         <Text
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
@@ -204,7 +224,7 @@ const TrendingMarketRow = ({
         >
           {rank}
         </Text>
-      </Box>
+      </EventCard.Pressable>
       <SharedOutcomeRow.Quote
         price={price}
         tone={
@@ -219,7 +239,7 @@ const TrendingMarketRow = ({
             price: price ?? strings('predict.market_groups.price_unavailable'),
           },
         )}
-        testID={`predict-next-outcome-${event.id}-${market.id}-yes`}
+        testID={quoteTestId}
       />
     </SharedOutcomeRow.Root>
   );
@@ -228,7 +248,7 @@ const TrendingMarketRow = ({
 /**
  * The Trending carousel presentation: a header row with the Category in caps and,
  * while the Event is live, a LIVE marker, over a dashed divider; then the
- * title and subtitle, which open the Event, and up to two Markets.
+ * title and subtitle, and up to two Markets. Quote pills are separate actions.
  */
 const TrendingStandardCard = ({
   event,
@@ -244,21 +264,32 @@ const TrendingStandardCard = ({
   return (
     <EventCard.Root
       className="gap-3 py-4"
+      background={{
+        onPress,
+        testID: EventCardTestIds.background(event.venueId, event.id),
+      }}
       testID={`predict-next-event-${event.venueId}-${event.id}`}
     >
-      <EventCard.HeaderRow testID={`predict-next-event-header-${event.id}`}>
-        <Text
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextAlternative}
-          numberOfLines={1}
-          className="min-w-0 flex-1"
-          testID={`predict-next-event-category-${event.id}`}
-        >
-          {category}
-        </Text>
-        {isEventLive(event) ? <LiveMarker eventId={event.id} /> : null}
-      </EventCard.HeaderRow>
+      <EventCard.Pressable
+        accessible={false}
+        focusable={false}
+        onPress={onPress}
+        testID={EventCardTestIds.trendingHeaderContent(event.id)}
+      >
+        <EventCard.HeaderRow testID={`predict-next-event-header-${event.id}`}>
+          <Text
+            variant={TextVariant.BodyXs}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextAlternative}
+            numberOfLines={1}
+            className="min-w-0 flex-1"
+            testID={`predict-next-event-category-${event.id}`}
+          >
+            {category}
+          </Text>
+          {isEventLive(event) ? <LiveMarker eventId={event.id} /> : null}
+        </EventCard.HeaderRow>
+      </EventCard.Pressable>
 
       <EventCard.Pressable
         onPress={onPress}
@@ -277,7 +308,7 @@ const TrendingStandardCard = ({
         </EventCard.Header>
       </EventCard.Pressable>
 
-      <EventCard.Body className="gap-3 px-4 pt-1">
+      <EventCard.Body className="gap-3 px-4 pt-1" pointerEvents="box-none">
         {rows.map(({ market, outcome }, index) => (
           <TrendingMarketRow
             key={market.id}
@@ -285,6 +316,7 @@ const TrendingStandardCard = ({
             market={market}
             outcome={outcome}
             rank={TRENDING_ROW_LABELS[index]}
+            onPress={onPress}
             onOrder={onOrder}
           />
         ))}

@@ -402,6 +402,7 @@ export type PredictVenueRestriction =
  * catalog (`GET /v1/venues/{venueId}/catalog`). */
 export interface PredictVenueCatalog {
   venueId: PredictVenueId;
+  funding?: { deposit: PredictDepositAmountPolicy };
   /** Optional on legacy catalogs; required to enable deposits. */
   environment?: PredictVenueEnvironment;
   actions: readonly PredictVenueAction[];
@@ -418,6 +419,12 @@ export interface PredictVenueCatalog {
   /** Where the Venue can be traded, in catalog order. Empty when the
    * catalog serves none, and then no location is blocked. */
   restrictions: readonly PredictVenueRestriction[];
+}
+
+export interface PredictDepositAmountPolicy {
+  minimumAmount: string;
+  amountCurrency: 'USD';
+  amountDecimals: number;
 }
 
 export interface PredictBalance {
@@ -807,13 +814,15 @@ export interface PredictPosition {
   /** Fee-exclusive average execution price of the held shares. Absent when
    * the backend's Order ledger cannot account for the holding. */
   averagePrice?: PredictDecimal;
-  /** USD paid for the held shares, entry fees included. Absent when the
-   * backend's Order ledger cannot account for the holding. */
+  /** Fee-exclusive cost of the held shares, `averagePrice` × `shares`: fees
+   * never enter PnL. Absent when the backend's Order ledger cannot account
+   * for the holding. */
   costBasis?: PredictAmount;
   /** USD at a fresh best Bid (`open`) or the determined payout (resolved).
    * Absent without an authoritative price. */
   currentValue?: PredictAmount;
-  /** `currentValue` − `costBasis`; present only with both. */
+  /** `currentValue` − `costBasis`; present only with both. Fees are
+   * excluded, so an unmoved price shows no loss. */
   unrealizedPnl?: PredictSignedAmount;
   /** `unrealizedPnl` / `costBasis` × 100; absent with no PnL or a zero cost
    * basis. */
@@ -874,8 +883,9 @@ export interface PredictTradeEntry extends PredictActivityEntryBase {
   actualDebit?: PredictAmount;
   /** Buy only: fee charged by the venue, when known. */
   chargedFee?: PredictAmount;
-  /** Sells only: `amount` minus the cost basis of the sold shares. Absent on
-   * buys, and when that cost basis cannot be established. */
+  /** Sells only: `amount`, net of the sell fee, minus the fee-exclusive cost
+   * basis of the sold shares. Absent on buys, and when that cost basis
+   * cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 
@@ -888,8 +898,8 @@ export interface PredictSettlementEntry extends PredictActivityEntryBase {
   result: PredictSettlementResult;
   /** USD credited by the Settlement; "0" for a losing Position. */
   proceeds: PredictAmount;
-  /** `proceeds` minus the cost basis of the settled shares. Absent only when
-   * that cost basis cannot be established. */
+  /** `proceeds` minus the fee-exclusive cost basis of the settled shares.
+   * Absent only when that cost basis cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 
@@ -978,7 +988,7 @@ export type PredictDepositNextStep =
   | PredictDepositSignRequest
   | ({ kind: 'wallet_transfer' } & PredictFundingPlan)
   /** The backend is working on it. Read the deposit again later. */
-  | { kind: 'wait' }
+  | { kind: 'wait'; reason?: string }
   | { kind: 'done' }
   /** Support has to look at it. Show the reference and never retry. */
   | { kind: 'review'; supportReference: string };
@@ -1006,6 +1016,10 @@ export interface PredictDepositOperation {
   /** Set once the transfer hash is reported. */
   txHash: PredictHex | null;
   createdAt: PredictTimestamp;
+  actions?: { cancellable: boolean; resumable: boolean };
+  serverTime?: PredictTimestamp;
+  /** Local clock when this response was parsed, not when it was consumed. */
+  receivedAt?: number;
   /** Null once the deposit needs nothing more from the app: it failed or was
    * cancelled. */
   next: PredictDepositOperationStep | null;

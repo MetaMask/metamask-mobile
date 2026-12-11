@@ -203,13 +203,10 @@ class PerformanceReporter {
     const testId = `${test.title}-${projectName}`;
 
     if (this.processedTests.has(testId)) {
-      // If this retry passed, replace the failed attempt's data with this one
       if (result.status === 'passed') {
         this.replaceWithPassingRetry(test, result, projectName);
       } else {
-        logger.warn(
-          `Test already processed, skipping: ${test.title} (${projectName})`,
-        );
+        this.replaceWithFailedRetry(test, result, projectName);
       }
       return;
     }
@@ -936,9 +933,16 @@ class PerformanceReporter {
       : undefined;
     const retryInfo: RetryInfo = {
       attempts: (result.retry ?? 1) + 1,
-      firstFailureReason: previous?.failureReason ?? null,
-      firstFailureMessage: previous?.failureMessage ?? null,
-      firstFailureDurationSec: previous?.total ?? null,
+      firstFailureReason:
+        previous?.retryInfo?.firstFailureReason ??
+        previous?.failureReason ??
+        null,
+      firstFailureMessage:
+        previous?.retryInfo?.firstFailureMessage ??
+        previous?.failureMessage ??
+        null,
+      firstFailureDurationSec:
+        previous?.retryInfo?.firstFailureDurationSec ?? previous?.total ?? null,
     };
 
     this.metrics = this.metrics.filter((m) => !isSameTest(m));
@@ -986,6 +990,83 @@ class PerformanceReporter {
       ) {
         this.sessions.push(previousSession);
       }
+    }
+  }
+
+  /**
+   * A retry also failed after a failed earlier attempt. Replace the earlier
+   * attempt's failure with the latest attempt's failure so reports and Slack
+   * surface the last failing attempt's reason, while keeping the first failure
+   * in `retryInfo`.
+   */
+  private replaceWithFailedRetry(
+    test: PlaywrightTestCase,
+    result: PlaywrightTestResult,
+    projectName: string,
+  ): void {
+    logger.info(
+      `Test failed on retry, replacing earlier failed attempt: ${test.title} (${projectName})`,
+    );
+
+    const isSameTest = (m: { testName: string; projectName?: string }) =>
+      m.testName === test.title && m.projectName === projectName;
+    const previous = this.metrics.find(isSameTest);
+    const retryInfo: RetryInfo = {
+      attempts: (result.retry ?? 1) + 1,
+      firstFailureReason:
+        previous?.retryInfo?.firstFailureReason ??
+        previous?.failureReason ??
+        null,
+      firstFailureMessage:
+        previous?.retryInfo?.firstFailureMessage ??
+        previous?.failureMessage ??
+        null,
+      firstFailureDurationSec:
+        previous?.retryInfo?.firstFailureDurationSec ?? previous?.total ?? null,
+    };
+
+    this.metrics = this.metrics.filter((m) => !isSameTest(m));
+    this.sessions = this.sessions.filter(
+      (s) =>
+        !(
+          s.testTitle === test.title &&
+          (s.projectName === projectName || !s.projectName)
+        ),
+    );
+
+    const teamId = (
+      getTeamInfoFromTags(Array.isArray(test.tags) ? test.tags : []) as TeamInfo
+    ).teamId;
+    if (this.failedTestsByTeam[teamId]) {
+      this.failedTestsByTeam[teamId].tests = this.failedTestsByTeam[
+        teamId
+      ].tests.filter(
+        (t) => !(t.testName === test.title && t.projectName === projectName),
+      );
+      if (this.failedTestsByTeam[teamId].tests.length === 0) {
+        delete this.failedTestsByTeam[teamId];
+      }
+    }
+
+    this.processAttempt(test, result, projectName);
+
+    const current = this.metrics.find(isSameTest);
+    if (current) {
+      current.retryInfo = retryInfo;
+    } else if (previous) {
+      // The failing retry produced no metrics entry (e.g. corrupt attachment or
+      // non-failure non-passed status); preserve the test entry with the latest
+      // failure metadata and retryInfo.
+      this.metrics.push({
+        ...previous,
+        testFailed: true,
+        failureReason: hasSessionId(result)
+          ? result.status
+          : SESSION_CREATION_FAILED,
+        failureMessage: summarizeFailureMessage(result),
+        qualityGates: undefined,
+        retryInfo,
+      });
     }
   }
 }

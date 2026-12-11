@@ -55,6 +55,14 @@ export type AccountsApiActivity =
       receivedFrom: Hex;
     })
   | (AccountsApiSettlement & {
+      kind: 'subscription';
+      paidTo: Hex;
+    })
+  | (AccountsApiSettlement & {
+      kind: 'subscription_refund';
+      receivedFrom: Hex;
+    })
+  | (AccountsApiSettlement & {
       /** VBA / Iron (or QA test-wallet) mUSD credit to the Money Account. */
       kind: 'bank_transfer';
       receivedFrom: Hex;

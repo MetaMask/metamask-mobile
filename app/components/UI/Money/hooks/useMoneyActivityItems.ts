@@ -90,9 +90,11 @@ export interface UseMoneyActivityItemsOptions {
   /**
    * Keep fetching pages until `bucket` holds at least `count` safe
    * (above-watermark) rows, the activity is exhausted, or `maxPages`
-   * is spent. The home preview fills the "All" bucket to its preview size;
-   * the full activity view fills the active tab's bucket to a screenful so
-   * `onEndReached` pagination can take over.
+   * is spent. While the bucket is empty, `maxPages` is ignored and the budget
+   * falls back to {@link AUTO_FILL_MAX_PAGES}, so a first page that parses to
+   * no rows cannot strand the list. The home preview fills the "All" bucket to
+   * its preview size; the full activity view fills the active tab's bucket to
+   * a screenful so `onEndReached` pagination can take over.
    */
   fill?: {
     bucket: MoneyActivityFilter;
@@ -453,11 +455,15 @@ export function useMoneyActivityItems({
   // budget is spent. `loadMore` already guards against concurrent fetches and
   // errored queries.
   const fillCount = buckets[fill?.bucket ?? MoneyActivityFilter.All].length;
+  const pageBudget =
+    fillCount === 0
+      ? AUTO_FILL_MAX_PAGES
+      : (fill?.maxPages ?? AUTO_FILL_MAX_PAGES);
   const wantsMorePages =
     fill !== undefined &&
     hasMore &&
     fillCount < fill.count &&
-    pageCount < (fill.maxPages ?? AUTO_FILL_MAX_PAGES);
+    pageCount < pageBudget;
   useEffect(() => {
     if (wantsMorePages && !isLoadingMore) {
       loadMore();

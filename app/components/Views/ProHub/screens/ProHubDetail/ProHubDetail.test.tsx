@@ -216,6 +216,7 @@ describe('ProHubDetail screens', () => {
       ],
       resetsOn: 'Jul 20, 2027',
       benefitsPaused: false,
+      isRefreshing: false,
     };
     mockSubscription = { currentPeriodStart: '2027-01-15T10:00:00.000Z' };
     mockRate = { ratePercentFormatted: '7%', ratePercent: 7 };
@@ -554,6 +555,7 @@ describe('ProHubDetail screens', () => {
         items: [],
         resetsOn: undefined,
         benefitsPaused: false,
+        isRefreshing: false,
       };
       renderScreen(SwapsEarnings);
       const id = ProHubDetailTestIds.SWAPS_EARNINGS;
@@ -566,6 +568,31 @@ describe('ProHubDetail screens', () => {
       ).toBeNull();
       expect(
         screen.queryByTestId(ProHubDetailTestIds.DETAIL_ROW(id, 'left')),
+      ).toBeNull();
+    });
+
+    it('shows unavailable pricing instead of a zero Swaps allowance', () => {
+      mockBenefits = {
+        ...mockBenefits,
+        status: MoneyAccountPlusBenefitsStatus.Unavailable,
+        items: [],
+      };
+      renderScreen(SwapsEarnings);
+      expect(
+        screen.getByText(strings('pro_hub.member_pricing.unavailable')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          ProHubDetailTestIds.DETAIL_ROW(
+            ProHubDetailTestIds.SWAPS_EARNINGS,
+            'left',
+          ),
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          ProHubDetailTestIds.OFFER_TITLE(ProHubDetailTestIds.SWAPS_EARNINGS),
+        ),
       ).toBeNull();
     });
 
@@ -613,6 +640,7 @@ describe('ProHubDetail screens', () => {
         items: [],
         resetsOn: undefined,
         benefitsPaused: false,
+        isRefreshing: false,
       };
       renderScreen(SwapsEarnings);
       const id = ProHubDetailTestIds.SWAPS_EARNINGS;
@@ -657,6 +685,42 @@ describe('ProHubDetail screens', () => {
       );
     });
 
+    it('shows a skeleton on Perps while cached benefits refresh', () => {
+      mockBenefits = {
+        ...mockBenefits,
+        status: MoneyAccountPlusBenefitsStatus.Ready,
+        isRefreshing: true,
+      };
+      renderScreen(PerpsEarnings);
+      const id = ProHubDetailTestIds.PERPS_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.EARNINGS_SKELETON(id)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toBeNull();
+    });
+
+    it('shows a skeleton on Perps while a provisional membership is pending', () => {
+      mockBenefits = {
+        status: MoneyAccountPlusBenefitsStatus.Pending,
+        items: [],
+        resetsOn: undefined,
+        benefitsPaused: false,
+        isRefreshing: false,
+      };
+      renderScreen(PerpsEarnings);
+      const id = ProHubDetailTestIds.PERPS_EARNINGS;
+
+      expect(
+        screen.getByTestId(ProHubDetailTestIds.EARNINGS_SKELETON(id)),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(ProHubDetailTestIds.OFFER_TITLE(id)),
+      ).toBeNull();
+    });
+
     it('shows the Predictions trade left and the note', () => {
       renderScreen(PredictEarnings);
       const id = ProHubDetailTestIds.PREDICT_EARNINGS;
@@ -676,6 +740,7 @@ describe('ProHubDetail screens', () => {
       mockBenefits = {
         items: [{ id: 'predict', used: 1, allowance: 1, kind: 'count' }],
         resetsOn: 'Jul 20, 2027',
+        isRefreshing: false,
       };
       renderScreen(PredictEarnings);
       const id = ProHubDetailTestIds.PREDICT_EARNINGS;
