@@ -6,6 +6,7 @@ import {
   type MfaErrorCode,
   type VerificationToken,
 } from '@metamask/profile-sync-controller/sdk';
+import { bytesToBase64, concatBytes, stringToBytes } from '@metamask/utils';
 import { MfaFlowError } from './errors';
 import { createMfaFlow } from './flow';
 import type {
@@ -67,6 +68,23 @@ const EMAIL_ONLY: MfaFlowRequest = {
   verifyWith: 'email_otp',
 };
 
+const toBase64Url = (bytes: Uint8Array) =>
+  bytesToBase64(bytes)
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+
+/** A challenge the Auth API issues for MFA: random bytes. */
+const AUTH_PASSKEY_CHALLENGE = toBase64Url(new Uint8Array(32).fill(7));
+
+/** The challenge a passkey login to the recovery escrow signs. */
+const ESCROW_PASSKEY_CHALLENGE = toBase64Url(
+  concatBytes([
+    stringToBytes('MetaMask escrow login:'),
+    new Uint8Array(32).fill(7),
+  ]),
+);
+
 const buildToken = (method: MfaMethod): VerificationToken => ({
   accessToken: `${method}-token`,
   expiresIn: 900,
@@ -125,7 +143,7 @@ const createFakeController = (initialCredentials: EnrolledCredential[]) => {
             type,
             flowId: `verify-${flowCount}`,
             expiresAt: NOW,
-            publicKey: {} as never,
+            publicKey: { challenge: AUTH_PASSKEY_CHALLENGE } as never,
           }
         : { type, flowId: `verify-${flowCount}`, expiresAt: NOW };
     }),
@@ -1025,6 +1043,57 @@ describe('createMfaFlow', () => {
       expect(result.ok).toBe(false);
       expect(result.ok ? undefined : result.error).toMatchObject({
         mfaCode: 'flow_cancelled',
+      });
+    });
+
+    describe.each([
+      ['an escrow login challenge', ESCROW_PASSKEY_CHALLENGE],
+      ['a challenge that is not base64url', 'not base64url!'],
+      ['a missing challenge', undefined],
+    ])('refuses to sign %s', (_name, challenge) => {
+      it('fails with invalid_response before the passkey sheet opens', async () => {
+        const fake = createFakeController([passkey]);
+        passkeyAdapter.get.mockClear();
+        fake.controller.beginCredentialVerification.mockResolvedValueOnce({
+          type: 'passkey',
+          flowId: 'verify-1',
+          expiresAt: NOW,
+          publicKey: { challenge } as never,
+        });
+
+        const { flow } = await startFlow(
+          {
+            kind: 'verifyOrEnroll',
+            methods: ['passkey'],
+            verifyWith: 'passkey',
+          },
+          fake.controller,
+        );
+
+        expect(flow.getState().step).toStrictEqual({
+          name: 'failure',
+          code: 'invalid_response',
+          canRetry: false,
+        });
+        expect(passkeyAdapter.get).not.toHaveBeenCalled();
+        expect(
+          fake.controller.completeCredentialVerification,
+        ).not.toHaveBeenCalled();
+      });
+    });
+
+    it('signs a challenge that is not an escrow login challenge', async () => {
+      const fake = createFakeController([passkey]);
+      passkeyAdapter.get.mockClear();
+
+      const { outcome } = await startFlow(
+        { kind: 'verifyOrEnroll', methods: ['passkey'], verifyWith: 'passkey' },
+        fake.controller,
+      );
+
+      expect(await outcome).toMatchObject({ ok: true });
+      expect(passkeyAdapter.get).toHaveBeenCalledWith({
+        challenge: AUTH_PASSKEY_CHALLENGE,
       });
     });
 
