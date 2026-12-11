@@ -5,6 +5,7 @@ import PokemonIcon from './assets/category-icons/pokemon.svg';
 import RiftboundIcon from './assets/category-icons/riftbound.svg';
 import SportsIcon from './assets/category-icons/sports.svg';
 import WatchesIcon from './assets/category-icons/watches.svg';
+import type { PackCatalogueRequest } from './services/clients/CollectiblesApi.types';
 
 export const rarityColors = {
   common: brandColor.grey400,
@@ -17,6 +18,19 @@ export const trendingPackOpensThreshold = 20_000;
 
 export const gaugeRatioThresholds = [1, 1.5] as const;
 
+export const homeCarouselPacksLimit = 10;
+
+export const featuredPackTypesRequest = {
+  sort: 'featured',
+  window: '7d',
+} satisfies PackCatalogueRequest;
+
+export const epicHuntPackTypesRequest = {
+  sort: 'epicRatio',
+  order: 'desc',
+  window: '7d',
+} satisfies PackCatalogueRequest;
+
 export const collectorCryptUrl = 'https://collectorcrypt.com/';
 
 export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
@@ -28,3 +42,11 @@ export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
   lorcana: DisneyLorcanaIcon,
   'disney-lorcana': DisneyLorcanaIcon,
 };
+
+export const receivedAmountMarker = '\u0000';
+
+export const minuteMs = 60 * 1000;
+
+export const hourMs = 60 * minuteMs;
+
+export const buybackWindowMs = 72 * hourMs;

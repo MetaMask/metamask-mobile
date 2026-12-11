@@ -260,11 +260,6 @@ jest.mock('../../hooks/usePredictMeasurement', () => ({
   usePredictMeasurement: jest.fn(),
 }));
 
-let mockUsePredictOrderPreview: jest.Mock;
-jest.mock('../../hooks/usePredictOrderPreview', () => ({
-  usePredictOrderPreview: (mockUsePredictOrderPreview = jest.fn()),
-}));
-
 jest.mock('../../components/PredictDetailsChart/PredictDetailsChart', () => {
   const { View, Text } = jest.requireActual('react-native');
   // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
@@ -628,39 +623,6 @@ function setupPredictMarketDetailsTest(
       claimable ? claimablePositionsHook : activePositionsHook,
   );
   usePredictLivePositions.mockImplementation(() => undefined);
-
-  // Set up usePredictOrderPreview mock to return preview data matching position currentValue
-  mockUsePredictOrderPreview.mockImplementation(
-    (params: { outcomeId: string }) => {
-      // Find the position matching this outcomeId from active positions
-      const position = activePositionsHook.data.find(
-        (p: Record<string, unknown>) => p.outcomeId === params.outcomeId,
-      ) as { currentValue?: number } | undefined;
-
-      // Return preview with minAmountReceived matching position's currentValue
-      // or a default value if no position found
-      const minAmountReceived = position?.currentValue ?? 100;
-
-      return {
-        preview: {
-          marketId: params.outcomeId,
-          outcomeId: params.outcomeId,
-          outcomeTokenId: 'token-1',
-          timestamp: Date.now(),
-          side: 'sell',
-          sharePrice: 0.5,
-          maxAmountSpent: 0,
-          minAmountReceived,
-          slippage: 0,
-          tickSize: 0,
-          minOrderSize: 0,
-          negRisk: false,
-        },
-        error: null,
-        isCalculating: false,
-      };
-    },
-  );
 
   const result = renderWithProvider(<PredictMarketDetails />, {
     state: {

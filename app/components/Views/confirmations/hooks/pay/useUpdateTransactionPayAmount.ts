@@ -12,6 +12,7 @@ import { getTransactionPayAmountCalls } from '../../external/types/transaction-p
 import { LIGHTER_WITHDRAW_FEE } from '../../constants/perps';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
 import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
+import { useTokenDecimals } from '../tokens/useTokenDecimals';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
@@ -22,11 +23,15 @@ export function useUpdateTransactionPayAmount() {
   const transactionMeta = useTransactionMetadataRequest();
   const { updateTokenAmount } = useUpdateTokenAmount();
   const requiredTokens = useTransactionPayRequiredTokens();
+  const requiredAssetDecimals = useTokenDecimals(
+    transactionMeta?.requiredAssets?.[0]?.address,
+    transactionMeta?.chainId,
+  );
   const accountOverride = useTransactionAccountOverride();
   const { payToken } = useTransactionPayToken();
   const latestAmountRef = useRef<string | undefined>(undefined);
 
-  const decimals = requiredTokens?.[0]?.decimals;
+  const decimals = requiredTokens?.[0]?.decimals ?? requiredAssetDecimals;
   const isPaidFromLighterBalance =
     getPerpsBalanceProvider(payToken?.assetId) === 'lighter';
 

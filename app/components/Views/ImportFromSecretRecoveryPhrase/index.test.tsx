@@ -26,6 +26,7 @@ import AUTHENTICATION_TYPE from '../../../constants/userProperties';
 import { Alert, InteractionManager, StyleSheet } from 'react-native';
 import { SRP_LENGTHS } from './constant';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
+import { FeatureFlagNames } from '../../../constants/featureFlags';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { QRTabSwitcherScreens } from '../QRTabSwitcher';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -1473,14 +1474,14 @@ describe('ImportFromSecretRecoveryPhrase', () => {
     it('opens the QR scanner when the scan button is pressed and add-device sync is enabled', () => {
       const mockNavigate = jest.fn();
       const Stack = createNativeStackNavigator();
-      const stateWithAddDeviceSync = {
+      const stateWithQrSync = {
         ...initialState,
         engine: {
           backgroundState: {
             ...initialState.engine.backgroundState,
             RemoteFeatureFlagController: {
               remoteFeatureFlags: {
-                addDeviceSyncEnabled: true,
+                [FeatureFlagNames.qrSyncEnabled]: true,
               },
             },
           },
@@ -1500,7 +1501,7 @@ describe('ImportFromSecretRecoveryPhrase', () => {
             </Stack.Screen>
           </Stack.Navigator>
         </NavigationContainer>,
-        { state: stateWithAddDeviceSync },
+        { state: stateWithQrSync },
         false,
       );
 

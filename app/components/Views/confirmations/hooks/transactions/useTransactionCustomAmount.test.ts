@@ -37,10 +37,7 @@ import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { useConfirmationMetricEvents } from '../metrics/useConfirmationMetricEvents';
 import Engine from '../../../../../core/Engine';
 
-import {
-  selectMetaMaskPayFlags,
-  selectDepositLimits,
-} from '../../../../../selectors/featureFlagController/confirmations';
+import { selectMetaMaskPayFlags } from '../../../../../selectors/featureFlagController/confirmations';
 import { selectStablecoins } from '../../../../../selectors/featureFlagController/stableTokens';
 import { mockedEmptyFlagsState } from '../../../../../selectors/featureFlagController/mocks';
 import { getMoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
@@ -63,7 +60,6 @@ jest.mock(
       '../../../../../selectors/featureFlagController/confirmations',
     ),
     selectMetaMaskPayFlags: jest.fn(),
-    selectDepositLimits: jest.fn(),
   }),
 );
 jest.mock('../../../../UI/Money/utils/moneyAccountDepositIntent', () => ({
@@ -323,7 +319,6 @@ describe('useTransactionCustomAmount', () => {
         overrides: {},
       },
     });
-    (selectDepositLimits as unknown as jest.Mock).mockReturnValue({});
   });
 
   afterEach(() => {
@@ -426,7 +421,7 @@ describe('useTransactionCustomAmount', () => {
   });
 
   it.each([',', '.'])(
-    'adds leading zero to amount fiat if starts with %s',
+    'adds leading zero and normalizes separator if amount starts with %s',
     async (char) => {
       const { result } = runHook();
 
@@ -434,7 +429,7 @@ describe('useTransactionCustomAmount', () => {
         result.current.updatePendingAmount(char + '123');
       });
 
-      expect(result.current.amountFiat).toBe('0' + char + '123');
+      expect(result.current.amountFiat).toBe('0.123');
     },
   );
 
@@ -448,6 +443,14 @@ describe('useTransactionCustomAmount', () => {
     });
 
     expect(result.current.amountFiat).toBe('1'.repeat(27));
+  });
+
+  it('does not throw when there is no pending transaction', () => {
+    jest.mocked(useTransactionMetadataRequest).mockReturnValue(undefined);
+
+    const { result } = runHook();
+
+    expect(result.current.amountFiat).toBe('0');
   });
 
   describe('fiat payment maximum purchase limit', () => {
@@ -472,6 +475,18 @@ describe('useTransactionCustomAmount', () => {
       await act(async () => {
         result.current.updatePendingAmount('3000');
         result.current.updatePendingAmount('30000');
+      });
+
+      expect(result.current.amountFiat).toBe('3000');
+    });
+
+    it('ignores comma-decimal input that exceeds the fiat maximum purchase', async () => {
+      mockFiatBuyLimit(3000);
+      const { result } = runHook();
+
+      await act(async () => {
+        result.current.updatePendingAmount('3000');
+        result.current.updatePendingAmount('3000,01');
       });
 
       expect(result.current.amountFiat).toBe('3000');
@@ -2470,9 +2485,6 @@ describe('useTransactionCustomAmount', () => {
           },
         },
       });
-      (selectDepositLimits as unknown as jest.Mock).mockReturnValue({
-        moneyAccountDeposit: 100000,
-      });
     });
 
     it('returns skipped deposit prefill status for a zero-balance pay token', () => {
@@ -2615,40 +2627,6 @@ describe('useTransactionCustomAmount', () => {
         return cfg.isMaxAmount === true;
       });
       expect(isMaxCall).toBeUndefined();
-    });
-
-    it('caps at deposit limit when balance exceeds it without Max flags', async () => {
-      useTransactionPayTokenMock.mockReturnValue({
-        payToken: buildPaymentTokenMock({
-          address: ETHEREUM_USDT_ADDRESS,
-          balanceUsd: '200000',
-          chainId: '0x1',
-        }),
-      } as ReturnType<typeof useTransactionPayToken>);
-
-      const { result } = runHook({
-        transactionMeta: depositTransactionMeta,
-      });
-
-      await act(async () => {
-        jest.runAllTimers();
-      });
-
-      expect(result.current.amountFiat).toBe('100000');
-
-      const isMaxCall = setTransactionConfigMock.mock.calls.find((call) => {
-        const cfg: Record<string, unknown> = {};
-        call[1](cfg);
-        return cfg.isMaxAmount === true;
-      });
-      expect(isMaxCall).toBeUndefined();
-
-      expect(setConfirmationMetricMock).toHaveBeenCalledWith({
-        properties: {
-          mm_pay_amount_input_type: 'prefilled',
-          mm_pay_amount_input_prefill_presented: true,
-        },
-      });
     });
 
     it('does not prefill when flag is disabled', async () => {
@@ -4295,5 +4273,52 @@ describe('useTransactionCustomAmount', () => {
         expect(result.current.amountHuman).toBe('5');
       },
     );
+  });
+
+  describe('comma-decimal amounts', () => {
+    it('normalizes comma-decimal input at updatePendingAmount before storing state or quoting', async () => {
+      jest.useFakeTimers();
+      useTokenFiatRateMock.mockReturnValue(1);
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          type: TransactionType.perpsLighterDeposit,
+        },
+      });
+
+      await act(async () => {
+        result.current.updatePendingAmount('10,36');
+      });
+      await act(async () => {
+        jest.runAllTimers();
+      });
+
+      expect(result.current.amountFiat).toBe('10.36');
+      expect(result.current.amountFiatDebounced).toBe('10.36');
+      expect(result.current.amountHuman).toBe('10.36');
+      expect(result.current.hasInput).toBe(true);
+
+      await act(async () => {
+        await result.current.updateTokenAmount();
+      });
+
+      expect(updateTransactionPayAmountMock).toHaveBeenCalledWith('10.36');
+    });
+
+    it('normalizes comma-decimal default amount from navigation params', () => {
+      useTokenFiatRateMock.mockReturnValue(1);
+      useParamsMock.mockReturnValue({ amount: '10,36' });
+
+      const { result } = runHook({
+        transactionMeta: {
+          id: transactionIdMock,
+          type: TransactionType.perpsLighterDeposit,
+        },
+      });
+
+      expect(result.current.amountFiat).toBe('10.36');
+      expect(result.current.amountFiatDebounced).toBe('10.36');
+      expect(result.current.amountHuman).toBe('10.36');
+    });
   });
 });

@@ -117,6 +117,7 @@ export const WalletViewSelectorsIDs = {
   HOMEPAGE_SEARCH_BUTTON: 'explore-view-search-button',
   HOMEPAGE_SEARCH_CLIPBOARD_BUTTON: 'homepage-search-clipboard-button',
   WALLET_REWARDS_BUTTON: 'wallet-rewards-button',
+  WALLET_REWARDS_BUTTON_BADGE: 'wallet-rewards-button-badge',
   WALLET_ACCOUNT_HUB_BUTTON: 'wallet-account-hub-button',
   WALLET_ACCOUNT_NAME_HEADING: 'wallet-account-name-heading',
   WALLET_ACCOUNT_NAME_BUTTON: 'wallet-account-name-button',

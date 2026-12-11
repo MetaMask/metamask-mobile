@@ -137,6 +137,22 @@ function getContinueLabel(
 }
 
 /**
+ * Label for the splash CTA. Shows the trial length when the user can start a
+ * trial on the default plan; otherwise shows the join copy.
+ *
+ * @param trialDays - Free-trial length in days for the splash plan, if any.
+ * @returns The localized button label.
+ */
+function getSplashCtaLabel(trialDays: number | undefined): string {
+  if (trialDays !== undefined) {
+    return strings('pro_subscription.plan_sheet.cta_trial', {
+      days: String(trialDays),
+    });
+  }
+  return strings('pro_subscription.join_orange');
+}
+
+/**
  * Body copy for a splash benefit row. The member rate row shows the live
  * premium vault APY. When no rate is loaded it shows copy without a number.
  *
@@ -224,6 +240,13 @@ const Benefits = ({
   const handlePlanSheetClose = useCallback(() => {
     setIsPlanSheetOpen(false);
   }, []);
+
+  const handleClosePress = useCallback(() => {
+    if (isPlanSheetOpen || isSubmitting) {
+      return;
+    }
+    onClose();
+  }, [isPlanSheetOpen, isSubmitting, onClose]);
 
   const handleContinuePress = useCallback(async () => {
     if (isContinueDisabled) {
@@ -365,20 +388,21 @@ const Benefits = ({
           testID={BenefitsTestIds.CTA_BUTTON}
           isFullWidth
         >
-          {strings('pro_subscription.join_orange')}
+          {getSplashCtaLabel(sheetTrialDays)}
         </Button>
       </Box>
 
       <View
-        style={tw.style('absolute right-4 z-10', {
+        style={tw.style('absolute right-4', {
           top: insets.top + CLOSE_BUTTON_TOP_OFFSET,
         })}
+        pointerEvents={isPlanSheetOpen ? 'none' : 'auto'}
       >
         <ButtonIconGlass
           isCapsule
           iconName={IconName.Close}
           size={ButtonIconSize.Md}
-          onPress={onClose}
+          onPress={handleClosePress}
           accessibilityLabel={strings('pro_subscription.splash.close')}
           testID={BenefitsTestIds.CLOSE_BUTTON}
         />

@@ -39,17 +39,14 @@ export function useHomepageBalanceBreakdownNavigation({
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { openPredict } = usePredictEntryActions();
 
-  const openSlice = useCallback(
-    (key: SliceKey, position: number) => {
-      const analyticsContext = createNavigationAnalyticsContext(
-        NavigationAnalyticsAttribution.HomepageBalanceBreakdown,
-      );
+  const trackRowTapped = useCallback(
+    (sectionName: string, position: number) => {
       trackEvent(
         createEventBuilder(MetaMetricsEvents.HOME_VIEWED)
           .addProperties({
             interaction_type: 'balance_breakdown_row_tapped',
             location: 'home',
-            section_name: BALANCE_BREAKDOWN_SECTION_NAMES[key],
+            section_name: sectionName,
             position,
             entry_point: entryPoint,
             app_session_id: appSessionId,
@@ -57,6 +54,25 @@ export function useHomepageBalanceBreakdownNavigation({
           })
           .build(),
       );
+    },
+    [appSessionId, createEventBuilder, entryPoint, trackEvent, visitId],
+  );
+
+  /** Rewards is not a balance slice, so it has its own row and handler. */
+  const openRewards = useCallback(
+    (position: number) => {
+      trackRowTapped('rewards', position);
+      navigation.navigate(Routes.REWARDS_VIEW);
+    },
+    [navigation, trackRowTapped],
+  );
+
+  const openSlice = useCallback(
+    (key: SliceKey, position: number) => {
+      const analyticsContext = createNavigationAnalyticsContext(
+        NavigationAnalyticsAttribution.HomepageBalanceBreakdown,
+      );
+      trackRowTapped(BALANCE_BREAKDOWN_SECTION_NAMES[key], position);
 
       switch (key) {
         case 'money':
@@ -85,18 +101,14 @@ export function useHomepageBalanceBreakdownNavigation({
       }
     },
     [
-      createEventBuilder,
-      entryPoint,
-      appSessionId,
       navigateToPerpsHome,
       navigateToMoneyHome,
       navigation,
       openPredict,
-      trackEvent,
+      trackRowTapped,
       transactionActiveAbTests,
-      visitId,
     ],
   );
 
-  return { openSlice };
+  return { openSlice, openRewards };
 }

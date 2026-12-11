@@ -52,6 +52,7 @@ import {
 import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { formatWithThreshold } from '../../../../../util/assets';
 import { getLocaleLanguageCode } from '../../../../hooks/useFormatters';
+import { formatSignedPercent } from '../../../AssetOverview/Price/liveBalanceFormat';
 import {
   liveHoldingFiat,
   readLiveQuotes,
@@ -426,9 +427,7 @@ export const TokenListItem = React.memo(
         };
       }
 
-      const text = `${pricePercentChange1d >= 0 ? '+' : ''}${pricePercentChange1d.toFixed(
-        2,
-      )}%`;
+      const text = formatSignedPercent(pricePercentChange1d);
 
       let color: TextColor = TextColor.TextAlternative;
       if (pricePercentChange1d > 0) {

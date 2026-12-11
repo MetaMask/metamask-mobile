@@ -65,7 +65,6 @@ describe('useOpenPerpsOrder', () => {
         asset: 'ETH',
         leverage: undefined,
         source: 'social_trending',
-        useBottomSheet: true,
         stayOnCurrentScreen: true,
       },
     });

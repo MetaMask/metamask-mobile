@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   buildEnrollmentIntentRequest,
   buildOnboardingRelayRequest,
+  buildUserLinkChallengeRequest,
   buildUserLinkRequest,
   buildUserLinkVerifyRequest,
   signOnboardingRequest,
@@ -27,8 +28,8 @@ const getEngine = () => require('../../../../core/Engine').default;
 /**
  * The Kalshi request the phone signs. The bytes come from
  * `kalshiOnboardingSigner`, which `KalshiOnboardingClient` signs too. This
- * trims the email and the code before that, and refuses a call that has
- * neither.
+ * trims the email and the code before that, and refuses a call that needs
+ * one and has neither. `users/link/challenge` carries neither.
  *
  * @param request - The call core asked to sign.
  * @param idempotencyKey - A new key for this call.
@@ -57,6 +58,8 @@ const toUpstreamRequest = (
       }
       return buildUserLinkVerifyRequest(code, idempotencyKey);
     }
+    case 'users/link/challenge':
+      return buildUserLinkChallengeRequest(idempotencyKey);
     default:
       throw new Error(
         `Kalshi request signer: unsupported operation ${request.operation}.`,

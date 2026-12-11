@@ -52,6 +52,27 @@ describe('usePerpsLiquidationPrice', () => {
     });
   });
 
+  it('calculates against the given venue', async () => {
+    mockCalculateLiquidationPrice.mockResolvedValue('1000.00');
+
+    const { result } = renderHook(() =>
+      usePerpsLiquidationPrice({
+        entryPrice: 1500,
+        leverage: 30,
+        direction: 'long',
+        asset: 'ETH',
+        providerId: 'lighter',
+      }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.isCalculating).toBe(false);
+    });
+    expect(mockCalculateLiquidationPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ asset: 'ETH', providerId: 'lighter' }),
+    );
+  });
+
   it('marks a rejected calculation as unavailable', async () => {
     const error = new Error('Calculation failed');
     mockCalculateLiquidationPrice.mockRejectedValue(error);

@@ -143,7 +143,7 @@ describe('CandlePeriodSelector', () => {
     const { UNSAFE_getByType } = renderWithProvider(
       <CandlePeriodSelector
         selectedPeriod={CandlePeriod.OneMinute}
-        groupTwClassName="gap-1 grow justify-start"
+        groupClassName="gap-1 grow justify-start"
         testID={testID}
       />,
       { state: { engine: { backgroundState: {} } } },
@@ -159,8 +159,8 @@ describe('CandlePeriodSelector', () => {
       <CandlePeriodSelector
         selectedPeriod={CandlePeriod.OneMinute}
         filterVariant={FilterButtonVariant.Secondary}
-        periodButtonTwClassName="h-7 rounded px-1"
-        moreButtonTwClassName="h-7 rounded px-1"
+        periodButtonClassName="h-7 rounded px-1"
+        moreButtonClassName="h-7 rounded px-1"
         textVariant={TextVariant.BodyXs}
       />,
       { state: { engine: { backgroundState: {} } } },
@@ -200,8 +200,8 @@ describe('CandlePeriodSelector', () => {
         <CandlePeriodSelector
           selectedPeriod={CandlePeriod.OneMinute}
           visiblePeriods={CUSTOM_CANDLE_PERIODS}
-          periodButtonTwClassName="h-8 rounded-lg px-1"
-          moreButtonTwClassName="h-8 rounded-lg px-1"
+          periodButtonClassName="h-8 rounded-lg px-1"
+          moreButtonClassName="h-8 rounded-lg px-1"
           fillWidth
         />,
         { state: { engine: { backgroundState: {} } } },
@@ -341,25 +341,6 @@ describe('getCandlePeriodLabel', () => {
       const style = StyleSheet.flatten(getByTestId('selector').props.style);
       expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
       expect(style).not.toHaveProperty('paddingVertical');
-    });
-
-    it('lets className win over the deprecated twClassName', () => {
-      const { getByTestId } = renderSelector({
-        twClassName: 'mt-2',
-        className: 'mb-3',
-      });
-
-      const style = StyleSheet.flatten(getByTestId('selector').props.style);
-      expect(style).toEqual(expect.objectContaining({ marginBottom: 12 }));
-      expect(style).not.toHaveProperty('marginTop');
-    });
-
-    it('still honors the deprecated twClassName on its own', () => {
-      const { getByTestId } = renderSelector({ twClassName: 'mt-2' });
-
-      expect(StyleSheet.flatten(getByTestId('selector').props.style)).toEqual(
-        expect.objectContaining({ marginTop: 8 }),
-      );
     });
   });
 });

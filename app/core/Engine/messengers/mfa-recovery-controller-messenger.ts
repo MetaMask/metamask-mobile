@@ -49,9 +49,7 @@ export function getMfaRecoveryControllerMessenger(
 
 type MfaRecoveryControllerInitMessengerActions =
   | AuthenticationController.AuthenticationControllerGetBearerTokenAction
-  | AuthenticationController.AuthenticationControllerGetSessionProfileAction
   | AuthenticationController.AuthenticationControllerRefreshCanonicalProfileIdAction
-  | AuthenticationController.AuthenticationControllerExchangeSocialAccessTokenAction
   | KeyringControllerGetStateAction
   | KeyringControllerWithKeyringV2UnsafeAction
   | UserStorageController.UserStorageControllerPerformGetStorageAllFeatureEntriesAction
@@ -82,9 +80,7 @@ export function getMfaRecoveryControllerInitMessenger(
   rootMessenger.delegate({
     actions: [
       'AuthenticationController:getBearerToken',
-      'AuthenticationController:getSessionProfile',
       'AuthenticationController:refreshCanonicalProfileId',
-      'AuthenticationController:exchangeSocialAccessToken',
       'KeyringController:getState',
       'KeyringController:withKeyringV2Unsafe',
       'UserStorageController:performGetStorageAllFeatureEntries',
