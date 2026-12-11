@@ -1,5 +1,6 @@
 import React from 'react';
 import { Animated, StyleSheet } from 'react-native';
+import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { useReducedMotion } from 'react-native-reanimated';
 import { fireEvent, within } from '@testing-library/react-native';
 import { strings } from '../../../../../../../locales/i18n';
@@ -29,6 +30,11 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 const mockUseReducedMotion = jest.mocked(useReducedMotion);
+
+jest.mock('../../../../../../hooks/useNetworkTier', () => ({
+  useNetworkTier: jest.fn(),
+}));
+const mockUseNetworkTier = jest.mocked(useNetworkTier);
 
 jest.mock('../../../hooks/stream/usePerpsLiveOrderBook', () => ({
   usePerpsLiveOrderBook: (params: { symbol: string }) => {
@@ -165,6 +171,7 @@ describe('PerpsProOrderBookPanel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseReducedMotion.mockReturnValue(false);
+    mockUseNetworkTier.mockReturnValue('WIFI');
     mockOrderBookPosition = 'right';
     mockOrderBookMetric = 'total';
     mockSizeOnClickPreference = false;
@@ -975,6 +982,45 @@ describe('PerpsProOrderBookPanel', () => {
     view.unmount();
 
     expect(stop).toHaveBeenCalledTimes(timing.mock.calls.length);
+    timing.mockRestore();
+  });
+
+  it('creates each depth bar animated value once across live ticks', () => {
+    const OriginalValue = Animated.Value;
+    const created = jest
+      .spyOn(Animated, 'Value')
+      .mockImplementation((value: number) => new OriginalValue(value));
+
+    const view = renderLadder('right');
+    const initial = created.mock.calls.length;
+    const deeperBook: OrderBookData = {
+      ...mockOrderBook,
+      bids: [{ ...mockOrderBook.bids[0], total: '0.5' }, mockOrderBook.bids[1]],
+    };
+    mockUsePerpsLiveOrderBook.mockImplementation(() => ({
+      orderBook: deeperBook,
+      isLoading: false,
+      error: null,
+      connectionStatus: 'connected',
+      reconnect: mockReconnect,
+    }));
+    view.rerender(<PerpsProOrderBookPanel symbol="BTC" marketPrice={50000} />);
+
+    expect(initial).toBeGreaterThan(0);
+    expect(created).toHaveBeenCalledTimes(initial);
+    created.mockRestore();
+  });
+
+  it('snaps depth bars while the device is offline', () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    const timing = jest.spyOn(Animated, 'timing');
+
+    renderLadder('right');
+
+    expect(timing).toHaveBeenCalled();
+    expect(timing.mock.calls.every(([, config]) => config.duration === 0)).toBe(
+      true,
+    );
     timing.mockRestore();
   });
 

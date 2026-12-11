@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import {
   CandlePeriod,
   PERPS_CONSTANTS,
@@ -19,6 +20,8 @@ import { usePerpsMarketContext } from './usePerpsMarketContext';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
 import { usePerpsStream } from '../providers/PerpsStreamManager';
 import Logger from '../../../../util/Logger';
+import { ensureError } from '../../../../util/errorUtils';
+import { selectPerpsNetwork } from '../selectors/perpsController';
 
 interface MarketStats {
   high24h: string;
@@ -58,6 +61,7 @@ export const usePerpsMarketStats = (
     isConnectionInitialized,
   } = usePerpsMarketContext();
   const stream = usePerpsStream();
+  const network = useSelector(selectPerpsNetwork);
   const marketStatsIdentity = `${symbol}|${providerId ?? ''}|${marketContextKey}`;
   const [marketData, setMarketData] = useState<MarketDataUpdate>({});
   const [marketDataSymbol, setMarketDataSymbol] = useState<string>();
@@ -185,13 +189,26 @@ export const usePerpsMarketStats = (
       // Let the next tick clear the error once the stream recovers.
       hasResolvedSubscription = false;
       setMarketDataErrorContextKey(marketContextKey);
-      Logger.error(error instanceof Error ? error : new Error(String(error)), {
-        tags: { feature: PERPS_CONSTANTS.FeatureName },
-        context: {
-          name: 'usePerpsMarketStats.subscribeToMarketData',
-          data: { message: 'Error subscribing to Perps market data' },
+      Logger.error(
+        ensureError(error, 'usePerpsMarketStats.subscribeToMarketData'),
+        {
+          tags: {
+            feature: PERPS_CONSTANTS.FeatureName,
+            component: 'usePerpsMarketStats',
+            ...(providerId ? { provider: providerId } : {}),
+            network,
+          },
+          context: {
+            name: 'usePerpsMarketStats.subscribeToMarketData',
+            data: {
+              message: 'Error subscribing to Perps market data',
+              symbol,
+              provider: providerId,
+              network,
+            },
+          },
         },
-      });
+      );
     };
 
     try {
@@ -216,6 +233,7 @@ export const usePerpsMarketStats = (
     isMarketContextReady,
     marketContextKey,
     marketStatsIdentity,
+    network,
     providerId,
     stream,
     symbol,

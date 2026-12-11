@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-hooks';
 import { CandlePeriod, PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { usePerpsMarketStats } from './usePerpsMarketStats';
+import Logger from '../../../../util/Logger';
 
 let mockNetwork = 'testnet';
 let mockProvider = 'hyperliquid';
@@ -755,6 +756,44 @@ describe('usePerpsMarketStats', () => {
 
     expect(result.current.hasError).toBe(true);
     consoleError.mockRestore();
+  });
+
+  it('logs a focused stream error with its venue and network', () => {
+    const loggerError = jest.spyOn(Logger, 'error').mockImplementation();
+    mockSubscribeToPrices.mockImplementation(() => jest.fn());
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+    renderHook(() => usePerpsMarketStats('BTC', 'lighter'));
+    const streamError = new Error('focused price stream dropped');
+
+    act(() => {
+      mockSubscribeToPrices.mock.calls[0][0].onError(streamError, 'lighter');
+    });
+
+    expect(loggerError).toHaveBeenCalledWith(streamError, {
+      tags: {
+        feature: PERPS_CONSTANTS.FeatureName,
+        component: 'usePerpsMarketStats',
+        provider: 'lighter',
+        network: 'testnet',
+      },
+      context: {
+        name: 'usePerpsMarketStats.subscribeToMarketData',
+        data: {
+          message: 'Error subscribing to Perps market data',
+          symbol: 'BTC',
+          provider: 'lighter',
+          network: 'testnet',
+        },
+      },
+    });
+    loggerError.mockRestore();
   });
 
   it('clears a stream error when a later tick shows the stream recovered', () => {

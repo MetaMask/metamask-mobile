@@ -65,6 +65,10 @@ import {
   PERPS_CUF_END_REASON,
   PERPS_CUF_STREAM_TIMEOUT_MS,
 } from '../constants/perpsCufTags';
+import {
+  claimPriceRows,
+  getPriceRegistrationKey,
+} from '../providers/priceRowSource';
 
 /**
  * UI-facing params for fetching markets.
@@ -316,7 +320,16 @@ export function usePerpsTrading() {
   const subscribeToPrices = useCallback(
     (subscription: SubscribePricesParams): (() => void) => {
       const controller = Engine.context.PerpsController;
-      return controller.subscribeToPrices(subscription);
+      // Record which stream each row came from, so a focused stream that shares
+      // the aggregated cache cannot treat this stream's rows as its own ticks.
+      const registrationKey = getPriceRegistrationKey(subscription);
+      return controller.subscribeToPrices({
+        ...subscription,
+        callback: (updates) => {
+          claimPriceRows(registrationKey, updates);
+          subscription.callback(updates);
+        },
+      });
     },
     [],
   );

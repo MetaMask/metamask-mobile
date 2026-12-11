@@ -62,6 +62,11 @@ import {
   handlePerpsCufOrdersDelivered,
 } from '../utils/perpsCufTrace';
 import { CandleStreamChannel } from './channels/CandleStreamChannel';
+import {
+  claimPriceRows,
+  getPriceRegistrationKey,
+  isPriceRowFrom,
+} from './priceRowSource';
 import { getPreloadedData } from '../hooks/stream/hasCachedPerpsData';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import {
@@ -1057,9 +1062,11 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     const subscriptionContext = this.getSubscriptionContext();
     const deliveryToken = ++this.deliveryToken;
 
+    const registrationKey = getPriceRegistrationKey({ symbols: allSymbols });
     this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
       symbols: allSymbols,
       callback: (updates: PriceUpdate[]) => {
+        claimPriceRows(registrationKey, updates);
         if (
           deliveryToken !== this.deliveryToken ||
           !this.isSubscriptionGenerationCurrent(subscriptionContext)
@@ -1310,10 +1317,15 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
         // per-symbol activeAssetCtx subscriptions (N symbols × N DEXs = N²
         // WebSocket connections). assetCtxs (1 per DEX) is always established
         // by the subscription service regardless of this flag.
+        const registrationKey = getPriceRegistrationKey({
+          symbols: this.allMarketSymbols,
+          includeMarketData: false,
+        });
         const unsub = controller.subscribeToPrices({
           symbols: this.allMarketSymbols,
           includeMarketData: false,
           callback: (updates: PriceUpdate[]) => {
+            claimPriceRows(registrationKey, updates);
             if (
               deliveryToken !== this.deliveryToken ||
               !this.isSubscriptionGenerationCurrent(subscriptionContext)
@@ -2422,10 +2434,15 @@ class TopOfBookStreamChannel extends StreamChannel<
     const subscribedProviderId = this.currentProviderId;
     const subscriptionContext = this.getSubscriptionContext();
 
+    const registrationKey = getPriceRegistrationKey({
+      symbols: [subscribedSymbol],
+      includeOrderBook: true,
+    });
     this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
       symbols: [subscribedSymbol],
       includeOrderBook: true,
       callback: (updates: PriceUpdate[]) => {
+        claimPriceRows(registrationKey, updates);
         if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
           return;
         }
@@ -2643,12 +2660,17 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
       subscribedProviderId,
     );
     const subscriptionContext = this.getSubscriptionContext();
+    const priceParams = {
+      symbols: [subscribedSymbol],
+      includeMarketData: true,
+    };
+    const registrationKey = getPriceRegistrationKey(priceParams);
 
     try {
       this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
-        symbols: [subscribedSymbol],
-        includeMarketData: true,
+        ...priceParams,
         callback: (updates: PriceUpdate[]) => {
+          claimPriceRows(registrationKey, updates);
           if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
             return;
           }
@@ -2663,13 +2685,16 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
           );
           // In aggregated mode every venue's tick re-sends the other venues'
           // last rows as the same objects. The same row is not new data for
-          // this venue: it must not re-render subscribers or clear this
-          // venue's error while its own stream is down.
+          // this venue: it must not re-render subscribers.
           if (update && update !== this.cachedPriceUpdate) {
-            // A fresh tick from this provider proves the stream recovered, so
+            // Only a row this stream received first proves it recovered, so
             // the error recorded by an earlier failure no longer applies to
-            // new subscribers (base subscribe() replays getError()).
-            this.clearProviderError(subscribedProviderId);
+            // new subscribers (base subscribe() replays getError()). A row
+            // another price stream received first is that stream's cached
+            // price: it is shown, but this venue's error stays.
+            if (isPriceRowFrom(registrationKey, update)) {
+              this.clearProviderError(subscribedProviderId);
+            }
             this.cachedPriceUpdate = update;
             // Scope dispatch to subscribers registered for this update's symbol.
             // Prevents a stale subscriber left mounted after navigating to a

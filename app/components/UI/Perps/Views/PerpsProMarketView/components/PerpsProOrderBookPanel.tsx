@@ -183,8 +183,10 @@ const OrderBookRow = ({
   // arrives — animate that change instead of snapping the bar. The native
   // driver scales the bar on the UI thread; a JS-driven animation committed
   // the whole shadow tree on every frame, and a live book keeps several bars
-  // animating at once.
-  const depthScale = useRef(new NativeAnimated.Value(depthWidth / 100)).current;
+  // animating at once. The lazy initializer creates the value once per row.
+  const [depthScale] = useState(
+    () => new NativeAnimated.Value(depthWidth / 100),
+  );
   useEffect(() => {
     const animation = NativeAnimated.timing(depthScale, {
       toValue: depthWidth / 100,

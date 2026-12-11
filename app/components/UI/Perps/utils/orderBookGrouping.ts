@@ -68,9 +68,11 @@ export function isSameOrderBookLevel(
 
 /**
  * Live ladder cadence from the UX matrix in
- * `app/util/deviceCapability/README.md`. Only a 2G or 3G connection changes
- * it: updates slow down, and low-end hardware also stops animating the depth
- * bars. A `null` tier keeps the product default.
+ * `app/util/deviceCapability/README.md`. A known offline connection (`NONE`)
+ * keeps the ladder local: the slowest cadence and no depth animation, on any
+ * hardware. A 2G or 3G connection slows updates, and low-end hardware also
+ * stops animating the depth bars. A `null` tier is unknown, not offline, and
+ * keeps the product default.
  *
  * @param tiers - Hardware and network tiers, read independently.
  * @param tiers.hardwareTier - From `getHardwareTier()`.
@@ -84,6 +86,12 @@ export function getProOrderBookCadence({
   hardwareTier: HardwareTier | null;
   networkTier: NetworkTier | null;
 }): { throttleMs: number; animateDepth: boolean } {
+  if (networkTier === 'NONE') {
+    return {
+      throttleMs: PRO_ORDER_BOOK_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS,
+      animateDepth: false,
+    };
+  }
   if (networkTier !== 'SLOW_CELLULAR') {
     return { throttleMs: PRO_ORDER_BOOK_THROTTLE_MS, animateDepth: true };
   }
