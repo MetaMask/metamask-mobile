@@ -43,7 +43,9 @@ describe('useTokensSlice', () => {
       if (selector === mockBalanceChangeSelector) {
         return {
           amountChangeInUserCurrency: 5,
-          percentChange: 4,
+          percentChange: 4.1667,
+          currentTotalInUserCurrency: 125,
+          previousTotalInUserCurrency: 120,
           userCurrency: 'USD',
         };
       }
@@ -59,7 +61,7 @@ describe('useTokensSlice', () => {
     expect(result.current).toMatchObject({
       status: 'ready',
       valueFiat: 125,
-      delta: { amount: 5, percent: 0.04 },
+      delta: { amount: 5, percent: 4.1667 / 100 },
     });
   });
 

@@ -32,11 +32,14 @@ import { getMaybeHexChainId } from '../../../../../util/bridge';
 interface DeFiPositionsListItemV2Props {
   position: DeFiProtocolPositionGroup;
   privacyMode: boolean;
+  /** Hide the amount and disable details when cached fiat values are unverified. */
+  showValue?: boolean;
 }
 
 const DeFiPositionsListItemV2: React.FC<DeFiPositionsListItemV2Props> = ({
   position,
   privacyMode,
+  showValue = true,
 }) => {
   const { styles } = useStyles(styleSheet, undefined);
   const { trackEvent, createEventBuilder } = useAnalytics();
@@ -98,6 +101,7 @@ const DeFiPositionsListItemV2: React.FC<DeFiPositionsListItemV2Props> = ({
   return (
     <TouchableOpacity
       testID={WalletViewSelectorsIDs.DEFI_POSITION_LIST_ITEM(title)}
+      disabled={!showValue}
       onPress={() => {
         trackEvent(
           createEventBuilder(MetaMetricsEvents.DEFI_PROTOCOL_DETAILS_OPENED)
@@ -135,22 +139,24 @@ const DeFiPositionsListItemV2: React.FC<DeFiPositionsListItemV2Props> = ({
       </View>
 
       <View style={styles.balance}>
-        <SensitiveText
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          isHidden={privacyMode}
-          length={SensitiveTextLength.Medium}
-        >
-          {formatWithThreshold(
-            position.marketValue,
-            0.01,
-            getLocaleLanguageCode(),
-            {
-              style: 'currency',
-              currency,
-            },
-          )}
-        </SensitiveText>
+        {showValue && (
+          <SensitiveText
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            isHidden={privacyMode}
+            length={SensitiveTextLength.Medium}
+          >
+            {formatWithThreshold(
+              position.marketValue,
+              0.01,
+              getLocaleLanguageCode(),
+              {
+                style: 'currency',
+                currency,
+              },
+            )}
+          </SensitiveText>
+        )}
         <AvatarGroup
           variant={AvatarGroupVariant.Token}
           avatarPropsArr={tokenAvatars}

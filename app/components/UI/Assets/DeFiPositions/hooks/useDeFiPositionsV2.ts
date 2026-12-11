@@ -4,13 +4,94 @@ import {
   mergePositionsForAccounts,
   type DeFiProtocolPositionGroup,
 } from '@metamask/assets-controllers';
+import { isEvmAccountType, SolAccountType } from '@metamask/keyring-api';
+import type { InternalAccount } from '@metamask/keyring-internal-api';
 import Engine from '../../../../../core/Engine';
+import { getSelectedCurrency } from '../../../../../selectors/assets/assets-controller';
 import { selectDeFiPositionsV2State } from '../../../../../selectors/defiPositionsControllerV2';
 import { selectIsUnlocked } from '../../../../../selectors/keyringController';
 import {
   selectSelectedAccountGroupId,
   selectSelectedAccountGroupInternalAccounts,
 } from '../../../../../selectors/multichainAccounts/accountTreeController';
+
+// The controller keys data by account, not currency. Serialize all Mobile
+// callers and associate the request currency with the exact arrays it wrote.
+const snapshotCurrencies = new WeakMap<DeFiProtocolPositionGroup[], string>();
+let fetchQueue: Promise<unknown> = Promise.resolve();
+
+const getQueryableAccountIds = (accounts: readonly InternalAccount[]) => {
+  const evm = accounts.find((account) => isEvmAccountType(account.type));
+  const solana = accounts.find(
+    (account) => account.type === SolAccountType.DataAccount,
+  );
+  return [evm?.id, solana?.id].filter((id) => id !== undefined);
+};
+
+interface FetchScope {
+  groupId: string | null;
+  currency: string;
+  accountIdsKey: string;
+}
+
+async function fetchForScope(
+  scope: FetchScope,
+  forceRefresh: boolean,
+  isCancelled: () => boolean,
+): Promise<'ready' | 'error' | 'skipped'> {
+  const request = fetchQueue
+    .then(async (): Promise<'ready' | 'error' | 'skipped'> => {
+      const {
+        AccountTreeController,
+        AssetsController,
+        DeFiPositionsControllerV2,
+      } = Engine.context;
+      if (
+        isCancelled() ||
+        (AccountTreeController.state.selectedAccountGroup || null) !==
+          scope.groupId ||
+        AssetsController.state.selectedCurrency.toLowerCase() !== scope.currency
+      ) {
+        return 'skipped';
+      }
+
+      const ids = getQueryableAccountIds(
+        AccountTreeController.getAccountsFromSelectedAccountGroup(),
+      );
+      if (ids.join(',') !== scope.accountIdsKey) return 'skipped';
+      if (!ids.length) return 'ready';
+
+      const before = DeFiPositionsControllerV2.state.allDeFiPositionsV2;
+      try {
+        if (forceRefresh) {
+          await DeFiPositionsControllerV2.fetchDeFiPositions({ forceRefresh });
+        } else {
+          await DeFiPositionsControllerV2.fetchDeFiPositions();
+        }
+      } catch {
+        return 'error';
+      }
+
+      const after = DeFiPositionsControllerV2.state.allDeFiPositionsV2;
+      for (const id of ids) {
+        const rows = after[id];
+        if (rows && rows !== before[id])
+          snapshotCurrencies.set(rows, scope.currency);
+      }
+      return ids.every((id) => after[id] && after[id] !== before[id])
+        ? 'ready'
+        : 'error';
+    })
+    .catch(() => 'error' as const);
+  fetchQueue = request;
+  return request;
+}
+
+interface FetchAttempt {
+  scope: FetchScope;
+  status: 'fetching' | 'ready' | 'error';
+  forceRefresh: boolean;
+}
 
 interface IdleCallbackGlobals {
   requestIdleCallback?: (
@@ -50,12 +131,10 @@ export interface UseDeFiPositionsV2Result {
   isLoading: boolean;
   /** True when the fetch failed. */
   isError: boolean;
-  /**
-   * True after at least one fetch attempt has settled for the current account
-   * group (success or error). Used to distinguish idle (never fetched) from
-   * loaded-empty.
-   */
+  /** True when the latest attempt for this selection has finished. */
   hasFetched: boolean;
+  /** Whether the displayed snapshot is verified in AssetsController's currency. */
+  hasVerifiedPositions: boolean;
   /**
    * Trigger a force-refresh fetch, bypassing the visibility gate and the
    * apiClient cache (e.g. pull-to-refresh).
@@ -79,118 +158,91 @@ export function useDeFiPositionsV2({
   isVisible,
 }: UseDeFiPositionsV2Options): UseDeFiPositionsV2Result {
   const isUnlocked = useSelector(selectIsUnlocked);
+  const selectedCurrency = useSelector(getSelectedCurrency);
   const selectedAccountGroupId = useSelector(selectSelectedAccountGroupId);
   const groupAccounts = useSelector(selectSelectedAccountGroupInternalAccounts);
   const positionsByAccount = useSelector(selectDeFiPositionsV2State);
 
+  const accountIdsKey = getQueryableAccountIds(groupAccounts).join(',');
+  const scope = useMemo<FetchScope>(
+    () => ({
+      groupId: selectedAccountGroupId,
+      currency: selectedCurrency.toLowerCase(),
+      accountIdsKey,
+    }),
+    [accountIdsKey, selectedAccountGroupId, selectedCurrency],
+  );
+  const [attempt, setAttempt] = useState<FetchAttempt | null>(null);
+  const currentAttempt = attempt?.scope === scope ? attempt : null;
   const accountIds = useMemo(
-    () => groupAccounts.map((account) => account.id),
-    [groupAccounts],
+    () => (accountIdsKey ? accountIdsKey.split(',') : []),
+    [accountIdsKey],
   );
-
-  const hasPositions = useMemo(
-    () => accountIds.some((id) => positionsByAccount[id] !== undefined),
-    [accountIds, positionsByAccount],
-  );
-
-  const [isFetching, setIsFetching] = useState(false);
-  const [isError, setIsError] = useState(false);
-  const [hasFetched, setHasFetched] = useState(false);
-  const [fetchedForGroupId, setFetchedForGroupId] = useState<string | null>(
-    null,
-  );
-
-  // Re-arm idle/placeholder state when the selected account group changes.
-  const hasFetchedForCurrentGroup =
-    hasFetched && fetchedForGroupId === selectedAccountGroupId;
-
-  const shouldFetch = enabled && isVisible && isUnlocked;
-
-  const refresh = useMemo(
-    () => async () => {
-      if (!enabled || !isUnlocked) {
-        return;
-      }
-
-      setIsFetching(true);
-      setIsError(false);
-
-      try {
-        await Engine.context.DeFiPositionsControllerV2.fetchDeFiPositions({
-          forceRefresh: true,
-        });
-      } catch {
-        setIsError(true);
-      }
-
-      setIsFetching(false);
-      setHasFetched(true);
-      setFetchedForGroupId(selectedAccountGroupId);
-    },
-    [enabled, isUnlocked, selectedAccountGroupId],
-  );
-
-  // Latest gate, read only when shouldFetch or the account group changes.
-  // Listing these flags as effect deps would refetch as soon as an error settles.
-  const readFetchGate = useEffectEvent(() => ({
-    hasFetchedForCurrentGroup,
-    isError,
-  }));
-
-  useEffect(() => {
-    if (!shouldFetch) {
-      // Clear loading if the section left the viewport (or unlock/enable
-      // flipped off) while a fetch was in flight — the cancelled finally
-      // path intentionally skips setIsFetching(false) so an older request
-      // cannot clear loading for a newer account-group fetch.
-      setIsFetching(false);
-      return;
-    }
-
-    const fetchGate = readFetchGate();
-    if (fetchGate.hasFetchedForCurrentGroup && !fetchGate.isError) {
-      return;
-    }
-
-    let cancelled = false;
-
-    const cancelIdleTask = scheduleIdleTask(() => {
-      setIsFetching(true);
-      setIsError(false);
-
-      Engine.context.DeFiPositionsControllerV2.fetchDeFiPositions()
-        .catch(() => {
-          if (!cancelled) {
-            setIsError(true);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) {
-            setIsFetching(false);
-            setHasFetched(true);
-            setFetchedForGroupId(selectedAccountGroupId);
-          }
-        });
-    });
-
-    return () => {
-      cancelled = true;
-      cancelIdleTask();
-    };
-  }, [shouldFetch, selectedAccountGroupId]);
-
   const positions = useMemo(
     () => mergePositionsForAccounts(positionsByAccount, accountIds),
     [positionsByAccount, accountIds],
   );
+  const hasVerifiedPositions = accountIds.every(
+    (id) => snapshotCurrencies.get(positionsByAccount[id]) === scope.currency,
+  );
+  const runFetch = useMemo(
+    () => async (forceRefresh: boolean, isCancelled: () => boolean) => {
+      const pending: FetchAttempt = { scope, status: 'fetching', forceRefresh };
+      setAttempt(pending);
+      const status = await fetchForScope(scope, forceRefresh, isCancelled);
+      setAttempt((current) =>
+        current !== pending
+          ? current
+          : status === 'skipped'
+            ? null
+            : { ...pending, status },
+      );
+    },
+    [scope],
+  );
+  const refresh = useMemo(
+    () => async () => {
+      if (enabled && isUnlocked) await runFetch(true, () => false);
+    },
+    [enabled, isUnlocked, runFetch],
+  );
+  const shouldFetch = enabled && isVisible && isUnlocked;
+  const isReady = useEffectEvent(
+    () => hasVerifiedPositions && currentAttempt?.status !== 'error',
+  );
 
-  return {
-    positions,
-    isLoading: isFetching && !hasPositions,
-    isError,
-    hasFetched: hasFetchedForCurrentGroup,
-    refresh,
-  };
+  useEffect(() => {
+    if (!shouldFetch || isReady()) return;
+    let cancelled = false;
+    const cancelIdle = scheduleIdleTask(() => {
+      if (!cancelled) void runFetch(false, () => cancelled);
+    });
+    return () => {
+      cancelled = true;
+      cancelIdle();
+    };
+  }, [shouldFetch, runFetch]);
+
+  const isLoading =
+    enabled &&
+    currentAttempt?.status === 'fetching' &&
+    (isVisible || currentAttempt.forceRefresh) &&
+    positions.length === 0;
+  const isError = currentAttempt?.status === 'error';
+  const hasFetched =
+    hasVerifiedPositions || isError || currentAttempt?.status === 'ready';
+
+  return useMemo(
+    () => ({
+      positions,
+      isLoading,
+      isError,
+      hasFetched,
+      hasVerifiedPositions,
+      refresh,
+    }),
+    [positions, isLoading, isError, hasFetched, hasVerifiedPositions, refresh],
+  );
 }
 
 export default useDeFiPositionsV2;

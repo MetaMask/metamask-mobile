@@ -10,6 +10,7 @@ import {
   calculateBalanceChangeForAllWallets,
   type BalanceChangePeriod,
   MultichainAssetsControllerState,
+  type DeFiProtocolPositionGroup,
 } from '@metamask/assets-controllers';
 import {
   calculateBalanceForAllWallets as calculateBalanceForAllWalletsFromUnified,
@@ -367,6 +368,70 @@ export const selectBalanceBySelectedAccountGroup = (
   // controller churn (e.g. post-unlock) doesn't change the reference.
   return createDeepEqualSelector([selectRawBalance], (balance) => balance);
 };
+
+/** Net value and position presence for in-scope DeFi V2 holdings. */
+export interface DeFiV2BalanceAggregate {
+  valueFiat: number;
+  hasPositions: boolean;
+}
+
+const isChainInEnabledNetworkMap = (
+  enabledNetworkMap: EnabledNetworkMap,
+  chainId: CaipChainId,
+): boolean => {
+  if (!enabledNetworkMap) {
+    return true;
+  }
+  const { namespace, reference } = parseCaipChainId(chainId);
+  const namespaceMap = enabledNetworkMap[namespace];
+  if (!namespaceMap) {
+    return false;
+  }
+  if (namespaceMap[chainId] || namespaceMap[reference]) {
+    return true;
+  }
+  if (namespace === KnownCaipNamespace.Eip155) {
+    try {
+      return Boolean(namespaceMap[toHex(reference)]);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
+/**
+ * Sums protocol values independently of liquid wallet balances. A shared
+ * underlying asset ID does not establish that the wallet holds the position.
+ *
+ * @param params.positions - Merged positions for the selected account group.
+ * @param params.popularNetworks - Homepage scope when configured.
+ * @param params.enabledNetworkMap - Networks included in the homepage balance.
+ * @returns Net DeFi value and whether any in-scope positions exist.
+ */
+export function getDeFiV2BalanceAggregate({
+  positions,
+  popularNetworks,
+  enabledNetworkMap,
+}: {
+  positions: readonly DeFiProtocolPositionGroup[];
+  popularNetworks?: readonly CaipChainId[];
+  enabledNetworkMap: EnabledNetworkMap;
+}): DeFiV2BalanceAggregate {
+  let valueFiat = 0;
+  let hasPositions = false;
+
+  for (const group of positions) {
+    const isInScope = popularNetworks?.length
+      ? popularNetworks.includes(group.chainId)
+      : isChainInEnabledNetworkMap(enabledNetworkMap, group.chainId);
+    if (!isInScope) continue;
+    hasPositions = true;
+    if (Number.isFinite(group.marketValue)) valueFiat += group.marketValue;
+  }
+
+  return { valueFiat, hasPositions };
+}
 
 /**
  * Aggregated fiat balance for the selected account group from unified

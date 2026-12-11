@@ -1,6 +1,12 @@
+import type {
+  DeFiPositionsByAccount,
+  DeFiProtocolPositionGroup,
+} from '@metamask/assets-controllers';
+import { EthAccountType } from '@metamask/keyring-api';
 import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import Engine from '../../../../../core/Engine';
+import { getSelectedCurrency } from '../../../../../selectors/assets/assets-controller';
 import { selectDeFiPositionsV2State } from '../../../../../selectors/defiPositionsControllerV2';
 import { selectIsUnlocked } from '../../../../../selectors/keyringController';
 import {
@@ -9,62 +15,88 @@ import {
 } from '../../../../../selectors/multichainAccounts/accountTreeController';
 import { useDeFiPositionsV2 } from './useDeFiPositionsV2';
 
-jest.mock('react-redux', () => ({
-  useSelector: jest.fn(),
-}));
+let mockPositions: DeFiPositionsByAccount;
+let mockCurrency: string;
+let mockGroupId: string;
+let mockUnlocked: boolean;
+const mockAccounts = [{ id: 'account-1', type: EthAccountType.Eoa }];
 
+jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('../../../../../core/Engine', () => ({
   context: {
+    AccountTreeController: {
+      state: {
+        get selectedAccountGroup() {
+          return mockGroupId;
+        },
+      },
+      getAccountsFromSelectedAccountGroup: () => mockAccounts,
+    },
+    AssetsController: {
+      state: {
+        get selectedCurrency() {
+          return mockCurrency;
+        },
+      },
+    },
     DeFiPositionsControllerV2: {
-      fetchDeFiPositions: jest.fn().mockResolvedValue(undefined),
+      fetchDeFiPositions: jest.fn(),
+      state: {
+        get allDeFiPositionsV2() {
+          return mockPositions;
+        },
+      },
     },
   },
 }));
 
-const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
-const mockFetchDeFiPositions = Engine.context.DeFiPositionsControllerV2
-  .fetchDeFiPositions as jest.MockedFunction<
-  typeof Engine.context.DeFiPositionsControllerV2.fetchDeFiPositions
->;
+const mockFetch = jest.mocked(
+  Engine.context.DeFiPositionsControllerV2.fetchDeFiPositions,
+);
+const position = (marketValue: number): DeFiProtocolPositionGroup => ({
+  protocolId: 'aave',
+  productName: 'Aave',
+  protocolIconUrl: '',
+  chainId: 'eip155:1',
+  marketValue,
+  iconGroup: [],
+  sections: [],
+});
+const setPositions = (...positions: DeFiProtocolPositionGroup[]) => {
+  mockPositions = { 'account-1': positions };
+};
+
+const flushFetch = async () => {
+  await act(async () => undefined);
+};
+
+const renderPositions = (visible = true) =>
+  renderHook(
+    ({ isVisible }) => useDeFiPositionsV2({ enabled: true, isVisible }),
+    { initialProps: { isVisible: visible } },
+  );
 
 describe('useDeFiPositionsV2', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectIsUnlocked) {
-        return true;
-      }
-      if (selector === selectSelectedAccountGroupId) {
-        return 'group-1';
-      }
-      if (selector === selectSelectedAccountGroupInternalAccounts) {
-        return [{ id: 'account-1' }];
-      }
-      if (selector === selectDeFiPositionsV2State) {
-        return {};
-      }
+    mockCurrency = 'usd';
+    mockGroupId = 'group-1';
+    mockUnlocked = true;
+    mockPositions = {};
+    mockFetch.mockReset().mockImplementation(async () => setPositions());
+    jest.mocked(useSelector).mockImplementation((selector) => {
+      if (selector === getSelectedCurrency) return mockCurrency;
+      if (selector === selectSelectedAccountGroupId) return mockGroupId;
+      if (selector === selectSelectedAccountGroupInternalAccounts)
+        return mockAccounts;
+      if (selector === selectDeFiPositionsV2State) return mockPositions;
+      if (selector === selectIsUnlocked) return mockUnlocked;
       return undefined;
     });
-
-    // Run deferred fetch work synchronously in unit tests.
-    (
-      globalThis as typeof globalThis & {
-        requestIdleCallback: (callback: () => void) => number;
-        cancelIdleCallback: (handle: number) => void;
-      }
-    ).requestIdleCallback = (callback) => {
-      callback({
-        didTimeout: false,
-        timeRemaining: () => 1,
-      });
+    globalThis.requestIdleCallback = (callback) => {
+      callback({ didTimeout: false, timeRemaining: () => 1 });
       return 0;
     };
-    (
-      globalThis as typeof globalThis & {
-        cancelIdleCallback: (handle: number) => void;
-      }
-    ).cancelIdleCallback = jest.fn();
+    globalThis.cancelIdleCallback = jest.fn();
   });
 
   afterEach(() => {
@@ -72,309 +104,136 @@ describe('useDeFiPositionsV2', () => {
     Reflect.deleteProperty(globalThis, 'cancelIdleCallback');
   });
 
-  it('does not fetch when disabled', async () => {
-    renderHook(() => useDeFiPositionsV2({ enabled: false, isVisible: true }));
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).not.toHaveBeenCalled();
-  });
-
-  it('does not fetch when not visible', async () => {
-    renderHook(() => useDeFiPositionsV2({ enabled: true, isVisible: false }));
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).not.toHaveBeenCalled();
-  });
-
-  it('fetches without forceRefresh when enabled and visible', async () => {
-    renderHook(() => useDeFiPositionsV2({ enabled: true, isVisible: true }));
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-    expect(mockFetchDeFiPositions).toHaveBeenCalledWith();
-  });
-
-  it('does not fetch when wallet is locked', async () => {
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectIsUnlocked) {
-        return false;
-      }
-      if (selector === selectSelectedAccountGroupId) {
-        return 'group-1';
-      }
-      if (selector === selectSelectedAccountGroupInternalAccounts) {
-        return [{ id: 'account-1' }];
-      }
-      if (selector === selectDeFiPositionsV2State) {
-        return {};
-      }
-      return undefined;
-    });
-
-    renderHook(() => useDeFiPositionsV2({ enabled: true, isVisible: true }));
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).not.toHaveBeenCalled();
-  });
-
-  it('returns merged positions from state', async () => {
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectIsUnlocked) {
-        return true;
-      }
-      if (selector === selectSelectedAccountGroupId) {
-        return 'group-1';
-      }
-      if (selector === selectSelectedAccountGroupInternalAccounts) {
-        return [{ id: 'account-1' }];
-      }
-      if (selector === selectDeFiPositionsV2State) {
-        return {
-          'account-1': [
-            {
-              protocolId: 'aave',
-              productName: 'Aave',
-              protocolIconUrl: 'aave.png',
-              chainId: 'eip155:1',
-              marketValue: 100,
-              iconGroup: [],
-              sections: [],
-            },
-          ],
-        };
-      }
-      return undefined;
-    });
-
-    const { result } = renderHook(() =>
-      useDeFiPositionsV2({ enabled: true, isVisible: true }),
-    );
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(result.current.positions).toHaveLength(1);
-    expect(result.current.positions[0].protocolId).toBe('aave');
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.hasFetched).toBe(true);
-  });
-
-  it('sets isError when fetch rejects', async () => {
-    mockFetchDeFiPositions.mockRejectedValueOnce(new Error('network'));
-
-    const { result } = renderHook(() =>
-      useDeFiPositionsV2({ enabled: true, isVisible: true }),
-    );
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(result.current.isError).toBe(true);
-    expect(result.current.hasFetched).toBe(true);
-  });
-
-  it('does not refetch while still visible after a failed fetch', async () => {
-    mockFetchDeFiPositions.mockRejectedValueOnce(new Error('network'));
-
-    const { rerender } = renderHook(
-      ({ tick: _tick }) =>
-        useDeFiPositionsV2({ enabled: true, isVisible: true }),
-      { initialProps: { tick: 0 } },
-    );
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      rerender({ tick: 1 });
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps hasFetched false before the first fetch', () => {
-    const { result } = renderHook(() =>
-      useDeFiPositionsV2({ enabled: true, isVisible: false }),
-    );
-
-    expect(result.current.hasFetched).toBe(false);
-  });
-
-  it('clears isLoading when the section scrolls out of view during a fetch', async () => {
-    let resolveFetch: () => void = () => undefined;
-    mockFetchDeFiPositions.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          resolveFetch = resolve;
+  it.each(['disabled', 'not visible', 'locked'])(
+    'does not fetch when %s',
+    async (gate) => {
+      mockUnlocked = gate !== 'locked';
+      renderHook(() =>
+        useDeFiPositionsV2({
+          enabled: gate !== 'disabled',
+          isVisible: gate !== 'not visible',
         }),
-    );
+      );
 
-    const { result, rerender } = renderHook(
-      ({ isVisible }) => useDeFiPositionsV2({ enabled: true, isVisible }),
-      { initialProps: { isVisible: true } },
-    );
+      await flushFetch();
 
-    await act(async () => {
-      await Promise.resolve();
+      expect(mockFetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('recognizes a written empty snapshot as verified', async () => {
+    const { result } = renderPositions();
+
+    await flushFetch();
+
+    expect(result.current).toMatchObject({
+      hasFetched: true,
+      hasVerifiedPositions: true,
+      positions: [],
+      isError: false,
     });
-
-    expect(result.current.isLoading).toBe(true);
-
-    await act(async () => {
-      rerender({ isVisible: false });
-    });
-
-    expect(result.current.isLoading).toBe(false);
-
-    await act(async () => {
-      resolveFetch();
-      await Promise.resolve();
-    });
-
-    expect(result.current.isLoading).toBe(false);
   });
 
-  it('does not refetch on scroll-back after a successful fetch for the group', async () => {
-    const { rerender } = renderHook(
-      ({ isVisible }) => useDeFiPositionsV2({ enabled: true, isVisible }),
-      { initialProps: { isVisible: true } },
-    );
+  it.each(['no write', 'rejection'])(
+    'does not credit a USD snapshot on an unsuccessful EUR fetch (%s)',
+    async (failure) => {
+      mockFetch.mockImplementationOnce(async () => setPositions(position(100)));
+      const { result, rerender } = renderPositions();
+      await flushFetch();
+      expect(result.current.hasVerifiedPositions).toBe(true);
+      if (failure === 'rejection') {
+        mockFetch.mockRejectedValueOnce(new Error('offline'));
+      } else {
+        mockFetch.mockResolvedValueOnce(undefined);
+      }
+      mockCurrency = 'eur';
 
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      rerender({ isVisible: false });
-    });
-    await act(async () => {
       rerender({ isVisible: true });
-      await Promise.resolve();
-    });
+      await flushFetch();
 
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
+      expect(result.current).toMatchObject({
+        isError: true,
+        hasFetched: true,
+        hasVerifiedPositions: false,
+        positions: [expect.objectContaining({ marketValue: 100 })],
+      });
+    },
+  );
+
+  it('waits for an older currency fetch before starting the latest currency across surfaces', async () => {
+    // The app's ES2022 library target does not include Promise.withResolvers.
+    let resolveUsd: (() => void) | undefined;
+    const usd = new Promise<void>((resolve) => {
+      resolveUsd = () => resolve();
+    });
+    mockFetch.mockImplementationOnce(async () => {
+      await usd;
+      setPositions(position(100));
+    });
+    mockFetch.mockImplementationOnce(async () => setPositions(position(90)));
+    const home = renderPositions();
+    await flushFetch();
+    mockCurrency = 'eur';
+    home.rerender({ isVisible: false });
+    const fullList = renderPositions();
+
+    await flushFetch();
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(fullList.result.current.hasVerifiedPositions).toBe(false);
+    await act(async () => {
+      resolveUsd?.();
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(fullList.result.current).toMatchObject({
+      hasVerifiedPositions: true,
+      positions: [expect.objectContaining({ marketValue: 90 })],
+    });
   });
 
-  it('retries on scroll-back after a failed fetch', async () => {
-    mockFetchDeFiPositions.mockRejectedValueOnce(new Error('network'));
+  it('withholds values for a replacement snapshot not observed by Mobile', async () => {
+    mockFetch.mockImplementationOnce(async () => setPositions(position(100)));
+    const { result, rerender } = renderPositions();
+    await flushFetch();
+    expect(result.current.hasVerifiedPositions).toBe(true);
 
-    const { result, rerender } = renderHook(
-      ({ isVisible }) => useDeFiPositionsV2({ enabled: true, isVisible }),
-      { initialProps: { isVisible: true } },
-    );
+    setPositions(position(90));
+    rerender({ isVisible: true });
 
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(result.current.isError).toBe(true);
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      rerender({ isVisible: false });
-    });
-    await act(async () => {
-      rerender({ isVisible: true });
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(2);
-    expect(result.current.isError).toBe(false);
+    expect(result.current.hasVerifiedPositions).toBe(false);
   });
 
-  it('refetches when the selected account group changes while visible', async () => {
-    let selectedGroupId = 'group-1';
-    mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectIsUnlocked) {
-        return true;
-      }
-      if (selector === selectSelectedAccountGroupId) {
-        return selectedGroupId;
-      }
-      if (selector === selectSelectedAccountGroupInternalAccounts) {
-        return [{ id: 'account-1' }];
-      }
-      if (selector === selectDeFiPositionsV2State) {
-        return {};
-      }
-      return undefined;
-    });
-
-    const { rerender } = renderHook(
-      // Dummy prop forces a re-render so the hook re-reads the updated selector.
-      ({ groupId: _groupId }) =>
-        useDeFiPositionsV2({ enabled: true, isVisible: true }),
-      { initialProps: { groupId: selectedGroupId } },
-    );
-
+  it('retains a verified same-currency snapshot after a refresh without a write', async () => {
+    mockFetch.mockImplementationOnce(async () => setPositions(position(100)));
+    const { result } = renderPositions(false);
     await act(async () => {
-      await Promise.resolve();
+      await result.current.refresh();
     });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-
-    selectedGroupId = 'group-2';
-    await act(async () => {
-      rerender({ groupId: selectedGroupId });
-      await Promise.resolve();
-    });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(2);
-  });
-
-  it('refresh bypasses visibility and force-refreshes', async () => {
-    const { result } = renderHook(() =>
-      useDeFiPositionsV2({ enabled: true, isVisible: false }),
-    );
+    mockFetch.mockResolvedValueOnce(undefined);
 
     await act(async () => {
       await result.current.refresh();
     });
 
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-    expect(mockFetchDeFiPositions).toHaveBeenCalledWith({ forceRefresh: true });
-    expect(result.current.hasFetched).toBe(true);
-    expect(result.current.isError).toBe(false);
-    expect(result.current.isLoading).toBe(false);
+    expect(mockFetch).toHaveBeenLastCalledWith({ forceRefresh: true });
+    expect(result.current).toMatchObject({
+      isError: true,
+      hasVerifiedPositions: true,
+    });
   });
 
-  it('records a failed refresh and stops loading', async () => {
-    mockFetchDeFiPositions.mockRejectedValueOnce(new Error('network'));
+  it('uses a verified snapshot when revisiting the same accounts', async () => {
+    const { rerender } = renderPositions();
+    await flushFetch();
 
-    const { result } = renderHook(() =>
-      useDeFiPositionsV2({ enabled: true, isVisible: false }),
-    );
+    rerender({ isVisible: false });
+    rerender({ isVisible: true });
+    await flushFetch();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      await result.current.refresh();
-    });
-
-    expect(mockFetchDeFiPositions).toHaveBeenCalledTimes(1);
-    expect(mockFetchDeFiPositions).toHaveBeenCalledWith({
-      forceRefresh: true,
-    });
-    expect(result.current.isError).toBe(true);
-    expect(result.current.hasFetched).toBe(true);
-    expect(result.current.isLoading).toBe(false);
+    mockGroupId = 'group-2';
+    rerender({ isVisible: true });
+    await flushFetch();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });

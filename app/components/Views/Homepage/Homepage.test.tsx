@@ -16,6 +16,7 @@ import {
   PERPS_SECTION_PRIORITY_VARIANTS,
   PerpsSectionPriorityVariant,
 } from './abTestConfig';
+import { initialStateWallet } from '../../../../tests/component-view/presets/wallet';
 interface MockABTestResult {
   variant: unknown;
   variantName: string;
@@ -1191,5 +1192,43 @@ describe('Homepage', () => {
     expect(mockPerpsConnectionProvider).not.toHaveBeenCalledWith({
       isEnabled: true,
     });
+  });
+
+  it('renders cached DeFi protocol names on a cold offline launch', () => {
+    mockNetworkTier = 'NONE';
+    jest
+      .requireMock('../../../selectors/deFiPositionsV2SectionEnabled')
+      .selectDeFiPositionsV2SectionEnabled.mockReturnValue(true);
+    const state = initialStateWallet()
+      .withOverrides({
+        engine: {
+          backgroundState: {
+            NetworkEnablementController: {
+              enabledNetworkMap: { eip155: { '0x1': true } },
+            },
+            DeFiPositionsControllerV2: {
+              allDeFiPositionsV2: {
+                'acc-1': [
+                  {
+                    chainId: 'eip155:1',
+                    protocolId: 'cached-aave',
+                    productName: 'Aave',
+                    protocolIconUrl: '',
+                    marketValue: 120,
+                    iconGroup: [],
+                    sections: [],
+                  },
+                ],
+              },
+            },
+          },
+        },
+      })
+      .build();
+
+    renderWithProvider(<Homepage />, { state });
+
+    expect(screen.getByText('cached-aave')).toBeOnTheScreen();
+    expect(screen.queryByText('$120.00')).not.toBeOnTheScreen();
   });
 });

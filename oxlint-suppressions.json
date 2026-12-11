@@ -853,11 +853,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Assets/DeFiPositions/hooks/useDeFiPositionsV2.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/UI/Assets/DeFiPositions/utils/filter-defi-positions-by-enabled-networks.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -14652,11 +14647,6 @@
       "count": 1
     }
   },
-  "app/components/Views/Homepage/BalanceBreakdown/hooks/slices/useDefiSlice.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    }
-  },
   "app/components/Views/Homepage/BalanceBreakdown/hooks/slices/useDefiSlice.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -14665,11 +14655,6 @@
   "app/components/Views/Homepage/BalanceBreakdown/hooks/slices/usePerpsSlice.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/Views/Homepage/BalanceBreakdown/hooks/useBalanceBreakdown.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 32
     }
   },
   "app/components/Views/Homepage/Homepage.test.tsx": {

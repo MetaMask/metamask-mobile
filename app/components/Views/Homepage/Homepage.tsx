@@ -50,6 +50,7 @@ import { TabSelectionContext } from '../../../contexts/TabSelectionContext';
 import { getHardwareTier } from '../../../util/deviceCapability';
 import { PerpsConnectionProvider } from '../../UI/Perps/providers/PerpsConnectionProvider';
 import { PerpsPriorityEligibilityContext } from './context/PerpsPriorityEligibilityContext';
+import { DeFiPositionsV2Provider } from './context/DeFiPositionsV2Context';
 import { PerpsStreamProvider } from '../../UI/Perps/providers/PerpsStreamManager';
 import BalanceBreakdownSection, {
   type BalanceBreakdownSectionProps,
@@ -135,7 +136,9 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
     const isDeFiV1Enabled = useSelector(selectDeFiPositionsSectionEnabled);
     const isDeFiV2Enabled = useSelector(selectDeFiPositionsV2SectionEnabled);
-    const isDeFiEnabled = isDeFiV1Enabled || isDeFiV2Enabled;
+    const shouldMountDeFi =
+      ((isDeFiV1Enabled || isDeFiV2Enabled) && shouldMountOptionalSections) ||
+      (isDeFiV2Enabled && networkTier === 'NONE' && isPrimaryTokenContentReady);
     const isTopTradersEnabled = useSelector(selectSocialLeaderboardEnabled);
     const isWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
 
@@ -247,7 +250,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
           },
           {
             name: HomeSectionNames.DEFI,
-            enabled: isDeFiEnabled && shouldMountOptionalSections,
+            enabled: shouldMountDeFi,
           },
           { name: HomeSectionNames.NFTS, enabled: shouldMountOptionalSections },
         ].filter((section) => section.enabled),
@@ -258,7 +261,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
         showTopTradersAboveAllocation,
         isPredictEnabled,
         isCollectiblesEnabled,
-        isDeFiEnabled,
+        shouldMountDeFi,
         isTopTradersEnabled,
         isWatchlistEnabled,
       ],
@@ -321,60 +324,22 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
           suppressErrorView
         >
           <PerpsStreamProvider>
-            <Box
-              marginBottom={8}
-              testID={WalletViewSelectorsIDs.HOMEPAGE_CONTAINER}
-              accessible={false}
+            <DeFiPositionsV2Provider
+              enabled={isDeFiV2Enabled}
+              isOffline={networkTier === 'NONE'}
             >
-              {balanceBreakdownSectionProps ? (
-                <BalanceBreakdownSection
-                  {...balanceBreakdownSectionProps}
-                  deviceCapability={homepageDeviceCapability}
-                />
-              ) : null}
-              {showTopTradersAboveAllocation && (
-                <TopTradersSection
-                  key="top-traders"
-                  ref={topTradersSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.TOP_TRADERS)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
-              {showPerpsAboveTokens ? (
-                <>
-                  {perpsSection}
-                  {tokensSection}
-                </>
-              ) : (
-                <>
-                  {tokensSection}
-                  {perpsSection}
-                </>
-              )}
-              {shouldMountOptionalSections && (
-                <PredictHomeSection
-                  ref={predictionsSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.PREDICT)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
-              {shouldMountOptionalSections && isCollectiblesEnabled && (
-                <CollectiblesSection
-                  ref={collectiblesSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.COLLECTIBLES)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
-              {shouldMountOptionalSections && isWatchlistEnabled && (
-                <WatchlistSection
-                  ref={watchlistSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.WATCHLIST)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
-              {shouldMountOptionalSections &&
-                isTopTradersEnabled &&
-                !showTopTradersAboveAllocation && (
+              <Box
+                marginBottom={8}
+                testID={WalletViewSelectorsIDs.HOMEPAGE_CONTAINER}
+                accessible={false}
+              >
+                {balanceBreakdownSectionProps ? (
+                  <BalanceBreakdownSection
+                    {...balanceBreakdownSectionProps}
+                    deviceCapability={homepageDeviceCapability}
+                  />
+                ) : null}
+                {showTopTradersAboveAllocation && (
                   <TopTradersSection
                     key="top-traders"
                     ref={topTradersSectionRef}
@@ -382,22 +347,69 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
                     totalSectionsLoaded={totalSectionsLoaded}
                   />
                 )}
-              {shouldMountOptionalSections && isDeFiEnabled && (
-                <DeFiSection
-                  ref={defiSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.DEFI)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
-              {shouldMountOptionalSections && (
-                <NFTsSection
-                  ref={nftsSectionRef}
-                  sectionIndex={getSectionIndex(HomeSectionNames.NFTS)}
-                  totalSectionsLoaded={totalSectionsLoaded}
-                />
-              )}
-              <MoreSection />
-            </Box>
+                {showPerpsAboveTokens ? (
+                  <>
+                    {perpsSection}
+                    {tokensSection}
+                  </>
+                ) : (
+                  <>
+                    {tokensSection}
+                    {perpsSection}
+                  </>
+                )}
+                {shouldMountOptionalSections && (
+                  <PredictHomeSection
+                    ref={predictionsSectionRef}
+                    sectionIndex={getSectionIndex(HomeSectionNames.PREDICT)}
+                    totalSectionsLoaded={totalSectionsLoaded}
+                  />
+                )}
+                {shouldMountOptionalSections && isCollectiblesEnabled && (
+                  <CollectiblesSection
+                    ref={collectiblesSectionRef}
+                    sectionIndex={getSectionIndex(
+                      HomeSectionNames.COLLECTIBLES,
+                    )}
+                    totalSectionsLoaded={totalSectionsLoaded}
+                  />
+                )}
+                {shouldMountOptionalSections && isWatchlistEnabled && (
+                  <WatchlistSection
+                    ref={watchlistSectionRef}
+                    sectionIndex={getSectionIndex(HomeSectionNames.WATCHLIST)}
+                    totalSectionsLoaded={totalSectionsLoaded}
+                  />
+                )}
+                {shouldMountOptionalSections &&
+                  isTopTradersEnabled &&
+                  !showTopTradersAboveAllocation && (
+                    <TopTradersSection
+                      key="top-traders"
+                      ref={topTradersSectionRef}
+                      sectionIndex={getSectionIndex(
+                        HomeSectionNames.TOP_TRADERS,
+                      )}
+                      totalSectionsLoaded={totalSectionsLoaded}
+                    />
+                  )}
+                {shouldMountDeFi && (
+                  <DeFiSection
+                    ref={defiSectionRef}
+                    sectionIndex={getSectionIndex(HomeSectionNames.DEFI)}
+                    totalSectionsLoaded={totalSectionsLoaded}
+                  />
+                )}
+                {shouldMountOptionalSections && (
+                  <NFTsSection
+                    ref={nftsSectionRef}
+                    sectionIndex={getSectionIndex(HomeSectionNames.NFTS)}
+                    totalSectionsLoaded={totalSectionsLoaded}
+                  />
+                )}
+                <MoreSection />
+              </Box>
+            </DeFiPositionsV2Provider>
           </PerpsStreamProvider>
         </PerpsConnectionProvider>
       </PerpsPriorityEligibilityContext.Provider>
