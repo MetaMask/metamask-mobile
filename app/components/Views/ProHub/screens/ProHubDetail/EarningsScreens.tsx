@@ -132,7 +132,7 @@ const EarningsScreen = ({
       )}
     </ProHubDetailHero>
 
-    {isAllowanceUnavailable ? (
+    {isAllowanceUnavailable && (
       <Text
         variant={TextVariant.BodyMd}
         color={TextColor.TextAlternative}
@@ -140,9 +140,11 @@ const EarningsScreen = ({
       >
         {strings('pro_hub.member_pricing.unavailable')}
       </Text>
-    ) : isLoading ? (
+    )}
+    {!isAllowanceUnavailable && isLoading && (
       <EarningsLoadingSkeleton screenTestId={testID} />
-    ) : (
+    )}
+    {!isAllowanceUnavailable && !isLoading && (
       <>
         <ProHubDetailOffer
           title={offerTitle}

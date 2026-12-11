@@ -563,7 +563,7 @@ describe('useMoneyAccountPlusBenefits', () => {
     }
   });
 
-  it('keeps isRefreshing false when subscriptions settle after mount inside staleTime', async () => {
+  it('refetches fresh cached benefits once subscriptions settle after remount', async () => {
     const queryClient = createQueryClient(5 * 60 * 1000);
     const state = createState({ benefits: BENEFITS });
     applyAuthFromState(state);
@@ -593,7 +593,8 @@ describe('useMoneyAccountPlusBenefits', () => {
     await act(async () => {
       second.rerender(undefined);
     });
-    expect(second.result.current.isRefreshing).toBe(false);
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(second.result.current.isRefreshing).toBe(false));
   });
 
   it('stays Loading and skips logging before subscriptions settle with cached eligible: false', async () => {
@@ -650,38 +651,60 @@ describe('useMoneyAccountPlusBenefits', () => {
 
     mockAccess(MoneyAccountPlusAccess.Subscriber, true);
     second.rerender(undefined);
-    expect(second.result.current.status).toBe(
-      MoneyAccountPlusBenefitsStatus.Unavailable,
+    await waitFor(() =>
+      expect(second.result.current.status).toBe(
+        MoneyAccountPlusBenefitsStatus.Unavailable,
+      ),
     );
-    expect(mockGetBenefits).toHaveBeenCalledTimes(1);
-    expect(Logger.error).not.toHaveBeenCalled();
+    expect(mockGetBenefits).toHaveBeenCalledTimes(2);
+    expect(Logger.error).toHaveBeenCalledTimes(1);
   });
 
-  it('reports unavailable without logging when an offline refresh has no allowance rows', () => {
-    const client = createQueryClient();
-    const subscription = createPlusSubscription();
-    client.setQueryData(
-      [
-        ...BENEFITS_QUERY_KEY,
-        subscription.status,
-        subscription.id,
-        subscription.currentPeriodEnd,
-      ],
+  it.each([
+    [
+      SUBSCRIPTION_STATUSES.active,
       PAUSED_BENEFITS_RESPONSE,
-    );
-    onlineManager.setOnline(false);
-    try {
-      const { result, unmount } = renderBenefits(createState(), client);
-      expect(result.current.status).toBe(
-        MoneyAccountPlusBenefitsStatus.Unavailable,
+      MoneyAccountPlusBenefitsStatus.Unavailable,
+    ],
+    [
+      SUBSCRIPTION_STATUSES.provisional,
+      PAUSED_BENEFITS_RESPONSE,
+      MoneyAccountPlusBenefitsStatus.Pending,
+    ],
+    [
+      SUBSCRIPTION_STATUSES.active,
+      undefined,
+      MoneyAccountPlusBenefitsStatus.Loading,
+    ],
+  ] as const)(
+    'maps offline membership to the expected status (case %#)',
+    (subscriptionStatus, cachedResponse, expectedStatus) => {
+      const client = createQueryClient();
+      const subscription = createPlusSubscription(subscriptionStatus);
+      client.setQueryData(
+        [
+          ...BENEFITS_QUERY_KEY,
+          subscription.status,
+          subscription.id,
+          subscription.currentPeriodEnd,
+        ],
+        cachedResponse,
       );
-      expect(mockGetBenefits).not.toHaveBeenCalled();
-      expect(Logger.error).not.toHaveBeenCalled();
-      unmount();
-    } finally {
-      onlineManager.setOnline(true);
-    }
-  });
+      onlineManager.setOnline(false);
+      try {
+        const { result, unmount } = renderBenefits(
+          createState({ subscriptionStatus }),
+          client,
+        );
+        expect(result.current.status).toBe(expectedStatus);
+        expect(mockGetBenefits).not.toHaveBeenCalled();
+        expect(Logger.error).not.toHaveBeenCalled();
+        unmount();
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    },
+  );
 
   it('returns Failed instead of Unavailable when a refetch fails after a cached ineligible response', async () => {
     mockGetBenefits

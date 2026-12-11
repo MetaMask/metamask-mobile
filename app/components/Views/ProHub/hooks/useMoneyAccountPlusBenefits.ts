@@ -144,7 +144,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     data,
     isPending,
     isFetching,
-    isPaused,
+    fetchStatus,
     isFetchedAfterMount,
     isError,
     error,
@@ -200,6 +200,30 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     }
   }, [isSignedIn, isUnlocked, queryClient]);
 
+  const retry = useCallback(() => {
+    refetch({ cancelRefetch: false }).catch(() => {
+      // Query status already reflects the failure.
+    });
+  }, [refetch]);
+
+  // A query disabled at mount skips refetchOnMount when its cache is fresh.
+  useEffect(() => {
+    if (
+      canFetch &&
+      isSubscriptionsSettled &&
+      !isFetchedAfterMount &&
+      fetchStatus === 'idle'
+    ) {
+      retry();
+    }
+  }, [
+    canFetch,
+    isSubscriptionsSettled,
+    isFetchedAfterMount,
+    fetchStatus,
+    retry,
+  ]);
+
   const isUserNotSubscribedError = isNotSubscribed(error);
   // A provisional response omits required usage fields. superstruct throws
   // before the controller can read `eligible`.
@@ -210,12 +234,6 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     !isFetching &&
     !isError &&
     data?.eligible === false;
-
-  const retry = useCallback(() => {
-    refetch().catch(() => {
-      // Query status already reflects the failure.
-    });
-  }, [refetch]);
 
   // Controller state only keeps eligible snapshots. Paused usage lives on the
   // service response, including when Redux still holds an older snapshot.
@@ -295,24 +313,13 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     };
   }
 
-  if (!hasDisplay && canFetch && isPaused) {
-    return {
-      status: MoneyAccountPlusBenefitsStatus.Unavailable,
-      items: [],
-      resetsOn: undefined,
-      retry,
-      benefitsPaused: false,
-      isRefreshing: false,
-    };
-  }
-
   if (
     !hasDisplay &&
     canFetch &&
     !isError &&
     (isPending ||
       isFetching ||
-      (!isSubscriptionsSettled && !isFetchedAfterMount))
+      (fetchStatus === 'idle' && !isFetchedAfterMount))
   ) {
     return {
       status: MoneyAccountPlusBenefitsStatus.Loading,
