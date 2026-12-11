@@ -84,7 +84,7 @@ export function PackListingsView() {
 
   return (
     <View
-      className="flex-1 gap-2 px-4 pt-2"
+      className="flex-1 gap-3 px-4 pt-2"
       testID={collectiblesTestIds.packsView}
     >
       <TextFieldSearch
@@ -111,7 +111,7 @@ export function PackListingsView() {
       </View>
 
       <Text
-        variant={TextVariant.BodyXs}
+        variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
         testID={collectiblesTestIds.packsFilterSortLine}
       >

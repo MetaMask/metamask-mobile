@@ -35,7 +35,7 @@ jest.mock('@metamask/design-system-twrnc-preset', () => {
       ),
     useTailwind: () => ({
       style: (...inputs: unknown[]) => ({
-        twClassName: inputs
+        tailwindClasses: inputs
           .filter((value) => typeof value === 'string')
           .join(' '),
       }),
@@ -89,19 +89,17 @@ jest.mock('@metamask/design-system-react-native', () => {
       testID,
       accessibilityRole,
       className,
-      twClassName,
       style,
     }: {
       children?: React.ReactNode;
       testID?: string;
       accessibilityRole?: string;
       className?: string;
-      twClassName?: string;
       style?: unknown;
     }) =>
       ReactActual.createElement(
         Text,
-        { testID, accessibilityRole, className, twClassName, style },
+        { testID, accessibilityRole, className, style },
         children,
       ),
     Button: ({
@@ -192,7 +190,7 @@ describe('MarketingMoment', () => {
     const { getByTestId } = renderMoment({
       titleProps: {
         testID: 'custom-title',
-        twClassName: 'text-accent02-light',
+        className: 'text-accent02-light',
       },
       descriptionProps: { testID: 'custom-description' },
     });
@@ -202,8 +200,8 @@ describe('MarketingMoment', () => {
       'w-full text-center',
     );
     expect(getByTestId('custom-title').props.style).toEqual([
-      { twClassName: 'py-3 leading-[48px] tracking-[-1.2px] -mb-[12px]' },
-      { twClassName: 'text-accent02-light' },
+      { tailwindClasses: 'py-3 leading-[48px] tracking-[-1.2px] -mb-[12px]' },
+      { tailwindClasses: 'text-accent02-light' },
     ]);
     expect(getByTestId('custom-description')).toHaveTextContent(
       'Long or short with up to 40x leverage.',
