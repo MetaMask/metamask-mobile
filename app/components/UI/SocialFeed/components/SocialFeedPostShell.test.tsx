@@ -1,4 +1,11 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { Position } from '@metamask/social-controllers';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { AccessibilityInfo, View } from 'react-native';
@@ -1131,6 +1138,38 @@ describe('SocialFeedPostShell', () => {
       renderShell(basePost(), { allowShare: false });
 
       expect(screen.queryByTestId(shareTestId)).toBeNull();
+    });
+
+    it('places Share in the reactions row, beside the add-reaction button', () => {
+      renderShell(basePost({ copyCount: 3 }));
+
+      const reactionRow = screen.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-post-1`,
+      );
+
+      expect(within(reactionRow).getByTestId(shareTestId)).toBeOnTheScreen();
+      expect(
+        within(reactionRow).getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.REACTIONS}-post-1`,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps Share on a trade-only card, which has no reactions row', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          copyCount: 3,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-post-1`,
+        ),
+      ).toBeNull();
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
     });
 
     it('swaps Share for a spinner while the share prepares, then restores Share', async () => {

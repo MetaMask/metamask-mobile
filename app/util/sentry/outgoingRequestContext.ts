@@ -5,6 +5,7 @@ import {
   type Span,
 } from '@sentry/core';
 import NavigationService from '../../core/NavigationService';
+import { toNavigationTelemetryRouteName } from '../navigationTelemetryRouteName';
 
 /**
  * Attributes added to every `http.client` span when the request starts.
@@ -205,7 +206,9 @@ function describeOutgoingFetch(
 function readRouteName(): string | undefined {
   try {
     const name = NavigationService.getCurrentRoute()?.name;
-    return typeof name === 'string' && name.length > 0 ? name : undefined;
+    return typeof name === 'string' && name.length > 0
+      ? toNavigationTelemetryRouteName(name)
+      : undefined;
   } catch {
     return undefined;
   }

@@ -12,6 +12,7 @@
  * - Supports cancellation
  * - Handles errors per-account (continues processing even if some fail)
  */
+import { CANCEL } from 'redux-saga';
 import {
   take,
   put,
@@ -21,7 +22,6 @@ import {
   cancelled,
   race,
 } from 'redux-saga/effects';
-import { InteractionManager } from 'react-native';
 import { AccountGroupId } from '@metamask/account-api';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import Engine from '../../core/Engine';
@@ -71,12 +71,100 @@ export const resumeBulkLink = () => ({
 });
 
 /**
- * Yields control back to the UI thread to prevent freezing.
- * This allows React Native to process pending animations, gestures, and renders.
+ * Upper bound for the idle yield between account pairs. An explicit timer
+ * resumes linking when this elapses. The idle callback may resume sooner.
  */
-function waitForInteractions(): Promise<void> {
-  return new Promise((resolve) => {
-    InteractionManager.runAfterInteractions(() => resolve());
+export const BULK_LINK_UI_YIELD_TIMEOUT_MS = 50;
+
+interface IdleCallbackHost {
+  requestIdleCallback?: (
+    callback: () => void,
+    options?: { timeout?: number },
+  ) => number;
+  cancelIdleCallback?: (handle: number) => void;
+}
+
+/**
+ * Yields one turn so paints, gestures, and progress updates can run between
+ * accounts. The wait ends on the first of an idle callback or an explicit
+ * {@link BULK_LINK_UI_YIELD_TIMEOUT_MS} timer. That winner schedules one more
+ * macrotask, which resolves the yield so the UI can paint. Resolving and saga
+ * cancellation both clear the idle callback and the timers.
+ */
+function yieldForUiTurn(): Promise<void> {
+  const idleHost = globalThis as typeof globalThis & IdleCallbackHost;
+  let idleId: number | undefined;
+  let boundId: ReturnType<typeof setTimeout> | undefined;
+  let frameId: ReturnType<typeof setTimeout> | undefined;
+  let settled = false;
+
+  const clearIdle = () => {
+    if (idleId === undefined) {
+      return;
+    }
+    const handle = idleId;
+    idleId = undefined;
+    idleHost.cancelIdleCallback?.(handle);
+  };
+
+  const clearBound = () => {
+    if (boundId === undefined) {
+      return;
+    }
+    const handle = boundId;
+    boundId = undefined;
+    clearTimeout(handle);
+  };
+
+  const clearFrame = () => {
+    if (frameId === undefined) {
+      return;
+    }
+    const handle = frameId;
+    frameId = undefined;
+    clearTimeout(handle);
+  };
+
+  const promise = new Promise<void>((resolve) => {
+    const resumeOnNextMacrotask = () => {
+      if (settled || frameId !== undefined) {
+        return;
+      }
+      clearIdle();
+      clearBound();
+      frameId = setTimeout(() => {
+        frameId = undefined;
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearIdle();
+        clearBound();
+        resolve();
+      }, 0);
+    };
+
+    boundId = setTimeout(resumeOnNextMacrotask, BULK_LINK_UI_YIELD_TIMEOUT_MS);
+    if (typeof idleHost.requestIdleCallback === 'function') {
+      idleId = idleHost.requestIdleCallback(resumeOnNextMacrotask, {
+        timeout: BULK_LINK_UI_YIELD_TIMEOUT_MS,
+      });
+      if (frameId !== undefined) {
+        clearIdle();
+      }
+    }
+  });
+
+  return Object.defineProperty(promise, CANCEL, {
+    value: () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearIdle();
+      clearBound();
+      clearFrame();
+    },
   });
 }
 
@@ -295,7 +383,7 @@ function* processAllAccounts(
 
     // Yield to UI every N accounts to prevent freezing
     if (accountNumber % UI_YIELD_INTERVAL === 0) {
-      yield call(waitForInteractions);
+      yield call(yieldForUiTurn);
     }
   }
 
@@ -408,7 +496,7 @@ function* bulkLinkWorker(): Generator {
     );
 
     // Yield to UI before the heavy operation
-    yield call(waitForInteractions);
+    yield call(yieldForUiTurn);
 
     // Step 4: Process all accounts one-by-one
     const { linkResultsByAddress, subscriptionChanged } =

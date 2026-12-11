@@ -158,6 +158,33 @@ const SocialFeedPostFooter = ({
     return null;
   }
 
+  // Share uses the same bordered circle as the add-reaction pill. It sits in
+  // the reaction row beside that pill, or on the right when the card has no
+  // reaction row (a trade-only card).
+  const shareControl = onShare ? (
+    isSharing ? (
+      <ShareButtonSpinner
+        testID={`${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-${postId}`}
+      />
+    ) : (
+      <ButtonBase
+        size={ButtonBaseSize.Sm}
+        className={`${REACTION_PILL_TW_CLASS} w-8 border-muted px-0`}
+        accessibilityLabel={strings(
+          'social_leaderboard.entry_options.share_post',
+        )}
+        onPress={onShare}
+        testID={`${SocialFeedPostShellSelectorsIDs.SHARE}-${postId}`}
+      >
+        <Icon
+          name={IconName.Share}
+          size={IconSize.Sm}
+          color={IconColor.IconAlternative}
+        />
+      </ButtonBase>
+    )
+  ) : null;
+
   return (
     <Box
       flexDirection={BoxFlexDirection.Row}
@@ -205,6 +232,7 @@ const SocialFeedPostFooter = ({
               name="emoji-add"
             />
           </ButtonBase>
+          {shareControl}
         </Box>
       ) : null}
 
@@ -214,29 +242,7 @@ const SocialFeedPostFooter = ({
           alignItems={BoxAlignItems.Center}
           gap={3}
         >
-          {/* While the share prepares (preview card, link) and the OS sheet
-          is requested, the spinner stands in for the Share button. */}
-          {onShare && isSharing ? (
-            <ShareButtonSpinner
-              testID={`${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-${postId}`}
-            />
-          ) : onShare ? (
-            <ButtonBase
-              size={ButtonBaseSize.Sm}
-              className="w-8 bg-transparent px-0"
-              accessibilityLabel={strings(
-                'social_leaderboard.entry_options.share_post',
-              )}
-              onPress={onShare}
-              testID={`${SocialFeedPostShellSelectorsIDs.SHARE}-${postId}`}
-            >
-              <Icon
-                name={IconName.Share}
-                size={IconSize.Sm}
-                color={IconColor.IconAlternative}
-              />
-            </ButtonBase>
-          ) : null}
+          {canReact ? null : shareControl}
           {/* Tapping explains the count; it does not list who copied.
           Absent on social-api builds that predate it, where it would
           otherwise read as a false zero. */}
