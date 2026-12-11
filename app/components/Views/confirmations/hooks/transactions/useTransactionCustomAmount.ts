@@ -52,6 +52,7 @@ import {
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 import { useFirstDepositAmountClamp } from './useFirstDepositAmountClamp';
 import { useKeepAmountAfterReplacement } from './useKeepAmountAfterReplacement';
+import { MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX } from '../custom-amount/useSnapAmountToMax';
 
 export const MAX_LENGTH = 28;
 const DEBOUNCE_DELAY = 300;
@@ -179,10 +180,29 @@ export function useTransactionCustomAmount({
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';
   const payTokenAsset = decodePaymentTokenAssetId(payToken);
 
-  const clearPrefetchForTokenChange = useCallback(
+  const applyMoneyAccountAtomic = useMoneyAccountDepositAtomic({
+    payTokenAsset,
+    transactionMeta,
+  });
+
+  const setIsMax = useCallback(
+    (value: boolean) => {
+      const { TransactionPayController } = Engine.context;
+
+      TransactionPayController.setTransactionConfig(transactionId, (config) => {
+        config.isMaxAmount = value;
+        applyMoneyAccountAtomic(config, value);
+      });
+      // Flush synchronously so useUpdateTokenAmount sees isMaxAmount on the commit tick.
+      EngineService.flushState();
+    },
+    [applyMoneyAccountAtomic, transactionId],
+  );
+
+  const resetForTokenChange = useCallback(
     (keptAcrossReplacement: boolean): void => {
-      if (!keptAcrossReplacement) {
-        userHasEditedRef.current = false;
+      if (!keptAcrossReplacement && userHasEditedRef.current && isMaxAmount) {
+        setIsMax(false);
       }
       prefetchQuoteRequestRef.current = undefined;
       prefetchedQuoteAmountHumanRef.current = undefined;
@@ -190,11 +210,11 @@ export function useTransactionCustomAmount({
       setPrefetchedQuoteAmountHuman(undefined);
       setPrefetchedQuotePayTokenKey(undefined);
     },
-    [],
+    [isMaxAmount, setIsMax],
   );
   const { ignoreNextAutomaticTokenChangeRef, keepAmountAfterReplacementRef } =
     useKeepAmountAfterReplacement({
-      onGenuineTokenChange: clearPrefetchForTokenChange,
+      onGenuineTokenChange: resetForTokenChange,
       payTokenAddress: payTokenAsset?.address,
       payTokenChainId: payTokenAsset?.chainId,
       payTokenKey,
@@ -348,25 +368,6 @@ export function useTransactionCustomAmount({
     updateTransactionPayAmount,
   ]);
 
-  const applyMoneyAccountAtomic = useMoneyAccountDepositAtomic({
-    payTokenAsset,
-    transactionMeta,
-  });
-
-  const setIsMax = useCallback(
-    (value: boolean) => {
-      const { TransactionPayController } = Engine.context;
-
-      TransactionPayController.setTransactionConfig(transactionId, (config) => {
-        config.isMaxAmount = value;
-        applyMoneyAccountAtomic(config, value);
-      });
-      // Flush synchronously so useUpdateTokenAmount sees isMaxAmount on the commit tick.
-      EngineService.flushState();
-    },
-    [applyMoneyAccountAtomic, transactionId],
-  );
-
   const updatePendingAmount = useCallback(
     (value: string) => {
       if (isMembershipSubscription) {
@@ -394,7 +395,7 @@ export function useTransactionCustomAmount({
         setIsMax(false);
       }
 
-      userHasEditedRef.current = true;
+      userHasEditedRef.current = newAmount !== '0';
       keepAmountAfterReplacementRef.current = false;
       amountChangeTimeRef.current = Date.now();
 
@@ -460,6 +461,10 @@ export function useTransactionCustomAmount({
       // deliberately applies it in full precision.
       if (rawAmount.lt(MIN_FIAT_AMOUNT)) {
         return false;
+      }
+
+      if (inputType !== MM_PAY_AMOUNT_INPUT_TYPE_MANUAL_SNAPPED_MAX) {
+        userHasEditedRef.current = false;
       }
 
       lastAmountInputTypeRef.current = inputType;
@@ -532,8 +537,7 @@ export function useTransactionCustomAmount({
       return;
     }
     // Skip if the user has manually typed on the keypad — a transient
-    // hasPrefilled toggle (from tokenKey changes) must not overwrite
-    // their input. The ref resets when the pay token genuinely changes.
+    // hasPrefilled toggle or pay token switch must not overwrite their input.
     if (userHasEditedRef.current || keepAmountAfterReplacementRef.current) {
       prevHasPrefilled.current = isDepositPrefilled;
       return;
@@ -663,7 +667,7 @@ export function useTransactionCustomAmount({
     hasInput,
     hasPrefetchedQuote,
     // Exposed so callers can tell a keypad the user is typing on apart from
-    // one opened for them. Resets when the pay token changes.
+    // one opened for them. Resets when cleared to zero or replaced by a percentage preset.
     hasUserEditedAmountRef: userHasEditedRef,
     depositPrefillStatus: depositPrefill.status,
     isInputChanged,
