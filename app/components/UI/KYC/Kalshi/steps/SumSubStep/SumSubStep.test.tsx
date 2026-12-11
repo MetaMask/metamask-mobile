@@ -244,42 +244,52 @@ describe('SumSubStep', () => {
   });
 
   describe('when SumSub still wants something', () => {
-    it('shows the reason-specific retry screen and does not launch SumSub (row 06a)', () => {
+    it('shows the retry screen for the reasons and does not launch SumSub', () => {
       const screen = launch('retry', ['document_required']);
 
-      expect(visibleText(screen)).toEqual([
-        'One more step to verify',
-        'Upload a photo of your ID to finish verifying.',
-        'Continue',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "One more step to verify",
+  "Take a photo of your ID and a selfie to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
       expect(
         screen.getByTestId(KalshiOnboardingTestIds.HERO),
       ).toBeOnTheScreen();
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
-    it('shows the universal retry screen for edd_required (row 05)', () => {
-      const screen = launch('retry', ['edd_required']);
+    it('frames a step-up as confirming it is still the user', () => {
+      const screen = launch('retry', ['edd_required', 'selfie_required']);
 
-      expect(visibleText(screen)).toEqual([
-        'One more step to verify',
-        'Something didn’t go through. Start verification again.',
-        'Try again',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "Kalshi needs to confirm it’s still you",
+  "Take a quick selfie to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
-    it('shows the generic retry screen for multiple retry reasons (row 11)', () => {
-      const screen = launch('retry', ['document_resubmit', 'selfie_resubmit']);
+    it('lists each thing to redo when the reasons need different things', () => {
+      const screen = launch('retry', ['document_resubmit', 'invalid_address']);
 
-      expect(visibleText(screen)).toEqual([
-        'Let’s fix a few details',
-        'Something didn’t go through. Start verification again.',
-        'Try again',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "Let’s fix a few things",
+  "Kalshi needs these before you can finish verifying.",
+  "ID and selfie",
+  "Retake the photo of your ID and your selfie to finish verifying.",
+  "Home address",
+  "Check your home address and enter it again. PO boxes aren’t accepted.",
+  "Continue",
+  "Not now",
+]
+`);
       expect(flow.launchProviderFlow).not.toHaveBeenCalled();
     });
 
@@ -314,12 +324,14 @@ describe('SumSubStep', () => {
       );
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
       expect(screen.onBack).not.toHaveBeenCalled();
-      expect(visibleText(screen)).toEqual([
-        'Let’s fix a few details',
-        'Redo your face scan to finish verifying.',
-        'Redo face scan',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "One more step to verify",
+  "Take your selfie again to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
     });
 
     it('leaves the flow from Not now without launching', () => {
@@ -341,7 +353,7 @@ describe('SumSubStep', () => {
     });
 
     it('shows the retry screen again, without a second launch, when SumSub still wants something after a submission', async () => {
-      const screen = launch('retry', ['poa_required']);
+      const screen = launch('retry', ['document_resubmit']);
 
       fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
@@ -354,19 +366,21 @@ describe('SumSubStep', () => {
         <SumSubStep
           onBack={screen.onBack}
           status="retry"
-          reasons={['poa_required']}
+          reasons={['document_resubmit']}
         />,
       );
 
       expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
       expect(flow.refreshStep).not.toHaveBeenCalled();
       expect(screen.onBack).not.toHaveBeenCalled();
-      expect(visibleText(screen)).toEqual([
-        'One more step to verify',
-        'Upload proof of address to finish verifying.',
-        'Upload document',
-        'Not now',
-      ]);
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+[
+  "One more step to verify",
+  "Retake the photo of your ID and your selfie to finish verifying.",
+  "Continue",
+  "Not now",
+]
+`);
     });
 
     it('keeps the retry screen and offers another try when SumSub cannot open', async () => {
