@@ -4714,6 +4714,55 @@ describe('SocialProfileOnboardingView', () => {
           Engine.context.ProfileController.disconnectX,
         ).not.toHaveBeenCalled();
       });
+
+      it('calls disconnectX when X is connected and the user goes back to the gate sheet', async () => {
+        signIn();
+        await renderFromSheet('x');
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        // pressBack in the contextual-sheet flow with step=x-identity calls
+        // handleBack → reopenGateSheet, which cleans up the X link.
+        pressBack();
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('calls disconnectX when X is connected and the user goes back to the manual form', async () => {
+        // skip-intro (Treatment) variant without gate-sheet entry: handleBack
+        // from x-identity calls startManualOnboarding and cleans up X first.
+        await acceptSocialTerms();
+        signIn();
+        renderSocialProfileOnboarding([], {
+          variant: SocialOnboardingVariant.Treatment,
+        });
+        // Wait for the username step to be fully interactive (username check
+        // resolved, continue button enabled) before pressing USE_X_PROFILE_BUTTON.
+        // Mirrors renderNoIntro() which uses the same waitFor gate.
+        await waitFor(() => expect(continueDisabled()).toBe(false));
+
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        pressBack();
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
     });
   });
 });
