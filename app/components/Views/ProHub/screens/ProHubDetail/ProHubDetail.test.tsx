@@ -571,6 +571,31 @@ describe('ProHubDetail screens', () => {
       ).toBeNull();
     });
 
+    it('shows unavailable pricing instead of a zero Swaps allowance', () => {
+      mockBenefits = {
+        ...mockBenefits,
+        status: MoneyAccountPlusBenefitsStatus.Unavailable,
+        items: [],
+      };
+      renderScreen(SwapsEarnings);
+      expect(
+        screen.getByText(strings('pro_hub.member_pricing.unavailable')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          ProHubDetailTestIds.DETAIL_ROW(
+            ProHubDetailTestIds.SWAPS_EARNINGS,
+            'left',
+          ),
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
+          ProHubDetailTestIds.OFFER_TITLE(ProHubDetailTestIds.SWAPS_EARNINGS),
+        ),
+      ).toBeNull();
+    });
+
     it('shows a skeleton instead of the offer while the Money balance loads', () => {
       mockMoneyBalance = { tokenTotal: undefined, isBalanceLoading: true } as {
         tokenTotal?: BigNumber;

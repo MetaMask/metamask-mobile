@@ -20,6 +20,7 @@ export interface ProHubBenefitDetails {
   resetDate: string | undefined;
   /** True while benefits load, refresh, or wait for provisional confirmation. */
   isLoading: boolean;
+  isUnavailable: boolean;
   getAllowance: (id: TradeAllowanceId) => AllowanceDetails;
 }
 
@@ -40,10 +41,13 @@ export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
     status === MoneyAccountPlusBenefitsStatus.Loading ||
     status === MoneyAccountPlusBenefitsStatus.Pending;
 
+  const isUnavailable = status === MoneyAccountPlusBenefitsStatus.Unavailable;
+
   return useMemo(
     () => ({
       resetDate: resetsOn,
       isLoading,
+      isUnavailable,
       getAllowance: (id) => {
         if (benefitsPaused) {
           return { used: 0, allowance: 0, left: 0 };
@@ -60,6 +64,6 @@ export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
         return { used, allowance, left: Math.max(allowance - used, 0) };
       },
     }),
-    [items, resetsOn, isLoading, canUseFallback, benefitsPaused],
+    [items, resetsOn, isLoading, isUnavailable, canUseFallback, benefitsPaused],
   );
 };

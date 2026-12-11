@@ -184,10 +184,12 @@ const applyAuthFromState = (state: RootState) => {
   );
 };
 
-const renderBenefits = (state: RootState) => {
+const renderBenefits = (
+  state: RootState,
+  queryClient = createQueryClient(),
+) => {
   applyAuthFromState(state);
 
-  const queryClient = createQueryClient();
   const store = configureStore(state);
 
   const Wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -625,6 +627,15 @@ describe('useMoneyAccountPlusBenefits', () => {
         MoneyAccountPlusBenefitsStatus.Unavailable,
       ),
     );
+    mockAccess(MoneyAccountPlusAccess.Subscriber, false);
+    first.rerender(undefined);
+    expect(first.result.current.status).toBe(
+      MoneyAccountPlusBenefitsStatus.Unavailable,
+    );
+    mockAccess(MoneyAccountPlusAccess.Subscriber, true);
+    first.rerender(undefined);
+    expect(Logger.error).toHaveBeenCalledTimes(1);
+    expect(mockGetBenefits).toHaveBeenCalledTimes(1);
     first.unmount();
     (Logger.error as jest.Mock).mockClear();
 
@@ -636,6 +647,40 @@ describe('useMoneyAccountPlusBenefits', () => {
       MoneyAccountPlusBenefitsStatus.Loading,
     );
     expect(Logger.error).not.toHaveBeenCalled();
+
+    mockAccess(MoneyAccountPlusAccess.Subscriber, true);
+    second.rerender(undefined);
+    expect(second.result.current.status).toBe(
+      MoneyAccountPlusBenefitsStatus.Unavailable,
+    );
+    expect(mockGetBenefits).toHaveBeenCalledTimes(1);
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
+
+  it('reports unavailable without logging when an offline refresh has no allowance rows', () => {
+    const client = createQueryClient();
+    const subscription = createPlusSubscription();
+    client.setQueryData(
+      [
+        ...BENEFITS_QUERY_KEY,
+        subscription.status,
+        subscription.id,
+        subscription.currentPeriodEnd,
+      ],
+      PAUSED_BENEFITS_RESPONSE,
+    );
+    onlineManager.setOnline(false);
+    try {
+      const { result, unmount } = renderBenefits(createState(), client);
+      expect(result.current.status).toBe(
+        MoneyAccountPlusBenefitsStatus.Unavailable,
+      );
+      expect(mockGetBenefits).not.toHaveBeenCalled();
+      expect(Logger.error).not.toHaveBeenCalled();
+      unmount();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('returns Failed instead of Unavailable when a refetch fails after a cached ineligible response', async () => {

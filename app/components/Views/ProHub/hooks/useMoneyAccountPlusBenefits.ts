@@ -14,7 +14,6 @@ import {
 import type { TradeAllowanceItem } from '../ProHub.constants';
 import { formatSubscriptionPeriodEnd } from '../ProHub.utils';
 import Engine from '../../../../core/Engine';
-import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
 import { selectIsSignedIn } from '../../../../selectors/identity';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
@@ -94,6 +93,15 @@ const toPausedBenefitsSnapshot = (
   };
 };
 
+const isNotSubscribed = (error: unknown): error is Error =>
+  error instanceof Error &&
+  error.message === SubscriptionControllerErrorMessage.UserNotSubscribed;
+
+const logEligibilityMismatch = (error: Error) =>
+  Logger.error(error, {
+    tags: { feature: 'money_account_plus', operation: 'benefits_not_eligible' },
+  });
+
 /**
  * Maps current-period Plus benefit usage for Member pricing.
  *
@@ -130,7 +138,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     benefitsMode === MembershipBenefitsMode.Paused;
   const canLoadBenefits = benefitsMode !== MembershipBenefitsMode.None;
   const canFetch = canLoadBenefits && isSignedIn && isUnlocked;
-  const hasCache = benefits !== undefined;
+  const isConfirmedMember = isConfirmedSubscriptionStatus(status);
 
   const {
     data,
@@ -162,7 +170,21 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
         return subscriptionService.getBenefits();
       }
 
-      return Engine.context.SubscriptionController.getBenefits();
+      try {
+        const response =
+          await Engine.context.SubscriptionController.getBenefits();
+        if (isConfirmedMember && !response.eligible) {
+          logEligibilityMismatch(
+            new Error(SubscriptionControllerErrorMessage.UserNotSubscribed),
+          );
+        }
+        return response;
+      } catch (cause) {
+        if (isConfirmedMember && isNotSubscribed(cause)) {
+          logEligibilityMismatch(cause);
+        }
+        throw cause;
+      }
     },
     enabled: canFetch && isSubscriptionsSettled,
     refetchOnMount: 'always',
@@ -178,46 +200,16 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     }
   }, [isSignedIn, isUnlocked, queryClient]);
 
-  const isUserNotSubscribedError =
-    error instanceof Error &&
-    error.message === SubscriptionControllerErrorMessage.UserNotSubscribed;
+  const isUserNotSubscribedError = isNotSubscribed(error);
   // A provisional response omits required usage fields. superstruct throws
   // before the controller can read `eligible`.
   const isIncompleteBenefitsResponse =
     error instanceof Error && error.name === 'StructError';
   const isIneligibleResponse =
     !isDeactivatedMembership &&
-    isSubscriptionsSettled &&
-    !isPaused &&
     !isFetching &&
     !isError &&
     data?.eligible === false;
-  const isConfirmedMember = isConfirmedSubscriptionStatus(status);
-  const isConfirmedMemberNotEligible =
-    !hasCache &&
-    canFetch &&
-    isConfirmedMember &&
-    ((isError && isUserNotSubscribedError) || isIneligibleResponse);
-
-  useEffect(() => {
-    if (!isConfirmedMemberNotEligible) {
-      return;
-    }
-
-    Logger.error(
-      ensureError(
-        error ??
-          new Error(SubscriptionControllerErrorMessage.UserNotSubscribed),
-        'useMoneyAccountPlusBenefits.getBenefits',
-      ),
-      {
-        tags: {
-          feature: 'money_account_plus',
-          operation: 'benefits_not_eligible',
-        },
-      },
-    );
-  }, [isConfirmedMemberNotEligible, error]);
 
   const retry = useCallback(() => {
     refetch().catch(() => {
@@ -303,11 +295,24 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     };
   }
 
+  if (!hasDisplay && canFetch && isPaused) {
+    return {
+      status: MoneyAccountPlusBenefitsStatus.Unavailable,
+      items: [],
+      resetsOn: undefined,
+      retry,
+      benefitsPaused: false,
+      isRefreshing: false,
+    };
+  }
+
   if (
     !hasDisplay &&
     canFetch &&
     !isError &&
-    (isPending || isFetching || !isSubscriptionsSettled)
+    (isPending ||
+      isFetching ||
+      (!isSubscriptionsSettled && !isFetchedAfterMount))
   ) {
     return {
       status: MoneyAccountPlusBenefitsStatus.Loading,
