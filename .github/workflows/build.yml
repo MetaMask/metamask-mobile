@@ -161,8 +161,14 @@ jobs:
       signing_aws_secret: ${{ steps.config.outputs.signing_aws_secret }}
       signing_android_keystore_path: ${{ steps.config.outputs.signing_android_keystore_path }}
       script_name: ${{ steps.config.outputs.script_name }}
+      metamask_environment: ${{ steps.config.outputs.metamask_environment }}
+      metamask_build_type: ${{ steps.config.outputs.metamask_build_type }}
+      profile: ${{ steps.config.outputs.profile }}
+      configuration: ${{ steps.config.outputs.configuration }}
+      is_sim_build: ${{ steps.config.outputs.is_sim_build }}
+      is_device_build: ${{ steps.config.outputs.is_device_build }}
       build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
-      checkout_ref_for_setup: ${{ inputs.source_branch }}
+      checkout_ref_for_setup: ${{ steps.resolve-source.outputs.sha }}
       should_cache: ${{ (startsWith(github.ref_name, 'release/') || github.event_name == 'workflow_dispatch') && steps.cache-mode.outputs.mode == 'write' }}
       cache_mode: ${{ steps.cache-mode.outputs.mode }}
     steps:
@@ -181,61 +187,91 @@ jobs:
           esac
           echo "Cache mode: ${mode}"
           echo "mode=${mode}" >> "$GITHUB_OUTPUT"
+      # Check out only the workflow commit (github.sha). Do not check out
+      # inputs.source_branch or run yarn install here: branch code must not
+      # execute before trusted security fields are loaded from builds.yml.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         with:
           fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ github.sha }}
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
-      - name: Configure Namespace cache
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && steps.cache-mode.outputs.mode == 'write' }}
-        uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
-        with:
-          path: |
-            ~/.cache/yarn
-            .metamask
-            node_modules
-            .yarn/cache
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-          cache: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && 'yarn' || '' }}
-      - run: yarn install --immutable
+          ref: ${{ github.sha }}
 
-      - name: Apply version override locally
-        if: ${{ inputs.version != '' }}
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          bash scripts/set-semvar-version.sh "$VERSION"
-          echo "Version bumped locally to $VERSION (no commit)"
-
-      - run: node scripts/validate-build-config.js
-
+      # Security fields come from the workflow commit, not source_branch. A branch
+      # can change its own builds.yml; that file must not choose the GitHub
+      # environment or the signer.
       - name: Load config
         id: config
         env:
           BUILD_NAME: ${{ inputs.build_name }}
+          TRUSTED_SHA: ${{ github.sha }}
         run: |
-          node -e "
-          const yaml = require('js-yaml');
-          const fs = require('fs');
-          const config = yaml.load(fs.readFileSync('builds.yml', 'utf8'));
-          const build = config.builds[process.env.BUILD_NAME];
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'github_environment=' + build.github_environment + '\n');
-          const env = build.env || {};
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'tap_and_pay_sdk_repo_ssh=' + (env.TAP_AND_PAY_SDK_REPO_SSH || '') + '\n');
-          const signing = build.signing;
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_role=' + (signing ? signing.aws_role || '' : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_secret=' + (signing ? signing.aws_secret || '' : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_android_keystore_path=' + (signing && signing.android_keystore_path ? signing.android_keystore_path : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'script_name=' + (build.script_name || process.env.BUILD_NAME) + '\n');
-          "
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [ "$actual_sha" != "$TRUSTED_SHA" ]; then
+            echo "::error::Expected trusted checkout ${TRUSTED_SHA}, got ${actual_sha}"
+            exit 1
+          fi
+          if python3 -c "import yaml" 2>/dev/null; then
+            TRUSTED_JSON="$(python3 -c 'import json, yaml; print(json.dumps(yaml.safe_load(open("builds.yml"))))')"
+          elif command -v ruby >/dev/null 2>&1; then
+            TRUSTED_JSON="$(ruby -ryaml -rjson -e 'puts JSON.generate(YAML.safe_load(File.read("builds.yml"), aliases: true))')"
+          elif yq --version 2>&1 | grep -q 'mikefarah'; then
+            TRUSTED_JSON="$(yq -o=json 'explode(.)' builds.yml)"
+          else
+            echo "::error::No YAML parser (python3+PyYAML, ruby, or mikefarah yq) available"
+            exit 1
+          fi
+          printf '%s' "$TRUSTED_JSON" | jq -er --arg name "$BUILD_NAME" --arg sha "$TRUSTED_SHA" '
+            (.builds[$name] // error("No builds.yml entry for " + $name + " at " + $sha)) as $b |
+            ($b.env // {}) as $env |
+            ($b.signing // {}) as $signing |
+            (($env.IS_SIM_BUILD // "") == "true") as $sim |
+            ((($env.IS_DEVICE_BUILD // "") == "true") or ($sim | not)) as $device |
+            [
+              "github_environment=\($b.github_environment // "")",
+              "tap_and_pay_sdk_repo_ssh=\($env.TAP_AND_PAY_SDK_REPO_SSH // "")",
+              "signing_aws_role=\($signing.aws_role // "")",
+              "signing_aws_secret=\($signing.aws_secret // "")",
+              "signing_android_keystore_path=\($signing.android_keystore_path // "")",
+              "script_name=\($b.script_name // $name)",
+              "metamask_environment=\($env.METAMASK_ENVIRONMENT // "")",
+              "metamask_build_type=\($env.METAMASK_BUILD_TYPE // "")",
+              "profile=\($env.PROFILE // "release")",
+              "configuration=\($env.CONFIGURATION // "Release")",
+              "is_sim_build=\($sim)",
+              "is_device_build=\($device)"
+            ] | .[]
+          ' >> "$GITHUB_OUTPUT"
+
+      # Resolve source_branch once to an immutable commit SHA so downstream jobs
+      # and the signing allowlist gate all evaluate the exact same commit.
+      - name: Resolve source_branch to commit SHA
+        id: resolve-source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ inputs.source_branch }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$SOURCE_REF" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$SOURCE_REF" == *..* ]]; then
+            echo "::error::source_branch '${SOURCE_REF}' is not a plain branch, tag, or SHA."
+            exit 1
+          fi
+          SHA="$(curl --fail --silent --show-error --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/commits/${SOURCE_REF}" | jq -r '.sha' || true)"
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not resolve source_branch '${SOURCE_REF}' to a commit SHA."
+            exit 1
+          fi
+          echo "Resolved ${SOURCE_REF} to ${SHA}"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
 
       # Only unsigned, dev-signed and UAT-signed builds honour the runner_provider input. Any other
       # signer (production, RC, or one added later) takes its runner provider from the repo
@@ -258,6 +294,143 @@ jobs:
               ;;
           esac
 
+  # Signing allowlist gate: runs no branch code and verifies that non-dev/uat
+  # signers (RC, beta, production, flask-prod, main-dev-testflight, or any new
+  # signer) only sign commits that sit on an allowed branch (main or release/*).
+  verify-signing-allowlist:
+    name: Verify Signing Allowlist
+    needs: [prepare]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check source commit against signing allowlist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NAME: ${{ inputs.build_name }}
+          SOURCE_SHA: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
+          SIGNING_AWS_SECRET: ${{ needs.prepare.outputs.signing_aws_secret }}
+          SIGNING_AWS_ROLE: ${{ needs.prepare.outputs.signing_aws_role }}
+        run: |
+          set -euo pipefail
+          # Unsigned, dev-signed, and UAT-signed builds may come from any branch.
+          if [ -z "$SIGNING_AWS_ROLE" ]; then
+            echo "Unsigned build (${BUILD_NAME}): allowlist check not required."
+            exit 0
+          fi
+          case "$SIGNING_AWS_SECRET" in
+            *-dev-signer*|*-uat-signer*)
+              echo "Dev/UAT signer (${SIGNING_AWS_SECRET}) for ${BUILD_NAME}: allowlist check not required."
+              exit 0
+              ;;
+          esac
+
+          if ! [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid resolved commit SHA '${SOURCE_SHA}'."
+            exit 1
+          fi
+
+          api() {
+            curl --fail --silent --show-error --retry 3 \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$1"
+          }
+
+          # Allowed branches: main and release/*.
+          main_tip="$(api "git/matching-refs/heads/main" | jq -r '.[] | select(.ref == "refs/heads/main") | .object.sha' | head -1)"
+          release_tips="$(api "git/matching-refs/heads/release" | jq -r '.[] | select(.ref | startswith("refs/heads/release/")) | "\(.ref | ltrimstr("refs/heads/")) \(.object.sha)"')"
+
+          # Fast path: commit is the tip of main or any release/* branch.
+          if [ -n "$main_tip" ] && [ "$main_tip" = "$SOURCE_SHA" ]; then
+            echo "✅ ${SOURCE_SHA} is the tip of main (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+            exit 0
+          fi
+          while IFS=' ' read -r branch tip; do
+            [ -n "${branch:-}" ] || continue
+            if [ "$tip" = "$SOURCE_SHA" ]; then
+              echo "✅ ${SOURCE_SHA} is the tip of ${branch} (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+              exit 0
+            fi
+          done <<< "$release_tips"
+
+          # Ancestor path: commit is an ancestor of main or the 10 newest release/* branches.
+          is_ancestor_of() {
+            local target="$1"
+            local encoded="${target//\//%2F}"
+            local status
+            status="$(api "compare/${SOURCE_SHA}...${encoded}" | jq -r '.status' 2>/dev/null || true)"
+            [ "$status" = "ahead" ] || [ "$status" = "identical" ]
+          }
+
+          if [ -n "$main_tip" ] && is_ancestor_of "main"; then
+            echo "✅ ${SOURCE_SHA} is an ancestor of main (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+            exit 0
+          fi
+
+          newest_releases="$(printf '%s\n' "$release_tips" | awk '{print $1}' | sort -V -r | head -10)"
+          while IFS= read -r branch; do
+            [ -n "${branch:-}" ] || continue
+            if is_ancestor_of "$branch"; then
+              echo "✅ ${SOURCE_SHA} is an ancestor of ${branch} (allowed for ${BUILD_NAME} / ${SIGNING_AWS_SECRET})."
+              exit 0
+            fi
+          done <<< "$newest_releases"
+
+          echo "::error::Refusing to sign ${BUILD_NAME} (${SIGNING_AWS_SECRET}): commit ${SOURCE_SHA} is not on main or release/*."
+          exit 1
+
+  # Validate source_branch builds.yml in isolation from the trusted prepare job.
+  validate-config:
+    name: Validate Build Config
+    needs: [prepare]
+    if: ${{ always() && !failure() && !cancelled() }}
+    runs-on: >-
+      ${{
+        (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+         vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        'namespace-profile-metamask-ci-linux-small' || 'ubuntu-latest'
+      }}
+    env:
+      RESOLVED_RUNNER_PROVIDER: >-
+        ${{
+          inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||
+          vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current'
+        }}
+    steps:
+      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        with:
+          fetch-depth: 1
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
+      - uses: actions/checkout@v6
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        with:
+          fetch-depth: 1
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+      - run: yarn install --immutable
+
+      - name: Apply version override locally
+        if: ${{ inputs.version != '' }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          bash scripts/set-semvar-version.sh "$VERSION"
+          echo "Version bumped locally to $VERSION (no commit)"
+
+      - run: node scripts/validate-build-config.js
+
   # Setup dependencies (no secrets) - uses reusable workflow on platform-specific runner
   setup-dependencies:
     name: Setup Dependencies (${{ matrix.platform }})
@@ -268,7 +441,6 @@ jobs:
         platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
     permissions:
       contents: read
-      id-token: write # requested by setup-node-modules.yml
     uses: ./.github/workflows/setup-node-modules.yml
     with:
       ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
@@ -287,7 +459,7 @@ jobs:
 
   # Build
   build:
-    needs: [prepare, setup-dependencies]
+    needs: [prepare, validate-config, setup-dependencies]
     if: ${{ always() && !failure() && !cancelled() }}
     timeout-minutes: 120 # Must allow build step (115min) + setup; comment at Build step documents this
     strategy:
@@ -306,7 +478,8 @@ jobs:
     environment: ${{ needs.prepare.outputs.github_environment }}
     permissions:
       contents: read
-      id-token: write # AWS OIDC role assumption for signing certificates
+      # No id-token here. The signing certificate is fetched in the sign job,
+      # which does not run this branch's scripts.
     env:
       # Effective provider for this job. Steps must test this, never inputs.runner_provider
       # directly, or a provider set through the repo variables would be ignored.
@@ -332,12 +505,12 @@ jobs:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
           submodules: recursive
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ needs.prepare.outputs.checkout_ref_for_setup }}
           submodules: recursive
 
       - name: Apply version override locally
@@ -464,7 +637,7 @@ jobs:
 
           echo "✅ All artifacts verified with working symlinks!"
 
-      # iOS only: Ruby + CocoaPods + Xcode (no yarn install; node_modules from cache). Signing is in Configure signing certificates below.
+      # iOS only: Ruby + CocoaPods + Xcode (no yarn install; node_modules from cache). Signing runs in the sign job.
       - name: Setup Ruby (iOS)
         if: matrix.platform == 'ios'
         uses: ruby/setup-ruby@44511735964dcb71245e7e55f72539531f7bc0eb #v1
@@ -583,28 +756,6 @@ jobs:
             ~/_work/.gradle/wrapper
           key: gradle-release-main-${{ env.CACHE_GENERATION }}-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
 
-      # iOS: Clean up any existing keychains from previous runs
-      - name: Clean up existing keychains
-        if: matrix.platform == 'ios' && needs.prepare.outputs.signing_aws_role != ''
-        run: |
-          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          if [ -f "$KEYCHAIN_PATH" ]; then
-            echo "🧹 Removing existing keychain..."
-            security delete-keychain "$KEYCHAIN_PATH" || true
-          fi
-
-      # Signing: uses role + secret from builds.yml (skipped when builds.yml omits signing, e.g. simulator-only flask-dev)
-      - name: Configure signing certificates
-        id: signing
-        if: needs.prepare.outputs.signing_aws_role != ''
-        uses: ./.github/actions/configure-signing
-        with:
-          aws-role-to-assume: ${{ needs.prepare.outputs.signing_aws_role }}
-          aws-region: 'us-east-2'
-          platform: ${{ matrix.platform }}
-          aws-secret-name: ${{ needs.prepare.outputs.signing_aws_secret }}
-          android-keystore-path: ${{ needs.prepare.outputs.signing_android_keystore_path }}
-
       # iOS: Configure Node path for Xcode build scripts (React Native Codegen)
       - name: Configure Node path for Xcode
         if: matrix.platform == 'ios'
@@ -637,6 +788,9 @@ jobs:
           # builds.yml entry (e.g. main-e2e-bs-with-srp), not generic main-e2e (sim-only).
           BUILD_CONFIG_NAME: ${{ inputs.build_name }}
           GIT_BRANCH: ${{ inputs.source_branch }}
+          # When a signer is configured, this job compiles only. The sign job
+          # holds the certificate and does not run this checkout's scripts.
+          DEFER_NATIVE_SIGNING: ${{ needs.prepare.outputs.signing_aws_role != '' && 'true' || 'false' }}
           # Deliberately absent from builds.yml: build.sh's loadBuildConfig re-evals the
           # builds.yml exports, so a name defined there would overwrite this value.
           METAMASK_BUILD_ATTRIBUTION: ${{ inputs.build_attribution }}
@@ -646,8 +800,6 @@ jobs:
           # download missing components, causing CXX1300. RN's CMakeLists.txt files
           # only require >= 3.13, so 3.22.1 is fully sufficient.
           CMAKE_VERSION: '3.22.1'
-          # Signer secret from configure-signing; empty when the build has no signing.
-          SIGNING_ENV_FILE: ${{ steps.signing.outputs.env-file }}
           # App secrets are mapped on this step only, so no other step can read them. The
           # same list is in eas-update-platform.yml, build-rc-repack.yml and
           # build-android-upload-to-testmu.yml; keep them in sync.
@@ -743,11 +895,6 @@ jobs:
             # workers x heap still leaves room for clang/Gradle running alongside.
             export NODE_OPTIONS='--max-old-space-size=8192'
             export METRO_MAX_WORKERS='2'
-            # Gradle reads the keystore passwords from the environment; iOS signs from the keychain.
-            if [ "${{ matrix.platform }}" = "android" ] && [ -n "${SIGNING_ENV_FILE:-}" ]; then
-              # shellcheck source=/dev/null
-              . "$SIGNING_ENV_FILE"
-            fi
             SCRIPT_BASE="${{ needs.prepare.outputs.script_name }}"
             SCRIPT_NAME="build:${{ matrix.platform }}:${SCRIPT_BASE//-/:}"
             yarn "$SCRIPT_NAME"
@@ -782,6 +929,7 @@ jobs:
         id: rename
         env:
           PLATFORM: ${{ matrix.platform }}
+          DEFER_NATIVE_SIGNING: ${{ needs.prepare.outputs.signing_aws_role != '' && 'true' || 'false' }}
         run: node scripts/rename-artifacts.js "${PLATFORM}"
 
       # Upload build artifacts (only if build succeeded)
@@ -794,7 +942,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload iOS IPA
-        if: matrix.platform == 'ios' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true')
+        if: matrix.platform == 'ios' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true') && needs.prepare.outputs.signing_aws_role == ''
         uses: actions/upload-artifact@v7
         with:
           name: ios-ipa-${{ inputs.build_name }}
@@ -822,7 +970,7 @@ jobs:
         if: matrix.platform == 'android' && env.CONFIGURATION == 'Debug'
         uses: actions/upload-artifact@v7
         with:
-          name: android-apk-${{ inputs.build_name }}
+          name: ${{ needs.prepare.outputs.signing_aws_role != '' && format('android-apk-unsigned-{0}', inputs.build_name) || format('android-apk-{0}', inputs.build_name) }}
           path: ${{ steps.rename.outputs.android_apk_path }}
           if-no-files-found: error
 
@@ -839,7 +987,7 @@ jobs:
         if: matrix.platform == 'android' && env.CONFIGURATION != 'Debug'
         uses: actions/upload-artifact@v7
         with:
-          name: android-apk-${{ inputs.build_name }}
+          name: ${{ needs.prepare.outputs.signing_aws_role != '' && format('android-apk-unsigned-{0}', inputs.build_name) || format('android-apk-{0}', inputs.build_name) }}
           path: ${{ steps.rename.outputs.android_apk_path }}
           if-no-files-found: error
 
@@ -851,7 +999,7 @@ jobs:
           steps.rename.outputs.android_aab_path != ''
         uses: actions/upload-artifact@v7
         with:
-          name: android-aab-${{ inputs.build_name }}
+          name: ${{ needs.prepare.outputs.signing_aws_role != '' && format('android-aab-unsigned-{0}', inputs.build_name) || format('android-aab-{0}', inputs.build_name) }}
           path: ${{ steps.rename.outputs.android_aab_path }}
           if-no-files-found: error
 
@@ -871,11 +1019,191 @@ jobs:
           path: build-env.json
           if-no-files-found: warn
 
+  # Signs the artifact from `build` using the workflow commit only. This job
+  # never checks out source_branch, so the branch's scripts cannot see the key.
+  sign:
+    name: Sign ${{ matrix.platform }}
+    needs: [prepare, verify-signing-allowlist, build]
+    if: ${{ !cancelled() && needs.prepare.outputs.signing_aws_role != '' && needs.verify-signing-allowlist.result == 'success' && needs.build.result == 'success' }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
+    runs-on: >-
+      ${{
+        (needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
+         (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
+         vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (matrix.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build') ||
+        (matrix.platform == 'ios' && 'ghcr.io/cirruslabs/macos-runner:tahoe-xl' || 'ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg')
+      }}
+    environment: ${{ needs.prepare.outputs.github_environment }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write # AWS OIDC for the signing certificate
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      # Backstop: re-read builds.yml from this job's own github.sha checkout
+      # and verify the signing parameters before assuming the AWS role.
+      - name: Verify signing config against trusted builds.yml
+        env:
+          BUILD_NAME: ${{ inputs.build_name }}
+          TRUSTED_SHA: ${{ github.sha }}
+          EXPECTED_GITHUB_ENVIRONMENT: ${{ needs.prepare.outputs.github_environment }}
+          EXPECTED_SIGNING_AWS_ROLE: ${{ needs.prepare.outputs.signing_aws_role }}
+          EXPECTED_SIGNING_AWS_SECRET: ${{ needs.prepare.outputs.signing_aws_secret }}
+          EXPECTED_SIGNING_ANDROID_KEYSTORE_PATH: ${{ needs.prepare.outputs.signing_android_keystore_path }}
+          EXPECTED_METAMASK_ENVIRONMENT: ${{ needs.prepare.outputs.metamask_environment }}
+          EXPECTED_METAMASK_BUILD_TYPE: ${{ needs.prepare.outputs.metamask_build_type }}
+          EXPECTED_PROFILE: ${{ needs.prepare.outputs.profile }}
+          EXPECTED_CONFIGURATION: ${{ needs.prepare.outputs.configuration }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          if [ "$actual_sha" != "$TRUSTED_SHA" ]; then
+            echo "::error::Expected trusted checkout ${TRUSTED_SHA}, got ${actual_sha}"
+            exit 1
+          fi
+          if python3 -c "import yaml" 2>/dev/null; then
+            TRUSTED_JSON="$(python3 -c 'import json, yaml; print(json.dumps(yaml.safe_load(open("builds.yml"))))')"
+          elif command -v ruby >/dev/null 2>&1; then
+            TRUSTED_JSON="$(ruby -ryaml -rjson -e 'puts JSON.generate(YAML.safe_load(File.read("builds.yml"), aliases: true))')"
+          elif yq --version 2>&1 | grep -q 'mikefarah'; then
+            TRUSTED_JSON="$(yq -o=json 'explode(.)' builds.yml)"
+          else
+            echo "::error::No YAML parser (python3+PyYAML, ruby, or mikefarah yq) available"
+            exit 1
+          fi
+          printf '%s' "$TRUSTED_JSON" | jq -e --arg name "$BUILD_NAME" \
+            --arg gh_env "$EXPECTED_GITHUB_ENVIRONMENT" \
+            --arg role "$EXPECTED_SIGNING_AWS_ROLE" \
+            --arg secret "$EXPECTED_SIGNING_AWS_SECRET" \
+            --arg ks "$EXPECTED_SIGNING_ANDROID_KEYSTORE_PATH" \
+            --arg mm_env "$EXPECTED_METAMASK_ENVIRONMENT" \
+            --arg mm_type "$EXPECTED_METAMASK_BUILD_TYPE" \
+            --arg profile "$EXPECTED_PROFILE" \
+            --arg cfg "$EXPECTED_CONFIGURATION" '
+            (.builds[$name] // error("No builds.yml entry for " + $name)) as $b |
+            ($b.env // {}) as $env |
+            ($b.signing // {}) as $signing |
+            (($b.github_environment // "") == $gh_env) and
+            (($signing.aws_role // "") == $role) and
+            (($signing.aws_secret // "") == $secret) and
+            (($signing.android_keystore_path // "") == $ks) and
+            (($env.METAMASK_ENVIRONMENT // "") == $mm_env) and
+            (($env.METAMASK_BUILD_TYPE // "") == $mm_type) and
+            (($env.PROFILE // "release") == $profile) and
+            (($env.CONFIGURATION // "Release") == $cfg)
+          ' >/dev/null || {
+            echo "::error::Signing config from prepare does not match trusted builds.yml at ${TRUSTED_SHA}"
+            exit 1
+          }
+
+      - name: Download unsigned iOS archive
+        if: matrix.platform == 'ios'
+        id: ios-artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: ios-xcarchive-${{ inputs.build_name }}
+          path: unsigned-ios
+
+      - name: Download unsigned Android APK
+        if: matrix.platform == 'android'
+        uses: actions/download-artifact@v7
+        with:
+          name: android-apk-unsigned-${{ inputs.build_name }}
+          path: unsigned-android
+
+      - name: Download unsigned Android AAB
+        if: matrix.platform == 'android' && needs.prepare.outputs.metamask_environment == 'production'
+        uses: actions/download-artifact@v7
+        with:
+          name: android-aab-unsigned-${{ inputs.build_name }}
+          path: unsigned-android-aab
+
+      - name: Set Android environment variables
+        if: matrix.platform == 'android'
+        run: |
+          {
+            echo "ANDROID_HOME=/opt/android-sdk"
+            echo "ANDROID_SDK_ROOT=/opt/android-sdk"
+          } >> "$GITHUB_ENV"
+
+      - name: Setup Java
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Select Xcode (iOS)
+        if: matrix.platform == 'ios'
+        run: |
+          sudo xcodes select 26.6
+          xcodebuild -version
+
+      - name: Configure signing certificates
+        id: signing
+        uses: ./.github/actions/configure-signing
+        with:
+          aws-role-to-assume: ${{ needs.prepare.outputs.signing_aws_role }}
+          aws-region: 'us-east-2'
+          platform: ${{ matrix.platform }}
+          aws-secret-name: ${{ needs.prepare.outputs.signing_aws_secret }}
+          android-keystore-path: ${{ needs.prepare.outputs.signing_android_keystore_path }}
+
+      - name: Sign artifact
+        env:
+          # configure-signing removes this file after iOS import and keeps only
+          # non-blob Android signing vars for sign_android (never in GITHUB_ENV).
+          SIGNING_ENV_FILE: ${{ steps.signing.outputs.env-file }}
+          PLATFORM: ${{ matrix.platform }}
+          BUILD_NAME: ${{ inputs.build_name }}
+          ANDROID_KEYSTORE_PATH: ${{ needs.prepare.outputs.signing_android_keystore_path }}
+          METAMASK_ENVIRONMENT: ${{ needs.prepare.outputs.metamask_environment }}
+          METAMASK_BUILD_TYPE: ${{ needs.prepare.outputs.metamask_build_type }}
+          PROFILE: ${{ needs.prepare.outputs.profile }}
+          CONFIGURATION: ${{ needs.prepare.outputs.configuration }}
+          IS_SIM_BUILD: ${{ needs.prepare.outputs.is_sim_build }}
+          IS_DEVICE_BUILD: ${{ needs.prepare.outputs.is_device_build }}
+          IOS_ARCHIVE_DOWNLOADED: ${{ matrix.platform == 'ios' && steps.ios-artifact.outcome == 'success' && 'true' || 'false' }}
+        run: bash scripts/sign-deferred-artifact.sh
+
+      - name: Upload signed iOS IPA
+        if: matrix.platform == 'ios' && hashFiles('signed-ios/*.ipa') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-ipa-${{ inputs.build_name }}
+          path: signed-ios/*.ipa
+          if-no-files-found: error
+
+      - name: Upload signed Android APK
+        if: matrix.platform == 'android'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-apk-${{ inputs.build_name }}
+          path: signed-android/*.apk
+          if-no-files-found: error
+
+      - name: Upload signed Android AAB
+        if: matrix.platform == 'android' && needs.prepare.outputs.metamask_environment == 'production'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-aab-${{ inputs.build_name }}
+          path: signed-android-aab/*.aab
+          if-no-files-found: error
+
   # Single fan-in job so workflow_call outputs work with matrix `build` (matrix jobs cannot feed workflow outputs directly).
   emit-build-metadata:
     name: Emit build metadata
-    needs: [prepare, build]
-    if: ${{ !failure() && !cancelled() && needs.prepare.result == 'success' && needs.build.result == 'success' }}
+    needs: [prepare, verify-signing-allowlist, build, sign]
+    if: ${{ !failure() && !cancelled() && needs.prepare.result == 'success' && needs.verify-signing-allowlist.result == 'success' && needs.build.result == 'success' && (needs.sign.result == 'success' || needs.sign.result == 'skipped') }}
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||

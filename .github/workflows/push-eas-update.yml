@@ -208,7 +208,6 @@ jobs:
       - verify-release-branch
     permissions:
       contents: read
-      id-token: write # requested by setup-node-modules.yml
     uses: ./.github/workflows/setup-node-modules.yml
     with:
       ref: ${{ needs.validate-pr.outputs.commit_sha }}
@@ -224,7 +223,6 @@ jobs:
       - verify-release-branch
     permissions:
       contents: read
-      id-token: write # requested by setup-node-modules.yml
     uses: ./.github/workflows/setup-node-modules.yml
     with:
       ref: ${{ inputs.base_branch }}
