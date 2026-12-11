@@ -612,10 +612,11 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             prevTradeMarkersRef.current = undefined;
             prevAvatarSyncRef.current = undefined;
             prevPositionLineColorsRef.current = undefined;
-            // prevChartTypeRef is intentionally NOT reset: the type was already
-            // sent on load and applied by the WebView's onChartReady. Re-sending
-            // it makes the WebView run detachToRight(), moving the candles to a
-            // new price scale and leaving already-created studies (MAs) behind.
+            // Re-send the chart type on every ready: the load-time
+            // SET_CHART_TYPE can be missed, leaving the WebView on its Line
+            // default. The WebView ignores a type it already shows, so this
+            // does not re-run detachToRight() (which would strand MAs).
+            prevChartTypeRef.current = undefined;
             clearLayoutSettleTimeout();
             setLayoutSettling(false);
             setIndicatorsSyncReady(false);
