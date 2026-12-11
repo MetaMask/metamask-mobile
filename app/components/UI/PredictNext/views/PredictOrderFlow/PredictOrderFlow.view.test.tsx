@@ -1692,35 +1692,35 @@ describe('PredictOrderFlow', () => {
       );
     };
 
-    it('renders 25%, 50%, 75% and Max, and no additive chips', async () => {
+    it('renders $10, $25, $50 and Max, and no percentage or additive chips', async () => {
       stubEchoingPreview();
 
       await openSheetWithBalance();
 
-      for (const label of ['25%', '50%', '75%', 'Max']) {
+      for (const label of ['$10', '$25', '$50', 'Max']) {
         expect(screen.getByText(label)).toBeOnTheScreen();
       }
-      for (const label of ['+5', '+10', '+50', '+100']) {
+      for (const label of ['25%', '50%', '75%', '+5', '+10', '+50', '+100']) {
         expect(screen.queryByText(label)).toBeNull();
       }
     });
 
-    it('sets the amount to a fraction of the balance instead of adding to it', async () => {
+    it('sets the amount to the dollar value of the chip instead of adding to it', async () => {
       stubEchoingPreview();
 
       await openSheetWithBalance();
       pressQuickAmount('25');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('$30.78');
+      ).toHaveTextContent('$25', { exact: true });
       pressQuickAmount('50');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('$61.56');
-      pressQuickAmount('75');
+      ).toHaveTextContent('$50', { exact: true });
+      pressQuickAmount('10');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('$92.34');
+      ).toHaveTextContent('$10', { exact: true });
 
       await waitFor(() =>
         expect(
@@ -1731,13 +1731,10 @@ describe('PredictOrderFlow', () => {
       expect(previewCalls()[0]?.body).toEqual({
         marketId: 'KXTEST-26-A',
         side: 'yes',
-        amount: '92.34',
+        amount: '10',
         allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.TO_WIN),
-      ).toHaveTextContent('To win $41.00');
     });
 
     it('replaces a typed amount and re-quotes', async () => {
@@ -1747,15 +1744,15 @@ describe('PredictOrderFlow', () => {
       typeAmount('5');
       await waitFor(() => expect(previewCalls()).toHaveLength(1));
 
-      pressQuickAmount('50');
+      pressQuickAmount('25');
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-      ).toHaveTextContent('$61.56');
+      ).toHaveTextContent('$25', { exact: true });
       await waitFor(() => expect(previewCalls()).toHaveLength(2));
       expect(previewCalls()[1]?.body).toEqual({
         marketId: 'KXTEST-26-A',
         side: 'yes',
-        amount: '61.56',
+        amount: '25',
         allowFractionalContracts: false,
         idempotencyKey: expect.any(String),
       });
@@ -1893,24 +1890,30 @@ describe('PredictOrderFlow', () => {
       expect(requestedAmounts()).toEqual(['1.02']);
     });
 
-    it('disables chips whose value falls below the minimum amount', async () => {
-      stubBalance(undefined, '2.00');
+    it('keeps the dollar chips enabled on a balance below them, and disables Max below the minimum', async () => {
+      stubBalance(undefined, '0.50');
       stubEchoingPreview();
 
-      await openSheetWithBalance();
+      await openSheet();
+      await waitFor(
+        () =>
+          expect(
+            screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
+          ).toHaveTextContent('Predictions balance ($0.50)'),
+        SHEET_LOAD,
+      );
 
+      for (const key of ['10', '25', '50']) {
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT(key)),
+        ).toBeEnabled();
+      }
       expect(
-        screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('25')),
+        screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
       ).toBeDisabled();
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('50')),
-      ).toBeEnabled();
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('75')),
-      ).toBeEnabled();
     });
 
-    it('disables every chip while the balance is unknown', async () => {
+    it('keeps the dollar chips enabled while the balance is unknown, and disables Max', async () => {
       mockPredictNextMessenger(async (action: string) =>
         action === 'PredictPortfolioService:getBalance'
           ? new Promise(() => undefined)
@@ -1920,11 +1923,19 @@ describe('PredictOrderFlow', () => {
 
       await openSheet();
 
-      for (const key of ['25', '50', '75', 'max']) {
+      for (const key of ['10', '25', '50']) {
         expect(
           screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT(key)),
-        ).toBeDisabled();
+        ).toBeEnabled();
       }
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('max')),
+      ).toBeDisabled();
+
+      pressQuickAmount('25');
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+      ).toHaveTextContent('$25', { exact: true });
     });
   });
 
@@ -3468,7 +3479,7 @@ describe('PredictOrderFlow', () => {
         await screen.findByText("By continuing, you accept Kalshi's terms."),
       ).toBeOnTheScreen();
       expect(
-        screen.queryByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('75')),
+        screen.queryByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('10')),
       ).toBeNull();
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.QUICK_CONTRACT('half')),

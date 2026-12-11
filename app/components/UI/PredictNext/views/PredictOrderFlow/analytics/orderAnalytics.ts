@@ -65,7 +65,9 @@ export type PredictOrderAmountEntryMethod =
   | 'keypad'
   | 'preset_25'
   | 'preset_50'
-  | 'preset_75'
+  | 'preset_usd_10'
+  | 'preset_usd_25'
+  | 'preset_usd_50'
   | 'max';
 
 export type PredictOrderFailureStage = 'preview' | 'submit';
