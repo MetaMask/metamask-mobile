@@ -132,8 +132,13 @@ function renameAndroid() {
   const newBaseName = `metamask-${environment}-${buildType}-${appVersion}-${buildNumber}`;
   console.log(`📝 Renaming artifacts to: ${newBaseName}`);
 
-  // Rename APK
-  const oldApk = path.join(apkDir, `app-${appFlavor}-${buildConfig}.apk`);
+  // Rename APK (Gradle appends -unsigned when SKIP_SIGNING=true)
+  const signedApk = path.join(apkDir, `app-${appFlavor}-${buildConfig}.apk`);
+  const unsignedApk = path.join(
+    apkDir,
+    `app-${appFlavor}-${buildConfig}-unsigned.apk`,
+  );
+  const oldApk = fs.existsSync(signedApk) ? signedApk : unsignedApk;
   if (fs.existsSync(oldApk)) {
     const newApk = path.join(apkDir, `${newBaseName}.apk`);
     fs.copyFileSync(oldApk, newApk);
@@ -148,10 +153,17 @@ function renameAndroid() {
     __dirname,
     `../android/app/build/outputs/apk/androidTest/${appFlavor}/${buildConfig}`,
   );
-  const oldTestApk = path.join(
+  const signedTestApk = path.join(
     testApkDir,
     `app-${appFlavor}-${buildConfig}-androidTest.apk`,
   );
+  const unsignedTestApk = path.join(
+    testApkDir,
+    `app-${appFlavor}-${buildConfig}-androidTest-unsigned.apk`,
+  );
+  const oldTestApk = fs.existsSync(signedTestApk)
+    ? signedTestApk
+    : unsignedTestApk;
   if (fs.existsSync(oldTestApk)) {
     const newTestApk = path.join(testApkDir, `${newBaseName}-androidTest.apk`);
     fs.copyFileSync(oldTestApk, newTestApk);

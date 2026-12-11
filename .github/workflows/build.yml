@@ -161,6 +161,12 @@ jobs:
       signing_aws_secret: ${{ steps.config.outputs.signing_aws_secret }}
       signing_android_keystore_path: ${{ steps.config.outputs.signing_android_keystore_path }}
       script_name: ${{ steps.config.outputs.script_name }}
+      metamask_build_type: ${{ steps.config.outputs.metamask_build_type }}
+      metamask_environment: ${{ steps.config.outputs.metamask_environment }}
+      configuration: ${{ steps.config.outputs.configuration }}
+      profile: ${{ steps.config.outputs.profile }}
+      is_sim_build: ${{ steps.config.outputs.is_sim_build }}
+      is_device_build: ${{ steps.config.outputs.is_device_build }}
       build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
       checkout_ref_for_setup: ${{ inputs.source_branch }}
       should_cache: ${{ (startsWith(github.ref_name, 'release/') || github.event_name == 'workflow_dispatch') && steps.cache-mode.outputs.mode == 'write' }}
@@ -181,16 +187,19 @@ jobs:
           esac
           echo "Cache mode: ${mode}"
           echo "mode=${mode}" >> "$GITHUB_OUTPUT"
+      # Check out the trusted run ref (github.sha), never inputs.source_branch, so
+      # builds.yml (environment, signer role/secret, runner provider) cannot be
+      # modified by an unreviewed feature branch.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
         with:
           fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ github.sha }}
       - uses: actions/checkout@v6
         if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 1
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ github.sha }}
       - name: Configure Namespace cache
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && steps.cache-mode.outputs.mode == 'write' }}
         uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
@@ -206,14 +215,6 @@ jobs:
           node-version-file: '.nvmrc'
           cache: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' && 'yarn' || '' }}
       - run: yarn install --immutable
-
-      - name: Apply version override locally
-        if: ${{ inputs.version != '' }}
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          bash scripts/set-semvar-version.sh "$VERSION"
-          echo "Version bumped locally to $VERSION (no commit)"
 
       - run: node scripts/validate-build-config.js
 
@@ -235,6 +236,12 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_secret=' + (signing ? signing.aws_secret || '' : '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_android_keystore_path=' + (signing && signing.android_keystore_path ? signing.android_keystore_path : '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'script_name=' + (build.script_name || process.env.BUILD_NAME) + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'metamask_build_type=' + (env.METAMASK_BUILD_TYPE || 'main') + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'metamask_environment=' + (env.METAMASK_ENVIRONMENT || '') + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'configuration=' + (env.CONFIGURATION || 'Release') + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'profile=' + (env.PROFILE || 'release') + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'is_sim_build=' + (env.IS_SIM_BUILD || 'false') + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'is_device_build=' + (env.IS_DEVICE_BUILD || 'false') + '\n');
           "
 
       # Only unsigned, dev-signed and UAT-signed builds honour the runner_provider input. Any other
@@ -304,9 +311,10 @@ jobs:
         (matrix.platform == 'ios' && 'ghcr.io/cirruslabs/macos-runner:tahoe-xl' || 'ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg')
       }}
     environment: ${{ needs.prepare.outputs.github_environment }}
+    # Compile job never gets id-token: write or signing credentials; signed builds
+    # compile unsigned here and are signed in the separate trusted `sign` job.
     permissions:
       contents: read
-      id-token: write # AWS OIDC role assumption for signing certificates
     env:
       # Effective provider for this job. Steps must test this, never inputs.runner_provider
       # directly, or a provider set through the repo variables would be ignored.
@@ -583,28 +591,6 @@ jobs:
             ~/_work/.gradle/wrapper
           key: gradle-release-main-${{ env.CACHE_GENERATION }}-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
 
-      # iOS: Clean up any existing keychains from previous runs
-      - name: Clean up existing keychains
-        if: matrix.platform == 'ios' && needs.prepare.outputs.signing_aws_role != ''
-        run: |
-          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          if [ -f "$KEYCHAIN_PATH" ]; then
-            echo "🧹 Removing existing keychain..."
-            security delete-keychain "$KEYCHAIN_PATH" || true
-          fi
-
-      # Signing: uses role + secret from builds.yml (skipped when builds.yml omits signing, e.g. simulator-only flask-dev)
-      - name: Configure signing certificates
-        id: signing
-        if: needs.prepare.outputs.signing_aws_role != ''
-        uses: ./.github/actions/configure-signing
-        with:
-          aws-role-to-assume: ${{ needs.prepare.outputs.signing_aws_role }}
-          aws-region: 'us-east-2'
-          platform: ${{ matrix.platform }}
-          aws-secret-name: ${{ needs.prepare.outputs.signing_aws_secret }}
-          android-keystore-path: ${{ needs.prepare.outputs.signing_android_keystore_path }}
-
       # iOS: Configure Node path for Xcode build scripts (React Native Codegen)
       - name: Configure Node path for Xcode
         if: matrix.platform == 'ios'
@@ -646,8 +632,9 @@ jobs:
           # download missing components, causing CXX1300. RN's CMakeLists.txt files
           # only require >= 3.13, so 3.22.1 is fully sufficient.
           CMAKE_VERSION: '3.22.1'
-          # Signer secret from configure-signing; empty when the build has no signing.
-          SIGNING_ENV_FILE: ${{ steps.signing.outputs.env-file }}
+          # When a signer is configured, this job compiles unsigned only. The separate
+          # trusted `sign` job checks out github.sha and signs the artifact.
+          SKIP_SIGNING: ${{ needs.prepare.outputs.signing_aws_role != '' }}
           # App secrets are mapped on this step only, so no other step can read them. The
           # same list is in eas-update-platform.yml, build-rc-repack.yml and
           # build-android-upload-to-testmu.yml; keep them in sync.
@@ -743,11 +730,6 @@ jobs:
             # workers x heap still leaves room for clang/Gradle running alongside.
             export NODE_OPTIONS='--max-old-space-size=8192'
             export METRO_MAX_WORKERS='2'
-            # Gradle reads the keystore passwords from the environment; iOS signs from the keychain.
-            if [ "${{ matrix.platform }}" = "android" ] && [ -n "${SIGNING_ENV_FILE:-}" ]; then
-              # shellcheck source=/dev/null
-              . "$SIGNING_ENV_FILE"
-            fi
             SCRIPT_BASE="${{ needs.prepare.outputs.script_name }}"
             SCRIPT_NAME="build:${{ matrix.platform }}:${SCRIPT_BASE//-/:}"
             yarn "$SCRIPT_NAME"
@@ -793,8 +775,18 @@ jobs:
           path: ${{ steps.rename.outputs.ios_simulator_path }}
           if-no-files-found: error
 
+      # Signed builds hand off an unsigned xcarchive to the trusted `sign` job.
+      - name: Upload unsigned iOS xcarchive for signing
+        if: matrix.platform == 'ios' && needs.prepare.outputs.signing_aws_role != '' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-unsigned-xcarchive-${{ inputs.build_name }}
+          path: ${{ steps.rename.outputs.ios_archive_path }}
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Upload iOS IPA
-        if: matrix.platform == 'ios' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true')
+        if: matrix.platform == 'ios' && needs.prepare.outputs.signing_aws_role == '' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: ios-ipa-${{ inputs.build_name }}
@@ -802,7 +794,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload iOS xcarchive
-        if: matrix.platform == 'ios' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true')
+        if: matrix.platform == 'ios' && needs.prepare.outputs.signing_aws_role == '' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: ios-xcarchive-${{ inputs.build_name }}
@@ -817,9 +809,22 @@ jobs:
           path: ${{ steps.rename.outputs.ios_sourcemap_path }}
           if-no-files-found: warn
 
+      # Signed Android builds hand off unsigned outputs to the trusted `sign` job.
+      - name: Upload unsigned Android artifacts for signing
+        if: matrix.platform == 'android' && needs.prepare.outputs.signing_aws_role != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-unsigned-${{ inputs.build_name }}
+          path: |
+            ${{ steps.rename.outputs.android_apk_path }}
+            ${{ steps.rename.outputs.android_test_apk_path }}
+            ${{ steps.rename.outputs.android_aab_path }}
+          if-no-files-found: error
+          retention-days: 1
+
       # Dev builds (CONFIGURATION=Debug): APK + test APK (for E2E)
       - name: Upload Android APK (dev)
-        if: matrix.platform == 'android' && env.CONFIGURATION == 'Debug'
+        if: matrix.platform == 'android' && needs.prepare.outputs.signing_aws_role == '' && env.CONFIGURATION == 'Debug'
         uses: actions/upload-artifact@v7
         with:
           name: android-apk-${{ inputs.build_name }}
@@ -827,7 +832,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Android test APK (dev)
-        if: matrix.platform == 'android' && env.CONFIGURATION == 'Debug' && steps.rename.outputs.android_test_apk_path != ''
+        if: matrix.platform == 'android' && needs.prepare.outputs.signing_aws_role == '' && env.CONFIGURATION == 'Debug' && steps.rename.outputs.android_test_apk_path != ''
         uses: actions/upload-artifact@v7
         with:
           name: android-test-apk-${{ inputs.build_name }}
@@ -836,7 +841,7 @@ jobs:
 
       # Release builds: APK and AAB as separate artifacts
       - name: Upload Android APK (release)
-        if: matrix.platform == 'android' && env.CONFIGURATION != 'Debug'
+        if: matrix.platform == 'android' && needs.prepare.outputs.signing_aws_role == '' && env.CONFIGURATION != 'Debug'
         uses: actions/upload-artifact@v7
         with:
           name: android-apk-${{ inputs.build_name }}
@@ -846,6 +851,7 @@ jobs:
       - name: Upload Android AAB
         if: >-
           matrix.platform == 'android' &&
+          needs.prepare.outputs.signing_aws_role == '' &&
           env.CONFIGURATION != 'Debug' &&
           env.METAMASK_ENVIRONMENT == 'production' &&
           steps.rename.outputs.android_aab_path != ''
@@ -871,11 +877,286 @@ jobs:
           path: build-env.json
           if-no-files-found: warn
 
+  # Trusted signing job: checks out ONLY github.sha (never inputs.source_branch),
+  # holds id-token: write and signing credentials, and signs the unsigned artifact
+  # produced by `build`.
+  sign:
+    name: Sign (${{ matrix.platform }})
+    needs: [prepare, build]
+    if: >-
+      !failure() && !cancelled() &&
+      needs.prepare.result == 'success' &&
+      needs.build.result == 'success' &&
+      needs.prepare.outputs.signing_aws_role != ''
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
+    runs-on: >-
+      ${{
+        (needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
+         (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
+         vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
+        (matrix.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build') ||
+        (matrix.platform == 'ios' && 'ghcr.io/cirruslabs/macos-runner:tahoe-xl' || 'ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg')
+      }}
+    environment: ${{ needs.prepare.outputs.github_environment }}
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC role assumption for signing certificates
+    env:
+      RESOLVED_RUNNER_PROVIDER: >-
+        ${{
+          needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
+          (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
+          vars.NAMESPACE_RUNNER_PROVIDER || 'current'
+        }}
+    steps:
+      # Check out ONLY the trusted run ref (github.sha), never inputs.source_branch.
+      - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v6
+        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        with:
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+
+      - name: Clean up existing keychains (iOS)
+        if: matrix.platform == 'ios'
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          if [ -f "$KEYCHAIN_PATH" ]; then
+            echo "🧹 Removing existing keychain..."
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+
+      - name: Configure signing certificates
+        id: signing
+        uses: ./.github/actions/configure-signing
+        with:
+          aws-role-to-assume: ${{ needs.prepare.outputs.signing_aws_role }}
+          aws-region: 'us-east-2'
+          platform: ${{ matrix.platform }}
+          aws-secret-name: ${{ needs.prepare.outputs.signing_aws_secret }}
+          android-keystore-path: ${{ needs.prepare.outputs.signing_android_keystore_path }}
+
+      # ---- iOS signing ----
+      - name: Download unsigned iOS xcarchive
+        if: matrix.platform == 'ios' && (needs.prepare.outputs.is_sim_build != 'true' || needs.prepare.outputs.is_device_build == 'true')
+        uses: actions/download-artifact@v7
+        with:
+          name: ios-unsigned-xcarchive-${{ inputs.build_name }}
+          path: ${{ runner.temp }}/unsigned-ios
+
+      - name: Export and sign iOS IPA
+        id: sign-ios
+        if: matrix.platform == 'ios' && (needs.prepare.outputs.is_sim_build != 'true' || needs.prepare.outputs.is_device_build == 'true')
+        env:
+          BUILD_TYPE: ${{ needs.prepare.outputs.metamask_build_type }}
+          PROFILE: ${{ needs.prepare.outputs.profile }}
+        run: |
+          set -euo pipefail
+          ARCHIVE_ZIP=$(find "$RUNNER_TEMP/unsigned-ios" -name '*.xcarchive.zip' -type f | head -1)
+          if [ -z "$ARCHIVE_ZIP" ]; then
+            echo "::error::No unsigned .xcarchive.zip found"
+            exit 1
+          fi
+          BASE_NAME=$(basename "$ARCHIVE_ZIP" .xcarchive.zip)
+
+          UNPACK_DIR="$RUNNER_TEMP/ios-unpack"
+          mkdir -p "$UNPACK_DIR"
+          ditto -xk "$ARCHIVE_ZIP" "$UNPACK_DIR"
+          XCARCHIVE=$(find "$UNPACK_DIR" -maxdepth 2 -name '*.xcarchive' -type d | head -1)
+          if [ -z "$XCARCHIVE" ]; then
+            echo "::error::No .xcarchive directory found inside $ARCHIVE_ZIP"
+            exit 1
+          fi
+
+          if [ "$BUILD_TYPE" = "flask" ]; then
+            if [ "$PROFILE" = "development" ]; then
+              EXPORT_PLIST="ios/MetaMask/IosExportOptionsMetaMaskFlaskDevelopment.plist"
+            else
+              EXPORT_PLIST="ios/MetaMask/IosExportOptionsMetaMaskFlaskRelease.plist"
+            fi
+          else
+            if [ "$PROFILE" = "development" ]; then
+              EXPORT_PLIST="ios/MetaMask/IosExportOptionsMetaMaskDevelopment.plist"
+            else
+              EXPORT_PLIST="ios/MetaMask/IosExportOptionsMetaMaskRelease.plist"
+            fi
+          fi
+
+          EXPORT_DIR="$RUNNER_TEMP/ios-export"
+          mkdir -p "$EXPORT_DIR"
+          echo "Signing $XCARCHIVE with $EXPORT_PLIST"
+          xcodebuild -exportArchive \
+            -archivePath "$XCARCHIVE" \
+            -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist "$EXPORT_PLIST"
+
+          EXPORTED_IPA=$(find "$EXPORT_DIR" -iname '*.ipa' -type f | head -1)
+          if [ -z "$EXPORTED_IPA" ]; then
+            echo "::error::xcodebuild -exportArchive produced no .ipa"
+            exit 1
+          fi
+
+          FINAL_IPA="$EXPORT_DIR/${BASE_NAME}.ipa"
+          if [ "$EXPORTED_IPA" != "$FINAL_IPA" ]; then
+            mv "$EXPORTED_IPA" "$FINAL_IPA"
+          fi
+          echo "ios_ipa_path=$FINAL_IPA" >> "$GITHUB_OUTPUT"
+          echo "ios_archive_path=$ARCHIVE_ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Upload signed iOS IPA
+        if: matrix.platform == 'ios' && (needs.prepare.outputs.is_sim_build != 'true' || needs.prepare.outputs.is_device_build == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-ipa-${{ inputs.build_name }}
+          path: ${{ steps.sign-ios.outputs.ios_ipa_path }}
+          if-no-files-found: error
+
+      - name: Upload iOS xcarchive
+        if: matrix.platform == 'ios' && (needs.prepare.outputs.is_sim_build != 'true' || needs.prepare.outputs.is_device_build == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-xcarchive-${{ inputs.build_name }}
+          path: ${{ steps.sign-ios.outputs.ios_archive_path }}
+          if-no-files-found: error
+
+      # ---- Android signing ----
+      - name: Setup Java (Android)
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Download unsigned Android artifacts
+        if: matrix.platform == 'android'
+        uses: actions/download-artifact@v7
+        with:
+          name: android-unsigned-${{ inputs.build_name }}
+          path: ${{ runner.temp }}/unsigned-android
+
+      - name: Sign Android APK and AAB
+        id: sign-android
+        if: matrix.platform == 'android'
+        env:
+          SIGNING_ENV_FILE: ${{ steps.signing.outputs.env-file }}
+          KEYSTORE_PATH: android/keystores/${{ needs.prepare.outputs.signing_android_keystore_path }}
+        run: |
+          set -euo pipefail
+          # shellcheck source=/dev/null
+          source "$SIGNING_ENV_FILE"
+
+          # Resolve keystore credentials across the signer secret naming conventions
+          # (matches android/app/build.gradle signingConfigs).
+          KS_PASS="${BITRISEIO_ANDROID_KEYSTORE_PASSWORD:-${BITRISEIO_ANDROID_RC_KEYSTORE_PASSWORD:-${BITRISEIO_ANDROID_QA_KEYSTORE_PASSWORD:-${ANDROID_SIGNING_KEYSTORE_PASSWORD:-${BITRISEIO_ANDROID_FLASK_KEYSTORE_PASSWORD:-${BITRISEIO_ANDROID_FLASK_UAT_KEYSTORE_PASSWORD:-}}}}}}"
+          KS_ALIAS="${BITRISEIO_ANDROID_KEYSTORE_ALIAS:-${BITRISEIO_ANDROID_RC_KEYSTORE_ALIAS:-${BITRISEIO_ANDROID_QA_KEYSTORE_ALIAS:-${BITRISEIO_ANDROID_MAIN_KEYSTORE_ALIAS:-${BITRISEIO_ANDROID_FLASK_KEYSTORE_ALIAS:-${BITRISEIO_ANDROID_FLASK_UAT_KEYSTORE_ALIAS:-}}}}}}"
+          KEY_PASS="${BITRISEIO_ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD:-${BITRISEIO_ANDROID_RC_KEYSTORE_PRIVATE_KEY_PASSWORD:-${BITRISEIO_ANDROID_QA_KEYSTORE_PRIVATE_KEY_PASSWORD:-${BITRISEIO_ANDROID_MAIN_KEYSTORE_PRIVATE_KEY_PASSWORD:-${BITRISEIO_ANDROID_FLASK_KEYSTORE_PRIVATE_KEY_PASSWORD:-${BITRISEIO_ANDROID_FLASK_UAT_KEYSTORE_PRIVATE_KEY_PASSWORD:-}}}}}}"
+
+          if [ -z "$KS_PASS" ] || [ -z "$KS_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::error::Could not resolve Android keystore credentials from signer secret"
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/opt/android-sdk}}"
+          BUILD_TOOLS_DIR=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          SIGNED_DIR="$RUNNER_TEMP/signed-android"
+          mkdir -p "$SIGNED_DIR"
+
+          sign_apk() {
+            local src="$1"
+            local name
+            name=$(basename "$src")
+            local aligned="$RUNNER_TEMP/aligned-${name}"
+            local dst="$SIGNED_DIR/${name}"
+            "$ZIPALIGN" -f -p 4 "$src" "$aligned"
+            "$APKSIGNER" sign \
+              --ks "$KEYSTORE_PATH" \
+              --ks-pass "pass:${KS_PASS}" \
+              --ks-key-alias "$KS_ALIAS" \
+              --key-pass "pass:${KEY_PASS}" \
+              --out "$dst" \
+              "$aligned"
+            "$APKSIGNER" verify "$dst"
+            rm -f "$aligned"
+            echo "$dst"
+          }
+
+          APP_APK=$(find "$RUNNER_TEMP/unsigned-android" -name '*.apk' ! -name '*-androidTest.apk' -type f | head -1)
+          if [ -z "$APP_APK" ]; then
+            echo "::error::No unsigned app APK found"
+            exit 1
+          fi
+          SIGNED_APP_APK=$(sign_apk "$APP_APK")
+          echo "android_apk_path=$SIGNED_APP_APK" >> "$GITHUB_OUTPUT"
+
+          TEST_APK=$(find "$RUNNER_TEMP/unsigned-android" -name '*-androidTest.apk' -type f | head -1 || true)
+          if [ -n "$TEST_APK" ]; then
+            SIGNED_TEST_APK=$(sign_apk "$TEST_APK")
+            echo "android_test_apk_path=$SIGNED_TEST_APK" >> "$GITHUB_OUTPUT"
+          fi
+
+          AAB_FILE=$(find "$RUNNER_TEMP/unsigned-android" -name '*.aab' -type f | head -1 || true)
+          if [ -n "$AAB_FILE" ]; then
+            AAB_NAME=$(basename "$AAB_FILE")
+            SIGNED_AAB="$SIGNED_DIR/${AAB_NAME}"
+            cp "$AAB_FILE" "$SIGNED_AAB"
+            jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore "$KEYSTORE_PATH" \
+              -storepass "$KS_PASS" \
+              -keypass "$KEY_PASS" \
+              "$SIGNED_AAB" "$KS_ALIAS"
+            jarsigner -verify "$SIGNED_AAB"
+            echo "android_aab_path=$SIGNED_AAB" >> "$GITHUB_OUTPUT"
+          fi
+
+          rm -f "$KEYSTORE_PATH" "$SIGNING_ENV_FILE"
+
+      - name: Upload signed Android APK
+        if: matrix.platform == 'android'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-apk-${{ inputs.build_name }}
+          path: ${{ steps.sign-android.outputs.android_apk_path }}
+          if-no-files-found: error
+
+      - name: Upload signed Android test APK
+        if: matrix.platform == 'android' && steps.sign-android.outputs.android_test_apk_path != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-apk-${{ inputs.build_name }}
+          path: ${{ steps.sign-android.outputs.android_test_apk_path }}
+          if-no-files-found: warn
+
+      - name: Upload signed Android AAB
+        if: >-
+          matrix.platform == 'android' &&
+          needs.prepare.outputs.configuration != 'Debug' &&
+          needs.prepare.outputs.metamask_environment == 'production' &&
+          steps.sign-android.outputs.android_aab_path != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-aab-${{ inputs.build_name }}
+          path: ${{ steps.sign-android.outputs.android_aab_path }}
+          if-no-files-found: error
+
   # Single fan-in job so workflow_call outputs work with matrix `build` (matrix jobs cannot feed workflow outputs directly).
   emit-build-metadata:
     name: Emit build metadata
-    needs: [prepare, build]
-    if: ${{ !failure() && !cancelled() && needs.prepare.result == 'success' && needs.build.result == 'success' }}
+    needs: [prepare, build, sign]
+    if: >-
+      !failure() && !cancelled() &&
+      needs.prepare.result == 'success' &&
+      needs.build.result == 'success' &&
+      (needs.sign.result == 'success' || needs.sign.result == 'skipped')
     runs-on: >-
       ${{
         (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider ||

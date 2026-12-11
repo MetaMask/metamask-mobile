@@ -346,11 +346,18 @@ generateIosBinary() {
 	if [ "$IS_DEVICE_BUILD" = "true" ] || [ "$IS_SIM_BUILD" != "true" ]; then
 		echo "Binary build type: Device"
 
-		# When PROFILE=development, override the signing settings so a Release
-		# archive can be signed with the development certificate and profile
-		# instead of the distribution identity hardcoded in the Xcode project.
+		# When SKIP_SIGNING=true (CI split compile/sign), archive with ad-hoc signing so
+		# Xcode embeds MetaMask.entitlements without needing a distribution cert or profile,
+		# and defer xcodebuild -exportArchive to the trusted sign job.
 		local -a archiveOverrides=()
-		if [ "$profile" = "development" ] && [ "$configuration" = "Release" ]; then
+		if [ "${SKIP_SIGNING:-false}" = "true" ]; then
+			archiveOverrides=(
+				CODE_SIGN_STYLE=Manual
+				"PROVISIONING_PROFILE_SPECIFIER="
+				"CODE_SIGN_IDENTITY=-"
+			)
+			echo "SKIP_SIGNING=true: archiving with ad-hoc signing (entitlements preserved, export deferred)"
+		elif [ "$profile" = "development" ] && [ "$configuration" = "Release" ]; then
 			archiveOverrides=(
 				CODE_SIGN_STYLE=Manual
 				"PROVISIONING_PROFILE_SPECIFIER=development-metamask"
@@ -360,8 +367,12 @@ generateIosBinary() {
 		fi
 
 		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}"
-		echo "Generating ipa for $scheme"
-		xcodebuild -exportArchive -archivePath build/$scheme.xcarchive -exportPath build/output -exportOptionsPlist $exportOptionsPlist
+		if [ "${SKIP_SIGNING:-false}" = "true" ]; then
+			echo "SKIP_SIGNING=true: skipping IPA export (handled by trusted sign job)"
+		else
+			echo "Generating ipa for $scheme"
+			xcodebuild -exportArchive -archivePath build/$scheme.xcarchive -exportPath build/output -exportOptionsPlist $exportOptionsPlist
+		fi
 	fi
 
 }
@@ -448,16 +459,24 @@ generateAndroidBinary() {
 		echo "Generating AAB bundle for ($flavor) flavor with ($configuration) configuration"
 		./gradlew $bundleConfiguration
 
-		# Generate checksum
-		echo "Generating checksum for ($flavor) flavor with ($configuration) configuration"
-		yarn $checkSumCommand
+		# Generate checksum (skipped when unsigned; sign job produces final signed AAB)
+		if [ "${SKIP_SIGNING:-false}" != "true" ]; then
+			echo "Generating checksum for ($flavor) flavor with ($configuration) configuration"
+			yarn $checkSumCommand
+		fi
 	fi
 
 	# Verify APK files were created
 	echo ""
 	echo "📦 Verifying APK outputs..."
 	local appApkPath="app/build/outputs/apk/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}.apk"
+	if [ "${SKIP_SIGNING:-false}" = "true" ] && [ ! -f "$appApkPath" ]; then
+		appApkPath="app/build/outputs/apk/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}-unsigned.apk"
+	fi
 	local testApkPath="app/build/outputs/apk/androidTest/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}-androidTest.apk"
+	if [ "${SKIP_SIGNING:-false}" = "true" ] && [ ! -f "$testApkPath" ]; then
+		testApkPath="app/build/outputs/apk/androidTest/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}-androidTest-unsigned.apk"
+	fi
 	
 	# Verify APK exists
 	if [ -f "$appApkPath" ]; then
