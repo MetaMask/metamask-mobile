@@ -155,11 +155,11 @@ function commitPayAmountUpdate({
 
         if (isFullBatchReplacement) {
           const nextNestedTransactions = calls.map(
-            ({ to, transactionData: data, value }, index) => ({
-              ...meta.nestedTransactions?.[index],
-              ...(to ? { to } : {}),
+            ({ to, transactionData: data, type, value }) => ({
+              to,
               data,
-              value: value ?? meta.nestedTransactions?.[index]?.value ?? '0x0',
+              type,
+              value,
             }),
           );
           const batchTx = generateEIP7702BatchTransaction(

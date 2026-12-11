@@ -617,6 +617,10 @@ describe('moneyAccountTransactions', () => {
       expect(result).toHaveLength(2);
       expect(result[0].nestedTransactionIndex).toBe(0);
       expect(result[1].nestedTransactionIndex).toBe(1);
+      expect(result.map((call) => call.type)).toEqual([
+        TransactionType.moneyAccountWithdraw,
+        TransactionType.tokenMethodTransfer,
+      ]);
     });
 
     it('returns calldata hex strings for both nested transactions', async () => {
@@ -1354,6 +1358,41 @@ describe('moneyAccountTransactions', () => {
       expect(BigInt(premiumDecoded.shareAmount.toString())).toBe(5_000_000n);
       expect(result.transferTx.params.to).toBe(MOCK_MUSD_ADDRESS);
     });
+
+    it.each([
+      [MOCK_BORING_VAULT, PREMIUM_VAULT_CONFIG.tellerAddress],
+      [PREMIUM_VAULT_CONFIG.boringVault, MOCK_TELLER],
+    ])(
+      'isolates a failed balance read for %s',
+      async (failedVault, expectedTeller) => {
+        const error = new Error('Vault read failed');
+        mockBalanceOf.mockImplementation(async (address: string) => {
+          if (address === failedVault) throw error;
+          return ethers.BigNumber.from('5000000');
+        });
+        mockGetRate.mockResolvedValue(ethers.BigNumber.from('1000000'));
+        const options = {
+          chainId: MOCK_CHAIN_ID,
+          baseVaultConfig: MOCK_VAULT_CONFIG,
+          premiumVaultConfig: PREMIUM_VAULT_CONFIG,
+          moneyAccountAddress: MOCK_MONEY_ACCOUNT,
+          recipient: MOCK_RECIPIENT,
+          provider: MOCK_PROVIDER,
+        };
+
+        const { withdrawTxs } = await buildMoneyAccountMultiVaultWithdrawBatch({
+          ...options,
+          amount: 5_000_000n,
+        });
+        expect(withdrawTxs.map((tx) => tx.params.to)).toEqual([expectedTeller]);
+        await expect(
+          buildMoneyAccountMultiVaultWithdrawBatch({
+            ...options,
+            amount: 5_000_001n,
+          }),
+        ).rejects.toBe(error);
+      },
+    );
 
     it('throws when combined vault capacity is insufficient', async () => {
       mockBalanceOf.mockResolvedValue(ethers.BigNumber.from('1000000'));

@@ -449,8 +449,6 @@ export async function updateMoneyAccountWithdrawTokenAmount(
       provider,
     });
 
-  if (withdrawTxs.some((tx) => !tx.params.data)) return [];
-
   // Read after the rate await, since the receive token can change meanwhile.
   const paymentToken = decodePaymentTokenAssetId(
     selectTransactionPaymentTokenByTransactionId(
@@ -466,12 +464,14 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   return [
     ...withdrawTxs.map((tx, index) => ({
       nestedTransactionIndex: index,
+      type: tx.type,
       to: tx.params.to,
       transactionData: tx.params.data,
       value: tx.params.value,
     })),
     {
       nestedTransactionIndex: withdrawTxs.length,
+      type: transferTx.type,
       to: transferTx.params.to,
       transactionData: transferData,
       value: transferTx.params.value,
@@ -699,9 +699,13 @@ export async function buildMoneyAccountWithdrawBatch({
   };
 }
 
+interface EncodedMoneyAccountTx extends MoneyAccountTxParams {
+  params: Required<MoneyAccountTxParams['params']>;
+}
+
 export interface MoneyAccountMultiVaultWithdrawBatchResult {
-  withdrawTxs: MoneyAccountTxParams[];
-  transferTx: MoneyAccountTxParams;
+  withdrawTxs: EncodedMoneyAccountTx[];
+  transferTx: EncodedMoneyAccountTx;
 }
 
 interface VaultRedemptionHoldings {
@@ -790,7 +794,7 @@ export async function buildMoneyAccountMultiVaultWithdrawBatch({
   }
 
   const musdAddress = getMoneyAccountDepositAssetAddress(chainId);
-  const transferTx: MoneyAccountTxParams = {
+  const transferTx: EncodedMoneyAccountTx = {
     params: {
       to: musdAddress,
       data: buildErc20TransferData(recipient, amount),
@@ -827,24 +831,24 @@ export async function buildMoneyAccountMultiVaultWithdrawBatch({
       ? await provider.getBlockNumber()
       : undefined;
 
-  const [baseHoldings, premiumHoldings] = await Promise.all([
-    validBase
+  const readHoldings = async (
+    config?: MoneyAccountVaultConfig,
+  ): Promise<VaultRedemptionHoldings | undefined> =>
+    config
       ? readVaultRedemptionHoldings({
-          config: validBase,
+          config,
           moneyAccountAddress,
           provider,
           blockTag,
         })
-      : Promise.resolve(undefined),
-    validPremium
-      ? readVaultRedemptionHoldings({
-          config: validPremium,
-          moneyAccountAddress,
-          provider,
-          blockTag,
-        })
-      : Promise.resolve(undefined),
+      : undefined;
+  const reads = await Promise.allSettled([
+    readHoldings(validBase),
+    readHoldings(validPremium),
   ]);
+  const [baseHoldings, premiumHoldings] = reads.map((read) =>
+    read.status === 'fulfilled' ? read.value : undefined,
+  );
 
   const legs: { holdings: VaultRedemptionHoldings; amount: bigint }[] = [];
 
@@ -866,10 +870,12 @@ export async function buildMoneyAccountMultiVaultWithdrawBatch({
       legs.push({ holdings: premiumHoldings, amount: premiumAmount });
     }
   } else {
+    const failedRead = reads.find((read) => read.status === 'rejected');
+    if (failedRead) throw failedRead.reason;
     throw new Error('Insufficient Money Account vault balance for withdrawal');
   }
 
-  const withdrawTxs: MoneyAccountTxParams[] = legs.map((leg) => {
+  const withdrawTxs: EncodedMoneyAccountTx[] = legs.map((leg) => {
     const shareAmount = getSharesForWithdrawal(leg.amount, leg.holdings.rate);
     const minimumAssets = leg.amount > 0n ? leg.amount - 1n : 0n;
     return {
