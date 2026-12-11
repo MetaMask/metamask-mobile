@@ -1174,7 +1174,11 @@ async function collectE2EPhaseTimings() {
     for (const file of jsonFiles) {
       try {
         const payload = JSON.parse(await readFile(file, 'utf8'));
-        suitePayloads.push({ platform: dims.platform, payload });
+        suitePayloads.push({
+          platform: dims.platform,
+          suiteTag: dims.suiteTag,
+          payload,
+        });
       } catch (err) {
         console.warn(
           `[e2e_phase_timings] skipping invalid JSON ${file}: ${err.message}`,

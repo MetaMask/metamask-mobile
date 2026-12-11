@@ -338,20 +338,23 @@ function normalizePhaseKey(phase) {
  * suitable for `qa-stats.json` (Grafana time series).
  *
  * Emits per-platform `<platform>_<phase>_avg_ms`, `<platform>_<phase>_p95_ms`,
+ * `<platform>_<suiteTag>_test_body_{avg,p95}_ms`,
  * `<platform>_session_creation_{avg,p95}_ms`, `<platform>_tests_timed`, and
  * `<platform>_session_reuse_pct`. Skipped tests are excluded: they record no
  * phases and no session, so they would otherwise skew counts and reuse rate.
  *
- * @param {Array<{ platform: 'android'|'ios', payload: { tests?: Array<{ outcome?: string, phases?: Record<string, number>, meta?: Record<string, unknown> }> } }>} suitePayloads
+ * @param {Array<{ platform: 'android'|'ios', suiteTag?: string, payload: { tests?: Array<{ outcome?: string, phases?: Record<string, number>, meta?: Record<string, unknown> }> } }>} suitePayloads
  * @returns {Record<string, number>}
  */
 function aggregatePhaseTimingsForQaStats(suitePayloads) {
   const phaseBuckets = new Map();
+  const suiteTestBodyBuckets = new Map();
   const testCounts = new Map();
   const sessionReuse = new Map();
 
-  for (const { platform, payload } of suitePayloads ?? []) {
+  for (const { platform, suiteTag, payload } of suitePayloads ?? []) {
     if (!platform || !Array.isArray(payload?.tests)) continue;
+    const normalizedSuite = suiteTag ? normalizePhaseKey(suiteTag) : '';
     for (const test of payload.tests) {
       const outcome = test?.outcome ?? test?.meta?.outcome;
       if (outcome === 'skipped') continue;
@@ -385,6 +388,13 @@ function aggregatePhaseTimingsForQaStats(suitePayloads) {
         const bucket = phaseBuckets.get(key) ?? [];
         bucket.push(ms);
         phaseBuckets.set(key, bucket);
+
+        if (normalized === 'test_body' && normalizedSuite) {
+          const suiteKey = `${platform}::${normalizedSuite}`;
+          const suiteBucket = suiteTestBodyBuckets.get(suiteKey) ?? [];
+          suiteBucket.push(ms);
+          suiteTestBodyBuckets.set(suiteKey, suiteBucket);
+        }
       }
     }
   }
@@ -414,6 +424,22 @@ function aggregatePhaseTimingsForQaStats(suitePayloads) {
 
     result[`${platform}_${phase}_avg_ms`] = Math.round(avg);
     result[`${platform}_${phase}_p95_ms`] = Math.round(p95);
+  }
+
+  for (const key of [...suiteTestBodyBuckets.keys()].sort()) {
+    const values = suiteTestBodyBuckets.get(key);
+    const [platform, suite] = key.split('::');
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    const avg = sum / values.length;
+    const sorted = [...values].sort((a, b) => a - b);
+    const p95Index = Math.min(
+      sorted.length - 1,
+      Math.max(0, Math.ceil(0.95 * sorted.length) - 1),
+    );
+    const p95 = sorted[p95Index];
+
+    result[`${platform}_${suite}_test_body_avg_ms`] = Math.round(avg);
+    result[`${platform}_${suite}_test_body_p95_ms`] = Math.round(p95);
   }
 
   return result;

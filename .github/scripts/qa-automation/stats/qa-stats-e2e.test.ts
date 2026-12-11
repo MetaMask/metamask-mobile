@@ -164,5 +164,34 @@ describe('qa-stats-e2e', () => {
       expect(result.android_login_avg_ms).toBe(1000);
       expect(result.ios_login_avg_ms).toBe(5000);
     });
+
+    it('emits per-suite test_body avg and p95 when suiteTag is provided', () => {
+      const result = aggregatePhaseTimingsForQaStats([
+        {
+          platform: 'android',
+          suiteTag: 'confirmations',
+          payload: {
+            tests: [
+              { phases: { test_body: 4000, login: 1000 }, meta: {} },
+              { phases: { test_body: 8000, login: 2000 }, meta: {} },
+            ],
+          },
+        },
+        {
+          platform: 'android',
+          suiteTag: 'swap',
+          payload: {
+            tests: [{ phases: { test_body: 3000, login: 1000 }, meta: {} }],
+          },
+        },
+      ]);
+
+      expect(result.android_confirmations_test_body_avg_ms).toBe(6000);
+      expect(result.android_confirmations_test_body_p95_ms).toBe(8000);
+      expect(result.android_swap_test_body_avg_ms).toBe(3000);
+      expect(result.android_swap_test_body_p95_ms).toBe(3000);
+      // Overall test_body across suites is still emitted
+      expect(result.android_test_body_avg_ms).toBe(5000);
+    });
   });
 });
