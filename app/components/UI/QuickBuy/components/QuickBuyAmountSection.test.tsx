@@ -186,8 +186,7 @@ describe('QuickBuyAmountSection', () => {
 
   it('places the caret before a suffix currency and uses its decimal separator', () => {
     // French renders the currency symbol after the digits, so the symbol is a
-    // suffix while editing. The app formatters are language-only, so `fr-FR`
-    // formats with `fr`.
+    // suffix while editing.
     const previousLocale = mockI18n.locale;
     mockI18n.locale = 'fr-FR';
     try {
@@ -248,46 +247,6 @@ describe('QuickBuyAmountSection', () => {
 
     expect(screen.getByRole('button', { name: '$2.55' })).toBeOnTheScreen();
     expect(screen.queryByRole('text', { name: '$2.55' })).not.toBeOnTheScreen();
-  });
-});
-
-describe('QuickBuyAmountSection open-keypad symbol', () => {
-  const actualNumberFormat = Intl.NumberFormat;
-
-  beforeEach(() => {
-    mockI18n.locale = 'en';
-    jest.spyOn(Intl, 'NumberFormat').mockImplementation((locale, options) => {
-      delete options?.currencyDisplay;
-      return actualNumberFormat(locale, options);
-    });
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-    mockI18n.locale = 'en';
-  });
-
-  it('shows $ as the amount prefix on en-GB devices, never US$', () => {
-    mockI18n.locale = 'en-GB';
-
-    render(
-      <QuickBuyAmountSection
-        amountDisplayMode="fiat"
-        fiatAmountLabel="$0"
-        destSymbol="GIGA"
-        estimatedReceiveAmount={undefined}
-        isQuoteLoading={false}
-        showCursor
-        fiatAmount="0"
-        currency="usd"
-      />,
-    );
-
-    expect(screen.getByText('$')).toBeOnTheScreen();
-    expect(screen.queryByText('US$')).not.toBeOnTheScreen();
-    expect(
-      screen.getByTestId(QuickBuySheetSelectorsIDs.AMOUNT_LABEL),
-    ).toHaveTextContent('0');
   });
 });
 

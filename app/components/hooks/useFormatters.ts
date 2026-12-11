@@ -1,5 +1,7 @@
 import { createFormatters, type Formatters } from '@metamask/client-utils';
 import I18n from '../../../locales/i18n';
+import { getFormattingLocale } from '../../util/locale';
+import { useFormattingLocale } from './useFormattingLocale';
 
 const FALLBACK_LOCALE = 'en';
 
@@ -22,10 +24,10 @@ const formattersByLocale = new Map<string, Formatters>();
  * Returns formatters memoized per locale. Safe to call outside React; prefer
  * {@link useFormatters} in components.
  *
- * @param locale - Defaults to the app language ("es"). Pass `getAppLocale()` to keep the region's number layout ("es-MX").
+ * @param locale - Defaults to the app language with the device region ("en-DE").
  */
 export function getFormatters(
-  locale: string = getLocaleLanguageCode(),
+  locale: string = getFormattingLocale(),
 ): Formatters {
   let formatters = formattersByLocale.get(locale);
   if (!formatters) {
@@ -36,5 +38,5 @@ export function getFormatters(
 }
 
 export function useFormatters(): Formatters {
-  return getFormatters();
+  return getFormatters(useFormattingLocale());
 }

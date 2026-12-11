@@ -7,6 +7,8 @@ import {
 } from './constants';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import I18n from '../../../../../../locales/i18n';
+import { getLocales, type Locale } from 'expo-localization';
+import { AppState } from 'react-native';
 
 jest.mock('../../../../../../locales/i18n', () => ({
   __esModule: true,
@@ -14,7 +16,20 @@ jest.mock('../../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
 
+jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
+
 const mockI18n = jest.mocked(I18n);
+const mockGetLocales = jest.mocked(getLocales);
+
+function mockDeviceRegion(regionCode: string) {
+  mockGetLocales.mockReturnValue([{ regionCode } as Locale]);
+}
+
+function getOnAppStateChange() {
+  return jest
+    .mocked(AppState.addEventListener)
+    .mock.calls.find(([type]) => type === 'change')?.[1];
+}
 
 const baseState = {
   engine: {
@@ -50,6 +65,9 @@ const getPercentText = (
 describe('AccountGroupBalanceChange', () => {
   beforeEach(() => {
     mockI18n.locale = 'en';
+    mockDeviceRegion('US');
+    // Clear the cached device region
+    getOnAppStateChange()?.('active');
   });
 
   describe('positive changes', () => {
@@ -338,6 +356,18 @@ describe('AccountGroupBalanceChange', () => {
           userCurrency: 'eur',
         }),
       ).toBe('(-1,23\u00a0%)');
+    });
+
+    it('formats the percent change with the device region', () => {
+      mockDeviceRegion('DE');
+
+      expect(
+        getPercentText({
+          amountChangeInUserCurrency: 12.34,
+          percentChange: 1.23,
+          userCurrency: 'usd',
+        }),
+      ).toBe('(+1,23\u00a0%)');
     });
   });
 
