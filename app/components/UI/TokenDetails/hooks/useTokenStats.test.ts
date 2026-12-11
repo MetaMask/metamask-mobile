@@ -159,6 +159,40 @@ describe('useTokenStats', () => {
     expect(stats[TokenStatKey.Liquidity]?.value).toBe('€280K');
   });
 
+  it('converts the USD trade volume fallback into the selected currency', () => {
+    const stats = renderStats({
+      marketData: buildMarketData({
+        price: 0.5,
+        usdPrice: 1,
+        totalVolume: undefined,
+      }),
+      securityData: buildSecurityData({
+        financialStats: {
+          ...buildSecurityData().financialStats,
+          tradeVolume24h: 1_000_000,
+        },
+      }),
+      currentCurrency: 'eur',
+    });
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBe('€500K');
+  });
+
+  it('omits the trade volume fallback when the rate is underivable and the currency is not USD', () => {
+    const stats = renderStats({
+      marketData: null,
+      securityData: buildSecurityData({
+        financialStats: {
+          ...buildSecurityData().financialStats,
+          tradeVolume24h: 1_000_000,
+        },
+      }),
+      currentCurrency: 'eur',
+    });
+
+    expect(stats[TokenStatKey.Volume24h]?.value).toBeNull();
+  });
+
   // Showing an unconverted dollar figure under a euro sign would be a wrong
   // reading rather than a missing one, so it is withheld.
   it('omits liquidity when the rate is underivable and the currency is not USD', () => {

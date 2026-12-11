@@ -29,13 +29,16 @@ interface PerformanceCellProps {
 
 const formatPerformanceValue = (value: number): string => {
   if (Math.abs(value) >= COMPACT_PERCENT_THRESHOLD) {
-    // Not formatPercentWithMinThreshold: with compact notation it drops the % sign.
-    return getFormatters().formatNumber(value / 100, {
-      style: 'percent',
+    const { formatNumber } = getFormatters();
+    const compactValue = formatNumber(value, {
       notation: 'compact',
       maximumFractionDigits: 1,
       signDisplay: 'always',
     });
+    // Percent + compact together come out 100x too small on iOS (client-utils
+    // Hermes fallback skips the percent scale), so wrap a plain compact number
+    // in the app language's percent pattern instead.
+    return formatNumber(0.01, { style: 'percent' }).replace('1', compactValue);
   }
   return formatSignedPercent(value);
 };

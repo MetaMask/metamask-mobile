@@ -15,6 +15,7 @@ import {
 import { formatPriceWithSubscriptNotation } from '../../../util/number/subscriptNotation';
 import { selectCurrentCurrency } from '../../../selectors/currencyRateController';
 import { useUsdToFiatRate } from '../TokenDetails/TraderPositionPnl/useUsdToFiatRate';
+import { formatSignedPercent } from '../AssetOverview/Price/liveBalanceFormat';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../locales/i18n';
 import { TokenDetailsSource } from '../TokenDetails/constants/constants';
@@ -73,15 +74,8 @@ const getPriceChangeDisplay = (
     return { subvalue: undefined, color: TextColor.TextAlternative };
   }
 
-  let sign = '';
-  if (priceChange > 0) {
-    sign = '+';
-  } else if (priceChange < 0) {
-    sign = '-';
-  }
-
   return {
-    subvalue: `${sign}${Math.abs(priceChange).toFixed(2)}%`,
+    subvalue: formatSignedPercent(priceChange),
     color: getPriceChangeColor(priceChange),
   };
 };

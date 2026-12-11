@@ -84,6 +84,29 @@ function formatCompactCount(value: number | null | undefined): string | null {
   return localizeLargeNumber(i18nAdapter, value, { includeK: true });
 }
 
+/**
+ * Blockaid reports amounts in USD: convert them, or label them USD when the
+ * rate is unknown.
+ */
+function formatUsdAmount(
+  usdValue: number,
+  locale: string,
+  currentCurrency: string,
+  usdToCurrencyRate: number | undefined,
+): string | null {
+  return formatMarketDetails(
+    { marketCap: usdValue },
+    usdToCurrencyRate
+      ? {
+          locale,
+          currentCurrency,
+          needsConversion: true,
+          conversionRate: usdToCurrencyRate,
+        }
+      : { locale, currentCurrency: 'usd', needsConversion: false },
+  ).marketCap;
+}
+
 function formatLiquidityUsd(
   markets: TokenSecurityData['financialStats']['markets'] | undefined,
   locale: string,
@@ -103,18 +126,12 @@ function formatLiquidityUsd(
     return null;
   }
 
-  // Reserves are in USD: convert them, or label them USD when the rate is unknown.
-  return formatMarketDetails(
-    { marketCap: totalReserveUsd },
-    usdToCurrencyRate
-      ? {
-          locale,
-          currentCurrency,
-          needsConversion: true,
-          conversionRate: usdToCurrencyRate,
-        }
-      : { locale, currentCurrency: 'usd', needsConversion: false },
-  ).marketCap;
+  return formatUsdAmount(
+    totalReserveUsd,
+    locale,
+    currentCurrency,
+    usdToCurrencyRate,
+  );
 }
 
 const ShareTokenBottomSheet = ({
@@ -269,15 +286,18 @@ const ShareTokenBottomSheet = ({
       return null;
     }
 
-    return formatMarketDetails(
-      { totalVolume: tradeVolume24h },
-      {
-        locale: i18n.locale,
-        currentCurrency: currentCurrencyCode,
-        needsConversion: false,
-      },
-    ).totalVolume;
-  }, [marketTotalVolume, tradeVolume24h, currentCurrencyCode]);
+    return formatUsdAmount(
+      tradeVolume24h,
+      i18n.locale,
+      currentCurrencyCode,
+      usdToCurrencyRate,
+    );
+  }, [
+    marketTotalVolume,
+    tradeVolume24h,
+    currentCurrencyCode,
+    usdToCurrencyRate,
+  ]);
 
   const formattedPrice = useMemo(
     () => formatSharePrice(currentPrice, currentCurrency),

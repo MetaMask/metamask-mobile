@@ -1,5 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
+import I18n from '../../../../../../locales/i18n';
 import type { TokenPerformance } from '../../hooks/useTokenPerformance';
 import PerformanceSection from './PerformanceSection';
 
@@ -64,6 +65,28 @@ describe('PerformanceSection', () => {
     expect(
       getByTestId('token-details-overview-tab-performance-value-24h'),
     ).toHaveTextContent('+1M%');
+  });
+
+  describe('in another app language', () => {
+    const originalLocale = I18n.locale;
+
+    afterEach(() => {
+      I18n.locale = originalLocale;
+    });
+
+    it('uses its percent pattern around the compact value', () => {
+      I18n.locale = 'de';
+
+      const { getByTestId } = render(
+        <PerformanceSection
+          performance={performance({ fiveMinute: 12345678.9 })}
+        />,
+      );
+
+      expect(
+        getByTestId('token-details-overview-tab-performance-value-5m'),
+      ).toHaveTextContent('+12,3 Mio. %');
+    });
   });
 
   it('keeps values just below the compact threshold in decimal form', () => {
