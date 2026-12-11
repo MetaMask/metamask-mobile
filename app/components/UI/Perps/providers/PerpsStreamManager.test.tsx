@@ -3508,7 +3508,6 @@ describe('PerpsStreamManager', () => {
       ];
       // The controller has not built its providers yet.
       let providersBuilt = false;
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
       mockPerpsConnectionManager.getConnectionState.mockImplementation(() => ({
         isInitialized: providersBuilt,
         isConnected: false,
@@ -3559,7 +3558,6 @@ describe('PerpsStreamManager', () => {
     });
 
     it('falls back to the provider when the snapshot URL is missing', async () => {
-      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
       const streamManager = new PerpsStreamManager();
       const unsubscribe = streamManager.marketData.subscribe({
         callback: jest.fn(),
@@ -3567,7 +3565,7 @@ describe('PerpsStreamManager', () => {
 
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
-          useTerminalApi: false,
+          useTerminalApi: true,
         });
       });
       unsubscribe();
