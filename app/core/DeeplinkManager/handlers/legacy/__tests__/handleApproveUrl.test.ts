@@ -28,6 +28,7 @@ jest.mock('../../../../Engine', () => ({
       getNetworkClientById: jest.fn(() => ({
         configuration: { chainId: '0xe708' },
       })),
+      setActiveNetwork: jest.fn(),
       setProviderType: jest.fn(),
       findNetworkClientIdByChainId: jest.fn(),
     },
@@ -75,7 +76,6 @@ describe('handleApproveUrl', () => {
   // set by one test (e.g. spyGetAddress.mockResolvedValue) cannot bleed into the
   // next one — jest.clearAllMocks() only clears calls, not implementations.
   let spyGenerateApproveData: jest.SpyInstance;
-  let spySetProviderType: jest.SpyInstance;
   let spyGetAddress: jest.SpyInstance;
   let spyShowSimpleNotification: jest.SpyInstance;
   let spyFindNetworkClientIdByChainId: jest.SpyInstance;
@@ -84,16 +84,19 @@ describe('handleApproveUrl', () => {
 
   const spyValidateWithPPOM = validateWithPPOM as jest.Mock;
 
+  const expectSelectedNetworkUnchanged = () => {
+    const { MultichainNetworkController, NetworkController } = Engine.context;
+    expect(MultichainNetworkController.setActiveNetwork).not.toHaveBeenCalled();
+    expect(NetworkController.setActiveNetwork).not.toHaveBeenCalled();
+    expect(NetworkController.setProviderType).not.toHaveBeenCalled();
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
 
     spyGenerateApproveData = jest.spyOn(
       TransactionsUtilsModule,
       'generateApprovalData',
-    );
-    spySetProviderType = jest.spyOn(
-      Engine.context.NetworkController,
-      'setProviderType',
     );
     spyGetAddress = jest.spyOn(AddressUtilsModule, 'getAddress');
     spyShowSimpleNotification = jest.spyOn(
@@ -128,10 +131,7 @@ describe('handleApproveUrl', () => {
       expect.any(Object),
       expect.objectContaining({ networkClientId: 'mockNetworkClientId' }),
     );
-    expect(spySetProviderType).not.toHaveBeenCalled();
-    expect(
-      Engine.context.MultichainNetworkController.setActiveNetwork,
-    ).not.toHaveBeenCalled();
+    expectSelectedNetworkUnchanged();
   });
 
   it('uses the selected network when the link has no chain', async () => {
@@ -150,6 +150,7 @@ describe('handleApproveUrl', () => {
       expect.any(Object),
       expect.objectContaining({ networkClientId: 'linea-mainnet' }),
     );
+    expectSelectedNetworkUnchanged();
   });
 
   it.each([
@@ -173,7 +174,7 @@ describe('handleApproveUrl', () => {
 
       expect(spyGetAddress).not.toHaveBeenCalled();
       expect(spyAddTransaction).not.toHaveBeenCalled();
-      expect(spySetProviderType).not.toHaveBeenCalled();
+      expectSelectedNetworkUnchanged();
     },
   );
 

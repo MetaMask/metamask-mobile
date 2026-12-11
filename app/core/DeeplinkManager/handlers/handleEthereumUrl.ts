@@ -7,7 +7,6 @@ import { Alert } from 'react-native';
 import { strings } from '../../../../locales/i18n';
 import { ETH_ACTIONS } from '../../../constants/deeplinks';
 import formattedDeeplinkParsedValue from '../../../util/formattedDeeplinkParsedValue';
-import { NetworkSwitchErrorType } from '../../../constants/error';
 import { getDecimalChainId } from '../../../util/networks';
 import Engine from '../../Engine';
 import ReduxService from '../../redux';
@@ -228,20 +227,13 @@ async function handleEthereumUrl({
         }
       }
     }
-    // TODO: Replace "any" with type
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } catch (e: any) {
-    let alertMessage;
-    switch (e.message) {
-      case NetworkSwitchErrorType.missingNetworkId:
-        alertMessage = strings('send.network_missing_id');
-        break;
-      default:
-        alertMessage = strings('send.network_not_found_description', {
-          chain_id: getDecimalChainId(ethUrl.chain_id),
-        });
-    }
-    Alert.alert(strings('send.network_not_found_title'), alertMessage);
+  } catch {
+    Alert.alert(
+      strings('send.network_not_found_title'),
+      strings('send.network_not_found_description', {
+        chain_id: getDecimalChainId(ethUrl.chain_id),
+      }),
+    );
   }
 }
 
