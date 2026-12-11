@@ -2669,16 +2669,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Card/components/CardScreenshotDeterrent/CardScreenshotDeterrent.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Card/components/CardScreenshotDeterrent/CardScreenshotDeterrent.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    }
-  },
   "app/components/UI/Card/components/CardTransactionDetailsContent/CardTransactionDetailsContent.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -8176,9 +8166,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictUnavailable/PredictUnavailable.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
     },
@@ -8858,7 +8845,7 @@
   },
   "app/components/UI/Predict/views/PredictMarketDetails/PredictMarketDetails.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 3
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 6
@@ -14797,11 +14784,6 @@
   "app/components/Views/Homepage/Sections/TopTraders/TopTradersSection.view.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
-    }
-  },
-  "app/components/Views/Homepage/Sections/TopTraders/hooks/usePrefetchTraderProfiles.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
     }
   },
   "app/components/Views/Homepage/Sections/TopTraders/hooks/usePrefetchTraderProfiles.ts": {

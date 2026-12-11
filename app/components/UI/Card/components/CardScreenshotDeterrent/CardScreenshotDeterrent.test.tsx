@@ -1,41 +1,84 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
-import { Alert, InteractionManager } from 'react-native';
+import { act, render } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import CardScreenshotDeterrent from './CardScreenshotDeterrent';
 import PreventScreenshot from '../../../../../core/PreventScreenshot';
 import { strings } from '../../../../../../locales/i18n';
 
-// Mock PreventScreenshot
+interface FocusRecord {
+  isFocused: boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}
+
+const mockFocusContext = React.createContext<FocusRecord | null>(null);
+
+const renderDeterrent = (component: React.ReactElement) => {
+  const record: FocusRecord = { isFocused: true };
+  const FocusProvider = ({ children }: React.PropsWithChildren) => (
+    <mockFocusContext.Provider value={record}>
+      {children}
+    </mockFocusContext.Provider>
+  );
+  const changeFocus = (isFocused: boolean) => {
+    act(() => {
+      if (record.isFocused === isFocused) {
+        return;
+      }
+      record.isFocused = isFocused;
+      if (isFocused) {
+        record.onFocus?.();
+      } else {
+        record.onBlur?.();
+      }
+    });
+  };
+  return {
+    ...render(component, { wrapper: FocusProvider }),
+    blur: () => changeFocus(false),
+    focus: () => changeFocus(true),
+  };
+};
+
 jest.mock('../../../../../core/PreventScreenshot', () => ({
-  forbid: jest.fn(),
-  allow: jest.fn(),
+  forbid: jest.fn(async () => undefined),
+  allow: jest.fn(async () => undefined),
 }));
 
-// Mock InteractionManager to execute callback immediately
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation((callback) => {
-    if (typeof callback === 'function') {
-      callback();
-    }
-    return {
-      cancel: jest.fn(),
-      done: jest.fn(),
-      then: jest.fn((onfulfilled) => Promise.resolve(onfulfilled?.())),
-    };
-  });
+jest.mock('@react-navigation/native', () => {
+  const ReactActual = jest.requireActual<typeof import('react')>('react');
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const record = ReactActual.useContext(mockFocusContext);
+      if (!record) {
+        throw new Error('Render the deterrent with renderDeterrent');
+      }
+      ReactActual.useEffect(() => {
+        let cleanup: void | (() => void);
+        const start = () => {
+          cleanup = effect();
+        };
+        const stop = () => {
+          if (typeof cleanup === 'function') {
+            cleanup();
+          }
+          cleanup = undefined;
+        };
+        record.onFocus = start;
+        record.onBlur = stop;
+        if (record.isFocused) {
+          start();
+        }
+        return () => {
+          stop();
+          record.onFocus = undefined;
+          record.onBlur = undefined;
+        };
+      }, [effect, record]);
+    },
+  };
+});
 
-// Store cleanup function from useFocusEffect
-let focusEffectCleanup: (() => void) | undefined;
-
-// Mock useFocusEffect to execute callback and store cleanup
-jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: jest.fn((callback: () => (() => void) | undefined) => {
-    focusEffectCleanup = callback();
-  }),
-}));
-
-// Track enableScreenshotWarning calls and capture warning callback
 const mockEnableScreenshotWarning = jest.fn();
 let capturedWarningCallback: (() => void) | null = null;
 
@@ -46,41 +89,58 @@ jest.mock('../../../../hooks/useScreenshotDeterrent', () =>
   }),
 );
 
+const flushCaptureOperations = async () => {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+};
+
+const deferred = () => {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((resolver) => {
+    resolve = resolver;
+  });
+  return { promise, resolve };
+};
+
 describe('CardScreenshotDeterrent', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     capturedWarningCallback = null;
-    focusEffectCleanup = undefined;
+    jest.mocked(PreventScreenshot.forbid).mockResolvedValue(undefined);
+    jest.mocked(PreventScreenshot.allow).mockResolvedValue(undefined);
   });
 
   describe('rendering', () => {
     it('renders without crashing when disabled', () => {
-      render(<CardScreenshotDeterrent enabled={false} />);
+      renderDeterrent(<CardScreenshotDeterrent enabled={false} />);
       expect(mockEnableScreenshotWarning).toHaveBeenCalledWith(false);
     });
 
     it('renders without crashing when enabled', () => {
-      render(<CardScreenshotDeterrent enabled />);
+      renderDeterrent(<CardScreenshotDeterrent enabled />);
       expect(mockEnableScreenshotWarning).toHaveBeenCalledWith(true);
     });
   });
 
   describe('screenshot warning', () => {
     it('enables screenshot warning when enabled prop is true', () => {
-      render(<CardScreenshotDeterrent enabled />);
+      renderDeterrent(<CardScreenshotDeterrent enabled />);
       expect(mockEnableScreenshotWarning).toHaveBeenCalledWith(true);
     });
 
     it('disables screenshot warning when enabled prop is false', () => {
-      render(<CardScreenshotDeterrent enabled={false} />);
+      renderDeterrent(<CardScreenshotDeterrent enabled={false} />);
       expect(mockEnableScreenshotWarning).toHaveBeenCalledWith(false);
     });
 
     it('shows native alert with card-specific message when screenshot is detected', () => {
       const alertSpy = jest.spyOn(Alert, 'alert');
-      render(<CardScreenshotDeterrent enabled />);
+      renderDeterrent(<CardScreenshotDeterrent enabled />);
 
-      // Trigger the screenshot warning callback
       expect(capturedWarningCallback).not.toBeNull();
       capturedWarningCallback?.();
 
@@ -101,13 +161,11 @@ describe('CardScreenshotDeterrent', () => {
 
     it('prevents multiple alerts from showing simultaneously', () => {
       const alertSpy = jest.spyOn(Alert, 'alert');
-      render(<CardScreenshotDeterrent enabled />);
+      renderDeterrent(<CardScreenshotDeterrent enabled />);
 
-      // Trigger the screenshot warning callback twice
       capturedWarningCallback?.();
       capturedWarningCallback?.();
 
-      // Alert should only be called once
       expect(alertSpy).toHaveBeenCalledTimes(1);
 
       alertSpy.mockRestore();
@@ -115,20 +173,17 @@ describe('CardScreenshotDeterrent', () => {
 
     it('allows new alert after previous one is dismissed', () => {
       const alertSpy = jest.spyOn(Alert, 'alert');
-      render(<CardScreenshotDeterrent enabled />);
+      renderDeterrent(<CardScreenshotDeterrent enabled />);
 
-      // Trigger first alert
       capturedWarningCallback?.();
       expect(alertSpy).toHaveBeenCalledTimes(1);
 
-      // Simulate pressing "Got it" button
       const alertButtons = alertSpy.mock.calls[0][2] as {
         onPress?: () => void;
       }[];
       const gotItButton = alertButtons?.[0];
       gotItButton?.onPress?.();
 
-      // Trigger second alert
       capturedWarningCallback?.();
       expect(alertSpy).toHaveBeenCalledTimes(2);
 
@@ -136,43 +191,217 @@ describe('CardScreenshotDeterrent', () => {
     });
   });
 
-  describe('screenshot prevention (Android)', () => {
-    it('calls PreventScreenshot.forbid when enabled', () => {
-      render(<CardScreenshotDeterrent enabled />);
-      expect(PreventScreenshot.forbid).toHaveBeenCalled();
+  describe('screenshot prevention', () => {
+    it('forbids capture immediately when the focused view is enabled', () => {
+      renderDeterrent(<CardScreenshotDeterrent enabled />);
+
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(1);
     });
 
-    it('does not call PreventScreenshot.forbid when disabled', () => {
-      render(<CardScreenshotDeterrent enabled={false} />);
+    it('does not forbid capture when disabled', () => {
+      renderDeterrent(<CardScreenshotDeterrent enabled={false} />);
+
       expect(PreventScreenshot.forbid).not.toHaveBeenCalled();
     });
 
-    it('calls PreventScreenshot.allow on cleanup when enabled', () => {
-      render(<CardScreenshotDeterrent enabled />);
+    it('releases the same mount key after the focused view exits', async () => {
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const captureKey = jest.mocked(PreventScreenshot.forbid).mock.calls[0][0];
 
-      // Execute the cleanup function stored from useFocusEffect
-      expect(focusEffectCleanup).toBeDefined();
-      focusEffectCleanup?.();
+      view.unmount();
+      await flushCaptureOperations();
 
-      expect(PreventScreenshot.allow).toHaveBeenCalled();
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+      expect(PreventScreenshot.allow).toHaveBeenCalledWith(captureKey);
     });
 
-    it('does not call PreventScreenshot.allow on cleanup when disabled', () => {
-      render(<CardScreenshotDeterrent enabled={false} />);
+    it('does not release capture on exit when the view was disabled', async () => {
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled={false} />);
 
-      // Execute the cleanup function stored from useFocusEffect
-      expect(focusEffectCleanup).toBeDefined();
-      focusEffectCleanup?.();
+      view.unmount();
+      await flushCaptureOperations();
 
-      // Should not call allow() since forbid() was never called
-      // This prevents incorrectly re-enabling screenshots if another component blocked them
       expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+    });
+
+    it('releases only after the in-flight forbid settles', async () => {
+      const gate = deferred();
+      jest.mocked(PreventScreenshot.forbid).mockReturnValue(gate.promise);
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const captureKey = jest.mocked(PreventScreenshot.forbid).mock.calls[0][0];
+
+      view.unmount();
+
+      expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+
+      await act(async () => {
+        gate.resolve();
+      });
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+      expect(PreventScreenshot.allow).toHaveBeenCalledWith(captureKey);
+    });
+
+    it('skips a queued release when capture is enabled again', async () => {
+      const gate = deferred();
+      jest.mocked(PreventScreenshot.forbid).mockReturnValue(gate.promise);
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const captureKey = jest.mocked(PreventScreenshot.forbid).mock.calls[0][0];
+
+      view.rerender(<CardScreenshotDeterrent enabled={false} />);
+      view.rerender(<CardScreenshotDeterrent enabled />);
+
+      await act(async () => {
+        gate.resolve();
+      });
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+      expect(PreventScreenshot.forbid).toHaveBeenLastCalledWith(captureKey);
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the capture key when the enabled view blurs', async () => {
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const cardHomeKey = jest.mocked(PreventScreenshot.forbid).mock
+        .calls[0][0];
+
+      view.blur();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+      expect(PreventScreenshot.forbid).toHaveBeenLastCalledWith(cardHomeKey);
+    });
+
+    it('releases the later key while the first mount stays blurred', async () => {
+      const cardHome = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const cardHomeKey = jest.mocked(PreventScreenshot.forbid).mock
+        .calls[0][0];
+
+      cardHome.blur();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+
+      const modal = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const modalKey = jest.mocked(PreventScreenshot.forbid).mock.calls[1][0];
+      expect(modalKey).not.toBe(cardHomeKey);
+
+      modal.unmount();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+      expect(PreventScreenshot.allow).toHaveBeenCalledWith(modalKey);
+      expect(PreventScreenshot.allow).not.toHaveBeenCalledWith(cardHomeKey);
+
+      cardHome.focus();
+
+      expect(PreventScreenshot.forbid).toHaveBeenLastCalledWith(cardHomeKey);
+    });
+
+    it('reapplies the same key when the view regains focus', async () => {
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const cardHomeKey = jest.mocked(PreventScreenshot.forbid).mock
+        .calls[0][0];
+
+      view.blur();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+
+      view.focus();
+
+      expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+      expect(PreventScreenshot.forbid).toHaveBeenLastCalledWith(cardHomeKey);
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(2);
+    });
+
+    it('releases the mount key when enabled becomes false', async () => {
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const captureKey = jest.mocked(PreventScreenshot.forbid).mock.calls[0][0];
+
+      view.rerender(<CardScreenshotDeterrent enabled={false} />);
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+      expect(PreventScreenshot.allow).toHaveBeenCalledWith(captureKey);
+
+      view.blur();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+    });
+
+    it('requests a single immediate forbid while an allow is still settling', async () => {
+      const allowGate = deferred();
+      jest
+        .mocked(PreventScreenshot.allow)
+        .mockReturnValueOnce(allowGate.promise);
+      const view = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      await flushCaptureOperations();
+      const captureKey = jest.mocked(PreventScreenshot.forbid).mock.calls[0][0];
+
+      view.rerender(<CardScreenshotDeterrent enabled={false} />);
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+      expect(PreventScreenshot.allow).toHaveBeenCalledWith(captureKey);
+
+      view.rerender(<CardScreenshotDeterrent enabled />);
+
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(2);
+      expect(PreventScreenshot.forbid).toHaveBeenNthCalledWith(2, captureKey);
+
+      await act(async () => {
+        allowGate.resolve();
+      });
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(2);
+    });
+
+    it('refocuses only Card Home and releases each overlapping key separately', async () => {
+      const cardHome = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const pinSheet = renderDeterrent(<CardScreenshotDeterrent enabled />);
+      const cardHomeKey = jest.mocked(PreventScreenshot.forbid).mock
+        .calls[0][0];
+      const pinSheetKey = jest.mocked(PreventScreenshot.forbid).mock
+        .calls[1][0];
+
+      expect(cardHomeKey).not.toBe(pinSheetKey);
+
+      cardHome.blur();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).not.toHaveBeenCalled();
+
+      cardHome.focus();
+
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(3);
+      expect(PreventScreenshot.forbid).toHaveBeenLastCalledWith(cardHomeKey);
+
+      pinSheet.unmount();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
+      expect(PreventScreenshot.allow).toHaveBeenCalledWith(pinSheetKey);
+      expect(PreventScreenshot.allow).not.toHaveBeenCalledWith(cardHomeKey);
+
+      cardHome.unmount();
+      await flushCaptureOperations();
+
+      expect(PreventScreenshot.allow).toHaveBeenCalledTimes(2);
+      expect(PreventScreenshot.allow).toHaveBeenLastCalledWith(cardHomeKey);
     });
   });
 
   describe('prop changes', () => {
     it('updates screenshot warning when enabled prop changes', () => {
-      const { rerender } = render(<CardScreenshotDeterrent enabled={false} />);
+      const { rerender } = renderDeterrent(
+        <CardScreenshotDeterrent enabled={false} />,
+      );
       expect(mockEnableScreenshotWarning).toHaveBeenLastCalledWith(false);
 
       rerender(<CardScreenshotDeterrent enabled />);

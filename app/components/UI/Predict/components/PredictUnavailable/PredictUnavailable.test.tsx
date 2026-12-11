@@ -1,28 +1,10 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import PredictUnavailable, {
   PredictUnavailableRef,
 } from './PredictUnavailable';
 
 const mockNavigate = jest.fn();
-const runAfterInteractionsCallbacks: (() => void)[] = [];
-const mockRunAfterInteractions = jest.spyOn(
-  InteractionManager,
-  'runAfterInteractions',
-);
-const runAfterInteractionsMockImpl: typeof InteractionManager.runAfterInteractions =
-  (task) => {
-    if (typeof task === 'function') {
-      runAfterInteractionsCallbacks.push(task as () => void);
-    }
-
-    return {
-      then: jest.fn(),
-      done: jest.fn(),
-      cancel: jest.fn(),
-    } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-  };
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -162,16 +144,10 @@ describe('PredictUnavailable', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    runAfterInteractionsCallbacks.length = 0;
-    mockRunAfterInteractions.mockImplementation(runAfterInteractionsMockImpl);
   });
 
   afterEach(() => {
     jest.resetAllMocks();
-  });
-
-  afterAll(() => {
-    mockRunAfterInteractions.mockRestore();
   });
 
   describe('rendering', () => {
@@ -212,7 +188,7 @@ describe('PredictUnavailable', () => {
       expect(mockOnDismiss).toHaveBeenCalledTimes(1);
     });
 
-    it('navigates to Polymarket terms webview when terms link is pressed', () => {
+    it('opens one Polymarket terms webview per terms-link press', () => {
       const ref = React.createRef<PredictUnavailableRef>();
 
       render(<PredictUnavailable ref={ref} onDismiss={mockOnDismiss} />);
@@ -221,11 +197,9 @@ describe('PredictUnavailable', () => {
       });
 
       fireEvent.press(screen.getByTestId('polymarket-terms-link'));
-      act(() => {
-        runAfterInteractionsCallbacks.forEach((callback) => callback());
-      });
+      fireEvent.press(screen.getByTestId('polymarket-terms-link'));
 
-      expect(mockNavigate).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).toHaveBeenCalledTimes(2);
       expect(mockNavigate).toHaveBeenCalledWith(
         'Webview',
         expect.objectContaining({

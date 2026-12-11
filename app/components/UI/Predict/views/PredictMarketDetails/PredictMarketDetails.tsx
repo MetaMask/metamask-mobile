@@ -1,6 +1,6 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { InteractionManager, RefreshControl, ScrollView } from 'react-native';
+import { RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -358,14 +358,12 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   ]);
 
   const handlePolymarketResolution = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: 'https://docs.polymarket.com/polymarket-learn/markets/how-are-markets-resolved',
-          title: strings('predict.market_details.resolution_details'),
-        },
-      });
+    navigation.navigate(Routes.WEBVIEW.MAIN, {
+      screen: Routes.WEBVIEW.SIMPLE,
+      params: {
+        url: 'https://docs.polymarket.com/polymarket-learn/markets/how-are-markets-resolved',
+        title: strings('predict.market_details.resolution_details'),
+      },
     });
   }, [navigation]);
 
