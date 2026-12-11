@@ -31,11 +31,30 @@ import {
   type CollectiblesApiClient,
   type PackCatalogue,
   type PackCatalogueRequest,
-  type CollectiblesListFilters,
-  type PageRequest,
   type Page,
 } from '../clients/CollectiblesApi.types';
-import { collectiblesQueryKeys } from './collectiblesQueryKeys';
+import {
+  buybackOfferQuery,
+  cardQuery,
+  cardStatsQuery,
+  openedPacksQuery,
+  packCategoriesQuery,
+  packQuery,
+  packTypeCardsQuery,
+  packTypeQuery,
+  packTypeStatsQuery,
+  packTypesQuery,
+  walletCardsBalanceQuery,
+  walletCardsQuery,
+  walletLeaderboardQuery,
+  walletPacksQuery,
+  walletsPokedexQuery,
+  walletsStatsQuery,
+  walletStatsQuery,
+  type CardRequest,
+  type PackTypeCardsRequest,
+  type WalletCardsRequest,
+} from './collectiblesQueryKeys';
 import {
   walletCardSnapshotStruct,
   type ApiCard,
@@ -50,9 +69,9 @@ import {
 type BuybackOffer = NonNullable<ApiCard['buyback']>;
 import { createLimiter } from '../../utils/async';
 import {
-  getNextPackTypeCardsCursor,
-  collectiblesQueryPolicies,
-} from './collectiblesQueryPolicies';
+  catalogueStaleTime,
+  inventoryStaleTime,
+} from '../../Collectibles.constants';
 
 // Keep existing complete snapshots readable after the service consolidation.
 const LEGACY_STORAGE_NAMESPACE = 'PackPartnerDataService';
@@ -304,8 +323,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: undefined = undefined,
   ): Promise<Result<'getPackCategories'>> {
-    return this.#fetchApiRead('getPackCategories', scope, request, async () =>
-      this.#client.getPackCategories(),
+    return this.#fetchApiRead(
+      'getPackCategories',
+      packCategoriesQuery().queryKey,
+      async () => this.#client.getPackCategories(),
     );
   }
 
@@ -313,8 +334,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getCardStats'>,
   ): Promise<Result<'getCardStats'>> {
-    return this.#fetchApiRead('getCardStats', scope, request, async () =>
-      this.#client.getCardStats(request),
+    return this.#fetchApiRead(
+      'getCardStats',
+      cardStatsQuery(request).queryKey,
+      async () => this.#client.getCardStats(request),
     );
   }
 
@@ -322,8 +345,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getPack'>,
   ): Promise<Result<'getPack'>> {
-    return this.#fetchApiRead('getPack', scope, request, async () =>
-      this.#client.getPack(request),
+    return this.#fetchApiRead(
+      'getPack',
+      packQuery(request).queryKey,
+      async () => this.#client.getPack(request),
     );
   }
 
@@ -331,8 +356,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getWalletStats'>,
   ): Promise<Result<'getWalletStats'>> {
-    return this.#fetchApiRead('getWalletStats', scope, request, async () =>
-      this.#client.getWalletStats(request),
+    return this.#fetchApiRead(
+      'getWalletStats',
+      walletStatsQuery(request).queryKey,
+      async () => this.#client.getWalletStats(request),
     );
   }
 
@@ -342,8 +369,7 @@ export class CollectiblesApiDataService extends BaseDataService<
   ): Promise<Result<'getWalletLeaderboard'>> {
     return this.#fetchApiRead(
       'getWalletLeaderboard',
-      scope,
-      request,
+      walletLeaderboardQuery(request).queryKey,
       async () => this.#client.getWalletLeaderboard(request),
     );
   }
@@ -354,8 +380,7 @@ export class CollectiblesApiDataService extends BaseDataService<
   ): Promise<Result<'getPackType'>> {
     return this.#fetchApiRead(
       'getPackType',
-      scope,
-      request,
+      packTypeQuery(request.packType).queryKey,
       async () => this.#client.getPackType(request),
       { staleTime: 5 * 60_000 },
     );
@@ -367,8 +392,7 @@ export class CollectiblesApiDataService extends BaseDataService<
   ): Promise<Result<'getPackTypeStats'>> {
     return this.#fetchApiRead(
       'getPackTypeStats',
-      scope,
-      request,
+      packTypeStatsQuery(request).queryKey,
       async () => this.#client.getPackTypeStats(request),
       { staleTime: 2_000 },
     );
@@ -380,8 +404,7 @@ export class CollectiblesApiDataService extends BaseDataService<
   ): Promise<Result<'getPacks'>> {
     return this.#fetchApiRead(
       'getPacks',
-      scope,
-      request,
+      openedPacksQuery(request).queryKey,
       async () => this.#client.getPacks(request),
       { staleTime: 0 },
     );
@@ -392,16 +415,15 @@ export class CollectiblesApiDataService extends BaseDataService<
     request: Request<'getWalletPacks'>,
     cursor?: string,
   ): Promise<Result<'getWalletPacks'>> {
-    this.#rememberRead(
-      collectiblesQueryKeys.api('getWalletPacks', scope, request),
-    );
+    const { queryKey, initialPageParam } = walletPacksQuery(request);
+    this.#rememberRead(queryKey);
     return await this.fetchInfiniteQuery(
       {
-        queryKey: collectiblesQueryKeys.api('getWalletPacks', scope, request),
+        queryKey,
         staleTime: 10000,
         gcTime: 5 * 60_000,
         maxPages: 10,
-        initialPageParam: request.cursor ?? null,
+        initialPageParam,
         queryFn: async ({ pageParam, signal }) =>
           this.#read('getWalletPacks', signal, async () =>
             this.#client.getWalletPacks({
@@ -419,8 +441,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getWalletsPokedex'>,
   ): Promise<Result<'getWalletsPokedex'>> {
-    return this.#fetchApiRead('getWalletsPokedex', scope, request, async () =>
-      this.#client.getWalletsPokedex(request),
+    return this.#fetchApiRead(
+      'getWalletsPokedex',
+      walletsPokedexQuery(request).queryKey,
+      async () => this.#client.getWalletsPokedex(request),
     );
   }
 
@@ -428,8 +452,10 @@ export class CollectiblesApiDataService extends BaseDataService<
     scope: string,
     request: Request<'getWalletsStats'>,
   ): Promise<Result<'getWalletsStats'>> {
-    return this.#fetchApiRead('getWalletsStats', scope, request, async () =>
-      this.#client.getWalletsStats(request),
+    return this.#fetchApiRead(
+      'getWalletsStats',
+      walletsStatsQuery(request).queryKey,
+      async () => this.#client.getWalletsStats(request),
     );
   }
 
@@ -439,16 +465,13 @@ export class CollectiblesApiDataService extends BaseDataService<
   ): Promise<PackCatalogue> {
     return this.#fetchApiRead(
       'getPackTypes',
-      scope,
-      request,
+      packTypesQuery(request).queryKey,
       async ({ client, signal }) => {
         const requestedAt = Date.now();
         const catalogue = await this.#client.getPackTypes(request);
         if (signal.aborted) return catalogue;
         for (const { pack } of catalogue.items) {
-          const key = collectiblesQueryKeys.api('getPackType', scope, {
-            packType: pack.packType,
-          });
+          const key = packTypeQuery(pack.packType).queryKey;
           const detail = client.getQueryState(key);
           // A delayed list must not overwrite a newer or invalidated detail read.
           if (
@@ -464,18 +487,16 @@ export class CollectiblesApiDataService extends BaseDataService<
         }
         return catalogue;
       },
-      { staleTime: 0, gcTime: 0 },
+      { staleTime: catalogueStaleTime },
     );
   }
 
   async #fetchApiRead<Key extends Extract<Method, keyof Client>>(
     method: Key,
-    scope: string,
-    request: Request<Key>,
+    queryKey: QueryKey,
     readEndpoint: (context: QueryFunctionContext) => Promise<Result<Key>>,
-    options: { staleTime?: number; gcTime?: number } = {},
+    options: { staleTime?: number } = {},
   ): Promise<Result<Key>> {
-    const queryKey = collectiblesQueryKeys.api(method, scope, request);
     this.#rememberRead(queryKey);
     return this.fetchQuery<Json & Result<Key>>({
       queryKey,
@@ -516,39 +537,35 @@ export class CollectiblesApiDataService extends BaseDataService<
    * One page of a pack's live pool. Public data, never holdings.
    *
    * @param apiScope - Collectibles API instance used for this read.
-   * @param packType - API pack type ID.
+   * @param request - API pack type ID and pagination.
    * @param cursor - Cursor of the page, undefined for the first page.
    * @returns The page.
    */
   async getPackTypeCards(
     apiScope: CollectiblesApiScope,
-    packType: string,
-    pagination: PageRequest = {},
+    request: PackTypeCardsRequest,
     cursor?: string,
   ): Promise<Page<ApiCard>> {
     this.#assertApiScope(apiScope);
-    const descriptor = collectiblesQueryPolicies.getPackTypeCards(
-      apiScope,
-      packType,
-      pagination,
-    );
-    this.#rememberRead(descriptor.queryKey);
+    const { queryKey, initialPageParam, getNextPageParam } =
+      packTypeCardsQuery(request);
+    this.#rememberRead(queryKey);
     return await this.fetchInfiniteQuery(
       {
-        queryKey: descriptor.queryKey,
-        staleTime: descriptor.staleTime,
-        initialPageParam: pagination.cursor ?? null,
+        queryKey,
+        staleTime: inventoryStaleTime,
+        initialPageParam,
         queryFn: async ({ pageParam, signal }) =>
           this.#read('getPackTypeCards', signal, async () =>
             this.#client.getPackTypeCards(
-              packType,
+              request.packType,
               pageParam ?? undefined,
-              pagination.limit,
+              request.limit,
             ),
           ),
-        getNextPageParam: getNextPackTypeCardsCursor,
+        getNextPageParam,
       },
-      cursor ?? pagination.cursor ?? null,
+      cursor ?? request.cursor ?? null,
     );
   }
 
@@ -557,25 +574,21 @@ export class CollectiblesApiDataService extends BaseDataService<
    * for offline display; current buyback offers remain independent reads.
    *
    * @param apiScope - Collectibles API instance used for this read.
-   * @param address - Solana address of the wallet.
+   * @param request - Solana address of the wallet and optional filters.
    * @returns The owned cards.
    */
   async getWalletCards(
     apiScope: CollectiblesApiScope,
-    address: string,
-    filters?: CollectiblesListFilters,
+    request: WalletCardsRequest,
   ): Promise<WalletCards> {
     this.#assertApiScope(apiScope);
-    const descriptor = collectiblesQueryPolicies.getWalletCards(
-      apiScope,
-      address,
-      filters,
-    );
-    if (filters?.text || filters?.category) {
-      this.#rememberRead(descriptor.queryKey);
+    const { address, ...filters } = request;
+    const queryKey = walletCardsQuery(request).queryKey;
+    if (filters.text || filters.category) {
+      this.#rememberRead(queryKey);
       return this.fetchQuery({
-        queryKey: descriptor.queryKey,
-        staleTime: descriptor.staleTime,
+        queryKey,
+        staleTime: inventoryStaleTime,
         queryFn: async ({ signal }) =>
           this.#read('getWalletCards', signal, async () =>
             this.#client.getWalletCards(address, signal, filters),
@@ -584,22 +597,12 @@ export class CollectiblesApiDataService extends BaseDataService<
     }
     const generation = this.#cacheGeneration;
     const storageKey = ownedCardsStorageKey(apiScope, address);
-    this.#rememberRead(descriptor.queryKey);
-    let query = this.#queryCache.find({
-      queryKey: descriptor.queryKey,
-      exact: true,
-    });
+    this.#rememberRead(queryKey);
+    let query = this.#queryCache.find({ queryKey, exact: true });
 
     if (query?.state.data === undefined) {
-      await this.#restoreOwnedCardsSnapshot(
-        descriptor.queryKey,
-        storageKey,
-        generation,
-      );
-      query = this.#queryCache.find({
-        queryKey: descriptor.queryKey,
-        exact: true,
-      });
+      await this.#restoreOwnedCardsSnapshot(queryKey, storageKey, generation);
+      query = this.#queryCache.find({ queryKey, exact: true });
     }
     if (generation !== this.#cacheGeneration) {
       throw createPackPartnerError({ code: 'NETWORK_ERROR' });
@@ -607,7 +610,7 @@ export class CollectiblesApiDataService extends BaseDataService<
     if (!onlineManager.isOnline()) {
       if (query?.state.data !== undefined) {
         await super.invalidateQueries({
-          queryKey: descriptor.queryKey,
+          queryKey,
           exact: true,
           refetchType: 'none',
         });
@@ -616,8 +619,8 @@ export class CollectiblesApiDataService extends BaseDataService<
       throw createPackPartnerError({ code: 'NETWORK_ERROR' });
     }
     return this.fetchQuery({
-      queryKey: descriptor.queryKey,
-      staleTime: descriptor.staleTime,
+      queryKey,
+      staleTime: inventoryStaleTime,
       // The disk snapshot survives normal query garbage collection.
       queryFn: async ({ signal }) => {
         const collection = await this.#read(
@@ -708,22 +711,17 @@ export class CollectiblesApiDataService extends BaseDataService<
 
   async getCard(
     apiScope: CollectiblesApiScope,
-    cardId: string,
-    includeOffer?: boolean,
+    request: CardRequest,
   ): Promise<ApiCard> {
     this.#assertApiScope(apiScope);
-    const descriptor = collectiblesQueryPolicies.getCard(
-      apiScope,
-      cardId,
-      includeOffer,
-    );
-    this.#rememberRead(descriptor.queryKey);
+    const queryKey = cardQuery(request).queryKey;
+    this.#rememberRead(queryKey);
     return this.fetchQuery({
-      queryKey: descriptor.queryKey,
-      staleTime: descriptor.staleTime,
+      queryKey,
+      staleTime: inventoryStaleTime,
       queryFn: async ({ signal }) =>
         this.#read('getCard', signal, async () =>
-          this.#client.getCard(cardId, includeOffer),
+          this.#client.getCard(request.cardId, request.includeOffer),
         ),
     });
   }
@@ -731,17 +729,15 @@ export class CollectiblesApiDataService extends BaseDataService<
   /** Online portfolio reads need only the total. Offline reads reuse the last complete wallet snapshot. */
   async getWalletCardsBalance(
     apiScope: CollectiblesApiScope,
-    address: string,
+    request: { address: string },
   ): Promise<WalletCardBalance> {
     this.#assertApiScope(apiScope);
-    const descriptor = collectiblesQueryPolicies.getWalletCardsBalance(
-      apiScope,
-      address,
-    );
-    this.#rememberRead(descriptor.queryKey);
+    const { address } = request;
+    const queryKey = walletCardsBalanceQuery(request.address).queryKey;
+    this.#rememberRead(queryKey);
     return this.fetchQuery({
-      queryKey: descriptor.queryKey,
-      staleTime: descriptor.staleTime,
+      queryKey,
+      staleTime: inventoryStaleTime,
       queryFn: async ({ signal }) => {
         if (onlineManager.isOnline())
           return this.#read('getWalletCardsBalance', signal, async () =>
@@ -767,26 +763,23 @@ export class CollectiblesApiDataService extends BaseDataService<
    * offer and the refund of the buyback transaction itself.
    *
    * @param apiScope - Collectibles API instance used for this read.
-   * @param cardId - Public card identifier returned by the API.
+   * @param request - Public card identifier returned by the API.
    * @returns The offer.
    */
   async getBuybackOffer(
     apiScope: CollectiblesApiScope,
-    cardId: string,
+    request: { cardId: string },
   ): Promise<BuybackOffer> {
     this.#assertApiScope(apiScope);
-    const descriptor = collectiblesQueryPolicies.getBuybackOffer(
-      apiScope,
-      cardId,
-    );
-    this.#rememberRead(descriptor.queryKey);
+    const queryKey = buybackOfferQuery(request.cardId).queryKey;
+    this.#rememberRead(queryKey);
     return await this.fetchQuery({
-      queryKey: descriptor.queryKey,
-      staleTime: descriptor.staleTime,
+      queryKey,
+      staleTime: inventoryStaleTime,
       queryFn: async ({ signal }) =>
         await this.#offerSlots(async () => {
           const card = await this.#read('getBuybackOffer', signal, async () =>
-            this.#client.getCard(cardId, true),
+            this.#client.getCard(request.cardId, true),
           );
           return card.buyback ?? { status: 'unknown' };
         }),
@@ -831,13 +824,14 @@ export class CollectiblesApiDataService extends BaseDataService<
     // A completed opening or sale targets one wallet. Its screen can still
     // be mounted after both this history and the background cache evicted it.
     const target = filters?.queryKey;
+    const walletCards = target?.[2] as Partial<WalletCardsRequest> | undefined;
     if (
       keys.length === 0 &&
       target?.length === 3 &&
       target[0] === `${NAME}:getWalletCards` &&
       target[1] === COLLECTIBLES_API_SCOPE &&
-      typeof target[2] === 'string' &&
-      target[2]
+      typeof walletCards?.address === 'string' &&
+      walletCards.address
     ) {
       keys.push(target);
     }
@@ -927,12 +921,11 @@ export class CollectiblesApiDataService extends BaseDataService<
    * @returns The read, or nothing for a key of no known read.
    */
   #reread(queryKey: QueryKey): Promise<unknown> | undefined {
-    const [action, apiScope, argument] = queryKey as readonly [
+    const [action, apiScope] = queryKey as readonly [
       string,
       CollectiblesApiScope,
-      string | undefined,
     ];
-    // The descriptor owns the argument type; QueryKey intentionally erases it to Json.
+    // The key builder owns the request type; QueryKey intentionally erases it to Json.
     const request: unknown = queryKey[2];
     switch (action) {
       case `${NAME}:getPackCategories`:
@@ -954,29 +947,19 @@ export class CollectiblesApiDataService extends BaseDataService<
           apiScope,
           request as Request<'getWalletLeaderboard'>,
         );
-
-      case 'CollectiblesApiDataService:getWalletCardsBalance':
-        return this.getWalletCardsBalance(apiScope, argument ?? '');
+      case `${NAME}:getWalletCardsBalance`:
+        return this.getWalletCardsBalance(
+          apiScope,
+          request as { address: string },
+        );
       case `${NAME}:getPackTypeCards`:
-        return this.getPackTypeCards(
-          apiScope,
-          argument ?? '',
-          queryKey[3] as PageRequest | undefined,
-        );
+        return this.getPackTypeCards(apiScope, request as PackTypeCardsRequest);
       case `${NAME}:getWalletCards`:
-        return this.getWalletCards(
-          apiScope,
-          argument ?? '',
-          queryKey[3] as CollectiblesListFilters | undefined,
-        );
+        return this.getWalletCards(apiScope, request as WalletCardsRequest);
       case `${NAME}:getBuybackOffer`:
-        return this.getBuybackOffer(apiScope, argument ?? '');
+        return this.getBuybackOffer(apiScope, request as { cardId: string });
       case `${NAME}:getCard`:
-        return this.getCard(
-          apiScope,
-          argument ?? '',
-          queryKey[3] as boolean | undefined,
-        );
+        return this.getCard(apiScope, request as CardRequest);
       case `${NAME}:getPackType`:
         return this.getPackType(apiScope, request as Request<'getPackType'>);
       case `${NAME}:getPackTypeStats`:

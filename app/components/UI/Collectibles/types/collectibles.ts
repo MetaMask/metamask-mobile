@@ -21,10 +21,7 @@ export type {
   PackPartnerBuybackOperation as CollectiblesBuybackOperation,
 } from '../providers/pack-partner/types/packPartner';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
-import type {
-  IndexedCard,
-  Page,
-} from '../services/clients/CollectiblesApi.types';
+import type { IndexedCard } from '../services/clients/CollectiblesApi.types';
 /** Live pool cards and historical previews share API names and base units. */
 export type CollectiblesInventoryCard = Pick<
   IndexedCard,
@@ -52,7 +49,5 @@ export type CollectiblesInventoryCard = Pick<
       | 'sourcePackType'
     >
   >;
-
-export type CollectiblesPackTypeCardsPage = Page<ApiCard>;
 
 export type { OpenedPack as CollectiblesOpening } from '../services/clients/CollectiblesApi.types';

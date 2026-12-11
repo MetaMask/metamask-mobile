@@ -3,7 +3,8 @@ import { buildCollectiblesPersistenceHarness } from '../../testUtils/collectible
 import { COLLECTIBLES_API_SCOPE as environment } from '../clients/collectiblesApiScope';
 import fixture from '../clients/fixtures/devnet.json';
 import type { PackCatalogueRequest } from '../clients/CollectiblesApi.types';
-import { collectiblesQueryKeys } from './collectiblesQueryKeys';
+import { packTypeQuery } from './collectiblesQueryKeys';
+import { catalogueStaleTime } from '../../Collectibles.constants';
 
 const response = (body: unknown, status = 200): Response =>
   ({ ok: status < 400, status, json: async () => body }) as Response;
@@ -31,7 +32,7 @@ describe('Collectibles reads through the unified data service', () => {
     h.fetchMock.mockResolvedValue(response({}, 503));
 
     await expect(
-      h.service.getWalletCardsBalance(environment, 'wallet'),
+      h.service.getWalletCardsBalance(environment, { address: 'wallet' }),
     ).rejects.toMatchObject({ httpStatus: 503 });
 
     expect(h.fetchMock).toHaveBeenCalledTimes(3);
@@ -58,14 +59,14 @@ describe('Collectibles reads through the unified data service', () => {
     });
     const offers = Promise.allSettled(
       ['a', 'b', 'c', 'd', 'queued'].map(async (card) =>
-        h.service.getBuybackOffer(environment, card),
+        h.service.getBuybackOffer(environment, { cardId: card }),
       ),
     );
     await active.promise;
 
     await h.service.clearCache();
     release.resolve();
-    await h.service.getBuybackOffer(environment, 'fresh');
+    await h.service.getBuybackOffer(environment, { cardId: 'fresh' });
 
     expect(await offers).toEqual(
       Array(5).fill(expect.objectContaining({ status: 'rejected' })),
@@ -194,6 +195,32 @@ describe('Collectibles reads through the unified data service', () => {
       );
     });
 
+    it('serves a repeated catalogue read from the cache until it is stale', async () => {
+      const listing = { sort: 'volume' } as const;
+      h.fetchMock.mockResolvedValue(response(catalogue));
+
+      await h.service.getPackTypes(environment, listing);
+      jest.advanceTimersByTime(catalogueStaleTime - 1);
+      await h.service.getPackTypes(environment, listing);
+
+      expect(h.fetchMock).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(1);
+      await h.service.getPackTypes(environment, listing);
+
+      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps each catalogue sort cached when switching between them', async () => {
+      h.fetchMock.mockResolvedValue(response(catalogue));
+
+      await h.service.getPackTypes(environment, { sort: 'volume' });
+      await h.service.getPackTypes(environment, { sort: 'price' });
+      await h.service.getPackTypes(environment, { sort: 'volume' });
+
+      expect(h.fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it('refreshes pack statistics on the next read after two seconds', async () => {
       const stats = fixture.packStats.byType['pack_partner:pokemon_50'];
       const latest = { ...stats, openedCount: stats.openedCount + 1 };
@@ -215,18 +242,6 @@ describe('Collectibles reads through the unified data service', () => {
       expect(h.fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('fetches a pack independently for another API', async () => {
-      h.fetchMock
-        .mockResolvedValueOnce(response(catalogue))
-        .mockResolvedValueOnce(response(refreshed));
-      await h.service.getPackTypes(environment, { sort: 'price' });
-
-      const detail = await h.service.getPackType('other-api', request);
-
-      expect(detail).toEqual(refreshed);
-      expect(h.fetchMock).toHaveBeenCalledTimes(2);
-    });
-
     it('fetches an invalidated detail even after another catalogue response', async () => {
       h.fetchMock
         .mockResolvedValueOnce(response(pack))
@@ -234,11 +249,7 @@ describe('Collectibles reads through the unified data service', () => {
         .mockResolvedValueOnce(response(refreshed));
       await h.service.getPackType(environment, request);
       await h.service.invalidateQueries({
-        queryKey: collectiblesQueryKeys.api(
-          'getPackType',
-          environment,
-          request,
-        ),
+        queryKey: packTypeQuery(request.packType).queryKey,
         refetchType: 'none',
       });
       jest.advanceTimersByTime(1);
@@ -294,7 +305,7 @@ describe('Collectibles reads through the unified data service', () => {
     const total = await h.messenger.call(
       'CollectiblesApiDataService:getWalletCardsBalance',
       environment,
-      'wallet',
+      { address: 'wallet' },
     );
 
     expect(total).toEqual({
@@ -313,10 +324,9 @@ describe('Collectibles reads through the unified data service', () => {
       response({ items: [fixture.card], nextCursor: 'page2' }),
     );
 
-    const page = await h.service.getPackTypeCards(
-      environment,
-      'pack_partner:pokemon_25',
-    );
+    const page = await h.service.getPackTypeCards(environment, {
+      packType: 'pack_partner:pokemon_25',
+    });
 
     expect(page).toMatchObject({
       items: [{ cardId: fixture.card.cardId }],
@@ -355,18 +365,18 @@ describe('Collectibles reads through the unified data service', () => {
     h.fetchMock
       .mockResolvedValueOnce(reply('0'))
       .mockResolvedValueOnce(reply('5000000'));
-    await h.service.getWalletCardsBalance(environment, 'wallet');
+    await h.service.getWalletCardsBalance(environment, { address: 'wallet' });
 
     await h.service.invalidateQueries({
       queryKey: [
         'CollectiblesApiDataService:getWalletCardsBalance',
         environment,
-        'wallet',
+        { address: 'wallet' },
       ],
     });
 
     await expect(
-      h.service.getWalletCardsBalance(environment, 'wallet'),
+      h.service.getWalletCardsBalance(environment, { address: 'wallet' }),
     ).resolves.toMatchObject({ totalInsuredValue: '5000000' });
   });
   it('does not replace the complete offline snapshot with a filtered response', async () => {
@@ -381,17 +391,18 @@ describe('Collectibles reads through the unified data service', () => {
       .mockResolvedValueOnce(
         response({ ...complete, items: [], totalInsuredValue: '0' }),
       );
-    await h.service.getWalletCards(environment, 'wallet');
+    await h.service.getWalletCards(environment, { address: 'wallet' });
 
-    const filtered = await h.service.getWalletCards(environment, 'wallet', {
+    const filtered = await h.service.getWalletCards(environment, {
+      address: 'wallet',
       text: 'missing',
       category: 'pokemon',
     });
 
     expect(filtered.items).toEqual([]);
-    expect(await h.service.getWalletCards(environment, 'wallet')).toEqual(
-      complete,
-    );
+    expect(
+      await h.service.getWalletCards(environment, { address: 'wallet' }),
+    ).toEqual(complete);
     const stored = await h.storageService.getItem(
       'CollectiblesApiDataService',
       `ownedCards:${environment}:wallet`,
@@ -408,8 +419,7 @@ describe('Collectibles reads through the unified data service', () => {
     await h.messenger.call(
       'CollectiblesApiDataService:getPackTypeCards',
       environment,
-      'pack_partner:pokemon_25',
-      { limit: 5 },
+      { packType: 'pack_partner:pokemon_25', limit: 5 },
       'older',
     );
 

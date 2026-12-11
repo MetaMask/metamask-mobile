@@ -411,8 +411,7 @@ describe('CollectibleCard', () => {
       expect(mockGetRevealedCard).toHaveBeenCalledWith(
         'CollectiblesApiDataService:getCard',
         collectiblesApiScope,
-        'live-card',
-        true,
+        { cardId: 'live-card', includeOffer: true },
       ),
     );
   });
@@ -484,8 +483,7 @@ describe('CollectibleCard', () => {
       2,
       'CollectiblesApiDataService:getCard',
       collectiblesApiScope,
-      'live-card',
-      true,
+      { cardId: 'live-card', includeOffer: true },
     );
   });
 

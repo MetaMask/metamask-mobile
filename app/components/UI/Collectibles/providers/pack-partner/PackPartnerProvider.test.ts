@@ -942,12 +942,12 @@ describe('PackPartnerProvider session lifecycle', () => {
     expect(invalidateQueries).toHaveBeenCalledWith([
       'CollectiblesApiDataService:getWalletCards',
       expect.any(String),
-      account.address,
+      { address: account.address },
     ]);
     expect(invalidateQueries).toHaveBeenCalledWith([
       'CollectiblesApiDataService:getWalletCardsBalance',
       expect.any(String),
-      account.address,
+      { address: account.address },
     ]);
   });
 
