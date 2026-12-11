@@ -130,7 +130,10 @@ interface SocialFeedPostFooterProps {
   /** The chip row. The picker opens from its leading edge. */
   reactionRowRef: React.RefObject<View | null>;
   emojiColor: string;
-  /** Set when the post can be shared here. Shows Share beside the copies count. */
+  /**
+   * Set when the post can be shared here. Shows Share in the reactions row, or
+   * as the leading footer item on a trade-only card (copy count on the right).
+   */
   onShare?: () => void;
   isSharing?: boolean;
   /** Opens the sheet that explains the copy count. */
@@ -159,8 +162,8 @@ const SocialFeedPostFooter = ({
   }
 
   // Share uses the same bordered circle as the add-reaction pill. It sits in
-  // the reaction row beside that pill, or on the right when the card has no
-  // reaction row (a trade-only card).
+  // the reaction row beside that pill. On a trade-only card (no reaction row)
+  // it is the leading item, with the copy count pushed to the right.
   const shareControl = onShare ? (
     isSharing ? (
       <ShareButtonSpinner
@@ -190,7 +193,7 @@ const SocialFeedPostFooter = ({
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={
-        canReact ? BoxJustifyContent.Between : BoxJustifyContent.End
+        canReact || onShare ? BoxJustifyContent.Between : BoxJustifyContent.End
       }
       gap={3}
     >
@@ -236,13 +239,15 @@ const SocialFeedPostFooter = ({
         </Box>
       ) : null}
 
-      {onShare || copyCount !== undefined ? (
+      {canReact ? null : shareControl}
+
+      {copyCount !== undefined ? (
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={3}
+          testID={`${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-${postId}`}
         >
-          {canReact ? null : shareControl}
           {/* Tapping explains the count; it does not list who copied.
           Absent on social-api builds that predate it, where it would
           otherwise read as a false zero. */}

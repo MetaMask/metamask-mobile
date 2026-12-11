@@ -1128,6 +1128,50 @@ describe('SocialFeedPostShell', () => {
       expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
     });
 
+    it('omits the trailing group when Share is in the reactions row and there is no copy count', () => {
+      renderShell(basePost());
+
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+        ),
+      ).toBeNull();
+    });
+
+    it('puts Share outside the copy-count group on a trade-only card, so Share leads the footer', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          copyCount: 3,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      const trailingGroup = screen.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+      );
+
+      expect(within(trailingGroup).getByTestId(copiesTestId)).toBeOnTheScreen();
+      expect(within(trailingGroup).queryByTestId(shareTestId)).toBeNull();
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
+    it('shows Share alone on a trade-only card with no copy count, with no copy-count group', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+        ),
+      ).toBeNull();
+    });
+
     it('hides Share on a pending post', () => {
       renderShell(basePost({ isPending: true }));
 
