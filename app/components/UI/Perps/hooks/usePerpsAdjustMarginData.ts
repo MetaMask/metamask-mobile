@@ -1,16 +1,18 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import {
   usePerpsLivePositions,
   usePerpsLiveAccount,
   usePerpsLivePrices,
 } from './stream';
 import { usePerpsMarkets } from './usePerpsMarkets';
+import { usePerpsMarginAdjustmentLimits } from './usePerpsMarginAdjustmentLimits';
+import { usePerpsNetwork } from './usePerpsNetwork';
+import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
+import { formatLiquidationDistance } from '../utils/formatUtils';
 import {
   calculateMaxRemovableMargin,
-  estimateLiquidationPrice,
-} from '../utils/marginUtils';
-import { calculateLiquidationDistance } from '../utils/liquidationDistance';
-import {
+  estimateLiquidationPriceAfterMarginChange,
   MARGIN_ADJUSTMENT_CONFIG,
   type PerpsProviderType,
   type Position,
@@ -34,31 +36,32 @@ export interface UsePerpsAdjustMarginDataReturn {
   isLoading: boolean;
   /** Whether all authoritative position fields are valid for adjustment */
   hasValidPositionData: boolean;
-  /** Current margin in position */
-  currentMargin: number;
-  /** Margin after applying the current input amount */
-  newMargin: number;
-  /** Position notional value */
-  positionValue: number;
-  /** Max amount that can be added/removed */
-  maxAmount: number;
+  /** Current margin in position; undefined while unknown */
+  currentMargin: number | undefined;
+  /** Margin after applying the current input amount; undefined while unknown */
+  newMargin: number | undefined;
+  /** Position notional value; undefined while unknown */
+  positionValue: number | undefined;
+  /** Max amount that can be added/removed; undefined while unknown */
+  maxAmount: number | undefined;
   /**
    * Largest amount the exchange accepts right now. For remove mode this has no
    * price-move headroom, so a tick after choosing Max does not invalidate it.
    */
-  exchangeMaxAmount: number;
-  /** Current liquidation price */
-  currentLiquidationPrice: number;
-  /** New liquidation price after adjustment */
-  newLiquidationPrice: number;
-  /** Current liquidation distance percentage */
-  currentLiquidationDistance: number;
-  /** New liquidation distance percentage */
-  newLiquidationDistance: number;
-  /** Available balance for add mode */
-  spendableBalance: number;
-  /** Current market price */
-  currentPrice: number;
+  exchangeMaxAmount: number | undefined;
+  /** Current liquidation price; undefined while unknown */
+  currentLiquidationPrice: number | undefined;
+  /** New liquidation price after adjustment; undefined while unknown */
+  newLiquidationPrice: number | undefined;
+  /**
+   * Current liquidation distance from Core `formatLiquidationDistance`, e.g.
+   * `"20.00%"`; undefined while either price is unknown.
+   */
+  currentLiquidationDistance: string | undefined;
+  /** New liquidation distance, formatted the same way; undefined while unknown */
+  newLiquidationDistance: string | undefined;
+  /** Current market price; undefined while unknown */
+  currentPrice: number | undefined;
   /** 24h percent change from the price stream; null until available */
   percentChange24h: number | null;
   /** Whether this is add mode */
@@ -67,29 +70,31 @@ export interface UsePerpsAdjustMarginDataReturn {
   positionLeverage: number;
 }
 
-const parseFiniteNumber = (
+/** Parses a live value; undefined when it is missing or not finite. */
+const parseOptionalNumber = (
   value: string | number | null | undefined,
-  fallback = 0,
-): number => {
+): number | undefined => {
   if (
     value === null ||
     value === undefined ||
     (typeof value === 'string' && value.trim() === '')
   ) {
-    return fallback;
+    return undefined;
   }
   const parsedValue = Number(value);
-  return Number.isFinite(parsedValue) ? parsedValue : fallback;
+  return Number.isFinite(parsedValue) ? parsedValue : undefined;
 };
+
+const isPositive = (value: number | undefined): value is number =>
+  value !== undefined && value > 0;
 
 const parseMaxLeverage = (
   value: string | number | null | undefined,
   fallback: number,
 ): number =>
-  parseFiniteNumber(
+  parseOptionalNumber(
     typeof value === 'string' ? value.trim().replace(/x$/i, '') : value,
-    fallback,
-  );
+  ) ?? fallback;
 
 /**
  * Hook for margin adjustment data and calculations
@@ -110,7 +115,6 @@ export function usePerpsAdjustMarginData(
 
   // Live data subscriptions
   const { positions, isInitialLoading } = usePerpsLivePositions();
-  const { account } = usePerpsLiveAccount();
   // Full catalog: the grouped list keeps one row per symbol, tagged with the
   // default venue, so a position on the other venue would match nothing.
   const { markets } = usePerpsMarkets({ fullCatalog: true });
@@ -126,11 +130,13 @@ export function usePerpsAdjustMarginData(
     [positions, symbol, providerId],
   );
 
+  const { account } = usePerpsLiveAccount({ providerId: position?.providerId });
   const livePrices = usePerpsLivePrices({
     providerId: position?.providerId,
     symbols: symbol ? [symbol] : [],
     throttleMs: 1000,
   });
+
   // Get market info for max leverage fallback
   // Prefer the position venue's own row. An untagged row (or any row, when
   // the position has no venue) is only a fallback, so it cannot win over the
@@ -162,40 +168,47 @@ export function usePerpsAdjustMarginData(
     positionValue,
     currentLiquidationPrice,
     positionSize,
-    entryPrice,
     isLong,
     parsedPositionLeverage,
     hasValidPositionData,
   } = useMemo(() => {
-    const signedPositionSize = parseFiniteNumber(position?.size);
-    const currentMarginValue = parseFiniteNumber(
+    const signedPositionSize = parseOptionalNumber(position?.size);
+    const currentMarginValue = parseOptionalNumber(
       position?.allocatedMargin ?? position?.marginUsed,
     );
-    const positionValueValue = parseFiniteNumber(position?.positionValue);
-    const entryPriceValue = parseFiniteNumber(position?.entryPrice);
-    const leverageValue = parseFiniteNumber(position?.leverage?.value);
+    const positionValueValue = parseOptionalNumber(position?.positionValue);
+    const entryPriceValue = parseOptionalNumber(position?.entryPrice);
+    const leverageValue = parseOptionalNumber(position?.leverage?.value);
     return {
       currentMargin: currentMarginValue,
       positionValue: positionValueValue,
-      currentLiquidationPrice: parseFiniteNumber(position?.liquidationPrice),
-      positionSize: Math.abs(signedPositionSize),
-      entryPrice: entryPriceValue,
-      isLong: signedPositionSize > 0,
+      currentLiquidationPrice: parseOptionalNumber(position?.liquidationPrice),
+      positionSize:
+        signedPositionSize === undefined
+          ? undefined
+          : Math.abs(signedPositionSize),
+      isLong: isPositive(signedPositionSize),
       parsedPositionLeverage: leverageValue,
       hasValidPositionData:
         Boolean(position) &&
-        currentMarginValue > 0 &&
-        positionValueValue > 0 &&
+        isPositive(currentMarginValue) &&
+        isPositive(positionValueValue) &&
+        signedPositionSize !== undefined &&
         signedPositionSize !== 0 &&
-        entryPriceValue > 0 &&
-        leverageValue > 0,
+        isPositive(entryPriceValue) &&
+        isPositive(leverageValue),
     };
   }, [position]);
 
   const currentPrice = useMemo(
-    () => parseFiniteNumber(livePrices?.[symbol]?.price),
+    () => parseOptionalNumber(livePrices?.[symbol]?.price),
     [livePrices, symbol],
   );
+
+  // Liquidation triggers on the venue mark. Mid until the mark is known.
+  const markPrice = parseOptionalNumber(livePrices?.[symbol]?.markPrice);
+  const liquidationReferencePrice =
+    markPrice !== undefined && markPrice > 0 ? markPrice : currentPrice;
 
   const percentChange24h = useMemo(() => {
     const rawPercentChange = Number.parseFloat(
@@ -204,47 +217,79 @@ export function usePerpsAdjustMarginData(
     return Number.isFinite(rawPercentChange) ? rawPercentChange : null;
   }, [livePrices, symbol]);
 
-  // Margin is added from the position's venue, so in aggregated mode only that
-  // venue's balance is spendable. A venue that has not reported (or failed)
-  // offers nothing rather than the other venue's funds.
-  const spendableBalance = useMemo(() => {
-    const venueId = position?.providerId;
-    if (venueId && account?.providerStates) {
-      const venueEntry = account.providerStates[venueId];
-      return venueEntry?.status === 'available'
-        ? parseFiniteNumber(venueEntry.state.spendableBalance)
-        : 0;
-    }
-    return parseFiniteNumber(account?.spendableBalance);
-  }, [account, position?.providerId]);
+  const spendableBalance = useMemo(
+    () => parseOptionalNumber(account?.spendableBalance),
+    [account],
+  );
 
-  const positionLeverage =
-    parsedPositionLeverage > 0 ? parsedPositionLeverage : maxLeverage;
+  const perpsNetwork = usePerpsNetwork();
+  const accountAddress = useSelector(selectPerpsSelectedAccountAddress);
+  const limits = usePerpsMarginAdjustmentLimits({
+    symbol,
+    providerId: position?.providerId,
+    contextKey: `${accountAddress ?? ''}|${perpsNetwork}`,
+    positionKey: position
+      ? [
+          position.size,
+          position.entryPrice,
+          position.leverage?.value,
+          (
+            Number.parseFloat(position.marginUsed) -
+            Number.parseFloat(position.unrealizedPnl)
+          ).toFixed(2),
+        ].join('|')
+      : '',
+    enabled: hasValidPositionData,
+  });
 
-  // Calculate max removable/addable amount. The exchange max has no price-move
-  // headroom so it can validate an amount chosen before a tick.
+  const positionLeverage = isPositive(parsedPositionLeverage)
+    ? parsedPositionLeverage
+    : maxLeverage;
+
+  // The venue's limits. A provider that reports none (Lighter) uses the
+  // streamed balance and Core's removable margin. The exchange max has no
+  // price-move headroom so it can validate an amount chosen before a tick.
   const { maxAmount, exchangeMaxAmount } = useMemo(() => {
+    const removable = (priceMoveBufferRatio?: number) =>
+      hasValidPositionData &&
+      currentMargin !== undefined &&
+      positionSize !== undefined &&
+      positionValue !== undefined
+        ? calculateMaxRemovableMargin({
+            currentMargin,
+            positionSize,
+            currentPrice,
+            positionLeverage,
+            notionalValue: positionValue,
+            priceMoveBufferRatio,
+          })
+        : undefined;
+
+    if (limits?.status === 'available') {
+      const limit = parseOptionalNumber(
+        isAddMode ? limits.maxAdd : limits.maxRemove,
+      );
+      // The venue's limit caps submissions; the local estimate never raises it.
+      return { maxAmount: limit, exchangeMaxAmount: limit };
+    }
+    if (limits?.reason !== 'provider') {
+      return { maxAmount: undefined, exchangeMaxAmount: undefined };
+    }
     if (isAddMode) {
-      const addable = Math.max(0, spendableBalance);
+      const addable =
+        spendableBalance === undefined
+          ? undefined
+          : Math.max(0, spendableBalance);
       return { maxAmount: addable, exchangeMaxAmount: addable };
     }
-    const removable = (priceMoveBufferRatio?: number) =>
-      calculateMaxRemovableMargin({
-        currentMargin,
-        positionSize,
-        entryPrice,
-        currentPrice,
-        positionLeverage,
-        notionalValue: positionValue,
-        priceMoveBufferRatio,
-      });
     return { maxAmount: removable(), exchangeMaxAmount: removable(0) };
   }, [
+    limits,
     isAddMode,
     spendableBalance,
+    hasValidPositionData,
     currentMargin,
     positionSize,
-    entryPrice,
     currentPrice,
     positionLeverage,
     positionValue,
@@ -252,6 +297,9 @@ export function usePerpsAdjustMarginData(
 
   // Calculate new margin after adjustment
   const newMargin = useMemo(() => {
+    if (currentMargin === undefined) {
+      return undefined;
+    }
     if (isAddMode) {
       return currentMargin + inputAmount;
     }
@@ -263,9 +311,16 @@ export function usePerpsAdjustMarginData(
   // To avoid flicker on submit, the view resets inputAmount to 0 immediately,
   // which makes newMargin === currentMargin, returning currentLiquidationPrice.
   const newLiquidationPrice = useMemo(() => {
-    if (newMargin === 0 || positionSize === 0) return currentLiquidationPrice;
+    if (
+      currentLiquidationPrice === undefined ||
+      currentMargin === undefined ||
+      !isPositive(newMargin) ||
+      !isPositive(positionSize)
+    ) {
+      return currentLiquidationPrice;
+    }
 
-    return estimateLiquidationPrice({
+    return estimateLiquidationPriceAfterMarginChange({
       isLong,
       currentMargin,
       newMargin,
@@ -282,21 +337,21 @@ export function usePerpsAdjustMarginData(
     maxLeverage,
   ]);
 
-  // Calculate liquidation distance
-  const calculateDistance = useCallback(
-    (liquidationPrice: number) =>
-      calculateLiquidationDistance(currentPrice, liquidationPrice),
-    [currentPrice],
-  );
-
+  // Core liquidation distance; undefined while either price is unknown, never
+  // 0 ("at liquidation").
   const currentLiquidationDistance = useMemo(
-    () => calculateDistance(currentLiquidationPrice),
-    [calculateDistance, currentLiquidationPrice],
+    () =>
+      formatLiquidationDistance(
+        liquidationReferencePrice,
+        currentLiquidationPrice,
+      ),
+    [liquidationReferencePrice, currentLiquidationPrice],
   );
 
   const newLiquidationDistance = useMemo(
-    () => calculateDistance(newLiquidationPrice),
-    [calculateDistance, newLiquidationPrice],
+    () =>
+      formatLiquidationDistance(liquidationReferencePrice, newLiquidationPrice),
+    [liquidationReferencePrice, newLiquidationPrice],
   );
 
   return {
@@ -312,7 +367,6 @@ export function usePerpsAdjustMarginData(
     newLiquidationPrice,
     currentLiquidationDistance,
     newLiquidationDistance,
-    spendableBalance,
     currentPrice,
     percentChange24h,
     isAddMode,

@@ -45,6 +45,12 @@ jest.mock('../../../../selectors/transactionController', () => ({
   selectTransactionMetadataById: jest.fn(() => mockDepositMeta),
 }));
 
+jest.mock('../../../../selectors/networkController', () => ({
+  selectNetworkConfigurationsByCaipChainId: jest.fn(() => ({
+    'eip155:1': { name: 'Ethereum' },
+  })),
+}));
+
 jest.mock('../../../../store', () => ({
   store: { getState: jest.fn(() => ({})) },
 }));
@@ -319,11 +325,31 @@ describe('usePerpsToasts', () => {
           result.current.PerpsToastOptions.accountManagement.withdrawal.withdrawalSuccess(
             '100',
             'USDC',
+            {
+              assetId:
+                'eip155:1/erc20:0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48/default',
+              chainId: 'eip155:1',
+              contractAddress: '0x0000000000000000000000000000000000000001',
+              constraints: { fees: { fixed: 0.5, token: 'USDC' } },
+            },
           );
 
         expect(config.title).toBe('Withdrawal confirmed');
         expect(config.description).toBe(
-          "You'll receive 99.00 USDC on Arbitrum within 5 minutes",
+          "You'll receive 99.5 USDC on Ethereum within 5 minutes",
+        );
+      });
+
+      it('shows placeholders when the withdrawal route is unknown', () => {
+        const { result } = renderHook(() => usePerpsToasts());
+        const config =
+          result.current.PerpsToastOptions.accountManagement.withdrawal.withdrawalSuccess(
+            '100',
+            'USDC',
+          );
+
+        expect(config.description).toBe(
+          "You'll receive -- USDC on -- within 5 minutes",
         );
       });
 
@@ -679,6 +705,23 @@ describe('usePerpsToasts', () => {
         });
       });
 
+      it('labels a normalized order type with its Core label when cancelling', () => {
+        const { result } = renderHook(() => usePerpsToasts());
+        const shared = result.current.PerpsToastOptions.orderManagement.shared;
+
+        expect(
+          shared.cancellationInProgress(
+            'long',
+            '2.5',
+            'SOL',
+            'take_profit_limit',
+          ).title,
+        ).toBe('Cancelling take limit order');
+        expect(shared.cancellationSuccess(true, 'stop_market').title).toBe(
+          'Stop market order cancelled',
+        );
+      });
+
       it('returns cancellation in progress configuration without detailed order type', () => {
         const { result } = renderHook(() => usePerpsToasts());
         const config =
@@ -942,7 +985,7 @@ describe('usePerpsToasts', () => {
           TextColor.SuccessDefault,
         );
         expect(fullDesc.props.children[1].props.children.join('')).toBe(
-          ' 15.00%',
+          ' +15.0%',
         );
         expect(config.actionButtonLabel).toBe('Share');
         expect(typeof config.actionButtonOnPress).toBe('function');
@@ -972,7 +1015,7 @@ describe('usePerpsToasts', () => {
           ];
         }>;
         expect(desc.props.children[1].props.color).toBe(TextColor.ErrorDefault);
-        expect(desc.props.children[1].props.children.join('')).toBe(' -12.00%');
+        expect(desc.props.children[1].props.children.join('')).toBe(' -12.0%');
       });
 
       it('returns close full position failed configuration', () => {
@@ -1040,7 +1083,7 @@ describe('usePerpsToasts', () => {
           TextColor.SuccessDefault,
         );
         expect(partialDesc.props.children[1].props.children.join('')).toBe(
-          ' 8.00%',
+          ' +8.0%',
         );
         expect(config.actionButtonLabel).toBe('Share');
         expect(typeof config.actionButtonOnPress).toBe('function');

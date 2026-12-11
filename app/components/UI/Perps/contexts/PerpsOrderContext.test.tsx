@@ -55,10 +55,12 @@ describe('PerpsOrderContext', () => {
     handleMaxAmount: jest.fn(),
     handleMinAmount: jest.fn(),
     maxPossibleAmount: 1000,
+    isMaxAmountKnown: true,
     setMaxPossibleAmountOverride: jest.fn(),
     setEstimatedFeeRate: jest.fn(),
     balanceForValidation: 1000,
     perpsAvailableToTrade: 1000,
+    marketAvailableToTrade: 1000,
     isAvailableToTradeLoading: false,
   };
 

@@ -9,6 +9,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import {
+  HYPERLIQUID_TWAP_LIMITS,
+  DEFAULT_CANDLE_PERIOD,
   AggregatedOrderBookConnection,
   type ChaseOrder,
   type OrderBookData,
@@ -293,6 +295,15 @@ const resetPerpsControllerMocks = () => {
       orderId: 'component-view-order',
     });
   jest
+    .mocked(Engine.context.PerpsController.calculateFees)
+    .mockReset()
+    .mockResolvedValue({
+      feeRate: 0.0005,
+      feeAmount: 0,
+      protocolFeeRate: 0.00045,
+      metamaskFeeRate: 0.00005,
+    });
+  jest
     .mocked(Engine.context.PerpsController.validateOrder)
     .mockReset()
     .mockResolvedValue({ isValid: true });
@@ -446,6 +457,13 @@ const renderProMarketWithTriggeredOrdersFlag = (
   });
 };
 
+const hyperliquidTwapRules = {
+  minDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MinDurationMinutes,
+  maxDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MaxDurationMinutes,
+  minNotionalUsd: HYPERLIQUID_TWAP_LIMITS.MinNotionalUsd,
+  sliceIntervalSeconds: HYPERLIQUID_TWAP_LIMITS.SliceIntervalSeconds,
+};
+
 const renderProMarketWithTwapFlag = (
   enabled: boolean,
   activeProvider: 'hyperliquid' | 'lighter' = 'hyperliquid',
@@ -459,6 +477,7 @@ const renderProMarketWithTwapFlag = (
             status: 'ready',
             providerId: 'hyperliquid',
             supportedStrategies: ['twap'],
+            strategyRules: { twap: hyperliquidTwapRules },
           }
         : {
             status: 'unavailable',
@@ -557,6 +576,22 @@ const renderProMarketWithScaleFlag = (
 };
 
 const findSizeInput = () => screen.findByTestId(ids.SIZE_INPUT);
+
+const waitForFeeQuoteToSettle = async (): Promise<void> => {
+  await waitFor(() =>
+    expect(Engine.context.PerpsController.calculateFees).toHaveBeenCalled(),
+  );
+  const feeQuotes: Promise<unknown>[] = [];
+  for (const result of jest.mocked(Engine.context.PerpsController.calculateFees)
+    .mock.results) {
+    if (result.type === 'return') {
+      feeQuotes.push(Promise.resolve(result.value));
+    }
+  }
+  await act(async () => {
+    await Promise.allSettled(feeQuotes);
+  });
+};
 
 const findPriceInput = (testID: string) =>
   screen.findByTestId(testID, { includeHiddenElements: true });
@@ -3527,6 +3562,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     async () => {
       renderFundedProMarket();
       await findSizeInput();
+      await waitForFeeQuoteToSettle();
       const initialValue = screen.getByTestId(ids.SIZE_INPUT).props.value;
 
       fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'valueChange', 50);
@@ -3715,6 +3751,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
         },
       });
       await findSizeInput();
+      await waitForFeeQuoteToSettle();
       const slider = screen.getByTestId(ids.SIZE_SLIDER);
 
       fireEvent(slider, 'valueChange', 2500);
@@ -4472,7 +4509,7 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
             formatPerpsInput('2'),
           );
           expect(screen.getByTestId(ids.ORDER_TYPE_BUTTON)).toHaveTextContent(
-            `${strings('perps.order.type.chase.title')}$2500`,
+            `${strings('perps.order.type.chase.title')}$2,500`,
           );
         });
       } finally {
@@ -4849,6 +4886,18 @@ describe('Pro order book size on click', () => {
   });
   let ladderSpy: jest.SpyInstance | undefined;
   let unwireController: (() => void) | undefined;
+
+  beforeEach(() => {
+    // Hyperliquid reports its $10 order minimum through order capabilities.
+    jest
+      .mocked(Engine.context.PerpsController.getOrderCapabilities)
+      .mockResolvedValue({
+        status: 'ready',
+        providerId: 'hyperliquid',
+        supportedStrategies: [],
+        orderLimits: { sizeDecimals: 4, minOrderNotionalUsd: 10 },
+      });
+  });
 
   // The ladder streams on its own Hyperliquid socket, not the Engine. Serving
   // it at that socket wrapper is the transport boundary, like nock for HTTP.
@@ -5240,6 +5289,7 @@ describe('Pro order book size on click', () => {
     serveLadder(ladderLevel('2490', '2'));
     renderProBook();
     const sizeBefore = (await findSizeInput()).props.value;
+    await waitForFeeQuoteToSettle();
     await turnOnSizeOnClick();
 
     await tapBid();
@@ -5356,6 +5406,8 @@ describe('Pro order book size on click', () => {
         formatPerpsInput('722.1'),
       ),
     );
+    // The fill makes the order a maker; the max waits for that quote.
+    await waitForFeeQuoteToSettle();
     const filledMargin = marginText();
 
     fireEvent(screen.getByTestId(ids.SIZE_SLIDER), 'valueChange', 50);
@@ -5479,6 +5531,56 @@ describe('Pro market Lighter limit order take profit and stop loss', () => {
     ).toBeOnTheScreen();
     await waitFor(() => expect(submit).toBeDisabled());
   });
+});
+
+it('uses the routed Lightweight chart outside the default venue', async () => {
+  const market = {
+    ...createEthMarketForViews(),
+    providerId: 'lighter' as const,
+  };
+  renderPerpsProMarketView({
+    initialParams: { market },
+    streamOverrides: {
+      marketData: [market],
+      liveCandles: {
+        symbol: market.symbol,
+        interval: DEFAULT_CANDLE_PERIOD,
+        candles: [
+          {
+            time: 1,
+            open: '2510',
+            high: '2510',
+            low: '2510',
+            close: '2510',
+            volume: '0',
+          },
+        ],
+      },
+    },
+    overrides: {
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            activeProvider: 'aggregated',
+            defaultProvider: 'hyperliquid',
+            effectiveProvider: 'hyperliquid',
+          },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              perpsAdvancedChartEnabledV2: {
+                enabled: true,
+                minimumVersion: '0.0.0',
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  expect(
+    await screen.findByTestId(PerpsProMarketViewSelectorsIDs.CHART_LIGHTWEIGHT),
+  ).toBeOnTheScreen();
 });
 
 describe('PerpsProMarketView section header button location', () => {
@@ -5662,6 +5764,119 @@ describe('Pro fee display format', () => {
     );
     expect(calculateFees()).not.toHaveBeenCalledWith(
       expect.objectContaining({ orderType: 'limit' }),
+    );
+  });
+});
+
+describe('Pro order form available to trade', () => {
+  const availableLabel = (amount: string) =>
+    strings('perps.pro_order_form.available_balance', { amount });
+  const unknownLabel = strings(
+    'perps.pro_order_form.available_balance_unavailable',
+  );
+  const ethAvailable = (long: string, short: string) => ({
+    providerId: 'hyperliquid' as const,
+    symbol: 'ETH',
+    long,
+    short,
+  });
+
+  const latestAvailableToTradeSubscription = () => {
+    const mock = jest.mocked(
+      Engine.context.PerpsController.subscribeToAvailableToTrade,
+    );
+    return mock.mock.calls.at(-1)?.[0];
+  };
+
+  it('shows the placeholder until the venue reports the market value', async () => {
+    renderPerpsProMarketView({
+      streamOverrides: { availableToTrade: null },
+    });
+
+    const label = await screen.findByTestId(ids.AVAILABLE_BALANCE);
+
+    expect(label).toHaveTextContent(unknownLabel);
+  });
+
+  it('shows the long value, then the short value for a short order', async () => {
+    renderPerpsProMarketView({
+      streamOverrides: { availableToTrade: { long: '8.65', short: '9.65' } },
+    });
+
+    const longLabel = await screen.findByTestId(ids.AVAILABLE_BALANCE);
+    expect(longLabel).toHaveTextContent(availableLabel('$8.65'));
+
+    fireEvent.press(screen.getByTestId(ids.DIRECTION_SHORT));
+
+    expect(screen.getByTestId(ids.AVAILABLE_BALANCE)).toHaveTextContent(
+      availableLabel('$9.65'),
+    );
+  });
+
+  it('shows a genuine zero as a value, not the placeholder', async () => {
+    renderPerpsProMarketView({
+      streamOverrides: { availableToTrade: { long: '0', short: '0' } },
+    });
+
+    const label = await screen.findByTestId(ids.AVAILABLE_BALANCE);
+
+    expect(label).toHaveTextContent(availableLabel('$0'));
+  });
+
+  it('updates from the placeholder when the venue reports a value', async () => {
+    renderPerpsProMarketView({
+      streamOverrides: { availableToTrade: null },
+    });
+
+    const label = await screen.findByTestId(ids.AVAILABLE_BALANCE);
+    expect(label).toHaveTextContent(unknownLabel);
+
+    act(() => {
+      latestAvailableToTradeSubscription()?.callback(
+        ethAvailable('8.65', '9.65'),
+      );
+    });
+
+    expect(screen.getByTestId(ids.AVAILABLE_BALANCE)).toHaveTextContent(
+      availableLabel('$8.65'),
+    );
+  });
+
+  it('keeps the placeholder when only the stream fails on a funded account', async () => {
+    renderPerpsProMarketView({
+      streamOverrides: {
+        availableToTrade: null,
+        account: createFundedAccountForViews('1000'),
+      },
+    });
+    await screen.findByTestId(ids.AVAILABLE_BALANCE);
+
+    act(() => {
+      latestAvailableToTradeSubscription()?.onError?.(
+        new Error('available to trade unavailable'),
+      );
+    });
+
+    expect(screen.getByTestId(ids.AVAILABLE_BALANCE)).toHaveTextContent(
+      unknownLabel,
+    );
+  });
+
+  it('ignores a value reported for another market', async () => {
+    renderPerpsProMarketView({
+      streamOverrides: { availableToTrade: null },
+    });
+    await screen.findByTestId(ids.AVAILABLE_BALANCE);
+
+    act(() => {
+      latestAvailableToTradeSubscription()?.callback({
+        ...ethAvailable('8.65', '9.65'),
+        symbol: 'BTC',
+      });
+    });
+
+    expect(screen.getByTestId(ids.AVAILABLE_BALANCE)).toHaveTextContent(
+      unknownLabel,
     );
   });
 });

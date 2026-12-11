@@ -29,6 +29,7 @@ import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
 import Engine from '../../../../core/Engine';
 import {
   PERPS_CONSTANTS,
+  PRICE_RANGES_UNIVERSAL,
   parseCommaSeparatedString,
   type PerpsPlatformDependencies,
   type PerpsControllerConfig,
@@ -38,18 +39,16 @@ import {
   type PerpsAnalyticsEvent,
   type PerpsAnalyticsProperties,
   type VersionGatedFeatureFlag,
-  type MarketDataFormatters,
   type InvalidateCacheParams,
 } from '@metamask/perps-controller';
 import { PerpsCacheInvalidator } from '../services/PerpsCacheInvalidator';
 import { validatedVersionGatedFeatureFlag } from '../../../../util/remoteFeatureFlag';
 import { getHyperliquidMainnetBuilderAddress } from '../../../../core/Engine/controllers/rewards-controller/utils/hyperliquid-builder-address';
 import {
+  formatPercentage,
   formatVolume,
   formatPerpsFiat,
-  PRICE_RANGES_UNIVERSAL,
 } from '../utils/formatUtils';
-import { getIntlNumberFormatter } from '../../../../util/intl';
 
 import {
   getTerminalApiUrl as buildTerminalMarketDataUrl,
@@ -427,7 +426,14 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
     },
 
     // === Market Data Formatting ===
-    marketDataFormatters: createMobileMarketDataFormatters(),
+    marketDataFormatters: {
+      formatVolume,
+      formatPerpsFiat,
+      // A flat market shows 0.00% without a sign.
+      formatPercentage: (percent: number): string =>
+        formatPercentage(percent, { sign: 'exceptZero' }),
+      priceRangesUniversal: PRICE_RANGES_UNIVERSAL,
+    },
 
     // === Cache Invalidation ===
     cacheInvalidator: createCacheInvalidatorAdapter(),
@@ -469,29 +475,5 @@ export function createMobileInfrastructure(): PerpsPlatformDependencies {
         return Engine.context.RewardsController.getPerpsTradingFeeGrant(scope);
       },
     },
-  };
-}
-
-/**
- * Creates mobile-specific market data formatters.
- * Wires up platform dependencies (intl, formatUtils) for portable market data transformation.
- */
-function createMobileMarketDataFormatters(): MarketDataFormatters {
-  return {
-    formatVolume,
-    formatPerpsFiat,
-    formatPercentage: (percent: number): string => {
-      if (isNaN(percent) || !isFinite(percent)) return '0.00%';
-      if (percent === 0) return '0.00%';
-
-      const formatted = getIntlNumberFormatter('en-US', {
-        style: 'percent',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(percent / 100);
-
-      return percent > 0 ? `+${formatted}` : formatted;
-    },
-    priceRangesUniversal: PRICE_RANGES_UNIVERSAL,
   };
 }

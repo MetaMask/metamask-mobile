@@ -25,7 +25,8 @@ import {
 /**
  * When the user has no perps balance and the pay-with-any-token allowlist is enabled,
  * returns the allowlist token with the highest balance to use as the default payment method.
- * Otherwise returns null (caller should default to "Perps balance").
+ * Otherwise, including while the perps account is unresolved, returns null
+ * (caller should default to "Perps balance").
  *
  * With a `symbol`, the Perps balance is the venue's available to trade for that
  * market (the larger side, since no order direction is chosen yet), and no
@@ -56,18 +57,16 @@ export function useDefaultPayWithTokenWhenNoPerpsBalance(
     if (!featureEnabled || isAvailableToTradeLoading) {
       return null;
     }
-    // After a stream error the market ticket waits for the account: a token
-    // applied now would stick after the real balance arrives.
-    if (
-      symbol &&
-      venueAvailableToTrade === undefined &&
-      perpsAccount?.spendableBalance == null
-    ) {
-      return null;
-    }
+    // An unresolved account is not an empty one; keep Perps balance until
+    // either the venue figure or the account spendable balance is known.
     const perpsBalance =
       venueAvailableToTrade ??
-      Number.parseFloat(perpsAccount?.spendableBalance?.toString() ?? '0');
+      (perpsAccount?.spendableBalance != null
+        ? Number.parseFloat(perpsAccount.spendableBalance.toString())
+        : undefined);
+    if (perpsBalance === undefined) {
+      return null;
+    }
 
     if (perpsBalance > PERPS_MIN_BALANCE_THRESHOLD) {
       return null;
@@ -116,7 +115,6 @@ export function useDefaultPayWithTokenWhenNoPerpsBalance(
     };
   }, [
     featureEnabled,
-    symbol,
     isAvailableToTradeLoading,
     venueAvailableToTrade,
     perpsAccount?.spendableBalance,

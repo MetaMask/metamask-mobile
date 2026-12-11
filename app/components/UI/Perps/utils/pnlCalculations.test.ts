@@ -9,7 +9,6 @@ import {
   calculatePnLPercentageFromUnrealized,
   calculatePositionAggregateTotals,
   calculateTotalPnL,
-  calculateTotalPnLPercentage,
   type PnLCalculationParams,
   type PnLFromUnrealizedParams,
   type TotalPnLParams,
@@ -339,7 +338,7 @@ describe('pnlCalculations', () => {
           size: '1',
           entryPrice: '50000',
           positionValue: '51000',
-          unrealizedPnl: undefined as unknown as string,
+          unrealizedPnl: '',
           marginUsed: '25000',
           leverage: { type: 'cross', value: 2 },
           liquidationPrice: '40000',
@@ -353,134 +352,7 @@ describe('pnlCalculations', () => {
 
       const params: TotalPnLParams = { positions };
       const result = calculateTotalPnL(params);
-      expect(result).toBe(0); // Should default to 0 for missing values
-    });
-  });
-
-  describe('calculateTotalPnLPercentage', () => {
-    it('should calculate total P&L percentage for multiple positions', () => {
-      const positions: Position[] = [
-        {
-          symbol: 'BTC',
-          size: '2',
-          entryPrice: '50000',
-          positionValue: '102000',
-          unrealizedPnl: '2000',
-          marginUsed: '50000',
-          leverage: { type: 'cross', value: 2 },
-          liquidationPrice: '40000',
-          maxLeverage: 100,
-          returnOnEquity: '2.0',
-          cumulativeFunding: { allTime: '0', sinceOpen: '0', sinceChange: '0' },
-          takeProfitCount: 0,
-          stopLossCount: 0,
-        },
-        {
-          symbol: 'ETH',
-          size: '4',
-          entryPrice: '3000',
-          positionValue: '12400',
-          unrealizedPnl: '400',
-          marginUsed: '6000',
-          leverage: { type: 'isolated', value: 2 },
-          liquidationPrice: '2500',
-          maxLeverage: 50,
-          returnOnEquity: '3.33',
-          cumulativeFunding: { allTime: '5', sinceOpen: '2', sinceChange: '1' },
-          takeProfitCount: 0,
-          stopLossCount: 0,
-        },
-      ];
-
-      const params: TotalPnLParams = { positions };
-      const result = calculateTotalPnLPercentage(params);
-
-      // Total P&L: 2000 + 400 = 2400
-      // Total Entry Value: (50000 * 2) + (3000 * 4) = 100000 + 12000 = 112000
-      // Percentage: (2400 / 112000) * 100 ≈ 2.14%
-      expect(result).toBeCloseTo(2.14, 2);
-    });
-
-    it('should handle negative total P&L percentage', () => {
-      const positions: Position[] = [
-        {
-          symbol: 'BTC',
-          size: '1',
-          entryPrice: '50000',
-          positionValue: '49000',
-          unrealizedPnl: '-1000',
-          marginUsed: '25000',
-          leverage: { type: 'cross', value: 2 },
-          liquidationPrice: '40000',
-          maxLeverage: 100,
-          returnOnEquity: '-2.0',
-          cumulativeFunding: { allTime: '0', sinceOpen: '0', sinceChange: '0' },
-          takeProfitCount: 0,
-          stopLossCount: 0,
-        },
-      ];
-
-      const params: TotalPnLParams = { positions };
-      const result = calculateTotalPnLPercentage(params);
-
-      // Total P&L: -1000
-      // Total Entry Value: 50000 * 1 = 50000
-      // Percentage: (-1000 / 50000) * 100 = -2%
-      expect(result).toBe(-2);
-    });
-
-    it('should handle empty positions array', () => {
-      const params: TotalPnLParams = { positions: [] };
-      const result = calculateTotalPnLPercentage(params);
-      expect(result).toBe(0);
-    });
-
-    it('should handle zero total entry value', () => {
-      const positions: Position[] = [
-        {
-          symbol: 'BTC',
-          size: '0',
-          entryPrice: '50000',
-          positionValue: '0',
-          unrealizedPnl: '1000',
-          marginUsed: '0',
-          leverage: { type: 'cross', value: 2 },
-          liquidationPrice: null,
-          maxLeverage: 100,
-          returnOnEquity: '0',
-          cumulativeFunding: { allTime: '0', sinceOpen: '0', sinceChange: '0' },
-          takeProfitCount: 0,
-          stopLossCount: 0,
-        },
-      ];
-
-      const params: TotalPnLParams = { positions };
-      const result = calculateTotalPnLPercentage(params);
-      expect(result).toBe(0);
-    });
-
-    it('should handle positions with missing values', () => {
-      const positions: Position[] = [
-        {
-          symbol: 'BTC',
-          size: '',
-          entryPrice: '',
-          positionValue: '0',
-          unrealizedPnl: '',
-          marginUsed: '0',
-          leverage: { type: 'cross', value: 2 },
-          liquidationPrice: null,
-          maxLeverage: 100,
-          returnOnEquity: '0',
-          cumulativeFunding: { allTime: '0', sinceOpen: '0', sinceChange: '0' },
-          takeProfitCount: 0,
-          stopLossCount: 0,
-        },
-      ];
-
-      const params: TotalPnLParams = { positions };
-      const result = calculateTotalPnLPercentage(params);
-      expect(result).toBe(0); // Should handle empty strings gracefully
+      expect(result).toBeUndefined(); // Unknown, not a settled 0
     });
   });
 
@@ -551,5 +423,37 @@ describe('pnlCalculations', () => {
       expect(result.returnOnEquity).toBe('5');
       expect(result.returnOnEquity).not.toBe('10');
     });
+
+    it.each([
+      ['unrealizedPnl', { unrealizedPnl: '' }],
+      ['returnOnEquity', { returnOnEquity: '' }],
+      ['marginUsed', { marginUsed: '' }],
+    ])(
+      'leaves both totals unknown when a position has no %s',
+      (_field, override) => {
+        const positions: Position[] = [
+          {
+            ...basePosition,
+            symbol: 'BTC',
+            unrealizedPnl: '100',
+            marginUsed: '1000',
+            returnOnEquity: '0.10',
+          },
+          {
+            ...basePosition,
+            symbol: 'ETH',
+            unrealizedPnl: '50',
+            marginUsed: '500',
+            returnOnEquity: '0.10',
+            ...override,
+          },
+        ];
+
+        expect(calculatePositionAggregateTotals(positions)).toEqual({
+          unrealizedPnl: undefined,
+          returnOnEquity: undefined,
+        });
+      },
+    );
   });
 });

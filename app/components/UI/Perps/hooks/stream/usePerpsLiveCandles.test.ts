@@ -511,6 +511,33 @@ describe('usePerpsLiveCandles', () => {
     expect(result.current.isLoadingMore).toBe(false);
   });
 
+  it.each(['hyperliquid', 'lighter'] as const)(
+    'fetches history from the %s venue for a chart pinned to it',
+    async (providerId) => {
+      mockCandleSubscribe.mockReturnValue(jest.fn());
+      mockFetchHistoricalCandles.mockResolvedValue(undefined);
+      const { result } = renderHook(() =>
+        usePerpsLiveCandles({
+          symbol: 'BTC',
+          providerId,
+          interval: CandlePeriod.OneHour,
+          duration: TimeDuration.OneDay,
+        }),
+      );
+
+      await act(async () => {
+        await result.current.fetchMoreHistory();
+      });
+
+      expect(mockFetchHistoricalCandles).toHaveBeenCalledWith(
+        'BTC',
+        CandlePeriod.OneHour,
+        TimeDuration.OneDay,
+        providerId,
+      );
+    },
+  );
+
   it('fetches more historical candles successfully', async () => {
     mockCandleSubscribe.mockReturnValue(jest.fn());
     mockFetchHistoricalCandles.mockResolvedValue(undefined);

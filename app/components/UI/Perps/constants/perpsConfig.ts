@@ -57,13 +57,6 @@ export const PERPS_MIN_BALANCE_THRESHOLD = 0.01;
 export const PERPS_MIN_AGGREGATORS_FOR_TRUST = 2;
 
 /**
- * Decimal places shown for a taker/maker fee rate percentage (e.g.
- * `0.00143` → `"0.143"`). Used by `PerpsFeesDisplay`'s percentage mode
- * (Perps Fee Display Format A/B test).
- */
-export const PERPS_FEE_RATE_DISPLAY_DECIMALS = 3;
-
-/**
  * Checks if an asset is trustworthy for displaying the Perps Discovery Banner.
  * An asset is considered trustworthy if:
  * - It is a native asset (ETH, BNB, SOL, etc.), OR
@@ -124,31 +117,17 @@ const TWAP_FILL_HISTORY_PAGE_SIZE = 50;
 // Hyperliquid's `randomize` TWAP option varies individual suborder sizes by
 // up to 20%: https://hyperliquid.gitbook.io/hyperliquid-docs/trading/order-types#twap
 const TWAP_RANDOMIZE_VARIANCE_PERCENT = 20;
-// Hyperliquid submits one TWAP suborder every 30 seconds, so the suborder count
-// is the runtime divided by this interval:
-// https://hyperliquid.gitbook.io/hyperliquid-docs/trading/order-types#twap
-const TWAP_SUBORDER_INTERVAL_SECONDS = 30;
-
 /**
- * Mobile-only TWAP input and copy configuration derived from the controller's
- * executable Hyperliquid limits. Controller v13 caps duration at 1,440 minutes
- * and exposes neither TWAP trigger price nor max price, so Mobile intentionally
- * omits those venue-documented fields until Core owns executable contracts.
+ * Mobile TWAP input, history and copy configuration. The order form validates
+ * against the selected venue's strategy rules from the controller.
  */
 export const PERPS_TWAP_UI_CONFIG = {
   MinutesPerHour: MINUTES_PER_HOUR,
   HoursPerDay: HOURS_PER_DAY,
   SecondsPerMinute: SECONDS_PER_MINUTE,
   MillisecondsPerSecond: MILLISECONDS_PER_SECOND,
-  SuborderIntervalSeconds: TWAP_SUBORDER_INTERVAL_SECONDS,
-  MinimumDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MinDurationMinutes,
   MaximumDurationMinutes: HYPERLIQUID_TWAP_LIMITS.MaxDurationMinutes,
-  MinimumNotionalUsd: HYPERLIQUID_TWAP_LIMITS.MinNotionalUsd,
   DefaultMinutes: String(TWAP_DEFAULT_DURATION_MINUTES),
-  MaximumDays: Math.floor(
-    HYPERLIQUID_TWAP_LIMITS.MaxDurationMinutes /
-      (HOURS_PER_DAY * MINUTES_PER_HOUR),
-  ),
   MaximumHours: HOURS_PER_DAY - 1,
   MaximumMinutes: MINUTES_PER_HOUR - 1,
   DurationRangeI18nValues: {
@@ -193,19 +172,6 @@ export const CHASE_HISTORY_STATUSES: ReadonlySet<ChaseOrder['status']> =
 export const CHASE_RETAINED_STATUSES: ReadonlySet<ChaseOrder['status']> =
   new Set([CHASE_ORDER_STATUS.Active, CHASE_ORDER_STATUS.TerminationPending]);
 
-/**
- * Decimal places used when displaying how far a position's current price sits
- * from its liquidation price, as a percentage. Whole-number rounding hid
- * meaningful headroom — a position 0.4% from liquidation displayed as 0%.
- */
-export const LIQUIDATION_DISTANCE_DECIMALS = 2;
-
-/** Cross margin account ratio at and above which the account is elevated risk. */
-export const CROSS_MARGIN_RATIO_WARNING_THRESHOLD = 0.5;
-
-/** Cross margin account ratio above which the account is critical risk. */
-export const CROSS_MARGIN_RATIO_DANGER_THRESHOLD = 0.75;
-
 /** Throttle for the cross margin summary's account and position streams. */
 export const CROSS_MARGIN_SUMMARY_THROTTLE_MS = 1000;
 
@@ -225,12 +191,14 @@ export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS = 5000;
 export const PERPS_INFO_BUTTON_HIT_SLOP = 12;
 
 /**
- * Share of position notional kept back from the removable-margin maximum.
- * The exchange re-checks the transfer requirement at the mark price it sees on
- * submit, and isolated margin moves 1:1 with that price, so a max computed from
- * the last position snapshot with no headroom is rejected on any adverse tick.
+ * Decimal places for the take profit / stop loss percentages summarised on
+ * order forms, position rows and the stop-loss prompt (e.g. `TP 25%`).
+ * `PERPS_DISPLAY_PRECISION` in perps-controller 28.0.0 has no TP/SL percent
+ * key; replace this with Core's key once it adds one, so every client shares
+ * the precision (TAT-5003). Core `formatRoePercent` is the locale-free input
+ * formatter (2 decimals), so the localized summary does not use it.
  */
-export const MARGIN_REMOVAL_PRICE_MOVE_BUFFER = 0.01;
+export const PERPS_TPSL_PERCENT_DISPLAY_DECIMALS = 0;
 
 /**
  * How long a remove-margin form trusts a fresh read that stopped a removal
@@ -289,14 +257,6 @@ export const LIMIT_PRICE_CONFIG = {
   LongPresets: [-1, -2], // Buy below market for long orders
   ShortPresets: [1, 2], // Sell above market for short orders
 
-  // Maximum allowed deviation of the order price from the reference (mark)
-  // price, as a decimal (0.95 = 95%). HyperLiquid rejects orders whose price is
-  // more than 95% away from the reference price ("oracleRejected"). The check is
-  // ratio-based: the smaller of the order price and the reference price must be
-  // at least (1 - 0.95) = 5% of the larger one. We block submission up front
-  // instead of letting the order fail at the exchange.
-  MaxDeviationFromMarket: 0.95,
-
   // Warn when a limit/scale price is more than 5% from the near-touch
   // (best bid long, best ask short). Equal to 5% does not warn.
   FarFromMarketThreshold: 0.05,
@@ -311,8 +271,6 @@ export const LIMIT_PRICE_CONFIG = {
 export const FAR_FROM_MARKET_WARNING_INTERACTION =
   'far_from_market_warning_shown';
 export const FAR_FROM_MARKET_WARNING_TYPE = 'limit_price_far_from_market';
-
-export { FUNDING_RATE_CONFIG } from '@metamask/perps-controller';
 
 export const PAGE_WINDOW_MS = 30 * DAY;
 

@@ -32,6 +32,25 @@ describe('PerpsProUnrealizedPnl', () => {
     expect(screen.getByText('Close all')).toBeOnTheScreen();
   });
 
+  it('shows a loss that rounds to zero percent as Core formats it', () => {
+    render(
+      <PerpsProUnrealizedPnl
+        unrealizedPnl="-0.01"
+        returnOnEquity="-0.04"
+        positionCount={1}
+      />,
+    );
+
+    expect(screen.getByText('-$0.01 (+0.0%)')).toBeOnTheScreen();
+  });
+
+  it('renders the placeholder when the aggregate is unknown', () => {
+    render(<PerpsProUnrealizedPnl positionCount={2} />);
+
+    expect(screen.getByText('$--- (--%)')).toBeOnTheScreen();
+    expect(screen.queryByText('+$0.00 (+0.0%)')).toBeNull();
+  });
+
   it('renders the close-all control as a tertiary button', () => {
     render(
       <PerpsProUnrealizedPnl

@@ -5,6 +5,7 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import Engine from '../../../../core/Engine';
 import {
+  getBatchOperationStatus,
   type Order,
   type CancelOrdersParams,
   type CancelOrdersResult,
@@ -133,6 +134,7 @@ export const usePerpsCancelAllOrders = (
       const result = await Engine.context.PerpsController.cancelOrders(
         buildCancelOrdersParams(orders, isFiltered),
       );
+      const status = result.status ?? getBatchOperationStatus(result);
 
       DevLogger.log('[usePerpsCancelAllOrders] Cancel result', {
         success: result.success,
@@ -145,8 +147,7 @@ export const usePerpsCancelAllOrders = (
         onSuccess(result);
       }
 
-      // Navigate back on any success (full or partial)
-      if (navigateBackOnSuccess && result.successCount > 0) {
+      if (navigateBackOnSuccess && status === 'all') {
         if (navigation.canGoBack()) {
           navigation.goBack();
         } else {
@@ -158,7 +159,7 @@ export const usePerpsCancelAllOrders = (
       // `failureCount` is 0 when the request matched no cancelable order at all,
       // so fall back to the listed count rather than returning quietly — a
       // silent return reads to the user as a dead button.
-      if (result.successCount === 0) {
+      if (status === 'none') {
         throw new Error(
           strings('perps.cancel_all_modal.error_message', {
             count: result.failureCount || orders.length,

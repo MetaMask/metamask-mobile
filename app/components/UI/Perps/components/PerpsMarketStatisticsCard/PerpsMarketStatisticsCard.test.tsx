@@ -2,8 +2,10 @@ import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import PerpsMarketStatisticsCard from './PerpsMarketStatisticsCard';
 import type { PerpsMarketStatisticsCardProps } from './PerpsMarketStatisticsCard.types';
-import { PERPS_CONSTANTS } from '@metamask/perps-controller';
-import { FUNDING_RATE_CONFIG } from '../../constants/perpsConfig';
+import {
+  FUNDING_RATE_CONFIG,
+  PERPS_CONSTANTS,
+} from '@metamask/perps-controller';
 import {
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsOrderBookViewSelectorsIDs,
@@ -15,7 +17,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 
 // Navigation mock functions
 const mockNavigate = jest.fn();
@@ -37,6 +39,8 @@ jest.mock('@react-navigation/native', () => {
 
 // Mock the strings function
 jest.mock('../../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en-US', translations: { en: {}, de: {} } },
   strings: jest.fn((key: string) => key),
 }));
 
@@ -277,6 +281,57 @@ describe('PerpsMarketStatisticsCard', () => {
       (textElement) => textElement.props.children === '<0.0001%',
     );
     expect(fundingRateText?.props.color).toBe(TextColor.SuccessDefault);
+  });
+
+  it('shows the unknown-rate placeholder in the neutral colour', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsMarketStatisticsCard
+        {...defaultProps}
+        marketStats={{ ...mockMarketStats, fundingRate: '--%' }}
+      />,
+    );
+
+    const fundingRateText = UNSAFE_getAllByType(Text).find(
+      (textElement) => textElement.props.children === '--%',
+    );
+    expect(fundingRateText?.props.color).toBe(TextColor.TextDefault);
+  });
+
+  it('colours a known zero rate differently from the unknown placeholder', () => {
+    const { UNSAFE_getAllByType } = render(
+      <PerpsMarketStatisticsCard
+        {...defaultProps}
+        marketStats={{
+          ...mockMarketStats,
+          fundingRate: FUNDING_RATE_CONFIG.ZeroDisplay,
+        }}
+      />,
+    );
+
+    const fundingRateText = UNSAFE_getAllByType(Text).find(
+      (textElement) =>
+        textElement.props.children === FUNDING_RATE_CONFIG.ZeroDisplay,
+    );
+    expect(fundingRateText?.props.color).toBe(TextColor.SuccessDefault);
+  });
+
+  it('shows the unknown-rate placeholder, not the zero rate, when there is no rate', () => {
+    I18n.locale = 'de';
+    try {
+      const { getByText, queryByText } = render(
+        <PerpsMarketStatisticsCard
+          {...defaultProps}
+          marketStats={{ ...mockMarketStats, fundingRate: '' }}
+        />,
+      );
+
+      expect(
+        getByText(PERPS_CONSTANTS.FallbackPercentageDisplay),
+      ).toBeOnTheScreen();
+      expect(queryByText('0,0000%')).toBeNull();
+    } finally {
+      I18n.locale = 'en-US';
+    }
   });
 
   it('displays a negative threshold funding rate in error color', () => {

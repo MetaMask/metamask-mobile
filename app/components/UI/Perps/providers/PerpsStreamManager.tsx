@@ -1825,9 +1825,9 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
           ...position,
           takeProfitPrice,
           stopLossPrice,
-          // Update counts based on whether TP/SL is set
-          takeProfitCount: takeProfitPrice ? 1 : 0,
-          stopLossCount: stopLossPrice ? 1 : 0,
+          // takeProfitCount / stopLossCount stay the controller's until the
+          // next stream push: one optimistic price says nothing about how
+          // many trigger legs the position has.
         };
       }
       return position;
@@ -1876,7 +1876,7 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
         const incoming = sourceProviderId
           ? fills.map((fill) => ({ ...fill, providerId: sourceProviderId }))
           : fills;
-        const existing = this.cache.get('fills') || [];
+        const existing = this.cache.get('fills') ?? [];
         let updated: OrderFill[];
         if (isSnapshot) {
           // A provider snapshot replaces only that provider's history.
@@ -2352,16 +2352,14 @@ class OICapStreamChannel extends StreamChannel<string[]> {
 }
 
 // Top of book channel for best bid/ask data
+type PerpsTopOfBook = Pick<PriceUpdate, 'bestBid' | 'bestAsk' | 'spread'>;
+
 class TopOfBookStreamChannel extends StreamChannel<
-  { bestBid?: string; bestAsk?: string; spread?: string } | undefined
+  Record<string, PerpsTopOfBook> | undefined
 > {
   private currentSymbol: string | null = null;
-  // Venue the channel is focused on (TAT-4407). Updates from other venues are
-  // ignored instead of accepted as "the first update whose symbol matches".
-  private currentProviderId: PerpsProviderType | undefined = undefined;
-  private cachedTopOfBook:
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined = undefined;
+  private readonly routes = new Map<string, string>();
+  private cachedTopOfBook: Record<string, PerpsTopOfBook> | undefined;
   private firstDataTraceId?: string;
 
   protected endOpenFirstDataTrace(): void {
@@ -2397,7 +2395,6 @@ class TopOfBookStreamChannel extends StreamChannel<
     });
     this.wsConnectionStartTime = performance.now();
     const subscribedSymbol = this.currentSymbol;
-    const subscribedProviderId = this.currentProviderId;
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToPrices({
@@ -2407,16 +2404,10 @@ class TopOfBookStreamChannel extends StreamChannel<
         if (!this.isSubscriptionGenerationCurrent(subscriptionContext)) {
           return;
         }
-        const update = updates.find(
-          (u) =>
-            u.symbol === subscribedSymbol &&
-            venueMatchesSubscription(
-              subscribedProviderId,
-              u.providerId,
-              getRoutingDefaultProvider(),
-            ),
+        const selectedUpdates = updates.filter(
+          ({ symbol }) => symbol === subscribedSymbol,
         );
-        if (update) {
+        if (selectedUpdates.length > 0) {
           // Track first top-of-book data (only once per connection)
           if (
             this.wsConnectionStartTime !== null &&
@@ -2437,136 +2428,116 @@ class TopOfBookStreamChannel extends StreamChannel<
             this.firstDataTraceId = undefined;
           }
 
-          const topOfBook = {
-            bestBid: update.bestBid,
-            bestAsk: update.bestAsk,
-            spread: update.spread,
-          };
-          this.cachedTopOfBook = topOfBook;
-          this.notifySubscribersForSymbols(topOfBook, [
-            buildVenueSymbolKey(subscribedSymbol, subscribedProviderId),
-          ]);
+          // Books are keyed per venue so one stream serves every venue of the
+          // symbol. An untagged update belongs to the default venue, and only
+          // that venue's book reaches subscribers that name none.
+          const defaultProvider = getRoutingDefaultProvider();
+          const books: Record<string, PerpsTopOfBook> = {};
+          for (const update of selectedUpdates) {
+            const { bestBid, bestAsk, spread } = update;
+            const book = { bestBid, bestAsk, spread };
+            const providerId = update.providerId ?? defaultProvider;
+            books[buildVenueSymbolKey(subscribedSymbol, providerId)] = book;
+            if (providerId === defaultProvider) {
+              books[subscribedSymbol] = book;
+            }
+          }
+          this.cachedTopOfBook = { ...this.cachedTopOfBook, ...books };
+          this.notifySubscribersForSymbols(books, Object.keys(books));
         }
       },
     });
   }
 
-  protected getCachedData():
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined {
-    return this.cachedTopOfBook;
+  protected getCachedData(): Record<string, PerpsTopOfBook> | null {
+    return this.cachedTopOfBook ?? null;
   }
 
-  protected getClearedData():
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined {
+  protected getCachedDataForSubscription({
+    symbols,
+    providerId,
+  }: Pick<
+    StreamSubscription<Record<string, PerpsTopOfBook> | undefined>,
+    'symbols' | 'providerId'
+  >): Record<string, PerpsTopOfBook> | null {
+    return symbols?.some(
+      (symbol) =>
+        this.cachedTopOfBook?.[buildVenueSymbolKey(symbol, providerId)],
+    )
+      ? this.getCachedData()
+      : null;
+  }
+
+  protected getClearedData(): undefined {
     return undefined;
   }
 
-  public getSnapshot():
-    | { bestBid?: string; bestAsk?: string; spread?: string }
-    | undefined
-    | null {
-    return this.cachedTopOfBook ?? null;
+  public getSnapshot(): Record<string, PerpsTopOfBook> | null {
+    return this.getCachedData();
   }
 
   public clearCache(): void {
     const symbol = this.currentSymbol;
-    const providerId = this.currentProviderId;
     this.cachedTopOfBook = undefined;
     super.clearCache();
     this.currentSymbol = symbol;
-    this.currentProviderId = providerId;
   }
 
   subscribeToSymbol(params: {
     symbol: string;
     providerId?: PerpsProviderType;
-    callback: (
-      orderBook:
-        | { bestBid?: string; bestAsk?: string; spread?: string }
-        | undefined,
-    ) => void;
+    callback: (orderBook: PerpsTopOfBook | undefined) => void;
   }): () => void {
-    if (!params.symbol) {
-      return () => undefined;
-    }
-    const focusChanged =
-      this.currentSymbol !== params.symbol ||
-      this.currentProviderId !== params.providerId;
-    if (this.currentSymbol && focusChanged) {
-      DevLogger.log(
-        'TopOfBookStreamChannel: Warning - different symbol requested, staying on current',
-        {
-          currentSymbol: this.currentSymbol,
-          requestedSymbol: params.symbol,
-        },
-      );
+    const { symbol, providerId, callback } = params;
+    if (!symbol) return () => undefined;
 
-      // Force disconnect to clear old symbol
-      this.disconnect();
-    }
-    if (!this.currentSymbol || focusChanged) {
-      this.currentSymbol = params.symbol;
-      this.currentProviderId = params.providerId;
+    const key = buildVenueSymbolKey(symbol, providerId);
+    this.routes.set(key, symbol);
+    if (this.currentSymbol !== symbol) {
+      if (this.currentSymbol !== null) this.clearCache();
+      this.currentSymbol = symbol;
     }
 
     const unsubscribe = this.subscribe({
-      symbols: [params.symbol],
-      providerId: params.providerId,
-      callback: params.callback,
+      symbols: [symbol],
+      providerId,
+      callback: (books) => callback(books?.[key]),
     });
 
     return () => {
       unsubscribe();
+      if (!this.symbolSubscribers.has(key)) this.routes.delete(key);
       this.refocusToRemainingSymbol();
     };
   }
 
   private refocusToRemainingSymbol(): void {
-    if (this.subscribers.size === 0) {
+    if (this.subscribers.size === 0) return;
+    if (
+      this.currentSymbol &&
+      [...this.routes.values()].includes(this.currentSymbol)
+    ) {
       return;
     }
-    const currentKey = buildVenueSymbolKey(
-      this.currentSymbol ?? '',
-      this.currentProviderId,
-    );
-    if (this.currentSymbol && this.symbolSubscribers.has(currentKey)) {
-      return;
-    }
-    const nextKey = this.symbolSubscribers.keys().next().value;
-    if (!nextKey) {
-      return;
-    }
-    this.disconnect();
-    const parsed = parseVenueSymbolKey(nextKey);
-    this.currentSymbol = parsed.symbol;
-    this.currentProviderId = parsed.providerId;
+    const nextSymbol = this.routes.values().next().value;
+    if (!nextSymbol) return;
+    this.clearCache();
+    this.currentSymbol = nextSymbol;
     this.connect();
   }
 
   public disconnect() {
     this.currentSymbol = null;
-    this.currentProviderId = undefined;
     this.cachedTopOfBook = undefined;
     super.disconnect();
   }
 
   public reconnect(): void {
-    const currentKey = buildVenueSymbolKey(
-      this.currentSymbol ?? '',
-      this.currentProviderId,
-    );
-    const nextKey =
-      this.currentSymbol && this.symbolSubscribers.has(currentKey)
-        ? currentKey
-        : this.symbolSubscribers.keys().next().value;
+    const symbol = this.currentSymbol ?? this.routes.values().next().value;
     this.disconnect();
     super.clearCache();
-    if (nextKey && this.subscribers.size > 0) {
-      const parsed = parseVenueSymbolKey(nextKey);
-      this.currentSymbol = parsed.symbol;
-      this.currentProviderId = parsed.providerId;
+    if (symbol && this.subscribers.size > 0) {
+      this.currentSymbol = symbol;
       this.connect();
     }
   }
@@ -3476,7 +3447,7 @@ export const PerpsStreamProvider: React.FC<{
     getE2EMockStreamManager() as PerpsStreamManager | null;
 
   const selectedManager: PerpsStreamManager =
-    testStreamManager || e2eMockStreamManager || streamManager;
+    testStreamManager ?? e2eMockStreamManager ?? streamManager;
 
   DevLogger.log('PerpsStreamProvider: Using stream manager:', {
     isTestManager: !!testStreamManager,
