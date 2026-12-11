@@ -274,7 +274,8 @@ const RewardsMoneyDashboard: React.FC = () => {
       [
         {
           key: 'waysToEarn',
-          label: localizedText?.overviewTab ?? '',
+          label:
+            localizedText?.overviewTab ?? strings('rewards.ways_to_earn.title'),
           content: null,
           testID: REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB,
           // The claim card lives on this tab, so the dot marks it.
@@ -371,29 +372,10 @@ const RewardsMoneyDashboard: React.FC = () => {
     );
   }
 
-  if (sessionSettledWithoutProfile || referralSettledWithoutData) {
-    return (
-      <Box
-        className="flex-1 bg-default p-4"
-        testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.ERROR}
-      >
-        <RewardsErrorBanner
-          title={strings('rewards.referral_details_error.error_fetching_title')}
-          description={strings(
-            'rewards.referral_details_error.error_fetching_description',
-          )}
-          onConfirm={() => {
-            void fetchReferralMe({ forceFresh: true });
-          }}
-          confirmButtonLabel={strings(
-            'rewards.referral_details_error.retry_button',
-          )}
-        />
-      </Box>
-    );
-  }
+  const referralFailed =
+    sessionSettledWithoutProfile || referralSettledWithoutData;
 
-  if (!profileId || !referralMe) {
+  if (!referralFailed && (!profileId || !referralMe)) {
     return (
       <RewardsTabSkeleton testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.LOADING} />
     );
@@ -420,7 +402,7 @@ const RewardsMoneyDashboard: React.FC = () => {
     }
     return (
       <Box className="pt-4">
-        <RewardsOptInSection localizedText={referralMe.localized_text} />
+        <RewardsOptInSection localizedText={referralMe?.localized_text ?? {}} />
       </Box>
     );
   };
@@ -527,14 +509,36 @@ const RewardsMoneyDashboard: React.FC = () => {
                   <Box
                     testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_BODY}
                   >
-                    <WaysToEarnTab
-                      profileId={profileId}
-                      onOpenShareCode={() => setIsShareOpen(true)}
-                      onOpenCampaigns={() => selectTab('campaigns')}
-                    />
+                    {referralFailed || !profileId || !referralMe ? (
+                      <Box
+                        className="p-4"
+                        testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.ERROR}
+                      >
+                        <RewardsErrorBanner
+                          title={strings(
+                            'rewards.referral_details_error.error_fetching_title',
+                          )}
+                          description={strings(
+                            'rewards.referral_details_error.error_fetching_description',
+                          )}
+                          onConfirm={() => {
+                            void fetchReferralMe({ forceFresh: true });
+                          }}
+                          confirmButtonLabel={strings(
+                            'rewards.referral_details_error.retry_button',
+                          )}
+                        />
+                      </Box>
+                    ) : (
+                      <WaysToEarnTab
+                        profileId={profileId}
+                        onOpenShareCode={() => setIsShareOpen(true)}
+                        onOpenCampaigns={() => selectTab('campaigns')}
+                      />
+                    )}
                   </Box>
                 ) : null}
-                {currentTab === 'earnings' ? (
+                {currentTab === 'earnings' && profileId && referralMe ? (
                   <Box testID={REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_BODY}>
                     <EarningsTab profileId={profileId} persona={persona} />
                   </Box>
@@ -559,7 +563,7 @@ const RewardsMoneyDashboard: React.FC = () => {
             </Animated.ScrollView>
           </Animated.View>
         </Box>
-        {isShareOpen ? (
+        {isShareOpen && referralMe ? (
           <ShareCodeSheet
             open
             code={referralMe.referral_code?.code}

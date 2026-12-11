@@ -579,6 +579,43 @@ describe('RewardsMoneyDashboard', () => {
     expect(mockFetchReferralMe).toHaveBeenCalledWith({ forceFresh: true });
   });
 
+  it('keeps Campaigns and Benefits tabs reachable when referral me fails without data', () => {
+    const { getByTestId, queryByTestId } = renderDashboard({
+      referralMeEntry: {
+        loading: false,
+        error: true,
+        data: null,
+      },
+      subscriptionId: null,
+      candidateSubscriptionId: null,
+    });
+
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.EARNINGS_TAB),
+    ).toBeNull();
+
+    fireEvent.press(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_TAB),
+    );
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.CAMPAIGNS_BODY),
+    ).toBeOnTheScreen();
+
+    fireEvent.press(getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_TAB));
+    expect(
+      getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.BENEFITS_BODY),
+    ).toBeOnTheScreen();
+  });
+
   it('renders an error with retry when the session settles without a profile id', () => {
     const { getByTestId } = renderDashboard({
       hasProfileId: false,
