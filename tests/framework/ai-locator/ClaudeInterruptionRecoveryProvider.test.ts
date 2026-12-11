@@ -4,6 +4,7 @@ import {
   ClaudeInterruptionRecoveryProvider,
   createClaudeInterruptionRecoveryProvider,
   isSafeDismissControl,
+  isSpecificDismissLocator,
 } from './ClaudeInterruptionRecoveryProvider';
 
 jest.mock('../ai-visual/providers/claude', () => ({
@@ -133,6 +134,53 @@ describe('ClaudeInterruptionRecoveryProvider', () => {
     });
 
     expect(decision).toBeNull();
+  });
+
+  it('drops dismissLocator when the model suggests an XPath container', async () => {
+    mockAnalyzeImage(
+      JSON.stringify({
+        blocking: true,
+        screenName: 'promo-sheet',
+        reason: 'Promo overlay',
+        dismissLabel: 'Close',
+        dismissLocator: {
+          strategy: 'nativeXPath',
+          value: '//android.view.ViewGroup[@bounds="[0,0][1344,2992]"]',
+        },
+      }),
+    );
+    const provider = new ClaudeInterruptionRecoveryProvider();
+
+    const decision = await provider.identifyInterruption({
+      ...context,
+      driver: createDriver(),
+    });
+
+    expect(decision?.dismissLocator).toBeUndefined();
+  });
+});
+
+describe('isSpecificDismissLocator', () => {
+  it.each([
+    { strategy: 'testID' as const, value: 'survey-close-button' },
+    { strategy: 'label' as const, value: 'Close' },
+    { strategy: 'text' as const, value: 'Not now' },
+  ])('allows specific control locator %j', (locator) => {
+    expect(isSpecificDismissLocator(locator)).toBe(true);
+  });
+
+  it.each([
+    {
+      strategy: 'nativeXPath' as const,
+      value: '//android.view.ViewGroup[@bounds="[0,0][1344,2992]"]',
+    },
+    { strategy: 'nativeXPath' as const, value: '//android.widget.Button[1]' },
+    { strategy: 'testID' as const, value: 'android.view.ViewGroup' },
+    { strategy: 'label' as const, value: '500, 1200' },
+    { strategy: 'text' as const, value: '[0,0][1344,2992]' },
+    { strategy: 'testID' as const, value: '  ' },
+  ])('refuses non-specific locator %j', (locator) => {
+    expect(isSpecificDismissLocator(locator)).toBe(false);
   });
 });
 

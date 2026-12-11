@@ -141,7 +141,7 @@ export const BaseWalletDetails = ({
     setIsLoading(true);
 
     // Create account immediately without delay
-    handleCreateAccount();
+    handleCreateAccount().catch(() => undefined);
   }, [handleCreateAccount]);
 
   // Render account group item

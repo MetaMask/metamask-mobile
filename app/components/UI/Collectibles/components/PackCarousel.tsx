@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { useLinkProps, useNavigation } from '@react-navigation/native';
+import {
+  useLinkProps,
+  useNavigation,
+  type NavigationProp,
+} from '@react-navigation/native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -159,7 +163,7 @@ interface Props {
 
 function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
@@ -220,7 +224,13 @@ function PackCarouselContent({ packs }: Props) {
   }: CarouselRenderItemInfo<HomePack>) => (
     <PackCarouselItem
       pack={item}
-      onPress={() => focusPack(itemIndex)}
+      onPress={() =>
+        itemIndex === index
+          ? navigation.navigate(collectiblesRoutes.packDetail, {
+              packType: item.code,
+            })
+          : focusPack(itemIndex)
+      }
       isFocused={itemIndex === index}
       isLowHardware={isLowHardware}
       shouldRenderArtwork={
@@ -277,7 +287,6 @@ function PackCarouselContent({ packs }: Props) {
         >
           {strings('collectibles.packs.open_price', {
             price: formatCurrency(pack.priceUsd, 'USD', {
-              minimumFractionDigits: 0,
               maximumFractionDigits: 0,
             }),
           })}

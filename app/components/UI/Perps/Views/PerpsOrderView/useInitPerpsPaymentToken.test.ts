@@ -100,6 +100,32 @@ describe('useInitPerpsPaymentToken', () => {
     expect(mockSetSelectedPaymentToken).toHaveBeenCalledWith(null);
   });
 
+  describe('when disabled (venue-balance order)', () => {
+    it('does not apply the default or pending token', () => {
+      setupDefaults({
+        defaultPayToken: { address: '0xusdc', chainId: '0xa4b1' },
+        pendingConfig: {
+          selectedPaymentToken: { address: '0xpending', chainId: '0xa4b1' },
+        },
+      });
+
+      renderHook(() => useInitPerpsPaymentToken('BTC', { disabled: true }));
+
+      expect(mockSetPayToken).not.toHaveBeenCalled();
+      expect(mockSetSelectedPaymentToken).not.toHaveBeenCalled();
+    });
+
+    it('does not clear the selected payment token on unmount', () => {
+      const { unmount } = renderHook(() =>
+        useInitPerpsPaymentToken('BTC', { disabled: true }),
+      );
+
+      unmount();
+
+      expect(mockSetSelectedPaymentToken).not.toHaveBeenCalled();
+    });
+  });
+
   it('sets default pay token when no pending config and no perps balance', () => {
     const defaultToken = {
       address: '0xusdc',

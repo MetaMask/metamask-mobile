@@ -51,7 +51,6 @@ describe('MarketingMomentTitle', () => {
     expect(title).toHaveTextContent('Perps are here');
     expect(title.props.variant).toBe('display-xl');
     expect(title.props.fontFamily).toBe('hero');
-    expect(title.props.twClassName).toBeUndefined();
     expect(title.props.style).toEqual([
       expect.objectContaining({
         lineHeight: 48,

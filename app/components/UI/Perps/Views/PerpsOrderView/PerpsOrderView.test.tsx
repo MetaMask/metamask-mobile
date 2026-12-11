@@ -524,11 +524,18 @@ jest.mock(
   }),
 );
 
+const mockRejectOnLeave = jest.fn().mockResolvedValue(undefined);
 jest.mock('../../../../Views/confirmations/hooks/useConfirmActions', () => ({
   useConfirmActions: jest.fn(() => ({
     onConfirm: jest.fn(),
-    onReject: jest.fn().mockResolvedValue(undefined),
+    onReject: mockRejectOnLeave,
   })),
+}));
+
+const mockUseInitPerpsPaymentToken = jest.fn();
+jest.mock('./useInitPerpsPaymentToken', () => ({
+  useInitPerpsPaymentToken: (...args: unknown[]) =>
+    mockUseInitPerpsPaymentToken(...args),
 }));
 
 const mockRejectBeforeForm = jest.fn().mockResolvedValue(undefined);
@@ -1623,6 +1630,144 @@ describe('PerpsOrderView', () => {
       data: { success: false, reason: 'dismissed_before_interactive' },
     });
     expect(mockRejectBeforeForm).toHaveBeenCalledWith(undefined, true);
+  });
+
+  describe('venue-balance order (Lighter)', () => {
+    it('does not reject an unrelated approval when dismissed before the form mounts', () => {
+      jest.mocked(global.requestAnimationFrame).mockImplementation(() => 1);
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      const { unmount } = render(<PerpsOrderView />, { wrapper: TestWrapper });
+      unmount();
+
+      expect(mockRejectBeforeForm).not.toHaveBeenCalled();
+    });
+
+    it('skips pay-token setup, Money Account selection and approval rejection', () => {
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      const { unmount } = render(<PerpsOrderView />, { wrapper: TestWrapper });
+      unmount();
+
+      expect(mockUseInitPerpsPaymentToken).toHaveBeenCalledWith(
+        expect.any(String),
+        { disabled: true },
+      );
+      expect(mockUseMoneyAccountDepositAndOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ disable: true }),
+      );
+      expect(mockRejectOnLeave).not.toHaveBeenCalled();
+    });
+
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'validates the order against the %s venue',
+      (providerId) => {
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(usePerpsOrderValidation).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'quotes fees and liquidation price on the %s venue',
+      (providerId) => {
+        const { usePerpsOrderFees } = jest.requireMock<{
+          usePerpsOrderFees: jest.Mock;
+        }>('../../hooks');
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(usePerpsOrderFees).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+        expect(usePerpsLiquidationPrice).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
+    it('reads market data for the order venue', () => {
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+      expect(usePerpsMarketData).toHaveBeenCalledWith(
+        expect.objectContaining({ providerId: 'lighter' }),
+      );
+    });
+
+    it.each(['lighter', 'hyperliquid'] as const)(
+      'routes the placed order to the %s venue',
+      async (providerId) => {
+        useTradeSheetRoute({ providerId, useBottomSheet: false });
+        const mockPlaceOrder = jest.fn().mockResolvedValue({ success: true });
+        (usePerpsOrderExecution as jest.Mock).mockReturnValue({
+          placeOrder: mockPlaceOrder,
+          isPlacing: false,
+        });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+        const placeOrderButton = await screen.findByTestId(
+          PerpsOrderViewSelectorsIDs.PLACE_ORDER_BUTTON,
+        );
+        await act(async () => {
+          fireEvent.press(placeOrderButton);
+        });
+
+        await waitFor(() => expect(mockPlaceOrder).toHaveBeenCalled());
+        expect(mockPlaceOrder).toHaveBeenCalledWith(
+          expect.objectContaining({ providerId }),
+        );
+      },
+    );
+
+    it.each([
+      ['lighter', false],
+      ['hyperliquid', true],
+    ] as const)(
+      'with an unrelated pending transaction, %s shows Pay with: %s',
+      (providerId, showsPayWith) => {
+        mockTradeWithAnyTokenEnabled = true;
+        useTradeSheetRoute({ providerId });
+
+        render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+        expect(getMockTradeScreenProps().showPayWith).toBe(showsPayWith);
+      },
+    );
+
+    it('does not bind or prefill an unrelated pending transaction', () => {
+      const { useTransactionCustomAmount } = jest.requireMock<{
+        useTransactionCustomAmount: jest.Mock;
+      }>(
+        '../../../../Views/confirmations/hooks/transactions/useTransactionCustomAmount',
+      );
+      useTradeSheetRoute({ providerId: 'lighter' });
+
+      render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+      expect(useTransactionCustomAmount).toHaveBeenCalledWith(
+        expect.objectContaining({ disableDepositPrefill: true }),
+      );
+    });
+
+    it('keeps pay-token setup and approval rejection for HyperLiquid', () => {
+      useTradeSheetRoute({ providerId: 'hyperliquid' });
+
+      const { unmount } = render(<PerpsOrderView />, { wrapper: TestWrapper });
+      unmount();
+
+      expect(mockUseInitPerpsPaymentToken).toHaveBeenCalledWith(
+        expect.any(String),
+        { disabled: false },
+      );
+      expect(mockRejectOnLeave).toHaveBeenCalledWith(undefined, true);
+    });
   });
 
   it('keeps the order view span open across re-renders before data is ready', () => {
@@ -2727,7 +2872,7 @@ describe('PerpsOrderView', () => {
 
     it('returns to the market on the exchange the order went to after a deposit from token details', async () => {
       const { submit, settleConfirm } = arrangeDepositFlow({
-        routeParams: { fromTokenDetails: true, providerId: 'lighter' },
+        routeParams: { fromTokenDetails: true, providerId: 'hyperliquid' },
       });
 
       await submit();
@@ -2738,7 +2883,7 @@ describe('PerpsOrderView', () => {
       expect(action.payload.routes[0]).toEqual(
         expect.objectContaining({
           name: Routes.PERPS.MARKET_DETAILS,
-          params: expect.objectContaining({ providerId: 'lighter' }),
+          params: expect.objectContaining({ providerId: 'hyperliquid' }),
         }),
       );
     });
