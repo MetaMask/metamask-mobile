@@ -328,6 +328,8 @@ const config = {
       '<rootDir>/app/__mocks__/react-native-qrcode-svg.js',
     '^react-native-laminar$':
       '<rootDir>/app/__mocks__/react-native-laminar.tsx',
+    '^@lodev09/react-native-true-sheet$':
+      '<rootDir>/app/__mocks__/react-native-true-sheet.js',
   },
   cache: true,
   ...(process.env.JEST_CACHE_DIRECTORY && {
