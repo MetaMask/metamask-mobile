@@ -14,6 +14,7 @@ export interface PriceImpactFooterProps {
   onConfirm: () => void;
   onCancel: () => void;
   loading: boolean;
+  isProceedDisabled?: boolean;
 }
 
 export function PriceImpactFooter({
@@ -21,6 +22,7 @@ export function PriceImpactFooter({
   onConfirm,
   onCancel,
   loading,
+  isProceedDisabled = false,
 }: PriceImpactFooterProps) {
   if (type === PriceImpactModalType.Execution) {
     return (
@@ -32,7 +34,7 @@ export function PriceImpactFooter({
             onPress={onCancel}
             isFullWidth
             isLoading={loading}
-            disabled={loading}
+            disabled={loading || isProceedDisabled}
           >
             {strings('bridge.proceed')}
           </Button>

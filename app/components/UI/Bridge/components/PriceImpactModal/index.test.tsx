@@ -433,6 +433,56 @@ describe('PriceImpactModal', () => {
       );
     });
 
+    it('passes transactionActiveAbTests from route params to useBridgeConfirm', () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      mockUseParams.mockReturnValue({
+        ...defaultParams,
+        transactionActiveAbTests: abTests,
+      });
+
+      render(<PriceImpactModal />);
+
+      expect(mockUseBridgeConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ transactionActiveAbTests: abTests }),
+      );
+    });
+
+    const quote = { quote: { priceData: { priceImpact: { amount: '0.3' } } } };
+
+    it.each([
+      [
+        'the quote has expired',
+        { activeQuote: quote, needsNewQuote: true },
+        true,
+      ],
+      ['there is no active quote', { activeQuote: undefined }, true],
+      [
+        'the active quote is valid',
+        { activeQuote: quote, needsNewQuote: false },
+        false,
+      ],
+    ])(
+      'passes isProceedDisabled to PriceImpactFooter when %s',
+      (_, quoteData, expected) => {
+        mockUseBridgeQuoteData.mockReturnValue(
+          quoteData as ReturnType<typeof useBridgeQuoteDataContext>,
+        );
+
+        render(<PriceImpactModal />);
+
+        expect(mockPriceImpactFooter).toHaveBeenCalledWith(
+          expect.objectContaining({ isProceedDisabled: expected }),
+          undefined,
+        );
+      },
+    );
+
     it('calls usePriceImpactViewData with the raw priceImpact from activeQuote', () => {
       mockUseBridgeQuoteData.mockReturnValue({
         activeQuote: {

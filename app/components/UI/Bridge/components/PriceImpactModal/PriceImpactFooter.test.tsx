@@ -236,6 +236,25 @@ describe('PriceImpactFooter', () => {
         expect(cancelButton.props.accessibilityState?.disabled).not.toBe(true);
       });
 
+      it('disables only the Proceed button when isProceedDisabled is set', () => {
+        const { getAllByRole, getByText } = render(
+          <PriceImpactFooter
+            type={PriceImpactModalType.Execution}
+            onConfirm={onConfirm}
+            onCancel={onCancel}
+            loading={false}
+            isProceedDisabled
+          />,
+        );
+
+        fireEvent.press(getByText(strings('bridge.proceed')));
+
+        const [proceedButton, cancelButton] = getAllByRole('button');
+        expect(proceedButton.props.accessibilityState?.disabled).toBe(true);
+        expect(cancelButton.props.accessibilityState?.disabled).not.toBe(true);
+        expect(onCancel).not.toHaveBeenCalled();
+      });
+
       it('sets busy accessibilityState on the Proceed button but not on the Cancel button', () => {
         const { getAllByRole } = render(
           <PriceImpactFooter

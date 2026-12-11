@@ -1879,6 +1879,33 @@ describe('SwapsMarketOrderConfirmButton', () => {
       });
     });
 
+    it('forwards transactionActiveAbTests to TokenWarningModal', async () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
+          transactionActiveAbTests={abTests}
+        />,
+        { state: stateWithWarning() },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON));
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.BRIDGE.MODALS.ROOT, {
+        screen: Routes.BRIDGE.MODALS.TOKEN_WARNING_MODAL,
+        params: expect.objectContaining({ transactionActiveAbTests: abTests }),
+      });
+    });
+
     it('does not submit the transaction when a token warning is present', async () => {
       const { getByTestId } = renderWithProvider(
         <SwapsMarketOrderConfirmButton
@@ -2091,6 +2118,49 @@ describe('SwapsMarketOrderConfirmButton', () => {
       });
     });
 
+    it('forwards transactionActiveAbTests to MissingPriceModal', async () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      jest
+        .mocked(useBridgeQuoteData as unknown as jest.Mock)
+        .mockImplementation(() => ({
+          ...mockUseBridgeQuoteData,
+          activeQuote: {
+            ...mockActiveQuote,
+            quote: {
+              ...mockActiveQuote.quote,
+              priceData: undefined,
+            },
+          },
+        }));
+
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
+          transactionActiveAbTests={abTests}
+        />,
+        { state: mockState },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON));
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.BRIDGE.MODALS.ROOT, {
+        screen: Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL,
+        params: {
+          location: MetaMetricsSwapsEventSource.MainView,
+          transactionActiveAbTests: abTests,
+        },
+      });
+    });
+
     it('does not submit the transaction when navigating to MissingPriceModal', async () => {
       jest
         .mocked(useBridgeQuoteData as unknown as jest.Mock)
@@ -2158,6 +2228,51 @@ describe('SwapsMarketOrderConfirmButton', () => {
         params: {
           type: PriceImpactModalType.Execution,
           location: MetaMetricsSwapsEventSource.MainView,
+        },
+      });
+    });
+
+    it('forwards transactionActiveAbTests to PriceImpactModal', async () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      jest
+        .mocked(useBridgeQuoteData as unknown as jest.Mock)
+        .mockImplementation(() => ({
+          ...mockUseBridgeQuoteData,
+          activeQuote: {
+            ...mockActiveQuote,
+            quote: {
+              ...mockActiveQuote.quote,
+              priceData: { priceImpact: { amount: '0.30' } },
+            },
+          },
+          shouldShowPriceImpactError: true,
+        }));
+
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButton
+          location={MetaMetricsSwapsEventSource.MainView}
+          onGetNewQuote={mockOnGetNewQuote}
+          transactionActiveAbTests={abTests}
+        />,
+        { state: mockState },
+      );
+
+      await act(async () => {
+        fireEvent.press(getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON));
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.BRIDGE.MODALS.ROOT, {
+        screen: Routes.BRIDGE.MODALS.PRICE_IMPACT_MODAL,
+        params: {
+          type: PriceImpactModalType.Execution,
+          location: MetaMetricsSwapsEventSource.MainView,
+          transactionActiveAbTests: abTests,
         },
       });
     });
