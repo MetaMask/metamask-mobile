@@ -1,5 +1,5 @@
 import AppConstants from '../../../../core/AppConstants';
-import { MMM_ORIGIN, MM_MOBILE_ORIGIN } from '../constants/confirmations';
+import { INTERNAL_ORIGINS } from '../../../../constants/transaction';
 import {
   isDappOrigin,
   isExternalAppOrigin,
@@ -12,10 +12,19 @@ describe('isDappOrigin', () => {
     expect(isDappOrigin('opensea.io')).toBe(true);
   });
 
-  it('returns false for MetaMask origins', () => {
-    expect(isDappOrigin(MMM_ORIGIN)).toBe(false);
-    expect(isDappOrigin(MM_MOBILE_ORIGIN)).toBe(false);
-  });
+  it.each(INTERNAL_ORIGINS)(
+    'returns false for internal origin #%#',
+    (internalOrigin) => {
+      expect(isDappOrigin(internalOrigin)).toBe(false);
+    },
+  );
+
+  it.each(INTERNAL_ORIGINS.filter((origin) => origin.toUpperCase() !== origin))(
+    'returns true for the upper-case variant of internal origin #%#',
+    (internalOrigin) => {
+      expect(isDappOrigin(internalOrigin.toUpperCase())).toBe(true);
+    },
+  );
 
   it('returns false for null or undefined origins', () => {
     expect(isDappOrigin(null)).toBe(false);

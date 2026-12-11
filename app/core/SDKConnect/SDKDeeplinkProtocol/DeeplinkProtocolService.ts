@@ -35,7 +35,7 @@ import {
   getDefaultCaip25CaveatValue,
   getPermittedAccounts,
 } from '../../Permissions';
-import { INTERNAL_ORIGINS } from '../../../constants/transaction';
+import { matchesInternalOrigin } from '../../../constants/transaction';
 import { providerErrors, rpcErrors } from '@metamask/rpc-errors';
 import { areAddressesEqual, toFormattedAddress } from '../../../util/address';
 
@@ -101,9 +101,17 @@ export default class DeeplinkProtocolService {
           scheme: connection.scheme,
         };
 
-        this.connections[connection.id] = clientInfo;
-
-        this.setupBridge(clientInfo);
+        // A single rejected connection must not stop the remaining persisted
+        // connections from being restored.
+        try {
+          this.setupBridge(clientInfo);
+          this.connections[connection.id] = clientInfo;
+        } catch (err) {
+          Logger.log(
+            err,
+            `DeeplinkProtocolService:: skipping persisted connection ${connection.id}`,
+          );
+        }
       });
     }
   }
@@ -127,8 +135,8 @@ export default class DeeplinkProtocolService {
     }
 
     if (
-      INTERNAL_ORIGINS.includes(selfReportedUrl) ||
-      INTERNAL_ORIGINS.includes(selfReportedTitle)
+      matchesInternalOrigin(selfReportedUrl) ||
+      matchesInternalOrigin(selfReportedTitle)
     ) {
       throw new Error('Connections from metamask origin are not allowed');
     }
@@ -557,7 +565,7 @@ export default class DeeplinkProtocolService {
     // This is an external connection (SDK deeplink protocol), so block any internal origin.
     // NOTE: params.url is self-reported by the dapp via the deeplink URL and is unverified.
     const selfReportedRequestUrl = params.url;
-    if (INTERNAL_ORIGINS.includes(selfReportedRequestUrl)) {
+    if (matchesInternalOrigin(selfReportedRequestUrl)) {
       throw providerErrors.unauthorized({
         message: 'Invalid origin',
       });

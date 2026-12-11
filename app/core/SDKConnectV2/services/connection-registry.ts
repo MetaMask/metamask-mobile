@@ -26,7 +26,7 @@ import type { AgenticCliConnectionRequest } from '../../AgenticCli/agenticCliCon
 import { whenStoreReady } from '../utils/when-store-ready';
 import Engine from '../../Engine';
 import { rpcErrors } from '@metamask/rpc-errors';
-import { INTERNAL_ORIGINS } from '../../../constants/transaction';
+import { matchesInternalOrigin } from '../../../constants/transaction';
 import { MetaMetricsEvents } from '../../Analytics/MetaMetrics.events';
 import { trackMwpEvent } from '../utils/trackMwpEvent';
 import { TransportType } from '../../../components/hooks/useAnalytics/useAnalytics.types';
@@ -90,6 +90,17 @@ export class ConnectionRegistry {
     const persisted = await this.store.list().catch(() => []);
 
     for (const connInfo of persisted) {
+      if (
+        matchesInternalOrigin(connInfo.metadata?.dapp?.url) ||
+        matchesInternalOrigin(connInfo.metadata?.dapp?.name)
+      ) {
+        logger.warn(
+          'Skipping persisted connection with internal origin',
+          connInfo.id,
+        );
+        continue;
+      }
+
       try {
         const conn = await Connection.create(
           connInfo,
@@ -288,8 +299,8 @@ export class ConnectionRegistry {
       // validation is ever relaxed. See isConnectionRequest() for the
       // primary security boundary.
       if (
-        INTERNAL_ORIGINS.includes(connReq.metadata.dapp.url) ||
-        INTERNAL_ORIGINS.includes(connReq.metadata.dapp.name)
+        matchesInternalOrigin(connReq.metadata.dapp.url) ||
+        matchesInternalOrigin(connReq.metadata.dapp.name)
       ) {
         throw rpcErrors.invalidParams({
           message: 'External transactions cannot use internal origins',

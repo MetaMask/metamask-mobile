@@ -147,6 +147,33 @@ describe('handleMetaMaskProtocol', () => {
       expect(mockHandleConnection).not.toHaveBeenCalled();
     });
 
+    it.each(['MetaMask Mobile', 'Metamask Mobile', 'METAMASK MOBILE'])(
+      'rejects the internal origin case variant "%s" as a channel id',
+      async (channelId) => {
+        const mockHandleConnection = jest.fn();
+        mockSDKConnectGetInstance.mockImplementation(() => ({
+          state: {
+            deeplinkingService: {
+              handleConnection: mockHandleConnection,
+            },
+          },
+        }));
+        params.scheme = 'test-scheme';
+        params.channelId = channelId;
+
+        await expect(
+          handleMetaMaskDeeplink({
+            handled,
+            params,
+            url,
+            origin,
+            wcURL,
+          }),
+        ).rejects.toThrow('External transactions cannot use internal origins');
+        expect(mockHandleConnection).not.toHaveBeenCalled();
+      },
+    );
+
     it('calls handleConnection if params.scheme is defined', async () => {
       const mockHandleConnection = jest.fn();
       mockSDKConnectGetInstance.mockImplementation(() => ({

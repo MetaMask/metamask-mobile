@@ -27,7 +27,7 @@ import {
   getPermittedAccounts,
   updatePermittedChains,
 } from '../Permissions';
-import { INTERNAL_ORIGINS } from '../../constants/transaction';
+import { matchesInternalOrigin } from '../../constants/transaction';
 import DevLogger from '../SDKConnect/utils/DevLogger';
 import getAllUrlParams from '../SDKConnect/utils/getAllUrlParams.util';
 import { wait, waitForKeychainUnlocked } from '../SDKConnect/utils/wait.util';
@@ -192,7 +192,7 @@ export class WC2Manager {
     ).PermissionController;
 
     for (const session of activeSessions) {
-      if (INTERNAL_ORIGINS.includes(session.peer.metadata.url)) {
+      if (matchesInternalOrigin(session.peer.metadata.url)) {
         console.warn(
           `WC2::init skipping session with invalid url: ${session.topic}`,
         );
@@ -636,7 +636,7 @@ export class WC2Manager {
 
     // Prevent external connections from using internal origins
     // This is an external connection (WalletConnect), so block any internal origin
-    if (INTERNAL_ORIGINS.includes(url)) {
+    if (matchesInternalOrigin(url)) {
       console.warn(`WC2::session_proposal rejected - invalid url: ${url}`);
       trackWalletConnectEvent(
         MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,

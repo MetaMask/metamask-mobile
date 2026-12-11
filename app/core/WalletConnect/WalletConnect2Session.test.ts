@@ -476,6 +476,56 @@ describe('WalletConnect2Session', () => {
     });
   });
 
+  it.each(['metamask', 'MetaMask', 'METAMASK MOBILE'])(
+    'rejects a request when the unverified origin matches an internal origin "%s"',
+    async (internalOrigin) => {
+      const mockRespondSessionRequest = jest
+        .spyOn(mockClient, 'respondSessionRequest')
+        .mockResolvedValue(undefined);
+      const wcUtils = jest.requireMock('./wc-utils');
+      const originSpy = jest
+        .spyOn(wcUtils, 'getUnverifiedRequestOrigin')
+        .mockReturnValueOnce(internalOrigin);
+
+      const requestEvent = {
+        id: '1',
+        topic: 'test-topic',
+        params: {
+          chainId: 'eip155:1',
+          request: {
+            method: 'eth_sendTransaction',
+            params: [],
+          },
+        },
+        verifyContext: {
+          verified: {
+            origin: 'https://example.com',
+          },
+        },
+      };
+
+      try {
+        await session.handleRequest(
+          requestEvent as unknown as Parameters<
+            WalletConnect2Session['handleRequest']
+          >[0],
+        );
+      } finally {
+        originSpy.mockRestore();
+      }
+
+      expect(session.isHandlingRequest()).toBe(false);
+      expect(mockRespondSessionRequest).toHaveBeenCalledWith({
+        topic: mockSession.topic,
+        response: {
+          id: '1',
+          jsonrpc: '2.0',
+          error: { code: 4100, message: 'Invalid origin' },
+        },
+      });
+    },
+  );
+
   it('removes listeners correctly', async () => {
     const mockOnDisconnect = jest.spyOn(
       (session as any).backgroundBridge,

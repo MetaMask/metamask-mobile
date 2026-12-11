@@ -572,43 +572,47 @@ describe('WC2Manager', () => {
         expect(staggerCalls).toHaveLength(sessions.length);
       });
 
-      it('skips sessions with internal/invalid URLs without restoring them', async () => {
-        // ORIGIN_METAMASK ('metamask') is a member of INTERNAL_ORIGINS
-        const internalUrl = 'metamask';
-        const sessions = [
-          {
-            topic: 'internal-topic',
-            pairingTopic: 'internal-pairing',
-            peer: {
-              metadata: { url: internalUrl, name: 'Internal', icons: [] },
+      it.each(['metamask', 'MetaMask'])(
+        'skips sessions with the internal/invalid URL "%s" without restoring them',
+        async (internalUrl) => {
+          // ORIGIN_METAMASK ('metamask') is a member of INTERNAL_ORIGINS
+          const sessions = [
+            {
+              topic: 'internal-topic',
+              pairingTopic: 'internal-pairing',
+              peer: {
+                metadata: { url: internalUrl, name: 'Internal', icons: [] },
+              },
             },
-          },
-          makeSession(2),
-        ];
-        (walletKitClient.getActiveSessions as jest.Mock).mockReturnValueOnce(
-          Object.fromEntries(sessions.map((s) => [s.topic, s])),
-        );
+            makeSession(2),
+          ];
+          (walletKitClient.getActiveSessions as jest.Mock).mockReturnValueOnce(
+            Object.fromEntries(sessions.map((s) => [s.topic, s])),
+          );
 
-        const mockUpdateSession = jest.fn().mockResolvedValue(undefined);
-        (WalletConnect2Session as jest.Mock).mockImplementation(() => ({
-          updateSession: mockUpdateSession,
-          handleRequest: jest.fn(),
-          removeListeners: jest.fn(),
-          setDeeplink: jest.fn(),
-          isHandlingRequest: jest.fn().mockReturnValue(false),
-          getCurrentChainId: jest.fn().mockReturnValue('0x1'),
-          getAllowedChainIds: ['eip155:1'],
-        }));
+          const mockUpdateSession = jest.fn().mockResolvedValue(undefined);
+          (WalletConnect2Session as jest.Mock).mockImplementation(() => ({
+            updateSession: mockUpdateSession,
+            handleRequest: jest.fn(),
+            removeListeners: jest.fn(),
+            setDeeplink: jest.fn(),
+            isHandlingRequest: jest.fn().mockReturnValue(false),
+            getCurrentChainId: jest.fn().mockReturnValue('0x1'),
+            getAllowedChainIds: ['eip155:1'],
+          }));
 
-        const consoleSpy = jest.spyOn(console, 'warn').mockImplementation();
+          const consoleSpy = jest.spyOn(console, 'warn').mockImplementation();
 
-        await WC2Manager.init({});
+          try {
+            await WC2Manager.init({});
 
-        // Only the valid session is restored
-        expect(mockUpdateSession).toHaveBeenCalledTimes(1);
-
-        consoleSpy.mockRestore();
-      });
+            // Only the valid session is restored
+            expect(mockUpdateSession).toHaveBeenCalledTimes(1);
+          } finally {
+            consoleSpy.mockRestore();
+          }
+        },
+      );
     });
   });
 

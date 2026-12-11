@@ -37,4 +37,27 @@ describe('handleWCProtocol', () => {
       redirectUrl: params.redirect,
     });
   });
+
+  it.each(['metamask', 'MetaMask', 'METAMASK MOBILE'])(
+    'rejects the internal origin "%s" as a channel id',
+    (channelId) => {
+      const connectMock = jest.fn().mockResolvedValue(null);
+      WC2Manager.getInstance = jest.fn().mockResolvedValue({
+        connect: connectMock,
+      });
+      const params = { channelId } as Parameters<
+        typeof connectWithWC
+      >[0]['params'];
+
+      expect(() =>
+        connectWithWC({
+          handled: jest.fn(),
+          wcURL: 'wc:test',
+          origin: 'testOrigin',
+          params,
+        }),
+      ).toThrow('External transactions cannot use internal origins');
+      expect(connectMock).not.toHaveBeenCalled();
+    },
+  );
 });

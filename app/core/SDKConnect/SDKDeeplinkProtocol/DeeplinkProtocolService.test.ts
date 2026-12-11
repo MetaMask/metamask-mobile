@@ -104,6 +104,36 @@ describe('DeeplinkProtocolService', () => {
       );
     });
 
+    it('restores the remaining connections when one persisted connection is rejected', async () => {
+      (SDKConnect.getInstance as jest.Mock).mockReturnValue({
+        loadDappConnections: jest.fn().mockResolvedValue({
+          rejected: {
+            id: 'rejected',
+            originatorInfo: { url: 'METAMASK MOBILE', title: 'Test' },
+            validUntil: Date.now(),
+            scheme: 'scheme1',
+          },
+          accepted: {
+            id: 'accepted',
+            originatorInfo: { url: 'test.com', title: 'Test' },
+            validUntil: Date.now(),
+            scheme: 'scheme2',
+          },
+        }),
+        addDappConnection: jest.fn().mockResolvedValue(null),
+      });
+      const restoringService = new DeeplinkProtocolService();
+      restoringService.loadPersistedConnections();
+
+      await restoringService.ready;
+
+      expect(restoringService.isInitialized).toBe(true);
+      expect(restoringService.bridgeByClientId.rejected).toBeUndefined();
+      expect(restoringService.connections.rejected).toBeUndefined();
+      expect(restoringService.bridgeByClientId.accepted).toBeDefined();
+      expect(restoringService.connections.accepted).toBeDefined();
+    });
+
     it('stores loaded connections', async () => {
       await service.ready;
 
@@ -176,6 +206,29 @@ describe('DeeplinkProtocolService', () => {
       );
       expect(service.bridgeByClientId[clientInfo.clientId]).toBeUndefined();
     });
+
+    it.each(['MetaMask Mobile', 'Metamask Mobile', 'METAMASK MOBILE'])(
+      'should throw error when originatorInfo.url matches an internal origin "%s"',
+      (selfReportedUrl) => {
+        const clientInfo: DappClient = {
+          clientId: 'client1',
+          originatorInfo: {
+            url: selfReportedUrl,
+            title: 'Test',
+            platform: 'test',
+            dappId: 'dappId',
+          },
+          connected: false,
+          validUntil: Date.now(),
+          scheme: 'test',
+        };
+
+        expect(() => service.setupBridge(clientInfo)).toThrow(
+          'Connections from metamask origin are not allowed',
+        );
+        expect(service.bridgeByClientId[clientInfo.clientId]).toBeUndefined();
+      },
+    );
 
     it('should throw error when originatorInfo.title is "metamask"', () => {
       const clientInfo: DappClient = {
@@ -581,6 +634,28 @@ describe('DeeplinkProtocolService', () => {
       await service.processDappRpcRequest(params);
       expect(handleCustomRpcCalls).toHaveBeenCalled();
     });
+
+    it.each(['MetaMask Mobile', 'Metamask Mobile'])(
+      'rejects a request whose url matches an internal origin "%s"',
+      async (selfReportedUrl) => {
+        const onMessage = jest.fn();
+        service.bridgeByClientId.channel1 = {
+          onMessage,
+        } as unknown as BackgroundBridge;
+
+        await expect(
+          service.processDappRpcRequest({
+            dappPublicKey: 'key',
+            url: selfReportedUrl,
+            scheme: 'scheme',
+            channelId: 'channel1',
+            originatorInfo: 'info',
+            request: JSON.stringify({ id: '1', method: 'test', params: [] }),
+          }),
+        ).rejects.toThrow('Invalid origin');
+        expect(onMessage).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('handleMessage', () => {

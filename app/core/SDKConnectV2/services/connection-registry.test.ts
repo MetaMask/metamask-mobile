@@ -1065,6 +1065,41 @@ describe('ConnectionRegistry', () => {
     });
   });
 
+  describe('internal origin variants', () => {
+    it.each(['MetaMask', 'METAMASK'])(
+      'blocks connection requests whose dapp name is the variant "%s" of an internal origin',
+      async (dappName) => {
+        registry = new ConnectionRegistry(
+          RELAY_URL,
+          mockKeyManager,
+          mockHostApp,
+          mockStore,
+        );
+
+        const blockedRequest = {
+          ...mockConnectionRequest,
+          metadata: {
+            ...mockConnectionRequest.metadata,
+            dapp: {
+              ...mockConnectionRequest.metadata.dapp,
+              name: dappName,
+            },
+          },
+        };
+
+        await registry.handleConnectDeeplink(
+          `metamask://connect/mwp?p=${encodeURIComponent(
+            JSON.stringify(blockedRequest),
+          )}`,
+        );
+
+        expect(mockHostApp.showConnectionError).toHaveBeenCalledTimes(1);
+        expect(Connection.create).not.toHaveBeenCalled();
+        expect(mockStore.save).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   describe('hideConnectionLoading dismissal', () => {
     const buildDeeplink = (request: ConnectionRequest): string =>
       `metamask://connect/mwp?p=${encodeURIComponent(JSON.stringify(request))}`;
@@ -1256,6 +1291,60 @@ describe('ConnectionRegistry', () => {
   });
 
   describe('initialize', () => {
+    it('skips persisted connections whose dapp name or url matches an internal origin', async () => {
+      const rejectedByName: ConnectionInfo = {
+        ...createPersistedConnection('conn-rejected-name'),
+        metadata: {
+          ...createPersistedConnection('conn-rejected-name').metadata,
+          dapp: {
+            ...createPersistedConnection('conn-rejected-name').metadata.dapp,
+            name: 'MetaMask',
+          },
+        },
+      };
+      const rejectedByUrl: ConnectionInfo = {
+        ...createPersistedConnection('conn-rejected-url'),
+        metadata: {
+          ...createPersistedConnection('conn-rejected-url').metadata,
+          dapp: {
+            ...createPersistedConnection('conn-rejected-url').metadata.dapp,
+            url: 'METAMASK MOBILE',
+          },
+        },
+      };
+      const accepted = createPersistedConnection('conn-accepted');
+      const mockAccepted = createMockConnection('conn-accepted');
+
+      mockStore.list.mockResolvedValue([
+        rejectedByName,
+        rejectedByUrl,
+        accepted,
+      ]);
+      (Connection.create as jest.Mock)
+        .mockClear()
+        .mockResolvedValueOnce(mockAccepted);
+
+      registry = new ConnectionRegistry(
+        RELAY_URL,
+        mockKeyManager,
+        mockHostApp,
+        mockStore,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(Connection.create).toHaveBeenCalledTimes(1);
+      expect(Connection.create).toHaveBeenCalledWith(
+        accepted,
+        mockKeyManager,
+        RELAY_URL,
+        mockHostApp,
+      );
+      expect(mockAccepted.resume).toHaveBeenCalledTimes(1);
+      expect(mockHostApp.syncConnectionList).toHaveBeenCalledWith([
+        mockAccepted,
+      ]);
+    });
+
     it('should resume connections from store on startup', async () => {
       // Given: some persisted connections in the store
       const persistedConnections: ConnectionInfo[] = [

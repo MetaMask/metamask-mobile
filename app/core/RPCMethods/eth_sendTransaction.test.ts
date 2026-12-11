@@ -179,6 +179,35 @@ describe('eth_sendTransaction', () => {
     expect(pendingResult.result).toBe(expectedResult);
   });
 
+  it.each([
+    'MetaMask Mobile',
+    'Metamask Mobile',
+    'METAMASK MOBILE',
+    'metamask',
+    'MetaMask',
+  ])(
+    'rejects the internal origin or case variant "%s" as the hostname',
+    async (hostname) => {
+      const sendTransaction = getMockAddTransaction({
+        returnValue: 'fake-hash',
+      });
+
+      await expect(
+        eth_sendTransaction({
+          hostname,
+          req: constructSendTransactionRequest([
+            { from: '0x0000000000000000000000000000000000000001' },
+          ]),
+          res: constructPendingJsonRpcResponse(),
+          sendTransaction,
+          validateAccountAndChainId: jest.fn(),
+          analytics,
+        }),
+      ).rejects.toThrow('External transactions cannot use internal origins');
+      expect(sendTransaction).not.toHaveBeenCalled();
+    },
+  );
+
   const invalidParameters = [null, undefined, '', {}];
   for (const invalidParameter of invalidParameters) {
     it(`throws a JSON-RPC invalid parameters error if given "${inspect(

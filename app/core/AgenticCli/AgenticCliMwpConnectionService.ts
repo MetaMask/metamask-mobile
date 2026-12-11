@@ -3,7 +3,7 @@ import {
   type IKeyManager,
 } from '@metamask/mobile-wallet-protocol-core';
 import { rpcErrors } from '@metamask/rpc-errors';
-import { INTERNAL_ORIGINS } from '../../constants/transaction';
+import { matchesInternalOrigin } from '../../constants/transaction';
 import { TransportType } from '../../components/hooks/useAnalytics/useAnalytics.types';
 import Logger from '../../util/Logger';
 import { parseMwpConnectPayload } from '../SDKConnectV2/utils/parseMwpConnectDeeplink';
@@ -111,8 +111,8 @@ export async function handleAgenticCliConnectDeeplink(
     );
 
     if (
-      INTERNAL_ORIGINS.includes(connReq.metadata.dapp.url) ||
-      INTERNAL_ORIGINS.includes(connReq.metadata.dapp.name)
+      matchesInternalOrigin(connReq.metadata.dapp.url) ||
+      matchesInternalOrigin(connReq.metadata.dapp.name)
     ) {
       throw rpcErrors.invalidParams({
         message: 'External transactions cannot use internal origins',

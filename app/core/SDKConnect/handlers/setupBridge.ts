@@ -13,7 +13,7 @@ import { RemoteTransport, stampOriginProvenance } from '../../OriginProvenance';
 import DevLogger from '../utils/DevLogger';
 import handleSendMessage from './handleSendMessage';
 import { ImageSourcePropType } from 'react-native';
-import { INTERNAL_ORIGINS } from '../../../constants/transaction';
+import { matchesInternalOrigin } from '../../../constants/transaction';
 import { rpcErrors } from '@metamask/rpc-errors';
 
 /**
@@ -48,8 +48,8 @@ export const setupBridge = ({
   // Prevent external connections from using internal origins
   // This is an external connection (SDK), so block any internal origin
   if (
-    INTERNAL_ORIGINS.includes(selfReportedUrl) ||
-    INTERNAL_ORIGINS.includes(selfReportedTitle)
+    matchesInternalOrigin(selfReportedUrl) ||
+    matchesInternalOrigin(selfReportedTitle)
   ) {
     throw new Error('Connections from metamask origin are not allowed');
   }
