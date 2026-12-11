@@ -310,8 +310,11 @@ export function BuySheetView({
                   content={
                     <View className="-mx-4 gap-4">
                       <KeyValueRow
+                        className="h-auto"
+                        keyWrapperProps={{ className: 'min-w-0 flex-1' }}
+                        valueWrapperProps={{ className: 'flex-none' }}
                         keyLabel={
-                          <View>
+                          <View className="min-w-0 shrink">
                             <Text>
                               {strings(
                                 'collectibles.buy_sheet.price_details_packs',
@@ -335,8 +338,11 @@ export function BuySheetView({
                       />
 
                       <KeyValueRow
+                        className="h-auto"
+                        keyWrapperProps={{ className: 'min-w-0 flex-1' }}
+                        valueWrapperProps={{ className: 'flex-none' }}
                         keyLabel={
-                          <View>
+                          <View className="min-w-0 shrink">
                             <Text>
                               {strings(
                                 'collectibles.buy_sheet.price_details_bridge_fee',
@@ -369,7 +375,7 @@ export function BuySheetView({
               }
               valueStartAccessory={
                 isUsdcSolana ? (
-                  <Tag severity={TagSeverity.Success}>
+                  <Tag severity={TagSeverity.Success} className="self-center">
                     {strings('collectibles.buy_sheet.no_fees')}
                   </Tag>
                 ) : undefined

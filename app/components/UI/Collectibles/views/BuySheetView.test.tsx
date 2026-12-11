@@ -56,6 +56,19 @@ const formatTotal = (amount: number) =>
     maximumFractionDigits: 0,
   });
 
+function getHostAncestor(node: ReturnType<typeof screen.getByText>, depth = 1) {
+  let current = node.parent;
+  let remaining = depth;
+  while (current) {
+    if (typeof current.type === 'string') {
+      remaining -= 1;
+      if (remaining === 0) return current;
+    }
+    current = current.parent;
+  }
+  return null;
+}
+
 describe('BuySheetView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -527,6 +540,61 @@ describe('BuySheetView', () => {
     expect(
       screen.getByText(strings('collectibles.buy_sheet.no_fees')),
     ).toBeOnTheScreen();
+  });
+
+  it('vertically centers the No fees tag in the total row', () => {
+    mockPayWithOptions = [{ ...mockPayWithToken, ...usdcSolana }];
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        buybackPercent={instantBuybackPercent}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    const noFeesTag = getHostAncestor(
+      screen.getByText(strings('collectibles.buy_sheet.no_fees')),
+      2,
+    );
+
+    expect(noFeesTag).toHaveStyle({ alignSelf: 'center' });
+  });
+
+  it('prevents the bridge fee value from truncating in price details', () => {
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        buybackPercent={instantBuybackPercent}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    fireEvent.press(screen.getByText(strings('collectibles.buy_sheet.total')));
+
+    const bridgeFeeKeyWrapper = getHostAncestor(
+      screen.getByText(
+        strings('collectibles.buy_sheet.price_details_bridge_fee'),
+      ),
+      2,
+    );
+    const bridgeFeeValueWrapper = getHostAncestor(
+      screen.getByText(
+        strings('collectibles.buy_sheet.price_details_bridge_fee_free'),
+      ),
+      1,
+    );
+
+    expect(bridgeFeeKeyWrapper).toHaveStyle({
+      minWidth: 0,
+      flexGrow: 1,
+      flexShrink: 1,
+    });
+    expect(bridgeFeeValueWrapper).toHaveStyle({
+      flexGrow: 0,
+      flexShrink: 0,
+    });
   });
 
   it('shows a dash and disables the button when the balance is unknown', () => {
