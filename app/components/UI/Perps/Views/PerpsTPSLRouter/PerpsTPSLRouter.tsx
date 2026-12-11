@@ -7,6 +7,6 @@ import PerpsTPSLView from '../PerpsTPSLView/PerpsTPSLView';
  * `getTpslOptions`), which drop the stack animation so the sheet draws its own
  * backdrop fade and slide.
  */
-const PerpsTPSLRouter: React.FC = () => <PerpsTPSLView variant="sheet" />;
+const PerpsTPSLRouter: React.FC = () => <PerpsTPSLView />;
 
 export default PerpsTPSLRouter;

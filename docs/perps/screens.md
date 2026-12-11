@@ -90,7 +90,7 @@ One route, one set of params; a thin router picks the component.
 | Router                     | Picks                                                            | Condition                                  |
 | -------------------------- | ---------------------------------------------------------------- | ------------------------------------------ |
 | `PerpsMarketDetailsRouter` | `PerpsProMarketView` or `PerpsMarketDetailsView`                 | Pro mode active (`usePerpsProModeEnabled`) |
-| `PerpsTPSLRouter`          | `PerpsTPSLView` with `variant` `sheet`                           | Always                                     |
+| `PerpsTPSLRouter`          | `PerpsTPSLView` (bottom sheet)                                   | Always                                     |
 | `PerpsAdjustMarginRouter`  | `PerpsAdjustMarginBottomSheet`                                   | `position` and `mode` route params         |
 | `PerpsConfirmScreen`       | Confirmation `Confirm`, whose info root renders `PerpsOrderView` | Transaction type `perpsDepositAndOrder`    |
 
@@ -182,7 +182,7 @@ Lite order form. It has no Perps-stack route. It renders as the confirmation bod
 - Params are `PerpsOrderRouteParams`, including `direction`, `asset`, `providerId`, `leverage`, `amount`, `price`, `orderType`, `existingPosition`, `hideTPSL` and `source`.
 - Form state holds amount (USD), leverage, order type, limit price and direction. `usePerpsOrderFees` computes the fee, discount and rewards.
 - `navigateToOrder` creates the deposit-and-order transaction, then opens `CONFIRMATIONS`. When the order provider is Lighter it opens `BALANCE_ORDER` instead, as the shared `PerpsOrderView` sheet.
-- TP/SL opens from the form before submit (`TPSL`). See [tpsl.md](./tpsl.md).
+- TP/SL is edited in the sheet's in-sheet `PerpsTradeTPSLScreen` before submit, not through the `TPSL` route (that route serves market details and the Pro path). See [tpsl.md](./tpsl.md).
 
 Code: `app/components/UI/Perps/Views/PerpsOrderView/PerpsOrderView.tsx` `PerpsOrderView`; `app/components/UI/Perps/contexts/PerpsOrderContext.tsx` `PerpsOrderProvider`; `app/components/UI/Perps/hooks/usePerpsNavigation.ts` `navigateToOrder`; `app/components/UI/Perps/types/navigation.ts` `PerpsOrderRouteParams`
 
@@ -223,7 +223,7 @@ Take-profit and stop-loss editor, by price or RoE percentage. `PerpsTPSLRouter` 
 - Params include `asset`, `direction`, `position`, `leverage`, `marginMode`, `orderType`, `limitPrice`, `amount`, `onBeforeConfirm` and `onConfirm`.
 - `onConfirm(position?, takeProfitPrice?, stopLossPrice?, trackingData?)`.
 - Price and position updates are throttled to 1000 ms (`TP_SL_VIEW_CONFIG`).
-- Enters from the order form and market details. Back returns to the previous screen.
+- Enters from market details and the Pro order form and positions panel. Dismissing the sheet returns to the previous screen.
 
 Code: `app/components/UI/Perps/Views/PerpsTPSLView/PerpsTPSLView.tsx`; `app/components/UI/Perps/types/navigation.ts` `PerpsTPSL`; `app/components/UI/Perps/constants/perpsConfig.ts` `TP_SL_VIEW_CONFIG`
 
