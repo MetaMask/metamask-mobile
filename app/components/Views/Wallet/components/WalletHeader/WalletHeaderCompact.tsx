@@ -31,6 +31,7 @@ import {
 } from '../../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
+import WalletHeaderRewardsButton from './WalletHeaderRewardsButton';
 
 interface TouchAreaSlop {
   top: number;
@@ -163,16 +164,9 @@ const WalletHeaderCompact = ({
           alignItems={BoxAlignItems.Center}
           className="gap-2"
         >
-          <ButtonIcon
-            iconProps={{
-              color: MMDSIconColor.IconDefault,
-            }}
+          <WalletHeaderRewardsButton
             onPress={handleRewardsPress}
-            iconName={MMDSIconName.Gift}
-            size={ButtonIconSize.Md}
-            testID={WalletViewSelectorsIDs.WALLET_REWARDS_BUTTON}
-            accessibilityLabel={strings('wallet.rewards_accessibility_label')}
-            hitSlop={touchAreaSlop}
+            touchAreaSlop={touchAreaSlop}
           />
           {!useSearchHeaderLayout && handleSearchPress ? (
             <ButtonIcon

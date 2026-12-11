@@ -81,12 +81,13 @@ const ADDRESS_POLL_INTERVAL_MS = 2_000;
 
 /**
  * The legacy deposit's stages: amount entry with the keypad open, then the
- * review with Add funds, then the processing hand-off.
+ * review with Add funds, then the processing hand-off, which follows the
+ * submitted deposit to its status.
  */
 type DepositStage =
   | { kind: 'amount' }
   | { kind: 'review' }
-  | { kind: 'processing'; amount: PredictAmount };
+  | { kind: 'processing'; deposit: PredictDepositOperation };
 
 type DepositNotice = 'plan_mismatch' | 'rejected' | 'failed' | 'mismatch';
 
@@ -353,7 +354,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         }
       }
       if (outcome.kind === 'submitted') {
-        setStage({ kind: 'processing', amount: outcome.deposit.amount });
+        setStage({ kind: 'processing', deposit: outcome.deposit });
         return;
       }
       if (outcome.kind === 'in_progress') {
@@ -582,7 +583,12 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         backButtonProps={{ testID: PredictDepositScreenTestIds.BACK }}
       />
       {stage.kind === 'processing' ? (
-        <DepositProcessing amount={stage.amount} onDone={close} />
+        <DepositProcessing
+          key={stage.deposit.operationId}
+          venueId={venueId}
+          deposit={stage.deposit}
+          onDone={close}
+        />
       ) : (
         <Box className="flex-1 justify-between">
           <Box className="flex-1 items-center justify-center gap-3.5">
