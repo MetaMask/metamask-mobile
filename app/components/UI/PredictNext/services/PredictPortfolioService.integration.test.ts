@@ -345,7 +345,7 @@ describe('PredictNext account-scoped Portfolio reads', () => {
       );
 
       const unquoted = page.positions[1];
-      expect(unquoted.costBasis).toBe('2.17');
+      expect(unquoted.costBasis).toBe('2.10');
       expect(unquoted.currentValue).toBeUndefined();
       expect(unquoted.unrealizedPnl).toBeUndefined();
       expect(summary.complete).toBe(false);

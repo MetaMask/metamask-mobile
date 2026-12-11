@@ -1,4 +1,4 @@
-import { Order } from '@consensys/on-ramp-sdk';
+import { Order } from '@metamask/money-mvmt-sdk';
 import { createSelector } from 'reselect';
 import { Region } from '../../components/UI/Ramp/Aggregator/types';
 import type {

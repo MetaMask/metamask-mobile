@@ -3,17 +3,19 @@ import { render, screen } from '@testing-library/react-native';
 import type { Position } from '@metamask/perps-controller';
 import { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
 import {
-  getAdjustMarginOptions,
   getConfirmationsHeaderOptions,
   PerpsAdjustMarginRouter,
   shouldRenderPerpsConfirmationLoader,
 } from './index';
 
 const mockUseRoute = jest.fn();
+const mockGoBack = jest.fn();
+const mockCanGoBack = jest.fn(() => true);
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useRoute: () => mockUseRoute(),
+  useNavigation: () => ({ goBack: mockGoBack, canGoBack: mockCanGoBack }),
 }));
 
 jest.mock('../components/PerpsAdjustMarginBottomSheet', () => {
@@ -30,13 +32,6 @@ jest.mock('../components/PerpsAdjustMarginBottomSheet', () => {
       testID: 'adjust-margin-bottom-sheet',
       accessibilityLabel: `${position.symbol}-${initialMode}`,
     });
-});
-
-jest.mock('../Views/PerpsAdjustMarginView/PerpsAdjustMarginView', () => {
-  const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return () =>
-    ReactActual.createElement(View, { testID: 'adjust-margin-screen' });
 });
 
 describe('getConfirmationsHeaderOptions', () => {
@@ -110,26 +105,8 @@ describe('shouldRenderPerpsConfirmationLoader', () => {
     expect(shouldRenderPerpsConfirmationLoader(true, {})).toBe(false);
   });
 
-  it('does not change the control confirmation path', () => {
+  it('does not render the loader for non-sheet confirmations', () => {
     expect(shouldRenderPerpsConfirmationLoader(false, undefined)).toBe(false);
-  });
-});
-
-describe('getAdjustMarginOptions', () => {
-  it('uses full-screen options for the control presentation', () => {
-    expect(getAdjustMarginOptions(false)).toEqual({
-      title: 'Adjust Margin',
-      headerShown: false,
-    });
-  });
-
-  it('uses transparent modal options for the bottom-sheet presentation', () => {
-    expect(getAdjustMarginOptions(true)).toEqual(
-      expect.objectContaining({
-        title: '',
-        presentation: 'transparentModal',
-      }),
-    );
   });
 });
 
@@ -138,29 +115,13 @@ describe('PerpsAdjustMarginRouter', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGoBack.mockReset();
+    mockCanGoBack.mockReturnValue(true);
   });
 
-  it('renders the existing screen for the control presentation', () => {
+  it('renders the bottom sheet with the route position and mode', () => {
     mockUseRoute.mockReturnValue({
-      params: { position, mode: 'add', useBottomSheet: false },
-    });
-
-    render(React.createElement(PerpsAdjustMarginRouter));
-
-    expect(screen.getByTestId('adjust-margin-screen')).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId('adjust-margin-bottom-sheet'),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('renders the bottom sheet for the treatment presentation', () => {
-    mockUseRoute.mockReturnValue({
-      params: {
-        position,
-        mode: 'remove',
-        enableHaptics: true,
-        useBottomSheet: true,
-      },
+      params: { position, mode: 'remove', enableHaptics: true },
     });
 
     render(React.createElement(PerpsAdjustMarginRouter));
@@ -169,23 +130,20 @@ describe('PerpsAdjustMarginRouter', () => {
       'accessibilityLabel',
       'ETH-remove',
     );
-    expect(screen.queryByTestId('adjust-margin-screen')).not.toBeOnTheScreen();
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { mode: 'add' as const, useBottomSheet: true },
-    { position, useBottomSheet: true },
-  ])(
-    'falls back to the existing screen when treatment route params are incomplete',
+  it.each([{ mode: 'add' as const }, { position }])(
+    'renders nothing and goes back when route params are incomplete',
     (params) => {
       mockUseRoute.mockReturnValue({ params });
 
       render(React.createElement(PerpsAdjustMarginRouter));
 
-      expect(screen.getByTestId('adjust-margin-screen')).toBeOnTheScreen();
       expect(
         screen.queryByTestId('adjust-margin-bottom-sheet'),
       ).not.toBeOnTheScreen();
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
     },
   );
 });

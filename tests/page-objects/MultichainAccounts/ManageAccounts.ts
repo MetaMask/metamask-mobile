@@ -7,7 +7,6 @@ import {
   getManageAccountSectionHeaderId,
 } from '../../../app/components/Views/ManageAccounts/ManageAccounts.testIds';
 import { AccountListBottomSheetSelectorsIDs } from '../../../app/components/Views/AccountSelector/AccountListBottomSheet.testIds';
-import AccountListBottomSheet from '../wallet/AccountListBottomSheet';
 import Matchers from '../../framework/Matchers';
 import Gestures from '../../framework/Gestures';
 import { type AppiumElement, Utilities } from '../../framework';
@@ -147,13 +146,6 @@ class ManageAccounts {
         waitForInteractive: true,
       },
     );
-  }
-
-  /** Taps back and waits for the account list to be visible again. */
-  async tapBackToAccountList(): Promise<void> {
-    await this.waitForManageAccountsVisible();
-    await this.tapBackButton();
-    await AccountListBottomSheet.waitForAccountListVisible();
   }
 
   /**

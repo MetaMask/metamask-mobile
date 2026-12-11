@@ -10592,7 +10592,6 @@
     "your_balance": "Ihr Kontostand",
     "apy_label": "APY von {{percentage}} %",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Upgrade auf Premium-APY",
     "apy_downgrading_pill": "Umstellung auf den Standard-APY",
     "balance_unavailable": "Kontostand nicht verfügbar",

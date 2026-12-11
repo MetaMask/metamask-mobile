@@ -324,11 +324,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Perps/Views/PerpsAdjustMarginView/PerpsAdjustMarginView.tsx": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/Views/PerpsHeroCardView/PerpsHeroCardView.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
@@ -420,11 +415,6 @@
     }
   },
   "app/components/UI/Perps/Views/PerpsRedirect.view.test.tsx": {
-    "component-view/no-clear-all-mocks-without-reset": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsSelectAdjustMarginActionView/PerpsSelectAdjustMarginActionView.view.test.tsx": {
     "component-view/no-clear-all-mocks-without-reset": {
       "count": 1
     }
