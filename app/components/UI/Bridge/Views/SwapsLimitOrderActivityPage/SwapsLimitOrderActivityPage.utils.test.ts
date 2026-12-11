@@ -8,7 +8,7 @@ import {
   getLimitOrderActivityStatus,
   getLimitOrderActivityTitle,
   getLimitOrderActivityTransaction,
-  getLimitOrderActivityUsdValue,
+  getLimitOrderActivityFiatValue,
 } from './SwapsLimitOrderActivityPage.utils';
 
 const ETH_FEE_ASSET = {
@@ -126,16 +126,16 @@ describe('getLimitOrderActivityNetworkFee', () => {
   });
 });
 
-describe('getLimitOrderActivityUsdValue', () => {
-  it('values a token amount at the USD rate of one token', () => {
+describe('getLimitOrderActivityFiatValue', () => {
+  it('values a token amount at the fiat rate of one token', () => {
     // 9.911848 USDC at $1.0001 per USDC.
-    const result = getLimitOrderActivityUsdValue('9911848', 6, 1.0001);
+    const result = getLimitOrderActivityFiatValue('9911848', 6, 1.0001);
 
     expect(result).toBeCloseTo(9.91283918, 8);
   });
 
   it('returns undefined without a rate', () => {
-    const result = getLimitOrderActivityUsdValue('9911848', 6, undefined);
+    const result = getLimitOrderActivityFiatValue('9911848', 6, undefined);
 
     expect(result).toBeUndefined();
   });
