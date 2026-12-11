@@ -1,16 +1,19 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import RwaUnavailableBottomSheet, {
   RwaUnavailableBottomSheetRef,
 } from './RwaUnavailableBottomSheet';
 
 const mockNavigate = jest.fn();
-const runAfterInteractionsCallbacks: (() => void)[] = [];
-const mockRunAfterInteractions = jest.spyOn(
-  InteractionManager,
-  'runAfterInteractions',
-);
+const mockFocusListeners = new Set<() => void>();
+const mockAddListener = jest.fn((event: string, listener: () => void) => {
+  if (event === 'focus') {
+    mockFocusListeners.add(listener);
+  }
+  return () => {
+    mockFocusListeners.delete(listener);
+  };
+});
 
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
@@ -18,7 +21,11 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    addListener: (event: string, listener: () => void) =>
+      mockAddListener(event, listener),
+  }),
 }));
 
 // Mock BottomSheet so onCloseBottomSheet immediately invokes its callback and onClose
@@ -117,21 +124,7 @@ describe('RwaUnavailableBottomSheet', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    runAfterInteractionsCallbacks.length = 0;
-    mockRunAfterInteractions.mockImplementation((task) => {
-      if (typeof task === 'function') {
-        runAfterInteractionsCallbacks.push(task as () => void);
-      }
-      return {
-        then: jest.fn(),
-        done: jest.fn(),
-        cancel: jest.fn(),
-      } as ReturnType<typeof InteractionManager.runAfterInteractions>;
-    });
-  });
-
-  afterAll(() => {
-    mockRunAfterInteractions.mockRestore();
+    mockFocusListeners.clear();
   });
 
   it('renders nothing before being opened', () => {
@@ -167,10 +160,8 @@ describe('RwaUnavailableBottomSheet', () => {
     fireEvent.press(
       screen.getByTestId('rwa-unavailable-ondo-eligibility-link'),
     );
-    act(() => {
-      runAfterInteractionsCallbacks.forEach((cb) => cb());
-    });
 
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith(
       'Webview',
       expect.objectContaining({
@@ -180,6 +171,40 @@ describe('RwaUnavailableBottomSheet', () => {
         }),
       }),
     );
+  });
+
+  it('opens one webview when the eligibility link is pressed twice', () => {
+    const ref = React.createRef<RwaUnavailableBottomSheetRef>();
+    render(<RwaUnavailableBottomSheet ref={ref} onDismiss={mockOnDismiss} />);
+
+    act(() => {
+      ref.current?.onOpenBottomSheet();
+    });
+
+    const link = screen.getByTestId('rwa-unavailable-ondo-eligibility-link');
+    fireEvent.press(link);
+    fireEvent.press(link);
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the eligibility webview again after the screen regains focus', () => {
+    const ref = React.createRef<RwaUnavailableBottomSheetRef>();
+    render(<RwaUnavailableBottomSheet ref={ref} onDismiss={mockOnDismiss} />);
+
+    act(() => {
+      ref.current?.onOpenBottomSheet();
+    });
+
+    const link = screen.getByTestId('rwa-unavailable-ondo-eligibility-link');
+    fireEvent.press(link);
+
+    act(() => {
+      mockFocusListeners.forEach((listener) => listener());
+    });
+    fireEvent.press(link);
+
+    expect(mockNavigate).toHaveBeenCalledTimes(2);
   });
 
   it('calls onDismiss when "Got it" is pressed', () => {

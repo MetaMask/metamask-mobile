@@ -1,11 +1,5 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { InteractionManager, RefreshControl, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { RefreshControl, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,6 +41,7 @@ import { MONEY_HUB_EVENTS_CONSTANTS } from '../../UI/Money/constants/moneyHubEve
 import { CashTokensFullViewTestIds } from './CashTokensFullView.testIds';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
+import { useScreenTransitionComplete } from '../../hooks/useScreenTransitionComplete';
 
 const { EVENT_LOCATIONS: MONEY_EVENT_LOCATIONS } = MONEY_HUB_EVENTS_CONSTANTS;
 
@@ -67,26 +62,27 @@ const CashTokensFullView = () => {
 
   const isMoneyHubEnabled = useSelector(selectMoneyHubEnabledFlag);
 
-  const [isTokenListReady, setIsTokenListReady] = useState(false);
-  useEffect(() => {
-    const handle = InteractionManager.runAfterInteractions(() => {
-      setIsTokenListReady(true);
-    });
-    return () => handle.cancel();
-  }, []);
+  // The token list and the screen-viewed event wait until the push settles.
+  // The empty mUSD row stays on the first paint, with the existing skeleton
+  // covering the funded list until then.
+  const isTransitionComplete = useScreenTransitionComplete();
 
   const screenViewedRef = useRef(false);
 
-  const isScreenReady = !hasMusdBalanceOnAnyChain || isTokenListReady;
-
   useEffect(() => {
-    if (!isScreenReady || screenViewedRef.current || !isMoneyHubEnabled) return;
+    if (
+      !isTransitionComplete ||
+      screenViewedRef.current ||
+      !isMoneyHubEnabled
+    ) {
+      return;
+    }
     screenViewedRef.current = true;
 
     trackEvent(
       createEventBuilder(MetaMetricsEvents.MONEY_HUB_SCREEN_VIEWED).build(),
     );
-  }, [createEventBuilder, trackEvent, isMoneyHubEnabled, isScreenReady]);
+  }, [createEventBuilder, isMoneyHubEnabled, isTransitionComplete, trackEvent]);
 
   const { refreshing, onRefresh } = useCashTokensRefresh();
 
@@ -161,7 +157,7 @@ const CashTokensFullView = () => {
         {strings('money.title')}
       </HeaderBaseGlass>
       {hasMusdBalanceOnAnyChain ? (
-        isTokenListReady ? (
+        isTransitionComplete ? (
           <Tokens
             isFullView
             showOnlyMusd

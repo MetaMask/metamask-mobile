@@ -1,41 +1,64 @@
 // Third party dependencies.
 import React from 'react';
 import { render, fireEvent, act, screen } from '@testing-library/react-native';
-import { View, InteractionManager } from 'react-native';
+import { View } from 'react-native';
 
 // External dependencies.
 import { Text } from '@metamask/design-system-react-native';
 
 // Internal dependencies.
-import TabsList from './TabsList';
+import TabsList, { TAB_LOAD_FALLBACK_TIMEOUT_MS } from './TabsList';
 import { TabViewProps, TabsListRef } from './TabsList.types';
 
-// Mock InteractionManager
-jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
-  const interactionManager = {
-    runAfterInteractions: jest.fn((callback) => {
-      // Execute callback immediately for tests
-      callback();
-      return { cancel: jest.fn() };
-    }),
-  };
+const idleDeadline: IdleDeadline = {
+  didTimeout: false,
+  timeRemaining: () => 0,
+};
+
+const originalRequestIdleCallback = globalThis.requestIdleCallback;
+const originalCancelIdleCallback = globalThis.cancelIdleCallback;
+
+const installImmediateIdleCallback = () => {
+  globalThis.requestIdleCallback = jest.fn((callback: IdleRequestCallback) => {
+    callback(idleDeadline);
+    return 1;
+  });
+  globalThis.cancelIdleCallback = jest.fn();
+};
+
+const installDeferredIdleCallback = () => {
+  const pending = new Map<number, () => void>();
+  let nextId = 1;
+  const cancelIdle = jest.fn();
+  globalThis.cancelIdleCallback = cancelIdle;
+  globalThis.requestIdleCallback = jest.fn((callback: IdleRequestCallback) => {
+    const id = nextId;
+    nextId += 1;
+    pending.set(id, () => {
+      callback(idleDeadline);
+    });
+    return id;
+  });
+
   return {
-    __esModule: true,
-    default: interactionManager,
-    ...interactionManager,
+    pending,
+    cancelIdleCallback: cancelIdle,
+    run(id: number) {
+      pending.get(id)?.();
+    },
   };
-});
+};
 
 describe('TabsList', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    // Reset to default behavior that executes callbacks immediately
-    (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-      (callback) => {
-        callback();
-        return { cancel: jest.fn() };
-      },
-    );
+    installImmediateIdleCallback();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    globalThis.requestIdleCallback = originalRequestIdleCallback;
+    globalThis.cancelIdleCallback = originalCancelIdleCallback;
   });
 
   it('renders correctly with multiple tabs', () => {
@@ -520,9 +543,8 @@ describe('TabsList', () => {
   });
 
   describe('Content Loading', () => {
-    it('loads active tab content via InteractionManager scheduling', () => {
-      // Act
-      const { getByText } = render(
+    const renderTwoTabs = () =>
+      render(
         <TabsList initialActiveIndex={0}>
           <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
             <Text>Content 1</Text>
@@ -533,31 +555,40 @@ describe('TabsList', () => {
         </TabsList>,
       );
 
-      // Assert
+    it('loads the active tab from an idle callback', () => {
+      const { getByText } = renderTwoTabs();
+
       expect(getByText('Content 1')).toBeOnTheScreen();
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      expect(globalThis.requestIdleCallback).toHaveBeenCalled();
     });
 
-    it('defers loading of inactive tabs until switched to', () => {
-      // Arrange & Act
-      const { queryByText } = render(
-        <TabsList initialActiveIndex={0}>
-          <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
-            <Text>Content 1</Text>
-          </View>
-          <View {...({ tabLabel: 'Tab 2' } as TabViewProps)}>
-            <Text>Content 2</Text>
-          </View>
-        </TabsList>,
-      );
+    it('holds the first tab body until idle or the fallback timeout', async () => {
+      jest.useFakeTimers();
+      installDeferredIdleCallback();
 
-      // Assert - Inactive tab content not loaded
+      const { getByText, queryByText } = renderTwoTabs();
+
+      expect(queryByText('Content 1')).toBeNull();
+      expect(queryByText('Content 2')).toBeNull();
+
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+      });
+
+      expect(getByText('Content 1')).toBeOnTheScreen();
       expect(queryByText('Content 2')).toBeNull();
     });
 
-    it('switches quickly while keeping loads scheduled and stable', async () => {
-      // Arrange
-      const { getAllByText } = render(
+    it('defers loading of inactive tabs until switched to', () => {
+      const { queryByText } = renderTwoTabs();
+
+      expect(queryByText('Content 2')).toBeNull();
+    });
+
+    it('cancels earlier tab loads when the active tab changes first', async () => {
+      jest.useFakeTimers();
+      const idle = installDeferredIdleCallback();
+      const { getAllByText, getByText, queryByText } = render(
         <TabsList initialActiveIndex={0}>
           <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
             <Text>Content 1</Text>
@@ -571,182 +602,140 @@ describe('TabsList', () => {
         </TabsList>,
       );
 
-      // Act
       await act(async () => {
         fireEvent.press(getAllByText('Tab 2')[0]);
         fireEvent.press(getAllByText('Tab 3')[0]);
       });
 
-      // Assert
-      expect(InteractionManager.runAfterInteractions).toHaveBeenCalled();
+      expect(idle.cancelIdleCallback).toHaveBeenCalled();
+      expect(queryByText('Content 1')).toBeNull();
+      expect(queryByText('Content 2')).toBeNull();
+      expect(queryByText('Content 3')).toBeNull();
+
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+      });
+
+      expect(queryByText('Content 1')).toBeNull();
+      expect(queryByText('Content 2')).toBeNull();
+      expect(getByText('Content 3')).toBeOnTheScreen();
     });
 
     it('does not re-schedule loading for already-loaded tabs', async () => {
-      // Arrange
-      const mockRunAfterInteractions =
-        InteractionManager.runAfterInteractions as jest.Mock;
-      const { getAllByText, getByText } = render(
-        <TabsList initialActiveIndex={0}>
-          <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
-            <Text>Content 1</Text>
-          </View>
-          <View {...({ tabLabel: 'Tab 2' } as TabViewProps)}>
-            <Text>Content 2</Text>
-          </View>
-        </TabsList>,
-      );
+      const requestIdle = jest.mocked(globalThis.requestIdleCallback);
+      const { getAllByText, getByText } = renderTwoTabs();
 
-      // Load Tab 2 for the first time
       await act(async () => {
         fireEvent.press(getAllByText('Tab 2')[0]);
       });
 
-      const callCountAfterFirstLoad =
-        mockRunAfterInteractions.mock.calls.length;
+      const callCountAfterFirstLoad = requestIdle?.mock.calls.length;
 
-      // Act - Switch back to Tab 1 (already loaded)
       await act(async () => {
         fireEvent.press(getAllByText('Tab 1')[0]);
       });
 
-      // Assert
       expect(getByText('Content 1')).toBeOnTheScreen();
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(
-        callCountAfterFirstLoad,
-      );
+      expect(requestIdle).toHaveBeenCalledTimes(callCountAfterFirstLoad ?? 0);
     });
 
-    it('stale callback from previous tab does not cancel current tab load', async () => {
+    it('keeps the current tab fallback when a cancelled idle callback runs', async () => {
       jest.useFakeTimers();
+      const idle = installDeferredIdleCallback();
+      const { getAllByText, getByText, queryByText } = renderTwoTabs();
 
-      // Capture callbacks so we can fire them manually
-      let capturedCallbackA: (() => void) | null = null;
+      expect(queryByText('Content 1')).toBeNull();
 
-      (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-        (cb: () => void) => {
-          // Capture only the first callback (Tab 1); don't auto-invoke any
-          if (!capturedCallbackA) capturedCallbackA = cb;
-          return { cancel: jest.fn() };
-        },
-      );
+      await act(async () => {
+        fireEvent.press(getAllByText('Tab 2')[0]);
+      });
 
-      try {
-        const { getAllByText, getByText, queryByText } = render(
-          <TabsList initialActiveIndex={0}>
-            <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
-              <Text>Content 1</Text>
-            </View>
-            <View {...({ tabLabel: 'Tab 2' } as TabViewProps)}>
-              <Text>Content 2</Text>
-            </View>
-          </TabsList>,
-        );
+      await act(async () => {
+        idle.run(1);
+      });
 
-        // Tab 1 scheduled but not yet loaded (InteractionManager not fired)
-        expect(queryByText('Content 1')).toBeNull();
+      expect(queryByText('Content 2')).toBeNull();
 
-        // Switch to Tab 2 before Tab 1's callback fires
-        await act(async () => {
-          fireEvent.press(getAllByText('Tab 2')[0]);
-        });
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+      });
 
-        // Now fire Tab 1's stale callback — this must NOT cancel Tab 2's fallback
-        await act(async () => {
-          capturedCallbackA?.();
-        });
-
-        // Tab 2 must still load via its fallback timeout
-        await act(async () => {
-          jest.advanceTimersByTime(250);
-        });
-        expect(getByText('Content 2')).toBeOnTheScreen();
-      } finally {
-        jest.useRealTimers();
-      }
+      expect(getByText('Content 2')).toBeOnTheScreen();
     });
 
-    it('uses fallback timeout if InteractionManager callback does not run', async () => {
+    it('loads the next tab from the fallback when idle does not run', async () => {
       jest.useFakeTimers();
-      (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-        () => ({ cancel: jest.fn() }),
-      );
+      installDeferredIdleCallback();
+      const { getAllByText, getByText, queryByText } = renderTwoTabs();
 
-      try {
-        const { getAllByText, getByText, queryByText } = render(
-          <TabsList initialActiveIndex={0}>
-            <View {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
-              <Text>Content 1</Text>
-            </View>
-            <View {...({ tabLabel: 'Tab 2' } as TabViewProps)}>
-              <Text>Content 2</Text>
-            </View>
-          </TabsList>,
-        );
+      expect(queryByText('Content 1')).toBeNull();
 
-        expect(queryByText('Content 1')).toBeNull();
-        expect(queryByText('Content 2')).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+      });
+      expect(getByText('Content 1')).toBeOnTheScreen();
 
-        await act(async () => {
-          jest.advanceTimersByTime(250);
-        });
-        expect(getByText('Content 1')).toBeOnTheScreen();
+      await act(async () => {
+        fireEvent.press(getAllByText('Tab 2')[0]);
+      });
+      expect(queryByText('Content 2')).toBeNull();
 
-        await act(async () => {
-          fireEvent.press(getAllByText('Tab 2')[0]);
-        });
-        expect(queryByText('Content 2')).toBeNull();
-
-        await act(async () => {
-          jest.advanceTimersByTime(250);
-        });
-        expect(getByText('Content 2')).toBeOnTheScreen();
-      } finally {
-        jest.useRealTimers();
-      }
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+      });
+      expect(getByText('Content 2')).toBeOnTheScreen();
     });
 
-    it('does not lose scheduled load across a rerender', async () => {
+    it('cancels the first-load wait on unmount', async () => {
       jest.useFakeTimers();
-      (InteractionManager.runAfterInteractions as jest.Mock).mockImplementation(
-        () => ({ cancel: jest.fn() }),
+      const idle = installDeferredIdleCallback();
+      const { unmount } = renderTwoTabs();
+
+      unmount();
+
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+        idle.run(1);
+      });
+
+      expect(idle.cancelIdleCallback).toHaveBeenCalled();
+    });
+
+    it('does not lose a scheduled load across a rerender', async () => {
+      jest.useFakeTimers();
+      installDeferredIdleCallback();
+      const renderTabs = () => (
+        <TabsList initialActiveIndex={0}>
+          <View key="tab1" {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
+            <Text>Content 1</Text>
+          </View>
+          <View key="tab2" {...({ tabLabel: 'Tab 2' } as TabViewProps)}>
+            <Text>Content 2</Text>
+          </View>
+        </TabsList>
       );
 
-      try {
-        const renderTabs = () => (
-          <TabsList initialActiveIndex={0}>
-            <View key="tab1" {...({ tabLabel: 'Tab 1' } as TabViewProps)}>
-              <Text>Content 1</Text>
-            </View>
-            <View key="tab2" {...({ tabLabel: 'Tab 2' } as TabViewProps)}>
-              <Text>Content 2</Text>
-            </View>
-          </TabsList>
-        );
+      const { getAllByText, getByText, queryByText, rerender } =
+        render(renderTabs());
 
-        const { getAllByText, getByText, queryByText, rerender } =
-          render(renderTabs());
+      expect(queryByText('Content 1')).toBeNull();
 
-        expect(queryByText('Content 1')).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+      });
+      expect(getByText('Content 1')).toBeOnTheScreen();
 
-        await act(async () => {
-          jest.advanceTimersByTime(250);
-        });
-        expect(getByText('Content 1')).toBeOnTheScreen();
+      await act(async () => {
+        fireEvent.press(getAllByText('Tab 2')[0]);
+      });
+      expect(queryByText('Content 2')).toBeNull();
 
-        await act(async () => {
-          fireEvent.press(getAllByText('Tab 2')[0]);
-        });
-        expect(queryByText('Content 2')).toBeNull();
+      rerender(renderTabs());
 
-        rerender(renderTabs());
-
-        await act(async () => {
-          jest.advanceTimersByTime(250);
-        });
-        expect(getByText('Content 2')).toBeOnTheScreen();
-      } finally {
-        jest.useRealTimers();
-      }
+      await act(async () => {
+        jest.advanceTimersByTime(TAB_LOAD_FALLBACK_TIMEOUT_MS);
+      });
+      expect(getByText('Content 2')).toBeOnTheScreen();
     });
   });
 

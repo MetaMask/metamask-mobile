@@ -20,6 +20,7 @@ import {
   ImportAsset,
 } from '../../utils/utils';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
+import NotificationManager from '../../../../../core/NotificationManager';
 
 // --- Mock variables (hoisted by Jest for use inside jest.mock) ---
 
@@ -54,16 +55,6 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
 jest.mock('../../../../../core/NotificationManager', () => ({
   showSimpleNotification: jest.fn(),
 }));
-
-jest.mock('react-native', () => {
-  const RN = jest.requireActual('react-native');
-  return {
-    ...RN,
-    InteractionManager: {
-      runAfterInteractions: jest.fn((callback) => callback()),
-    },
-  };
-});
 
 jest.mock('../../../../../core/Multichain/utils', () => ({
   ...jest.requireActual('../../../../../core/Multichain/utils'),
@@ -415,8 +406,11 @@ describe('SearchTokenAutocomplete', () => {
       selectTokenAndPressNext(utils);
 
       const [, params] = mockNavigation.navigate.mock.calls[0];
-      await params.addTokenList();
+      await expect(params.addTokenList()).resolves.toEqual({
+        importedCount: 1,
+      });
 
+      expect(NotificationManager.showSimpleNotification).not.toHaveBeenCalled();
       expect(mockAddCustomAsset).toHaveBeenCalledWith(
         'evm-account-id',
         expectedCaipAssetType,
@@ -465,7 +459,9 @@ describe('SearchTokenAutocomplete', () => {
       );
 
       const [, params] = mockNavigation.navigate.mock.calls[0];
-      await params.addTokenList();
+      await expect(params.addTokenList()).resolves.toEqual({
+        importedCount: 2,
+      });
 
       expect(mockAddCustomAsset).toHaveBeenCalledTimes(2);
       expect(mockAddCustomAsset).toHaveBeenCalledWith(

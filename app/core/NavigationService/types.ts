@@ -181,6 +181,7 @@ import type { WalletCreationErrorParams } from '../../components/Views/WalletCre
 
 // Add asset params
 import type { AddAssetParams } from '../../components/Views/AddAsset/AddAsset';
+import type { AddTokenListResult } from '../../components/Views/AddAsset/AddTokenListResult';
 import type { ImportAsset } from '../../components/Views/AddAsset/utils/utils';
 
 // Contact form params
@@ -333,7 +334,7 @@ interface ImportFromSecretRecoveryPhraseParams {
 /** Confirm-add-asset screen params (includes callback for token list refresh). */
 interface ConfirmAddAssetParams {
   selectedAsset: ImportAsset[];
-  addTokenList: () => Promise<void>;
+  addTokenList: () => Promise<AddTokenListResult | void>;
 }
 
 type TraderPositionViewParams =

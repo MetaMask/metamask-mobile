@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { InteractionManager, TouchableOpacity } from 'react-native';
+import { TouchableOpacity } from 'react-native';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -46,6 +46,7 @@ const RwaUnavailableBottomSheet = forwardRef<
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
+  const hasOpenedEligibilityRef = useRef(false);
 
   const handleSheetClosed = useCallback(() => {
     setIsVisible(false);
@@ -63,15 +64,26 @@ const RwaUnavailableBottomSheet = forwardRef<
     });
   }, [onDismiss]);
 
+  // One eligibility webview per visit. The sheet stays mounted under that
+  // webview, and focus on return lets the link open again.
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      hasOpenedEligibilityRef.current = false;
+    });
+    return unsubscribe;
+  }, [navigation]);
+
   const handleOndoEligibilityPress = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: ONDO_ELIGIBILITY_URL,
-          title: strings('rwa.unavailable.link'),
-        },
-      });
+    if (hasOpenedEligibilityRef.current) {
+      return;
+    }
+    hasOpenedEligibilityRef.current = true;
+    navigation.navigate('Webview', {
+      screen: 'SimpleWebview',
+      params: {
+        url: ONDO_ELIGIBILITY_URL,
+        title: strings('rwa.unavailable.link'),
+      },
     });
   }, [navigation]);
 

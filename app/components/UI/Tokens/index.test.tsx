@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  Button,
-  InteractionManager,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Button, Text, TouchableOpacity, View } from 'react-native';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../util/test/analyticsMock';
 import { clone } from 'lodash';
@@ -167,23 +161,6 @@ const arrangeMockSelectors = () => {
   };
 };
 
-const arrangeMockInteractionManager = () => {
-  const mockRunAfterInteractions = jest
-    .spyOn(InteractionManager, 'runAfterInteractions')
-    .mockImplementation((cb) => {
-      if (typeof cb === 'function') {
-        cb();
-      }
-      return {
-        then: jest.fn(),
-        done: jest.fn(),
-        cancel: jest.fn(),
-      };
-    });
-
-  return { mockRunAfterInteractions };
-};
-
 const arrangeMockState = () => clone(initialRootState);
 const initialState = arrangeMockState();
 
@@ -214,7 +191,6 @@ describe('Tokens', () => {
     mockUseAssetsHaveLoaded.mockReturnValue(true);
     arrangeMockComponents();
     arrangeMockSelectors();
-    arrangeMockInteractionManager();
   });
 
   afterEach(() => {

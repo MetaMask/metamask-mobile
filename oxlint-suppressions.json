@@ -172,11 +172,6 @@
       "count": 1
     }
   },
-  "app/component-library/components-temp/Tabs/TabsList/TabsList.test.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/component-library/components-temp/Tabs/TabsList/TabsList.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 5
@@ -13117,11 +13112,6 @@
       "count": 2
     }
   },
-  "app/components/UI/TokenDetails/components/RwaUnavailableBottomSheet/RwaUnavailableBottomSheet.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/TokenDetails/components/RwaUnavailableBottomSheet/RwaUnavailableBottomSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -14498,14 +14488,6 @@
   "app/components/Views/BrowserTab/utils.ts": {
     "typescript/prefer-includes": {
       "count": 2
-    }
-  },
-  "app/components/Views/CashTokensFullView/CashTokensFullView.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/components/Views/CashTokensFullView/CashTokensFullView.tsx": {

@@ -1,12 +1,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { InteractionManager, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 
 import Alert, { AlertType } from '../../../../Base/Alert';
 import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import { useSelector } from 'react-redux';
-import NotificationManager from '../../../../../core/NotificationManager';
 import { useTheme } from '../../../../../util/theme';
 import { selectUseTokenDetection } from '../../../../../selectors/preferencesController';
 import { getDecimalChainId } from '../../../../../util/networks';
@@ -45,6 +44,7 @@ import {
   PriceChangeOption,
   SortDirection,
 } from '../../../../UI/Trending/components/TrendingTokensBottomSheet';
+import type { AddTokenListResult } from '../../AddTokenListResult';
 import {
   convertTrendingAssetsToImporAssets,
   getImportAssetKey,
@@ -341,24 +341,11 @@ const SearchTokenAutocomplete = ({
     handleAddCustomAsset,
   ]);
 
-  const addTokenList = useCallback(async () => {
+  const addTokenList = useCallback(async (): Promise<AddTokenListResult> => {
+    const importedCount = selectedAssets.length;
     await addTokens();
-
     setSelectedAssets([]);
-
-    InteractionManager.runAfterInteractions(() => {
-      NotificationManager.showSimpleNotification({
-        status: `import_success`,
-        duration: 5000,
-        title: strings('wallet.token_toast.token_imported_title'),
-        description:
-          selectedAssets.length > 1
-            ? strings('wallet.token_toast.tokens_import_success_multiple', {
-                tokensNumber: selectedAssets.length,
-              })
-            : strings('wallet.token_toast.token_imported_desc_1'),
-      });
-    });
+    return { importedCount };
   }, [addTokens, selectedAssets]);
 
   const networkName = useNetworkName(selectedChainIds);
