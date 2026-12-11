@@ -295,6 +295,70 @@ describe('useTokenWatchlistQuery', () => {
     expect(mockedGetTokens).not.toHaveBeenCalled();
   });
 
+  it('reuses the blob cache and skips readFromTokenWatchList when it is already populated', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    queryClient.setQueryData(tokenWatchlistQueryKeys.blob, {
+      assets: ['eip155:1/slip44:60'],
+      version: 1,
+    });
+    mockedGetTokens.mockResolvedValue([
+      {
+        assetId: 'eip155:1/slip44:60',
+        symbol: 'ETH',
+        name: 'Ethereum',
+        decimals: 18,
+      },
+    ]);
+
+    const { result } = renderHook(() => useTokenWatchlistQuery(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toStrictEqual(true);
+    });
+
+    expect(mockedReadFromTokenWatchList).not.toHaveBeenCalled();
+    expect(mockedGetTokens).toHaveBeenCalledWith(['eip155:1/slip44:60']);
+    expect(result.current.data?.[0]?.assetId).toStrictEqual(
+      'eip155:1/slip44:60',
+    );
+  });
+
+  it('makes only one readFromTokenWatchList call when blob and hydrated queries start simultaneously', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    mockedReadFromTokenWatchList.mockResolvedValue({
+      assets: ['eip155:1/slip44:60'],
+      version: 1,
+    });
+    mockedGetTokens.mockResolvedValue([
+      {
+        assetId: 'eip155:1/slip44:60',
+        symbol: 'ETH',
+        name: 'Ethereum',
+        decimals: 18,
+      },
+    ]);
+
+    // Start the blob fetch; the hydrated query will share the same call.
+    // eslint-disable-next-line @typescript-eslint/no-floating-promises -- fire-and-forget prefetch intentional
+    queryClient.prefetchQuery({
+      queryKey: tokenWatchlistQueryKeys.blob,
+      queryFn: async () => readFromTokenWatchList(),
+      staleTime: Infinity,
+    });
+
+    const { result } = renderHook(() => useTokenWatchlistQuery(), {
+      wrapper: Wrapper,
+    });
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toStrictEqual(true);
+    });
+
+    expect(mockedReadFromTokenWatchList).toHaveBeenCalledTimes(1);
+  });
+
   describe('when the watchlist feature flag is disabled', () => {
     beforeEach(() => {
       mockIsWatchlistEnabled = false;

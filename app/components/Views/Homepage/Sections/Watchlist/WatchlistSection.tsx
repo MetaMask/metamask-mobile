@@ -21,11 +21,13 @@ import TrendingTokensSkeleton from '../../../../UI/Trending/components/TrendingT
 import WatchlistSuggestedSection from './components/WatchlistSuggestedSection';
 import WatchlistEmptyFallback from './components/WatchlistEmptyFallback';
 import WatchlistAnimatedRow from './components/WatchlistAnimatedRow';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   selectIsUnifiedWatchlistActive,
   selectTokenWatchlistEnabled,
 } from '../../../../UI/Assets/selectors/featureFlags';
 import { useTokenWatchlistQuery } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
+import { tokenWatchlistQueryKeys } from '../../../../UI/Assets/watchlist/hooks/watchlist-query-keys';
 import { useSuggestedWatchlistItemsQuery } from '../../../../UI/Assets/watchlist/hooks/useSuggestedWatchlistItemsQuery';
 import { useTokenWatchlistAddItemMutation } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistMutations';
 import { useTokenWatchlistAssetIds } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlist';
@@ -237,6 +239,7 @@ const LegacyWatchlistSection = forwardRef<
   WatchlistSectionProps
 >(({ sectionIndex, totalSectionsLoaded }, ref) => {
   const isWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
+  const queryClient = useQueryClient();
   const { data, isLoading, refetch } = useTokenWatchlistQuery();
   const { data: suggestedPool, isLoading: isSuggestedLoading } =
     useSuggestedWatchlistItemsQuery();
@@ -255,8 +258,11 @@ const LegacyWatchlistSection = forwardRef<
 
   const isEmpty = !isLoading && displayTokens.length === 0;
   const refresh = useCallback(async () => {
+    await queryClient.invalidateQueries({
+      queryKey: tokenWatchlistQueryKeys.blob,
+    });
     await refetch();
-  }, [refetch]);
+  }, [queryClient, refetch]);
 
   return (
     <WatchlistSectionShell
