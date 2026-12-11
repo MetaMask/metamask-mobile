@@ -7,7 +7,12 @@ import { KalshiWalletActivationCard } from './KalshiWalletActivationCard';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
 
 let mockStatus: 'approved' | 'active' | 'other' = 'approved';
-const mockRefresh = jest.fn();
+let mockSource: 'focus' | 'poll' | null = 'focus';
+let mockKycStatus: string | null = 'approved';
+const mockRefresh = jest
+  .fn<Promise<undefined>, []>()
+  .mockResolvedValue(undefined);
+const mockUseStatus = jest.fn();
 const mockSheet = jest.fn();
 const mockClient = { activate: jest.fn(), getStatus: jest.fn() };
 let mockDestination:
@@ -22,6 +27,9 @@ let mockDestination:
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: () => unknown) => selector(),
+}));
+jest.mock('./selectKalshiKycStatus', () => ({
+  selectKalshiKycStatus: () => mockKycStatus,
 }));
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
@@ -62,10 +70,10 @@ jest.mock('./createKalshiActivationClient', () => ({
   createKalshiActivationClient: () => mockClient,
 }));
 jest.mock('./useKalshiActivationStatus', () => ({
-  useKalshiActivationStatus: () => ({
-    status: mockStatus,
-    refresh: mockRefresh,
-  }),
+  useKalshiActivationStatus: (options: unknown) => {
+    mockUseStatus(options);
+    return { status: mockStatus, source: mockSource, refresh: mockRefresh };
+  },
 }));
 jest.mock('./useKalshiPayoutDestinationMode', () => ({
   useKalshiPayoutDestinationMode: () => mockDestination,
@@ -102,12 +110,61 @@ const renderCard = (setupGuard = openGuard) =>
 describe('KalshiWalletActivationCard', () => {
   beforeEach(() => {
     mockStatus = 'approved';
+    mockSource = 'focus';
+    mockKycStatus = 'approved';
     mockDestination = {
       status: 'ready',
       mode: { kind: 'demo', address: DEMO_PAYOUT_WALLET, network: 'base' },
     };
     mockRefresh.mockClear();
     mockSheet.mockClear();
+    mockUseStatus.mockClear();
+  });
+
+  describe('after the KYC decision', () => {
+    it.each([
+      ['approved', true],
+      ['pending', false],
+      [null, false],
+    ] as const)(
+      'lets the onboarding status poll when KYC is %s: %s',
+      (kycStatus, pollEnabled) => {
+        mockKycStatus = kycStatus;
+        mockStatus = 'other';
+
+        renderCard();
+
+        expect(mockUseStatus).toHaveBeenLastCalledWith(
+          expect.objectContaining({ pollEnabled, networkTier: 'WIFI' }),
+        );
+      },
+    );
+
+    it('shows the card without opening setup for an approval the poll found', () => {
+      mockSource = 'poll';
+
+      const view = renderCard();
+
+      expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
+      expect(mockSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open setup on a later focus after the poll showed the card', () => {
+      mockSource = 'poll';
+      const view = renderCard();
+
+      mockSource = 'focus';
+      view.rerender(
+        <KalshiWalletActivationCard
+          venueId={KALSHI_VENUE_ID}
+          setupGuard={openGuard}
+        />,
+      );
+
+      expect(mockSheet).not.toHaveBeenCalled();
+      fireEvent.press(view.getByText('Set up'));
+      expect(mockSheet).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('does not render for another venue', () => {
