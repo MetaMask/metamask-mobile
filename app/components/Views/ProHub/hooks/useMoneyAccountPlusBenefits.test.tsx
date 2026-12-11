@@ -505,7 +505,7 @@ describe('useMoneyAccountPlusBenefits', () => {
     await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(2));
   });
 
-  it('reports isRefreshing while subscriptions refetch without firing a duplicate getBenefits call', async () => {
+  it('keeps isRefreshing false when subscriptions refetch after mount', async () => {
     const queryClient = createQueryClient(5 * 60 * 1000);
     const state = createState({ benefits: BENEFITS });
     applyAuthFromState(state);
@@ -529,7 +529,7 @@ describe('useMoneyAccountPlusBenefits', () => {
     await act(async () => {
       rerender(undefined);
     });
-    expect(result.current.isRefreshing).toBe(true);
+    expect(result.current.isRefreshing).toBe(false);
 
     mockAccess(MoneyAccountPlusAccess.Subscriber, true);
     await act(async () => {
@@ -537,6 +537,54 @@ describe('useMoneyAccountPlusBenefits', () => {
     });
     expect(result.current.isRefreshing).toBe(false);
     expect(mockGetBenefits).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns Failed instead of Unavailable when a refetch fails after a cached ineligible response', async () => {
+    mockGetBenefits
+      .mockResolvedValueOnce({
+        ...PAUSED_BENEFITS_RESPONSE,
+        billingPeriodId: null,
+        benefitPeriodId: null,
+        benefitPeriodEnd: null,
+      })
+      .mockRejectedValueOnce(new Error('network error'));
+
+    const queryClient = createQueryClient(5 * 60 * 1000);
+    const state = createState();
+    state.engine.backgroundState.SubscriptionController.subscriptions = [
+      createPlusSubscription(SUBSCRIPTION_STATUSES.active),
+    ];
+    applyAuthFromState(state);
+    const store = configureStore(state);
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </Provider>
+    );
+
+    const first = renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() =>
+      expect(first.result.current.status).toBe(
+        MoneyAccountPlusBenefitsStatus.Unavailable,
+      ),
+    );
+    expect(Logger.error).toHaveBeenCalledTimes(1);
+    first.unmount();
+    (Logger.error as jest.Mock).mockClear();
+
+    const second = renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() =>
+      expect(second.result.current.status).toBe(
+        MoneyAccountPlusBenefitsStatus.Failed,
+      ),
+    );
+    expect(Logger.error).not.toHaveBeenCalled();
   });
 
   it('returns Pending when getBenefits resolves with eligible: false for a provisional member', async () => {

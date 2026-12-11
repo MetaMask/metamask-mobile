@@ -132,7 +132,15 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
   const canFetch = canLoadBenefits && isSignedIn && isUnlocked;
   const hasCache = benefits !== undefined;
 
-  const { data, isPending, isFetching, isError, error, refetch } = useQuery({
+  const {
+    data,
+    isPending,
+    isFetching,
+    isFetchedAfterMount,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     // A cached UserNotSubscribed, ineligible response, or StructError belongs
     // to the status that produced it. Confirming a provisional membership must
     // not reuse it. Paused usage belongs to one plan and billing period, so a
@@ -177,7 +185,10 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
   const isIncompleteBenefitsResponse =
     error instanceof Error && error.name === 'StructError';
   const isIneligibleResponse =
-    !isDeactivatedMembership && data?.eligible === false;
+    !isDeactivatedMembership &&
+    !isFetching &&
+    !isError &&
+    data?.eligible === false;
   const isConfirmedMember = isConfirmedSubscriptionStatus(status);
   const isConfirmedMemberNotEligible =
     !hasCache &&
@@ -218,9 +229,7 @@ export function useMoneyAccountPlusBenefits(): MoneyAccountPlusBenefits {
     : benefits;
   const hasDisplay = benefitsForDisplay !== undefined;
   const isRefreshing =
-    canLoadBenefits &&
-    hasDisplay &&
-    (isFetching || (canFetch && !isSubscriptionsSettled));
+    canLoadBenefits && hasDisplay && canFetch && !isFetchedAfterMount;
 
   const items = useMemo(
     () => mapPlusBenefitsToTradeAllowances(benefitsForDisplay),
