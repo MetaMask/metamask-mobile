@@ -11,7 +11,7 @@ import { UsdToFiatRate } from './fiat';
  */
 export function useUsdToFiatRate(): UsdToFiatRate {
   const currency = useSelector(selectCurrentCurrency);
-  const normalizedCurrency = currency.toUpperCase();
+  const normalizedCurrency = (currency || 'usd').toUpperCase();
   const currencyRates = useSelector(selectCurrencyRates);
 
   if (normalizedCurrency === 'USD') {

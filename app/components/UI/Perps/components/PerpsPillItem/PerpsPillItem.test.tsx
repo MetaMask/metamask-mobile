@@ -120,11 +120,11 @@ describe('PerpsPillItem', () => {
     expect(queryByText(/%/)).toBeNull();
   });
 
-  it('renders 0.00% and signed changes for valid numbers', () => {
+  it('renders +0.00% and signed changes for valid numbers', () => {
     const { getByText, rerender } = render(
       <PerpsPillItem item={buildItem('0')} />,
     );
-    expect(getByText('0.00%')).toBeTruthy();
+    expect(getByText('+0.00%')).toBeTruthy();
 
     rerender(<PerpsPillItem item={buildItem('3.456')} />);
     expect(getByText('+3.46%')).toBeTruthy();

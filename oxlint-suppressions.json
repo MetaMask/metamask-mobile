@@ -13403,11 +13403,6 @@
       "count": 1
     }
   },
-  "app/components/UI/TokenDetails/utils/statBarFormat.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Tokens/TokenList/RemoveTokenBottomSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -13584,9 +13579,6 @@
     }
   },
   "app/components/UI/Trending/components/TrendingTokenRowItem/utils.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
