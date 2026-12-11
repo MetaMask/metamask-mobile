@@ -1004,5 +1004,11 @@
       }
     },
     "version": "v1.10.1"
+  },
+  "previewBuilds": {
+    "@metamask/bridge-controller": {
+      "type": "non-breaking",
+      "previewVersion": "84.0.1-preview-8cd7026e1"
+    }
   }
 }
