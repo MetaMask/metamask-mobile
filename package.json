@@ -361,6 +361,16 @@
     "express@npm:4.22.2/body-parser": "1.20.9",
     "@metamask/ramps-controller@npm:^31.0.0": "patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch"
   },
+  "previewBuilds": {
+    "@metamask/remote-feature-flag-controller": {
+      "type": "non-breaking",
+      "previewVersion": "7.0.0-preview-980527c89"
+    },
+    "@metamask/wallet": {
+      "type": "breaking",
+      "previewVersion": "25.0.0-preview-980527c89"
+    }
+  },
   "dependencies": {
     "@braze/react-native-sdk": "23.0.0",
     "@craftzdog/react-native-buffer": "^6.1.2",
