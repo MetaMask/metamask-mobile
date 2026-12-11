@@ -188,14 +188,16 @@ const CHASE_STATUS_I18N_KEYS: Record<ChaseOrder['status'], string> = {
   [CHASE_ORDER_STATUS.Failed]: 'perps.order.chase.status.failed',
 };
 
-const CHASE_CANCELED_REASON_I18N_KEYS = {
+const CHASE_CANCELED_REASON_I18N_KEYS: Partial<
+  Record<ChaseOrder['status'], string>
+> = {
   [CHASE_ORDER_STATUS.Backgrounded]:
-    'perps.order.chase.status.canceled_backgrounded' as const,
+    'perps.order.chase.status.canceled_backgrounded',
   [CHASE_ORDER_STATUS.DurationReached]:
-    'perps.order.chase.status.canceled_duration_reached' as const,
+    'perps.order.chase.status.canceled_duration_reached',
   [CHASE_ORDER_STATUS.MaxDistanceReached]:
-    'perps.order.chase.status.canceled_max_distance_reached' as const,
-} as const satisfies Partial<Record<ChaseOrder['status'], string>>;
+    'perps.order.chase.status.canceled_max_distance_reached',
+};
 
 const getChaseStatusLabel = (
   order: Pick<
@@ -205,7 +207,9 @@ const getChaseStatusLabel = (
 ) => {
   if (order.status === CHASE_ORDER_STATUS.Canceled) {
     const labelKey =
-      CHASE_CANCELED_REASON_I18N_KEYS[order.stopReason as ChaseOrder['status']];
+      order.stopReason === undefined
+        ? undefined
+        : CHASE_CANCELED_REASON_I18N_KEYS[order.stopReason];
     if (labelKey) {
       return strings(labelKey);
     }

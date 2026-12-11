@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react-native';
 import {
   AggregatedOrderBookConnection,
+  CHASE_ORDER_STATUS,
   type ChaseOrder,
   type OrderBookData,
   type OrderBookLevel,
@@ -30,6 +31,7 @@ import { withWatchOnlyKeyring } from '../../../../../util/test/watchOnlyKeyring'
 import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import {
   describeForPlatforms,
+  itEach,
   itForPlatforms,
 } from '../../../../../../tests/component-view/platform';
 import {
@@ -2135,21 +2137,26 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
     },
   );
 
-  itForPlatforms.each`
-    stopReason | expectedKey
-    ${'backgrounded'} | ${'perps.order.chase.status.canceled_backgrounded'}
-    ${'duration_reached'} | ${'perps.order.chase.status.canceled_duration_reached'}
-    ${'max_distance_reached'} | ${'perps.order.chase.status.canceled_max_distance_reached'}
-    ${'repricing_limit_reached'} | ${'perps.order.chase.status.canceled'}
-  `(
+  itEach([
+    {
+      stopReason: CHASE_ORDER_STATUS.Backgrounded,
+      expectedKey: 'perps.order.chase.status.canceled_backgrounded',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.DurationReached,
+      expectedKey: 'perps.order.chase.status.canceled_duration_reached',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.MaxDistanceReached,
+      expectedKey: 'perps.order.chase.status.canceled_max_distance_reached',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.RepricingLimitReached,
+      expectedKey: 'perps.order.chase.status.canceled',
+    },
+  ] as const)(
     'shows label for canceled Chase with stopReason $stopReason',
-    async ({
-      stopReason,
-      expectedKey,
-    }: {
-      stopReason: string;
-      expectedKey: string;
-    }) => {
+    async ({ stopReason, expectedKey }) => {
       const canceledChase: ChaseOrder = {
         ...activeChase,
         status: 'canceled',
