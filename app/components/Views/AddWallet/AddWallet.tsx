@@ -17,6 +17,7 @@ import {
   IconSize,
   ListItem,
   ListItemVariant,
+  Spinner,
   Text,
   TextVariant,
   TitleStandard,
@@ -32,7 +33,6 @@ import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
-import OnboardingFoxLoader from '../../UI/OnboardingFoxLoader/OnboardingFoxLoader';
 import { createNewSecretRecoveryPhrase } from '../../../actions/multiSrp';
 import Logger from '../../../util/Logger';
 import { AddWalletTestIds } from './AddWallet.testIds';
@@ -197,7 +197,14 @@ const AddWallet = () => {
   );
 
   if (isCreatingWallet) {
-    return <OnboardingFoxLoader />;
+    return (
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={tw.style('flex-1 items-center justify-center bg-default')}
+      >
+        <Spinner />
+      </SafeAreaView>
+    );
   }
 
   return (
