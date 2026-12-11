@@ -32,15 +32,27 @@ describe('pixelsToClearTabBar', () => {
 
 describe('floatingTabBarBandTop', () => {
   it('reserves the bar, inset and lift margin at 4x on Android', () => {
-    expect(floatingTabBarBandTop(3120, true)).toBe(3120 - 166 * 4);
+    const windowHeight = 3120;
+
+    const bandTop = floatingTabBarBandTop(windowHeight, true);
+
+    expect(bandTop).toBe(3120 - 166 * 4);
   });
 
   it('uses points on iOS', () => {
-    expect(floatingTabBarBandTop(852, false)).toBe(852 - 166);
+    const windowHeight = 852;
+
+    const bandTop = floatingTabBarBandTop(windowHeight, false);
+
+    expect(bandTop).toBe(852 - 166);
   });
 
   it('sits above the measured CI tab bar', () => {
     // CI Android smoke logs the Wallet tab button top at y=2787 on a 3120px screen.
-    expect(floatingTabBarBandTop(3120, true)).toBeLessThan(2787);
+    const windowHeight = 3120;
+
+    const bandTop = floatingTabBarBandTop(windowHeight, true);
+
+    expect(bandTop).toBeLessThan(2787);
   });
 });
