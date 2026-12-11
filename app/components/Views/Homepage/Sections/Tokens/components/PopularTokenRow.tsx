@@ -31,6 +31,8 @@ import { strings } from '../../../../../../../locales/i18n';
 import type { PopularToken } from '../hooks/usePopularTokens';
 import { useRampsButtonClickedEvent } from '../hooks';
 import { TokenDetailsSource } from '../../../../../UI/TokenDetails/constants/constants';
+import { getFormatters } from '../../../../../hooks/useFormatters';
+import { formatSignedPercent } from '../../../../../UI/AssetOverview/Price/liveBalanceFormat';
 
 // Zero address used for native EVM tokens (ETH, BNB, etc.)
 const NATIVE_TOKEN_ADDRESS = '0x0000000000000000000000000000000000000000';
@@ -101,21 +103,13 @@ interface PopularTokenRowProps {
   token: PopularToken;
 }
 
-/**
- * Formats a price for display with appropriate decimal places
- */
-const formatPrice = (price: number, currency: string): string => {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency.toUpperCase(),
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(price);
-  } catch {
-    return `${currency.toUpperCase()} ${price.toFixed(2)}`;
-  }
-};
+// Narrow symbol so a USD price reads `$`, like the balance above it.
+const formatPrice = (price: number, currency: string): string =>
+  getFormatters().formatCurrency(price, currency.toUpperCase(), {
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 /**
  * Formats percentage change with sign and color
@@ -127,8 +121,7 @@ const formatPercentageChange = (
     return { text: '', color: TextColor.Alternative };
   }
 
-  const sign = change >= 0 ? '+' : '';
-  const text = `${sign}${change.toFixed(2)}%`;
+  const text = formatSignedPercent(change);
 
   let color = TextColor.Alternative;
   if (change > 0) {
