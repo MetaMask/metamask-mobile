@@ -10,7 +10,43 @@ export type SocialDeeplinkTarget =
   | 'trader'
   | 'position'
   | 'post'
+  | 'post-page'
   | 'post-decision';
+
+const normalizeSocialSubpath = (path: string): string => {
+  const [pathname = ''] = path.split(/[?#]/, 1);
+  const subpath = pathname.replace(/^\/+|\/+$/g, '');
+  const lowerSubpath = subpath.toLowerCase();
+  if (lowerSubpath === ACTIONS.SOCIAL) {
+    return '';
+  }
+  if (lowerSubpath.startsWith(`${ACTIONS.SOCIAL}/`)) {
+    return subpath.slice(ACTIONS.SOCIAL.length + 1);
+  }
+  return subpath;
+};
+
+/** Returns the case-preserving comment ID from a shared post link. */
+export const parseSocialPostCommentId = (path: string): string | undefined => {
+  const match = /^post\/([^/]+)$/i.exec(normalizeSocialSubpath(path));
+  if (!match) {
+    return undefined;
+  }
+
+  try {
+    const commentId = decodeURIComponent(match[1]);
+    if (
+      commentId.trim() &&
+      !/[/\\\s]/u.test(commentId) &&
+      !['decision', '.', '..'].includes(commentId.toLowerCase())
+    ) {
+      return commentId;
+    }
+  } catch {
+    // An invalid percent escape is not a post ID.
+  }
+  return undefined;
+};
 
 /**
  * Classifies a Social universal-link path.
@@ -22,13 +58,7 @@ export type SocialDeeplinkTarget =
 export const resolveSocialDeeplinkTarget = (
   path: string,
 ): SocialDeeplinkTarget => {
-  const withoutQuery = path.split('?')[0] ?? '';
-  let normalized = withoutQuery.replace(/^\/+|\/+$/g, '').toLowerCase();
-  if (normalized === ACTIONS.SOCIAL) {
-    normalized = '';
-  } else if (normalized.startsWith(`${ACTIONS.SOCIAL}/`)) {
-    normalized = normalized.slice(ACTIONS.SOCIAL.length + 1);
-  }
+  const normalized = normalizeSocialSubpath(path).toLowerCase();
 
   if (normalized === SOCIAL_PROFILE_POSITION_SUBPATH) {
     return 'position';
@@ -41,6 +71,9 @@ export const resolveSocialDeeplinkTarget = (
   }
   if (normalized === SOCIAL_POST_SUBPATH) {
     return 'post';
+  }
+  if (parseSocialPostCommentId(path)) {
+    return 'post-page';
   }
   return 'home';
 };

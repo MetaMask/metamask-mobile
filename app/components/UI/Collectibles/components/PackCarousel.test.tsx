@@ -11,6 +11,7 @@ import { getFormatters } from '#app/components/hooks/useFormatters';
 import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { homePackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
 import { PackCarousel } from '#app/components/UI/Collectibles/components/PackCarousel';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 
 let mockQuery: { data?: HomePack[] };
 const mockNavigate = jest.fn();
@@ -85,7 +86,6 @@ describe('PackCarousel', () => {
       screen.getByText(
         strings('collectibles.packs.open_price', {
           price: getFormatters().formatCurrency(first.priceUsd, 'USD', {
-            minimumFractionDigits: 0,
             maximumFractionDigits: 0,
           }),
         }),
@@ -129,6 +129,21 @@ describe('PackCarousel', () => {
     expect(
       screen.getByTestId(collectiblesTestIds.packCarouselPack(second.code)),
     ).toBeSelected();
+  });
+
+  it('opens the pack detail when the focused pack is pressed', () => {
+    const [first] = mockHomePacks;
+    mockQuery = { data: mockHomePacks };
+
+    renderWithProvider(<PackCarousel />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packCarouselPack(first.code)),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: first.code,
+    });
   });
 
   it('opens Collector Crypt in SimpleWebview when the provider link is pressed', () => {

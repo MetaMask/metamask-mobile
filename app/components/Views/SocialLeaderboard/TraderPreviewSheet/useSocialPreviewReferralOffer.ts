@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSelector, useStore } from 'react-redux';
 import type { RootState } from '../../../../reducers';
 import {
-  canAcceptMoneyReferralInvite,
+  moneyReferralInviteRefusal,
   selectMoneyReferralAllowedForGeo,
   selectPendingMoneyReferralCode,
   selectReferralMeEntry,
@@ -27,6 +27,7 @@ export type SocialPreviewReferralSkipReason =
   | 'read_failed'
   | 'read_discarded'
   | 'already_referred'
+  | 'kol_referrer'
   | 'region_excluded';
 
 const logSkippedReferral = (
@@ -113,11 +114,14 @@ export const useSocialPreviewReferralOffer = (): SocialPreviewReferralOffer => {
         // payload, which may predate the user being referred.
         const referralMe = entry && !entry.error ? entry.data : null;
         let skipReason: SocialPreviewReferralSkipReason | null = null;
+        const refusal = referralMe
+          ? moneyReferralInviteRefusal(referralMe)
+          : null;
         if (!referralMe) {
           skipReason =
             result.status === 'settled' ? 'read_failed' : 'read_discarded';
-        } else if (!canAcceptMoneyReferralInvite(referralMe)) {
-          skipReason = 'already_referred';
+        } else if (refusal) {
+          skipReason = refusal;
         } else if (!selectMoneyReferralAllowedForGeo(state, result.profileId)) {
           skipReason = 'region_excluded';
         }

@@ -211,7 +211,6 @@ let mockPositionModifyPreviewParams:
   | undefined;
 
 let mockIsAtCap = false;
-let mockUseBottomSheet = false;
 let mockSlippageReady = false;
 let mockCanFillWithinSlippage: boolean | null = null;
 let mockEstimatedSlippageBps: number | null = 50;
@@ -459,12 +458,6 @@ jest.mock('../../../../hooks/usePerpsOICap', () => ({
     mockUsePerpsOICap(...args);
     return { isAtCap: mockIsAtCap };
   },
-}));
-
-jest.mock('../../../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => ({
-    useBottomSheet: mockUseBottomSheet,
-  }),
 }));
 
 let mockFeeDisplayMode: 'dollar' | 'percentage' = 'dollar';
@@ -790,7 +783,6 @@ describe('usePerpsProOrderForm', () => {
     mockIsPositionModifyPreviewEnabled = true;
     mockLiquidationPrice = '80000';
     mockIsAtCap = false;
-    mockUseBottomSheet = false;
     mockEstimatedSlippageBps = 50;
     mockSlippageReady = false;
     mockCanFillWithinSlippage = null;
@@ -8764,9 +8756,8 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetStopLossPrice).toHaveBeenCalledWith('80000');
     });
 
-    it('opens TP/SL as a bottom sheet when assigned the bottom-sheet arm', () => {
+    it('opens TP/SL as a bottom sheet', () => {
       // Arrange
-      mockUseBottomSheet = true;
       const { result } = renderProForm();
 
       // Act
@@ -8777,24 +8768,7 @@ describe('usePerpsProOrderForm', () => {
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PERPS.TPSL,
-        expect.objectContaining({ useBottomSheet: true }),
-      );
-    });
-
-    it('omits useBottomSheet from the TP/SL route on the screen arm', () => {
-      // Arrange
-      mockUseBottomSheet = false;
-      const { result } = renderProForm();
-
-      // Act
-      act(() => {
-        result.current.onTPSLPress();
-      });
-
-      // Assert
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.TPSL,
-        expect.not.objectContaining({ useBottomSheet: expect.anything() }),
+        expect.objectContaining({ enableHaptics: true }),
       );
     });
 

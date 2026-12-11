@@ -110,6 +110,11 @@ export interface SocialFeedPostShellProps {
    * Virtualized rows pass this from list viewability. Defaults to visible.
    */
   gifVisible?: boolean;
+  /**
+   * Set `false` to hide Share post and Copy link in the options sheet, e.g. on
+   * the single-post page. Defaults to showing them.
+   */
+  allowShare?: boolean;
 }
 
 interface ShellCopyTradeTracking {
@@ -298,6 +303,7 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
   onPositionPress,
   showCopyTrade = true,
   gifVisible = true,
+  allowShare = true,
 }) => {
   const tracked = useSocialFeedTracking();
   const { location } = useSocialFeedSurface();
@@ -355,8 +361,10 @@ const SocialFeedPostShell: React.FC<SocialFeedPostShellProps> = ({
       authorId: post.item.author.id,
       authorHandle: post.authorHandle,
       commentId: post.commentId,
+      post,
+      allowShare,
     }),
-    [post.authorHandle, post.commentId, post.id, post.item.author.id],
+    [allowShare, post],
   );
   const {
     open: openOptions,

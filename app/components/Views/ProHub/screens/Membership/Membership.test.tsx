@@ -799,7 +799,9 @@ describe('Membership', () => {
 
       expect(renewsOnRow).toHaveTextContent(toRegex('Ends on'));
       expect(renewsOnRow).not.toHaveTextContent('pro_hub.membership.ends_on');
-      expect(queryByTestId(MembershipTestIds.RESUME_MEMBERSHIP_ROW)).toBeNull();
+      expect(
+        queryByTestId(MembershipTestIds.RESUME_MEMBERSHIP_ROW),
+      ).not.toBeNull();
       expect(queryByTestId(MembershipTestIds.CANCEL_MEMBERSHIP_ROW)).toBeNull();
     });
 
