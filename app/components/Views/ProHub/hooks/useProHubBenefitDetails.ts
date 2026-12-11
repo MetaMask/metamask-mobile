@@ -18,6 +18,8 @@ export interface AllowanceDetails {
 export interface ProHubBenefitDetails {
   /** Day the allowance resets, such as `Jul 20, 2027`, or undefined when hidden. */
   resetDate: string | undefined;
+  /** True while benefits load, refresh, or wait for provisional confirmation. */
+  isLoading: boolean;
   getAllowance: (id: TradeAllowanceId) => AllowanceDetails;
 }
 
@@ -29,14 +31,19 @@ export interface ProHubBenefitDetails {
  * plan never shows a fee-free allowance that is not real.
  */
 export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
-  const { items, resetsOn, status, benefitsPaused } =
+  const { items, resetsOn, status, benefitsPaused, isRefreshing } =
     useMoneyAccountPlusBenefits();
   const canUseFallback =
     status === MoneyAccountPlusBenefitsStatus.Ready && !benefitsPaused;
+  const isLoading =
+    isRefreshing ||
+    status === MoneyAccountPlusBenefitsStatus.Loading ||
+    status === MoneyAccountPlusBenefitsStatus.Pending;
 
   return useMemo(
     () => ({
       resetDate: resetsOn,
+      isLoading,
       getAllowance: (id) => {
         if (benefitsPaused) {
           return { used: 0, allowance: 0, left: 0 };
@@ -53,6 +60,6 @@ export const useProHubBenefitDetails = (): ProHubBenefitDetails => {
         return { used, allowance, left: Math.max(allowance - used, 0) };
       },
     }),
-    [items, resetsOn, canUseFallback, benefitsPaused],
+    [items, resetsOn, isLoading, canUseFallback, benefitsPaused],
   );
 };

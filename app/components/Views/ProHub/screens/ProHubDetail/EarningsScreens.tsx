@@ -40,19 +40,7 @@ import ProHubDetailKeyValueRow from './ProHubDetailKeyValueRow';
 import ProHubDetailOffer from './ProHubDetailOffer';
 import ProHubDetailProgress from './ProHubDetailProgress';
 import EarningsLoadingSkeleton from './EarningsLoadingSkeleton';
-import {
-  MoneyAccountPlusBenefitsStatus,
-  useMoneyAccountPlusBenefits,
-} from '../../hooks/useMoneyAccountPlusBenefits';
 import { ProHubDetailTestIds } from './ProHubDetail.testIds';
-
-/**
- * True while the allowance data loads. Until then the allowance is 0, so copy
- * built from it would name a wrong amount.
- */
-const useAllowanceLoading = (): boolean =>
-  useMoneyAccountPlusBenefits().status ===
-  MoneyAccountPlusBenefitsStatus.Loading;
 
 /** Shown in a value column when the live rate is not available. */
 const NO_RATE_PLACEHOLDER = '—';
@@ -474,8 +462,11 @@ export const SwapsEarnings = () => {
     leaveProHub(() => goToSwaps());
   }, [goToSwaps, leaveProHub]);
   const { swaps } = useProHubEarnings();
-  const isAllowanceLoading = useAllowanceLoading();
-  const { getAllowance, resetDate } = useProHubBenefitDetails();
+  const {
+    getAllowance,
+    resetDate,
+    isLoading: isAllowanceLoading,
+  } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.SWAPS);
   const allowanceView = buildCurrencyAllowanceView({
     used,
@@ -512,8 +503,11 @@ export const SwapsEarnings = () => {
 export const PredictEarnings = () => {
   const { openPredict } = usePredictEntryActions();
   const { predict } = useProHubEarnings();
-  const isAllowanceLoading = useAllowanceLoading();
-  const { getAllowance, resetDate } = useProHubBenefitDetails();
+  const {
+    getAllowance,
+    resetDate,
+    isLoading: isAllowanceLoading,
+  } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PREDICT);
   const leaveProHub = useLeaveProHub();
   const handlePress = useCallback(() => {
@@ -573,8 +567,11 @@ export const PredictEarnings = () => {
 export const PerpsEarnings = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { perps } = useProHubEarnings();
-  const isAllowanceLoading = useAllowanceLoading();
-  const { getAllowance, resetDate } = useProHubBenefitDetails();
+  const {
+    getAllowance,
+    resetDate,
+    isLoading: isAllowanceLoading,
+  } = useProHubBenefitDetails();
   const { used, allowance, left } = getAllowance(TRADE_ALLOWANCE_IDS.PERPS);
   const allowanceView = buildCurrencyAllowanceView({
     used,

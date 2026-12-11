@@ -443,26 +443,184 @@ describe('useMoneyAccountPlusBenefits', () => {
     await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
   });
 
-  it('maps cached benefits without fetching again', () => {
+  it('refetches cached benefits on mount and reports isRefreshing while in flight', async () => {
+    let resolveBenefits!: (
+      value: Awaited<
+        ReturnType<typeof Engine.context.SubscriptionController.getBenefits>
+      >,
+    ) => void;
+    mockGetBenefits.mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          resolveBenefits = resolve;
+        }),
+    );
+
     const { result } = renderBenefits(createState({ benefits: BENEFITS }));
 
-    expect(mockGetBenefits).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
     expect(result.current.items).toHaveLength(3);
     expect(result.current.resetsOn).toBe('Sep 15, 2026');
+    expect(result.current.isRefreshing).toBe(true);
+
+    await act(async () => {
+      resolveBenefits({
+        eligible: true,
+        billingPeriodId: BENEFITS.billingPeriodId,
+        benefitPeriodEnd: BENEFITS.benefitPeriodEnd,
+        products: {
+          swaps: BENEFITS.swaps,
+          perps: BENEFITS.perps,
+          predict: BENEFITS.predict,
+        },
+      });
+    });
+
+    await waitFor(() => expect(result.current.isRefreshing).toBe(false));
   });
 
-  it('shows the monthly reset day from benefitPeriodEnd when the period ends at midnight UTC', () => {
+  it('refetches on remount even within a 5-minute default staleTime', async () => {
+    const queryClient = createQueryClient(5 * 60 * 1000);
+    const state = createState({ benefits: BENEFITS });
+    applyAuthFromState(state);
+    const store = configureStore(state);
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </Provider>
+    );
+
+    const first = renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
+    first.unmount();
+
+    renderHook(() => useMoneyAccountPlusBenefits(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(2));
+  });
+
+  it('reports isRefreshing while subscriptions refetch without firing a duplicate getBenefits call', async () => {
+    const queryClient = createQueryClient(5 * 60 * 1000);
+    const state = createState({ benefits: BENEFITS });
+    applyAuthFromState(state);
+    const store = configureStore(state);
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+      <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      </Provider>
+    );
+
+    const { result, rerender } = renderHook(
+      () => useMoneyAccountPlusBenefits(),
+      { wrapper: Wrapper },
+    );
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.isRefreshing).toBe(false));
+
+    mockAccess(MoneyAccountPlusAccess.Subscriber, false);
+    await act(async () => {
+      rerender(undefined);
+    });
+    expect(result.current.isRefreshing).toBe(true);
+
+    mockAccess(MoneyAccountPlusAccess.Subscriber, true);
+    await act(async () => {
+      rerender(undefined);
+    });
+    expect(result.current.isRefreshing).toBe(false);
+    expect(mockGetBenefits).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns Pending when getBenefits resolves with eligible: false for a provisional member', async () => {
+    mockGetBenefits.mockResolvedValue({
+      ...PAUSED_BENEFITS_RESPONSE,
+      billingPeriodId: null,
+      benefitPeriodId: null,
+      benefitPeriodEnd: null,
+    });
+
+    const state = createState();
+    state.engine.backgroundState.SubscriptionController.subscriptions = [
+      createPlusSubscription(SUBSCRIPTION_STATUSES.provisional),
+    ];
+
+    const { result } = renderBenefits(state);
+
+    await waitFor(() =>
+      expect(result.current.status).toBe(
+        MoneyAccountPlusBenefitsStatus.Pending,
+      ),
+    );
+    expect(result.current.isRefreshing).toBe(false);
+    expect(Logger.error).not.toHaveBeenCalled();
+  });
+
+  it.each([SUBSCRIPTION_STATUSES.active, SUBSCRIPTION_STATUSES.trialing])(
+    'returns Unavailable and logs an error when getBenefits resolves with eligible: false for a %s member',
+    async (status) => {
+      mockGetBenefits.mockResolvedValue({
+        ...PAUSED_BENEFITS_RESPONSE,
+        billingPeriodId: null,
+        benefitPeriodId: null,
+        benefitPeriodEnd: null,
+      });
+
+      const state = createState();
+      state.engine.backgroundState.SubscriptionController.subscriptions = [
+        createPlusSubscription(status),
+      ];
+
+      const { result } = renderBenefits(state);
+
+      await waitFor(() =>
+        expect(result.current.status).toBe(
+          MoneyAccountPlusBenefitsStatus.Unavailable,
+        ),
+      );
+      expect(result.current.isRefreshing).toBe(false);
+      expect(Logger.error).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('returns isRefreshing false when status moves to past_due mid-fetch', async () => {
+    mockGetBenefits.mockImplementation(
+      async () => new Promise(() => undefined),
+    );
+
+    const { result, store } = renderBenefits(
+      createState({ benefits: BENEFITS }),
+    );
+    await waitFor(() => expect(result.current.isRefreshing).toBe(true));
+
+    await act(async () => {
+      setSubscriptionStatus(SUBSCRIPTION_STATUSES.pastDue);
+      store.dispatch(updateBgState({ key: 'SubscriptionController' }));
+    });
+
+    expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Empty);
+    expect(result.current.isRefreshing).toBe(false);
+  });
+
+  it('shows the monthly reset day from benefitPeriodEnd when the period ends at midnight UTC', async () => {
     const { result } = renderBenefits(
       createState({
         benefits: { ...BENEFITS, benefitPeriodEnd: '2026-10-15T00:00:00.000Z' },
       }),
     );
 
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
     expect(result.current.resetsOn).toBe('Oct 15, 2026');
   });
 
-  it('shows the monthly reset day, not the yearly renewal, for an annual membership', () => {
+  it('shows the monthly reset day, not the yearly renewal, for an annual membership', async () => {
     const state = createState({
       benefits: { ...BENEFITS, benefitPeriodEnd: '2026-10-15T00:00:00.000Z' },
     });
@@ -477,21 +635,23 @@ describe('useMoneyAccountPlusBenefits', () => {
 
     const { result } = renderBenefits(state);
 
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
     expect(result.current.resetsOn).toBe('Oct 15, 2026');
   });
 
-  it('hides Resets on when the benefits response has no benefitPeriodEnd, even with a currentPeriodEnd', () => {
+  it('hides Resets on when the benefits response has no benefitPeriodEnd, even with a currentPeriodEnd', async () => {
     const { result } = renderBenefits(
       createState({
         benefits: { ...BENEFITS, benefitPeriodEnd: undefined },
       }),
     );
 
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
     expect(result.current.resetsOn).toBeUndefined();
   });
 
-  it('hides Resets on for a cancelled monthly membership when benefitPeriodEnd reaches currentPeriodEnd', () => {
+  it('hides Resets on for a cancelled monthly membership when benefitPeriodEnd reaches currentPeriodEnd', async () => {
     const state = createState({
       benefits: { ...BENEFITS, benefitPeriodEnd: '2099-12-05T00:00:00.000Z' },
     });
@@ -505,11 +665,12 @@ describe('useMoneyAccountPlusBenefits', () => {
 
     const { result } = renderBenefits(state);
 
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
     expect(result.current.resetsOn).toBeUndefined();
   });
 
-  it('keeps Resets on for a cancelled annual membership when a monthly reset occurs before currentPeriodEnd', () => {
+  it('keeps Resets on for a cancelled annual membership when a monthly reset occurs before currentPeriodEnd', async () => {
     const state = createState({
       benefits: { ...BENEFITS, benefitPeriodEnd: '2099-01-15T00:00:00.000Z' },
     });
@@ -524,11 +685,12 @@ describe('useMoneyAccountPlusBenefits', () => {
 
     const { result } = renderBenefits(state);
 
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
     expect(result.current.resetsOn).toBe('Jan 15, 2099');
   });
 
-  it('keeps Resets on hidden for a cancelled membership after currentPeriodEnd has passed', () => {
+  it('keeps Resets on hidden for a cancelled membership after currentPeriodEnd has passed', async () => {
     const nowSpy = jest
       .spyOn(Date, 'now')
       .mockReturnValue(Date.parse('2020-12-06T00:00:00.000Z'));
@@ -547,6 +709,7 @@ describe('useMoneyAccountPlusBenefits', () => {
 
       const { result } = renderBenefits(state);
 
+      await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
       expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
       expect(result.current.resetsOn).toBeUndefined();
     } finally {
@@ -607,7 +770,7 @@ describe('useMoneyAccountPlusBenefits', () => {
       new Error(SubscriptionControllerErrorMessage.UserNotSubscribed),
     );
     mockGetBenefits.mockImplementationOnce(
-      () =>
+      async () =>
         new Promise((_resolve, reject) => {
           rejectConfirmedRequest = reject;
         }),
@@ -749,7 +912,7 @@ describe('useMoneyAccountPlusBenefits', () => {
   it('keeps cached rows when a refresh fails', async () => {
     const { result } = renderBenefits(createState({ benefits: BENEFITS }));
 
-    expect(mockGetBenefits).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
 
     mockGetBenefits.mockRejectedValue(new Error('network down'));
@@ -757,7 +920,7 @@ describe('useMoneyAccountPlusBenefits', () => {
       result.current.retry();
     });
 
-    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockGetBenefits).toHaveBeenCalledTimes(2));
 
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Ready);
     expect(result.current.items).toHaveLength(3);
