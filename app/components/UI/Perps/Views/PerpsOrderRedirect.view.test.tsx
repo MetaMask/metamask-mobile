@@ -152,20 +152,34 @@ describe('PerpsOrderRedirect', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('hands a forced sheet off to the Perps stack balance order for Lighter', async () => {
+  it('replaces the redirect with the balance order sheet for Lighter in place', async () => {
     renderPerpsView(PerpsOrderRedirect, Routes.PERPS.ORDER_REDIRECT, {
       initialParams: { ...defaultParams, useBottomSheet: true },
       overrides: {
         engine: {
-          backgroundState: { PerpsController: { activeProvider: 'lighter' } },
+          backgroundState: {
+            PerpsController: {
+              activeProvider: 'aggregated',
+              effectiveProvider: 'lighter',
+            },
+          },
         },
       },
-      extraRoutes: [{ name: Routes.PERPS.BALANCE_ORDER, mount: 'perps-root' }],
+      extraRoutes: [
+        {
+          name: Routes.PERPS.BALANCE_ORDER,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.BALANCE_ORDER,
+          ) as ComponentType<unknown>,
+        },
+      ],
     });
 
-    expect(
-      await screen.findByTestId(`route-${Routes.PERPS.BALANCE_ORDER}`),
-    ).toBeOnTheScreen();
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.BALANCE_ORDER),
+    );
+    expect(probe).toHaveTextContent(/"useBottomSheet":true/);
+    expect(probe).toHaveTextContent(/"providerId":"lighter"/);
     expect(
       Engine.context.PerpsController.depositWithOrder,
     ).not.toHaveBeenCalled();

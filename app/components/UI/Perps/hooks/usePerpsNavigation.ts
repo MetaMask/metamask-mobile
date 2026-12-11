@@ -21,6 +21,7 @@ import {
 import { usePerpsTrading } from './usePerpsTrading';
 import {
   selectPerpsDefaultProvider,
+  selectPerpsOrderProvider,
   selectPerpsProvider,
 } from '../selectors/perpsController';
 import usePerpsToasts from './usePerpsToasts';
@@ -38,11 +39,9 @@ import {
   claimPrewarmedDepositOrder,
   resolveDepositOrderProvider,
 } from '../utils/prewarmedDepositOrder';
+import { isVenueBalanceFunded } from '../utils/venueFunding';
 import { selectPerpsSelectedAccountAddress } from '../selectors/selectedAccountAddress';
-import {
-  CONFIRMATION_HEADER_CONFIG,
-  PROVIDER_CONFIG,
-} from '../constants/perpsConfig';
+import { CONFIRMATION_HEADER_CONFIG } from '../constants/perpsConfig';
 import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
@@ -306,6 +305,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
   const { depositWithOrder } = usePerpsTrading();
   const activeProvider = useSelector(selectPerpsProvider);
   const defaultProvider = useSelector(selectPerpsDefaultProvider);
+  const defaultOrderProvider = useSelector(selectPerpsOrderProvider);
   const selectedAccountAddress = useSelector(selectPerpsSelectedAccountAddress);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { track } = usePerpsEventTracking();
@@ -316,7 +316,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
     (params, options) => {
       const onSettled = options?.onSettled;
       const useBottomSheet = Boolean(params.useBottomSheet);
-      const orderProvider = params.providerId ?? activeProvider;
+      const orderProvider = params.providerId ?? defaultOrderProvider;
       const handleOrderError = (error: unknown) => {
         const err = ensureError(error, 'usePerpsNavigation.navigateToOrder');
         Logger.error(err, {
@@ -336,15 +336,21 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
         );
       };
       // Lighter has no deposit-with-order route; it trades from its own balance.
-      if (orderProvider === PROVIDER_CONFIG.LighterProvider) {
+      if (isVenueBalanceFunded(orderProvider)) {
+        if (useBottomSheet) {
+          startPerpsTradeSheetInteractiveTrace(
+            params.source ?? PERPS_EVENT_VALUE.SOURCE.PERP_ASSET_SCREEN,
+          );
+        }
+        const balanceOrderParams = { ...params, providerId: orderProvider };
         // The order screen only lives in the Perps stack, which is not above
         // the transparent Perps modal stack (e.g. the modify sheet from Social).
         if (canReachRoute(navigation, Routes.PERPS.BALANCE_ORDER)) {
-          navigation.navigate(Routes.PERPS.BALANCE_ORDER, params);
+          navigation.navigate(Routes.PERPS.BALANCE_ORDER, balanceOrderParams);
         } else {
           navigation.navigate(Routes.PERPS.ROOT, {
             screen: Routes.PERPS.BALANCE_ORDER,
-            params,
+            params: balanceOrderParams,
           });
         }
         onSettled?.(true);
@@ -421,6 +427,7 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       depositWithOrder,
       activeProvider,
       defaultProvider,
+      defaultOrderProvider,
       selectedAccountAddress,
       showToast,
       PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
