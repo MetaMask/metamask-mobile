@@ -11,6 +11,15 @@ import { mockRevealedCard } from '../../mocks/revealedCard';
 
 const packStats = new Map(Object.entries(fixture.packStats.byType));
 
+function compareEpicRatios(
+  a: number | null,
+  b: number | null,
+  direction: number,
+) {
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
+  return (a - b) * direction;
+}
+
 const offlineOpening: Awaited<ReturnType<CollectiblesApiClient['open']>> = {
   packId: 'demo',
   status: 'pending',
@@ -88,9 +97,14 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     return { items: [fixture.card as ApiCard], nextCursor: null };
   }
   async getPackTypes(
-    _request: Parameters<CollectiblesApiClient['getPackTypes']>[0],
+    request: Parameters<CollectiblesApiClient['getPackTypes']>[0],
   ): ReturnType<CollectiblesApiClient['getPackTypes']> {
-    return fixture.catalogue;
+    if (request.sort !== 'epicRatio') return fixture.catalogue;
+    const direction = request.order === 'asc' ? 1 : -1;
+    const items = [...fixture.catalogue.items].sort((a, b) =>
+      compareEpicRatios(a.stats.epicRatio, b.stats.epicRatio, direction),
+    );
+    return { ...fixture.catalogue, items };
   }
 
   async getPackType({
