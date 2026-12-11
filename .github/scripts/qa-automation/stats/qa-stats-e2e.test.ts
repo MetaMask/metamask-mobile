@@ -99,7 +99,7 @@ describe('qa-stats-e2e', () => {
       expect(result.ios_login_avg_ms).toBe(1000);
     });
 
-    it('reports session creation time for tests that created a session', () => {
+    it('reports session creation time only for tests that created a session', () => {
       const result = aggregatePhaseTimingsForQaStats([
         {
           platform: 'ios',
@@ -111,9 +111,11 @@ describe('qa-stats-e2e', () => {
                 meta: { sessionReused: false, sessionCreationMs: 8000 },
               },
               {
+                // deviceProvider keeps the last creation time, so a reused
+                // session still carries a stale non-zero value.
                 outcome: 'passed',
                 phases: {},
-                meta: { sessionReused: true, sessionCreationMs: 0 },
+                meta: { sessionReused: true, sessionCreationMs: 9999 },
               },
             ],
           },
@@ -123,6 +125,26 @@ describe('qa-stats-e2e', () => {
       expect(result.ios_session_creation_avg_ms).toBe(8000);
       expect(result.ios_session_creation_p95_ms).toBe(8000);
       expect(result.ios_session_reuse_pct).toBe(50);
+    });
+
+    it('emits no session creation metric when every session was reused', () => {
+      const result = aggregatePhaseTimingsForQaStats([
+        {
+          platform: 'android',
+          payload: {
+            tests: [
+              {
+                outcome: 'passed',
+                phases: {},
+                meta: { sessionReused: true, sessionCreationMs: 4623 },
+              },
+            ],
+          },
+        },
+      ]);
+
+      expect(result).not.toHaveProperty('android_session_creation_avg_ms');
+      expect(result.android_session_reuse_pct).toBe(100);
     });
 
     it('keeps platforms separate and returns nothing for empty input', () => {

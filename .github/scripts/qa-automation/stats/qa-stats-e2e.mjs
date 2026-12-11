@@ -367,8 +367,13 @@ function aggregatePhaseTimingsForQaStats(suitePayloads) {
 
       const timings = { ...(test?.phases ?? {}) };
       const sessionCreationMs = test?.meta?.sessionCreationMs;
-      // Reused sessions have no creation cost to report.
-      if (typeof sessionCreationMs === 'number' && sessionCreationMs > 0) {
+      // deviceProvider is worker-scoped and keeps the last creation time, so
+      // reused sessions report a stale value. Only fresh creations count.
+      if (
+        test?.meta?.sessionReused !== true &&
+        typeof sessionCreationMs === 'number' &&
+        sessionCreationMs > 0
+      ) {
         timings.session_creation = sessionCreationMs;
       }
 
