@@ -9883,6 +9883,14 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  swapsAbtestQuoteFirstFeesAfter: {
+    name: 'swapsAbtestQuoteFirstFeesAfter',
+    type: FeatureFlagType.Remote,
+    inProd: false,
+    productionDefault: [],
+    status: FeatureFlagStatus.Active,
+  },
+
   swapsToMoneyAsDefault: {
     name: 'swapsToMoneyAsDefault',
     type: FeatureFlagType.Remote,

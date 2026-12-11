@@ -37,6 +37,11 @@ jest.mock('react-redux', () => ({
   shallowEqual: jest.fn(),
 }));
 
+jest.mock('../../Bridge/utils/firstQuoteFlushAbTestConfig', () => ({
+  ...jest.requireActual('../../Bridge/utils/firstQuoteFlushAbTestConfig'),
+  selectFirstQuoteAbTestVariant: jest.fn(() => 'control'),
+}));
+
 jest.mock('@react-navigation/native', () => {
   const navigate = jest.fn();
   return { useNavigation: () => ({ navigate }) };

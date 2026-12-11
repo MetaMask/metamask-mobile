@@ -87,6 +87,11 @@ jest.mock('../../hooks/useBridgeQuoteData/BridgeQuoteDataContext', () => {
 });
 
 // Mock useRewards hook
+jest.mock('../../hooks/useIsNetworkFeeUnavailable', () => ({
+  ...jest.requireActual('../../hooks/useIsNetworkFeeUnavailable'),
+  useIsNetworkFeePending: jest.fn(() => false),
+}));
+
 jest.mock('../../hooks/useRewards', () => ({
   useRewards: jest.fn().mockImplementation(() => ({
     estimatedPoints: null,
@@ -367,6 +372,25 @@ describe('QuoteDetailsCard', () => {
     );
 
     expect(queryByText(strings('bridge.relayer_fee'))).toBeNull();
+  });
+
+  it('renders a network fee skeleton while the fee is pending', () => {
+    const { useIsNetworkFeePending } = jest.requireMock(
+      '../../hooks/useIsNetworkFeeUnavailable',
+    );
+    useIsNetworkFeePending.mockReturnValue(true);
+
+    const { getByTestId, queryByText } = renderScreen(
+      QuoteDetailsCardTestScreen,
+      { name: Routes.BRIDGE.ROOT },
+      { state: testState },
+    );
+
+    expect(
+      getByTestId(BridgeViewSelectorsIDs.NETWORK_FEE_SKELETON),
+    ).toBeOnTheScreen();
+    expect(queryByText('0.01')).toBeNull();
+    useIsNetworkFeePending.mockReturnValue(false);
   });
 
   it('displays fee amount', () => {
