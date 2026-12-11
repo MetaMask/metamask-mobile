@@ -4,10 +4,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
-import {
-  PaymentOverride,
-  type TransactionPaymentToken,
-} from '@metamask/transaction-pay-controller';
+import type { TransactionPaymentToken } from '@metamask/transaction-pay-controller';
 import type { CaipAssetType } from '@metamask/utils';
 import { noop } from 'lodash';
 import { useCallback, useMemo } from 'react';
@@ -30,13 +27,14 @@ export interface PayTokenSelection {
 }
 
 /**
- * Configures a Money Account deposit for a non-EVM source, or clears that
- * configuration when switching back to an EVM token.
+ * Makes a Money Account deposit non-atomic for a non-EVM source, or restores
+ * its atomic hint when switching back to an EVM token.
  *
- * Core runs the vault deposit as a non-atomic second leg only for a request
- * with the Money Account override and `atomic: false`, so it must be set before
- * the non-EVM token is selected for the first quote to include it. An armed Max
- * deposit keeps its own atomic hint (see `useTransactionCustomAmount`).
+ * Core cannot embed the vault calls in a quote from a non-EVM source. A
+ * non-atomic request leaves them out of the quote, funds the deposit account
+ * and runs them as a second leg once the funds settle. It must be set before
+ * the non-EVM token is selected so the first quote is non-atomic. An armed Max
+ * deposit keeps its own atomic hint (see `useMoneyAccountDepositAtomic`).
  *
  * @param transactionId - ID of the Money Account deposit.
  * @param isNonEvmSource - Whether the newly selected payment token is non-EVM.
@@ -48,10 +46,6 @@ function setMoneyAccountDepositNonEvmSource(
   Engine.context.TransactionPayController.setTransactionConfig(
     transactionId,
     (config) => {
-      config.paymentOverride = isNonEvmSource
-        ? PaymentOverride.MoneyAccount
-        : undefined;
-
       if (isNonEvmSource || !config.isMaxAmount) {
         config.atomic = isNonEvmSource ? false : undefined;
       }

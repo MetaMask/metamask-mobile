@@ -360,6 +360,7 @@ export function useTransactionCustomAmount({
   ]);
 
   const applyMoneyAccountAtomic = useMoneyAccountDepositAtomic({
+    isNonEvmSource: Boolean(payToken) && !payTokenAsset,
     payTokenAsset,
     transactionMeta,
   });

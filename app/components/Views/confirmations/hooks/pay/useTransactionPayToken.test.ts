@@ -12,7 +12,6 @@ import {
 } from '../../__mocks__/controllers/other-controllers-mock';
 import { TransactionType } from '@metamask/transaction-controller';
 import {
-  PaymentOverride,
   TransactionConfig,
   TransactionPayRequiredToken,
   TransactionPaymentToken,
@@ -424,7 +423,7 @@ describe('useTransactionPayToken', () => {
       }).result.current;
     }
 
-    it('sets the non-atomic Money Account config before selecting the token', () => {
+    it('makes the deposit non-atomic, without a payment override, before selecting the token', () => {
       const { setPayToken } = renderSetPayTokenHooks({
         type: TransactionType.moneyAccountDeposit,
       });
@@ -435,10 +434,7 @@ describe('useTransactionPayToken', () => {
         TRANSACTION_ID_MOCK,
         expect.any(Function),
       );
-      expect(getAppliedConfig()).toStrictEqual({
-        atomic: false,
-        paymentOverride: PaymentOverride.MoneyAccount,
-      });
+      expect(getAppliedConfig()).toStrictEqual({ atomic: false });
       expect(setTransactionConfigMock.mock.invocationCallOrder[0]).toBeLessThan(
         updatePaymentTokenMock.mock.invocationCallOrder[0],
       );
@@ -454,7 +450,7 @@ describe('useTransactionPayToken', () => {
       expect(setTransactionConfigMock).not.toHaveBeenCalled();
     });
 
-    it('clears the Money Account config when switching back to an EVM token', () => {
+    it('restores the atomic hint when switching back to an EVM token', () => {
       const { setPayToken } = renderSetPayTokenHooks({
         payToken: NON_EVM_PAY_TOKEN_MOCK,
         type: TransactionType.moneyAccountDeposit,
@@ -462,14 +458,8 @@ describe('useTransactionPayToken', () => {
 
       setPayToken({ assetId: PAYMENT_TOKEN_MOCK.assetId });
 
-      expect(
-        getAppliedConfig({
-          atomic: false,
-          paymentOverride: PaymentOverride.MoneyAccount,
-        }),
-      ).toStrictEqual({
+      expect(getAppliedConfig({ atomic: false })).toStrictEqual({
         atomic: undefined,
-        paymentOverride: undefined,
       });
     });
 
@@ -482,16 +472,8 @@ describe('useTransactionPayToken', () => {
       setPayToken({ assetId: PAYMENT_TOKEN_MOCK.assetId });
 
       expect(
-        getAppliedConfig({
-          atomic: false,
-          isMaxAmount: true,
-          paymentOverride: PaymentOverride.MoneyAccount,
-        }),
-      ).toStrictEqual({
-        atomic: false,
-        isMaxAmount: true,
-        paymentOverride: undefined,
-      });
+        getAppliedConfig({ atomic: false, isMaxAmount: true }),
+      ).toStrictEqual({ atomic: false, isMaxAmount: true });
     });
 
     it('does not change the config when switching between EVM tokens', () => {

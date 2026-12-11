@@ -380,33 +380,6 @@ describe('PayWithModal', () => {
       });
     });
 
-    it('keeps the Money Account second leg when re-selecting the selected Solana source on a Money Account deposit', async () => {
-      getAvailableTokensMock.mockReturnValue([SOLANA_TOKEN_MOCK]);
-      useTransactionPayTokenMock.mockReturnValue({
-        payToken: { assetId: SOLANA_USDC_ASSET_ID },
-        setPayToken: setPayTokenMock,
-      } as unknown as ReturnType<typeof useTransactionPayToken>);
-      useTransactionMetadataRequestMock.mockReturnValue({
-        id: transactionIdMock,
-        chainId: CHAIN_ID_1_MOCK,
-        networkClientId: '',
-        status: TransactionStatus.unapproved,
-        time: 0,
-        txParams: { from: EMPTY_ADDRESS },
-        type: TransactionType.moneyAccountDeposit,
-      });
-
-      const { findByText } = render();
-
-      fireEvent.press(await findByText('Solana USD Coin'));
-
-      // The close callback of the re-selected EVM token clears the override;
-      // a re-selected Solana source must keep it for the Money Account leg.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(mockClearPaymentOverride).not.toHaveBeenCalled();
-      expect(setPayTokenMock).not.toHaveBeenCalled();
-    });
-
     it('does not clear paymentOverride until a token is selected', async () => {
       const { findByText } = render();
 

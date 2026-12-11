@@ -86,6 +86,27 @@ describe('useMoneyAccountDepositAtomic', () => {
     expect(config.atomic).toBeUndefined();
   });
 
+  it('keeps a non-EVM source non-atomic on mount and on Max changes', () => {
+    const { result } = renderHookWithProvider(
+      () =>
+        useMoneyAccountDepositAtomic({
+          isNonEvmSource: true,
+          transactionMeta: depositTx,
+        }),
+      { state: seededState },
+    );
+
+    expect(setTransactionConfigMock).not.toHaveBeenCalled();
+
+    const maxConfig: { atomic?: boolean } = {};
+    result.current(maxConfig, true);
+    expect(maxConfig.atomic).toBe(false);
+
+    const nonMaxConfig: { atomic?: boolean } = {};
+    result.current(nonMaxConfig, false);
+    expect(nonMaxConfig.atomic).toBe(false);
+  });
+
   it('preserves bridge-managed atomic config on mount and on Max changes', () => {
     jest.mocked(isBridgeDepositTx).mockReturnValueOnce(true);
     const transactionMeta = { ...depositTx, batchId: '0x123' as Hex };

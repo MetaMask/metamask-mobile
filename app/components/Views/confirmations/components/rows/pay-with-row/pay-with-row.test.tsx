@@ -690,35 +690,6 @@ describe('PayWithRow', () => {
       expect(navigateMock).toHaveBeenCalled();
     });
 
-    it('renders the Solana source for a Money Account deposit funded from Solana', () => {
-      const assetId = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/slip44:501';
-      jest.mocked(useTransactionMetadataRequest).mockReturnValue({
-        id: TRANSACTION_ID_MOCK,
-        txParams: { from: '0x1' },
-        type: TransactionType.moneyAccountDeposit,
-      } as never);
-      jest.mocked(useTransactionPayToken).mockReturnValue({
-        payToken: {
-          assetId,
-          balanceFiat: '300',
-          balanceHuman: '2',
-          balanceRaw: '2000000000',
-          balanceUsd: '300',
-          decimals: 9,
-          symbol: 'SOL',
-        },
-        setPayToken: jest.fn(),
-      });
-      jest.mocked(usePayTokenAccountBalance).mockReturnValue({
-        balanceUsd: '300',
-        balanceRaw: '2000000000',
-      });
-
-      const { getByTestId } = renderMoneyAccount();
-
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('SOL ($300)');
-    });
-
     it('renders money account row regardless of isResultReady when paymentOverride is MoneyAccount', () => {
       const { getByTestId } = renderMoneyAccount({ isResultReady: true });
 

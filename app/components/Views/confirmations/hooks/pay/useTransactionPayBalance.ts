@@ -3,6 +3,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
 import { MUSD_DECIMALS } from '../../../../UI/Earn/constants/musd';
@@ -18,7 +19,6 @@ import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccount
 import { selectPaymentOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
 import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
-import { isMoneyAccountFunding } from '../../utils/transaction-pay';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
 import { useTransactionPayToken } from './useTransactionPayToken';
@@ -103,7 +103,7 @@ export function useTransactionPayBalance({
     hasTransactionType(transactionMeta, [
       TransactionType.moneyAccountWithdraw,
     ]) ||
-    isMoneyAccountFunding({ paymentOverride, payToken, transactionMeta })
+    paymentOverride === PaymentOverride.MoneyAccount
   ) {
     return moneyAccountBalance;
   }

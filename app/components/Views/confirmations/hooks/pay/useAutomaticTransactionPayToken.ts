@@ -11,6 +11,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import {
   useTransactionPayFiatPayment,
   useTransactionPayRequiredTokens,
@@ -33,10 +34,7 @@ import {
   isSubsidizedSource,
   RelayFixedSpreadConfig,
 } from '../../utils/relayFixedSpread';
-import {
-  isMoneyAccountFunding,
-  isSolanaPayAsset,
-} from '../../utils/transaction-pay';
+import { isSolanaPayAsset } from '../../utils/transaction-pay';
 import { useIsFiatPaymentAvailable } from './useIsFiatPaymentAvailable';
 import { useMMPayFiatConfig } from './useMMPayFiatConfig';
 import { RootState } from '../../../../../reducers';
@@ -121,13 +119,8 @@ export function useAutomaticTransactionPayToken({
   const paymentOverride = useSelector((state: RootState) =>
     selectPaymentOverrideByTransactionId(state, transactionId ?? ''),
   );
-  // A Money Account deposit funded from Solana carries the Money Account
-  // override for its second leg; it must not re-select the Money Account token.
-  const isMoneyPaymentOverride = isMoneyAccountFunding({
-    paymentOverride,
-    payToken,
-    transactionMeta,
-  });
+  const isMoneyPaymentOverride =
+    paymentOverride === PaymentOverride.MoneyAccount;
   const isMoneyAccountFlagDefault = useIsMoneyAccountFlagDefault();
   const accountOverride = useTransactionAccountOverride();
   const lastWithdrawToken = useSelector((state: RootState) =>
@@ -269,8 +262,8 @@ export function useAutomaticTransactionPayToken({
     isMoneyAccountPayPending,
     isMoneyPaymentOverride,
     maxDelayMinutesForPaymentMethods,
-    paymentMethods,
     payToken,
+    paymentMethods,
     requiredTokens,
     encodeAssetId,
     setPayToken,
