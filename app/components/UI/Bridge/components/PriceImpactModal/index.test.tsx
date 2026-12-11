@@ -93,12 +93,12 @@ jest.mock('./PriceImpactFooter', () => ({
   PriceImpactFooter: jest.fn(
     ({
       type,
-      onProceedThroughWarning,
+      onProceed,
       onClose,
       loading,
     }: {
       type: string;
-      onProceedThroughWarning: () => Promise<void>;
+      onProceed: () => Promise<void>;
       onClose: () => void;
       loading: boolean;
     }) => {
@@ -110,7 +110,7 @@ jest.mock('./PriceImpactFooter', () => ({
           <Text testID="price-impact-footer-loading">{String(loading)}</Text>
           <TouchableOpacity
             testID="price-impact-footer-proceed"
-            onPress={onProceedThroughWarning}
+            onPress={onProceed}
           >
             <Text>Proceed</Text>
           </TouchableOpacity>
@@ -468,7 +468,7 @@ describe('PriceImpactModal', () => {
         false,
       ],
     ])(
-      'passes isProceedThroughWarningDisabled to PriceImpactFooter when %s',
+      'passes isProceedDisabled to PriceImpactFooter when %s',
       (_, quoteData, expected) => {
         mockUseBridgeQuoteData.mockReturnValue(
           quoteData as ReturnType<typeof useBridgeQuoteDataContext>,
@@ -478,7 +478,7 @@ describe('PriceImpactModal', () => {
 
         expect(mockPriceImpactFooter).toHaveBeenCalledWith(
           expect.objectContaining({
-            isProceedThroughWarningDisabled: expected,
+            isProceedDisabled: expected,
           }),
           undefined,
         );

@@ -5,7 +5,7 @@ import { PriceImpactModalType } from './constants';
 import { strings } from '../../../../../../locales/i18n';
 
 const onClose = jest.fn();
-const onProceedThroughWarning = jest.fn();
+const onProceed = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -18,7 +18,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -31,7 +31,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -44,7 +44,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -57,7 +57,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -65,7 +65,7 @@ describe('PriceImpactFooter', () => {
       fireEvent.press(getByText(strings('bridge.got_it')));
 
       expect(onClose).toHaveBeenCalledTimes(1);
-      expect(onProceedThroughWarning).not.toHaveBeenCalled();
+      expect(onProceed).not.toHaveBeenCalled();
     });
 
     it('does not pass loading or disabled props to the Got it button', () => {
@@ -75,7 +75,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Info}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading
         />,
       );
@@ -92,7 +92,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -105,7 +105,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -118,7 +118,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -126,19 +126,19 @@ describe('PriceImpactFooter', () => {
       expect(queryByText(strings('bridge.got_it'))).toBeNull();
     });
 
-    it('calls onProceedThroughWarning when Proceed is pressed', () => {
+    it('calls onProceed when Proceed is pressed', () => {
       const { getByText } = render(
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
 
       fireEvent.press(getByText(strings('bridge.proceed')));
 
-      expect(onProceedThroughWarning).toHaveBeenCalledTimes(1);
+      expect(onProceed).toHaveBeenCalledTimes(1);
       expect(onClose).not.toHaveBeenCalled();
     });
 
@@ -147,7 +147,7 @@ describe('PriceImpactFooter', () => {
         <PriceImpactFooter
           type={PriceImpactModalType.Execution}
           onClose={onClose}
-          onProceedThroughWarning={onProceedThroughWarning}
+          onProceed={onProceed}
           loading={false}
         />,
       );
@@ -155,7 +155,7 @@ describe('PriceImpactFooter', () => {
       fireEvent.press(getByText(strings('bridge.cancel')));
 
       expect(onClose).toHaveBeenCalledTimes(1);
-      expect(onProceedThroughWarning).not.toHaveBeenCalled();
+      expect(onProceed).not.toHaveBeenCalled();
     });
 
     describe('loading state', () => {
@@ -164,7 +164,7 @@ describe('PriceImpactFooter', () => {
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
             onClose={onClose}
-            onProceedThroughWarning={onProceedThroughWarning}
+            onProceed={onProceed}
             loading
           />,
         );
@@ -179,7 +179,7 @@ describe('PriceImpactFooter', () => {
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
             onClose={onClose}
-            onProceedThroughWarning={onProceedThroughWarning}
+            onProceed={onProceed}
             loading
           />,
         );
@@ -188,19 +188,19 @@ describe('PriceImpactFooter', () => {
         expect(cancelButton.props.accessibilityState?.disabled).toBe(true);
       });
 
-      it('does not fire onProceedThroughWarning when Proceed is pressed while loading', () => {
+      it('does not fire onProceed when Proceed is pressed while loading', () => {
         const { getByText } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
             onClose={onClose}
-            onProceedThroughWarning={onProceedThroughWarning}
+            onProceed={onProceed}
             loading
           />,
         );
 
         fireEvent.press(getByText(strings('bridge.proceed')));
 
-        expect(onProceedThroughWarning).not.toHaveBeenCalled();
+        expect(onProceed).not.toHaveBeenCalled();
       });
 
       it('does not fire onClose when Cancel is pressed while loading', () => {
@@ -208,7 +208,7 @@ describe('PriceImpactFooter', () => {
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
             onClose={onClose}
-            onProceedThroughWarning={onProceedThroughWarning}
+            onProceed={onProceed}
             loading
           />,
         );
@@ -223,7 +223,7 @@ describe('PriceImpactFooter', () => {
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
             onClose={onClose}
-            onProceedThroughWarning={onProceedThroughWarning}
+            onProceed={onProceed}
             loading={false}
           />,
         );
@@ -236,14 +236,14 @@ describe('PriceImpactFooter', () => {
         expect(cancelButton.props.accessibilityState?.disabled).not.toBe(true);
       });
 
-      it('disables only the Proceed button when isProceedThroughWarningDisabled is set', () => {
+      it('disables only the Proceed button when isProceedDisabled is set', () => {
         const { getAllByRole, getByText } = render(
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
             onClose={onClose}
-            onProceedThroughWarning={onProceedThroughWarning}
+            onProceed={onProceed}
             loading={false}
-            isProceedThroughWarningDisabled
+            isProceedDisabled
           />,
         );
 
@@ -252,7 +252,7 @@ describe('PriceImpactFooter', () => {
         const [proceedButton, cancelButton] = getAllByRole('button');
         expect(proceedButton.props.accessibilityState?.disabled).toBe(true);
         expect(cancelButton.props.accessibilityState?.disabled).not.toBe(true);
-        expect(onProceedThroughWarning).not.toHaveBeenCalled();
+        expect(onProceed).not.toHaveBeenCalled();
       });
 
       it('sets busy accessibilityState on the Proceed button but not on the Cancel button', () => {
@@ -260,7 +260,7 @@ describe('PriceImpactFooter', () => {
           <PriceImpactFooter
             type={PriceImpactModalType.Execution}
             onClose={onClose}
-            onProceedThroughWarning={onProceedThroughWarning}
+            onProceed={onProceed}
             loading
           />,
         );

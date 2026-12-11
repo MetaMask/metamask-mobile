@@ -32,7 +32,7 @@ export const PriceImpactModal = () => {
     location,
     transactionActiveAbTests,
   });
-  const isProceedThroughWarningDisabled = needsNewQuote || !activeQuote;
+  const isProceedDisabled = needsNewQuote || !activeQuote;
   const priceImpactViewData = usePriceImpactViewData(
     activeQuote?.quote.priceData?.priceImpact?.amount,
   );
@@ -66,10 +66,10 @@ export const PriceImpactModal = () => {
       />
       <PriceImpactFooter
         type={type}
-        onProceedThroughWarning={handleProceed}
+        onProceed={handleProceed}
         onClose={handleClose}
         loading={loading}
-        isProceedThroughWarningDisabled={isProceedThroughWarningDisabled}
+        isProceedDisabled={isProceedDisabled}
       />
     </BottomSheet>
   );

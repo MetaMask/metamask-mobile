@@ -96,7 +96,7 @@ const QuickBuyPriceImpactConfirmScreen: React.FC = () => {
 
       <PriceImpactFooter
         type={PriceImpactModalType.Execution}
-        onProceedThroughWarning={handleProceed}
+        onProceed={handleProceed}
         onClose={handleClose}
         loading={loading || isSubmittingTx}
       />

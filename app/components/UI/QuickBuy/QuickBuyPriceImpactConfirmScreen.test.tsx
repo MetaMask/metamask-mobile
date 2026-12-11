@@ -36,12 +36,12 @@ jest.mock('../Bridge/components/PriceImpactModal/PriceImpactHeader', () => ({
 jest.mock('../Bridge/components/PriceImpactModal/PriceImpactFooter', () => ({
   PriceImpactFooter: jest.fn(
     ({
-      onProceedThroughWarning,
+      onProceed,
       onClose,
       loading,
     }: {
       type: string;
-      onProceedThroughWarning: () => Promise<void>;
+      onProceed: () => Promise<void>;
       onClose: () => void;
       loading: boolean;
     }) => {
@@ -54,7 +54,7 @@ jest.mock('../Bridge/components/PriceImpactModal/PriceImpactFooter', () => ({
           </TouchableOpacity>
           <TouchableOpacity
             testID="footer-proceed"
-            onPress={onProceedThroughWarning}
+            onPress={onProceed}
             disabled={loading}
           >
             <Text>Proceed</Text>
