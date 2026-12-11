@@ -15,10 +15,15 @@ jest.mock('../../../../../../locales/i18n', () => ({
 
 // Mock BigNumber so percentage-preset tests can assert the base price passed in
 jest.mock('bignumber.js', () => {
-  const MockBigNumber = jest.fn().mockImplementation((value) => ({
-    multipliedBy: jest.fn().mockReturnThis(),
-    toString: jest.fn(() => value.toString()),
-  }));
+  const MockBigNumber: jest.Mock & { clone: jest.Mock } = Object.assign(
+    jest.fn().mockImplementation((value) => ({
+      multipliedBy: jest.fn().mockReturnThis(),
+      toString: jest.fn(() => value.toString()),
+    })),
+    {
+      clone: jest.fn(() => MockBigNumber),
+    },
+  );
   return {
     __esModule: true,
     default: MockBigNumber,

@@ -19,7 +19,7 @@ import Title from '../../../../../Base/Title';
 import {
   renderFromTokenMinimalUnit,
   toTokenMinimalUnit,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
 import { strings } from '../../../../../../../locales/i18n';
 import { useFormatters } from '../../../../../hooks/useFormatters';
 import ApplePayButton from '../../containers/ApplePayButton';

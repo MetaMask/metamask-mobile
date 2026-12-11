@@ -10,7 +10,7 @@ import { strings } from '../../../../../locales/i18n';
 import { RampsOrderStatus } from '@metamask/ramps-controller';
 import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../../core/NavigationService';
-import { renderNumber } from '../../../../util/number/bigint';
+import { renderNumber } from '@metamask/utils';
 
 export interface V2OrderToastParams {
   orderId: string;

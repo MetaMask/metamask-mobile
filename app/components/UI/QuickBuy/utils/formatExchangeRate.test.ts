@@ -1,5 +1,5 @@
 import type { BridgeToken } from '../../Bridge/types';
-import { MINIMUM_DISPLAY_THRESHOLD } from '../../../../util/number/bigint';
+import { MINIMUM_DISPLAY_THRESHOLD } from '@metamask/utils';
 import { formatExchangeRate } from './formatExchangeRate';
 
 // Jest runs in Node with the `en` locale by default, so Intl number output

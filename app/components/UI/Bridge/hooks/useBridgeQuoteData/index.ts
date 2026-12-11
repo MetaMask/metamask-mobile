@@ -22,7 +22,10 @@ import {
 } from '@metamask/bridge-controller';
 import { areAddressesEqual } from '../../../../../util/address';
 import { useCallback, useMemo, useEffect, useState, useRef } from 'react';
-import { fromTokenMinimalUnitString } from '../../../../../util/number/bigint';
+import {
+  fromTokenMinimalUnitString,
+  parseCaipAssetType,
+} from '@metamask/utils';
 import {
   isQuoteExpired,
   getQuoteRefreshRate,
@@ -40,7 +43,6 @@ import {
   parsePriceImpact,
 } from '../../utils/getPriceImpactViewData';
 import { usePriceImpactFiat } from '../usePriceImpactFiat';
-import { parseCaipAssetType } from '@metamask/utils';
 
 /**
  * Hook for getting bridge quote data without request logic
@@ -386,7 +388,7 @@ export const useBridgeQuoteData = ({
 
   useEffect(() => {
     if (isActive) {
-      validateQuote();
+      void validateQuote();
     }
   }, [validateQuote, isActive]);
 

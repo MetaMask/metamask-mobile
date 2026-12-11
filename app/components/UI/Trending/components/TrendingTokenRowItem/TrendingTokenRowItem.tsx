@@ -26,6 +26,7 @@ import {
 import { TrendingAsset } from '@metamask/assets-controllers';
 import TrendingTokenLogo from '../TrendingTokenLogo';
 import { isCaipAssetType, isCaipChainId } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { getResultTypeConfig } from '../../../SecurityTrust/utils/securityUtils';
 import {
   caipChainIdToHex,
@@ -37,7 +38,6 @@ import {
 } from './utils';
 import { NATIVE_SWAPS_TOKEN_ADDRESS } from '../../../../../constants/bridge';
 import type { TransactionActiveAbTestEntry } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
-import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { TimeOption } from '../TrendingTokensBottomSheet';
 import { getTrendingTokenImageUrl } from '../../utils/getTrendingTokenImageUrl';
 import type { TrendingFilterContext } from '../TrendingTokensList/TrendingTokensList';

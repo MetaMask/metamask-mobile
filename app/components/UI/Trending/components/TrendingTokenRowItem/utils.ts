@@ -6,6 +6,7 @@ import {
   KnownCaipNamespace,
   parseCaipChainId,
 } from '@metamask/utils';
+import { getCurrencySymbol } from '../../../../../util/number/bigint';
 import {
   getDefaultNetworkByChainId,
   getTestNetImageByChainId,
@@ -19,7 +20,6 @@ import {
 } from '../../../../../util/networks/customNetworks';
 import { caipChainIdToHex } from '../../../Rewards/utils/formatUtils';
 import { TimeOption } from '../TrendingTokensBottomSheet/TrendingTokenTimeBottomSheet';
-import { getCurrencySymbol } from '../../../../../util/number/bigint';
 
 export const getCaipChainIdFromAssetId = (assetId: string): CaipChainId =>
   assetId.split('/')[0] as CaipChainId;

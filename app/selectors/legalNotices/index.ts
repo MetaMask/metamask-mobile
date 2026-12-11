@@ -5,7 +5,7 @@ import { newPrivacyPolicyDate } from '../../reducers/legalNotices';
 import { selectCompletedOnboarding } from '../onboarding';
 import { getTokenBalancesControllerTokenBalances } from '../assets/assets-migration';
 import { NETWORK_CHAIN_ID } from '../../util/networks/customNetworks';
-import { hexToBigInt } from '../../util/number/bigint';
+import { signedHexToBigInt as hexToBigInt } from '@metamask/utils';
 
 const currentDate = new Date(Date.now());
 

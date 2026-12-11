@@ -1,8 +1,7 @@
-import { Hex } from '@metamask/utils';
+import { Hex, fromTokenMinimalUnitString } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import { isMusdTokenOnChain } from '../../Earn/constants/musd';
 import type { PreferredToken } from '../../../../selectors/featureFlagController/confirmations';
-import { fromTokenMinimalUnitString } from '../../../../util/number/bigint';
 
 export type QuickDepositSymbol = 'USDC' | 'USDT' | 'mUSD';
 export type QuickDepositIntent = 'addUsdc' | 'addUsdt' | 'addMusd';

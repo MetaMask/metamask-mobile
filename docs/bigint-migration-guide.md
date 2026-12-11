@@ -1,6 +1,6 @@
 # BN.js to BigInt Migration Guide
 
-This guide covers migrating call-sites from the legacy `app/util/number/index.js` (BN.js-based) to the new `app/util/number/bigint.ts` (native BigInt-based).
+This guide covers migrating call-sites from the legacy `app/util/number/index.js` (BN.js-based) to `@metamask/utils` (native BigInt-based primitives) and `app/util/number/bigint.ts` (mobile-only currency-symbol and fiat-rendering helpers).
 
 ## Why migrate?
 
@@ -22,10 +22,10 @@ const fiat = weiToFiatNumber(total.toString('hex'), rate, 2);
 
 // AFTER
 import {
-  hexToBigInt,
-  bigIntToHex,
+  signedHexToBigInt as hexToBigInt,
+  signedBigIntToHex as bigIntToHex,
   weiToFiatNumber,
-} from '../util/number/bigint';
+} from '@metamask/utils';
 
 const balance = hexToBigInt(balanceHex);
 const staked = hexToBigInt(stakedHex);
@@ -37,17 +37,26 @@ const fiat = weiToFiatNumber(total, rate, 2);
 
 ```ts
 // BEFORE — legacy BN.js module
-import { hexToBN, BNToHex, fromWei, toWei, ... } from '../util/number';
+import { hexToBN, BNToHex, fromWei, toWei, weiToFiat, ... } from '../util/number';
 // or
-import { hexToBN, BNToHex, fromWei, toWei, ... } from '../util/number/index';
+import { hexToBN, BNToHex, fromWei, toWei, weiToFiat, ... } from '../util/number/index';
 
-// AFTER — BigInt module
-import { hexToBigInt, bigIntToHex, fromWei, toWei, ... } from '../util/number/bigint';
+// AFTER — BigInt primitives from @metamask/utils
+import {
+  signedHexToBigInt as hexToBigInt,
+  signedBigIntToHex as bigIntToHex,
+  fromWei,
+  toWei,
+  ...
+} from '@metamask/utils';
+// Currency-symbol / fiat-rendering helpers stay local in app/util/number/bigint.ts:
+// addCurrencySymbol, balanceToFiat, getCurrencySymbol, renderFiat, renderFiatAddition, weiToFiat
+import { weiToFiat } from '../util/number/bigint';
 ```
 
 ## util/number import burndown (by team)
 
-ESLint still allows a fixed set of files to import the deprecated BN.js module `app/util/number/index.js`. That allowlist lives in `.eslintrc.js` as `utilNumberImportBurndownFiles`. After migrating a file to `app/util/number/bigint`, remove its path from that array so new legacy imports cannot creep back in.
+ESLint still allows a fixed set of files to import the deprecated BN.js module `app/util/number/index.js`. That allowlist lives in `.eslintrc.js` as `utilNumberImportBurndownFiles`. After migrating a file to `@metamask/utils` (and `app/util/number/bigint` if using local fiat helpers), remove its path from that array so new legacy imports cannot creep back in.
 
 Imports that resolve to the same file count too: for example `from '../util/number'`, `from '../util/number/index'`, and (from under `app/util/`) `from '../number'` all resolve to `index.js` and are subject to the same fence unless the file is on the allowlist.
 
@@ -381,7 +390,7 @@ import { BNToHex, toWei } from '../util/number';
 trxnParams.value = BNToHex(toWei(value ?? '0'));
 
 // AFTER
-import { bigIntToHex, toWei } from '../util/number/bigint';
+import { signedBigIntToHex as bigIntToHex, toWei } from '@metamask/utils';
 trxnParams.value = bigIntToHex(toWei(value ?? '0'));
 ```
 
@@ -397,7 +406,10 @@ const data = generateTransferData('transfer', {
 });
 
 // AFTER
-import { bigIntToHex, toTokenMinimalUnit } from '../util/number/bigint';
+import {
+  signedBigIntToHex as bigIntToHex,
+  toTokenMinimalUnit,
+} from '@metamask/utils';
 const amount = toTokenMinimalUnit(value, decimals);
 const data = generateTransferData('transfer', {
   toAddress: to,
@@ -557,8 +569,8 @@ input before switching imports.
 
 For each file you migrate:
 
-1. [ ] Change imports from `../util/number` (or `../util/number/index`) to `../util/number/bigint`
-2. [ ] Replace `hexToBN` → `hexToBigInt`, `BNToHex` → `bigIntToHex`
+1. [ ] Change imports from `../util/number` (or `../util/number/index`) to `@metamask/utils` (and `../util/number/bigint` only for local currency/fiat helpers: `addCurrencySymbol`, `balanceToFiat`, `getCurrencySymbol`, `renderFiat`, `renderFiatAddition`, `weiToFiat`)
+2. [ ] Replace `hexToBN` → `signedHexToBigInt` (lenient/signed) or `hexToBigInt` (strict), and `BNToHex` → `signedBigIntToHex` (lenient/signed) or `bigIntToHex` (strict)
 3. [ ] Replace BN method chains with native operators (`+`, `-`, `*`, `===`, `>`, etc.)
 4. [ ] Replace `.isZero()` with `=== 0n`
 5. [ ] Replace BN truthiness checks (`if (balanceBN)` / `if (!balanceBN)`) with nullish / `=== 0n` checks — `0n` is falsy

@@ -10,7 +10,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { StyleSheet } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { fromTokenMinimalUnit } from '../../../util/number/bigint';
+import { fromTokenMinimalUnit } from '@metamask/utils';
 import formatFiat from '../../../util/formatFiat';
 import { isGaslessQuote } from '../Bridge/utils/isGaslessQuote';
 import { QuoteRow } from '../Bridge/components/QuoteSelectorView/QuoteRow';

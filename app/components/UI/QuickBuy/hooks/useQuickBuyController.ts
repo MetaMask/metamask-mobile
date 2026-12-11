@@ -3,7 +3,12 @@ import {
   formatChainIdToCaip,
   getNativeAssetForChainId,
 } from '@metamask/bridge-controller';
-import type { CaipChainId, Hex } from '@metamask/utils';
+import {
+  type CaipChainId,
+  type Hex,
+  dotAndCommaDecimalFormatter,
+  isNumberValue,
+} from '@metamask/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TextInput } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
@@ -17,10 +22,6 @@ import {
   playErrorNotification,
   playImpact,
 } from '../../../../util/haptics';
-import {
-  dotAndCommaDecimalFormatter,
-  isNumberValue,
-} from '../../../../util/number/bigint';
 import { useDisplayCurrencyValue } from '../../Bridge/hooks/useDisplayCurrencyValue';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { useFormattedNetworkFee } from '../../Bridge/hooks/useFormattedNetworkFee';

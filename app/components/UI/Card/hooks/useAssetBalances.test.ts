@@ -86,7 +86,8 @@ jest.mock('../../Ramp/constants/networks', () => ({
     chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
   },
 }));
-jest.mock('../../../../util/number/bigint', () => ({
+jest.mock('@metamask/utils', () => ({
+  ...jest.requireActual('@metamask/utils'),
   balanceToFiatNumber: jest.fn((balance: string, rate: number) => {
     const bal = parseFloat(balance);
     return (bal * rate).toString();

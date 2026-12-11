@@ -18,6 +18,9 @@ import {
   Hex,
   isCaipChainId,
   parseCaipAssetType,
+  fromWei,
+  signedHexToBigInt as hexToBigInt,
+  weiToFiatNumber,
 } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import { createSelector } from 'reselect';
@@ -37,11 +40,6 @@ import { KnownCaip19Id } from '../../core/Multichain/constants';
 import { isTronSpecialAsset } from '../../core/Multichain/utils';
 import { RootState } from '../../reducers';
 import { formatWithThreshold } from '../../util/assets';
-import {
-  fromWei,
-  hexToBigInt,
-  weiToFiatNumber,
-} from '../../util/number/bigint';
 import { selectSelectedInternalAccountAddress } from '../accountsController';
 import { selectAccountsByChainId } from '../accountTrackerController';
 import {

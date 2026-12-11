@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BigNumber } from 'bignumber.js';
-import { Hex } from '@metamask/utils';
+import { Hex, dotAndCommaDecimalFormatter } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionType,
@@ -36,7 +36,6 @@ import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayFiatPayment } from '../pay/useTransactionPayData';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
 import { useParams } from '../../../../../util/navigation/navUtils';
-import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 

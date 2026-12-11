@@ -1,8 +1,8 @@
-import type { CaipAssetType } from '@metamask/utils';
+import { type CaipAssetType } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { isNonEvmChainId } from '@metamask/bridge-controller';
 
 import type { WatchlistTokenWithBalance } from '../../Assets/watchlist/utils/addBalanceToTokens';
-import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import I18n from '../../../../../locales/i18n';
 import { formatWithThreshold } from '../../../../util/assets';
 import { SecurityDataType, type BridgeToken } from '../types';

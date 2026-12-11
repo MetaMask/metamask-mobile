@@ -1,13 +1,15 @@
 import {
-  hexToBigInt,
+  signedHexToBigInt as hexToBigInt,
   toBigInt,
-  weiToFiat,
   renderFromWei,
-  balanceToFiat,
   renderFromTokenMinimalUnit,
   fromTokenMinimalUnit,
   balanceToFiatNumber,
   weiToFiatNumber,
+} from '@metamask/utils';
+import {
+  weiToFiat,
+  balanceToFiat,
   addCurrencySymbol,
 } from '../../../util/number/bigint';
 import { strings } from '../../../../locales/i18n';

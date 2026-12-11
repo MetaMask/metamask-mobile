@@ -14,14 +14,15 @@ import {
 import { selectContractExchangeRatesByChainId } from '../../../../../selectors/tokenRatesController';
 import { safeToChecksumAddress } from '../../../../../util/address';
 import {
-  balanceToFiat,
-  hexToBigInt,
+  signedHexToBigInt as hexToBigInt,
   renderFromTokenMinimalUnit,
   renderFromWei,
   toTokenMinimalUnit,
-  weiToFiat,
-} from '../../../../../util/number/bigint';
-import { CaipChainId, Hex, isCaipChainId } from '@metamask/utils';
+  CaipChainId,
+  Hex,
+  isCaipChainId,
+} from '@metamask/utils';
+import { balanceToFiat, weiToFiat } from '../../../../../util/number/bigint';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import { EthScope, isEvmAccountType } from '@metamask/keyring-api';
 import { getEvmHexChainId } from '../utils';

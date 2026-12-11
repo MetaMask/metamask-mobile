@@ -1,4 +1,4 @@
-import { fromTokenMinimalUnitString } from '../../../util/number/bigint';
+import { fromTokenMinimalUnitString } from '@metamask/utils';
 
 /**
  * A single balance update entry inside an

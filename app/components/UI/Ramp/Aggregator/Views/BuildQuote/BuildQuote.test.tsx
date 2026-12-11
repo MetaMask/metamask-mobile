@@ -26,10 +26,10 @@ import useLimits from '../../hooks/useLimits';
 import useAddressBalance from '../../../../../hooks/useAddressBalance/useAddressBalance';
 import useBalance from '../../hooks/useBalance';
 import {
-  bigIntToHex,
+  signedBigIntToHex as bigIntToHex,
   fromTokenMinimalUnitString,
   toTokenMinimalUnit,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
 import { generateTransferData } from '../../../../../../util/transactions';
 import { GasFeeEstimateLevel } from '@metamask/transaction-controller';
 import { RampType } from '../../../../../../reducers/fiatOrders/types';

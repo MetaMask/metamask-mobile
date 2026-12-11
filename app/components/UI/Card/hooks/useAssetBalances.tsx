@@ -1,7 +1,7 @@
 import { useSelector } from 'react-redux';
 import { RootState } from '../../../../reducers';
 import { useMemo, useCallback } from 'react';
-import { Hex } from '@metamask/utils';
+import { Hex, balanceToFiatNumber } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import { type ExchangeRateResponse } from '@metamask/money-account-balance-service';
 import { useQuery } from '@metamask/react-data-query';
@@ -36,7 +36,6 @@ import {
   getTokensControllerAllTokens,
 } from '../../../../selectors/assets/assets-migration';
 import { CARD_CHAIN_IDS } from '../constants';
-import { balanceToFiatNumber } from '../../../../util/number/bigint';
 import { MUSD_DECIMALS } from '../../Earn/constants/musd';
 
 // Poll the vault exchange rate on the same cadence the Money tab refreshes the
@@ -110,7 +109,7 @@ const resolveLiveMoneyAccountDisplay = ({
   }
 
   // Missing data is not a zero balance. Loading keeps the row off "$0.00".
-  if (withdrawableMusd === undefined || !withdrawableMusd.isFinite()) {
+  if (!withdrawableMusd?.isFinite()) {
     return isMoneyBalanceLoading ? { state: 'loading' } : { state: 'fallback' };
   }
 

@@ -22,7 +22,12 @@ import {
   toHex,
 } from '@metamask/controller-utils';
 import { toLowerCaseEquals } from '../general';
-import { fastSplit } from '../number/bigint';
+import {
+  fastSplit,
+  isCaipChainId,
+  KnownCaipNamespace,
+  parseCaipChainId,
+} from '@metamask/utils';
 import { regex } from '../../../app/util/regex';
 import { MULTICHAIN_NETWORK_BLOCK_EXPLORER_FORMAT_URLS_MAP } from '../../../app/core/Multichain/constants';
 import {
@@ -55,11 +60,6 @@ import {
 } from '../../selectors/multichainNetworkController';
 import { formatBlockExplorerAddressUrl } from '../../core/Multichain/networks';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import {
-  isCaipChainId,
-  KnownCaipNamespace,
-  parseCaipChainId,
-} from '@metamask/utils';
 
 /**
  * List of the supported networks

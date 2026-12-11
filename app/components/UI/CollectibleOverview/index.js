@@ -26,7 +26,7 @@ import AntIcons from 'react-native-vector-icons/AntDesign';
 import Device from '../../../util/device';
 import { isIPFSUri, renderShortText } from '../../../util/general';
 import { toLocaleDate } from '../../../util/date';
-import { renderFromWei } from '../../../util/number/bigint';
+import { renderFromWei } from '@metamask/utils';
 import { renderShortAddress } from '../../../util/address';
 import { isMainNet } from '../../../util/networks';
 import etherscanLink from '@metamask/etherscan-link';
@@ -297,7 +297,7 @@ const CollectibleOverview = ({
 
   const shareCollectible = useCallback(() => {
     if (!collectible?.externalLink) return;
-    Share.open({
+    void Share.open({
       message: `${strings('collectible.share_check_out_nft')} ${
         collectible.externalLink
       }\n${strings('collectible.share_via')} ${

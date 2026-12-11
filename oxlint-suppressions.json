@@ -1784,11 +1784,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Bridge/hooks/useBridgeQuoteData/index.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Bridge/hooks/useBridgeQuoteData/runQuoteDataCases.ts": {
     "typescript/promise-function-async": {
       "count": 3
@@ -3248,9 +3243,6 @@
     }
   },
   "app/components/UI/Card/hooks/useNeedsGasFaucet.ts": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
     }
@@ -23610,17 +23602,6 @@
   },
   "app/util/number/bigint-parity.test.ts": {
     "typescript/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "app/util/number/bigint.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "typescript/prefer-string-starts-ends-with": {
       "count": 1
     }
   },

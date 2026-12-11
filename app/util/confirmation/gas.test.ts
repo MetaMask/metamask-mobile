@@ -22,14 +22,15 @@ jest.mock('../conversions', () => ({
   }),
 }));
 
-jest.mock('../number/bigint', () => ({
+jest.mock('@metamask/utils', () => ({
+  ...jest.requireActual('@metamask/utils'),
   addHexPrefix: jest.fn((str: string) =>
     str && !String(str).startsWith('0x') ? `0x${str}` : str,
   ),
 }));
 
 const mockDecGWEIToHexWEI = jest.requireMock('../conversions').decGWEIToHexWEI;
-const mockAddHexPrefix = jest.requireMock('../number/bigint').addHexPrefix;
+const mockAddHexPrefix = jest.requireMock('@metamask/utils').addHexPrefix;
 
 const ESTIMATES_FEE_MARKET = {
   type: GasFeeEstimateType.FeeMarket,

@@ -11,7 +11,7 @@ import Engine from '../../../../core/Engine';
 import EngineService from '../../../../core/EngineService';
 import NavigationService from '../../../../core/NavigationService/NavigationService';
 import Logger from '../../../../util/Logger';
-import { fromTokenMinimalUnitString } from '../../../../util/number/bigint';
+import { fromTokenMinimalUnitString } from '@metamask/utils';
 import { decodeErc20Transfer } from '../../../../util/transactions/erc20-transfer';
 import { strings } from '../../../../../locales/i18n';
 import { store } from '../../../../store';

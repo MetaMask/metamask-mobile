@@ -1,4 +1,4 @@
-import { toDecimalString } from './number/bigint';
+import { toDecimalString } from '@metamask/utils';
 
 const formattedDeeplinkParsedValue = (value: string) =>
   BigInt(toDecimalString(value)).toString();

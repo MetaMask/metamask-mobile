@@ -29,7 +29,7 @@ import Icon, {
 } from '../../../../../component-library/components/Icons/Icon';
 import { BatchSell7702TransactionAssets } from './BatchSell7702TransactionAssets';
 import { calcTokenAmount } from '../../../../../util/transactions';
-import { toTokenMinimalUnit } from '../../../../../util/number/bigint';
+import { toTokenMinimalUnit } from '@metamask/utils';
 import { ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { calcHexGasTotal } from '../../utils/transactionGas';
 import { strings } from '../../../../../../locales/i18n';

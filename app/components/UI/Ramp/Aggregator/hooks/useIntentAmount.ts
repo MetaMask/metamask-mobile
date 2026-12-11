@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useRampSDK } from '../sdk';
-import { toTokenMinimalUnit } from '../../../../../util/number/bigint';
+import { toTokenMinimalUnit } from '@metamask/utils';
 import { FiatCurrency } from '@metamask/money-mvmt-sdk';
 import parseAmount from '../../../../../util/parseAmount';
 

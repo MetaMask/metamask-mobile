@@ -7,17 +7,15 @@
  * a call-site can be switched from legacy → bigint with confidence.
  */
 import {
-  hexToBigInt,
-  bigIntToHex,
+  signedHexToBigInt as hexToBigInt,
+  signedBigIntToHex as bigIntToHex,
   fromWei as bigintFromWei,
   toWei as bigintToWei,
   fromTokenMinimalUnit as bigintFromTokenMinimalUnit,
   toTokenMinimalUnit as bigintToTokenMinimalUnit,
   renderFromWei as bigintRenderFromWei,
   renderFromTokenMinimalUnit as bigintRenderFromTokenMinimalUnit,
-  weiToFiat as bigintWeiToFiat,
   weiToFiatNumber as bigintWeiToFiatNumber,
-  balanceToFiat as bigintBalanceToFiat,
   balanceToFiatNumber as bigintBalanceToFiatNumber,
   fiatNumberToWei as bigintFiatNumberToWei,
   fiatNumberToTokenMinimalUnit as bigintFiatNumberToTokenMinimalUnit,
@@ -28,9 +26,13 @@ import {
   isZeroValue as bigintIsZeroValue,
   calculateEthFeeForMultiLayer as bigintCalculateEthFeeForMultiLayer,
   safeBigIntToHex,
-  addCurrencySymbol as bigintAddCurrencySymbol,
   normalizeToDotDecimal as bigintNormalizeToDotDecimal,
   formatAmountWithThreshold as bigintFormatAmountWithThreshold,
+} from '@metamask/utils';
+import {
+  weiToFiat as bigintWeiToFiat,
+  balanceToFiat as bigintBalanceToFiat,
+  addCurrencySymbol as bigintAddCurrencySymbol,
 } from './bigint';
 
 import {

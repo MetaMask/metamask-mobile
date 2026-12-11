@@ -8,7 +8,10 @@ import { protectWalletModalVisible } from '../../../../../actions/user';
 import NotificationManager from '../../../../../core/NotificationManager';
 import { addFiatOrder, FiatOrder } from '../../../../../reducers/fiatOrders';
 import { selectAccountsByChainId } from '../../../../../selectors/accountTrackerController';
-import { hexToBigInt, toHexadecimal } from '../../../../../util/number/bigint';
+import {
+  signedHexToBigInt as hexToBigInt,
+  toHexadecimal,
+} from '@metamask/utils';
 
 import useThunkDispatch from '../../../../hooks/useThunkDispatch';
 import { getNotificationDetails } from '../utils';
@@ -88,7 +91,7 @@ function useHandleSuccessfulOrder() {
           let hexChainId: string | null = null;
           if (chainIdFromProvider) {
             try {
-              hexChainId = toHexadecimal(chainIdFromProvider);
+              hexChainId = toHexadecimal(chainIdFromProvider) ?? null;
             } catch {
               hexChainId = null;
             }

@@ -101,7 +101,7 @@ import styleSheet from './BuildQuote.styles';
 import {
   toTokenMinimalUnit,
   fromTokenMinimalUnitString,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
 import useRampSellGasFee from '../../hooks/useRampSellGasFee';
 import useRampNetworkClientId from '../../hooks/useRampNetworkClientId';
 import { createUnfundedRecipient } from '../../utils/createUnfundedRecipient';

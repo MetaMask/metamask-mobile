@@ -2,14 +2,17 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { GAS_ESTIMATE_TYPES } from '@metamask/gas-fee-controller';
 import { isNonEvmChainId, isSolanaChainId } from '@metamask/bridge-controller';
-import { Hex, CaipChainId } from '@metamask/utils';
+import {
+  Hex,
+  CaipChainId,
+  signedHexToBigInt as hexToBigInt,
+} from '@metamask/utils';
 import { BigNumber } from 'bignumber.js';
 import Engine from '../../../../core/Engine';
 import { useAccountNativeBalance } from '../../../Views/confirmations/hooks/useAccountNativeBalance';
 import { selectMinSolBalance } from '../../../../selectors/bridgeController';
 import { selectSelectedInternalAccountFormattedAddress } from '../../../../selectors/accountsController';
 import { decGWEIToHexWEI } from '../../../../util/conversions';
-import { hexToBigInt } from '../../../../util/number/bigint';
 import { safeFormatChainIdToHex } from '../util/safeFormatChainIdToHex';
 import { CardFundingToken } from '../types';
 import { useLatestBalance } from '../../Bridge/hooks/useLatestBalance';
@@ -228,12 +231,12 @@ export const useNeedsGasFaucet = (
 
   // Run check when dependencies change
   useEffect(() => {
-    checkNeedsFaucet();
+    void checkNeedsFaucet();
   }, [checkNeedsFaucet]);
 
   // Refetch function for manual refresh
   const refetch = useCallback(() => {
-    checkNeedsFaucet();
+    void checkNeedsFaucet();
   }, [checkNeedsFaucet]);
 
   return {

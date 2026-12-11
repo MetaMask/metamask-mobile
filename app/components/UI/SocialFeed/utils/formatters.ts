@@ -6,7 +6,7 @@ import {
 import {
   formatAmountWithThreshold,
   localizeLargeNumber,
-} from '../../../../util/number/bigint';
+} from '@metamask/utils';
 import { formatSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { DAY, HOUR, MINUTE } from '../../../../constants/time';
 import { toDateFormat, formatTimestampToYYYYMMDD } from '../../../../util/date';

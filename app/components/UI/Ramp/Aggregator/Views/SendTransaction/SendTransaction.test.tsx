@@ -17,9 +17,9 @@ import { backgroundState } from '../../../../../../util/test/initial-root-state'
 import { addTransaction } from '../../../../../../util/transaction-controller';
 import useRampNetworkClientId from '../../hooks/useRampNetworkClientId';
 import {
-  bigIntToHex,
+  signedBigIntToHex as bigIntToHex,
   toTokenMinimalUnit,
-} from '../../../../../../util/number/bigint';
+} from '@metamask/utils';
 import { safeToChecksumAddress } from '../../../../../../util/address';
 import { generateTransferData } from '../../../../../../util/transactions';
 import {

@@ -42,6 +42,7 @@ import {
   BatchSellMetricsLocation,
 } from '@metamask/bridge-controller';
 import { CaipAssetType, CaipChainId, Hex } from '@metamask/utils';
+import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { NetworkConfiguration } from '@metamask/network-controller';
 
 import { strings } from '../../../../../../locales/i18n';
@@ -95,7 +96,6 @@ import { useTrackBatchSellTokenPageViewed } from '../../hooks/useTrackBatchSellT
 import { useTrackBatchSellTokenPageContinueClicked } from '../../hooks/useTrackBatchSellTokenPageContinueClicked';
 import type { BatchSellTokenSelectRouteParams } from './types';
 import { safeToChecksumAddress } from '../../../../../util/address';
-import { formatPriceWithSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 

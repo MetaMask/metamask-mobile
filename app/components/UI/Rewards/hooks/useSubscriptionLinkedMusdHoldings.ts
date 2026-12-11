@@ -1,7 +1,11 @@
 import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import BigNumber from 'bignumber.js';
-import { Hex, parseCaipAccountId } from '@metamask/utils';
+import {
+  Hex,
+  parseCaipAccountId,
+  fromTokenMinimalUnitString,
+} from '@metamask/utils';
 import {
   toMultichainAccountGroupId,
   toMultichainAccountWalletId,
@@ -20,7 +24,6 @@ import {
   VIP_MUSD_HOLDINGS_CHAIN_IDS,
 } from '../constants/vipEquityMultiplier';
 import { toChecksumAddress } from '../../../../util/address';
-import { fromTokenMinimalUnitString } from '../../../../util/number/bigint';
 import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
 import useMoneyAccountInfo from '../../Money/hooks/useMoneyAccountInfo';
 

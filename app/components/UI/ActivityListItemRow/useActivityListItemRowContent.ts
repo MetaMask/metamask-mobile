@@ -1,7 +1,12 @@
 import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 import type { Formatters } from '@metamask/client-utils';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
-import { KnownCaipNamespace, type Hex } from '@metamask/utils';
+import {
+  KnownCaipNamespace,
+  type Hex,
+  balanceToFiatNumber,
+} from '@metamask/utils';
+import { addCurrencySymbol } from '../../../util/number/bigint';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../locales/i18n';
 import { NETWORK_TO_SHORT_NETWORK_NAME_MAP } from '../../../constants/bridge';
@@ -38,10 +43,6 @@ import {
   type Status,
   type TokenAmount,
 } from '../../../util/activity-adapters';
-import {
-  addCurrencySymbol,
-  balanceToFiatNumber,
-} from '../../../util/number/bigint';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { getPerpsDisplaySymbol } from '@metamask/perps-controller';
 import { useAccountNames } from '../../hooks/DisplayName/useAccountNames';
