@@ -70,7 +70,9 @@ describe('useMinimumVersions', () => {
       screen: 'UpdateNeeded',
     });
 
-    focusListener?.();
+    act(() => {
+      focusListener?.();
+    });
 
     expect(mockNavigation.navigate).toHaveBeenCalledTimes(1);
   });
