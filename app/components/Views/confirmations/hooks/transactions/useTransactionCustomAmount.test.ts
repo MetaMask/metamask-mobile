@@ -31,7 +31,8 @@ import {
 } from '../pay/useTransactionPayData';
 import { useMMPayFiatConfig } from '../pay/useMMPayFiatConfig';
 import { useRampsBuyLimits } from '../../../../UI/Ramp/hooks/useRampsBuyLimits';
-import { useLighterWithdrawableBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
+import { type AccountState } from '@metamask/perps-controller';
+import { useLighterAccountState } from '../pay/useLighterAccountState';
 import { useTransactionPayHasSourceAmount } from '../pay/useTransactionPayHasSourceAmount';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 import { useConfirmationMetricEvents } from '../metrics/useConfirmationMetricEvents';
@@ -90,7 +91,7 @@ jest.mock('../pay/useUpdateTransactionPayAmount');
 jest.mock('../pay/useTransactionPayToken');
 jest.mock('../pay/useTransactionPayData');
 jest.mock('../pay/useTransactionPayHasSourceAmount');
-jest.mock('../../temp-lighter/useLighterWithdrawableBalance');
+jest.mock('../pay/useLighterAccountState');
 jest.mock('../pay/useMMPayFiatConfig');
 jest.mock('../../../../UI/Ramp/hooks/useRampsBuyLimits');
 jest.mock('../useTokenAmount');
@@ -295,6 +296,11 @@ describe('useTransactionCustomAmount', () => {
 
     useParamsMock.mockReturnValue({});
     usePredictBalanceMock.mockReturnValue({ data: 0 } as never);
+    jest.mocked(useLighterAccountState).mockReturnValue({
+      accountState: undefined,
+      error: undefined,
+      status: 'idle',
+    });
     useMoneyAccountBalanceMock.mockReturnValue({
       withdrawableFiatRaw: undefined,
       tokenTotal: undefined,
@@ -1523,7 +1529,11 @@ describe('useTransactionCustomAmount', () => {
     it('does not set isMaxAmount for Lighter withdraw when Max is pressed', async () => {
       // Pay does not resolve the Lighter balance for Max, so the amount is
       // committed net of the Lighter fee instead.
-      jest.mocked(useLighterWithdrawableBalance).mockReturnValue('500');
+      jest.mocked(useLighterAccountState).mockReturnValue({
+        accountState: { withdrawableBalance: '500' } as AccountState,
+        error: undefined,
+        status: 'ready',
+      });
 
       const { result } = runHook({
         transactionMeta: {

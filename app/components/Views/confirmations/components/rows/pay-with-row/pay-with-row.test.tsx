@@ -304,7 +304,10 @@ describe('PayWithRow', () => {
         canSelectWithdrawToken: true,
       });
       jest.mocked(usePerpsTransferTarget).mockReturnValue('lighter');
-      jest.mocked(usePerpsTransferBalance).mockReturnValue('$4,718.18');
+      jest.mocked(usePerpsTransferBalance).mockReturnValue({
+        formatted: '$4,718.18',
+        status: 'loaded',
+      });
     });
 
     it('shows the selected Perps balance with the "To" label', () => {
@@ -420,6 +423,57 @@ describe('PayWithRow', () => {
         });
       },
     );
+
+    it('shows Unavailable when Perps balance status is unavailable', () => {
+      jest.mocked(usePerpsTransferBalance).mockReturnValue({
+        formatted: undefined,
+        status: 'unavailable',
+      });
+      jest.mocked(useTransactionPayToken).mockReturnValue({
+        payToken: {
+          assetId: 'lighter:mainnet/perps:usdc',
+          balanceHuman: '0',
+          balanceFiat: '$0',
+          balanceRaw: '0',
+          balanceUsd: '0',
+          decimals: 6,
+          symbol: 'USDC',
+        },
+        setPayToken: jest.fn(),
+      });
+
+      const { getByTestId } = render();
+
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'Lighter balance (Unavailable)',
+      );
+    });
+
+    it('omits the balance while Perps balance status is loading', () => {
+      jest.mocked(usePerpsTransferBalance).mockReturnValue({
+        formatted: undefined,
+        status: 'loading',
+      });
+      jest.mocked(useTransactionPayToken).mockReturnValue({
+        payToken: {
+          assetId: 'lighter:mainnet/perps:usdc',
+          balanceHuman: '0',
+          balanceFiat: '$0',
+          balanceRaw: '0',
+          balanceUsd: '0',
+          decimals: 6,
+          symbol: 'USDC',
+        },
+        setPayToken: jest.fn(),
+      });
+
+      const { getByTestId, queryByTestId } = render();
+
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'Lighter balance',
+      );
+      expect(queryByTestId('pay-with-balance')).toBeNull();
+    });
   });
 
   describe('withdraw mode', () => {

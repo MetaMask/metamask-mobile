@@ -1,21 +1,21 @@
 import { useSelector } from 'react-redux';
 import { TransactionType } from '@metamask/transaction-controller';
 
-import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
+import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   selectPerpsAccountState,
   selectPerpsBalances,
 } from '../../../../UI/Perps/selectors/perpsController';
-import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
-import { useLighterTotalBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
 import { toPerpsFiatAmount } from '../../components/rows/usePerpsProviderBalance';
+import type { PerpsFormattedBalance } from '../../utils/perps-balance-display';
 import {
   getPerpsWithdrawType,
   type PerpsProviderSelection,
 } from '../../utils/perps-lighter-transaction-type';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
+import { useLighterAccountState } from './useLighterAccountState';
 
 /**
  * Perps provider the open Perps withdraw can move its funds to, i.e. the
@@ -68,32 +68,50 @@ export function usePerpsTransferSource(): PerpsProviderSelection | undefined {
  * works where `PerpsStreamProvider` is not mounted.
  *
  * @param provider - Provider to read, or undefined to read nothing.
- * @returns Formatted balance, or undefined when `provider` is undefined.
+ * @returns Structured balance status and formatted amount when loaded.
  */
 export function usePerpsTransferBalance(
   provider: PerpsProviderSelection | undefined,
-): string | undefined {
+): PerpsFormattedBalance {
   const accountState = useSelector(selectPerpsAccountState);
   const perpsBalances = useSelector(selectPerpsBalances);
-  const address = useSelector(selectSelectedInternalAccountAddress);
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
-  // TEMPORARY FALLBACK, same as `usePerpsProviderBalance`: the controller only
-  // fills `perpsBalances` for Lighter in aggregated mode.
-  const fallbackLighterBalance = useLighterTotalBalance(
-    address,
-    provider === 'lighter' && controllerLighterBalance === undefined,
-  );
+  const { accountState: lighterAccountState, status: lighterStatus } =
+    useLighterAccountState({
+      enabled: provider === 'lighter' && controllerLighterBalance === undefined,
+    });
 
   if (provider === 'hyperliquid') {
-    return formatFiat(toPerpsFiatAmount(accountState?.totalBalance));
+    return {
+      formatted: formatFiat(toPerpsFiatAmount(accountState?.totalBalance)),
+      status: 'loaded',
+    };
   }
 
   if (provider === 'lighter') {
-    return formatFiat(
-      toPerpsFiatAmount(controllerLighterBalance ?? fallbackLighterBalance),
-    );
+    if (controllerLighterBalance !== undefined) {
+      return {
+        formatted: formatFiat(toPerpsFiatAmount(controllerLighterBalance)),
+        status: 'loaded',
+      };
+    }
+
+    if (lighterStatus === 'ready' && lighterAccountState) {
+      return {
+        formatted: formatFiat(
+          toPerpsFiatAmount(lighterAccountState.totalBalance),
+        ),
+        status: 'loaded',
+      };
+    }
+
+    if (lighterStatus === 'unavailable') {
+      return { formatted: undefined, status: 'unavailable' };
+    }
+
+    return { formatted: undefined, status: 'loading' };
   }
 
-  return undefined;
+  return { formatted: undefined, status: 'loading' };
 }

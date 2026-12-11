@@ -3,9 +3,9 @@ import { BigNumber } from 'bignumber.js';
 import { TransactionMeta } from '@metamask/transaction-controller';
 import Logger from '../../../../../util/Logger';
 import {
-  isLighterAccountCreationDeposit,
   LIGHTER_FIRST_DEPOSIT_CAP_PERCENTAGE,
-} from '../../temp-lighter/lighter-usdc-deposit';
+  isLighterAccountCreationDeposit,
+} from '../../utils/lighter-usdc-deposit';
 
 const MAX_CLAMP_COMMIT_RETRIES = 3;
 const CLAMP_RETRY_BACKOFF_MS = 500;

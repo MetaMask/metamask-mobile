@@ -12,7 +12,7 @@ import {
   PayWithOption,
 } from '../../confirm/confirm-component';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
-import { isLighterAccountCreationDeposit } from '../../../temp-lighter/lighter-usdc-deposit';
+import { isLighterAccountCreationDeposit } from '../../../utils/lighter-usdc-deposit';
 
 export function PerpsDepositInfo() {
   const { payWithOption } = useParams<ConfirmationParams>({});

@@ -10,7 +10,7 @@ import {
 } from '../../context/alert-system-context';
 import { AlertKeys } from '../../constants/alerts';
 import { usePendingAmountAlerts } from '../alerts/usePendingAmountAlerts';
-import { Alert } from '../../types/alerts';
+import { Alert, Severity } from '../../types/alerts';
 
 jest.mock('../../context/alert-system-context');
 jest.mock('../alerts/usePendingAmountAlerts');
@@ -286,5 +286,75 @@ describe('useTransactionCustomAmountAlerts', () => {
     });
 
     expect(result.current.alertMessage).toBe('Max deposit: $100,000');
+  });
+
+  it('surfaces Lighter lookup alerts ahead of NoPayTokenQuotes on review and while keyboard is visible', () => {
+    useAlertsMock.mockReturnValue({
+      alerts: [
+        {
+          ...ALERT_MOCK,
+          key: AlertKeys.NoPayTokenQuotes,
+          message: 'This payment route is unavailable.',
+          severity: Severity.Danger,
+        },
+        {
+          ...ALERT_MOCK,
+          key: AlertKeys.LighterAccountLookupPending,
+          message: 'Verifying Lighter account...',
+          severity: Severity.Info,
+        },
+      ],
+    } as AlertsContextParams);
+
+    expect(runHook().result.current.alertMessage).toBe(
+      'Verifying Lighter account...',
+    );
+    expect(
+      runHook({ isKeyboardVisible: true }).result.current.alertMessage,
+    ).toBe('Verifying Lighter account...');
+
+    useAlertsMock.mockReturnValue({
+      alerts: [
+        {
+          ...ALERT_MOCK,
+          key: AlertKeys.NoPayTokenQuotes,
+          message: 'This payment route is unavailable.',
+          severity: Severity.Danger,
+        },
+        {
+          ...ALERT_MOCK,
+          key: AlertKeys.LighterAccountLookupFailed,
+          message: 'Provider Lighter not available',
+          severity: Severity.Danger,
+        },
+      ],
+    } as AlertsContextParams);
+
+    expect(runHook().result.current.alertMessage).toBe(
+      'Provider Lighter not available',
+    );
+    expect(
+      runHook({ isKeyboardVisible: true }).result.current.alertMessage,
+    ).toBe('Provider Lighter not available');
+  });
+
+  it('surfaces PayBalanceUnavailable while keyboard is visible and before input changes', () => {
+    useAlertsMock.mockReturnValue({
+      alerts: [
+        {
+          ...ALERT_MOCK,
+          key: AlertKeys.PayBalanceUnavailable,
+          message: "We couldn't load your available balance.",
+          severity: Severity.Danger,
+        },
+      ],
+    } as AlertsContextParams);
+
+    expect(runHook().result.current.alertMessage).toBe(
+      "We couldn't load your available balance.",
+    );
+    expect(
+      runHook({ isKeyboardVisible: true }).result.current.alertMessage,
+    ).toBe("We couldn't load your available balance.");
   });
 });

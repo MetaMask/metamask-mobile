@@ -14,14 +14,17 @@ const PENDING_AMOUNT_ALERTS: AlertKeys[] = [
 ];
 
 const KEYBOARD_ALERTS: AlertKeys[] = [
-  AlertKeys.PredictDepositMinimum,
-  AlertKeys.PredictDepositAccountUnsupported,
-  AlertKeys.PerpsDepositMinimum,
-  AlertKeys.InsufficientPayTokenBalance,
-  AlertKeys.SignedOrSubmitted,
-  AlertKeys.MMPayHardwareAccount,
-  AlertKeys.FiatBuyAmountLimit,
   AlertKeys.DepositLimit,
+  AlertKeys.FiatBuyAmountLimit,
+  AlertKeys.InsufficientPayTokenBalance,
+  AlertKeys.LighterAccountLookupFailed,
+  AlertKeys.LighterAccountLookupPending,
+  AlertKeys.MMPayHardwareAccount,
+  AlertKeys.PayBalanceUnavailable,
+  AlertKeys.PerpsDepositMinimum,
+  AlertKeys.PredictDepositAccountUnsupported,
+  AlertKeys.PredictDepositMinimum,
+  AlertKeys.SignedOrSubmitted,
 ];
 
 const ON_CHANGE_ALERTS = [
@@ -30,6 +33,13 @@ const ON_CHANGE_ALERTS = [
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.FiatBuyAmountLimit,
   AlertKeys.DepositLimit,
+];
+
+const PRIORITY_ALERT_KEYS: AlertKeys[] = [
+  AlertKeys.MMPayHardwareAccount,
+  AlertKeys.PredictDepositAccountUnsupported,
+  AlertKeys.LighterAccountLookupFailed,
+  AlertKeys.LighterAccountLookupPending,
 ];
 
 export function useTransactionCustomAmountAlerts({
@@ -100,14 +110,17 @@ export function useTransactionCustomAmountAlerts({
       });
     }
 
-    // Changing the amount cannot fix an unsupported account.
-    return (
-      merged.find((a) => a.key === AlertKeys.MMPayHardwareAccount) ??
-      merged.find(
-        (a) => a.key === AlertKeys.PredictDepositAccountUnsupported,
-      ) ??
-      merged[0]
-    );
+    // Changing the amount cannot fix an unsupported account, and Lighter
+    // lookup status owns confirmation blocking while switching into a Lighter
+    // deposit, so neither should be hidden by generic route/quote alerts.
+    for (const key of PRIORITY_ALERT_KEYS) {
+      const priorityAlert = merged.find((a) => a.key === key);
+      if (priorityAlert) {
+        return priorityAlert;
+      }
+    }
+
+    return merged[0];
   }, [
     filteredAlerts,
     pendingTokenAlerts,

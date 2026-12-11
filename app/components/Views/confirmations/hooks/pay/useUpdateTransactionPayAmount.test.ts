@@ -19,8 +19,10 @@ import { useTransactionAccountOverride } from '../transactions/useTransactionAcc
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
 import { useTransactionPayRequiredTokens } from './useTransactionPayData';
 import { useTransactionPayToken } from './useTransactionPayToken';
-import { LIGHTER_USDC_ASSET_ID } from '../../temp-lighter/perps-lighter-transactions';
-import { HYPERLIQUID_USDC_ASSET_ID } from '../../utils/perps-balance-asset';
+import {
+  HYPERLIQUID_USDC_ASSET_ID,
+  LIGHTER_USDC_ASSET_ID,
+} from '../../utils/perps-balance-asset';
 import Engine from '../../../../../core/Engine';
 
 jest.mock('@metamask/transaction-controller', () => ({

@@ -89,6 +89,7 @@ function useTransactionAlerts(): Alert[] {
       ...batchedUnusedApprovalsAlert,
       ...pendingTransactionAlert,
       ...signedOrSubmittedAlert,
+      ...lighterAccountLookupAlert,
       ...insufficientPayTokenBalanceAlert,
       ...noPayTokenQuotesAlert,
       ...fiatBuyLimitAlert,
@@ -107,7 +108,6 @@ function useTransactionAlerts(): Alert[] {
       ...predictAccountAlert,
       ...predictMinimumAlert,
       ...predictPlanAlert,
-      ...lighterAccountLookupAlert,
     ],
     [
       gasEstimateFailedAlert,

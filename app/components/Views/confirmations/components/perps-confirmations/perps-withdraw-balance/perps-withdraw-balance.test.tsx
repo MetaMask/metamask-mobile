@@ -1,10 +1,12 @@
 import React from 'react';
+import { type AccountState } from '@metamask/perps-controller';
 import { TransactionType } from '@metamask/transaction-controller';
-import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+
 import I18n, { strings } from '../../../../../../../locales/i18n';
+import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { useStyles } from '../../../../../../component-library/hooks';
 import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
-import { useLighterWithdrawableBalance } from '../../../temp-lighter/useLighterWithdrawableBalance';
+import { useLighterAccountState } from '../../../hooks/pay/useLighterAccountState';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { PerpsWithdrawBalance } from './perps-withdraw-balance';
 
@@ -12,14 +14,12 @@ jest.mock('../../../../../../component-library/hooks', () => ({
   useStyles: jest.fn(),
 }));
 jest.mock('../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount');
-jest.mock('../../../temp-lighter/useLighterWithdrawableBalance');
+jest.mock('../../../hooks/pay/useLighterAccountState');
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 
 const mockUseStyles = jest.mocked(useStyles);
 const mockUsePerpsLiveAccount = jest.mocked(usePerpsLiveAccount);
-const mockUseLighterWithdrawableBalance = jest.mocked(
-  useLighterWithdrawableBalance,
-);
+const mockUseLighterAccountState = jest.mocked(useLighterAccountState);
 const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
@@ -50,6 +50,11 @@ describe('PerpsWithdrawBalance', () => {
       },
       isInitialLoading: false,
     } as never);
+    mockUseLighterAccountState.mockReturnValue({
+      accountState: undefined,
+      error: undefined,
+      status: 'idle',
+    });
   });
 
   afterEach(() => {
@@ -112,33 +117,60 @@ describe('PerpsWithdrawBalance', () => {
     beforeEach(() => {
       mockUseTransactionMetadataRequest.mockReturnValue({
         id: 'tx-1',
-        type: TransactionType.perpsLighterWithdraw,
         txParams: { from: '0xabc' },
+        type: TransactionType.perpsLighterWithdraw,
       } as never);
     });
 
     it('renders the Lighter withdrawable balance instead of the Hyperliquid one', () => {
-      mockUseLighterWithdrawableBalance.mockReturnValue('5.579');
+      mockUseLighterAccountState.mockReturnValue({
+        accountState: { withdrawableBalance: '5.579' } as AccountState,
+        error: undefined,
+        status: 'ready',
+      });
 
       const { getByText } = renderComponent();
 
       expect(
         getByText(`${strings('confirm.available_balance')}$5.57`),
       ).toBeOnTheScreen();
-      expect(mockUseLighterWithdrawableBalance).toHaveBeenCalledWith(
-        '0xabc',
-        true,
-      );
+      expect(mockUseLighterAccountState).toHaveBeenCalledWith({
+        address: '0xabc',
+        enabled: true,
+      });
     });
 
-    it('renders a zero balance until the Lighter balance loads', () => {
-      mockUseLighterWithdrawableBalance.mockReturnValue(undefined);
+    it('renders a loading placeholder instead of zero until the Lighter balance loads', () => {
+      mockUseLighterAccountState.mockReturnValue({
+        accountState: undefined,
+        error: undefined,
+        status: 'loading',
+      });
 
       const { getByText } = renderComponent();
 
       expect(
-        getByText(`${strings('confirm.available_balance')}$0`),
+        getByText(`${strings('confirm.available_balance')}--`),
       ).toBeOnTheScreen();
     });
+
+    it.each(['unavailable', 'error'] as const)(
+      'renders Unavailable instead of zero when Lighter state is %s',
+      (status) => {
+        mockUseLighterAccountState.mockReturnValue({
+          accountState: undefined,
+          error: new Error(status),
+          status,
+        });
+
+        const { getByText } = renderComponent();
+
+        expect(
+          getByText(
+            `${strings('confirm.available_balance')}${strings('transactions.unavailable')}`,
+          ),
+        ).toBeOnTheScreen();
+      },
+    );
   });
 });

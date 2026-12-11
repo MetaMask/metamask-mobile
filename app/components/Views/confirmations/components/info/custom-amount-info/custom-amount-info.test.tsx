@@ -236,6 +236,13 @@ jest.mock('../../../hooks/pay/usePayMoneyAccountAvailable', () => ({
   // Not a jest.fn(): `jest.resetAllMocks()` below would wipe its return value.
   usePayMoneyAccountAvailable: () => ({ isAvailable: true, isPending: false }),
 }));
+jest.mock('../../../hooks/pay/useTransactionPayBalance', () => ({
+  // Not a jest.fn(): `jest.resetAllMocks()` below would wipe its return value.
+  useTransactionPayBalance: () => ({
+    balanceRaw: '0',
+    balanceUsd: 0,
+  }),
+}));
 jest.mock('../../rows/perps-account-picker-row', () => ({
   PerpsAccountPickerRow: () => null,
 }));
