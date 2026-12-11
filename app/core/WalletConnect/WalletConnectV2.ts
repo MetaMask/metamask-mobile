@@ -63,7 +63,7 @@ import {
 } from '../../util/errorHandling/isUserRejectedError';
 import { TransportType } from '../../components/hooks/useAnalytics/useAnalytics.types';
 import { getWalletConnectSessionId } from './wc-analytics';
-import { trackWalletConnectEvent } from '../../util/analytics/walletConnectTracking';
+import { trackRemoteConnectionEvent } from '../../util/analytics/remoteConnectionTracking';
 const { PROJECT_ID } = AppConstants.WALLET_CONNECT;
 export const isWC2Enabled =
   typeof PROJECT_ID === 'string' && PROJECT_ID?.length > 0;
@@ -83,6 +83,157 @@ const PROPOSAL_LOCK_TIMEOUT_MS = 60_000;
 // How long a pairing topic stays in seenTopics. Long enough to block the
 // OS duplicate-delivery burst (~1 s), short enough to allow manual retries.
 const SEEN_TOPIC_TTL_MS = 5_000;
+
+interface WalletConnectConnectionTelemetry {
+  // Analytics property names are the catalog's snake_case keys.
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  remote_session_id: string;
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  transport_type: typeof TransportType.WALLETCONNECT;
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  dapp_name: string;
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  dapp_url: string;
+}
+
+// TODO: Replace 'any' with type
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SessionProposalPermissionController = PermissionController<any, any>;
+
+interface PreparedSessionProposal {
+  channelId: string;
+  url: string;
+  name: string;
+  icon: string;
+  connectionTelemetry: WalletConnectConnectionTelemetry;
+  permissionsController: SessionProposalPermissionController;
+}
+
+function clearSessionProposalMetadata(): void {
+  store.dispatch(updateWC2Metadata({ url: '', name: '', icon: '', id: '' }));
+}
+
+/**
+ * Read WalletConnect Verify API context for domain risk detection.
+ * If unavailable (error, timeout), return undefined so the UI treats it as a
+ * clean connection (no malicious warnings). Verify failures must not block
+ * the connection.
+ */
+function extractSessionProposalVerifyContext(
+  proposal: WalletKitTypes.SessionProposal,
+): WC2VerifyContext | undefined {
+  let verifyContext: WC2VerifyContext | undefined;
+  try {
+    const rawVerify = (
+      proposal as WalletKitTypes.SessionProposal & {
+        verifyContext?: {
+          verified?: {
+            isScam?: boolean;
+            validation?: string;
+            origin?: string;
+          };
+        };
+      }
+    ).verifyContext;
+    if (rawVerify?.verified) {
+      verifyContext = {
+        isScam: rawVerify.verified.isScam === true,
+        validation:
+          (rawVerify.verified.validation as WC2VerifyValidation) ??
+          WC2VerifyValidation.UNKNOWN,
+        verifiedOrigin: rawVerify.verified.origin,
+      };
+      DevLogger.log(
+        `WC2::session_proposal verifyContext`,
+        JSON.stringify(verifyContext),
+      );
+    }
+  } catch (verifyErr) {
+    DevLogger.log(
+      `WC2::session_proposal failed to extract verifyContext`,
+      verifyErr,
+    );
+    // Verify failures must not block the connection
+  }
+  return verifyContext;
+}
+
+function buildSessionProposalCaveatValue(
+  proposalParams: WalletKitTypes.SessionProposal['params'],
+): ReturnType<typeof enrichCaveatValueForEip155> {
+  // Create a modified CAIP-25 caveat value that includes the current chain
+  const caveatValue = getDefaultCaip25CaveatValue();
+
+  // Let every non-EVM adapter enrich the CAIP-25 caveat value before
+  // we persist permissions.
+  const adapterEnrichedCaveatValue = enrichCaveatValueByAdapters({
+    proposal: proposalParams,
+    caveatValue,
+  });
+
+  // Seed the requested eip155 chains too, so the approval UI pre-selects
+  // EVM networks alongside any adapter namespaces (e.g. Tron) instead of
+  // defaulting to the adapter namespace only.
+  return enrichCaveatValueForEip155({
+    proposal: proposalParams,
+    caveatValue: adapterEnrichedCaveatValue,
+  });
+}
+
+function trackPermissionRequestFailure(
+  err: unknown,
+  connectionTelemetry: WalletConnectConnectionTelemetry,
+): void {
+  DevLogger.log(`WC2::session_proposal requestPermissions error`, {
+    err,
+  });
+  // The dominant path here is the user declining the approval sheet.
+  // Split that out from genuine errors so connection success rate isn't
+  // polluted by user intent.
+  //
+  // The fallback message must be non-empty: containsUserRejectedError()
+  // bails out before it ever looks at the error code when handed an empty
+  // message, which would misclassify a bare `{ code: 4001 }` rejection.
+  if (isUserRejectedError(err, 'unknown')) {
+    trackRemoteConnectionEvent(
+      MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_REJECTED,
+      { ...connectionTelemetry },
+    );
+  } else {
+    trackRemoteConnectionEvent(
+      MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
+      {
+        ...connectionTelemetry,
+        failure_reason: 'request_permissions_failed',
+        error_message_sample: getErrorMessage(err, 'unknown').slice(0, 200),
+      },
+    );
+  }
+}
+
+function permitCurrentEip155Chain({
+  channelId,
+  hostname,
+  walletChainIdDecimal,
+}: {
+  channelId: string;
+  hostname: string;
+  walletChainIdDecimal: number;
+}): void {
+  try {
+    const hexChainId = `0x${walletChainIdDecimal.toString(
+      16,
+    )}` as `0x${string}`;
+    DevLogger.log(
+      `WC2::session_proposal ensuring chain ${hexChainId} is permitted for ${hostname}`,
+    );
+
+    updatePermittedChains(channelId, [`eip155:${walletChainIdDecimal}`]);
+    DevLogger.log(`WC2::session_proposal chain permission added successfully`);
+  } catch (err) {
+    DevLogger.log(`WC2::session_proposal error adding chain permission`, err);
+  }
+}
 
 export class WC2Manager {
   private static instance: WC2Manager;
@@ -526,12 +677,84 @@ export class WC2Manager {
 
   private async _handleSessionProposal(
     proposal: WalletKitTypes.SessionProposal,
-  ) {
+  ): Promise<void> {
     if (this.handledProposalIds.has(proposal.id)) {
       return;
     }
     this.handledProposalIds.add(proposal.id);
 
+    const prepared = this.prepareSessionProposal(proposal);
+
+    trackRemoteConnectionEvent(
+      MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED,
+      { ...prepared.connectionTelemetry },
+    );
+
+    const verifyContext = extractSessionProposalVerifyContext(proposal);
+
+    if (
+      await this.rejectDisallowedSessionProposal(
+        proposal,
+        prepared.url,
+        prepared.connectionTelemetry,
+      )
+    ) {
+      return;
+    }
+
+    // Extract the hostname to ensure we're consistent with permission checks
+    const hostname = getHostname(prepared.url);
+    // Keep the full url for logging and UI display
+    const origin = prepared.url;
+
+    DevLogger.log(
+      `WC2::session_proposal metadata url=${origin} hostname=${hostname}`,
+    );
+
+    // Save connection info to redux store for the approval UI.
+    store.dispatch(
+      updateWC2Metadata({
+        url: prepared.url,
+        name: prepared.name,
+        icon: prepared.icon,
+        id: prepared.channelId,
+        verifyContext,
+      }),
+    );
+
+    const doesProposalIncludeEip155 = doesProposalOrSessionIncludeNamespace({
+      proposalOrSession: proposal.params,
+      namespace: KnownCaipNamespace.Eip155,
+    });
+
+    // Get the current chain ID to include in permissions
+    const walletChainIdHex = selectEvmChainId(store.getState());
+    const walletChainIdDecimal = parseInt(walletChainIdHex, 16);
+
+    const permissionsGranted = await this.requestSessionProposalPermissions({
+      proposal,
+      prepared,
+      hostname,
+      doesProposalIncludeEip155,
+      walletChainIdDecimal,
+    });
+    if (!permissionsGranted) {
+      return;
+    }
+
+    await this.approveSessionProposal({
+      proposal,
+      prepared,
+      hostname,
+      doesProposalIncludeEip155,
+      walletChainIdHex,
+      walletChainIdDecimal,
+    });
+  }
+
+  private prepareSessionProposal(
+    proposal: WalletKitTypes.SessionProposal,
+  ): PreparedSessionProposal {
     //  Open session proposal modal for confirmation / rejection
     const { id, params } = proposal;
 
@@ -546,9 +769,7 @@ export class WC2Manager {
 
     const permissionsController = (
       Engine.context as {
-        // TODO: Replace 'any' with type
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        PermissionController: PermissionController<any, any>;
+        PermissionController: SessionProposalPermissionController;
       }
     ).PermissionController;
 
@@ -575,52 +796,29 @@ export class WC2Manager {
       dapp_url: url,
     };
 
-    trackWalletConnectEvent(
-      MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED,
+    return {
+      channelId,
+      url,
+      name,
+      icon,
       connectionTelemetry,
-    );
+      permissionsController,
+    };
+  }
 
-    // Extract WalletConnect Verify API context for domain risk detection.
-    // If unavailable (error, timeout), default to undefined so the UI
-    // treats it as a clean connection (no malicious warnings).
-    let verifyContext: WC2VerifyContext | undefined;
-    try {
-      const rawVerify = (
-        proposal as WalletKitTypes.SessionProposal & {
-          verifyContext?: {
-            verified?: {
-              isScam?: boolean;
-              validation?: string;
-              origin?: string;
-            };
-          };
-        }
-      ).verifyContext;
-      if (rawVerify?.verified) {
-        verifyContext = {
-          isScam: rawVerify.verified.isScam === true,
-          validation:
-            (rawVerify.verified.validation as WC2VerifyValidation) ??
-            WC2VerifyValidation.UNKNOWN,
-          verifiedOrigin: rawVerify.verified.origin,
-        };
-        DevLogger.log(
-          `WC2::session_proposal verifyContext`,
-          JSON.stringify(verifyContext),
-        );
-      }
-    } catch (verifyErr) {
-      DevLogger.log(
-        `WC2::session_proposal failed to extract verifyContext`,
-        verifyErr,
-      );
-      // Verify failures must not block the connection
-    }
-
+  /**
+   * Reject proposals whose dapp URL is invalid or is an internal origin.
+   * Returns true when the proposal was rejected.
+   */
+  private async rejectDisallowedSessionProposal(
+    proposal: WalletKitTypes.SessionProposal,
+    url: string,
+    connectionTelemetry: WalletConnectConnectionTelemetry,
+  ): Promise<boolean> {
     // Validate new session proposal URL without normalizing - reject if invalid.
     if (!isValidUrl(url)) {
       console.warn(`WC2::session_proposal rejected - invalid dApp URL: ${url}`);
-      trackWalletConnectEvent(
+      trackRemoteConnectionEvent(
         MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
         {
           ...connectionTelemetry,
@@ -631,14 +829,14 @@ export class WC2Manager {
         id: proposal.id,
         reason: getSdkError('USER_REJECTED_METHODS'),
       });
-      return;
+      return true;
     }
 
     // Prevent external connections from using internal origins
     // This is an external connection (WalletConnect), so block any internal origin
     if (INTERNAL_ORIGINS.includes(url)) {
       console.warn(`WC2::session_proposal rejected - invalid url: ${url}`);
-      trackWalletConnectEvent(
+      trackRemoteConnectionEvent(
         MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
         {
           ...connectionTelemetry,
@@ -649,56 +847,29 @@ export class WC2Manager {
         id: proposal.id,
         reason: getSdkError('USER_REJECTED_METHODS'),
       });
-      return;
+      return true;
     }
 
-    // Extract the hostname to ensure we're consistent with permission checks
-    const hostname = getHostname(url);
-    // Keep the full url for logging and UI display
-    const origin = url;
+    return false;
+  }
 
-    DevLogger.log(
-      `WC2::session_proposal metadata url=${origin} hostname=${hostname}`,
-    );
-
-    // Save connection info to redux store for the approval UI.
-    store.dispatch(
-      updateWC2Metadata({
-        url,
-        name,
-        icon,
-        id: channelId,
-        verifyContext,
-      }),
-    );
-
-    const doesProposalIncludeEip155 = doesProposalOrSessionIncludeNamespace({
-      proposalOrSession: proposal.params,
-      namespace: KnownCaipNamespace.Eip155,
-    });
-
-    // Get the current chain ID to include in permissions
-    const walletChainIdHex = selectEvmChainId(store.getState());
-    const walletChainIdDecimal = parseInt(walletChainIdHex, 16);
-
+  private async requestSessionProposalPermissions({
+    proposal,
+    prepared,
+    hostname,
+    doesProposalIncludeEip155,
+    walletChainIdDecimal,
+  }: {
+    proposal: WalletKitTypes.SessionProposal;
+    prepared: PreparedSessionProposal;
+    hostname: string;
+    doesProposalIncludeEip155: boolean;
+    walletChainIdDecimal: number;
+  }): Promise<boolean> {
     try {
-      // Create a modified CAIP-25 caveat value that includes the current chain
-      const caveatValue = getDefaultCaip25CaveatValue();
-
-      // Let every non-EVM adapter enrich the CAIP-25 caveat value before
-      // we persist permissions.
-      const adapterEnrichedCaveatValue = enrichCaveatValueByAdapters({
-        proposal: proposal.params,
-        caveatValue,
-      });
-
-      // Seed the requested eip155 chains too, so the approval UI pre-selects
-      // EVM networks alongside any adapter namespaces (e.g. Tron) instead of
-      // defaulting to the adapter namespace only.
-      const enrichedCaveatValue = enrichCaveatValueForEip155({
-        proposal: proposal.params,
-        caveatValue: adapterEnrichedCaveatValue,
-      });
+      const enrichedCaveatValue = buildSessionProposalCaveatValue(
+        proposal.params,
+      );
 
       // Important: Use hostname as the origin for permission request to ensure consistency
       DevLogger.log(
@@ -706,12 +877,12 @@ export class WC2Manager {
         {
           hostname,
           caveatValue: enrichedCaveatValue,
-          channelId,
+          channelId: prepared.channelId,
         },
       );
 
-      await permissionsController.requestPermissions(
-        { origin: channelId },
+      await prepared.permissionsController.requestPermissions(
+        { origin: prepared.channelId },
         {
           [Caip25EndowmentPermissionName]: {
             caveats: [
@@ -729,66 +900,45 @@ export class WC2Manager {
 
       // Explicitly add the current chain to permissions
       if (doesProposalIncludeEip155) {
-        try {
-          const hexChainId = `0x${walletChainIdDecimal.toString(
-            16,
-          )}` as `0x${string}`;
-          DevLogger.log(
-            `WC2::session_proposal ensuring chain ${hexChainId} is permitted for ${hostname}`,
-          );
-
-          updatePermittedChains(channelId, [`eip155:${walletChainIdDecimal}`]);
-          DevLogger.log(
-            `WC2::session_proposal chain permission added successfully`,
-          );
-        } catch (err) {
-          DevLogger.log(
-            `WC2::session_proposal error adding chain permission`,
-            err,
-          );
-        }
+        permitCurrentEip155Chain({
+          channelId: prepared.channelId,
+          hostname,
+          walletChainIdDecimal,
+        });
       }
     } catch (err) {
-      DevLogger.log(`WC2::session_proposal requestPermissions error`, {
-        err,
-      });
-      // The dominant path here is the user declining the approval sheet.
-      // Split that out from genuine errors so connection success rate isn't
-      // polluted by user intent.
-      //
-      // The fallback message must be non-empty: containsUserRejectedError()
-      // bails out before it ever looks at the error code when handed an empty
-      // message, which would misclassify a bare `{ code: 4001 }` rejection.
-      if (isUserRejectedError(err, 'unknown')) {
-        trackWalletConnectEvent(
-          MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_REJECTED,
-          connectionTelemetry,
-        );
-      } else {
-        trackWalletConnectEvent(
-          MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
-          {
-            ...connectionTelemetry,
-            failure_reason: 'request_permissions_failed',
-            error_message_sample: getErrorMessage(err, 'unknown').slice(0, 200),
-          },
-        );
-      }
+      trackPermissionRequestFailure(err, prepared.connectionTelemetry);
       await this.web3Wallet.rejectSession({
         id: proposal.id,
         reason: getSdkError('USER_REJECTED_METHODS'),
       });
       // Clear stale metadata so it doesn't bleed into the next proposal.
-      store.dispatch(
-        updateWC2Metadata({ url: '', name: '', icon: '', id: '' }),
-      );
-      return;
+      clearSessionProposalMetadata();
+      return false;
     }
 
+    return true;
+  }
+
+  private async approveSessionProposal({
+    proposal,
+    prepared,
+    hostname,
+    doesProposalIncludeEip155,
+    walletChainIdHex,
+    walletChainIdDecimal,
+  }: {
+    proposal: WalletKitTypes.SessionProposal;
+    prepared: PreparedSessionProposal;
+    hostname: string;
+    doesProposalIncludeEip155: boolean;
+    walletChainIdHex: ReturnType<typeof selectEvmChainId>;
+    walletChainIdDecimal: number;
+  }): Promise<void> {
     let didEstablish = false;
 
     try {
-      const approvedAccounts = getPermittedAccounts(channelId);
+      const approvedAccounts = getPermittedAccounts(prepared.channelId);
 
       DevLogger.log(`WC2::session_proposal getScopedPermissions`, {
         hostname,
@@ -798,9 +948,11 @@ export class WC2Manager {
       });
 
       // Use getScopedPermissions to get properly formatted namespaces
-      const evmNamespaces = await getScopedPermissions({ channelId });
+      const evmNamespaces = await getScopedPermissions({
+        channelId: prepared.channelId,
+      });
       const adaptersNamespaces = await getScopedPermissionsByAdapters({
-        channelId,
+        channelId: prepared.channelId,
       });
       const namespaces = {
         ...evmNamespaces,
@@ -832,7 +984,7 @@ export class WC2Manager {
       const deeplink = !!this.deeplinkSessions[activeSession.pairingTopic];
       const session = new WalletConnect2Session({
         session: activeSession,
-        channelId,
+        channelId: prepared.channelId,
         deeplink,
         web3Wallet: this.web3Wallet,
         navigation: this.navigation,
@@ -845,10 +997,13 @@ export class WC2Manager {
       // calls below are notifications to an already-established connection,
       // so failing them shouldn't retroactively make this a failed connect.
       didEstablish = true;
-      trackWalletConnectEvent(MetaMetricsEvents.REMOTE_CONNECTION_ESTABLISHED, {
-        ...connectionTelemetry,
-        is_deeplink: deeplink,
-      });
+      trackRemoteConnectionEvent(
+        MetaMetricsEvents.REMOTE_CONNECTION_ESTABLISHED,
+        {
+          ...prepared.connectionTelemetry,
+          is_deeplink: deeplink,
+        },
+      );
 
       await this.enforceSessionLimit();
 
@@ -899,24 +1054,17 @@ export class WC2Manager {
       // Post-approval notification errors are logged above but must not
       // double-count against an already-established connection.
       if (!didEstablish) {
-        trackWalletConnectEvent(
+        trackRemoteConnectionEvent(
           MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
           {
-            ...connectionTelemetry,
+            ...prepared.connectionTelemetry,
             failure_reason: 'approve_session_failed',
             error_message_sample: getErrorMessage(err, 'unknown').slice(0, 200),
           },
         );
       }
     } finally {
-      store.dispatch(
-        updateWC2Metadata({
-          url: '',
-          name: '',
-          icon: '',
-          id: '',
-        }),
-      );
+      clearSessionProposalMetadata();
     }
   }
 

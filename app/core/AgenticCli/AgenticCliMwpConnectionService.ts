@@ -7,7 +7,7 @@ import { INTERNAL_ORIGINS } from '../../constants/transaction';
 import { TransportType } from '../../components/hooks/useAnalytics/useAnalytics.types';
 import Logger from '../../util/Logger';
 import { parseMwpConnectPayload } from '../SDKConnectV2/utils/parseMwpConnectDeeplink';
-import { trackMwpEvent } from '../SDKConnectV2/utils/trackMwpEvent';
+import { trackRemoteConnectionEvent } from '../../util/analytics/remoteConnectionTracking';
 import { Connection } from '../SDKConnectV2/services/connection';
 import logger, { redactUrl } from '../SDKConnectV2/services/logger';
 import { ConnectionInfo } from '../SDKConnectV2/types/connection-info';
@@ -105,7 +105,7 @@ export async function handleAgenticCliConnectDeeplink(
     agenticCliStage = 'parse-connection-request';
     connReq = preParsedConnReq ?? parseAgenticCliConnectionRequest(url);
 
-    trackMwpEvent(
+    trackRemoteConnectionEvent(
       MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_RECEIVED,
       mwpAnalyticsFromRequest(connReq),
     );
@@ -203,19 +203,22 @@ export async function handleAgenticCliConnectDeeplink(
     });
     deps.hostapp.showConnectionError();
 
-    trackMwpEvent(MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED, {
-      ...(connReq ? mwpAnalyticsFromRequest(connReq) : {}),
-      remote_session_id:
-        connReq?.metadata.analytics?.remote_session_id ??
-        connReq?.sessionRequest?.id ??
-        'unknown',
-      transport_type: TransportType.MWP,
-      sdk_version: connReq?.metadata?.sdk?.version,
-      sdk_platform: connReq?.metadata?.sdk?.platform,
-      dapp_name: connReq?.metadata?.dapp?.name,
-      dapp_url: connReq?.metadata?.dapp?.url,
-      failure_reason: error instanceof Error ? error.message : String(error),
-    });
+    trackRemoteConnectionEvent(
+      MetaMetricsEvents.REMOTE_CONNECTION_REQUEST_FAILED,
+      {
+        ...(connReq ? mwpAnalyticsFromRequest(connReq) : {}),
+        remote_session_id:
+          connReq?.metadata.analytics?.remote_session_id ??
+          connReq?.sessionRequest?.id ??
+          'unknown',
+        transport_type: TransportType.MWP,
+        sdk_version: connReq?.metadata?.sdk?.version,
+        sdk_platform: connReq?.metadata?.sdk?.platform,
+        dapp_name: connReq?.metadata?.dapp?.name,
+        dapp_url: connReq?.metadata?.dapp?.url,
+        failure_reason: error instanceof Error ? error.message : String(error),
+      },
+    );
 
     if (conn) {
       try {
