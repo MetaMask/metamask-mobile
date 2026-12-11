@@ -92,10 +92,15 @@ const LIST_DRAW_DISTANCE = {
 } as const;
 
 /**
- * Cap loaded pages on unbounded `scope: 'all'` feeds (Live, Trending, Perps)
- * so deep scrolling does not grow memory without bound.
+ * Cap loaded pages on unbounded global feeds (Live, Perps: `scope: 'all'`;
+ * Trending: `scope: 'trending'`) so deep scrolling does not grow memory
+ * without bound. Profile and following feeds stay uncapped.
  */
-const SOCIAL_LIVE_FEED_MAX_PAGES = 10;
+const SOCIAL_GLOBAL_FEED_MAX_PAGES = 10;
+const SOCIAL_GLOBAL_FEED_SCOPES: ReadonlySet<string> = new Set([
+  'all',
+  'trending',
+]);
 
 const MAINTAIN_VISIBLE_CONTENT_POSITION = { disabled: true } as const;
 
@@ -332,8 +337,8 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   );
 
   const maxPages =
-    scope === 'all' && profileId === undefined
-      ? SOCIAL_LIVE_FEED_MAX_PAGES
+    SOCIAL_GLOBAL_FEED_SCOPES.has(scope) && profileId === undefined
+      ? SOCIAL_GLOBAL_FEED_MAX_PAGES
       : undefined;
 
   const {

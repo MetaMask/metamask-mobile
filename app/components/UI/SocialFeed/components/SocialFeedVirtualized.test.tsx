@@ -418,6 +418,9 @@ describe('SocialFeedVirtualized', () => {
     renderFeed();
     expect(lastFeedOptions()?.maxPages).toBe(10);
 
+    renderFeed({ scope: 'trending' });
+    expect(lastFeedOptions()?.maxPages).toBe(10);
+
     renderFeed({ profileId: 'profile-1' });
     expect(lastFeedOptions()?.maxPages).toBeUndefined();
 

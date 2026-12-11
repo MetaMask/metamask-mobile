@@ -394,6 +394,21 @@ describe('useSocialFeedRealtime', () => {
     expect(result.current?.realtime.hasPendingUpdate('pos-a')).toBe(false);
   });
 
+  it('drops a revision once its server row is evicted, so a refetched row shows the server copy', () => {
+    const rows = [
+      buildRow({ positionId: 'pos-a', revision: 1, pnlValueUsd: 5 }),
+    ];
+    const { result, rerender } = renderRealtime({ rows, nearTop: false });
+
+    emit(buildEvent('pos-a', { revision: 2, data: { pnlValueUsd: 99 } }));
+    expect(result.current?.posts[0]?.position?.pnlValueUsd).toBe(99);
+
+    rerender({ rows: NO_ROWS, nearTop: false });
+    rerender({ rows, nearTop: false });
+
+    expect(result.current?.posts[0]?.position?.pnlValueUsd).toBe(5);
+  });
+
   it('handles a held new post as new away from the top once its server copy loads', async () => {
     const rows = [buildRow({ positionId: 'pos-a', revision: 1 })];
     const { result, rerender } = renderRealtime({ nearTop: false });

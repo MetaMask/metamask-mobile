@@ -568,6 +568,26 @@ export const useSocialFeedRealtime = (
     entrances.retain(eventIds);
   }, [entrances, view.revisedRows, view.socketRows]);
 
+  // A revision only applies to a server row. When `maxPages` evicts that row,
+  // drop its revision too, so revisions do not pile up while scrolling deep.
+  // A refetch brings the row back from the server.
+  useEffect(() => {
+    const store = storeRef.current;
+    let evictedAny = false;
+    const kept = new Map<string, SocialFeedRow>();
+    store.revisedRows.forEach((row, feedItemId) => {
+      if (serverRowsById.has(feedItemId)) {
+        kept.set(feedItemId, row);
+      } else {
+        evictedAny = true;
+      }
+    });
+    if (evictedAny) {
+      store.revisedRows = kept;
+      publish();
+    }
+  }, [publish, serverRowsById]);
+
   // Pinning is idempotent for the same rows, so a repeated render (strict
   // mode, a discarded concurrent render) recomputes the same placement.
   const placementRef = useRef<RowPlacement>({ stream, placed: new Map() });
