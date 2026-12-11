@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ViewProps } from 'react-native';
 import {
   Box,
   Button,
@@ -13,11 +14,17 @@ import {
 const Root = ({
   children,
   testID,
+  pointerEvents,
 }: {
   children: React.ReactNode;
   testID?: string;
+  pointerEvents?: ViewProps['pointerEvents'];
 }) => (
-  <Box className="flex-row items-center gap-3" testID={testID}>
+  <Box
+    className="flex-row items-center gap-3"
+    pointerEvents={pointerEvents}
+    testID={testID}
+  >
     {children}
   </Box>
 );

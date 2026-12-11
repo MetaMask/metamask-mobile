@@ -15,8 +15,8 @@ import { selectMoneyVaultApyRemoteConfig } from '../selectors/featureFlags';
 import { parseApy, toApyPercent } from '../utils/apy';
 import { findVault } from '../utils/moneyVaultState';
 import useMoneyPremiumVaultRate from './useMoneyPremiumVaultRate';
-
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../constants/polling';
+import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 
 export interface UseMoneyVaultApyResult {
   /**
@@ -45,11 +45,13 @@ export interface UseMoneyVaultApyResult {
 
 export interface UseMoneyVaultApyOptions {
   enabled?: boolean;
+  /** Base vault APY poll interval. Pass false to pause interval refetches. */
+  baseVaultRefetchInterval?: MoneyRefetchInterval;
   /**
    * Premium positions poll interval. Omit to keep the five-minute default.
    * Money home passes false because its positions query already polls that key.
    */
-  positionsRefetchInterval?: number | false;
+  positionsRefetchInterval?: MoneyRefetchInterval;
 }
 
 /**
@@ -60,11 +62,12 @@ export interface UseMoneyVaultApyOptions {
  * While that rate is still loading the APY stays blank so the base rate does
  * not flash for a newly entitled user.
  *
- * @param options - Optional enable flag and premium positions poll interval.
+ * @param options - Optional enable flag and polling intervals.
  * @returns Effective APY values and the query backing the displayed rate.
  */
 const useMoneyVaultApy = ({
   enabled = true,
+  baseVaultRefetchInterval = MONEY_VAULT_POLL_INTERVAL_MS,
   positionsRefetchInterval,
 }: UseMoneyVaultApyOptions = {}): UseMoneyVaultApyResult => {
   const { vaultApyFallback, vaultApyOverride } = useSelector(
@@ -77,7 +80,7 @@ const useMoneyVaultApy = ({
   const baseVaultApyQuery = useQuery({
     queryKey: [MoneyAccountApiDataServiceQueryKeys.FETCH_VAULTS],
     enabled,
-    refetchInterval: FIVE_MINUTES_MS,
+    refetchInterval: baseVaultRefetchInterval,
   }) as UseQueryResult<VaultsResponse>;
 
   const baseVault = findVault(

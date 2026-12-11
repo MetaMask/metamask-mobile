@@ -17,6 +17,7 @@ import {
   IconSize,
   ListItem,
   ListItemVariant,
+  Spinner,
   Text,
   TextVariant,
   TitleStandard,
@@ -32,7 +33,6 @@ import { IMetaMetricsEvent } from '../../../core/Analytics/MetaMetrics.types';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { selectQrSyncEnabled } from '../../../selectors/featureFlagController/qrSync';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
-import OnboardingFoxLoader from '../../UI/OnboardingFoxLoader/OnboardingFoxLoader';
 import { createNewSecretRecoveryPhrase } from '../../../actions/multiSrp';
 import Logger from '../../../util/Logger';
 import { AddWalletTestIds } from './AddWallet.testIds';
@@ -58,6 +58,7 @@ const AddWallet = () => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const isQrSyncEnabled = useSelector(selectQrSyncEnabled);
   const importOptionsSheetRef = useRef<BottomSheetRef>(null);
+  const isCreatingWalletRef = useRef(false);
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [isCreatingWallet, setIsCreatingWallet] = useState(false);
 
@@ -66,6 +67,10 @@ const AddWallet = () => {
   }, []);
 
   const handleCreateWallet = useCallback(async () => {
+    if (isCreatingWalletRef.current) {
+      return;
+    }
+    isCreatingWalletRef.current = true;
     setIsCreatingWallet(true);
     try {
       const { words, entropySource } = await createNewSecretRecoveryPhrase();
@@ -97,6 +102,7 @@ const AddWallet = () => {
           })
           .build(),
       );
+      isCreatingWalletRef.current = false;
       setIsCreatingWallet(false);
       Alert.alert(
         strings('multichain_accounts.create_wallet_error_title'),
@@ -206,7 +212,14 @@ const AddWallet = () => {
   );
 
   if (isCreatingWallet) {
-    return <OnboardingFoxLoader />;
+    return (
+      <SafeAreaView
+        edges={['bottom', 'left', 'right']}
+        style={tw.style('flex-1 items-center justify-center bg-default')}
+      >
+        <Spinner />
+      </SafeAreaView>
+    );
   }
 
   return (

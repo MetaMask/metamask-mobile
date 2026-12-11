@@ -539,7 +539,10 @@ async function acceptPlan(
   }
 
   await writePlan(deposit, check.plan);
-  deps.updateSession(transactionId, { plan: check.plan });
+  deps.updateSession(transactionId, {
+    plan: check.plan,
+    planInvalidated: false,
+  });
 }
 
 /**
@@ -549,9 +552,14 @@ async function acceptPlan(
  * another deposit's request ID. Before Continue it pays the placeholder.
  * - `expiring`: it pays the plan, but two minutes or less remain. Continue
  * again gets a new plan.
+ * - `invalidated`: Add funds rejected the last plan. Continue must replace it.
  * - `ready`: it pays the plan with time to spare.
  */
-export type PayDepositSubmitState = 'not_ready' | 'expiring' | 'ready';
+export type PayDepositSubmitState =
+  | 'not_ready'
+  | 'expiring'
+  | 'invalidated'
+  | 'ready';
 
 const readChainId = (chainId: string | undefined): number =>
   chainId === undefined ? Number.NaN : Number.parseInt(chainId, 16);
@@ -562,6 +570,9 @@ export const checkPayDepositSubmit = (
   now: number,
 ): PayDepositSubmitState => {
   const { deposit, plan } = session;
+  if (!plan && session.planInvalidated) {
+    return 'invalidated';
+  }
   if (
     !deposit ||
     !plan ||
