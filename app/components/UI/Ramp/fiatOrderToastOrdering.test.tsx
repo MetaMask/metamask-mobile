@@ -1,6 +1,6 @@
 import React from 'react';
 import { waitFor } from '@testing-library/react-native';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { merge } from 'lodash';
 import { AnyAction } from 'redux';
 import { ThunkDispatch } from 'redux-thunk';
