@@ -29,6 +29,13 @@ jest.mock('../../../../UI/Card/components/CardButton', () => {
   };
 });
 
+jest.mock('../../../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
+  useRewardsEarningsStatus: jest.fn(() => ({
+    showClaimIndicator: false,
+    claimableBaseUnits: undefined,
+  })),
+}));
+
 jest.mock('../../../../hooks/useAccountsMenuAttention', () => ({
   useAccountsMenuAttention: jest.fn(() => false),
 }));
