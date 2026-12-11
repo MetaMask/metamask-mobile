@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet, type ColorValue } from 'react-native';
 import { render } from '@testing-library/react-native';
 import I18n from '../../../../../../locales/i18n';
 import type { TokenPerformance } from '../../hooks/useTokenPerformance';
@@ -121,6 +122,27 @@ describe('PerformanceSection', () => {
     expect(
       getByTestId('token-details-overview-tab-performance-value-5m'),
     ).toHaveTextContent('+999.99%');
+  });
+
+  it('colors a flat value grey, not as a gain', () => {
+    const { getByTestId } = render(
+      <PerformanceSection
+        performance={performance({ fiveMinute: 0, oneHour: 1 })}
+      />,
+    );
+    const colorOf = (testID: string): ColorValue | undefined =>
+      StyleSheet.flatten(getByTestId(testID).props.style).color;
+
+    const flatColor = colorOf(
+      'token-details-overview-tab-performance-value-5m',
+    );
+
+    expect(flatColor).toBe(
+      colorOf('token-details-overview-tab-performance-value-4h'),
+    );
+    expect(flatColor).not.toBe(
+      colorOf('token-details-overview-tab-performance-value-1h'),
+    );
   });
 
   it('renders a dash for cells with no data', () => {

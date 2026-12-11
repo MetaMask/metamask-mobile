@@ -65,9 +65,9 @@ const PerformanceCell = ({
         variant={TextVariant.BodySm}
         fontWeight={FontWeight.Medium}
         color={
-          !hasValue
+          !hasValue || value === 0
             ? TextColor.TextAlternative
-            : value >= 0
+            : value > 0
               ? TextColor.SuccessDefault
               : TextColor.ErrorDefault
         }
