@@ -67,7 +67,9 @@ export function usePerpsMarginAdjustment(
           return null;
         }
         const params = {
-          currentMargin: parseFloat(position.marginUsed),
+          currentMargin: parseFloat(
+            position.allocatedMargin ?? position.marginUsed,
+          ),
           positionSize: Math.abs(parseFloat(position.size)),
           entryPrice: parseFloat(position.entryPrice),
           currentPrice: 0,

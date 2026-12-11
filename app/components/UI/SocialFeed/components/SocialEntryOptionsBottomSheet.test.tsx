@@ -1,7 +1,19 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { toast } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import {
+  buildAuthor,
+  buildPosition,
+} from '../../../Views/SocialLeaderboard/PositionDetailsSheet/positionDetailsSheet.fixtures';
+import { fetchSpotTraderPositionPrices } from '../../../Views/SocialLeaderboard/TraderPositionView/useSpotTraderPositionPrices';
+import {
+  copySocialPostLink,
+  shareSocialPost,
+  shareSocialTraderPosition,
+} from '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink';
+import type { SocialV1FeedPost } from '../types';
 import SocialEntryOptionsBottomSheet, {
   SocialEntryReportReason,
   SocialEntryOptionsProvider,
@@ -16,6 +28,33 @@ import { useSocialModerationActions } from '../hooks/useSocialModerationActions'
 jest.mock('../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));
+
+const mockTrackInteraction = jest.fn();
+jest.mock(
+  '../../../Views/SocialLeaderboard/analytics/useSocialV1Analytics',
+  () => ({
+    ...jest.requireActual(
+      '../../../Views/SocialLeaderboard/analytics/useSocialV1Analytics',
+    ),
+    useSocialAnalytics: (): { trackInteraction: jest.Mock } => ({
+      trackInteraction: mockTrackInteraction,
+    }),
+  }),
+);
+
+jest.mock(
+  '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink',
+  () => ({
+    copySocialPostLink: jest.fn(),
+    shareSocialPost: jest.fn(),
+    shareSocialTraderPosition: jest.fn(),
+  }),
+);
+
+jest.mock(
+  '../../../Views/SocialLeaderboard/TraderPositionView/useSpotTraderPositionPrices',
+  () => ({ fetchSpotTraderPositionPrices: jest.fn() }),
+);
 
 const mockBlockComment = jest.fn();
 const mockBlockProfile = jest.fn();
@@ -72,15 +111,25 @@ interface EntryProps {
   postId: string;
   authorId?: string;
   commentId?: string;
+  post?: SocialV1FeedPost;
+  allowShare?: boolean;
 }
 
 /** A feed row: renders nothing once hidden, like the real rows. */
-const Entry = ({ postId, authorId = 'author-1', commentId }: EntryProps) => {
+const Entry = ({
+  postId,
+  authorId = 'author-1',
+  commentId,
+  post,
+  allowShare,
+}: EntryProps) => {
   const { open, sheet, isHidden } = useSocialEntryOptions({
     postId,
     authorId,
     authorHandle: 'alice',
     commentId,
+    post,
+    allowShare,
   });
   if (isHidden) {
     return null;
@@ -127,6 +176,232 @@ const submitReport = (reason: SocialEntryReportReason) => {
   pressOption(getSocialEntryReportReasonTestId(reason));
   pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.REPORT_SUBMIT);
 };
+
+describe('sharing from post options', () => {
+  const author = buildAuthor({ id: 'author-1', username: 'alice' });
+  const position = buildPosition();
+  const buildPost = (
+    overrides: Partial<SocialV1FeedPost> = {},
+  ): SocialV1FeedPost => ({
+    id: 'post-1',
+    timestampMs: position.lastTradeAt,
+    commentId: 'comment-1',
+    authorHandle: 'alice',
+    reactions: [],
+    item: {
+      id: position.positionId,
+      author,
+      timestamp: position.lastTradeAt,
+      asset: { symbol: position.tokenSymbol, avatar: position },
+      comment: 'My take on this trade',
+      variant: 'spotOpen',
+      side: 'buy',
+      valueLabel: '$240',
+      pnlLabel: '+20%',
+      isPnlPositive: true,
+    },
+    ...overrides,
+  });
+
+  const renderPostOptions = (post: SocialV1FeedPost): void => {
+    renderWithProvider(
+      <SocialEntryOptionsProvider>
+        <Entry postId={post.id} commentId={post.commentId} post={post} />
+      </SocialEntryOptionsProvider>,
+    );
+    openOptionsFor(post.id);
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(copySocialPostLink).mockResolvedValue(true);
+    jest.mocked(shareSocialPost).mockResolvedValue(true);
+    jest.mocked(shareSocialTraderPosition).mockResolvedValue(true);
+  });
+
+  it('keeps the sheet open when the native share sheet did not open', async () => {
+    jest.mocked(shareSocialPost).mockResolvedValueOnce(false);
+    renderPostOptions(buildPost());
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST);
+    });
+
+    expect(
+      screen.getByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.SHEET),
+    ).toBeOnTheScreen();
+  });
+
+  it('shares a published post and tracks only a completed native share', async () => {
+    const post = buildPost();
+    renderPostOptions(post);
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST);
+    });
+
+    expect(shareSocialPost).toHaveBeenCalledWith(
+      'comment-1',
+      'author-1',
+      expect.any(Function),
+      expect.objectContaining({ title: post.item.comment }),
+      expect.any(Function),
+    );
+    expect(
+      screen.queryByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.SHEET),
+    ).not.toBeOnTheScreen();
+    expect(mockTrackInteraction).not.toHaveBeenCalled();
+    jest.mocked(shareSocialPost).mock.calls[0][2]?.();
+    expect(mockTrackInteraction).toHaveBeenCalledWith({
+      interaction_type: 'post_shared',
+      screen_name: 'post_options_sheet',
+      share_destination: 'external',
+      source: 'feed_overflow_menu',
+      post_id: 'comment-1',
+      author_trader_id: 'author-1',
+    });
+  });
+
+  it('hides Share post and Copy link when sharing is not allowed', () => {
+    renderWithProvider(
+      <SocialEntryOptionsProvider>
+        <Entry
+          postId="post-1"
+          commentId="comment-1"
+          allowShare={false}
+          post={buildPost()}
+        />
+      </SocialEntryOptionsProvider>,
+    );
+    openOptionsFor('post-1');
+
+    expect(
+      screen.queryByTestId(
+        SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST,
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.REPORT),
+    ).toBeOnTheScreen();
+  });
+
+  it('confirms and tracks a copied post link', async () => {
+    renderPostOptions(buildPost());
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK);
+    });
+
+    expect(copySocialPostLink).toHaveBeenCalledWith(
+      'comment-1',
+      'author-1',
+      expect.objectContaining({ description: 'My take on this trade' }),
+      expect.any(Function),
+    );
+    expect(toast).toHaveBeenCalledWith({
+      title: 'social_leaderboard.entry_options.link_copied',
+      showCloseButton: false,
+    });
+    expect(mockTrackInteraction).toHaveBeenCalledWith({
+      interaction_type: 'post_shared',
+      screen_name: 'post_options_sheet',
+      share_destination: 'copy_link',
+      source: 'feed_overflow_menu',
+      post_id: 'comment-1',
+      author_trader_id: 'author-1',
+    });
+    expect(
+      screen.queryByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.SHEET),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('does not confirm or track a link that was not copied', async () => {
+    jest.mocked(copySocialPostLink).mockResolvedValueOnce(false);
+    renderPostOptions(buildPost());
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK);
+    });
+
+    expect(toast).not.toHaveBeenCalled();
+    expect(mockTrackInteraction).not.toHaveBeenCalled();
+  });
+
+  it('builds the existing trade share card from the underlying spot position', async () => {
+    renderPostOptions(buildPost({ position }));
+    jest.mocked(fetchSpotTraderPositionPrices).mockResolvedValueOnce([
+      ['1728000000000', 100],
+      ['1728009000000', 120],
+    ]);
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST);
+    });
+    const request = await jest.mocked(shareSocialPost).mock.calls[0][4]?.({
+      promoCode: 'CODE',
+    });
+
+    expect(request).toMatchObject({
+      kind: 'trade',
+      positionId: position.positionId,
+    });
+  });
+
+  it('uses the generic card fallback when the post has no position', async () => {
+    renderPostOptions(buildPost());
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST);
+    });
+    const request = await jest.mocked(shareSocialPost).mock.calls[0][4]?.({});
+
+    expect(request).toBeUndefined();
+    expect(fetchSpotTraderPositionPrices).not.toHaveBeenCalled();
+  });
+
+  it('shares the position link on a trade-only row without offering Copy link', async () => {
+    renderPostOptions(buildPost({ commentId: undefined, position }));
+
+    await act(async () => {
+      pressOption(SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST);
+    });
+
+    expect(shareSocialTraderPosition).toHaveBeenCalledWith(
+      position.positionId,
+      'author-1',
+      expect.any(Function),
+      expect.objectContaining({ imageUrl: expect.any(String) }),
+      expect.any(Function),
+    );
+    expect(
+      screen.queryByTestId(SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK),
+    ).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ['pending', { isPending: true, position }],
+    ['without a comment or position', { commentId: undefined }],
+  ] as const)(
+    'hides both sharing actions on a post %s',
+    (_label, overrides) => {
+      renderPostOptions(buildPost(overrides));
+
+      expect(
+        screen.queryByTestId(
+          SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST,
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK,
+        ),
+      ).not.toBeOnTheScreen();
+    },
+  );
+});
 
 describe('SocialEntryOptionsBottomSheet', () => {
   beforeEach(() => {

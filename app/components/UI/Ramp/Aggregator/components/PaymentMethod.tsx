@@ -7,7 +7,7 @@ import { formatDelayFromArray } from '../utils';
 import { useTheme } from '../../../../../util/theme';
 import { Colors } from '../../../../../util/theme/models';
 import PaymentMethodBadges from './PaymentMethodBadges';
-import { Payment } from '@consensys/on-ramp-sdk';
+import { Payment } from '@metamask/money-mvmt-sdk';
 import PaymentMethodIcon from './PaymentMethodIcon';
 import ListItem from '../../../../../component-library/components/List/ListItem';
 import ListItemColumn, {

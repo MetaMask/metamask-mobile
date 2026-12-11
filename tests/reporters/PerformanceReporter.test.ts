@@ -466,6 +466,143 @@ describe('PerformanceReporter', () => {
           'session_creation_failed',
         );
       });
+
+      it('reports the last failing attempt reason when all retries fail', () => {
+        const invokeOnTestEnd = reporter.onTestEnd.bind(reporter) as (
+          test: unknown,
+          result: unknown,
+        ) => void;
+        invokeOnTestEnd(
+          makeTest(),
+          makeResult({
+            status: 'failed',
+            error: { message: 'Error: first attempt error' },
+            attachments: [makeMetricsAttachment({ steps: [], total: 0 })],
+          }),
+        );
+        mockValidateMetrics.mockReturnValueOnce({
+          passed: false,
+          hasThresholds: true,
+          violations: [
+            {
+              type: 'step',
+              stepIndex: 0,
+              stepName: 'Open Add Funds',
+              actual: 6200,
+              threshold: 4600,
+            },
+          ],
+        } as unknown as ReturnType<typeof mockValidateMetrics>);
+        invokeOnTestEnd(
+          makeTest(),
+          makeResult({
+            status: 'failed',
+            retry: 1,
+            error: { message: 'Error: Quality gates exceeded' },
+            attachments: [makeMetricsAttachment(), makeSessionAttachment()],
+          }),
+        );
+
+        const { metrics, failedTestsByTeam } = internals(reporter);
+        expect(metrics).toHaveLength(1);
+        expect(metrics[0]?.testFailed).toBe(true);
+        expect(metrics[0]?.failureReason).toBe('quality_gates_exceeded');
+        expect(metrics[0]?.failureMessage).toBeNull();
+        expect(metrics[0]?.retryInfo).toEqual({
+          attempts: 2,
+          firstFailureReason: 'no_performance_metrics',
+          firstFailureMessage: 'first attempt error',
+          firstFailureDurationSec: 0,
+        });
+        expect(failedTestsByTeam['@performance-team']?.tests).toHaveLength(1);
+      });
+
+      it('preserves the first failure in retryInfo across fail → fail → pass retries', () => {
+        const invokeOnTestEnd = reporter.onTestEnd.bind(reporter) as (
+          test: unknown,
+          result: unknown,
+        ) => void;
+        invokeOnTestEnd(
+          makeTest(),
+          makeResult({
+            status: 'failed',
+            error: { message: 'Error: attempt 1 failure' },
+            attachments: [makeMetricsAttachment({ steps: [], total: 1.2 })],
+          }),
+        );
+        invokeOnTestEnd(
+          makeTest(),
+          makeResult({
+            status: 'failed',
+            retry: 1,
+            error: { message: 'Error: attempt 2 failure' },
+            attachments: [makeMetricsAttachment({ steps: [], total: 2.5 })],
+          }),
+        );
+        invokeOnTestEnd(
+          makeTest(),
+          makeResult({
+            status: 'passed',
+            retry: 2,
+            attachments: [makeMetricsAttachment(), makeSessionAttachment()],
+          }),
+        );
+
+        const { metrics, failedTestsByTeam } = internals(reporter);
+        expect(metrics).toHaveLength(1);
+        expect(metrics[0]?.testFailed).toBe(false);
+        expect(metrics[0]?.retryInfo).toEqual({
+          attempts: 3,
+          firstFailureReason: 'no_performance_metrics',
+          firstFailureMessage: 'attempt 1 failure',
+          firstFailureDurationSec: 1.2,
+        });
+        expect(failedTestsByTeam).toEqual({});
+      });
+
+      it('preserves a failed metrics entry with retryInfo when a failed retry produces no metrics entry', () => {
+        const invokeOnTestEnd = reporter.onTestEnd.bind(reporter) as (
+          test: unknown,
+          result: unknown,
+        ) => void;
+        invokeOnTestEnd(
+          makeTest(),
+          makeResult({
+            status: 'failed',
+            error: { message: 'Error: first attempt error' },
+            attachments: [makeMetricsAttachment({ steps: [], total: 1.5 })],
+          }),
+        );
+        invokeOnTestEnd(
+          makeTest(),
+          makeResult({
+            status: 'failed',
+            retry: 1,
+            annotations: [{ type: 'sessionId', description: 'sess-retry' }],
+            error: { message: 'Error: retry crashed with corrupt metrics' },
+            attachments: [
+              {
+                name: 'performance-metrics',
+                body: Buffer.from('{invalid-json'),
+              },
+            ],
+          }),
+        );
+
+        const { metrics } = internals(reporter);
+        expect(metrics).toHaveLength(1);
+        expect(metrics[0]?.testFailed).toBe(true);
+        expect(metrics[0]?.failureReason).toBe('failed');
+        expect(metrics[0]?.failureMessage).toBe(
+          'retry crashed with corrupt metrics',
+        );
+        expect(metrics[0]?.retryInfo).toEqual({
+          attempts: 2,
+          firstFailureReason: 'no_performance_metrics',
+          firstFailureMessage: 'first attempt error',
+          firstFailureDurationSec: 1.5,
+        });
+      });
     });
 
     it('retry pass clears only the matching project, not same title in another project', () => {

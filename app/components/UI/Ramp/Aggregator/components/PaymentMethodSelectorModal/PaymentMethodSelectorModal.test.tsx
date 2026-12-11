@@ -3,7 +3,7 @@ import { renderScreen } from '../../../../../../util/test/renderWithProvider';
 import PaymentMethodSelectorModal from './PaymentMethodSelectorModal';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { RampType } from '../../types';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import { fireEvent } from '@testing-library/react-native';
 
 jest.mock('../../../../../Base/RemoteImage', () => jest.fn(() => null));

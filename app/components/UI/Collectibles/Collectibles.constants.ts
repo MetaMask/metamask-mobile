@@ -44,3 +44,9 @@ export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
 };
 
 export const receivedAmountMarker = '\u0000';
+
+export const minuteMs = 60 * 1000;
+
+export const hourMs = 60 * minuteMs;
+
+export const buybackWindowMs = 72 * hourMs;
