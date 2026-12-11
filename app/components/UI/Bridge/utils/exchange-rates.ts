@@ -24,6 +24,7 @@ import {
 import { safeToChecksumAddress } from '../../../../util/address';
 import { toAssetId } from '../hooks/useAssetMetadata/utils';
 import { formatCurrency } from './currencyUtils';
+import { getFormatters } from '../../../hooks/useFormatters';
 
 /**
  * Converts a fiat value from the user's current currency to USD.
@@ -265,12 +266,14 @@ export const getDisplayCurrencyValue = ({
         })
       : Number(balanceToFiatNumber(amount, tokenFiatRate, 1));
 
-  const formattedCurrencyValue = formatCurrency(currencyValue, currentCurrency);
-  if (currencyValue >= 0.01 || currencyValue === 0) {
-    return formattedCurrencyValue;
+  if (!Number.isFinite(currencyValue)) {
+    return formatCurrency('0', currentCurrency);
   }
 
-  return `< ${formatCurrency('0.01', currentCurrency)}`;
+  return getFormatters().formatCurrencyWithMinThreshold(
+    currencyValue,
+    currentCurrency || 'USD',
+  );
 };
 
 /**
