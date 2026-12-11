@@ -20,7 +20,13 @@ import {
   within,
 } from '@testing-library/react-native';
 import React from 'react';
-import { AccessibilityInfo, Linking, StyleSheet, Text } from 'react-native';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Linking,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import { AccountCellIds } from '../../../../component-library/components-temp/MultichainAccounts/AccountCell/AccountCell.testIds';
 import Routes from '../../../../constants/navigation/Routes';
@@ -4756,6 +4762,49 @@ describe('SocialProfileOnboardingView', () => {
         );
 
         pressBack();
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('calls disconnectX when X is connected and the user dismisses via system back', async () => {
+        // Covers the beforeRemove listener path: swipe-to-dismiss (iOS) and
+        // hardware back (Android) fire GO_BACK without a source, which
+        // getOnboardingExitMethod maps to SYSTEM_BACK and triggers cleanup.
+        // withEntryRoute puts the onboarding on top of an entry screen so
+        // canGoBack() returns true and the BackHandler listener calls goBack().
+        const hardwareBack = jest.spyOn(BackHandler, 'addEventListener');
+
+        await acceptSocialTerms();
+        signIn();
+        renderSocialProfileOnboarding([], {
+          variant: SocialOnboardingVariant.Treatment,
+          withEntryRoute: true,
+        });
+        await waitFor(() => expect(continueDisabled()).toBe(false));
+
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        // Call the BackHandler listener React Navigation registered via
+        // useBackButton. It calls navigation.goBack() on the container ref
+        // (no source injected), which fires beforeRemove with GO_BACK and
+        // source=undefined — the path getOnboardingExitMethod recognises.
+        const backListener = hardwareBack.mock.calls
+          .filter(([event]) => event === 'hardwareBackPress')
+          .at(-1)?.[1] as (() => boolean | null | undefined) | undefined;
+        act(() => {
+          backListener?.();
+        });
 
         await waitFor(() => {
           expect(

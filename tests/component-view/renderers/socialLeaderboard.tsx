@@ -485,6 +485,15 @@ export function renderSocialProfileOnboarding(
     trackSocialAnalytics?: boolean;
     /** Whether PNA25 is acknowledged. Defaults to `true`; `false` shows the sentence. */
     pna25Acknowledged?: boolean;
+    /**
+     * When true, renders an entry screen below the onboarding screen on the
+     * navigation stack, so `navigation.canGoBack()` returns true inside the
+     * onboarding. Required to test the `beforeRemove` path (swipe-to-dismiss
+     * and hardware-back dismissal) where React Navigation fires a GO_BACK
+     * action without a source, which `getOnboardingExitMethod` maps to
+     * SYSTEM_BACK and triggers the X-link cleanup.
+     */
+    withEntryRoute?: boolean;
   } = {},
 ) {
   let builder = createStateFixture()
@@ -592,6 +601,35 @@ export function renderSocialProfileOnboarding(
       },
     })
     .build();
+
+  if (options.withEntryRoute) {
+    // Render an entry screen first so the onboarding sits on top of the stack
+    // and navigation.canGoBack() returns true. Required for beforeRemove tests.
+    const ONBOARDING_ENTRY = `${Routes.SOCIAL.PROFILE_ONBOARDING}-entry-probe`;
+    const OnboardingEntry = () => {
+      const nav = useNavigation<AppNavigationProp>();
+      useEffect(() => {
+        nav.navigate(
+          Routes.SOCIAL.PROFILE_ONBOARDING as never,
+          (options.initialParams ?? {}) as never,
+        );
+      }, [nav]);
+      return <Text testID={getRouteProbeTestId(ONBOARDING_ENTRY)} />;
+    };
+    return renderScreenWithRoutes(
+      OnboardingEntry,
+      { name: ONBOARDING_ENTRY },
+      [
+        {
+          name: Routes.SOCIAL.PROFILE_ONBOARDING,
+          Component:
+            SocialProfileOnboardingView as unknown as React.ComponentType<object>,
+        },
+        ...extraRoutes,
+      ],
+      { state },
+    );
+  }
 
   return renderScreenWithRoutes(
     SocialProfileOnboardingView as unknown as React.ComponentType,
