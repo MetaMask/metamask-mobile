@@ -132,7 +132,7 @@ interface SocialFeedPostFooterProps {
   emojiColor: string;
   /**
    * Set when the post can be shared here. Shows Share in the reactions row, or
-   * beside the copies count on a trade-only card.
+   * as the leading footer item on a trade-only card (copy count on the right).
    */
   onShare?: () => void;
   isSharing?: boolean;
