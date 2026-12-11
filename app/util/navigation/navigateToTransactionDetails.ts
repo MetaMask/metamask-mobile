@@ -6,8 +6,11 @@ import type {
   PerpsActivityFilter,
 } from '../../components/Views/ActivityScreen/types';
 import type { ActivityDetailsParams } from '../../components/Views/ActivityDetails/ActivityDetails.types';
+import type { ActivityKind } from '../activity-adapters';
 
 interface NavigateToTransactionDetailsOptions {
+  /** Activity kind of `transactionId`, when known by the caller. */
+  activityKind?: ActivityKind;
   /** Transaction id/hash to open. When omitted, only the activity list opens. */
   transactionId?: string;
   /**
@@ -45,6 +48,7 @@ export function navigateToTransactionDetails(
   // NavigationProp variant (hooks override `getState`, class props differ).
   navigation: Pick<NavigationProp<ParamListBase>, 'navigate'>,
   {
+    activityKind,
     transactionId,
     initialTypeFilter,
     initialPerpsFilter,
@@ -67,6 +71,7 @@ export function navigateToTransactionDetails(
   }
   if (chainId) {
     const params: ActivityDetailsParams = {
+      ...(activityKind ? { activityKind } : {}),
       chainId,
       txIdentifier: transactionId,
     };

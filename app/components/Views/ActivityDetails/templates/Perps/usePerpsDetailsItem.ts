@@ -7,6 +7,7 @@ import {
 import { type CaipChainId } from '@metamask/utils';
 import { selectSelectedAccountCaipId } from '../../../../../selectors/activity';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
+import { selectPerpsNetwork } from '../../../../UI/Perps/selectors/perpsController';
 import {
   getPerpsActivityMappingIds,
   isPerpsActivityKind,
@@ -59,8 +60,9 @@ export function usePerpsDetailsItem(
     isPerpsEnabled &&
     kindAllowsPerps &&
     (isArbitrumPerpsChain || isPerpsFundsKind);
+  const isPerpsTestnet = useSelector(selectPerpsNetwork) === 'testnet';
   const { chainId: perpsChainId, collateralAssetId } =
-    getPerpsActivityMappingIds(chainId === arbitrumTestnetCaipChainId);
+    getPerpsActivityMappingIds(isPerpsTestnet);
   const accountId = useSelector((state: RootState) =>
     selectSelectedAccountCaipId(state, perpsChainId),
   );

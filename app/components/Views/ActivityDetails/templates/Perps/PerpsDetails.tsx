@@ -406,9 +406,13 @@ function PerpsFundsDetailsBody({
 function usePerpsDepositTimelineConfig(item: PerpsActivityListItem) {
   const localTx = useLocalTransactionMeta(item.hash);
   const networkName = useActivityNetworkName(item.chainId);
+  const isLighterDeposit =
+    localTx !== undefined &&
+    (hasTransactionType(localTx, PERPS_LIGHTER_DEPOSIT_TYPES) ||
+      (localTx.originalType !== undefined &&
+        PERPS_LIGHTER_DEPOSIT_TYPES.includes(localTx.originalType)));
   const isLighterOrNonArbitrum =
-    (localTx !== undefined &&
-      hasTransactionType(localTx, PERPS_LIGHTER_DEPOSIT_TYPES)) ||
+    isLighterDeposit ||
     (item.chainId !== arbitrumMainnetCaipChainId &&
       item.chainId !== arbitrumTestnetCaipChainId);
 

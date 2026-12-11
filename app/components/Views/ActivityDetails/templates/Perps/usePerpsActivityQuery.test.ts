@@ -171,4 +171,57 @@ describe('usePerpsActivityQuery', () => {
       ]),
     );
   });
+
+  it('preserves chainId from a matching wallet perpsLighterDeposit when history syncs', async () => {
+    const selectedAddr = '0x1234567890123456789012345678901234567890';
+    const txHash = '0xAbCdEf123456';
+    const walletTxs = [
+      {
+        id: 'lighter-deposit-eth',
+        chainId: '0x1',
+        type: TransactionType.perpsLighterDeposit,
+        status: 'confirmed',
+        time: 1700000001000,
+        hash: txHash,
+        txParams: { from: selectedAddr, to: '0xabc', data: '0x' },
+      },
+    ];
+    let selectorCall = 0;
+    jest.mocked(useSelector).mockImplementation(() => {
+      selectorCall += 1;
+      return selectorCall % 2 === 1 ? walletTxs : { address: selectedAddr };
+    });
+    controller.getActiveProviderOrNull().getUserHistory.mockResolvedValue([
+      {
+        id: 'lighter-hist-1',
+        timestamp: 1700000002000,
+        type: 'deposit',
+        amount: '50',
+        asset: 'USDC',
+        status: 'completed',
+        txHash: ` ${txHash.toLowerCase()} `,
+        details: { source: 'lighter' },
+      },
+    ]);
+
+    const { result } = renderHook(
+      () =>
+        usePerpsActivityQuery(
+          'eip155:42161:0x1234567890123456789012345678901234567890',
+          true,
+        ),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    expect(result.current.transactions).toHaveLength(1);
+    expect(result.current.transactions[0]).toMatchObject({
+      chainId: 'eip155:1',
+      id: 'deposit-lighter-hist-1',
+      type: 'deposit',
+    });
+  });
 });

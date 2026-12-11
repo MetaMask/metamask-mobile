@@ -2,6 +2,7 @@ import { strings } from '../../../../../../locales/i18n';
 import React from 'react';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import {
+  TransactionStatus,
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
@@ -989,5 +990,49 @@ describe('PerpsDetails', () => {
       expect(getByText('Steps (2 completed)')).toBeOnTheScreen();
       expect(queryByText('Receive USDC on Arbitrum')).toBeNull();
     });
+
+    it.each([TransactionType.retry, TransactionType.cancel])(
+      'keeps Lighter deposit copy when an Arbitrum Lighter deposit has replacement type %s',
+      (replacementType) => {
+        const lighterArbDepositItem = {
+          ...localPerpsFundsItem('perpsAddFunds'),
+          chainId: 'eip155:42161',
+          hash: '0xlighter-replacement',
+        } as ActivityListItem;
+
+        const replacementTx: TransactionMeta = {
+          chainId: '0xa4b1',
+          hash: '0xlighter-replacement',
+          id: 'lighter-arb-replacement-tx',
+          networkClientId: 'arbitrum-mainnet',
+          originalType: TransactionType.perpsLighterDeposit,
+          status: TransactionStatus.submitted,
+          time: 1_765_361_640_000,
+          txParams: { from: '0x0000000000000000000000000000000000000001' },
+          type: replacementType,
+        };
+
+        const state = {
+          engine: {
+            backgroundState: {
+              ...backgroundState,
+              TransactionController: {
+                ...backgroundState.TransactionController,
+                transactions: [replacementTx],
+              },
+            },
+          },
+        };
+
+        const { getByText, queryByText } = renderWithProvider(
+          <PerpsDetails item={lighterArbDepositItem} />,
+          { state },
+        );
+
+        expect(getByText('Steps (2 completed)')).toBeOnTheScreen();
+        expect(getByText('Initiate deposit')).toBeOnTheScreen();
+        expect(queryByText('Receive USDC on Arbitrum')).toBeNull();
+      },
+    );
   });
 });
