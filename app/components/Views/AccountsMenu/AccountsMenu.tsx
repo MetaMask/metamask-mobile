@@ -366,7 +366,7 @@ const AccountsMenu = () => {
         testID={AccountsMenuSelectorsIDs.ACCOUNTS_MENU_SCROLL_ID}
       >
         {/* Identity Block: no-profile empty state vs profile (local prototype toggle) */}
-        <Box style={tw.style('items-center gap-4 px-4 pt-2')}>
+        <Box style={tw.style('items-start gap-4 px-4 pt-2')}>
           {hasProfile ? (
             <ButtonAnimated
               onPress={openMyProfile}
@@ -374,7 +374,7 @@ const AccountsMenu = () => {
               accessibilityRole="button"
               accessibilityLabel={`${MOCK_PROFILE.name} profile`}
             >
-              <Box style={tw.style('items-center gap-3')}>
+              <Box style={tw.style('items-start gap-3')}>
                 <ProfileAvatar
                   imageUrl={socialProfile?.imageUrl}
                   avatarPresetId={socialProfile?.avatarPresetId}
@@ -383,7 +383,7 @@ const AccountsMenu = () => {
                   testID={WalletViewSelectorsIDs.ACCOUNT_PICKER_AVATAR}
                   accessibilityLabel={`${MOCK_PROFILE.name} profile`}
                 />
-                <Box style={tw.style('items-center gap-1')}>
+                <Box style={tw.style('items-start gap-1')}>
                   <Text
                     variant={TextVariant.HeadingMd}
                     fontWeight={FontWeight.Bold}
@@ -407,14 +407,14 @@ const AccountsMenu = () => {
               accessibilityRole="button"
               accessibilityLabel="Create profile"
             >
-              <Box style={tw.style('items-center gap-3')}>
+              <Box style={tw.style('items-start gap-3')}>
                 <AvatarSocialDefaultIcon
                   name="AvatarSocialDefault"
                   width={56}
                   height={56}
                   testID={WalletViewSelectorsIDs.ACCOUNT_PICKER_AVATAR}
                 />
-                <Box style={tw.style('items-center gap-1')}>
+                <Box style={tw.style('items-start gap-1')}>
                   <Text
                     variant={TextVariant.HeadingMd}
                     fontWeight={FontWeight.Bold}
@@ -433,9 +433,9 @@ const AccountsMenu = () => {
             </ButtonAnimated>
           )}
           {/* Account selector pill — glass capsule matching the header buttons */}
-          <Box className="mb-3 self-center">
+          <Box className="mb-3 self-start">
             {isGlassHeader ? (
-              <CapsuleGlass className="self-center">
+              <CapsuleGlass className="self-start">
                 <ButtonAnimated
                   onPress={openAccountSelector}
                   testID="accounts-menu-account-selector"
@@ -471,7 +471,7 @@ const AccountsMenu = () => {
               >
                 <Box
                   style={tw.style(
-                    'flex-row items-center gap-1 self-center rounded-full border border-border-muted px-4 py-2',
+                    'flex-row items-center gap-1 self-start rounded-full border border-border-muted px-4 py-2',
                   )}
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
