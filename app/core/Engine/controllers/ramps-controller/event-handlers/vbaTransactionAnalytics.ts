@@ -9,6 +9,10 @@ import {
 } from '../../../../../util/analytics/analyticsRegion';
 import Logger from '../../../../../util/Logger';
 import ReduxService from '../../../../redux';
+import {
+  AUTORAMP_COMPLETED_STATUS,
+  AUTORAMP_FAILED_STATUSES,
+} from '../../../../../util/neobank/autorampTransactionStatus';
 
 /**
  * Payload of `trackAutorampTransactionStatusChanged`. Declared here until
@@ -27,20 +31,14 @@ const PENDING_TRANSACTION_STATUSES = new Set([
 ]);
 
 /**
- * Terminal vendor statuses that mean the transaction failed. The raw value is
- * `transaction_status`. `failure_reason` is the onboarding failure enum and is
- * not sent on this event.
+ * Terminal vendor statuses that mean the transaction failed
+ * (`AUTORAMP_FAILED_STATUSES`). The raw value is `transaction_status`.
+ * `failure_reason` is the onboarding failure enum and is not sent on this event.
  */
-const FAILED_TRANSACTION_STATUSES = new Set([
-  'Failed',
-  'RejectedAml',
-  'RejectedFraud',
-  'RejectedMinAmount',
-]);
 const TRANSACTION_STATUSES = new Set([
   ...PENDING_TRANSACTION_STATUSES,
-  'Completed',
-  ...FAILED_TRANSACTION_STATUSES,
+  AUTORAMP_COMPLETED_STATUS,
+  ...AUTORAMP_FAILED_STATUSES,
 ]);
 
 /** Entry point of the VBA funnel (`metamask-money-vba-base`). */
@@ -105,10 +103,10 @@ const mapAnalyticsStatus = (rawStatus: string): AnalyticsStatus | undefined => {
   if (PENDING_TRANSACTION_STATUSES.has(rawStatus)) {
     return 'pending';
   }
-  if (rawStatus === 'Completed') {
+  if (rawStatus === AUTORAMP_COMPLETED_STATUS) {
     return 'completed';
   }
-  if (FAILED_TRANSACTION_STATUSES.has(rawStatus)) {
+  if (AUTORAMP_FAILED_STATUSES.has(rawStatus)) {
     return 'failed';
   }
   return undefined;
