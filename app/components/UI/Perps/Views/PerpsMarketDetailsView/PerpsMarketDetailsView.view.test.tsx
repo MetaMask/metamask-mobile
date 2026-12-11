@@ -288,6 +288,38 @@ describe('PerpsMarketDetailsView', () => {
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
 
+    it('shows the HIP-3 DEX in the row while Hyperliquid is picked and drops it on Lighter', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid', {
+        marketSource: 'xyz',
+      });
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        initialParams: { market: hyperliquidMarket },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          positions: [],
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+
+      await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+      expect(screen.getByText('at trade[XYZ]')).toBeOnTheScreen();
+
+      fireEvent.press(screen.getByTestId(PerpsTradeOnSelectorsIDs.ROW));
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
+      );
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByText('at trade[XYZ]')).toBeNull(),
+      );
+    });
+
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {
       const hyperliquidMarket = twoVenueEth('hyperliquid');
       const lighterMarket = twoVenueEth('lighter', { symbol: 'ETH-LIGHTER' });

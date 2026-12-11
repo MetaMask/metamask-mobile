@@ -4269,6 +4269,7 @@
       "label": "Trade on",
       "subtitle": "Select an exchange for this order. To set a default for all orders, go to settings.",
       "accessibility_label": "Trade on {{venue}}",
+      "at_dex": "at {{dex}}",
       "max_leverage": "max",
       "default_tag": "Default"
     }

@@ -116,6 +116,7 @@ import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
 import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';
 import { usePerpsSocialEnabled } from '../../hooks/usePerpsSocialEnabled';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { usePerpsTradeVenue } from '../../hooks/usePerpsTradeVenue';
 import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow';
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
@@ -458,6 +459,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // The screen follows the "Trade on" pick: the picked exchange's own row
   // (its symbol and providerId), or the row as routed.
   const market = selectedVenueMarket ?? rowMarket;
+
+  // With multi-provider on, the HIP-3 DEX shows in the "Trade on" row; with it
+  // off there is no such row, so the Stats header keeps the DEX tag.
+  const { isMultiProviderEnabled } = usePerpsProvider();
+  const dexName = market?.marketSource || undefined;
 
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
@@ -1993,7 +1999,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             onTooltipPress={handleTooltipPress}
             nextFundingTime={market?.nextFundingTime}
             fundingIntervalHours={market?.fundingIntervalHours}
-            dexName={market?.marketSource || undefined}
+            dexName={isMultiProviderEnabled ? undefined : dexName}
             onOrderBookPress={
               isOrderBookEnabled ? handleOrderBookPress : undefined
             }
@@ -2045,6 +2051,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       market,
       rowMarket,
       marketStats,
+      dexName,
+      isMultiProviderEnabled,
       handleTooltipPress,
       isOrderBookEnabled,
       handleOrderBookPress,
@@ -2591,10 +2599,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
               )}
             </>
           )}
-          {isSelectorVisible ? (
+          {isSelectorVisible || (isMultiProviderEnabled && dexName) ? (
             <PerpsTradeOnRow
               providerId={tradeVenueId}
-              onPress={handleTradeOnRowPress}
+              dexName={dexName}
+              onPress={isSelectorVisible ? handleTradeOnRowPress : undefined}
               testID={PerpsTradeOnSelectorsIDs.ROW}
             />
           ) : null}
