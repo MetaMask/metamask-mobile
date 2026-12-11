@@ -13,7 +13,7 @@ import { useAccountsBalance } from './hooks';
 import { useTheme } from '../../../../util/theme';
 import { createStyle } from './styles';
 import AccountDetails from '../AccountDetails';
-import StyledButton from '../../../UI/StyledButton';
+import { Button, ButtonVariant } from '@metamask/design-system-react-native';
 import { selectProviderConfig } from '../../../../selectors/networkController';
 import { AccountSelectorSelectorsIDs } from './AccountSelector.testIds';
 import { toFormattedAddress } from '../../../../util/address';
@@ -154,22 +154,24 @@ const AccountSelector = (props: ISelectQRAccountsProps) => {
         </TouchableOpacity>
       </View>
       <View style={styles.bottom}>
-        <StyledButton
-          type={'confirm'}
+        <Button
+          variant={ButtonVariant.Primary}
+          isFullWidth
+          isDisabled={checkedAccounts.size < 1}
+          className="mt-4"
           onPress={() => onUnlock([...checkedAccounts])}
-          containerStyle={[styles.button]}
-          disabled={checkedAccounts.size < 1}
         >
           {strings('account_selector.unlock')}
-        </StyledButton>
-        <StyledButton
-          type={'transparent-blue'}
+        </Button>
+        <Button
+          variant={ButtonVariant.Tertiary}
+          isFullWidth
+          className="mt-4"
           onPress={onForget}
-          containerStyle={[styles.button]}
           testID={AccountSelectorSelectorsIDs.FORGET_BUTTON}
         >
           {strings('account_selector.forget')}
-        </StyledButton>
+        </Button>
       </View>
     </View>
   );
