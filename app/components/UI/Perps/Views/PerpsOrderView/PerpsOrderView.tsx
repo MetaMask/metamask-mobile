@@ -2836,141 +2836,145 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   ];
 
   return (
-    <PerpsTradeBottomSheet<PerpsTradeSheetScreen>
-      onClose={handleTradeSheetClosed}
-      onOpen={handleTradeSheetOpen}
-      onInteractive={handleTradeSheetInteractive}
-      onCancelBeforeInteractive={handleTradeSheetCancelBeforeInteractive}
-      rootScreen="trade"
-      screenDepth={TRADE_SHEET_SCREEN_DEPTH}
-      contentSizedScreens={TRADE_SHEET_CONTENT_SIZED_SCREENS}
-      screens={{
-        trade: (
-          <PerpsTradeScreen
-            asset={getPerpsDisplaySymbol(orderForm.asset)}
-            oiCapSymbol={orderForm.asset}
-            oiCapProviderId={orderVenueId}
-            direction={orderForm.direction}
-            leverage={orderForm.leverage}
-            maxLeverage={maxLeverage}
-            currentPrice={tradeSheetHeaderPrice}
-            percentChange24h={tradeSheetHeaderChange}
-            orderType={tradeSheetOrderType}
-            limitPrice={orderForm.limitPrice}
-            limitPriceWarning={limitPriceWarning}
-            autoCloseText={tpSlDisplayText}
-            showAutoClose={!hideTPSL}
-            margin={marginDisplay}
-            marginMode={
-              isCurrentPositionLoading
-                ? undefined
-                : isCrossMarginEnabled &&
-                    currentMarketPosition?.leverage?.type === 'cross'
-                  ? 'cross'
-                  : 'isolated'
-            }
-            liquidationPrice={tradeSheetLiquidationPrice}
-            liquidationDistance={tradeSheetLiquidationDistance}
-            amount={displayAmount}
-            tokenAmount={livePositionSize}
-            amountPrice={effectivePrice}
-            sizeDecimals={
-              szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals
-            }
-            sliderMaximum={maxPossibleAmount}
-            isAmountDisabled={isAmountDisabled}
-            isAmountLoading={isLoadingAccount || isLoadingMarketData}
-            isHeaderLoading={isTradeSheetHeaderLoading}
-            isPayWithLoading={isTradeSheetPayWithLoading}
-            isMarginLoading={isTradeSheetMarginLoading}
-            isLiquidationLoading={isTradeSheetLiquidationLoading}
-            isFeeLoading={isFeesLoading}
-            isOrderTypeDisabled={isMarketDataUnavailable || isPlacingOrder}
-            areLimitPricePresetsDisabled={assetData.price <= 0}
-            hasAmountError={spendableBalance > 0 && filteredErrors.length > 0}
-            showAmountWarning={
-              !isLoadingAccount &&
-              !isAvailableToTradeLoading &&
-              spendableBalance === 0
-            }
-            isInputFocused={isInputFocused}
-            isLimitPriceFocused={isLimitPriceFocused}
-            payWithName={payWithName}
-            payWithBalance={payWithBalance}
-            payWithIcon={<PerpsPayTokenIcon />}
-            showPayWith={isPayRowVisible}
-            isPayWithDisabled={isPayWithDisabled}
-            feePercentage={feePercentage}
-            originalFeePercentage={originalFeePercentage}
-            bridgeFee={bridgeFee}
-            feeDiscountPercentage={rewardsState.feeDiscountPercentage}
-            feeDiscountKind={rewardsState.feeDiscountKind}
-            isSubmitting={isPlacingOrder}
-            isSubmitDisabled={submitDisabled}
-            submitLabel={
-              isAddFundsMode ? strings('perps.add_funds') : placeOrderLabel
-            }
-            errorMessages={bottomSheetErrors}
-            isAtOICap={isAtOICap}
-            showServiceInterruptionBanner={isServiceInterruptionBannerEnabled}
-            onAmountPress={handleAmountPress}
-            onSliderValueChange={handleSliderValueChange}
-            onSliderDragEnd={handleSliderDragEnd}
-            onKeypadChange={handleKeypadChange}
-            onPercentagePress={handlePercentagePress}
-            onMaxPress={handleMaxPress}
-            onDonePress={handleDonePress}
-            onOrderTypeToggle={handleTradeSheetOrderTypeToggle}
-            onLimitPricePress={handleTradeSheetLimitPricePress}
-            onLimitPriceKeypadChange={handleTradeSheetLimitPriceChange}
-            onLimitPricePresetPress={handleTradeSheetLimitPricePreset}
-            onLimitPriceDonePress={handleTradeSheetLimitPriceDone}
-            onPayWithPress={handlePayWithPress}
-            closesSheetOnSubmit={isAddFundsMode}
-            onSubmit={
-              isAddFundsMode ? handleAddFundsPress : () => handlePlaceOrder()
-            }
-          />
-        ),
-        leverage: (
-          <PerpsTradeLeverageScreen
-            providerId={orderVenueId}
-            onConfirm={handleLeverageConfirm}
-            leverage={orderForm.leverage}
-            minLeverage={1}
-            maxLeverage={maxLeverage ?? defaultMaxLeverage ?? 40}
-            currentPrice={assetData.price}
-            direction={orderForm.direction}
-            asset={orderForm.asset}
-            limitPrice={orderForm.limitPrice}
-            orderType={orderForm.type}
-          />
-        ),
-        tpsl: (
-          <PerpsTradeTPSLScreen
-            asset={orderForm.asset}
-            amount={orderForm.amount}
-            currentPrice={assetData.price}
-            direction={orderForm.direction}
-            initialTakeProfitPrice={orderForm.takeProfitPrice}
-            initialStopLossPrice={orderForm.stopLossPrice}
-            leverage={orderForm.leverage}
-            limitPrice={orderForm.limitPrice}
-            liquidationPrice={liquidationPriceForTpSl || undefined}
-            orderType={tradeSheetOrderType}
-            szDecimals={szDecimals ?? undefined}
-            onSave={handleTradeTPSLSave}
-          />
-        ),
-        payWith: (
-          <PerpsTradePayWithScreen onDismiss={handleTradeSheetPayWithDismiss} />
-        ),
-        marginInfo: <PerpsTradeInfoScreen contentKey="margin" />,
-        liquidationInfo: (
-          <PerpsTradeInfoScreen contentKey={liquidationInfoContentKey} />
-        ),
-      }}
-    />
+    <>
+      <PerpsTradeBottomSheet<PerpsTradeSheetScreen>
+        onClose={handleTradeSheetClosed}
+        onOpen={handleTradeSheetOpen}
+        onInteractive={handleTradeSheetInteractive}
+        onCancelBeforeInteractive={handleTradeSheetCancelBeforeInteractive}
+        rootScreen="trade"
+        screenDepth={TRADE_SHEET_SCREEN_DEPTH}
+        contentSizedScreens={TRADE_SHEET_CONTENT_SIZED_SCREENS}
+        screens={{
+          trade: (
+            <PerpsTradeScreen
+              asset={getPerpsDisplaySymbol(orderForm.asset)}
+              oiCapSymbol={orderForm.asset}
+              oiCapProviderId={orderVenueId}
+              direction={orderForm.direction}
+              leverage={orderForm.leverage}
+              maxLeverage={maxLeverage}
+              currentPrice={tradeSheetHeaderPrice}
+              percentChange24h={tradeSheetHeaderChange}
+              orderType={tradeSheetOrderType}
+              limitPrice={orderForm.limitPrice}
+              limitPriceWarning={limitPriceWarning}
+              autoCloseText={tpSlDisplayText}
+              showAutoClose={!hideTPSL}
+              margin={marginDisplay}
+              marginMode={
+                isCurrentPositionLoading
+                  ? undefined
+                  : isCrossMarginEnabled &&
+                      currentMarketPosition?.leverage?.type === 'cross'
+                    ? 'cross'
+                    : 'isolated'
+              }
+              liquidationPrice={tradeSheetLiquidationPrice}
+              liquidationDistance={tradeSheetLiquidationDistance}
+              amount={displayAmount}
+              tokenAmount={livePositionSize}
+              amountPrice={effectivePrice}
+              sizeDecimals={
+                szDecimals ?? DECIMAL_PRECISION_CONFIG.FallbackSizeDecimals
+              }
+              sliderMaximum={maxPossibleAmount}
+              isAmountDisabled={isAmountDisabled}
+              isAmountLoading={isLoadingAccount || isLoadingMarketData}
+              isHeaderLoading={isTradeSheetHeaderLoading}
+              isPayWithLoading={isTradeSheetPayWithLoading}
+              isMarginLoading={isTradeSheetMarginLoading}
+              isLiquidationLoading={isTradeSheetLiquidationLoading}
+              isFeeLoading={isFeesLoading}
+              isOrderTypeDisabled={isMarketDataUnavailable || isPlacingOrder}
+              areLimitPricePresetsDisabled={assetData.price <= 0}
+              hasAmountError={spendableBalance > 0 && filteredErrors.length > 0}
+              showAmountWarning={
+                !isLoadingAccount &&
+                !isAvailableToTradeLoading &&
+                spendableBalance === 0
+              }
+              isInputFocused={isInputFocused}
+              isLimitPriceFocused={isLimitPriceFocused}
+              payWithName={payWithName}
+              payWithBalance={payWithBalance}
+              payWithIcon={<PerpsPayTokenIcon />}
+              showPayWith={isPayRowVisible}
+              isPayWithDisabled={isPayWithDisabled}
+              feePercentage={feePercentage}
+              originalFeePercentage={originalFeePercentage}
+              bridgeFee={bridgeFee}
+              feeDiscountPercentage={rewardsState.feeDiscountPercentage}
+              feeDiscountKind={rewardsState.feeDiscountKind}
+              isSubmitting={isPlacingOrder}
+              isSubmitDisabled={submitDisabled}
+              submitLabel={
+                isAddFundsMode ? strings('perps.add_funds') : placeOrderLabel
+              }
+              errorMessages={bottomSheetErrors}
+              isAtOICap={isAtOICap}
+              showServiceInterruptionBanner={isServiceInterruptionBannerEnabled}
+              onAmountPress={handleAmountPress}
+              onSliderValueChange={handleSliderValueChange}
+              onSliderDragEnd={handleSliderDragEnd}
+              onKeypadChange={handleKeypadChange}
+              onPercentagePress={handlePercentagePress}
+              onMaxPress={handleMaxPress}
+              onDonePress={handleDonePress}
+              onOrderTypeToggle={handleTradeSheetOrderTypeToggle}
+              onLimitPricePress={handleTradeSheetLimitPricePress}
+              onLimitPriceKeypadChange={handleTradeSheetLimitPriceChange}
+              onLimitPricePresetPress={handleTradeSheetLimitPricePreset}
+              onLimitPriceDonePress={handleTradeSheetLimitPriceDone}
+              onPayWithPress={handlePayWithPress}
+              closesSheetOnSubmit={isAddFundsMode}
+              onSubmit={
+                isAddFundsMode ? handleAddFundsPress : () => handlePlaceOrder()
+              }
+            />
+          ),
+          leverage: (
+            <PerpsTradeLeverageScreen
+              providerId={orderVenueId}
+              onConfirm={handleLeverageConfirm}
+              leverage={orderForm.leverage}
+              minLeverage={1}
+              maxLeverage={maxLeverage ?? defaultMaxLeverage ?? 40}
+              currentPrice={assetData.price}
+              direction={orderForm.direction}
+              asset={orderForm.asset}
+              limitPrice={orderForm.limitPrice}
+              orderType={orderForm.type}
+            />
+          ),
+          tpsl: (
+            <PerpsTradeTPSLScreen
+              asset={orderForm.asset}
+              amount={orderForm.amount}
+              currentPrice={assetData.price}
+              direction={orderForm.direction}
+              initialTakeProfitPrice={orderForm.takeProfitPrice}
+              initialStopLossPrice={orderForm.stopLossPrice}
+              leverage={orderForm.leverage}
+              limitPrice={orderForm.limitPrice}
+              liquidationPrice={liquidationPriceForTpSl || undefined}
+              orderType={tradeSheetOrderType}
+              szDecimals={szDecimals ?? undefined}
+              onSave={handleTradeTPSLSave}
+            />
+          ),
+          payWith: (
+            <PerpsTradePayWithScreen
+              onDismiss={handleTradeSheetPayWithDismiss}
+            />
+          ),
+          marginInfo: <PerpsTradeInfoScreen contentKey="margin" />,
+          liquidationInfo: (
+            <PerpsTradeInfoScreen contentKey={liquidationInfoContentKey} />
+          ),
+        }}
+      />
+    </>
   );
 };
 

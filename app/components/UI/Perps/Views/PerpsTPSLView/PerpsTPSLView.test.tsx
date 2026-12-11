@@ -206,7 +206,7 @@ describe('PerpsTPSLView', () => {
       ...defaultMockReturn,
       ...overrides,
     });
-    return render(<PerpsTPSLView variant="screen" />);
+    return render(<PerpsTPSLView />);
   };
 
   const renderSheet = (overrides = {}) => {
