@@ -1,5 +1,4 @@
 import React, { useImperativeHandle, useRef, type Ref } from 'react';
-import { View } from 'react-native';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -39,10 +38,10 @@ export function Sheet({ ref, children, onDismiss, testID }: Props) {
       cornerRadius={24}
       backgroundStyle={style('bg-elevated1')}
       onDidDismiss={onDismiss}
+      testID={testID}
+      style={style('pb-4 pt-2')}
     >
-      <View testID={testID} style={style('pb-4 pt-2')}>
-        {children}
-      </View>
+      {children}
     </TrueSheet>
   );
 }
