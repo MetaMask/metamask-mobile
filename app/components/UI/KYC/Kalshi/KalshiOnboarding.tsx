@@ -7,6 +7,7 @@ import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
+import { clearKalshiSumSubSubmitted } from './kalshiSumSubSubmitted';
 import { getKalshiRejectedScreenContent } from './kalshiStatusScreenContent';
 import { deriveKalshiScreen } from './kalshiScreen';
 import { getStepMetadata } from '../utils/stepMetadata';
@@ -40,6 +41,14 @@ const KalshiOnboarding = () => {
   useEffect(() => {
     if (screen !== 'loading' && screen !== 'email') {
       clearKalshiEmailCodeSent();
+    }
+  }, [screen]);
+
+  // A remembered SumSub submission only matters while kyc-api still reports
+  // SumSub, so forget it once the flow moves past it.
+  useEffect(() => {
+    if (screen !== 'loading' && screen !== 'sumsub') {
+      clearKalshiSumSubSubmitted();
     }
   }, [screen]);
 

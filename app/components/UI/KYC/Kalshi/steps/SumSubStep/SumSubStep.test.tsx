@@ -4,9 +4,12 @@ import type { ReactTestRendererNode } from 'react-test-renderer';
 import type { KycStepStatus } from '@metamask/kyc-controller';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import Engine from '../../../../../../core/Engine';
+import Logger from '../../../../../../util/Logger';
 import { MfaFlowError } from '../../../../../../util/identity/mfa/engine/errors';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
+import { KycPendingV2SelectorsIDs } from '../../../Views/Status/KycPendingV2';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
+import { clearKalshiSumSubSubmitted } from '../../kalshiSumSubSubmitted';
 import SumSubStep from './SumSubStep';
 
 jest.mock('../../../../../../util/Logger', () => ({
@@ -105,6 +108,8 @@ describe('SumSubStep', () => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     flow.launchProviderFlow.mockResolvedValue('submitted');
+    flow.refreshStep.mockResolvedValue('sumsub');
+    clearKalshiSumSubSubmitted();
   });
 
   afterEach(() => {
@@ -112,6 +117,7 @@ describe('SumSubStep', () => {
   });
 
   it('shows the fox and launches SumSub in the app language', async () => {
+    pendingLaunch();
     const screen = launch();
 
     expect(
@@ -127,11 +133,230 @@ describe('SumSubStep', () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it('does not ask kyc-api for the step afterwards', async () => {
+  it('does not ask kyc-api for the step right after the launch', async () => {
     launch();
 
     await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
     expect(flow.refreshStep).not.toHaveBeenCalled();
+  });
+
+  describe('after a submission while kyc-api still reports SumSub', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const submit = async (status?: KycStepStatus) => {
+      const screen = launch(status);
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+        ).toBeOnTheScreen(),
+      );
+      return screen;
+    };
+
+    const wait = async (ms: number) => {
+      for (let elapsed = 0; elapsed < ms; elapsed += 5_000) {
+        await act(async () => {
+          jest.advanceTimersByTime(Math.min(5_000, ms - elapsed));
+        });
+      }
+    };
+
+    it('shows the pending page instead of the fox', async () => {
+      const screen = await submit('none');
+
+      expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the flow from the pending page', async () => {
+      const screen = await submit();
+
+      fireEvent.press(
+        screen.getByTestId(KycPendingV2SelectorsIDs.COME_BACK_LATER_BUTTON),
+      );
+
+      expect(screen.onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the step every 5 seconds for a minute, every 15 seconds for six more, then every 30 seconds', async () => {
+      await submit();
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+
+      await wait(5_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+      expect(flow.refreshStep).toHaveBeenCalledWith({ vendor: 'kalshi' });
+
+      await wait(5_000 * 11);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(12);
+
+      await wait(10_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(12);
+      await wait(5_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(13);
+
+      await wait(15_000 * 23);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(36);
+
+      await wait(25_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(36);
+      await wait(5_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(37);
+    });
+
+    it('keeps reading, without logging, when a read fails', async () => {
+      flow.refreshStep.mockRejectedValue(new Error('network'));
+      await submit();
+
+      await wait(5_000);
+      await wait(5_000);
+
+      expect(flow.refreshStep).toHaveBeenCalledTimes(2);
+      expect(Logger.error).not.toHaveBeenCalled();
+    });
+
+    it('stops reading once the page is gone', async () => {
+      const screen = await submit();
+
+      screen.unmount();
+      await wait(60_000);
+
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+    });
+
+    it('stops reading when the page goes away during a read', async () => {
+      let finishRead: () => void = () => undefined;
+      flow.refreshStep.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishRead = resolve;
+        }),
+      );
+      const screen = await submit();
+
+      await wait(5_000);
+      expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+      screen.unmount();
+      await act(async () => {
+        finishRead();
+      });
+      await wait(60_000);
+
+      expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the retry page, and stops reading, when kyc-api asks for more', async () => {
+      const screen = await submit('none');
+
+      screen.rerender(<SumSubStep onBack={screen.onBack} status="retry" />);
+      await wait(60_000);
+
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toBeOnTheScreen();
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+    });
+
+    describe('from the retry page', () => {
+      const resubmit = async () => {
+        const screen = launch('retry');
+        fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+          ).toBeOnTheScreen(),
+        );
+        return screen;
+      };
+
+      it('shows the pending page and reads the step while kyc-api still reports retry', async () => {
+        await resubmit();
+
+        await wait(10_000);
+
+        expect(flow.refreshStep).toHaveBeenCalledTimes(2);
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      });
+
+      it('shows the retry page again, and stops reading, once retry outlasts a minute', async () => {
+        const screen = await resubmit();
+
+        await wait(60_000);
+
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen();
+        const reads = flow.refreshStep.mock.calls.length;
+        await wait(60_000);
+        expect(flow.refreshStep).toHaveBeenCalledTimes(reads);
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      });
+
+      it('shows a retry that follows another status straight away', async () => {
+        const screen = await resubmit();
+
+        screen.rerender(<SumSubStep onBack={screen.onBack} status="pending" />);
+        expect(
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+        ).toBeOnTheScreen();
+        screen.rerender(<SumSubStep onBack={screen.onBack} status="retry" />);
+
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen();
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps what is left of the minute when the page opens again', async () => {
+        const first = await resubmit();
+        await wait(30_000);
+        first.unmount();
+
+        const screen = launch('retry');
+        expect(
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+        ).toBeOnTheScreen();
+        await wait(30_000);
+
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen();
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('when the page opens again', () => {
+      it('shows the pending page and keeps reading, without opening SumSub', async () => {
+        const first = await submit();
+        first.unmount();
+
+        const screen = launch('none');
+        expect(
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
+        ).toBeOnTheScreen();
+        await wait(5_000);
+
+        expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+        expect(flow.refreshStep).toHaveBeenCalledTimes(1);
+      });
+
+      it('opens SumSub once the submission is ten minutes old', async () => {
+        const first = await submit();
+        first.unmount();
+        await wait(10 * 60_000);
+
+        launch('none');
+
+        await waitFor(() =>
+          expect(flow.launchProviderFlow).toHaveBeenCalledTimes(2),
+        );
+      });
+    });
   });
 
   it('offers another try when SumSub cannot open', async () => {
@@ -228,6 +453,7 @@ describe('SumSubStep', () => {
   });
 
   it('launches on its own for every status but retry', async () => {
+    pendingLaunch();
     const screen = launch('none');
 
     await waitFor(() => expect(flow.launchProviderFlow).toHaveBeenCalled());
@@ -347,8 +573,13 @@ describe('SumSubStep', () => {
 
       await waitFor(() =>
         expect(
-          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+          screen.getByTestId(KycPendingV2SelectorsIDs.CONTAINER),
         ).toBeOnTheScreen(),
+      );
+      // A retry right after a submission is treated as kyc-api lagging, so
+      // move off retry first; the retry below then shows the retry screen.
+      screen.rerender(
+        <SumSubStep onBack={screen.onBack} status="pending" />,
       );
       screen.rerender(
         <SumSubStep

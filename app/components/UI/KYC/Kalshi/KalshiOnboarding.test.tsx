@@ -5,6 +5,10 @@ import Engine from '../../../../core/Engine';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import KalshiOnboarding from './KalshiOnboarding';
 import { KalshiOnboardingTestIds } from './KalshiOnboarding.testIds';
+import {
+  getRecentKalshiSumSubSubmission,
+  markKalshiSumSubSubmitted,
+} from './kalshiSumSubSubmitted';
 
 const mockGoBack = jest.fn();
 
@@ -204,4 +208,20 @@ describe('KalshiOnboarding', () => {
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [undefined, 'none', true],
+    ['sumsub', 'none', true],
+    ['decision', 'pending', false],
+    ['kalshi_phone_link', 'none', false],
+  ] as const)(
+    'keeps a SumSub submission on the %s (%s) step: %s',
+    (step, status, kept) => {
+      markKalshiSumSubSubmitted(false);
+
+      render(step, status);
+
+      expect(getRecentKalshiSumSubSubmission() !== undefined).toBe(kept);
+    },
+  );
 });
