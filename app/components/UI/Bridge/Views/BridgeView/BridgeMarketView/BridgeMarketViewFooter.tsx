@@ -15,7 +15,10 @@ import {
   DiscountType,
   MetaMetricsSwapsEventSource,
 } from '@metamask/bridge-controller';
-import { SwapsMarketOrderConfirmButton } from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
+import {
+  SwapsMarketOrderConfirmButton,
+  SwapsMarketOrderConfirmButtonPlaceholder,
+} from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
 import { useStyles } from '../../../../../../component-library/hooks/useStyles.ts';
 import { createStyles } from './BridgeMarketView.styles.ts';
 import {
@@ -43,6 +46,7 @@ interface Props {
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
   rebatePercent?: number | null;
   onGetNewQuote: () => void;
+  isHeadlineOnly?: boolean;
 }
 
 export const BridgeMarketViewFooter = ({
@@ -50,6 +54,7 @@ export const BridgeMarketViewFooter = ({
   transactionActiveAbTests,
   rebatePercent,
   onGetNewQuote,
+  isHeadlineOnly,
 }: Props) => {
   const { styles } = useStyles(createStyles);
   const { colors } = useTheme();
@@ -105,11 +110,15 @@ export const BridgeMarketViewFooter = ({
             testID={SWAPS_REBATE_BANNER_TEST_ID}
           />
         ) : null}
-        <SwapsMarketOrderConfirmButton
-          location={location}
-          transactionActiveAbTests={transactionActiveAbTests}
-          onGetNewQuote={onGetNewQuote}
-        />
+        {isHeadlineOnly ? (
+          <SwapsMarketOrderConfirmButtonPlaceholder />
+        ) : (
+          <SwapsMarketOrderConfirmButton
+            location={location}
+            transactionActiveAbTests={transactionActiveAbTests}
+            onGetNewQuote={onGetNewQuote}
+          />
+        )}
         <Box flexDirection={BoxFlexDirection.Column} gap={2}>
           <Box
             flexDirection={BoxFlexDirection.Row}

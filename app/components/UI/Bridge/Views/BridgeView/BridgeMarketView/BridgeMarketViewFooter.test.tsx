@@ -88,6 +88,13 @@ jest.mock(
         },
       });
     },
+    SwapsMarketOrderConfirmButtonPlaceholder: () => {
+      const MockReact = jest.requireActual('react');
+      const { View } = jest.requireActual('react-native');
+      return MockReact.createElement(View, {
+        testID: 'mock-confirm-button-placeholder',
+      });
+    },
   }),
 );
 
@@ -238,6 +245,16 @@ describe('BridgeMarketViewFooter', () => {
       await waitFor(() => {
         expect(getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON)).toBeTruthy();
       });
+    });
+
+    it('renders the confirm button placeholder while only the headline quote renders', () => {
+      const { getByTestId, queryByTestId } = renderFooter(
+        buildActiveQuoteState(),
+        { isHeadlineOnly: true },
+      );
+
+      expect(getByTestId('mock-confirm-button-placeholder')).toBeTruthy();
+      expect(queryByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON)).toBeNull();
     });
 
     it('renders the rebate banner when a rebate percent is provided', async () => {

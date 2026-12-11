@@ -89,7 +89,10 @@ import { useRefreshSmartTransactionsLiveness } from '../../../../../hooks/useRef
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
 import { SwapsKeypadRef } from '../../../components/SwapsKeypad/types.ts';
 import { GaslessQuickPickOptions } from '../../../components/GaslessQuickPickOptions/index.tsx';
-import { SwapsMarketOrderConfirmButton } from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
+import {
+  SwapsMarketOrderConfirmButton,
+  SwapsMarketOrderConfirmButtonPlaceholder,
+} from '../../../components/SwapsMarketOrderConfirmButton/index.tsx';
 import { useBridgeViewOnFocus } from '../../../hooks/useBridgeViewOnFocus/index.ts';
 import { type BridgeRouteParams } from '../../../hooks/useSwapBridgeNavigation/index.ts';
 import SwapDiscoveryFeed from '../../../components/SwapDiscoveryFeed/SwapDiscoveryFeed';
@@ -134,6 +137,7 @@ import { getNetworkFeeAsset } from '../../../utils/getNetworkFeeAsset';
 import { isGaslessQuote } from '../../../utils/isGaslessQuote';
 import { useShouldRenderGasSponsoredBanner } from '../../../hooks/useShouldRenderGasSponsoredBanner';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { useProgressiveFirstRender } from '../../../hooks/useProgressiveFirstRender';
 import { BridgeTabKey } from '../BridgeView.constants';
 
 const SCROLL_NEAR_BOTTOM_PX = 160;
@@ -283,7 +287,12 @@ const BridgeMarketViewContent = ({
     isActiveQuoteForCurrentTokenPair,
   } = useBridgeQuoteDataContext();
 
-  const rebatePercent = useSwapsRebate(activeQuote?.quote);
+  const isHeadlineOnly = useProgressiveFirstRender(
+    Boolean(activeQuote && isActiveQuoteForCurrentTokenPair),
+  );
+  const detailsQuote = isHeadlineOnly ? undefined : activeQuote;
+
+  const rebatePercent = useSwapsRebate(detailsQuote?.quote);
 
   useInitialSlippage(
     activeQuote?.quote.slippage,
@@ -360,8 +369,8 @@ const BridgeMarketViewContent = ({
     // Destination address is only needed for EVM <> Non-EVM bridges, or Non-EVM <> Non-EVM bridges (when different)
     (!hasDestinationPicker || (hasDestinationPicker && Boolean(destAddress)));
 
-  const isNetworkFeeUnavailable = useIsNetworkFeeUnavailable(activeQuote);
-  const hasSufficientGas = useHasSufficientGas({ quote: activeQuote });
+  const isNetworkFeeUnavailable = useIsNetworkFeeUnavailable(detailsQuote);
+  const hasSufficientGas = useHasSufficientGas({ quote: detailsQuote });
   const hasInsufficientGas = !isNetworkFeeUnavailable && !hasSufficientGas;
   const hasInsufficientBalance = useIsInsufficientBalance({
     amount: sourceAmount,
@@ -374,7 +383,7 @@ const BridgeMarketViewContent = ({
     token: sourceToken,
     latestAtomicBalance: latestSourceBalance?.atomicBalance,
     walletAddress,
-    activeQuote,
+    activeQuote: detailsQuote,
   });
 
   const isGasFeesSponsoredNetworkEnabled = useSelector(
@@ -437,6 +446,7 @@ const BridgeMarketViewContent = ({
     isPriceImpactWarningVisible: shouldShowPriceImpactWarning,
     hasDestAssetRequireActivate: isDestAssetRequireActivate,
     hasUsableQuote: Boolean(activeQuote && isActiveQuoteForCurrentTokenPair),
+    isQuoteDetailsDeferred: isHeadlineOnly,
   });
 
   const isZeroState = !sourceAmount || !(Number(sourceAmount) > 0);
@@ -529,6 +539,7 @@ const BridgeMarketViewContent = ({
 
   const getContentMode = () => {
     if (isZeroState) return 'zero';
+    if (isHeadlineOnly) return 'loading';
     if (
       !activeQuote &&
       !needsNewQuote &&
@@ -728,6 +739,7 @@ const BridgeMarketViewContent = ({
           transactionActiveAbTests={transactionActiveAbTests}
           rebatePercent={rebatePercent}
           onGetNewQuote={handleGetNewQuote}
+          isHeadlineOnly={isHeadlineOnly}
         />
       </Box>
 
@@ -748,12 +760,18 @@ const BridgeMarketViewContent = ({
                 className="-mt-3"
               />
             ) : null}
-            <SwapsMarketOrderConfirmButton
-              location={location}
-              transactionActiveAbTests={transactionActiveAbTests}
-              testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
-              onGetNewQuote={handleGetNewQuote}
-            />
+            {isHeadlineOnly ? (
+              <SwapsMarketOrderConfirmButtonPlaceholder
+                testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
+              />
+            ) : (
+              <SwapsMarketOrderConfirmButton
+                location={location}
+                transactionActiveAbTests={transactionActiveAbTests}
+                testID={BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD}
+                onGetNewQuote={handleGetNewQuote}
+              />
+            )}
           </>
         ) : (
           <GaslessQuickPickOptions

@@ -19,6 +19,7 @@ import type { RootState } from '../../../../reducers';
 import {
   CONNECTION_WARMUP_AB_KEY,
   IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY,
+  PROGRESSIVE_FIRST_RENDER_AB_KEY,
   SELECT_ASSET_INPUT_CACHE_AB_KEY,
   YIELD_AFTER_FIRST_QUOTE_AB_KEY,
   selectFirstQuoteAbTestVariant,
@@ -61,6 +62,14 @@ let stopWatchingQuotes: (() => void) | undefined;
 // OkHttp's default keep-alive for the expo/fetch pool on Android.
 const CONNECTION_KEEP_ALIVE_MS = 5 * 60 * 1000;
 let lastStreamRequestTime: number | undefined;
+let deferredEnd:
+  | {
+      id: string;
+      result?: SwapQuoteFetchTraceResult;
+      reason?: QuoteStreamCompleteReason;
+      timestamp?: number;
+    }
+  | undefined;
 
 export function __resetLastStreamRequestForTests(): void {
   lastStreamRequestTime = undefined;
@@ -114,15 +123,22 @@ const finishTrace = (
   result: SwapQuoteFetchTraceResult,
   id: string | undefined = activeTraceId,
   reason?: QuoteStreamCompleteReason,
+  timestamp = Date.now(),
 ): void => {
   if (!id || activeTraceId !== id) {
+    return;
+  }
+  if (deferredEnd?.id === id) {
+    if (!deferredEnd.result) {
+      deferredEnd = { id, result, reason, timestamp };
+    }
     return;
   }
 
   endTrace({
     name: TraceName.SwapQuoteFetch,
     id,
-    timestamp: Date.now(),
+    timestamp,
     data: {
       result,
       ...(result === 'no_quotes' || result === 'error'
@@ -142,6 +158,7 @@ export const swapQuoteFetchTrace = {
     destTokenAddress,
     isRefresh,
   }: StartSwapQuoteFetchTraceParams): string {
+    swapQuoteFetchTrace.endDeferred();
     if (activeTraceId) {
       finishTrace('cancelled');
     }
@@ -209,6 +226,10 @@ export const swapQuoteFetchTrace = {
             state,
             SELECT_ASSET_INPUT_CACHE_AB_KEY,
           ),
+          progressive_first_render_variant: selectFirstQuoteAbTestVariant(
+            state,
+            PROGRESSIVE_FIRST_RENDER_AB_KEY,
+          ),
           is_first_fetch: isFirstFetch,
           ...(msSinceLastStream !== undefined && {
             ms_since_last_stream: msSinceLastStream,
@@ -243,6 +264,30 @@ export const swapQuoteFetchTrace = {
       );
     }
     return id;
+  },
+
+  // Holds the active span's next finish, keeping its time, until endDeferred,
+  // so marks taken after that finish still land on the span.
+  deferEnd(): void {
+    if (activeTraceId) {
+      deferredEnd = { id: activeTraceId };
+    }
+  },
+
+  endDeferred(markKey?: string): void {
+    const pending = deferredEnd;
+    deferredEnd = undefined;
+    if (markKey) {
+      swapQuoteFetchTrace.mark(markKey, pending?.id);
+    }
+    if (pending?.result) {
+      finishTrace(
+        pending.result,
+        pending.id,
+        pending.reason,
+        pending.timestamp,
+      );
+    }
   },
 
   markStreamRequest(): void {

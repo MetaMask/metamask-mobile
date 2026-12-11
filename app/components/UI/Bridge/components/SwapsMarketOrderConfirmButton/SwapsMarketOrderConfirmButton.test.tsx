@@ -3,7 +3,10 @@ import { fireEvent, waitFor, act } from '@testing-library/react-native';
 import renderWithProvider, {
   DeepPartial,
 } from '../../../../../util/test/renderWithProvider';
-import { SwapsMarketOrderConfirmButton } from './index';
+import {
+  SwapsMarketOrderConfirmButton,
+  SwapsMarketOrderConfirmButtonPlaceholder,
+} from './index';
 import { BridgeViewSelectorsIDs } from '../../Views/BridgeView/BridgeView.testIds';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -2484,6 +2487,20 @@ describe('SwapsMarketOrderConfirmButton', () => {
       await waitFor(() => {
         expect(mockSubmitBridgeTx).toHaveBeenCalledTimes(1);
       });
+    });
+  });
+
+  describe('SwapsMarketOrderConfirmButtonPlaceholder', () => {
+    it('renders a disabled confirm button', () => {
+      const { getByTestId } = renderWithProvider(
+        <SwapsMarketOrderConfirmButtonPlaceholder />,
+        { state: {} },
+      );
+
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON).props
+          .accessibilityState?.disabled,
+      ).toBe(true);
     });
   });
 });

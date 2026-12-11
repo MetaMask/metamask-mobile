@@ -66,6 +66,7 @@ const crossChainDestinationToken = {
 
 describe('swapQuoteFetchTrace', () => {
   beforeEach(() => {
+    swapQuoteFetchTrace.endDeferred();
     swapQuoteFetchTrace.finish('cancelled');
     __resetLastStreamRequestForTests();
     jest.clearAllMocks();
@@ -119,6 +120,7 @@ describe('swapQuoteFetchTrace', () => {
         swapsSWAPS5348AbtestYieldAfterFirstQuote: { name: 'treatment' },
         swapsAbtestConnectionWarmup: { name: 'treatment' },
         swapsAbtestSelectAssetInputCache: { name: 'treatment' },
+        swapsAbtestProgressiveFirstRender: { name: 'treatment' },
       },
       'treatment',
     ],
@@ -137,6 +139,7 @@ describe('swapQuoteFetchTrace', () => {
           yield_after_first_quote_variant: variant,
           connection_warmup_variant: variant,
           select_asset_input_cache_variant: variant,
+          progressive_first_render_variant: variant,
           is_first_fetch: true,
         },
       );
@@ -188,6 +191,7 @@ describe('swapQuoteFetchTrace', () => {
         yield_after_first_quote_variant: 'control',
         connection_warmup_variant: 'control',
         select_asset_input_cache_variant: 'control',
+        progressive_first_render_variant: 'control',
         is_first_fetch: true,
       },
     );
@@ -295,6 +299,55 @@ describe('swapQuoteFetchTrace', () => {
       2,
       { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
       { stream_fetch_start_ms: 300 },
+    );
+    now.mockRestore();
+  });
+
+  it('holds a deferred finish at its own time until marks after it are recorded', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    swapQuoteFetchTrace.start({ isRefresh: false });
+    swapQuoteFetchTrace.deferEnd();
+    now.mockReturnValue(1200);
+    swapQuoteFetchTrace.finish('success');
+    now.mockReturnValue(1250);
+    swapQuoteFetchTrace.finish('error');
+
+    expect(mockEndTrace).not.toHaveBeenCalled();
+
+    now.mockReturnValue(1300);
+    swapQuoteFetchTrace.endDeferred('details_rendered_ms');
+
+    expect(annotateTraceByRequest).toHaveBeenLastCalledWith(
+      { name: TraceName.SwapQuoteFetch, id: 'quote-trace-id' },
+      { details_rendered_ms: 300 },
+    );
+    expect(mockEndTrace).toHaveBeenCalledTimes(1);
+    expect(mockEndTrace).toHaveBeenCalledWith({
+      name: TraceName.SwapQuoteFetch,
+      id: 'quote-trace-id',
+      timestamp: 1200,
+      data: { result: 'success' },
+    });
+    now.mockRestore();
+  });
+
+  it('ends a held finish when the next fetch starts', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(1000);
+    swapQuoteFetchTrace.start({ isRefresh: false });
+    swapQuoteFetchTrace.deferEnd();
+    now.mockReturnValue(1200);
+    swapQuoteFetchTrace.finish('success');
+    mockUuid.mockReturnValue('next-trace-id');
+    now.mockReturnValue(2000);
+    swapQuoteFetchTrace.start({ isRefresh: false });
+
+    expect(mockEndTrace).toHaveBeenCalledTimes(1);
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'quote-trace-id',
+        timestamp: 1200,
+        data: { result: 'success' },
+      }),
     );
     now.mockRestore();
   });
