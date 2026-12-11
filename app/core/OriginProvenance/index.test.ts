@@ -1,6 +1,7 @@
 import {
   RemoteTransport,
   getRequestSourceForTransport,
+  getConnectionOrigin,
   getOriginProvenance,
   removeOriginProvenance,
   stampOriginProvenance,
@@ -70,6 +71,37 @@ describe('OriginProvenance', () => {
     removeOriginProvenance(CONNECTION_ID);
 
     expect(getOriginProvenance(CONNECTION_ID)).toBeUndefined();
+  });
+
+  describe('getConnectionOrigin', () => {
+    it('derives a URL-shaped origin from the connection id', () => {
+      const origin = getConnectionOrigin(CONNECTION_ID);
+
+      expect(origin).toBe(`https://${CONNECTION_ID}.connection.invalid`);
+      expect(new URL(origin).hostname).toBe(
+        `${CONNECTION_ID}.connection.invalid`,
+      );
+    });
+
+    it('lowercases the connection id so the origin is stable', () => {
+      expect(getConnectionOrigin(CONNECTION_ID.toUpperCase())).toBe(
+        getConnectionOrigin(CONNECTION_ID),
+      );
+    });
+
+    it.each([
+      'a.example.com',
+      'host.example/path#',
+      'user@host.example',
+      '..',
+      '',
+      '---',
+      'a'.repeat(80),
+    ])('rejects a non-UUID connection id %s', (id) => {
+      expect(() => getConnectionOrigin(id)).toThrow(
+        'getConnectionOrigin: connection id must be a UUID',
+      );
+    });
   });
 
   it('maps every remote transport to its request_source constant', () => {

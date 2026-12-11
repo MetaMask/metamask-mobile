@@ -1,4 +1,5 @@
 import AppConstants from '../AppConstants';
+import { isUUID } from '../SDKConnect/utils/isUUID';
 
 /**
  * Remote transports over which a dapp can connect without the wallet being
@@ -60,7 +61,8 @@ function exhaustiveCheck(transport: never): never {
  *
  * This is the mobile-internal shape for the provenance contract. At the
  * Snap boundary the same split is expressed with the snaps-sdk
- * `OriginMetadata` field: `connectionId` stays the request `origin`, and
+ * `OriginMetadata` field: `connectionId` (or `getConnectionOrigin(connectionId)`
+ * when a URL-shaped origin is required) stays the request `origin`, and
  * `selfReported.url` is what `originMetadata.selfReportedOrigin` carries
  * (see `WalletConnect2Session.handleRequest`, which builds it from the
  * same session peer metadata this stamp records).
@@ -128,6 +130,27 @@ export function getOriginProvenance(
   connectionId: string,
 ): OriginProvenance | undefined {
   return provenanceByConnectionId.get(connectionId);
+}
+
+/**
+ * Reserved domain (RFC 2606) that never resolves, so an origin derived from a
+ * connection id cannot match a real site.
+ */
+const CONNECTION_ORIGIN_DOMAIN = 'connection.invalid';
+
+// TODO: Switch MetaMask Connect to the raw channel id once Solana and Tron
+// Snaps consume originMetadata and SnapController.handleRequest accepts
+// non-URL origins for protocol Snaps.
+/**
+ * URL-shaped request origin derived from a UUID connection id, for consumers
+ * that require the origin to be a URL (for example Snaps). Rejects non-UUID
+ * inputs so distinct connections always map to distinct origins.
+ */
+export function getConnectionOrigin(connectionId: string): string {
+  if (!isUUID(connectionId)) {
+    throw new Error('getConnectionOrigin: connection id must be a UUID');
+  }
+  return `https://${connectionId.toLowerCase()}.${CONNECTION_ORIGIN_DOMAIN}`;
 }
 
 /**
