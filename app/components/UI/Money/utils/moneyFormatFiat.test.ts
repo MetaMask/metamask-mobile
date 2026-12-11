@@ -8,6 +8,7 @@ import {
   formatSignedUsdWithThreshold,
   moneyFormatFiat,
   moneyFormatUsd,
+  moneyFormatUsdBalance,
   moneySafeTokenFiatCurrency,
 } from './moneyFormatFiat';
 
@@ -237,6 +238,45 @@ describe('moneyFormatFiat', () => {
       const result = moneySafeTokenFiatCurrency(null);
 
       expect(result).toBe(MONEY_DEFAULT_FIAT_CURRENCY);
+    });
+  });
+
+  describe('moneyFormatUsdBalance', () => {
+    it('floors sub-cent fractions so 4.989989 formats as 4.98 instead of rounding up to 4.99', () => {
+      moneyFormatUsdBalance(new BigNumber('4.989989'));
+
+      expect(mockFormatWithThreshold).toHaveBeenCalledWith(
+        4.98,
+        0.01,
+        'en-US',
+        {
+          style: 'currency',
+          currency: 'USD',
+        },
+      );
+    });
+
+    it('keeps exact cent amounts unchanged', () => {
+      moneyFormatUsdBalance(new BigNumber('4.99'));
+
+      expect(mockFormatWithThreshold).toHaveBeenCalledWith(
+        4.99,
+        0.01,
+        'en-US',
+        {
+          style: 'currency',
+          currency: 'USD',
+        },
+      );
+    });
+
+    it('collapses sub-cent balances to 0', () => {
+      moneyFormatUsdBalance(new BigNumber('0.009999'));
+
+      expect(mockFormatWithThreshold).toHaveBeenCalledWith(0, 0.01, 'en-US', {
+        style: 'currency',
+        currency: 'USD',
+      });
     });
   });
 });

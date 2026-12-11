@@ -51,6 +51,16 @@ export const moneyFormatFiat = (
 export const moneyFormatUsd = (value: BigNumber): string =>
   formatMoney(value, 'en-US', 'USD');
 
+/**
+ * Formats a US-dollar balance by flooring to cents so a balance is never
+ * rounded up past a price or threshold (e.g. `4.989989` becomes `$4.98`).
+ *
+ * @param value - The dollar balance to format.
+ * @returns The formatted dollar balance, floored to cents.
+ */
+export const moneyFormatUsdBalance = (value: BigNumber): string =>
+  moneyFormatUsd(value.decimalPlaces(2, BigNumber.ROUND_DOWN));
+
 interface FormatSignedUsdOptions {
   preserveSubCent?: boolean;
 }
