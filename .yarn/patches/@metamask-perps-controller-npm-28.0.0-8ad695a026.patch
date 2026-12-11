@@ -38,19 +38,32 @@ index 7f5e602df7251b91ae6561a095054489e2167c2d..542c8d34dfb2872db697967333081d6e
          // Explicit route: pinned to that venue — required when both venues list
          // the same symbol and the data must come from a specific one. A pinned
 diff --git a/dist/providers/LighterProvider.js b/dist/providers/LighterProvider.js
-index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0e64acb3d 100644
+index 2f81880064a38fa70f01c28365ff031ab67bac98..4ad25bb0afa977ee6493e20edb198c44aeb7b97a 100644
 --- a/dist/providers/LighterProvider.js
 +++ b/dist/providers/LighterProvider.js
-@@ -65,6 +65,29 @@ function summarizeBatch(results, error) {
+@@ -65,6 +65,42 @@ function summarizeBatch(results, error) {
          ...(error === undefined ? {} : { error }),
      };
  }
-+// Best levels of one book side, best price first, without sorting the side.
++/**
++ * The best `limit` levels of one book side, best price first.
++ *
++ * A Lighter book holds thousands of levels per side and the UI reads a few,
++ * so this keeps a short ordered list instead of sorting the whole side on
++ * every frame.
++ *
++ * @param levels - The side's levels, price to size.
++ * @param side - `bids` ranks the highest price first, `asks` the lowest.
++ * @param limit - How many levels to return.
++ * @returns Up to `limit` [price, size] entries, best first.
++ */
 +function selectBestLevels(levels, side, limit) {
 +    if (limit <= 0) {
 +        return [];
 +    }
-+    const isBetter = side === 'bids' ? (price, other) => price > other : (price, other) => price < other;
++    const isBetter = side === 'bids'
++        ? (price, other) => price > other
++        : (price, other) => price < other;
 +    const best = [];
 +    for (const [priceKey, size] of levels) {
 +        const price = Number(priceKey);
@@ -71,7 +84,7 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
  const NOOP_UNSUBSCRIBE = () => undefined;
  const LIGHTER_INACTIVE_HISTORY_ROW_LIMIT = 10_000;
  /**
-@@ -15039,14 +15062,11 @@ export class LighterProvider {
+@@ -15039,14 +15075,12 @@ export class LighterProvider {
              return;
          }
          const currentState = this.#orderBookState.get(marketId);
@@ -80,16 +93,19 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
 -            nextState = { bids: new Map(), asks: new Map(), nonce };
 -        }
 -        else if (!currentState ||
-+        const isSnapshot = type.startsWith('subscribed');
-+        if (!isSnapshot && (!currentState ||
-             typeof beginNonce !== 'number' ||
-             !Number.isSafeInteger(beginNonce) ||
+-            typeof beginNonce !== 'number' ||
+-            !Number.isSafeInteger(beginNonce) ||
 -            beginNonce !== currentState.nonce) {
-+            beginNonce !== currentState.nonce)) {
++        const isSnapshot = type.startsWith('subscribed');
++        if (!isSnapshot &&
++            (!currentState ||
++                typeof beginNonce !== 'number' ||
++                !Number.isSafeInteger(beginNonce) ||
++                beginNonce !== currentState.nonce)) {
              // A delta cannot be applied to an unknown or discontinuous base.
              // Drop the local book and request a new subscribed snapshot.
              this.#orderBookState.delete(marketId);
-@@ -15057,13 +15077,7 @@ export class LighterProvider {
+@@ -15057,13 +15091,11 @@ export class LighterProvider {
              }
              return;
          }
@@ -100,11 +116,15 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
 -                nonce: currentState.nonce,
 -            };
 -        }
++        // Check every level before changing the book, so a malformed frame
++        // leaves the previous book and nonce intact. A delta then updates the
++        // book in place: copying thousands of levels per frame starved the JS
++        // thread on busy Lighter markets.
 +        const changes = [];
          for (const side of ['bids', 'asks']) {
              for (const level of message.orderBook[side] ?? []) {
                  const price = parseStrictDecimal(level?.price);
-@@ -15076,12 +15090,16 @@ export class LighterProvider {
+@@ -15076,12 +15108,23 @@ export class LighterProvider {
                      size < 0) {
                      throw new Error(`${LIGHTER_DATA_INTEGRITY_PREFIX} malformed order-book level`);
                  }
@@ -114,10 +134,17 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
 -                else {
 -                    nextState[side].set(level.price, level.size);
 -                }
-+                changes.push({ side, price: level.price, size: level.size, isRemoval: size === 0 });
++                changes.push({
++                    side,
++                    price: level.price,
++                    size: level.size,
++                    isRemoval: size === 0,
++                });
 +            }
 +        }
-+        const nextState = isSnapshot || !currentState ? { bids: new Map(), asks: new Map(), nonce } : currentState;
++        const nextState = isSnapshot || !currentState
++            ? { bids: new Map(), asks: new Map(), nonce }
++            : currentState;
 +        for (const change of changes) {
 +            if (change.isRemoval) {
 +                nextState[change.side].delete(change.price);
@@ -127,7 +154,7 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
              }
          }
          nextState.nonce = nonce;
-@@ -15111,20 +15129,16 @@ export class LighterProvider {
+@@ -15111,20 +15154,17 @@ export class LighterProvider {
                  };
              });
          };
@@ -139,6 +166,7 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
 -            const asks = toContractLevels([...nextState.asks.entries()]
 -                .sort((a, b) => Number(a[0]) - Number(b[0]))
 -                .slice(0, levels));
++        // Subscribers asking for the same depth share one book per frame.
 +        const booksByDepth = new Map();
 +        const buildBook = (levels) => {
 +            const bids = toContractLevels(selectBestLevels(nextState.bids, 'bids', levels));
@@ -153,7 +181,7 @@ index 2f81880064a38fa70f01c28365ff031ab67bac98..74eadd68d66865edbfba7b627a06d3d0
                  bids,
                  asks,
                  spread: String(top?.spread ?? 0),
-@@ -15133,6 +15147,14 @@ export class LighterProvider {
+@@ -15133,6 +15173,14 @@ export class LighterProvider {
                  lastUpdated: Date.now(),
                  maxTotal: String(maxTotal),
              };
@@ -201,8 +229,63 @@ index 6d6bfd9e8df3a6b36231aba274db0eef06423bf0..d64fc66e01c644abde22369cd5afc35c
              });
              traceData = { success: true };
              return result;
+diff --git a/dist/utils/hyperLiquidOrderBookProcessor.d.ts b/dist/utils/hyperLiquidOrderBookProcessor.d.ts
+index 22f44712c18ee765dca1eb0c0cf0c6b7fb7c8d44..a873b75d8c073e2313d08f79942b41c984926f72 100644
+--- a/dist/utils/hyperLiquidOrderBookProcessor.d.ts
++++ b/dist/utils/hyperLiquidOrderBookProcessor.d.ts
+@@ -16,24 +16,34 @@ export type OrderBookCacheEntry = {
+     lastUpdated: number;
+ };
+ /**
+- * Parameters for processing L2 book data
++ * How a processed quote is published. By default every frame publishes and
++ * `notifySubscribers` is called with no argument. With `scopeToChangedQuote`,
++ * a quote equal to the one already in the price cache is not published again,
++ * and `notifySubscribers` receives the changed symbol.
+  */
+-export type ProcessL2BookDataParams = {
+-    symbol: string;
+-    data: L2BookResponse;
+-    orderBookCache: Map<string, OrderBookCacheEntry>;
+-    cachedPriceData: Map<string, PriceUpdate> | null;
+-    createPriceUpdate: (symbol: string, price: string) => PriceUpdate;
++export type QuotePublishing = {
++    scopeToChangedQuote?: false;
+     notifySubscribers: () => void;
++} | {
++    scopeToChangedQuote: true;
++    notifySubscribers: (changedSymbols?: Set<string>) => void;
+ };
+-export type ProcessBboDataParams = {
++type QuoteCaches = {
+     symbol: string;
+-    data: BboWsEvent;
+     orderBookCache: Map<string, OrderBookCacheEntry>;
+     cachedPriceData: Map<string, PriceUpdate> | null;
+     createPriceUpdate: (symbol: string, price: string) => PriceUpdate;
++};
++/**
++ * Parameters for processing L2 book data
++ */
++export type ProcessL2BookDataParams = QuoteCaches & {
++    data: L2BookResponse;
+     notifySubscribers: () => void;
+ };
++export type ProcessBboDataParams = QuoteCaches & {
++    data: BboWsEvent;
++} & QuotePublishing;
+ /**
+  * Process Level 2 order book data and update caches
+  *
+@@ -52,4 +62,5 @@ export declare function processL2BookData(params: ProcessL2BookDataParams): void
+  * @param params - The BBO processing parameters including symbol, data, and caches.
+  */
+ export declare function processBboData(params: ProcessBboDataParams): void;
++export {};
+ //# sourceMappingURL=hyperLiquidOrderBookProcessor.d.ts.map
+\ No newline at end of file
 diff --git a/dist/utils/hyperLiquidOrderBookProcessor.js b/dist/utils/hyperLiquidOrderBookProcessor.js
-index 206398fe80e7d5987de69cf93f4689399a2bb540..dd119fe0eac67824467c184b2f742916106640e6 100644
+index 206398fe80e7d5987de69cf93f4689399a2bb540..dcd631c577cbf75688333eec8b1d2f2d6baab3f3 100644
 --- a/dist/utils/hyperLiquidOrderBookProcessor.js
 +++ b/dist/utils/hyperLiquidOrderBookProcessor.js
 @@ -7,7 +7,7 @@
@@ -210,21 +293,23 @@ index 206398fe80e7d5987de69cf93f4689399a2bb540..dd119fe0eac67824467c184b2f742916
   */
  export function processL2BookData(params) {
 -    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, } = params;
-+    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote, } = params;
++    const { symbol, data } = params;
      if (data?.coin !== symbol || !data?.levels) {
          return;
      }
-@@ -20,24 +20,7 @@ export function processL2BookData(params) {
+@@ -20,24 +20,12 @@ export function processL2BookData(params) {
      const bidPrice = bestBid ? parseFloat(bestBid.px) : 0;
      const askPrice = bestAsk ? parseFloat(bestAsk.px) : 0;
      const spread = bidPrice > 0 && askPrice > 0 ? (askPrice - bidPrice).toFixed(5) : undefined;
 -    // Update order book cache
 -    orderBookCache.set(symbol, {
--        bestBid: bestBid?.px,
--        bestAsk: bestAsk?.px,
--        spread,
++    updateQuote({
++        ...params,
+         bestBid: bestBid?.px,
+         bestAsk: bestAsk?.px,
+         spread,
 -        lastUpdated: Date.now(),
--    });
+     });
 -    // Update cached price data with new order book data
 -    const currentCachedPrice = cachedPriceData?.get(symbol);
 -    if (!currentCachedPrice) {
@@ -236,57 +321,81 @@ index 206398fe80e7d5987de69cf93f4689399a2bb540..dd119fe0eac67824467c184b2f742916
 -        cachedPriceData.set(symbol, updatedPrice);
 -        notifySubscribers();
 -    }
-+    publishQuote({ symbol, bestBid: bestBid?.px, bestAsk: bestAsk?.px, spread, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote });
  }
  /**
   * Process BBO (best bid/offer) data and update caches
-@@ -48,7 +31,7 @@ export function processL2BookData(params) {
+@@ -48,7 +36,7 @@ export function processL2BookData(params) {
   * @param params - The BBO processing parameters including symbol, data, and caches.
   */
  export function processBboData(params) {
 -    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, } = params;
-+    const { symbol, data, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote, } = params;
++    const { symbol, data } = params;
      if (data?.coin !== symbol || !Array.isArray(data?.bbo)) {
          return;
      }
-@@ -59,19 +42,34 @@ export function processBboData(params) {
+@@ -59,20 +47,58 @@ export function processBboData(params) {
      const bidPrice = bestBid ? parseFloat(bestBid.px) : 0;
      const askPrice = bestAsk ? parseFloat(bestAsk.px) : 0;
      const spread = bidPrice > 0 && askPrice > 0 ? (askPrice - bidPrice).toFixed(5) : undefined;
-+    publishQuote({ symbol, bestBid: bestBid?.px, bestAsk: bestAsk?.px, spread, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote });
-+}/**
-+ * Store a symbol's best bid/ask and publish it with the symbol's price. With
-+ * scopeToChangedQuote, a quote equal to the published one is not published
-+ * again and only this symbol's subscribers are notified.
+-    orderBookCache.set(symbol, {
++    updateQuote({
++        ...params,
+         bestBid: bestBid?.px,
+         bestAsk: bestAsk?.px,
+         spread,
++    });
++}
++/**
++ * Store a symbol's best bid/ask and publish it with the symbol's price.
++ *
++ * With `scopeToChangedQuote`, a quote equal to the one already published is
++ * not published again, and only this symbol's subscribers are notified: the
++ * venue resends the top of book on every tick, mostly with the same best
++ * prices. The comparison is against the published price, not the previous
++ * frame, so a quote that never reached the price cache is still published
++ * once the price arrives.
++ *
++ * @param params - The new quote and the caches to update.
++ * @param params.symbol - Symbol the quote belongs to.
++ * @param params.bestBid - Best bid price.
++ * @param params.bestAsk - Best ask price.
++ * @param params.spread - Ask minus bid, when both sides exist.
++ * @param params.orderBookCache - Top-of-book cache to update.
++ * @param params.cachedPriceData - Price cache carrying the quote to subscribers.
++ * @param params.createPriceUpdate - Builds a price update from the caches.
++ * @param params.notifySubscribers - Notifies price subscribers.
++ * @param params.scopeToChangedQuote - Publish only changed quotes, to this symbol.
 + */
-+function publishQuote({ symbol, bestBid, bestAsk, spread, orderBookCache, cachedPriceData, createPriceUpdate, notifySubscribers, scopeToChangedQuote = false, }) {
-     orderBookCache.set(symbol, {
--        bestBid: bestBid?.px,
--        bestAsk: bestAsk?.px,
++function updateQuote(params) {
++    const { symbol, bestBid, bestAsk, spread, orderBookCache, cachedPriceData, createPriceUpdate, } = params;
++    orderBookCache.set(symbol, {
 +        bestBid,
 +        bestAsk,
-         spread,
++        spread,
          lastUpdated: Date.now(),
      });
      const currentCachedPrice = cachedPriceData?.get(symbol);
 -    if (!currentCachedPrice) {
 +    if (!currentCachedPrice || !cachedPriceData) {
++        return;
++    }
++    if (params.scopeToChangedQuote &&
++        currentCachedPrice.bestBid === bestBid &&
++        currentCachedPrice.bestAsk === bestAsk &&
++        currentCachedPrice.spread === spread) {
          return;
      }
 -    const updatedPrice = createPriceUpdate(symbol, currentCachedPrice.price);
 -    if (cachedPriceData) {
 -        cachedPriceData.set(symbol, updatedPrice);
-+    if (scopeToChangedQuote &&
-+        currentCachedPrice.bestBid === bestBid &&
-+        currentCachedPrice.bestAsk === bestAsk &&
-+        currentCachedPrice.spread === spread) {
-+        return;
-+    }
+-        notifySubscribers();
 +    cachedPriceData.set(symbol, createPriceUpdate(symbol, currentCachedPrice.price));
-+    if (scopeToChangedQuote) {
-+        notifySubscribers(new Set([symbol]));
++    if (params.scopeToChangedQuote) {
++        params.notifySubscribers(new Set([symbol]));
 +    }
 +    else {
-         notifySubscribers();
++        params.notifySubscribers();
      }
  }
+ //# sourceMappingURL=hyperLiquidOrderBookProcessor.js.map
+\ No newline at end of file
