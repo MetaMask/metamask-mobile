@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Box } from '@metamask/design-system-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
@@ -19,6 +20,7 @@ import HeaderStandardGlass from '../../../../component-library/components-temp/H
 import { selectIsSocialLoginBasicFunctionalityLocked } from '../../../../selectors/featureFlagController/basicFunctionalityConsolidation';
 
 const GeneralSettings = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const tw = useTailwind();
   const [headerInset, setHeaderInset] = useState(0);
   const navigation = useNavigation<AppNavigationProp>();
@@ -65,7 +67,7 @@ const GeneralSettings = () => {
   };
 
   return (
-    <SafeAreaView edges={{ bottom: 'additive' }} style={tw.style('flex-1')}>
+    <Box className="flex-1">
       <HeaderStandardGlass
         isFloating={false}
         isNativeHeaderEnabled
@@ -76,7 +78,10 @@ const GeneralSettings = () => {
       />
       <ScrollView
         style={tw.style('flex-1 pt-4 px-4')}
-        contentContainerStyle={{ paddingTop: headerInset }}
+        contentContainerStyle={[
+          { paddingTop: headerInset },
+          { paddingBottom: bottomInset },
+        ]}
       >
         <BasicFunctionalityComponent
           disabled={isSocialLoginBasicFunctionalityLocked}
@@ -87,7 +92,7 @@ const GeneralSettings = () => {
         />
         <ManageNetworksComponent />
       </ScrollView>
-    </SafeAreaView>
+    </Box>
   );
 };
 
