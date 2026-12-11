@@ -70,6 +70,26 @@ describe('transactionTransforms', () => {
       expect(aggregate.pnl).toBeUndefined();
     });
 
+    it('keeps same-second closes of one symbol on two venues in separate rows', () => {
+      const fills = [
+        createFill({ orderId: 'hl-1', providerId: 'hyperliquid' }),
+        createFill({
+          orderId: 'lt-1',
+          providerId: 'lighter',
+          timestamp: 1700000000200,
+        }),
+        createFill({
+          orderId: 'lt-2',
+          providerId: 'lighter',
+          timestamp: 1700000000300,
+        }),
+      ];
+
+      const result = aggregateFillsByOrder(fills);
+
+      expect(result.map(({ size }) => Number(size)).sort()).toEqual([0.1, 0.2]);
+    });
+
     it('displays an unknown sell amount without inventing zero PnL', () => {
       const fills = [createFill({ direction: 'Sell', pnl: undefined })];
 

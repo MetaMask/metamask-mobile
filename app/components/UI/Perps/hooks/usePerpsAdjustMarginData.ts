@@ -269,14 +269,8 @@ export function usePerpsAdjustMarginData(
       const limit = parseOptionalNumber(
         isAddMode ? limits.maxAdd : limits.maxRemove,
       );
-      const exchangeRemovable = removable(0);
-      return {
-        maxAmount: limit,
-        exchangeMaxAmount:
-          isAddMode || !limit || exchangeRemovable === undefined
-            ? limit
-            : Math.max(limit, exchangeRemovable),
-      };
+      // The venue's limit caps submissions; the local estimate never raises it.
+      return { maxAmount: limit, exchangeMaxAmount: limit };
     }
     if (limits?.reason !== 'provider') {
       return { maxAmount: undefined, exchangeMaxAmount: undefined };

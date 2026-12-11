@@ -24,8 +24,15 @@ interface UsePerpsMarginAdjustmentLimitsParams {
  * Core's `subscribeToMarginAdjustmentLimits`. Core derives the limits from the
  * venue's live account and position streams and delivers each change, so the
  * client neither polls nor re-reads on price frames. A provider without the
- * stream reports `unavailable`/`provider`. A stream that could not open is
- * reopened when the position changes.
+ * stream reports `unavailable`/`provider`. A stream error drops the last
+ * limits, so Max and validation read as unknown until a delivery arrives. A
+ * stream that could not open is reopened when the position changes.
+ *
+ * Subscribes to `PerpsController` directly, not through `PerpsStreamManager`,
+ * like `usePerpsLiveAvailableToTrade`: the limits are per position and only the
+ * adjust-margin screen or sheet (one at a time) reads them, so a ref-counted
+ * cache would have one reader. Core builds them from the venue's shared account
+ * and position streams, so each subscription adds listeners, not sockets.
  *
  * @param params - Position, account context and stream inputs.
  * @returns The last limits for this position, or undefined before the first.
@@ -78,6 +85,9 @@ export const usePerpsMarginAdjustmentLimits = ({
         onError: (error) => {
           DevLogger.log('Margin adjustment limits stream failed:', error);
           if (isCurrent) {
+            setResult((previous) =>
+              previous?.targetKey === targetKey ? undefined : previous,
+            );
             setFailed({ targetKey, positionKey: positionKeyRef.current });
           }
         },

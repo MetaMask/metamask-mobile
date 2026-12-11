@@ -1373,18 +1373,12 @@ export const formatDateSection = (timestamp: number): string => {
 };
 
 /**
- * Most digits a limit price draft keeps: Core's `formatPerpsUsdInput` ceiling,
- * so a price at `MaxPriceDecimals` is never cut short.
- */
-const LIMIT_PRICE_DRAFT_MAX_DIGITS = 15;
-
-/**
  * Formats a limit price for display while preserving in-progress input — a
  * trailing "." or trailing zeros after the decimal survive, which
  * `formatPerpsFiat` alone would collapse. Core's `formatPerpsUsdInput` masks
  * the draft in the app language; it has no currency symbol, so the draft takes
  * the place of the amount in a Core-formatted price (`$1`, `1 $`). The stored
- * price stays canonical.
+ * price stays canonical. Core follow-up for a price-draft formatter: TAT-5003.
  */
 export const formatLimitPriceInput = (price: string): string => {
   if (!price || price === '0') {
@@ -1395,8 +1389,25 @@ export const formatLimitPriceInput = (price: string): string => {
     formatters: getFormatters(),
     source: 'value',
     decimals: DECIMAL_PRECISION_CONFIG.MaxPriceDecimals,
-    maxDigits: LIMIT_PRICE_DRAFT_MAX_DIGITS,
+    // No Mobile cap: Core clamps to the most digits it keeps exact.
+    maxDigits: Number.POSITIVE_INFINITY,
   });
-  const one = getPerpsLocaleGrouping().localizedDigits[1];
-  return formatPerpsFiat(1, { decimals: 0 }).replace(one, display);
+  // The currency text is what `$1` and `$2` share around the digit, so a
+  // symbol that contains a digit stays whole.
+  const one = formatPerpsFiat(1, { decimals: 0 });
+  const two = formatPerpsFiat(2, { decimals: 0 });
+  let prefixLength = 0;
+  while (prefixLength < one.length && one[prefixLength] === two[prefixLength]) {
+    prefixLength += 1;
+  }
+  let suffixLength = 0;
+  while (
+    suffixLength < one.length - prefixLength &&
+    one[one.length - 1 - suffixLength] === two[two.length - 1 - suffixLength]
+  ) {
+    suffixLength += 1;
+  }
+  return `${one.slice(0, prefixLength)}${display}${one.slice(
+    one.length - suffixLength,
+  )}`;
 };

@@ -195,7 +195,8 @@ export const PERPS_INFO_BUTTON_HIT_SLOP = 12;
  * order forms, position rows and the stop-loss prompt (e.g. `TP 25%`).
  * `PERPS_DISPLAY_PRECISION` in perps-controller 28.0.0 has no TP/SL percent
  * key; replace this with Core's key once it adds one, so every client shares
- * the precision.
+ * the precision (TAT-5003). Core `formatRoePercent` is the locale-free input
+ * formatter (2 decimals), so the localized summary does not use it.
  */
 export const PERPS_TPSL_PERCENT_DISPLAY_DECIMALS = 0;
 
