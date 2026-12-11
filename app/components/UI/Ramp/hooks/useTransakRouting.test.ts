@@ -5,6 +5,10 @@ import {
 } from '@metamask/ramps-controller';
 import { useTransakRouting } from './useTransakRouting';
 import { extractOrderCode } from '../utils/extractOrderCode';
+import {
+  setSourceOfIncomeData,
+  setAdditionalDetailsNationalityData,
+} from '../utils/micaFormSessionCache';
 
 const mockNavigate = jest.fn();
 const mockReset = jest.fn();
@@ -155,6 +159,8 @@ const mockRequestOtt = jest.fn();
 const mockGeneratePaymentWidgetUrl = jest.fn();
 const mockCreateWidgetUrl = jest.fn();
 const mockSubmitPurposeOfUsageForm = jest.fn();
+const mockSubmitSourceOfIncome = jest.fn();
+const mockSubmitAdditionalDetailsNationality = jest.fn();
 const mockLogoutFromProvider = jest.fn();
 
 let mockUserRegion: unknown = {
@@ -179,6 +185,8 @@ jest.mock('./useTransakController', () => ({
     generatePaymentWidgetUrl: mockGeneratePaymentWidgetUrl,
     createWidgetUrl: mockCreateWidgetUrl,
     submitPurposeOfUsageForm: mockSubmitPurposeOfUsageForm,
+    submitSourceOfIncome: mockSubmitSourceOfIncome,
+    submitAdditionalDetailsNationality: mockSubmitAdditionalDetailsNationality,
   }),
 }));
 
@@ -1086,6 +1094,7 @@ describe('useTransakRouting', () => {
             quote: mockQuote,
             quoteId: 'test-quote-id',
             metadata,
+            amount: 25,
           });
         },
       );
@@ -1105,6 +1114,7 @@ describe('useTransakRouting', () => {
             quoteId: 'test-quote-id',
             metadata: {},
             headlessSessionId: 'hs-1',
+            amount: 25,
           });
         },
       );
@@ -1207,6 +1217,242 @@ describe('useTransakRouting', () => {
               }),
             }),
           ],
+        }),
+      );
+    });
+
+    it('routes to KycProcessing when IDPROOF appears again with same workFlowRunId', async () => {
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'ADDITIONAL_FORMS_REQUIRED',
+        kycType: 'STANDARD',
+      });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [
+          {
+            type: 'IDPROOF',
+            metadata: {
+              kycUrl: 'https://kyc.example.com',
+              workFlowRunId: 'wf-123',
+            },
+          },
+        ],
+      });
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(mockQuote as never, 100);
+      });
+
+      expect(mockReset).toHaveBeenCalledWith(
+        expect.objectContaining({
+          routes: expect.arrayContaining([
+            expect.objectContaining({
+              name: 'RampAdditionalVerification',
+            }),
+          ]),
+        }),
+      );
+
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'ADDITIONAL_FORMS_REQUIRED',
+        kycType: 'STANDARD',
+      });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [
+          {
+            type: 'IDPROOF',
+            metadata: {
+              kycUrl: 'https://kyc.example.com',
+              workFlowRunId: 'wf-123',
+            },
+          },
+        ],
+      });
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(mockQuote as never, 100);
+      });
+
+      expect(mockReset).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          routes: expect.arrayContaining([
+            expect.objectContaining({
+              name: 'RampKycProcessing',
+            }),
+          ]),
+        }),
+      );
+    });
+
+    it('auto-resubmits SOURCE_OF_INCOME when it appears again after user submitted it', async () => {
+      setSourceOfIncomeData('test-quote-id', {
+        monthlyVolumeRange: '5000',
+        sourceOfFundsType: 'employment',
+      });
+
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        address: {},
+      });
+      mockGetKycRequirement
+        .mockResolvedValueOnce({
+          status: 'ADDITIONAL_FORMS_REQUIRED',
+          kycType: 'STANDARD',
+        })
+        .mockResolvedValueOnce({
+          status: 'APPROVED',
+          kycType: 'STANDARD',
+        });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [
+          {
+            type: 'SOURCE_OF_INCOME',
+            metadata: {
+              sourceOfFundsTypeOptions: [
+                { name: 'Employment', value: 'employment' },
+              ],
+            },
+          },
+        ],
+      });
+      mockGetUserLimits.mockResolvedValue({
+        remaining: { '1': 10000, '30': 50000, '365': 200000 },
+      });
+      mockRequestOtt.mockResolvedValue({ ott: 'test-ott' });
+      mockGeneratePaymentWidgetUrl.mockReturnValue(
+        'https://payment.example.com',
+      );
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(mockQuote as never, 100);
+      });
+
+      expect(mockSubmitSourceOfIncome).toHaveBeenCalledWith(
+        '5000',
+        'employment',
+      );
+      expect(mockReset).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          routes: expect.arrayContaining([
+            expect.objectContaining({
+              name: 'Checkout',
+            }),
+          ]),
+        }),
+      );
+    });
+
+    it('auto-resubmits ADDITIONAL_DETAILS_NATIONALITY when it appears again after user submitted it', async () => {
+      setAdditionalDetailsNationalityData('test-quote-id', {
+        employmentStatus: 'employed',
+        countryOfCitizenship: 'DE',
+      });
+
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        address: {},
+      });
+      mockGetKycRequirement
+        .mockResolvedValueOnce({
+          status: 'ADDITIONAL_FORMS_REQUIRED',
+          kycType: 'STANDARD',
+        })
+        .mockResolvedValueOnce({
+          status: 'APPROVED',
+          kycType: 'STANDARD',
+        });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [
+          {
+            type: 'ADDITIONAL_DETAILS_NATIONALITY',
+            metadata: {
+              employmentStatusOptions: [
+                { name: 'Employed', value: 'employed' },
+              ],
+              countryOfCitizenshipOptions: [{ name: 'Germany', value: 'DE' }],
+            },
+          },
+        ],
+      });
+      mockGetUserLimits.mockResolvedValue({
+        remaining: { '1': 10000, '30': 50000, '365': 200000 },
+      });
+      mockRequestOtt.mockResolvedValue({ ott: 'test-ott' });
+      mockGeneratePaymentWidgetUrl.mockReturnValue(
+        'https://payment.example.com',
+      );
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(mockQuote as never, 100);
+      });
+
+      expect(mockSubmitAdditionalDetailsNationality).toHaveBeenCalledWith(
+        'employed',
+        'DE',
+      );
+      expect(mockReset).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          routes: expect.arrayContaining([
+            expect.objectContaining({
+              name: 'Checkout',
+            }),
+          ]),
+        }),
+      );
+    });
+
+    it('does not auto-resubmit when depth limit is reached', async () => {
+      setSourceOfIncomeData('test-quote-id', {
+        monthlyVolumeRange: '5000',
+        sourceOfFundsType: 'employment',
+      });
+
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'ADDITIONAL_FORMS_REQUIRED',
+        kycType: 'STANDARD',
+      });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [
+          {
+            type: 'SOURCE_OF_INCOME',
+            metadata: {
+              sourceOfFundsTypeOptions: [
+                { name: 'Employment', value: 'employment' },
+              ],
+            },
+          },
+        ],
+      });
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(
+          mockQuote as never,
+          100,
+          5,
+        );
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'RampSourceOfIncome',
+        expect.objectContaining({
+          quote: mockQuote,
+          quoteId: 'test-quote-id',
+          amount: 100,
         }),
       );
     });

@@ -49,7 +49,7 @@ describe('useMicaSubmit', () => {
 
     expect(getKycRequirement).toHaveBeenCalledWith('quote-1');
     expect(getAdditionalRequirements).toHaveBeenCalledWith('quote-1');
-    expect(mockRouteAfterAuthentication).toHaveBeenCalledWith(quote);
+    expect(mockRouteAfterAuthentication).toHaveBeenCalledWith(quote, undefined);
     expect(result.current.error).toBeNull();
     expect(result.current.loading).toBe(false);
   });
