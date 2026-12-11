@@ -5936,7 +5936,7 @@
   },
   "app/components/UI/Perps/Views/PerpsModeSelectionView/PerpsModeSelectionView.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 6
+      "count": 4
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderBookView/PerpsOrderBookView.test.tsx": {

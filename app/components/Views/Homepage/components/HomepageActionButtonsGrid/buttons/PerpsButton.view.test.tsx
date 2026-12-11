@@ -10,17 +10,13 @@ import {
 } from '../../../../../../../tests/component-view/render';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import Routes from '../../../../../../constants/navigation/Routes';
-import {
-  PERPS_HEADER_AB_TEST_KEY,
-  PerpsHeaderNavVariant,
-} from '../../../../../UI/Perps/abTestConfig';
 import HomepageActionButtonsGrid from '../HomepageActionButtonsGrid';
 import { HomepageActionButtonsGridTestIds } from '../HomepageActionButtonsGrid.testIds';
 
 const NestedStack = createNativeStackNavigator();
 const RootStack = createNativeStackNavigator();
 
-function treatmentState(watchlist: string[]) {
+function proState(watchlist: string[]) {
   return initialStateWallet()
     .withOverrides({
       engine: {
@@ -47,7 +43,6 @@ function treatmentState(watchlist: string[]) {
                 enabled: true,
                 minimumVersion: '0.0.0',
               },
-              [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Treatment,
             },
           },
         },
@@ -88,10 +83,8 @@ function renderActionGrid(state: Record<string, unknown>) {
 }
 
 describe('HomepageActionButtonsGrid Perps button', () => {
-  it('opens the market list for a Pro treatment user with a saved symbol', async () => {
-    const { getByTestId, findByTestId } = renderActionGrid(
-      treatmentState(['ETH']),
-    );
+  it('opens the market list for a Pro user with a saved symbol', async () => {
+    const { getByTestId, findByTestId } = renderActionGrid(proState(['ETH']));
 
     fireEvent.press(getByTestId(HomepageActionButtonsGridTestIds.PERPS_BUTTON));
 

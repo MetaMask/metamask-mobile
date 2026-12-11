@@ -17,10 +17,6 @@ import {
   getRouteParamsProbeTestId,
   createRouteParamsProbe,
 } from '../../../../tests/component-view/render';
-import {
-  PERPS_HEADER_AB_TEST_KEY,
-  PerpsHeaderNavVariant,
-} from '../../UI/Perps/abTestConfig';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import Routes from '../../../constants/navigation/Routes';
 import { initialStateWalletActions } from '../../../../tests/component-view/presets/walletActions';
@@ -91,11 +87,7 @@ function renderWalletActionsWithNestedRoot(options: {
   return renderWithProvider(tree, { state });
 }
 
-const perpsEntryScreens = [
-  Routes.PERPS.PERPS_HOME,
-  Routes.PERPS.MARKET_LIST,
-  Routes.PERPS.MARKET_DETAILS,
-];
+const perpsEntryScreens = [Routes.PERPS.PERPS_HOME, Routes.PERPS.MARKET_LIST];
 
 function renderWalletActionsPerpsEntry(state: Record<string, unknown>) {
   const NestedRoot = () => (
@@ -130,15 +122,7 @@ function renderWalletActionsPerpsEntry(state: Record<string, unknown>) {
   return renderWithProvider(tree, { state });
 }
 
-function proHeaderEntryState({
-  variant,
-  watchlist,
-  lastViewedSymbol,
-}: {
-  variant: PerpsHeaderNavVariant;
-  watchlist: string[];
-  lastViewedSymbol?: string;
-}) {
+function proHeaderEntryState({ watchlist }: { watchlist: string[] }) {
   return initialStateWalletActions({ isEvmSelected: true })
     .withOverrides({
       engine: {
@@ -150,12 +134,6 @@ function proHeaderEntryState({
             isFirstTimeUser: { mainnet: false, testnet: false },
             mode: PerpsMode.Pro,
             watchlistMarkets: { testnet: [], mainnet: watchlist },
-            recentlyViewedMarkets: {
-              testnet: [],
-              mainnet: lastViewedSymbol
-                ? [{ symbol: lastViewedSymbol, viewedAt: Date.now() }]
-                : [],
-            },
           },
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
@@ -167,7 +145,6 @@ function proHeaderEntryState({
                 enabled: true,
                 minimumVersion: '0.0.0',
               },
-              [PERPS_HEADER_AB_TEST_KEY]: variant,
             },
           },
         },
@@ -458,9 +435,8 @@ describeForPlatforms('WalletActions', () => {
     ).toBeNull();
   });
 
-  it('opens Watchlist for a Pro treatment user with a saved symbol', async () => {
+  it('opens Watchlist for a Pro user with a saved symbol', async () => {
     const state = proHeaderEntryState({
-      variant: PerpsHeaderNavVariant.Treatment,
       watchlist: ['ETH'],
     });
     const { getByTestId, findByTestId } = renderWalletActionsPerpsEntry(state);
@@ -479,9 +455,8 @@ describeForPlatforms('WalletActions', () => {
     );
   });
 
-  it('opens All for a Pro treatment user with an empty watchlist', async () => {
+  it('opens All for a Pro user with an empty watchlist', async () => {
     const state = proHeaderEntryState({
-      variant: PerpsHeaderNavVariant.Treatment,
       watchlist: [],
     });
     const { getByTestId, findByTestId } = renderWalletActionsPerpsEntry(state);
@@ -496,28 +471,6 @@ describeForPlatforms('WalletActions', () => {
       expect.objectContaining({
         showWatchlistOnly: false,
         defaultMarketTypeFilter: 'all',
-        source: PERPS_EVENT_VALUE.SOURCE.MAIN_ACTION_BUTTON,
-      }),
-    );
-  });
-
-  it('opens the last-viewed market for a Pro control user', async () => {
-    const state = proHeaderEntryState({
-      variant: PerpsHeaderNavVariant.Control,
-      watchlist: ['ETH'],
-      lastViewedSymbol: 'ETH',
-    });
-    const { getByTestId, findByTestId } = renderWalletActionsPerpsEntry(state);
-
-    fireEvent.press(
-      getByTestId(WalletActionsBottomSheetSelectorsIDs.PERPS_BUTTON),
-    );
-
-    expect(
-      await readPerpsRouteParams(findByTestId, Routes.PERPS.MARKET_DETAILS),
-    ).toEqual(
-      expect.objectContaining({
-        market: expect.objectContaining({ symbol: 'ETH' }),
         source: PERPS_EVENT_VALUE.SOURCE.MAIN_ACTION_BUTTON,
       }),
     );

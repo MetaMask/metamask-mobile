@@ -18,10 +18,6 @@ import type NetInfoMock from '../../../__mocks__/@react-native-community/netinfo
 import { homepageSectionTitleTestId } from '../Homepage/Homepage.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths
 import { HomeSectionNames } from '../Homepage/hooks/useHomeViewedEvent';
-import {
-  PERPS_HEADER_AB_TEST_KEY,
-  PerpsHeaderNavVariant,
-} from '../../UI/Perps/abTestConfig';
 import { PERPS_SECTION_HEADER_BUTTON_LOCATION } from '../../UI/Perps/utils/perpsHeaderEntryNavigation';
 import {
   createRouteParamsProbe,
@@ -850,7 +846,7 @@ describeForPlatforms('Wallet', () => {
       netInfoMock.__resetMockNetInfo();
     });
 
-    it('lands a Pro treatment user on the market list from the section header', async () => {
+    it('lands a Pro user on the market list from the section header', async () => {
       netInfoMock.__setMockNetInfo({
         type: 'wifi',
         isInternetReachable: true,
@@ -895,7 +891,6 @@ describeForPlatforms('Wallet', () => {
                     enabled: true,
                     minimumVersion: '0.0.0',
                   },
-                  [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Treatment,
                 },
               },
             },

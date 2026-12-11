@@ -10,39 +10,17 @@ The Perps-local `usePerpsABTest` hook is gone. Perps uses the shared `useABTest`
 
 ## Active tests
 
-| Flag key (Redux / `useABTest`)            | Variants               | Purpose                                                                            | Consume via                     |
-| ----------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------- | ------------------------------- |
-| `perpsTAT3793AbtestPerpsHomeExplore`      | `control`, `treatment` | Perps home Explore table replacing stacked market sections (TAT-3793)              | `usePerpsHomeExploreAbTest`     |
-| `perpsTAT4046AbtestFeeDisplayFormat`      | `control`, `treatment` | Order fee row as dollars or taker/maker percentages                                | `usePerpsFeeDisplayAbTest`      |
-| `perpsTAT4267AbtestLiveTrades`            | `control`, `treatment` | Live trades tab first and default in the Social section (TAT-4267)                 | `usePerpsLiveTradesAbTest`      |
-| `perpsTAT4021AbtestPerpsHeaderMarketList` | `control`, `treatment` | Pro entry points open the market list instead of the last-viewed market (TAT-4021) | `usePerpsHeaderEntryNavigation` |
-| `perpsTAT3597AbtestPerpsSectionPriority`  | `control`, `treatment` | Perps section above Tokens on wallet home for eligible traders (TAT-3597)          | `Homepage`                      |
-| `perpsTAT4876AbtestChartIndicators`       | `control`, `treatment` | Technical indicator bar on the market detail chart (TAT-4876)                      | `usePerpsChartIndicators`       |
+| Flag key (Redux / `useABTest`)           | Variants               | Purpose                                                                   | Consume via                 |
+| ---------------------------------------- | ---------------------- | ------------------------------------------------------------------------- | --------------------------- |
+| `perpsTAT3793AbtestPerpsHomeExplore`     | `control`, `treatment` | Perps home Explore table replacing stacked market sections (TAT-3793)     | `usePerpsHomeExploreAbTest` |
+| `perpsTAT4046AbtestFeeDisplayFormat`     | `control`, `treatment` | Order fee row as dollars or taker/maker percentages                       | `usePerpsFeeDisplayAbTest`  |
+| `perpsTAT4267AbtestLiveTrades`           | `control`, `treatment` | Live trades tab first and default in the Social section (TAT-4267)        | `usePerpsLiveTradesAbTest`  |
+| `perpsTAT3597AbtestPerpsSectionPriority` | `control`, `treatment` | Perps section above Tokens on wallet home for eligible traders (TAT-3597) | `Homepage`                  |
+| `perpsTAT4876AbtestChartIndicators`      | `control`, `treatment` | Technical indicator bar on the market detail chart (TAT-4876)             | `usePerpsChartIndicators`   |
 
-The `perpsTAT1937AbtestButtonColor` and `perpsTAT3938AbtestScreenVsBottomSheet` experiments have concluded and no code reads them. Bottom sheets are the only Perps trade, close, TP/SL and margin presentation.
+The `perpsTAT1937AbtestButtonColor`, `perpsTAT3938AbtestScreenVsBottomSheet` and `perpsTAT4021AbtestPerpsHeaderMarketList` experiments have concluded and no code reads them. Bottom sheets are the only Perps trade, close, TP/SL and margin presentation. Pro-mode Perps entry points (wallet-home section header and balance row, homepage Perps button, wallet actions sheet, trade menu, and the Lite-to-Pro switch in the mode chooser) always open the market list, on Watchlist when the watchlist feature is on and it is not empty, otherwise on All.
 
 Code: `app/components/UI/Perps/abTestConfig.ts`; `app/components/UI/Perps/hooks/index.ts`; `app/components/Views/Homepage/abTestConfig.ts`; `app/hooks/useABTest.ts` `useABTest`
-
-## Pro entry market list (`perpsTAT4021AbtestPerpsHeaderMarketList`)
-
-In treatment, these Pro-mode entries open the market list:
-
-- the wallet-home Perps section header, balance-breakdown row and homepage Perps button
-- the wallet actions sheet and the trade menu
-- the Lite-to-Pro switch in the mode chooser
-
-The list starts on Watchlist when the watchlist feature is on and the watchlist is not empty, otherwise on All. Control keeps the last-viewed market, or BTC.
-
-Exposure works as follows.
-
-- The hook always reads the assignment.
-- `trackExposure` defaults to Pro-mode eligibility, so Lite users are not enrolled and keep their navigation.
-- For Pro users, Experiment Viewed fires when an entry component mounts, not on tap. That covers the Perps section, balance breakdown, homepage Perps button, wallet actions sheet and trade menu.
-- The mode chooser passes `trackExposure` as state that starts `false`, and arms it only after the user commits to Pro.
-
-Deeplinks, discovery pills, position/order cards and the market-details switcher stay out of scope and use `getPerpsHomeNavigationTarget`. Missing or invalid flags fall back to control. `PERPS_UI_INTERACTION`, `PERPS_SCREEN_VIEWED` and `PERPS_TRADE_TRANSACTION` are enriched only when `perps_mode` is `pro`.
-
-Code: `app/components/UI/Perps/hooks/usePerpsHeaderEntryNavigation.ts` `usePerpsHeaderEntryNavigation`, `getProSwitchTarget`; `app/components/UI/Perps/abTestConfig.ts` `PERPS_HEADER_AB_TEST_ANALYTICS_MAPPING`; `app/components/Views/Homepage/Sections/Perpetuals/hooks/usePerpsNavigationHandlers.ts`; `app/components/Views/Homepage/components/HomepageActionButtonsGrid/buttons/PerpsButton.tsx`; `app/components/Views/WalletActions/WalletActions.tsx`; `app/components/Views/TradeWalletActions/TradeWalletActions.tsx`; `app/components/UI/Perps/Views/PerpsModeSelectionView/PerpsModeSelectionView.tsx`
 
 ## Perps section priority (`perpsTAT3597AbtestPerpsSectionPriority`)
 
