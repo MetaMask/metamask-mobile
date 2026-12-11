@@ -1,9 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { Pressable } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   AvatarTokenSize,
-  BottomSheet,
   BottomSheetHeader,
   Button,
   ButtonSize,
@@ -22,7 +24,6 @@ import {
   Text,
   TextColor,
   TextVariant,
-  type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useBoolean } from '../../../hooks/useBoolean';
@@ -72,7 +73,7 @@ interface Props {
   name: string;
   priceUsd: number;
   buybackPercent?: number;
-  onDismiss: () => void;
+  onDismiss: (onDismissed?: () => void) => void;
 }
 
 export function BuySheetView({
@@ -82,18 +83,19 @@ export function BuySheetView({
   onDismiss,
 }: Props) {
   const navigation = useNavigation();
+  const { style } = useTailwind();
   const { formatCurrency, formatNumber } = useFormatters();
   const [quantity, setQuantity] = useState(quantityOptions.at(0) ?? 1);
   const { value: isAutoBuyback, setValue: setAutoBuyback } = useBoolean();
   const { value: isSkipReveals, setValue: setSkipReveals } = useBoolean(true);
   const [chosenTokenKey, setChosenTokenKey] = useState<string>();
 
-  const sheetRef = useRef<BottomSheetRef>(null);
   const payWithRef = useRef<SheetRef>(null);
   const openPayWithSheet = () => payWithRef.current?.present();
 
   const { options: payWithOptions } = usePayWithTokens();
-  const { openQuickBuy, quickBuySheet } = useQuickBuySheet();
+  const { openQuickBuy, quickBuySheet, isQuickBuyOpen } = useQuickBuySheet();
+
   const payToken =
     payWithOptions.find((t) => getTokenKey(t) === chosenTokenKey) ??
     selectDefaultPayToken(payWithOptions);
@@ -132,8 +134,10 @@ export function BuySheetView({
 
     buyPacks(undefined, {
       onSuccess: (params) =>
-        navigation.dispatch(
-          StackActions.replace(collectiblesRoutes.card, params),
+        onDismiss(() =>
+          navigation.dispatch(
+            StackActions.push(collectiblesRoutes.card, params),
+          ),
         ),
     });
   };
@@ -169,254 +173,254 @@ export function BuySheetView({
 
   return (
     <>
-      <BottomSheet ref={sheetRef} goBack={onDismiss}>
-        <BottomSheetHeader
-          onClose={() => sheetRef.current?.onCloseBottomSheet()}
-          closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
+      <BottomSheetHeader
+        onClose={onDismiss}
+        closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
+      >
+        {name}
+      </BottomSheetHeader>
+
+      <View className="gap-4 px-4">
+        <Text
+          className="self-center"
+          variant={TextVariant.DisplayXl}
+          fontFamily={FontFamily.Hero}
         >
-          {name}
-        </BottomSheetHeader>
+          {total}
+        </Text>
 
-        <View className="gap-4 px-4">
-          <Text
-            className="self-center"
-            variant={TextVariant.DisplayXl}
-            fontFamily={FontFamily.Hero}
+        <View className="items-center gap-4">
+          <QuantityStepper
+            value={quantity}
+            min={quantityOptions.at(0) ?? 1}
+            max={quantityOptions.at(-1) ?? 20}
+            onChange={setQuantity}
+            formatLabel={(n) =>
+              strings('collectibles.buy_sheet.pack_count', { count: n })
+            }
+          />
+
+          <FilterButtonGroup
+            value={String(quantity)}
+            onChange={(option) => setQuantity(Number(option))}
+            className="w-full justify-between"
+            accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
           >
-            {total}
-          </Text>
-
-          <View className="items-center gap-4">
-            <QuantityStepper
-              value={quantity}
-              min={quantityOptions.at(0) ?? 1}
-              max={quantityOptions.at(-1) ?? 20}
-              onChange={setQuantity}
-              formatLabel={(n) =>
-                strings('collectibles.buy_sheet.pack_count', { count: n })
-              }
-            />
-
-            <FilterButtonGroup
-              value={String(quantity)}
-              onChange={(option) => setQuantity(Number(option))}
-              className="w-full justify-between"
-              accessibilityLabel={strings('collectibles.buy_sheet.quantity')}
-            >
-              {quantityOptions.map((option) => (
-                <FilterButton
-                  key={option}
-                  value={String(option)}
-                  className={
-                    quantity === option
-                      ? undefined
-                      : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
-                  }
-                  accessibilityState={{ selected: quantity === option }}
-                >
-                  {strings('collectibles.buy_sheet.pack_count', {
-                    count: option,
-                  })}
-                </FilterButton>
-              ))}
-            </FilterButtonGroup>
-          </View>
-
-          <View className="-mx-4">
-            <KeyValueRow
-              keyLabel={
-                buybackPercent === undefined ? (
-                  strings('collectibles.buy_sheet.auto_buyback')
-                ) : (
-                  <InlineInfo
-                    title={strings('collectibles.buy_sheet.auto_buyback')}
-                    content={
-                      <Text
-                        variant={TextVariant.BodyMd}
-                        color={TextColor.TextAlternative}
-                      >
-                        {strings('collectibles.buy_sheet.auto_buyback_info', {
-                          rate: formatNumber(buybackPercent / 100, {
-                            style: 'percent',
-                            maximumFractionDigits: 0,
-                          }),
-                        })}
-                      </Text>
-                    }
-                  >
-                    {strings('collectibles.buy_sheet.auto_buyback')}
-                  </InlineInfo>
-                )
-              }
-              value={
-                <Switch
-                  isOn={isAutoBuyback}
-                  onValueChange={setAutoBuyback}
-                  accessibilityLabel={strings(
-                    'collectibles.buy_sheet.auto_buyback',
-                  )}
-                />
-              }
-            />
-            <KeyValueRow
-              keyLabel={strings('collectibles.buy_sheet.skip_reveals')}
-              value={
-                <Switch
-                  isOn={isSkipReveals}
-                  onValueChange={setSkipReveals}
-                  accessibilityLabel={strings(
-                    'collectibles.buy_sheet.skip_reveals',
-                  )}
-                />
-              }
-            />
-            <Pressable
-              onPress={openPayWithSheet}
-              testID={collectiblesTestIds.payWithRow}
-              accessibilityRole="button"
-              accessibilityHint={strings(
-                'collectibles.buy_sheet.pay_with_hint',
-              )}
-            >
-              <KeyValueRow
-                keyLabel={strings('collectibles.buy_sheet.pay_with')}
-                valueStartAccessory={
-                  <QuickBuyTokenIcon
-                    token={payToken}
-                    size={AvatarTokenSize.Xs}
-                  />
+            {quantityOptions.map((option) => (
+              <FilterButton
+                key={option}
+                value={String(option)}
+                className={
+                  quantity === option
+                    ? undefined
+                    : (pressed) => (pressed ? 'bg-muted-pressed' : 'bg-muted')
                 }
-                value={strings('collectibles.buy_sheet.pay_with_balance', {
-                  symbol: payToken.symbol,
-                  balance:
-                    payToken.tokenFiatAmount === undefined
-                      ? '-'
-                      : formatCurrency(payToken.tokenFiatAmount, 'USD'),
+                accessibilityState={{ selected: quantity === option }}
+              >
+                {strings('collectibles.buy_sheet.pack_count', {
+                  count: option,
                 })}
-                valueEndAccessory={
-                  <Icon
-                    name={IconName.ArrowRight}
-                    size={IconSize.Sm}
-                    color={IconColor.IconAlternative}
-                  />
-                }
-              />
-            </Pressable>
-            <KeyValueRow
-              keyLabel={
+              </FilterButton>
+            ))}
+          </FilterButtonGroup>
+        </View>
+
+        <View className="-mx-4">
+          <KeyValueRow
+            keyLabel={
+              buybackPercent === undefined ? (
+                strings('collectibles.buy_sheet.auto_buyback')
+              ) : (
                 <InlineInfo
-                  title={strings('collectibles.buy_sheet.price_details_title')}
-                  ctaLabel={strings('collectibles.buy_sheet.price_details_cta')}
+                  title={strings('collectibles.buy_sheet.auto_buyback')}
                   content={
-                    <View className="-mx-4 gap-4">
-                      <KeyValueRow
-                        keyLabel={
-                          <View>
-                            <Text>
-                              {strings(
-                                'collectibles.buy_sheet.price_details_packs',
-                              )}
-                            </Text>
-                            <Text
-                              variant={TextVariant.BodySm}
-                              color={TextColor.TextAlternative}
-                            >
-                              {strings(
-                                'collectibles.buy_sheet.price_details_packs_detail',
-                                {
-                                  count: quantity,
-                                  price: formatCurrency(priceUsd, 'USD'),
-                                },
-                              )}
-                            </Text>
-                          </View>
-                        }
-                        value={total}
-                      />
-
-                      <KeyValueRow
-                        keyLabel={
-                          <View>
-                            <Text>
-                              {strings(
-                                'collectibles.buy_sheet.price_details_bridge_fee',
-                              )}
-                            </Text>
-                            <Text
-                              variant={TextVariant.BodySm}
-                              color={TextColor.TextAlternative}
-                            >
-                              {strings(
-                                'collectibles.buy_sheet.price_details_bridge_fee_detail',
-                              )}
-                            </Text>
-                          </View>
-                        }
-                        value={strings(
-                          'collectibles.buy_sheet.price_details_bridge_fee_free',
-                        )}
-                      />
-
-                      <KeyValueRow
-                        keyLabel={strings('collectibles.buy_sheet.total')}
-                        value={total}
-                      />
-                    </View>
+                    <Text
+                      variant={TextVariant.BodyMd}
+                      color={TextColor.TextAlternative}
+                    >
+                      {strings('collectibles.buy_sheet.auto_buyback_info', {
+                        rate: formatNumber(buybackPercent / 100, {
+                          style: 'percent',
+                          maximumFractionDigits: 0,
+                        }),
+                      })}
+                    </Text>
                   }
                 >
-                  {strings('collectibles.buy_sheet.total')}
+                  {strings('collectibles.buy_sheet.auto_buyback')}
                 </InlineInfo>
-              }
+              )
+            }
+            value={
+              <Switch
+                isOn={isAutoBuyback}
+                onValueChange={setAutoBuyback}
+                accessibilityLabel={strings(
+                  'collectibles.buy_sheet.auto_buyback',
+                )}
+              />
+            }
+          />
+          <KeyValueRow
+            keyLabel={strings('collectibles.buy_sheet.skip_reveals')}
+            value={
+              <Switch
+                isOn={isSkipReveals}
+                onValueChange={setSkipReveals}
+                accessibilityLabel={strings(
+                  'collectibles.buy_sheet.skip_reveals',
+                )}
+              />
+            }
+          />
+          <Pressable
+            onPress={openPayWithSheet}
+            testID={collectiblesTestIds.payWithRow}
+            accessibilityRole="button"
+            accessibilityHint={strings('collectibles.buy_sheet.pay_with_hint')}
+          >
+            <KeyValueRow
+              keyLabel={strings('collectibles.buy_sheet.pay_with')}
               valueStartAccessory={
-                isUsdcSolana ? (
-                  <Tag severity={TagSeverity.Success}>
-                    {strings('collectibles.buy_sheet.no_fees')}
-                  </Tag>
-                ) : undefined
+                <QuickBuyTokenIcon token={payToken} size={AvatarTokenSize.Xs} />
               }
-              value={total}
+              value={strings('collectibles.buy_sheet.pay_with_balance', {
+                symbol: payToken.symbol,
+                balance:
+                  payToken.tokenFiatAmount === undefined
+                    ? '-'
+                    : formatCurrency(payToken.tokenFiatAmount, 'USD'),
+              })}
+              valueEndAccessory={
+                <Icon
+                  name={IconName.ArrowRight}
+                  size={IconSize.Sm}
+                  color={IconColor.IconAlternative}
+                />
+              }
             />
-          </View>
+          </Pressable>
+          <KeyValueRow
+            keyLabel={
+              <InlineInfo
+                title={strings('collectibles.buy_sheet.price_details_title')}
+                ctaLabel={strings('collectibles.buy_sheet.price_details_cta')}
+                content={
+                  <View className="-mx-4 gap-4">
+                    <KeyValueRow
+                      keyLabel={
+                        <View>
+                          <Text>
+                            {strings(
+                              'collectibles.buy_sheet.price_details_packs',
+                            )}
+                          </Text>
+                          <Text
+                            variant={TextVariant.BodySm}
+                            color={TextColor.TextAlternative}
+                          >
+                            {strings(
+                              'collectibles.buy_sheet.price_details_packs_detail',
+                              {
+                                count: quantity,
+                                price: formatCurrency(priceUsd, 'USD'),
+                              },
+                            )}
+                          </Text>
+                        </View>
+                      }
+                      value={total}
+                    />
 
-          <Text
-            variant={TextVariant.BodySm}
-            color={
-              statusMessage?.isAlert
-                ? TextColor.ErrorDefault
-                : TextColor.TextAlternative
-            }
-            className="text-center"
-            accessibilityRole={statusMessage?.isAlert ? 'alert' : undefined}
-            accessibilityElementsHidden={!statusMessage}
-            importantForAccessibility={statusMessage ? 'auto' : 'no'}
-          >
-            {statusMessage?.text ?? ' '}
-          </Text>
+                    <KeyValueRow
+                      keyLabel={
+                        <View>
+                          <Text>
+                            {strings(
+                              'collectibles.buy_sheet.price_details_bridge_fee',
+                            )}
+                          </Text>
+                          <Text
+                            variant={TextVariant.BodySm}
+                            color={TextColor.TextAlternative}
+                          >
+                            {strings(
+                              'collectibles.buy_sheet.price_details_bridge_fee_detail',
+                            )}
+                          </Text>
+                        </View>
+                      }
+                      value={strings(
+                        'collectibles.buy_sheet.price_details_bridge_fee_free',
+                      )}
+                    />
 
-          <Button
-            variant={ButtonVariant.Primary}
-            size={ButtonSize.Lg}
-            isFullWidth
-            isLoading={isBusy}
-            loadingText={
-              isAddingFunds
-                ? strings('collectibles.buy_sheet.adding_funds')
-                : strings('collectibles.buy_sheet.buying')
+                    <KeyValueRow
+                      keyLabel={strings('collectibles.buy_sheet.total')}
+                      value={total}
+                    />
+                  </View>
+                }
+              >
+                {strings('collectibles.buy_sheet.total')}
+              </InlineInfo>
             }
-            isDisabled={isBusy || !canSubmit}
-            onPress={handlePress}
-          >
-            {getButtonLabel(quantity, isShort, isUsdcSolana)}
-          </Button>
+            valueStartAccessory={
+              isUsdcSolana ? (
+                <Tag severity={TagSeverity.Success}>
+                  {strings('collectibles.buy_sheet.no_fees')}
+                </Tag>
+              ) : undefined
+            }
+            value={total}
+          />
         </View>
-      </BottomSheet>
+
+        <Text
+          variant={TextVariant.BodySm}
+          color={
+            statusMessage?.isAlert
+              ? TextColor.ErrorDefault
+              : TextColor.TextAlternative
+          }
+          className="text-center"
+          accessibilityRole={statusMessage?.isAlert ? 'alert' : undefined}
+          accessibilityElementsHidden={!statusMessage}
+          importantForAccessibility={statusMessage ? 'auto' : 'no'}
+        >
+          {statusMessage?.text ?? ' '}
+        </Text>
+
+        <Button
+          variant={ButtonVariant.Primary}
+          size={ButtonSize.Lg}
+          isFullWidth
+          isLoading={isBusy}
+          loadingText={
+            isAddingFunds
+              ? strings('collectibles.buy_sheet.adding_funds')
+              : strings('collectibles.buy_sheet.buying')
+          }
+          isDisabled={isBusy || !canSubmit}
+          onPress={handlePress}
+        >
+          {getButtonLabel(quantity, isShort, isUsdcSolana)}
+        </Button>
+      </View>
 
       <PayWithSheet
         ref={payWithRef}
         selectedToken={payToken}
         onSelect={(token) => setChosenTokenKey(getTokenKey(token))}
       />
-      {quickBuySheet}
+
+      <TrueSheetOverlay>
+        {isQuickBuyOpen && (
+          <GestureHandlerRootView style={style('absolute inset-0')}>
+            {quickBuySheet}
+          </GestureHandlerRootView>
+        )}
+      </TrueSheetOverlay>
     </>
   );
 }

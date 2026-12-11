@@ -1,10 +1,8 @@
-import React, { useRef } from 'react';
-import { useLinkProps } from '@react-navigation/native';
+import React, { useRef, useState } from 'react';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
@@ -14,6 +12,7 @@ import {
   CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from './CollectiblesCarousel';
+import { BuySheet } from '../routes/BuySheet';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
 import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
@@ -23,15 +22,13 @@ import { PackTile } from './PackTile';
 function EpicHuntPackTile({
   pack,
   onOpenInfo,
+  onOpenBuy,
 }: {
   pack: EpicHuntPack;
   onOpenInfo: () => void;
+  onOpenBuy: () => void;
 }) {
   const { formatNumber } = useFormatters();
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packType: pack.code },
-  });
   const pullsOverAverageText = formatNumber(pack.pullsOverAverage, {
     signDisplay: 'exceptZero',
   });
@@ -63,7 +60,7 @@ function EpicHuntPackTile({
         </Pressable>
       }
       caption={pack.subtitle}
-      ctaLink={buySheetLink}
+      onOpenBuy={onOpenBuy}
     />
   );
 }
@@ -74,8 +71,20 @@ export function EpicHuntSection() {
   const infoSheetRef = useRef<SheetRef>(null);
   const openInfo = () => infoSheetRef.current?.present();
 
+  const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
+
+  function openBuy(packType: string) {
+    setBuyPackType(packType);
+    buySheetRef.current?.present();
+  }
+
   const renderItem = ({ item }: { item: EpicHuntPack }) => (
-    <EpicHuntPackTile pack={item} onOpenInfo={openInfo} />
+    <EpicHuntPackTile
+      pack={item}
+      onOpenInfo={openInfo}
+      onOpenBuy={() => openBuy(item.code)}
+    />
   );
 
   return (
@@ -92,6 +101,7 @@ export function EpicHuntSection() {
       )}
 
       <EpicHuntInfoSheet ref={infoSheetRef} />
+      <BuySheet ref={buySheetRef} packType={buyPackType} />
     </LandingSection>
   );
 }
