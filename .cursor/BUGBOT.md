@@ -3,8 +3,8 @@ Bugbot loads this file on every PR, plus each nested .cursor/BUGBOT.md above a c
 plus every file those link to. All of it shares one rules budget with learned rules, so keep
 rule files short and do not link the full guides in docs/testing/ (they are written for people
 and pull in their own links). The unit test rules below are condensed from
-docs/testing/unit-testing.md (test ID files from docs/testing/e2e-testing.md); update them when
-those guides change.
+docs/testing/unit-testing.md, the mobile-testing skill's unit reference in MetaMask/skills,
+and docs/testing/e2e-testing.md (test ID files); update them when those guides change.
 -->
 
 # BUGBOT Rules
@@ -76,9 +76,10 @@ test-local `jest.mock`; the Mocking and Overlap rules below do not apply to them
 - Assert presence with `toBeOnTheScreen()` and absence with `not.toBeOnTheScreen()`.
   Flag `toBeTruthy()`, `toBeDefined()`, `not.toBeNull()`, or `toHaveLength(1)` used
   for elements.
-- Reject new `.snap` files. `toMatchInlineSnapshot()` is allowed only when the
-  serialized shape is the assertion. Outside `snaps/` and `Snaps/` folders (exempt from
-  `jest/no-restricted-matchers`), flag `toMatchSnapshot()` calls left in a test file the PR modifies.
+- Outside `snaps/` and `Snaps/` folders (exempt from `jest/no-restricted-matchers`),
+  reject new `.snap` files and flag `toMatchSnapshot()` calls left in a test file the
+  PR modifies. `toMatchInlineSnapshot()` is allowed only when the serialized shape is
+  the assertion.
 - Flag tests that would still pass if the code under test broke, such as tests that
   only assert on their own mocks or assert nothing.
 - Do not test static presentation: flag assertions on static `style`, `className`,
