@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import {
@@ -23,12 +23,16 @@ import { useAnnounce } from '../hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/PackCategoryFilter';
 import { PackListingTile } from '../components/PackListingTile';
 import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from '../components/Sheet';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
 export function PackListingsView() {
   const { packs, categories, isLoading } = usePacksCatalog();
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+  const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -46,6 +50,11 @@ export function PackListingsView() {
 
   useAnnounce(isEmpty, strings('collectibles.packs.empty'));
 
+  function openBuySheet(pack: ListedPack) {
+    setBuyPackType(pack.code);
+    buySheetRef.current?.present();
+  }
+
   function openPackDetail(pack: ListedPack) {
     navigation.navigate(collectiblesRoutes.packDetail, { packType: pack.code });
   }
@@ -55,7 +64,7 @@ export function PackListingsView() {
       <PackListingTile
         pack={item}
         onOpenDetail={openPackDetail}
-        onOpenBuy={openPackDetail}
+        onOpenBuy={openBuySheet}
       />
     </View>
   );
@@ -134,6 +143,8 @@ export function PackListingsView() {
         keyExtractor={keyExtractor}
         testID={collectiblesTestIds.packsGrid}
       />
+
+      <BuySheet ref={buySheetRef} packType={buyPackType} />
     </View>
   );
 }
