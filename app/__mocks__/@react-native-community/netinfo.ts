@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 export const fetch = jest.fn();
 export const addEventListener = jest.fn(() => jest.fn());
 
@@ -16,19 +18,35 @@ interface MockNetInfoState {
 
 const OFFLINE_NET_INFO: MockNetInfoState = { isInternetReachable: false };
 let mockNetInfo = OFFLINE_NET_INFO;
+const listeners = new Set<() => void>();
+
+const subscribe = (listener: () => void): (() => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+const notifyListeners = (): void => {
+  listeners.forEach((listener) => listener());
+};
 
 /**
  * Plain function (not `jest.fn`) so `jest.resetAllMocks()` elsewhere cannot
- * strip the default and crash `useNetworkTier`.
+ * strip the default and crash `useNetworkTier`. Subscribes via
+ * `useSyncExternalStore` so `__setMockNetInfo` / `__resetMockNetInfo` notify
+ * mounted components just like the real `useNetInfo` hook.
  */
-export const useNetInfo = () => mockNetInfo;
+export const useNetInfo = (): MockNetInfoState =>
+  useSyncExternalStore(subscribe, () => mockNetInfo);
 
 /** Test helper: the state `useNetInfo` returns until `__resetMockNetInfo`. */
 export const __setMockNetInfo = (state: MockNetInfoState): void => {
   mockNetInfo = state;
+  notifyListeners();
 };
 
-/** Test helper: back to the offline default. */
+/** Test helper: back to the offline default (teardown-safe; does not notify). */
 export const __resetMockNetInfo = (): void => {
   mockNetInfo = OFFLINE_NET_INFO;
 };
