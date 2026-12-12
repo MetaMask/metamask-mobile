@@ -4797,6 +4797,7 @@
         "continue": "Continue",
         "cancel": "Cancel deposit",
         "close": "Got it",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "This deposit couldn't be cancelled. Try again."
       },
       "status": {

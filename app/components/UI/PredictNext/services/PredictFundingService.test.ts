@@ -1521,8 +1521,10 @@ describe('PredictFundingService deposit flow', () => {
       const created = service.prepareDeposit(venueId, PARAMS, APPROVAL);
       await service.listOpenDeposits(venueId);
       expect(reported()).toEqual([]);
-      gate.resolve(deposit(awaitingTransfer));
-      await created;
+      // The responses represent the same payable operation, not the same object.
+      const createResponse = deposit({ ...awaitingTransfer });
+      gate.resolve(createResponse);
+      await expect(created).resolves.toBe(createResponse);
       await service.listOpenDeposits(venueId);
 
       expect(reported()).toEqual(['awaiting_transfer']);

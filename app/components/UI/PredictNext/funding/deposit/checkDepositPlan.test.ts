@@ -220,6 +220,10 @@ describe('checkDepositPlan', () => {
     });
     expect(Logger.log).toHaveBeenCalledWith(expect.any(String), {
       operationId: operation.operationId,
+      errorType: 'Error',
+    });
+    expect(Logger.log).toHaveBeenCalledWith(expect.any(String), {
+      operationId: operation.operationId,
       reason: 'missing-expected-subject',
     });
     expect(Logger.error).not.toHaveBeenCalled();
@@ -454,10 +458,27 @@ describe('checkDepositPlan', () => {
       });
     });
 
-    it('refuses a deadline that does not parse', async () => {
+    it('alerts for a malformed deadline on an otherwise signed plan', async () => {
+      const operation = deposit();
+      if (operation.next?.kind !== 'wallet_transfer')
+        throw new Error('Expected transfer');
+      const next = {
+        ...operation.next,
+        planExpiresAt: 'soon' as PredictTimestamp,
+      };
       expect(
-        await checkDepositPlan(deposit({ planExpiresAt: 'soon' }), expected()),
-      ).toStrictEqual({ ok: false, reason: 'expiry' });
+        await checkDepositPlan({ ...operation, next }, expected()),
+      ).toStrictEqual({
+        ok: false,
+        reason: 'signature_unverified',
+        signatureReason: 'invalid-plan-expiry',
+      });
+      expect(Logger.error).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          tags: expect.objectContaining({ reason: 'invalid-plan-expiry' }),
+        }),
+      );
     });
   });
 

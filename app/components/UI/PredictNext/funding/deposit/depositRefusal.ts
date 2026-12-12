@@ -18,8 +18,6 @@ export function signatureRefusal(
     case 'no-usable-keys':
     case 'missing-audience':
     case 'missing-expected-subject':
-    case 'audience-mismatch':
-    case 'user-mismatch':
       return 'verification_unavailable';
     default:
       return 'signature_unverified';

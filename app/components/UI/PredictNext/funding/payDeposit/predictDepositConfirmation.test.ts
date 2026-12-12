@@ -390,7 +390,7 @@ describe('confirmPredictDepositSubmit', () => {
     });
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
-      copy('verification_unavailable'),
+      copy('signature_unverified'),
     );
 
     expect(mockGetSessionProfile).toHaveBeenCalledTimes(2);

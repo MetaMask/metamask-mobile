@@ -705,6 +705,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
           canCancel={Boolean(fundingWallet)}
           isCancelling={sheet.isCancelling}
           cancelFailed={sheet.cancelFailed}
+          refusal={sheet.refusal}
           onContinue={continueOpenDeposit}
           onCancel={cancelOpenDeposit}
           onClose={closeSheet}

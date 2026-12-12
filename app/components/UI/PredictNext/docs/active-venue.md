@@ -98,10 +98,11 @@ The selector returns `unverified` before flags load or when it cannot supply
 both a usable key and an audience. Mobile refuses every `unverified` result
 before it builds or signs a transfer, including when no keys have loaded.
 
-**Release gate:** Confirm the expected audience and signing key for UAT and
-production. Confirm that the Kalshi deposit JWT's `sub` is the registered
-external user ID, the MetaMask Auth canonical profile ID. Demo used that ID
-for both the ISV and device-signed paths; production has not been verified.
+**Release gate:** Before enabling UAT or production, confirm the environment's
+signing key and audience. With a test account and live dev/UAT configuration,
+verify a genuine sandbox deposit against the MetaMask Auth canonical profile ID
+(Kalshi JWT `sub`). Then change only the returned address and confirm the app
+refuses the deposit without reporting a transfer. Do not log the JWT or profile ID.
 A mismatch blocks Add funds. Do not work around it by reading an expected
 subject from the funding API or disabling the check.
 

@@ -186,13 +186,16 @@ export const checkDepositPlan = async (
   if (!check.ok) return check;
   const { plan } = check;
   const { operationId } = deposit;
-  const expiresAt = Date.parse(plan.planExpiresAt);
-  if (Number.isNaN(expiresAt)) {
-    return { ok: false, reason: 'expiry' };
-  }
   const expectedSubject = await deps
     .getExpectedSubject()
-    .catch(() => undefined);
+    .catch((error: unknown) => {
+      // Session errors may contain identity data. Never log the profile or message.
+      Logger.log('PredictNext: failed to read deposit verification profile', {
+        operationId,
+        errorType: error instanceof Error ? error.name : typeof error,
+      });
+      return undefined;
+    });
   const now = deps.now();
   const verification = verifyKalshiDepositSignature(
     plan,

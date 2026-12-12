@@ -234,6 +234,7 @@ const DepositStatusSheetHost = ({
       isVisible={isVisible}
       isCancelling={isCancelling}
       cancelFailed={cancelFailed}
+      refusal={refusal}
       onContinue={continueDeposit}
       onCancel={cancelDeposit}
       onClose={onClose}

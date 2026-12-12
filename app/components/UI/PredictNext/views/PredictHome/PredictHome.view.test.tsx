@@ -3294,6 +3294,9 @@ describe('PredictHome', () => {
         );
 
         if (retry) {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.offer_expired'),
+          );
           await waitFor(() =>
             expect(
               view.getByTestId(

@@ -1,3 +1,4 @@
+import { signatureRefusal } from '../funding/deposit/depositRefusal';
 import type { DepositOutcome } from '../funding';
 import type { PredictDepositEnvironment } from '../config/depositEnvironment';
 import { PredictErrorCode, type PredictError } from '../errors';
@@ -41,7 +42,6 @@ export type PredictDepositFailureReason =
   | 'amount_rejected'
   | 'deposit_rejected'
   | 'plan_mismatch'
-  | 'signature_unverified'
   | 'plan_expired'
   | 'request_mismatch'
   | 'transfer_mismatch'
@@ -150,7 +150,14 @@ const planFailureReason = (
   if (outcome.reason === 'expiry' || outcome.reason === 'expired') {
     return 'plan_expired';
   }
-  return outcome.kind;
+  // Predict Deposit has a closed Segment enum. Keep verifier details local.
+  if (
+    outcome.kind === 'signature_unverified' &&
+    signatureRefusal(outcome.reason) === 'verification_unavailable'
+  ) {
+    return 'unknown';
+  }
+  return 'plan_mismatch';
 };
 
 /**

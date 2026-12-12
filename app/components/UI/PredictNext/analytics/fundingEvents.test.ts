@@ -133,8 +133,9 @@ describe('buildDepositApiStatusProperties', () => {
 
 describe('depositOutcomeSteps', () => {
   it.each([
-    ['user-mismatch', 'signature_unverified'],
-    ['no-usable-keys', 'signature_unverified'],
+    ['user-mismatch', 'plan_mismatch'],
+    ['audience-mismatch', 'plan_mismatch'],
+    ['no-usable-keys', 'unknown'],
     ['expired', 'plan_expired'],
   ] as const)(
     'records %s as %s without sending the verifier reason',

@@ -433,6 +433,25 @@ describe('payDeposit', () => {
     },
   );
 
+  it('keeps a cancellable deposit without a plan when cancellation fails', async () => {
+    const { deps, funding, executor } = setup();
+    const closed: PredictDepositOperation = {
+      ...awaitingTransfer(),
+      next: { kind: 'wait', reason: 'plan_closed' },
+      actions: { cancellable: true, resumable: false },
+    };
+    deps.getTransactions = () => [];
+    funding.getDeposit.mockResolvedValue(closed);
+    funding.cancelDeposit.mockRejectedValue(new Error('offline'));
+    await expect(payDeposit(deps, closed, AMOUNT)).resolves.toStrictEqual({
+      kind: 'plan_mismatch',
+      reason: 'no_plan',
+      unpaidDeposit: closed,
+    });
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(executor.send).not.toHaveBeenCalled();
+  });
+
   it('still answers plan_mismatch when the cancel fails', async () => {
     const { deps } = setup({
       funding: {

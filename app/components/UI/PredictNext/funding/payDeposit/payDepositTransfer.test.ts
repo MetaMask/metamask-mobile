@@ -185,7 +185,7 @@ describe('Pay deposit signature enforcement', () => {
 
     await expectFailure(
       preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
-      'verification_unavailable',
+      'signature_unverified',
     );
 
     expect(deps.writeTransfer).not.toHaveBeenCalled();

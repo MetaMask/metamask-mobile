@@ -371,6 +371,19 @@ const isCommittedExistingTransfer = (
   (existing.kind !== 'pending' ||
     existing.status !== TransactionStatus.unapproved);
 
+async function cancelRefusedDeposit(
+  deps: DepositWorkflowDeps,
+  deposit: PredictDepositOperation,
+): Promise<{ unpaidDeposit?: PredictDepositOperation }> {
+  const remaining = remainingDeposit(
+    deposit,
+    await cancelDepositQuietly(deps, deposit),
+  );
+  return remaining && isCancellableDeposit(remaining)
+    ? { unpaidDeposit: remaining }
+    : {};
+}
+
 /**
  * Pays an open deposit's Funding Plan: checks the plan against the amount
  * the user approved and the resolved catalog environment, reconciles any
@@ -387,8 +400,8 @@ export const payDeposit = async (
 ): Promise<DepositOutcome> => {
   const { next } = deposit;
   if (next?.kind !== 'wallet_transfer') {
-    await cancelQuietly(deps, deposit);
-    return { kind: 'plan_mismatch', reason: 'no_plan' };
+    const unpaid = await cancelRefusedDeposit(deps, deposit);
+    return { kind: 'plan_mismatch', reason: 'no_plan', ...unpaid };
   }
 
   const recorded = getRecordedTransfer(
@@ -459,14 +472,7 @@ export const payDeposit = async (
           );
         }
       }
-      const remaining = remainingDeposit(
-        deposit,
-        await cancelDepositQuietly(deps, deposit),
-      );
-      const unpaid =
-        remaining && isCancellableDeposit(remaining)
-          ? { unpaidDeposit: remaining }
-          : {};
+      const unpaid = await cancelRefusedDeposit(deps, deposit);
       return check.reason === 'signature_unverified'
         ? {
             kind: 'signature_unverified',

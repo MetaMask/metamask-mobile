@@ -1477,6 +1477,9 @@ describe('PredictDepositScreen', () => {
       Engine.context.TransactionController.addTransaction,
     ).not.toHaveBeenCalled();
     expect(
+      view.getByText(strings('predict_next.deposit.signature_unverified')),
+    ).toBeOnTheScreen();
+    expect(
       view.getByText(strings('predict_next.deposit.in_progress.cancel_failed')),
     ).toBeOnTheScreen();
     await act(async () =>
@@ -1484,7 +1487,7 @@ describe('PredictDepositScreen', () => {
     );
     await waitFor(() =>
       expect(view.getByTestId(TestIds.NOTICE)).toHaveTextContent(
-        strings('predict_next.deposit.verification_unavailable'),
+        strings('predict_next.deposit.signature_unverified'),
       ),
     );
     expect(cancelDeposit).toHaveBeenLastCalledWith(
