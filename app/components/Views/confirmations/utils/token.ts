@@ -45,33 +45,59 @@ export const parseTokenDetailDecimals = (
   return undefined;
 };
 
-export const memoizedGetTokenStandardAndDetails = memoize(
-  async ({
-    tokenAddress,
+interface TokenStandardAndDetailsParams {
+  tokenAddress?: Hex | string;
+  userAddress?: string;
+  tokenId?: string;
+  networkClientId?: NetworkClientId;
+}
+
+const getTokenDetailsCacheKey = ({
+  tokenAddress,
+  userAddress,
+  tokenId,
+  networkClientId,
+}: TokenStandardAndDetailsParams) =>
+  [
+    tokenAddress?.toLowerCase(),
+    userAddress?.toLowerCase(),
     tokenId,
-    userAddress,
     networkClientId,
-  }: {
-    tokenAddress?: Hex | string;
-    userAddress?: string;
-    tokenId?: string;
-    networkClientId?: NetworkClientId;
-  }): Promise<TokenDetails | Record<string, never>> => {
+  ].join('|');
+
+export const memoizedGetTokenStandardAndDetails = memoize(
+  async (
+    params: TokenStandardAndDetailsParams,
+  ): Promise<TokenDetails | Record<string, never>> => {
+    const { tokenAddress, tokenId, userAddress, networkClientId } = params;
+    const key = getTokenDetailsCacheKey(params);
+
     try {
       if (!tokenAddress) {
+        memoizedGetTokenStandardAndDetails.cache.delete(key);
         return {};
       }
 
-      return (await getTokenDetails(
+      const details = (await getTokenDetails(
         tokenAddress,
         userAddress,
         tokenId,
         networkClientId,
       )) as TokenDetails;
+
+      // Without a network client id the lookup uses the selected network,
+      // which can change, so the result is not safe to reuse.
+      if (!networkClientId) {
+        memoizedGetTokenStandardAndDetails.cache.delete(key);
+      }
+      return details;
     } catch {
+      // Do not cache failures so a transient error can be retried.
+      memoizedGetTokenStandardAndDetails.cache.delete(key);
       return {};
     }
   },
+  getTokenDetailsCacheKey,
 );
 
 /**
