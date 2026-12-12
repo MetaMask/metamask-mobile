@@ -280,7 +280,7 @@ describe('getTransactionControllerHooks', () => {
     }
   });
 
-  it('stops signing and publication before a publisher runs on refusal', async () => {
+  it('stops signing when an execution guard refuses', async () => {
     const release = registerExecutionGuard('test', async () => {
       throw new Error('refused');
     });
@@ -289,8 +289,24 @@ describe('getTransactionControllerHooks', () => {
       await expect(
         hooks.beforeSign?.({ transactionMeta: MOCK_TRANSACTION_META }),
       ).rejects.toThrow('refused');
+    } finally {
+      release();
+    }
+  });
+
+  it('stops publication before any publisher runs when an execution guard refuses', async () => {
+    const request = buildRequest();
+    const hooks = getTransactionControllerHooks(request);
+    const release = registerExecutionGuard('test', async () => {
+      throw new Error('refused');
+    });
+    try {
       await expect(hooks.publish?.(MOCK_TRANSACTION_META)).rejects.toThrow(
         'refused',
+      );
+      expect(request.initMessenger.call).not.toHaveBeenCalledWith(
+        'PredictController:publish',
+        expect.anything(),
       );
       expect(payHookMock).not.toHaveBeenCalled();
       expect(submitSmartTransactionHook).not.toHaveBeenCalled();
