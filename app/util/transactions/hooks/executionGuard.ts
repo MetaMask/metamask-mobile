@@ -30,19 +30,22 @@ export async function prepareExecution(
   transaction: ExecutionTransaction,
   phase: 'sign' | 'publish',
 ): Promise<ExecutionCheck | undefined> {
-  const checks: ExecutionCheck[] = [];
-  for (const [owner, guard] of guards) {
-    const pending = guard(transaction, phase);
-    if (pending) {
-      const check = await pending;
-      checks.push((quotes) => {
-        if (guards.get(owner) !== guard) {
-          throw new Error('Execution guard changed');
-        }
-        check(quotes);
-      });
-    }
-  }
+  const prepared = await Promise.all(
+    Array.from(
+      guards,
+      async ([owner, guard]): Promise<ExecutionCheck | undefined> => {
+        const check = await guard(transaction, phase);
+        if (!check) return undefined;
+        return (quotes) => {
+          if (guards.get(owner) !== guard) {
+            throw new Error('Execution guard changed');
+          }
+          check(quotes);
+        };
+      },
+    ),
+  );
+  const checks = prepared.filter((check) => check !== undefined);
   if (!checks.length) {
     if (transaction.executionReference !== undefined) {
       throw new Error('Missing execution guard');

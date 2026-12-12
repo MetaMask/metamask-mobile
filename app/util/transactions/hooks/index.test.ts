@@ -1,5 +1,8 @@
 import { Hex } from '@metamask/utils';
-import { TransactionPayPublishHook } from '@metamask/transaction-pay-controller';
+import {
+  TransactionPayPublishHook,
+  TransactionPayStrategy,
+} from '@metamask/transaction-pay-controller';
 import {
   type PublishBatchHookTransaction,
   type PublishHook,
@@ -24,7 +27,7 @@ import {
   submitSmartTransactionHook,
 } from '../../smart-transactions/smart-publish-hook';
 import { accountSupports7702 } from '../account-supports-7702';
-import { registerExecutionGuard } from './executionGuard';
+import { prepareExecution, registerExecutionGuard } from './executionGuard';
 import { getTransactionById } from '..';
 import { isSendBundleSupported } from '../sentinel-api';
 import { Delegation7702PublishHook } from './delegation-7702-publish';
@@ -179,6 +182,102 @@ describe('getTransactionControllerHooks', () => {
       'PredictController:beforeSign',
       { transactionMeta: MOCK_TRANSACTION_META },
     );
+  });
+
+  it('checks only executable quotes before signing and passes the final check to Pay', async () => {
+    const route = { strategy: TransactionPayStrategy.Relay };
+    const marker = { strategy: TransactionPayStrategy.None };
+    const checkSign = jest.fn();
+    const checkPublish = jest.fn();
+    const release = registerExecutionGuard('test', async (_, phase) =>
+      phase === 'sign' ? checkSign : checkPublish,
+    );
+    const call = jest.fn((action: string) =>
+      action === 'TransactionPayController:getState'
+        ? {
+            transactionData: {
+              [MOCK_TRANSACTION_META.id]: { quotes: [marker, route] },
+            },
+          }
+        : undefined,
+    );
+    const hooks = getTransactionControllerHooks(
+      buildRequest({
+        initMessenger: {
+          call,
+        } as unknown as TransactionControllerHookRequest['initMessenger'],
+      }),
+    );
+    try {
+      await hooks.beforeSign?.({ transactionMeta: MOCK_TRANSACTION_META });
+      expect(checkSign).toHaveBeenCalledWith([route]);
+      payHookMock.mockResolvedValue({ transactionHash: '0xpay' });
+      await hooks.publish?.(MOCK_TRANSACTION_META);
+      const [{ validateExecution }] = jest.mocked(TransactionPayPublishHook)
+        .mock.calls[0];
+      validateExecution?.([route] as never);
+      expect(checkPublish).toHaveBeenCalledWith([route]);
+      expect(call).not.toHaveBeenCalledWith(
+        'PredictController:publish',
+        expect.anything(),
+      );
+    } finally {
+      release();
+    }
+  });
+
+  it('checks a direct payment even without stored Pay data', async () => {
+    const check = jest.fn();
+    const release = registerExecutionGuard('test', async () => check);
+    const hooks = getTransactionControllerHooks(
+      buildRequest({
+        initMessenger: {
+          call: () => ({ transactionData: {} }),
+        } as unknown as TransactionControllerHookRequest['initMessenger'],
+      }),
+    );
+    try {
+      await hooks.beforeSign?.({ transactionMeta: MOCK_TRANSACTION_META });
+      expect(check).toHaveBeenCalledWith([]);
+    } finally {
+      release();
+    }
+  });
+
+  it('invalidates prepared checks after replacement without unregistering the new owner', async () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    const releaseFirst = registerExecutionGuard('test', async () => first);
+    const stale = await prepareExecution(MOCK_TRANSACTION_META, 'publish');
+    const releaseSecond = registerExecutionGuard('test', async () => second);
+    releaseFirst();
+    try {
+      expect(() => stale?.([])).toThrow('Execution guard changed');
+      expect(first).not.toHaveBeenCalled();
+      const current = await prepareExecution(MOCK_TRANSACTION_META, 'publish');
+      current?.([]);
+      expect(second).toHaveBeenCalledWith([]);
+    } finally {
+      releaseSecond();
+    }
+  });
+
+  it('refuses a referenced payment when no registered guard claims it', async () => {
+    const release = registerExecutionGuard('unrelated', () => undefined);
+    try {
+      const payment = {
+        ...MOCK_TRANSACTION_META,
+        executionReference: 'reference',
+      };
+      await expect(prepareExecution(payment, 'sign')).rejects.toThrow(
+        'Missing execution guard',
+      );
+      await expect(
+        prepareExecution(MOCK_TRANSACTION_META, 'sign'),
+      ).resolves.toBeUndefined();
+    } finally {
+      release();
+    }
   });
 
   it('stops signing and publication before a publisher runs on refusal', async () => {
