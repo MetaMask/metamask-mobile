@@ -1775,6 +1775,80 @@ describe('PredictFundingService deposit flow', () => {
         expect(messenger.mock.call).toHaveBeenCalledTimes(2);
       });
 
+      it.each(['before', 'after'] as const)(
+        'accepts an equivalent poll that lands %s the detail response',
+        async (order) => {
+          const pending = deferred<PredictDepositOperation>();
+          const plan = {
+            ...awaitingTransfer.next,
+            signature: 'test-signature',
+            signatureType: 'JWT',
+            venueDepositId: 'venue-id',
+          };
+          const answer = deposit({ ...awaitingTransfer, next: plan });
+          const poll = deposit({
+            ...awaitingTransfer,
+            next: { ...plan },
+            receivedAt: 123,
+          });
+          funding.getDeposit.mockReturnValueOnce(pending.promise);
+          funding.listOpenDeposits.mockResolvedValueOnce([poll]);
+          const detail = service.getDeposit(venueId, OPERATION_ID);
+          if (order === 'before') {
+            await service.listOpenDeposits(venueId);
+          }
+          pending.resolve(answer);
+          const checked = await detail;
+          if (order === 'after') {
+            await service.listOpenDeposits(venueId);
+          }
+
+          expect(service.isCurrentDeposit(checked)).toBe(true);
+        },
+      );
+
+      it.each([
+        { next: { ...awaitingTransfer.next, signature: 'changed' } },
+        { next: { ...awaitingTransfer.next, amount: '26.00' } },
+        { actions: { resumable: false, cancellable: true } },
+        { txHash: transferReported.txHash },
+        {
+          serverTime: awaitingTransfer.planExpiresAt,
+          receivedAt: Date.now(),
+          actions: { resumable: true, cancellable: true },
+        },
+      ])(
+        'rejects a poll that changes transfer or payment eligibility: %j',
+        async (change) => {
+          funding.getDeposit.mockResolvedValueOnce(
+            deposit({ ...awaitingTransfer }),
+          );
+          const checked = await service.getDeposit(venueId, OPERATION_ID);
+          funding.listOpenDeposits.mockResolvedValueOnce([
+            deposit({ ...awaitingTransfer, ...change }),
+          ]);
+
+          await service.listOpenDeposits(venueId);
+
+          expect(service.isCurrentDeposit(checked)).toBe(false);
+        },
+      );
+
+      it('does not reuse a read from an earlier identity even if the new session sees the same plan', async () => {
+        funding.getDeposit.mockResolvedValueOnce(
+          deposit({ ...awaitingTransfer }),
+        );
+        const checked = await service.getDeposit(venueId, OPERATION_ID);
+        service.changeIdentity();
+        funding.listOpenDeposits.mockResolvedValueOnce([
+          deposit({ ...awaitingTransfer }),
+        ]);
+
+        await service.listOpenDeposits(venueId);
+
+        expect(service.isCurrentDeposit(checked)).toBe(false);
+      });
+
       it('rejects payment from an awaiting-transfer response that arrived after cancellation', async () => {
         await service.prepareDeposit(venueId, PARAMS, APPROVAL);
         const pending = deferred<PredictDepositOperation>();

@@ -1,3 +1,4 @@
+import isEqual from 'lodash/isEqual';
 import type { Messenger } from '@metamask/messenger';
 import type { DataServiceInvalidateQueriesAction } from '@metamask/base-data-service';
 import type { TransactionMeta } from '@metamask/transaction-controller';
@@ -9,6 +10,8 @@ import { TraceName, TraceOperation } from '../../../../util/trace';
 import { PredictError, PredictErrorCode } from '../errors';
 import { isUnsentCommitFailure } from '../errors/commitOutcome';
 import type { VenueFundingAdapter } from '../adapters/types';
+import { depositPlanCutoff } from '../funding/deposit/checkDepositPlan';
+import { isResumableDepositPlan } from '../funding/deposit/depositLifecycle';
 import { cancelQuietly } from '../funding/deposit/runDeposit';
 import {
   clearAllSessionDepositTransfers,
@@ -422,6 +425,8 @@ export class PredictFundingService {
   readonly #reportedStatus = new Map<string, PredictDepositStatus>();
   /** Currently open deposits (`awaiting_transfer`, `processing`, `under_review`). */
   readonly #openDeposits = new Map<string, PredictDepositOperation>();
+  /** Bind exact-ID reads to the caller's identity without retaining their payloads. */
+  readonly #readGeneration = new WeakMap<PredictDepositOperation, number>();
   /** Unresolved operation IDs retained for cold-launch outcome reconciliation. */
   readonly #unresolved = new Map<string, PredictDepositStatus>();
   /** Unacknowledged `failed` or `cancelled` notices keyed by operation ID. */
@@ -588,15 +593,22 @@ export class PredictFundingService {
       options?.signal,
       async (signal) => this.#funding.getDeposit(operationId, { signal }),
     );
+    this.#readGeneration.set(deposit, ticket.generation);
     return this.#track(deposit, ticket);
   }
 
-  /** Only the live operation tracked for the current user may authorize payment.
-   * A detail read can finish after cancellation or an identity change. */
+  /** Polls refresh the receipt clock and can replace the object while verification
+   * is in flight. Only the same signed transfer in the same session remains payable. */
   isCurrentDeposit(deposit: PredictDepositOperation): boolean {
+    const live = this.#openDeposits.get(deposit.operationId);
     return (
-      this.#openDeposits.get(deposit.operationId) === deposit &&
-      !this.#cancelling.has(deposit.operationId)
+      this.#readGeneration.get(deposit) === this.#generation &&
+      !this.#cancelling.has(deposit.operationId) &&
+      live?.next?.kind === 'wallet_transfer' &&
+      isResumableDepositPlan(live) &&
+      isResumableDepositPlan(deposit) &&
+      isEqual(live.next, deposit.next) &&
+      depositPlanCutoff(live, live.next) > this.#now()
     );
   }
 
