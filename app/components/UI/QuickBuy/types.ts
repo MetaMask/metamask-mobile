@@ -30,8 +30,7 @@ export type QuickBuyScreen =
   | 'payWith'
   | 'selectNetwork'
   | 'priceImpactConfirm'
-  | 'slippage'
-  | 'customSlippage';
+  | 'slippage';
 
 /** Feature flags for optional flow pieces (enabled per consumer). */
 export interface QuickBuyFeatures {

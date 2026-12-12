@@ -17,8 +17,7 @@ export const SCREEN_DEPTH: Record<QuickBuyScreen, number> = {
   selectQuote: 2,
   priceImpactConfirm: 1,
   selectNetwork: 2,
-  slippage: 2,
-  customSlippage: 3,
+  slippage: 1,
 };
 
 /** +1 = forward (deeper), -1 = back (shallower). */

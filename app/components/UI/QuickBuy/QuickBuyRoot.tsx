@@ -34,7 +34,6 @@ import QuickBuySelectQuoteScreen from './QuickBuySelectQuoteScreen';
 import QuickBuyTokenSelectScreen from './QuickBuyTokenSelectScreen';
 import QuickBuyNetworkListScreen from './QuickBuyNetworkListScreen';
 import QuickBuySlippageScreen from './QuickBuySlippageScreen';
-import QuickBuyCustomSlippageScreen from './QuickBuyCustomSlippageScreen';
 import {
   makeScreenTransitions,
   SCREEN_DEPTH,
@@ -64,7 +63,6 @@ export type { QuickBuyRootProps } from './types';
 function renderActiveScreen(
   activeScreen: QuickBuyScreen,
   children: React.ReactNode | undefined,
-  slippageReturnScreen: QuickBuyScreen,
 ): React.ReactNode {
   if (children !== undefined && children !== null) {
     return children;
@@ -82,11 +80,7 @@ function renderActiveScreen(
     case 'priceImpactConfirm':
       return <QuickBuyPriceImpactConfirmScreen />;
     case 'slippage':
-      return <QuickBuySlippageScreen returnScreen={slippageReturnScreen} />;
-    case 'customSlippage':
-      return (
-        <QuickBuyCustomSlippageScreen returnScreen={slippageReturnScreen} />
-      );
+      return <QuickBuySlippageScreen />;
     case 'amount':
     default:
       return <QuickBuyAmountScreen />;
@@ -123,9 +117,6 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const [isContentReady, setIsContentReady] = useState(false);
   const [activeScreen, setActiveScreen] = useState<QuickBuyScreen>('amount');
-  // Screen the slippage flow returns to (amount or quote details).
-  const [slippageReturnScreen, setSlippageReturnScreen] =
-    useState<QuickBuyScreen>('amount');
   // True once a dismissal is requested via the CTA/Cancel so the content drops
   // with the sheet instead of running its horizontal screen-exit transition.
   const [isClosing, setIsClosing] = useState(false);
@@ -146,16 +137,13 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
   const navigateToScreen = useCallback(
     (next: QuickBuyScreen) => {
       setHasNavigated(true);
-      if (next === 'slippage' && activeScreen !== 'customSlippage') {
-        setSlippageReturnScreen(activeScreen);
-      }
       setActiveScreen((current) => {
         directionSV.value =
           SCREEN_DEPTH[next] >= SCREEN_DEPTH[current] ? 1 : -1;
         return next;
       });
     },
-    [activeScreen, directionSV],
+    [directionSV],
   );
 
   const trackSheetViewed = useCallback(() => {
@@ -213,10 +201,7 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
   // bottom; the scroll-only screens (quote details / select quote / pay with /
   // receive) sit flush to the edge instead of leaving dead space below.
   const hasBottomCta =
-    activeScreen === 'amount' ||
-    activeScreen === 'priceImpactConfirm' ||
-    activeScreen === 'slippage' ||
-    activeScreen === 'customSlippage';
+    activeScreen === 'amount' || activeScreen === 'priceImpactConfirm';
 
   return (
     <BottomSheet
@@ -253,11 +238,7 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
               <SwapsFeatureIdProvider
                 featureId={getQuickBuyFeatureId(analyticsContext?.source)}
               >
-                {renderActiveScreen(
-                  activeScreen,
-                  children,
-                  slippageReturnScreen,
-                )}
+                {renderActiveScreen(activeScreen, children)}
               </SwapsFeatureIdProvider>
             </Animated.View>
           </Box>

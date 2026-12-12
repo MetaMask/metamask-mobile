@@ -1038,7 +1038,7 @@ describeForPlatforms('QuickBuySheet', () => {
     expect(screen.getByText('0%')).toBeOnTheScreen();
   });
 
-  it('sets slippage in the sheet from quote details and returns there', async () => {
+  it('sets slippage in the sheet from quote details', async () => {
     const screen = renderQuickBuySheet();
 
     await selectQuarterBuy(screen);
@@ -1051,6 +1051,9 @@ describeForPlatforms('QuickBuySheet', () => {
     );
     fireEvent.press(await screen.findByText('3%'));
     fireEvent.press(screen.getByText(strings('bridge.submit')));
+    fireEvent.press(
+      await screen.findByTestId(QuickBuySheetSelectorsIDs.RATE_TAG_PRESSABLE),
+    );
 
     await waitFor(() => {
       const editSlippage = screen.getByTestId(
