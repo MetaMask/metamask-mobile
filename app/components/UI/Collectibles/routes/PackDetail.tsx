@@ -35,10 +35,10 @@ import {
   PackCarouselItem,
   carouselKeyFrom,
   configurePanGesture,
-  packIndexFromProgress,
   packWheelItemStyle,
   slotRatio,
   springAnimation,
+  useCarouselProgress,
 } from '../components/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useHomePacks } from '../hooks/useHomePacks';
@@ -136,6 +136,9 @@ function PackDetailContent({
   );
   const pack = packs[selectedIndex];
   const selectIndex = (index: number) => setSelectedCode(packs[index].code);
+
+  const progress = useCarouselProgress(packs.length, selectIndex);
+
   const cataloguePack = catalogue?.items.find(
     (item) => item.pack.packType === pack.code,
   )?.pack;
@@ -180,9 +183,7 @@ function PackDetailContent({
         itemAnimation={animateItem}
         animation={springAnimation}
         onSnapToItem={selectIndex}
-        onProgressChange={(progress) =>
-          selectIndex(packIndexFromProgress(progress, packs.length))
-        }
+        progress={progress}
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
       />
