@@ -22,6 +22,8 @@ import {
   AlertsContextParams,
   useAlerts,
 } from '../../../context/alert-system-context';
+import { usePendingAmountAlerts } from '../../../hooks/alerts/usePendingAmountAlerts';
+import { usePredictDepositPlanAlert } from '../../../hooks/alerts/usePredictDepositPlanAlert';
 import { useTransactionCustomAmountAlerts } from '../../../hooks/transactions/useTransactionCustomAmountAlerts';
 import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
 import { useTransactionPayAvailableTokens } from '../../../hooks/pay/useTransactionPayAvailableTokens';
@@ -197,6 +199,7 @@ jest.mock('../../../hooks/transactions/useTransactionCustomAmount');
 jest.mock('../../../context/confirmation-context');
 jest.mock('../../../context/alert-system-context');
 jest.mock('../../../hooks/transactions/useTransactionCustomAmountAlerts');
+jest.mock('../../../hooks/alerts/usePendingAmountAlerts');
 jest.mock('../../../hooks/pay/useTransactionPayMetrics');
 jest.mock('../../../hooks/pay/useTransactionPayPostQuote');
 jest.mock('../../../hooks/send/useAccountTokens');
@@ -775,7 +778,7 @@ describe('CustomAmountInfo', () => {
 
     expect(
       within(getByTestId(CustomAmountInfoTestIds.BOTTOM_BLOCK)).getByText(
-        'We’ll add $123.45 to your Money account to cover this payment.',
+        strings('confirm.membership_top_up_info', { amount: '$123.45' }),
       ),
     ).toBeOnTheScreen();
     expect(BalanceProjection).not.toHaveBeenCalled();
@@ -3642,8 +3645,8 @@ describe('CustomAmountInfo', () => {
   });
 
   describe('as the PredictNext deposit', () => {
-    const renderPredictNextDeposit = () =>
-      renderWithProvider(<PredictNextDepositInfo />, {
+    const renderPredictNextDeposit = (screen = <PredictNextDepositInfo />) =>
+      renderWithProvider(screen, {
         state: merge(
           {},
           simpleSendTransactionControllerMock,
@@ -4130,6 +4133,194 @@ describe('CustomAmountInfo', () => {
         symbol: DEPOSIT_TOKEN_MOCK.symbol,
         tokenAddress: DEPOSIT_TOKEN_MOCK.tokenAddress,
       });
+    });
+    describe('alerts', () => {
+      const MINIMUM_MESSAGE = 'Minimum deposit is $1.00';
+      const ACCOUNT_MESSAGE = strings(
+        'alert_system.predict_deposit_account_unsupported.message',
+      );
+      const PLAN_EXPIRING_MESSAGE = strings(
+        'alert_system.predict_deposit_plan_expiring.message',
+      );
+      const PLAN_INVALIDATED_MESSAGE = strings(
+        'alert_system.predict_deposit_plan_expiring.invalidated_message',
+      );
+      const DEPOSIT_META = {
+        id: TRANSACTION_ID_MOCK,
+        type: TransactionType.predictKalshiDeposit,
+        txParams: { from: '0x123' },
+      };
+      type View = ReturnType<typeof renderPredictNextDeposit>;
+      const doneButton = (view: View): ReturnType<View['getByTestId']> =>
+        view.getByTestId('deposit-keyboard-done-button');
+      const confirmButton = (view: View): ReturnType<View['getByTestId']> =>
+        view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON);
+
+      const minimumAlert: Alert = {
+        key: AlertKeys.PredictDepositMinimum,
+        message: MINIMUM_MESSAGE,
+        severity: Severity.Danger,
+        isBlocking: true,
+      };
+      const accountAlert: Alert = {
+        key: AlertKeys.PredictDepositAccountUnsupported,
+        message: ACCOUNT_MESSAGE,
+        severity: Severity.Danger,
+        isBlocking: true,
+      };
+      const { AlertsContextProvider, useAlerts: useActualAlerts } =
+        jest.requireActual<
+          typeof import('../../../context/alert-system-context')
+        >('../../../context/alert-system-context');
+      const depositScreen = (alerts: Alert[] = []): React.ReactElement => (
+        <AlertsContextProvider alerts={alerts}>
+          <PredictNextDepositInfo />
+        </AlertsContextProvider>
+      );
+
+      const DepositScreenWithPlanAlert = (): React.ReactElement => {
+        const deposit = usePredictDepositConfirmation(
+          useTransactionMetadataRequest(),
+        );
+        return depositScreen(usePredictDepositPlanAlert(deposit));
+      };
+
+      // The amount on the keypad, as CustomAmountInfo publishes it.
+      const setKeypadAmount = (
+        amountFiat: string,
+        updateTokenAmount = jest.fn(),
+      ): jest.Mock => {
+        useTransactionCustomAmountMock.mockReturnValue(
+          createCustomAmountMock({
+            amountFiat,
+            amountFiatDebounced: amountFiat,
+            amountHuman: amountFiat,
+            isInputChanged: true,
+            updateTokenAmount,
+          }),
+        );
+        return updateTokenAmount;
+      };
+
+      // Continue at $25.50, then show the totals with Add funds enabled.
+      const renderReview = async (
+        screen = depositScreen(),
+      ): Promise<{
+        view: View;
+        updateTokenAmount: jest.Mock;
+      }> => {
+        usePredictDepositConfirmationMock.mockReturnValue({
+          isPredictDeposit: true,
+          isAccountSupported: true,
+          minimumAmountUsd: 1,
+          depositToken: DEPOSIT_TOKEN_MOCK,
+          submit: 'ready',
+        });
+        const firstContinue = createDeferredPromise();
+        const updateTokenAmount = setKeypadAmount(
+          '25.50',
+          jest
+            .fn()
+            .mockReturnValueOnce(firstContinue.promise)
+            .mockResolvedValue(true),
+        );
+        const view = renderPredictNextDeposit(screen);
+        await act(async () => {
+          fireEvent.press(doneButton(view));
+        });
+        useTransactionPayQuotesMock.mockReturnValue([{}] as never);
+        useTransactionPayQuotesLastUpdatedMock.mockReturnValue(1);
+        await act(async () => {
+          firstContinue.resolve();
+        });
+        expect(confirmButton(view)).toBeEnabled();
+        return { view, updateTokenAmount };
+      };
+
+      beforeEach(() => {
+        useAlertsMock.mockImplementation(useActualAlerts);
+        useTransactionCustomAmountAlertsMock.mockImplementation(
+          jest.requireActual(
+            '../../../hooks/transactions/useTransactionCustomAmountAlerts',
+          ).useTransactionCustomAmountAlerts,
+        );
+        jest.mocked(usePendingAmountAlerts).mockReturnValue([]);
+        useTransactionMetadataRequestMock.mockReturnValue(
+          DEPOSIT_META as never,
+        );
+        setControllerTransactions([{ id: TRANSACTION_ID_MOCK }]);
+      });
+
+      it('blocks Continue for an amount under the minimum', async () => {
+        jest.mocked(usePendingAmountAlerts).mockReturnValue([minimumAlert]);
+        const updateTokenAmount = setKeypadAmount('0.50');
+        const view = renderPredictNextDeposit();
+
+        expect(view.getByText(MINIMUM_MESSAGE)).toBeOnTheScreen();
+        expect(doneButton(view)).toBeDisabled();
+        await act(async () => {
+          fireEvent.press(doneButton(view));
+        });
+        expect(updateTokenAmount).not.toHaveBeenCalled();
+      });
+
+      it('shows the account alert before the minimum and blocks Continue when the account needs MFA', () => {
+        jest.mocked(usePendingAmountAlerts).mockReturnValue([minimumAlert]);
+        setKeypadAmount('0.50');
+        const view = renderPredictNextDeposit(depositScreen([accountAlert]));
+
+        expect(view.getByText(ACCOUNT_MESSAGE)).toBeOnTheScreen();
+        expect(view.queryByText(MINIMUM_MESSAGE)).toBeNull();
+        expect(doneButton(view)).toBeDisabled();
+      });
+
+      it('disables Add funds while the account needs MFA', async () => {
+        const { view } = await renderReview();
+
+        view.rerender(depositScreen([accountAlert]));
+
+        expect(view.getByText(ACCOUNT_MESSAGE)).toBeOnTheScreen();
+        expect(confirmButton(view)).toBeDisabled();
+      });
+
+      it.each([
+        ['expiring', PLAN_EXPIRING_MESSAGE],
+        ['invalidated', PLAN_INVALIDATED_MESSAGE],
+      ] as const)(
+        'blocks Add funds for an %s plan and lets Continue get a new one',
+        async (submit, message) => {
+          const { view, updateTokenAmount } = await renderReview(
+            <DepositScreenWithPlanAlert />,
+          );
+
+          const readyDeposit = usePredictDepositConfirmationMock(undefined);
+          usePredictDepositConfirmationMock.mockReturnValue({
+            isPredictDeposit: true,
+            isAccountSupported: true,
+            minimumAmountUsd: 1,
+            depositToken: DEPOSIT_TOKEN_MOCK,
+            submit,
+          });
+          view.rerender(<DepositScreenWithPlanAlert />);
+
+          expect(view.getByText(message)).toBeOnTheScreen();
+          expect(confirmButton(view)).toBeDisabled();
+
+          await act(async () => {
+            fireEvent.press(view.getByTestId('custom-amount-input'));
+          });
+
+          expect(view.queryByText(message)).toBeNull();
+          expect(doneButton(view)).toBeEnabled();
+          await act(async () => {
+            fireEvent.press(doneButton(view));
+          });
+          expect(updateTokenAmount).toHaveBeenCalledTimes(2);
+          usePredictDepositConfirmationMock.mockReturnValue(readyDeposit);
+          view.rerender(<DepositScreenWithPlanAlert />);
+          expect(confirmButton(view)).toBeEnabled();
+        },
+      );
     });
   });
 });

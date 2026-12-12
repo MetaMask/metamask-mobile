@@ -1,5 +1,8 @@
 import { brandColor } from '@metamask/design-tokens';
+import BaseballIcon from './assets/category-icons/baseball.svg';
+import BasketballIcon from './assets/category-icons/basketball.svg';
 import DisneyLorcanaIcon from './assets/category-icons/disney-lorcana.svg';
+import FootballIcon from './assets/category-icons/football.svg';
 import OnePieceIcon from './assets/category-icons/one-piece.svg';
 import PokemonIcon from './assets/category-icons/pokemon.svg';
 import RiftboundIcon from './assets/category-icons/riftbound.svg';
@@ -41,6 +44,15 @@ export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
   riftbound: RiftboundIcon,
   lorcana: DisneyLorcanaIcon,
   'disney-lorcana': DisneyLorcanaIcon,
+  baseball: BaseballIcon,
+  basketball: BasketballIcon,
+  football: FootballIcon,
 };
 
 export const receivedAmountMarker = '\u0000';
+
+export const minuteMs = 60 * 1000;
+
+export const hourMs = 60 * minuteMs;
+
+export const buybackWindowMs = 72 * hourMs;

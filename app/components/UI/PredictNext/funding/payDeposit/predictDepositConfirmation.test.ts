@@ -34,6 +34,7 @@ import {
   confirmPredictDepositSubmit,
   preparePredictDepositTransfer,
   usePredictDepositConfirmation,
+  usePredictDepositMinimumUsd,
 } from './predictDepositConfirmation';
 import {
   addPayDepositTestSession as addSession,
@@ -75,7 +76,10 @@ jest.mock('../../../../../selectors/accountsController', () => ({
   selectInternalAccounts: () => [],
 }));
 
-const transaction = makePayDepositTx({ status: TransactionStatus.unapproved });
+const transaction = makePayDepositTx({
+  status: TransactionStatus.unapproved,
+  hash: undefined,
+});
 const tokenTransfer = {
   ...transaction,
   type: TransactionType.tokenMethodTransfer,
@@ -212,6 +216,28 @@ describe('preparePredictDepositTransfer', () => {
     ).rejects.toThrow(minimum());
     expect(minimum()).toBe('The minimum deposit is $1.00.');
   });
+
+  it.each([
+    [0, '62.50'],
+    [1, '25.51'],
+  ])(
+    'rejects excess precision on Continue for a %i-decimal catalog',
+    async (amountDecimals, amount) => {
+      addSession({
+        amountPolicy: {
+          minimumAmount: '1',
+          amountCurrency: 'USD',
+          amountDecimals,
+        },
+        deposit: PAY_DEPOSIT,
+      });
+
+      await expect(
+        preparePredictDepositTransfer(transaction, amount),
+      ).rejects.toThrow(copy('pay_errors.amount_rejected'));
+      expect(messengerCall()).not.toHaveBeenCalled();
+    },
+  );
 
   it('throws the address_pending copy when the venue has no address yet', async () => {
     jest.useFakeTimers();
@@ -358,6 +384,14 @@ describe('confirmPredictDepositSubmit', () => {
     mockGetSessionProfile.mockResolvedValue({
       canonicalProfileId: 'different-profile',
     });
+    messengerCall()
+      .mockResolvedValueOnce(PAY_DEPOSIT)
+      .mockResolvedValueOnce(PAY_DEPOSIT)
+      .mockResolvedValueOnce({
+        ...PAY_DEPOSIT,
+        status: 'cancelled',
+        next: null,
+      });
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
       copy('verification_unavailable'),
@@ -376,7 +410,14 @@ describe('confirmPredictDepositSubmit', () => {
   });
 
   it('refuses submission and asks for a fresh address when the signature has expired', async () => {
-    messengerCall().mockResolvedValue(PAY_DEPOSIT);
+    messengerCall()
+      .mockResolvedValueOnce(PAY_DEPOSIT)
+      .mockResolvedValueOnce(PAY_DEPOSIT)
+      .mockResolvedValueOnce({
+        ...PAY_DEPOSIT,
+        status: 'cancelled',
+        next: null,
+      });
     jest.setSystemTime(Date.parse(PAY_DEPOSIT.planExpiresAt ?? '') + 1000);
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
@@ -394,8 +435,13 @@ describe('confirmPredictDepositSubmit', () => {
     });
   });
 
-  it('forgets the client operation so the next Continue cancels the dead deposit', async () => {
-    messengerCall().mockResolvedValue({ ...PAY_DEPOSIT, status: 'processing' });
+  it('forgets the create key but only reads the same operation if its transfer is processing', async () => {
+    messengerCall().mockResolvedValue({
+      ...PAY_DEPOSIT,
+      status: 'processing',
+      next: { kind: 'wait', reason: 'processing_transfer' },
+      actions: { cancellable: false, resumable: false },
+    });
 
     await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
       expired(),
@@ -404,36 +450,23 @@ describe('confirmPredictDepositSubmit', () => {
       getPayDepositSession(PAY_TRANSACTION_ID)?.clientOperation,
     ).toBeUndefined();
 
-    messengerCall().mockReset();
-    messengerCall()
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(
-        PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS),
-      );
+    messengerCall().mockClear();
 
     await expect(
       preparePredictDepositTransfer(transaction, '25.50'),
     ).rejects.toThrow(copy('pay_errors.in_progress'));
 
-    expect(messengerCall()).toHaveBeenNthCalledWith(
-      1,
-      'PredictFundingService:cancelDeposit',
+    expect(messengerCall()).toHaveBeenCalledTimes(1);
+    expect(messengerCall()).toHaveBeenCalledWith(
+      'PredictFundingService:getDeposit',
       'kalshi',
       PAY_DEPOSIT.operationId,
     );
-    const prepareCall = messengerCall().mock.calls[1] as [
-      string,
-      string,
-      { amount: string; clientOperationId: string },
-    ];
-    expect(prepareCall[0]).toBe('PredictFundingService:prepareDeposit');
-    expect(prepareCall[2].amount).toBe('25.50');
-    expect(prepareCall[2].clientOperationId).not.toBe(clientOperation.id);
   });
 
   it('blocks the submit, without writing, when the screen closes while reading the deposit', async () => {
     const read = deferred();
-    messengerCall().mockReturnValue(read.promise);
+    messengerCall().mockImplementation(async () => read.promise);
 
     const submitted = confirmPredictDepositSubmit(transaction);
     clearPayDepositSessions();
@@ -699,6 +732,25 @@ describe('usePredictDepositConfirmation', () => {
     jest.useRealTimers();
   });
 
+  it('gives amount alerts the same unrounded session minimum as Continue', () => {
+    addSession({
+      amountPolicy: {
+        minimumAmount: '2.125',
+        amountCurrency: 'USD',
+        amountDecimals: 3,
+      },
+    });
+    const { result } = renderHookWithProvider(() => ({
+      minimum: usePredictDepositMinimumUsd(transaction),
+      unrelated: usePredictDepositMinimumUsd(tokenTransfer),
+    }));
+
+    expect(result.current).toStrictEqual({
+      minimum: 2.125,
+      unrelated: undefined,
+    });
+  });
+
   it.each([
     ['a transfer without a session', jest.fn(), transaction],
     ['a token transfer with a session', addSession, tokenTransfer],
@@ -738,6 +790,39 @@ describe('usePredictDepositConfirmation', () => {
     expect(result.current).toMatchObject({ submit: 'expiring' });
   });
 
+  it('distinguishes an offer rejected by Add funds from a deposit that has not run Continue', async () => {
+    addSession();
+    preparePayDepositTestPlan();
+    const { result } = renderConfirmation();
+    expect(result.current).toMatchObject({ submit: 'ready' });
+
+    messengerCall().mockResolvedValue({ ...PAY_DEPOSIT, status: 'processing' });
+    await act(async () => {
+      await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
+        expired(),
+      );
+    });
+
+    expect(result.current).toMatchObject({ submit: 'invalidated' });
+
+    messengerCall().mockClear();
+    messengerCall().mockResolvedValue(PAY_DEPOSIT);
+    await act(async () => {
+      await preparePredictDepositTransfer(transaction, '25.50');
+    });
+
+    expect(getPayDepositSession(PAY_TRANSACTION_ID)?.planInvalidated).toBe(
+      false,
+    );
+    expect(messengerCall()).toHaveBeenCalledTimes(1);
+    expect(messengerCall()).toHaveBeenCalledWith(
+      'PredictFundingService:getDeposit',
+      'kalshi',
+      PAY_DEPOSIT.operationId,
+    );
+    expect(result.current).toMatchObject({ submit: 'ready' });
+  });
+
   it('sees a plan expire when a render happens after the cutoff', () => {
     addSession();
     act(() => preparePayDepositTestPlan());
@@ -751,6 +836,29 @@ describe('usePredictDepositConfirmation', () => {
 
     expect(result.current).toMatchObject({ submit: 'expiring' });
   });
+
+  it.each([-180_000, 180_000])(
+    'expires an open confirmation at the server cutoff with %i ms of clock skew',
+    (skew) => {
+      jest.setSystemTime(PAY_DEPOSIT_NOW + skew);
+      addSession();
+      preparePayDepositTestPlan();
+      updatePayDepositSession(PAY_TRANSACTION_ID, {
+        deposit: {
+          ...PAY_DEPOSIT,
+          actions: { cancellable: true, resumable: true },
+          serverTime: PAY_DEPOSIT.createdAt,
+          receivedAt: Date.now(),
+        },
+      });
+      const { result } = renderConfirmation();
+
+      act(() => jest.advanceTimersByTime(13 * 60_000 - 1));
+      expect(result.current).toMatchObject({ submit: 'ready' });
+      act(() => jest.advanceTimersByTime(2));
+      expect(result.current).toMatchObject({ submit: 'expiring' });
+    },
+  );
 
   it('schedules the rest of the wait when the timer fires before the cutoff', () => {
     addSession();
@@ -873,5 +981,22 @@ describe('usePredictDepositConfirmation', () => {
     const { result } = renderConfirmation(MFA_WALLET);
 
     expect(result.current).toMatchObject({ isAccountSupported: false });
+  });
+});
+
+describe('usePredictDepositMinimumUsd', () => {
+  it('reads the minimum only for a tracked deposit without listening for plan expiry', () => {
+    const addEventListener = jest.spyOn(AppState, 'addEventListener');
+    addSession();
+    preparePayDepositTestPlan();
+
+    const { result } = renderHookWithProvider(() => ({
+      deposit: usePredictDepositMinimumUsd(transaction),
+      otherTransfer: usePredictDepositMinimumUsd(tokenTransfer),
+    }));
+
+    expect(result.current).toEqual({ deposit: 1, otherTransfer: undefined });
+    expect(addEventListener).not.toHaveBeenCalled();
+    addEventListener.mockRestore();
   });
 });

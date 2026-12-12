@@ -1,9 +1,8 @@
 import { ExtendedMessenger } from '../../../ExtendedMessenger';
 import { buildMessengerClientInitRequestMock } from '../../utils/test-utils';
-import { MessengerClientInitRequest } from '../../types';
+import { getPredictControllerInitMessenger } from '../../messengers/predict-controller-messenger';
 import {
   PredictController,
-  PredictControllerMessenger,
   PredictControllerState,
 } from '../../../../components/UI/Predict/controllers/PredictController';
 import { predictControllerInit } from '.';
@@ -28,9 +27,7 @@ jest.mock(
 
 describe('predict controller init', () => {
   const predictControllerClassMock = jest.mocked(PredictController);
-  let initRequestMock: jest.Mocked<
-    MessengerClientInitRequest<PredictControllerMessenger>
-  >;
+  let initRequestMock: Parameters<typeof predictControllerInit>[0];
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -38,15 +35,31 @@ describe('predict controller init', () => {
       namespace: MOCK_ANY_NAMESPACE,
     });
     // Create messenger client init request mock
-    initRequestMock = buildMessengerClientInitRequestMock(
-      baseControllerMessenger,
-    );
+    initRequestMock = {
+      ...buildMessengerClientInitRequestMock(baseControllerMessenger),
+      initMessenger: getPredictControllerInitMessenger(baseControllerMessenger),
+    };
   });
 
   it('returns controller instance', () => {
     expect(predictControllerInit(initRequestMock).controller).toBeInstanceOf(
       PredictController,
     );
+  });
+
+  it('wires the deposit guard to the Predict init messenger and skips unrelated transactions', async () => {
+    const call = jest.spyOn(initRequestMock.initMessenger, 'call');
+    const getState = jest.mocked(initRequestMock.getState);
+    predictControllerInit(initRequestMock);
+    const [[{ checkFundingTransfer }]] = predictControllerClassMock.mock.calls;
+    const transaction = { id: 'wallet-transfer' } as Parameters<
+      NonNullable<typeof checkFundingTransfer>
+    >[0];
+
+    await checkFundingTransfer?.(transaction, 'sign');
+
+    expect(call).not.toHaveBeenCalled();
+    expect(getState).not.toHaveBeenCalled();
   });
 
   it('controller state should be default state when no initial state is passed in', () => {

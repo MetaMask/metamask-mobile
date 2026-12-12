@@ -34,7 +34,10 @@ import { getNotificationServicesControllerMessenger } from './notifications/noti
 import { getNotificationServicesPushControllerMessenger } from './notifications/notification-services-push-controller-messenger';
 import type { SamplePetnamesControllerMessenger } from '@metamask/sample-controllers';
 import { getPerpsControllerMessenger } from './perps-controller-messenger';
-import { getPredictControllerMessenger } from './predict-controller-messenger';
+import {
+  getPredictControllerInitMessenger,
+  getPredictControllerMessenger,
+} from './predict-controller-messenger';
 import {
   getCollectiblesApiDataServiceMessenger,
   getCollectiblesSocialApiDataServiceMessenger,
@@ -303,7 +306,7 @@ export const MESSENGER_FACTORIES = {
   },
   PredictController: {
     getMessenger: getPredictControllerMessenger,
-    getInitMessenger: noop,
+    getInitMessenger: getPredictControllerInitMessenger,
   },
   CollectiblesApiDataService: {
     getMessenger: getCollectiblesApiDataServiceMessenger,

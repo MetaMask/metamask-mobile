@@ -20,13 +20,15 @@ import { trendingPackOpensThreshold } from '../Collectibles.constants';
 
 interface Props {
   pack: ListedPack;
-  onOpenDetail?: (pack: ListedPack) => void;
-  onOpenBuy?: (pack: ListedPack) => void;
+  onPress?: (pack: ListedPack) => void;
+  onBuyPress?: (pack: ListedPack) => void;
 }
 
-export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
+export function PackListingTile({ pack, onPress, onBuyPress }: Props) {
   const { formatCurrency, formatNumber } = useFormatters();
-  const price = formatCurrency(pack.priceUsd, 'USD');
+  const price = formatCurrency(pack.priceUsd, 'USD', {
+    maximumFractionDigits: 0,
+  });
 
   return (
     <View className="gap-2" testID={collectiblesTestIds.packsTile(pack.code)}>
@@ -46,7 +48,7 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
         })}
         className="gap-2"
         pressedClassName="opacity-70"
-        onPress={() => onOpenDetail?.(pack)}
+        onPress={() => onPress?.(pack)}
         testID={collectiblesTestIds.packsTileDetail(pack.code)}
       >
         <PackArt
@@ -79,7 +81,7 @@ export function PackListingTile({ pack, onOpenDetail, onOpenBuy }: Props) {
           name: pack.name,
           price,
         })}
-        onPress={() => onOpenBuy?.(pack)}
+        onPress={() => onBuyPress?.(pack)}
         testID={collectiblesTestIds.packsTileBuy(pack.code)}
       >
         {strings('collectibles.packs.open_price', { price })}

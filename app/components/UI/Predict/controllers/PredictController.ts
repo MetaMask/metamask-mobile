@@ -475,6 +475,11 @@ export type PredictControllerMessenger = Messenger<
 export interface PredictControllerOptions {
   messenger: PredictControllerMessenger;
   state?: Partial<PredictControllerState>;
+  /** Verifies canonical funding transfers at the existing wallet hook boundary. */
+  checkFundingTransfer?: (
+    transaction: TransactionMeta,
+    phase: 'sign' | 'publish',
+  ) => Promise<void>;
 }
 
 const MESSENGER_EXPOSED_METHODS = [
@@ -647,7 +652,13 @@ export class PredictController extends BaseController<
 
   public readonly analytics: PredictAnalytics;
 
-  constructor({ messenger, state = {} }: PredictControllerOptions) {
+  private readonly checkFundingTransfer: PredictControllerOptions['checkFundingTransfer'];
+
+  constructor({
+    messenger,
+    state = {},
+    checkFundingTransfer,
+  }: PredictControllerOptions) {
     super({
       name: 'PredictController',
       metadata,
@@ -655,6 +666,7 @@ export class PredictController extends BaseController<
       state: { ...getDefaultPredictControllerState(), ...state },
     });
 
+    this.checkFundingTransfer = checkFundingTransfer;
     this.messenger.registerMethodActionHandlers(
       this,
       MESSENGER_EXPOSED_METHODS,
@@ -5079,6 +5091,7 @@ export class PredictController extends BaseController<
   public async beforePublish(request: {
     transactionMeta: TransactionMeta;
   }): Promise<boolean> {
+    await this.checkFundingTransfer?.(request.transactionMeta, 'publish');
     return this.provider.beforePublishDepositWalletDeposit({
       transactionMeta: request.transactionMeta,
       getSigner: (address?: string) => this.getSigner(address),
@@ -5324,6 +5337,7 @@ export class PredictController extends BaseController<
       }
     | undefined
   > {
+    await this.checkFundingTransfer?.(request.transactionMeta, 'sign');
     const withdrawResult = await this.beforeSignWithdrawIfNeeded(request);
     if (withdrawResult) {
       return withdrawResult;

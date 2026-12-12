@@ -2,17 +2,10 @@ import { renderHook, act } from '@testing-library/react-native';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { ActionLocation } from '../../../util/analytics/actionButtonTracking';
 import { useWalletHomeOnboardingChecklistFundPress } from './useWalletHomeOnboardingChecklistFundPress';
-import { MAINNET_MUSD_RAMP_ASSET_ID } from './fundRampPriorityAssets';
 import {
   cancelWalletHomeOnboardingFundFlow,
   consumeWalletHomeOnboardingFundFlowCompletion,
 } from './walletHomeOnboardingFundFlow';
-
-const mockUseWalletHomeOnboardingFundRampIntent = jest.fn();
-jest.mock('./useWalletHomeOnboardingFundRampIntent', () => ({
-  useWalletHomeOnboardingFundRampIntent: () =>
-    mockUseWalletHomeOnboardingFundRampIntent(),
-}));
 
 const mockTrackEvent = jest.fn();
 const mockAddProperties = jest.fn().mockReturnThis();
@@ -61,10 +54,6 @@ describe('useWalletHomeOnboardingChecklistFundPress', () => {
     jest.clearAllMocks();
     cancelWalletHomeOnboardingFundFlow();
     mockUseRampsButtonClickData.mockReturnValue(defaultButtonClickData);
-    mockUseWalletHomeOnboardingFundRampIntent.mockReturnValue({
-      rampIntent: undefined,
-      isLoading: false,
-    });
   });
 
   it('fires RAMPS_BUTTON_CLICKED with location onboarding_checklist then calls goToBuy', async () => {
@@ -93,29 +82,6 @@ describe('useWalletHomeOnboardingChecklistFundPress', () => {
     expect(goToBuy).toHaveBeenCalledWith(undefined, {
       surface: 'home',
     });
-  });
-
-  it('passes resolved ramp intent to goToBuy when available', async () => {
-    mockUseWalletHomeOnboardingFundRampIntent.mockReturnValue({
-      rampIntent: { assetId: MAINNET_MUSD_RAMP_ASSET_ID },
-      isLoading: false,
-    });
-
-    const { result } = renderHook(() =>
-      useWalletHomeOnboardingChecklistFundPress(goToBuy),
-    );
-
-    await act(async () => {
-      result.current(jest.fn());
-      await Promise.resolve();
-    });
-
-    expect(goToBuy).toHaveBeenCalledWith(
-      {
-        assetId: MAINNET_MUSD_RAMP_ASSET_ID,
-      },
-      { surface: 'home' },
-    );
   });
 
   it('clears the active flow and notifies the caller when Buy launch fails', async () => {

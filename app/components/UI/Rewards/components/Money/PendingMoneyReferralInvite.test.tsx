@@ -26,7 +26,6 @@ const PROFILE_ID = 'profile-1';
 const mockNavigate = jest.fn();
 const mockGetCurrentRoute = jest.fn();
 const mockFetchReferralMe = jest.fn();
-const mockCancelInteractions = jest.fn();
 const mockDetectAppInstallation = jest.fn();
 
 jest.mock(
@@ -51,13 +50,6 @@ jest.mock('../../hooks/useReferralMe', () => ({
     profileId: undefined,
     fetchReferralMe: mockFetchReferralMe,
   }),
-}));
-
-jest.mock('../../utils/runAfterInteractions', () => ({
-  runAfterInteractions: (task: () => void) => {
-    task();
-    return { cancel: mockCancelInteractions };
-  },
 }));
 
 const buildReferralMe = (
@@ -331,8 +323,11 @@ describe('PendingMoneyReferralInvite', () => {
   });
 
   it.each([
-    ['already a referrer', buildReferralMe({ roles: ['REFERRER'] })],
-    ['already a referee', buildReferralMe({ roles: ['REFEREE'] })],
+    [
+      'a KOL referrer',
+      buildReferralMe({ roles: ['REFERRER'], user_type: 'KOL' }),
+    ],
+    ['a referee', buildReferralMe({ roles: ['REFEREE'] })],
   ])('drops the code when the user is %s', async (_label, referralMe) => {
     const { store } = renderInvite({ referralMe });
 
@@ -340,6 +335,19 @@ describe('PendingMoneyReferralInvite', () => {
       expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
     });
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the code for a regular referrer, who can accept an invite', async () => {
+    const { store } = renderInvite({
+      referralMe: buildReferralMe({
+        roles: ['REFERRER'],
+        user_type: 'REGULAR',
+      }),
+    });
+
+    await waitFor(() => {
+      expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
+    });
   });
 
   it('drops the code and does not navigate when a settled entry has error true and stale REFEREE data', async () => {
@@ -464,11 +472,17 @@ describe('PendingMoneyReferralInvite', () => {
     });
   });
 
-  it('cancels the pending read on unmount', () => {
+  it('does not open the invite after unmount', async () => {
+    jest.useFakeTimers();
+    mockFetchReferralMe.mockReturnValue(new Promise(() => undefined));
     const { unmount } = renderInvite();
 
     unmount();
+    await act(async () => {
+      jest.advanceTimersByTime(MONEY_REFERRAL_INVITE_LOAD_BUDGET_MS);
+    });
 
-    expect(mockCancelInteractions).toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    jest.useRealTimers();
   });
 });

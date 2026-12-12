@@ -40,12 +40,17 @@ export const addPayDepositTestSession = (
     ...overrides,
   });
 
-/** Leaves the session as Continue does: the deposit and its plan. */
+/** Leaves the session as Continue does: the deposit it created and its
+ * plan. */
 export const preparePayDepositTestPlan = (): void => {
   const { kind: _kind, ...plan } = PAY_DEPOSIT.next as PredictFundingPlan & {
     kind: string;
   };
-  updatePayDepositSession(PAY_TRANSACTION_ID, { deposit: PAY_DEPOSIT, plan });
+  updatePayDepositSession(PAY_TRANSACTION_ID, {
+    deposit: PAY_DEPOSIT,
+    ownsDeposit: true,
+    plan,
+  });
 };
 
 /** The deposit screen's transfer once Continue wrote the plan into it. */

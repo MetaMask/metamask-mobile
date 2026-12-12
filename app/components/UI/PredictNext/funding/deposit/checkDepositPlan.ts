@@ -3,6 +3,7 @@ import Logger from '../../../../../util/Logger';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type {
   PredictAmount,
+  PredictDepositAmountPolicy,
   PredictDepositOperation,
   PredictFundingPlan,
 } from '../../types';
@@ -12,14 +13,35 @@ import {
   verifyKalshiDepositSignature,
   type KalshiDepositSignatureVerification,
 } from './verifyKalshiDepositSignature';
+import { isResumableDepositPlan } from './depositLifecycle';
 
 /** A plan must leave more than this before `planExpiresAt`: time to confirm
  * in the wallet and for the transfer to land. */
 export const DEPOSIT_PLAN_MIN_REMAINING_MS = 2 * 60 * 1000;
 
+/** The same cutoff expressed in the device clock, anchored on receipt. */
+export const depositPlanCutoff = (
+  deposit: PredictDepositOperation,
+  plan: PredictFundingPlan,
+): number => {
+  const offset =
+    deposit.serverTime !== undefined && deposit.receivedAt !== undefined
+      ? deposit.receivedAt - Date.parse(deposit.serverTime)
+      : 0;
+  return (
+    Date.parse(plan.planExpiresAt) + offset - DEPOSIT_PLAN_MIN_REMAINING_MS
+  );
+};
+
 /** The smallest deposit the Predict API takes: 1 USD. It sets no maximum;
  * the venue refuses an amount it will not take. */
 export const MINIMUM_DEPOSIT_USD = 1;
+
+export const DEFAULT_DEPOSIT_AMOUNT_POLICY: PredictDepositAmountPolicy = {
+  minimumAmount: String(MINIMUM_DEPOSIT_USD),
+  amountCurrency: 'USD',
+  amountDecimals: 2,
+};
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
@@ -96,17 +118,14 @@ const sameAddress = (a: string, b: string): boolean =>
  * what the app already knows, never with another field of the same answer:
  * the plan must pay exactly the typed amount of the known USDC on the
  * expected chain, to a valid address that is not the zero address, the
- * token contract or the user's own account, with more than two minutes to
- * spare. The parsed step must also carry a valid Kalshi signature for the
- * current user before any transfer fields are returned.
+ * token contract or the user's own account.
  */
-export const checkDepositPlan = async (
+const checkDepositPlanIntent = (
   deposit: PredictDepositOperation,
   expected: DepositPlanExpectation,
-  deps: DepositPlanVerificationDeps,
-): Promise<DepositPlanCheck> => {
-  const { next: plan, operationId } = deposit;
-  if (plan?.kind !== 'wallet_transfer') {
+): DepositPlanCheck => {
+  const { next: plan } = deposit;
+  if (plan?.kind !== 'wallet_transfer' || !isResumableDepositPlan(deposit)) {
     return { ok: false, reason: 'no_plan' };
   }
   if (!isSameUsdAmount(plan.amount, expected.amount)) {
@@ -133,6 +152,43 @@ export const checkDepositPlan = async (
     )
   ) {
     return { ok: false, reason: 'recipient_own_account' };
+  }
+  return { ok: true, plan };
+};
+
+const lacksPlanTime = (
+  deposit: PredictDepositOperation,
+  plan: PredictFundingPlan,
+  now: number,
+): boolean => {
+  const cutoff = depositPlanCutoff(deposit, plan);
+  return !Number.isFinite(cutoff) || cutoff <= now;
+};
+
+/** Whether a plan matches the local intent but lacks time to pay it.
+ * This only informs cancellation; it never authorizes a wallet transfer. */
+export const isDepositPlanPastCutoff = (
+  deposit: PredictDepositOperation,
+  expected: DepositPlanExpectation,
+  now: number,
+): boolean => {
+  const check = checkDepositPlanIntent(deposit, expected);
+  return check.ok && lacksPlanTime(deposit, check.plan, now);
+};
+
+/** Validates intent and the original signed step before allowing a transfer. */
+export const checkDepositPlan = async (
+  deposit: PredictDepositOperation,
+  expected: DepositPlanExpectation,
+  deps: DepositPlanVerificationDeps,
+): Promise<DepositPlanCheck> => {
+  const check = checkDepositPlanIntent(deposit, expected);
+  if (!check.ok) {
+    return check;
+  }
+  const { next: plan, operationId } = deposit;
+  if (plan?.kind !== 'wallet_transfer') {
+    return { ok: false, reason: 'no_plan' };
   }
   const expiresAt = Date.parse(plan.planExpiresAt);
   if (Number.isNaN(expiresAt)) {
@@ -177,13 +233,13 @@ export const checkDepositPlan = async (
     };
   }
 
-  const { amount, chainId, depositAddress, planExpiresAt, tokenContract } =
-    plan;
-  if (expiresAt - now <= DEPOSIT_PLAN_MIN_REMAINING_MS) {
+  if (lacksPlanTime(deposit, plan, now)) {
     return { ok: false, reason: 'expiry' };
   }
+  const { chainId, tokenContract, amount, depositAddress, planExpiresAt } =
+    plan;
   return {
     ok: true,
-    plan: { amount, chainId, depositAddress, planExpiresAt, tokenContract },
+    plan: { chainId, tokenContract, amount, depositAddress, planExpiresAt },
   };
 };

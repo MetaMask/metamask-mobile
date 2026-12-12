@@ -1,68 +1,74 @@
-import React, { useRef } from 'react';
-import { useLinkProps } from '@react-navigation/native';
-import {
-  ButtonIcon,
-  ButtonIconSize,
-  IconName,
-} from '@metamask/design-system-react-native';
+import React, { useRef, useState } from 'react';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import { Pressable } from '../../primitives/Pressable';
 import {
   CollectiblesCarousel,
   CollectiblesCarouselEmpty,
   CollectiblesCarouselSkeleton,
 } from './CollectiblesCarousel';
+import { BuySheet } from '../routes/BuySheet';
 import { EpicHuntInfoSheet } from './EpicHuntInfoSheet';
 import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
 
-function EpicHuntPackTile({ pack }: { pack: EpicHuntPack }) {
+function EpicHuntPackTile({
+  pack,
+  onOpenInfo,
+  onPress,
+  onBuyPress,
+}: {
+  pack: EpicHuntPack;
+  onOpenInfo: () => void;
+  onPress: () => void;
+  onBuyPress: () => void;
+}) {
   const { formatNumber } = useFormatters();
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packType: pack.code },
+  const pullsOverAverageText = formatNumber(pack.pullsOverAverage, {
+    signDisplay: 'exceptZero',
   });
 
   return (
     <PackTile
       pack={pack}
       badge={
-        <CapsuleGlass
-          testID={collectiblesTestIds.epicHuntGauge(pack.code)}
-          className="h-6 px-2"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={strings('collectibles.epic_hunt.gauge_label', {
+            value: pullsOverAverageText,
+          })}
+          accessibilityHint={strings('collectibles.epic_hunt.info')}
+          hitSlop={12}
+          onPress={onOpenInfo}
         >
-          <FlameCounter
-            compact
-            value={pack.ratio}
-            displayText={formatNumber(pack.pullsOverAverage, {
-              signDisplay: 'exceptZero',
-            })}
-            thresholds={gaugeRatioThresholds}
-            accessibilityLabel={(formattedValue) =>
-              strings('collectibles.epic_hunt.gauge_label', {
-                value: formattedValue,
-              })
-            }
-          />
-        </CapsuleGlass>
+          <CapsuleGlass
+            testID={collectiblesTestIds.epicHuntGauge(pack.code)}
+            className="h-6 px-2"
+          >
+            <FlameCounter
+              compact
+              value={pack.ratio}
+              displayText={pullsOverAverageText}
+              thresholds={gaugeRatioThresholds}
+            />
+          </CapsuleGlass>
+        </Pressable>
       }
       caption={pack.subtitle}
-      ctaLink={buySheetLink}
+      onPress={onPress}
+      onBuyPress={onBuyPress}
     />
   );
 }
-
-const renderItem = ({ item }: { item: EpicHuntPack }) => (
-  <EpicHuntPackTile pack={item} />
-);
 
 export function EpicHuntSection() {
   const { data: packs, isLoading } = useEpicHuntPacks();
@@ -70,20 +76,33 @@ export function EpicHuntSection() {
   const infoSheetRef = useRef<SheetRef>(null);
   const openInfo = () => infoSheetRef.current?.present();
 
+  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+
+  const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
+
+  function openBuy(packType: string) {
+    setBuyPackType(packType);
+    buySheetRef.current?.present();
+  }
+
+  const renderItem = ({ item }: { item: EpicHuntPack }) => (
+    <EpicHuntPackTile
+      pack={item}
+      onOpenInfo={openInfo}
+      onPress={() =>
+        navigation.navigate(collectiblesRoutes.packDetail, {
+          packType: item.code,
+        })
+      }
+      onBuyPress={() => openBuy(item.code)}
+    />
+  );
+
   return (
     <LandingSection
       name="epic-hunt"
       title={strings('collectibles.landing.epic_hunt')}
-      titleAccessory={
-        <ButtonIcon
-          iconName={IconName.Info}
-          size={ButtonIconSize.Sm}
-          hitSlop={12}
-          accessibilityLabel={strings('collectibles.epic_hunt.info')}
-          onPress={openInfo}
-          testID={collectiblesTestIds.epicHuntInfoButton}
-        />
-      }
     >
       {packs.length ? (
         <CollectiblesCarousel packs={packs} renderItem={renderItem} />
@@ -94,6 +113,7 @@ export function EpicHuntSection() {
       )}
 
       <EpicHuntInfoSheet ref={infoSheetRef} />
+      <BuySheet ref={buySheetRef} packType={buyPackType} />
     </LandingSection>
   );
 }

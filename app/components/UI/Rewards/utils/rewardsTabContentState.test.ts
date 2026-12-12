@@ -1,4 +1,3 @@
-import type { MoneyDashboardPersona } from '../../../../reducers/rewardsMoney/selectors';
 import {
   getRewardsTabContentState,
   type CandidateSubscriptionId,
@@ -10,14 +9,12 @@ const buildInput = ({
   candidateSubscriptionId = 'pending' as CandidateSubscriptionId,
   moneyEnabled = false,
   moneyReferralResolved = false,
-  moneyPersona = undefined as MoneyDashboardPersona | undefined,
 } = {}) => ({
   isVersionBlocked,
   subscriptionId,
   candidateSubscriptionId,
   moneyEnabled,
   moneyReferralResolved,
-  moneyPersona,
 });
 
 describe('getRewardsTabContentState', () => {
@@ -144,13 +141,12 @@ describe('getRewardsTabContentState', () => {
       });
     });
 
-    it('lets version-blocked win over a money persona', () => {
+    it('lets version-blocked win over a resolved money referral', () => {
       const result = getRewardsTabContentState(
         buildInput({
           isVersionBlocked: true,
           moneyEnabled: true,
           moneyReferralResolved: true,
-          moneyPersona: 'referrer',
         }),
       );
 
@@ -160,66 +156,55 @@ describe('getRewardsTabContentState', () => {
       });
     });
 
-    it.each<MoneyDashboardPersona>(['referrer', 'referee'])(
-      'routes %s to the money dashboard',
-      (moneyPersona) => {
-        const result = getRewardsTabContentState(
-          buildInput({
-            subscriptionId: null,
-            candidateSubscriptionId: 'pending',
-            moneyEnabled: true,
-            moneyReferralResolved: true,
-            moneyPersona,
-          }),
-        );
-
-        expect(result).toEqual({
-          status: 'ready',
-          variant: 'money_dashboard',
-        });
-      },
-    );
-
-    it('routes a plain user to the enrolled points dashboard', () => {
-      const result = getRewardsTabContentState(
-        buildInput({
-          subscriptionId: 'sub-1',
-          candidateSubscriptionId: null,
-          moneyEnabled: true,
-          moneyReferralResolved: true,
-          moneyPersona: 'plain',
-        }),
-      );
-
-      expect(result).toEqual({ status: 'ready', variant: 'dashboard' });
-    });
-
-    it('routes a plain user without a subscription to the points dashboard', () => {
+    it('routes every resolved persona to the money dashboard, plain included', () => {
+      // A referrer, a referee, a plain user, and a user with no profile or a
+      // failed fetch all resolve to the same home; the dashboard picks its tabs.
       const result = getRewardsTabContentState(
         buildInput({
           subscriptionId: null,
-          candidateSubscriptionId: 'error',
+          candidateSubscriptionId: 'pending',
           moneyEnabled: true,
           moneyReferralResolved: true,
-          moneyPersona: 'plain',
         }),
       );
 
-      expect(result).toEqual({ status: 'ready', variant: 'dashboard' });
+      expect(result).toEqual({
+        status: 'ready',
+        variant: 'money_dashboard',
+      });
     });
 
-    it('routes a resolved fetch error (no variant) to the points path', () => {
+    it('routes an enrolled user to the money dashboard, not the points dashboard', () => {
       const result = getRewardsTabContentState(
         buildInput({
           subscriptionId: 'sub-1',
           candidateSubscriptionId: null,
           moneyEnabled: true,
           moneyReferralResolved: true,
-          moneyPersona: undefined,
         }),
       );
 
-      expect(result).toEqual({ status: 'ready', variant: 'dashboard' });
+      expect(result).toEqual({
+        status: 'ready',
+        variant: 'money_dashboard',
+      });
+    });
+
+    it('does not wait on the candidate subscription once money is resolved', () => {
+      // The Money dashboard holds its own skeleton until the subscription is known.
+      const result = getRewardsTabContentState(
+        buildInput({
+          subscriptionId: null,
+          candidateSubscriptionId: 'retry',
+          moneyEnabled: true,
+          moneyReferralResolved: true,
+        }),
+      );
+
+      expect(result).toEqual({
+        status: 'ready',
+        variant: 'money_dashboard',
+      });
     });
 
     it('never waits on the money referral when money is disabled', () => {
@@ -235,18 +220,20 @@ describe('getRewardsTabContentState', () => {
       expect(result).toEqual({ status: 'ready', variant: 'dashboard' });
     });
 
-    it('ignores a stale money persona when money is disabled', () => {
+    it('keeps the candidate wait for the points dashboard when money is disabled', () => {
       const result = getRewardsTabContentState(
         buildInput({
           subscriptionId: null,
-          candidateSubscriptionId: 'error',
+          candidateSubscriptionId: 'pending',
           moneyEnabled: false,
           moneyReferralResolved: true,
-          moneyPersona: 'referrer',
         }),
       );
 
-      expect(result).toEqual({ status: 'ready', variant: 'dashboard' });
+      expect(result).toEqual({
+        status: 'pending',
+        reason: 'candidate_subscription',
+      });
     });
   });
 });

@@ -1,13 +1,11 @@
-import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import React, { createRef } from 'react';
+import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
-import { getFormatters } from '#app/components/hooks/useFormatters';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixtures/devnet.json';
 import { BuySheet } from './BuySheet';
 
-const mockGoBack = jest.fn();
 const [{ pack: mockPack }] = devnetFixture.catalogue.items;
 let mockPackTypeResult: { data?: typeof mockPack; isPending: boolean } = {
   data: mockPack,
@@ -41,56 +39,15 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
 }));
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
-  useRoute: () => ({ params: { packType: mockPack.packType } }),
-}));
-
 describe('BuySheet', () => {
   beforeEach(() => {
-    mockGoBack.mockClear();
     mockPackTypeResult = { data: mockPack, isPending: false };
-  });
-
-  it('shows the buy form with the pack name and USD price', () => {
-    render(<BuySheet />);
-
-    expect(screen.getByText(mockPack.name)).toBeOnTheScreen();
-    expect(
-      screen.getAllByText(
-        getFormatters().formatCurrency(Number(mockPack.price) / 1e6, 'USD', {
-          maximumFractionDigits: 0,
-        }),
-      ),
-    ).toHaveLength(2);
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.open_packs', { count: 1 }),
-      ),
-    ).toBeOnTheScreen();
-  });
-
-  it('shows the pack buyback rate in the auto-buyback info', () => {
-    render(<BuySheet />);
-
-    fireEvent.press(
-      screen.getByText(strings('collectibles.buy_sheet.auto_buyback')),
-    );
-
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.auto_buyback_info', {
-          rate: `${mockPack.instantBuybackPercent}%`,
-        }),
-      ),
-    ).toBeOnTheScreen();
   });
 
   it('shows a skeleton while the pack is loading', () => {
     mockPackTypeResult = { data: undefined, isPending: true };
 
-    render(<BuySheet />);
+    render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
 
     expect(
       screen.getByTestId(collectiblesTestIds.buySheetSkeleton),
@@ -105,7 +62,7 @@ describe('BuySheet', () => {
   it('shows an unavailable message when the pack is not in the catalogue', () => {
     mockPackTypeResult = { data: undefined, isPending: false };
 
-    render(<BuySheet />);
+    render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
 
     expect(
       screen.getByText(strings('collectibles.buy_sheet.pack_unavailable')),
@@ -115,21 +72,18 @@ describe('BuySheet', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('goes back when the close button is pressed', async () => {
-    render(<BuySheet />);
+  it('keeps the sheet open and shows the buy form once the pack loads', () => {
+    mockPackTypeResult = { data: undefined, isPending: true };
 
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.buySheetClose));
+    render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
+    mockPackTypeResult = { data: mockPack, isPending: false };
+    screen.rerender(
+      <BuySheet ref={createRef()} packType={mockPack.packType} />,
+    );
 
-    await waitFor(() => expect(mockGoBack).toHaveBeenCalledTimes(1));
-  });
-
-  it('goes back when the unavailable sheet is closed', async () => {
-    mockPackTypeResult = { data: undefined, isPending: false };
-
-    render(<BuySheet />);
-
-    fireEvent.press(screen.getByTestId(collectiblesTestIds.buySheetClose));
-
-    await waitFor(() => expect(mockGoBack).toHaveBeenCalledTimes(1));
+    expect(screen.getByText(mockPack.name)).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).not.toBeOnTheScreen();
   });
 });

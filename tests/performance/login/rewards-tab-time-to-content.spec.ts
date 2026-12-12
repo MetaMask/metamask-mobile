@@ -59,11 +59,11 @@ const waitForRewardsDashboard = async (): Promise<
  * Scenario: Rewards tab time-to-content
  *
  * Measures how long it takes after tapping Rewards until the first dashboard
- * paints. The Rewards tab opens on one of two homes, depending on the account:
- * - Points dashboard (`rewards-view-title`), including accounts that have not
- *   joined.
- * - Money dashboard (`rewards-money-dashboard`), for referrer and referee
- *   accounts. It renders only once its loading and pending states have settled.
+ * paints. The Rewards tab opens on one of two homes, depending on the feature flag:
+ * - Points dashboard (`rewards-view-title`), when the Money flag is off.
+ * - Money dashboard (`rewards-money-dashboard`), for every account when the
+ *   flag is on, plain users included. It renders only once its loading and
+ *   pending states have settled.
  *
  * Permanent dashboard body content is still evolving, so this gate intentionally
  * stops at the stable shell rather than season/points UI.

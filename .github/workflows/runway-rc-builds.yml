@@ -7,6 +7,10 @@
 # apply the same number locally at build time (no version-bump commit). Uploads the iOS IPA to
 # TestFlight and posts a Slack notification with the resulting build numbers.
 #
+# When the builds.yml `distribution` map lists rc with `internal`, main-rc-internal (the
+# side-by-side MetaMask Internal app) builds in parallel with the same build number, and its
+# IPA goes to the MetaMask Internal TestFlight app.
+#
 # This workflow only produces fresh native binaries — OTA updates are handled by the separate
 # runway-ota-rc.yml workflow.
 #
@@ -70,6 +74,47 @@ jobs:
       build_version: ${{ needs.build.outputs.semantic_version }}
       build_number: ${{ needs.build.outputs.ios_version_code }}
       distribute_external: true
+    secrets: inherit
+
+  resolve-app-distribution:
+    name: Resolve app distribution
+    uses: ./.github/workflows/resolve-app-distribution.yml
+    with:
+      source_branch: ${{ inputs.source_branch || github.sha }}
+
+  build-internal:
+    name: Build iOS + Android (main-rc-internal)
+    needs: [generate-build-version, resolve-app-distribution]
+    if: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'rc') }}
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for code signing in build.yml
+    uses: ./.github/workflows/build.yml
+    with:
+      build_name: main-rc-internal
+      platform: both
+      source_branch: ${{ inputs.source_branch || github.sha }}
+      build_number: ${{ needs.generate-build-version.outputs.build-version }}
+      upload_to_sentry: true
+      build_attribution: official
+    secrets: inherit
+
+  upload-ios-testflight-internal:
+    name: Upload iOS to TestFlight (MetaMask Internal)
+    needs: build-internal
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for the TestFlight upload in upload-to-testflight.yml
+    uses: ./.github/workflows/upload-to-testflight.yml
+    with:
+      environment: rc
+      source_branch: ${{ inputs.source_branch || github.ref_name }}
+      build_name: main-rc-internal
+      build_commit_sha: ${{ needs.build-internal.outputs.built_commit_sha }}
+      build_version: ${{ needs.build-internal.outputs.semantic_version }}
+      build_number: ${{ needs.build-internal.outputs.ios_version_code }}
+      # The MetaMask Internal App Store Connect app has no external groups; builds reach its internal testers.
+      distribute_external: false
     secrets: inherit
 
   slack-notification:

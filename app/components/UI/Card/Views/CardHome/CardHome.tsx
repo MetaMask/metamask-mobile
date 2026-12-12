@@ -5,12 +5,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Image,
-  RefreshControl,
-  ScrollView,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, Platform, useWindowDimensions } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useQueryClient } from '@tanstack/react-query';
 import Animated from 'react-native-reanimated';
 import {
@@ -32,6 +28,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { useCardHeaderHandlers } from '../../hooks/useCardHeaderHandlers';
 import { useApplePaySplashPrompt } from '../ApplePaySplash/useApplePaySplashPrompt';
+import { useApplePayUnavailable } from '../../hooks/useApplePayUnavailable';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IconName } from '../../../../../component-library/components/Icons/Icon';
@@ -46,7 +43,6 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { useTheme } from '../../../../../util/theme';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import Engine from '../../../../../core/Engine';
 import I18n, { strings } from '../../../../../../locales/i18n';
@@ -129,6 +125,7 @@ import CardActionsButtons from './components/CardActionsButtons';
 import CardBalanceDisplay from './components/CardBalanceDisplay';
 import CardMessageBox from '../../components/CardMessageBox/CardMessageBox';
 import { formatWithThreshold } from '../../../../../util/assets';
+import { formatCardRawBalance } from '../../util/formatCardTokenBalance';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import CardImageSection from './components/CardImageSection';
 import cardArtFallbackPng from '../../../../../images/mm_card_regular.png';
@@ -222,7 +219,6 @@ const CardHome = () => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const route =
     useRoute<RouteProp<{ params: CardHomeRouteParams }, 'params'>>();
-  const theme = useTheme();
   const tw = useTailwind();
   const { width: windowWidth } = useWindowDimensions();
   const [activeHomeSegment, setActiveHomeSegment] = useState<CardHomeSegment>(
@@ -307,9 +303,19 @@ const CardHome = () => {
   const isBlocked = data?.card?.status === CardStatus.BLOCKED;
 
   const platformWallet = getWalletTypeForPlatform();
+  // Apple Pay is not available in every Card region; in those regions iOS
+  // has no wallet to set up at all. Gate on the same country wallet
+  // provisioning resolves against (`walletProvisioning.countryCode`), not the
+  // selected onboarding country, so the gate agrees with the provisioning
+  // flag when the two signals differ. See `useApplePayUnavailable`.
+  const applePayUnavailable = useApplePayUnavailable(
+    data?.walletProvisioning?.countryCode,
+  );
+  const applePayUnavailableOnIos = applePayUnavailable && Platform.OS === 'ios';
   const platformWalletSupported =
     platformWallet === 'apple_wallet'
-      ? capabilities?.pushProvisioning?.applePay === true
+      ? capabilities?.pushProvisioning?.applePay === true &&
+        !applePayUnavailableOnIos
       : capabilities?.pushProvisioning?.googlePay === true;
   const {
     initiateProvisioning,
@@ -321,12 +327,16 @@ const CardHome = () => {
     canOpenInWallet,
     openInWallet,
     walletEntry,
-  } = useCardWalletProvisioning(data, { platformWalletSupported });
+  } = useCardWalletProvisioning(data, {
+    platformWalletSupported,
+    walletAvailable: !applePayUnavailableOnIos,
+  });
   useApplePaySplashPrompt({
     canAddToWallet,
     isPushProvisioningLoading,
     countryCode: data?.walletProvisioning?.countryCode,
     cardProcessor: data?.walletProvisioning?.cardProcessor,
+    applePayUnavailable,
   });
   const pendingDevicesLabel = formatPendingDevices(pendingVerificationDevices);
   const handleOpenInWallet = useCallback(() => {
@@ -603,9 +613,10 @@ const CardHome = () => {
         currency: currentCurrency?.toUpperCase() || 'USD',
       });
     }
-    return `${credit.creditBalance} ${
-      credit.creditCurrency?.toUpperCase() ?? ''
-    }`.trim();
+    return formatCardRawBalance(
+      credit.creditBalance,
+      credit.creditCurrency?.toUpperCase() ?? '',
+    );
   }, [
     credit.creditFiatNumber,
     credit.creditBalance,
@@ -1156,17 +1167,9 @@ const CardHome = () => {
           }
           title={strings(waitingCopy.titleKey)}
           description={strings(waitingCopy.descriptionKey)}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={() => {
-                void handleRefresh();
-              }}
-              colors={[theme.colors.primary.default]}
-              tintColor={theme.colors.icon.default}
-              testID={CardHomeSelectors.SETUP_PENDING_REFRESH_CONTROL}
-            />
-          }
+          refreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          isActive={isFocused}
           primaryButton={
             isAuthenticated
               ? {
@@ -1274,20 +1277,17 @@ const CardHome = () => {
         // Shown whenever the old footer links showed (every non-loading state).
         endButtonIconProps={isLoading ? undefined : [moreButtonProps]}
       />
-      <ScrollView
-        style={tw.style('flex-1 bg-background-default')}
-        showsVerticalScrollIndicator={false}
-        alwaysBounceVertical={false}
-        contentContainerStyle={tw.style('flex-grow pb-8')}
-        testID={CardHomeSelectors.CARD_VIEW_TITLE}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            colors={[theme.colors.primary.default]}
-            tintColor={theme.colors.icon.default}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        isActive={isFocused}
+        scrollViewProps={{
+          style: tw.style('flex-1 bg-background-default'),
+          showsVerticalScrollIndicator: false,
+          alwaysBounceVertical: false,
+          contentContainerStyle: tw.style('flex-grow pb-8'),
+          testID: CardHomeSelectors.CARD_VIEW_TITLE,
+        }}
       >
         {isLoading ? (
           <CardHomeLoadingSkeleton />
@@ -1627,6 +1627,7 @@ const CardHome = () => {
                   }
                   showHowToUseApplePay={isCardInWallet && !canAddToWallet}
                   onHowToUseApplePay={actions.howToUseApplePayAction}
+                  applePayUnavailable={applePayUnavailable}
                   showUnlinkMoneyAccount={canUnlinkMoneyAccount}
                   onUnlinkMoneyAccount={() =>
                     actions.unlinkMoneyAccountAction(
@@ -1665,7 +1666,7 @@ const CardHome = () => {
             />
           </>
         )}
-      </ScrollView>
+      </PullToRefreshScrollView>
       {/* Outside the ScrollView so the sheet covers the whole screen,
           header included, and does not scroll with the list. */}
       {moreSheet}

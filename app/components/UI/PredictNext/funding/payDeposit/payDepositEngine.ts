@@ -161,8 +161,11 @@ const restoreRequestId = (
  * deposit the call data does not pay.
  */
 export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
-  async ({ transactionId, data, requestId }) => {
+  async ({ transactionId, data, requestId, canWrite }) => {
     const gas = await estimateTransferGas(findPending(transactionId), data);
+    if (!canWrite()) {
+      throw new Error('The deposit plan can no longer be quoted');
+    }
     const { requestId: previousRequestId } = findPending(transactionId);
     const { TransactionController } = Engine.context;
     TransactionController.updateTransactionMetadata({
@@ -189,7 +192,6 @@ export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
 
 export const createPayDepositSharedDeps = (venueId: PredictVenueId) => ({
   funding: createEngineDepositFunding(venueId),
-  walletAddresses: readWalletAddresses(),
   ...createDepositPlanVerification(
     () => ReduxService.store.getState(),
     async () =>
@@ -201,12 +203,15 @@ export const createPayDepositSharedDeps = (venueId: PredictVenueId) => ({
   wait,
   addressPoll: ADDRESS_POLL,
   logError: logPayDepositError,
+  getTransactions: () =>
+    Engine.context.TransactionController.state.transactions,
 });
 
 export const createPayDepositContinueDeps = (
   venueId: PredictVenueId,
 ): PayDepositContinueDeps => ({
   ...createPayDepositSharedDeps(venueId),
+  walletAddresses: readWalletAddresses(),
   // MetaMask Pay quotes MFA accounts only non-atomic, and an exact output
   // needs an atomic quote.
   requiresMfa: (address) =>

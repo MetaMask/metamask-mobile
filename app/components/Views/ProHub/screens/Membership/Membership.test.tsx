@@ -26,7 +26,12 @@ let mockNavigate: jest.Mock;
 const mockUnCancelSubscription = jest.fn();
 const mockGetBillingPortalUrl = jest.fn();
 const mockLoggerError = jest.fn();
+const mockUseProHubTotalEarnings = jest.fn();
 const BILLING_PORTAL_URL = 'https://billing.stripe.com/p/session/test';
+
+jest.mock('../../hooks/useProHubTotalEarnings', () => ({
+  useProHubTotalEarnings: () => mockUseProHubTotalEarnings(),
+}));
 
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
@@ -163,6 +168,10 @@ describe('Membership', () => {
     mockNavigate = jest.fn();
     mockUnCancelSubscription.mockResolvedValue(undefined);
     mockGetBillingPortalUrl.mockResolvedValue({ url: BILLING_PORTAL_URL });
+    mockUseProHubTotalEarnings.mockReturnValue({
+      amount: '$0.00',
+      isLoading: false,
+    });
   });
 
   // ── Rendering ──────────────────────────────────────────────────────────────
@@ -244,7 +253,12 @@ describe('Membership', () => {
       );
     });
 
-    it('renders the membership value row as $0.00 because earnings are not in controller state', () => {
+    it('renders the membership value from Pro Hub total earnings', () => {
+      mockUseProHubTotalEarnings.mockReturnValue({
+        amount: '$20.00',
+        isLoading: false,
+      });
+
       const { getByTestId } = renderMembership();
       const membershipValueRow = getByTestId(
         MembershipTestIds.LIFETIME_EARNINGS_ROW,
@@ -253,7 +267,21 @@ describe('Membership', () => {
       expect(membershipValueRow).toHaveTextContent(
         toRegex(strings('pro_hub.membership.membership_value')),
       );
-      expect(membershipValueRow).toHaveTextContent(toRegex('$0.00'));
+      expect(membershipValueRow).toHaveTextContent(toRegex('$20.00'));
+    });
+
+    it('renders the membership value placeholder when earnings are unavailable', () => {
+      mockUseProHubTotalEarnings.mockReturnValue({
+        amount: '—',
+        isLoading: false,
+      });
+
+      const { getByTestId } = renderMembership();
+      const membershipValueRow = getByTestId(
+        MembershipTestIds.LIFETIME_EARNINGS_ROW,
+      );
+
+      expect(membershipValueRow).toHaveTextContent(toRegex('—'));
     });
   });
 
@@ -771,7 +799,9 @@ describe('Membership', () => {
 
       expect(renewsOnRow).toHaveTextContent(toRegex('Ends on'));
       expect(renewsOnRow).not.toHaveTextContent('pro_hub.membership.ends_on');
-      expect(queryByTestId(MembershipTestIds.RESUME_MEMBERSHIP_ROW)).toBeNull();
+      expect(
+        queryByTestId(MembershipTestIds.RESUME_MEMBERSHIP_ROW),
+      ).not.toBeNull();
       expect(queryByTestId(MembershipTestIds.CANCEL_MEMBERSHIP_ROW)).toBeNull();
     });
 

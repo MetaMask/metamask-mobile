@@ -117,7 +117,6 @@ Outside the fence, `Routes.PREDICT.*` (`app/constants/navigation/Routes.ts`) and
 
 | File                                                                  | Wires                                                                          |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `app/util/transactions/hooks/index.ts` | Transaction controller signing and publish checks for tagged deposits, without importing the UI entry point |
 | `app/core/Engine/controllers/predict-service-init.ts`                 | Market data, live data, portfolio, order and funding services, Kalshi adapters |
 | `app/core/Engine/controllers/predict-device-auth-service-init.ts`     | Kalshi device auth (A2T) and the bundled auth profile                          |
 | `app/core/Engine/controllers/predict-venue-controller-init.ts`        | `PredictVenueController` (Active Venue, persisted preference)                  |

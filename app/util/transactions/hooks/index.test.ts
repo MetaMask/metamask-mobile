@@ -180,38 +180,6 @@ describe('getTransactionControllerHooks', () => {
     );
   });
 
-  it.each(['beforeSign', 'beforePublish'] as const)(
-    'rejects a tagged direct deposit before continuing %s when the live read fails',
-    async (boundary) => {
-      const request = buildRequest();
-      const call = jest.mocked(request.initMessenger.call);
-      const base = call.getMockImplementation();
-      call.mockImplementation(((action: string): unknown => {
-        if (action === 'PredictFundingService:getDeposit')
-          return Promise.reject(new Error('offline'));
-        return base?.(action as Parameters<typeof base>[0]);
-      }) as typeof request.initMessenger.call);
-      const hooks = getTransactionControllerHooks(request);
-      const transactionMeta: TransactionMeta = {
-        ...MOCK_TRANSACTION_META,
-        type: TransactionType.tokenMethodTransfer,
-        requestId: 'predict-deposit:operation',
-      };
-
-      const result =
-        boundary === 'beforeSign'
-          ? hooks.beforeSign?.({ transactionMeta })
-          : hooks.beforePublish?.(transactionMeta);
-
-      await expect(result).rejects.toThrow('verification_unavailable');
-      expect(call).toHaveBeenCalledWith(
-        'PredictFundingService:getDeposit',
-        'kalshi',
-        'operation',
-      );
-    },
-  );
-
   it('short-circuits publish when Predict returns a transaction hash', async () => {
     const request = buildRequest({
       initMessenger: {

@@ -876,14 +876,14 @@ export const PredictOrderFlowSheet = ({
     }
     setAmount((current) => sanitizeUsdInput(current.slice(0, -1)));
   }, [intent.action, isAmountEditable, leaveCommit, orderAnalytics]);
-  /** Sets a quick-amount chip's fraction of the balance, in whole cents. */
+  /** Sets the entered amount to a dollar quick-amount chip's value. */
   const handleSetAmount = useCallback(
-    (next: BigNumber, preset: '25' | '50' | '75') => {
+    (next: BigNumber, preset: '10' | '25' | '50') => {
       if (!isAmountEditable) {
         return;
       }
       leaveCommit();
-      orderAnalytics.amountEntered(`preset_${preset}`);
+      orderAnalytics.amountEntered(`preset_usd_${preset}`);
       setAmount(sanitizeUsdInput(toAmountInput(next)));
     },
     [isAmountEditable, leaveCommit, orderAnalytics],

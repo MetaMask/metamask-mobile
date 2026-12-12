@@ -1,3 +1,7 @@
+import { checkDepositBeforeSign } from '../../../../components/UI/PredictNext/funding/deposit/checkDepositBeforeSign';
+import { createDepositPlanVerification } from '../../../../components/UI/PredictNext/funding/deposit/depositPlanVerification';
+import { selectInternalAccounts } from '../../../../selectors/accountsController';
+import type { PredictControllerInitMessenger } from '../../messengers/predict-controller-messenger';
 import type { MessengerClientInitFunction } from '../../types';
 import {
   PredictController,
@@ -13,9 +17,11 @@ import {
  */
 export const predictControllerInit: MessengerClientInitFunction<
   PredictController,
-  PredictControllerMessenger
+  PredictControllerMessenger,
+  PredictControllerInitMessenger
 > = (request) => {
-  const { controllerMessenger, persistedState } = request;
+  const { controllerMessenger, initMessenger, getState, persistedState } =
+    request;
 
   const predictControllerState =
     persistedState.PredictController ?? getDefaultPredictControllerState();
@@ -23,6 +29,26 @@ export const predictControllerInit: MessengerClientInitFunction<
   const controller = new PredictController({
     messenger: controllerMessenger,
     state: predictControllerState,
+    checkFundingTransfer: async (transaction, phase) =>
+      checkDepositBeforeSign(transaction, {
+        ...createDepositPlanVerification(getState, async () =>
+          initMessenger.call('AuthenticationController:getSessionProfile'),
+        ),
+        now: Date.now,
+        phase,
+        getDeposit: async (venueId, operationId) =>
+          initMessenger.call(
+            'PredictFundingService:getDeposit',
+            venueId,
+            operationId,
+          ),
+        getTransaction: (id) =>
+          initMessenger
+            .call('TransactionController:getState')
+            .transactions.find((tx) => tx.id === id),
+        getWalletAddresses: () =>
+          selectInternalAccounts(getState()).map(({ address }) => address),
+      }),
   });
 
   return { controller };

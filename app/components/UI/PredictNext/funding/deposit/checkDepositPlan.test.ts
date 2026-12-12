@@ -13,6 +13,7 @@ import type {
 import {
   DEPOSIT_PLAN_MIN_REMAINING_MS,
   checkDepositPlan as checkPlan,
+  isDepositPlanPastCutoff,
   type DepositPlanExpectation,
 } from './checkDepositPlan';
 import {
@@ -84,11 +85,61 @@ const expected = (
 const checkDepositPlan = async (
   operation: PredictDepositOperation,
   expectation: DepositPlanExpectation,
+  now = NOW,
 ) =>
   checkPlan(operation, expectation, {
     ...depositTestVerification,
-    now: () => NOW,
+    now: () => now,
   });
+
+describe('isDepositPlanPastCutoff', () => {
+  const cutoff = Date.parse(PLAN.planExpiresAt) - DEPOSIT_PLAN_MIN_REMAINING_MS;
+
+  it('uses the server clock anchored on receipt at the two-minute boundary', () => {
+    const operation = {
+      ...deposit(),
+      actions: { cancellable: true, resumable: true },
+      serverTime: new Date(NOW).toISOString() as PredictTimestamp,
+      receivedAt: NOW + 10_000,
+    };
+
+    expect(isDepositPlanPastCutoff(operation, expected(), cutoff + 9_999)).toBe(
+      false,
+    );
+    expect(
+      isDepositPlanPastCutoff(operation, expected(), cutoff + 10_000),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['another amount', { amount: '25.51' }],
+    ['another chain', { chainId: 1 }],
+    ['another token', { tokenContract: OWN_ACCOUNT }],
+    ['an invalid address', { depositAddress: '0x1' as const }],
+    [
+      'the zero address',
+      { depositAddress: '0x0000000000000000000000000000000000000000' as const },
+    ],
+    ['the token contract', { depositAddress: USDC }],
+    ["the user's wallet", { depositAddress: OWN_ACCOUNT }],
+  ] as const)(
+    'does not classify %s as an expiry-only refusal',
+    (_label, overrides) => {
+      expect(
+        isDepositPlanPastCutoff(deposit(overrides), expected(), cutoff),
+      ).toBe(false);
+    },
+  );
+
+  it('does not classify a non-resumable plan as an expiry-only refusal', () => {
+    const operation = {
+      ...deposit(),
+      actions: { cancellable: true, resumable: false },
+    };
+
+    expect(isDepositPlanPastCutoff(operation, expected(), cutoff)).toBe(false);
+  });
+});
 
 describe('checkDepositPlan', () => {
   beforeEach(() => {
@@ -325,6 +376,26 @@ describe('checkDepositPlan', () => {
 
   describe('expiry', () => {
     const expiringIn = (ms: number) => new Date(NOW + ms).toISOString();
+
+    it.each([-180_000, 30_000])(
+      'advances server time with device clock skew of %i ms',
+      async (skew) => {
+        const operation = {
+          ...deposit({ planExpiresAt: expiringIn(180_000) }),
+          actions: { cancellable: true, resumable: true },
+          serverTime: expiringIn(0) as PredictTimestamp,
+          receivedAt: NOW + skew,
+        };
+
+        expect(
+          (await checkDepositPlan(operation, expected(), NOW + skew + 59_999))
+            .ok,
+        ).toBe(true);
+        expect(
+          await checkDepositPlan(operation, expected(), NOW + skew + 60_000),
+        ).toEqual({ ok: false, reason: 'expiry' });
+      },
+    );
 
     it('accepts a plan with just over two minutes left', async () => {
       expect(

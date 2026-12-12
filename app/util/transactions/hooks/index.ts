@@ -51,9 +51,6 @@ import {
 } from '../../../components/Views/confirmations/constants/confirmations';
 import { getPostQuoteTransactionType } from '../../../components/Views/confirmations/utils/transaction';
 import { isBridgeDepositTx } from '../../bridge/money-operations';
-import { selectInternalAccounts } from '../../../selectors/accountsController';
-import { checkDepositBeforeSign } from '../../../components/UI/PredictNext/funding/deposit/checkDepositBeforeSign';
-import { createDepositPlanVerification } from '../../../components/UI/PredictNext/funding/deposit/depositPlanVerification';
 
 const STX_GET_FEES_ERROR_METRIC_NAME = 'stx_get_fees_error';
 
@@ -96,55 +93,18 @@ async function getNextNonce(
   return toHex(nonceLock.nextNonce);
 }
 
-async function checkDepositExecution(
-  { getState, initMessenger }: TransactionControllerHookRequest,
-  transaction: TransactionMeta,
-  phase: 'sign' | 'publish',
-): Promise<void> {
-  await checkDepositBeforeSign(transaction, {
-    ...createDepositPlanVerification(getState, () =>
-      initMessenger.call('AuthenticationController:getSessionProfile'),
-    ),
-    now: Date.now,
-    phase,
-    getDeposit: (venueId, operationId) =>
-      initMessenger.call(
-        'PredictFundingService:getDeposit',
-        venueId,
-        operationId,
-      ),
-    getTransaction: (id) =>
-      initMessenger
-        .call('TransactionController:getState')
-        .transactions.find((tx) => tx.id === id),
-    getWalletAddresses: () =>
-      selectInternalAccounts(getState()).map(({ address }) => address),
-  });
+function beforePublishHook({
+  initMessenger,
+}: TransactionControllerHookRequest) {
+  return (transactionMeta: TransactionMeta) =>
+    initMessenger.call('PredictController:beforePublish', {
+      transactionMeta,
+    });
 }
 
-function beforePublishHook(request: TransactionControllerHookRequest) {
-  return async (transactionMeta: TransactionMeta) => {
-    const canPublish = await request.initMessenger.call(
-      'PredictController:beforePublish',
-      { transactionMeta },
-    );
-    if (!canPublish) {
-      return false;
-    }
-    await checkDepositExecution(request, transactionMeta, 'publish');
-    return true;
-  };
-}
-
-function beforeSignHook(request: TransactionControllerHookRequest) {
-  return async (hookRequest: { transactionMeta: TransactionMeta }) => {
-    const legacyResult = await request.initMessenger.call(
-      'PredictController:beforeSign',
-      hookRequest,
-    );
-    await checkDepositExecution(request, hookRequest.transactionMeta, 'sign');
-    return legacyResult;
-  };
+function beforeSignHook({ initMessenger }: TransactionControllerHookRequest) {
+  return (hookRequest: { transactionMeta: TransactionMeta }) =>
+    initMessenger.call('PredictController:beforeSign', hookRequest);
 }
 
 function publishHook({

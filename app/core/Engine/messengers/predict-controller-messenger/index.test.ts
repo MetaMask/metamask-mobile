@@ -1,4 +1,7 @@
-import { getPredictControllerMessenger } from '.';
+import {
+  getPredictControllerInitMessenger,
+  getPredictControllerMessenger,
+} from '.';
 import { ExtendedMessenger } from '../../../ExtendedMessenger';
 import { MOCK_ANY_NAMESPACE, MockAnyNamespace } from '@metamask/messenger';
 
@@ -39,6 +42,24 @@ describe('PredictController Messenger', () => {
         actions: expect.arrayContaining(['SubscriptionController:getBenefits']),
       }),
     );
+  });
+
+  it('scopes the deposit verification actions to Predict initialization', () => {
+    const rootMessenger = new ExtendedMessenger<MockAnyNamespace>({
+      namespace: MOCK_ANY_NAMESPACE,
+    });
+    const delegate = jest.spyOn(rootMessenger, 'delegate');
+
+    const messenger = getPredictControllerInitMessenger(rootMessenger);
+
+    expect(delegate).toHaveBeenCalledWith({
+      messenger,
+      actions: [
+        'AuthenticationController:getSessionProfile',
+        'PredictFundingService:getDeposit',
+        'TransactionController:getState',
+      ],
+    });
   });
 
   it('delegates gas fee token quotes to the scoped messenger', () => {

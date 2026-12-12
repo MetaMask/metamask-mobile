@@ -20,17 +20,14 @@ describe('PackTile', () => {
 
   it('calls the buy handler when the price button is pressed', () => {
     const onBuyPress = jest.fn();
-    const ctaLink = {
-      href: undefined,
-      role: 'link' as const,
-      onPress: onBuyPress,
-    };
-    render(<PackTile pack={pack} ctaLink={ctaLink} />);
+    render(<PackTile pack={pack} onBuyPress={onBuyPress} />);
 
     fireEvent.press(
-      screen.getByRole('link', {
+      screen.getByRole('button', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     );
@@ -42,21 +39,18 @@ describe('PackTile', () => {
     render(<PackTile pack={pack} />);
 
     expect(
-      screen.queryByRole('link', {
+      screen.queryByRole('button', {
         name: strings('collectibles.packs.open_price', {
-          price: getFormatters().formatCurrency(pack.priceUsd, 'USD'),
+          price: getFormatters().formatCurrency(pack.priceUsd, 'USD', {
+            maximumFractionDigits: 0,
+          }),
         }),
       }),
     ).not.toBeOnTheScreen();
   });
 
   it('tells screen readers which pack the price opens', () => {
-    render(
-      <PackTile
-        pack={pack}
-        ctaLink={{ href: undefined, role: 'link', onPress: jest.fn() }}
-      />,
-    );
+    render(<PackTile pack={pack} onBuyPress={jest.fn()} />);
 
     expect(
       screen.getByHintText(

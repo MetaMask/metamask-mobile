@@ -133,7 +133,6 @@ const predictCompositionGroups = {
   ],
   /** PredictNext Engine services and controller: init and messengers. */
   predictNextEngine: [
-    'app/util/transactions/hooks/index.ts',
     'app/core/Engine/controllers/predict-device-auth-service-init.test.ts',
     'app/core/Engine/controllers/predict-device-auth-service-init.ts',
     'app/core/Engine/controllers/predict-service-init.test.ts',

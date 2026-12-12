@@ -1,8 +1,7 @@
-import { RootMessenger } from '../types';
+import { LegacyKeyringBuilder, RootMessenger } from '../types';
 import { providerErrors } from '@metamask/rpc-errors';
 import { encodeMnemonic } from '@metamask/keyring-sdk';
 import {
-  KeyringBuilder,
   KeyringControllerOptions,
   KeyringV2Builder,
 } from '@metamask/keyring-controller';
@@ -120,7 +119,9 @@ async function verifyMoneyMpc(
  * @param messenger - The root messenger.
  * @returns The Money MPC keyring builder.
  */
-function getMpcMoneyKeyringBuilder(messenger: RootMessenger): KeyringBuilder {
+function getMpcMoneyKeyringBuilder(
+  messenger: RootMessenger,
+): LegacyKeyringBuilder {
   const getPrimaryMnemonic = async () =>
     (await messenger.call(
       'KeyringController:withKeyringV2Unsafe',
@@ -168,8 +169,8 @@ function getMpcMoneyKeyringBuilder(messenger: RootMessenger): KeyringBuilder {
 export function getKeyringBuilders(
   messenger: RootMessenger,
   useDmk: boolean,
-): KeyringControllerOptions['keyringBuilders'] {
-  const keyrings: KeyringBuilder[] = [];
+): LegacyKeyringBuilder[] {
+  const keyrings: LegacyKeyringBuilder[] = [];
 
   const qrKeyringBuilder = () => {
     const keyring = new QrKeyring({ bridge: qrKeyringBridge });

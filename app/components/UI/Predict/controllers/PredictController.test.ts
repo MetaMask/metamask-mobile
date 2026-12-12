@@ -468,6 +468,11 @@ describe('PredictController', () => {
     }) => ReturnValue,
     options: {
       state?: Partial<PredictControllerState>;
+      checkFundingTransfer?: NonNullable<
+        ConstructorParameters<
+          typeof PredictController
+        >[0]['checkFundingTransfer']
+      >;
       mocks?: {
         getSelectedAccount?: jest.MockedFunction<() => InternalAccount>;
         getNetworkState?: jest.MockedFunction<() => NetworkState>;
@@ -622,6 +627,7 @@ describe('PredictController', () => {
     const controller = new PredictController({
       messenger,
       state,
+      checkFundingTransfer: options.checkFundingTransfer,
     });
 
     return fn({ controller, messenger: rootMessenger });
@@ -11858,6 +11864,42 @@ describe('PredictController', () => {
       });
     });
   });
+
+  it.each([
+    ['beforeSign', 'sign'],
+    ['beforePublish', 'publish'],
+  ] as const)(
+    'propagates a funding refusal through PredictController:%s',
+    async (action, phase) => {
+      const checkFundingTransfer = jest
+        .fn()
+        .mockRejectedValue(new Error('Deposit refused'));
+      const transactionMeta = {
+        id: 'tagged-deposit',
+        requestId: 'predict-deposit:op',
+      } as TransactionMeta;
+
+      await withController(
+        async ({ messenger }) => {
+          const result =
+            action === 'beforeSign'
+              ? messenger.call('PredictController:beforeSign', {
+                  transactionMeta,
+                })
+              : messenger.call('PredictController:beforePublish', {
+                  transactionMeta,
+                });
+
+          await expect(result).rejects.toThrow('Deposit refused');
+          expect(checkFundingTransfer).toHaveBeenCalledWith(
+            transactionMeta,
+            phase,
+          );
+        },
+        { checkFundingTransfer },
+      );
+    },
+  );
 
   describe('beforePublish', () => {
     it('delegates to provider deposit-wallet preflight', async () => {

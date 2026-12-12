@@ -12,6 +12,7 @@ import type { RootState } from '../../../../../reducers';
 import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import { signatureRefusal } from '../deposit/depositRefusal';
+import type { PredictDepositAmountPolicy } from '../../types';
 import { formatUsd } from '../../utils/formatUsd';
 import {
   createPayDepositContinueDeps,
@@ -61,12 +62,23 @@ const FAILURE_COPY: Record<ShownFailure, string> = {
   failed: 'predict_next.deposit.failed',
 };
 
-const failureMessage = (reason: ShownFailure): string =>
-  reason === 'minimum'
-    ? strings(FAILURE_COPY.minimum, {
-        amount: formatUsd(payDepositMinimumUsd().toFixed(2)),
-      })
-    : strings(FAILURE_COPY[reason]);
+const failureMessage = (
+  reason: ShownFailure,
+  policy?: PredictDepositAmountPolicy,
+): string => {
+  if (reason === 'minimum') {
+    return strings(FAILURE_COPY.minimum, {
+      amount: formatUsd(
+        payDepositMinimumUsd(policy),
+        Math.max(2, policy?.amountDecimals ?? 2),
+      ),
+    });
+  }
+  if (reason === 'precision' && policy && policy.amountDecimals < 2) {
+    return strings(FAILURE_COPY.amount_rejected);
+  }
+  return strings(FAILURE_COPY[reason]);
+};
 
 /** Whether the transaction has the type the session's Venue gives its
  * MetaMask Pay deposit transfer. */
@@ -157,7 +169,7 @@ export const preparePredictDepositTransfer = async (
     if (reason === 'superseded') {
       return { superseded: true };
     }
-    throw new Error(failureMessage(reason));
+    throw new Error(failureMessage(reason, session.amountPolicy));
   } finally {
     finishContinue();
   }
@@ -194,9 +206,8 @@ export type PredictDepositSubmitCheck =
  * Throws an error whose message is the copy to show otherwise. When Continue
  * ran during the read, or changed the plan or the transfer, the check throws
  * and leaves the session to that Continue. A deposit that is no longer
- * payable loses its plan and its Client Operation ID, so the next Continue
- * cancels it and creates a new one; a failed read keeps both, so Add funds may
- * try again.
+ * payable loses its plan and create key. The next Continue re-reads that
+ * operation; a failed read leaves the session intact for another submit check.
  */
 export const confirmPredictDepositSubmit = async (
   transactionMeta: TransactionMeta,
@@ -236,6 +247,9 @@ async function checkSubmit(
   const deps = createPayDepositContinueDeps(session.venueId);
   const payable = await readPayableDeposit(deps, session).catch(
     (error: unknown) => {
+      if (!findDepositSession(transactionMeta)) {
+        return undefined;
+      }
       logPayDepositError(
         error,
         'PredictNext: failed to read the deposit again',
@@ -279,8 +293,9 @@ async function checkSubmit(
   ) {
     updatePayDepositSession(id, {
       plan: undefined,
+      planInvalidated: true,
       clientOperation: undefined,
-      reopenAmount: true,
+      reopenAmount: false,
     });
     throw offerExpired();
   }
@@ -328,6 +343,16 @@ export type PredictDepositConfirmation =
 /** `setTimeout` fires at once for a longer delay. */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
+/** Reads the tracked deposit's catalog minimum without tracking the plan cutoff or MFA state. */
+export function usePredictDepositMinimumUsd(
+  transactionMeta: TransactionMeta | undefined,
+): number | undefined {
+  return useSyncExternalStore(subscribePayDepositSessions, () => {
+    const session = findDepositSession(transactionMeta);
+    return session ? payDepositMinimumUsd(session.amountPolicy) : undefined;
+  });
+}
+
 /**
  * What the deposit screen needs from the deposit: whether the Funding Wallet
  * may deposit, the minimum amount, the token it delivers, and whether the
@@ -337,26 +362,22 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 export const usePredictDepositConfirmation = (
   transactionMeta: TransactionMeta | undefined,
 ): PredictDepositConfirmation => {
-  const transactionId = transactionMeta?.id;
   const session = useSyncExternalStore(subscribePayDepositSessions, () =>
-    getPayDepositSession(transactionId),
+    findDepositSession(transactionMeta),
   );
   const requiresMfa = useSelector((state: RootState) =>
     selectIsMfaKeyringAddress(state, session?.from),
   );
   const [tick, setTick] = useState(0);
 
-  const isDeposit =
-    transactionMeta !== undefined &&
-    session !== undefined &&
-    isVenueTransfer(transactionMeta, session);
   // Read the clock once and on every render, so a render after the app was
   // in the background sees a plan that expired while timers were paused.
   const now = Date.now();
-  const submit = isDeposit
-    ? checkPayDepositSubmit(session, transactionMeta, now)
-    : undefined;
-  const cutoff = isDeposit ? payDepositPlanCutoff(session) : undefined;
+  const submit =
+    session && transactionMeta
+      ? checkPayDepositSubmit(session, transactionMeta, now)
+      : undefined;
+  const cutoff = payDepositPlanCutoff(session);
 
   // Re-render at the cutoff, and on return from the background, where timers
   // pause. A timer that fires early changes `tick`, which schedules the rest.
@@ -385,13 +406,13 @@ export const usePredictDepositConfirmation = (
     };
   }, [cutoff, submit, tick]);
 
-  if (!isDeposit || !submit) {
+  if (!session || !submit) {
     return { isPredictDeposit: false };
   }
   return {
     isPredictDeposit: true,
     isAccountSupported: !requiresMfa,
-    minimumAmountUsd: payDepositMinimumUsd(),
+    minimumAmountUsd: payDepositMinimumUsd(session.amountPolicy),
     depositToken: toDepositToken(session.network),
     submit,
     reopenAmount: session.reopenAmount === true,
