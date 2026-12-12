@@ -553,7 +553,9 @@ export class PredictFundingService {
           { signal },
         ),
     )
-      .then((deposit) => this.#track(deposit, ticket, { isCreation: true }))
+      .then((deposit) =>
+        this.#trackDepositPlan(deposit, ticket, deposit.operationId, true),
+      )
       .finally(() => {
         if (this.#preparing.get(key) === prepared) {
           this.#preparing.delete(key);
@@ -574,8 +576,17 @@ export class PredictFundingService {
       options?.signal,
       async (signal) => this.#funding.getDeposit(operationId, { signal }),
     );
-    this.#track(deposit, ticket);
-    // Never return a payable detail that lost a race to cancellation or settlement.
+    return this.#trackDepositPlan(deposit, ticket, operationId);
+  }
+
+  /** Neither a delayed create nor a detail read may revive a superseded plan. */
+  #trackDepositPlan(
+    deposit: PredictDepositOperation,
+    ticket: CallTicket,
+    operationId: string,
+    isCreation = false,
+  ): PredictDepositOperation {
+    this.#track(deposit, ticket, { isCreation });
     if (
       deposit.next?.kind === 'wallet_transfer' &&
       this.#openDeposits.get(operationId) !== deposit

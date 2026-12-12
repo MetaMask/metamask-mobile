@@ -414,6 +414,25 @@ describe('payDeposit', () => {
     expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
   });
 
+  it.each(['cancelled', 'failed', 'not cancellable'] as const)(
+    'does not offer a cancellation retry for a %s refusal',
+    async (status) => {
+      const { deps, funding, executor } = setup();
+      const operation = awaitingTransfer({ signed: false });
+      funding.getDeposit.mockResolvedValue(
+        status === 'not cancellable'
+          ? { ...operation, actions: { cancellable: false, resumable: true } }
+          : { ...operation, status, next: null },
+      );
+      await expect(payDeposit(deps, operation, AMOUNT)).resolves.toStrictEqual({
+        kind: 'signature_unverified',
+        reason: 'missing-signature',
+      });
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
+      expect(executor.send).not.toHaveBeenCalled();
+    },
+  );
+
   it('still answers plan_mismatch when the cancel fails', async () => {
     const { deps } = setup({
       funding: {

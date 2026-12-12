@@ -253,7 +253,11 @@ export const DepositStatusLine = ({
   const deposit = useDepositStatus(venueId);
   const [sheetOperationId, setSheetOperationId] = useState<string | null>(null);
   const [isSheetVisible, setIsSheetVisible] = useState(true);
-  const [refusal, setRefusal] = useState<DepositRefusal>();
+  const [refusal, setRefusal] = useState<{
+    venueId: PredictVenueId;
+    operationId: string;
+    reason: DepositRefusal;
+  }>();
   const blocked = useRef<
     { operationId: string; refusal: DepositRefusal } | undefined
   >(undefined);
@@ -265,11 +269,25 @@ export const DepositStatusLine = ({
     },
     [sheetOperationId],
   );
-  const showRefusal = useCallback((reason: DepositRefusal) => {
-    blocked.current = undefined;
-    setRefusal(reason);
-  }, []);
-  const refusalMessage = refusal ? depositRefusalMessage(refusal) : undefined;
+  const showRefusal = useCallback(
+    (reason: DepositRefusal) => {
+      blocked.current = undefined;
+      if (sheetOperationId)
+        setRefusal({ venueId, operationId: sheetOperationId, reason });
+    },
+    [sheetOperationId, venueId],
+  );
+  const staleRefusal =
+    refusal &&
+    (refusal.venueId !== venueId ||
+      (deposit && deposit.operationId !== refusal.operationId));
+  const refusalMessage =
+    refusal && !staleRefusal
+      ? depositRefusalMessage(refusal.reason)
+      : undefined;
+  useEffect(() => {
+    if (staleRefusal) setRefusal(undefined);
+  }, [staleRefusal]);
   useEffect(() => {
     if (refusalMessage) {
       AccessibilityInfo.announceForAccessibility(refusalMessage);

@@ -34,6 +34,7 @@ import {
   awaitFundingPlan,
   isAmbiguousDepositCreate,
   cancelDepositQuietly,
+  remainingDeposit,
   cancelQuietly,
   paysPlan,
   readExactDeposit,
@@ -200,11 +201,14 @@ export async function refusePayDepositPlan(
     clientOperation: undefined,
     planInvalidated,
   });
-  const gone = await cancelQuietly(deps, deposit);
-  if (gone && cleared && deps.getSession(transactionId) === cleared) {
-    deps.updateSession(transactionId, { deposit: undefined });
+  const remaining = remainingDeposit(
+    deposit,
+    await cancelDepositQuietly(deps, deposit),
+  );
+  if (cleared && deps.getSession(transactionId) === cleared) {
+    deps.updateSession(transactionId, { deposit: remaining });
   }
-  return gone;
+  return !remaining || !isCancellableDeposit(remaining);
 }
 
 /** Rechecks the latest parsed plan before reuse or submit. Keep signature

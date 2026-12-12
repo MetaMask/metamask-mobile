@@ -920,6 +920,23 @@ describe('preparePayDepositTransfer', () => {
     expect(getPayDepositSession(TRANSACTION_ID)?.plan).toBeUndefined();
   });
 
+  it('drops an already cancelled operation instead of prompting another cancellation', async () => {
+    const { deps, funding } = setup();
+    deps.walletAddresses = [DEPOSIT_ADDRESS];
+    funding.getDeposit.mockResolvedValue({
+      ...awaitingTransfer(),
+      status: 'cancelled',
+      next: null,
+    });
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'plan_mismatch',
+    );
+    expect(getPayDepositSession(TRANSACTION_ID)?.deposit).toBeUndefined();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(deps.writeTransfer).not.toHaveBeenCalled();
+  });
+
   it('re-reads a refused deposit after a lost cancel and reuses it if now payable', async () => {
     const { deps, funding } = setup();
     deps.walletAddresses = [FROM, DEPOSIT_ADDRESS];

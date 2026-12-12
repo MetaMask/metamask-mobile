@@ -269,14 +269,25 @@ export const cancelDepositQuietly = async (
   return { cancelled: false, latest: observed };
 };
 
-/** {@link cancelDepositQuietly} for callers that only need to know whether
- * the deposit was cancelled. */
+/** A closed deposit needs no further cleanup. This does not authorize a replacement. */
+export const remainingDeposit = (
+  deposit: PredictDepositOperation,
+  { cancelled, latest = deposit }: QuietCancelResult,
+): PredictDepositOperation | undefined =>
+  cancelled || latest.status === 'cancelled' || latest.status === 'failed'
+    ? undefined
+    : latest;
+
+/** Whether cancellation is complete or the deposit was already closed. */
 export const cancelQuietly = async (
   deps: QuietCancelDeps,
   deposit: PredictDepositOperation,
   beforeCancel?: (latest: PredictDepositOperation) => boolean,
 ): Promise<boolean> =>
-  (await cancelDepositQuietly(deps, deposit, beforeCancel)).cancelled;
+  remainingDeposit(
+    deposit,
+    await cancelDepositQuietly(deps, deposit, beforeCancel),
+  ) === undefined;
 
 /** Reads a deposit again while the venue prepares its address. */
 export const awaitFundingPlan = async (
@@ -448,8 +459,14 @@ export const payDeposit = async (
           );
         }
       }
-      const cancelled = await cancelQuietly(deps, deposit);
-      const unpaid = cancelled ? {} : { unpaidDeposit: deposit };
+      const remaining = remainingDeposit(
+        deposit,
+        await cancelDepositQuietly(deps, deposit),
+      );
+      const unpaid =
+        remaining && isCancellableDeposit(remaining)
+          ? { unpaidDeposit: remaining }
+          : {};
       return check.reason === 'signature_unverified'
         ? {
             kind: 'signature_unverified',

@@ -1777,6 +1777,18 @@ describe('PredictFundingService deposit flow', () => {
         expect(messenger.mock.call).toHaveBeenCalledTimes(2);
       });
 
+      it('rejects a create that returns a payable plan after cancellation', async () => {
+        const pending = deferred<PredictDepositOperation>();
+        funding.prepareDeposit.mockReturnValueOnce(pending.promise);
+        const created = service.prepareDeposit(venueId, PARAMS, APPROVAL);
+        funding.cancelDeposit.mockResolvedValue(deposit(cancelled));
+        await service.cancelDeposit(venueId, OPERATION_ID);
+        pending.resolve(deposit(awaitingTransfer));
+        await expect(created).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
+      });
+
       it('does not authorize a stale awaiting_transfer read after cancellation', async () => {
         await service.prepareDeposit(venueId, PARAMS, APPROVAL);
         const older = deferred<PredictDepositOperation>();
@@ -1875,7 +1887,9 @@ describe('PredictFundingService deposit flow', () => {
       const prepared = service.prepareDeposit(venueId, PARAMS, APPROVAL);
       service.clearState();
       gate.resolve(deposit(awaitingTransfer));
-      await prepared;
+      await expect(prepared).rejects.toMatchObject({
+        code: PredictErrorCode.INVALID_RESPONSE,
+      });
       funding.getDeposit.mockResolvedValue(deposit(credited));
 
       await service.getDeposit(venueId, OPERATION_ID);
