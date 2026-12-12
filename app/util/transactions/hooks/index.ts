@@ -14,6 +14,7 @@ import {
 import {
   TransactionPayControllerMessenger,
   TransactionPayPublishHook,
+  TransactionPayStrategy,
 } from '@metamask/transaction-pay-controller';
 import { Hex } from '@metamask/utils';
 
@@ -44,6 +45,7 @@ import {
 import { getTransactionById } from '..';
 import { accountSupports7702 } from '../account-supports-7702';
 import { isSendBundleSupported } from '../sentinel-api';
+import { prepareExecution } from './executionGuard';
 import { Delegation7702PublishHook } from './delegation-7702-publish';
 import {
   PAY_TOKEN_REQUIRED_TRANSACTION_TYPES,
@@ -103,8 +105,23 @@ function beforePublishHook({
 }
 
 function beforeSignHook({ initMessenger }: TransactionControllerHookRequest) {
-  return (hookRequest: { transactionMeta: TransactionMeta }) =>
-    initMessenger.call('PredictController:beforeSign', hookRequest);
+  return async (hookRequest: { transactionMeta: TransactionMeta }) => {
+    const result = await initMessenger.call(
+      'PredictController:beforeSign',
+      hookRequest,
+    );
+    const check = await prepareExecution(hookRequest.transactionMeta, 'sign');
+    if (check) {
+      const data = initMessenger.call('TransactionPayController:getState')
+        .transactionData[hookRequest.transactionMeta.id];
+      check(
+        data?.quotes?.filter(
+          ({ strategy }) => strategy !== TransactionPayStrategy.None,
+        ) ?? [],
+      );
+    }
+    return result;
+  };
 }
 
 function publishHook({
@@ -116,13 +133,16 @@ function publishHook({
     transactionMeta: TransactionMeta,
     signedTransactionInHex: Hex,
   ): Promise<{ transactionHash?: string }> => {
-    const { transactionHash: predictTransactionHash } =
-      await initMessenger.call('PredictController:publish', {
-        transactionMeta,
-      });
-
-    if (predictTransactionHash) {
-      return { transactionHash: predictTransactionHash };
+    const validateExecution = await prepareExecution(
+      transactionMeta,
+      'publish',
+    );
+    if (!validateExecution) {
+      const { transactionHash } = await initMessenger.call(
+        'PredictController:publish',
+        { transactionMeta },
+      );
+      if (transactionHash) return { transactionHash };
     }
 
     const state = getState();
@@ -136,6 +156,7 @@ function publishHook({
     const { stxDisabled } = selectMetaMaskPayFlags(state);
 
     const payResult = await new TransactionPayPublishHook({
+      validateExecution,
       isSmartTransaction: () => shouldUseSmartTransaction && !stxDisabled,
       messenger: initMessenger as TransactionPayControllerMessenger,
     }).getHook()(transactionMeta, signedTransactionInHex);

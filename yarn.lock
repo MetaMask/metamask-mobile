@@ -12410,6 +12410,37 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@metamask/transaction-pay-controller@npm:35.0.0":
+  version: 35.0.0
+  resolution: "@metamask/transaction-pay-controller@npm:35.0.0"
+  dependencies:
+    "@ethersproject/abi": "npm:^5.8.0"
+    "@ethersproject/contracts": "npm:^5.8.0"
+    "@ethersproject/providers": "npm:^5.8.0"
+    "@metamask/account-tree-controller": "npm:^11.2.0"
+    "@metamask/accounts-controller": "npm:^40.2.2"
+    "@metamask/assets-controller": "npm:^22.0.2"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
+    "@metamask/gas-fee-controller": "npm:^27.1.1"
+    "@metamask/keyring-controller": "npm:^28.3.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/metamask-eth-abis": "npm:^3.1.1"
+    "@metamask/network-controller": "npm:^38.0.2"
+    "@metamask/perps-controller": "npm:^28.0.0"
+    "@metamask/ramps-controller": "npm:^31.1.0"
+    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
+    "@metamask/sentinel-api-service": "npm:^2.5.0"
+    "@metamask/transaction-controller": "npm:^74.9.0"
+    "@metamask/utils": "npm:^12.1.0"
+    bignumber.js: "npm:^9.1.2"
+    bn.js: "npm:^5.2.5"
+    immer: "npm:^11.2.14"
+    lodash-es: "npm:^4.18.1"
+  checksum: 10/52805c7658afb04d3b172753c70484d903f5b9c1189ce9317795068d9f5207dd709e617888c7113924fbaccf4f256f057cedccc9ce157c5651047393366c3876
+  languageName: node
+  linkType: hard
+
 "@metamask/transaction-pay-controller@npm:^34.1.0":
   version: 34.1.0
   resolution: "@metamask/transaction-pay-controller@npm:34.1.0"
@@ -12440,9 +12471,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/transaction-pay-controller@npm:^35.0.0":
+"@metamask/transaction-pay-controller@patch:@metamask/transaction-pay-controller@npm%3A35.0.0#~/.yarn/patches/@metamask-transaction-pay-controller-npm-35.0.0-3fa7d791ad.patch":
   version: 35.0.0
-  resolution: "@metamask/transaction-pay-controller@npm:35.0.0"
+  resolution: "@metamask/transaction-pay-controller@patch:@metamask/transaction-pay-controller@npm%3A35.0.0#~/.yarn/patches/@metamask-transaction-pay-controller-npm-35.0.0-3fa7d791ad.patch::version=35.0.0&hash=15043c"
   dependencies:
     "@ethersproject/abi": "npm:^5.8.0"
     "@ethersproject/contracts": "npm:^5.8.0"
@@ -12467,7 +12498,7 @@ __metadata:
     bn.js: "npm:^5.2.5"
     immer: "npm:^11.2.14"
     lodash-es: "npm:^4.18.1"
-  checksum: 10/52805c7658afb04d3b172753c70484d903f5b9c1189ce9317795068d9f5207dd709e617888c7113924fbaccf4f256f057cedccc9ce157c5651047393366c3876
+  checksum: 10/7548e1933876f95930ebb48a73eb94d6a8c88114086228d6e732d8e84be099370c168ed55825a26821725cb4c62e3edfe24d24a07ef173264c1cf26877fe8aa1
   languageName: node
   linkType: hard
 
@@ -37846,7 +37877,7 @@ __metadata:
     "@metamask/test-dapp-solana": "npm:^0.3.0"
     "@metamask/tooling-insight": "npm:^1.1.0"
     "@metamask/transaction-controller": "npm:^74.9.0"
-    "@metamask/transaction-pay-controller": "npm:^35.0.0"
+    "@metamask/transaction-pay-controller": "patch:@metamask/transaction-pay-controller@npm%3A35.0.0#~/.yarn/patches/@metamask-transaction-pay-controller-npm-35.0.0-3fa7d791ad.patch"
     "@metamask/tron-wallet-snap": "npm:^4.6.0"
     "@metamask/utils": "npm:^12.0.2"
     "@metamask/wallet": "npm:^24.2.0"

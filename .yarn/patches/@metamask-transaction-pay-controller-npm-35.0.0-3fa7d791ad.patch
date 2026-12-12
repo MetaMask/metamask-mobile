@@ -1,0 +1,63 @@
+diff --git a/dist/helpers/TransactionPayPublishHook.d.ts b/dist/helpers/TransactionPayPublishHook.d.ts
+index 55ff23b6ee6eab87b5051550de3f35c5ff59ea82..a9cc817627cb61855d33cefdfb447db926098084 100644
+--- a/dist/helpers/TransactionPayPublishHook.d.ts
++++ b/dist/helpers/TransactionPayPublishHook.d.ts
+@@ -3,7 +3,8 @@ import type { Hex } from '@metamask/utils';
+ import type { TransactionPayControllerMessenger } from '../types.js';
+ export declare class TransactionPayPublishHook {
+     #private;
+-    constructor({ isSmartTransaction, messenger, }: {
++    constructor({ isSmartTransaction, messenger, validateExecution, }: {
++        validateExecution?: (quotes: NonNullable<import('../types.js').TransactionData['quotes']>) => void;
+         isSmartTransaction: (chainId: Hex) => boolean;
+         messenger: TransactionPayControllerMessenger;
+     });
+diff --git a/dist/helpers/TransactionPayPublishHook.js b/dist/helpers/TransactionPayPublishHook.js
+index b69c9e7cf774e45b601106800cc0f9e1a606d9d7..dee659455746fb60d42f96e20ff9e67cfaa9d254 100644
+--- a/dist/helpers/TransactionPayPublishHook.js
++++ b/dist/helpers/TransactionPayPublishHook.js
+@@ -13,7 +13,9 @@ const EMPTY_RESULT = {
+ export class TransactionPayPublishHook {
+     #isSmartTransaction;
+     #messenger;
+-    constructor({ isSmartTransaction, messenger, }) {
++    #validateExecution;
++    constructor({ isSmartTransaction, messenger, validateExecution, }) {
++        this.#validateExecution = validateExecution;
+         this.#isSmartTransaction = isSmartTransaction;
+         this.#messenger = messenger;
+     }
+@@ -36,6 +38,7 @@ export class TransactionPayPublishHook {
+         const rawQuotes = transactionData?.quotes ?? [];
+         // No-op quotes mark direct routes and cannot be executed by any strategy.
+         const quotes = rawQuotes.filter((quote) => quote.strategy !== TransactionPayStrategy.None);
++        this.#validateExecution?.(quotes);
+         if (!quotes.length) {
+             const missingQuoteError = this.#getMissingQuoteError(transactionData, rawQuotes);
+             if (missingQuoteError) {
+diff --git a/dist/types.d.ts b/dist/types.d.ts
+index 4983d9a68c835aefa6b6f548ac2088fc447fb798..d894244081c92062dfafd2e212f85242f0dc5309 100644
+--- a/dist/types.d.ts
++++ b/dist/types.d.ts
+@@ -549,6 +549,8 @@ export type TransactionPayFees = {
+ };
+ /** Quote returned to retrieve a required token using the payment token. */
+ export type TransactionPayQuote<OriginalQuote> = {
++    /** Opaque reference from the transaction snapshot used to request this quote. */
++    executionReference?: string;
+     /** Additional amount provided by the quote beyond the minimum requested. */
+     dust: FiatValue;
+     /** Duration estimated for the transaction to complete in seconds. */
+diff --git a/dist/utils/quotes.js b/dist/utils/quotes.js
+index 76f1b57693d90e4a0a0319652bace18b75607b48..134d92c830e68b3bfe9cf7bff74b96e27168ea44 100644
+--- a/dist/utils/quotes.js
++++ b/dist/utils/quotes.js
+@@ -198,7 +198,7 @@ export async function updateQuotes(request) {
+         });
+         updateTransactionData(transactionId, (data) => {
+             // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
+-            data.quotes = quotes;
++            data.quotes = transaction.executionReference === undefined ? quotes : quotes.map((quote) => ({ ...quote, executionReference: transaction.executionReference }));
+             data.quoteError = error;
+             data.quotesLastUpdated = Date.now();
+             data.totals = totals;

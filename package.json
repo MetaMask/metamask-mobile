@@ -514,7 +514,7 @@
     "@metamask/superstruct": "^3.4.1",
     "@metamask/swappable-obj-proxy": "^2.1.0",
     "@metamask/transaction-controller": "^74.9.0",
-    "@metamask/transaction-pay-controller": "^35.0.0",
+    "@metamask/transaction-pay-controller": "patch:@metamask/transaction-pay-controller@npm%3A35.0.0#~/.yarn/patches/@metamask-transaction-pay-controller-npm-35.0.0-3fa7d791ad.patch",
     "@metamask/tron-wallet-snap": "^4.6.0",
     "@metamask/utils": "^12.0.2",
     "@metamask/wallet": "^24.2.0",

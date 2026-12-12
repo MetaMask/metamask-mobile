@@ -23823,7 +23823,7 @@
       "count": 3
     },
     "typescript/promise-function-async": {
-      "count": 7
+      "count": 6
     }
   },
   "app/util/transactions/index.test.ts": {

@@ -24,6 +24,7 @@ import {
   submitSmartTransactionHook,
 } from '../../smart-transactions/smart-publish-hook';
 import { accountSupports7702 } from '../account-supports-7702';
+import { registerExecutionGuard } from './executionGuard';
 import { getTransactionById } from '..';
 import { isSendBundleSupported } from '../sentinel-api';
 import { Delegation7702PublishHook } from './delegation-7702-publish';
@@ -178,6 +179,25 @@ describe('getTransactionControllerHooks', () => {
       'PredictController:beforeSign',
       { transactionMeta: MOCK_TRANSACTION_META },
     );
+  });
+
+  it('stops signing and publication before a publisher runs on refusal', async () => {
+    const release = registerExecutionGuard('test', async () => {
+      throw new Error('refused');
+    });
+    try {
+      const hooks = getTransactionControllerHooks(buildRequest());
+      await expect(
+        hooks.beforeSign?.({ transactionMeta: MOCK_TRANSACTION_META }),
+      ).rejects.toThrow('refused');
+      await expect(hooks.publish?.(MOCK_TRANSACTION_META)).rejects.toThrow(
+        'refused',
+      );
+      expect(payHookMock).not.toHaveBeenCalled();
+      expect(submitSmartTransactionHook).not.toHaveBeenCalled();
+    } finally {
+      release();
+    }
   });
 
   it('short-circuits publish when Predict returns a transaction hash', async () => {
