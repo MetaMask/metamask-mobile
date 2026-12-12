@@ -129,12 +129,16 @@
     "pay_amount_too_low": {
       "message": "이 금액은 해당 경로의 최소 금액보다 적습니다. 계속하려면 더 큰 금액을 입력하세요."
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "사용 가능한 자금이 없습니다. 다른 계정을 사용하세요.",
       "title": "자금 부족"
     },
     "money_account_no_funds": {
-      "message": "자금을 보내려면 Money account에 자금을 추가하세요."
+      "message": "Add funds to MetaMask Money to send."
     },
     "fiat_buy_amount_limit": {
       "title": "금액 허용 범위 초과"
@@ -158,6 +162,14 @@
     "mmpay_hardware_account": {
       "title": "지원되지 않는 지갑",
       "message": "하드웨어 지갑이 지원되지 않습니다. 다른 지갑으로 전환하여 계속하세요."
+    },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet. Switch to another account to continue."
+    },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one.",
+      "invalidated_message": "This deposit offer is no longer available. Tap the amount, then Continue to get a new one."
     },
     "address_poisoning": {
       "title": "주소 오염 공격이 감지되었습니다",
@@ -1232,7 +1244,7 @@
     "create_virtual_bank_account": {
       "navbar_title": "은행 계좌",
       "title": "은행에서 자금 추가",
-      "description": "은행 계좌에서 Money account로 자금을 추가하는 데 필요한 계좌 정보를 확인하세요.",
+      "description": "Get account details to add funds from your bank to MetaMask Money.",
       "feature_no_fees_title": "MetaMask 수수료 없음",
       "feature_no_fees_description": "MetaMask는 자금 추가 시 수수료를 부과하지 않습니다. 은행에서는 수수료를 부과할 수 있습니다.",
       "feature_arrives_title": "{{timeframe}} 이내 입금",
@@ -1280,7 +1292,7 @@
       },
       "unavailable": {
         "title": "아직 지원되지 않는 지역입니다",
-        "description": "거주 지역에서는 아직 Money Account로 은행 송금을 할 수 없습니다.",
+        "description": "Bank transfers to MetaMask Money aren’t available yet for residents of your region.",
         "primary": "완료",
         "secondary": "지원팀에 문의"
       }
@@ -1293,7 +1305,7 @@
     "choose_currency": {
       "title": "통화 선택",
       "description": "은행에서 송금할 통화를 선택하세요. 송금할 계정 정보를 알려드리겠습니다.",
-      "footnote": "Money account에 입금되면 모든 자금이 mUSD로 전환됩니다.",
+      "footnote": "All funds are converted to mUSD when they arrive in MetaMask Money.",
       "row_label": "{{name}}, {{code}}",
       "currencies": {
         "brl": "브라질 헤알",
@@ -1303,7 +1315,7 @@
     },
     "vba_details": {
       "title": "Pix로 자금 추가",
-      "description": "은행에서 직접 자금을 추가하세요. 일반적으로 몇 분 내에 Money account로 예치됩니다.",
+      "description": "Add funds directly from your bank. Funds usually land in MetaMask Money within minutes.",
       "provider_disclosure": "브라질의 가상자산 서비스는 규제 기관의 승인을 받은 외부 업체를 통해 제공됩니다.",
       "risk_disclosure": "가상자산 매매에는 위험이 따를 수 있습니다. 블록체인에 전송된 가상자산 이체는 되돌릴 수 없습니다.",
       "provider_disclosure_link": "자세히 알아보세요.",
@@ -1390,7 +1402,8 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
       "use_kalshi_email": "Use a different email",
-      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again.",
+      "metamask_code_entered": "That’s your MetaMask code. Enter the code from Kalshi instead."
     },
     "kalshi_email_entry": {
       "title": "Already have a Kalshi account?",
@@ -1408,12 +1421,46 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
     },
+    "kalshi_vendor_mfa_send": {
+      "title": "Link your Kalshi account",
+      "description": "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+      "send_code": "Send code"
+    },
+    "kalshi_vendor_mfa_code": {
+      "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
+      "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account."
+    },
+    "kalshi_vendor_mfa_unsupported": {
+      "title": "This sign-in method isn’t supported yet",
+      "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
+    },
+    "kalshi_continue_on_kalshi": {
+      "title": "Finish setting up on Kalshi",
+      "description": "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+      "button": "Continue on Kalshi"
+    },
+    "kalshi_vendor_mfa_stop": {
+      "title": "Can’t link this Kalshi account"
+    },
+    "kalshi_link_restart": {
+      "title": "Start linking again",
+      "start_again": "Start again"
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
       "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "vendor_mfa": "Kalshi couldn't send your code right now. Try again in a few minutes.",
       "cancel": "취소",
       "try_again": "다시 시도"
+    },
+    "kalshi_session_start_failed": {
+      "title": "Couldn't start verification",
+      "description": "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
     },
     "kyc_email": {
       "error_title": "인증을 시작하지 못했습니다",
@@ -1481,15 +1528,46 @@
       "sumsub_retry_title": "거래를 계속하려면 신분증을 인증해 주세요",
       "sumsub_retry_body": "계속 진행하려면 Kalshi에서 본인 확인을 완료해야 합니다. 이는 몇 분 정도 소요됩니다.",
       "not_now": "나중에",
+      "status_screen": {
+        "titles": {
+          "one_more_step": "One more step to verify",
+          "fix_details": "Let’s fix a few details",
+          "rejected": "We can’t verify your identity"
+        },
+        "bodies": {
+          "generic_retry": "Something didn’t go through. Start verification again.",
+          "document_required": "Upload a photo of your ID to finish verifying.",
+          "selfie_required": "Complete a face scan to finish verifying.",
+          "document_or_selfie_required": "Add your ID or complete a face scan to finish verifying.",
+          "poa_required": "Upload proof of address to finish verifying.",
+          "document_resubmit": "Retake the photo of your ID to finish verifying.",
+          "selfie_resubmit": "Redo your face scan to finish verifying.",
+          "poa_resubmit": "Upload a new proof of address to finish verifying.",
+          "invalid_phone": "Check your phone number to finish verifying.",
+          "invalid_address": "Check your home address to finish verifying.",
+          "rejected": "You can’t use this feature right now."
+        },
+        "actions": {
+          "redo_face_scan": "Redo face scan",
+          "check_details": "Check details",
+          "upload_document": "Upload document",
+          "got_it": "Got it"
+        }
+      },
       "errors": {
-        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_incorrect": "That code is wrong or has expired. Check it, or tap Resend code to get a new one.",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Kalshi에서 이 요청을 확인하지 못했습니다. 다시 시도하세요.",
         "signed_request_sub_mismatch": "이 Kalshi 로그인 정보가 MetaMask 계정과 일치하지 않습니다. MetaMask에서 로그아웃한 후 다시 로그인하여 시도하세요.",
         "signed_request_email_mismatch": "Kalshi는 MetaMask에서 확인한 이메일에 연결해야 합니다. 해당 이메일 주소를 입력하고 다시 시도하세요.",
         "signed_request_a2t_invalid": "MetaMask에서 Kalshi 로그인 정보를 인증할 수 없습니다. 다시 시도하세요.",
-        "account_exists": "이 전화번호로 이미 Kalshi 계정이 등록되어 있습니다. 아직 기존 계정 연결은 지원되지 않습니다.",
+        "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
+        "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+        "vendor_refused": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
         "relay_unavailable": "인증 서비스를 이용할 수 없습니다. 잠시 후 다시 시도하세요.",
         "not_found": "Kalshi에서 이 가입 신청을 찾지 못했습니다. 다시 시도하고 문제가 계속되면 고객 지원팀에 문의하세요. (not_found)",
         "unknown_code": "MetaMask에서 Kalshi로 이 요청을 보내지 못했습니다. 다시 시도하세요. ({{code}})"
@@ -1569,8 +1647,22 @@
       "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
       "done": "완료"
     },
+    "post_page": {
+      "more_from": "More from {{author}}",
+      "view_profile": "View profile",
+      "view_author": "View {{author}}’s profile",
+      "copy_trade": "Copy trade · {{token}}",
+      "unavailable": "This post is no longer available",
+      "go_to_feed": "Go to Social feed",
+      "load_error": "We couldn’t load this post.",
+      "offline": "You’re offline. Reconnect to load this post.",
+      "retry": "Try again"
+    },
     "entry_options": {
       "title": "옵션",
+      "share_post": "Share post",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied",
       "report": "신고",
       "hide_post": "게시물 숨기기",
       "block_user": "사용자 차단",
@@ -1734,6 +1826,14 @@
       },
       "no_data": "데이터 없음",
       "add_reaction": "반응 추가",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "거래 복사",
         "leverage": "레버리지",
@@ -1925,7 +2025,10 @@
       "profile_description": "MetaMask에서 {{trader}} 님의 거래 보기",
       "position_title": "{{trader}} 님의 {{asset}} 거래",
       "position_description": "{{trader}} 님이 {{asset}} 거래 중",
-      "position_title_no_asset": "{{trader}}님의 거래"
+      "position_title_no_asset": "{{trader}}님의 거래",
+      "post_title_by_trader": "{{trader}}’s post on MetaMask",
+      "post_title": "Post on MetaMask",
+      "post_description": "View the post on MetaMask."
     },
     "popular_traders": "인기 트레이더",
     "profiles_to_follow": {
@@ -2878,7 +2981,6 @@
       "margin": "증거금",
       "take_profit": "익절",
       "stop_loss": "손절",
-      "tp_sl": "자동 종료",
       "tp": "TP",
       "sl": "SL",
       "long_label": "롱",
@@ -2980,6 +3082,8 @@
         "backgrounded_notification": "체이스 주문이 마지막으로 추적한 가격의 지정가 주문으로 대기 중입니다.",
         "backgrounded_notification_multiple": "체이스 주문 {{count}}개가 각각 마지막으로 추적한 가격의 지정가 주문으로 대기 중입니다.",
         "max_distance_reached_title": "체이스 최대 범위 도달",
+        "max_distance_canceled_notification": "Your {{symbol}} Chase order reached its max distance. No limit order is open.",
+        "waiting": "Waiting for the first Chase order",
         "max_distance_reached_notification": "{{symbol}} 체이스 주문이 최대 범위에 도달하여 현재 지정가 주문으로 대기 중입니다.",
         "tab": "체이스",
         "tab_with_count": "체이스 ({{count}})",
@@ -3002,6 +3106,9 @@
         "status": {
           "termination_pending": "종료 대기 중",
           "canceled": "취소됨",
+          "canceled_backgrounded": "Canceled when the app left the foreground",
+          "canceled_duration_reached": "Canceled at the time limit",
+          "canceled_max_distance_reached": "Canceled at max distance",
           "backgrounded": "앱이 백그라운드로 전환되어 대기 중",
           "max_distance_reached": "최대 범위 도달 · 대기 중",
           "duration_reached": "기간 도달 · 대기 중",
@@ -3195,21 +3302,13 @@
     "adjust_margin": {
       "title": "마진 조정",
       "edit_title": "마진 수정",
-      "add_margin": "마진 추가",
       "add_margin_sheet": "마진 추가",
       "add_toggle": "추가",
-      "add_margin_description": "마진을 늘려 청산 위험을 낮춥니다",
-      "reduce_margin": "마진 제거",
       "remove_margin_sheet": "마진 제거",
       "remove_toggle": "제거",
-      "reduce_margin_description": "포지션에서 초과 마진 인출",
-      "add_title": "마진 추가",
-      "remove_title": "마진 제거",
       "amount_accessibility_label": "마진 금액",
       "slider_accessibility_label": "마진 비율",
       "margin_in_position": "포지션 내 마진",
-      "margin_available_to_add": "추가할 수 있는 마진",
-      "margin_available_to_remove": "삭제할 수 있는 마진",
       "available_to_add": "추가 가능 금액",
       "available_to_remove": "제거 가능 금액",
       "position_data_unavailable": "포지션 데이터를 불러올 수 없습니다. 다시 시도해 주세요.",
@@ -3372,6 +3471,11 @@
       "batchIncomplete": "일부 주문 또는 포지션을 업데이트하지 못했습니다. 다시 시도하세요.",
       "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
       "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "historyInvalidRequest": "Check the selected account and time range for this activity.",
+      "historyTruncated": "Only part of your funding history is available. Select a shorter time range.",
+      "historyFailed": "We couldn't load your activity history. Try again.",
+      "historyUnsupported": "Activity history isn't available for this account.",
+      "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
       "ordersFailed": "주문을 불러오지 못했습니다. 다시 시도하세요.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "이 주문은 더 이상 미체결 상태가 아닙니다. 이미 체결되었거나 취소되었을 수 있습니다.",
@@ -3937,8 +4041,6 @@
     },
     "exchange_filter": {
       "title": "거래소별 필터링",
-      "tagline_lighter": "더 낮은 수수료, 더 높은 레버리지",
-      "tagline_hyperliquid": "더 높은 거래량, 더 낮은 슬리피지",
       "trigger": "거래소 {{count}}곳",
       "trigger_plural": "거래소 {{count}}곳"
     },
@@ -4133,8 +4235,6 @@
     },
     "points": "포인트",
     "estimated_points": "예상 포인트",
-    "points_error": "지금 포인트를 불러올 수 없습니다",
-    "points_error_content": "걱정하지 마세요. 여전히 보상이 적립되고 있습니다. 곧 계정에 표시되거나 나중에 보상 탭에서 확인할 수 있습니다.",
     "tp_on_chart": "차트 상 익절",
     "sl_on_chart": "차트 상 손절",
     "pnl_hero_card": {
@@ -4335,19 +4435,73 @@
         "description": "중단한 지점부터 다시 시작하세요. Kalshi에서 몇 가지 추가 정보를 요청하고 있습니다.",
         "action": "계속"
       },
-      "step_up": {
-        "title": "거래를 계속하려면 신분증을 인증해 주세요",
-        "description": "계속 진행하려면 Kalshi에서 본인 확인을 완료해야 합니다. 이는 몇 분 정도 소요됩니다.",
-        "action": "계속"
+      "retry_edd": {
+        "title": "One more step to verify",
+        "description": "Something didn’t go through. Start verification again.",
+        "action": "Try again"
+      },
+      "retry_document_required": {
+        "title": "One more step to verify",
+        "description": "Upload a photo of your ID to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_selfie_required": {
+        "title": "One more step to verify",
+        "description": "Complete a face scan to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_document_or_selfie_required": {
+        "title": "One more step to verify",
+        "description": "Add your ID or complete a face scan to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_poa_required": {
+        "title": "One more step to verify",
+        "description": "Upload proof of address to finish verifying.",
+        "action": "Upload document"
+      },
+      "retry_document_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Retake the photo of your ID to finish verifying.",
+        "action": "Try again"
+      },
+      "retry_selfie_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Redo your face scan to finish verifying.",
+        "action": "Redo face scan"
+      },
+      "retry_poa_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Upload a new proof of address to finish verifying.",
+        "action": "Upload document"
+      },
+      "retry_invalid_phone": {
+        "title": "Let’s fix a few details",
+        "description": "Check your phone number to finish verifying.",
+        "action": "Check details"
+      },
+      "retry_invalid_address": {
+        "title": "Let’s fix a few details",
+        "description": "Check your home address to finish verifying.",
+        "action": "Check details"
+      },
+      "retry_other": {
+        "title": "Let’s fix a few details",
+        "description": "Something didn’t go through. Start verification again.",
+        "action": "Try again"
+      },
+      "retry_multiple": {
+        "title": "Let’s fix a few details",
+        "description": "{{count}} things need another look.",
+        "action": "Continue"
       },
       "verifying": {
         "title": "본인 인증 중",
         "description": "세부 정보를 검토하고 있습니다. 확인이 완료되면 알려드리겠습니다."
       },
       "cant_verify": {
-        "title": "신원을 인증할 수 없습니다",
-        "description": "현재 예측 시장을 이용할 수 없습니다.",
-        "action": "자세히 알아보세요."
+        "title": "We can’t verify you",
+        "description": "You can’t use this feature right now."
       },
       "verified": {
         "title": "본인 인증 완료",
@@ -5465,6 +5619,7 @@
     "search_accessibility_label": "Search",
     "homepage_search_placeholder": "검색",
     "rewards_accessibility_label": "보상",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "토큰",
     "view_all_nfts": "모든 NFT 보기",
     "view_all_tokens": "모든 토큰 보기",
@@ -6002,7 +6157,7 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
@@ -6037,13 +6192,10 @@
     },
     "epic_hunt": {
       "info": "Epic Hunt 소개",
-      "pulls_line": {
-        "one": "에픽 확률 {{odds}} · 마지막 에픽 이후 {{formattedCount}}회 개봉",
-        "other": "에픽 확률 {{odds}} · 마지막 에픽 이후 {{formattedCount}}회 개봉"
-      },
+      "chance_line": "{{odds}} chance at an Epic",
       "gauge_label": "에픽당 평균 대비 {{value}}회 개봉",
       "how_it_works": "작동 방식",
-      "info_ranking": "팩은 마지막 에픽 이후 개봉 횟수를 에픽 당첨 확률에 따른 평균과 비교하여 순위가 매겨집니다. 표시된 숫자는 마지막 에픽 이후 해당 팩의 개봉 횟수가 평균보다 얼마나 많거나 적은지를 나타냅니다.",
+      "info_ranking": "Counts opens since this pack's last Epic, compared with its average.",
       "info_independent": "모든 팩의 개봉 당첨 확률은 동일합니다. 과거 결과는 당첨 확률에 영향을 주지 않습니다.",
       "below_average": "Below average",
       "at_average": "At average",
@@ -6051,6 +6203,25 @@
       "well_past_average": "Well past average",
       "far_past_average": "Far past average",
       "got_it": "확인"
+    },
+    "collection": {
+      "value_label": "Collection value",
+      "no_value": "-",
+      "search": "Search collection",
+      "item_count": {
+        "one": "{{formattedCount}} item",
+        "other": "{{formattedCount}} items"
+      },
+      "newest": "Newest",
+      "filter": "Filter cards",
+      "sort": "Sort cards",
+      "card_label": "{{name}}, {{value}}",
+      "buyback_hours": "Buyback · {{count}}h left",
+      "buyback_minutes": "Buyback · {{count}}m left",
+      "empty": "No cards in your collection yet",
+      "browse_packs": "Browse packs",
+      "no_results": "No cards found",
+      "error": "Couldn't load your cards. Try again later."
     }
   },
   "collectible": {
@@ -6305,9 +6476,9 @@
     "reveal_seed_words": "비밀복구구문 공개",
     "reset_account": "계정 초기화",
     "state_logs_button": "상태 로그 다운로드",
-    "money_account_status": "Money Account 상태",
-    "money_account_status_desc": "Money Account의 디버그 정보를 확인합니다.",
-    "money_account_status_button": "Money Account 상태 보기",
+    "money_account_status": "MetaMask Money status",
+    "money_account_status_desc": "View debug information about MetaMask Money.",
+    "money_account_status_button": "View MetaMask Money status",
     "reveal_seed_words_button": "비밀복구구문 공개",
     "reset_account_button": "계정 초기화",
     "reset_account_confirm_button": "네. 초기화합니다",
@@ -8144,8 +8315,8 @@
     "tx_details_free": "수수료",
     "tx_details_not_available": "이용할 수 없음",
     "smart_contract_interaction": "계약 상호작용",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Money Account에서 이체",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "스와프 트랜잭션",
     "bridge_transaction": "브릿지",
     "approve": "승인",
@@ -9887,10 +10058,10 @@
     },
     "settings": {
       "title": "2단계 인증",
-      "description": "Money account 거래의 보안을 강화합니다.",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "관리",
-      "notice": "이 보안 수단은 Money account 거래의 보안을 강화합니다. 지갑을 복구하는 데는 사용할 수 없습니다.",
-      "notice_social_login": "이러한 방식은 Money Account 트랜잭션 및 지갑 복구에 대한 보안을 강화합니다.",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "추가",
       "on": "켜기",
       "passkeys": "패스키",
@@ -10377,7 +10548,7 @@
       "strategies": {
         "rate_unavailable_subtitle": "잔액으로 수익 창출",
         "money": {
-          "title": "Money Account",
+          "title": "MetaMask Money",
           "info_rows": {
             "row_1": "잔액으로 최대 ~{{percentage}}% APY 수익 적립",
             "row_2": "락업 없이 언제든지 거래하거나 출금 가능",
@@ -10570,7 +10741,7 @@
   },
   "earn_module": {
     "new_tag": "신규",
-    "money_account": "Money Account",
+    "money_account": "MetaMask Money",
     "get_started": "지금 시작하세요",
     "rate_apy": "{{percentage}}% APY",
     "rate_apr": "{{percentage}}% APR",
@@ -10582,7 +10753,7 @@
     "assets_unavailable": "일부 수익 기회를 불러올 수 없습니다.",
     "retry": "다시 시도",
     "stake_or_lend_description": "암호화폐를 스테이킹하거나 대출하여 수익을 창출하세요. 수익률은 자산과 전략에 따라 달라집니다",
-    "money_fallback_description": "Money 계정에 자산을 추가하여 수익 창출을 시작하세요",
+    "money_fallback_description": "Add funds to MetaMask Money to start earning.",
     "more_ways_to_earn": "더 많은 수익 창출 방법",
     "empty_state_description": "현재 이용할 수 있는 수익 창출 기회가 없습니다.",
     "view_more": "더 보기"
@@ -10598,15 +10769,15 @@
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "일시적으로 잔액을 표시할 수 없습니다. 자금은 안전하게 보관되고 있습니다. 잠시 후 다시 시도하세요.",
     "balance_retry": "다시 시도",
-    "balance_no_account": "Money Account를 찾을 수 없음",
+    "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "잔액 숨기기",
     "balance_show_hint": "잔액 표시",
     "onboarding": {
       "step_1": {
         "title": "최대 {{apy}}% APY 수익 적립",
-        "title_no_apy": "Money Account에 자금 추가",
-        "description": "Money Account에 자금을 추가하고 최대 {{apy}}% APY(변동)를 통해 잔액이 늘어나는 것을 확인하세요.",
-        "description_no_apy": "Money Account에 자금을 추가하고 잔액이 늘어나는 것을 확인하세요.",
+        "title_no_apy": "Add funds to MetaMask Money",
+        "description": "Add funds to MetaMask Money and earn up to {{apy}}% APY (variable).",
+        "description_no_apy": "Add funds to MetaMask Money to start earning.",
         "cta": "자금 추가"
       },
       "step_2": {
@@ -10647,8 +10818,8 @@
     "vba_home_card": {
       "get_started": {
         "title": "디지털 달러로 환전",
-        "description": "은행에서 BRL, USD 또는 EUR를 송금하고 Money Account로 mUSD를 받으세요. 수수료는 없습니다.",
-        "description_with_currency": "은행에서 {{currency}}을(를) 송금하고 Money account에서 mUSD로 받으세요. 수수료는 없습니다.",
+        "description": "Send BRL, USD, or EUR from your bank and get mUSD in MetaMask Money. No fees.",
+        "description_with_currency": "Send {{currency}} from your bank and get mUSD in MetaMask Money. No fees.",
         "cta": "시작하기"
       },
       "account_is_ready": {
@@ -10680,16 +10851,16 @@
     },
     "first_time_deposit": {
       "title": "모두 완료되었습니다",
-      "content": "Money Account에 보관되어 있으며 —\n 이미 수익이 발생하고 있습니다.",
+      "content": "It’s in MetaMask Money —\n and already earning.",
       "button_text": "완료"
     },
     "rive_onboarding": {
-      "step1_title": "Money Account를 소개합니다",
+      "step1_title": "MetaMask Money is here",
       "step1_body": "지갑 전체에서 사용할 수 있는 잔액에 대해 최대 {{percentage}}% APY의 수익을 얻을 수 있습니다.",
       "step1_footer_text": "APY는 변동될 수 있으며 보장되지 않습니다.",
       "step2_title": "자동으로 수익 얻기",
       "step2_body": "환전 수수료 없이 스테이블코인을 이동하세요. 자금에 대한 수익 창출이 바로 시작됩니다.",
-      "step2_footer_text": "Money Account는 Veda 인프라를 사용합니다.",
+      "step2_footer_text": "MetaMask Money uses Veda infrastructure.",
       "step3_title": "어디서든 결제 가능",
       "step3_body": "전 세계 Mastercard 가맹점 어디서나 가상자산을 사용하세요.",
       "step3_body_coming_soon": "출시 예정! 전 세계 Mastercard 가맹점 어디서나 가상자산을 사용하세요.",
@@ -10716,7 +10887,7 @@
         "current_apy_disclaimer": "현재 APY로, 변동될 수 있으며 보장되지 않습니다."
       },
       "balance_cta": {
-        "description_prefix": "{{symbol}}을(를) 머니 계정에 추가하면 받을 수 있는 최대 수익 ",
+        "description_prefix": "Add your {{symbol}} to MetaMask Money and earn up to ",
         "description_suffix": " 1년 후.",
         "earn_apy": "{{apy}}% APY 수익 얻기",
         "earnings_tooltip_accessibility_label": "예상 수익에 대해 알아보기"
@@ -10794,7 +10965,7 @@
       },
       "risks_and_disclosures": {
         "title": "위험 및 고지 사항",
-        "description": "MetaMask Money는 은행 계좌, 저축 계좌 또는 보험이 적용되는 예금 상품이 아닙니다. APY는 변동되며 보장되지 않습니다. MetaMask Money Account에는 스마트 계약, 프로토콜, 유동성 및 기타 위험이 수반되며, 자금의 일부 또는 전부가 손실될 수 있습니다. 지역별 제한과 약관이 적용됩니다."
+        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
       },
       "error": "수익을 불러오지 못했습니다. 다시 시도하세요.",
       "retry": "다시 시도",
@@ -10821,7 +10992,7 @@
       "title": "암호화폐로 수익 얻기",
       "description": "암호화폐를 mUSD로 전환했을 때 자금이 시간에 따라 어떻게 늘어날 수 있는지 확인해 보세요.",
       "description_with_amounts_prefix": "보유 자산",
-      "description_with_amounts_middle": "의 금액을 을 Money 계정에 추가하면 최대 다음까지 수익을 창출할 수 있습니다:",
+      "description_with_amounts_middle": "in assets to MetaMask Money and you could earn up to",
       "description_with_amounts_suffix": "1년 후.",
       "add": "추가",
       "convert_cta": "암호자산 전환",
@@ -10903,7 +11074,7 @@
       "contact_support": "지원팀에 문의"
     },
     "mfa": {
-      "card_title": "Money Account 보호",
+      "card_title": "Protect MetaMask Money",
       "card_description": "거래에 2단계 인증을 추가하세요.",
       "card_cta": "설정하기",
       "intro_title": "패스키로 계정을 보호하세요",
@@ -10912,7 +11083,7 @@
       "intro_benefit_devices": "여러 기기에서 사용",
       "intro_benefit_approve": "모든 Money 거래 승인",
       "intro_cta": "패스키 추가",
-      "intro_screen_title": "Money Account\n보호",
+      "intro_screen_title": "Protect\nMetaMask Money",
       "intro_screen_description": "자금이 이동하기 전에 본인 확인을 거치므로 비밀번호나 복구 구문이 유출되더라도 추가적인 보호를 받을 수 있습니다.",
       "intro_continue": "계속",
       "intro_not_now": "나중에",
@@ -10922,25 +11093,25 @@
       "failed_description": "오류가 발생했습니다.",
       "failed_retry": "다시 시도",
       "enabled_title": "2단계 인증이 켜졌습니다",
-      "enabled_description": "패스키를 사용해 모든 Money Account 거래를 확인하여 무단 송금으로부터 보호합니다.",
+      "enabled_description": "Passkeys are used to confirm every MetaMask Money transaction, protecting you from unauthorized transfers.",
       "got_it": "확인",
       "send_blocked_title": "인증 설정 중",
-      "send_blocked_description": "설정이 완료되면 Money Account를 사용할 수 있습니다. 약 1분 정도 소요됩니다.",
+      "send_blocked_description": "MetaMask Money will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "2단계 인증",
       "more_sheet_description": "Money 거래를 보호하세요.",
       "turn_off_title": "2단계 인증 끄기",
-      "turn_off_description": "Money Account에 추가 보호 계층이 적용되지 않습니다. 다른 보안 수단이 유출되면 무단 거래가 발생할 가능성이 커집니다.",
+      "turn_off_description": "MetaMask Money will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
       "turn_off_cta": "끄기",
       "turn_off_verify_description": "2단계 인증을 끄려면 본인임을 인증하세요",
       "cancel": "취소",
       "badge_label": "2단계 인증이 켜졌습니다",
       "toast_on": "2단계 인증이 켜졌습니다",
       "toast_off": "2단계 인증이 꺼졌습니다",
-      "sign_in_verify_description": "패스키 또는 다른 방법으로 Money Account에 접속하세요.",
-      "sign_in_toast": "Money Account 준비 완료",
-      "signing_in_title": "Money Account에 로그인 중",
-      "sign_in_failed_title": "Money Account에 로그인하지 못했습니다",
-      "sign_in_failed_description": "자금은 안전합니다. 이 기기에서 Money Account를 사용하려면 다시 시도하세요."
+      "sign_in_verify_description": "Use your passkey or another method to access MetaMask Money.",
+      "sign_in_toast": "MetaMask Money is ready",
+      "signing_in_title": "Signing in to MetaMask Money",
+      "sign_in_failed_title": "Couldn't sign in to MetaMask Money",
+      "sign_in_failed_description": "Your funds are safe. Try again to use MetaMask Money on this device."
     },
     "transfer_sheet": {
       "move_title": "자금 이동",
@@ -10954,7 +11125,7 @@
     "musd_rescue_send": {
       "title": "전송",
       "your_funds_are_safe_title": "Your funds are safe",
-      "your_funds_are_safe_description": "{{amount}} of your mUSD is in your Money account but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
+      "your_funds_are_safe_description": "{{amount}} of your mUSD is in MetaMask Money but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
       "to_label": "수신:",
       "receive_label": "받기",
       "est_time_label": "예상 시간",
@@ -10985,21 +11156,30 @@
       "deposit_success_title_convert": "전환 완료",
       "deposit_success_title_add_musd": "자금 추가됨",
       "deposit_success_title_card": "자금 추가됨",
-      "deposit_success_body": "Money Account에 {{amount}} 추가됨",
-      "deposit_success_body_no_amount": "Money Account에 추가됨",
+      "deposit_success_title_swap": "Funds added",
+      "deposit_success_body_swap": "{{amount}} added to MetaMask Money.",
+      "deposit_success_action_button_label_swap": "Take me to Money",
+      "deposit_success_body": "{{amount}} added to MetaMask Money.",
+      "deposit_success_body_no_amount": "Added to MetaMask Money.",
       "withdraw_in_progress_title": "전송 중",
+      "withdraw_in_progress_title_swap": "Withdrawal in progress",
       "withdraw_success_title": "전송 완료",
+      "withdraw_success_title_swap": "Withdrawal complete",
       "withdraw_success_body": "{{destination}}에 {{amount}} 추가됨.",
+      "withdraw_success_body_swap": "{{amount}} moved to {{accountName}}.",
       "withdraw_success_body_no_amount": "{{destination}}에 추가됨.",
       "withdraw_fallback_destination": "내 계정",
       "deposit_failed_title_convert": "전환 실패",
       "deposit_failed_title_add_musd": "자금 추가 실패",
       "deposit_failed_title_card": "자금 추가 실패",
+      "deposit_failed_title_swap": "Failed to add funds",
       "deposit_failed_body_convert": "전환할 수 없습니다. 다시 시도하세요.",
       "deposit_failed_body_add_musd": "자금을 추가할 수 없습니다. 다시 시도하세요.",
+      "deposit_failed_body_swap": "Unable to add funds. Try again.",
       "deposit_declined_title_card": "카드 결제 거부됨",
       "deposit_declined_body_card": "카드 결제가 거부되었습니다. 다시 시도하거나 다른 결제 수단을 선택하세요.",
       "withdraw_failed_title": "이체 실패",
+      "withdraw_failed_title_swap": "Withdrawal failed",
       "withdraw_failed_body": "자금을 이체할 수 없습니다. 다시 시도하세요.",
       "send_in_progress_title": "자금 전송 중",
       "send_success_title": "자금 전송됨",
@@ -11013,8 +11193,8 @@
     "apy_tooltip": {
       "subtitle": "연간 수익률",
       "lead": "현재 MetaMask Money 잔액에 적용되는 수익률입니다.",
-      "paragraph_1": "회원님의 Money Account는 자동으로 최대 {{percentage}}%의 수익을 올릴 수 있습니다.",
-      "paragraph_1_premium": "MetaMask Orange 프리미엄 APY를 통해 Money account에서 최대 {{percentage}}%의 수익률을 얻을 수 있습니다.",
+      "paragraph_1": "Your MetaMask Money balance earns up to {{percentage}}% automatically.",
+      "paragraph_1_premium": "Your MetaMask Money balance earns up to {{percentage}}% with MetaMask Orange Premium APY.",
       "migration_upgrading": "자금이 프리미엄 볼트로 이동 중입니다. 표시된 APY는 현재 자금이 예치된 볼트에 적용되는 APY입니다.",
       "migration_downgrading": "자금이 기본 볼트로 이동 중입니다. 표시된 APY는 현재 자금이 예치된 볼트에 적용되는 APY입니다.",
       "how_it_works_title": "작동 방식",
@@ -11024,7 +11204,7 @@
       "where_it_comes_from_title": "수익 출처",
       "where_it_comes_from_body": "자금은 기존에 구축된 여러 시장에서 대출을 제공하는 디파이 볼트에 예치됩니다. Veda가 볼트를 관리하고 Steakhouse Financial이 위험을 감독합니다.",
       "paragraph_3": "MetaMask 카드를 연결하면 결제액이 이 잔액에서 차감됩니다.",
-      "paragraph_4": "Money Account는 Monad에서 제공합니다.",
+      "paragraph_4": "MetaMask Money is powered by Monad.",
       "learn_more": "더 보기"
     },
     "estimated_balance_sheet": {
@@ -11042,17 +11222,17 @@
     "earnings_tooltip": {
       "monthly": {
         "title": "월간 수익",
-        "body": "지난 30일 동안 머니 계정 잔액으로 적립한 총수익입니다."
+        "body": "The total you've earned on your MetaMask Money balance in the last 30 days."
       },
       "lifetime": {
         "title": "누적 수익",
-        "body": "지금까지 머니 계정 잔액으로 적립한 총수익입니다."
+        "body": "The total you've earned on your MetaMask Money balance over time."
       }
     },
     "earn_crypto_info_sheet": {
       "title": "암호화폐로 수익 얻기",
       "body": "예상 수익은 {{percentage}}%의 연이율(APY)이 1년 동안 유지되는 경우를 가정하여 계산됩니다. APY는 변동될 수 있으며 보장되지 않습니다. 수익은 보장되지 않습니다.",
-      "go_to_money_account": "머니 계정으로 이동"
+      "go_to_money_account": "Go to MetaMask Money"
     },
     "activity": {
       "title": "활동",
@@ -11085,6 +11265,9 @@
       "card": "카드",
       "purchase": "매수",
       "refund": "환불",
+      "membership": "Membership",
+      "membership_refund": "Membership refund",
+      "metamask": "MetaMask",
       "musd_back": "mUSD 캐시백",
       "converted": "전환됨",
       "depositing": "자금 추가",
@@ -11102,6 +11285,7 @@
       "card_title": "카드 거래",
       "cashback_title": "mUSD 캐시백",
       "you_spent": "지출 금액:",
+      "you_paid": "You paid",
       "you_earned": "수익:",
       "you_were_refunded": "환불되었습니다",
       "completed": "완료",
@@ -11132,68 +11316,68 @@
     },
     "earn_banner": {
       "title": "최대 {{apy}}% APY 수익 적립",
-      "title_no_apy": "Money account로 수익 창출",
-      "description": "Money account에 {{symbol}}을(를) 추가하세요. 락업이나 최소 금액 제한이 없습니다",
+      "title_no_apy": "Earn with MetaMask Money",
+      "description": "Add {{symbol}} to MetaMask Money—no lockups or minimums.",
       "cta": "{{symbol}} 추가"
     },
     "how_it_works_page": {
       "header_title": "머니",
       "section_title": "작동 방식",
-      "description_1": "mUSD를 Money Account에 입금하면 최대 {{percentage}}% APY(변동형)의 수익을 자동으로 적립할 수 있습니다. 자금은 Veda가 운용하고 Steakhouse Financial이 위험을 모니터링하는 디파이 볼트에 예치됩니다. 수익은 블록체인 프로토콜에서 자금을 운용하는 제삼자 디파이 플랫폼을 통해 발생합니다. 스테이킹, 수동 수령, 락업이 필요 없습니다.",
+      "description_1": "Add mUSD to MetaMask Money and earn up to {{percentage}}% APY (variable) automatically. Funds go into a DeFi vault, administered by Veda with risk monitoring by Steakhouse Financial. The rate is generated by third-party DeFi platforms that deploy funds in blockchain protocols. No staking, no claiming, no lock-ups.",
       "description_2": "Money 잔액은 결제에 사용할 수 있는 잔액입니다. MetaMask 카드를 연결하면 전 세계 1억 5천만 개 이상의 가맹점에서 사용할 수 있습니다. 자금은 사용하는 순간까지 계속 수익을 냅니다.",
-      "description_3": "Money Account는 Monad에서 제공합니다.",
+      "description_3": "MetaMask Money is powered by Monad.",
       "faq_title": "FAQ",
-      "faq_q1": "MetaMask Money Account란 무엇인가요?",
-      "faq_a1": "최대 {{percentage}}%의 변동 APY를 받을 수 있는 계정입니다. 자금을 추가하면 해당 자금은 계정에 mUSD로 보관되며, 최대 {{percentage}}%의 APY가 적용됩니다. mUSD는 달러로 뒷받침되는 MetaMask의 스테이블코인입니다. 자금은 언제든지 위약금 없이 사용하거나 출금할 수 있습니다. 또한 MetaMask Card를 통해 전 세계 1억 5천만 곳 이상의 마스터카드 가맹점에서 자금을 사용할 수 있습니다.",
-      "faq_a1_no_apy": "변동 APY를 받을 수 있는 계정입니다. 자금을 입금하면 계정에 mUSD로 보관됩니다. mUSD는 달러로 뒷받침되는 MetaMask의 스테이블코인입니다. 위약금 없이 언제든지 자금을 사용하거나 출금할 수 있으며, 전 세계 1억 5천만 개 이상의 Mastercard 가맹점에서 MetaMask Card로 결제할 수 있습니다.",
-      "faq_q2": "MetaMask Money Account는 안전한가요?",
-      "faq_a2": "예, 하지만 모든 디파이 상품과 마찬가지로 위험이 따릅니다. 이는 셀프 커스터디 지갑으로, 사용자가 비밀복구구문을 통해 계정에 대한 모든 권한을 보유한다는 뜻입니다. 위험으로는 스마트 계약 실패, 프로토콜 악용, 유동성 부족, 제삼자 실패, 법적 또는 규제상 제한이 있습니다. Money Account에는 FDIC 또는 어떠한 정부 기관의 보험도 적용되지 않습니다. 손실이 발생할 위험이 있습니다.",
+      "faq_q1": "What is MetaMask Money?",
+      "faq_a1": "An account that earns up to {{percentage}}% variable APY. You add funds, which are held in the account as mUSD, and earn up to {{percentage}}% APY. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_a1_no_apy": "An account that earns variable APY. You add funds, which are held in the account as mUSD. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_q2": "Is MetaMask Money safe?",
+      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. MetaMask Money isn't insured by the FDIC or any government agency. There is a risk of loss.",
       "faq_q3": "MetaMask Money의 내 자금은 누가 관리하나요?",
       "faq_a3": "회원님이 직접 관리합니다. MetaMask는 자가 보관형 지갑이므로 MetaMask 측에서 회원님의 자금에 접근하거나 동결하거나 다른 곳으로 옮길 수 없습니다. 이것이 은행이나 수탁형 암호화폐 플랫폼과의 차이점입니다. 제3자가 회원님 대신 자금을 보관하지 않습니다. MetaMask Money는 회원님의 기본 비밀복구구문과 연결되므로 해당 구문을 백업해 안전한 곳에 보관하세요. 개인 키를 사용해 계정을 가져오는 방법으로는 MetaMask Money를 복원할 수 없습니다. 기본 비밀복구구문을 잃어버리면 MetaMask Money 자금을 사용할 수 없게 됩니다.",
       "faq_q11": "어느 비밀복구구문이 MetaMask Money와 연결되나요?",
       "faq_a11": "MetaMask Money는 기본 비밀복구구문과 연결됩니다. 기본 비밀복구구문은 지갑에 처음 등록된 비밀복구구문으로, MetaMask를 설정할 때 생성했거나 가장 먼저 가져온 비밀복구구문입니다. 다른 비밀복구구문과 연결된 계정에서 MetaMask Money로 자금을 보내도 연결된 기본 비밀복구구문은 바뀌지 않습니다. 기본 비밀복구구문을 백업하고 안전한 곳에 보관하세요. 이 비밀복구구문을 잃어버리면 MetaMask Money에 있는 자금을 사용할 수 없게 됩니다.",
       "faq_q12": "MetaMask를 다시 설치했더니 MetaMask Money 잔액이 보이지 않습니다. 왜 그런가요?",
       "faq_a12": "MetaMask Money에는 기본 비밀복구구문과 연결된 자금만 표시됩니다. 다른 비밀복구구문을 사용하여 지갑을 복원했다면 해당 비밀복구구문과 연결된 MetaMask Money가 표시됩니다. 기존 잔액을 다시 보려면 MetaMask를 재설치한 후 기본 비밀복구구문을 먼저 가져오세요. 개인 키로 계정을 가져오는 방법으로는 MetaMask Money를 복원할 수 없습니다.",
-      "faq_q4": "MetaMask Money Account 수수료는 어떻게 되나요?",
-      "faq_a4": "Money Account 개설에는 수수료가 없으며, 스테이블코인을 예치하는 데도 수수료가 없습니다. 스테이블코인이 아닌 토큰을 추가할 때는 수수료가 부과됩니다. 또한 MetaMask Card 거래, ATM 출금, 현지 통화 오프램프 비용과 관련된 수수료가 있습니다. ",
+      "faq_q4": "What fees does MetaMask Money charge?",
+      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "전체 카드 수수료 세부 내역은 여기에서 확인하세요.",
-      "faq_q5": "MetaMask Money Account로 얼마나 수익을 얻을 수 있나요?",
-      "faq_a5": "최대 {{percentage}}%의 APY를 얻을 수 있습니다. 이 이율은 변동되며 시장 상황에 따라 달라집니다. 현재 이율은 언제든지 Money Account에서 확인할 수 있습니다.",
-      "faq_a5_no_apy": "이자율은 변동 금리이며 시장 상황에 따라 달라집니다. 현재 이자율은 Money Account 내에서 언제든지 확인할 수 있습니다.",
+      "faq_q5": "How much can I earn with MetaMask Money?",
+      "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
+      "faq_a5_no_apy": "The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
       "faq_q6": "수익은 어디에서 발생하나요?",
       "faq_a6": "자금을 추가하면 해당 자금은 Aave, Morpho와 같이 기존에 확립된 디파이 프로토콜에 투입되어 실제 경제 활동을 통해 수익을 창출합니다. 이렇게 발생한 수익은 APY 형태로 사용자에게 제공됩니다. \n\nSteakhouse Financial이라는 제삼자 서비스 제공업체가 프로토콜 내 자금 배분 방식을 모니터링합니다. 제삼자 인프라 제공업체인 Veda는 사용자의 자금을 보관하는 볼트 스마트 계약을 배포하고 유지 관리합니다.\n\n수익은 MetaMask 또는 mUSD 발행사가 지급하는 이자가 아닙니다. 이는 제삼자 디파이 프로토콜의 포지션에서 발생하는 온체인 수익입니다.",
-      "faq_q7": "Money Account에는 어떤 토큰을 추가할 수 있나요?",
-      "faq_a7": "전환 수수료 없이 Money Account에 예치할 수 있는 스테이블코인과 aToken은 다음과 같습니다.\n\n{{tokenBullets}}\n\n그 밖의 모든 EVM 토큰도 Money Account에 추가할 수 있지만 기본 수수료가 부과될 수 있습니다. 직불카드, 신용카드, 은행 계좌, PayPal, Apple Pay 또는 Google Pay를 사용하여 Money Account에 자금을 충전할 수도 있습니다.\n\n참고: 유동성을 확보하기 위해 초기에는 토큰당 최대 예치 한도가 $100,000로 제한됩니다.",
-      "faq_q8": "MetaMask Money Account에서는 언제든지 출금할 수 있나요?",
-      "faq_a8": "예. 사전 통지 기간이나 위약금 없이 언제든지 전체 잔액을 거래, 전송, 결제 또는 출금할 수 있으며, MetaMask에서 부과하는 출금 수수료도 없습니다. 유동성이 부족한 경우 일시적으로 지연될 수 있습니다.",
-      "faq_q9": "MetaMask Money Account를 사용하려면 신원 인증을 완료해야 하나요?",
-      "faq_a9": "아니요. Money Account 개설에는 신원 인증이 필요하지 않습니다. 그러나 카드 및 램프와 같은 일부 기능을 사용하려면 인증이 필요합니다. 이러한 확인 절차는 MetaMask가 아닌 해당 규제 서비스를 운영하는 제삼자 제공업체가 수행합니다. 필요한 경우 가입 과정에서 앱의 안내에 따라 해당 절차를 완료할 수 있습니다.",
-      "faq_q10": "MetaMask Money Account는 어느 국가에서 사용할 수 있나요?",
+      "faq_q7": "What tokens can I add to MetaMask Money?",
+      "faq_a7": "You can add the following stablecoins and aTokens to MetaMask Money with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to MetaMask Money, but standard fees may apply. You can also add funds to MetaMask Money using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
+      "faq_q8": "Are there lockups or withdrawal fees with MetaMask Money?",
+      "faq_a8": "No. MetaMask Money has no lockups, no notice periods or penalties, and no withdrawal fees from MetaMask. You have direct access to trade, send, spend, or withdraw your balance. If liquidity is tight, withdrawals may be temporarily delayed.",
+      "faq_q9": "Do I need to complete identity verification to use MetaMask Money?",
+      "faq_a9": "No, you don't need identity verification to use MetaMask Money. However, certain features, including Card and Ramps, do require verification. Checks are carried out by third-party providers that operate regulated services, not by MetaMask. If needed, you will be guided through the process inside the app during sign-up.",
+      "faq_q10": "Where is MetaMask Money available?",
       "faq_a10": "대부분의 지역에서 사용할 수 있습니다! 현재 영국 및 미국 제재 목록에 포함된 국가에서는 사용할 수 없습니다.",
       "disclosures_title": "위험 및 고지 사항",
-      "disclosures_body": "Money Account는 은행 계좌, 저축 계좌 또는 보험이 적용되는 예금 상품이 아닙니다. APY는 변동되며 보장되지 않습니다. Money Account에는 스마트 계약, 프로토콜, 유동성 및 기타 위험이 수반되며, 자금의 일부 또는 전부가 손실될 수 있습니다. 지역별 제한이 적용될 수 있으며, 약관이 적용됩니다."
+      "disclosures_body": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
     },
     "geo_block": {
-      "title": "Money Account 사용 불가",
-      "description": "현지 규제 또는 제재로 인해 회원님의 지역에서는 Money Account를 사용할 수 없습니다.",
+      "title": "MetaMask Money unavailable",
+      "description": "MetaMask Money isn't available in your location due to local restrictions or sanctions.",
       "button": "컨펌"
     },
     "deeplink_modal": {
       "button": "컨펌",
       "money_account_disabled": {
-        "title": "Money Account를 일시적으로 사용할 수 없습니다",
-        "description": "현재 문제를 해결하고 있습니다. Money Account는 곧 다시 이용할 수 있습니다. 잠시 후 다시 확인해 주세요."
+        "title": "MetaMask Money is temporarily unavailable",
+        "description": "We're working on it. MetaMask Money will be back up shortly — check back soon."
       },
       "excluded_from_gradual_rollout": {
-        "title": "Money Account가 곧 제공됩니다",
-        "description": "Money Account가 원활하게 작동하도록 단계적으로 출시하고 있습니다. 잠시 후 다시 확인해 주세요."
+        "title": "MetaMask Money is on its way",
+        "description": "We're rolling out MetaMask Money gradually to make sure everything works smoothly. Check back soon."
       }
     },
     "account_status": {
-      "title": "Money Account 상태",
+      "title": "MetaMask Money status",
       "loading": "로딩 중…",
-      "no_account": "이 지갑에 연결된 Money Account를 찾을 수 없습니다.",
-      "address_title": "Money Account 주소",
+      "no_account": "No MetaMask Money account found for this wallet.",
+      "address_title": "MetaMask Money address",
       "copy": "{{label}} 복사",
       "copied": "{{label}} 복사됨",
       "not_available": "이용할 수 없음",
@@ -11490,7 +11674,7 @@
   "confirm": {
     "cancel": "취소",
     "confirm": "컨펌",
-    "membership_top_up_info": "이 결제를 충당할 수 있도록 Money Account에 {{amount}}의 금액을 추가합니다.",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "결제 수단:",
       "receive_title": "받기",
@@ -11506,7 +11690,7 @@
       "other_assets": "기타 자산",
       "other_assets_description": "보유한 토큰 중에서 선택",
       "other_assets_receive_description": "받을 토큰 선택",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "예치 수수료 없음"
     },
     "staking_footer": {
@@ -11737,7 +11921,7 @@
         "bullet_backed_title": "유명 금융 기업이 뒷받침",
         "bullet_backed_body": "BlackRock이 준비금을 관리하고 JPMorgan Chase가 이를 보관합니다. mUSD는 Stripe 계열사인 Bridge에서 발행합니다.",
         "bullet_earns_title_prefix": "최대 수익: ",
-        "bullet_earns_body": "MetaMask Money account에서 자동으로 수익이 발생하기 시작합니다.",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "예치 기간 없음",
         "bullet_no_lockups_body": "자금을 스왑하거나 전송할 때 사전 통지 기간이나 위약금이 없습니다."
       }
@@ -12654,6 +12838,7 @@
         "name": "가상 카드",
         "price": "수수료",
         "feature_1": "Apple Pay 및 Google Pay용 가상 카드",
+        "feature_1_google_pay": "Virtual card for Google Pay",
         "feature_2": "암호화폐로 결제 (USDC, USDT, WETH 등)"
       },
       "metal_card": {
@@ -13185,7 +13370,8 @@
         "contact_details": "연락처 정보",
         "contact_details_description": "이메일 주소 및 전화번호를 업데이트하세요",
         "add_to_digital_wallet": "디지털 지갑에 추가",
-        "add_to_digital_wallet_description": "Apple Pay 또는 Google Pay 설정"
+        "add_to_digital_wallet_description": "Apple Pay 또는 Google Pay 설정",
+        "add_to_digital_wallet_description_google_pay": "Set up Google Pay"
       }
     },
     "contact_details": {
@@ -13727,6 +13913,7 @@
     "main_title": "보상",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "다음 티어까지 {{pointsRemaining}}포인트 남음",
       "bps_unit": "bps",
       "badge_label": "VIP {{tier}}",
@@ -14301,8 +14488,8 @@
       "predict_claim": "수익금 수령함",
       "predict_deposit": "예측 계정에 입금함",
       "predict_withdraw": "출금",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Money Account에서 이체",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "트랜잭션 세부 사항"
     },
     "label": {
@@ -14325,7 +14512,7 @@
       "you_sent": "전송 금액:",
       "you_received": "수령한 금액",
       "token_received": "토큰 받음",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "perps_account": "계정 1 무기한 선물",
       "predictions_account": "계정 1 예측",
       "steps_completed": "단계({{count}}개 완료)",
@@ -14696,6 +14883,7 @@
       "related_assets": "관련 자산",
       "perpetuals": "영구계약",
       "predictions": "예측",
+      "rewards": "Rewards",
       "top_traders": "상위 트레이더",
       "defi": "디파이",
       "nfts": "NFT",
@@ -14802,7 +14990,7 @@
       "active": "활성화 됨",
       "free_trial": "무료 체험",
       "overdue": "기한 경과",
-      "deactivated": "비활성화됨",
+      "deactivated": "Inactive",
       "cancelled": "취소됨",
       "unavailable": "사용 불가"
     },
@@ -14922,10 +15110,10 @@
     },
     "money_upsell": {
       "pay_for_itself_prefix": "Your membership could pay for itself if you add",
-      "pay_for_itself_suffix": "to your Money account",
+      "pay_for_itself_suffix": "to MetaMask Money",
       "earn_more_prefix": "연간 예상",
       "earn_more_suffix": "if you add your idle assets",
-      "add_funds": "Add funds to your Money account to start earning"
+      "add_funds": "Add funds to MetaMask Money to start earning"
     },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
@@ -14959,24 +15147,24 @@
     "membership_alert": {
       "low_balance": {
         "title": "{{date}}까지 자금 추가",
-        "title_no_date": "Your Money account is low.",
-        "description": "Money account의 잔액이 부족합니다. 멤버십을 유지하려면 자금을 추가하세요.",
+        "title_no_date": "Your MetaMask Money balance is low.",
+        "description": "Your MetaMask Money balance is low. Add funds to keep your membership.",
         "description_no_date": "Add funds to keep your membership.",
         "action": "다시 시도"
       },
       "renewal_failed": {
         "title": "갱신 실패",
-        "description": "잔액이 부족합니다. 멤버십을 복원하려면 Money account에 자금을 추가하세요.",
+        "description": "Your balance is too low. Add funds to MetaMask Money to restore your membership.",
         "action": "자금 추가"
       },
       "payment_failed": {
         "title": "결제 실패",
-        "description": "멤버십을 복원하려면 Money account에 자금을 추가하세요.",
+        "description": "Add funds to MetaMask Money to restore your membership.",
         "action": "자금 추가"
       },
       "inactive": {
         "title": "멤버십이 비활성 상태입니다",
-        "description": "혜택을 다시 이용하려면 Money account에 자금을 추가하세요.",
+        "description": "Add funds to MetaMask Money to regain access to your benefits.",
         "action": "자금 추가"
       },
       "cancelled": {
@@ -15001,8 +15189,8 @@
       "paid_for_itself_title": "Pro를 통해 구독료 이상의 혜택을 받았습니다",
       "paid_for_itself_description": "가입 이후 {{fee}} 멤버십 요금의 {{multiplier}}배에 해당하는 금액을 돌려받았습니다.",
       "grow_title": "잔액을 늘려 보세요",
-      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
-      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
+      "grow_description": "Every $1,000 in MetaMask Money earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in MetaMask Money earns more with the member rate.",
       "add_money": "자금 추가"
     },
     "membership": {
@@ -15057,10 +15245,10 @@
     "join_error": "Orange 멤버십을 시작하지 못했습니다. 다시 시도하세요.",
     "join_error_geo_blocked": "회원님의 지역에서는 MetaMask Orange를 이용할 수 없어 멤버십을 시작하지 못했습니다.",
     "join_error_feature_disabled": "현재 MetaMask Orange를 이용할 수 없어 멤버십을 시작하지 못했습니다.",
-    "join_orange": "Orange 가입",
+    "join_orange": "Join MetaMask Orange",
     "start_free_trial": "무료 체험판 시작하기",
     "free_trial_description": "No commitment, cancel anytime",
-    "insufficient_balance": "Money account의 잔액이 부족하여 Orange 멤버십을 시작할 수 없습니다.",
+    "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",
     "enable_stripe_test_clocks": "Stripe 테스트 시계 활성화(개발 및 테스트 전용)",
     "pro": "Orange",
     "splash": {
@@ -15112,7 +15300,7 @@
     },
     "benefits": {
       "apy": {
-        "title": "Money 계정에서 최대 7% APY",
+        "title": "Up to 7% APY on MetaMask Money",
         "subtitle": "mUSD로 지급, 예치 기간 제한 없음"
       },
       "cashback": {
@@ -15155,7 +15343,7 @@
     },
     "benefits_description": {
       "apy": {
-        "description": "Orange 회원은 Money account에서 최대 약 7%의 APY 수익을 mUSD로 지급받습니다. 비회원은 최대 약 4%의 APY 수익을 얻습니다.",
+        "description": "As an Orange member, your MetaMask Money balance earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
         "description2": "APY는 변동될 수 있으며 보장되지 않습니다."
       },
       "cashback": {
@@ -15198,7 +15386,7 @@
       "active_title": "멤버십이 활성화되었습니다",
       "view_membership": "멤버십 보기",
       "failed_title": "결제 실패",
-      "failed_body": "혜택을 계속 이용하려면 Money Account로 송금하세요.",
+      "failed_body": "Add funds to MetaMask Money to keep access to your benefits.",
       "try_again": "다시 시도",
       "ended_title": "Your membership didn’t start",
       "ended_body": "We couldn’t complete your membership payment. Join again to restart.",

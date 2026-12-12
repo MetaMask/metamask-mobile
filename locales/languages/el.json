@@ -129,12 +129,16 @@
     "pay_amount_too_low": {
       "message": "Το ποσό αυτό είναι μικρότερο από το ελάχιστο απαιτούμενο για αυτήν τη διαδρομή. Πληκτρολογήστε ένα υψηλότερο ποσό για να συνεχίσετε."
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "Δεν υπάρχουν διαθέσιμα χρήματα. Δοκιμάστε με άλλον λογαριασμό.",
       "title": "Ανεπαρκές ποσό"
     },
     "money_account_no_funds": {
-      "message": "Προσθέστε χρήματα στον λογαριασμό σας Money account για να πραγματοποιήσετε την αποστολή."
+      "message": "Add funds to MetaMask Money to send."
     },
     "fiat_buy_amount_limit": {
       "title": "Το ποσό είναι εκτός επιτρεπόμενου εύρους"
@@ -158,6 +162,14 @@
     "mmpay_hardware_account": {
       "title": "Το πορτοφόλι δεν υποστηρίζεται",
       "message": "Τα πορτοφόλια υλικού δεν υποστηρίζονται. \nΑλλάξτε πορτοφόλι για να συνεχίσετε."
+    },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet. Switch to another account to continue."
+    },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one.",
+      "invalidated_message": "This deposit offer is no longer available. Tap the amount, then Continue to get a new one."
     },
     "address_poisoning": {
       "title": "Εντοπίστηκε απόπειρα παραπλάνησης μέσω διεύθυνσης πορτοφολιού",
@@ -1232,7 +1244,7 @@
     "create_virtual_bank_account": {
       "navbar_title": "Τραπεζικός λογαριασμός",
       "title": "Προσθέστε χρήματα από τον τραπεζικό σας λογαριασμό",
-      "description": "Δείτε τα στοιχεία του λογαριασμού σας για να προσθέσετε χρήματα στον λογαριασμό σας Money account από την τράπεζά σας.",
+      "description": "Get account details to add funds from your bank to MetaMask Money.",
       "feature_no_fees_title": "Χωρίς χρεώσεις από το MetaMask",
       "feature_no_fees_description": "Δεν σας χρεώνουμε για την προσθήκη χρημάτων. Ενδέχεται, ωστόσο, να σας χρεώσει η τράπεζά σας.",
       "feature_arrives_title": "Θα φτάσει σε {{timeframe}}",
@@ -1280,7 +1292,7 @@
       },
       "unavailable": {
         "title": "Η περιοχή σας δεν υποστηρίζεται ακόμη",
-        "description": "Οι τραπεζικές μεταφορές προς τον λογαριασμό Money account δεν είναι ακόμη διαθέσιμες για κατοίκους της περιοχής σας.",
+        "description": "Bank transfers to MetaMask Money aren’t available yet for residents of your region.",
         "primary": "Τέλος",
         "secondary": "Επικοινωνήστε με την υποστήριξη"
       }
@@ -1293,7 +1305,7 @@
     "choose_currency": {
       "title": "Επιλέξτε νόμισμα",
       "description": "Επιλέξτε το νόμισμα στο οποίο θα γίνει η τραπεζική μεταφορά. Θα σας εμφανίσουμε τα στοιχεία του λογαριασμού για την αποστολή των χρημάτων.",
-      "footnote": "Όλα τα χρήματα μετατρέπονται σε mUSD μόλις φτάσουν στον Money account σας.",
+      "footnote": "All funds are converted to mUSD when they arrive in MetaMask Money.",
       "row_label": "{{name}}, {{code}}",
       "currencies": {
         "brl": "Ρεάλ Βραζιλίας",
@@ -1303,7 +1315,7 @@
     },
     "vba_details": {
       "title": "Προσθήκη χρημάτων μέσω Pix",
-      "description": "Προσθέστε χρήματα απευθείας από τον τραπεζικό σας λογαριασμό. Συνήθως, τα χρήματα πιστώνονται στον λογαριασμό σας Money account μέσα σε λίγα λεπτά.",
+      "description": "Add funds directly from your bank. Funds usually land in MetaMask Money within minutes.",
       "provider_disclosure": "Οι υπηρεσίες εικονικών περιουσιακών στοιχείων στη Βραζιλία παρέχονται από τρίτο πάροχο που λειτουργεί υπό κανονιστική εποπτεία.",
       "risk_disclosure": "Η αγορά ή η πώληση κρυπτονομισμάτων μπορεί να ενέχει κινδύνους. Μόλις καταχωριστεί στο blockchain, η μεταφορά κρυπτονομισμάτων είναι μη αναστρέψιμη.",
       "provider_disclosure_link": "Μάθε περισσότερα",
@@ -1390,7 +1402,8 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
       "use_kalshi_email": "Use a different email",
-      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again.",
+      "metamask_code_entered": "That’s your MetaMask code. Enter the code from Kalshi instead."
     },
     "kalshi_email_entry": {
       "title": "Already have a Kalshi account?",
@@ -1408,12 +1421,46 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
     },
+    "kalshi_vendor_mfa_send": {
+      "title": "Link your Kalshi account",
+      "description": "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+      "send_code": "Send code"
+    },
+    "kalshi_vendor_mfa_code": {
+      "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
+      "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account."
+    },
+    "kalshi_vendor_mfa_unsupported": {
+      "title": "This sign-in method isn’t supported yet",
+      "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
+    },
+    "kalshi_continue_on_kalshi": {
+      "title": "Finish setting up on Kalshi",
+      "description": "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+      "button": "Continue on Kalshi"
+    },
+    "kalshi_vendor_mfa_stop": {
+      "title": "Can’t link this Kalshi account"
+    },
+    "kalshi_link_restart": {
+      "title": "Start linking again",
+      "start_again": "Start again"
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
       "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "vendor_mfa": "Kalshi couldn't send your code right now. Try again in a few minutes.",
       "cancel": "Άκυρο",
       "try_again": "Προσπαθήστε ξανά"
+    },
+    "kalshi_session_start_failed": {
+      "title": "Couldn't start verification",
+      "description": "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
     },
     "kyc_email": {
       "error_title": "Δεν ήταν δυνατή η έναρξη της διαδικασίας επαλήθευσης",
@@ -1481,15 +1528,46 @@
       "sumsub_retry_title": "Επαληθεύστε την ταυτότητά σας για να συνεχίσετε τις συναλλαγές",
       "sumsub_retry_body": "Το Kalshi πρέπει να επιβεβαιώσει την ταυτότητά σας για να μπορέσετε να συνεχίσετε. Η διαδικασία διαρκεί λίγα λεπτά.",
       "not_now": "Όχι τώρα",
+      "status_screen": {
+        "titles": {
+          "one_more_step": "One more step to verify",
+          "fix_details": "Let’s fix a few details",
+          "rejected": "We can’t verify your identity"
+        },
+        "bodies": {
+          "generic_retry": "Something didn’t go through. Start verification again.",
+          "document_required": "Upload a photo of your ID to finish verifying.",
+          "selfie_required": "Complete a face scan to finish verifying.",
+          "document_or_selfie_required": "Add your ID or complete a face scan to finish verifying.",
+          "poa_required": "Upload proof of address to finish verifying.",
+          "document_resubmit": "Retake the photo of your ID to finish verifying.",
+          "selfie_resubmit": "Redo your face scan to finish verifying.",
+          "poa_resubmit": "Upload a new proof of address to finish verifying.",
+          "invalid_phone": "Check your phone number to finish verifying.",
+          "invalid_address": "Check your home address to finish verifying.",
+          "rejected": "You can’t use this feature right now."
+        },
+        "actions": {
+          "redo_face_scan": "Redo face scan",
+          "check_details": "Check details",
+          "upload_document": "Upload document",
+          "got_it": "Got it"
+        }
+      },
       "errors": {
-        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_incorrect": "That code is wrong or has expired. Check it, or tap Resend code to get a new one.",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Το Kalshi δεν μπόρεσε να επιβεβαιώσει αυτό το αίτημα. Προσπαθήστε ξανά.",
         "signed_request_sub_mismatch": "Αυτά τα στοιχεία σύνδεσης στο Kalshi δεν αντιστοιχούν στον λογαριασμό σας στο MetaMask. Αποσυνδεθείτε από το MetaMask, συνδεθείτε ξανά και προσπαθήστε πάλι.",
         "signed_request_email_mismatch": "Το Kalshi πρέπει να είναι συνδεδεμένο με τη διεύθυνση email που επιβεβαιώσατε στο MetaMask. Πληκτρολογήστε αυτήν τη διεύθυνση email και προσπαθήστε ξανά.",
         "signed_request_a2t_invalid": "Το MetaMask δεν μπόρεσε να επαληθεύσει τα στοιχεία σύνδεσής σας στο Kalshi. Προσπαθήστε ξανά.",
-        "account_exists": "Αυτός ο αριθμός τηλεφώνου είναι ήδη συνδεδεμένος με λογαριασμό στο Kalshi. Η σύνδεση υπάρχοντος λογαριασμού δεν υποστηρίζεται ακόμη.",
+        "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
+        "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+        "vendor_refused": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
         "relay_unavailable": "Η υπηρεσία επαλήθευσης δεν είναι διαθέσιμη αυτήν τη στιγμή. Προσπαθήστε ξανά σε λίγο.",
         "not_found": "Το Kalshi δεν μπόρεσε να εντοπίσει αυτήν την εγγραφή. Προσπαθήστε ξανά και, αν το πρόβλημα επιμείνει, επικοινωνήστε με την υποστήριξη. (not_found)",
         "unknown_code": "Το MetaMask δεν μπόρεσε να στείλει αυτό το αίτημα στο Kalshi. Προσπαθήστε ξανά. ({{code}})"
@@ -1569,8 +1647,22 @@
       "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
       "done": "Τέλος"
     },
+    "post_page": {
+      "more_from": "More from {{author}}",
+      "view_profile": "View profile",
+      "view_author": "View {{author}}’s profile",
+      "copy_trade": "Copy trade · {{token}}",
+      "unavailable": "This post is no longer available",
+      "go_to_feed": "Go to Social feed",
+      "load_error": "We couldn’t load this post.",
+      "offline": "You’re offline. Reconnect to load this post.",
+      "retry": "Try again"
+    },
     "entry_options": {
       "title": "Eπιλογές",
+      "share_post": "Share post",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied",
       "report": "Αναφορά",
       "hide_post": "Απόκρυψη δημοσίευσης",
       "block_user": "Αποκλεισμός χρήστη",
@@ -1734,6 +1826,14 @@
       },
       "no_data": "Δεν υπάρχουν δεδομένα",
       "add_reaction": "Προσθήκη αντίδρασης",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "Αντιγραφή συναλλαγών",
         "leverage": "Μόχλευση",
@@ -1925,7 +2025,10 @@
       "profile_description": "Δείτε τις συναλλαγές του/της {{trader}} στο MetaMask",
       "position_title": "Η συναλλαγή του/της {{trader}} στο {{asset}}",
       "position_description": "Ο/Η {{trader}} πραγματοποιεί συναλλαγές στο {{asset}}",
-      "position_title_no_asset": "Οι συναλλαγές του/της {{trader}}"
+      "position_title_no_asset": "Οι συναλλαγές του/της {{trader}}",
+      "post_title_by_trader": "{{trader}}’s post on MetaMask",
+      "post_title": "Post on MetaMask",
+      "post_description": "View the post on MetaMask."
     },
     "popular_traders": "Δημοφιλείς traders",
     "profiles_to_follow": {
@@ -2878,7 +2981,6 @@
       "margin": "Περιθώριο",
       "take_profit": "Λήψη κερδών",
       "stop_loss": "Περιορισμός ζημιών",
-      "tp_sl": "Αυτόματο κλείσιμο",
       "tp": "ΛΚ",
       "sl": "ΠΖ",
       "long_label": "Αγορά (Long)",
@@ -2980,6 +3082,8 @@
         "backgrounded_notification": "Η εντολή αυτόματης προσαρμογής παραμένει πλέον ενεργή ως εντολή ορίου στην τελευταία τιμή στην οποία προσαρμόστηκε.",
         "backgrounded_notification_multiple": "{{count}} εντολές αυτόματης προσαρμογής παραμένουν πλέον ενεργές ως εντολές ορίου στην τελευταία τιμή στην οποία προσαρμόστηκαν.",
         "max_distance_reached_title": "Το μέγιστο περιθώριο αυτόματης προσαρμογής εξαντλήθηκε",
+        "max_distance_canceled_notification": "Your {{symbol}} Chase order reached its max distance. No limit order is open.",
+        "waiting": "Waiting for the first Chase order",
         "max_distance_reached_notification": "Η εντολή αυτομάτης προσαρμογής του {{symbol}} έφτασε στο μέγιστο περιθώριό της και πλέον παραμένει ως εντολή ορίου.",
         "tab": "Αυτόματη προσαρμογή",
         "tab_with_count": "Eντολές αυτόματης προσαρμογής: ({{count}})",
@@ -3002,6 +3106,9 @@
         "status": {
           "termination_pending": "Εκκρεμεί ο τερματισμός",
           "canceled": "Ακυρώθηκε",
+          "canceled_backgrounded": "Canceled when the app left the foreground",
+          "canceled_duration_reached": "Canceled at the time limit",
+          "canceled_max_distance_reached": "Canceled at max distance",
           "backgrounded": "Παραμένει ενεργή μετά την εφαρμογή στο παρασκήνιο",
           "max_distance_reached": "Επιτεύχθηκε το μέγιστο περιθώριο · σε αναμονή",
           "duration_reached": "Το περιθώριο επιτεύχθηκε · σε αναμονή",
@@ -3195,21 +3302,13 @@
     "adjust_margin": {
       "title": "Προσαρμογή Περιθωρίου",
       "edit_title": "Επεξεργασία περιθωρίου",
-      "add_margin": "Προσθήκη Περιθωρίου",
       "add_margin_sheet": "Προσθήκη περιθωρίου",
       "add_toggle": "Προσθήκη",
-      "add_margin_description": "Αυξήστε το περιθώριο για να μειώσετε τον κίνδυνο ρευστοποίησης",
-      "reduce_margin": "Αφαίρεση Περιθωρίου",
       "remove_margin_sheet": "Κατάργηση περιθωρίου",
       "remove_toggle": "Διαγραφή",
-      "reduce_margin_description": "Ανάληψη πλεονάζοντος περιθωρίου από τη θέση",
-      "add_title": "Προσθήκη Περιθωρίου",
-      "remove_title": "Αφαίρεση Περιθωρίου",
       "amount_accessibility_label": "Ποσό περιθωρίου",
       "slider_accessibility_label": "Ποσοστό περιθωρίου",
       "margin_in_position": "Περιθώριο στη θέση",
-      "margin_available_to_add": "Διαθέσιμο περιθώριο για προσθήκη",
-      "margin_available_to_remove": "Διαθέσιμο περιθώριο για αφαίρεση",
       "available_to_add": "Διαθέσιμο για προσθήκη",
       "available_to_remove": "Διαθέσιμο για αφαίρεση",
       "position_data_unavailable": "Τα δεδομένα της θέσης δεν είναι διαθέσιμα. Προσπαθήστε ξανά.",
@@ -3372,6 +3471,11 @@
       "batchIncomplete": "Δεν ήταν δυνατή η ενημέρωση ορισμένων εντολών ή θέσεων. Προσπαθήστε ξανά.",
       "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
       "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "historyInvalidRequest": "Check the selected account and time range for this activity.",
+      "historyTruncated": "Only part of your funding history is available. Select a shorter time range.",
+      "historyFailed": "We couldn't load your activity history. Try again.",
+      "historyUnsupported": "Activity history isn't available for this account.",
+      "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
       "ordersFailed": "Δεν ήταν δυνατή η φόρτωση των εντολών σας. Προσπαθήστε ξανά.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "Αυτή η εντολή δεν είναι πλέον ενεργή. Ενδέχεται να έχει ήδη εκτελεστεί ή ακυρωθεί.",
@@ -3937,8 +4041,6 @@
     },
     "exchange_filter": {
       "title": "Φιλτράρισμα ανά ανταλλακτήριο",
-      "tagline_lighter": "Χαμηλότερες χρεώσεις, υψηλότερη μόχλευση",
-      "tagline_hyperliquid": "Μεγαλύτερος όγκος συναλλαγών, μικρότερη απόκλιση",
       "trigger": "{{count}} ανταλλακτήριο",
       "trigger_plural": "{{count}} ανταλλακτήρια"
     },
@@ -4133,8 +4235,6 @@
     },
     "points": "Πόντοι",
     "estimated_points": "Εκτ. πόντοι",
-    "points_error": "Δεν είναι δυνατή η φόρτωση πόντων αυτή τη στιγμή",
-    "points_error_content": "Μην ανησυχείτε, εξακολουθείτε να κερδίζετε πόντους. Θα εμφανιστούν σύντομα στον λογαριασμό σας ή μπορείτε να ελέγξετε την καρτέλα Ανταμοιβές αργότερα.",
     "tp_on_chart": "ΛΚ στο διάγραμμα",
     "sl_on_chart": "ΠΖ στο διάγραμμα",
     "pnl_hero_card": {
@@ -4335,19 +4435,73 @@
         "description": "Συνεχίστε από εκεί που σταματήσατε. Το Kalshi χρειάζεται ακόμη μερικά στοιχεία από εσάς.",
         "action": "Συνεχίστε"
       },
-      "step_up": {
-        "title": "Επαληθεύστε την ταυτότητά σας για να συνεχίσετε τις συναλλαγές",
-        "description": "Το Kalshi πρέπει να επιβεβαιώσει την ταυτότητά σας για να μπορέσετε να συνεχίσετε. Η διαδικασία διαρκεί λίγα λεπτά.",
-        "action": "Συνεχίστε"
+      "retry_edd": {
+        "title": "One more step to verify",
+        "description": "Something didn’t go through. Start verification again.",
+        "action": "Try again"
+      },
+      "retry_document_required": {
+        "title": "One more step to verify",
+        "description": "Upload a photo of your ID to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_selfie_required": {
+        "title": "One more step to verify",
+        "description": "Complete a face scan to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_document_or_selfie_required": {
+        "title": "One more step to verify",
+        "description": "Add your ID or complete a face scan to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_poa_required": {
+        "title": "One more step to verify",
+        "description": "Upload proof of address to finish verifying.",
+        "action": "Upload document"
+      },
+      "retry_document_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Retake the photo of your ID to finish verifying.",
+        "action": "Try again"
+      },
+      "retry_selfie_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Redo your face scan to finish verifying.",
+        "action": "Redo face scan"
+      },
+      "retry_poa_resubmit": {
+        "title": "Let’s fix a few details",
+        "description": "Upload a new proof of address to finish verifying.",
+        "action": "Upload document"
+      },
+      "retry_invalid_phone": {
+        "title": "Let’s fix a few details",
+        "description": "Check your phone number to finish verifying.",
+        "action": "Check details"
+      },
+      "retry_invalid_address": {
+        "title": "Let’s fix a few details",
+        "description": "Check your home address to finish verifying.",
+        "action": "Check details"
+      },
+      "retry_other": {
+        "title": "Let’s fix a few details",
+        "description": "Something didn’t go through. Start verification again.",
+        "action": "Try again"
+      },
+      "retry_multiple": {
+        "title": "Let’s fix a few details",
+        "description": "{{count}} things need another look.",
+        "action": "Continue"
       },
       "verifying": {
         "title": "Επαλήθευση της ταυτότητάς σας",
         "description": "Ελέγχουμε τα στοιχεία σας. Θα σας ενημερώσουμε μόλις ολοκληρωθεί ο έλεγχος."
       },
       "cant_verify": {
-        "title": "Δεν ήταν δυνατή η επαλήθευση της ταυτότητάς σας",
-        "description": "Οι αγορές προβλέψεων δεν είναι διαθέσιμες σε εσάς προς το παρόν.",
-        "action": "Μάθε περισσότερα"
+        "title": "We can’t verify you",
+        "description": "You can’t use this feature right now."
       },
       "verified": {
         "title": "Η ταυτότητα επαληθεύτηκε",
@@ -5465,6 +5619,7 @@
     "search_accessibility_label": "Αναζήτηση",
     "homepage_search_placeholder": "Αναζήτηση",
     "rewards_accessibility_label": "Ανταμοιβές",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "Tokens",
     "view_all_nfts": "Προβολή όλων των NFT",
     "view_all_tokens": "Προβολή όλων των tokens",
@@ -6002,7 +6157,7 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
@@ -6037,13 +6192,10 @@
     },
     "epic_hunt": {
       "info": "Σχετικά με το Epic Hunt",
-      "pulls_line": {
-        "one": "Epic {{odds}} · {{formattedCount}} προσπάθειες από το τελευταίο Epic Hunt",
-        "other": "Epic {{odds}} · {{formattedCount}} προσπάθειες από το τελευταίο Epic Hunt"
-      },
+      "chance_line": "{{odds}} chance at an Epic",
       "gauge_label": "{{value}} προσπάθειες σε σύγκριση με τον μέσο όρο ανά Epic Hunt",
       "how_it_works": "Πώς λειτουργεί",
-      "info_ranking": "Τα πακέτα κατατάσσονται με βάση τον αριθμό των προσπαθειών τους από το τελευταίο Epic Hunt, σε σύγκριση με τις πιθανότητες εμφάνισης Epic Hunt. Ο αριθμός δείχνει πόσες εμφανίσεις πάνω ή κάτω από τον μέσο όρο έχει ένα πακέτο από την τελευταία φορά που εμφανίστηκε ένα Epic Hunt.",
+      "info_ranking": "Counts opens since this pack's last Epic, compared with its average.",
       "info_independent": "Όλα τα πακέτα που εμφανίζονται έχουν τις ίδιες πιθανότητες. Τα προηγούμενα αποτελέσματα δεν επηρεάζουν τις πιθανότητές σας.",
       "below_average": "Below average",
       "at_average": "At average",
@@ -6051,6 +6203,25 @@
       "well_past_average": "Well past average",
       "far_past_average": "Far past average",
       "got_it": "Κατανοητό"
+    },
+    "collection": {
+      "value_label": "Collection value",
+      "no_value": "-",
+      "search": "Search collection",
+      "item_count": {
+        "one": "{{formattedCount}} item",
+        "other": "{{formattedCount}} items"
+      },
+      "newest": "Newest",
+      "filter": "Filter cards",
+      "sort": "Sort cards",
+      "card_label": "{{name}}, {{value}}",
+      "buyback_hours": "Buyback · {{count}}h left",
+      "buyback_minutes": "Buyback · {{count}}m left",
+      "empty": "No cards in your collection yet",
+      "browse_packs": "Browse packs",
+      "no_results": "No cards found",
+      "error": "Couldn't load your cards. Try again later."
     }
   },
   "collectible": {
@@ -6305,9 +6476,9 @@
     "reveal_seed_words": "Αποκαλύψτε τη Μυστική Φράση Ανάκτησης",
     "reset_account": "Επαναφορά λογαριασμού",
     "state_logs_button": "Λήψη των αρχείων καταγραφής κατάστασης",
-    "money_account_status": "Κατάσταση του Money account",
-    "money_account_status_desc": "Δείτε πληροφορίες εντοπισμού σφαλμάτων σχετικά με τον Money account.",
-    "money_account_status_button": "Προβολή κατάστασης Money account",
+    "money_account_status": "MetaMask Money status",
+    "money_account_status_desc": "View debug information about MetaMask Money.",
+    "money_account_status_button": "View MetaMask Money status",
     "reveal_seed_words_button": "Αποκαλύψτε τη Μυστική Φράση Ανάκτησης",
     "reset_account_button": "Επαναφορά λογαριασμού",
     "reset_account_confirm_button": "Ναι, επαναφορά",
@@ -8144,8 +8315,8 @@
     "tx_details_free": "Δωρεάν",
     "tx_details_not_available": "Μη διαθέσιμο",
     "smart_contract_interaction": "Αλληλεπίδραση με έξυπνο συμβόλαιο",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Μεταφορά από Money account",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "Συναλλαγή ανταλλαγής",
     "bridge_transaction": "Διασύνδεση",
     "approve": "Έγκριση",
@@ -9887,10 +10058,10 @@
     },
     "settings": {
       "title": "Διαδικασία επαλήθευσης σε 2 βήματα",
-      "description": "Προσθέτει επιπλέον προστασία στις συναλλαγές σας στον λογαριασμό Money account.",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "Διαχείριση",
-      "notice": "Αυτές οι μέθοδοι προσθέτουν ένα επιπλέον επίπεδο προστασίας στις συναλλαγές σας στο Money account. Δεν μπορούν να ανακτήσουν το πορτοφόλι σας.",
-      "notice_social_login": "Αυτές οι μέθοδοι προσφέρουν επιπλέον προστασία στις συναλλαγές του λογαριασμού Money account και κατά την ανάκτηση του πορτοφολιού σας.",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "Προσθήκη",
       "on": "Ενεργοποίηση",
       "passkeys": "Κλειδιά πρόσβασης",
@@ -10377,7 +10548,7 @@
       "strategies": {
         "rate_unavailable_subtitle": "Κερδίστε από το υπόλοιπό σας",
         "money": {
-          "title": "Money Account",
+          "title": "MetaMask Money",
           "info_rows": {
             "row_1": "Κερδίστε έως ~{{percentage}}% APY από το υπόλοιπό σας",
             "row_2": "Χωρίς περιορισμούς — κάντε συναλλαγές ή ανάληψη οποιαδήποτε στιγμή",
@@ -10570,7 +10741,7 @@
   },
   "earn_module": {
     "new_tag": "Νέα",
-    "money_account": "Money Account",
+    "money_account": "MetaMask Money",
     "get_started": "Ξεκινήστε",
     "rate_apy": "{{percentage}}% APY",
     "rate_apr": "{{percentage}}% APR",
@@ -10582,7 +10753,7 @@
     "assets_unavailable": "Ορισμένες ευκαιρίες απόδοσης δεν φορτώθηκαν.",
     "retry": "Επανάληψη",
     "stake_or_lend_description": "Δεσμεύστε ή δανείστε τα κρυπτονομίσματά σας για να κερδίσετε. Οι αποδόσεις διαφέρουν ανάλογα με το περιουσιακό στοιχείο και τη στρατηγική",
-    "money_fallback_description": "Προσθέστε περιουσιακά στοιχεία στον Money account σας για να αρχίσετε να κερδίζετε",
+    "money_fallback_description": "Add funds to MetaMask Money to start earning.",
     "more_ways_to_earn": "Περισσότεροι τρόποι για να κερδίζετε",
     "empty_state_description": "Δεν υπάρχουν διαθέσιμες ευκαιρίες για κέρδη αυτήν τη στιγμή.",
     "view_more": "Δείτε περισσότερα"
@@ -10598,15 +10769,15 @@
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "Προς το παρόν δεν μπορούμε να εμφανίσουμε το υπόλοιπό σας. Τα χρήματά σας είναι ασφαλή — προσπαθήστε ξανά σε λίγο.",
     "balance_retry": "Επανάληψη",
-    "balance_no_account": "Δεν βρέθηκε ο Money Account",
+    "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "Αποκρύπτει το υπόλοιπό σας",
     "balance_show_hint": "Εμφανίζει το υπόλοιπό σας",
     "onboarding": {
       "step_1": {
         "title": "Κερδίστε έως και {{apy}}% APY",
-        "title_no_apy": "Χρηματοδοτήστε τον Money Account σας",
-        "description": "Χρηματοδοτήστε τον Money Account σας και δείτε το υπόλοιπό σας να αυξάνεται έως και {{apy}}% ετήσια απόδοση (APY) (μεταβλητό).",
-        "description_no_apy": "Χρηματοδοτήστε τον Money Account σας και δείτε το υπόλοιπό σας να αυξάνεται.",
+        "title_no_apy": "Add funds to MetaMask Money",
+        "description": "Add funds to MetaMask Money and earn up to {{apy}}% APY (variable).",
+        "description_no_apy": "Add funds to MetaMask Money to start earning.",
         "cta": "Προσθήκη κεφαλαίων"
       },
       "step_2": {
@@ -10647,8 +10818,8 @@
     "vba_home_card": {
       "get_started": {
         "title": "Μετατροπή σε ψηφιακά δολάρια",
-        "description": "Στείλτε BRL, USD ή EUR από τον τραπεζικό σας λογαριασμό και λάβετε mUSD στον λογαριασμό σας Money account. Χωρίς χρεώσεις.",
-        "description_with_currency": "Στείλτε {{currency}} από τον τραπεζικό σας λογαριασμό και λάβετε mUSD στον λογαριασμό σας Money account. Χωρίς χρεώσεις.",
+        "description": "Send BRL, USD, or EUR from your bank and get mUSD in MetaMask Money. No fees.",
+        "description_with_currency": "Send {{currency}} from your bank and get mUSD in MetaMask Money. No fees.",
         "cta": "Ξεκινήστε"
       },
       "account_is_ready": {
@@ -10680,16 +10851,16 @@
     },
     "first_time_deposit": {
       "title": "Είστε έτοιμοι!",
-      "content": "Είναι στον Money Account σας — \n και ήδη αποδίδουν.",
+      "content": "It’s in MetaMask Money —\n and already earning.",
       "button_text": "Τέλος"
     },
     "rive_onboarding": {
-      "step1_title": "Οι Money Accounts είναι εδώ",
+      "step1_title": "MetaMask Money is here",
       "step1_body": "Κερδίστε έως και {{percentage}}% APY στο υπόλοιπό σας, διαθέσιμο στο πορτοφόλι σας.",
       "step1_footer_text": "Το APY είναι μεταβλητό και δεν είναι εγγυημένο.",
       "step2_title": "Κερδίζετε αυτόματα",
       "step2_body": "Μεταφέρετε τα stablecoins χωρίς προμήθειες ανταλλαγής. Τα κεφάλαιά σας αρχίζουν να αποδίδουν άμεσα.",
-      "step2_footer_text": "Ο Money Account σας χρησιμοποιεί την υποδομή της Veda.",
+      "step2_footer_text": "MetaMask Money uses Veda infrastructure.",
       "step3_title": "Κάντε αγορές οπουδήποτε",
       "step3_body": "Χρησιμοποιήστε τα κρυπτονομίσματά σας σε όλο τον κόσμο, όπου γίνεται δεκτή η Mastercard.",
       "step3_body_coming_soon": "Προσεχώς! Χρησιμοποιήστε τα κρυπτονομίσματά σας σε όλο τον κόσμο, όπου γίνεται δεκτή η Mastercard.",
@@ -10716,7 +10887,7 @@
         "current_apy_disclaimer": "Τρέχον APY, μεταβλητό και μη εγγυημένο."
       },
       "balance_cta": {
-        "description_prefix": "Προσθέστε το {{symbol}} στον λογαριασμό Money και κερδίστε έως και ",
+        "description_prefix": "Add your {{symbol}} to MetaMask Money and earn up to ",
         "description_suffix": " σε ένα έτος.",
         "earn_apy": "Κερδίστε {{apy}}% APY",
         "earnings_tooltip_accessibility_label": "Μάθετε περισσότερα για τα εκτιμώμενα κέρδη"
@@ -10794,7 +10965,7 @@
       },
       "risks_and_disclosures": {
         "title": "Κίνδυνοι και γνωστοποιήσεις",
-        "description": "Το MetaMask Money δεν είναι τραπεζικός λογαριασμός, λογαριασμός ταμιευτηρίου ή καταθετικό προϊόν με ασφαλιστική κάλυψη. Το APY είναι μεταβλητό και δεν είναι εγγυημένο. Ο λογαριασμός MetaMask Money ενέχει κινδύνους που σχετίζονται με τα έξυπνα συμβόλαια, τα πρωτόκολλα, τη ρευστότητα και άλλους παράγοντες, ενώ υπάρχει πιθανότητα να χάσετε μέρος ή το σύνολο των χρημάτων σας. Υπόκειται σε γεωγραφικούς περιορισμούς. Ισχύουν όροι και προϋποθέσεις."
+        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
       },
       "error": "Δεν ήταν δυνατή η φόρτωση των κερδών σας. Προσπαθήστε ξανά.",
       "retry": "Επανάληψη",
@@ -10821,7 +10992,7 @@
       "title": "Κερδίστε από τα κρυπτονομίσματά σας",
       "description": "Δείτε πώς τα χρήματά σας μπορούν να αυξηθούν με τον χρόνο, μετατρέποντας τα κρυπτονομίσματά σας σε mUSD.",
       "description_with_amounts_prefix": "Προσθέστε",
-      "description_with_amounts_middle": "τα περιουσιακά στοιχεία στον Money account σας και μπορείτε να κερδίσετε έως",
+      "description_with_amounts_middle": "in assets to MetaMask Money and you could earn up to",
       "description_with_amounts_suffix": "σε ένα έτος.",
       "add": "Προσθήκη",
       "convert_cta": "Μετατρέψτε τα κρυπτονομίσματά σας",
@@ -10903,7 +11074,7 @@
       "contact_support": "Επικοινωνία με την υποστήριξη"
     },
     "mfa": {
-      "card_title": "Προστατέψτε τον λογαριασμό σας Money account",
+      "card_title": "Protect MetaMask Money",
       "card_description": "Ενεργοποιήστε την επαλήθευση 2 βημάτων για τις συναλλαγές σας.",
       "card_cta": "Ρύθμιση τώρα",
       "intro_title": "Προστατέψτε τον λογαριασμό σας με κλειδί πρόσβασης",
@@ -10912,7 +11083,7 @@
       "intro_benefit_devices": "Χρησιμοποιήστε το σε όλες τις συσκευές σας",
       "intro_benefit_approve": "Εγκρίνετε κάθε συναλλαγή με τον λογαριασμό Money account",
       "intro_cta": "Προσθήκη κλειδιού πρόσβασης",
-      "intro_screen_title": "Προστατέψτε τον \nλογαριασμό σας Money account",
+      "intro_screen_title": "Protect\nMetaMask Money",
       "intro_screen_description": "Επιβεβαιώστε την ταυτότητά σας πριν από κάθε μεταφορά χρημάτων, για επιπλέον προστασία ακόμη κι αν ο κωδικός πρόσβασης ή η Μυστική Φράση Ανάκτησής σας παραβιαστεί.",
       "intro_continue": "Συνεχίστε",
       "intro_not_now": "Όχι τώρα",
@@ -10922,25 +11093,25 @@
       "failed_description": "Κάτι πήγε στραβά.",
       "failed_retry": "Προσπαθήστε ξανά",
       "enabled_title": "Η επαλήθευση 2 βημάτων είναι ενεργοποιημένη",
-      "enabled_description": "Τα κλειδιά πρόσβασης χρησιμοποιούνται για την επιβεβαίωση κάθε συναλλαγής στον λογαριασμό Money account, προστατεύοντάς σας από μη εξουσιοδοτημένες μεταφορές χρημάτων.",
+      "enabled_description": "Passkeys are used to confirm every MetaMask Money transaction, protecting you from unauthorized transfers.",
       "got_it": "Κατανοητό",
       "send_blocked_title": "Ρύθμιση επαλήθευσης",
-      "send_blocked_description": "Ο λογαριασμός σας Money account θα είναι έτοιμος για χρήση μόλις ολοκληρωθούν οι ρυθμίσεις. Η διαδικασία διαρκεί περίπου ένα λεπτό.",
+      "send_blocked_description": "MetaMask Money will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "Διαδικασία επαλήθευσης σε 2 βήματα",
       "more_sheet_description": "Προστατέψτε τις συναλλαγές σας στον λογαριασμό Money account.",
       "turn_off_title": "Απενεργοποίηση της διαδικασίας επαλήθευσης 2 βημάτων",
-      "turn_off_description": "Ο λογαριασμός σας Money account δεν θα διαθέτει πλέον αυτό το επιπλέον επίπεδο προστασίας. Αν παραβιαστεί κάποια άλλη μέθοδος ασφαλείας, αυξάνεται ο κίνδυνος μη εξουσιοδοτημένων συναλλαγών.",
+      "turn_off_description": "MetaMask Money will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
       "turn_off_cta": "Απενεργοποίηση",
       "turn_off_verify_description": "Επιβεβαιώστε την ταυτότητά σας για να απενεργοποιήσετε την διαδικασία επαλήθευσης 2 βημάτων",
       "cancel": "Άκυρο",
       "badge_label": "Η επαλήθευση 2 βημάτων είναι ενεργοποιημένη",
       "toast_on": "Η επαλήθευση 2 βημάτων είναι ενεργοποιημένη",
       "toast_off": "Η επαλήθευση 2 βημάτων είναι απενεργοποιημένη",
-      "sign_in_verify_description": "Χρησιμοποιήστε το κλειδί πρόσβασης ή κάποια άλλη μέθοδο για να αποκτήσετε πρόσβαση στον λογαριασμό σας Money account.",
-      "sign_in_toast": "Ο λογαριασμός Money account είναι έτοιμος",
-      "signing_in_title": "Σύνδεση στον λογαριασμό σας Money account",
-      "sign_in_failed_title": "Δεν ήταν δυνατή η σύνδεση στον λογαριασμό σας Money account",
-      "sign_in_failed_description": "Τα χρήματά σας είναι ασφαλή. Προσπαθήστε ξανά για να χρησιμοποιήσετε τον λογαριασμό σας Money account σε αυτήν τη συσκευή."
+      "sign_in_verify_description": "Use your passkey or another method to access MetaMask Money.",
+      "sign_in_toast": "MetaMask Money is ready",
+      "signing_in_title": "Signing in to MetaMask Money",
+      "sign_in_failed_title": "Couldn't sign in to MetaMask Money",
+      "sign_in_failed_description": "Your funds are safe. Try again to use MetaMask Money on this device."
     },
     "transfer_sheet": {
       "move_title": "Μεταφορά κεφαλαίων",
@@ -10954,7 +11125,7 @@
     "musd_rescue_send": {
       "title": "Αποστολή",
       "your_funds_are_safe_title": "Your funds are safe",
-      "your_funds_are_safe_description": "{{amount}} of your mUSD is in your Money account but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
+      "your_funds_are_safe_description": "{{amount}} of your mUSD is in MetaMask Money but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
       "to_label": "Προς",
       "receive_label": "Λήψη",
       "est_time_label": "Εκτ. χρόνος",
@@ -10985,21 +11156,30 @@
       "deposit_success_title_convert": "Η μετατροπή ολοκληρώθηκε",
       "deposit_success_title_add_musd": "Προστέθηκαν κεφάλαια",
       "deposit_success_title_card": "Προστέθηκαν κεφάλαια",
-      "deposit_success_body": "Προστέθηκαν {{amount}} στον Money Account",
-      "deposit_success_body_no_amount": "Προστέθηκαν στον Money Account.",
+      "deposit_success_title_swap": "Funds added",
+      "deposit_success_body_swap": "{{amount}} added to MetaMask Money.",
+      "deposit_success_action_button_label_swap": "Take me to Money",
+      "deposit_success_body": "{{amount}} added to MetaMask Money.",
+      "deposit_success_body_no_amount": "Added to MetaMask Money.",
       "withdraw_in_progress_title": "Μεταφορά σε εξέλιξη",
+      "withdraw_in_progress_title_swap": "Withdrawal in progress",
       "withdraw_success_title": "Η μεταφορά ολοκληρώθηκε",
+      "withdraw_success_title_swap": "Withdrawal complete",
       "withdraw_success_body": "Προστέθηκαν {{amount}} στο {{destination}}.",
+      "withdraw_success_body_swap": "{{amount}} moved to {{accountName}}.",
       "withdraw_success_body_no_amount": "Προστέθηκαν στο {{destination}}.",
       "withdraw_fallback_destination": "ο λογαριασμός σας",
       "deposit_failed_title_convert": "Η μετατροπή απέτυχε",
       "deposit_failed_title_add_musd": "Δεν ήταν δυνατή η προσθήκη κεφαλαίων",
       "deposit_failed_title_card": "Δεν ήταν δυνατή η προσθήκη κεφαλαίων",
+      "deposit_failed_title_swap": "Failed to add funds",
       "deposit_failed_body_convert": "Δεν είναι δυνατή η μετατροπή. Προσπαθήστε ξανά.",
       "deposit_failed_body_add_musd": "Δεν είναι δυνατή η προσθήκη κεφαλαίων. Προσπαθήστε ξανά.",
+      "deposit_failed_body_swap": "Unable to add funds. Try again.",
       "deposit_declined_title_card": "Η πληρωμή με την κάρτα απορρίφθηκε",
       "deposit_declined_body_card": "Η πληρωμή σας με κάρτα απορρίφθηκε. Προσπαθήστε ξανά ή επιλέξτε διαφορετικό τρόπο πληρωμής.",
       "withdraw_failed_title": "Η μεταφορά απέτυχε",
+      "withdraw_failed_title_swap": "Withdrawal failed",
       "withdraw_failed_body": "Δεν είναι δυνατή η μεταφορά κεφαλαίων. Προσπαθήστε ξανά.",
       "send_in_progress_title": "Αποστολή κεφαλαίων",
       "send_success_title": "Στάλθηκαν κεφάλαια",
@@ -11013,8 +11193,8 @@
     "apy_tooltip": {
       "subtitle": "Ετήσια ποσοστιαία απόδοση",
       "lead": "Αυτό είναι το ποσοστό απόδοσης που αποφέρει αυτήν τη στιγμή το υπόλοιπό σας στο MetaMask Money.",
-      "paragraph_1": "Ο Money Account αποδίδει έως και {{percentage}}% αυτόματα.",
-      "paragraph_1_premium": "Ο λογαριασμός σας στο Money account αποφέρει έως και {{percentage}}% APY με το MetaMask Orange Premium.",
+      "paragraph_1": "Your MetaMask Money balance earns up to {{percentage}}% automatically.",
+      "paragraph_1_premium": "Your MetaMask Money balance earns up to {{percentage}}% with MetaMask Orange Premium APY.",
       "migration_upgrading": "Τα χρήματά σας μεταφέρονται στο vault Premium. Το APY που εμφανίζεται αφορά το vault στο οποίο βρίσκονται αυτήν τη στιγμή τα χρήματά σας.",
       "migration_downgrading": "Τα χρήματά σας μεταφέρονται στο τυπικό vault. Το APY που εμφανίζεται αφορά το vault στο οποίο βρίσκονται αυτήν τη στιγμή τα χρήματά σας.",
       "how_it_works_title": "Πώς λειτουργεί",
@@ -11024,7 +11204,7 @@
       "where_it_comes_from_title": "Πώς προκύπτει",
       "where_it_comes_from_body": "Τα χρήματά σας τοποθετούνται σε ένα DeFi vault, από το οποίο διατίθενται ως δάνειο σε καθιερωμένες αγορές. Η Veda διαχειρίζεται το vault, ενώ η Steakhouse Financial επιβλέπει τους κινδύνους του.",
       "paragraph_3": "Όταν συνδέσετε την MetaMask Card σας, οι αγορές θα αφαιρούνται από αυτό το υπόλοιπο.",
-      "paragraph_4": "Ο Money Account υποστηρίζεται από την Monad.",
+      "paragraph_4": "MetaMask Money is powered by Monad.",
       "learn_more": "Μάθετε περισσότερα"
     },
     "estimated_balance_sheet": {
@@ -11042,17 +11222,17 @@
     "earnings_tooltip": {
       "monthly": {
         "title": "Μηνιαία κέρδη",
-        "body": "Τα συνολικά κέρδη σας από το υπόλοιπο του λογαριασμού Money τις τελευταίες 30 ημέρες."
+        "body": "The total you've earned on your MetaMask Money balance in the last 30 days."
       },
       "lifetime": {
         "title": "Συνολικά κέρδη",
-        "body": "Τα συνολικά κέρδη σας από το υπόλοιπο του λογαριασμού Money μέχρι σήμερα."
+        "body": "The total you've earned on your MetaMask Money balance over time."
       }
     },
     "earn_crypto_info_sheet": {
       "title": "Κερδίστε από τα κρυπτονομίσματά σας",
       "body": "Η εκτίμηση βασίζεται ότι η Ετήσια Ποσοστιαία Απόδοση (APY) {{percentage}}% παραμένει σταθερή για ένα έτος. Το APY είναι μεταβλητό και δεν είναι εγγυημένο. Δεν υπάρχει εγγύηση απόδοσης.",
-      "go_to_money_account": "Μετάβαση στον λογαριασμό Money"
+      "go_to_money_account": "Go to MetaMask Money"
     },
     "activity": {
       "title": "Δραστηριότητα",
@@ -11085,6 +11265,9 @@
       "card": "Κάρτα",
       "purchase": "Αγορά",
       "refund": "Επιστροφή χρημάτων",
+      "membership": "Membership",
+      "membership_refund": "Membership refund",
+      "metamask": "MetaMask",
       "musd_back": "Επιστροφή σε mUSD",
       "converted": "Μετατράπηκε",
       "depositing": "Προσθήκη χρημάτων",
@@ -11102,6 +11285,7 @@
       "card_title": "Συναλλαγή με κάρτα",
       "cashback_title": "Επιστροφή σε mUSD",
       "you_spent": "Ξοδέψατε",
+      "you_paid": "You paid",
       "you_earned": "Έχετε κερδίσει",
       "you_were_refunded": "Σας έγινε επιστροφή χρημάτων",
       "completed": "Ολοκληρώθηκε",
@@ -11132,68 +11316,68 @@
     },
     "earn_banner": {
       "title": "Κερδίστε έως και {{apy}}% APY",
-      "title_no_apy": "Κερδίστε με τον λογαριασμό Money",
-      "description": "Προσθέστε {{symbol}} στον λογαριασμό Money σας — χωρίς δεσμεύσεις ή ελάχιστα ποσά.",
+      "title_no_apy": "Earn with MetaMask Money",
+      "description": "Add {{symbol}} to MetaMask Money—no lockups or minimums.",
       "cta": "Προσθήκη του {{symbol}}"
     },
     "how_it_works_page": {
       "header_title": "Οικονομικά",
       "section_title": "Πώς λειτουργεί",
-      "description_1": "Προσθέστε mUSD στον Money Account και κερδίστε έως {{percentage}}% APY (μεταβλητό) αυτόματα. Τα κεφάλαια τοποθετούνται σε ένα DeFi vault, το οποίο διαχειρίζεται η Veda με παρακολούθηση κινδύνου από την Steakhouse Financial. Το επιτόκιο προκύπτει από τρίτες DeFi πλατφόρμες που τοποθετούν τα κεφάλαια σε blockchain πρωτόκολλα. Χωρίς δέσμευση κεφαλαίων, διεκδίκηση ανταμοιβών ή κλείδωμα κεφαλαίων.",
+      "description_1": "Add mUSD to MetaMask Money and earn up to {{percentage}}% APY (variable) automatically. Funds go into a DeFi vault, administered by Veda with risk monitoring by Steakhouse Financial. The rate is generated by third-party DeFi platforms that deploy funds in blockchain protocols. No staking, no claiming, no lock-ups.",
       "description_2": "Το υπόλοιπο του λογαριασμού σας είναι το διαθέσιμο υπόλοιπο για δαπάνες. Συνδέστε την MetaMask Card για να πραγματοποιείτε συναλλαγές σε περισσότερους από 150 εκατομμύρια εμπόρους παγκοσμίως. Τα χρήματά σας συνεχίζουν να αποδίδουν μέχρι τη στιγμή που θα τα χρησιμοποιήσετε.",
-      "description_3": "Ο Money Account υποστηρίζεται από την Monad.",
+      "description_3": "MetaMask Money is powered by Monad.",
       "faq_title": "Συχνές Ερωτήσεις",
-      "faq_q1": "Τι είναι ένας Money Account στο MetaMask;",
-      "faq_a1": "Ένας λογαριασμός που αποφέρει έως και {{percentage}}% μεταβλητό APY. Προσθέτετε χρήματα, τα οποία διατηρούνται στον λογαριασμό σας σε mUSD και αποφέρουν έως και {{percentage}}%  APY. Το mUSD είναι το stablecoin του MetaMask, η αξία του οποίου είναι συνδεδεμένη με το δολάριο. Μπορείτε να χρησιμοποιήσετε ή να κάνετε ανάληψη των χρημάτων σας ανά πάσα στιγμή, χωρίς επιβαρύνσεις. Μπορείτε να κάνετε αγορές με την MetaMask Card σε περισσότερες από 150 εκατομμύρια επιχειρήσεις παγκοσμίως που δέχονται την Mastercard.",
-      "faq_a1_no_apy": "Ένας λογαριασμός που αποφέρει μεταβλητή ετήσια απόδοση (APY). Καταθέτετε χρήματα, τα οποία διατηρούνται στον λογαριασμό σας σε mUSD. Το mUSD είναι το stablecoin του MetaMask, η αξία του οποίου υποστηρίζεται από δολάρια ΗΠΑ. Μπορείτε να χρησιμοποιήσετε ή να κάνετε ανάληψη των χρημάτων σας οποιαδήποτε στιγμή, χωρίς επιβαρύνσεις. Μπορείτε να χρησιμοποιείτε τα χρήματά σας με την MetaMask Card σε περισσότερες από 150 εκατομμύρια επιχειρήσεις παγκοσμίως που δέχονται την Mastercard.",
-      "faq_q2": "Είναι ασφαλής ο Money Account στο MetaMask;",
-      "faq_a2": "Ναι, αλλά, όπως όλα τα προϊόντα DeFi, ενέχει κινδύνους. Είναι ένα πορτοφόλι στο οποίο έχετε αποκλειστικά εσείς τον έλεγχο, καθώς μπορείτε να διαχειρίζεστε τον λογαριασμό σας μέσω της Μυστικής Φράσης Ανάκτησης. Οι κίνδυνοι περιλαμβάνουν αστοχίες έξυπνων συμβολαίων, εκμετάλλευση ευπαθειών πρωτοκόλλων, έλλειψη ρευστότητας, αστοχίες τρίτων μερών, καθώς και νομικούς ή κανονιστικούς περιορισμούς. Ο λογαριασμός Money account δεν καλύπτεται από εγγυήσεις της FDIC ή οποιασδήποτε κρατικής υπηρεσίας. Υπάρχει κίνδυνος απώλειας χρημάτων.",
+      "faq_q1": "What is MetaMask Money?",
+      "faq_a1": "An account that earns up to {{percentage}}% variable APY. You add funds, which are held in the account as mUSD, and earn up to {{percentage}}% APY. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_a1_no_apy": "An account that earns variable APY. You add funds, which are held in the account as mUSD. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_q2": "Is MetaMask Money safe?",
+      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. MetaMask Money isn't insured by the FDIC or any government agency. There is a risk of loss.",
       "faq_q3": "Who controls my funds in MetaMask Money?",
       "faq_a3": "You do. MetaMask is self-custodial, so MetaMask can't access, freeze, or move your funds. That's what sets us apart from banks and custodial crypto platforms. No third party holds your funds. MetaMask Money is tied to your primary Secret Recovery Phrase, so back it up and keep it somewhere safe. Importing an account with a Private Key won't restore MetaMask Money. If you lose your primary Secret Recovery Phrase, you lose access to your MetaMask Money funds.",
       "faq_q11": "Which Secret Recovery Phrase is MetaMask Money tied to?",
       "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created when you set up MetaMask, or the first one you imported. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
       "faq_q12": "I reinstalled MetaMask and my MetaMask Money balance is gone. What happened?",
       "faq_a12": "MetaMask Money only shows funds for your primary Secret Recovery Phrase. If you restored your wallet with a different one first, you'll see a different MetaMask Money. To get your balance back, reinstall MetaMask and import your primary Secret Recovery Phrase first. Importing an account with a Private Key won't restore MetaMask Money.",
-      "faq_q4": "Ποιες είναι οι χρεώσεις για έναν Money Account στο MetaMask;",
-      "faq_a4": "Δεν υπάρχει χρέωση για το άνοιγμα λογαριασμού Money account ή για την προσθήκη stablecoins. Για την προσθήκη tokens που δεν είναι stablecoins, θα επιβαρυνθείτε με χρεώσεις. Υπάρχουν επίσης χρεώσεις για τις συναλλαγές με την MetaMask Card, τις αναλήψεις από ΑΤΜ και τη μετατροπή των χρημάτων σας σε τοπικό νόμισμα. ",
+      "faq_q4": "What fees does MetaMask Money charge?",
+      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "Δείτε αναλυτικά τις χρεώσεις της κάρτας εδώ.",
-      "faq_q5": "Πόσα μπορώ να κερδίσω με έναν Money Account στο MetaMask;",
-      "faq_a5": "Έως και {{percentage}}% ετήσια απόδοση (APY). Το επιτόκιο είναι μεταβλητό και διαμορφώνεται από τις συνθήκες της αγοράς. Το τρέχον επιτόκιο είναι πάντα διαθέσιμο μέσα στον Money Account.",
-      "faq_a5_no_apy": "Το επιτόκιο είναι μεταβλητό και διαμορφώνεται ανάλογα με τις συνθήκες της αγοράς. Το τρέχον επιτόκιο εμφανίζεται πάντα στον Money account.",
+      "faq_q5": "How much can I earn with MetaMask Money?",
+      "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
+      "faq_a5_no_apy": "The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
       "faq_q6": "Από πού προέρχεται η απόδοση;",
       "faq_a6": "Όταν προσθέτετε χρήματα, αυτά τοποθετούνται σε καθιερωμένα πρωτόκολλα DeFi, όπως τα Aave και Morpho, όπου αποφέρουν κέρδη μέσω πραγματικής οικονομικής δραστηριότητας. Οι αποδόσεις αυτές μεταφέρονται σε εσάς με τη μορφή APY.\n\nΈνας τρίτος πάροχος υπηρεσιών, η Steakhouse Financial, παρακολουθεί τον τρόπο κατανομής των κεφαλαίων στα πρωτόκολλα. Η Veda, ένας τρίτος πάροχος υποδομών, αναπτύσσει και διατηρεί τα έξυπνα συμβόλαια των vault στα οποία φυλάσσονται τα χρήματά σας.\n\nΤα κέρδη δεν αποτελούν τόκους που καταβάλλονται από το MetaMask ή τον εκδότη των mUSD. Είναι αποδόσεις που δημιουργούνται εντός blockchain από θέσεις σε πρωτόκολλα DeFi τρίτων.",
-      "faq_q7": "Ποια tokens μπορώ να προσθέσω στον λογαριασμό μου Money account;",
-      "faq_a7": "Μπορείτε να προσθέσετε τα παρακάτω stablecoins και aTokens στον Money account σας χωρίς χρεώσεις μετατροπής:\n\n{{tokenBullets}}\n\nΜπορείτε να προσθέσετε όλα τα υπόλοιπα EVM tokens στον Money account, αλλά ενδέχεται να ισχύουν οι συνήθεις χρεώσεις. Μπορείτε επίσης να προσθέσετε χρήματα στον λογαριασμό σας Money account μέσω χρεωστικής ή πιστωτικής κάρτας, τραπεζικού λογαριασμού, PayPal, Apple Pay ή Google Pay.\n\nΣημείωση: Αρχικά, ισχύει όριο 100.000$ ανά token, προκειμένου να διασφαλίζεται η επαρκής ρευστότητα.",
-      "faq_q8": "Μπορώ να κάνω ανάληψη από τον Money Account στο MetaMask οποιαδήποτε στιγμή;",
-      "faq_a8": "Ναι. Μπορείτε να κάνετε συναλλαγές, αποστολή, χρήση ή ανάληψη ολόκληρου του υπολοίπου σας οποιαδήποτε στιγμή, χωρίς περιόδους ειδοποίησης, χωρίς ποινές και χωρίς τέλη ανάληψης από το MetaMask. Αν η ρευστότητα είναι περιορισμένη, ενδέχεται να υπάρχουν προσωρινές καθυστερήσεις.",
-      "faq_q9": "Πρέπει να ολοκληρώσω την επαλήθευση ταυτότητας για να χρησιμοποιήσω τον Money Account στο MetaMask;",
-      "faq_a9": "Όχι, η δημιουργία ενός Money Account δεν απαιτεί επαλήθευση ταυτότητας. Ωστόσο, ορισμένες λειτουργίες, όπως η Κάρτα και οι υπηρεσίες μετατροπής νομισμάτων, απαιτούν ταυτοποίηση. Οι έλεγχοι πραγματοποιούνται από τρίτους παρόχους που λειτουργούν ρυθμιζόμενες υπηρεσίες, και όχι από το MetaMask. Εάν χρειαστεί, θα σας καθοδηγήσουμε για την διαδικασία μέσα από την εφαρμογή κατά την εγγραφή.",
-      "faq_q10": "Σε ποιες χώρες είναι διαθέσιμος ο Money Account στο MetaMask;",
+      "faq_q7": "What tokens can I add to MetaMask Money?",
+      "faq_a7": "You can add the following stablecoins and aTokens to MetaMask Money with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to MetaMask Money, but standard fees may apply. You can also add funds to MetaMask Money using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
+      "faq_q8": "Are there lockups or withdrawal fees with MetaMask Money?",
+      "faq_a8": "No. MetaMask Money has no lockups, no notice periods or penalties, and no withdrawal fees from MetaMask. You have direct access to trade, send, spend, or withdraw your balance. If liquidity is tight, withdrawals may be temporarily delayed.",
+      "faq_q9": "Do I need to complete identity verification to use MetaMask Money?",
+      "faq_a9": "No, you don't need identity verification to use MetaMask Money. However, certain features, including Card and Ramps, do require verification. Checks are carried out by third-party providers that operate regulated services, not by MetaMask. If needed, you will be guided through the process inside the app during sign-up.",
+      "faq_q10": "Where is MetaMask Money available?",
       "faq_a10": "Στις περισσότερες χώρες! Προς το παρόν δεν υποστηρίζεται στο Ηνωμένο Βασίλειο και σε χώρες της λίστας κυρώσεων των ΗΠΑ.",
       "disclosures_title": "Κίνδυνοι και Γνωστοποιήσεις",
-      "disclosures_body": "Ο Money Account δεν αποτελεί τραπεζικό λογαριασμό, λογαριασμό αποταμίευσης ή ασφαλισμένο καταθετικό προϊόν. Η ετήσια απόδοση (APY) είναι μεταβλητή και δεν είναι εγγυημένη. Ο Money Account περιλαμβάνει κινδύνους από έξυπνα συμβόλαια, πρωτόκολλα, ρευστότητα και άλλους παράγοντες, και ενδέχεται να χάσετε μέρος ή το σύνολο των κεφαλαίων σας. Υπόκειται σε τοπικούς περιορισμούς. Ισχύουν όροι."
+      "disclosures_body": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
     },
     "geo_block": {
-      "title": "Ο Money Account δεν είναι διαθέσιμος",
-      "description": "Ο Money Account δεν είναι διαθέσιμος στην τοποθεσία σας λόγω τοπικών περιορισμών ή κυρώσεων.",
+      "title": "MetaMask Money unavailable",
+      "description": "MetaMask Money isn't available in your location due to local restrictions or sanctions.",
       "button": "Κατανοητό"
     },
     "deeplink_modal": {
       "button": "Κατανοητό",
       "money_account_disabled": {
-        "title": "Ο Money Account είναι προσωρινά μη διαθέσιμος",
-        "description": "Το επιλύουμε. Ο Money Account θα είναι ξανά διαθέσιμος σύντομα — προσπαθήστε ξανά σε λίγο."
+        "title": "MetaMask Money is temporarily unavailable",
+        "description": "We're working on it. MetaMask Money will be back up shortly — check back soon."
       },
       "excluded_from_gradual_rollout": {
-        "title": "Ο Money Account θα είναι διαθέσιμος σύντομα",
-        "description": "Αναπτύσσουμε σταδιακά τον Money Account ώστε όλα να λειτουργούν ομαλά. Ελέγξτε ξανά σύντομα."
+        "title": "MetaMask Money is on its way",
+        "description": "We're rolling out MetaMask Money gradually to make sure everything works smoothly. Check back soon."
       }
     },
     "account_status": {
-      "title": "Κατάσταση του Money account",
+      "title": "MetaMask Money status",
       "loading": "Φόρτωση…",
-      "no_account": "Δεν βρέθηκε λογαριασμός Money account για αυτό το πορτοφόλι.",
-      "address_title": "Διεύθυνση του Money account",
+      "no_account": "No MetaMask Money account found for this wallet.",
+      "address_title": "MetaMask Money address",
       "copy": "Αντιγραφή του πεδίου {{label}}",
       "copied": "Το {{label}} αντιγράφηκε",
       "not_available": "Μη διαθέσιμο",
@@ -11490,7 +11674,7 @@
   "confirm": {
     "cancel": "Ακύρωση",
     "confirm": "Επιβεβαίωση",
-    "membership_top_up_info": "Θα προσθέσουμε {{amount}} στον Money account σας για να ολοκληρωθεί αυτή η πληρωμή.",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "Πληρωμή με",
       "receive_title": "Λήψη",
@@ -11506,7 +11690,7 @@
       "other_assets": "Άλλα περιουσιακά στοιχεία",
       "other_assets_description": "Επιλέξτε από τα tokens σας",
       "other_assets_receive_description": "Επιλέξτε το token που θέλετε να λάβετε",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "Χωρίς τέλη κατάθεσης"
     },
     "staking_footer": {
@@ -11737,7 +11921,7 @@
         "bullet_backed_title": "Με την υποστήριξη ονομάτων που γνωρίζετε",
         "bullet_backed_body": "Η BlackRock διαχειρίζεται το αποθεματικό και η JPMorgan Chase το φυλάσσει. Τα mUSD εκδίδονται από την Bridge, εταιρεία του ομίλου Stripe.",
         "bullet_earns_title_prefix": "Αποφέρει έως και ",
-        "bullet_earns_body": "Αρχίζει να αποφέρει κέρδη αυτόματα στον λογαριασμό σας στο MetaMask Money.",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "Χωρίς δεσμεύσεις",
         "bullet_no_lockups_body": "Δεν υπάρχουν περίοδοι προειδοποίησης ή ποινές για την ανταλλαγή ή αποστολή των χρημάτων σας."
       }
@@ -12654,6 +12838,7 @@
         "name": "Εικονική κάρτα",
         "price": "Δωρεάν",
         "feature_1": "Εικονική κάρτα για Apple Pay και Google Pay",
+        "feature_1_google_pay": "Virtual card for Google Pay",
         "feature_2": "Πληρώστε με κρυπτονομίσματα (USDC, USDT, WETH και άλλα)"
       },
       "metal_card": {
@@ -13185,7 +13370,8 @@
         "contact_details": "Στοιχεία επικοινωνίας",
         "contact_details_description": "Ενημερώστε το email και τον αριθμό τηλεφώνου σας",
         "add_to_digital_wallet": "Προσθήκη στο ψηφιακό πορτοφόλι",
-        "add_to_digital_wallet_description": "Ρυθμίστε το Apple Pay ή το Google Pay"
+        "add_to_digital_wallet_description": "Ρυθμίστε το Apple Pay ή το Google Pay",
+        "add_to_digital_wallet_description_google_pay": "Set up Google Pay"
       }
     },
     "contact_details": {
@@ -13727,6 +13913,7 @@
     "main_title": "Ανταμοιβές",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "{{pointsRemaining}} πόντοι μέχρι το επόμενο επίπεδο",
       "bps_unit": "bps",
       "badge_label": "VIP {{tier}}",
@@ -14301,8 +14488,8 @@
       "predict_claim": "Κέρδη που καταβλήθηκαν",
       "predict_deposit": "Λογαριασμός Προβλέψεων με διαθέσιμα κεφάλαια",
       "predict_withdraw": "Ανάληψη",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Μεταφορά από Money account",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "Λεπτομέρειες συναλλαγής"
     },
     "label": {
@@ -14325,7 +14512,7 @@
       "you_sent": "Στείλατε",
       "you_received": "Έχετε λάβει",
       "token_received": "Έχετε λάβει token",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "perps_account": "Perps λογαριασμού 1",
       "predictions_account": "Προβλέψεις λογαριασμού 1",
       "steps_completed": "Βήματα ({{count}} ολοκληρώθηκαν)",
@@ -14696,6 +14883,7 @@
       "related_assets": "Σχετικά περιουσιακά στοιχεία",
       "perpetuals": "Συμβόλαια αορίστου διάρκειας",
       "predictions": "Προβλέψεις",
+      "rewards": "Rewards",
       "top_traders": "Κορυφαίοι traders",
       "defi": "DeFi",
       "nfts": "NFT",
@@ -14802,7 +14990,7 @@
       "active": "Ενεργό",
       "free_trial": "Δωρεάν δοκιμή",
       "overdue": "Εκπρόθεσμη",
-      "deactivated": "Απενεργοποιημένη",
+      "deactivated": "Inactive",
       "cancelled": "Ακυρώθηκε",
       "unavailable": "Μη διαθέσιμο"
     },
@@ -14922,10 +15110,10 @@
     },
     "money_upsell": {
       "pay_for_itself_prefix": "Your membership could pay for itself if you add",
-      "pay_for_itself_suffix": "to your Money account",
+      "pay_for_itself_suffix": "to MetaMask Money",
       "earn_more_prefix": "Θα μπορούσατε να κερδίσετε",
       "earn_more_suffix": "if you add your idle assets",
-      "add_funds": "Add funds to your Money account to start earning"
+      "add_funds": "Add funds to MetaMask Money to start earning"
     },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
@@ -14959,24 +15147,24 @@
     "membership_alert": {
       "low_balance": {
         "title": "Προσθέστε χρήματα έως τις {{date}}",
-        "title_no_date": "Your Money account is low.",
-        "description": "Το υπόλοιπο του λογαριασμού σας στον Money account είναι χαμηλό. Προσθέστε χρήματα για να διατηρήσετε τη συνδρομή σας.",
+        "title_no_date": "Your MetaMask Money balance is low.",
+        "description": "Your MetaMask Money balance is low. Add funds to keep your membership.",
         "description_no_date": "Add funds to keep your membership.",
         "action": "Προσπαθήστε ξανά"
       },
       "renewal_failed": {
         "title": "Η ανανέωση απέτυχε",
-        "description": "Το υπόλοιπό του λογαριασμού σας είναι πολύ χαμηλό. Προσθέστε χρήματα στον Money account σας για να ενεργοποιηθεί ξανά η συνδρομή σας.",
+        "description": "Your balance is too low. Add funds to MetaMask Money to restore your membership.",
         "action": "Προσθήκη κεφαλαίων"
       },
       "payment_failed": {
         "title": "Η πληρωμή απέτυχε",
-        "description": "Προσθέστε χρήματα στον Money account σας για να ενεργοποιηθεί ξανά η συνδρομή σας.",
+        "description": "Add funds to MetaMask Money to restore your membership.",
         "action": "Προσθήκη κεφαλαίων"
       },
       "inactive": {
         "title": "Η συνδρομή σας είναι ανενεργή",
-        "description": "Προσθέστε χρήματα στον Money account σας για να αποκτήσετε ξανά πρόσβαση στα προνόμιά σας.",
+        "description": "Add funds to MetaMask Money to regain access to your benefits.",
         "action": "Προσθήκη κεφαλαίων"
       },
       "cancelled": {
@@ -15001,8 +15189,8 @@
       "paid_for_itself_title": "Έχετε ήδη καλύψει το κόστος του Pro",
       "paid_for_itself_description": "Έχετε κερδίσει πίσω {{multiplier}}x τη συνδρομή σας των {{fee}} από την εγγραφή σας.",
       "grow_title": "Αυξήστε το υπόλοιπό σας",
-      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
-      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
+      "grow_description": "Every $1,000 in MetaMask Money earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in MetaMask Money earns more with the member rate.",
       "add_money": "Προσθήκη χρημάτων"
     },
     "membership": {
@@ -15057,10 +15245,10 @@
     "join_error": "Δεν ήταν δυνατή η ενεργοποίηση της συνδρομής σας στο Orange. Προσπαθήστε ξανά.",
     "join_error_geo_blocked": "Το MetaMask Orange δεν είναι διαθέσιμο στην περιοχή σας, επομένως δεν ήταν δυνατή η ενεργοποίηση της συνδρομής σας.",
     "join_error_feature_disabled": "Το MetaMask Orange δεν είναι διαθέσιμο αυτήν τη στιγμή, επομένως δεν ήταν δυνατή η ενεργοποίηση της συνδρομής σας.",
-    "join_orange": "Εγγραφείτε στο Orange",
+    "join_orange": "Join MetaMask Orange",
     "start_free_trial": "Ξεκινήστε δωρεάν δοκιμή",
     "free_trial_description": "No commitment, cancel anytime",
-    "insufficient_balance": "Το υπόλοιπο του Money account σας δεν επαρκεί για την ενεργοποίηση της συνδρομής στο Orange.",
+    "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",
     "enable_stripe_test_clocks": "Ενεργοποίηση των εικονικών ρολογιών του Stripe (μόνο για ανάπτυξη και δοκιμές)",
     "pro": "Orange",
     "splash": {
@@ -15112,7 +15300,7 @@
     },
     "benefits": {
       "apy": {
-        "title": "Έως 7% APY στον Money account",
+        "title": "Up to 7% APY on MetaMask Money",
         "subtitle": "Πληρωμή σε mUSD, χωρίς δεσμεύσεις"
       },
       "cashback": {
@@ -15155,7 +15343,7 @@
     },
     "benefits_description": {
       "apy": {
-        "description": "Ως μέλος στο Orange, το υπόλοιπο του λογαριασμού σας στο Money account αποφέρει έως και ~7% APY, σε mUSD. Τα μη μέλη κερδίζουν έως και ~4% APY.",
+        "description": "As an Orange member, your MetaMask Money balance earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
         "description2": "Το APY είναι μεταβλητό και δεν είναι εγγυημένο."
       },
       "cashback": {
@@ -15198,7 +15386,7 @@
       "active_title": "Η συνδρομή σας είναι ενεργή",
       "view_membership": "Προβολή συνδρομής",
       "failed_title": "Η πληρωμή απέτυχε",
-      "failed_body": "Μεταφέρετε χρήματα στον λογαριασμό σας Money account για να συνεχίσετε να απολαμβάνετε τα προνόμιά σας.",
+      "failed_body": "Add funds to MetaMask Money to keep access to your benefits.",
       "try_again": "Προσπαθήστε ξανά",
       "ended_title": "Your membership didn’t start",
       "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
