@@ -18,6 +18,11 @@ import type {
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
+import {
+  DEPOSIT_TEST_SUBJECT,
+  depositTestFeatureFlags,
+  signTestDeposit,
+} from '../deposit/depositSignature.testUtils';
 import { DEFAULT_DEPOSIT_SENDER as FROM } from '../deposit/testUtils';
 import {
   clearPayDepositSessions,
@@ -40,6 +45,9 @@ import {
   preparePayDepositTestPlan,
 } from './payDeposit.testUtils';
 
+const mockApiCall = jest.fn();
+const mockGetSessionProfile = jest.fn();
+
 jest.mock('../../../../../core/Engine', () => ({
   context: {
     TransactionController: {
@@ -49,9 +57,17 @@ jest.mock('../../../../../core/Engine', () => ({
       updateEditableParams: jest.fn(),
     },
   },
-  controllerMessenger: { call: jest.fn() },
+  controllerMessenger: {
+    call: (action: string, ...args: unknown[]) =>
+      action === 'AuthenticationController:getSessionProfile'
+        ? mockGetSessionProfile()
+        : mockApiCall(action, ...args),
+  },
 }));
-jest.mock('../../../../../util/Logger', () => ({ error: jest.fn() }));
+jest.mock('../../../../../util/Logger', () => ({
+  error: jest.fn(),
+  log: jest.fn(),
+}));
 jest.mock('../../../../../core/redux', () => ({
   store: { getState: jest.fn() },
 }));
@@ -73,6 +89,10 @@ const walletState = (type: string) =>
     engine: {
       backgroundState: {
         KeyringController: { keyrings: [{ type, accounts: [FROM] }] },
+        RemoteFeatureFlagController: {
+          cacheTimestamp: 1,
+          remoteFeatureFlags: depositTestFeatureFlags,
+        },
       },
     },
   }) as unknown as RootState;
@@ -81,7 +101,7 @@ const MFA_WALLET = walletState(ExtendedKeyringTypes.mpcMoney);
 const addOtherVenueSession = () =>
   addSession({ venueId: 'polymarket' as PredictVenueId });
 const copy = (key: string) => strings(`predict_next.deposit.${key}`);
-const messengerCall = () => jest.mocked(Engine.controllerMessenger.call);
+const messengerCall = () => mockApiCall;
 const deferred = () => {
   let resolve!: (value: unknown) => void;
   const promise = new Promise<unknown>((res) => {
@@ -112,6 +132,9 @@ const renderConfirmation = (state = HD_WALLET, tx = transaction) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockGetSessionProfile.mockResolvedValue({
+    canonicalProfileId: DEPOSIT_TEST_SUBJECT,
+  });
   clearPayDepositSessions();
   jest.mocked(ReduxService.store.getState).mockReturnValue(HD_WALLET);
   holdTransfers(transaction);
@@ -237,6 +260,7 @@ describe('preparePredictDepositTransfer', () => {
   });
 
   it('answers not superseded after it writes a plan the venue still awaits', async () => {
+    jest.useFakeTimers({ now: PAY_DEPOSIT_NOW });
     addSession();
     preparePayDepositTestPlan();
     messengerCall().mockResolvedValue(PAY_DEPOSIT);
@@ -250,6 +274,7 @@ describe('preparePredictDepositTransfer', () => {
       PAY_TRANSACTION_ID,
       expect.objectContaining({ data: transaction.txParams.data }),
     );
+    jest.useRealTimers();
   });
 
   it('answers superseded when a later Continue replaces it', async () => {
@@ -330,12 +355,18 @@ describe('confirmPredictDepositSubmit', () => {
   );
 
   it('keeps the plan it read, with its updated expiry', async () => {
-    const planExpiresAt = '2026-11-13T12:30:00.000Z';
-    messengerCall().mockResolvedValue({
-      ...PAY_DEPOSIT,
-      planExpiresAt,
-      next: { ...PAY_DEPOSIT.next, planExpiresAt },
-    });
+    const planExpiresAt = '2026-11-13T12:14:00.000Z' as PredictTimestamp;
+    const { next } = PAY_DEPOSIT;
+    if (next?.kind !== 'wallet_transfer') {
+      throw new Error('Expected a wallet transfer');
+    }
+    messengerCall().mockResolvedValue(
+      signTestDeposit({
+        ...PAY_DEPOSIT,
+        planExpiresAt,
+        next: { ...next, planExpiresAt },
+      }),
+    );
 
     await expect(confirmPredictDepositSubmit(transaction)).resolves.toBe(
       'allow',
@@ -343,6 +374,58 @@ describe('confirmPredictDepositSubmit', () => {
     const session = getPayDepositSession(PAY_TRANSACTION_ID);
     expect(session?.plan?.planExpiresAt).toBe(planExpiresAt);
     expect(session?.deposit?.next).toMatchObject({ planExpiresAt });
+  });
+
+  it('rechecks the current profile at submit and cancels after a relink', async () => {
+    messengerCall().mockImplementation(async (action) =>
+      action === 'PredictFundingService:cancelDeposit'
+        ? { ...PAY_DEPOSIT, status: 'cancelled', next: null }
+        : PAY_DEPOSIT,
+    );
+    await expect(
+      preparePredictDepositTransfer(transaction, '25.50'),
+    ).resolves.toStrictEqual({ superseded: false });
+    mockGetSessionProfile.mockResolvedValue({
+      canonicalProfileId: 'different-profile',
+    });
+
+    await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
+      copy('verification_unavailable'),
+    );
+
+    expect(mockGetSessionProfile).toHaveBeenCalledTimes(2);
+    expect(messengerCall()).toHaveBeenCalledWith(
+      'PredictFundingService:cancelDeposit',
+      'kalshi',
+      PAY_DEPOSIT.operationId,
+    );
+    expect(getPayDepositSession(PAY_TRANSACTION_ID)?.plan).toBeUndefined();
+    expect(messengerCall().mock.calls.map(([action]) => action)).not.toContain(
+      'PredictFundingService:reportDepositTransfer',
+    );
+  });
+
+  it('refuses submission and asks for a fresh address when the signature has expired', async () => {
+    messengerCall().mockImplementation(async (action) =>
+      action === 'PredictFundingService:cancelDeposit'
+        ? { ...PAY_DEPOSIT, status: 'cancelled', next: null }
+        : PAY_DEPOSIT,
+    );
+    jest.setSystemTime(Date.parse(PAY_DEPOSIT.planExpiresAt ?? '') + 1000);
+
+    await expect(confirmPredictDepositSubmit(transaction)).rejects.toThrow(
+      copy('pay_errors.address_expired'),
+    );
+
+    expect(messengerCall()).toHaveBeenCalledWith(
+      'PredictFundingService:cancelDeposit',
+      'kalshi',
+      PAY_DEPOSIT.operationId,
+    );
+    expect(getPayDepositSession(PAY_TRANSACTION_ID)).toMatchObject({
+      plan: undefined,
+      planInvalidated: true,
+    });
   });
 
   it('forgets the create key but only reads the same operation if its transfer is processing', async () => {

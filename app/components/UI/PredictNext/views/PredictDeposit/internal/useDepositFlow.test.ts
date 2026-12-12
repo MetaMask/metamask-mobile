@@ -15,6 +15,11 @@ import {
   makeDepositTransferTx,
   makePayRouteTxs,
 } from '../../../funding/deposit/testUtils';
+import {
+  DEPOSIT_TEST_SUBJECT,
+  depositTestFeatureFlags,
+  signTestDeposit,
+} from '../../../funding/deposit/depositSignature.testUtils';
 import { encodeUsdcTransfer } from '../../../funding/deposit/usdcTransfer';
 import type {
   PredictAmount,
@@ -111,18 +116,28 @@ const makeDispatchedPayRoute = () =>
 
 const TEST_STATE = {
   engine: {
-    backgroundState,
+    backgroundState: {
+      ...backgroundState,
+      RemoteFeatureFlagController: {
+        cacheTimestamp: 1,
+        remoteFeatureFlags: depositTestFeatureFlags,
+      },
+    },
   },
 };
 
 describe('useDepositFlow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-11-13T12:00:00.000Z'));
     clearAllSessionDepositTransfers();
     Engine.context.TransactionController.state.transactions = [];
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     clearAllSessionDepositTransfers();
     Engine.context.TransactionController.state.transactions = [];
   });
@@ -213,6 +228,15 @@ describe('useDepositFlow', () => {
         }),
       ];
       expect(result.current.hasSubmittedTransfer(deposit)).toBe(false);
+
+      Engine.context.TransactionController.state.transactions = [
+        makeTx({
+          status: TransactionStatus.failed,
+          hash: undefined,
+          rawTx: '0x02f8',
+        }),
+      ];
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
 
       Engine.context.TransactionController.state.transactions =
         makeDispatchedPayRoute();
@@ -367,7 +391,7 @@ describe('useDepositFlow', () => {
 
   describe('double tap on confirm', () => {
     it('sends one transfer and one report when start is called twice while in flight', async () => {
-      const deposit = makeDeposit();
+      const deposit = signTestDeposit(makeDeposit());
       const reportedDeposit = makeDeposit({ status: 'processing' });
       let resolvePrepare!: (value: PredictDepositOperation) => void;
       const prepareGate = new Promise<PredictDepositOperation>((resolve) => {
@@ -378,6 +402,9 @@ describe('useDepositFlow', () => {
       ) => {
         if (action === 'PredictFundingService:prepareDeposit') {
           return await prepareGate;
+        }
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return { canonicalProfileId: DEPOSIT_TEST_SUBJECT };
         }
         if (action === 'PredictFundingService:reportDepositTransfer') {
           return reportedDeposit;

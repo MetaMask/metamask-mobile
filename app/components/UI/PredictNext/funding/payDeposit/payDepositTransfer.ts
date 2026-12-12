@@ -13,7 +13,13 @@ import {
   depositPlanCutoff,
   isDepositPlanPastCutoff,
   type DepositPlanExpectation,
+  type DepositPlanVerificationDeps,
+  type DepositSignatureFailureReason,
 } from '../deposit/checkDepositPlan';
+import {
+  signatureRefusal,
+  type DepositRefusal,
+} from '../deposit/depositRefusal';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
 import {
   isCancellableDeposit,
@@ -60,6 +66,8 @@ import type {
  * - `plan_mismatch`: the Funding Plan failed `checkDepositPlan`; the deposit
  * was cancelled. When the cancel fails, the session keeps the deposit, with
  * no plan, so the next Continue or closing the screen cancels it again.
+ * - `signature_unverified`: Kalshi's signature could not be verified.
+ * - `address_expired`: the plan needs a fresh address before paying.
  * - `signing_refused`: the device key did not sign the deposit request.
  * - `unavailable`: the Predict API could not be reached.
  * - `dismissed`: the screen closed while Continue ran; the deposit it made
@@ -74,7 +82,8 @@ export type PayDepositFailure =
   | 'in_progress'
   | 'amount_rejected'
   | 'address_pending'
-  | 'plan_mismatch'
+  | DepositRefusal
+  | 'cancel_failed'
   | 'signing_refused'
   | 'unavailable'
   | 'dismissed'
@@ -91,7 +100,7 @@ export class PayDepositContinueError extends Error {
   }
 }
 
-export interface PayDepositContinueDeps {
+export interface PayDepositContinueDeps extends DepositPlanVerificationDeps {
   /** The deposit routes, bound to the session's Venue. `prepareDeposit`
    * carries the user's approval: the Continue press. */
   funding: Pick<
@@ -102,7 +111,6 @@ export interface PayDepositContinueDeps {
   walletAddresses: readonly string[];
   /** Whether signing with the address requires MFA. */
   requiresMfa: (address: PredictHex) => boolean;
-  now: () => number;
   wait: (ms: number) => Promise<void>;
   addressPoll: { intervalMs: number; attempts: number };
   newClientOperationId: () => string;
@@ -178,31 +186,64 @@ const failureForPrepareError = (error: unknown): PayDepositFailure => {
   }
 };
 
-/** Reads the session's deposit again and answers it, with its Funding Plan,
- * only while the venue still awaits this transfer, so a deposit closed
- * elsewhere is never paid. Continue runs it before reusing a plan; Add funds,
- * before submit. The deposit carries the plan's latest expiry. */
+/** Cancels an unpaid Pay deposit and drops its plan and client operation ID.
+ * Keep the deposit if cancel failed so the next Continue can retry it. */
+export async function refusePayDepositPlan(
+  deps: PayDepositContinueDeps,
+  transactionId: string,
+  deposit: PredictDepositOperation,
+  planInvalidated = false,
+): Promise<boolean> {
+  const cleared = deps.updateSession(transactionId, {
+    deposit,
+    plan: undefined,
+    clientOperation: undefined,
+    planInvalidated,
+  });
+  const gone = await cancelQuietly(deps, deposit);
+  if (gone && cleared && deps.getSession(transactionId) === cleared) {
+    deps.updateSession(transactionId, { deposit: undefined });
+  }
+  return gone;
+}
+
+/** Rechecks the latest parsed plan before reuse or submit. Keep signature
+ * refusals distinct from a deposit that is no longer payable. */
 export const readPayableDeposit = async (
   deps: Pick<
     PayDepositContinueDeps,
-    'funding' | 'walletAddresses' | 'now' | 'getTransactions'
-  >,
+    'funding' | 'walletAddresses' | 'getTransactions'
+  > &
+    DepositPlanVerificationDeps,
   { deposit, plan, network }: PayDepositSession,
 ): Promise<
-  { deposit: PredictDepositOperation; plan: PredictFundingPlan } | undefined
+  | { deposit: PredictDepositOperation; plan: PredictFundingPlan }
+  | {
+      deposit: PredictDepositOperation;
+      signatureReason: DepositSignatureFailureReason;
+    }
+  | undefined
 > => {
   if (!deposit || !plan) {
     return undefined;
   }
   const latest = await readExactDeposit(deps.funding, deposit.operationId);
-  const check = checkDepositPlan(latest, {
-    amount: plan.amount,
-    network,
-    walletAddresses: deps.walletAddresses,
-    now: deps.now(),
-  });
-  return check.ok && !hasDepositDispatch(deps.getTransactions?.() ?? [], latest)
-    ? { deposit: latest, plan: check.plan }
+  const check = await checkDepositPlan(
+    latest,
+    {
+      amount: plan.amount,
+      network,
+      walletAddresses: deps.walletAddresses,
+    },
+    deps,
+  );
+  if (hasDepositDispatch(deps.getTransactions?.() ?? [], latest))
+    return undefined;
+  if (check.ok) {
+    return { deposit: latest, plan: check.plan };
+  }
+  return check.reason === 'signature_unverified'
+    ? { deposit: latest, signatureReason: check.signatureReason }
     : undefined;
 };
 
@@ -396,7 +437,6 @@ function buildContinueRun(
     amount,
     network: session.network,
     walletAddresses: deps.walletAddresses,
-    now: deps.now(),
   });
 
   const created = new Set<string>();
@@ -489,7 +529,7 @@ function canReplacePlan(
     );
   }
   const expected = run.expectation();
-  return isDepositPlanPastCutoff(deposit, expected, expected.now);
+  return isDepositPlanPastCutoff(deposit, expected, run.deps.now());
 }
 
 /** The user changed the amount of a deposit this session created. A deposit
@@ -613,19 +653,35 @@ async function acceptPlan(
     throw new PayDepositContinueError('in_progress');
   }
 
-  const check = checkDepositPlan(deposit, expectation());
+  const check = await checkDepositPlan(deposit, expectation(), deps);
+  await ensureOpen(deposit);
+  const current = deps.getTransactions?.() ?? [];
+  if (
+    hasDepositDispatch(current, deposit) ||
+    hasOtherDepositApproval(current, deposit.operationId, transactionId)
+  ) {
+    throw new PayDepositContinueError('in_progress');
+  }
   if (!check.ok) {
-    deps.logError(
-      new Error(`Funding Plan refused: ${check.reason}`),
-      'PredictNext: refused a deposit Funding Plan',
+    if (check.reason !== 'signature_unverified') {
+      deps.logError(
+        new Error(`Funding Plan refused: ${check.reason}`),
+        'PredictNext: refused a deposit Funding Plan',
+      );
+    }
+    if (check.reason === 'amount')
+      throw new PayDepositContinueError('plan_mismatch');
+    if (!(await refusePayDepositPlan(deps, transactionId, deposit))) {
+      throw new PayDepositContinueError('cancel_failed');
+    }
+    if (check.reason === 'signature_unverified') {
+      throw new PayDepositContinueError(
+        signatureRefusal(check.signatureReason),
+      );
+    }
+    throw new PayDepositContinueError(
+      check.reason === 'expiry' ? 'address_expired' : 'plan_mismatch',
     );
-    const gone =
-      check.reason !== 'amount' && (await cancelQuietly(deps, deposit));
-    deps.updateSession(transactionId, {
-      deposit: gone ? undefined : deposit,
-      clientOperation: undefined,
-    });
-    throw new PayDepositContinueError('plan_mismatch');
   }
 
   await writePlan(deposit, check.plan);

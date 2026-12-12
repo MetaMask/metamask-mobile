@@ -380,8 +380,8 @@ export interface PredictFundingServiceOptions {
  * deposit apart from the last answer. An answer at an earlier
  * {@link stageOf | stage} is older and is ignored. A move between
  * `completed` and `under_review`, which can go either way, counts only from
- * a call sent after the answer the service last took arrived. The caller
- * still gets every answer as the backend sent it.
+ * a call sent after the answer the service last took arrived. A superseded wallet-transfer
+ * detail is rejected so Continue cannot authorize a stale payment.
  *
  * **Withdrawals.** The server quote, the Commit of an approved quote, and the
  * receipt read a surface polls. The phone supplies no identity, destination,
@@ -574,7 +574,15 @@ export class PredictFundingService {
       options?.signal,
       async (signal) => this.#funding.getDeposit(operationId, { signal }),
     );
-    return this.#track(deposit, ticket);
+    this.#track(deposit, ticket);
+    // Never return a payable detail that lost a race to cancellation or settlement.
+    if (
+      deposit.next?.kind === 'wallet_transfer' &&
+      this.#openDeposits.get(operationId) !== deposit
+    ) {
+      throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
+    }
+    return deposit;
   }
 
   /** Deposits that are not final yet, oldest first. */

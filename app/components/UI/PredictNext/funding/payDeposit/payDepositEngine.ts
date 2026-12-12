@@ -11,6 +11,7 @@ import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringContr
 import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
 import type { PredictHex, PredictVenueId } from '../../types';
+import { createDepositPlanVerification } from '../deposit/depositPlanVerification';
 import type { DepositFunding } from '../deposit/runDeposit';
 import type { PayDepositContinueDeps } from './payDepositTransfer';
 import {
@@ -191,6 +192,13 @@ export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
 
 export const createPayDepositSharedDeps = (venueId: PredictVenueId) => ({
   funding: createEngineDepositFunding(venueId),
+  ...createDepositPlanVerification(
+    () => ReduxService.store.getState(),
+    async () =>
+      Engine.controllerMessenger.call(
+        'AuthenticationController:getSessionProfile',
+      ),
+  ),
   now: Date.now,
   wait,
   addressPoll: ADDRESS_POLL,

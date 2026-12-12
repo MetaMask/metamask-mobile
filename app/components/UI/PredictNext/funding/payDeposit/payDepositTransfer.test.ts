@@ -15,6 +15,10 @@ import type {
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
+import {
+  depositTestVerification,
+  signTestDeposit,
+} from '../deposit/depositSignature.testUtils';
 import { depositTransferRequestId } from '../deposit/depositTransferExecutor';
 import type { DepositFunding } from '../deposit/runDeposit';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
@@ -69,14 +73,14 @@ const awaitingTransfer = ({
     planExpiresAt: planExpiresAt as PredictTimestamp,
     depositAddress,
   };
-  return {
+  return signTestDeposit({
     ...plan,
     operationId: operationId as PredictEntityId,
     status: 'awaiting_transfer',
     txHash: null,
     createdAt: '2026-11-30T12:00:00.000Z' as PredictTimestamp,
     next: { kind: 'wallet_transfer', ...plan },
-  };
+  });
 };
 
 const requestingAddress = (): PredictDepositOperation => ({
@@ -123,6 +127,7 @@ const setup = () => {
     funding,
     walletAddresses: [FROM],
     requiresMfa: jest.fn(() => false),
+    ...depositTestVerification,
     now: () => NOW,
     wait: jest.fn(async () => undefined),
     addressPoll: { intervalMs: 2000, attempts: 3 },
@@ -169,6 +174,27 @@ const makeTransaction = (
   ...overrides,
 });
 
+describe('Pay deposit signature enforcement', () => {
+  it('does not write a transfer for a deposit addressed to another user', async () => {
+    clearPayDepositSessions();
+    addSession();
+    const { deps, funding } = setup();
+    funding.prepareDeposit.mockResolvedValue(
+      signTestDeposit(awaitingTransfer(), 'another-user'),
+    );
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'verification_unavailable',
+    );
+
+    expect(deps.writeTransfer).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.plan).toBeUndefined();
+    clearPayDepositSessions();
+  });
+});
+
 describe('toPayDepositAmount', () => {
   it.each([
     ['10', '10.00'],
@@ -196,6 +222,30 @@ describe('preparePayDepositTransfer', () => {
   beforeEach(() => {
     clearPayDepositSessions();
     addSession();
+  });
+
+  it('never writes an address substituted by the API after Kalshi signed', async () => {
+    const { deps, funding } = setup();
+    const signed = awaitingTransfer();
+    if (signed.next?.kind !== 'wallet_transfer')
+      throw new Error('Expected transfer');
+    const depositAddress = '0x2222222222222222222222222222222222222222';
+    const tampered: PredictDepositOperation = {
+      ...signed,
+      depositAddress,
+      next: { ...signed.next, depositAddress },
+    };
+    funding.prepareDeposit.mockResolvedValue(tampered);
+    funding.getDeposit.mockResolvedValue(tampered);
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'signature_unverified',
+    );
+
+    expect(deps.writeTransfer).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.plan).toBeUndefined();
   });
 
   it('creates the deposit, writes the transfer that pays its plan, and keeps the plan', async () => {
@@ -533,6 +583,26 @@ describe('preparePayDepositTransfer', () => {
     },
   );
 
+  it('refuses same-amount reuse when the signing key is revoked', async () => {
+    const { deps, funding } = setup();
+    await preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps);
+    deps.getSigningKeySet = () => {
+      const keys = depositTestVerification.getSigningKeySet();
+      if (keys.status !== 'ready') return keys;
+      return { ...keys, keys: [{ ...keys.keys[0], revoked: true }] };
+    };
+
+    await expectFailure(
+      preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
+      'signature_unverified',
+    );
+
+    expect(deps.writeTransfer).toHaveBeenCalledTimes(1);
+    expect(funding.prepareDeposit).toHaveBeenCalledTimes(1);
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(getPayDepositSession(TRANSACTION_ID)?.plan).toBeUndefined();
+  });
+
   it.each([false, true])(
     'replaces the earlier deposit for an amount edit (hints: %s)',
     async (hinted) => {
@@ -857,7 +927,7 @@ describe('preparePayDepositTransfer', () => {
 
     await expectFailure(
       preparePayDepositTransfer(TRANSACTION_ID, '25.50', deps),
-      'plan_mismatch',
+      'cancel_failed',
     );
 
     expect(getPayDepositSession(TRANSACTION_ID)).toMatchObject({

@@ -1,5 +1,4 @@
-import type { DepositOutcome } from '../funding';
-import type { DepositPlanMismatchReason } from '../funding/deposit/checkDepositPlan';
+import type { DepositOutcome, DepositPlanMismatchReason } from '../funding';
 import type { PredictDepositEnvironment } from '../config/depositEnvironment';
 import { PredictErrorCode, type PredictError } from '../errors';
 import type {
@@ -42,6 +41,7 @@ export type PredictDepositFailureReason =
   | 'amount_rejected'
   | 'deposit_rejected'
   | 'plan_mismatch'
+  | 'signature_unverified'
   | 'plan_expired'
   | 'request_mismatch'
   | 'transfer_mismatch'
@@ -174,10 +174,16 @@ export const depositOutcomeSteps = (
     case 'already_resolved':
       return [];
     case 'plan_mismatch':
+    case 'signature_unverified':
       return [
         {
           status: 'client_failed',
-          failure_reason: planMismatchReason(outcome.reason),
+          failure_reason:
+            outcome.kind === 'plan_mismatch'
+              ? planMismatchReason(outcome.reason)
+              : outcome.reason === 'expired'
+                ? 'plan_expired'
+                : 'signature_unverified',
           failure_stage: 'prepare',
         },
       ];
