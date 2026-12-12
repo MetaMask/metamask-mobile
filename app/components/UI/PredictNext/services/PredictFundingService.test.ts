@@ -1766,7 +1766,10 @@ describe('PredictFundingService deposit flow', () => {
 
         olderDetail.resolve(deposit(awaitingTransfer));
         olderList.resolve([deposit(transferReported)]);
-        await Promise.all([detail, list]);
+        await expect(detail).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
+        await list;
         funding.getDeposit.mockResolvedValue(deposit(credited));
         await service.getDeposit(venueId, OPERATION_ID);
 
@@ -1774,7 +1777,32 @@ describe('PredictFundingService deposit flow', () => {
         expect(messenger.mock.call).toHaveBeenCalledTimes(2);
       });
 
-      it('still answers the caller with what the backend sent', async () => {
+      it('rejects a create that returns a payable plan after cancellation', async () => {
+        const pending = deferred<PredictDepositOperation>();
+        funding.prepareDeposit.mockReturnValueOnce(pending.promise);
+        const created = service.prepareDeposit(venueId, PARAMS, APPROVAL);
+        funding.cancelDeposit.mockResolvedValue(deposit(cancelled));
+        await service.cancelDeposit(venueId, OPERATION_ID);
+        pending.resolve(deposit(awaitingTransfer));
+        await expect(created).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
+      });
+
+      it('does not authorize a stale awaiting_transfer read after cancellation', async () => {
+        await service.prepareDeposit(venueId, PARAMS, APPROVAL);
+        const older = deferred<PredictDepositOperation>();
+        funding.getDeposit.mockReturnValueOnce(older.promise);
+        const detail = service.getDeposit(venueId, OPERATION_ID);
+        funding.cancelDeposit.mockResolvedValue(deposit(cancelled));
+        await service.cancelDeposit(venueId, OPERATION_ID);
+        older.resolve(deposit(awaitingTransfer));
+        await expect(detail).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
+      });
+
+      it('rejects a payable detail superseded by a credit', async () => {
         await service.prepareDeposit(venueId, PARAMS, APPROVAL);
         const older = deferred<PredictDepositOperation>();
         funding.getDeposit.mockReturnValueOnce(older.promise);
@@ -1784,7 +1812,9 @@ describe('PredictFundingService deposit flow', () => {
 
         older.resolve(deposit(awaitingTransfer));
 
-        await expect(detail).resolves.toBe(awaitingTransfer);
+        await expect(detail).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
       });
 
       it('does not take a review from before a credit for a new review', async () => {
@@ -1857,7 +1887,9 @@ describe('PredictFundingService deposit flow', () => {
       const prepared = service.prepareDeposit(venueId, PARAMS, APPROVAL);
       service.clearState();
       gate.resolve(deposit(awaitingTransfer));
-      await prepared;
+      await expect(prepared).rejects.toMatchObject({
+        code: PredictErrorCode.INVALID_RESPONSE,
+      });
       funding.getDeposit.mockResolvedValue(deposit(credited));
 
       await service.getDeposit(venueId, OPERATION_ID);

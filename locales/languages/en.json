@@ -4777,6 +4777,9 @@
       "continue": "Continue",
       "add_funds": "Add funds",
       "plan_mismatch": "This deposit couldn't be verified, so nothing was sent. Try again.",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "Transfer cancelled. No funds were moved.",
       "failed": "Something went wrong. Your account wasn't funded.",
       "transfer_mismatch": "The transfer doesn't match this deposit. Contact support.",
@@ -4819,7 +4822,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {

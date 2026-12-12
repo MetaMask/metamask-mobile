@@ -16,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
+import type { DepositRefusal } from '../../funding';
 import { useDepositStatus } from '../../hooks/useDepositStatus';
 import type {
   PredictDepositOperation,
@@ -28,6 +29,8 @@ import {
 } from '../../utils/depositSupportReference';
 import {
   DepositInProgressSheet,
+  depositRefusalMessage,
+  depositRefusalNotice,
   useDepositEnvironment,
   useDepositFlow,
 } from '../../views/PredictDeposit';
@@ -136,6 +139,10 @@ interface DepositStatusSheetHostProps {
   deposit: PredictDepositOperation;
   isVisible: boolean;
   onHide: () => void;
+  onShow: () => void;
+  initialRefusal?: DepositRefusal;
+  onBlocked: (refusal: DepositRefusal) => void;
+  onRefusal: (refusal: DepositRefusal) => void;
   onClose: () => void;
 }
 
@@ -146,6 +153,10 @@ const DepositStatusSheetHost = ({
   deposit,
   isVisible,
   onHide,
+  onShow,
+  initialRefusal,
+  onBlocked,
+  onRefusal,
   onClose,
 }: DepositStatusSheetHostProps): React.JSX.Element => {
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
@@ -161,7 +172,10 @@ const DepositStatusSheetHost = ({
     addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
   });
   const [isCancelling, setIsCancelling] = useState(false);
-  const [cancelFailed, setCancelFailed] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState(
+    initialRefusal !== undefined,
+  );
+  const [refusal, setRefusal] = useState(initialRefusal);
   const hasSubmittedTransfer = flow.hasSubmittedTransfer(deposit);
   const canContinue =
     isEnvironmentReady || (Boolean(fundingWallet) && hasSubmittedTransfer);
@@ -173,14 +187,21 @@ const DepositStatusSheetHost = ({
       }
       onHide();
       void (async () => {
-        try {
-          await flow.payOpenDeposit(target);
-        } finally {
-          onClose();
+        const refused = depositRefusalNotice(await flow.payOpenDeposit(target));
+        if (refused?.unpaidDeposit) {
+          setRefusal(refused.refusal);
+          onBlocked(refused.refusal);
+          setCancelFailed(true);
+          onShow();
+          return;
         }
+        if (refused) {
+          onRefusal(refused.refusal);
+        }
+        onClose();
       })();
     },
-    [flow, isEnvironmentReady, onClose, onHide],
+    [flow, isEnvironmentReady, onBlocked, onClose, onHide, onRefusal, onShow],
   );
 
   const cancelDeposit = useCallback(
@@ -190,6 +211,9 @@ const DepositStatusSheetHost = ({
       void (async () => {
         const cancelled = await flow.cancelOpenDeposit(target);
         if (cancelled) {
+          if (refusal) {
+            onRefusal(refusal);
+          }
           onClose();
         } else {
           setIsCancelling(false);
@@ -197,7 +221,7 @@ const DepositStatusSheetHost = ({
         }
       })();
     },
-    [flow, onClose],
+    [flow, onClose, onRefusal, refusal],
   );
 
   return (
@@ -205,7 +229,7 @@ const DepositStatusSheetHost = ({
       deposit={deposit}
       hasSubmittedTransfer={hasSubmittedTransfer}
       environmentResolution={environmentResolution}
-      canContinue={canContinue}
+      canContinue={canContinue && !refusal}
       canCancel={Boolean(fundingWallet)}
       isVisible={isVisible}
       isCancelling={isCancelling}
@@ -229,15 +253,57 @@ export const DepositStatusLine = ({
   const deposit = useDepositStatus(venueId);
   const [sheetOperationId, setSheetOperationId] = useState<string | null>(null);
   const [isSheetVisible, setIsSheetVisible] = useState(true);
+  const [refusal, setRefusal] = useState<{
+    venueId: PredictVenueId;
+    operationId: string;
+    reason: DepositRefusal;
+  }>();
+  const blocked = useRef<
+    { operationId: string; refusal: DepositRefusal } | undefined
+  >(undefined);
+  const recordBlocked = useCallback(
+    (reason: DepositRefusal) => {
+      if (sheetOperationId) {
+        blocked.current = { operationId: sheetOperationId, refusal: reason };
+      }
+    },
+    [sheetOperationId],
+  );
+  const showRefusal = useCallback(
+    (reason: DepositRefusal) => {
+      blocked.current = undefined;
+      if (sheetOperationId)
+        setRefusal({ venueId, operationId: sheetOperationId, reason });
+    },
+    [sheetOperationId, venueId],
+  );
+  const staleRefusal =
+    refusal &&
+    (refusal.venueId !== venueId ||
+      (deposit && deposit.operationId !== refusal.operationId));
+  const refusalMessage =
+    refusal && !staleRefusal
+      ? depositRefusalMessage(refusal.reason)
+      : undefined;
+  useEffect(() => {
+    if (staleRefusal) setRefusal(undefined);
+  }, [staleRefusal]);
+  useEffect(() => {
+    if (refusalMessage) {
+      AccessibilityInfo.announceForAccessibility(refusalMessage);
+    }
+  }, [refusalMessage]);
 
   const openSheet = useCallback(() => {
     if (deposit?.status === 'awaiting_transfer') {
+      setRefusal(undefined);
       setIsSheetVisible(true);
       setSheetOperationId(deposit.operationId);
     }
   }, [deposit]);
 
   const hideSheet = useCallback(() => setIsSheetVisible(false), []);
+  const showSheet = useCallback(() => setIsSheetVisible(true), []);
   const closeSheet = useCallback(() => {
     setSheetOperationId(null);
     setIsSheetVisible(true);
@@ -252,7 +318,7 @@ export const DepositStatusLine = ({
   const isInteractive = deposit?.status === 'awaiting_transfer';
   useDepositStatusAnnouncement(deposit, copy?.label);
 
-  if (!copy && !liveSheetDeposit) {
+  if (!copy && !liveSheetDeposit && !refusalMessage) {
     return null;
   }
 
@@ -325,12 +391,30 @@ export const DepositStatusLine = ({
           </Text>
         )
       ) : null}
+      {refusalMessage ? (
+        <Text
+          accessibilityRole="alert"
+          color={TextColor.ErrorDefault}
+          variant={TextVariant.BodySm}
+          testID={`${testID}-refusal`}
+        >
+          {refusalMessage}
+        </Text>
+      ) : null}
       {liveSheetDeposit ? (
         <DepositStatusSheetHost
           venueId={venueId}
           deposit={liveSheetDeposit}
           isVisible={isSheetVisible}
           onHide={hideSheet}
+          onShow={showSheet}
+          initialRefusal={
+            blocked.current?.operationId === sheetOperationId
+              ? blocked.current?.refusal
+              : undefined
+          }
+          onBlocked={recordBlocked}
+          onRefusal={showRefusal}
           onClose={closeSheet}
         />
       ) : null}

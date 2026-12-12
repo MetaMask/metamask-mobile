@@ -20,6 +20,7 @@ import {
   continueDeposit,
   createSimulatedTransferExecutor,
   createWalletTransferExecutor,
+  createDepositPlanVerification,
   findMatchingDepositTransaction,
   findMatchingUnapprovedDepositTransactions,
   getSessionDepositTransfer,
@@ -199,6 +200,13 @@ export const useDepositFlow = ({
       from,
       walletAddresses: selectInternalAccounts(store.getState()).map(
         (account) => account.address,
+      ),
+      ...createDepositPlanVerification(
+        () => store.getState(),
+        async () =>
+          Engine.controllerMessenger.call(
+            'AuthenticationController:getSessionProfile',
+          ),
       ),
       now: Date.now,
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

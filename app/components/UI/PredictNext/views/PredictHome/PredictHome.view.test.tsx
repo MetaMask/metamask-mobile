@@ -45,6 +45,12 @@ import {
   makeDepositTransferTx,
   makeFailedDeposit,
 } from '../../funding/deposit/testUtils';
+import {
+  DEPOSIT_TEST_SUBJECT,
+  depositTestFeatureFlags,
+  signTestDeposit,
+} from '../../funding/deposit/depositSignature.testUtils';
+import { parsePredictDepositOperation } from '../../contracts/v1/funding';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
   clearAllSessionDepositTransfers,
@@ -3227,6 +3233,110 @@ describe('PredictHome', () => {
         expect(
           callsTo('PredictFundingService:reportDepositTransfer'),
         ).toHaveLength(0);
+      },
+    );
+
+    it.each([false, true])(
+      'shows the expired offer refusal until the next deposit (retry cancellation: %s)',
+      async (retry) => {
+        let failCancel = retry;
+        const planExpiresAt = new Date(Date.now() - 60_000).toISOString();
+        const expired = signTestDeposit(
+          parsePredictDepositOperation({
+            ...awaitingTransferDeposit,
+            planExpiresAt,
+            next: { ...awaitingTransferDeposit.next, planExpiresAt },
+          }),
+        );
+        configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
+        configurePredictNextCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          environment: 'sandbox',
+        });
+        const base = messengerCall.getMockImplementation();
+        messengerCall.mockImplementation(
+          (action: string, ...args: unknown[]) => {
+            switch (action) {
+              case 'PredictFundingService:getDeposit':
+                return Promise.resolve(expired);
+              case 'PredictFundingService:cancelDeposit':
+                if (failCancel) {
+                  failCancel = false;
+                  return Promise.reject(new Error('offline'));
+                }
+                return Promise.resolve(cancelledDeposit);
+              case 'AuthenticationController:getSessionProfile':
+                return Promise.resolve({
+                  canonicalProfileId: DEPOSIT_TEST_SUBJECT,
+                });
+              default:
+                return base?.(action, ...args);
+            }
+          },
+        );
+        const view = renderPredictNext(false, {
+          remoteFeatureFlags: depositTestFeatureFlags,
+          flagsLoaded: true,
+        });
+        fireEvent.press(
+          await view.findByTestId(PredictHomeTestIds.DEPOSIT_STATUS),
+        );
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
+        );
+
+        await act(async () =>
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ),
+        );
+
+        if (retry) {
+          await waitFor(() =>
+            expect(
+              view.getByTestId(
+                PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+              ),
+            ).toBeDisabled(),
+          );
+          await act(async () =>
+            fireEvent.press(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+            ),
+          );
+        }
+        await waitFor(() =>
+          expect(
+            view.getByTestId(`${PredictHomeTestIds.DEPOSIT_STATUS}-refusal`),
+          ).toHaveTextContent(strings('predict_next.deposit.address_expired')),
+        );
+        expect(callsTo('PredictFundingService:cancelDeposit')).toHaveLength(
+          retry ? 2 : 1,
+        );
+        expect(messengerCall).toHaveBeenCalledWith(
+          'PredictFundingService:cancelDeposit',
+          'kalshi',
+          expired.operationId,
+        );
+        expect(
+          Engine.context.TransactionController.addTransaction,
+        ).not.toHaveBeenCalled();
+        expect(
+          callsTo('PredictFundingService:reportDepositTransfer'),
+        ).toHaveLength(0);
+        act(() =>
+          publishPredictNextDepositStatus({
+            ...transferReportedDeposit,
+            operationId: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60',
+          }),
+        );
+        await waitFor(() =>
+          expect(
+            view.queryByTestId(PredictHomeTestIds.DEPOSIT_STATUS + '-refusal'),
+          ).toBeNull(),
+        );
       },
     );
 

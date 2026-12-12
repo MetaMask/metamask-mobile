@@ -47,6 +47,11 @@ export {
   checkDepositPlan,
   MINIMUM_DEPOSIT_USD,
 } from './deposit/checkDepositPlan';
+export {
+  signatureRefusal,
+  type DepositRefusal,
+} from './deposit/depositRefusal';
+export { createDepositPlanVerification } from './deposit/depositPlanVerification';
 export { toUsdcBaseUnits } from './deposit/usdcTransfer';
 export {
   verifyKalshiDepositSignature,

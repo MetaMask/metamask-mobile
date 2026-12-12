@@ -1,4 +1,5 @@
 import { isValidHexAddress } from '@metamask/utils';
+import Logger from '../../../../../util/Logger';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type {
   PredictAmount,
@@ -6,8 +7,13 @@ import type {
   PredictDepositOperation,
   PredictFundingPlan,
 } from '../../types';
+import type { KalshiDepositSigningKeySet } from '../../selectors/predictConfig';
 import { isSameUsdAmount } from './usdcTransfer';
-import { getDepositPlan, isResumableDepositPlan } from './depositLifecycle';
+import { isResumableDepositPlan } from './depositLifecycle';
+import {
+  verifyKalshiDepositSignature,
+  type KalshiDepositSignatureVerification,
+} from './verifyKalshiDepositSignature';
 
 /** A plan must leave more than this before `planExpiresAt`: time to confirm
  * in the wallet and for the transfer to land. */
@@ -40,8 +46,7 @@ export const DEFAULT_DEPOSIT_AMOUNT_POLICY: PredictDepositAmountPolicy = {
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 /**
- * Why a Funding Plan was refused. The first five are the plan check, the
- * last three the recipient check.
+ * Why a Funding Plan failed the wallet's own checks.
  *
  * - `no_plan`: the deposit does not ask for a wallet transfer.
  * - `amount`: the plan's amount is not exactly what the user typed.
@@ -73,15 +78,36 @@ export interface DepositPlanExpectation {
   network: PredictDepositNetwork;
   /** Every account address in the user's wallet, any case. */
   walletAddresses: readonly string[];
-  /** The clock now, in milliseconds. */
-  now: number;
 }
+
+export interface DepositPlanVerificationDeps {
+  /** The active MetaMask Auth profile, never a subject from predict-api. */
+  getExpectedSubject: () => Promise<string | undefined>;
+  /** Selects the keys from the current flag state, after reading the subject. */
+  getSigningKeySet: () => KalshiDepositSigningKeySet;
+  now: () => number;
+}
+
+export type DepositSignatureFailureReason = Extract<
+  KalshiDepositSignatureVerification,
+  { status: 'unverified' }
+>['reason'];
 
 export type DepositPlanCheck =
   | { ok: true; plan: PredictFundingPlan }
-  | { ok: false; reason: DepositPlanMismatchReason };
+  | { ok: false; reason: DepositPlanMismatchReason }
+  | {
+      ok: false;
+      reason: 'signature_unverified';
+      signatureReason: DepositSignatureFailureReason;
+    };
 
-type DepositPlanIntent = Omit<DepositPlanExpectation, 'now'>;
+const NON_ALERTING_SIGNATURE_REASONS = new Set<DepositSignatureFailureReason>([
+  'expired',
+  'flags-not-loaded',
+  'venue-disabled',
+  'missing-expected-subject',
+]);
 
 const sameAddress = (a: string, b: string): boolean =>
   a.toLowerCase() === b.toLowerCase();
@@ -96,10 +122,10 @@ const sameAddress = (a: string, b: string): boolean =>
  */
 const checkDepositPlanIntent = (
   deposit: PredictDepositOperation,
-  expected: DepositPlanIntent,
+  expected: DepositPlanExpectation,
 ): DepositPlanCheck => {
-  const plan = getDepositPlan(deposit);
-  if (!plan || !isResumableDepositPlan(deposit)) {
+  const plan = deposit.next;
+  if (plan?.kind !== 'wallet_transfer' || !isResumableDepositPlan(deposit)) {
     return { ok: false, reason: 'no_plan' };
   }
   if (!isSameUsdAmount(plan.amount, expected.amount)) {
@@ -143,21 +169,74 @@ const lacksPlanTime = (
  * This only informs cancellation; it never authorizes a wallet transfer. */
 export const isDepositPlanPastCutoff = (
   deposit: PredictDepositOperation,
-  expected: DepositPlanIntent,
+  expected: DepositPlanExpectation,
   now: number,
 ): boolean => {
   const check = checkDepositPlanIntent(deposit, expected);
   return check.ok && lacksPlanTime(deposit, check.plan, now);
 };
 
-/** Validates a Funding Plan before allowing a wallet transfer. */
-export const checkDepositPlan = (
+/** Verify the signed step before projecting it to wallet transfer fields. */
+export const checkDepositPlan = async (
   deposit: PredictDepositOperation,
   expected: DepositPlanExpectation,
-): DepositPlanCheck => {
+  deps: DepositPlanVerificationDeps,
+): Promise<DepositPlanCheck> => {
   const check = checkDepositPlanIntent(deposit, expected);
-  if (check.ok && lacksPlanTime(deposit, check.plan, expected.now)) {
+  if (!check.ok) return check;
+  const { plan } = check;
+  const { operationId } = deposit;
+  const expiresAt = Date.parse(plan.planExpiresAt);
+  if (Number.isNaN(expiresAt)) {
     return { ok: false, reason: 'expiry' };
   }
-  return check;
+  const expectedSubject = await deps
+    .getExpectedSubject()
+    .catch(() => undefined);
+  const now = deps.now();
+  const verification = verifyKalshiDepositSignature(
+    plan,
+    deps.getSigningKeySet(),
+    {
+      operationId,
+      expectedSubject,
+      // Predict API time adjusts the offer cutoff, never the JWT or trusted key lifetime.
+      now,
+    },
+  );
+  if (verification.status !== 'verified') {
+    const { reason } = verification;
+    // The verifier already alerts for unusable key configuration.
+    if (NON_ALERTING_SIGNATURE_REASONS.has(reason)) {
+      Logger.log('PredictNext: Kalshi deposit signature not verified', {
+        operationId,
+        reason,
+      });
+    } else if (reason !== 'no-usable-keys' && reason !== 'missing-audience') {
+      Logger.error(
+        new Error(
+          `PredictNext: Kalshi deposit signature unverified (${reason})`,
+        ),
+        {
+          tags: { feature: 'predict', venue: 'kalshi', reason },
+          extras: { operationId },
+        },
+      );
+    }
+    return {
+      ok: false,
+      reason: 'signature_unverified',
+      signatureReason: reason,
+    };
+  }
+
+  const { amount, chainId, depositAddress, planExpiresAt, tokenContract } =
+    plan;
+  if (lacksPlanTime(deposit, plan, now)) {
+    return { ok: false, reason: 'expiry' };
+  }
+  return {
+    ok: true,
+    plan: { amount, chainId, depositAddress, planExpiresAt, tokenContract },
+  };
 };
