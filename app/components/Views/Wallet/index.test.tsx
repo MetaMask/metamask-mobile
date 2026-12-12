@@ -476,6 +476,7 @@ import { CONSENSYS_PRIVACY_POLICY } from '../../../constants/urls';
 import type { ReactTestInstance } from 'react-test-renderer';
 import Routes from '../../../constants/navigation/Routes';
 import { backgroundState } from '../../../util/test/initial-root-state';
+import { analyticsControllerWithMarketingConsent } from '../../../util/test/marketingConsentState';
 import {
   MOCK_ACCOUNTS_CONTROLLER_STATE,
   createMockInternalAccount,
@@ -743,6 +744,7 @@ const mockInitialState = {
   engine: {
     backgroundState: {
       ...backgroundState,
+      AnalyticsController: analyticsControllerWithMarketingConsent(true),
       AccountsController: {
         ...MOCK_ACCOUNTS_CONTROLLER_STATE,
       },
@@ -890,6 +892,15 @@ jest.mock('../../../util/address', () => ({
 }));
 
 // Better navigation mock pattern (from WalletActions.test.tsx)
+let mockIsPastPrivacyPolicyDate = false;
+jest.mock('../../../reducers/legalNotices', () => ({
+  __esModule: true,
+  ...jest.requireActual('../../../reducers/legalNotices'),
+  get isPastPrivacyPolicyDate() {
+    return mockIsPastPrivacyPolicyDate;
+  },
+}));
+
 const mockNavigate = jest.fn();
 const mockSetOptions = jest.fn();
 
@@ -962,6 +973,7 @@ const renderWalletWithRootState = (rootState: typeof mockInitialState) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockShowPrivacyToast = false;
+  mockIsPastPrivacyPolicyDate = false;
   mockPerpsEnabled = true;
   mockPerpsGTMModalEnabled = false;
   mockMoneyAccountEnabled = false;
@@ -1035,6 +1047,32 @@ describe('Wallet', () => {
     render(Wallet);
 
     expect(capturedContext).toBeDefined();
+  });
+
+  it('opens the marketing consent modal while marketing consent is undecided, even with MetaMetrics off', () => {
+    const undecidedState = {
+      ...mockInitialState,
+      engine: {
+        ...mockInitialState.engine,
+        backgroundState: {
+          ...mockInitialState.engine.backgroundState,
+          AnalyticsController: analyticsControllerWithMarketingConsent(null),
+        },
+      },
+    };
+    jest
+      .mocked(useSelector)
+      .mockImplementation((callback: (state: unknown) => unknown) =>
+        callback(undecidedState),
+      );
+    mockIsPastPrivacyPolicyDate = true;
+
+    renderWalletWithRootState(undecidedState);
+    mockIsPastPrivacyPolicyDate = false;
+
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.MODAL.ROOT_MODAL_FLOW, {
+      screen: Routes.SHEET.EXPERIENCE_ENHANCER,
+    });
   });
 
   it('should render correctly when Solana support is enabled', () => {

@@ -2,6 +2,7 @@ import { getDefaultAnalyticsControllerState } from '@metamask/analytics-controll
 import { RootState } from '../reducers';
 import {
   selectAnalyticsOptedInToMarketing,
+  selectMarketingConsent,
   selectMarketingConsentDecisionMade,
 } from './analyticsController';
 
@@ -55,5 +56,49 @@ describe('analyticsController marketing selectors', () => {
 
     expect(selectAnalyticsOptedInToMarketing(state)).toBeUndefined();
     expect(selectMarketingConsentDecisionMade(state)).toBeUndefined();
+  });
+
+  describe('selectMarketingConsent', () => {
+    it('returns true when decided and opted in', () => {
+      expect(
+        selectMarketingConsent(
+          buildState({
+            optedInToMarketing: true,
+            marketingConsentDecisionMade: true,
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('returns false when decided and opted out', () => {
+      expect(
+        selectMarketingConsent(
+          buildState({
+            optedInToMarketing: false,
+            marketingConsentDecisionMade: true,
+          }),
+        ),
+      ).toBe(false);
+    });
+
+    it('returns null when undecided or when controller state is missing', () => {
+      expect(
+        selectMarketingConsent(
+          buildState({
+            optedInToMarketing: false,
+            marketingConsentDecisionMade: false,
+          }),
+        ),
+      ).toBeNull();
+      expect(
+        selectMarketingConsent(
+          buildState({
+            optedInToMarketing: true,
+            marketingConsentDecisionMade: false,
+          }),
+        ),
+      ).toBeNull();
+      expect(selectMarketingConsent(buildState())).toBeNull();
+    });
   });
 });

@@ -9,7 +9,8 @@ interface RenderOnboardingNotificationPermissionOptions {
   isUnlocked?: boolean;
   isSignedIn?: boolean;
   shouldShowQuestionnaire?: boolean;
-  hasMarketingConsent?: boolean;
+  hasMarketingConsent?: boolean | null;
+  marketingConsentDecisionMade?: boolean;
   isSocialLogin?: boolean;
 }
 
@@ -18,18 +19,24 @@ export function renderOnboardingNotificationPermission({
   isSignedIn = true,
   shouldShowQuestionnaire = false,
   hasMarketingConsent = false,
+  marketingConsentDecisionMade = hasMarketingConsent !== null,
   isSocialLogin = false,
 }: RenderOnboardingNotificationPermissionOptions = {}) {
   const onComplete = jest.fn();
+  const optedInToMarketing = hasMarketingConsent === true;
   const state = createStateFixture()
     .withMinimalAccounts()
     .withMinimalAnalyticsController()
     .withOverrides(buildNotificationsState({ notificationsEnabled: false }))
     .withRemoteFeatureFlags({ assetsNotificationsEnabled: true })
     .withOverrides({
-      security: { dataCollectionForMarketing: hasMarketingConsent },
+      security: { dataCollectionForMarketing: optedInToMarketing },
       engine: {
         backgroundState: {
+          AnalyticsController: {
+            optedInToMarketing,
+            marketingConsentDecisionMade,
+          },
           KeyringController: { isUnlocked },
           AuthenticationController: { isSignedIn },
           ...(isSocialLogin && {
