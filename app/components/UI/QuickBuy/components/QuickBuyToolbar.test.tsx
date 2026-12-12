@@ -4,10 +4,6 @@ import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscr
 import QuickBuyToolbar from './QuickBuyToolbar';
 import { useQuickBuyContext } from '../useQuickBuyContext';
 
-jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: jest.fn() }),
-}));
-
 jest.mock('../useQuickBuyContext', () => ({
   useQuickBuyContext: jest.fn(),
 }));

@@ -154,21 +154,14 @@ describe('QuickBuyQuoteDetailsScreen', () => {
     expect(setActiveScreen).toHaveBeenCalledWith('selectQuote');
   });
 
-  it('navigates to slippage modal with token chainIds (including CAIP)', () => {
-    const sourceChainId = '0x1' as const;
-    const destChainId = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+  it('calls setActiveScreen("slippage") when slippage is pressed', () => {
+    const setActiveScreen = jest.fn();
     (useQuickBuyContext as jest.Mock).mockReturnValue(
-      buildContext({
-        sourceToken: { chainId: sourceChainId },
-        destToken: { chainId: destChainId },
-      }),
+      buildContext({ setActiveScreen }),
     );
     render(<QuickBuyQuoteDetailsScreen />);
     fireEvent.press(screen.getByTestId('quick-buy-edit-slippage'));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.BRIDGE.MODALS.ROOT, {
-      screen: Routes.BRIDGE.MODALS.SWAP_DEFAULT_SLIPPAGE_MODAL,
-      params: { sourceChainId, destChainId },
-    });
+    expect(setActiveScreen).toHaveBeenCalledWith('slippage');
   });
 
   it('calls setActiveScreen("amount") when back is pressed', () => {
