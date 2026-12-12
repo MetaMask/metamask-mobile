@@ -45,6 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
+  '@ethereumjs',
   '@lodev09/react-native-true-sheet',
   '@metamask/mfa-recovery-controller',
   '@react-native',
