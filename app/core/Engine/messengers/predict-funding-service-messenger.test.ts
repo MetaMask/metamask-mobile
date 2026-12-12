@@ -51,6 +51,7 @@ describe('getPredictFundingServiceMessenger', () => {
     const argsByMethod: Record<string, unknown[]> = {
       prepareDeposit: [KALSHI_VENUE_ID, params, approval],
       getDeposit: [KALSHI_VENUE_ID, 'operation-id'],
+      isCurrentDeposit: [{ operationId: 'operation-id' }],
       listOpenDeposits: [KALSHI_VENUE_ID],
       reportDepositTransfer: [KALSHI_VENUE_ID, 'operation-id', transfer],
       cancelDeposit: [KALSHI_VENUE_ID, 'operation-id'],
