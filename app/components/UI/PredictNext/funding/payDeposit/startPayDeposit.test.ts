@@ -27,6 +27,7 @@ import {
   flushMicrotasks,
   makePayRouteTxs,
 } from '../deposit/testUtils';
+import { DepositSigningRefusal } from '../deposit/depositRefusal';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
   makePayDepositTx as tx,
@@ -214,6 +215,21 @@ describe('startPayDeposit', () => {
     expect(presentConfirmation).not.toHaveBeenCalled();
     expect(addMock).not.toHaveBeenCalled();
     expect(listPayDepositSessions()).toStrictEqual([]);
+  });
+
+  it('cancels without reporting a transfer when the executable quote is refused', async () => {
+    await start();
+    withDeposit();
+    withPlan();
+    const error = new DepositSigningRefusal('plan_mismatch');
+
+    await settle(
+      [tx({ status: TransactionStatus.failed, hash: undefined, error })],
+      ({ reject }) => reject(new Error(error.message)),
+    );
+
+    expect(callMock.mock.calls).toStrictEqual([read, cancel]);
+    expect(callMock).not.toHaveBeenCalledWith(...report);
   });
 
   it('ignores a second start while the first transfer is still being added', async () => {

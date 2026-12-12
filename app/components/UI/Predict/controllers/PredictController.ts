@@ -25,6 +25,7 @@ import {
   RemoteFeatureFlagControllerGetStateAction,
   RemoteFeatureFlagControllerStateChangeEvent,
 } from '@metamask/remote-feature-flag-controller';
+import type { TransactionData } from '@metamask/transaction-pay-controller';
 import type { SubscriptionControllerGetBenefitsAction } from '@metamask/subscription-controller';
 import { errorCodes } from '@metamask/rpc-errors';
 import {
@@ -475,6 +476,11 @@ export type PredictControllerMessenger = Messenger<
 export interface PredictControllerOptions {
   messenger: PredictControllerMessenger;
   state?: Partial<PredictControllerState>;
+  /** Checks the routed payment immediately before Pay consumes its quote. */
+  checkFundingQuote?: (
+    transaction: TransactionMeta,
+    quotes: TransactionData['quotes'],
+  ) => void;
   /** Verifies canonical funding transfers at the existing wallet hook boundary. */
   checkFundingTransfer?: (
     transaction: TransactionMeta,
@@ -652,12 +658,14 @@ export class PredictController extends BaseController<
 
   public readonly analytics: PredictAnalytics;
 
+  private readonly checkFundingQuote: PredictControllerOptions['checkFundingQuote'];
   private readonly checkFundingTransfer: PredictControllerOptions['checkFundingTransfer'];
 
   constructor({
     messenger,
     state = {},
     checkFundingTransfer,
+    checkFundingQuote,
   }: PredictControllerOptions) {
     super({
       name: 'PredictController',
@@ -667,6 +675,7 @@ export class PredictController extends BaseController<
     });
 
     this.checkFundingTransfer = checkFundingTransfer;
+    this.checkFundingQuote = checkFundingQuote;
     this.messenger.registerMethodActionHandlers(
       this,
       MESSENGER_EXPOSED_METHODS,
@@ -5355,9 +5364,20 @@ export class PredictController extends BaseController<
     });
   }
 
-  public async publish(request: {
-    transactionMeta: TransactionMeta;
-  }): Promise<{ transactionHash?: string }> {
+  public async publish(request: { transactionMeta: TransactionMeta }): Promise<{
+    transactionHash?: string;
+    validatePayQuotes?: (quotes: TransactionData['quotes']) => void;
+  }> {
+    const { transactionMeta } = request;
+    if (transactionMeta.type === TransactionType.predictKalshiDeposit) {
+      const validate = this.checkFundingQuote;
+      if (!validate) {
+        throw new Error('Predict deposit quote validation unavailable');
+      }
+      return {
+        validatePayQuotes: (quotes) => validate(transactionMeta, quotes),
+      };
+    }
     const claimContext = this.getPendingClaimContext(request.transactionMeta);
 
     if (!claimContext) {

@@ -1,3 +1,4 @@
+import { checkDepositQuote } from '../../../../components/UI/PredictNext/funding/deposit/checkDepositQuote';
 import { checkDepositBeforeSign } from '../../../../components/UI/PredictNext/funding/deposit/checkDepositBeforeSign';
 import { createDepositPlanVerification } from '../../../../components/UI/PredictNext/funding/deposit/depositPlanVerification';
 import { selectInternalAccounts } from '../../../../selectors/accountsController';
@@ -29,6 +30,7 @@ export const predictControllerInit: MessengerClientInitFunction<
   const controller = new PredictController({
     messenger: controllerMessenger,
     state: predictControllerState,
+    checkFundingQuote: checkDepositQuote,
     checkFundingTransfer: async (transaction, phase) =>
       checkDepositBeforeSign(transaction, {
         ...createDepositPlanVerification(getState, async () =>
@@ -42,6 +44,8 @@ export const predictControllerInit: MessengerClientInitFunction<
             venueId,
             operationId,
           ),
+        isCurrentDeposit: (deposit) =>
+          initMessenger.call('PredictFundingService:isCurrentDeposit', deposit),
         getTransaction: (id) =>
           initMessenger
             .call('TransactionController:getState')

@@ -468,6 +468,9 @@ describe('PredictController', () => {
     }) => ReturnValue,
     options: {
       state?: Partial<PredictControllerState>;
+      checkFundingQuote?: NonNullable<
+        ConstructorParameters<typeof PredictController>[0]['checkFundingQuote']
+      >;
       checkFundingTransfer?: NonNullable<
         ConstructorParameters<
           typeof PredictController
@@ -628,6 +631,7 @@ describe('PredictController', () => {
       messenger,
       state,
       checkFundingTransfer: options.checkFundingTransfer,
+      checkFundingQuote: options.checkFundingQuote,
     });
 
     return fn({ controller, messenger: rootMessenger });
@@ -11925,6 +11929,24 @@ describe('PredictController', () => {
   });
 
   describe('publish', () => {
+    it('returns the quote check bound to the Kalshi transaction being published', async () => {
+      const checkFundingQuote = jest.fn();
+      const transactionMeta = {
+        id: 'kalshi-pay',
+        type: TransactionType.predictKalshiDeposit,
+      } as TransactionMeta;
+
+      await withController(
+        async ({ controller }) => {
+          const result = await controller.publish({ transactionMeta });
+          result.validatePayQuotes?.([]);
+
+          expect(checkFundingQuote).toHaveBeenCalledWith(transactionMeta, []);
+        },
+        { checkFundingQuote },
+      );
+    });
+
     const claimTransactionMeta = {
       id: 'tx-claim',
       batchId: 'batch-claim',

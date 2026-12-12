@@ -51,6 +51,7 @@ it('refuses a Pay deposit when the profile changes while Ledger readiness is pen
       getExpectedSubject,
       now: () => PAY_DEPOSIT_NOW,
       getDeposit: async () => PAY_DEPOSIT,
+      isCurrentDeposit: () => true,
       getTransaction: () => transaction,
       getWalletAddresses: () => [],
     });

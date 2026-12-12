@@ -24,6 +24,7 @@ interface DepositBeforeSignDeps extends DepositPlanVerificationDeps {
     venueId: PredictVenueId,
     operationId: string,
   ) => Promise<PredictDepositOperation>;
+  isCurrentDeposit: (deposit: PredictDepositOperation) => boolean;
   getTransaction: (id: string) => TransactionMeta | undefined;
   getWalletAddresses: () => readonly string[];
   /** Also check after signing, before a hardware signature or external route is published. */
@@ -96,6 +97,7 @@ export async function checkDepositBeforeSign(
     (deps.phase === 'publish' && latestTx?.status === TransactionStatus.signed);
   if (
     !latestTx ||
+    !deps.isCurrentDeposit(deposit) ||
     !canExecute ||
     latestTx.requestId !== tx.requestId ||
     latestTx.type !== tx.type ||

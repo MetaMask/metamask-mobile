@@ -1423,6 +1423,7 @@ describe('PredictFundingService deposit flow', () => {
     expect([...messenger.handlers.keys()]).toEqual([
       'PredictFundingService:prepareDeposit',
       'PredictFundingService:getDeposit',
+      'PredictFundingService:isCurrentDeposit',
       'PredictFundingService:listOpenDeposits',
       'PredictFundingService:reportDepositTransfer',
       'PredictFundingService:cancelDeposit',
@@ -1772,6 +1773,21 @@ describe('PredictFundingService deposit flow', () => {
 
         expect(statuses()).toEqual(['completed']);
         expect(messenger.mock.call).toHaveBeenCalledTimes(2);
+      });
+
+      it('rejects payment from an awaiting-transfer response that arrived after cancellation', async () => {
+        await service.prepareDeposit(venueId, PARAMS, APPROVAL);
+        const pending = deferred<PredictDepositOperation>();
+        funding.getDeposit.mockReturnValueOnce(pending.promise);
+        const detail = service.getDeposit(venueId, OPERATION_ID);
+        funding.cancelDeposit.mockResolvedValueOnce(deposit(cancelled));
+        await service.cancelDeposit(venueId, OPERATION_ID);
+
+        pending.resolve(deposit(awaitingTransfer));
+        const stale = await detail;
+
+        expect(service.isCurrentDeposit(stale)).toBe(false);
+        expect(service.getDepositStatus(venueId)?.status).toBe('cancelled');
       });
 
       it('still answers the caller with what the backend sent', async () => {

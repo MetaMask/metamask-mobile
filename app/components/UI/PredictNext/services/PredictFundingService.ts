@@ -230,7 +230,11 @@ const isNewer = (
   if (answer.stage !== known.stage) {
     return answer.stage > known.stage;
   }
-  return answer.status === known.status || sentAt >= known.receivedAt;
+  // Even at the same stage a late plan can overwrite a newer recipient or cutoff.
+  return (
+    (answer.status === known.status && answer.status !== 'awaiting_transfer') ||
+    sentAt >= known.receivedAt
+  );
 };
 
 export interface PredictFundingServicePrepareDepositAction {
@@ -248,6 +252,11 @@ export interface PredictFundingServiceGetDepositAction {
     venueId: PredictVenueId,
     operationId: string,
   ) => Promise<PredictDepositOperation>;
+}
+
+export interface PredictFundingServiceIsCurrentDepositAction {
+  type: 'PredictFundingService:isCurrentDeposit';
+  handler: (deposit: PredictDepositOperation) => boolean;
 }
 
 export interface PredictFundingServiceListOpenDepositsAction {
@@ -290,6 +299,7 @@ export interface PredictFundingServiceRefreshDepositStatusAction {
 export type PredictFundingServiceActions =
   | PredictFundingServicePrepareDepositAction
   | PredictFundingServiceGetDepositAction
+  | PredictFundingServiceIsCurrentDepositAction
   | PredictFundingServiceListOpenDepositsAction
   | PredictFundingServiceReportDepositTransferAction
   | PredictFundingServiceCancelDepositAction
@@ -493,6 +503,10 @@ export class PredictFundingService {
       this.getDeposit.bind(this),
     );
     messenger.registerActionHandler(
+      'PredictFundingService:isCurrentDeposit',
+      this.isCurrentDeposit.bind(this),
+    );
+    messenger.registerActionHandler(
       'PredictFundingService:listOpenDeposits',
       this.listOpenDeposits.bind(this),
     );
@@ -575,6 +589,15 @@ export class PredictFundingService {
       async (signal) => this.#funding.getDeposit(operationId, { signal }),
     );
     return this.#track(deposit, ticket);
+  }
+
+  /** Only the live operation tracked for the current user may authorize payment.
+   * A detail read can finish after cancellation or an identity change. */
+  isCurrentDeposit(deposit: PredictDepositOperation): boolean {
+    return (
+      this.#openDeposits.get(deposit.operationId) === deposit &&
+      !this.#cancelling.has(deposit.operationId)
+    );
   }
 
   /** Deposits that are not final yet, oldest first. */
@@ -1135,6 +1158,9 @@ export class PredictFundingService {
       'PredictFundingService:prepareDeposit',
     );
     this.#messenger.unregisterActionHandler('PredictFundingService:getDeposit');
+    this.#messenger.unregisterActionHandler(
+      'PredictFundingService:isCurrentDeposit',
+    );
     this.#messenger.unregisterActionHandler(
       'PredictFundingService:listOpenDeposits',
     );

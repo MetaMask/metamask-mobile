@@ -51,6 +51,7 @@ function setup(pay = false) {
     ...depositTestVerification,
     now: () => Date.parse(deposit.createdAt),
     getDeposit: jest.fn(async () => deposit),
+    isCurrentDeposit: jest.fn(() => true),
     getTransaction: jest.fn(() => transaction),
     getWalletAddresses: () => [DEFAULT_DEPOSIT_SENDER],
   };
@@ -111,6 +112,22 @@ it('refuses a new genuinely signed recipient that does not match the reviewed tr
   await expect(checkDepositBeforeSign(transaction, deps)).rejects.toThrow(
     'plan_mismatch',
   );
+});
+
+it('blocks publication when an exact-ID read has been superseded while verifying', async () => {
+  const { deps, transaction } = setup();
+  const getExpectedSubject = async () => {
+    deps.isCurrentDeposit.mockReturnValue(false);
+    return deps.getExpectedSubject();
+  };
+
+  await expect(
+    checkDepositBeforeSign(transaction, {
+      ...deps,
+      phase: 'publish',
+      getExpectedSubject,
+    }),
+  ).rejects.toThrow('plan_mismatch');
 });
 
 it('rechecks the live wallet transaction after the profile read', async () => {

@@ -57,6 +57,7 @@ describe('PredictController Messenger', () => {
       actions: [
         'AuthenticationController:getSessionProfile',
         'PredictFundingService:getDeposit',
+        'PredictFundingService:isCurrentDeposit',
         'TransactionController:getState',
       ],
     });

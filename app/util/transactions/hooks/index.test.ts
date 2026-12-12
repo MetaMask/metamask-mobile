@@ -201,6 +201,33 @@ describe('getTransactionControllerHooks', () => {
     expect(submitSmartTransactionHook).not.toHaveBeenCalled();
   });
 
+  it('does not dispatch Pay when the last quote snapshot fails the Predict check', async () => {
+    const quotes = [{ request: { recipient: 'old-recipient' } }];
+    const validatePayQuotes = jest.fn(() => {
+      throw new Error('plan_mismatch');
+    });
+    const request = buildRequest({
+      initMessenger: {
+        call: jest.fn((action: string) => {
+          if (action === 'PredictController:publish')
+            return { validatePayQuotes };
+          if (action === 'TransactionPayController:getState')
+            return { transactionData: { '123': { quotes } } };
+          return undefined;
+        }),
+      } as unknown as TransactionControllerHookRequest['initMessenger'],
+    });
+    const hooks = getTransactionControllerHooks(request);
+
+    await expect(hooks.publish?.(MOCK_TRANSACTION_META)).rejects.toThrow(
+      'plan_mismatch',
+    );
+
+    expect(validatePayQuotes).toHaveBeenCalledWith(quotes);
+    expect(payHookMock).not.toHaveBeenCalled();
+    expect(submitSmartTransactionHook).not.toHaveBeenCalled();
+  });
+
   it('short-circuits publish when TransactionPay returns a transaction hash', async () => {
     payHookMock.mockResolvedValue({ transactionHash: '0xpay' });
 

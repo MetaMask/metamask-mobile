@@ -116,7 +116,7 @@ function publishHook({
     transactionMeta: TransactionMeta,
     signedTransactionInHex: Hex,
   ): Promise<{ transactionHash?: string }> => {
-    const { transactionHash: predictTransactionHash } =
+    const { transactionHash: predictTransactionHash, validatePayQuotes } =
       await initMessenger.call('PredictController:publish', {
         transactionMeta,
       });
@@ -135,6 +135,12 @@ function publishHook({
 
     const { stxDisabled } = selectMetaMaskPayFlags(state);
 
+    // No await between validation and Pay's synchronous quote snapshot.
+    validatePayQuotes?.(
+      initMessenger.call('TransactionPayController:getState').transactionData?.[
+        transactionMeta.id
+      ]?.quotes,
+    );
     const payResult = await new TransactionPayPublishHook({
       isSmartTransaction: () => shouldUseSmartTransaction && !stxDisabled,
       messenger: initMessenger as TransactionPayControllerMessenger,

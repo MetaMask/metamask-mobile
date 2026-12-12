@@ -63,6 +63,7 @@ export type PredictControllerInitMessenger = Messenger<
       type:
         | 'AuthenticationController:getSessionProfile'
         | 'PredictFundingService:getDeposit'
+        | 'PredictFundingService:isCurrentDeposit'
         | 'TransactionController:getState';
     }
   >
@@ -82,6 +83,7 @@ export function getPredictControllerInitMessenger(
     actions: [
       'AuthenticationController:getSessionProfile',
       'PredictFundingService:getDeposit',
+      'PredictFundingService:isCurrentDeposit',
       'TransactionController:getState',
     ],
     messenger,
