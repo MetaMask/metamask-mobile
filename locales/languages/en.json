@@ -129,6 +129,10 @@
     "pay_amount_too_low": {
       "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "No funds available. Use a different account.",
       "title": "Insufficient funds"
@@ -1822,6 +1826,14 @@
       },
       "no_data": "No data",
       "add_reaction": "Add reaction",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "Copy trade",
         "leverage": "Leverage",
@@ -3070,6 +3082,8 @@
         "backgrounded_notification": "Your Chase order is now resting as a limit order at its last chased price.",
         "backgrounded_notification_multiple": "{{count}} Chase orders are now resting as limit orders at their last chased prices.",
         "max_distance_reached_title": "Chase max distance reached",
+        "max_distance_canceled_notification": "Your {{symbol}} Chase order reached its max distance. No limit order is open.",
+        "waiting": "Waiting for the first Chase order",
         "max_distance_reached_notification": "Your {{symbol}} Chase order reached its max distance and is now resting as a limit order.",
         "tab": "Chase",
         "tab_with_count": "Chase ({{count}})",
@@ -3092,6 +3106,9 @@
         "status": {
           "termination_pending": "Termination pending",
           "canceled": "Canceled",
+          "canceled_backgrounded": "Canceled when the app left the foreground",
+          "canceled_duration_reached": "Canceled at the time limit",
+          "canceled_max_distance_reached": "Canceled at max distance",
           "backgrounded": "Resting after app backgrounded",
           "max_distance_reached": "Max distance reached · resting",
           "duration_reached": "Duration reached · resting",
@@ -3454,6 +3471,11 @@
       "batchIncomplete": "Some orders or positions couldn't be updated. Try again.",
       "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
       "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "historyInvalidRequest": "Check the selected account and time range for this activity.",
+      "historyTruncated": "Only part of your funding history is available. Select a shorter time range.",
+      "historyFailed": "We couldn't load your activity history. Try again.",
+      "historyUnsupported": "Activity history isn't available for this account.",
+      "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
       "ordersFailed": "We couldn't load your orders. Try again.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "This order is no longer open. It may have already been filled or cancelled.",
@@ -4019,8 +4041,6 @@
     },
     "exchange_filter": {
       "title": "Filter by exchange",
-      "tagline_lighter": "Lower fee, higher leverage",
-      "tagline_hyperliquid": "Higher volume, lower slippage",
       "trigger": "{{count}} exchange",
       "trigger_plural": "{{count}} exchanges"
     },
@@ -5599,6 +5619,7 @@
     "search_accessibility_label": "Search",
     "homepage_search_placeholder": "Search",
     "rewards_accessibility_label": "Rewards",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "Tokens",
     "view_all_nfts": "View all NFTs",
     "view_all_tokens": "View all tokens",
@@ -6136,7 +6157,7 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
@@ -8294,8 +8315,8 @@
     "tx_details_free": "Free",
     "tx_details_not_available": "Not available",
     "smart_contract_interaction": "Contract interaction",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Transfer from Money account",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "Swaps transaction",
     "bridge_transaction": "Bridge",
     "approve": "Approve",
@@ -11653,7 +11674,7 @@
   "confirm": {
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "membership_top_up_info": "We’ll add {{amount}} to your Money account to cover this payment.",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "Pay with",
       "receive_title": "Receive",
@@ -11669,7 +11690,7 @@
       "other_assets": "Other assets",
       "other_assets_description": "Select from your tokens",
       "other_assets_receive_description": "Select the token you want to receive",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "No deposit fee"
     },
     "staking_footer": {
@@ -11900,7 +11921,7 @@
         "bullet_backed_title": "Backed by names you know",
         "bullet_backed_body": "BlackRock manages the reserves and JPMorgan Chase holds them. mUSD is issued by Bridge, a Stripe company.",
         "bullet_earns_title_prefix": "Earns up to ",
-        "bullet_earns_body": "It starts earning automatically in your MetaMask Money account.",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "No lockups",
         "bullet_no_lockups_body": "There are no notice periods or penalties to swap or send your funds."
       }
@@ -13892,6 +13913,7 @@
     "main_title": "Rewards",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "{{pointsRemaining}} points to next tier",
       "bps_unit": "bps",
       "badge_label": "VIP {{tier}}",
@@ -14466,8 +14488,8 @@
       "predict_claim": "Claimed winnings",
       "predict_deposit": "Funded Predict account",
       "predict_withdraw": "Withdrawal",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Transfer from Money account",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "Transaction details"
     },
     "label": {
@@ -14490,7 +14512,7 @@
       "you_sent": "You sent",
       "you_received": "You received",
       "token_received": "Token received",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "perps_account": "Account 1 Perps",
       "predictions_account": "Account 1 Predictions",
       "steps_completed": "Steps ({{count}} completed)",
@@ -14861,6 +14883,7 @@
       "related_assets": "Related Assets",
       "perpetuals": "Perpetuals",
       "predictions": "Predictions",
+      "rewards": "Rewards",
       "top_traders": "Top traders",
       "defi": "DeFi",
       "nfts": "NFTs",

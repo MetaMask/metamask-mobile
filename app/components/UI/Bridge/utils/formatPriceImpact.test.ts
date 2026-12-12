@@ -1,43 +1,63 @@
+import I18n from '../../../../../locales/i18n';
 import { formatPriceImpact } from './formatPriceImpact';
 
+jest.mock('../../../../../locales/i18n', () => ({
+  locale: 'en-US',
+  translations: { en: {}, de: {} },
+}));
+
 describe('formatPriceImpact', () => {
-  it('returns "0%" when called with undefined', () => {
-    expect(formatPriceImpact(undefined)).toBe('0%');
+  afterEach(() => {
+    (I18n as { locale: string }).locale = 'en-US';
   });
 
-  it('returns "0%" when called with an empty string', () => {
-    expect(formatPriceImpact('')).toBe('0%');
+  it.each([
+    { priceImpact: undefined, expected: '0%' },
+    { priceImpact: null, expected: '0%' },
+    { priceImpact: '', expected: '0%' },
+    { priceImpact: '0', expected: '0%' },
+    { priceImpact: 'abc', expected: '0%' },
+  ])('returns "0%" for $priceImpact', ({ priceImpact, expected }) => {
+    const result = formatPriceImpact(priceImpact);
+
+    expect(result).toBe(expected);
   });
 
-  it('returns "0%" when value is zero', () => {
-    expect(formatPriceImpact('0%')).toBe('0%');
+  it.each(['-0.015', -0.03])(
+    'returns "0%" for the negative fraction %s',
+    (priceImpact) => {
+      const result = formatPriceImpact(priceImpact);
+
+      expect(result).toBe('0%');
+    },
+  );
+
+  it.each([
+    { priceImpact: '0.025', expected: '2.5%' },
+    { priceImpact: '0.0314', expected: '3.14%' },
+    { priceImpact: 0.05, expected: '5%' },
+    { priceImpact: '15.0', expected: '1,500%' },
+    { priceImpact: '0.0001', expected: '0.01%' },
+  ])(
+    'formats the fraction $priceImpact as $expected',
+    ({ priceImpact, expected }) => {
+      const result = formatPriceImpact(priceImpact);
+
+      expect(result).toBe(expected);
+    },
+  );
+
+  it('shows a positive impact below 0.01% as "<0.01%"', () => {
+    const result = formatPriceImpact('0.00004');
+
+    expect(result).toBe('<0.01%');
   });
 
-  it('returns "0%" when value is negative', () => {
-    expect(formatPriceImpact('-1.5%')).toBe('0%');
-  });
+  it('formats in the app language', () => {
+    (I18n as { locale: string }).locale = 'de-DE';
 
-  it('returns "0%" for a negative value without percent sign', () => {
-    expect(formatPriceImpact('-3')).toBe('0%');
-  });
+    const result = formatPriceImpact('0.025');
 
-  it('returns "0%" for a non-numeric string', () => {
-    expect(formatPriceImpact('abc')).toBe('0%');
-  });
-
-  it('appends "%" when given a positive numeric string without percent sign', () => {
-    expect(formatPriceImpact('2.5')).toBe('2.5%');
-  });
-
-  it('preserves the value and appends "%" when given a positive value with percent sign', () => {
-    expect(formatPriceImpact('3.14%')).toBe('3.14%');
-  });
-
-  it('handles whole number positive values', () => {
-    expect(formatPriceImpact('5%')).toBe('5%');
-  });
-
-  it('handles very small positive values', () => {
-    expect(formatPriceImpact('0.01%')).toBe('0.01%');
+    expect(result).toBe('2,5 %');
   });
 });

@@ -1,8 +1,10 @@
 const Routes = {
   MAIN_FLOW: 'Main',
   HOME_TABS: 'Home',
+  // Tab and analytics identity for Wallet home.
   WALLET_VIEW: 'WalletView',
   BROWSER_TAB_HOME: 'BrowserTabHome',
+  // Tab and analytics identity for Browser home.
   BROWSER_VIEW: 'BrowserView',
   ACCOUNTS_MENU_VIEW: 'AccountsMenuView',
   ACCOUNT_HUB_VIEW: 'AccountHubView',
@@ -335,7 +337,6 @@ const Routes = {
   },
   WALLET: {
     HOME: 'WalletTabHome',
-    TAB_STACK_FLOW: 'WalletTabStackFlow',
     WALLET_CONNECT_SESSIONS_VIEW: 'WalletConnectSessionsView',
     NFTS_FULL_VIEW: 'NftFullView',
     TOKENS_FULL_VIEW: 'TokensFullView',

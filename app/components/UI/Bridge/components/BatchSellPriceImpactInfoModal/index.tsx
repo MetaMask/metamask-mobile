@@ -16,21 +16,18 @@ import { BatchSellPriceImpactInfoModalSelectorsIDs } from './BatchSellPriceImpac
 import { BatchSellPriceImpactInfoModalParams } from './BatchSellPriceImpactInfoModal.types';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { useSelector } from 'react-redux';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
-
-function formatPriceImpact(priceImpact: string) {
-  const parsedPriceImpact = Number(priceImpact);
-
-  if (!Number.isFinite(parsedPriceImpact)) return '0%';
-
-  return `${(parsedPriceImpact * 100).toFixed(2)}%`;
-}
 
 export function BatchSellPriceImpactInfoModal() {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const { priceImpact } = useParams<BatchSellPriceImpactInfoModalParams>();
-  const formattedPriceImpact = formatPriceImpact(priceImpact);
+  const { formatPercentWithMinThreshold } = useFormatters();
+  const parsedPriceImpact = Number(priceImpact);
+  const formattedPriceImpact = Number.isFinite(parsedPriceImpact)
+    ? formatPercentWithMinThreshold(parsedPriceImpact)
+    : formatPercentWithMinThreshold(0, { minimumFractionDigits: 0 });
 
   return (
     <BottomSheet

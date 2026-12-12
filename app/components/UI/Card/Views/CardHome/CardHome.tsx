@@ -5,13 +5,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  Image,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  useWindowDimensions,
-} from 'react-native';
+import { Image, Platform, useWindowDimensions } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useQueryClient } from '@tanstack/react-query';
 import Animated from 'react-native-reanimated';
 import {
@@ -48,7 +43,6 @@ import {
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useSelector } from 'react-redux';
-import { useTheme } from '../../../../../util/theme';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import Engine from '../../../../../core/Engine';
 import I18n, { strings } from '../../../../../../locales/i18n';
@@ -131,6 +125,7 @@ import CardActionsButtons from './components/CardActionsButtons';
 import CardBalanceDisplay from './components/CardBalanceDisplay';
 import CardMessageBox from '../../components/CardMessageBox/CardMessageBox';
 import { formatWithThreshold } from '../../../../../util/assets';
+import { formatCardRawBalance } from '../../util/formatCardTokenBalance';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
 import CardImageSection from './components/CardImageSection';
 import cardArtFallbackPng from '../../../../../images/mm_card_regular.png';
@@ -224,7 +219,6 @@ const CardHome = () => {
   const { trackEvent, createEventBuilder } = useAnalytics();
   const route =
     useRoute<RouteProp<{ params: CardHomeRouteParams }, 'params'>>();
-  const theme = useTheme();
   const tw = useTailwind();
   const { width: windowWidth } = useWindowDimensions();
   const [activeHomeSegment, setActiveHomeSegment] = useState<CardHomeSegment>(
@@ -619,9 +613,10 @@ const CardHome = () => {
         currency: currentCurrency?.toUpperCase() || 'USD',
       });
     }
-    return `${credit.creditBalance} ${
-      credit.creditCurrency?.toUpperCase() ?? ''
-    }`.trim();
+    return formatCardRawBalance(
+      credit.creditBalance,
+      credit.creditCurrency?.toUpperCase() ?? '',
+    );
   }, [
     credit.creditFiatNumber,
     credit.creditBalance,
@@ -1172,17 +1167,9 @@ const CardHome = () => {
           }
           title={strings(waitingCopy.titleKey)}
           description={strings(waitingCopy.descriptionKey)}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={() => {
-                void handleRefresh();
-              }}
-              colors={[theme.colors.primary.default]}
-              tintColor={theme.colors.icon.default}
-              testID={CardHomeSelectors.SETUP_PENDING_REFRESH_CONTROL}
-            />
-          }
+          refreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          isActive={isFocused}
           primaryButton={
             isAuthenticated
               ? {
@@ -1290,20 +1277,17 @@ const CardHome = () => {
         // Shown whenever the old footer links showed (every non-loading state).
         endButtonIconProps={isLoading ? undefined : [moreButtonProps]}
       />
-      <ScrollView
-        style={tw.style('flex-1 bg-background-default')}
-        showsVerticalScrollIndicator={false}
-        alwaysBounceVertical={false}
-        contentContainerStyle={tw.style('flex-grow pb-8')}
-        testID={CardHomeSelectors.CARD_VIEW_TITLE}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            colors={[theme.colors.primary.default]}
-            tintColor={theme.colors.icon.default}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        isActive={isFocused}
+        scrollViewProps={{
+          style: tw.style('flex-1 bg-background-default'),
+          showsVerticalScrollIndicator: false,
+          alwaysBounceVertical: false,
+          contentContainerStyle: tw.style('flex-grow pb-8'),
+          testID: CardHomeSelectors.CARD_VIEW_TITLE,
+        }}
       >
         {isLoading ? (
           <CardHomeLoadingSkeleton />
@@ -1682,7 +1666,7 @@ const CardHome = () => {
             />
           </>
         )}
-      </ScrollView>
+      </PullToRefreshScrollView>
       {/* Outside the ScrollView so the sheet covers the whole screen,
           header included, and does not scroll with the list. */}
       {moreSheet}

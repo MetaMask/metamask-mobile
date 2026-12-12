@@ -1,0 +1,48 @@
+name: Resolve app distribution
+
+# Reads the `distribution` map from builds.yml at source_branch and reports which environments
+# also upload to the side-by-side MetaMask Internal app (main-<env>-internal builds).
+# Reading it at source_branch keeps older release branches, which have no `distribution` map or
+# no *-internal builds, on main-only uploads.
+on:
+  workflow_call:
+    inputs:
+      source_branch:
+        description: 'Branch, tag, or SHA whose builds.yml is read'
+        required: true
+        type: string
+    outputs:
+      internal_environments:
+        description: 'JSON array of environments that upload to MetaMask Internal (e.g. ["rc","exp"])'
+        value: ${{ jobs.resolve.outputs.internal_environments }}
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve app distribution
+    runs-on: ubuntu-latest
+    outputs:
+      internal_environments: ${{ steps.resolve.outputs.internal_environments }}
+    steps:
+      # Reads builds.yml through the contents API instead of checking out source_branch,
+      # so no file from the branch is placed in the workspace.
+      - name: Resolve internal environments
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: |
+          gh api --method GET "repos/${GITHUB_REPOSITORY}/contents/builds.yml" \
+            -H 'Accept: application/vnd.github.raw' \
+            -f ref="$SOURCE_BRANCH" > "$RUNNER_TEMP/builds.yml"
+          internal_environments=$(yq -o=json 'explode(.)' "$RUNNER_TEMP/builds.yml" | jq -c '
+            . as $root
+            | (.distribution // {})
+            | to_entries
+            | map(select(.value | index("internal")) | .key)
+            | map(select($root.builds["main-\(.)-internal"] != null))
+          ')
+          echo "MetaMask Internal environments: ${internal_environments}"
+          echo "internal_environments=${internal_environments}" >> "$GITHUB_OUTPUT"

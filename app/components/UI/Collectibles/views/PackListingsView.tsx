@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import {
@@ -16,20 +16,23 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import type { ListedPack } from '../types/packs';
 import { usePacksCatalog } from '../hooks/usePacksCatalog';
 import { useAnnounce } from '../hooks/useAnnounce';
 import { PackCategoryFilter } from '../components/PackCategoryFilter';
 import { PackListingTile } from '../components/PackListingTile';
 import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from '../components/Sheet';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
 export function PackListingsView() {
   const { packs, categories, isLoading } = usePacksCatalog();
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
-
+  const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -47,12 +50,22 @@ export function PackListingsView() {
 
   useAnnounce(isEmpty, strings('collectibles.packs.empty'));
 
-  const openBuySheet = (pack: ListedPack) =>
-    navigation.navigate(collectiblesRoutes.buySheet, { packType: pack.code });
+  function openBuySheet(pack: ListedPack) {
+    setBuyPackType(pack.code);
+    buySheetRef.current?.present();
+  }
+
+  function openPackDetail(pack: ListedPack) {
+    navigation.navigate(collectiblesRoutes.packDetail, { packType: pack.code });
+  }
 
   const renderItem = ({ item }: { item: ListedPack }) => (
     <View className="flex-1 px-2 pb-6">
-      <PackListingTile pack={item} onOpenBuy={openBuySheet} />
+      <PackListingTile
+        pack={item}
+        onPress={openPackDetail}
+        onBuyPress={openBuySheet}
+      />
     </View>
   );
 
@@ -130,6 +143,8 @@ export function PackListingsView() {
         keyExtractor={keyExtractor}
         testID={collectiblesTestIds.packsGrid}
       />
+
+      <BuySheet ref={buySheetRef} packType={buyPackType} />
     </View>
   );
 }

@@ -1,0 +1,238 @@
+/* eslint-disable import-x/no-nodejs-modules */
+import fs from 'node:fs';
+import path from 'node:path';
+import yaml from 'js-yaml';
+
+/**
+ * MetaMask Internal is the side-by-side app testers install next to the
+ * production app (io.metamask.MetaMask-Internal / io.metamask.internal). Each
+ * `*-internal` build in `builds.yml` must ship the same app as the build it
+ * mirrors, and the Xcode `Release-Internal` configuration must match `Release`.
+ * Only the app identity (bundle id, name, entitlements, signing) may differ, so
+ * testers on MetaMask Internal test what production users get.
+ */
+const ROOT = path.resolve(__dirname, '..');
+const BUILDS_PATH = path.join(ROOT, 'builds.yml');
+const PBXPROJ_PATH = path.join(ROOT, 'ios/MetaMask.xcodeproj/project.pbxproj');
+const MAIN_ENTITLEMENTS_PATH = path.join(ROOT, 'ios/MetaMask/MetaMask.entitlements');
+const INTERNAL_ENTITLEMENTS_PATH = path.join(
+  ROOT,
+  'ios/MetaMask/MetaMaskInternal.entitlements',
+);
+
+// TestFlight rejects main-dev's ad-hoc signing, so main-dev-internal mirrors the RC-signed main-dev-testflight.
+const MIRRORED_BUILD_OVERRIDES: Record<string, string> = {
+  'main-dev-internal': 'main-dev-testflight',
+};
+// Apple Pay provisioning is approved for io.metamask.MetaMask only.
+const MAIN_ONLY_ENTITLEMENTS = ['com.apple.developer.payment-pass-provisioning'];
+const INTERNAL_ONLY_TARGET_SETTINGS = [
+  'CODE_SIGN_ENTITLEMENTS',
+  'MM_APP_DISPLAY_NAME',
+  'PRODUCT_BUNDLE_IDENTIFIER',
+  'PROVISIONING_PROFILE_SPECIFIER',
+  '"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]"',
+];
+
+interface BuildConfig {
+  env?: Record<string, unknown>;
+  signing?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+interface BuildsConfig {
+  builds: Record<string, BuildConfig>;
+  distribution: Record<string, string[]>;
+}
+
+const loadBuilds = (): BuildsConfig =>
+  yaml.load(fs.readFileSync(BUILDS_PATH, 'utf8')) as BuildsConfig;
+
+const internalBuildNames = (): string[] =>
+  Object.keys(loadBuilds().builds).filter((name) => name.endsWith('-internal'));
+
+const mirroredBuildName = (internalName: string): string =>
+  MIRRORED_BUILD_OVERRIDES[internalName] ??
+  internalName.replace(/-internal$/, '');
+
+/** Top-level `<key>` → raw value XML of an entitlements plist. */
+const parseEntitlements = (filePath: string): Record<string, string> => {
+  const xml = fs.readFileSync(filePath, 'utf8');
+  const body = xml.slice(xml.indexOf('<dict>') + '<dict>'.length, xml.lastIndexOf('</dict>'));
+  const entries: Record<string, string> = {};
+  const entryPattern = /<key>([^<]+)<\/key>\s*(<(\w+)\s*\/>|<(\w+)>[\s\S]*?<\/\4>)/g;
+  for (const [, key, value] of body.matchAll(entryPattern)) {
+    entries[key] = value.replace(/\s+/g, '');
+  }
+  return entries;
+};
+
+interface XcodeBuildConfiguration {
+  baseConfigurationReference?: string;
+  buildSettings: Record<string, string>;
+}
+
+/** Configuration list name → configuration name → parsed XCBuildConfiguration. */
+const parseConfigurationLists = (): Record<
+  string,
+  Record<string, XcodeBuildConfiguration>
+> => {
+  const pbxproj = fs.readFileSync(PBXPROJ_PATH, 'utf8');
+
+  const configurations: Record<string, XcodeBuildConfiguration> = {};
+  const configurationPattern =
+    /^\t\t(\w{24}) \/\* [^*]+ \*\/ = \{\n\t\t\tisa = XCBuildConfiguration;\n([\s\S]*?)^\t\t\};$/gm;
+  for (const [, id, body] of pbxproj.matchAll(configurationPattern)) {
+    const settingsBody =
+      body.match(/^\t\t\tbuildSettings = \{\n([\s\S]*?)^\t\t\t\};$/m)?.[1] ?? '';
+    const buildSettings: Record<string, string> = {};
+    for (const [, key, value] of settingsBody.matchAll(
+      /^\t{4}(\S+) = ([\s\S]*?);$/gm,
+    )) {
+      buildSettings[key] = value;
+    }
+    configurations[id] = {
+      baseConfigurationReference: body.match(
+        /baseConfigurationReference = \w+ \/\* (.+?) \*\/;/,
+      )?.[1],
+      buildSettings,
+    };
+  }
+
+  const lists: Record<string, Record<string, XcodeBuildConfiguration>> = {};
+  const listPattern =
+    /\/\* Build configuration list for (.+?) \*\/ = \{\n\t\t\tisa = XCConfigurationList;\n\t\t\tbuildConfigurations = \(\n([\s\S]*?)\t\t\t\);/g;
+  for (const [, listName, entries] of pbxproj.matchAll(listPattern)) {
+    lists[listName] = {};
+    for (const [, id, configurationName] of entries.matchAll(
+      /(\w{24}) \/\* (.+?) \*\//g,
+    )) {
+      lists[listName][configurationName] = configurations[id];
+    }
+  }
+  return lists;
+};
+
+const settingsDiff = (
+  release: Record<string, string>,
+  internal: Record<string, string>,
+): string[] =>
+  [...new Set([...Object.keys(release), ...Object.keys(internal)])]
+    .filter((key) => release[key] !== internal[key])
+    .sort();
+
+describe('MetaMask Internal app', () => {
+  describe('builds.yml', () => {
+    it('defines an internal build for every distribution environment', () => {
+      const { builds, distribution } = loadBuilds();
+
+      const missing = Object.keys(distribution).filter(
+        (environment) => !builds[`main-${environment}-internal`],
+      );
+
+      expect(missing).toEqual([]);
+    });
+
+    it.each(internalBuildNames())(
+      '%s matches the build it mirrors except for the app variant and iOS signing',
+      (internalName) => {
+        const { builds } = loadBuilds();
+        const mirroredName = mirroredBuildName(internalName);
+        // build.yml runs `build:<platform>:<script_name>`, which defaults to the build name.
+        const internalBuild = {
+          ...builds[internalName],
+          script_name: builds[internalName].script_name ?? internalName,
+        };
+        const mirroredBuild = {
+          ...builds[mirroredName],
+          script_name: builds[mirroredName].script_name ?? mirroredName,
+        };
+        const { MM_APP_VARIANT, ...internalEnv } = internalBuild.env ?? {};
+        const {
+          aws_secret: internalSecret,
+          ios_signing_from_environment: signingFromEnvironment,
+          ...internalSigning
+        } = internalBuild.signing ?? {};
+        const { aws_secret: mirroredSecret, ...mirroredSigning } =
+          mirroredBuild.signing ?? {};
+
+        expect(MM_APP_VARIANT).toBe('internal');
+        expect(internalEnv).toEqual(mirroredBuild.env);
+        expect(internalSigning).toEqual(mirroredSigning);
+        // The internal iOS signing comes either from the GitHub Environment (mirrored
+        // build's secret) or from a dedicated internal secret, never neither.
+        expect(internalSecret === mirroredSecret).toBe(
+          signingFromEnvironment === true,
+        );
+        expect({ ...internalBuild, env: undefined, signing: undefined }).toEqual(
+          { ...mirroredBuild, env: undefined, signing: undefined },
+        );
+      },
+    );
+  });
+
+  describe('iOS', () => {
+    it('grants the production entitlements except the main-only ones', () => {
+      const mainEntitlements = parseEntitlements(MAIN_ENTITLEMENTS_PATH);
+      const expected = Object.fromEntries(
+        Object.entries(mainEntitlements).filter(
+          ([key]) => !MAIN_ONLY_ENTITLEMENTS.includes(key),
+        ),
+      );
+
+      expect(Object.keys(mainEntitlements)).toEqual(
+        expect.arrayContaining(MAIN_ONLY_ENTITLEMENTS),
+      );
+      expect(parseEntitlements(INTERNAL_ENTITLEMENTS_PATH)).toEqual(expected);
+    });
+
+    it('defines Release-Internal on every configuration list', () => {
+      const lists = parseConfigurationLists();
+
+      expect(Object.keys(lists).length).toBeGreaterThan(0);
+      for (const configurations of Object.values(lists)) {
+        expect(Object.keys(configurations)).toEqual(
+          expect.arrayContaining(['Release', 'Release-Internal']),
+        );
+      }
+    });
+
+    it('builds Release-Internal like Release apart from the MetaMask target app identity', () => {
+      const lists = parseConfigurationLists();
+
+      const differences = Object.fromEntries(
+        Object.entries(lists).map(([listName, configurations]) => [
+          listName,
+          settingsDiff(
+            configurations.Release.buildSettings,
+            configurations['Release-Internal'].buildSettings,
+          ),
+        ]),
+      );
+
+      expect(differences).toEqual(
+        Object.fromEntries(
+          Object.keys(lists).map((listName) => [
+            listName,
+            listName === 'PBXNativeTarget "MetaMask"'
+              ? [...INTERNAL_ONLY_TARGET_SETTINGS].sort()
+              : [],
+          ]),
+        ),
+      );
+    });
+
+    it('uses the release-internal Pods xcconfig wherever Release uses the release one', () => {
+      const lists = parseConfigurationLists();
+
+      for (const configurations of Object.values(lists)) {
+        expect(configurations['Release-Internal'].baseConfigurationReference).toBe(
+          configurations.Release.baseConfigurationReference?.replace(
+            /\.release\.xcconfig$/,
+            '.release-internal.xcconfig',
+          ),
+        );
+      }
+    });
+  });
+});

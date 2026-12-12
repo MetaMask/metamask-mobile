@@ -4,13 +4,21 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { buildPacksCatalog } from '#app/components/UI/Collectibles/utils/packsCatalog';
 import { PackListingsView } from '#app/components/UI/Collectibles/views/PackListingsView';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 
 let mockCatalog: ReturnType<typeof buildPacksCatalog> & { isLoading: boolean };
+const mockUsePackType = jest.fn();
 const mockNavigate = jest.fn();
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: (packType: string) => mockUsePackType(packType),
+  }),
+);
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -104,14 +112,28 @@ describe('PackListingsView', () => {
     expect(screen.getByTestId(collectiblesTestIds.packsGrid)).toBeOnTheScreen();
   });
 
-  it('opens the buy sheet from a pack price button', () => {
+  it('opens the buy sheet from a pack price button', async () => {
+    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
     renderWithProvider(<PackListingsView />);
 
     fireEvent.press(
       screen.getByTestId(collectiblesTestIds.packsTileBuy('pokemon-25')),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.buySheet, {
+    expect(
+      await screen.findByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).toBeOnTheScreen();
+    expect(mockUsePackType).toHaveBeenCalledWith('pokemon-25');
+  });
+
+  it('opens the pack details from a pack tile', () => {
+    renderWithProvider(<PackListingsView />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsTileDetail('pokemon-25')),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
       packType: 'pokemon-25',
     });
   });

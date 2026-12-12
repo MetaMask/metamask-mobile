@@ -1,15 +1,17 @@
-import type { MoneyDashboardPersona } from '../../../../reducers/rewardsMoney/selectors';
-
 /**
  * Shared readiness rules for Rewards tab time-to-content and RewardsHome routing.
  *
  * Mirrors RewardsHome's skeleton gate:
  * - version blocked → update-required screen is content
- * - Money enabled but the referral persona unresolved → hold the tab (no home)
- * - referrer / referee → the Money dashboard is content
- * - otherwise the points dashboard is content, with or without a subscription
- * - candidate still pending/retry → the tab waits; Campaigns and Benefits
- * depend on the subscription, so the dashboard is not content yet
+ * - Money enabled, referral-me not yet settled → hold the tab (no home)
+ * - Money enabled and settled → the Money dashboard is content, whatever the
+ * persona: referrer, referee, plain, or no profile / a failed fetch (the
+ * dashboard shows its own error banner with retry). The Money dashboard
+ * holds its own skeleton until the subscription is known, so the candidate
+ * lookup does not gate it here.
+ * - Money disabled → the points dashboard is content, with or without a
+ * subscription. Candidate still pending/retry → the tab waits, because
+ * Campaigns and Benefits depend on the subscription.
  */
 export type RewardsTabContentVariant =
   | 'dashboard'
@@ -37,7 +39,6 @@ export function getRewardsTabContentState({
   candidateSubscriptionId,
   moneyEnabled,
   moneyReferralResolved,
-  moneyPersona,
 }: {
   isVersionBlocked: boolean;
   subscriptionId: string | null;
@@ -53,21 +54,15 @@ export function getRewardsTabContentState({
    * gate, or the tab would tear down a home screen the user is already on.
    */
   moneyReferralResolved: boolean;
-  /** `undefined` once resolved means no profile or a failed fetch. */
-  moneyPersona: MoneyDashboardPersona | undefined;
 }): RewardsTabContentState {
   if (isVersionBlocked) {
     return { status: 'ready', variant: 'update_required' };
   }
 
-  if (moneyEnabled && !moneyReferralResolved) {
-    return { status: 'pending', reason: 'money_referral' };
-  }
-
-  if (
-    moneyEnabled &&
-    (moneyPersona === 'referrer' || moneyPersona === 'referee')
-  ) {
+  if (moneyEnabled) {
+    if (!moneyReferralResolved) {
+      return { status: 'pending', reason: 'money_referral' };
+    }
     return { status: 'ready', variant: 'money_dashboard' };
   }
 
