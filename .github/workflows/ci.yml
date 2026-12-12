@@ -1155,7 +1155,7 @@ jobs:
           cd "${JEST_WORKSPACE:-$GITHUB_WORKSPACE}"
           yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
       - name: Save Jest cache on main
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -1350,10 +1350,11 @@ jobs:
           (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
         }}
     needs:
+      - get_requirements
       - unit-tests
       - component-view-tests
       - integration-tests
-    if: ${{ always() && github.event_name != 'merge_group' && !cancelled() && needs.unit-tests.result == 'success' && needs.component-view-tests.result == 'success' }}
+    if: ${{ always() && github.event_name != 'merge_group' && !cancelled() && needs.get_requirements.outputs.skip_jest_tests != 'true' && needs.unit-tests.result == 'success' && needs.component-view-tests.result == 'success' }}
     steps:
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
@@ -1522,7 +1523,7 @@ jobs:
             --json \
             --outputFile=tests/results/cv-test-results-${{ matrix.shard }}.json
       - name: Save Jest cache on main
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -1703,7 +1704,7 @@ jobs:
             --json \
             --outputFile=tests/results/integration-test-results-${{ matrix.shard }}.json
       - name: Save Jest cache on main
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.setup-js-deps.outputs.jest_cache_hit != 'true' && steps.setup-js-deps.outputs.jest_cache_key != '' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -2315,7 +2316,7 @@ jobs:
           requirement-context-json: ${{ toJSON(needs.get_requirements.outputs) }}
           e2e-job-regex: '^(build-android-apks|build-ios-apps|appium-smoke-tests-android|appium-smoke-tests-ios)$'
           flakiness-job-regex: '^(component-view-flakiness-detection)$'
-          jest-job-regex: '^(merge-unit-and-component-view-tests)$'
+          jest-job-regex: '^(merge-unit-and-component-view-tests|coverage-reports)$'
           event-name: ${{ github.event_name }}
           is-fork: ${{ github.event.pull_request.head.repo.fork == true }}
 

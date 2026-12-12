@@ -5,8 +5,7 @@ description: >
   yarn install and setup when the cached install was produced from the
   same lockfile, patches and Node version; otherwise runs
   yarn install --immutable and the GitHub CI setup.
-  On non-Namespace runners, installs from scratch unless node_modules is
-  already present from a same-run artifact.
+  On non-Namespace runners, always installs from scratch.
 
 inputs:
   runner_provider:
@@ -58,7 +57,7 @@ runs:
       shell: bash
       env:
         RUNNER_PROVIDER: ${{ inputs.runner_provider }}
-        INSTALL_STATE_KEY: ${{ hashFiles('yarn.lock', 'package.json', '.yarnrc.yml', '.nvmrc', '.yarn/patches/**') }}
+        INSTALL_STATE_KEY: ${{ hashFiles('yarn.lock', 'package.json', '.yarnrc.yml', '.nvmrc', '.yarn/patches/**', 'patches/**', 'scripts/setup.mjs') }}
       run: |
         set -euo pipefail
         install_state_dir="$HOME/.cache/metamask-ci-install"
@@ -86,8 +85,6 @@ runs:
             find "$install_state_dir" -mindepth 1 -delete
             echo "needs-install=true" >> "$GITHUB_OUTPUT"
           fi
-        elif [ -d node_modules ] && [ -f app/util/termsOfUse/termsOfUseContent.ts ]; then
-          echo "needs-install=false" >> "$GITHUB_OUTPUT"
         else
           echo "needs-install=true" >> "$GITHUB_OUTPUT"
         fi
@@ -98,8 +95,7 @@ runs:
         cache: ${{ inputs.runner_provider != 'namespace' && steps.check-deps.outputs.needs-install == 'true' && 'yarn' || '' }}
 
     # Namespace: install only when the cached volume does not match the lockfile.
-    # Non-Namespace: skip install when node_modules was extracted from a same-run
-    # artifact; run install when starting from a clean workspace.
+    # Non-Namespace: always install from scratch.
     - name: Install Yarn dependencies with retry
       if: ${{ steps.check-deps.outputs.needs-install == 'true' }}
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
@@ -118,7 +114,7 @@ runs:
       if: ${{ inputs.runner_provider == 'namespace' && steps.check-deps.outputs.needs-install == 'true' }}
       shell: bash
       env:
-        INSTALL_STATE_KEY: ${{ hashFiles('yarn.lock', 'package.json', '.yarnrc.yml', '.nvmrc', '.yarn/patches/**') }}
+        INSTALL_STATE_KEY: ${{ hashFiles('yarn.lock', 'package.json', '.yarnrc.yml', '.nvmrc', '.yarn/patches/**', 'patches/**', 'scripts/setup.mjs') }}
       run: |
         set -euo pipefail
         install_state_dir="$HOME/.cache/metamask-ci-install"
