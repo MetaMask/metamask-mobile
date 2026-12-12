@@ -14,7 +14,7 @@ type RefusedDeposit = Extract<
 export function depositRefusalNotice(
   outcome: DepositOutcome | undefined,
 ):
-  | { refusal: DepositRefusal; unpaidDeposit?: RefusedDeposit['unpaidDeposit'] }
+  | { refusal: DepositRefusal; unpaidDeposit: RefusedDeposit['unpaidDeposit'] }
   | undefined {
   switch (outcome?.kind) {
     case 'signature_unverified':

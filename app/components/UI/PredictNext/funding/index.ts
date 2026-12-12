@@ -46,7 +46,6 @@ export {
 export {
   checkDepositPlan,
   MINIMUM_DEPOSIT_USD,
-  type DepositPlanMismatchReason,
 } from './deposit/checkDepositPlan';
 export {
   signatureRefusal,
