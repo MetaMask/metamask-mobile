@@ -957,6 +957,7 @@ jobs:
         env:
           BUILD_TYPE: ${{ needs.prepare.outputs.metamask_build_type }}
           PROFILE: ${{ needs.prepare.outputs.profile }}
+          CONFIGURATION: ${{ needs.prepare.outputs.configuration }}
         run: |
           set -euo pipefail
           ARCHIVE_ZIP=$(find "$RUNNER_TEMP/unsigned-ios" -name '*.xcarchive.zip' -type f | head -1)
@@ -974,6 +975,34 @@ jobs:
             echo "::error::No .xcarchive directory found inside $ARCHIVE_ZIP"
             exit 1
           fi
+
+          # Sign the unsigned .app (and any embedded frameworks/dylibs) inside the
+          # xcarchive with the trusted entitlements from github.sha before exporting.
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          SIGN_IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' '/1\)/ {print $2; exit}')
+          if [ -z "$SIGN_IDENTITY" ]; then
+            echo "::error::No codesigning identity found in $KEYCHAIN_PATH"
+            exit 1
+          fi
+
+          APP_BUNDLE=$(find "$XCARCHIVE/Products/Applications" -maxdepth 1 -name '*.app' -type d | head -1)
+          if [ -z "$APP_BUNDLE" ]; then
+            echo "::error::No .app bundle found inside $XCARCHIVE"
+            exit 1
+          fi
+
+          if [ "$CONFIGURATION" = "Debug" ]; then
+            ENTITLEMENTS="ios/MetaMask/MetaMaskDebug.entitlements"
+          else
+            ENTITLEMENTS="ios/MetaMask/MetaMask.entitlements"
+          fi
+
+          if [ -d "$APP_BUNDLE/Frameworks" ]; then
+            find "$APP_BUNDLE/Frameworks" -maxdepth 2 \( -name '*.framework' -o -name '*.dylib' \) | while IFS= read -r fw; do
+              codesign --force --sign "$SIGN_IDENTITY" --keychain "$KEYCHAIN_PATH" "$fw"
+            done
+          fi
+          codesign --force --sign "$SIGN_IDENTITY" --keychain "$KEYCHAIN_PATH" --entitlements "$ENTITLEMENTS" "$APP_BUNDLE"
 
           if [ "$BUILD_TYPE" = "flask" ]; then
             if [ "$PROFILE" = "development" ]; then
