@@ -3306,14 +3306,14 @@ describe('PredictHome', () => {
               view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
             ),
           );
-          expect(callsTo('PredictFundingService:cancelDeposit')).toHaveLength(
-            2,
-          );
         }
         await waitFor(() =>
           expect(
             view.getByTestId(`${PredictHomeTestIds.DEPOSIT_STATUS}-refusal`),
           ).toHaveTextContent(strings('predict_next.deposit.address_expired')),
+        );
+        expect(callsTo('PredictFundingService:cancelDeposit')).toHaveLength(
+          retry ? 2 : 1,
         );
         expect(messengerCall).toHaveBeenCalledWith(
           'PredictFundingService:cancelDeposit',
