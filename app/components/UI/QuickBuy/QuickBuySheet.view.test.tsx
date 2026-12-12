@@ -25,10 +25,6 @@ import {
 } from '../../../../tests/component-view/api-mocking/quickBuy';
 import { renderQuickBuySheet } from '../../../../tests/component-view/renderers/quickBuy';
 import {
-  createRouteParamsProbe,
-  getRouteParamsProbeTestId,
-} from '../../../../tests/component-view/render';
-import {
   quickBuySellableUsdcOverrides,
   quickBuyUsdtPayWithOverrides,
   quickBuyZeroEthOverrides,
@@ -38,7 +34,6 @@ import {
   USDT_DEST,
 } from '../Bridge/_mocks_/bridgeViewTestConstants';
 import { TOP_TRADERS_QUICK_BUY_FEATURES } from './features';
-import Routes from '../../../constants/navigation/Routes';
 import { KeypadTestIds } from '../../Base/Keypad/Keypad.testIds';
 import { QuoteViewSelectorIDs } from '../../../../tests/selectors/Bridge/QuoteView.selectors';
 import { getAssetTestId } from '../../../../tests/selectors/Wallet/WalletView.selectors';
@@ -49,10 +44,6 @@ import {
 
 const USDT_PICKER_ROW = getAssetTestId(`${USDT_DEST.chainId}-USDT`);
 const BASE_NETWORK_OPTION = 'network-option-eip155:8453';
-const SLIPPAGE_ROUTE = {
-  name: Routes.BRIDGE.MODALS.ROOT,
-  Component: createRouteParamsProbe(Routes.BRIDGE.MODALS.ROOT),
-};
 
 const POST_TRADE_SHARE_HINT_ENABLED = {
   engine: {
@@ -75,20 +66,6 @@ const typeAmount = (screen: Pick<RenderAPI, 'getByTestId'>, digits: string) => {
       KeypadTestIds[`KEY_${digit}` as keyof typeof KeypadTestIds];
     fireEvent.press(screen.getByTestId(keyTestId));
   }
-};
-
-const expectSlippageModal = async (
-  screen: Pick<RenderAPI, 'findByTestId'>,
-  sourceChainId: string,
-  destChainId: string,
-) => {
-  const paramsNode = await screen.findByTestId(
-    getRouteParamsProbeTestId(Routes.BRIDGE.MODALS.ROOT),
-  );
-  expect(JSON.parse(String(paramsNode.props.children))).toEqual({
-    screen: Routes.BRIDGE.MODALS.SWAP_DEFAULT_SLIPPAGE_MODAL,
-    params: { sourceChainId, destChainId },
-  });
 };
 
 // The quick-buy sheet chains its popular-tokens and quote reads before the
@@ -729,17 +706,24 @@ describeForPlatforms('QuickBuySheet', () => {
     });
   });
 
-  it('opens the slippage modal from the settings button', async () => {
-    const screen = renderQuickBuySheet({
-      extraRoutes: [SLIPPAGE_ROUTE],
-    });
+  it('sets custom slippage in the sheet from the settings button', async () => {
+    const screen = renderQuickBuySheet();
 
     await waitForSheetReady(screen);
     fireEvent.press(
       screen.getByTestId(QuickBuySheetSelectorsIDs.SETTINGS_BUTTON),
     );
+    fireEvent.press(await screen.findByText(strings('bridge.custom')));
+    await screen.findByText(strings('bridge.confirm'));
+    typeAmount(screen, '1');
+    fireEvent.press(screen.getByText(strings('bridge.confirm')));
 
-    await expectSlippageModal(screen, '0x1', '0x1');
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(QuickBuySheetSelectorsIDs.SETTINGS_BUTTON),
+      ).toBeOnTheScreen();
+    });
+    expect(screen.queryByText(strings('bridge.confirm'))).not.toBeOnTheScreen();
   });
 
   it('omits chains without a balance from the buy network filter', async () => {
@@ -1054,10 +1038,8 @@ describeForPlatforms('QuickBuySheet', () => {
     expect(screen.getByText('0%')).toBeOnTheScreen();
   });
 
-  it('opens the slippage modal from quote details', async () => {
-    const screen = renderQuickBuySheet({
-      extraRoutes: [SLIPPAGE_ROUTE],
-    });
+  it('sets slippage in the sheet from quote details and returns there', async () => {
+    const screen = renderQuickBuySheet();
 
     await selectQuarterBuy(screen);
     await waitForQuoteTotal(screen);
@@ -1067,8 +1049,15 @@ describeForPlatforms('QuickBuySheet', () => {
     fireEvent.press(
       await screen.findByTestId(QuickBuySheetSelectorsIDs.EDIT_SLIPPAGE),
     );
+    fireEvent.press(await screen.findByText('3%'));
+    fireEvent.press(screen.getByText(strings('bridge.submit')));
 
-    await expectSlippageModal(screen, '0x1', '0x1');
+    await waitFor(() => {
+      const editSlippage = screen.getByTestId(
+        QuickBuySheetSelectorsIDs.EDIT_SLIPPAGE,
+      );
+      expect(within(editSlippage).getByText('3%')).toBeOnTheScreen();
+    });
   });
 
   it('maps token details analytics source to QUICK_BUY_TOKEN_DETAILS on the quote request', async () => {

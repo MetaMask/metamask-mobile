@@ -29,15 +29,14 @@ interface DefaultSlippageModalContentProps {
   onOpenCustomSlippage: () => void;
 }
 
-export const DefaultSlippageModalContent = ({
+/** Slippage presets and submit, without the sheet, so hosts can embed it. */
+export const DefaultSlippageModalBody = ({
   initialSlippage,
   sourceChainId,
   destChainId,
   onSubmitSlippage,
   onOpenCustomSlippage,
 }: DefaultSlippageModalContentProps) => {
-  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  const sheetRef = useRef<BottomSheetRef>(null);
   const slippageConfig = useSlippageConfig({ sourceChainId, destChainId });
   const [selectedSlippage, setSelectedSlippage] = useState<
     SlippageType | undefined
@@ -47,10 +46,6 @@ export const DefaultSlippageModalContent = ({
         ? AUTO_SLIPPAGE_VALUE
         : undefined),
   );
-
-  const handleClose = useCallback(() => {
-    sheetRef.current?.onCloseBottomSheet();
-  }, []);
 
   const handleCustomOptionPress = useCallback(() => {
     onOpenCustomSlippage();
@@ -65,7 +60,6 @@ export const DefaultSlippageModalContent = ({
         : String(selectedSlippage);
 
     onSubmitSlippage(nextSlippage);
-    sheetRef.current?.onCloseBottomSheet();
   }, [selectedSlippage, onSubmitSlippage]);
 
   const handleDefaultOptionPress = useCallback(
@@ -84,16 +78,7 @@ export const DefaultSlippageModalContent = ({
   });
 
   return (
-    <BottomSheet ref={sheetRef}>
-      <HeaderStandardGlass
-        isFloating={false}
-        isGlass={isGlassHeader}
-        title={strings('bridge.slippage')}
-        onClose={handleClose}
-        closeButtonProps={{
-          accessibilityLabel: strings('bridge.close'),
-        }}
-      />
+    <>
       <View style={styles.descriptionContainer}>
         <Text style={styles.descriptionText}>
           {strings('bridge.default_slippage_description')}
@@ -113,6 +98,44 @@ export const DefaultSlippageModalContent = ({
           {strings('bridge.submit')}
         </Button>
       </View>
+    </>
+  );
+};
+
+export const DefaultSlippageModalContent = (
+  props: DefaultSlippageModalContentProps,
+) => {
+  const { onSubmitSlippage } = props;
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  const sheetRef = useRef<BottomSheetRef>(null);
+
+  const handleClose = useCallback(() => {
+    sheetRef.current?.onCloseBottomSheet();
+  }, []);
+
+  const handleSubmitSlippage = useCallback(
+    (slippage: string | undefined) => {
+      onSubmitSlippage(slippage);
+      sheetRef.current?.onCloseBottomSheet();
+    },
+    [onSubmitSlippage],
+  );
+
+  return (
+    <BottomSheet ref={sheetRef}>
+      <HeaderStandardGlass
+        isFloating={false}
+        isGlass={isGlassHeader}
+        title={strings('bridge.slippage')}
+        onClose={handleClose}
+        closeButtonProps={{
+          accessibilityLabel: strings('bridge.close'),
+        }}
+      />
+      <DefaultSlippageModalBody
+        {...props}
+        onSubmitSlippage={handleSubmitSlippage}
+      />
     </BottomSheet>
   );
 };

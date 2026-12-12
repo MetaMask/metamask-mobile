@@ -13,10 +13,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useNavigation } from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { strings } from '../../../../locales/i18n';
-import Routes from '../../../constants/navigation/Routes';
 import { QuickBuySheetSelectorsIDs } from './QuickBuySheet.testIds';
 import { useQuickBuyContext } from './useQuickBuyContext';
 import { getNetworkFeeAsset } from '../Bridge/utils/getNetworkFeeAsset';
@@ -34,10 +31,8 @@ import {
 } from './components/QuickBuyQuoteDetailRow';
 
 const QuickBuyQuoteDetailsScreen: React.FC = () => {
-  const navigation = useNavigation<AppNavigationProp>();
   const {
     sourceToken,
-    destToken,
     activeQuote,
     hasValidAmount,
     formattedNetworkFee,
@@ -64,16 +59,6 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
   // of dashes. The rate pill is reachable pre-quote (it shows an estimate), so
   // tapping it must not land the user on an empty details screen.
   const hasQuoteDetails = Boolean(activeQuote);
-
-  const handleEditSlippage = () => {
-    navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
-      screen: Routes.BRIDGE.MODALS.SWAP_DEFAULT_SLIPPAGE_MODAL,
-      params: {
-        sourceChainId: sourceToken?.chainId,
-        destChainId: destToken?.chainId,
-      },
-    });
-  };
 
   const minReceivedLabel = formattedMinimumReceivedFiat
     ? `~${formattedMinimumReceivedFiat}`
@@ -145,7 +130,7 @@ const QuickBuyQuoteDetailsScreen: React.FC = () => {
             tooltipContent={strings('bridge.slippage_info_description')}
             value={
               <QuickBuyQuoteDetailPressableValue
-                onPress={handleEditSlippage}
+                onPress={() => setActiveScreen('slippage')}
                 testID={QuickBuySheetSelectorsIDs.EDIT_SLIPPAGE}
                 text={formattedSlippage}
                 iconName={IconName.ArrowRight}
