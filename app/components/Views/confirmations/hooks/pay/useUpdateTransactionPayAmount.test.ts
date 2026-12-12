@@ -2,6 +2,7 @@ import { merge } from 'lodash';
 import { act } from '@testing-library/react-native';
 import {
   type TransactionMeta,
+  TransactionType,
   updateEIP7702BatchData,
 } from '@metamask/transaction-controller';
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
@@ -36,6 +37,8 @@ jest.mock('@metamask/transaction-controller', () => ({
     failed: 'failed',
   },
   TransactionType: {
+    moneyAccountWithdraw: 'moneyAccountWithdraw',
+    tokenMethodTransfer: 'tokenMethodTransfer',
     perpsDeposit: 'perpsDeposit',
     perpsLighterWithdraw: 'perpsLighterWithdraw',
   },
@@ -49,6 +52,7 @@ jest.mock('@metamask/transaction-controller', () => ({
         types.includes(nested.type as string),
       ),
     ),
+  generateEIP7702BatchTransaction: () => ({ data: '0xbatch' }),
   updateEIP7702BatchData: jest.fn(),
 }));
 jest.mock('../../../../../core/Engine', () => ({
@@ -287,6 +291,47 @@ describe('useUpdateTransactionPayAmount', () => {
         OVERRIDE_ADDRESS_MOCK,
       );
     });
+
+    it.each([true, false])(
+      'preserves call roles when changing to a split batch: %s',
+      async (split) => {
+        const withdraw = {
+          to: OVERRIDE_ADDRESS_MOCK,
+          type: TransactionType.moneyAccountWithdraw,
+          data: '0xaaaa' as Hex,
+        };
+        const transfer = {
+          to: OVERRIDE_ADDRESS_MOCK,
+          type: TransactionType.tokenMethodTransfer,
+          data: '0xbbbb' as Hex,
+        };
+        const single = [withdraw, transfer];
+        const mixed = [
+          withdraw,
+          { ...withdraw, data: '0xcccc' as Hex },
+          transfer,
+        ];
+        const next = split ? mixed : single;
+        getTransactionPayAmountCallsMock.mockResolvedValue(
+          next.map(({ to, type, data }, index) => ({
+            to,
+            type,
+            transactionData: data,
+            nestedTransactionIndex: index,
+          })),
+        );
+        const { result } = runHook();
+        await act(async () => {
+          await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+        });
+
+        const meta = applyMetadataCallback({
+          txParams: { from: OVERRIDE_ADDRESS_MOCK },
+          nestedTransactions: split ? single : mixed,
+        });
+        expect(meta.nestedTransactions).toMatchObject(next);
+      },
+    );
 
     it('commits calldata and required assets in a single state update', async () => {
       const { result } = runHook({

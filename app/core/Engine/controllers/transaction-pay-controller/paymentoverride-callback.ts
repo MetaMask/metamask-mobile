@@ -14,13 +14,16 @@ import type { Hex } from '@metamask/utils';
 import BigNumber from 'bignumber.js';
 import {
   buildMoneyAccountDepositBatch,
-  buildMoneyAccountWithdrawBatch,
+  buildMoneyAccountMultiVaultWithdrawBatch,
 } from '../../../../components/UI/Money/utils/moneyAccountTransactions';
 import { MUSD_DECIMALS } from '../../../../components/UI/Earn/constants/musd';
 import Engine from '../../../../core/Engine';
 import ReduxService from '../../../../core/redux/ReduxService';
 import { RootState } from '../../../../reducers';
-import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { getProviderByChainId } from '../../../../util/notifications/methods/common';
 import { calcTokenValue } from '../../../../util/transactions';
@@ -39,8 +42,13 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
 ): Promise<BatchTransactionParams[]> {
   const state = ReduxService.store.getState() as RootState;
   const primaryMoneyAccount = selectPrimaryMoneyAccount(state);
-  const vaultConfig = selectMoneyAccountVaultConfig(state);
-  if (!primaryMoneyAccount?.address || !vaultConfig) return [];
+  const baseVaultConfig = selectMoneyAccountVaultConfig(state);
+  const premiumVaultConfig = selectMoneyAccountPremiumVaultConfig(state);
+  if (
+    !primaryMoneyAccount?.address ||
+    (!baseVaultConfig && !premiumVaultConfig)
+  )
+    return [];
 
   const moneyAccountAddress = primaryMoneyAccount.address as Hex;
   const chainId = CHAIN_IDS.MONAD as Hex;
@@ -56,22 +64,23 @@ async function getMoneyAccountWithdrawPaymentOverrideData<
       .toFixed(0),
   );
 
-  const { withdrawTx, transferTx } = await buildMoneyAccountWithdrawBatch({
-    amount,
-    chainId,
-    tellerAddress: vaultConfig.tellerAddress as Hex,
-    accountantAddress: vaultConfig.accountantAddress as Hex,
-    moneyAccountAddress,
-    recipient,
-    provider,
-  });
+  const { withdrawTxs, transferTx } =
+    await buildMoneyAccountMultiVaultWithdrawBatch({
+      amount,
+      chainId,
+      baseVaultConfig,
+      premiumVaultConfig,
+      moneyAccountAddress,
+      recipient,
+      provider,
+    });
 
   const rawCalls: BatchTransactionParams[] = [
-    {
-      to: withdrawTx.params.to,
-      data: withdrawTx.params.data,
-      value: withdrawTx.params.value,
-    },
+    ...withdrawTxs.map((tx) => ({
+      to: tx.params.to,
+      data: tx.params.data,
+      value: tx.params.value,
+    })),
     {
       to: transferTx.params.to,
       data: transferTx.params.data,

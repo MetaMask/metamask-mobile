@@ -5449,7 +5449,7 @@
   },
   "app/components/UI/Money/utils/moneyAccountTransactions.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 17
+      "count": 16
     }
   },
   "app/components/UI/Money/utils/moneyActivityFiat.test.ts": {
@@ -20775,7 +20775,7 @@
   },
   "app/core/Engine/controllers/transaction-pay-controller/paymentoverride-callback.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 2
     }
   },
   "app/core/Engine/controllers/transaction-pay-controller/polymarket-callbacks.test.ts": {
