@@ -518,13 +518,13 @@ export async function getMoneyAccountDepositTransactionsData(
 }
 
 /**
- * Returns encoded calldata for the withdraw + transfer batch of a Money Account withdrawal.
+ * Returns encoded calldata for the vault withdraw(s) + transfer batch of a Money Account withdrawal.
  *
  * @param chainId - Chain ID in hex
  * @param amountHuman - Human-readable withdrawal amount (e.g. "10.5")
  * @param recipientOverride - Optional EVM address to receive the withdrawn USDC.
  * When omitted, defaults to the EVM account in the selected account group.
- * @returns `[withdrawTx.params, transferTx.params]`, or `[]` if vault config, the money account, the recipient or the provider is unavailable
+ * @returns One or more vault withdraw params followed by a single mUSD transfer param (the transfer is always last), or `[]` if vault config, the money account, the recipient or the provider is unavailable
  */
 export async function getMoneyAccountWithdrawTransactionsData(
   chainId: Hex,
