@@ -345,7 +345,7 @@ describe('CollectibleCard', () => {
 
     expect(mockPopTo).toHaveBeenCalledWith(
       collectiblesRoutes.home,
-      { openBuySheet: true },
+      { openBuySheet: mockRevealedCard.sourcePackType },
       { merge: true },
     );
   });

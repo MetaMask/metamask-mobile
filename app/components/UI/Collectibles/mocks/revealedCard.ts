@@ -20,4 +20,5 @@ export const mockRevealedCard = {
   category: null,
   nftStandard: null,
   metadata: null,
+  sourcePackType: 'pack_partner:pokemon_25',
 } satisfies Omit<ApiCard, 'external_id'>;
