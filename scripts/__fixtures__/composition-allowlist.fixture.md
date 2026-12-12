@@ -130,6 +130,18 @@ Outside the fence, `Routes.PREDICT.*` (`app/constants/navigation/Routes.ts`) and
 
 PRED-1356 keeps this group: it is the permanent composition root of the PredictNext stack. `predict-service-init.ts` gains the Polymarket adapter next to `KalshiRemoteAdapter`.
 
+### `predictLegacyRelayFiles`: legacy imports of PredictNext
+
+Legacy Predict cannot import PredictNext, including its entry point. These exceptions cover only the listed files, not their directories. Delete each exception with its legacy screen or test in `PRED-1356`.
+
+| File                                                                                 | Imports                                                                              | Reason                                                                                                 |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `app/components/UI/Predict/components/PredictHeaderStacked/PredictHeaderStacked.tsx` | `PredictNext/venueSelection/index.ts`                                                | The Venue picker bypasses the entry point to avoid a cycle through `PredictRoot` and `Predict/routes`. |
+| `app/components/UI/Predict/views/PredictFeed/PredictFeed.tsx`                        | `PredictNext/venueSelection/index.ts`                                                | The Feed header avoids the same picker cycle.                                                          |
+| `app/components/UI/Predict/views/PredictHome/PredictHome.view.test.tsx`              | `PredictNext/venueSelection/index.ts`                                                | The Home journey uses the picker test IDs.                                                             |
+| `app/components/UI/Predict/routes/PredictMarketListRoute.tsx`                        | `PredictNext/navigation/PredictNextStack.tsx`, `PredictNext/implementation/index.ts` | The route switches between the legacy and PredictNext stacks.                                          |
+| `app/components/UI/Predict/routes/PredictMarketListRoute.test.tsx`                   | `PredictNext/config/predictConfig.ts`                                                | The route test imports the config type.                                                                |
+
 ## Structural scans
 
 `node scripts/predict-closure-scan.js` (add `--json` for the file lists) re-runs all four scans over tracked files in `app/` and `tests/` outside the two Predict trees. It resolves every relative `import`, `export`, `require`, `import()` and `jest.mock` specifier to a path, so `../Predict/…` from a sibling folder counts. It exits non-zero if a production file outside the allowlist imports a Predict internal. Results on this branch (base `20cd4c6c047`):
