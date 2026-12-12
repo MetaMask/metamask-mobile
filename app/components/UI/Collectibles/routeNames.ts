@@ -18,7 +18,7 @@ export type CollectiblesTab = (typeof collectiblesTabs)[number];
 
 export interface CollectiblesHomeParams {
   tab?: CollectiblesTab;
-  openBuySheet?: boolean;
+  openBuySheet?: string | true;
 }
 
 export interface PackDetailParams {
