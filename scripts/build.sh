@@ -369,17 +369,18 @@ generateIosBinary() {
 	if [ "$IS_DEVICE_BUILD" = "true" ] || [ "$IS_SIM_BUILD" != "true" ]; then
 		echo "Binary build type: Device"
 
-		# When SKIP_SIGNING=true (CI split compile/sign), archive with ad-hoc signing so
-		# Xcode embeds MetaMask.entitlements without needing a distribution cert or profile,
-		# and defer xcodebuild -exportArchive to the trusted sign job.
+		# When SKIP_SIGNING=true (CI split compile/sign), archive unsigned (iOS SDK
+		# rejects ad-hoc `CODE_SIGN_IDENTITY=-`), and defer signing + IPA export to
+		# the trusted sign job.
 		local -a archiveOverrides=()
 		if [ "${SKIP_SIGNING:-false}" = "true" ]; then
 			archiveOverrides=(
-				CODE_SIGN_STYLE=Manual
+				CODE_SIGNING_ALLOWED=NO
+				CODE_SIGNING_REQUIRED=NO
+				"CODE_SIGN_IDENTITY="
 				"PROVISIONING_PROFILE_SPECIFIER="
-				"CODE_SIGN_IDENTITY=-"
 			)
-			echo "SKIP_SIGNING=true: archiving with ad-hoc signing (entitlements preserved, export deferred)"
+			echo "SKIP_SIGNING=true: archiving unsigned (signing and export deferred to sign job)"
 		elif [ "$profile" = "development" ] && [ "$configuration" = "Release" ]; then
 			archiveOverrides=(
 				CODE_SIGN_STYLE=Manual
@@ -391,7 +392,7 @@ generateIosBinary() {
 
 		# CI passes the UUID of the profile it installed, so the profile can be renamed
 		# in the Apple Developer portal without editing the Xcode project.
-		if [ "$scheme" = "MetaMask-Internal" ] && [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
+		if [ "${SKIP_SIGNING:-false}" != "true" ] && [ "$scheme" = "MetaMask-Internal" ] && [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
 			archiveOverrides=("PROVISIONING_PROFILE_SPECIFIER=$IOS_PROVISIONING_PROFILE_UUID")
 			exportOptionsPlist="$(mktemp -d)/IosExportOptionsMetaMaskInternalRelease.plist"
 			cp MetaMask/IosExportOptionsMetaMaskInternalRelease.plist "$exportOptionsPlist"
@@ -399,7 +400,7 @@ generateIosBinary() {
 			echo "Overriding signing: using provisioning profile $IOS_PROVISIONING_PROFILE_UUID"
 		fi
 
-		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}"
+		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}" || return 1
 		if [ "${SKIP_SIGNING:-false}" = "true" ]; then
 			echo "SKIP_SIGNING=true: skipping IPA export (handled by trusted sign job)"
 		else
