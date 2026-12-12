@@ -27,6 +27,7 @@ const {
   predictCompositionFiles,
   predictCompositionGroups,
   predictImportBurndownFiles,
+  predictLegacyRelayFiles,
 } = require('./eslint-predict-boundary-zones');
 /* eslint-enable @typescript-eslint/no-require-imports, import-x/no-commonjs */
 
@@ -94,7 +95,6 @@ const PASSING_IMPORT_CASES: [string, string][] = [
   ],
   ['composition file', 'app/core/Engine/types.ts'],
   ['composition file', 'app/components/Nav/Main/MainNavigator.tsx'],
-  ['legacy Predict file', 'app/components/UI/Predict/index.ts'],
   ['PredictNext file', 'app/components/UI/PredictNext/activity/index.ts'],
 ];
 
@@ -149,7 +149,11 @@ const eslint = new ESLint({ cwd });
   return parsed;
 };
 
+const relays: { target: string; except: string[] }[] = predictLegacyRelayFiles;
+const legacyFile = `${PREDICT_DIR}/index.ts`;
 const resolvedRuleConfigs = loadResolvedRuleConfigs([
+  legacyFile,
+  ...relays.map(({ target }) => target),
   ...OVERRIDE_CASES.map((item) => item.file),
   ...PASSING_IMPORT_CASES.map(([, file]) => file),
   ...predictImportBurndownFiles,
@@ -311,6 +315,41 @@ describe('Predict boundary fence', () => {
     });
   });
 
+  it('allows legacy imports but rejects PredictNext imports in legacy Predict', async () => {
+    const { rule, settings } = await resolveRuleConfig(legacyFile);
+
+    expect(
+      lintImport(legacyFile, LEGACY_PREDICT, rule as RuleEntry, settings),
+    ).toEqual([]);
+    for (const imported of [PREDICT_NEXT_INTERNAL, PREDICT_NEXT_ENTRY]) {
+      expect(
+        lintImport(legacyFile, imported, rule as RuleEntry, settings),
+      ).toEqual([expect.objectContaining({ ruleId: RULE })]);
+    }
+  });
+
+  it.each(relays)(
+    'limits $target to its declared PredictNext imports',
+    async ({ target, except }) => {
+      const { rule, settings } = await resolveRuleConfig(target);
+      const imports = new Set(relays.flatMap((relay) => relay.except));
+      imports.add('./activity/index.ts');
+      imports.add('./venueSelection/PredictVenueSelectorButton.tsx');
+
+      for (const imported of imports) {
+        const messages = lintImport(
+          target,
+          path.join(REPO_ROOT, PREDICT_NEXT_DIR, imported),
+          rule as RuleEntry,
+          settings,
+        );
+        expect(messages.map(({ ruleId }) => ruleId)).toEqual(
+          except.includes(imported) ? [] : [RULE],
+        );
+      }
+    },
+  );
+
   it.each(PASSING_IMPORT_CASES)(
     'passes legacy and internal imports in a %s (%s)',
     async (_, file) => {
@@ -367,6 +406,36 @@ describe('Predict boundary allowlists', () => {
     }
   });
 
+  it.each(relays)(
+    'documents and still needs every exception for $target',
+    async ({ target, except }) => {
+      const { settings } = await resolveRuleConfig(target);
+      const absolute = path.join(REPO_ROOT, target);
+      const source = fs.readFileSync(absolute, 'utf8');
+      const fixture = fs.readFileSync(
+        path.join(
+          __dirname,
+          '__fixtures__',
+          'composition-allowlist.fixture.md',
+        ),
+        'utf8',
+      );
+      const row = fixture.split('\n').find((line) => line.includes(target));
+
+      for (const imported of except) {
+        const from = path.join(PREDICT_NEXT_DIR, imported);
+        expect(row).toContain(path.relative('app/components/UI', from));
+        const messages = lintSource(
+          source,
+          absolute,
+          ['error', { zones: [{ target, from }] }],
+          settings,
+        );
+        expect(messages.map(({ ruleId }) => ruleId)).toContain(RULE);
+      }
+    },
+  );
+
   // An allowlisted file that no longer imports Predict internals must leave
   // its list, so a migration PR cannot finish with its files still exempt.
   it.each([
@@ -375,10 +444,10 @@ describe('Predict boundary allowlists', () => {
     const absolute = path.join(REPO_ROOT, file);
     expect(fs.existsSync(absolute)).toBe(true);
     const { settings } = await resolveRuleConfig(file);
-    const zonesWithoutAllowlist = predictBoundaryZones.map((zone: Zone) => ({
-      ...zone,
-      target: file,
-    }));
+    const zonesWithoutAllowlist = [
+      { target: file, from: PREDICT_DIR },
+      { target: file, from: PREDICT_NEXT_DIR, except: ['./index.ts'] },
+    ];
 
     const messages = lintSource(
       fs.readFileSync(absolute, 'utf8'),
