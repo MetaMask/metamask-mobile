@@ -11339,6 +11339,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@metamask/perps-controller@npm:29.0.0":
+  version: 29.0.0
+  resolution: "@metamask/perps-controller@npm:29.0.0"
+  dependencies:
+    "@metamask/abi-utils": "npm:^3.0.0"
+    "@metamask/base-controller": "npm:^10.1.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/superstruct": "npm:^3.4.1"
+    "@metamask/utils": "npm:^12.1.0"
+    "@nktkas/hyperliquid": "npm:^0.33.3"
+    bignumber.js: "npm:^9.1.2"
+    reselect: "npm:^5.3.0"
+    uuid: "npm:^14.0.3"
+  checksum: 10/c55343851a64b47d1a3cc8a786bb68a9c5ccb558e5b2a955859047d7e635ace0d038c60f4b6c77617054883ed25f6cfadc7517cbe84c0fc04ce2ed05a54ff427
+  languageName: node
+  linkType: hard
+
 "@metamask/perps-controller@npm:^28.0.0":
   version: 28.0.0
   resolution: "@metamask/perps-controller@npm:28.0.0"
@@ -11357,9 +11375,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@npm:^29.0.0":
+"@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A29.0.0#~/.yarn/patches/@metamask-perps-controller-npm-29.0.0-35a9bbba92.patch":
   version: 29.0.0
-  resolution: "@metamask/perps-controller@npm:29.0.0"
+  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A29.0.0#~/.yarn/patches/@metamask-perps-controller-npm-29.0.0-35a9bbba92.patch::version=29.0.0&hash=a85f04"
   dependencies:
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11371,7 +11389,7 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/c55343851a64b47d1a3cc8a786bb68a9c5ccb558e5b2a955859047d7e635ace0d038c60f4b6c77617054883ed25f6cfadc7517cbe84c0fc04ce2ed05a54ff427
+  checksum: 10/460c96ee7ce9f6aac85748d29e641e4f0c10f4724a4122b2733f5b790eb8e03174f6a31e470e29e8da08b2e7bebf2373c2659541473ea638bd5899ff6d8abe52
   languageName: node
   linkType: hard
 
@@ -37794,7 +37812,7 @@ __metadata:
     "@metamask/notification-services-controller": "npm:^29.0.3"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
-    "@metamask/perps-controller": "npm:^29.0.0"
+    "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A29.0.0#~/.yarn/patches/@metamask-perps-controller-npm-29.0.0-35a9bbba92.patch"
     "@metamask/phishing-controller": "npm:^18.3.1"
     "@metamask/platform-api-docs": "npm:^0.2.1"
     "@metamask/post-message-stream": "npm:^10.0.0"
