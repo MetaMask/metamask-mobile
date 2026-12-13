@@ -2133,7 +2133,6 @@ export const usePerpsProOrderForm = ({
     hasValidAmount,
     enabled: isPositionModifyPreviewEnabled && !isScaleOrder && !isTwapOrder,
     accountKey: crossAccountKey,
-    priceTick: currentPrice?.timestamp,
   });
 
   const existingPositionLeverageForValidation =

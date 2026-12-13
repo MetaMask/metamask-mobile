@@ -62,7 +62,7 @@ let mockLiquidationPrice = '80000';
 const mockUsePerpsLiquidationPrice = jest.fn(
   (
     params: { entryPrice?: number; marginType?: string },
-    _options?: { accountKey?: string; priceTick?: number },
+    _options?: { contextKey?: string },
   ) => ({
     liquidationPrice: !params.entryPrice ? undefined : mockLiquidationPrice,
     isCalculating: false,

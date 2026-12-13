@@ -1,36 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
-import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
-import type {
-  CrossLiquidationEstimate,
-  LiquidationPriceParams,
-} from '@metamask/perps-controller';
+import type { LiquidationPriceParams } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
-import { useRetryOnPriceTick } from './useRetryOnPriceTick';
+
+/** Isolated drafts only; `usePerpsCrossLiquidationEstimate` covers Cross. */
+type IsolatedLiquidationPriceParams = Omit<
+  LiquidationPriceParams,
+  'marginType'
+> & { marginType?: 'isolated' };
 
 interface LiquidationPriceOptions {
   debounceMs?: number;
   /** Selected wallet and network for an account-aware preview. */
   contextKey?: string;
-  /** Streamed account figures a Cross estimate depends on. */
-  accountKey?: string;
-  /** Moves with every price update; retries an unknown-account Cross estimate. */
-  priceTick?: number;
 }
 
 /**
  * Requests an estimate for the current inputs and ignores results from an
- * earlier order draft or trading context. A Cross order is estimated from the
- * account's collateral: `isCoveredByAccount` means no price liquidates it.
+ * earlier order draft or trading context.
  */
 export const usePerpsLiquidationPrice = (
-  params: LiquidationPriceParams,
-  {
-    debounceMs = 0,
-    contextKey,
-    accountKey,
-    priceTick,
-  }: LiquidationPriceOptions = {},
+  params: IsolatedLiquidationPriceParams,
+  { debounceMs = 0, contextKey }: LiquidationPriceOptions = {},
 ) => {
   const { calculateLiquidationPrice } = usePerpsTrading();
   const {
@@ -45,7 +36,6 @@ export const usePerpsLiquidationPrice = (
   const request = useMemo(
     () => ({
       contextKey,
-      accountKey,
       params: {
         entryPrice,
         leverage,
@@ -58,7 +48,6 @@ export const usePerpsLiquidationPrice = (
     }),
     [
       contextKey,
-      accountKey,
       entryPrice,
       leverage,
       direction,
@@ -71,7 +60,6 @@ export const usePerpsLiquidationPrice = (
   const [result, setResult] = useState<{
     request: typeof request;
     price?: string;
-    crossEstimate?: CrossLiquidationEstimate;
     error: string | null;
   }>();
   const canEstimate =
@@ -79,17 +67,7 @@ export const usePerpsLiquidationPrice = (
     Number.isFinite(entryPrice) &&
     entryPrice > 0 &&
     Number.isFinite(leverage) &&
-    leverage >= 1 &&
-    (marginType !== 'cross' ||
-      (positionSize !== undefined &&
-        Number.isFinite(positionSize) &&
-        positionSize > 0));
-  const isAccountUnknown =
-    canEstimate &&
-    result?.request === request &&
-    result.crossEstimate?.status === 'unavailable' &&
-    result.crossEstimate.reason === 'account_unknown';
-  const attempt = useRetryOnPriceTick(isAccountUnknown, priceTick);
+    leverage >= 1;
 
   useEffect(() => {
     if (!canEstimate) return;
@@ -98,29 +76,6 @@ export const usePerpsLiquidationPrice = (
     const updateEstimate = async () => {
       try {
         const { params: requested } = request;
-        if (requested.marginType === 'cross') {
-          const crossEstimate =
-            await Engine.context.PerpsController.estimateCrossLiquidation({
-              symbol: requested.asset ?? '',
-              direction: requested.direction,
-              size: String(requested.positionSize),
-              entryPrice: String(requested.entryPrice),
-              leverage: requested.leverage,
-              providerId: requested.providerId,
-            });
-          if (current) {
-            setResult({
-              request,
-              price:
-                crossEstimate.status === 'price'
-                  ? crossEstimate.price
-                  : undefined,
-              crossEstimate,
-              error: null,
-            });
-          }
-          return;
-        }
         const price = await calculateLiquidationPrice(requested);
         if (current) setResult({ request, price, error: null });
       } catch (err) {
@@ -142,11 +97,11 @@ export const usePerpsLiquidationPrice = (
       current = false;
       clearTimeout(timeout);
     };
-  }, [request, canEstimate, calculateLiquidationPrice, debounceMs, attempt]);
+  }, [request, canEstimate, calculateLiquidationPrice, debounceMs]);
 
   const currentResult =
     canEstimate && result?.request === request ? result : undefined;
-  // While the draft or the account only reprices, keep its last quote instead of flashing a
+  // While the draft only reprices, keep its last quote instead of flashing a
   // placeholder; a quote for another account, market, venue, side, leverage or
   // size never shows.
   const lastResult =
@@ -164,7 +119,6 @@ export const usePerpsLiquidationPrice = (
   const shownResult = currentResult ?? lastResult;
   return {
     liquidationPrice: shownResult?.price,
-    isCoveredByAccount: shownResult?.crossEstimate?.status === 'none',
     isCalculating: canEstimate && currentResult === undefined,
     error: currentResult?.error ?? null,
   };

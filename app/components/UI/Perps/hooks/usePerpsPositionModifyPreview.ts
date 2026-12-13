@@ -8,7 +8,6 @@ import type {
 } from '@metamask/perps-controller';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import { usePerpsTrading } from './usePerpsTrading';
-import { useRetryOnPriceTick } from './useRetryOnPriceTick';
 
 const IDLE_PREVIEW: PositionModifyPreviewResult = { status: 'none' };
 
@@ -32,8 +31,6 @@ export interface UsePerpsPositionModifyPreviewParams {
   enabled?: boolean;
   /** Streamed account figures a Cross projection depends on. */
   accountKey?: string;
-  /** Moves with every price update; retries a Cross projection without a price. */
-  priceTick?: number;
 }
 
 export interface UsePerpsPositionModifyPreviewOptions {
@@ -82,7 +79,6 @@ export const usePerpsPositionModifyPreview = (
     providerId,
     enabled = true,
     accountKey,
-    priceTick,
   } = params;
 
   const positionRef = useRef(position);
@@ -104,15 +100,8 @@ export const usePerpsPositionModifyPreview = (
       ].join('|')
     : '';
 
-  const isCross = position?.leverage.type === 'cross';
-  const crossAccountKey = isCross ? accountKey : undefined;
-  const isCrossPriceMissing =
-    isCross &&
-    enabled &&
-    preview.status === 'open' &&
-    !preview.resulting.liquidationPrice.available &&
-    preview.resulting.liquidationPrice.reason === 'missing_inputs';
-  const attempt = useRetryOnPriceTick(isCrossPriceMissing, priceTick);
+  const crossAccountKey =
+    position?.leverage.type === 'cross' ? accountKey : undefined;
 
   const requestParams = useMemo((): PositionModifyPreviewParams | null => {
     const currentPosition = positionRef.current;
@@ -224,9 +213,9 @@ export const usePerpsPositionModifyPreview = (
         requestGeneration.current += 1;
       }
     };
-    // A Cross projection is requested again when the account moves or a retry
-    // is due; neither is a parameter of the call.
-  }, [requestParams, runPreview, crossAccountKey, attempt]);
+    // A Cross projection is requested again when the account moves; the account
+    // is not a parameter of the call.
+  }, [requestParams, runPreview, crossAccountKey]);
 
   return {
     preview,

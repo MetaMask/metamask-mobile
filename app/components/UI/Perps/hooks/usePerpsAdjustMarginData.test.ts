@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react-hooks';
+import type { Position } from '@metamask/perps-controller';
 import { usePerpsAdjustMarginData } from './usePerpsAdjustMarginData';
 import {
   usePerpsLivePositions,
@@ -559,6 +560,34 @@ describe('usePerpsAdjustMarginData', () => {
         enabled: true,
       });
       expect(second).toEqual(first);
+    });
+
+    it('keys Lighter limits on the allocated margin, not the required margin', () => {
+      const positionKeyFor = (overrides: Partial<Position>) => {
+        mockUsePerpsLivePositions.mockReturnValue({
+          positions: [
+            { ...mockPosition, allocatedMargin: '5200', ...overrides },
+          ],
+          isInitialLoading: false,
+        });
+        renderHook(() =>
+          usePerpsAdjustMarginData({
+            symbol: 'BTC',
+            mode: 'add',
+            inputAmount: 0,
+          }),
+        );
+        return mockUsePerpsMarginAdjustmentLimits.mock.lastCall?.[0]
+          .positionKey;
+      };
+
+      const initial = positionKeyFor({});
+
+      // Required margin and PnL do not move together on Lighter.
+      expect(positionKeyFor({ marginUsed: '5050', unrealizedPnl: '900' })).toBe(
+        initial,
+      );
+      expect(positionKeyFor({ allocatedMargin: '5300' })).not.toBe(initial);
     });
   });
 

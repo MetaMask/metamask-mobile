@@ -233,9 +233,10 @@ export function usePerpsAdjustMarginData(
           position.size,
           position.entryPrice,
           position.leverage?.value,
-          (
-            Number.parseFloat(position.marginUsed) -
-            Number.parseFloat(position.unrealizedPnl)
+          (position.allocatedMargin === undefined
+            ? Number.parseFloat(position.marginUsed) -
+              Number.parseFloat(position.unrealizedPnl)
+            : Number.parseFloat(position.allocatedMargin)
           ).toFixed(2),
         ].join('|')
       : '',

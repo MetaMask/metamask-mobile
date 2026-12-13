@@ -422,7 +422,6 @@ describe('usePerpsPositionModifyPreview', () => {
     const renderPreview = (initialProps: {
       position: Position;
       accountKey?: string;
-      priceTick?: number;
     }) =>
       renderHook(
         (props: typeof initialProps) =>
@@ -459,6 +458,38 @@ describe('usePerpsPositionModifyPreview', () => {
       );
 
       rerender({ position: crossPosition, accountKey: 'b' });
+
+      await waitFor(() =>
+        expect(mockPreviewPositionModify).toHaveBeenCalledTimes(2),
+      );
+    });
+
+    it('projects a missing liquidation price again only once the account arrives', async () => {
+      mockPreviewPositionModify.mockResolvedValue({
+        status: 'open',
+        kind: 'increase',
+        current: {
+          margin: { available: true, value: 400 },
+          liquidationPrice: { available: false, reason: 'missing_inputs' },
+        },
+        resulting: {
+          direction: 'long',
+          size: 2,
+          entryPrice: 2000,
+          leverage: 5,
+          margin: { available: true, value: 800 },
+          liquidationPrice: { available: false, reason: 'missing_inputs' },
+        },
+      });
+      const { result, rerender } = renderPreview({ position: crossPosition });
+      await waitFor(() => expect(result.current.preview.status).toBe('open'));
+
+      // Streamed positions change identity on every price update.
+      rerender({ position: { ...crossPosition } });
+      rerender({ position: { ...crossPosition } });
+      expect(mockPreviewPositionModify).toHaveBeenCalledTimes(1);
+
+      rerender({ position: crossPosition, accountKey: 'a' });
 
       await waitFor(() =>
         expect(mockPreviewPositionModify).toHaveBeenCalledTimes(2),
