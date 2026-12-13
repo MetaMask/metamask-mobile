@@ -5085,49 +5085,69 @@ describe('PerpsStreamManager', () => {
       expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
     });
 
-    it('keeps the venue error when another price registration supplies the row', () => {
-      const callback = jest.fn();
-      const onError = jest.fn();
-      testStreamManager.focusedPrice.subscribeToSymbol({
-        symbol: 'BTC',
-        providerId: 'lighter',
-        callback,
-        onError,
+    describe('with a recorded venue error and a book registration', () => {
+      // Subscribes the focused and book streams to Lighter BTC, then fails the
+      // focused one.
+      const setupFailedFocusedStream = () => {
+        const callback = jest.fn();
+        testStreamManager.focusedPrice.subscribeToSymbol({
+          symbol: 'BTC',
+          providerId: 'lighter',
+          callback,
+          onError: jest.fn(),
+        });
+        testStreamManager.topOfBook.subscribeToSymbol({
+          symbol: 'BTC',
+          providerId: 'lighter',
+          callback: jest.fn(),
+        });
+        const registrationFor = (includeKey: string) =>
+          mockSubscribeToPrices.mock.calls.find(
+            ([params]) => params[includeKey] === true,
+          )?.[0];
+        const focused = registrationFor('includeMarketData');
+        const book = registrationFor('includeOrderBook');
+        const lighterError = new Error('lighter dropped');
+        focused.onError(lighterError, 'lighter');
+        callback.mockClear();
+        return { focused, book, callback, lighterError };
+      };
+
+      it('keeps the venue error when another price registration supplies the row', () => {
+        const { focused, book, callback, lighterError } =
+          setupFailedFocusedStream();
+        const bookRow = {
+          symbol: 'BTC',
+          price: '50010',
+          providerId: 'lighter',
+        };
+
+        // The book stream receives a Lighter row first; a Hyperliquid tick on
+        // the focused stream then re-sends it from the shared aggregated cache.
+        book.callback([bookRow]);
+        focused.callback([
+          { symbol: 'BTC', price: '50020', providerId: 'hyperliquid' },
+          bookRow,
+        ]);
+
+        // The latest Lighter price is shown, but it does not prove the focused
+        // Lighter stream recovered.
+        expect(callback).toHaveBeenCalledWith(bookRow);
+        expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
       });
-      testStreamManager.topOfBook.subscribeToSymbol({
-        symbol: 'BTC',
-        providerId: 'lighter',
-        callback: jest.fn(),
+
+      it('clears the venue error on a row the focused stream receives first', () => {
+        const { focused, book } = setupFailedFocusedStream();
+        book.callback([
+          { symbol: 'BTC', price: '50010', providerId: 'lighter' },
+        ]);
+
+        focused.callback([
+          { symbol: 'BTC', price: '50030', providerId: 'lighter' },
+        ]);
+
+        expect(testStreamManager.focusedPrice.getError()).toBeNull();
       });
-      const registrationFor = (includeKey: string) =>
-        mockSubscribeToPrices.mock.calls.find(
-          ([params]) => params[includeKey] === true,
-        )?.[0];
-      const focused = registrationFor('includeMarketData');
-      const book = registrationFor('includeOrderBook');
-      const lighterError = new Error('lighter dropped');
-      focused.onError(lighterError, 'lighter');
-      callback.mockClear();
-
-      // The book stream receives a Lighter row first; a Hyperliquid tick on the
-      // focused stream then re-sends it from the shared aggregated cache.
-      const bookRow = { symbol: 'BTC', price: '50010', providerId: 'lighter' };
-      book.callback([bookRow]);
-      focused.callback([
-        { symbol: 'BTC', price: '50020', providerId: 'hyperliquid' },
-        bookRow,
-      ]);
-
-      // The latest Lighter price is shown, but it does not prove the focused
-      // Lighter stream recovered.
-      expect(callback).toHaveBeenCalledWith(bookRow);
-      expect(testStreamManager.focusedPrice.getError()).toBe(lighterError);
-
-      // A Lighter row the focused stream receives first is its own tick.
-      focused.callback([
-        { symbol: 'BTC', price: '50030', providerId: 'lighter' },
-      ]);
-      expect(testStreamManager.focusedPrice.getError()).toBeNull();
     });
 
     it('delivers a stream error only to the focused market subscribers', () => {

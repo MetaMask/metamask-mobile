@@ -38,6 +38,8 @@ export interface UsePerpsCrossMarginSummaryOptions {
 }
 
 export interface UsePerpsCrossMarginSummaryReturn extends PerpsAccountSummary {
+  /** Venue the metrics describe when several venues are aggregated. */
+  providerId: PerpsProviderType;
   /** Whether the cross margin feature flag is on. */
   isCrossMarginEnabled: boolean;
   /** Whether the account holds cross margin exposure. */
@@ -103,6 +105,7 @@ export const usePerpsCrossMarginSummary = (
 
     return {
       ...summary,
+      providerId,
       isCrossMarginEnabled,
       hasCrossExposure,
       tone: getCrossMarginRatioTone(summary.accountRatio),

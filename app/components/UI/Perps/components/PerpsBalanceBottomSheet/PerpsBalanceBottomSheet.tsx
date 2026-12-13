@@ -188,10 +188,10 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   // With two or more venues reporting, the sheet is the per-exchange breakdown:
   // each row carries its own deposit and withdraw, so the combined available,
   // unrealized P&L and the Add funds / Withdraw footer are intentionally not
-  // drawn (TAT-4415 "simple version"). Margin is per venue, so the cross
-  // margin summary stays: it shows the selected venue's metrics
-  // (`providerId`, else the order venue), never a combined ratio. One venue,
-  // or Lighter off, keeps the full single-pool sheet below.
+  // drawn. Margin is per venue, so the cross margin summary shows one venue's
+  // metrics (`providerId`, else the order venue) under that venue's name, never
+  // a combined ratio. One venue, or Lighter off, keeps the full single-pool
+  // sheet below.
   const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
   const {
     hasCrossExposure,
@@ -200,6 +200,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     accountLeverage,
     crossMarginUsage,
     tone,
+    providerId: summaryProviderId,
   } = usePerpsCrossMarginSummary({ enabled: isVisible, providerId });
   const [activeTooltip, setActiveTooltip] =
     useState<PerpsCrossMarginSummaryTooltipKey | null>(null);
@@ -424,6 +425,11 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                 accountLeverage={accountLeverage}
                 crossMarginUsage={crossMarginUsage}
                 accountRatioTone={tone}
+                venueName={
+                  showVenueBreakdown && isPerpsVenueId(summaryProviderId)
+                    ? PROVIDER_DISPLAY_INFO[summaryProviderId].name
+                    : undefined
+                }
                 privacyMode={privacyMode}
                 onInfoPress={handleInfoPress}
               />

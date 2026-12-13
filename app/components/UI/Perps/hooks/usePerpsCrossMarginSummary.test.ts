@@ -181,6 +181,7 @@ describe('usePerpsCrossMarginSummary', () => {
       const { result } = renderHook(() => usePerpsCrossMarginSummary());
 
       expect(result.current.accountRatio).toBe(0.63);
+      expect(result.current.providerId).toBe('hyperliquid');
     });
 
     it('summarizes the product default venue before the order venue resolves', () => {

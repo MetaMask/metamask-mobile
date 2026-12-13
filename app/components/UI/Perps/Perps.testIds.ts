@@ -1009,6 +1009,7 @@ export const PerpsBalanceBottomSheetSelectorsIDs = {
   GEO_BLOCK_BOTTOM_SHEET_TOOLTIP:
     'perps-balance-bottom-sheet-geo-block-tooltip',
   CROSS_MARGIN_SUMMARY: 'perps-balance-bottom-sheet-cross-margin-summary',
+  CROSS_MARGIN_VENUE: 'perps-balance-bottom-sheet-cross-margin-venue',
   ACCOUNT_RATIO_VALUE: 'perps-balance-bottom-sheet-account-ratio-value',
   MAINTENANCE_MARGIN_VALUE:
     'perps-balance-bottom-sheet-maintenance-margin-value',
