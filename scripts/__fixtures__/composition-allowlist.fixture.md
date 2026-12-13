@@ -132,7 +132,7 @@ PRED-1356 keeps this group: it is the permanent composition root of the PredictN
 
 ### `predictLegacyRelayFiles`: legacy imports of PredictNext
 
-Legacy Predict cannot import PredictNext, including its entry point. These exceptions cover only the listed files, not their directories. Delete each exception with its legacy screen or test in `PRED-1356`.
+Legacy Predict cannot import PredictNext, including its entry point. These exceptions cover only the listed files, not their directories. ESLint checks imports, including type imports, but not `jest.mock` calls. Delete each exception with its legacy screen or test in `PRED-1356`.
 
 | File                                                                                 | Imports                                                                              | Reason                                                                                                 |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |

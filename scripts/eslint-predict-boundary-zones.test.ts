@@ -315,17 +315,23 @@ describe('Predict boundary fence', () => {
     });
   });
 
-  it('allows legacy imports but rejects PredictNext imports in legacy Predict', async () => {
+  it('allows legacy imports in legacy Predict', async () => {
     const { rule, settings } = await resolveRuleConfig(legacyFile);
 
     expect(
       lintImport(legacyFile, LEGACY_PREDICT, rule as RuleEntry, settings),
     ).toEqual([]);
-    for (const imported of [PREDICT_NEXT_INTERNAL, PREDICT_NEXT_ENTRY]) {
-      expect(
-        lintImport(legacyFile, imported, rule as RuleEntry, settings),
-      ).toEqual([expect.objectContaining({ ruleId: RULE })]);
-    }
+  });
+
+  it.each([
+    ['internal module', PREDICT_NEXT_INTERNAL],
+    ['entry point', PREDICT_NEXT_ENTRY],
+  ])('rejects the PredictNext %s in legacy Predict', async (_, imported) => {
+    const { rule, settings } = await resolveRuleConfig(legacyFile);
+
+    expect(
+      lintImport(legacyFile, imported, rule as RuleEntry, settings),
+    ).toEqual([expect.objectContaining({ ruleId: RULE })]);
   });
 
   it.each(relays)(
@@ -371,6 +377,11 @@ describe('Predict boundary fence', () => {
 });
 
 describe('Predict boundary allowlists', () => {
+  const fixture = fs.readFileSync(
+    path.join(__dirname, '__fixtures__', 'composition-allowlist.fixture.md'),
+    'utf8',
+  );
+
   it('keeps the burn-down list empty (PRED-1394 closed it)', () => {
     // A file here means code outside Predict imports Predict internals again.
     // Import from app/components/UI/PredictNext instead.
@@ -378,10 +389,6 @@ describe('Predict boundary allowlists', () => {
   });
 
   it('names every composition file in exactly one documented group', () => {
-    const doc = fs.readFileSync(
-      path.join(__dirname, '__fixtures__', 'composition-allowlist.fixture.md'),
-      'utf8',
-    );
     const grouped = Object.values(
       predictCompositionGroups as Record<string, string[]>,
     ).flat();
@@ -391,7 +398,7 @@ describe('Predict boundary allowlists', () => {
     // The doc is the deletion checklist's source of truth: every group and
     // every non-test file in it must be named there.
     for (const group of Object.keys(predictCompositionGroups)) {
-      expect({ group, documented: doc.includes(`\`${group}\``) }).toEqual({
+      expect({ group, documented: fixture.includes(`\`${group}\``) }).toEqual({
         group,
         documented: true,
       });
@@ -399,11 +406,23 @@ describe('Predict boundary allowlists', () => {
     for (const file of grouped.filter(
       (entry) => !/\.test\.tsx?$/.test(entry),
     )) {
-      expect({ file, documented: doc.includes(file) }).toEqual({
+      expect({ file, documented: fixture.includes(file) }).toEqual({
         file,
         documented: true,
       });
     }
+  });
+
+  it('keeps the documented legacy relay rows in sync with the fixture', () => {
+    const relayRows = (markdown: string) =>
+      markdown.split('\n').filter((line) => line.startsWith(`| \`${PREDICT_DIR}/`));
+    const doc = fs.readFileSync(
+      path.join(REPO_ROOT, PREDICT_NEXT_DIR, 'docs/composition-allowlist.md'),
+      'utf8',
+    );
+
+    expect(relayRows(doc)).toHaveLength(relays.length);
+    expect(relayRows(doc)).toEqual(relayRows(fixture));
   });
 
   it.each(relays)(
@@ -412,14 +431,6 @@ describe('Predict boundary allowlists', () => {
       const { settings } = await resolveRuleConfig(target);
       const absolute = path.join(REPO_ROOT, target);
       const source = fs.readFileSync(absolute, 'utf8');
-      const fixture = fs.readFileSync(
-        path.join(
-          __dirname,
-          '__fixtures__',
-          'composition-allowlist.fixture.md',
-        ),
-        'utf8',
-      );
       const row = fixture.split('\n').find((line) => line.includes(target));
 
       for (const imported of except) {

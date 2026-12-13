@@ -120,7 +120,7 @@ Outside the fence, `Routes.PREDICT.*` (`app/constants/navigation/Routes.ts`) and
 
 ### `predictLegacyRelayFiles`: legacy imports of PredictNext
 
-Legacy Predict cannot import PredictNext, including its entry point. These exceptions cover only the listed files, not their directories. Delete each exception with its legacy screen or test in `PRED-1356`.
+Legacy Predict cannot import PredictNext, including its entry point. These exceptions cover only the listed files, not their directories. ESLint checks imports, including type imports, but not `jest.mock` calls. Delete each exception with its legacy screen or test in `PRED-1356`.
 
 | File                                                                                 | Imports                                                                              | Reason                                                                                                 |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
