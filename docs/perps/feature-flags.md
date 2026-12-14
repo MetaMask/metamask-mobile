@@ -46,7 +46,6 @@ Redux key, selector, env fallback and default (flag missing, a field of the wron
 | `perpsMobileChase`                                 | `selectPerpsMobileChaseEnabledFlag`                  | none                                           | false   |
 | `perpsPositionModifyPreviewEnabled`                | `selectPerpsPositionModifyPreviewEnabledFlag`        | none                                           | false   |
 | `perpsCrossMarginEnabled`                          | `selectPerpsCrossMarginEnabledFlag`                  | none                                           | false   |
-| `perpsAdvancedChartEnabledV2`                      | `selectPerpsAdvancedChartEnabledFlag`                | none                                           | false   |
 | `perpsShowFullAssetNames`                          | `selectPerpsShowFullAssetNamesFlag`                  | none                                           | false   |
 | `perpsClosePositionLimitOrderEnabled`              | `selectPerpsClosePositionLimitOrderEnabledFlag`      | none                                           | false   |
 | `perpsCompetitionBannerEnabled`                    | `selectPerpsCompetitionBannerEnabledFlag`            | none                                           | false   |

@@ -34,6 +34,8 @@ export const epicHuntPackTypesRequest = {
   window: '7d',
 } satisfies PackCatalogueRequest;
 
+export const slabAspectRatio = 3 / 5;
+
 export const collectorCryptUrl = 'https://collectorcrypt.com/';
 
 export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {
