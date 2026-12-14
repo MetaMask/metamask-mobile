@@ -761,7 +761,7 @@ export class CardController extends BaseController<
   async getBaanxRegistrationReference(): Promise<string | undefined> {
     if (!this.#isCardLinkApiEnabled()) return undefined;
     try {
-      return await this.#withCardLinkBearer((token) =>
+      return await this.#withCardLinkBearer(async (token) =>
         this.cardService.postBaanxRegistration(token),
       );
     } catch (error) {
