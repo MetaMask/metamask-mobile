@@ -104,7 +104,7 @@ const VerifiedArt = () => {
 /**
  * Per state: the art, the copy key (no action key means no button) and what
  * the banner allows. Only the states the flow continues from are pressable.
- * Only the final states (can't verify, verified) can be dismissed.
+ * Only the verified state can be dismissed.
  */
 const retryBannerConfig = (copyKey: string) => ({
   art: IDENTITY_ART,
@@ -121,7 +121,7 @@ const BANNER_STATE_CONFIG: Record<
     copyKey: string;
     hasAction: boolean;
     isPressable: boolean;
-    isDismissible: boolean;
+    isDismissible?: boolean;
   }
 > = {
   getStarted: {
@@ -163,9 +163,8 @@ const BANNER_STATE_CONFIG: Record<
     art: CANT_VERIFY_ART,
     copyKey: 'cant_verify',
     hasAction: false,
-    // Final rejection: dismiss only, no CTA.
+    // Final rejection: no CTA, and not dismissible.
     isPressable: false,
-    isDismissible: true,
   },
   verified: {
     art: <VerifiedArt />,
@@ -284,8 +283,8 @@ const BannerRow = ({
  * Home's banner for the user's Kalshi account. It follows the vendor status
  * and retry reasons kyc-api reports: it invites the user in, resumes the flow,
  * shows granular retry prompts, shows when the review is pending, that Kalshi
- * can't verify them, or that their identity is verified. The last two can be
- * closed.
+ * can't verify them, or that their identity is verified. Only the verified
+ * card can be closed.
  *
  * Asks kyc-api each time the screen gains focus, so a user who finished on
  * another device, before a reinstall, or in the onboarding flow sees where
@@ -304,14 +303,16 @@ export const GetStartedBanner = ({
   // A closed state stays hidden on later visits and after a restart, and a
   // different state kyc-api reports still shows.
   const dismissedBanners = useSelector(selectDismissedBanners);
-  const isShown = !dismissedBanners.includes(getDismissedBannerId(bannerState));
+  const config = BANNER_STATE_CONFIG[bannerState];
+  const isShown =
+    !config.isDismissible ||
+    !dismissedBanners.includes(getDismissedBannerId(bannerState));
   const analytics = useVerificationCardAnalytics(bannerState, isShown);
 
   if (!isShown) {
     return null;
   }
 
-  const config = BANNER_STATE_CONFIG[bannerState];
   const copyPath = `predict_next.get_started_banner.${config.copyKey}`;
   const description =
     bannerState === 'retryMultiple'
