@@ -56,18 +56,12 @@ function makeSlice(
 describe('useBalanceBreakdown', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseTokensSlice.mockReturnValue(
-      makeSlice('tokens', 50000)    );
-    mockUseMoneySlice.mockReturnValue(
-      makeSlice('money', 0)    );
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30000)    );
-    mockUsePredictSlice.mockReturnValue(
-      makeSlice('predict', 20000)    );
-    mockUseDefiSlice.mockReturnValue(
-      makeSlice('defi', 10000)    );
-    mockUseCollectiblesSlice.mockReturnValue(
-      makeSlice('collectibles', 0)    );
+    mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 50000));
+    mockUseMoneySlice.mockReturnValue(makeSlice('money', 0));
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30000));
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 20000));
+    mockUseDefiSlice.mockReturnValue(makeSlice('defi', 10000));
+    mockUseCollectiblesSlice.mockReturnValue(makeSlice('collectibles', 0));
   });
 
   it('computes totalFiat as sum of all eligible slice values', () => {
@@ -95,14 +89,10 @@ describe('useBalanceBreakdown', () => {
   });
 
   it('excludes debt from the allocation denominator', () => {
-    mockUseTokensSlice.mockReturnValue(
-      makeSlice('tokens', 100)    );
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 0)    );
-    mockUsePredictSlice.mockReturnValue(
-      makeSlice('predict', 0)    );
-    mockUseDefiSlice.mockReturnValue(
-      makeSlice('defi', -25)    );
+    mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 100));
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0));
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0));
+    mockUseDefiSlice.mockReturnValue(makeSlice('defi', -25));
 
     const { result } = renderHook(() => useBalanceBreakdown());
 
@@ -112,32 +102,28 @@ describe('useBalanceBreakdown', () => {
   });
 
   it('excludes ineligible slices from total', () => {
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30000, 'ineligible')    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30000, 'ineligible'));
     const { result } = renderHook(() => useBalanceBreakdown());
     // 50000 + 20000 + 10000 = 80000
     expect(result.current.hero.totalFiat).toBe(80000);
   });
 
   it('aggregates only ready values', () => {
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30000, 'loading')    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30000, 'loading'));
     const { result } = renderHook(() => useBalanceBreakdown());
     expect(result.current.hero.totalFiat).toBe(80000);
     expect(result.current.slices.perps.percentOfTotal).toBe(0);
   });
 
   it('keeps the hero ready when another eligible slice is still loading', () => {
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30000, 'loading')    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30000, 'loading'));
     const { result } = renderHook(() => useBalanceBreakdown());
     expect(result.current.hero.status).toBe('ready');
     expect(result.current.hero.isPartiallyLoaded).toBe(true);
   });
 
   it('marks a ready hero as incomplete without loading when a slice errors', () => {
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 0, 'error')    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0, 'error'));
 
     const { result } = renderHook(() => useBalanceBreakdown());
 
@@ -148,16 +134,11 @@ describe('useBalanceBreakdown', () => {
   });
 
   it('keeps a zero-value hero loading while an eligible slice is unresolved', () => {
-    mockUseTokensSlice.mockReturnValue(
-      makeSlice('tokens', 0)    );
-    mockUseMoneySlice.mockReturnValue(
-      makeSlice('money', 0, 'ineligible')    );
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 0, 'loading')    );
-    mockUsePredictSlice.mockReturnValue(
-      makeSlice('predict', 0, 'ineligible')    );
-    mockUseDefiSlice.mockReturnValue(
-      makeSlice('defi', 0, 'ineligible')    );
+    mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 0));
+    mockUseMoneySlice.mockReturnValue(makeSlice('money', 0, 'ineligible'));
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0, 'loading'));
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0, 'ineligible'));
+    mockUseDefiSlice.mockReturnValue(makeSlice('defi', 0, 'ineligible'));
 
     const { result } = renderHook(() => useBalanceBreakdown());
 
@@ -166,16 +147,11 @@ describe('useBalanceBreakdown', () => {
   });
 
   it('hero status is loading when all eligible slices are loading', () => {
-    mockUseTokensSlice.mockReturnValue(
-      makeSlice('tokens', 0, 'loading')    );
-    mockUseMoneySlice.mockReturnValue(
-      makeSlice('money', 0, 'loading')    );
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 0, 'loading')    );
-    mockUsePredictSlice.mockReturnValue(
-      makeSlice('predict', 0, 'loading')    );
-    mockUseDefiSlice.mockReturnValue(
-      makeSlice('defi', 0, 'loading')    );
+    mockUseTokensSlice.mockReturnValue(makeSlice('tokens', 0, 'loading'));
+    mockUseMoneySlice.mockReturnValue(makeSlice('money', 0, 'loading'));
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 0, 'loading'));
+    mockUsePredictSlice.mockReturnValue(makeSlice('predict', 0, 'loading'));
+    mockUseDefiSlice.mockReturnValue(makeSlice('defi', 0, 'loading'));
     const { result } = renderHook(() => useBalanceBreakdown());
     expect(result.current.hero.status).toBe('loading');
   });
@@ -190,8 +166,7 @@ describe('useBalanceBreakdown', () => {
       ...makeSlice('tokens', 50_000),
       delta: { amount: 100, percent: 0.002 },
     });
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30_000)    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30_000));
     mockUsePerpsSlice.mockReturnValue({
       ...makeSlice('perps', 30_000),
       value1dAgoFiat: 29_500,
@@ -210,8 +185,7 @@ describe('useBalanceBreakdown', () => {
       ...makeSlice('tokens', 50_000),
       delta: { amount: 100, percent: 0.002 },
     });
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30_000)    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30_000));
     mockUsePerpsSlice.mockReturnValue({
       ...makeSlice('perps', 30_000),
       value1dAgoFiat: 0,
@@ -229,8 +203,7 @@ describe('useBalanceBreakdown', () => {
       ...makeSlice('tokens', 50_000),
       delta: { amount: 100, percent: 0.002 },
     });
-    mockUsePerpsSlice.mockReturnValue(
-      makeSlice('perps', 30_000)    );
+    mockUsePerpsSlice.mockReturnValue(makeSlice('perps', 30_000));
     mockUsePerpsSlice.mockReturnValue({
       ...makeSlice('perps', 30_000),
       value1dAgoFiat: 0,

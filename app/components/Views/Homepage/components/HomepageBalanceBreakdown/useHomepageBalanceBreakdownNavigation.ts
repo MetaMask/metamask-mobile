@@ -1,8 +1,5 @@
 import { useCallback } from 'react';
-import {
-  useNavigation,
-  type NavigationProp,
-} from '@react-navigation/native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useMoneyHomeNavigation } from '../../../../UI/Money/hooks/useMoneyHomeNavigation';
@@ -117,6 +114,7 @@ export function useHomepageBalanceBreakdownNavigation({
       }
     },
     [
+      collectiblesNavigation,
       navigateToPerpsHome,
       navigateToMoneyHome,
       navigation,

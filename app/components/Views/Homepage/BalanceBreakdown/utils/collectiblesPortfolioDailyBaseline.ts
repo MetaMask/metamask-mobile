@@ -4,14 +4,14 @@ const dayMs = 24 * 60 * 60 * 1000;
 const retentionMs = 2 * dayMs;
 const sampleThrottleMs = 60 * 60 * 1000;
 
-type PortfolioSample = {
+interface PortfolioSample {
   valueUsd: number;
   capturedAt: number;
-};
+}
 
-type StoredPortfolioSamples = {
+interface StoredPortfolioSamples {
   samples: PortfolioSample[];
-};
+}
 
 const storageKey = (address: string) =>
   `collectibles-portfolio-daily-samples:${address}`;
