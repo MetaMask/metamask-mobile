@@ -99,42 +99,53 @@ describe('registerOutgoingRequestAnnotation', () => {
     mockedAddEventListener.mockClear();
   });
 
-  it('writes the focused route and connection type when a request span starts', () => {
-    const span = createSpan();
-    let onRequest: ((requestSpan: Span) => void) | undefined;
-    const client = {
-      on: jest.fn(
-        (
-          _hook: 'beforeOutgoingRequestSpan',
-          callback: (requestSpan: Span) => void,
-        ) => {
-          onRequest = callback;
-          return jest.fn();
-        },
-      ),
-    };
+  it.each([
+    ['WalletTabHome', 'WalletView'],
+    ['BrowserTabHome', 'BrowserView'],
+    ['SettingsView', 'SettingsView'],
+  ])(
+    'writes %s as %s and captures the connection type',
+    (routeName, expected) => {
+      mockedGetCurrentRoute.mockReturnValue({
+        key: 'focused-route',
+        name: routeName,
+      });
+      const span = createSpan();
+      let onRequest: ((requestSpan: Span) => void) | undefined;
+      const client = {
+        on: jest.fn(
+          (
+            _hook: 'beforeOutgoingRequestSpan',
+            callback: (requestSpan: Span) => void,
+          ) => {
+            onRequest = callback;
+            return jest.fn();
+          },
+        ),
+      };
 
-    registerOutgoingRequestAnnotation(client);
-    const listener = mockedAddEventListener.mock.calls[0][0] as (state: {
-      type: string;
-    }) => void;
-    listener({ type: 'cellular' });
+      registerOutgoingRequestAnnotation(client);
+      const listener = mockedAddEventListener.mock.calls[0][0] as (state: {
+        type: string;
+      }) => void;
+      listener({ type: 'cellular' });
 
-    onRequest?.(span);
+      onRequest?.(span);
 
-    expect(client.on).toHaveBeenCalledWith(
-      'beforeOutgoingRequestSpan',
-      expect.any(Function),
-    );
-    expect(span.setAttribute).toHaveBeenCalledWith(
-      OUTGOING_REQUEST_ROUTE_ATTRIBUTE,
-      'WalletView',
-    );
-    expect(span.setAttribute).toHaveBeenCalledWith(
-      OUTGOING_REQUEST_CONNECTION_ATTRIBUTE,
-      'cellular',
-    );
-  });
+      expect(client.on).toHaveBeenCalledWith(
+        'beforeOutgoingRequestSpan',
+        expect.any(Function),
+      );
+      expect(span.setAttribute).toHaveBeenCalledWith(
+        OUTGOING_REQUEST_ROUTE_ATTRIBUTE,
+        expected,
+      );
+      expect(span.setAttribute).toHaveBeenCalledWith(
+        OUTGOING_REQUEST_CONNECTION_ATTRIBUTE,
+        'cellular',
+      );
+    },
+  );
 
   it('leaves connection type unset when NetInfo is still unknown', () => {
     const span = createSpan();

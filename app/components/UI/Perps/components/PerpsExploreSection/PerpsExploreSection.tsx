@@ -50,6 +50,7 @@ import { SectionPillsSkeleton } from '../../../Trending/components/SectionPillsS
 import PerpsMarketList from '../PerpsMarketList';
 import PerpsRowSkeleton from '../PerpsRowSkeleton';
 import PerpsWatchlistMarkets from '../PerpsWatchlistMarkets/PerpsWatchlistMarkets';
+import { usePerpsIsMarketWatchlisted } from '../../hooks/usePerpsIsMarketWatchlisted';
 import { filterMarketsByCategory } from '../../utils/marketCategoryMapping';
 import {
   getSuggestedWatchlistMarkets,
@@ -160,9 +161,11 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
     [categories, hasNewMarkets, isProductsEnabled, isWatchlistEnabled],
   );
 
+  const isMarketWatchlisted = usePerpsIsMarketWatchlisted();
+
   const watchlistMarkets = useMemo(
-    () => markets.filter((market) => watchlistSymbols.includes(market.symbol)),
-    [markets, watchlistSymbols],
+    () => markets.filter(isMarketWatchlisted),
+    [markets, isMarketWatchlisted],
   );
 
   // Same suggested rows as the market-list watchlist, until the watchlist
@@ -171,8 +174,13 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
     if (watchlistSymbols.length >= SUGGESTED_WATCHLIST_LIMIT) {
       return [];
     }
-    return getSuggestedWatchlistMarkets(markets, watchlistSymbols);
-  }, [markets, watchlistSymbols]);
+    return getSuggestedWatchlistMarkets(
+      markets,
+      watchlistSymbols,
+      undefined,
+      isMarketWatchlisted,
+    );
+  }, [markets, watchlistSymbols, isMarketWatchlisted]);
 
   // Stay on the skeleton until markets (and therefore the watchlist derived
   // from them) have loaded, so the default never paints Crypto and then

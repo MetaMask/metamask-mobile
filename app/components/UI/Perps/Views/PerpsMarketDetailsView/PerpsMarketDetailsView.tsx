@@ -116,6 +116,7 @@ import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
 import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';
 import { usePerpsSocialEnabled } from '../../hooks/usePerpsSocialEnabled';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { usePerpsTradeVenue } from '../../hooks/usePerpsTradeVenue';
 import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow';
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
@@ -125,7 +126,6 @@ import PerpsStopLossPromptBanner from '../../components/PerpsStopLossPromptBanne
 import PerpsOtherExchangePositionBanner from '../../components/PerpsOtherExchangePositionBanner';
 import { usePerpsOtherVenueMarket } from '../../hooks/usePerpsOtherVenueMarket';
 import { useOtherExchangePositionBannerDismissal } from '../../hooks/useOtherExchangePositionBannerDismissal';
-import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import TradingViewChart, {
   type OhlcData,
   type TradingViewChartRef,
@@ -400,7 +400,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const isRelatedMarketsEnabled = useSelector(
     selectPerpsRelatedMarketsEnabledFlag,
   );
-  const isPerpsSocialEnabled = usePerpsSocialEnabled();
+  const isPerpsSocialFlagEnabled = usePerpsSocialEnabled();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
 
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
@@ -456,7 +456,17 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // (its symbol and providerId), or the row as routed.
   const market = selectedVenueMarket ?? rowMarket;
 
+  // Social data is Hyperliquid-only, so any other venue (e.g. Lighter) gets
+  // the non-social layout.
+  const isPerpsSocialEnabled =
+    isPerpsSocialFlagEnabled &&
+    (market?.providerId ?? PROVIDER_CONFIG.DefaultProvider) === 'hyperliquid';
+
+  // With multi-provider on, the HIP-3 DEX shows in the "Trade on" row; with it
+  // off there is no such row, so the Stats header keeps the DEX tag.
   const { isMultiProviderEnabled } = usePerpsProvider();
+  const dexName = market?.marketSource || undefined;
+
   const {
     marketKey: otherVenueMarketKey,
     otherVenueMarket,
@@ -476,6 +486,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     !isOtherExchangeBannerDismissed
       ? otherVenueMarket
       : undefined;
+
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
   );
@@ -1984,7 +1995,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             onTooltipPress={handleTooltipPress}
             nextFundingTime={market?.nextFundingTime}
             fundingIntervalHours={market?.fundingIntervalHours}
-            dexName={market?.marketSource || undefined}
+            dexName={isMultiProviderEnabled ? undefined : dexName}
             onOrderBookPress={
               isOrderBookEnabled ? handleOrderBookPress : undefined
             }
@@ -2036,6 +2047,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       market,
       rowMarket,
       marketStats,
+      dexName,
+      isMultiProviderEnabled,
       handleTooltipPress,
       isOrderBookEnabled,
       handleOrderBookPress,
@@ -2193,7 +2206,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   const hasTradeActions = hasLongShortButtons && !isTradingHalted;
   // The venue picker stays reachable when trade actions are hidden.
-  const hasActionsFooter = hasTradeActions || isSelectorVisible;
+  const showTradeOnRow =
+    isSelectorVisible || (isMultiProviderEnabled && !!dexName);
+  const hasActionsFooter = hasTradeActions || showTradeOnRow;
   const isFeedScroller = isPerpsSocialEnabled && feedAssetIds !== null;
   // One FlashList scrolls every tab. The disclaimer stays inside Overview
   // and Top traders, which unmount on Feed. A list footer would be recycled
@@ -2596,10 +2611,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
               )}
             </>
           )}
-          {isSelectorVisible ? (
+          {showTradeOnRow ? (
             <PerpsTradeOnRow
               providerId={tradeVenueId}
-              onPress={handleTradeOnRowPress}
+              dexName={dexName}
+              onPress={isSelectorVisible ? handleTradeOnRowPress : undefined}
               testID={PerpsTradeOnSelectorsIDs.ROW}
             />
           ) : null}
