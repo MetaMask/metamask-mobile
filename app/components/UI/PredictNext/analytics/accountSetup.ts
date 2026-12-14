@@ -1,9 +1,6 @@
 import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import { v4 as uuidv4 } from 'uuid';
-import {
-  isKalshiStepUp,
-  type KalshiBannerState,
-} from '../../KYC/Kalshi/kalshiBannerState';
+import type { KalshiBannerState } from '../../KYC/Kalshi/kalshiBannerState';
 import { getPredictSessionId } from './predictSession';
 
 /**
@@ -31,36 +28,16 @@ export const PREDICT_BANNER_STATE: Record<
 > = {
   getStarted: 'get_started',
   needMoreInfo: 'need_more_info',
-  retryEdd: 'need_more_info',
-  retryDocumentRequired: 'need_more_info',
-  retrySelfieRequired: 'need_more_info',
-  retryDocumentOrSelfieRequired: 'need_more_info',
-  retryPoaRequired: 'need_more_info',
-  retryDocumentResubmit: 'need_more_info',
-  retrySelfieResubmit: 'need_more_info',
-  retryPoaResubmit: 'need_more_info',
-  retryInvalidPhone: 'need_more_info',
-  retryInvalidAddress: 'need_more_info',
-  retryOther: 'need_more_info',
-  retryMultiple: 'need_more_info',
+  retryStepUp: 'step_up',
+  retryIdentity: 'need_more_info',
+  retrySelfie: 'need_more_info',
+  retryDetails: 'need_more_info',
+  retryGeneric: 'need_more_info',
+  retryList: 'need_more_info',
   verifying: 'verifying',
   cantVerify: 'cant_verify',
   verified: 'verified',
 };
-
-/**
- * Resolves the analytics `banner_state` for a Kalshi banner. A step-up is a
- * `retry` with multiple reasons including `edd_required`; all other retries
- * report `need_more_info`.
- */
-export const getPredictBannerState = (
-  bannerState: KalshiBannerState,
-  status?: KycStepStatus | null,
-  reasons?: readonly string[] | null,
-): PredictBannerState =>
-  isKalshiStepUp(status, reasons)
-    ? 'step_up'
-    : PREDICT_BANNER_STATE[bannerState];
 
 /** What the user came back to after the KYC onboarding. Never a reason. */
 export type PredictKycResult = 'approved' | 'pending' | 'not_approved';

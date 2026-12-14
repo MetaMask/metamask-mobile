@@ -2699,7 +2699,7 @@ describe('PredictHome', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows only the NFL tab when the Venue has no college Games Feed', async () => {
+    it('shows NFL games without a tab bar when the Venue has no college Games Feed', async () => {
       const { 'college-football-games': _collegeGames, ...feeds } =
         KALSHI_STATIC_VENUE_CATALOG.feeds;
       configurePredictNextCatalog({ ...KALSHI_STATIC_VENUE_CATALOG, feeds });
@@ -2709,12 +2709,12 @@ describe('PredictHome', () => {
         await view.findByTestId(PredictHomeTestIds.categoryChip('sports')),
       );
 
-      const feedScreen = await view.findByTestId(PredictFeedScreenTestIds.VIEW);
+      const list = await view.findByTestId(PredictFeedScreenTestIds.LIST);
+      await within(list).findByTestId(
+        PredictHomeTestIds.event('kalshi', 'nfl-1'),
+      );
       expect(
-        within(feedScreen).getByTestId(PredictFeedScreenTestIds.tab('nfl')),
-      ).toBeOnTheScreen();
-      expect(
-        within(feedScreen).queryByTestId(PredictFeedScreenTestIds.tab('ncaaf')),
+        view.queryByTestId(PredictFeedScreenTestIds.TABS),
       ).not.toBeOnTheScreen();
     });
 
@@ -2805,8 +2805,11 @@ describe('PredictHome', () => {
         view.getByTestId(PredictHomeTestIds.categoryChip('economics')),
       );
 
-      const feedScreen = await view.findByTestId(PredictFeedScreenTestIds.VIEW);
-      expect(feedScreenTabLabels(feedScreen)).toEqual(['Fed']);
+      const header = await view.findByTestId(PredictFeedScreenTestIds.HEADER);
+      expect(within(header).getByText('Economics')).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(PredictFeedScreenTestIds.TABS),
+      ).not.toBeOnTheScreen();
     });
 
     it('drops the chip of a Category whose screen the server removed', async () => {
