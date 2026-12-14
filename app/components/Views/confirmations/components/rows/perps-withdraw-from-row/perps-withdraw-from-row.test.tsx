@@ -104,19 +104,10 @@ describe('PerpsWithdrawFromRow', () => {
     I18n.locale = ORIGINAL_LOCALE;
   });
 
-  it('formats the sheet option balances with the app locale fiat formatter without showing a balance on the From row', () => {
+  it('formats the sheet option balances with the app locale fiat formatter', () => {
     I18n.locale = 'de-DE';
 
-    const { getByLabelText, getByTestId, getByText, queryByText } = renderRow();
-
-    expect(queryByText('($50,38)', { includeHiddenElements: true })).toBeNull();
-    expect(
-      getByLabelText(
-        `${strings('confirm.label.from')}, ${strings(
-          'confirm.perps_withdraw_from.hyperliquid',
-        )}`,
-      ),
-    ).toBeOnTheScreen();
+    const { getByTestId, getByText } = renderRow();
 
     fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
 
@@ -132,6 +123,21 @@ describe('PerpsWithdrawFromRow', () => {
         strings('confirm.perps_withdraw_from.available', {
           amount: '$12,34',
         }),
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('does not show a balance on the From row', () => {
+    I18n.locale = 'de-DE';
+
+    const { getByLabelText, queryByText } = renderRow();
+
+    expect(queryByText('($50,38)', { includeHiddenElements: true })).toBeNull();
+    expect(
+      getByLabelText(
+        `${strings('confirm.label.from')}, ${strings(
+          'confirm.perps_withdraw_from.hyperliquid',
+        )}`,
       ),
     ).toBeOnTheScreen();
   });
