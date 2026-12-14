@@ -6544,17 +6544,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  tokenDetailsTechnicalIndicators: {
-    name: 'tokenDetailsTechnicalIndicators',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: true,
-      minimumVersion: '8.1.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
   tokenDetailsOhlcvWsIntegration: {
     name: 'tokenDetailsOhlcvWsIntegration',
     type: FeatureFlagType.Remote,
