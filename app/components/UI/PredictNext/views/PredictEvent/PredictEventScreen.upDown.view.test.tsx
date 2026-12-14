@@ -9,6 +9,7 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { Share } from 'react-native';
 import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
@@ -116,6 +117,16 @@ const renderEvent = (
     { venueId, eventId: event.id, titleSnapshot: '' },
     { remoteFeatureFlags: KALSHI_ENABLED, privacyMode: options.privacyMode },
   );
+
+/**
+ * Pull-to-refresh is driven through the primitive's `onRefresh` prop: the
+ * native `RefreshControl` it renders forwards `onRefresh` only while the Rive
+ * indicator is inactive, so driving the control is RAM-tier dependent.
+ */
+const pullToRefresh = (view: ReturnType<typeof renderEvent>) =>
+  view.UNSAFE_getByType(PullToRefreshScrollView).props.onRefresh as
+    | (() => void)
+    | (() => Promise<void>);
 
 const upContext = (event: PredictEvent, marketLabels?: string[]) => ({
   eventId: event.id,
@@ -752,9 +763,8 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent('--');
 
       currentEvent = settledEvent;
-      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        await pullToRefresh(view)();
       });
 
       expect(messengerCall).toHaveBeenCalledWith(
@@ -803,9 +813,8 @@ describe('PredictEventScreen for an Up/Down window', () => {
         }),
       ];
 
-      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
       await act(async () => {
-        scrollView.props.refreshControl.props.onRefresh();
+        await pullToRefresh(view)();
       });
 
       expect(
@@ -876,9 +885,8 @@ describe('PredictEventScreen for an Up/Down window', () => {
         status: 'determined',
         result: 'no',
       });
-      const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        await pullToRefresh(view)();
       });
 
       expect(
@@ -905,7 +913,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         },
       };
       await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
+        await pullToRefresh(view)();
       });
 
       await waitFor(() =>
