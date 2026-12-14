@@ -309,6 +309,11 @@ class PerpsOrderView {
    * `onDonePress` never runs (Done stays displayed). Re-tap while Done is
    * still visible — same shape as TestSnaps.openCustomDialog — instead of a
    * single tap + one-shot closed wait.
+   *
+   * After each tap, wait for Done to disappear (`expectElementToNotBeVisible`).
+   * Do not use `isElementVisible` as the post-tap check: that API polls for
+   * appearance and can treat a closing keypad as a miss, then hang on a
+   * follow-up `waitAndTap` for a button that already unmounted.
    */
   async tapAmountKeypadDone(): Promise<void> {
     await Utilities.executeWithRetry(
@@ -321,14 +326,17 @@ class PerpsOrderView {
         await Gestures.waitAndTap(this.amountKeypadDoneButton, {
           elemDescription: 'Amount keypad Done',
           checkForDisplayed: true,
+          // Keep this short so a race where Done already unmounted does not
+          // consume the outer retry budget.
+          timeout: 5_000,
         });
-        if (
-          await Utilities.isElementVisible(this.amountKeypadDoneButton, 2_000)
-        ) {
-          throw new Error(
-            'Amount keypad Done still visible after tap — re-tapping',
-          );
-        }
+        await Assertions.expectElementToNotBeVisible(
+          this.amountKeypadDoneButton,
+          {
+            timeout: 3_000,
+            description: 'Amount keypad closed after Done',
+          },
+        );
       },
       {
         timeout: 15_000,
