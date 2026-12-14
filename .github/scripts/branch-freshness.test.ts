@@ -36,30 +36,36 @@ function createMockClient(
 
 describe('branch-freshness', () => {
   describe('parsePositiveNumber', () => {
-    it('parses valid positive numbers and falls back otherwise', () => {
-      expect(parsePositiveNumber('48', 72)).toBe(48);
-      expect(parsePositiveNumber(undefined, 72)).toBe(72);
-      expect(parsePositiveNumber('0', 72)).toBe(72);
-      expect(parsePositiveNumber('-5', 72)).toBe(72);
-      expect(parsePositiveNumber('abc', 72)).toBe(72);
+    it.each([
+      ['48', 48],
+      [undefined, 72],
+      ['0', 72],
+      ['-5', 72],
+      ['abc', 72],
+    ])('returns %p for input %p', (raw, expected) => {
+      expect(parsePositiveNumber(raw, 72)).toBe(expected);
     });
   });
 
   describe('formatDuration', () => {
-    it('formats hours and days cleanly', () => {
-      expect(formatDuration(0)).toBe('0h');
-      expect(formatDuration(-5)).toBe('0h');
-      expect(formatDuration(18.7)).toBe('18h');
-      expect(formatDuration(72)).toBe('3d');
-      expect(formatDuration(75.9)).toBe('3d 3h');
+    it.each([
+      [0, '0h'],
+      [-5, '0h'],
+      [18.7, '18h'],
+      [72, '3d'],
+      [75.9, '3d 3h'],
+    ])('formats %p hours as %p', (hours, expected) => {
+      expect(formatDuration(hours)).toBe(expected);
     });
   });
 
   describe('truncateStatusDescription', () => {
-    it('truncates descriptions over 140 chars with an ellipsis', () => {
+    it('keeps descriptions at or under 140 chars unchanged', () => {
       const exact = 'a'.repeat(MAX_STATUS_DESCRIPTION_LENGTH);
       expect(truncateStatusDescription(exact)).toBe(exact);
+    });
 
+    it('truncates descriptions over 140 chars with an ellipsis', () => {
       const truncated = truncateStatusDescription('a'.repeat(200));
       expect(truncated).toHaveLength(MAX_STATUS_DESCRIPTION_LENGTH);
       expect(truncated.endsWith('…')).toBe(true);
@@ -111,62 +117,57 @@ describe('branch-freshness', () => {
       expect(result.ageHours).toBeCloseTo(120, 5);
     });
 
-    it('fails open if timestamps are missing or invalid', () => {
-      expect(
-        evaluateBranchFreshness({ ahead_by: 5, commits: [] }, BASE_OPTIONS)
-          .isStale,
-      ).toBe(false);
-      expect(
-        evaluateBranchFreshness(
-          {
-            ahead_by: 5,
-            commits: [{ commit: { committer: { date: 'not-a-date' } } }],
-          },
-          BASE_OPTIONS,
-        ).isStale,
-      ).toBe(false);
+    it('fails open if timestamps are missing', () => {
+      const result = evaluateBranchFreshness(
+        { ahead_by: 5, commits: [] },
+        BASE_OPTIONS,
+      );
+      expect(result.isStale).toBe(false);
+    });
+
+    it('fails open if timestamps are invalid', () => {
+      const result = evaluateBranchFreshness(
+        {
+          ahead_by: 5,
+          commits: [{ commit: { committer: { date: 'not-a-date' } } }],
+        },
+        BASE_OPTIONS,
+      );
+      expect(result.isStale).toBe(false);
     });
   });
 
   describe('buildStatusDescription', () => {
-    it('formats clear stale and passing status descriptions', () => {
-      const staleEval = evaluateBranchFreshness(
+    it.each<[string, CompareResponse, string]>([
+      [
+        'stale PR',
         {
           ahead_by: 24,
           commits: [{ commit: { committer: { date: '2026-12-10T00:00:00Z' } } }],
         },
-        BASE_OPTIONS,
-      );
-      expect(buildStatusDescription(staleEval, BASE_OPTIONS)).toBe(
         'PR stale (4d 12h behind main; max 3d) — update branch',
-      );
-
-      const upToDateEval = evaluateBranchFreshness(
+      ],
+      [
+        'up to date PR',
         { ahead_by: 0 },
-        BASE_OPTIONS,
-      );
-      expect(buildStatusDescription(upToDateEval, BASE_OPTIONS)).toBe(
         'Staleness check passed — up to date with main',
-      );
-
-      const freshBehindEval = evaluateBranchFreshness(
+      ],
+      [
+        'fresh PR behind main',
         {
           ahead_by: 3,
           commits: [{ commit: { committer: { date: '2026-12-14T00:00:00Z' } } }],
         },
-        BASE_OPTIONS,
-      );
-      expect(buildStatusDescription(freshBehindEval, BASE_OPTIONS)).toBe(
         'Staleness check passed (12h behind main; max 3d)',
-      );
-
-      const unavailableEval = evaluateBranchFreshness(
+      ],
+      [
+        'missing timestamp',
         { ahead_by: 3, commits: [] },
-        BASE_OPTIONS,
-      );
-      expect(buildStatusDescription(unavailableEval, BASE_OPTIONS)).toBe(
         'Staleness check passed — unable to read divergence timestamp',
-      );
+      ],
+    ])('formats status description for %s', (_label, compare, expected) => {
+      const evaluation = evaluateBranchFreshness(compare, BASE_OPTIONS);
+      expect(buildStatusDescription(evaluation, BASE_OPTIONS)).toBe(expected);
     });
   });
 

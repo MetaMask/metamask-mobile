@@ -250,10 +250,21 @@ export function createGitHubClient(params: {
     },
 
     async getLatestCommitStatus(sha, contextName) {
-      const combined = await request<{ statuses?: CommitStatusEntry[] }>(
-        `${repoPath}/commits/${encodeURIComponent(sha)}/status`,
-      );
-      return combined.statuses?.find((s) => s.context === contextName) ?? null;
+      const perPage = 100;
+      for (let page = 1; page <= 5; page += 1) {
+        const combined = await request<{ statuses?: CommitStatusEntry[] }>(
+          `${repoPath}/commits/${encodeURIComponent(sha)}/status?per_page=${perPage}&page=${page}`,
+        );
+        const statuses = combined.statuses ?? [];
+        const match = statuses.find((s) => s.context === contextName);
+        if (match) {
+          return match;
+        }
+        if (statuses.length < perPage) {
+          return null;
+        }
+      }
+      return null;
     },
 
     async createCommitStatus(statusParams) {
