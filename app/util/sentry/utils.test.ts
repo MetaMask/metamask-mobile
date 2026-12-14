@@ -1896,6 +1896,26 @@ describe('setupSentry', () => {
       dateNow.mockRestore();
     });
 
+    it('samples 5% of profiles in production builds without changing the trace rate', async () => {
+      setPlatformOS('android');
+      const initOptions = (await getInitOptions()) as Awaited<
+        ReturnType<typeof getInitOptions>
+      > & { profilesSampleRate: number };
+
+      expect(initOptions.profilesSampleRate).toBe(0.05);
+      expect(initOptions.tracesSampleRate).toBe(0.03);
+    });
+
+    it('keeps profiling at full sampling in dev builds', async () => {
+      globalWithDev.__DEV__ = true;
+      setPlatformOS('android');
+      const initOptions = (await getInitOptions()) as Awaited<
+        ReturnType<typeof getInitOptions>
+      > & { profilesSampleRate: number };
+
+      expect(initOptions.profilesSampleRate).toBe(1);
+    });
+
     it('keeps full sampling in dev builds even with a remote rate', async () => {
       globalWithDev.__DEV__ = true;
       setPlatformOS('android');
