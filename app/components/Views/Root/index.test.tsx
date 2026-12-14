@@ -3,7 +3,7 @@ import Root from './';
 import { act, render, waitFor } from '@testing-library/react-native';
 import { configureStore } from '@reduxjs/toolkit';
 import type { Store } from 'redux';
-import createSagaMiddleware from 'redux-saga';
+import createSagaMiddleware, { type Task } from 'redux-saga';
 import { createDeferredPromise } from '@metamask/utils';
 import { View as MockView } from 'react-native';
 import { onNavigationReady } from '../../../actions/navigation';
@@ -17,6 +17,7 @@ import { resetStartupStageSpansForTesting } from '../../../core/Performance/star
 import rootReducer, { type RootState } from '../../../reducers';
 import { selectAppServicesReady } from '../../../reducers/user/selectors';
 import { startAppServices } from '../../../store/sagas';
+import { _resetAnimationStateForTesting } from '../../UI/FoxLoader/FoxLoader';
 import { FoxLoaderSelectorsIDs } from '../../UI/FoxLoader/FoxLoader.testIds';
 
 jest.mock('../../../core/SecureKeychain', () => ({
@@ -117,27 +118,41 @@ describe('Root', () => {
     expect(queryByTestId(FoxLoaderSelectorsIDs.CONTAINER)).toBeNull();
   });
 
-  it('readies navigation before starting services and mounts App after services are ready', async () => {
-    jest.useFakeTimers();
-    mockIsTestEnvironment = false;
-    NavigationService.resetForTesting();
-    const store = mockStartupStore;
-    const engineStartup = createDeferredPromise<void>();
-    let navigationReadyAtEngineStart = false;
-    const startEngine = jest
-      .mocked(EngineService.start)
-      .mockImplementationOnce(() => {
+  describe('startup readiness', () => {
+    let startup: Task;
+    let engineStartup: ReturnType<typeof createDeferredPromise<void>>;
+    let navigationReadyAtEngineStart: boolean;
+    const startEngine = jest.mocked(EngineService.start);
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      mockIsTestEnvironment = false;
+      NavigationService.resetForTesting();
+      engineStartup = createDeferredPromise<void>();
+      navigationReadyAtEngineStart = false;
+      startEngine.mockImplementationOnce(() => {
         navigationReadyAtEngineStart = NavigationService.navigation.isReady();
         return engineStartup.promise;
       });
-    const dispatch = jest.spyOn(store, 'dispatch');
-    const authenticate = jest
-      .spyOn(Authentication, 'tryBiometricUnlock')
-      .mockResolvedValue(undefined);
-    const startup = saga.run(startAppServices);
+      jest
+        .spyOn(Authentication, 'tryBiometricUnlock')
+        .mockResolvedValue(undefined);
+      startup = saga.run(startAppServices);
+      mockStartupStore.dispatch(onPersistedDataLoaded());
+    });
 
-    try {
-      store.dispatch(onPersistedDataLoaded());
+    afterEach(() => {
+      startup.cancel();
+      startEngine.mockReset();
+      jest.restoreAllMocks();
+      NavigationService.resetForTesting();
+      resetStartupStageSpansForTesting();
+      _resetAnimationStateForTesting();
+      jest.useRealTimers();
+    });
+
+    it('readies navigation before starting services', () => {
+      const dispatch = jest.spyOn(mockStartupStore, 'dispatch');
       expect(startEngine).not.toHaveBeenCalled();
 
       const { getByTestId, queryByTestId } = render(<Root foxCode="test" />);
@@ -146,24 +161,21 @@ describe('Root', () => {
       expect(dispatch).toHaveBeenCalledWith(onNavigationReady());
       expect(startEngine).toHaveBeenCalledTimes(1);
       expect(navigationReadyAtEngineStart).toBe(true);
-      expect(selectAppServicesReady(store.getState())).toBe(false);
+      expect(selectAppServicesReady(mockStartupStore.getState())).toBe(false);
       expect(getByTestId(FoxLoaderSelectorsIDs.CONTAINER)).toBeOnTheScreen();
       expect(
         queryByTestId(MOCK_APP_TEST_ID, { includeHiddenElements: true }),
       ).toBeNull();
+    });
+
+    it('mounts App when services become ready', async () => {
+      const { getByTestId } = render(<Root foxCode="test" />);
 
       await act(async () => engineStartup.resolve());
 
-      expect(selectAppServicesReady(store.getState())).toBe(true);
+      expect(selectAppServicesReady(mockStartupStore.getState())).toBe(true);
       expect(getByTestId(MOCK_APP_TEST_ID)).toBeOnTheScreen();
-    } finally {
-      startup.cancel();
-      dispatch.mockRestore();
-      authenticate.mockRestore();
-      NavigationService.resetForTesting();
-      resetStartupStageSpansForTesting();
-      jest.useRealTimers();
-    }
+    });
   });
 
   it('does not load the embedded Lighter signer when MM_PERPS_LIGHTER_PROVIDER_ENABLED is unset', () => {
