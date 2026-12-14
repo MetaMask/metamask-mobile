@@ -259,6 +259,43 @@ describe('useMoneyVaultApy', () => {
     expect(result.current.apyDecimal).toBe(0.04);
   });
 
+  it.each(['0', '0.0000', '0.0001', '-0.01'])(
+    'uses the fallback when the base vault APY is %s',
+    (currentApy) => {
+      setup({
+        query: loadedVaults(vault(currentApy)),
+        remoteApyConfig: {
+          vaultApyFallback: 0.04,
+          vaultApyOverride: undefined,
+        },
+      });
+
+      const { result } = renderHook(() => useMoneyVaultApy());
+
+      expect(result.current.apyDecimal).toBe(0.04);
+      expect(result.current.apyPercent).toBe(4);
+    },
+  );
+
+  it.each([undefined, 0, 0.0001])(
+    'leaves APY undefined when base vault APY is 0.0000 and fallback is %s',
+    (vaultApyFallback) => {
+      setup({
+        query: loadedVaults(vault('0.0000')),
+        remoteApyConfig: {
+          vaultApyFallback,
+          vaultApyOverride: undefined,
+        },
+      });
+
+      const { result } = renderHook(() => useMoneyVaultApy());
+
+      expect(result.current.apyDecimal).toBeUndefined();
+      expect(result.current.apyPercent).toBeUndefined();
+      expect(result.current.apyPercentFormatted).toBeUndefined();
+    },
+  );
+
   it.each<[string, MoneyVaultApyRemoteConfig, number, number]>([
     [
       'fallback',
@@ -351,18 +388,6 @@ describe('useMoneyVaultApy', () => {
     expect(result.current.apyDecimal).toBe(0);
     expect(result.current.apyPercent).toBe(0);
     expect(result.current.apyPercentFormatted).toBe('0%');
-  });
-
-  it('preserves a zero service APY instead of using the fallback', () => {
-    setup({
-      query: { data: vaultsResponse('0'), isLoading: false, isError: false },
-      remoteApyConfig: { vaultApyFallback: 0.04, vaultApyOverride: undefined },
-    });
-
-    const { result } = renderHook(() => useMoneyVaultApy());
-
-    expect(result.current.apyDecimal).toBe(0);
-    expect(result.current.apyPercent).toBe(0);
   });
 
   it('rounds a high-precision APY to one decimal place using half-up rounding', () => {

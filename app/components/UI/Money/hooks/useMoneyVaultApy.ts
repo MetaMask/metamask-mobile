@@ -89,19 +89,28 @@ const useMoneyVaultApy = ({
     'standard',
   );
   const serviceApy = parseApy(baseVault?.current_apy);
+  const serviceApyPercent = toApyPercent(serviceApy);
+  const hasUsableServiceApy =
+    serviceApyPercent !== undefined && serviceApyPercent > 0;
+  const fallbackPercent = toApyPercent(vaultApyFallback);
+  const hasUsableFallback =
+    fallbackPercent !== undefined && fallbackPercent > 0;
 
   // During first load with no cache, do not show fallback to avoid flicker.
   // Show fallback on explicit APY query errors (service outage path) or when
-  // a settled query still yields no APY value.
+  // a settled query still yields no usable APY value.
   const shouldUseFallback =
     !baseVaultApyQuery.isLoading &&
-    (baseVaultApyQuery.isError || serviceApy === undefined);
+    (baseVaultApyQuery.isError || !hasUsableServiceApy) &&
+    hasUsableFallback;
 
-  // Override always wins when set; otherwise use live service value; then use
-  // fallback only when the APY query is settled/error and no live APY exists.
+  // Override always wins when set; otherwise use usable live service value;
+  // then use fallback only when the APY query is settled/error and no usable
+  // live APY exists.
+  const usableServiceApy = hasUsableServiceApy ? serviceApy : undefined;
   const baseApyDecimal =
     vaultApyOverride ??
-    serviceApy ??
+    usableServiceApy ??
     (shouldUseFallback ? vaultApyFallback : undefined);
 
   const { rate, vaultRateQuery } = useMoneyPremiumVaultRate({

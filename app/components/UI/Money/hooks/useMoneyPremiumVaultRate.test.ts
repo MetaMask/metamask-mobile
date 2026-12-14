@@ -416,6 +416,33 @@ describe('useMoneyPremiumVaultRate', () => {
       expect(result.current.rate).toBe('0.04');
     });
 
+    it.each([0, 0.0001, -0.01])(
+      'ignores a non-usable premium fallback of %s',
+      (fallback) => {
+        setSelectors({
+          remoteApyConfig: {
+            premiumVaultApyFallback: fallback,
+            premiumVaultApyOverride: undefined,
+          },
+        });
+        mockUseQuery.mockReturnValue({
+          data: {
+            positions: [
+              { vault_address: MOCK_VAULT_ADDRESS, current_apy: '0.0000' },
+            ],
+          },
+          isLoading: false,
+          isError: false,
+        } as never);
+
+        const { result } = renderHook(() => useMoneyPremiumVaultRate());
+
+        expect(result.current.rate).toBeUndefined();
+        expect(result.current.ratePercent).toBeUndefined();
+        expect(result.current.ratePercentFormatted).toBeUndefined();
+      },
+    );
+
     it('does not use the premium fallback during the first load', () => {
       setSelectors({ remoteApyConfig: PREMIUM_CONTROLS });
       mockUseQuery.mockReturnValue({
