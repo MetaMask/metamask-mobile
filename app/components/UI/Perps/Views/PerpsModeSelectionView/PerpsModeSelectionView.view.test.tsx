@@ -50,6 +50,10 @@ describe('PerpsModeSelectionView', () => {
     jest.clearAllMocks();
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('renders the sheet with title, subtitle, and both Lite and Pro options', async () => {
     renderPerpsView(
       PerpsModeSelectionView as unknown as React.ComponentType,
