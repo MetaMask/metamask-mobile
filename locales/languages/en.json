@@ -4264,6 +4264,7 @@
       "remove_from_watchlist": "Remove from watchlist"
     },
     "balance_bottom_sheet": {
+      "title": "Your perps account",
       "close_button": "Close",
       "history_button": "View activity",
       "available": "Available",

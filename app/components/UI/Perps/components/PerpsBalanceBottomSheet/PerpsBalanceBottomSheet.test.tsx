@@ -11,14 +11,16 @@ import {
 } from '../../Perps.testIds';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
+import {
+  PERPS_EVENT_VALUE,
+  type AccountState,
+} from '@metamask/perps-controller';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
 import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
+import type { PerpsVenueBalance } from '../../hooks/stream';
 
 const mockHandleAddFunds = jest.fn();
 const mockHandleWithdraw = jest.fn();
-const mockHandleDepositToProvider = jest.fn();
-const mockHandleWithdrawFromProvider = jest.fn();
 const mockCloseEligibilityModal = jest.fn();
 let mockIsEligibilityModalVisible = false;
 let mockIsEligible = true;
@@ -27,8 +29,6 @@ jest.mock('../../hooks/usePerpsHomeActions', () => ({
   usePerpsHomeActions: jest.fn(() => ({
     handleAddFunds: mockHandleAddFunds,
     handleWithdraw: mockHandleWithdraw,
-    handleDepositToProvider: mockHandleDepositToProvider,
-    handleWithdrawFromProvider: mockHandleWithdrawFromProvider,
     isEligibilityModalVisible: mockIsEligibilityModalVisible,
     closeEligibilityModal: mockCloseEligibilityModal,
     isEligible: mockIsEligible,
@@ -49,15 +49,20 @@ let mockPerpsAccount: {
   returnOnEquity: '5.5',
 };
 
+let mockAggregate: { status: 'complete' | 'partial' } | null = null;
 let mockIsMultiProviderEnabled = false;
-let mockVenues: {
-  providerId: 'hyperliquid' | 'lighter';
-  status: 'available' | 'unavailable' | 'pending';
-  state?: {
-    spendableBalance: string;
-    totalBalance: string;
-  };
-}[] = [];
+let mockVenues: PerpsVenueBalance[] = [];
+
+/** A complete account state; only the fields a test varies need overrides. */
+const venueState = (overrides: Partial<AccountState> = {}): AccountState => ({
+  totalBalance: '0',
+  spendableBalance: '0',
+  withdrawableBalance: '0',
+  marginUsed: '0',
+  unrealizedPnl: '0',
+  returnOnEquity: '0',
+  ...overrides,
+});
 
 jest.mock('../../hooks/usePerpsProvider', () => ({
   usePerpsProvider: jest.fn(() => ({
@@ -68,12 +73,13 @@ jest.mock('../../hooks/usePerpsProvider', () => ({
 jest.mock('../../hooks/stream', () => ({
   usePerpsLiveAccount: jest.fn(() => ({
     account: mockPerpsAccount,
+    aggregate: mockAggregate,
     isInitialLoading: false,
   })),
   usePerpsVenueBalances: jest.fn(() => ({
     venues: mockVenues,
     total: mockPerpsAccount,
-    aggregate: null,
+    aggregate: mockAggregate,
     isInitialLoading: false,
   })),
 }));
@@ -124,6 +130,26 @@ const renderSheet = (
     },
   );
 
+const hyperliquidFunded = (
+  overrides: Partial<AccountState> = {},
+): PerpsVenueBalance => ({
+  providerId: 'hyperliquid',
+  status: 'available',
+  state: venueState({
+    totalBalance: '70',
+    spendableBalance: '70',
+    unrealizedPnl: '5.25',
+    returnOnEquity: '5.5',
+    ...overrides,
+  }),
+});
+
+const lighterEmpty = (): PerpsVenueBalance => ({
+  providerId: 'lighter',
+  status: 'available',
+  state: venueState(),
+});
+
 describe('PerpsBalanceBottomSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -131,6 +157,7 @@ describe('PerpsBalanceBottomSheet', () => {
     mockIsEligible = true;
     mockIsMultiProviderEnabled = false;
     mockVenues = [];
+    mockAggregate = null;
     mockPerpsAccount = {
       totalBalance: '1234.56',
       spendableBalance: '1000.00',
@@ -403,29 +430,209 @@ describe('PerpsBalanceBottomSheet', () => {
     ).toBeOnTheScreen();
   });
 
-  // Kept at unit level: in the home view the sheet unmounts on close, which
-  // cancels the deposit prep the press schedules, so the Engine call cannot be
-  // observed through component-view state.
-  it('hands the pressed exchange to the deposit action', () => {
-    mockIsMultiProviderEnabled = true;
-    mockVenues = [
-      {
-        providerId: 'hyperliquid',
-        status: 'available',
-        state: { spendableBalance: '70', totalBalance: '70' },
-      },
-      {
-        providerId: 'lighter',
-        status: 'available',
-        state: { spendableBalance: '50', totalBalance: '50' },
-      },
-    ];
-    const { getByTestId } = renderSheet();
+  describe('per-exchange breakdown (Lighter flag on, two exchanges reporting)', () => {
+    beforeEach(() => {
+      mockIsMultiProviderEnabled = true;
+    });
 
-    fireEvent.press(
-      getByTestId(getPerpsBalanceVenueSelector.deposit('lighter')),
-    );
+    it('titles the sheet Your perps account and shows the total with its P&L', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { getByText, getByTestId, queryByTestId } = renderSheet();
 
-    expect(mockHandleDepositToProvider).toHaveBeenCalledWith('lighter');
+      expect(getByText('Your perps account')).toBeOnTheScreen();
+      expect(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
+      ).toHaveTextContent('$1,234.56');
+      expect(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toHaveTextContent('+$50.25 (+5.5%)');
+      expect(
+        queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.AVAILABLE_VALUE),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows each exchange with its own available and unrealized P&L, with the Default tag on the default exchange', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { getByTestId, queryByTestId } = renderSheet();
+
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
+      ).toHaveTextContent('$70.00');
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.pnl('hyperliquid')),
+      ).toHaveTextContent('+$5.25 (+5.5%)');
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
+      ).toHaveTextContent('$0.00');
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.pnl('lighter')),
+      ).toHaveTextContent('-');
+      expect(
+        queryByTestId(getPerpsBalanceVenueSelector.defaultTag('lighter')),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows the Default tag on the default exchange', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.defaultTag('hyperliquid')),
+      ).toHaveTextContent('Default');
+    });
+
+    it('shows the cross margin metric rows only on a funded exchange card', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { getByTestId, queryByTestId } = renderSheet();
+
+      expect(
+        getByTestId(
+          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        getByTestId(
+          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-cross-margin-usage-value`,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(
+          `${getPerpsBalanceVenueSelector.metrics('lighter')}-account-ratio-value`,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('opens the explanation from a metric label on a venue card', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { getByTestId } = renderSheet();
+
+      fireEvent.press(
+        getByTestId(
+          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account_ratio-label`,
+        ),
+      );
+
+      expect(
+        getByTestId(PerpsTradeSheetSelectorsIDs.INFO_BACK_BUTTON),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows an error on the failed exchange card and keeps the other card figures', () => {
+      mockAggregate = { status: 'partial' };
+      mockVenues = [
+        hyperliquidFunded(),
+        {
+          providerId: 'lighter',
+          status: 'unavailable',
+          error: 'Account state failed',
+        },
+      ];
+      const { getByTestId, queryByTestId } = renderSheet();
+
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.error('lighter')),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
+      ).not.toBeOnTheScreen();
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
+      ).toHaveTextContent('$70.00');
+      expect(
+        getByTestId(
+          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('does not present a partial total as the full total', () => {
+      mockAggregate = { status: 'partial' };
+      mockVenues = [
+        hyperliquidFunded(),
+        { providerId: 'lighter', status: 'pending' },
+      ];
+      const { getByTestId, queryByText } = renderSheet();
+
+      expect(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
+      ).toHaveTextContent(/^-$/);
+      expect(queryByText('$1,234.56')).toBeNull();
+      expect(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toHaveTextContent('-');
+    });
+
+    it('offers Add funds when nothing is funded and every exchange reported', () => {
+      mockVenues = [
+        { ...hyperliquidFunded({ totalBalance: '0', spendableBalance: '0' }) },
+        lighterEmpty(),
+      ];
+      const onClose = jest.fn();
+      const { getByTestId } = renderSheet({ onClose });
+
+      fireEvent.press(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON),
+      );
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(mockHandleAddFunds).toHaveBeenCalledTimes(1);
+    });
+
+    it('has no Add funds footer when an exchange is funded', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { queryByTestId } = renderSheet();
+
+      expect(
+        queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('has no Add funds footer while an exchange is still pending', () => {
+      mockVenues = [
+        { providerId: 'lighter', status: 'pending' },
+        { ...hyperliquidFunded({ totalBalance: '0', spendableBalance: '0' }) },
+      ];
+      const { queryByTestId } = renderSheet();
+
+      expect(
+        queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('has no per-exchange withdraw or deposit buttons', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { queryByTestId } = renderSheet();
+
+      expect(
+        queryByTestId('perps-balance-venue-withdraw-hyperliquid'),
+      ).not.toBeOnTheScreen();
+      expect(
+        queryByTestId('perps-balance-venue-deposit-lighter'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps the single-pool sheet when only one venue reports', () => {
+      mockVenues = [hyperliquidFunded()];
+      const { getByTestId, queryByText } = renderSheet();
+
+      expect(queryByText('Your perps account')).toBeNull();
+      expect(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
+      ).toBeOnTheScreen();
+    });
+  });
+
+  it('keeps the single-pool sheet when the Lighter flag is off, even with two venues', () => {
+    mockIsMultiProviderEnabled = false;
+    mockVenues = [hyperliquidFunded(), lighterEmpty()];
+    const { getByTestId, queryByTestId, queryByText } = renderSheet();
+
+    expect(queryByText('Your perps account')).toBeNull();
+    expect(
+      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+    ).not.toBeOnTheScreen();
   });
 });

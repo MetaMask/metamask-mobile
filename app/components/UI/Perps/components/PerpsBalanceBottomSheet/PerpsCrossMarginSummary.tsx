@@ -28,10 +28,6 @@ import {
 } from '../../utils/formatUtils';
 import type { CrossMarginRatioTone } from '../../utils/crossMarginSummary';
 import { PERPS_INFO_BUTTON_HIT_SLOP } from '../../constants/perpsConfig';
-import {
-  getPerpsCrossMarginSummaryLabelSelector,
-  PerpsBalanceBottomSheetSelectorsIDs,
-} from '../../Perps.testIds';
 import type { PerpsTooltipContentKey } from '../PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
 
 export type PerpsCrossMarginSummaryTooltipKey = Extract<
@@ -42,11 +38,25 @@ export type PerpsCrossMarginSummaryTooltipKey = Extract<
   | 'cross_margin_usage'
 >;
 
+/** Test-ID prefix of the combined account summary on the balance sheet. */
+export const PERPS_CROSS_MARGIN_SUMMARY_DEFAULT_TEST_ID_PREFIX =
+  'perps-balance-bottom-sheet';
+
 interface PerpsCrossMarginSummaryProps extends PerpsAccountSummary {
   /** Risk tone of the account ratio, from `usePerpsCrossMarginSummary`. */
   accountRatioTone?: CrossMarginRatioTone;
   privacyMode: boolean;
   onInfoPress: (key: PerpsCrossMarginSummaryTooltipKey) => void;
+  /**
+   * Prefix for every test ID in the summary. Defaults to the combined
+   * sheet's prefix; a per-exchange card passes its own so its rows stay
+   * addressable.
+   */
+  testIdPrefix?: string;
+  /**
+   * Render the rows without their own surface, for use inside another card.
+   */
+  embedded?: boolean;
 }
 
 const TONE_COLOR: Record<CrossMarginRatioTone, TextColor> = {
@@ -80,6 +90,7 @@ interface RowProps {
   tone?: CrossMarginRatioTone;
   privacyMode: boolean;
   testID: string;
+  labelTestID: string;
   onInfoPress: (key: PerpsCrossMarginSummaryTooltipKey) => void;
 }
 
@@ -89,6 +100,7 @@ const SummaryRow: React.FC<RowProps> = ({
   tone,
   privacyMode,
   testID,
+  labelTestID,
   onInfoPress,
 }) => {
   const label = strings(`perps.crossMarginSummary.${tooltipKey}`);
@@ -105,7 +117,7 @@ const SummaryRow: React.FC<RowProps> = ({
         accessibilityRole="button"
         accessibilityLabel={label}
         hitSlop={PERPS_INFO_BUTTON_HIT_SLOP}
-        testID={getPerpsCrossMarginSummaryLabelSelector(tooltipKey)}
+        testID={labelTestID}
       >
         <Text
           variant={TextVariant.BodySm}
@@ -145,8 +157,9 @@ const SummaryRow: React.FC<RowProps> = ({
 };
 
 /**
- * Cross margin metrics shown under the perps balance: account ratio,
- * maintenance margin, account leverage and cross margin usage.
+ * Cross margin metrics: account ratio, maintenance margin, account leverage
+ * and cross margin usage. Shown under the combined perps balance, and on each
+ * exchange card of the per-exchange breakdown.
  *
  * Only the account ratio carries a risk tone. Usage is initial margin over
  * collateral, so a healthy account can sit near 100% of it, and reaching 100%
@@ -161,11 +174,13 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
   accountRatioTone,
   privacyMode,
   onInfoPress,
+  testIdPrefix = PERPS_CROSS_MARGIN_SUMMARY_DEFAULT_TEST_ID_PREFIX,
+  embedded = false,
 }) => (
   <Box
-    className="mx-4 mb-3 rounded-xl bg-muted p-4"
+    className={embedded ? undefined : 'mx-4 mb-3 rounded-xl bg-muted p-4'}
     gap={3}
-    testID={PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY}
+    testID={`${testIdPrefix}-cross-margin-summary`}
   >
     <SummaryRow
       tooltipKey="account_ratio"
@@ -176,7 +191,8 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
       }
       tone={accountRatioTone}
       privacyMode={privacyMode}
-      testID={PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_RATIO_VALUE}
+      testID={`${testIdPrefix}-account-ratio-value`}
+      labelTestID={`${testIdPrefix}-account_ratio-label`}
       onInfoPress={onInfoPress}
     />
     <SummaryRow
@@ -187,7 +203,8 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
           : formatPerpsFiat(maintenanceMargin)
       }
       privacyMode={privacyMode}
-      testID={PerpsBalanceBottomSheetSelectorsIDs.MAINTENANCE_MARGIN_VALUE}
+      testID={`${testIdPrefix}-maintenance-margin-value`}
+      labelTestID={`${testIdPrefix}-maintenance_margin-label`}
       onInfoPress={onInfoPress}
     />
     <SummaryRow
@@ -198,7 +215,8 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
           : formatAccountLeverage(accountLeverage)
       }
       privacyMode={privacyMode}
-      testID={PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_LEVERAGE_VALUE}
+      testID={`${testIdPrefix}-account-leverage-value`}
+      labelTestID={`${testIdPrefix}-account_leverage-label`}
       onInfoPress={onInfoPress}
     />
     <SummaryRow
@@ -209,7 +227,8 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
           : formatCrossMarginRatio(crossMarginUsage)
       }
       privacyMode={privacyMode}
-      testID={PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_USAGE_VALUE}
+      testID={`${testIdPrefix}-cross-margin-usage-value`}
+      labelTestID={`${testIdPrefix}-cross_margin_usage-label`}
       onInfoPress={onInfoPress}
     />
   </Box>

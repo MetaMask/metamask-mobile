@@ -1017,16 +1017,18 @@ export const PerpsBalanceBottomSheetSelectorsIDs = {
     'perps-balance-bottom-sheet-cross-margin-usage-value',
 };
 
-/** Per-exchange row of the balance breakdown sheet, keyed by provider id. */
+/**
+ * Per-exchange card of the balance breakdown sheet, keyed by provider id.
+ * `metrics` is the test-ID prefix of the card's cross margin metric rows.
+ */
 export const getPerpsBalanceVenueSelector = {
   row: (providerId: string) => `perps-balance-venue-row-${providerId}`,
   defaultTag: (providerId: string) =>
     `perps-balance-venue-default-${providerId}`,
   balance: (providerId: string) => `perps-balance-venue-balance-${providerId}`,
+  pnl: (providerId: string) => `perps-balance-venue-pnl-${providerId}`,
   error: (providerId: string) => `perps-balance-venue-error-${providerId}`,
-  withdraw: (providerId: string) =>
-    `perps-balance-venue-withdraw-${providerId}`,
-  deposit: (providerId: string) => `perps-balance-venue-deposit-${providerId}`,
+  metrics: (providerId: string) => `perps-balance-venue-${providerId}`,
 };
 
 /** Venue badge on the Perps home position card at `index`. */

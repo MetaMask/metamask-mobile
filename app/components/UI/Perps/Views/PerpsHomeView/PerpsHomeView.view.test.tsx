@@ -166,7 +166,6 @@ describe('PerpsHomeView', () => {
     // On CI this case runs first in a fresh worker, where cold post-mount work
     // can outlast any `findBy*` budget. Wait for the answer, not a deadline.
     await act(() => waitForPerpsOutreachQuery(queryClient));
-
     expect(
       screen.getByTestId(PerpsOutreachBannerSelectorsIDs.BANNER),
     ).toBeOnTheScreen();
@@ -620,18 +619,16 @@ describe('PerpsHomeView', () => {
       ).toHaveTextContent(strings('perps.trade_on.default_tag'));
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
-      ).toHaveTextContent(formatPerpsBalance('100'));
+      ).toHaveTextContent('$100.00');
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
-      ).toHaveTextContent(formatPerpsBalance('50'));
+      ).toHaveTextContent('$50.00');
       expect(
-        screen.getByTestId(
-          getPerpsBalanceVenueSelector.withdraw('hyperliquid'),
-        ),
+        screen.getByTestId(getPerpsBalanceVenueSelector.pnl('hyperliquid')),
       ).toBeOnTheScreen();
       expect(
-        screen.getByTestId(getPerpsBalanceVenueSelector.deposit('lighter')),
-      ).toBeOnTheScreen();
+        screen.queryByTestId('perps-balance-venue-withdraw-hyperliquid'),
+      ).toBeNull();
     });
 
     it('shows a zero balance for an exchange that loaded empty', async () => {
@@ -641,7 +638,7 @@ describe('PerpsHomeView', () => {
       await waitFor(() => {
         expect(
           screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
-        ).toHaveTextContent(formatPerpsBalance('0'));
+        ).toHaveTextContent('$0.00');
       });
       expect(
         screen.queryByTestId(getPerpsBalanceVenueSelector.error('lighter')),
@@ -666,7 +663,7 @@ describe('PerpsHomeView', () => {
           screen.getByTestId(
             getPerpsBalanceVenueSelector.balance('hyperliquid'),
           ),
-        ).toHaveTextContent(formatPerpsBalance('100'));
+        ).toHaveTextContent('$100.00');
       });
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.error('lighter')),
@@ -678,7 +675,7 @@ describe('PerpsHomeView', () => {
       ).toBeNull();
     });
 
-    it('keeps the sheet to venue rows when two exchanges report', async () => {
+    it('shows a card per exchange with a total and P&L header when two exchanges report', async () => {
       renderPerpsHomeView(perpsTwoExchangeState('bothFunded'));
       await openBreakdown();
 
@@ -691,8 +688,8 @@ describe('PerpsHomeView', () => {
         screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
       ).toBeOnTheScreen();
       expect(
-        screen.queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-      ).toBeNull();
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(
           PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY,
