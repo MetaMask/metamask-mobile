@@ -290,6 +290,7 @@ export function buildRetypedRequest(
       origin: meta.origin,
       requireApproval: true,
       ...(requiredAssets ? { requiredAssets } : {}),
+      skipInitialGasEstimate: true,
       type,
     },
     params: { ...meta.txParams },
@@ -343,6 +344,7 @@ export async function replacePerpsWithdrawBatch(
       origin: meta.origin,
       overwriteUpgrade: true,
       ...(requiredAssets ? { requiredAssets } : {}),
+      skipInitialGasEstimate: true,
       transactions: (meta.nestedTransactions ?? []).map(
         ({ data, to, type: nestedType, value }) => ({
           params: { data, to, value },

@@ -1,3 +1,4 @@
+import React from 'react';
 import {
   InitializationState,
   PERPS_ERROR_CODES,
@@ -13,7 +14,9 @@ import { merge } from 'lodash';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
-import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
+import renderWithProvider, {
+  renderHookWithProvider,
+} from '../../../../../util/test/renderWithProvider';
 import {
   addTransaction,
   addTransactionBatch,
@@ -23,6 +26,7 @@ import { parseStandardTokenTransactionData } from '../../utils/transaction';
 import { AlertKeys } from '../../constants/alerts';
 import { Severity } from '../../types/alerts';
 import { useLighterAccountLookupAlert } from '../alerts/useLighterAccountLookupAlert';
+import { useLighterAccountState } from '../pay/useLighterAccountState';
 import { useTransactionMetadataRequest } from './useTransactionMetadataRequest';
 import {
   useLighterAccountLookupState,
@@ -444,6 +448,7 @@ describe('useSyncPerpsLighterTransactionType', () => {
           standard: 'erc20',
         },
       ],
+      skipInitialGasEstimate: true,
       type: TransactionType.perpsLighterWithdraw,
     });
   });
@@ -1260,5 +1265,129 @@ describe('useSyncPerpsLighterTransactionType', () => {
 
     expect(mockAddTransaction).not.toHaveBeenCalled();
     expect(mockRejectRequest).not.toHaveBeenCalled();
+  });
+
+  const createAccountState = (accountIndex: number) => ({
+    exchangeAccountStatus: { accountIndex, registered: true },
+    marginUsed: '0',
+    returnOnEquity: '0',
+    spendableBalance: '10',
+    totalBalance: '10',
+    unrealizedPnl: '0',
+    withdrawableBalance: '10',
+  });
+
+  function renderParentChildSyncHarness() {
+    function ChildLighterBalance() {
+      useLighterAccountState();
+      return null;
+    }
+
+    function ParentSyncHarness() {
+      useSyncPerpsLighterTransactionType({
+        destination: 'lighter',
+        source: 'hyperliquid',
+      });
+      return React.createElement(ChildLighterBalance);
+    }
+
+    return renderWithProvider(React.createElement(ParentSyncHarness), {
+      state: createState(),
+    });
+  }
+
+  function mockDeferredAccountState() {
+    let resolve: (value: unknown) => void = () => undefined;
+    let reject: (error: unknown) => void = () => undefined;
+    mockControllerCall.mockImplementation(
+      async () =>
+        new Promise((res, rej) => {
+          resolve = res;
+          reject = rej;
+        }),
+    );
+    return {
+      reject: (error: unknown) => reject(error),
+      resolve: (value: unknown) => resolve(value),
+    };
+  }
+
+  it('reuses cached Lighter exchangeAccountStatus from useLighterAccountState instead of calling getExchangeAccountStatus again', async () => {
+    mockControllerCall.mockResolvedValueOnce(createAccountState(7));
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    const state = createState();
+    const lighterHook = renderHookWithProvider(() => useLighterAccountState(), {
+      state,
+    });
+    await waitFor(() =>
+      expect(lighterHook.result.current.status).toBe('ready'),
+    );
+
+    renderHookWithProvider(
+      () =>
+        useSyncPerpsLighterTransactionType({
+          destination: 'lighter',
+          source: 'hyperliquid',
+        }),
+      { state },
+    );
+
+    await waitFor(() => expect(mockAddTransaction).toHaveBeenCalledTimes(1));
+    expect(mockControllerCall).not.toHaveBeenCalledWith(
+      'PerpsController:getExchangeAccountStatus',
+      expect.anything(),
+    );
+    lighterHook.unmount();
+  });
+
+  it('reuses in-flight Lighter account state started by a child hook on the same mount', async () => {
+    const { resolve } = mockDeferredAccountState();
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    renderParentChildSyncHarness();
+
+    expect(mockControllerCall).toHaveBeenCalledTimes(1);
+    expect(mockControllerCall).toHaveBeenCalledWith(
+      'PerpsController:getAccountState',
+      { providerId: 'lighter' },
+    );
+
+    await act(async () => {
+      resolve(createAccountState(9));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(mockAddTransaction).toHaveBeenCalledTimes(1));
+    expect(mockControllerCall).not.toHaveBeenCalledWith(
+      'PerpsController:getExchangeAccountStatus',
+      expect.anything(),
+    );
+  });
+
+  it('propagates failure from an in-flight Lighter account state read without falling back to getExchangeAccountStatus', async () => {
+    const { reject } = mockDeferredAccountState();
+    mockUseTransactionMetadataRequest.mockReturnValue(
+      hyperliquidDeposit as never,
+    );
+
+    renderParentChildSyncHarness();
+
+    await act(async () => {
+      reject(new Error(PERPS_ERROR_CODES.PROVIDER_NOT_FOUND));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(mockControllerCall).not.toHaveBeenCalledWith(
+      'PerpsController:getExchangeAccountStatus',
+      expect.anything(),
+    );
+    expect(Logger.error).toHaveBeenCalled();
   });
 });
