@@ -21,7 +21,9 @@ import { Hex } from '@metamask/utils';
 jest.mock('../../../../../UI/Ramp/hooks/useRampNavigation');
 jest.mock('../../../hooks/pay/useTransactionPayData');
 
-const mockGoToBuy = jest.fn();
+type GoToBuy = ReturnType<typeof useRampNavigation>['goToBuy'];
+
+const mockGoToBuy: jest.MockedFunction<GoToBuy> = jest.fn();
 
 const TOKEN_ADDRESS_MOCK = '0x123' as Hex;
 const CHAIN_ID_MOCK = '0x1' as Hex;
@@ -47,8 +49,10 @@ describe('CustomAmountBuy', () => {
     jest.resetAllMocks();
 
     useRampNavigationMock.mockReturnValue({
+      goToAggregator: jest.fn(),
       goToBuy: mockGoToBuy,
-    } as never);
+      goToSell: jest.fn(),
+    });
 
     useTransactionPayRequiredTokensMock.mockReturnValue([]);
   });
@@ -125,9 +129,7 @@ describe('CustomAmountBuy', () => {
 
   it('logs an error when goToBuy rejects', async () => {
     const error = new Error('navigation failed');
-    const loggerErrorSpy = jest
-      .spyOn(Logger, 'error')
-      .mockResolvedValue(undefined);
+    const loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation();
     mockGoToBuy.mockRejectedValueOnce(error);
 
     const { getByText } = render();
@@ -143,9 +145,7 @@ describe('CustomAmountBuy', () => {
   });
 
   it('wraps non-Error rejections when logging goToBuy failures', async () => {
-    const loggerErrorSpy = jest
-      .spyOn(Logger, 'error')
-      .mockResolvedValue(undefined);
+    const loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation();
     mockGoToBuy.mockRejectedValueOnce('navigation failed');
 
     const { getByText } = render();
