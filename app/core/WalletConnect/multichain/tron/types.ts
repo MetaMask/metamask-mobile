@@ -82,8 +82,16 @@ export interface TronSnapSpec {
         type?: string;
       };
     };
-    response: {
-      signature: string;
-    };
+    response:
+      | {
+          signature: string;
+        }
+      | {
+          /**
+           * SEP-43 style error envelope the Snap may resolve with instead of
+           * throwing, passed through to the dapp unchanged.
+           */
+          error: Record<string, Json>;
+        };
   };
 }
