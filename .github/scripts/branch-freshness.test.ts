@@ -159,6 +159,14 @@ describe('branch-freshness', () => {
       expect(buildStatusDescription(freshBehindEval, BASE_OPTIONS)).toBe(
         'Staleness check passed (12h behind main; max 3d)',
       );
+
+      const unavailableEval = evaluateBranchFreshness(
+        { ahead_by: 3, commits: [] },
+        BASE_OPTIONS,
+      );
+      expect(buildStatusDescription(unavailableEval, BASE_OPTIONS)).toBe(
+        'Staleness check passed — unable to read divergence timestamp',
+      );
     });
   });
 
@@ -316,6 +324,18 @@ describe('branch-freshness', () => {
       expect(summary.rateLimited).toBe(true);
       expect(summary.errors).toBe(0);
       expect(client.compareHeadToBase).toHaveBeenCalledTimes(1);
+
+      const listingClient = createMockClient({
+        listOpenPullRequests: jest
+          .fn()
+          .mockRejectedValue(new RateLimitError('rate limit hit on list')),
+      });
+      const listSummary = await runSweepMode({
+        client: listingClient,
+        options: BASE_OPTIONS,
+      });
+      expect(listSummary.rateLimited).toBe(true);
+      expect(listSummary.checked).toBe(0);
       warnSpy.mockRestore();
     });
 

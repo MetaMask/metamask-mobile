@@ -2,7 +2,7 @@ name: Check branch freshness
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
     branches:
       - main
   merge_group:
@@ -18,7 +18,7 @@ on:
 concurrency:
   group: >-
     ${{ github.workflow }}-${{
-      github.event_name == 'schedule' && 'schedule' ||
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'sweep' ||
       (github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id)
     }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -28,6 +28,10 @@ permissions: {}
 jobs:
   check-branch-freshness:
     name: Sync branch freshness status
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'edited' ||
+      github.event.changes.base != null
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

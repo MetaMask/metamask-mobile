@@ -1,7 +1,7 @@
 export const DEFAULT_MAX_AGE_HOURS = 72;
 export const DEFAULT_BASE_BRANCH = 'main';
 export const DEFAULT_MAX_UPDATES_PER_SWEEP = 60;
-export const MIN_RATE_LIMIT_RESERVE = 100;
+export const MIN_RATE_LIMIT_RESERVE = 250;
 export const STATUS_CONTEXT = 'ci/branch-freshness';
 export const MAX_STATUS_DESCRIPTION_LENGTH = 140;
 const GITHUB_COMPARE_COMMITS_CAP = 250;
@@ -9,7 +9,10 @@ const GITHUB_COMPARE_COMMITS_CAP = 250;
 export class RateLimitError extends Error {}
 
 export interface CompareCommitEntry {
-  commit?: { committer?: { date?: string } };
+  commit?: {
+    committer?: { date?: string };
+    author?: { date?: string };
+  };
 }
 
 export interface CompareResponse {
@@ -40,6 +43,7 @@ export interface FreshnessEvaluation {
   isStale: boolean;
   commitsBehind: number;
   ageHours: number;
+  timestampUnavailable?: boolean;
 }
 
 export interface SweepSummary {
@@ -100,7 +104,7 @@ export function truncateStatusDescription(text: string): string {
 function extractCommitDate(
   entry: CompareCommitEntry | undefined,
 ): string | null {
-  return entry?.commit?.committer?.date ?? null;
+  return entry?.commit?.committer?.date ?? entry?.commit?.author?.date ?? null;
 }
 
 /**
@@ -126,7 +130,12 @@ export function evaluateBranchFreshness(
   const outOfSyncMs = since ? Date.parse(since) : Number.NaN;
   if (Number.isNaN(outOfSyncMs)) {
     // Fail open: never block a PR on a timestamp we cannot read.
-    return { isStale: false, commitsBehind, ageHours: 0 };
+    return {
+      isStale: false,
+      commitsBehind,
+      ageHours: 0,
+      timestampUnavailable: true,
+    };
   }
 
   const nowMs = options.nowMs ?? Date.now();
@@ -140,6 +149,9 @@ export function buildStatusDescription(
 ): string {
   if (evaluation.commitsBehind === 0) {
     return `Staleness check passed — up to date with ${options.baseBranch}`;
+  }
+  if (evaluation.timestampUnavailable) {
+    return `Staleness check passed — unable to read divergence timestamp`;
   }
   const detail = `${formatDuration(evaluation.ageHours)} behind ${options.baseBranch}; max ${formatDuration(options.maxAgeHours)}`;
   return truncateStatusDescription(
@@ -162,16 +174,19 @@ export function createGitHubClient(params: {
   owner: string;
   repo: string;
   apiBaseUrl?: string;
+  minRateLimitReserve?: number;
 }): GitHubClient {
   const baseUrl = (params.apiBaseUrl ?? 'https://api.github.com').replace(
     /\/+$/,
     '',
   );
+  const minRateLimitReserve = params.minRateLimitReserve ?? 0;
   const repoPath = `/repos/${encodeURIComponent(params.owner)}/${encodeURIComponent(params.repo)}`;
 
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(`${baseUrl}${path}`, {
       ...init,
+      signal: AbortSignal.timeout(15_000),
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${params.token}`,
@@ -199,14 +214,16 @@ export function createGitHubClient(params: {
       );
     }
 
-    const remaining = Number.parseInt(
-      response.headers.get('x-ratelimit-remaining') ?? '',
-      10,
-    );
-    if (Number.isFinite(remaining) && remaining < MIN_RATE_LIMIT_RESERVE) {
-      throw new RateLimitError(
-        `Stopping early: GitHub API rate limit remaining (${remaining}) dropped below safety reserve (${MIN_RATE_LIMIT_RESERVE}).`,
+    if (minRateLimitReserve > 0) {
+      const remaining = Number.parseInt(
+        response.headers.get('x-ratelimit-remaining') ?? '',
+        10,
       );
+      if (Number.isFinite(remaining) && remaining < minRateLimitReserve) {
+        throw new RateLimitError(
+          `Stopping early: GitHub API rate limit remaining (${remaining}) dropped below safety reserve (${minRateLimitReserve}).`,
+        );
+      }
     }
 
     return (await response.json()) as T;
@@ -317,7 +334,6 @@ export async function runSweepMode(params: {
     targetUrl,
     maxUpdates = DEFAULT_MAX_UPDATES_PER_SWEEP,
   } = params;
-  const prs = await client.listOpenPullRequests(options.baseBranch);
   const summary: SweepSummary = {
     checked: 0,
     stale: 0,
@@ -327,6 +343,19 @@ export async function runSweepMode(params: {
     rateLimited: false,
     cappedUpdates: false,
   };
+
+  let prs: PullRequestSummary[];
+  try {
+    prs = await client.listOpenPullRequests(options.baseBranch);
+  } catch (error) {
+    if (error instanceof RateLimitError) {
+      summary.rateLimited = true;
+      console.warn(error.message);
+      console.log(`Sweep complete: ${JSON.stringify(summary)}`);
+      return summary;
+    }
+    throw error;
+  }
 
   for (const pr of prs) {
     if (pr.draft) {
@@ -398,7 +427,9 @@ export async function main(
     return 1;
   }
 
-  const mode = env.BRANCH_FRESHNESS_MODE ?? env.GITHUB_EVENT_NAME ?? '';
+  const mode = env.BRANCH_FRESHNESS_MODE || env.GITHUB_EVENT_NAME || '';
+  const isSweepMode =
+    mode === 'schedule' || mode === 'sweep' || mode === 'workflow_dispatch';
   const options: FreshnessOptions = {
     maxAgeHours: parsePositiveNumber(
       env.BRANCH_FRESHNESS_MAX_AGE_HOURS,
@@ -415,9 +446,10 @@ export async function main(
     owner,
     repo,
     apiBaseUrl: env.GITHUB_API_URL,
+    minRateLimitReserve: isSweepMode ? MIN_RATE_LIMIT_RESERVE : 0,
   });
 
-  if (mode === 'schedule' || mode === 'sweep' || mode === 'workflow_dispatch') {
+  if (isSweepMode) {
     const maxUpdates = Math.max(
       1,
       Math.floor(
@@ -454,7 +486,7 @@ export async function main(
   // Merge queue: report success so the required check never blocks queued runs.
   // Any PR that slipped past the sweep runs normally and is removed at the end if it fails.
   if (mode === 'merge_group') {
-    const mergeGroupHeadSha = env.MERGE_GROUP_HEAD_SHA ?? env.GITHUB_SHA ?? '';
+    const mergeGroupHeadSha = env.MERGE_GROUP_HEAD_SHA || env.GITHUB_SHA || '';
     if (!mergeGroupHeadSha) {
       console.error('::error::MERGE_GROUP_HEAD_SHA is required.');
       return 1;
