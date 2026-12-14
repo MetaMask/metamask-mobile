@@ -161,6 +161,15 @@ jest.mock(
 jest.mock('../../hooks/usePerpsEventTracking', () => ({
   usePerpsEventTracking: () => ({ track: mockTrack }),
 }));
+
+const mockScrollToSection = jest.fn();
+jest.mock('../../hooks/useScrollSectionIntoView', () => ({
+  useScrollSectionIntoView: () => ({
+    scrollViewRef: { current: null },
+    onScroll: jest.fn(),
+    scrollToSection: mockScrollToSection,
+  }),
+}));
 jest.mock('../../hooks/usePerpsTPSLForm', () => ({
   usePerpsTPSLForm: () => ({
     formState: {
@@ -611,6 +620,41 @@ describe('PerpsTradeNestedScreens', () => {
       ),
     ).toBeOnTheScreen();
     expect(screen.getByText('7')).toBeOnTheScreen();
+  });
+
+  it('scrolls the focused section into view once the keypad settles', () => {
+    jest.useFakeTimers();
+    try {
+      render(<PerpsTradeTPSLScreen {...defaultProps} />);
+
+      fireEvent(
+        screen.getByTestId(PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_PRICE_INPUT),
+        'focus',
+      );
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+
+      expect(mockScrollToSection).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('scrolls the focused section again when the keypad footer lays out', () => {
+    render(<PerpsTradeTPSLScreen {...defaultProps} />);
+
+    fireEvent(
+      screen.getByTestId(PerpsTPSLViewSelectorsIDs.TAKE_PROFIT_PRICE_INPUT),
+      'focus',
+    );
+    fireEvent(
+      screen.getByTestId(PerpsTPSLViewSelectorsIDs.SET_BUTTON),
+      'layout',
+      { nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 40 } } },
+    );
+
+    expect(mockScrollToSection).toHaveBeenCalledTimes(1);
   });
 
   it('applies the preset for the focused TP/SL section', () => {

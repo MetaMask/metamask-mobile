@@ -145,4 +145,44 @@ describe('MissingPriceModal', () => {
       expect(mockConfirmBridge).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('passes transactionActiveAbTests from route params to useBridgeConfirm', () => {
+    const abTests = [
+      {
+        key: 'testAbFlag',
+        value: 'treatment',
+        key_value_pair: 'testAbFlag=treatment',
+      },
+    ];
+    mockUseParams.mockReturnValue({
+      location: MetaMetricsSwapsEventSource.MainView,
+      transactionActiveAbTests: abTests,
+    });
+
+    renderModal();
+
+    expect(mockUseBridgeConfirm).toHaveBeenCalledWith({
+      activeQuote: mockQuoteWithMetadata,
+      location: MetaMetricsSwapsEventSource.MainView,
+      transactionActiveAbTests: abTests,
+    });
+  });
+
+  it.each([
+    [
+      'the quote has expired',
+      { activeQuote: mockQuoteWithMetadata, needsNewQuote: true },
+    ],
+    ['there is no active quote', { activeQuote: undefined }],
+  ])('disables Proceed when %s', (_, quoteData) => {
+    mockUseBridgeQuoteData.mockReturnValue(
+      quoteData as ReturnType<typeof useBridgeQuoteDataContext>,
+    );
+    const { getByTestId } = renderModal();
+
+    fireEvent.press(getByTestId('footer-secondary-button'));
+
+    expect(getByTestId('footer-secondary-button')).toBeDisabled();
+    expect(mockConfirmBridge).not.toHaveBeenCalled();
+  });
 });

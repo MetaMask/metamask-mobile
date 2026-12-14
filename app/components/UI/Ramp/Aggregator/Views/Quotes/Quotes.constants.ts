@@ -1,6 +1,6 @@
 /* eslint-disable import-x/prefer-default-export */
 
-import { QuoteError, QuoteResponse } from '@consensys/on-ramp-sdk';
+import { QuoteError, QuoteResponse } from '@metamask/money-mvmt-sdk';
 import { DeepPartial } from '../../../../../../util/test/renderWithProvider';
 
 export const mockQuotesData = [
