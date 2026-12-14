@@ -84,10 +84,10 @@ function aggregateStatus(
 export function useBalanceBreakdown(): BreakdownData {
   const { toUserCurrency, userCurrency } = useFiatNormalizer();
   const tokensSlice = useTokensSlice();
+  const defiSlice = useDefiSlice(toUserCurrency);
   const moneySlice = useMoneySlice(toUserCurrency);
   const perpsSlice = usePerpsSlice(toUserCurrency);
   const predictSlice = usePredictSlice(toUserCurrency);
-  const defiSlice = useDefiSlice(toUserCurrency);
 
   const slicesRaw: Record<SliceKey, BalanceSlice> = useMemo(
     () => ({

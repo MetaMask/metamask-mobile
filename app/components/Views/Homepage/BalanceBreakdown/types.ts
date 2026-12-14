@@ -40,6 +40,11 @@ export interface BalanceSlice {
   apyPercent?: number;
   apyLoading?: boolean;
   value1dAgoFiat?: number;
+  /**
+   * Holds real positions even when their net fiat value is zero (e.g. a
+   * deposit offset by a loan). Keeps the row visible without inventing value.
+   */
+  hasPositions?: boolean;
 }
 
 export interface SliceData extends BalanceSlice {

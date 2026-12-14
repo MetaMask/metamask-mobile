@@ -7,7 +7,7 @@ import {
 } from '../../../../../../selectors/assets/balances';
 import { useAccountGroupBalanceFetchState } from '../../../../../UI/Assets/components/Balance/useAccountGroupBalanceFetchState';
 import { useNetworkEnablement } from '../../../../../hooks/useNetworkEnablement/useNetworkEnablement';
-import type { BalanceSlice } from '../../types';
+import type { BalanceSlice, SliceDelta } from '../../types';
 
 export function useTokensSlice(): BalanceSlice {
   const { popularNetworks } = useNetworkEnablement();
@@ -31,23 +31,25 @@ export function useTokensSlice(): BalanceSlice {
   const hasBalanceFetched = useAccountGroupBalanceFetchState();
 
   const status = !groupBalance || !hasBalanceFetched ? 'loading' : 'ready';
-  const valueFiat =
-    status === 'ready' ? (groupBalance?.totalBalanceInUserCurrency ?? 0) : 0;
 
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    let delta: SliceDelta | undefined;
+    if (status === 'ready' && balanceChange1d) {
+      delta = {
+        amount: balanceChange1d.amountChangeInUserCurrency,
+        percent: balanceChange1d.percentChange / 100,
+      };
+    }
+
+    return {
       key: 'tokens' as const,
       isVisible: true,
-      valueFiat,
-      delta:
-        status === 'ready' && balanceChange1d
-          ? {
-              amount: balanceChange1d.amountChangeInUserCurrency,
-              percent: balanceChange1d.percentChange / 100,
-            }
-          : undefined,
+      valueFiat:
+        status === 'ready' && groupBalance
+          ? groupBalance.totalBalanceInUserCurrency
+          : 0,
+      delta,
       status,
-    }),
-    [balanceChange1d, status, valueFiat],
-  );
+    };
+  }, [balanceChange1d, groupBalance, status]);
 }

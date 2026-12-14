@@ -47,7 +47,9 @@ const HomepageBalanceBreakdown = ({
   );
   const visibleSliceKeys = SLICE_ORDER.filter((key) => {
     const slice = slices[key];
-    const hasBalance = hasSliceValue[slice.status] && slice.valueFiat !== 0;
+    const hasBalance =
+      hasSliceValue[slice.status] &&
+      (slice.valueFiat !== 0 || slice.hasPositions === true);
 
     return (
       slice.isVisible &&

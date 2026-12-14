@@ -1,13 +1,18 @@
 import React, { createRef } from 'react';
 import { screen, act, fireEvent } from '@testing-library/react-native';
+import type { DeFiProtocolPositionGroup } from '@metamask/assets-controllers';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import DeFiSection from './DeFiSection';
 import { SectionRefreshHandle } from '../../types';
 import Routes from '../../../../../constants/navigation/Routes';
+import {
+  useDeFiPositionsV2Lifecycle,
+  type HomepageDeFiPositionsV2Lifecycle,
+} from '../../context/DeFiPositionsV2Context';
+import { strings } from '../../../../../../locales/i18n';
 
 const mockNavigate = jest.fn();
 const mockExecutePoll = jest.fn().mockResolvedValue(undefined);
-const mockFetchDeFiPositions = jest.fn().mockResolvedValue(undefined);
 
 jest.mock('@react-navigation/native', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react');
@@ -31,10 +36,6 @@ jest.mock('../../../../../core/Engine', () => ({
   context: {
     DeFiPositionsController: {
       _executePoll: (...args: unknown[]) => mockExecutePoll(...args),
-    },
-    DeFiPositionsControllerV2: {
-      fetchDeFiPositions: (...args: unknown[]) =>
-        mockFetchDeFiPositions(...args),
     },
   },
 }));
@@ -79,8 +80,29 @@ jest.mock('../../hooks/useSectionPerformance', () => ({
   useSectionPerformance: jest.fn(),
 }));
 
+jest.mock('../../context/DeFiPositionsV2Context', () => ({
+  useDeFiPositionsV2Lifecycle: jest.fn(),
+}));
+
+const mockUseDeFiPositionsV2Lifecycle = jest.mocked(
+  useDeFiPositionsV2Lifecycle,
+);
+
 const mockUseDeFiPositionsForHomepage = jest.fn();
-const mockUseDeFiPositionsV2 = jest.fn();
+const mockUseDeFiPositionsV2 = (
+  overrides: Partial<HomepageDeFiPositionsV2Lifecycle> = {},
+) => {
+  mockUseDeFiPositionsV2Lifecycle.mockReturnValue({
+    positions: [],
+    isLoading: false,
+    isError: false,
+    hasFetched: true,
+    hasVerifiedPositions: overrides.hasFetched ?? true,
+    refresh: jest.fn(),
+    isOffline: false,
+    ...overrides,
+  });
+};
 const mockUseSectionViewportVisible = jest.requireMock(
   '../../hooks/useSectionViewportVisible',
 ).default as jest.Mock;
@@ -91,7 +113,6 @@ const mockUseSectionPerformance = jest.requireMock(
 jest.mock('./hooks', () => ({
   useDeFiPositionsForHomepage: (...args: unknown[]) =>
     mockUseDeFiPositionsForHomepage(...args),
-  useDeFiPositionsV2: (...args: unknown[]) => mockUseDeFiPositionsV2(...args),
   DeFiPositionEntry: {},
 }));
 
@@ -142,8 +163,10 @@ const createMockPosition = (name: string) => ({
 
 const createMockV2Position = (
   protocolId: string,
-  overrides: { chainId?: string; marketValue?: number } = {},
-) => ({
+  overrides: Partial<
+    Pick<DeFiProtocolPositionGroup, 'chainId' | 'marketValue'>
+  > = {},
+): DeFiProtocolPositionGroup => ({
   protocolId,
   productName: protocolId,
   protocolIconUrl: `https://example.com/${protocolId}.png`,
@@ -156,6 +179,7 @@ const createMockV2Position = (
 describe('DeFiSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseDeFiPositionsV2Lifecycle.mockReturnValue(null);
     jest
       .requireMock('../../../../../selectors/deFiPositionsSectionEnabled')
       .selectDeFiPositionsSectionEnabled.mockReturnValue(true);
@@ -170,14 +194,6 @@ describe('DeFiSection', () => {
       isLoading: false,
       hasError: false,
       isEmpty: true,
-    });
-
-    mockUseDeFiPositionsV2.mockReturnValue({
-      positions: [],
-      isLoading: false,
-      isError: false,
-      hasFetched: false,
-      refresh: jest.fn().mockResolvedValue(undefined),
     });
 
     jest
@@ -363,7 +379,7 @@ describe('DeFiSection', () => {
     });
 
     it('renders a measurable placeholder while idle (not yet fetched)', () => {
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [],
         isLoading: false,
         isError: false,
@@ -379,7 +395,7 @@ describe('DeFiSection', () => {
     });
 
     it('collapses to null only after a completed empty fetch', () => {
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [],
         isLoading: false,
         isError: false,
@@ -394,8 +410,41 @@ describe('DeFiSection', () => {
       expect(toJSON()).toBeNull();
     });
 
+    it.each([
+      ['on an enabled network', 'eip155:1', true],
+      ['on a disabled network', 'eip155:137', false],
+      ['without a cache', undefined, false],
+    ] as const)(
+      'renders available offline positions %s',
+      (_, chainId, visible) => {
+        mockUseDeFiPositionsV2Lifecycle.mockReturnValue({
+          positions: chainId
+            ? [{ ...createMockV2Position('aave'), chainId }]
+            : [],
+          isLoading: false,
+          isError: false,
+          hasFetched: false,
+          hasVerifiedPositions: false,
+          isOffline: true,
+          refresh: jest.fn(),
+        });
+
+        renderWithProvider(
+          <DeFiSection sectionIndex={0} totalSectionsLoaded={1} />,
+        );
+
+        if (visible) {
+          expect(screen.getByText('aave')).toBeOnTheScreen();
+        } else {
+          expect(
+            screen.queryByText(strings('homepage.sections.defi')),
+          ).not.toBeOnTheScreen();
+        }
+      },
+    );
+
     it('renders V2 positions when loaded', () => {
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [
           createMockV2Position('aave'),
           createMockV2Position('uniswap'),
@@ -420,7 +469,7 @@ describe('DeFiSection', () => {
         isVisible,
         onLayout: jest.fn(),
       }));
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [createMockV2Position('aave')],
         isLoading: false,
         isError: false,
@@ -452,7 +501,7 @@ describe('DeFiSection', () => {
 
     it('filters out V2 positions on disabled EVM networks', () => {
       mockSelectEnabledNetworks.mockReturnValue({ eip155: { '0x1': true } });
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [
           createMockV2Position('aave'),
           createMockV2Position('avalanche-lending', {
@@ -475,7 +524,7 @@ describe('DeFiSection', () => {
 
     it('collapses when all V2 positions are on disabled networks', () => {
       mockSelectEnabledNetworks.mockReturnValue({ eip155: { '0x1': true } });
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [
           createMockV2Position('avalanche-only', { chainId: 'eip155:43114' }),
         ],
@@ -493,7 +542,7 @@ describe('DeFiSection', () => {
     });
 
     it('does not call V1 _executePoll on focus when V2 is enabled', () => {
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [createMockV2Position('aave')],
         isLoading: false,
         isError: false,
@@ -508,32 +557,9 @@ describe('DeFiSection', () => {
       expect(mockExecutePoll).not.toHaveBeenCalled();
     });
 
-    it('passes isVisible into useDeFiPositionsV2 when section is visible', () => {
-      jest
-        .requireMock('../../hooks/useSectionViewportVisible')
-        .default.mockReturnValue({ isVisible: true, onLayout: jest.fn() });
-
-      mockUseDeFiPositionsV2.mockReturnValue({
-        positions: [],
-        isLoading: false,
-        isError: false,
-        hasFetched: false,
-        refresh: jest.fn().mockResolvedValue(undefined),
-      });
-
-      renderWithProvider(
-        <DeFiSection sectionIndex={0} totalSectionsLoaded={1} />,
-      );
-
-      expect(mockUseDeFiPositionsV2).toHaveBeenCalledWith({
-        enabled: true,
-        isVisible: true,
-      });
-    });
-
     it('refresh via ref calls V2 refresh', async () => {
       const mockRefresh = jest.fn().mockResolvedValue(undefined);
-      mockUseDeFiPositionsV2.mockReturnValue({
+      mockUseDeFiPositionsV2({
         positions: [createMockV2Position('aave')],
         isLoading: false,
         isError: false,

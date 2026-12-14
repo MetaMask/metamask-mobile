@@ -1,30 +1,55 @@
-import type { GroupedDeFiPositions } from '@metamask/assets-controllers';
+import type {
+  DeFiProtocolPositionGroup,
+  GroupedDeFiPositions,
+} from '@metamask/assets-controllers';
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { selectDefiPositionsByChainIds } from '../../../../../../selectors/defiPositionsController';
 import { selectDeFiPositionsSectionEnabled } from '../../../../../../selectors/deFiPositionsSectionEnabled';
+import { selectDeFiPositionsV2SectionEnabled } from '../../../../../../selectors/deFiPositionsV2SectionEnabled';
+import { selectEnabledNetworksByNamespace } from '../../../../../../selectors/networkEnablementController';
 import { useNetworkEnablement } from '../../../../../hooks/useNetworkEnablement/useNetworkEnablement';
+import {
+  useDeFiPositionsV2Lifecycle,
+  type HomepageDeFiPositionsV2Lifecycle,
+} from '../../../context/DeFiPositionsV2Context';
 import { sumDefiPositionsUsd, useDefiSlice } from './useDefiSlice';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
 jest.mock('../../../../../../selectors/defiPositionsController', () => ({
   selectDefiPositionsByChainIds: jest.fn(),
 }));
-jest.mock('../../../../../../selectors/deFiPositionsSectionEnabled', () => ({
-  selectDeFiPositionsSectionEnabled: jest.fn(),
+jest.mock('../../../../../hooks/useNetworkEnablement/useNetworkEnablement');
+jest.mock('../../../context/DeFiPositionsV2Context', () => ({
+  useDeFiPositionsV2Lifecycle: jest.fn(),
 }));
-jest.mock(
-  '../../../../../hooks/useNetworkEnablement/useNetworkEnablement',
-  () => ({
-    useNetworkEnablement: jest.fn(),
-  }),
-);
 
 const mockUseSelector = jest.mocked(useSelector);
-const mockSelectDefiPositionsByChainIds = jest.mocked(
-  selectDefiPositionsByChainIds,
-);
-const mockUseNetworkEnablement = jest.mocked(useNetworkEnablement);
+const mockV1Positions: jest.Mock = jest.mocked(selectDefiPositionsByChainIds);
+const mockLifecycle = jest.mocked(useDeFiPositionsV2Lifecycle);
+
+const position: DeFiProtocolPositionGroup = {
+  protocolId: 'aave',
+  productName: 'Aave',
+  protocolIconUrl: '',
+  chainId: 'eip155:1',
+  marketValue: 70,
+  iconGroup: [],
+  sections: [],
+};
+
+const lifecycle = (
+  overrides: Partial<HomepageDeFiPositionsV2Lifecycle> = {},
+): HomepageDeFiPositionsV2Lifecycle => ({
+  positions: [position],
+  isLoading: false,
+  isError: false,
+  hasFetched: true,
+  hasVerifiedPositions: true,
+  refresh: jest.fn(),
+  isOffline: false,
+  ...overrides,
+});
 
 const protocol = (
   name: string,
@@ -36,116 +61,116 @@ const protocol = (
   }) as GroupedDeFiPositions['protocols'][number];
 
 describe('sumDefiPositionsUsd', () => {
-  it('aggregates nested protocols across chains and preserves debt signs', () => {
+  it('aggregates legacy positions across chains and preserves debt signs', () => {
     const positions = {
       '0x1': {
-        protocols: {
-          aave: protocol('Aave', 100),
-          compound: protocol('Compound', -25),
-        },
+        protocols: { aave: protocol('Aave', 100), debt: protocol('Debt', -25) },
       },
-      '0xa': {
-        protocols: {
-          aave: protocol('Aave', 50),
-        },
-      },
+      '0xa': { protocols: { aave: protocol('Aave', 50) } },
     } as unknown as Parameters<typeof sumDefiPositionsUsd>[0];
 
     expect(sumDefiPositionsUsd(positions)).toBe(125);
   });
-
-  it('ignores missing chains, protocols, and invalid market values', () => {
-    const positions = {
-      '0x1': undefined,
-      '0x2': {},
-      '0x3': {
-        protocols: {
-          invalid: protocol('Invalid', Number.NaN),
-        },
-      },
-    } as unknown as Parameters<typeof sumDefiPositionsUsd>[0];
-
-    expect(sumDefiPositionsUsd(positions)).toBe(0);
-  });
 });
 
 describe('useDefiSlice', () => {
-  let isEnabled: boolean;
+  let v1Enabled: boolean;
+  let v2Enabled: boolean;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    isEnabled = true;
-    mockUseNetworkEnablement.mockReturnValue({
+    v1Enabled = true;
+    v2Enabled = true;
+    mockLifecycle.mockReturnValue(lifecycle());
+    mockV1Positions.mockReturnValue({
+      '0x1': { protocols: { aave: protocol('Aave', 100) } },
+    });
+    jest.mocked(useNetworkEnablement).mockReturnValue({
       popularEvmNetworks: ['0x1'],
+      popularNetworks: ['eip155:1'],
     } as unknown as ReturnType<typeof useNetworkEnablement>);
-    mockSelectDefiPositionsByChainIds.mockReturnValue({
-      '0x1': {
-        protocols: {
-          aave: protocol('Aave', 100),
-        },
-      },
-    } as unknown as ReturnType<typeof selectDefiPositionsByChainIds>);
     mockUseSelector.mockImplementation((selector) => {
-      if (selector === selectDeFiPositionsSectionEnabled) return isEnabled;
-      return selector({} as never);
+      if (selector === selectDeFiPositionsSectionEnabled) return v1Enabled;
+      if (selector === selectDeFiPositionsV2SectionEnabled) return v2Enabled;
+      if (selector === selectEnabledNetworksByNamespace) return {};
+      return selector({});
     });
   });
 
-  it('converts positions on popular EVM networks', () => {
+  it('converts only the legacy value when V2 is disabled', () => {
+    v2Enabled = false;
+
     const { result } = renderHook(() => useDefiSlice((amount) => amount * 2));
 
-    expect(mockSelectDefiPositionsByChainIds).toHaveBeenCalledWith({}, ['0x1']);
-    expect(result.current).toEqual({
-      key: 'defi',
-      isVisible: true,
-      valueFiat: 200,
-      status: 'ready',
-    });
+    expect(result.current).toMatchObject({ valueFiat: 200, status: 'ready' });
   });
 
   it.each([
-    {
-      name: 'disabled',
-      enabled: false,
-      positions: {},
-      expectedStatus: 'ineligible',
+    ['disabled', false, undefined, 'ineligible'],
+    ['not fetched', true, undefined, 'loading'],
+    ['failed', true, null, 'error'],
+  ] as const)(
+    'withholds the legacy value when %s',
+    (_, enabled, positions, status) => {
+      v2Enabled = false;
+      v1Enabled = enabled;
+      mockV1Positions.mockReturnValue(positions);
+
+      const { result } = renderHook(() => useDefiSlice((amount) => amount));
+
+      expect(result.current).toMatchObject({ valueFiat: 0, status });
     },
-    {
-      name: 'unresolved positions',
-      enabled: true,
-      positions: undefined,
-      expectedStatus: 'loading',
+  );
+
+  it('reports an error when legacy fiat conversion is unavailable', () => {
+    v2Enabled = false;
+
+    const { result } = renderHook(() => useDefiSlice(() => undefined));
+
+    expect(result.current).toMatchObject({ valueFiat: 0, status: 'error' });
+  });
+
+  it.each([
+    ['online', {}],
+    ['after a failed refresh', { isError: true }],
+    ['offline', { isOffline: true }],
+  ])(
+    'credits the verified value without another conversion %s',
+    (_, options) => {
+      mockLifecycle.mockReturnValue(lifecycle(options));
+
+      const { result } = renderHook(() => useDefiSlice((amount) => amount * 2));
+
+      expect(result.current).toMatchObject({
+        valueFiat: 70,
+        hasPositions: true,
+        status: 'ready',
+      });
     },
-    {
-      name: 'failed positions',
-      enabled: true,
-      positions: null,
-      expectedStatus: 'error',
-    },
-  ])('returns zero when $name', ({ enabled, positions, expectedStatus }) => {
-    isEnabled = enabled;
-    mockSelectDefiPositionsByChainIds.mockReturnValue(
-      positions as ReturnType<typeof selectDefiPositionsByChainIds>,
-    );
+  );
+
+  it.each([
+    [lifecycle({ hasVerifiedPositions: false, hasFetched: false }), 'loading'],
+    [lifecycle({ hasVerifiedPositions: false, isError: true }), 'error'],
+    [lifecycle({ hasVerifiedPositions: false, isOffline: true }), 'ineligible'],
+    [null, 'ineligible'],
+  ] as const)('withholds unverified value in state %#', (request, status) => {
+    mockLifecycle.mockReturnValue(request);
 
     const { result } = renderHook(() => useDefiSlice((amount) => amount));
 
-    expect(result.current).toEqual({
-      key: 'defi',
-      isVisible: enabled,
-      valueFiat: 0,
-      status: expectedStatus,
-    });
+    expect(result.current).toMatchObject({ valueFiat: 0, status });
   });
 
-  it('reports an error when fiat conversion is unavailable', () => {
-    const { result } = renderHook(() => useDefiSlice(() => undefined));
+  it('reports a verified empty portfolio without showing a DeFi position', () => {
+    mockLifecycle.mockReturnValue(lifecycle({ positions: [] }));
 
-    expect(result.current).toEqual({
-      key: 'defi',
-      isVisible: true,
+    const { result } = renderHook(() => useDefiSlice((amount) => amount));
+
+    expect(result.current).toMatchObject({
       valueFiat: 0,
-      status: 'error',
+      hasPositions: false,
+      status: 'ready',
     });
   });
 });

@@ -426,6 +426,22 @@ describe('HomepageBalanceBreakdown', () => {
     ).toBeOnTheScreen();
   });
 
+  it('shows the DeFi row for a zero net value when positions exist', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        defi: makeSlice('defi', { valueFiat: 0, hasPositions: true }),
+      },
+    });
+
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    expect(
+      getByTestId(HomepageBalanceBreakdownTestIds.ROW('defi')),
+    ).toBeOnTheScreen();
+  });
+
   it('omits the rows block and divider when no allocation rows are visible', () => {
     const emptySlice = { valueFiat: 0, percentOfTotal: 0 };
     jest.mocked(useBalanceBreakdown).mockReturnValue({
