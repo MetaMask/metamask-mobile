@@ -50,6 +50,7 @@ export interface PredictPortfolioModel {
   openPositionsValue: number;
   portfolioValue: number;
   positionsBadgeCount: number;
+  /** Refreshes the portfolio and rejects if a required query fails. */
   refetch: () => Promise<void>;
   showPnlLine: boolean;
   showUnrealizedPnl: boolean;
@@ -179,12 +180,28 @@ export function usePredictPortfolio({
     Math.abs(totalUnrealizedPnlAmount) >= PNL_DISPLAY_THRESHOLD;
 
   const refetch = useCallback(async () => {
-    await Promise.all([
-      refetchBalance(),
-      refetchActivePositions(),
-      refetchClaimablePositions(),
-      refetchAccountState(),
-    ]);
+    const [balance, activePositionsResult, claimablePositionsResult] =
+      await Promise.allSettled([
+        refetchBalance(),
+        refetchActivePositions(),
+        // Both positions observers share a query key. Join the refresh started
+        // above instead of canceling it and masking its result.
+        refetchClaimablePositions({ cancelRefetch: false }),
+        refetchAccountState(),
+      ]);
+
+    for (const result of [
+      balance,
+      activePositionsResult,
+      claimablePositionsResult,
+    ]) {
+      if (result.status === 'rejected') {
+        throw result.reason;
+      }
+      if (result.value.isError) {
+        throw result.value.error;
+      }
+    }
   }, [
     refetchBalance,
     refetchActivePositions,
