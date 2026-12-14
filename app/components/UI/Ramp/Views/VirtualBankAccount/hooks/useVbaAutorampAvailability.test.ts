@@ -1,20 +1,17 @@
 import { renderHook } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import {
-  getMusdAutorampDepositRailReadiness,
-  type NeoBankCustomerAbilities,
+import type {
+  NeoBankCurrencyAbility,
+  NeoBankCustomerAbilities,
+  NeoBankFiatAbilities,
 } from '@metamask/ramps-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
-import { useVbaMusdAvailability } from './useVbaMusdAvailability';
+import { useVbaAutorampAvailability } from './useVbaAutorampAvailability';
 
 jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
-jest.mock('@metamask/ramps-controller', () => ({
-  ...jest.requireActual('@metamask/ramps-controller'),
-  getMusdAutorampDepositRailReadiness: jest.fn(),
-}));
 jest.mock('../../../../../../core/Engine', () => ({
   context: { RampsController: { refreshCustomerAbilities: jest.fn() } },
 }));
@@ -26,15 +23,36 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const mockUseSelector = jest.mocked(useSelector);
-const mockGetReadiness = jest.mocked(getMusdAutorampDepositRailReadiness);
 const mockRefreshCustomerAbilities = jest.mocked(
   Engine.context.RampsController.refreshCustomerAbilities,
 );
 const mockUseNetworkTier = jest.mocked(useNetworkTier);
 
-const ABILITIES = {} as NeoBankCustomerAbilities;
+const currencyAbility = (
+  token: string,
+  blockchain: string,
+): NeoBankCurrencyAbility => ({
+  currency: { type: 'Crypto', token, blockchain },
+  flows: ['Onramp'],
+  counterparts: [],
+});
 
-describe('useVbaMusdAvailability', () => {
+const abilitiesWith = (
+  fiatDeposit: NeoBankFiatAbilities,
+  currencies: NeoBankCurrencyAbility[],
+): NeoBankCustomerAbilities => ({
+  fiat_deposit: fiatDeposit,
+  fiat_payout: {},
+  currencies,
+  blocking_abilities: {},
+});
+
+const EUR_RAILS: NeoBankFiatAbilities = { eur: { sepa: 'Active' } };
+const BRL_RAILS: NeoBankFiatAbilities = {
+  brl: { pix: 'Active', pix_thirdparty: 'Active' },
+};
+
+describe('useVbaAutorampAvailability', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseSelector.mockReturnValue(null);
@@ -42,29 +60,49 @@ describe('useVbaMusdAvailability', () => {
     mockRefreshCustomerAbilities.mockReturnValue(new Promise(() => undefined));
   });
 
-  it('reports unavailable from abilities already loaded, without fetching', () => {
-    mockUseSelector.mockReturnValue(ABILITIES);
-    mockGetReadiness.mockReturnValue('unavailable');
+  it('reports EUR unavailable when abilities lack USDC', () => {
+    mockUseSelector.mockReturnValue(
+      abilitiesWith(EUR_RAILS, [currencyAbility('mUSD', 'Monad')]),
+    );
 
-    const { result } = renderHook(() => useVbaMusdAvailability(true, 'EUR'));
+    const { result } = renderHook(() =>
+      useVbaAutorampAvailability(true, 'EUR'),
+    );
 
     expect(result.current).toEqual({ isLoading: false, isUnavailable: true });
-    expect(mockGetReadiness).toHaveBeenCalledWith(ABILITIES, 'EUR');
     expect(mockRefreshCustomerAbilities).not.toHaveBeenCalled();
   });
 
-  it('reports available when abilities offer mUSD', () => {
-    mockUseSelector.mockReturnValue(ABILITIES);
-    mockGetReadiness.mockReturnValue('active');
+  it('leaves BRL available when abilities lack USDC', () => {
+    mockUseSelector.mockReturnValue(
+      abilitiesWith(BRL_RAILS, [currencyAbility('mUSD', 'Monad')]),
+    );
 
-    const { result } = renderHook(() => useVbaMusdAvailability(true, 'EUR'));
+    const { result } = renderHook(() =>
+      useVbaAutorampAvailability(true, 'BRL'),
+    );
+
+    expect(result.current).toEqual({ isLoading: false, isUnavailable: false });
+  });
+
+  it('reports EUR available when abilities offer USDC', () => {
+    mockUseSelector.mockReturnValue(
+      abilitiesWith(EUR_RAILS, [
+        currencyAbility('mUSD', 'Monad'),
+        currencyAbility('USDC', 'Monad'),
+      ]),
+    );
+
+    const { result } = renderHook(() =>
+      useVbaAutorampAvailability(true, 'EUR'),
+    );
 
     expect(result.current).toEqual({ isLoading: false, isUnavailable: false });
   });
 
   it('fetches abilities once and reports loading while none are loaded', () => {
     const { result, rerender } = renderHook(() =>
-      useVbaMusdAvailability(true, 'EUR'),
+      useVbaAutorampAvailability(true, 'EUR'),
     );
     rerender();
 
@@ -76,7 +114,9 @@ describe('useVbaMusdAvailability', () => {
     const error = new Error('abilities failed');
     mockRefreshCustomerAbilities.mockRejectedValue(error);
 
-    const { result } = renderHook(() => useVbaMusdAvailability(true, 'EUR'));
+    const { result } = renderHook(() =>
+      useVbaAutorampAvailability(true, 'EUR'),
+    );
 
     await waitFor(() =>
       expect(result.current).toEqual({
@@ -97,7 +137,7 @@ describe('useVbaMusdAvailability', () => {
       mockUseNetworkTier.mockReturnValue(networkTier);
 
       const { result } = renderHook(() =>
-        useVbaMusdAvailability(shouldCheck, currency),
+        useVbaAutorampAvailability(shouldCheck, currency),
       );
 
       expect(result.current).toEqual({

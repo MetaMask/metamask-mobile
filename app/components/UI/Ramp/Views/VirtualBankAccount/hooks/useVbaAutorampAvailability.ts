@@ -1,22 +1,23 @@
 import { useCallback, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import { getMusdAutorampDepositRailReadiness } from '@metamask/ramps-controller';
+import { getAutorampDepositRailReadiness } from '@metamask/ramps-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { selectVbaCustomerAbilities } from '../../../../../../selectors/rampsController';
 import type { VbaSourceCurrency } from '../../../../../../util/region/getVbaSourceCurrency';
+import { getVbaAutorampDestination } from '../autorampDestination';
 
-export interface VbaMusdAvailability {
+export interface VbaAutorampAvailability {
   /** The abilities fetch for this check is still in flight. */
   isLoading: boolean;
-  /** The customer's abilities do not offer mUSD on Monad for this currency. */
+  /** The customer's abilities do not offer the market's destination. */
   isUnavailable: boolean;
 }
 
 /**
- * Whether the MoonPay customer is offered mUSD on Monad for the market
+ * Whether the MoonPay customer is offered the market's destination for the
  * currency, read from the abilities already in memory. When `shouldCheck` is
  * set and none are loaded, fetches them once per focus, since abilities are
  * not persisted across app restarts. Loading lasts until the fetch lands. A
@@ -26,10 +27,10 @@ export interface VbaMusdAvailability {
  * @param shouldCheck - The caller needs the answer now.
  * @param sourceCurrency - Currency of the market serving the user.
  */
-export const useVbaMusdAvailability = (
+export const useVbaAutorampAvailability = (
   shouldCheck: boolean,
   sourceCurrency: VbaSourceCurrency | undefined,
-): VbaMusdAvailability => {
+): VbaAutorampAvailability => {
   const abilities = useSelector(selectVbaCustomerAbilities);
   const networkTier = useNetworkTier();
   // Set once a fetch fails, so a failure shows the card instead of hiding it.
@@ -54,7 +55,7 @@ export const useVbaMusdAvailability = (
           setHasFetchFailed(true);
           Logger.error(error as Error, {
             tags: { feature: 'money-home' },
-            context: { name: 'useVbaMusdAvailability', data: {} },
+            context: { name: 'useVbaAutorampAvailability', data: {} },
           });
         })
         .finally(() => {
@@ -70,7 +71,10 @@ export const useVbaMusdAvailability = (
   return {
     isLoading: false,
     isUnavailable:
-      getMusdAutorampDepositRailReadiness(abilities, sourceCurrency) ===
-      'unavailable',
+      getAutorampDepositRailReadiness(
+        abilities,
+        sourceCurrency,
+        getVbaAutorampDestination(sourceCurrency),
+      ) === 'unavailable',
   };
 };

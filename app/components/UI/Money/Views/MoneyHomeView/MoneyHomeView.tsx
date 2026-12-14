@@ -71,7 +71,7 @@ import {
 import { useMoneyMfa } from '../../hooks/useMoneyMfa';
 import { selectIsMoneySplashRedirectNeeded } from '../../selectors/entry';
 import { useVbaEligibility } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaEligibility';
-import { useVbaMusdAvailability } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaMusdAvailability';
+import { useVbaAutorampAvailability } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaAutorampAvailability';
 import { selectUsableVbaAutoramp } from '../../../../../selectors/rampsController';
 import { openVbaEntry } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaOnboardingRouting';
 import { startVbaCufJourney } from '../../../Ramp/Views/VirtualBankAccount/vbaCufTrace';
@@ -300,8 +300,9 @@ const MoneyHomeView = () => {
   // screen hydrates and forwards to the first incomplete module.
   const usableVbaAutoramp = useSelector(selectUsableVbaAutoramp);
   // Identity verified leads to account setup, which cannot finish when the
-  // customer is not offered mUSD, so check before showing the card.
-  const musdAvailability = useVbaMusdAvailability(
+  // customer is not offered the market's destination, so check before showing
+  // the card.
+  const vbaAutorampAvailability = useVbaAutorampAvailability(
     vbaHomeCard.type === 'identity_verified' && !usableVbaAutoramp,
     vbaMarket?.currency,
   );
@@ -565,8 +566,8 @@ const MoneyHomeView = () => {
     isKycDecisionDismissed:
       dismissedVbaVariant === 'kyc_decision' &&
       vbaHomeCard.type === 'kyc_decision',
-    isMusdAvailabilityLoading: musdAvailability.isLoading,
-    isMusdUnavailable: musdAvailability.isUnavailable,
+    isMusdAvailabilityLoading: vbaAutorampAvailability.isLoading,
+    isMusdUnavailable: vbaAutorampAvailability.isUnavailable,
   });
 
   const metamaskCardMode = deriveMoneyMetaMaskCardMode({
