@@ -53,7 +53,6 @@ import NotificationService, {
   canOsPromptForPushPermission,
   isPushPermissionGranted,
 } from '../../../util/notifications/services/NotificationService';
-import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 import { usePushPrePromptAnalytics } from '../../../util/notifications/hooks/usePushPrePromptAnalytics';
 import { selectIsUnlocked } from '../../../selectors/keyringController';
 import { selectIsUpdatingMetamaskNotifications } from '../../../selectors/notifications';
@@ -163,9 +162,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
 
   const isBasicFunctionalityEnabled = Boolean(
     useSelector(selectBasicFunctionalityEnabled),
-  );
-  const hasMarketingConsent = Boolean(
-    useSelector(selectDataCollectionForMarketingEnabled),
   );
   const { enableNotificationsInBackground, requestPushPermission } =
     usePushPermissionNotificationSetup({ onboarding: true });
@@ -301,10 +297,7 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
       }
       await identifyPushNotificationsEnabled(permissionEnabled);
       if (permissionEnabled) {
-        const enabled = await enableNotificationsInBackground(
-          true,
-          hasMarketingConsent,
-        );
+        const enabled = await enableNotificationsInBackground(true);
         if (!enabled) {
           showSetupErrorToast();
           return;
@@ -326,7 +319,6 @@ const OnboardingNotificationPermission = (): React.ReactElement => {
   }, [
     isReady,
     enableNotificationsInBackground,
-    hasMarketingConsent,
     identifyPushNotificationsEnabled,
     nativeOsPermissionEnabled,
     navigateForward,

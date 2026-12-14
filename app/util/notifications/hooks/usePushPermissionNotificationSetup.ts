@@ -34,7 +34,7 @@ export function usePushPermissionNotificationSetup({
   }, [onboarding]);
 
   const enableNotificationsInBackground = useCallback(
-    (nativePermissionEnabled: boolean, marketingConsent: boolean) => {
+    (nativePermissionEnabled: boolean) => {
       const registerPushNotifications = nativePermissionEnabled;
 
       const enableNotifications = async () => {
@@ -62,21 +62,16 @@ export function usePushPermissionNotificationSetup({
           const hasExistingNotificationPreferences =
             await hasNotificationPreferencesHelper();
 
-          if (hasExistingNotificationPreferences) {
-            // Still run the enable flow for auth, trigger refresh, controller
-            // state, and push registration; existing AUS prefs are updated separately.
-            await enableNotificationsHelper({
-              registerPushNotifications,
-            });
-            if (marketingConsent) {
-              await setMarketingNotificationPreferencesEnabled(true);
-            }
-          } else {
-            await enableNotificationsHelper({
-              hasMarketingConsent: marketingConsent,
-              productAnnouncementEnabled: marketingConsent,
-              registerPushNotifications,
-            });
+          await enableNotificationsHelper({ registerPushNotifications });
+          // New preferences already take the marketing channels from marketing
+          // consent. Existing ones turn them on only with consent. Read the
+          // controller at call time so chained callers after consent confirm
+          // do not see a stale closure value.
+          if (
+            hasExistingNotificationPreferences &&
+            Engine.context.AnalyticsController.state.optedInToMarketing === true
+          ) {
+            await setMarketingNotificationPreferencesEnabled(true);
           }
         } catch (backgroundSetupError) {
           Logger.error(

@@ -95,8 +95,6 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
           Engine.context.NotificationServicesController
             .enableMetamaskNotifications,
         ).toHaveBeenCalledWith({
-          hasMarketingConsent: false,
-          productAnnouncementEnabled: false,
           registerPushNotifications: true,
         });
       } finally {
@@ -146,8 +144,6 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
           Engine.context.NotificationServicesController
             .enableMetamaskNotifications,
         ).toHaveBeenCalledWith({
-          hasMarketingConsent,
-          productAnnouncementEnabled: hasMarketingConsent,
           registerPushNotifications: true,
         });
         expect(view.store.getState().security.dataCollectionForMarketing).toBe(

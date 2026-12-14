@@ -14,31 +14,33 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import { SecurityPrivacyViewSelectorsIDs } from '../../SecurityPrivacyView.testIds';
 import { HOW_TO_MANAGE_METRAMETRICS_SETTINGS } from '../../../../../../constants/urls';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import createStyles from '../../SecuritySettings.styles';
 import generateDeviceAnalyticsMetaData, {
   UserSettingsAnalyticsMetaData as generateUserSettingsAnalyticsMetaData,
 } from '../../../../../../util/metrics';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
-import { setDataCollectionForMarketing } from '../../../../../../actions/security';
-import Routes from '../../../../../../constants/navigation/Routes';
+import { ensureError } from '../../../../../../util/errorUtils';
+import Logger from '../../../../../../util/Logger';
 import { analytics } from '../../../../../../util/analytics/analytics';
 import { AnalyticsEventBuilder } from '../../../../../../util/analytics/AnalyticsEventBuilder';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigation } from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
 import { UserProfileProperty } from '../../../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import { RootState } from '../../../../../../reducers';
 import { useAutoSignIn } from '../../../../../../util/identity/hooks/useAuthentication';
 import { updateCachedConsent } from '../../../../../../util/trace';
 import OAuthService from '../../../../../../core/OAuthService/OAuthService';
-import { ensureError } from '../../../../../../util/errorUtils';
-import Logger from '../../../../../../util/Logger';
 import { selectSeedlessOnboardingLoginFlow } from '../../../../../../selectors/seedlessOnboardingController';
 import { selectOnboardingAccountType } from '../../../../../../selectors/onboarding';
 import { storePna25Acknowledged } from '../../../../../../actions/legalNotices';
 import { selectIsPna25Acknowledged } from '../../../../../../selectors/legalNotices';
 import { useStyles } from '../../../../../../component-library/hooks/useStyles';
+import Engine from '../../../../../../core/Engine';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
+import MarketingConsentSheet from '../../../../../UI/MarketingConsentSheet/MarketingConsentSheet';
+
+export const MARKETING_CONSENT_OPT_OUT_SHEET_TEST_ID =
+  'marketing-consent-opt-out-sheet';
 
 interface MetaMetricsAndDataCollectionSectionProps {
   hideMarketingSection?: boolean;
@@ -60,11 +62,15 @@ const MetaMetricsAndDataCollectionSection: React.FC<
   const { styles, theme } = useStyles(createStyles, {});
   const { colors } = theme;
   const [analyticsEnabled, setAnalyticsEnabled] = useState(false);
+  const [isOptOutSheetVisible, setIsOptOutSheetVisible] = useState(false);
+  const [isUpdatingMarketingConsent, setIsUpdatingMarketingConsent] =
+    useState(false);
+  const isUpdatingMarketingConsentRef = useRef(false);
+  const isSignedIn = useSelector(selectIsSignedIn);
   const dispatch = useDispatch();
   const isDataCollectionForMarketingEnabled = useSelector(
     selectMarketingConsent,
   );
-  const navigation = useNavigation<AppNavigationProp>();
   const { autoSignIn } = useAutoSignIn();
 
   const isBasicFunctionalityEnabled = useSelector(
@@ -180,27 +186,85 @@ const MetaMetricsAndDataCollectionSection: React.FC<
     );
   };
 
-  const toggleDataCollectionForMarketing = (value: boolean) => {
-    if (!value) {
-      navigation.navigate(Routes.MODAL.ROOT_MODAL_FLOW, {
-        screen: Routes.SHEET.DATA_COLLECTION,
-      });
+  // The "Updates and rewards" channels live in AUS, so only a signed-in user
+  // can have them on.
+  const hasMarketingNotificationsOn = async () => {
+    if (!isSignedIn) {
+      return false;
     }
+    try {
+      const preferences = await Engine.controllerMessenger.call(
+        'AuthenticatedUserStorageService:getNotificationPreferences',
+      );
+      return (
+        preferences?.marketing?.pushNotificationsEnabled === true ||
+        preferences?.marketing?.inAppNotificationsEnabled === true
+      );
+    } catch {
+      // Unknown: the opt-out turns the channels off in AUS anyway.
+      return false;
+    }
+  };
 
+  // Confirming saves the opt-out to AUS, which also turns the "Updates and
+  // rewards" channels off. A failed save keeps the sheet open.
+  const confirmMarketingOptOut = async () => {
+    await Engine.controllerMessenger.call(
+      'MarketingConsentSyncService:setMarketingConsent',
+      false,
+    );
     if (analyticsEnabled) {
-      addMarketingConsentToTraits(value);
+      addMarketingConsentToTraits(false);
     }
-
-    dispatch(setDataCollectionForMarketing(value));
-
-    // Social-login wallets also store marketing consent server-side so the
-    // auth service can create the HubSpot contact for email marketing and
-    // learn of opt-outs. A failed sync keeps the local decision; only reads
-    // that would overwrite the local choice are gone.
     if (isSeedlessOnboardingLoginFlow) {
-      OAuthService.updateMarketingOptInStatus(value).catch((error) => {
+      OAuthService.updateMarketingOptInStatus(false).catch((error) => {
         Logger.error(ensureError(error));
       });
+    }
+  };
+
+  const toggleDataCollectionForMarketing = async (value: boolean) => {
+    if (isUpdatingMarketingConsentRef.current) {
+      return;
+    }
+    isUpdatingMarketingConsentRef.current = true;
+    setIsUpdatingMarketingConsent(true);
+
+    try {
+      if (!value) {
+        const channelsOn = await hasMarketingNotificationsOn();
+        if (channelsOn) {
+          setIsOptOutSheetVisible(true);
+          return;
+        }
+      }
+
+      try {
+        await Engine.controllerMessenger.call(
+          'MarketingConsentSyncService:setMarketingConsent',
+          value,
+        );
+      } catch (error) {
+        Logger.error(ensureError(error), 'Failed to save marketing consent');
+        return;
+      }
+
+      if (analyticsEnabled) {
+        addMarketingConsentToTraits(value);
+      }
+
+      // Social-login wallets also store marketing consent server-side so the
+      // auth service can create the HubSpot contact for email marketing and
+      // learn of opt-outs. A failed sync keeps the local decision; only reads
+      // that would overwrite the local choice are gone.
+      if (isSeedlessOnboardingLoginFlow) {
+        OAuthService.updateMarketingOptInStatus(value).catch((error) => {
+          Logger.error(ensureError(error));
+        });
+      }
+    } finally {
+      isUpdatingMarketingConsentRef.current = false;
+      setIsUpdatingMarketingConsent(false);
     }
   };
 
@@ -267,7 +331,9 @@ const MetaMetricsAndDataCollectionSection: React.FC<
         </Text>
         <View style={styles.switchElement}>
           <Switch
-            disabled={!isBasicFunctionalityEnabled}
+            disabled={
+              !isBasicFunctionalityEnabled || isUpdatingMarketingConsent
+            }
             value={isDataCollectionForMarketingEnabled === true}
             onValueChange={toggleDataCollectionForMarketing}
             trackColor={{
@@ -296,6 +362,23 @@ const MetaMetricsAndDataCollectionSection: React.FC<
     <>
       {renderMetaMetricsSection()}
       {!hideMarketingSection && renderDataCollectionSection()}
+      {isOptOutSheetVisible ? (
+        <MarketingConsentSheet
+          title={strings('marketing_consent_sheet.opt_out_title')}
+          description={
+            <Text
+              variant={TextVariant.BodyMd}
+              color={TextColor.TextAlternative}
+            >
+              {strings('marketing_consent_sheet.opt_out_description')}
+            </Text>
+          }
+          confirmLabel={strings('marketing_consent_sheet.opt_out_confirm')}
+          onConfirm={confirmMarketingOptOut}
+          onDismiss={() => setIsOptOutSheetVisible(false)}
+          testID={MARKETING_CONSENT_OPT_OUT_SHEET_TEST_ID}
+        />
+      ) : null}
     </>
   );
 };
