@@ -97,6 +97,7 @@ import {
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
+import { AdvancedChartSelectorsIDs } from '../../../Charts/AdvancedChart/AdvancedChart.testIds';
 import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
 
 const CANDLE_SELECTOR_BASE =
@@ -2847,12 +2848,11 @@ describe('PerpsMarketDetailsView', () => {
 
   describe('Chart loading', () => {
     const DETAIL_SKELETON_ID = `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-chart-skeleton`;
-    const ADVANCED_CHART_SKELETON_ID = 'advanced-chart-skeleton';
     it('shows the candle skeleton while candle data is missing', async () => {
       renderEligibleNoPositionPerpsDetails();
 
       expect(
-        await screen.findByTestId(ADVANCED_CHART_SKELETON_ID),
+        await screen.findByTestId(AdvancedChartSelectorsIDs.SKELETON),
       ).toBeOnTheScreen();
       expect(screen.queryByTestId(DETAIL_SKELETON_ID)).not.toBeOnTheScreen();
     });
