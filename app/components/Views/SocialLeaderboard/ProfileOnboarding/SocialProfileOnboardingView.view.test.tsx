@@ -4669,7 +4669,7 @@ describe('SocialProfileOnboardingView', () => {
     });
 
     describe('disconnect X on onboarding exit', () => {
-      it('calls disconnectX when X is connected and the user closes without creating a profile', async () => {
+      it('disconnects X using the session profile ID when the user closes before creating a profile', async () => {
         signIn();
         await renderFromSheet('x');
         await screen.findByTestId(
@@ -4683,7 +4683,7 @@ describe('SocialProfileOnboardingView', () => {
         await waitFor(() => {
           expect(
             Engine.context.ProfileController.disconnectX,
-          ).toHaveBeenCalledTimes(1);
+          ).toHaveBeenCalledWith(SIGNED_IN_SESSION.canonicalProfileId);
         });
       });
 
