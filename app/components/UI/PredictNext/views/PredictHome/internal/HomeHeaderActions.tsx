@@ -36,8 +36,7 @@ const searchButtonProps = (onSearch: () => void): ButtonIconProps => ({
 
 /**
  * Home's end header icons: the venue selector and Search. With glass they
- * share one capsule, which keeps a capsule's padding even around a single
- * icon. Each keeps its own tap target.
+ * share a capsule when both are present. A single icon gets a circle.
  */
 export const HomeHeaderActions = ({
   variant,
@@ -64,7 +63,9 @@ export const HomeHeaderActions = ({
 
   return (
     <CapsuleGlass
-      className="gap-1 px-2"
+      className={
+        isVenueSelectorShown && onSearch ? 'gap-1 px-2' : 'w-10 justify-center'
+      }
       testID={PredictHomeTestIds.HEADER_ACTIONS}
     >
       <PredictVenueSelectorButton variant="glass-group" />

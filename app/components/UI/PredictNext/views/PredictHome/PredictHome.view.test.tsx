@@ -484,6 +484,10 @@ describe('PredictHome', () => {
           .getAllByRole('button')
           .map((button) => button.props.testID),
       ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
+      expect(view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS)).toHaveStyle({
+        width: 40,
+        height: 40,
+      });
       expect(
         view.queryByTestId(PredictHomeTestIds.SEARCH),
       ).not.toBeOnTheScreen();
@@ -529,36 +533,28 @@ describe('PredictHome', () => {
         remoteFeatureFlags: BRAND_REFRESH,
       });
       await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-      await view.findByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+      await view.findByTestId(PredictHomeTestIds.SEARCH);
 
       expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
-      expect(
-        view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS),
-      ).toBeOnTheScreen();
+      expect(view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS)).toHaveStyle({
+        width: 40,
+        height: 40,
+      });
     });
 
-    it('keeps the solid header with plain icons when the Predict brand refresh is off', async () => {
+    it('groups both actions in glass without the Predict brand refresh', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: BOTH_VENUES,
       });
-      await view.findByTestId(PredictHomeTestIds.BALANCE_AMOUNT);
-      // Search is gated on the Venue catalog read.
-      expect(
-        await view.findByTestId(PredictHomeTestIds.SEARCH),
-      ).toBeOnTheScreen();
+      await view.findByTestId(PredictHomeTestIds.SEARCH);
 
-      expect(view.queryByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeNull();
+      expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
       expect(
-        view.getByTestId(PredictHomeTestIds.SCROLL).props.contentContainerStyle
-          .paddingTop,
-      ).toBe(0);
-      expect(
-        view.queryByTestId(PredictHomeTestIds.HEADER_ACTIONS),
-      ).not.toBeOnTheScreen();
-      expect(
-        view.getByTestId(PredictVenueSelectorTestIds.BUTTON),
+        headerActions(view).getByTestId(PredictVenueSelectorTestIds.BUTTON),
       ).toBeOnTheScreen();
-      expect(view.getByTestId(PredictHomeTestIds.SEARCH)).toBeOnTheScreen();
+      expect(
+        headerActions(view).getByTestId(PredictHomeTestIds.SEARCH),
+      ).toBeOnTheScreen();
     });
   });
 

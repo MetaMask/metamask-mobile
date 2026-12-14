@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { type LayoutChangeEvent } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -14,7 +13,6 @@ import {
 import Reanimated from 'react-native-reanimated';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
-import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
@@ -560,12 +558,11 @@ const PredictHomeView = ({
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const { scrollY, titleSectionHeightSv, setTitleSectionHeight, onScroll } =
     useHeaderStandardAnimated();
-  const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   // Glass is blur. Offline is local-only UI on every hardware tier, so Home
   // keeps the plain header; LOW hardware already gets an opaque capsule fill
   // from the glass material. An unknown network keeps the glass.
   const isOffline = useNetworkTier() === 'NONE';
-  const isGlassHeader = isBrandRefresh && !isOffline;
+  const isGlassHeader = !isOffline;
   const { top: topInset } = useSafeAreaInsets();
   const { inset: headerInset, onLayout: handleHeaderLayout } =
     useHeaderGlassInset(isGlassHeader, topInset);

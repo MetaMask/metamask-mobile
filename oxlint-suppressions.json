@@ -9403,11 +9403,6 @@
       "count": 3
     }
   },
-  "app/components/UI/PredictNext/views/PredictHome/PredictHome.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    }
-  },
   "app/components/UI/PredictNext/views/PredictHome/PredictHome.view.test.tsx": {
     "typescript/promise-function-async": {
       "count": 9
