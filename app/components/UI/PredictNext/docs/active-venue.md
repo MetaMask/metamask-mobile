@@ -95,9 +95,16 @@ omit `aud` until Kalshi confirms the key and audience for each environment
 
 Mobile drops malformed keys individually and strips fields outside the schema.
 The selector returns `unverified` before flags load or when it cannot supply
-both a usable key and an audience. PRED-1669 must refuse the deposit on any
-`unverified` result. This change does not verify signatures or change deposits
-or transfers.
+both a usable key and an audience. Mobile refuses every `unverified` result
+before it builds or signs a transfer, including when no keys have loaded.
+
+**Release gate:** Before enabling UAT or production, confirm the environment's
+signing key and audience. With a test account and live dev/UAT configuration,
+verify a genuine sandbox deposit against the MetaMask Auth canonical profile ID
+(Kalshi JWT `sub`). Then change only the returned address and confirm the app
+refuses the deposit without reporting a transfer. Do not log the JWT or profile ID.
+A mismatch blocks Add funds. Do not work around it by reading an expected
+subject from the funding API or disabling the check.
 
 The flag cannot change the Predict API host. The host comes from build-time
 configuration, and the API must never accept a client-supplied deposit

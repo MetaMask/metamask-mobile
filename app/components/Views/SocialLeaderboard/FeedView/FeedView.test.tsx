@@ -417,31 +417,6 @@ describe('FeedView', () => {
     ).toBe(true);
   });
 
-  it('opens on the audience requested by the entry point', () => {
-    renderWithProvider(<FeedView initialAudience="all" />);
-
-    expect(mockUseTraderFeed).toHaveBeenCalledWith(
-      expect.objectContaining({ audience: 'all' }),
-    );
-    expect(
-      screen.getByTestId(getFeedAudienceOptionTestId('all')).props
-        .accessibilityState?.selected,
-    ).toBe(true);
-    expect(mockTrack).toHaveBeenCalledWith(
-      MetaMetricsEvents.SOCIAL_TRADER_FEED_SCREEN_VIEWED,
-      expect.objectContaining({ feed_audience: 'all' }),
-    );
-  });
-
-  it('puts the preselected audience first in the toggle', () => {
-    renderWithProvider(<FeedView initialAudience="all" />);
-
-    const toggleOptions = getAudienceToggleOrder();
-
-    expect(toggleOptions[0]).toBe(getFeedAudienceOptionTestId('all'));
-    expect(toggleOptions[1]).toBe(getFeedAudienceOptionTestId('following'));
-  });
-
   it('keeps Following first in the toggle by default', () => {
     renderWithProvider(<FeedView />);
 

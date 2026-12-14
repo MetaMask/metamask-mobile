@@ -1,6 +1,6 @@
 import useQuotes from './useQuotes';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
-import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
+import { QuoteSortBy } from '@metamask/money-mvmt-sdk';
 import useSortedQuotes from './useSortedQuotes';
 import { useSelector } from 'react-redux';
 

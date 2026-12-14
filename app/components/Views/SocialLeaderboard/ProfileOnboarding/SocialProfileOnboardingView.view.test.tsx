@@ -3256,6 +3256,34 @@ describe('SocialProfileOnboardingView', () => {
       ).not.toHaveBeenCalled();
     });
 
+    it.each([false, true])(
+      'resumes a shared post on finding an existing profile (older terms: %s)',
+      async (needsTerms) => {
+        if (needsTerms) {
+          await storeOlderTermsVersion();
+        }
+        jest
+          .mocked(Engine.context.ProfileController.fetchAndUpdateProfile)
+          .mockResolvedValue(EXISTING_PROFILE);
+        const resumePost = jest.fn();
+        setPendingSocialEntry(resumePost);
+
+        renderSocialProfileOnboarding(
+          [{ name: Routes.HOME_TABS, Component: FeedExitStackProbe }],
+          {
+            initialParams: { trigger: SocialEvent.OnboardingTrigger.DEEPLINK },
+          },
+        );
+        if (needsTerms) {
+          await screen.findByTestId(SocialTermsSheetSelectorsIDs.SHEET);
+          expect(resumePost).not.toHaveBeenCalled();
+          agreeToTerms();
+        }
+
+        await waitFor(() => expect(resumePost).toHaveBeenCalledTimes(1));
+      },
+    );
+
     it('keeps the intro actions disabled until the profile check settles', async () => {
       let resolveLookup: (profile: Profile) => void = () => undefined;
       jest

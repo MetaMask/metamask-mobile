@@ -19,7 +19,11 @@ import {
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
 
-interface PerpsSelectRowProps {
+interface PerpsProviderAvatarProps {
+  provider: PerpsProviderSelection;
+}
+
+export interface PerpsSelectRowProps {
   balance: string;
   label: string;
   onPress: () => void;
@@ -27,6 +31,18 @@ interface PerpsSelectRowProps {
   testID: string;
   valueLabel: string;
 }
+
+/**
+ * Small badged Perps USDC avatar with trailing clearance so the overhanging
+ * network badge does not touch or cover adjacent row text.
+ */
+export const PerpsProviderAvatar: React.FC<PerpsProviderAvatarProps> = ({
+  provider,
+}) => (
+  <Box marginRight={1}>
+    <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
+  </Box>
+);
 
 /**
  * Tappable Perps row: label on the left, and on the right the provider avatar,
@@ -67,9 +83,7 @@ export const PerpsSelectRow: React.FC<PerpsSelectRowProps> = ({
         flexDirection={BoxFlexDirection.Row}
         gap={2}
       >
-        <Box marginRight={1}>
-          <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
-        </Box>
+        <PerpsProviderAvatar provider={provider} />
         <Box
           alignItems={BoxAlignItems.Center}
           className="min-w-0 shrink"

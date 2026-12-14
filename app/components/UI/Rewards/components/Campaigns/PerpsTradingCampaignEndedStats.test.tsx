@@ -43,6 +43,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
 }));
 
 jest.mock('../../utils/formatUtils', () => ({
+  formatNumber: (value: number) => value.toLocaleString('en-US'),
   formatCompactUsd: (value: number) => `$${(value / 1_000_000).toFixed(1)}M`,
   formatSignedUsd: (value: number) => {
     const sign = value >= 0 ? '+' : '-';

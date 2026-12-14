@@ -211,7 +211,6 @@ let mockPositionModifyPreviewParams:
   | undefined;
 
 let mockIsAtCap = false;
-let mockUseBottomSheet = false;
 let mockSlippageReady = false;
 let mockCanFillWithinSlippage: boolean | null = null;
 let mockEstimatedSlippageBps: number | null = 50;
@@ -237,6 +236,7 @@ const limitSubmitted = jest.fn(() => ({ id: 'limit-submitted' }));
 const limitConfirmed = jest.fn(() => ({ id: 'limit-confirmed' }));
 const limitCreationFailed = jest.fn(() => ({ id: 'limit-failed' }));
 const chaseSubmitted = jest.fn(() => ({ id: 'chase-submitted' }));
+const chaseWaiting = jest.fn(() => ({ id: 'chase-waiting' }));
 const chaseConfirmed = jest.fn(() => ({ id: 'chase-confirmed' }));
 const chaseCreationFailed = jest.fn(() => ({ id: 'chase-failed' }));
 const twapSubmitted = jest.fn(() => ({ id: 'twap-submitted' }));
@@ -263,6 +263,7 @@ const mockPerpsToastOptions = {
     chase: {
       submitted: chaseSubmitted,
       confirmed: chaseConfirmed,
+      waiting: chaseWaiting,
       creationFailed: chaseCreationFailed,
     },
     twap: {
@@ -459,12 +460,6 @@ jest.mock('../../../../hooks/usePerpsOICap', () => ({
     mockUsePerpsOICap(...args);
     return { isAtCap: mockIsAtCap };
   },
-}));
-
-jest.mock('../../../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => ({
-    useBottomSheet: mockUseBottomSheet,
-  }),
 }));
 
 let mockFeeDisplayMode: 'dollar' | 'percentage' = 'dollar';
@@ -790,7 +785,6 @@ describe('usePerpsProOrderForm', () => {
     mockIsPositionModifyPreviewEnabled = true;
     mockLiquidationPrice = '80000';
     mockIsAtCap = false;
-    mockUseBottomSheet = false;
     mockEstimatedSlippageBps = 50;
     mockSlippageReady = false;
     mockCanFillWithinSlippage = null;
@@ -4981,6 +4975,26 @@ describe('usePerpsProOrderForm', () => {
       expect(chaseConfirmed).not.toHaveBeenCalled();
     });
 
+    it('shows the waiting toast when Chase has not placed its first child', async () => {
+      mockOrderForm.type = 'chase';
+      const { result } = renderProForm();
+      await act(async () => {
+        await result.current.onPlaceOrderPress();
+      });
+
+      act(() => {
+        mockExecutionOptions.onSuccess?.(undefined, {
+          success: true,
+          orderId: 'chase-handle',
+          childOrderIds: [],
+          placement: 'waiting',
+        });
+      });
+
+      expect(chaseWaiting).toHaveBeenCalled();
+      expect(chaseConfirmed).not.toHaveBeenCalled();
+    });
+
     it('shows Chase confirmation when Chase starts', async () => {
       mockOrderForm.type = 'chase';
       const { result } = renderProForm();
@@ -5051,6 +5065,7 @@ describe('usePerpsProOrderForm', () => {
       expect(params.takeProfitPrice).toBeUndefined();
       expect(mockUpdatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'BTC',
+        providerId: 'hyperliquid',
         takeProfitPrice: '95000',
         stopLossPrice: undefined,
       });
@@ -8763,9 +8778,8 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetStopLossPrice).toHaveBeenCalledWith('80000');
     });
 
-    it('opens TP/SL as a bottom sheet when assigned the bottom-sheet arm', () => {
+    it('opens TP/SL as a bottom sheet', () => {
       // Arrange
-      mockUseBottomSheet = true;
       const { result } = renderProForm();
 
       // Act
@@ -8776,24 +8790,7 @@ describe('usePerpsProOrderForm', () => {
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PERPS.TPSL,
-        expect.objectContaining({ useBottomSheet: true }),
-      );
-    });
-
-    it('omits useBottomSheet from the TP/SL route on the screen arm', () => {
-      // Arrange
-      mockUseBottomSheet = false;
-      const { result } = renderProForm();
-
-      // Act
-      act(() => {
-        result.current.onTPSLPress();
-      });
-
-      // Assert
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.TPSL,
-        expect.not.objectContaining({ useBottomSheet: expect.anything() }),
+        expect.objectContaining({ enableHaptics: true }),
       );
     });
 

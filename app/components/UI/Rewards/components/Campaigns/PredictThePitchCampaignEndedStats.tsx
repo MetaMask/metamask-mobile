@@ -5,7 +5,11 @@ import type {
   PredictThePitchPrizePoolDto,
 } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import { strings } from '../../../../../../locales/i18n';
-import { formatCompactUsd, formatPercentChange } from '../../utils/formatUtils';
+import {
+  formatCompactUsd,
+  formatNumber,
+  formatPercentChange,
+} from '../../utils/formatUtils';
 import CampaignEndedStats from './CampaignEndedStats';
 
 interface PredictThePitchCampaignEndedStatsProps {
@@ -68,7 +72,7 @@ const PredictThePitchCampaignEndedStats: React.FC<
     <CampaignEndedStats
       totalParticipants={{
         label: strings('rewards.campaign_ended_stats.total_participants'),
-        value: stats ? stats.totalParticipants.toLocaleString() : '-',
+        value: stats ? formatNumber(stats.totalParticipants) : '-',
         isLoading: isStatsLoading,
       }}
       totalVolume={{
@@ -87,7 +91,7 @@ const PredictThePitchCampaignEndedStats: React.FC<
       }}
       totalWinners={{
         label: strings('rewards.campaign_ended_stats.total_winners'),
-        value: prizePool ? String(prizePool.breakdown.length) : '-',
+        value: prizePool ? formatNumber(prizePool.breakdown.length) : '-',
         isLoading: isPrizePoolStatsLoading,
       }}
       hasError={hasError}

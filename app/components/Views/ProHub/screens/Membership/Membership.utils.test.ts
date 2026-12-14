@@ -6,10 +6,7 @@ import {
   SUBSCRIPTION_STATUSES,
   type Subscription,
 } from '@metamask/subscription-controller';
-import {
-  MEMBERSHIP_UNAVAILABLE_VALUE,
-  MEMBERSHIP_VALUE_DEFAULT,
-} from './Membership.constants';
+import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
 import {
   getMembershipDetails,
   getRenewalRowLabelKey,
@@ -77,7 +74,6 @@ describe('getMembershipDetails', () => {
 
     expect(result).toEqual({
       plan: 'Annual',
-      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: '$99.00',
       totalOriginal: '$119.88',
       savingsNote: 'Saved $20.88 a year',
@@ -235,7 +231,6 @@ describe('getMembershipDetails', () => {
 
     expect(result).toEqual({
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,
@@ -310,11 +305,82 @@ describe('getRenewalRowLabelKey', () => {
     );
   });
 
+  it.each([
+    SUBSCRIPTION_STATUSES.pastDue,
+    SUBSCRIPTION_STATUSES.paused,
+    SUBSCRIPTION_STATUSES.unpaid,
+  ])('says Ends on for a %s plan whose period end is still ahead', (status) => {
+    const subscription = createSubscription({
+      status,
+      currentPeriodEnd: '2027-07-20T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.ends_on',
+    );
+  });
+
+  it('keeps Renews on for an active plan whose period end is ahead', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.active,
+      currentPeriodEnd: '2027-07-20T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.renews_on',
+    );
+  });
+
   it('keeps Renews on when there is no period end to compare', () => {
     const subscription = createSubscription({ currentPeriodEnd: undefined });
 
     expect(getRenewalRowLabelKey(subscription, now)).toBe(
       'pro_hub.membership.renews_on',
     );
+  });
+
+  it('says Billed on for an active free trial', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      currentPeriodEnd: '2026-12-16T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.billed_on',
+    );
+  });
+
+  it('says Ends on for a free trial with a pending cancellation', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: '2026-12-16T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.ends_on',
+    );
+  });
+
+  it('says Ended on for a free trial whose period has already ended', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      currentPeriodEnd: '2026-06-01T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.ended_on',
+    );
+  });
+
+  it('keeps the charge day for a free trial in getMembershipDetails', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      currentPeriodEnd: '2026-12-16T00:00:00.000Z',
+    });
+
+    const result = getMembershipDetails(subscription, readyPricing, now);
+
+    expect(result.renewsOn).toBe('Dec 16, 2026');
   });
 });

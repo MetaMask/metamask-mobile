@@ -49,14 +49,6 @@ const AUDIENCE_LABEL_KEYS: Record<FeedAudience, string> = {
   all: 'social_leaderboard.feed.all',
 };
 
-/** Left-to-right segment order. Both options are always rendered. */
-export type FeedAudienceOrder = readonly [FeedAudience, FeedAudience];
-
-export const DEFAULT_FEED_AUDIENCE_ORDER: FeedAudienceOrder = [
-  'following',
-  'all',
-];
-
 const styles = StyleSheet.create({
   row: {
     position: 'relative',
@@ -90,14 +82,6 @@ const styles = StyleSheet.create({
 export interface FeedAudienceToggleProps {
   value: FeedAudience;
   onChange: (value: FeedAudience) => void;
-  /**
-   * Left-to-right segment order. Defaults to Following then All; the feed passes
-   * the preselected audience first so the active segment is the leftmost one.
-   * Treated as fixed for the lifetime of the toggle — the slide math reads the
-   * first segment's measured width, so reordering mid-life would animate from a
-   * stale offset.
-   */
-  order?: FeedAudienceOrder;
   testID?: string;
 }
 
@@ -110,20 +94,16 @@ export interface FeedAudienceToggleProps {
  * change is dispatched in a transition so the toggle paints before the feed
  * re-renders.
  *
- * `slideProgress` runs 0 -> 1 from the first to the second segment in `order`,
- * so all the animation math is expressed in positional (first/second) terms
- * rather than in audience names.
+ * `slideProgress` runs from 0 (Following) to 1 (All).
  */
 const FeedAudienceToggle: React.FC<FeedAudienceToggleProps> = ({
   value,
   onChange,
-  order = DEFAULT_FEED_AUDIENCE_ORDER,
   testID = FeedViewSelectorsIDs.AUDIENCE_TOGGLE,
 }) => {
   const { colors } = useTheme();
-  const [firstOption, secondOption] = order;
 
-  const slideProgress = useSharedValue(value === secondOption ? 1 : 0);
+  const slideProgress = useSharedValue(value === 'all' ? 1 : 0);
   const firstWidthSV = useSharedValue(0);
   const firstXSV = useSharedValue(0);
   const secondWidthSV = useSharedValue(0);
@@ -142,11 +122,11 @@ const FeedAudienceToggle: React.FC<FeedAudienceToggleProps> = ({
       if (!firstLayout) {
         return;
       }
-      const target = next === firstOption ? 0 : 1;
+      const target = next === 'following' ? 0 : 1;
       prevValueRef.current = next;
       slideProgress.value = withSpring(target, SPRING_CONFIG);
     },
-    [firstLayout, firstOption, slideProgress],
+    [firstLayout, slideProgress],
   );
 
   const handlePress = (next: FeedAudience) => {
@@ -171,7 +151,7 @@ const FeedAudienceToggle: React.FC<FeedAudienceToggleProps> = ({
     if (!firstLayout) {
       return;
     }
-    const target = value === firstOption ? 0 : 1;
+    const target = value === 'following' ? 0 : 1;
 
     if (prevValueRef.current === null) {
       slideProgress.value = target;
@@ -183,7 +163,7 @@ const FeedAudienceToggle: React.FC<FeedAudienceToggleProps> = ({
       prevValueRef.current = value;
       slideProgress.value = withSpring(target, SPRING_CONFIG);
     }
-  }, [value, firstLayout, firstOption, slideProgress]);
+  }, [value, firstLayout, slideProgress]);
 
   const sliderStyle = useAnimatedStyle(() => ({
     left: firstXSV.value,
@@ -216,7 +196,7 @@ const FeedAudienceToggle: React.FC<FeedAudienceToggleProps> = ({
   }));
 
   const sliderWidth =
-    displayValue === firstOption ? (firstLayout?.width ?? 0) : secondWidth;
+    displayValue === 'following' ? (firstLayout?.width ?? 0) : secondWidth;
 
   // Plain render helper (not a component) so both segments keep sharing the
   // hook-created animated styles above.
@@ -293,8 +273,8 @@ const FeedAudienceToggle: React.FC<FeedAudienceToggleProps> = ({
           />
         )}
 
-        {renderSegment(firstOption, true, firstActiveStyle, firstBaseStyle)}
-        {renderSegment(secondOption, false, secondActiveStyle, secondBaseStyle)}
+        {renderSegment('following', true, firstActiveStyle, firstBaseStyle)}
+        {renderSegment('all', false, secondActiveStyle, secondBaseStyle)}
       </Box>
     </Box>
   );
