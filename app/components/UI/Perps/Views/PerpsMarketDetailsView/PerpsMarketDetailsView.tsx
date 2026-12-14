@@ -384,7 +384,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const isRelatedMarketsEnabled = useSelector(
     selectPerpsRelatedMarketsEnabledFlag,
   );
-  const isPerpsSocialEnabled = usePerpsSocialEnabled();
+  const isPerpsSocialFlagEnabled = usePerpsSocialEnabled();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
 
   // Get full market data from stream to ensure all fields (including maxLeverage) are available
@@ -439,6 +439,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // The screen follows the "Trade on" pick: the picked exchange's own row
   // (its symbol and providerId), or the row as routed.
   const market = selectedVenueMarket ?? rowMarket;
+
+  // Social data is Hyperliquid-only, so any other venue (e.g. Lighter) gets
+  // the non-social layout.
+  const isPerpsSocialEnabled =
+    isPerpsSocialFlagEnabled &&
+    (market?.providerId ?? PROVIDER_CONFIG.DefaultProvider) === 'hyperliquid';
 
   // With multi-provider on, the HIP-3 DEX shows in the "Trade on" row; with it
   // off there is no such row, so the Stats header keeps the DEX tag.

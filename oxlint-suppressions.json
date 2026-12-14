@@ -9267,7 +9267,7 @@
       "count": 2
     },
     "typescript/promise-function-async": {
-      "count": 10
+      "count": 9
     }
   },
   "app/components/UI/PredictNext/services/PredictOrderService.integration.test.ts": {
@@ -9380,7 +9380,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 12
+      "count": 6
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/PredictEventScreen.tsx": {
