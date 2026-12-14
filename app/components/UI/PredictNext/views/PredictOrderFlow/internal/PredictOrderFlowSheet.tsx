@@ -108,9 +108,6 @@ export type PredictOrderFlowIntent =
       /** The Event's Category, which location rules may block. */
       category?: string;
       askPrice?: PredictDecimal;
-      /** The Market's `fractionalTradingEnabled`: the buy may sign
-       * hundredths of a contract. */
-      fractionalTradingEnabled?: boolean;
     }
   | {
       action: 'sell';
@@ -463,8 +460,6 @@ export const PredictOrderFlowSheet = ({
               side: intent.side,
               action: 'buy',
               amount: amount as PredictAmount,
-              fractionalTradingEnabled:
-                intent.fractionalTradingEnabled === true,
               idempotencyKey,
             }
           : {
