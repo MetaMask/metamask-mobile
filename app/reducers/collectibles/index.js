@@ -30,8 +30,8 @@ export const collectibleContractsSelector = createSelector(
 export const multichainCollectiblesByEnabledNetworksSelector =
   selectMultichainCollectiblesByEnabledNetworks;
 
-export const SHOW_NFT_FETCHING_LOADER = 'SHOW_NFT_FETCHING_LOADER';
-export const HIDE_NFT_FETCHING_LOADER = 'HIDE_NFT_FETCHING_LOADER';
+const showNftFetchingLoader = 'SHOW_NFT_FETCHING_LOADER';
+const hideNftFetchingLoader = 'HIDE_NFT_FETCHING_LOADER';
 
 const initialState = {
   isNftFetchingProgress: false,
@@ -39,13 +39,13 @@ const initialState = {
 
 const collectiblesFavoritesReducer = (state = initialState, action) => {
   switch (action.type) {
-    case SHOW_NFT_FETCHING_LOADER: {
+    case showNftFetchingLoader: {
       return {
         ...state,
         isNftFetchingProgress: true,
       };
     }
-    case HIDE_NFT_FETCHING_LOADER: {
+    case hideNftFetchingLoader: {
       return {
         ...state,
         isNftFetchingProgress: false,
@@ -58,11 +58,11 @@ const collectiblesFavoritesReducer = (state = initialState, action) => {
 };
 
 export const showNftFetchingLoadingIndicator = () => ({
-  type: SHOW_NFT_FETCHING_LOADER,
+  type: showNftFetchingLoader,
 });
 
 export const hideNftFetchingLoadingIndicator = () => ({
-  type: HIDE_NFT_FETCHING_LOADER,
+  type: hideNftFetchingLoader,
 });
 
 export default collectiblesFavoritesReducer;
