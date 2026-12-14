@@ -38,8 +38,13 @@ import {
 import {
   renderMoneyEarningsView,
   renderMoneyEarningsViewWithBackRoute,
+  renderMoneyEarningsViewWithRoutes,
 } from '../../../../../../tests/component-view/renderers/moneyEarnings';
-import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
+import {
+  createRouteNameAndParamsProbe,
+  findRouteParams,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
 import { MoneyVaultCompositionChartTestIds } from './components/MoneyVaultCompositionChart/MoneyVaultCompositionChart.testIds';
 import { MoneyVaultCompositionHeroTestIds } from './components/MoneyVaultCompositionHero/MoneyVaultCompositionHero.testIds';
@@ -1378,7 +1383,7 @@ describe('MoneyEarningsView', () => {
             MoneyVaultCompositionMarketRowTestIds.APY(component.component_key),
           ),
         ).toHaveTextContent(
-          component.component_key === 'direct_idle_usdc' ? '—' : '5.2%',
+          component.component_key === 'direct_idle_usdc' ? '—' : '6.2%',
         );
       });
 
@@ -1423,6 +1428,47 @@ describe('MoneyEarningsView', () => {
         'https://money.api.cx.metamask.io/v1/vaults/0xb4563bcd3b7764ccbf497f515585f70b6c3ea5ae/composition?chain_id=143',
       );
     });
+
+    it.each([
+      {
+        feeKey: 'platform-fee',
+        route: Routes.MONEY.MODALS.VAULT_PLATFORM_FEE_SHEET,
+      },
+      {
+        feeKey: 'performance-fee',
+        route: Routes.MONEY.MODALS.VAULT_PERFORMANCE_FEE_SHEET,
+      },
+    ])(
+      'opens the $feeKey tooltip sheet on press',
+      async ({ feeKey, route }) => {
+        const { findByTestId, getByTestId } = renderMoneyEarningsViewWithRoutes(
+          {
+            extraRoutes: [
+              {
+                name: Routes.MONEY.MODALS.ROOT,
+                Component: createRouteNameAndParamsProbe(
+                  Routes.MONEY.MODALS.ROOT,
+                ),
+              },
+            ],
+          },
+        );
+
+        await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL);
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+        await waitFor(() =>
+          expect(
+            getByTestId(AllocationDetailsTestIds.LABEL(feeKey)),
+          ).toBeOnTheScreen(),
+        );
+
+        fireEvent.press(getByTestId(AllocationDetailsTestIds.LABEL(feeKey)));
+
+        await expect(
+          findRouteParams(findByTestId, Routes.MONEY.MODALS.ROOT),
+        ).resolves.toEqual({ screen: route });
+      },
+    );
 
     it('updates the allocation hero while a segment is held and resets it on release', async () => {
       const { findByTestId, getByTestId, getByText } =

@@ -1,4 +1,5 @@
 import React from 'react';
+import { fireEvent } from '@testing-library/react-native';
 import { Skeleton, TextColor } from '@metamask/design-system-react-native';
 import type {
   ApyHistoryAvailablePeriod,
@@ -10,8 +11,28 @@ import type {
 import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { moneyVaultCompositionResponse } from '../../../../__fixtures__/moneyVaultComposition';
+import {
+  COMPONENT_NAMES,
+  MONEY_TOOLTIP_NAMES,
+  MONEY_TOOLTIP_TYPES,
+} from '../../../../constants/moneyEvents';
+import { useMoneyAnalytics } from '../../../../hooks/useMoneyAnalytics';
 import AllocationDetails from './AllocationDetails';
 import { AllocationDetailsTestIds } from './AllocationDetails.testIds';
+
+const mockNavigate = jest.fn();
+const mockTrackTooltipClicked = jest.fn();
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+  }),
+}));
+
+jest.mock('../../../../hooks/useMoneyAnalytics', () => ({
+  useMoneyAnalytics: jest.fn(),
+}));
 
 const createAvailablePeriod = (
   averageApy: string,
@@ -84,6 +105,13 @@ const renderAllocationDetails = (
   );
 
 describe('AllocationDetails', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(useMoneyAnalytics).mockReturnValue({
+      trackTooltipClicked: mockTrackTooltipClicked,
+    } as unknown as ReturnType<typeof useMoneyAnalytics>);
+  });
+
   it('renders a loading placeholder for the 30-day average APY', () => {
     const { getByTestId, getByText, queryByText } = renderAllocationDetails({
       historicalApyData: undefined,
@@ -331,5 +359,26 @@ describe('AllocationDetails', () => {
       getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
     ).toBeOnTheScreen();
     expect(getAllByType(Skeleton)).toHaveLength(3);
+  });
+
+  it.each([
+    {
+      feeKey: 'platform-fee',
+      tooltipName: MONEY_TOOLTIP_NAMES.VAULT_PLATFORM_FEE,
+    },
+    {
+      feeKey: 'performance-fee',
+      tooltipName: MONEY_TOOLTIP_NAMES.VAULT_PERFORMANCE_FEE,
+    },
+  ])('tracks the $feeKey tooltip press', ({ feeKey, tooltipName }) => {
+    const { getByTestId } = renderAllocationDetails();
+
+    fireEvent.press(getByTestId(AllocationDetailsTestIds.LABEL(feeKey)));
+
+    expect(mockTrackTooltipClicked).toHaveBeenCalledWith({
+      tooltip_name: tooltipName,
+      tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+    });
   });
 });
