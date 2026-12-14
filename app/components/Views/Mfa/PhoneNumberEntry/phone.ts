@@ -684,8 +684,9 @@ const INTERNATIONAL_PREFIX = /^\s*(?:tel:\s*)?\+/iu;
  * @param text - What the input now holds.
  * @param current - The currently selected country.
  * @param isCountryLocked - Only `current` may take the number: an
- * international number of another country is dropped, leaving no digits,
- * rather than read as a national number it is not.
+ * international number that would select another country, including a +1
+ * territory when `current` is the US, is dropped, leaving no digits, rather
+ * than read as a national number it is not.
  * @returns The country and national digits the text stands for.
  */
 export const parsePhoneInput = (
@@ -708,18 +709,17 @@ export const parsePhoneInput = (
   // A territory only takes numbers with one of its area codes.
   const accepts = (country: PhoneCountry) =>
     !country.areaCodes || hasAreaCode(country);
-  const candidates = isCountryLocked ? [current] : PHONE_COUNTRIES;
-  const matches = candidates
-    .filter((country) => all.startsWith(country.callingCode))
-    .sort(
-      (first, second) =>
-        second.callingCode.length - first.callingCode.length ||
-        Number(hasAreaCode(second)) - Number(hasAreaCode(first)) ||
-        Number(accepts(second)) - Number(accepts(first)) ||
-        Number(second.iso === current.iso) - Number(first.iso === current.iso),
-    );
+  const matches = PHONE_COUNTRIES.filter((country) =>
+    all.startsWith(country.callingCode),
+  ).sort(
+    (first, second) =>
+      second.callingCode.length - first.callingCode.length ||
+      Number(hasAreaCode(second)) - Number(hasAreaCode(first)) ||
+      Number(accepts(second)) - Number(accepts(first)) ||
+      Number(second.iso === current.iso) - Number(first.iso === current.iso),
+  );
   const country = matches[0];
-  if (!country && isCountryLocked) {
+  if (isCountryLocked && country?.iso !== current.iso) {
     return { country: current, digits: '' };
   }
   if (!country) {
@@ -729,6 +729,29 @@ export const parsePhoneInput = (
     country,
     digits: normalizeNational(all.slice(country.callingCode.length), country),
   };
+};
+
+/**
+ * Whether a national number starts with an area code that another country on
+ * the same calling code owns, such as 787 (Puerto Rico) or 809 (Dominican
+ * Republic) for a US number. Canada lists no area codes, so a Canadian area
+ * code is not flagged.
+ *
+ * @param digits - The national number's digits.
+ * @param country - The country the number is entered for.
+ * @returns Whether another country owns the area code.
+ */
+export const hasOtherCountrysAreaCode = (
+  digits: string,
+  country: PhoneCountry,
+): boolean => {
+  const areaCode = digits.slice(0, 3);
+  return PHONE_COUNTRIES.some(
+    (other) =>
+      other.iso !== country.iso &&
+      other.callingCode === country.callingCode &&
+      (other.areaCodes?.includes(areaCode) ?? false),
+  );
 };
 
 /**

@@ -26,7 +26,9 @@ describe('KalshiPhoneEntry', () => {
     expect(screen.getByLabelText('Kalshi')).toBeOnTheScreen();
     expect(screen.getByText('Verify your phone number')).toBeOnTheScreen();
     expect(
-      screen.getByText('Kalshi will text a 6-digit code to this number.'),
+      screen.getByText(
+        'Kalshi will text a 6-digit code to this number. US numbers only.',
+      ),
     ).toBeOnTheScreen();
     expect(screen.getByText('Send code')).toBeOnTheScreen();
     expect(screen.getByTestId(IDs.COUNTRY_BUTTON)).toHaveTextContent(/\+1/u);

@@ -29,6 +29,7 @@ import {
   getCountryFlag,
   getCountryName,
   getInitialPhone,
+  hasOtherCountrysAreaCode,
   isValidNational,
   parsePhoneInput,
   toPhoneNumberValue,
@@ -53,8 +54,9 @@ export interface PhoneNumberEntryProps {
   /** A number to start with: E.164, or national digits of `defaultCountry`. */
   initialValue?: string;
   /**
-   * Keeps the number in `defaultCountry`: the country picker does not open,
-   * and a pasted international number does not switch the country. For flows
+   * Keeps the number in `defaultCountry`: the country picker does not open, a
+   * pasted number from another country is dropped, and a number with another
+   * country's area code (a +1 territory, for the US) is invalid. For flows
    * that accept one country only.
    */
   isCountryLocked?: boolean;
@@ -104,7 +106,9 @@ const PhoneNumberEntry = ({
   const isSending = useRef(false);
 
   const { country, digits } = phone;
-  const isValid = isValidNational(digits, country);
+  const isValid =
+    isValidNational(digits, country) &&
+    !(isCountryLocked && hasOtherCountrysAreaCode(digits, country));
   const showInvalid = isTouched && digits.length > 0 && !isValid;
 
   const submit = async () => {
@@ -229,8 +233,9 @@ const PhoneNumberEntry = ({
               </Pressable>
             }
             onChangeText={(text) => {
-              // Typing and pasting both land here; a pasted `+44…` number
-              // also switches the country.
+              // Typing and pasting both land here. A pasted `+44…` number
+              // switches the country, or is dropped when the country is
+              // locked.
               setPhone(parsePhoneInput(text, country, isCountryLocked));
               setIsTouched(false);
             }}

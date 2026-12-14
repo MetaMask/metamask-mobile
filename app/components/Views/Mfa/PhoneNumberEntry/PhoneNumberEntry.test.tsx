@@ -144,6 +144,19 @@ describe('PhoneNumberEntry', () => {
       expect(isDisabled(getByTestId(ids.SUBMIT_BUTTON))).toBe(true);
     });
 
+    it('treats a typed +1 territory number as invalid', () => {
+      const { getByTestId } = renderEntry({
+        isCountryLocked: true,
+        defaultCountry: 'US',
+      });
+
+      fireEvent.changeText(getByTestId(ids.INPUT), '809 555 1234');
+      fireEvent(getByTestId(ids.INPUT), 'blur');
+
+      expect(isDisabled(getByTestId(ids.SUBMIT_BUTTON))).toBe(true);
+      expect(getByTestId(ids.INVALID)).toBeOnTheScreen();
+    });
+
     it('reads a pasted number in the default country', async () => {
       const { getByTestId, onSubmit } = renderEntry({
         isCountryLocked: true,
