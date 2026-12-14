@@ -8,10 +8,7 @@ import PokemonIcon from './assets/category-icons/pokemon.svg';
 import RiftboundIcon from './assets/category-icons/riftbound.svg';
 import SportsIcon from './assets/category-icons/sports.svg';
 import WatchesIcon from './assets/category-icons/watches.svg';
-import type {
-  OpenedPacksRequest,
-  PackCatalogueRequest,
-} from './services/clients/CollectiblesApi.types';
+import type { PackCatalogueRequest } from './services/clients/CollectiblesApi.types';
 
 export const rarityColors = {
   common: brandColor.grey400,
@@ -36,13 +33,6 @@ export const epicHuntPackTypesRequest = {
   order: 'desc',
   window: '7d',
 } satisfies PackCatalogueRequest;
-
-export const greatestHitsOpenedPacksRequest = {
-  sort: 'insuredValue',
-  order: 'desc',
-  window: '30d',
-  limit: 10,
-} satisfies OpenedPacksRequest;
 
 export const slabAspectRatio = 3 / 5;
 

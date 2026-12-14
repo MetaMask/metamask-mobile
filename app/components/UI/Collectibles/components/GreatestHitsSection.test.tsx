@@ -18,7 +18,7 @@ jest.mock(
   '#app/components/UI/Collectibles/hooks/collectibles-api/useOpenedPacks',
   () => ({
     useOpenedPacks: () => ({
-      data: [{ card }],
+      data: [{ card }, { card }],
       isLoading: false,
     }),
   }),
@@ -37,8 +37,8 @@ describe('GreatestHitsSection', () => {
       screen.getByText(strings('collectibles.landing.greatest_hits')),
     ).toBeOnTheScreen();
     expect(
-      screen.getByRole('button', { name: cardButtonName }),
-    ).toBeOnTheScreen();
+      screen.getAllByRole('button', { name: cardButtonName }),
+    ).toHaveLength(1);
     expect(screen.getByText('$12,500.00 · 6.5')).toBeOnTheScreen();
   });
 });

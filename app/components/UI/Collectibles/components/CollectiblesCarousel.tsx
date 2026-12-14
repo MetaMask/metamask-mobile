@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlashList, type ListRenderItem } from '@shopify/flash-list';
+import { type ListRenderItem } from '@shopify/flash-list';
 import {
   FontWeight,
   Icon,
@@ -10,8 +10,8 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
+import { FlashList } from '../../primitives/FlashList';
 import { View } from '../../primitives/View';
 import type { HomePack } from '../types/packs';
 import { packTileWidth } from './PackTile';
@@ -81,7 +81,6 @@ export function CollectiblesCarousel<T extends HomePack>({
   packs,
   renderItem,
 }: Props<T>) {
-  const tw = useTailwind();
   return (
     <FlashList
       horizontal
@@ -92,7 +91,7 @@ export function CollectiblesCarousel<T extends HomePack>({
       snapToInterval={packTileWidth + tileGap}
       decelerationRate="fast"
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={tw.style('px-4 pt-2')}
+      contentContainerClassName="px-4 pt-2"
       testID={collectiblesTestIds.carousel}
     />
   );

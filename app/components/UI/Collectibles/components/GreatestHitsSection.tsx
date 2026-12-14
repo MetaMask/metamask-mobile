@@ -1,11 +1,9 @@
 import React from 'react';
-import { FlashList } from '@shopify/flash-list';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
-import { greatestHitsOpenedPacksRequest } from '../Collectibles.constants';
 import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
 import { openingsFrom } from '../utils/packOpenings';
+import { FlashList } from '../../primitives/FlashList';
 import { View } from '../../primitives/View';
 import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
 import { CardTile } from './CardTile';
@@ -17,10 +15,18 @@ function keyExtractor(card: CollectiblesInventoryCard) {
 }
 
 export function GreatestHitsSection() {
-  const tw = useTailwind();
-
-  const { data, isLoading } = useOpenedPacks(greatestHitsOpenedPacksRequest);
-  const cards = openingsFrom(data).map(({ card }) => card);
+  const { data, isLoading } = useOpenedPacks({
+    sort: 'insuredValue',
+    order: 'desc',
+    window: '30d',
+    limit: 10,
+  });
+  const cards = openingsFrom(data)
+    .map(({ card }) => card)
+    .filter(
+      (card, index, all) =>
+        all.findIndex(({ cardId }) => cardId === card.cardId) === index,
+    );
 
   if (!cards.length && !isLoading) {
     return null;
@@ -45,7 +51,7 @@ export function GreatestHitsSection() {
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={TileGap}
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={tw.style('px-4 pt-2')}
+          contentContainerClassName="px-4 pt-2"
         />
       ) : (
         <CollectiblesCarouselSkeleton />

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList } from '../../primitives/FlashList';
 import {
   ButtonIcon,
   FontFamily,
