@@ -87,7 +87,7 @@ export const initialStateWallet = (options?: InitialStateWalletOptions) => {
         },
       },
       collectibles: {
-        isNftFetchingProgress: false,
+        favorites: {},
       },
     } as unknown as DeepPartial<RootState>);
 

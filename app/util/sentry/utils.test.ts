@@ -443,7 +443,7 @@ describe('captureSentryFeedback', () => {
         newPrivacyPolicyToastClickedOrClosed: true,
         newPrivacyPolicyToastShownDate: null,
       },
-      collectibles: { isNftFetchingProgress: false },
+      collectibles: { favorites: {}, isNftFetchingProgress: false },
       engine: {
         backgroundState: {
           // `AccountTrackerController`/`CurrencyRateController` no longer exist

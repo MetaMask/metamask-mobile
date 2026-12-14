@@ -102,7 +102,7 @@ export const initialStateTokenDetailsV1 = (
           NftController: { allNfts: {}, allNftContracts: {} },
         },
       },
-      collectibles: { isNftFetchingProgress: false },
+      collectibles: { favorites: {} },
     } as unknown as DeepPartial<RootState>);
 
   if (options?.deterministicFiat) {
