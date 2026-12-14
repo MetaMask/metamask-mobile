@@ -20,12 +20,35 @@ concurrency:
 permissions: {}
 
 jobs:
+  merge-group-freshness:
+    name: Pass branch freshness for merge queue
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post branch freshness success status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha || github.sha }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api --method POST
+          "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
+          -f state=success
+          -f context="ci/branch-freshness"
+          -f description="Staleness check passed (merge queue)"
+          -f target_url="${TARGET_URL}"
+
   check-branch-freshness:
     name: Sync branch freshness status
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.action != 'edited' ||
-      github.event.changes.base != null
+      github.event_name != 'merge_group' && (
+        github.event_name != 'pull_request' ||
+        github.event.action != 'edited' ||
+        github.event.changes.base != null
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -57,5 +80,4 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
         run: node .github/scripts/branch-freshness.ts

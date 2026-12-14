@@ -356,6 +356,24 @@ describe('branch-freshness', () => {
       );
     });
 
+    it('skips compareHeadToBase when the commit already has a failure status', async () => {
+      const client = createMockClient({
+        listOpenPullRequests: jest.fn().mockResolvedValue([stalePr]),
+        getLatestCommitStatus: jest.fn().mockResolvedValue({
+          context: STATUS_CONTEXT,
+          state: 'failure',
+        }),
+      });
+
+      const summary = await runSweepMode({ client, options: BASE_OPTIONS });
+
+      expect(summary.checked).toBe(0);
+      expect(summary.stale).toBe(1);
+      expect(summary.updatedStatuses).toBe(0);
+      expect(client.compareHeadToBase).not.toHaveBeenCalled();
+      expect(client.createCommitStatus).not.toHaveBeenCalled();
+    });
+
     it('stops the sweep when a compare call is rate limited', async () => {
       const client = createMockClient({
         listOpenPullRequests: jest.fn().mockResolvedValue([
@@ -501,24 +519,6 @@ describe('branch-freshness', () => {
     afterEach(() => {
       global.fetch = originalFetch;
       jest.restoreAllMocks();
-    });
-
-    it('posts success for merge queue heads', async () => {
-      fetchMock.mockResolvedValueOnce(fakeResponse({}, 201));
-
-      const code = await main({
-        ...baseEnv,
-        BRANCH_FRESHNESS_MODE: 'merge_group',
-        MERGE_GROUP_HEAD_SHA: 'mq-sha',
-      });
-
-      expect(code).toBe(0);
-      const [url, init] = fetchMock.mock.calls[0];
-      expect(url).toContain('/statuses/mq-sha');
-      expect(JSON.parse(init.body)).toMatchObject({
-        state: 'success',
-        description: 'Staleness check passed (merge queue)',
-      });
     });
 
     it('does not throw in pull_request mode when the rate-limit budget is low', async () => {

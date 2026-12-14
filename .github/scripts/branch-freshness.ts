@@ -392,6 +392,15 @@ export async function runSweepMode(params: {
       continue;
     }
     try {
+      const existing = await client.getLatestCommitStatus(
+        pr.head.sha,
+        STATUS_CONTEXT,
+      );
+      if (existing?.state === 'failure') {
+        summary.stale += 1;
+        continue;
+      }
+
       const evaluation = evaluateBranchFreshness(
         await client.compareHeadToBase(pr.head.sha, options.baseBranch),
         options,
@@ -402,10 +411,6 @@ export async function runSweepMode(params: {
       }
 
       const state = evaluation.isStale ? 'failure' : 'success';
-      const existing = await client.getLatestCommitStatus(
-        pr.head.sha,
-        STATUS_CONTEXT,
-      );
       if (existing?.state === state) {
         continue;
       }
@@ -513,21 +518,6 @@ export async function main(
       headSha,
       baseRef: env.PR_BASE_REF ?? '',
       options,
-      targetUrl,
-    });
-    return 0;
-  }
-
-  if (mode === 'merge_group') {
-    const mergeGroupHeadSha = env.MERGE_GROUP_HEAD_SHA || env.GITHUB_SHA || '';
-    if (!mergeGroupHeadSha) {
-      console.error('::error::MERGE_GROUP_HEAD_SHA is required.');
-      return 1;
-    }
-    await client.createCommitStatus({
-      sha: mergeGroupHeadSha,
-      state: 'success',
-      description: 'Staleness check passed (merge queue)',
       targetUrl,
     });
     return 0;
