@@ -287,11 +287,11 @@ describe('Order polling for removed and live providers, V1 and V2 (TRAM-3417)', 
       },
     );
 
-    // A forced refresh that receives UNKNOWN plus PROVIDER_REMOVED fetches
-    // once, then the order is final: stored data and state kept, forceUpdate
-    // cleared, and it is not polled again.
+    // A forced refresh of an unflagged order that receives UNKNOWN plus
+    // PROVIDER_REMOVED fetches once and marks the order final: stored data and
+    // state kept, forceUpdate cleared.
     it.each(removedPaths)(
-      '%s: a forced refresh of an unflagged order that gets PROVIDER_REMOVED fetches once, marks it final, then never polls again',
+      '%s: a forced refresh of an unflagged order that gets PROVIDER_REMOVED fetches once and marks it final',
       async (_path, makePath) => {
         const path = makePath();
         path.answer(PROVIDER_REMOVED);
@@ -300,13 +300,9 @@ describe('Order polling for removed and live providers, V1 and V2 (TRAM-3417)', 
         const refreshed = await processOrderAt(stored, START_MS + DAY_MS, {
           forced: true,
         });
+
         expect(path.fetches()).toBe(1);
         expectStoredOrderKept(refreshed, stored);
-
-        const run = await pollFor(path, 30 * DAY_MS, refreshed);
-        expect(run.fetchedAtMs).toEqual([]);
-        expect(path.fetches()).toBe(1);
-        expectStoredOrderKept(run.order, stored);
         path.expectEveryFetchTargetsTheOrder();
       },
     );
@@ -328,11 +324,31 @@ describe('Order polling for removed and live providers, V1 and V2 (TRAM-3417)', 
         const refreshed = await processOrderAt(flagged, START_MS + DAY_MS, {
           forced: true,
         });
-        const run = await pollFor(path, 30 * DAY_MS, refreshed);
 
         expect(refreshed).toEqual(flagged);
-        expect(run).toMatchObject({ fetchedAtMs: [], order: flagged });
         expect(path.fetches()).toBe(0);
+      },
+    );
+
+    // A providerRemoved order is final, so polling never fetches it again and
+    // keeps its stored data.
+    it.each(removedPaths)(
+      '%s: a providerRemoved order is never polled again and keeps its stored data',
+      async (_path, makePath) => {
+        const path = makePath();
+        path.answer(PROVIDER_REMOVED);
+        const flagged: ProviderRemovedFiatOrder = {
+          ...path.stored,
+          providerRemoved: true,
+          statusDescription: PROVIDER_REMOVED_DESCRIPTION,
+          forceUpdate: false,
+        };
+
+        const run = await pollFor(path, 30 * DAY_MS, flagged);
+
+        expect(run.fetchedAtMs).toEqual([]);
+        expect(path.fetches()).toBe(0);
+        expect(run.order).toEqual(flagged);
       },
     );
 
