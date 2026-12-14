@@ -3,6 +3,7 @@ import StorageWrapper from '../../../../../store/storage-wrapper';
 const dayMs = 24 * 60 * 60 * 1000;
 const retentionMs = 2 * dayMs;
 const sampleThrottleMs = 60 * 60 * 1000;
+const baselineToleranceMs = 12 * 60 * 60 * 1000;
 
 interface PortfolioSample {
   valueUsd: number;
@@ -22,7 +23,11 @@ export function pickCollectiblesBaselineUsd(
 ): number | undefined {
   const cutoff = now - dayMs;
   const eligible = samples
-    .filter((sample) => sample.capturedAt <= cutoff)
+    .filter(
+      (sample) =>
+        sample.capturedAt <= cutoff &&
+        sample.capturedAt >= cutoff - baselineToleranceMs,
+    )
     .sort((a, b) => b.capturedAt - a.capturedAt);
   return eligible[0]?.valueUsd;
 }

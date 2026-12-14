@@ -109,6 +109,25 @@ describe('useCollectiblesSlice', () => {
     });
   });
 
+  it('keeps the cached value when a refetch fails', () => {
+    mockUseCollectiblesWalletCardsBalance.mockReturnValue({
+      data: {
+        totalInsuredValue: '100000000',
+        asOf: '2026-12-14T00:00:00.000Z',
+      },
+      isPending: false,
+      isError: true,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useCollectiblesWalletCardsBalance>);
+
+    const { result } = renderHook(() => useCollectiblesSlice(toUserCurrency));
+
+    expect(result.current).toMatchObject({
+      status: 'ready',
+      valueFiat: 100,
+    });
+  });
+
   it('omits collectibles from the total when the API fails', () => {
     mockUseCollectiblesWalletCardsBalance.mockReturnValue({
       data: undefined,

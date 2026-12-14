@@ -43,7 +43,7 @@ export function useCollectiblesSlice(
     if (!hasAccount) {
       return { status: 'ready', valueFiat: 0, valueUsd: 0 };
     }
-    if (isError) {
+    if (isError && data === undefined) {
       return { status: 'error', valueFiat: 0 };
     }
     if (isPending && data === undefined) {
