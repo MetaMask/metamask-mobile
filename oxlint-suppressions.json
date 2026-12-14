@@ -1781,11 +1781,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Bridge/hooks/useBridgeQuoteData/index.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Bridge/hooks/useBridgeQuoteData/runQuoteDataCases.ts": {
     "typescript/promise-function-async": {
       "count": 3
@@ -2638,7 +2633,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 2
+      "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
@@ -6445,11 +6440,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/components/PerpsCloseSummary/PerpsCloseSummary.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/components/PerpsCompetitionBanner/PerpsCompetitionBanner.tsx": {
     "typescript/no-floating-promises": {
       "count": 1
@@ -7516,9 +7506,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsTwapOrders.ts": {
-    "typescript/no-floating-promises": {
-      "count": 3
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -11175,11 +11162,8 @@
     }
   },
   "app/components/UI/Rewards/Views/RewardsDashboard.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/Rewards/Views/RewardsDashboard.tsx": {
@@ -11187,7 +11171,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 3
+      "count": 2
     },
     "typescript/unbound-method": {
       "count": 1
@@ -11759,14 +11743,6 @@
       "count": 3
     }
   },
-  "app/components/UI/Rewards/hooks/useCampaignOutcomeToast.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
   "app/components/UI/Rewards/hooks/useCampaignOutcomeToast.ts": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -11774,7 +11750,7 @@
   },
   "app/components/UI/Rewards/hooks/useCampaignParticipantOutcome.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 2
@@ -12107,14 +12083,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Rewards/hooks/useMoneyAccountSweepstakesOptIn.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
   "app/components/UI/Rewards/hooks/useMoneyAccountSweepstakesOptIn.ts": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 3
@@ -12440,11 +12408,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Rewards/utils/runAfterInteractions.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/Rewards/utils/taxDocumentation.ts": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -12623,7 +12586,7 @@
   },
   "app/components/UI/SocialFeed/components/SocialFeedPostShell.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 7
+      "count": 5
     }
   },
   "app/components/UI/SocialFeed/components/SocialFeedPostSkeleton.test.tsx": {
@@ -17614,7 +17577,7 @@
   },
   "app/components/Views/Wallet/Wallet.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "typescript/promise-function-async": {
       "count": 2

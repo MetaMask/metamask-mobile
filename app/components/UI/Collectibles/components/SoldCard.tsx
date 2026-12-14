@@ -1,5 +1,6 @@
 import React from 'react';
-import { StackActions, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AvatarTokenSize,
   Button,
@@ -15,8 +16,11 @@ import { usdcSolanaAssetId } from '../../PayWith/constants';
 import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { receivedAmountMarker } from '../Collectibles.constants';
+import {
+  collectiblesRoutes,
+  type CollectiblesStackParamList,
+} from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { collectiblesRoutes } from '../routeNames';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 
@@ -48,23 +52,21 @@ export function SoldBalancePill() {
 }
 
 export function SoldCardFooter({ card }: Props) {
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const { formatNumber } = useFormatters();
   const amount = card.buyback?.amount;
-  const packType = card.sourcePackType;
   const [receivedStart, receivedEnd] = strings(
     'collectibles.sold_card.received',
     { amount: receivedAmountMarker },
   ).split(receivedAmountMarker);
 
   function openAgain() {
-    if (packType) {
-      navigation.dispatch(
-        StackActions.replace(collectiblesRoutes.buySheet, { packType }),
-      );
-      return;
-    }
-    navigation.goBack();
+    navigation.popTo(
+      collectiblesRoutes.home,
+      { openBuySheet: true },
+      { merge: true },
+    );
   }
 
   return (
