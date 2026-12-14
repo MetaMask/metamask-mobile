@@ -53,6 +53,12 @@ export interface PhoneNumberEntryProps {
   /** A number to start with: E.164, or national digits of `defaultCountry`. */
   initialValue?: string;
   /**
+   * Keeps the number in `defaultCountry`: the country picker does not open,
+   * and a pasted international number does not switch the country. For flows
+   * that accept one country only.
+   */
+  isCountryLocked?: boolean;
+  /**
    * Called with a valid number when the user submits. The caller sends the
    * code and reports a failure through `error`; a rejection is ignored here.
    */
@@ -83,6 +89,7 @@ const PhoneNumberEntry = ({
   disclaimer,
   defaultCountry,
   initialValue,
+  isCountryLocked = false,
   onSubmit,
   isSubmitting = false,
   error,
@@ -90,7 +97,7 @@ const PhoneNumberEntry = ({
 }: PhoneNumberEntryProps) => {
   const ids = getPhoneNumberEntryTestIds(testIdPrefix);
   const [phone, setPhone] = useState(() =>
-    getInitialPhone(initialValue, defaultCountry),
+    getInitialPhone(initialValue, defaultCountry, isCountryLocked),
   );
   const [isTouched, setIsTouched] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -196,7 +203,8 @@ const PhoneNumberEntry = ({
             startAccessory={
               <Pressable
                 onPress={() => setIsPickerOpen(true)}
-                accessibilityRole="button"
+                disabled={isCountryLocked}
+                accessibilityRole={isCountryLocked ? 'text' : 'button'}
                 accessibilityLabel={`${strings(
                   'mfa.phone_entry.country_label',
                 )}: ${getCountryName(country.iso)} +${country.callingCode}`}
@@ -209,11 +217,13 @@ const PhoneNumberEntry = ({
                   >
                     {getCountryFlag(country.iso)} +{country.callingCode}
                   </Text>
-                  <Icon
-                    name={IconName.ArrowDown}
-                    size={IconSize.Xs}
-                    color={IconColor.IconAlternative}
-                  />
+                  {isCountryLocked ? null : (
+                    <Icon
+                      name={IconName.ArrowDown}
+                      size={IconSize.Xs}
+                      color={IconColor.IconAlternative}
+                    />
+                  )}
                   <Box className="h-3.5 w-px bg-border-muted" />
                 </Box>
               </Pressable>
@@ -221,7 +231,7 @@ const PhoneNumberEntry = ({
             onChangeText={(text) => {
               // Typing and pasting both land here; a pasted `+44…` number
               // also switches the country.
-              setPhone(parsePhoneInput(text, country));
+              setPhone(parsePhoneInput(text, country, isCountryLocked));
               setIsTouched(false);
             }}
             placeholder={formatNational(
@@ -245,7 +255,7 @@ const PhoneNumberEntry = ({
           {message}
         </Box>
       </StepLayout>
-      {isPickerOpen ? (
+      {isPickerOpen && !isCountryLocked ? (
         <CountrySheet
           selected={country}
           onClose={() => setIsPickerOpen(false)}

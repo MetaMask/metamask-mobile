@@ -683,11 +683,15 @@ const INTERNATIONAL_PREFIX = /^\s*(?:tel:\s*)?\+/iu;
  *
  * @param text - What the input now holds.
  * @param current - The currently selected country.
+ * @param isCountryLocked - Only `current` may take the number: an
+ * international number of another country is dropped, leaving no digits,
+ * rather than read as a national number it is not.
  * @returns The country and national digits the text stands for.
  */
 export const parsePhoneInput = (
   text: string,
   current: PhoneCountry,
+  isCountryLocked = false,
 ): { country: PhoneCountry; digits: string } => {
   if (!INTERNATIONAL_PREFIX.test(text)) {
     return { country: current, digits: normalizeNational(text, current) };
@@ -704,16 +708,20 @@ export const parsePhoneInput = (
   // A territory only takes numbers with one of its area codes.
   const accepts = (country: PhoneCountry) =>
     !country.areaCodes || hasAreaCode(country);
-  const matches = PHONE_COUNTRIES.filter((country) =>
-    all.startsWith(country.callingCode),
-  ).sort(
-    (first, second) =>
-      second.callingCode.length - first.callingCode.length ||
-      Number(hasAreaCode(second)) - Number(hasAreaCode(first)) ||
-      Number(accepts(second)) - Number(accepts(first)) ||
-      Number(second.iso === current.iso) - Number(first.iso === current.iso),
-  );
+  const candidates = isCountryLocked ? [current] : PHONE_COUNTRIES;
+  const matches = candidates
+    .filter((country) => all.startsWith(country.callingCode))
+    .sort(
+      (first, second) =>
+        second.callingCode.length - first.callingCode.length ||
+        Number(hasAreaCode(second)) - Number(hasAreaCode(first)) ||
+        Number(accepts(second)) - Number(accepts(first)) ||
+        Number(second.iso === current.iso) - Number(first.iso === current.iso),
+    );
   const country = matches[0];
+  if (!country && isCountryLocked) {
+    return { country: current, digits: '' };
+  }
   if (!country) {
     return { country: current, digits: normalizeNational(all, current) };
   }
@@ -729,10 +737,12 @@ export const parsePhoneInput = (
  *
  * @param value - The initial value, if any.
  * @param defaultIso - The country to assume for a national number.
+ * @param isCountryLocked - Keep the number in the default country.
  * @returns The country and digits to start with.
  */
 export const getInitialPhone = (
   value: string | undefined,
   defaultIso: string = DEFAULT_PHONE_COUNTRY_ISO,
+  isCountryLocked = false,
 ): { country: PhoneCountry; digits: string } =>
-  parsePhoneInput(value ?? '', getPhoneCountry(defaultIso));
+  parsePhoneInput(value ?? '', getPhoneCountry(defaultIso), isCountryLocked);

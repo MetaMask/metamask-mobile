@@ -48,6 +48,25 @@ describe('KalshiPhoneEntry', () => {
     );
   });
 
+  it('accepts US numbers only: the country picker stays closed', () => {
+    const screen = renderEntry();
+
+    fireEvent.press(screen.getByTestId(IDs.COUNTRY_BUTTON));
+
+    expect(screen.queryByTestId(IDs.COUNTRY_SHEET)).toBeNull();
+    expect(screen.getByTestId(IDs.COUNTRY_BUTTON)).toHaveTextContent(/\+1/u);
+  });
+
+  it('drops a pasted non-US number instead of switching country', () => {
+    const screen = renderEntry();
+
+    fireEvent.changeText(screen.getByTestId(IDs.INPUT), '+44 7911 123456');
+
+    expect(screen.getByTestId(IDs.COUNTRY_BUTTON)).toHaveTextContent(/\+1/u);
+    expect(screen.getByTestId(IDs.INPUT).props.value).toBe('');
+    expect(screen.getByTestId(IDs.SUBMIT_BUTTON)).toBeDisabled();
+  });
+
   it('shows what Kalshi refused under the field and reads it out', () => {
     const announce = jest
       .spyOn(AccessibilityInfo, 'announceForAccessibility')

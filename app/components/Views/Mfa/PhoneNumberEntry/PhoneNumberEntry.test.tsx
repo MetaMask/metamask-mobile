@@ -119,6 +119,50 @@ describe('PhoneNumberEntry', () => {
     );
   });
 
+  describe('with isCountryLocked', () => {
+    it('does not open the country picker', () => {
+      const { getByTestId, queryByTestId } = renderEntry({
+        isCountryLocked: true,
+      });
+
+      fireEvent.press(getByTestId(ids.COUNTRY_BUTTON));
+
+      expect(queryByTestId(ids.COUNTRY_SHEET)).toBeNull();
+      expect(getByTestId(ids.COUNTRY_BUTTON)).toHaveTextContent(/\+1/u);
+    });
+
+    it('drops a pasted number from another country', () => {
+      const { getByTestId } = renderEntry({
+        isCountryLocked: true,
+        defaultCountry: 'US',
+      });
+
+      fireEvent.changeText(getByTestId(ids.INPUT), '+33 6 12 34 56 78');
+
+      expect(getByTestId(ids.COUNTRY_BUTTON)).toHaveTextContent(/\+1/u);
+      expect(getByTestId(ids.INPUT).props.value).toBe('');
+      expect(isDisabled(getByTestId(ids.SUBMIT_BUTTON))).toBe(true);
+    });
+
+    it('reads a pasted number in the default country', async () => {
+      const { getByTestId, onSubmit } = renderEntry({
+        isCountryLocked: true,
+        defaultCountry: 'US',
+      });
+
+      fireEvent.changeText(getByTestId(ids.INPUT), '+1 (888) 888-8888');
+      fireEvent.press(getByTestId(ids.SUBMIT_BUTTON));
+
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith({
+          e164: '+18888888888',
+          country: 'US',
+          national: '8888888888',
+        }),
+      );
+    });
+  });
+
   it('filters the country picker by name, code or calling code', async () => {
     const { getByTestId, getByText, queryByTestId, getByPlaceholderText } =
       renderEntry();
