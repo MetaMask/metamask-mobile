@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { shouldIgnoreSpan } from '@sentry/core';
 import {
   Scope,
   captureFeedback,
@@ -24,6 +25,7 @@ import {
   isSentryEnabled,
   getNavIntegration,
   setupSentry,
+  EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
 } from './utils';
 import { DeepPartial } from '../test/renderWithProvider';
 import { RootState } from '../../reducers';
@@ -1494,6 +1496,94 @@ describe('getNavIntegration', () => {
     // Without this assertion the test passes whether the early-return exists or not
     // because jest.fn() also returns a function that returns undefined.
     expect(mockedFactory).not.toHaveBeenCalled();
+  });
+});
+
+describe('EXPECTED_USER_STORAGE_404_IGNORE_SPANS', () => {
+  const makeSpan = (
+    description: string,
+    statusCode: number,
+    op: string = 'http.client',
+  ): {
+    description: string;
+    op: string;
+    attributes: Record<string, number>;
+  } => ({
+    description,
+    op,
+    attributes: { 'http.response.status_code': statusCode },
+  });
+
+  it('drops the assets-watchlist GET 404', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist',
+          404,
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(true);
+  });
+
+  it('drops the custom-tokens GET 404', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://user-storage.api.cx.metamask.io/api/v1/preferences/custom-tokens',
+          404,
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the assets-watchlist GET 200', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist',
+          200,
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps the assets-watchlist GET 500', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist',
+          500,
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps the assets-watchlist PUT 404', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'PUT https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist',
+          404,
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps a preferences GET 404 on another host', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://other-storage.example.com/api/v1/preferences/assets-watchlist',
+          404,
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(false);
   });
 });
 
