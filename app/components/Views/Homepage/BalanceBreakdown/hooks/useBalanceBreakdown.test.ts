@@ -5,12 +5,14 @@ import { useMoneySlice } from './slices/useMoneySlice';
 import { usePerpsSlice } from './slices/usePerpsSlice';
 import { usePredictSlice } from './slices/usePredictSlice';
 import { useDefiSlice } from './slices/useDefiSlice';
+import { useCollectiblesSlice } from './slices/useCollectiblesSlice';
 
 const mockUseTokensSlice = jest.mocked(useTokensSlice);
 const mockUseMoneySlice = jest.mocked(useMoneySlice);
 const mockUsePerpsSlice = jest.mocked(usePerpsSlice);
 const mockUsePredictSlice = jest.mocked(usePredictSlice);
 const mockUseDefiSlice = jest.mocked(useDefiSlice);
+const mockUseCollectiblesSlice = jest.mocked(useCollectiblesSlice);
 // Mock all slice hooks to control their output
 jest.mock('./slices/useTokensSlice', () => ({
   useTokensSlice: jest.fn(),
@@ -27,6 +29,9 @@ jest.mock('./slices/usePredictSlice', () => ({
 jest.mock('./slices/useDefiSlice', () => ({
   useDefiSlice: jest.fn(),
 }));
+jest.mock('./slices/useCollectiblesSlice', () => ({
+  useCollectiblesSlice: jest.fn(),
+}));
 jest.mock('./useFiatNormalizer', () => ({
   useFiatNormalizer: () => ({
     toUserCurrency: (v: number) => v,
@@ -35,7 +40,7 @@ jest.mock('./useFiatNormalizer', () => ({
 }));
 
 function makeSlice(
-  key: 'tokens' | 'money' | 'perps' | 'predict' | 'defi',
+  key: 'tokens' | 'money' | 'perps' | 'predict' | 'defi' | 'collectibles',
   valueFiat: number,
   status: import('../types').SliceStatus = 'ready',
 ) {
@@ -65,6 +70,9 @@ describe('useBalanceBreakdown', () => {
     );
     mockUseDefiSlice.mockReturnValue(
       makeSlice('defi', 10000) as ReturnType<typeof useDefiSlice>,
+    );
+    mockUseCollectiblesSlice.mockReturnValue(
+      makeSlice('collectibles', 0) as ReturnType<typeof useCollectiblesSlice>,
     );
   });
 
