@@ -22,7 +22,7 @@ export const renderHomepageWithCollectibles = (
   }
   return renderScreenWithRoutes(
     Homepage,
-    { name: Routes.WALLET_VIEW },
+    { name: Routes.WALLET.HOME },
     [{ name: collectiblesRoutes.root, Component: CollectiblesLayout }],
     { state: state.build() },
   );

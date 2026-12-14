@@ -129,6 +129,10 @@
     "pay_amount_too_low": {
       "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "No funds available. Use a different account.",
       "title": "Insufficient funds"
@@ -1398,7 +1402,8 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
       "use_kalshi_email": "Use a different email",
-      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again.",
+      "metamask_code_entered": "That’s your MetaMask code. Enter the code from Kalshi instead."
     },
     "kalshi_email_entry": {
       "title": "Already have a Kalshi account?",
@@ -1821,6 +1826,14 @@
       },
       "no_data": "No data",
       "add_reaction": "Add reaction",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "Copy trade",
         "leverage": "Leverage",
@@ -2968,7 +2981,6 @@
       "margin": "Margin",
       "take_profit": "Take profit",
       "stop_loss": "Stop loss",
-      "tp_sl": "Auto close",
       "tp": "TP",
       "sl": "SL",
       "long_label": "Long",
@@ -3070,6 +3082,8 @@
         "backgrounded_notification": "Your Chase order is now resting as a limit order at its last chased price.",
         "backgrounded_notification_multiple": "{{count}} Chase orders are now resting as limit orders at their last chased prices.",
         "max_distance_reached_title": "Chase max distance reached",
+        "max_distance_canceled_notification": "Your {{symbol}} Chase order reached its max distance. No limit order is open.",
+        "waiting": "Waiting for the first Chase order",
         "max_distance_reached_notification": "Your {{symbol}} Chase order reached its max distance and is now resting as a limit order.",
         "tab": "Chase",
         "tab_with_count": "Chase ({{count}})",
@@ -3092,6 +3106,9 @@
         "status": {
           "termination_pending": "Termination pending",
           "canceled": "Canceled",
+          "canceled_backgrounded": "Canceled when the app left the foreground",
+          "canceled_duration_reached": "Canceled at the time limit",
+          "canceled_max_distance_reached": "Canceled at max distance",
           "backgrounded": "Resting after app backgrounded",
           "max_distance_reached": "Max distance reached · resting",
           "duration_reached": "Duration reached · resting",
@@ -3285,21 +3302,13 @@
     "adjust_margin": {
       "title": "Adjust Margin",
       "edit_title": "Edit margin",
-      "add_margin": "Add Margin",
       "add_margin_sheet": "Add margin",
       "add_toggle": "Add",
-      "add_margin_description": "Increase margin to reduce liquidation risk",
-      "reduce_margin": "Remove Margin",
       "remove_margin_sheet": "Remove margin",
       "remove_toggle": "Remove",
-      "reduce_margin_description": "Withdraw excess margin from position",
-      "add_title": "Add Margin",
-      "remove_title": "Remove Margin",
       "amount_accessibility_label": "Margin amount",
       "slider_accessibility_label": "Margin percentage",
       "margin_in_position": "Margin in position",
-      "margin_available_to_add": "Margin available to add",
-      "margin_available_to_remove": "Margin available to remove",
       "available_to_add": "Available to add",
       "available_to_remove": "Available to remove",
       "position_data_unavailable": "Position data is unavailable. Please try again.",
@@ -3462,6 +3471,11 @@
       "batchIncomplete": "Some orders or positions couldn't be updated. Try again.",
       "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
       "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "historyInvalidRequest": "Check the selected account and time range for this activity.",
+      "historyTruncated": "Only part of your funding history is available. Select a shorter time range.",
+      "historyFailed": "We couldn't load your activity history. Try again.",
+      "historyUnsupported": "Activity history isn't available for this account.",
+      "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
       "ordersFailed": "We couldn't load your orders. Try again.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "This order is no longer open. It may have already been filled or cancelled.",
@@ -4027,8 +4041,6 @@
     },
     "exchange_filter": {
       "title": "Filter by exchange",
-      "tagline_lighter": "Lower fee, higher leverage",
-      "tagline_hyperliquid": "Higher volume, lower slippage",
       "trigger": "{{count}} exchange",
       "trigger_plural": "{{count}} exchanges"
     },
@@ -4223,8 +4235,6 @@
     },
     "points": "Points",
     "estimated_points": "Est. points",
-    "points_error": "We can't load points right now",
-    "points_error_content": "Don't worry, you're still earning points. They'll show up in your account soon, or you can check the Rewards tab later.",
     "tp_on_chart": "TP on Chart",
     "sl_on_chart": "SL on Chart",
     "pnl_hero_card": {
@@ -4767,6 +4777,9 @@
       "continue": "Continue",
       "add_funds": "Add funds",
       "plan_mismatch": "This deposit couldn't be verified, so nothing was sent. Try again.",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "Transfer cancelled. No funds were moved.",
       "failed": "Something went wrong. Your account wasn't funded.",
       "transfer_mismatch": "The transfer doesn't match this deposit. Contact support.",
@@ -4784,6 +4797,7 @@
         "continue": "Continue",
         "cancel": "Cancel deposit",
         "close": "Got it",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "This deposit couldn't be cancelled. Try again."
       },
       "status": {
@@ -4809,7 +4823,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {
@@ -5609,6 +5625,7 @@
     "search_accessibility_label": "Search",
     "homepage_search_placeholder": "Search",
     "rewards_accessibility_label": "Rewards",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "Tokens",
     "view_all_nfts": "View all NFTs",
     "view_all_tokens": "View all tokens",
@@ -6146,7 +6163,7 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
@@ -8304,8 +8321,8 @@
     "tx_details_free": "Free",
     "tx_details_not_available": "Not available",
     "smart_contract_interaction": "Contract interaction",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Transfer from Money account",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "Swaps transaction",
     "bridge_transaction": "Bridge",
     "approve": "Approve",
@@ -10752,7 +10769,6 @@
     "your_balance": "Your balance",
     "apy_label": "{{percentage}}% APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Upgrading to Premium APY",
     "apy_downgrading_pill": "Moving to standard APY",
     "balance_unavailable": "Balance unavailable",
@@ -11255,6 +11271,9 @@
       "card": "Card",
       "purchase": "Purchase",
       "refund": "Refund",
+      "membership": "Membership",
+      "membership_refund": "Membership refund",
+      "metamask": "MetaMask",
       "musd_back": "mUSD back",
       "converted": "Converted",
       "depositing": "Adding funds",
@@ -11272,6 +11291,7 @@
       "card_title": "Card transaction",
       "cashback_title": "mUSD back",
       "you_spent": "You spent",
+      "you_paid": "You paid",
       "you_earned": "You earned",
       "you_were_refunded": "You were refunded",
       "completed": "Completed",
@@ -11660,7 +11680,7 @@
   "confirm": {
     "cancel": "Cancel",
     "confirm": "Confirm",
-    "membership_top_up_info": "We’ll add {{amount}} to your Money account to cover this payment.",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "Pay with",
       "receive_title": "Receive",
@@ -11676,7 +11696,7 @@
       "other_assets": "Other assets",
       "other_assets_description": "Select from your tokens",
       "other_assets_receive_description": "Select the token you want to receive",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "No deposit fee"
     },
     "staking_footer": {
@@ -11907,7 +11927,7 @@
         "bullet_backed_title": "Backed by names you know",
         "bullet_backed_body": "BlackRock manages the reserves and JPMorgan Chase holds them. mUSD is issued by Bridge, a Stripe company.",
         "bullet_earns_title_prefix": "Earns up to ",
-        "bullet_earns_body": "It starts earning automatically in your MetaMask Money account.",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "No lockups",
         "bullet_no_lockups_body": "There are no notice periods or penalties to swap or send your funds."
       }
@@ -13899,6 +13919,7 @@
     "main_title": "Rewards",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "{{pointsRemaining}} points to next tier",
       "bps_unit": "bps",
       "badge_label": "VIP {{tier}}",
@@ -14473,8 +14494,8 @@
       "predict_claim": "Claimed winnings",
       "predict_deposit": "Funded Predict account",
       "predict_withdraw": "Withdrawal",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Transfer from Money account",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "Transaction details"
     },
     "label": {
@@ -14497,7 +14518,7 @@
       "you_sent": "You sent",
       "you_received": "You received",
       "token_received": "Token received",
-      "money_account": "Money account",
+      "money_account": "MetaMask Money",
       "perps_account": "Account 1 Perps",
       "predictions_account": "Account 1 Predictions",
       "steps_completed": "Steps ({{count}} completed)",
@@ -14868,6 +14889,7 @@
       "related_assets": "Related Assets",
       "perpetuals": "Perpetuals",
       "predictions": "Predictions",
+      "rewards": "Rewards",
       "top_traders": "Top traders",
       "defi": "DeFi",
       "nfts": "NFTs",
@@ -14974,7 +14996,7 @@
       "active": "Active",
       "free_trial": "Free trial",
       "overdue": "Overdue",
-      "deactivated": "Deactivated",
+      "deactivated": "Inactive",
       "cancelled": "Cancelled",
       "unavailable": "Unavailable"
     },
@@ -15229,7 +15251,7 @@
     "join_error": "We couldn't start your Orange membership. Try again.",
     "join_error_geo_blocked": "MetaMask Orange isn't available in your location, so we couldn't start your membership.",
     "join_error_feature_disabled": "MetaMask Orange isn't available right now, so we couldn't start your membership.",
-    "join_orange": "Join Orange",
+    "join_orange": "Join MetaMask Orange",
     "start_free_trial": "Start free trial",
     "free_trial_description": "No commitment, cancel anytime",
     "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",

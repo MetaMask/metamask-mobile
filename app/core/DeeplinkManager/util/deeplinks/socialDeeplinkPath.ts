@@ -77,3 +77,18 @@ export const resolveSocialDeeplinkTarget = (
   }
   return 'home';
 };
+
+/**
+ * Reads the `traderId` query parameter from a Social action path.
+ * Any `#fragment` is ignored, so it never becomes part of the ID.
+ */
+export const parseSocialTraderIdParam = (
+  actionPath: string,
+): string | undefined => {
+  const [pathWithoutFragment = ''] = actionPath.split('#', 1);
+  const queryStart = pathWithoutFragment.indexOf('?');
+  const query =
+    queryStart === -1 ? '' : pathWithoutFragment.slice(queryStart + 1);
+  const traderId = new URLSearchParams(query).get('traderId')?.trim();
+  return traderId === '' ? undefined : traderId;
+};

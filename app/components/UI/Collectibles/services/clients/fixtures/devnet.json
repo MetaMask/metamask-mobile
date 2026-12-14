@@ -16,10 +16,10 @@
           "maxValue": "500000000",
           "menuOrder": 4,
           "odds": {
-            "common": 0.75,
+            "common": 0.71,
             "uncommon": 0.2,
             "rare": 0.04,
-            "epic": 0.01
+            "epic": 0.05
           },
           "tierRanges": {
             "common": {
@@ -48,8 +48,8 @@
           "openedCount": 3,
           "volumeUsd": "25000000",
           "pulledSinceLastEpic": 6,
-          "epicRatio": 0.06,
-          "epicDelta": -94
+          "epicRatio": 0.3,
+          "epicDelta": -14
         }
       },
       {
@@ -67,10 +67,10 @@
           "maxValue": "5001000000",
           "menuOrder": 9,
           "odds": {
-            "common": 0.8,
+            "common": 0.79,
             "uncommon": 0.15,
             "rare": 0.04,
-            "epic": 0.01
+            "epic": 0.02
           },
           "tierRanges": {
             "common": {
@@ -99,8 +99,8 @@
           "openedCount": 3,
           "volumeUsd": "0",
           "pulledSinceLastEpic": 60,
-          "epicRatio": 0.6,
-          "epicDelta": -40
+          "epicRatio": 1.2,
+          "epicDelta": 10
         }
       },
       {
@@ -178,8 +178,8 @@
         "openedCount": 3,
         "volumeUsd": "25000000",
         "pulledSinceLastEpic": 6,
-        "epicRatio": 0.06,
-        "epicDelta": -94,
+        "epicRatio": 0.3,
+        "epicDelta": -14,
         "openedLast7d": 3,
         "rarityCounts24h": {
           "common": 1,
@@ -194,8 +194,8 @@
         "openedCount": 3,
         "volumeUsd": "0",
         "pulledSinceLastEpic": 60,
-        "epicRatio": 0.6,
-        "epicDelta": -40,
+        "epicRatio": 1.2,
+        "epicDelta": 10,
         "openedLast7d": 3,
         "rarityCounts24h": {
           "common": 0,

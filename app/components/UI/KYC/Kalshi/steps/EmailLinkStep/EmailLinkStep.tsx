@@ -355,12 +355,16 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
   };
 
   /**
-   * Checks the code.
+   * Checks the code. The MetaMask code never reaches Kalshi: the user is told
+   * they typed it instead.
    *
    * @param code - The code typed under the boxes.
    * @returns The message to show under the boxes if Kalshi refused it.
    */
   const verifyEmailCode = async (code: string): Promise<string | undefined> => {
+    if (code === mfaSession.getMetaMaskCode()) {
+      return strings('kyc.kalshi_email_code.metamask_code_entered');
+    }
     try {
       await runQuietly(async () =>
         runKalshiSignedAction(async () =>

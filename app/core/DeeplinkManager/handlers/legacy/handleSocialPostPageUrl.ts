@@ -12,7 +12,10 @@ import { setPendingSocialEntry } from '../../../../components/Views/SocialLeader
 import NavigationService from '../../../NavigationService';
 import ReduxService from '../../../redux';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
-import { parseSocialPostCommentId } from '../../util/deeplinks/socialDeeplinkPath';
+import {
+  parseSocialPostCommentId,
+  parseSocialTraderIdParam,
+} from '../../util/deeplinks/socialDeeplinkPath';
 import { handleSocialLeaderboardUrl } from './handleSocialLeaderboardUrl';
 
 interface HandleSocialPostPageUrlParams {
@@ -36,11 +39,7 @@ export const handleSocialPostPageUrl = ({
       return;
     }
 
-    const [pathWithoutFragment = ''] = actionPath.split('#', 1);
-    const queryStart = pathWithoutFragment.indexOf('?');
-    const query =
-      queryStart === -1 ? '' : pathWithoutFragment.slice(queryStart + 1);
-    const traderId = new URLSearchParams(query).get('traderId')?.trim();
+    const traderId = parseSocialTraderIdParam(actionPath);
     const params: RootStackParamList[typeof Routes.SOCIAL.POST_PAGE] = {
       commentId,
       ...(traderId ? { traderId } : {}),

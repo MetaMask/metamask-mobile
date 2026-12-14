@@ -1,5 +1,6 @@
 import {
   parseSocialPostCommentId,
+  parseSocialTraderIdParam,
   resolveSocialDeeplinkTarget,
 } from './socialDeeplinkPath';
 
@@ -49,4 +50,25 @@ describe('parseSocialPostCommentId', () => {
       expect(commentId).toBeUndefined();
     },
   );
+});
+
+describe('parseSocialTraderIdParam', () => {
+  it.each([
+    ['/social/profile?traderId=trader-1', 'trader-1'],
+    ['/profile?traderId=%20trader-2%20', 'trader-2'],
+    ['/social/profile?traderId=trader-3#preview', 'trader-3'],
+    ['/post/comment-1?traderId=trader-4#preview', 'trader-4'],
+    ['/social/profile?tab=trending&traderId=trader-5', 'trader-5'],
+  ])('reads the trader ID from %s', (path, traderId) => {
+    expect(parseSocialTraderIdParam(path)).toBe(traderId);
+  });
+
+  it.each([
+    '/social/profile',
+    '/social/profile?traderId=',
+    '/social/profile?traderId=%20%20',
+    '/social/profile#traderId=trader-6',
+  ])('returns undefined for %s', (path) => {
+    expect(parseSocialTraderIdParam(path)).toBeUndefined();
+  });
 });

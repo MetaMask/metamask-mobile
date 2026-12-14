@@ -72,6 +72,8 @@ export interface SocialEntryOptionsBottomSheetProps {
 interface SocialEntryOptionsContextValue {
   open: (target: SocialEntryOptionsTarget) => void;
   isEntryHidden: (target: SocialEntryOptionsTarget) => boolean;
+  /** Blocked by the block lists or by this session's Block user action. */
+  isAuthorBlocked: (authorId: string) => boolean;
 }
 
 const SocialEntryOptionsContext =
@@ -355,6 +357,11 @@ const SocialEntryOptionsHost: React.FC<{
       (entry.commentId !== undefined && blockedCommentIds.has(entry.commentId)),
     [blockedAuthorIds, blockedCommentIds, blockedProfileIds, hiddenPostIds],
   );
+  const isAuthorBlocked = useCallback(
+    (authorId: string) =>
+      blockedAuthorIds.has(authorId) || blockedProfileIds.has(authorId),
+    [blockedAuthorIds, blockedProfileIds],
+  );
   const hidePostLocally = useCallback(
     (postId: string) => ({
       apply: () => setHiddenPostIds((current) => withId(current, postId)),
@@ -390,7 +397,10 @@ const SocialEntryOptionsHost: React.FC<{
       !isViewerProfileLoading &&
       !isViewerSocialAuthor(target.authorId, profileId),
   );
-  const value = useMemo(() => ({ open, isEntryHidden }), [isEntryHidden, open]);
+  const value = useMemo(
+    () => ({ open, isEntryHidden, isAuthorBlocked }),
+    [isAuthorBlocked, isEntryHidden, open],
+  );
 
   return (
     <SocialEntryOptionsContext.Provider value={value}>
@@ -497,6 +507,7 @@ export const useSocialEntryModeration = () => {
   const hosted = useContext(SocialEntryOptionsContext);
   return {
     isEntryHidden: hosted?.isEntryHidden ?? (() => false satisfies boolean),
+    isAuthorBlocked: hosted?.isAuthorBlocked ?? (() => false satisfies boolean),
   };
 };
 

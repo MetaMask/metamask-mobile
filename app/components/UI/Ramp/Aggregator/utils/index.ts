@@ -226,6 +226,7 @@ export function isSellOrder(order: Order): order is SellOrder {
 export function isSellFiatOrder(order: FiatOrder): order is FiatOrder {
   return order.orderType === OrderOrderTypeEnum.Sell;
 }
+
 export function sortQuotes<
   T extends QuoteResponse | QuoteError | SellQuoteResponse,
 >(

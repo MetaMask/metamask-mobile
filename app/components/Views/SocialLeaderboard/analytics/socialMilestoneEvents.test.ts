@@ -502,7 +502,7 @@ describe('getSocialScreenViewedMilestones', () => {
       getSocialScreenViewedMilestones({
         screen_name: Screen.POST_VIEWED,
         outcome: Outcome.CONTENT,
-        source: SocialEvent.Source.DEEPLINK,
+        source: SocialEvent.Source.DEEP_LINK,
         post_id: 'post-id',
         has_position: false,
       }),
@@ -510,7 +510,7 @@ describe('getSocialScreenViewedMilestones', () => {
       {
         event: MetaMetricsEvents.SOCIAL_POST_VIEWED,
         properties: {
-          source: 'deeplink',
+          source: 'deep_link',
           post_id: 'post-id',
           has_position: false,
         },
@@ -523,7 +523,7 @@ describe('getSocialScreenViewedMilestones', () => {
       getSocialScreenViewedMilestones({
         screen_name: Screen.POST_VIEWED,
         outcome: Outcome.EMPTY,
-        source: SocialEvent.Source.DEEPLINK,
+        source: SocialEvent.Source.DEEP_LINK,
         post_id: 'post-id',
         has_position: false,
       }),

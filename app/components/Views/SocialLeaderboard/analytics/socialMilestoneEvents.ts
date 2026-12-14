@@ -445,7 +445,7 @@ export const getSocialScreenViewedMilestones = (
   if (
     properties.screen_name === Screen.POST_VIEWED &&
     properties.outcome === Outcome.CONTENT &&
-    (properties.source === SocialEvent.Source.DEEPLINK ||
+    (properties.source === SocialEvent.Source.DEEP_LINK ||
       properties.source === SocialEvent.Source.FEED ||
       properties.source === SocialEvent.Source.NOTIFICATION) &&
     properties.post_id &&

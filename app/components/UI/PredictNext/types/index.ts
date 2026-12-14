@@ -814,13 +814,15 @@ export interface PredictPosition {
   /** Fee-exclusive average execution price of the held shares. Absent when
    * the backend's Order ledger cannot account for the holding. */
   averagePrice?: PredictDecimal;
-  /** USD paid for the held shares, entry fees included. Absent when the
-   * backend's Order ledger cannot account for the holding. */
+  /** Fee-exclusive cost of the held shares, `averagePrice` × `shares`: fees
+   * never enter PnL. Absent when the backend's Order ledger cannot account
+   * for the holding. */
   costBasis?: PredictAmount;
   /** USD at a fresh best Bid (`open`) or the determined payout (resolved).
    * Absent without an authoritative price. */
   currentValue?: PredictAmount;
-  /** `currentValue` − `costBasis`; present only with both. */
+  /** `currentValue` − `costBasis`; present only with both. Fees are
+   * excluded, so an unmoved price shows no loss. */
   unrealizedPnl?: PredictSignedAmount;
   /** `unrealizedPnl` / `costBasis` × 100; absent with no PnL or a zero cost
    * basis. */
@@ -881,8 +883,9 @@ export interface PredictTradeEntry extends PredictActivityEntryBase {
   actualDebit?: PredictAmount;
   /** Buy only: fee charged by the venue, when known. */
   chargedFee?: PredictAmount;
-  /** Sells only: `amount` minus the cost basis of the sold shares. Absent on
-   * buys, and when that cost basis cannot be established. */
+  /** Sells only: `amount`, net of the sell fee, minus the fee-exclusive cost
+   * basis of the sold shares. Absent on buys, and when that cost basis
+   * cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 
@@ -895,8 +898,8 @@ export interface PredictSettlementEntry extends PredictActivityEntryBase {
   result: PredictSettlementResult;
   /** USD credited by the Settlement; "0" for a losing Position. */
   proceeds: PredictAmount;
-  /** `proceeds` minus the cost basis of the settled shares. Absent only when
-   * that cost basis cannot be established. */
+  /** `proceeds` minus the fee-exclusive cost basis of the settled shares.
+   * Absent only when that cost basis cannot be established. */
   realizedPnl?: PredictSignedAmount;
 }
 

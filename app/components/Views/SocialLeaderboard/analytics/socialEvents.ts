@@ -121,7 +121,6 @@ export const SocialEvent = {
     NUX: 'nux',
     NOTIFICATION: 'notification',
     DEEP_LINK: 'deep_link',
-    DEEPLINK: 'deeplink',
     FEED: 'feed',
     FEED_OVERFLOW_MENU: 'feed_overflow_menu',
     HOME_CAROUSEL: 'home_carousel',
@@ -303,7 +302,7 @@ export type SocialReactionType = EventValue<'Reaction'>;
 export type SocialEventSource = EventValue<'Source'>;
 export type SocialPostViewSource = Extract<
   SocialEventSource,
-  'deeplink' | 'feed' | 'notification'
+  'deep_link' | 'feed' | 'notification'
 >;
 export type SocialShareDestination = EventValue<'ShareDestination'>;
 export type SocialDirection = EventValue<'Direction'>;

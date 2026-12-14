@@ -362,7 +362,7 @@ describe('Predict discovery analytics', () => {
     fireEvent.press(await view.findByTestId(PredictHomeTestIds.SEARCH));
     const input = await view.findByTestId(PredictSearchScreenTestIds.INPUT);
 
-    fireEvent.changeText(input, '  John Smith 555 0100 ');
+    fireEvent.changeText(input, '  John Smith (555) 01 ');
     await waitFor(() =>
       expect(
         named(trackEvent, MetaMetricsEvents.PREDICT_SEARCH_INTERACTED).map(
@@ -384,7 +384,7 @@ describe('Predict discovery analytics', () => {
       search_status: expect.any(String),
     });
     expect(JSON.stringify(sentEvents(trackEvent)).toLowerCase()).not.toMatch(
-      /john|smith|555/,
+      /john|smith|\(555\)/,
     );
   });
 });

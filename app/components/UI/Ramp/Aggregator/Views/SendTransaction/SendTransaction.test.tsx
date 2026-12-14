@@ -802,6 +802,19 @@ describe('SendTransaction View', () => {
       );
     });
 
+    it('shows 0 as the amount when the order has no cryptoAmount', () => {
+      const orderWithoutAmount = {
+        ...mockOrder,
+        id: 'test-no-crypto-amount',
+        cryptoAmount: undefined,
+      } as unknown as FiatOrder;
+
+      mockUseParamsValues = { orderId: 'test-no-crypto-amount' };
+      render(SendTransaction, [orderWithoutAmount]);
+
+      expect(screen.getByText('0')).toBeOnTheScreen();
+    });
+
     it('handles missing cryptoCurrency.network gracefully in analytics and does not invoke send', async () => {
       const partialOrder = {
         ...mockOrder,
@@ -1524,6 +1537,48 @@ describe('SendTransaction View', () => {
       expect(mockSendMultichainTransactionForReview).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
       expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    // The memo is chain-agnostic (Stellar sell is still blocked above), so it
+    // is exercised through a Solana order carrying a provider tag.
+    it('passes the order providerWalletAddressTag to the Snap as memo', async () => {
+      const orderWithTag = {
+        ...mockSolanaOrder,
+        id: 'test-id-solana-tag',
+        data: {
+          ...mockSolanaOrder.data,
+          providerWalletAddressTag: 'moontagmemo',
+        },
+      } as unknown as FiatOrder;
+      mockUseParamsValues = { orderId: orderWithTag.id };
+      mockGetInternalAccountByAddress.mockReturnValue(mockSolanaAccount);
+
+      render(SendTransaction, [...mockedOrders, orderWithTag]);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+
+      expect(mockSendMultichainTransactionForReview).toHaveBeenCalledWith(
+        mockSolanaAccount,
+        expect.objectContaining({
+          toAddress: SOLANA_DEPOSIT_ADDRESS,
+          memo: 'moontagmemo',
+        }),
+      );
+    });
+
+    it('omits the memo key from the Snap request when the order has none', async () => {
+      mockUseParamsValues = { orderId: 'test-id-solana' };
+      mockGetInternalAccountByAddress.mockReturnValue(mockSolanaAccount);
+
+      render(SendTransaction);
+      await act(async () =>
+        fireEvent.press(screen.getByRole('button', { name: 'Next' })),
+      );
+
+      expect(mockSendMultichainTransactionForReview).toHaveBeenCalledTimes(1);
+      const params = mockSendMultichainTransactionForReview.mock.calls[0][1];
+      expect(params).not.toHaveProperty('memo');
     });
 
     it('does not call the Snap when the asset id is missing', async () => {

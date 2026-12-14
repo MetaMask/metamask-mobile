@@ -1,24 +1,32 @@
 import '../../../../../tests/component-view/mocks';
 import NetInfo from '@react-native-community/netinfo';
-import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { FeedItem } from '@metamask/social-controllers';
-import { initialStateSocialLeaderboard } from '../../../../../tests/component-view/presets/socialLeaderboard';
 import {
-  getRouteProbeTestId,
-  renderScreenWithRoutes,
-} from '../../../../../tests/component-view/render';
+  clearLeaderboardApiMock,
+  getLeaderboardMessengerSpy,
+  setupLeaderboardApiMock,
+} from '../../../../../tests/component-view/api-mocking/socialLeaderboard';
+import { getRouteProbeTestId } from '../../../../../tests/component-view/render';
+import { interactionsOf } from '../../../../../tests/component-view/helpers/analytics';
+import { renderSocialPostPage } from '../../../../../tests/component-view/renderers/socialLeaderboard';
 import Routes from '../../../../constants/navigation/Routes';
-import Engine from '../../../../core/Engine';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import { getTotalMemorySync } from 'react-native-device-info';
 import { strings } from '../../../../../locales/i18n';
-import { AccessRestrictedProvider } from '../../../UI/Compliance';
+import { analytics } from '../../../../util/analytics/analytics';
 import { getSocialFeedPostSkeletonTestId } from '../../../UI/SocialFeed/components/SocialFeedPostSkeleton.testIds';
-import { mockSpotFeedItem } from '../../../UI/SocialFeed/mocks/coreFeed.mock';
+import {
+  mockPerpFeedItem,
+  mockSpotFeedItem,
+} from '../../../UI/SocialFeed/mocks/coreFeed.mock';
+import { SocialEvent } from '../analytics/socialEvents';
+import {
+  acceptSocialTerms,
+  resetSocialTermsAcceptance,
+} from '../terms/socialTermsAcceptance';
 import { SOCIAL_POST_PAGE_LOADING_PLACEHOLDER_TEST_ID } from './StandalonePostScreen.testIds';
-import SocialPostPage from './index';
 
 const COMMENT_ID = 'shared-comment';
 const THESIS = 'Waiting for an ETH breakout';
@@ -34,71 +42,82 @@ const feedItem = mockSpotFeedItem({
 const TRADER_ID = feedItem.actor.profileId;
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
-const PostWithCompliance: React.FC = () => (
-  <AccessRestrictedProvider>
-    <SocialPostPage />
-  </AccessRestrictedProvider>
-);
+/** An open perp, so Copy trade opens the perps order rather than Quick Buy. */
+const openPerpItem = mockPerpFeedItem({
+  positionId: 'cv-open-perp',
+  tokenSymbol: 'ETH',
+  isOpen: true,
+  timestamp: 1_700_000_000,
+  lastTradeAt: 1_700_000_000,
+  authorComment: {
+    uid: COMMENT_ID,
+    text: 'Riding the trend',
+    timestamp: 1_700_000_000,
+    engagement: { reactions: [], userReaction: null },
+  },
+  currentValueUSD: 60000,
+  realizedPnl: 0,
+  trades: [
+    {
+      direction: 'buy',
+      intent: 'enter',
+      action: 'opened',
+      tokenAmount: 5,
+      usdCost: 50600,
+      timestamp: 1_700_000_000,
+      transactionHash: '0xcv-open-perp',
+      classification: 'perp',
+      perpPositionType: 'long',
+      perpLeverage: 8,
+    },
+  ],
+});
 
-type MessengerResult = ReturnType<typeof Engine.controllerMessenger.call>;
+const eligibleOverrides = {
+  engine: {
+    backgroundState: {
+      PerpsController: { isEligible: true },
+    },
+  },
+};
 
 interface RenderPostOptions {
   /** The viewer has hidden this comment locally. */
   hideComment?: boolean;
   /** Whether the shared link carries the author's traderId. */
   withTraderId?: boolean;
+  /** Whether the viewer has a linked social profile. Defaults to true. */
+  linkedSocialProfile?: boolean;
+  /** Extra Redux state, e.g. the Perps eligibility the copy path reads. */
+  overrides?: Parameters<typeof renderSocialPostPage>[0]['overrides'];
+  /** Routes the page may navigate to, for navigation assertions. */
+  extraRoutes?: Parameters<typeof renderSocialPostPage>[0]['extraRoutes'];
 }
 
 const renderPost = (
   fetchPost: () => Promise<FeedItem>,
   blocked = false,
-  { hideComment = false, withTraderId = true }: RenderPostOptions = {},
-): jest.SpiedFunction<typeof Engine.controllerMessenger.call> => {
-  const originalCall = Engine.controllerMessenger.call.bind(
-    Engine.controllerMessenger,
-  );
-  const messenger = jest
-    .spyOn(Engine.controllerMessenger, 'call')
-    .mockImplementation((...args): MessengerResult => {
-      switch (args[0]) {
-        case 'SocialService:fetchFeedItemByCommentId':
-          return fetchPost();
-        case 'SocialService:fetchBlockedProfiles':
-          return Promise.resolve({
-            items: blocked ? [{ profile: { profileId: TRADER_ID } }] : [],
-            cursor: null,
-          }) as MessengerResult;
-        case 'SocialService:block':
-          return Promise.resolve(undefined) as MessengerResult;
-        case 'SocialService:fetchBlockedContent':
-          return Promise.resolve({
-            items: hideComment ? [{ type: 'comment', id: COMMENT_ID }] : [],
-            cursor: null,
-          }) as MessengerResult;
-        default:
-          return Reflect.apply(
-            originalCall,
-            undefined,
-            args,
-          ) as MessengerResult;
-      }
-    });
-
-  renderScreenWithRoutes(
-    PostWithCompliance,
-    { name: Routes.SOCIAL.POST_PAGE },
-    [{ name: Routes.SOCIAL.V1_PROFILE }],
-    {
-      state: initialStateSocialLeaderboard({
-        linkedSocialProfile: true,
-      }).build(),
-    },
-    {
-      commentId: COMMENT_ID,
-      ...(withTraderId ? { traderId: TRADER_ID } : {}),
-    },
-  );
-  return messenger;
+  {
+    hideComment = false,
+    withTraderId = true,
+    linkedSocialProfile,
+    overrides,
+    extraRoutes,
+  }: RenderPostOptions = {},
+): jest.SpyInstance => {
+  setupLeaderboardApiMock({
+    fetchFeedItemByCommentId: fetchPost,
+    blockedProfileIds: blocked ? [TRADER_ID] : [],
+    blockedCommentIds: hideComment ? [COMMENT_ID] : [],
+  });
+  renderSocialPostPage({
+    commentId: COMMENT_ID,
+    traderId: withTraderId ? TRADER_ID : undefined,
+    presetOptions: { linkedSocialProfile },
+    overrides,
+    extraRoutes,
+  });
+  return getLeaderboardMessengerSpy();
 };
 
 describe('SocialPostPage', () => {
@@ -108,6 +127,7 @@ describe('SocialPostPage', () => {
 
   afterEach(() => {
     netInfoMock.__resetMockNetInfo();
+    clearLeaderboardApiMock();
     jest.restoreAllMocks();
   });
 
@@ -244,6 +264,75 @@ describe('SocialPostPage', () => {
     await waitFor(() => expect(screen.getByText(THESIS)).toBeOnTheScreen());
   });
 
+  describe('copy trade', () => {
+    beforeEach(async () => {
+      await acceptSocialTerms();
+    });
+
+    afterEach(async () => {
+      await resetSocialTermsAcceptance();
+    });
+
+    it('tracks the tap and opens the perps order for an eligible viewer', async () => {
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      renderPost(async () => openPerpItem, false, {
+        overrides: eligibleOverrides,
+        extraRoutes: [{ name: Routes.PERPS.MODALS.ROOT }],
+      });
+
+      fireEvent.press(await screen.findByText(/^Copy trade/));
+
+      expect(
+        await screen.findByTestId(
+          getRouteProbeTestId(Routes.PERPS.MODALS.ROOT),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        interactionsOf(
+          trackEventSpy,
+          SocialEvent.Interaction.COPY_TRADE_TAPPED,
+          SocialEvent.Screen.POST_VIEWED,
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          trade_type: SocialEvent.Trade.PERPS,
+        }),
+      ]);
+      trackEventSpy.mockRestore();
+    });
+
+    it('opens profile onboarding and tracks no tap when there is no linked profile', async () => {
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      renderPost(async () => openPerpItem, false, {
+        linkedSocialProfile: false,
+        overrides: eligibleOverrides,
+        extraRoutes: [
+          { name: Routes.PERPS.MODALS.ROOT },
+          { name: Routes.SOCIAL.PROFILE_ONBOARDING },
+        ],
+      });
+
+      fireEvent.press(await screen.findByText(/^Copy trade/));
+
+      expect(
+        await screen.findByTestId(
+          getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(getRouteProbeTestId(Routes.PERPS.MODALS.ROOT)),
+      ).not.toBeOnTheScreen();
+      expect(
+        interactionsOf(
+          trackEventSpy,
+          SocialEvent.Interaction.COPY_TRADE_TAPPED,
+          SocialEvent.Screen.POST_VIEWED,
+        ),
+      ).toEqual([]);
+      trackEventSpy.mockRestore();
+    });
+  });
+
   describe('device tier and moderation', () => {
     const DEFAULT_MEMORY_BYTES = 6 * 1024 ** 3;
 
@@ -295,6 +384,49 @@ describe('SocialPostPage', () => {
       expect(screen.queryByText('Copy trade · PEPE')).not.toBeOnTheScreen();
       expect(
         screen.queryByRole('header', { name: /^More from/ }),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('keeps Share post and Copy link out of the options menu on the post page', async () => {
+      renderPost(async () => feedItem);
+
+      await screen.findByText(THESIS);
+      fireEvent.press(screen.getByTestId(/^social-v1-feed-post-more-/));
+      await screen.findByText(
+        strings('social_leaderboard.entry_options.hide_post'),
+      );
+
+      expect(
+        screen.queryByText(
+          strings('social_leaderboard.entry_options.share_post'),
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByText(
+          strings('social_leaderboard.entry_options.copy_link'),
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('offers no author profile right after blocking the author from the options menu', async () => {
+      renderPost(async () => feedItem);
+
+      await screen.findByText(THESIS);
+      fireEvent.press(screen.getByTestId(/^social-v1-feed-post-more-/));
+      fireEvent.press(
+        await screen.findByText(
+          strings('social_leaderboard.entry_options.block_user'),
+        ),
+      );
+
+      expect(
+        await screen.findByText(
+          strings('social_leaderboard.post_page.unavailable'),
+        ),
+      ).toBeOnTheScreen();
+      expect(screen.queryByText(THESIS)).not.toBeOnTheScreen();
+      expect(
+        screen.queryByText(/^View (profile|author)/),
       ).not.toBeOnTheScreen();
     });
   });

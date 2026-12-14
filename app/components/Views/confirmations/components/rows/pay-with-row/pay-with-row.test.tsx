@@ -561,7 +561,7 @@ describe('PayWithRow', () => {
 
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent(/^Money account$/);
+      ).toHaveTextContent(/^MetaMask Money$/);
       expect(
         queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toBeNull();
@@ -575,7 +575,7 @@ describe('PayWithRow', () => {
       expect(getByText('Pay with')).toBeDefined();
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent('Money account ($1,234.56)');
+      ).toHaveTextContent('MetaMask Money ($1,234.56)');
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toHaveTextContent('($1,234.56)');
@@ -596,7 +596,7 @@ describe('PayWithRow', () => {
         expect(getByText('Pay with')).toBeDefined();
         expect(
           getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-        ).toHaveTextContent('Money account ($250.00)');
+        ).toHaveTextContent('MetaMask Money ($250.00)');
         expect(
           getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
         ).toHaveTextContent('($250.00)');
@@ -615,7 +615,7 @@ describe('PayWithRow', () => {
       expect(getByText('Receive')).toBeDefined();
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent(/^Money account$/);
+      ).toHaveTextContent(/^MetaMask Money$/);
       expect(
         queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toBeNull();
@@ -631,7 +631,7 @@ describe('PayWithRow', () => {
       expect(getByText('To')).toBeDefined();
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent(/^Money account$/);
+      ).toHaveTextContent(/^MetaMask Money$/);
       expect(
         queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toBeNull();
@@ -646,7 +646,9 @@ describe('PayWithRow', () => {
 
       const { getByTestId } = renderMoneyAccount();
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('navigates to pay-with modal on press', async () => {
@@ -662,7 +664,9 @@ describe('PayWithRow', () => {
     it('renders money account row regardless of isResultReady when paymentOverride is MoneyAccount', () => {
       const { getByTestId } = renderMoneyAccount({ isResultReady: true });
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('renders money account row on review page when paymentOverride is MoneyAccount even with flag default', () => {
@@ -674,7 +678,9 @@ describe('PayWithRow', () => {
 
       const { getByTestId } = renderMoneyAccount({ isResultReady: true });
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('renders money account row on initial page when money account is flag-defaulted', () => {
@@ -682,7 +688,9 @@ describe('PayWithRow', () => {
 
       const { getByTestId } = renderMoneyAccount();
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('shows money account from the flag default before a pay token is chosen', () => {
@@ -700,7 +708,9 @@ describe('PayWithRow', () => {
         state: STATE_MOCK,
       });
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('shows the selected token when the money-account override is cleared', () => {
@@ -752,7 +762,9 @@ describe('PayWithRow', () => {
       const { getByTestId } = renderMoneyAccount();
 
       expect(getByTestId('pay-with')).toBeDefined();
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
   });
 
