@@ -81,7 +81,7 @@
   },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/AssetOverview/PriceChart/PriceChart.styles.tsx": {

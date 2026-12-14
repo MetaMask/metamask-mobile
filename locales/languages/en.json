@@ -2456,6 +2456,23 @@
   "perps": {
     "basic_functionality_disabled_title": "Perps is not available",
     "title": "Perps",
+    "settings": {
+      "title": "Settings",
+      "save": "Save",
+      "preferences": "Preferences",
+      "default_exchange": "Default exchange",
+      "default_exchange_description": "Set a default exchange for all orders. You can change it anytime in settings.",
+      "select_default_exchange": "Select default exchange",
+      "markets": "Markets",
+      "fee": "Fee",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
+      "max_leverage": "Max leverage",
+      "open_interest": "Open interest",
+      "volume_24h": "24h volume",
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
+    },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."
     },
@@ -3476,6 +3493,9 @@
       "historyFailed": "We couldn't load your activity history. Try again.",
       "historyUnsupported": "Activity history isn't available for this account.",
       "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
+      "integratorApprovalRequired": "Approve MetaMask's trading fee on Lighter before placing this order, then try again.",
+      "integratorApprovalSlotsFull": "Your Lighter account has reached its limit of approved integrators. Revoke an unused approval in Lighter before trying again.",
+      "integratorFeeRejected": "The trading fee on this order was rejected. Refresh your account and try again.",
       "ordersFailed": "We couldn't load your orders. Try again.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "This order is no longer open. It may have already been filled or cancelled.",
@@ -3856,7 +3876,6 @@
       "positions": "Your positions",
       "orders": "Your orders",
       "orders_load_error": "Couldn’t connect to your trading account. Try again to load your orders.",
-      "activity_load_error": "Couldn't load your trading activity. Try again.",
       "perps": "Perps",
       "all": "All",
       "crypto": "Explore crypto",
@@ -3899,9 +3918,6 @@
       "title": "Learn about Perps",
       "description": "Discover how perpetual trading works and how to get started",
       "cta": "Learn more"
-    },
-    "settings": {
-      "title": "Settings"
     },
     "support": {
       "title": "Contact support",
