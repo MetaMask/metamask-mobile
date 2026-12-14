@@ -59,15 +59,18 @@ jest.mock('../PerpsTokenLogo', () => {
     symbol,
     size,
     recyclingKey,
+    providerId,
   }: {
     symbol: string;
     size: number;
     recyclingKey: string;
+    providerId?: string;
   }) {
     return (
       <RNView testID={`perps-token-logo-${symbol}`}>
         <RNText testID="logo-size">{size}</RNText>
         <RNText testID="logo-key">{recyclingKey}</RNText>
+        {providerId && <RNText testID="logo-provider">{providerId}</RNText>}
       </RNView>
     );
   };
@@ -332,6 +335,28 @@ describe('PerpsMarketTradesList', () => {
 
       const logos = screen.getAllByTestId(/perps-token-logo-ETH/);
       expect(logos).toHaveLength(3);
+    });
+
+    it('passes the fill venue to the token logo so it renders the venue badge', () => {
+      mockUsePerpsMarketFills.mockReturnValue(
+        createMockFillsReturn([
+          { ...mockOrderFills[0], providerId: 'lighter' as const },
+        ]),
+      );
+
+      render(<PerpsMarketTradesList symbol="ETH" />);
+
+      expect(screen.getByTestId('logo-provider')).toHaveTextContent('lighter');
+    });
+
+    it('does not pass a venue to the token logo when the fill has none', () => {
+      mockUsePerpsMarketFills.mockReturnValue(
+        createMockFillsReturn([mockOrderFills[0]]),
+      );
+
+      render(<PerpsMarketTradesList symbol="ETH" />);
+
+      expect(screen.queryByTestId('logo-provider')).not.toBeOnTheScreen();
     });
 
     it('renders fill amounts correctly', () => {
