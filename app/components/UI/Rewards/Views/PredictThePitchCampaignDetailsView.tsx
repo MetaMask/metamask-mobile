@@ -48,6 +48,7 @@ import { useRewardCampaigns } from '../hooks/useRewardCampaigns';
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { getCampaignMechanicsButtonProps } from '../utils/campaignHeaderUtils';
 import { strings } from '../../../../../locales/i18n';
+import { formatNumber } from '../utils/formatUtils';
 import Routes from '../../../../constants/navigation/Routes';
 import {
   CampaignType,
@@ -544,7 +545,7 @@ const PredictThePitchCampaignDetailsView: React.FC = () => {
                         >
                           {strings(
                             'rewards.predict_the_pitch_campaign.leaderboard_total_participants',
-                            { count: totalParticipants.toLocaleString() },
+                            { count: formatNumber(totalParticipants) },
                           )}
                         </Text>
                       )}

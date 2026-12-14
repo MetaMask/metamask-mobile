@@ -90,8 +90,6 @@ export const isTokenTrustworthyForPerps = (asset: Partial<TokenI>): boolean => {
 export const CONFIRMATION_HEADER_CONFIG = {
   /** Default: show Perps header when opening confirmations from Perps flows */
   DefaultShowPerpsHeader: true,
-  /** Hide Perps header when navigating from deposit-and-trade flow */
-  ShowPerpsHeaderForDepositAndTrade: false,
 } as const;
 
 /**

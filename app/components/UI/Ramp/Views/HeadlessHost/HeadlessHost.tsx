@@ -24,6 +24,7 @@ import {
   getSession,
   setStatus,
 } from '../../headless/sessionRegistry';
+import type { HeadlessBuyErrorCode } from '../../headless/types';
 import {
   dismissHeadlessFlow,
   setHeadlessEntryCardTouchThrough,
@@ -31,6 +32,8 @@ import {
 import { useHeadlessSessionFocusDismissal } from '../../headless/useHeadlessSessionFocusDismissal';
 import { useHeadlessSessionDismissal } from '../../headless/useHeadlessSessionDismissal';
 import { getChainIdFromAssetId } from '../../headless/useHeadlessBuy';
+import useAnalytics from '../../hooks/useAnalytics';
+import { buildHeadlessOrderFailedProps } from '../../utils/headlessOrderFailedProps';
 import useContinueWithQuote, {
   type ContinueWithQuoteContext,
 } from '../../hooks/useContinueWithQuote';
@@ -60,11 +63,22 @@ export interface HeadlessHostParams {
   headlessSessionId: string;
   /**
    * When the OTP/auth loop fails, OtpCode resets back to this Host with
-   * `nativeFlowError` set. The Host turns it into an
-   * `onError('AUTH_FAILED', ...)` callback for the headless consumer and
-   * then closes the session.
+   * `nativeFlowError` set. The Host turns it into an `onError` callback
+   * (defaulting to `'AUTH_FAILED'`) for the headless consumer and closes the
+   * session.
    */
   nativeFlowError?: string;
+  /**
+   * Optional typed error code forwarded from post-OTP routing when the
+   * underlying failure carries a specific headless code (e.g.
+   * `'LIMIT_EXCEEDED'`). Defaults to `'AUTH_FAILED'` when omitted.
+   */
+  nativeFlowErrorCode?: HeadlessBuyErrorCode;
+  /**
+   * Optional serializable details attached to `nativeFlowErrorCode` (e.g.
+   * limit period, remaining amount, and currency).
+   */
+  nativeFlowErrorDetails?: Record<string, unknown>;
 }
 
 /**
@@ -79,8 +93,14 @@ function HeadlessHost() {
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { styles } = useStyles(styleSheet, {});
-  const { headlessSessionId, nativeFlowError } =
-    useParams<HeadlessHostParams>();
+  const trackEvent = useAnalytics();
+  const { userRegion } = useRampsUserRegion();
+  const {
+    headlessSessionId,
+    nativeFlowError,
+    nativeFlowErrorCode,
+    nativeFlowErrorDetails,
+  } = useParams<HeadlessHostParams>();
   const session = getSession(headlessSessionId);
 
   // Guards the modal teardown per session so the transparent HEADLESS_ENTRY
@@ -108,14 +128,59 @@ function HeadlessHost() {
       if (terminatedHeadlessSessionIdRef.current === headlessSessionId) {
         return false;
       }
-      if (!failSession(headlessSessionId, error, fallbackCode)) {
+      // Snapshot the session BEFORE failSession tears it down so the HEADLESS
+      // RAMPS_ORDER_FAILED event (TRAM-3623 §7) can carry the seeded
+      // ramp_surface and quote/amount context; failSession can't emit itself.
+      const liveSession = getSession(headlessSessionId);
+      const failedError = failSession(headlessSessionId, error, fallbackCode);
+      if (!failedError) {
         return false;
+      }
+      // LimitExceededError is surfaced as recoverable data, not a terminal
+      // order failure (intentionally no RAMPS_ORDER_FAILED).
+      if (liveSession && failedError.code !== 'LIMIT_EXCEEDED') {
+        const quoteRecord = liveSession.params?.quote?.quote;
+        const failedChainId = liveSession.params?.assetId
+          ? (getChainIdFromAssetId(liveSession.params.assetId) ?? '')
+          : '';
+        trackEvent(
+          'RAMPS_ORDER_FAILED',
+          buildHeadlessOrderFailedProps({
+            rampSurface: liveSession.params?.rampSurface,
+            amountSource: Number(
+              quoteRecord?.amountIn ?? liveSession.params?.amount ?? 0,
+            ),
+            amountDestination: Number(quoteRecord?.amountOut ?? 0),
+            paymentMethodId:
+              liveSession.params?.paymentMethodId ??
+              quoteRecord?.paymentMethod ??
+              '',
+            region: userRegion?.regionCode ?? '',
+            chainId: failedChainId,
+            currencyDestination: liveSession.params?.assetId ?? '',
+            currencyDestinationSymbol:
+              quoteRecord?.cryptoTranslation?.symbol ?? undefined,
+            currencySource:
+              liveSession.params?.currency ??
+              userRegion?.country?.currency ??
+              '',
+            errorMessage:
+              failedError.message ??
+              strings('deposit.buildQuote.unexpectedError'),
+          }),
+        );
       }
       terminatedHeadlessSessionIdRef.current = headlessSessionId;
       dismissHeadlessFlow(navigation);
       return true;
     },
-    [headlessSessionId, navigation],
+    [
+      headlessSessionId,
+      navigation,
+      trackEvent,
+      userRegion?.regionCode,
+      userRegion?.country?.currency,
+    ],
   );
 
   useEffect(() => {
@@ -141,7 +206,6 @@ function HeadlessHost() {
     return unsubscribe;
   }, [navigation, headlessSessionId]);
 
-  const { userRegion } = useRampsUserRegion();
   const { paymentMethods } = useRampsPaymentMethods({ catalog: 'buy' });
 
   // For headless flows, post-auth resets must land back here (not on
@@ -189,14 +253,21 @@ function HeadlessHost() {
     if (!nativeFlowError) {
       return;
     }
+    const code = nativeFlowErrorCode ?? 'AUTH_FAILED';
     failHeadlessSession(
       {
-        code: 'AUTH_FAILED',
+        code,
         message: nativeFlowError,
+        ...(nativeFlowErrorDetails ? { details: nativeFlowErrorDetails } : {}),
       },
-      'AUTH_FAILED',
+      code,
     );
-  }, [nativeFlowError, failHeadlessSession]);
+  }, [
+    nativeFlowError,
+    nativeFlowErrorCode,
+    nativeFlowErrorDetails,
+    failHeadlessSession,
+  ]);
 
   // Process the session. Uses `useEffect` (not `useFocusEffect`) so that
   // it fires whenever `headlessSessionId` changes even when the screen is

@@ -83,6 +83,7 @@ export const getKalshiOnboardingStateFromKyc = (
     case 'mfa':
       return 'none';
     case 'kalshi_email_link':
+    case 'kalshi_mfa_challenge':
     case 'kalshi_phone_link':
       return 'link_pending';
     case 'sumsub':

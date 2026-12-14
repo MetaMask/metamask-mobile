@@ -44,7 +44,8 @@ export interface PullToRefreshRenderProps {
   /**
    * Referentially stable `renderScrollComponent` callback that renders a
    * `forwardRef` `ScrollView` wrapped in a `Gesture.Native()` detector linked
-   * simultaneously with the pull pan gesture.
+   * simultaneously with the pull pan gesture. With an external `scrollY`, it
+   * uses `Animated.ScrollView` so the caller can supply a scroll worklet.
    * Attaching `Gesture.Native()` directly to the inner `ScrollView` (instead of
    * a wrapper `ReactViewGroup` like FlashList v2's `CompatView`) lets both iOS
    * `UIScrollView` and Android `ReactScrollView` (`ScrollViewHook`) scroll back

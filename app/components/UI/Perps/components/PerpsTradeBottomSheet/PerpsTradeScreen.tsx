@@ -21,13 +21,15 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type {
   MarginMode,
   OrderType,
   PerpsProviderType,
 } from '@metamask/perps-controller';
 import React from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
 import Keypad from '../../../../Base/Keypad';
@@ -51,6 +53,7 @@ import {
   MAX_PERPS_INPUT_DIGITS,
 } from '../../constants/perpsConfig';
 import { useAssetAmountDraft } from '../../hooks/useAssetAmountDraft';
+import { useScrollSectionIntoView } from '../../hooks/useScrollSectionIntoView';
 import {
   convertAssetAmountToUsd,
   limitAssetAmountDecimals,
@@ -192,6 +195,9 @@ const LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME = 'flex-1 px-1';
  */
 const HEADER_PRICE_SKELETON_HEIGHT = typography.sBodySM.lineHeight;
 const FEE_SKELETON_HEIGHT = typography.sBodyXS.lineHeight;
+
+/** Lets the keypad mount and section layout settle before measuring. */
+const SCROLL_SETTLE_DELAY_MS = 50;
 
 interface ActionRowProps {
   label: string;
@@ -359,6 +365,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
   closesSheetOnSubmit = false,
 }) => {
   const { navigateTo, close, title, banner } = usePerpsTradeSheet();
+  const tw = useTailwind();
   const marginModeLabel = getPerpsMarginModeLabel(marginMode);
   const handleSubmitPress = () => {
     onSubmit();
@@ -453,8 +460,50 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
       : formatPerpsFiat(limitPrice, { ranges: PRICE_RANGES_UNIVERSAL })
     : strings('perps.order.set_price');
 
+  const { scrollViewRef, onScroll, scrollToSection } =
+    useScrollSectionIntoView();
+  const limitPriceSectionRef = React.useRef<View>(null);
+
+  // The keypad shrinks the scroll viewport, so keep the row being edited —
+  // and the warning underneath it — inside what is left.
+  const scrollLimitPriceIntoView = React.useCallback(() => {
+    scrollToSection(limitPriceSectionRef.current);
+  }, [scrollToSection]);
+
+  // Runs after the keypad mounts and after a warning changes the section
+  // height.
+  React.useEffect(() => {
+    if (!isLimitPriceFocused) {
+      return undefined;
+    }
+    const timeoutId = setTimeout(
+      () => scrollLimitPriceIntoView(),
+      SCROLL_SETTLE_DELAY_MS,
+    );
+    return () => clearTimeout(timeoutId);
+  }, [isLimitPriceFocused, limitPriceWarning, scrollLimitPriceIntoView]);
+
+  // The keypad footer mounts after the settle delay can fire, so re-run the
+  // measurement once its height is known.
+  const handleLimitKeypadFooterLayout = React.useCallback(() => {
+    if (isLimitPriceFocused) {
+      scrollLimitPriceIntoView();
+    }
+  }, [isLimitPriceFocused, scrollLimitPriceIntoView]);
+
+  // Same dimming as the amount section above: nothing to size without funds,
+  // so the keypad cannot respond either.
+  const amountKeypadDisabledProps = showAmountWarning
+    ? {
+        className: 'opacity-50',
+        pointerEvents: 'none' as const,
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants' as const,
+      }
+    : {};
+
   return (
-    <Box accessible={false}>
+    <Box accessible={false} className="shrink">
       <Box
         accessible={false}
         flexDirection={BoxFlexDirection.Row}
@@ -524,7 +573,20 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
 
       <PerpsTradeSheetTitleBanner title={title} banner={banner} />
 
-      <Box accessible={false} paddingVertical={3} gap={4}>
+      <ScrollView
+        testID={PerpsTradeSheetSelectorsIDs.CONTENT_SCROLL}
+        ref={scrollViewRef}
+        // The scroll area yields its height to the keypad instead of pushing
+        // it below the sheet, and keeps its content height when nothing
+        // overflows.
+        style={tw.style('shrink')}
+        contentContainerStyle={tw.style('pt-3 gap-4', !isEditing && 'pb-3')}
+        accessible={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <Box
           accessible={false}
           paddingHorizontal={4}
@@ -569,59 +631,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
             isLoading={isAmountLoading}
             hasError={hasAmountError}
           />
-          {isInputFocused ? (
-            <Box accessible={false} gap={2}>
-              <Box
-                accessible={false}
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Center}
-                gap={2}
-              >
-                <Button
-                  variant={ButtonVariant.Secondary}
-                  size={ButtonSize.Md}
-                  className="flex-1"
-                  testID={PerpsTradeSheetSelectorsIDs.KEYPAD_25_PERCENT_BUTTON}
-                  onPress={() => onPercentagePress(0.25)}
-                >
-                  25%
-                </Button>
-                <Button
-                  variant={ButtonVariant.Secondary}
-                  size={ButtonSize.Md}
-                  className="flex-1"
-                  testID={PerpsTradeSheetSelectorsIDs.KEYPAD_50_PERCENT_BUTTON}
-                  onPress={() => onPercentagePress(0.5)}
-                >
-                  50%
-                </Button>
-                <Button
-                  variant={ButtonVariant.Secondary}
-                  size={ButtonSize.Md}
-                  className="flex-1"
-                  testID={PerpsTradeSheetSelectorsIDs.KEYPAD_MAX_BUTTON}
-                  onPress={onMaxPress}
-                >
-                  {strings('perps.deposit.max_button')}
-                </Button>
-                <Button
-                  variant={ButtonVariant.Secondary}
-                  size={ButtonSize.Md}
-                  className="flex-1"
-                  testID={PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON}
-                  onPress={onDonePress}
-                >
-                  {strings('perps.deposit.done_button')}
-                </Button>
-              </Box>
-              <Keypad
-                value={showAssetValue ? assetDraft : amount}
-                onChange={handleAmountKeypadChange}
-                currency={showAssetValue ? 'ASSET' : 'USD'}
-                decimals={showAssetValue ? sizeDecimals : 0}
-              />
-            </Box>
-          ) : (
+          {!isInputFocused ? (
             // The same full-size slider as the close-position sheet, so both
             // A/B bottom sheets share one control.
             <PerpsSlider
@@ -640,7 +650,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 'perps.trade_sheet.amount_slider_accessibility_label',
               )}
             />
-          )}
+          ) : null}
         </Box>
 
         {!isInputFocused ? (
@@ -662,7 +672,10 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
               onPress={() => navigateWithHaptic('leverage')}
             />
             {orderType === 'limit' ? (
-              <>
+              // Measured against the shrunken scroll viewport when the limit
+              // keypad opens, so the row being edited and its warning stay
+              // readable.
+              <View ref={limitPriceSectionRef} collapsable={false}>
                 <ActionRow
                   testID={PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_ROW}
                   label={strings('perps.order.limit_price')}
@@ -694,7 +707,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                     {limitPriceWarning}
                   </Text>
                 ) : null}
-              </>
+              </View>
             ) : null}
             {!isLimitPriceFocused ? (
               <>
@@ -872,68 +885,136 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
             ) : null}
           </Box>
         ) : null}
+      </ScrollView>
 
-        {isLimitPriceFocused ? (
-          <Box accessible={false} paddingHorizontal={4} gap={3}>
-            <Box
-              accessible={false}
-              flexDirection={BoxFlexDirection.Row}
-              alignItems={BoxAlignItems.Center}
-              gap={2}
+      {isInputFocused ? (
+        <Box
+          accessible={false}
+          paddingHorizontal={4}
+          paddingTop={4}
+          paddingBottom={3}
+          gap={2}
+          {...amountKeypadDisabledProps}
+        >
+          <Box
+            accessible={false}
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={2}
+          >
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Md}
+              className="flex-1"
+              testID={PerpsTradeSheetSelectorsIDs.KEYPAD_25_PERCENT_BUTTON}
+              onPress={() => onPercentagePress(0.25)}
             >
-              {(
+              25%
+            </Button>
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Md}
+              className="flex-1"
+              testID={PerpsTradeSheetSelectorsIDs.KEYPAD_50_PERCENT_BUTTON}
+              onPress={() => onPercentagePress(0.5)}
+            >
+              50%
+            </Button>
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Md}
+              className="flex-1"
+              testID={PerpsTradeSheetSelectorsIDs.KEYPAD_MAX_BUTTON}
+              onPress={onMaxPress}
+            >
+              {strings('perps.deposit.max_button')}
+            </Button>
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Md}
+              className="flex-1"
+              testID={PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON}
+              onPress={onDonePress}
+            >
+              {strings('perps.deposit.done_button')}
+            </Button>
+          </Box>
+          <Keypad
+            value={showAssetValue ? assetDraft : amount}
+            onChange={handleAmountKeypadChange}
+            currency={showAssetValue ? 'ASSET' : 'USD'}
+            decimals={showAssetValue ? sizeDecimals : 0}
+          />
+        </Box>
+      ) : null}
+
+      {isLimitPriceFocused ? (
+        <Box
+          accessible={false}
+          paddingHorizontal={4}
+          paddingTop={4}
+          paddingBottom={3}
+          gap={3}
+          onLayout={handleLimitKeypadFooterLayout}
+        >
+          <Box
+            accessible={false}
+            flexDirection={BoxFlexDirection.Row}
+            alignItems={BoxAlignItems.Center}
+            gap={2}
+          >
+            {(
+              [
+                ['mid', strings('perps.order.limit_price_modal.mid_price')],
                 [
-                  ['mid', strings('perps.order.limit_price_modal.mid_price')],
-                  [
-                    'book',
-                    direction === 'long'
-                      ? strings('perps.order.limit_price_modal.bid_price')
-                      : strings('perps.order.limit_price_modal.ask_price'),
-                  ],
-                  ['percentage-1', direction === 'long' ? '-1%' : '+1%'],
-                  ['percentage-2', direction === 'long' ? '-2%' : '+2%'],
-                ] as const
-              ).map(([preset, label]) => (
-                <Button
-                  key={preset}
-                  testID={
-                    {
-                      mid: PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_MID,
-                      book: PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_BOOK,
-                      'percentage-1':
-                        PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_PERCENTAGE_1,
-                      'percentage-2':
-                        PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_PERCENTAGE_2,
-                    }[preset]
-                  }
-                  variant={ButtonVariant.Secondary}
-                  size={ButtonSize.Md}
-                  className={LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME}
-                  isDisabled={areLimitPricePresetsDisabled}
-                  onPress={() => onLimitPricePresetPress(preset)}
-                >
-                  {label}
-                </Button>
-              ))}
+                  'book',
+                  direction === 'long'
+                    ? strings('perps.order.limit_price_modal.bid_price')
+                    : strings('perps.order.limit_price_modal.ask_price'),
+                ],
+                ['percentage-1', direction === 'long' ? '-1%' : '+1%'],
+                ['percentage-2', direction === 'long' ? '-2%' : '+2%'],
+              ] as const
+            ).map(([preset, label]) => (
               <Button
-                testID={PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON}
+                key={preset}
+                testID={
+                  {
+                    mid: PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_MID,
+                    book: PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_BOOK,
+                    'percentage-1':
+                      PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_PERCENTAGE_1,
+                    'percentage-2':
+                      PerpsTradeSheetSelectorsIDs.LIMIT_PRICE_PRESET_PERCENTAGE_2,
+                  }[preset]
+                }
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Md}
                 className={LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME}
-                onPress={onLimitPriceDonePress}
+                isDisabled={areLimitPricePresetsDisabled}
+                onPress={() => onLimitPricePresetPress(preset)}
               >
-                {strings('perps.deposit.done_button')}
+                {label}
               </Button>
-            </Box>
-            <Keypad
-              value={limitPrice || ''}
-              onChange={onLimitPriceKeypadChange}
-              currency="USD_PERPS"
-              decimals={LIMIT_PRICE_CONFIG.KeypadDecimals}
-            />
+            ))}
+            <Button
+              testID={PerpsTradeSheetSelectorsIDs.KEYPAD_DONE_BUTTON}
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Md}
+              className={LIMIT_PRICE_PRESET_BUTTON_CLASS_NAME}
+              onPress={onLimitPriceDonePress}
+            >
+              {strings('perps.deposit.done_button')}
+            </Button>
           </Box>
-        ) : null}
-      </Box>
+          <Keypad
+            value={limitPrice || ''}
+            onChange={onLimitPriceKeypadChange}
+            currency="USD_PERPS"
+            decimals={LIMIT_PRICE_CONFIG.KeypadDecimals}
+          />
+        </Box>
+      ) : null}
 
       {!isEditing && (isAtOICap || showServiceInterruptionBanner) ? (
         <Box accessible={false} paddingHorizontal={4} paddingBottom={3} gap={2}>

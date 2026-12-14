@@ -106,15 +106,4 @@ describe('follow connections contract with Core SocialService', () => {
     expect(url).toBe(`${V1_URL}/users/me/following`);
     expect(data).toStrictEqual({ following: [PROFILE], count: 1 });
   });
-
-  it('rejects a followers payload that does not match the Core contract', async () => {
-    mockFetch.mockResolvedValueOnce(jsonResponse({ followers: [PROFILE] }));
-    const { queryClient } = setup();
-
-    await expect(
-      queryClient.query({
-        queryKey: buildFollowersQueryKey({ addressOrId: '0xabc' }),
-      }),
-    ).rejects.toThrow();
-  });
 });

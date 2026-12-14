@@ -115,6 +115,27 @@ export function readCardLinkApiEnabled(flags: CardRemoteFeatureFlags): boolean {
 }
 
 /**
+ * Countries where Apple Pay is not available for Card (ISO 3166-1 alpha-2).
+ *
+ * In these regions the Apple Pay-only entry points are hidden and copy that
+ * mentions both wallets falls back to a Google Pay-only variant. Absent,
+ * empty, or malformed values change nothing, so the default stays Apple
+ * Pay-inclusive copy.
+ */
+export function readCardApplePayUnavailableCountries(
+  flags: CardRemoteFeatureFlags,
+): string[] {
+  const raw = flags?.cardApplePayUnavailableCountries;
+  if (
+    Array.isArray(raw) &&
+    raw.every((entry): entry is string => typeof entry === 'string')
+  ) {
+    return raw.map((country) => country.toUpperCase());
+  }
+  return [];
+}
+
+/**
  * Whether a provider is available.
  *
  * Resolution order: the `card<Provider>` switch -> the local env override ->
