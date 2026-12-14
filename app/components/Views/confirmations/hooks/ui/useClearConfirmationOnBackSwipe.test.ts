@@ -5,7 +5,7 @@ import {
   TransactionType,
 } from '@metamask/transaction-controller';
 import { renderHook } from '@testing-library/react-hooks';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { BackHandler } from 'react-native';
 import { useSelector } from 'react-redux';
 import { selectTransactionMetadataById } from '../../../../../selectors/transactionController';
@@ -36,7 +36,6 @@ function createTransactionMeta(
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
-  useRoute: jest.fn(),
 }));
 
 jest.mock('react-redux', () => ({
@@ -90,7 +89,6 @@ describe('useClearConfirmationOnBackSwipe', () => {
       goBack: jest.fn(),
       isFocused: mockIsFocused,
     });
-    (useRoute as jest.Mock).mockReturnValue({ params: {} });
     (useApprovalRequest as jest.Mock).mockReturnValue({
       approvalRequest: {
         id: 'approval-1',
@@ -232,7 +230,7 @@ describe('useClearConfirmationOnBackSwipe', () => {
       expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
     });
 
-    it('rejects pending confirmation on unmount if not already rejected or submitting', () => {
+    it('rejects unapproved pay transaction on unmount if not already rejected or submitting', () => {
       const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
       unmount();
 
@@ -240,12 +238,9 @@ describe('useClearConfirmationOnBackSwipe', () => {
       expect(mockOnReject).toHaveBeenCalledWith(undefined, true);
     });
 
-    it('rejects pending confirmation on unmount when forceBottomSheet is true', () => {
+    it('rejects unapproved pay transaction on unmount when confirmation is not full screen', () => {
       (useFullScreenConfirmation as jest.Mock).mockReturnValue({
         isFullScreenConfirmation: false,
-      });
-      (useRoute as jest.Mock).mockReturnValue({
-        params: { forceBottomSheet: true },
       });
 
       const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
@@ -253,25 +248,11 @@ describe('useClearConfirmationOnBackSwipe', () => {
 
       expect(mockOnReject).toHaveBeenCalledTimes(1);
       expect(mockOnReject).toHaveBeenCalledWith(undefined, true);
-    });
-
-    it('does not reject on unmount when confirmation is neither full screen nor forced bottom sheet', () => {
-      (useFullScreenConfirmation as jest.Mock).mockReturnValue({
-        isFullScreenConfirmation: false,
-      });
-
-      const { unmount } = renderHook(() => useClearConfirmationOnBackSwipe());
-      unmount();
-
-      expect(mockOnReject).not.toHaveBeenCalled();
     });
 
     it('does not reject a signature approval on unmount', () => {
       (useFullScreenConfirmation as jest.Mock).mockReturnValue({
         isFullScreenConfirmation: false,
-      });
-      (useRoute as jest.Mock).mockReturnValue({
-        params: { forceBottomSheet: true },
       });
       (useApprovalRequest as jest.Mock).mockReturnValue({
         approvalRequest: {
@@ -290,9 +271,6 @@ describe('useClearConfirmationOnBackSwipe', () => {
     it('does not reject a non-pay dapp transaction on unmount', () => {
       (useFullScreenConfirmation as jest.Mock).mockReturnValue({
         isFullScreenConfirmation: false,
-      });
-      (useRoute as jest.Mock).mockReturnValue({
-        params: { forceBottomSheet: true },
       });
       jest.mocked(selectTransactionMetadataById).mockReturnValue(
         createTransactionMeta({

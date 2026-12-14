@@ -13,8 +13,6 @@ import { selectTransactionMetadataById } from '../../../../../selectors/transact
 import Logger from '../../../../../util/Logger';
 import Device from '../../../../../util/device';
 import { ensureError } from '../../../../../util/errorUtils';
-import { useParams } from '../../../../../util/navigation/navUtils';
-import type { ConfirmationParams } from '../../components/confirm/confirm-component';
 import { PAY_TRANSACTION_TYPES } from '../../constants/confirmations';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import useApprovalRequest from '../useApprovalRequest';
@@ -24,7 +22,6 @@ import { useFullScreenConfirmation } from './useFullScreenConfirmation';
 const useClearConfirmationOnBackSwipe = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { isFullScreenConfirmation } = useFullScreenConfirmation();
-  const { forceBottomSheet } = useParams<ConfirmationParams>();
   const { approvalRequest } = useApprovalRequest();
   const { onReject } = useConfirmReject();
   const { isConfirmationSubmittingRef, mmPayRequestInProgressNavHandler } =
@@ -37,22 +34,15 @@ const useClearConfirmationOnBackSwipe = () => {
       ? selectTransactionMetadataById(state, approvalId)
       : undefined,
   );
-  const isUnapprovedPayTransaction =
+  const shouldRejectOnUnmount =
     transactionMetadata?.status === TransactionStatus.unapproved &&
     hasTransactionType(transactionMetadata, PAY_TRANSACTION_TYPES);
-  const shouldRejectOnUnmount =
-    isUnapprovedPayTransaction &&
-    (isFullScreenConfirmation || Boolean(forceBottomSheet));
   const hasRejectedRef = useRef(false);
-  const latestApprovalIdRef = useRef(approvalId);
   const onRejectRef = useRef(onReject);
   const shouldRejectOnUnmountRef = useRef(shouldRejectOnUnmount);
 
   useEffect(() => {
-    if (latestApprovalIdRef.current !== approvalId) {
-      hasRejectedRef.current = false;
-    }
-    latestApprovalIdRef.current = approvalId;
+    hasRejectedRef.current = false;
   }, [approvalId]);
 
   useEffect(() => {
@@ -133,7 +123,6 @@ const useClearConfirmationOnBackSwipe = () => {
     () => () => {
       if (
         !shouldRejectOnUnmountRef.current ||
-        !latestApprovalIdRef.current ||
         hasRejectedRef.current ||
         isConfirmationSubmittingRef.current
       ) {
