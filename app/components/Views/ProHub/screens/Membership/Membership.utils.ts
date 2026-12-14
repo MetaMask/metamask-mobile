@@ -14,10 +14,7 @@ import {
   isMembershipPeriodEnded,
   isPeriodEndCancellationPending,
 } from '../../ProHub.utils';
-import {
-  MEMBERSHIP_UNAVAILABLE_VALUE,
-  MEMBERSHIP_VALUE_DEFAULT,
-} from './Membership.constants';
+import { MEMBERSHIP_UNAVAILABLE_VALUE } from './Membership.constants';
 
 /**
  * True for a plan that is overdue, paused, or unpaid while its period end is
@@ -54,7 +51,8 @@ const isNonRenewingPeriodAhead = (
  * Locale key for the date row. A period that has already ended says
  * "Ended on", even if it was never cancelled. A cancel that is still
  * scheduled, or an overdue, paused, or unpaid plan with a future period end,
- * says "Ends on". Otherwise the row says "Renews on".
+ * says "Ends on". A free trial says "Billed on". Otherwise the row says
+ * "Renews on".
  *
  * @param subscription - Money Account Plus subscription, when one exists.
  * @param now - Clock used to compare `currentPeriodEnd`.
@@ -73,6 +71,9 @@ export const getRenewalRowLabelKey = (
   ) {
     return 'pro_hub.membership.ends_on';
   }
+  if (isMoneyAccountPlusFreeTrial(subscription)) {
+    return 'pro_hub.membership.billed_on';
+  }
   return 'pro_hub.membership.renews_on';
 };
 
@@ -86,7 +87,6 @@ export interface MembershipPricing {
 
 export interface MembershipDetails {
   plan: string;
-  membershipValue: string;
   total: string;
   totalOriginal?: string;
   savingsNote?: string;
@@ -98,8 +98,8 @@ export interface MembershipDetails {
 /**
  * Formats the date shown on the row labelled by `getRenewalRowLabelKey`.
  *
- * "Renews on" names the charge day, which is `currentPeriodEnd` itself.
- * "Ends on" and "Ended on" name the last day of access, one millisecond
+ * "Renews on" and "Billed on" name the charge day, which is `currentPeriodEnd`
+ * itself. "Ends on" and "Ended on" name the last day of access, one millisecond
  * earlier. Pinned to en-US so the row keeps the designed "Oct 8, 2026" order
  * rather than following the device locale.
  *
@@ -108,8 +108,10 @@ export interface MembershipDetails {
  * @returns The formatted date, or the unavailable placeholder.
  */
 const formatRenewalDate = (subscription: Subscription, now: Date): string => {
+  const labelKey = getRenewalRowLabelKey(subscription, now);
   const isEndOfAccessRow =
-    getRenewalRowLabelKey(subscription, now) !== 'pro_hub.membership.renews_on';
+    labelKey === 'pro_hub.membership.ends_on' ||
+    labelKey === 'pro_hub.membership.ended_on';
 
   return (
     formatSubscriptionPeriodEnd(subscription.currentPeriodEnd, {
@@ -200,7 +202,6 @@ export const getMembershipDetails = (
   if (subscription === undefined) {
     return {
       plan: MEMBERSHIP_UNAVAILABLE_VALUE,
-      membershipValue: MEMBERSHIP_VALUE_DEFAULT,
       total: MEMBERSHIP_UNAVAILABLE_VALUE,
       payingWith: MEMBERSHIP_UNAVAILABLE_VALUE,
       renewsOn: MEMBERSHIP_UNAVAILABLE_VALUE,
@@ -232,7 +233,6 @@ export const getMembershipDetails = (
 
   return {
     plan: intervalLabel,
-    membershipValue: MEMBERSHIP_VALUE_DEFAULT,
     total,
     payingWith: formatPaymentMethod(subscription),
     renewsOn: formatRenewalDate(subscription, now),

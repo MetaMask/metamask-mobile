@@ -42,31 +42,22 @@ const selectPrefilledAmountConfigMock = jest.mocked(
 );
 
 describe('getDepositPrefillAmountInputType', () => {
-  it('returns prefilled_max for uncapped 100% prefill', () => {
-    expect(
-      getDepositPrefillAmountInputType({
-        percentage: 100,
-        isLimitCapped: false,
-      }),
-    ).toBe(MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED_MAX);
+  it('returns prefilled_max for 100% prefill', () => {
+    expect(getDepositPrefillAmountInputType({ percentage: 100 })).toBe(
+      MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED_MAX,
+    );
   });
 
-  it('returns prefilled_50 for uncapped 50% prefill', () => {
-    expect(
-      getDepositPrefillAmountInputType({
-        percentage: 50,
-        isLimitCapped: false,
-      }),
-    ).toBe(MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED_50);
+  it('returns prefilled_50 for 50% prefill', () => {
+    expect(getDepositPrefillAmountInputType({ percentage: 50 })).toBe(
+      MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED_50,
+    );
   });
 
-  it('returns prefilled for limit-capped amounts', () => {
-    expect(
-      getDepositPrefillAmountInputType({
-        percentage: 100,
-        isLimitCapped: true,
-      }),
-    ).toBe(MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED);
+  it('returns prefilled for non-percentage amounts', () => {
+    expect(getDepositPrefillAmountInputType({ percentage: undefined })).toBe(
+      MM_PAY_AMOUNT_INPUT_TYPE_PREFILLED,
+    );
   });
 });
 

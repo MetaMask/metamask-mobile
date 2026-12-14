@@ -205,6 +205,14 @@ const KALSHI_USER_LINK_PATH = '/trade-api/v2/isv/users/link';
 /** Upstream path of the email-code check the relay forwards. */
 const KALSHI_USER_LINK_VERIFY_PATH = '/trade-api/v2/isv/users/link/verify';
 
+/**
+ * Upstream path of the challenge that asks Kalshi to send an existing
+ * account's second code. The relay spec names the call `users/link/challenge`
+ * but does not spell out this path.
+ */
+const KALSHI_USER_LINK_CHALLENGE_PATH =
+  '/trade-api/v2/isv/users/link/challenge';
+
 const signedPost = (
   path: string,
   body: string,
@@ -257,6 +265,18 @@ export const buildUserLinkVerifyRequest = (
     JSON.stringify({ code }),
     idempotencyKey,
   );
+
+/**
+ * The challenge for an existing account's second code. The relay accepts only
+ * the empty body, and Kalshi picks where the code goes.
+ *
+ * @param idempotencyKey - The key signed with this call.
+ * @returns The request the vendor onboarding signer signs.
+ */
+export const buildUserLinkChallengeRequest = (
+  idempotencyKey: string,
+): OnboardingSignedRequest & { idempotencyKey: string } =>
+  signedPost(KALSHI_USER_LINK_CHALLENGE_PATH, '', idempotencyKey);
 
 /** Builds the relay's `SignedRequest` from one signed onboarding call. */
 export const buildOnboardingRelayRequest = (input: {

@@ -80,6 +80,7 @@ import {
   ConfigRegistryApiService,
 } from '@metamask/config-registry-controller';
 import {
+  KeyringBuilder,
   KeyringController,
   KeyringControllerActions,
   KeyringControllerEvents,
@@ -1428,6 +1429,14 @@ export interface InitMessengerClientsFunctionRequest {
 export type InitializedMessengerClientsByName = {
   [Name in MessengerClientsToInitialize]: MessengerClientsByName[Name];
 };
+
+/**
+ * A non-atomic keyring builder, callable without a `KeyringBuilderContext`.
+ */
+export type LegacyKeyringBuilder = Extract<
+  KeyringBuilder,
+  { atomic?: undefined }
+>;
 
 /**
  * Function to initialize the messenger clients in the engine.

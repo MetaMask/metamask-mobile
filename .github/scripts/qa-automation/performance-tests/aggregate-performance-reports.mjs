@@ -609,11 +609,12 @@ function createSummary(groupedResults) {
           testExecutions[uniqueKey].testInfo.failureMessage = test.failureMessage ?? null;
           if (test.sessionId) testExecutions[uniqueKey].testInfo.sessionId = test.sessionId;
           if (test.videoURL) testExecutions[uniqueKey].testInfo.videoURL = test.videoURL;
-          // Update quality gates info if available
-          if (test.qualityGates) {
-            testExecutions[uniqueKey].testInfo.qualityGates = test.qualityGates;
-            testExecutions[uniqueKey].testInfo.qualityGatesViolations = test.qualityGatesViolations;
-          }
+          // Update quality gates info to match the latest failed attempt so stale
+          // violations from an earlier attempt do not mask the last attempt's failure.
+          testExecutions[uniqueKey].testInfo.qualityGates =
+            test.qualityGates || null;
+          testExecutions[uniqueKey].testInfo.qualityGatesViolations =
+            test.qualityGatesViolations || null;
         } else {
           testExecutions[uniqueKey].hasPassed = true;
         }

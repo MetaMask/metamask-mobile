@@ -49,17 +49,21 @@ describe('usePerpsSavePendingConfig', () => {
 
     unmount();
 
-    expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith('BTC', {
-      amount: '100',
-      leverage: 10,
-      takeProfitPrice: '',
-      stopLossPrice: '',
-      limitPrice: '',
-      orderType: 'market',
-      direction: 'long',
-      reduceOnly: undefined,
-      selectedPaymentToken: null,
-    });
+    expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith(
+      'BTC',
+      {
+        amount: '100',
+        leverage: 10,
+        takeProfitPrice: '',
+        stopLossPrice: '',
+        limitPrice: '',
+        orderType: 'market',
+        direction: 'long',
+        reduceOnly: undefined,
+        selectedPaymentToken: null,
+      },
+      undefined,
+    );
   });
 
   it('includes selectedPaymentToken in config when set', () => {
@@ -75,21 +79,25 @@ describe('usePerpsSavePendingConfig', () => {
 
     unmount();
 
-    expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith('BTC', {
-      amount: '100',
-      leverage: 10,
-      takeProfitPrice: '',
-      stopLossPrice: '',
-      limitPrice: '',
-      orderType: 'market',
-      direction: 'long',
-      reduceOnly: undefined,
-      selectedPaymentToken: {
-        description: 'USDC',
-        address: '0xusdc',
-        chainId: '0xa4b1',
+    expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith(
+      'BTC',
+      {
+        amount: '100',
+        leverage: 10,
+        takeProfitPrice: '',
+        stopLossPrice: '',
+        limitPrice: '',
+        orderType: 'market',
+        direction: 'long',
+        reduceOnly: undefined,
+        selectedPaymentToken: {
+          description: 'USDC',
+          address: '0xusdc',
+          chainId: '0xa4b1',
+        },
       },
-    });
+      undefined,
+    );
   });
 
   it('does not call savePendingTradeConfiguration when orderForm has no asset', () => {
@@ -109,17 +117,21 @@ describe('usePerpsSavePendingConfig', () => {
 
     unmount();
 
-    expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith('BTC', {
-      amount: '100',
-      leverage: 10,
-      takeProfitPrice: '',
-      stopLossPrice: '',
-      limitPrice: '',
-      orderType: 'market',
-      reduceOnly: true,
-      direction: 'long',
-      selectedPaymentToken: null,
-    });
+    expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith(
+      'BTC',
+      {
+        amount: '100',
+        leverage: 10,
+        takeProfitPrice: '',
+        stopLossPrice: '',
+        limitPrice: '',
+        orderType: 'market',
+        reduceOnly: true,
+        direction: 'long',
+        selectedPaymentToken: null,
+      },
+      undefined,
+    );
   });
 
   it('does not save while mounted when the draft amount changes', () => {
@@ -138,6 +150,7 @@ describe('usePerpsSavePendingConfig', () => {
     expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith(
       'BTC',
       expect.objectContaining({ amount: '200', direction: 'long' }),
+      undefined,
     );
   });
 
@@ -151,6 +164,21 @@ describe('usePerpsSavePendingConfig', () => {
     expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith(
       'BTC',
       expect.objectContaining({ direction: 'short' }),
+      undefined,
+    );
+  });
+
+  it('saves the draft under the order venue when one is given', () => {
+    const { unmount } = renderHook(() =>
+      usePerpsSavePendingConfig(defaultOrderForm, { providerId: 'lighter' }),
+    );
+
+    unmount();
+
+    expect(mockSavePendingTradeConfiguration).toHaveBeenCalledWith(
+      'BTC',
+      expect.objectContaining({ amount: '100' }),
+      'lighter',
     );
   });
 });

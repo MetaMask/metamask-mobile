@@ -21,11 +21,16 @@ import {
 } from '../adapters/remote/KalshiRemoteAdapter';
 import { PredictApiReadClient } from '../adapters/remote/PredictApiReadClient';
 import { BASE_SEPOLIA_DEPOSIT_NETWORK } from '../config/depositEnvironment';
-import awaitingTransfer from '../contracts/v1/fixtures/funding-contract/awaiting-transfer.json';
+import awaitingTransferFixture from '../contracts/v1/fixtures/funding-contract/awaiting-transfer.json';
+import { parsePredictDepositOperation } from '../contracts/v1/funding';
 import cancelled from '../contracts/v1/fixtures/funding-contract/cancelled.json';
 import credited from '../contracts/v1/fixtures/funding-contract/credited.json';
 import transferReported from '../contracts/v1/fixtures/funding-contract/transfer-reported.json';
 import { PredictErrorCode } from '../errors';
+import {
+  depositTestVerification,
+  makeDepositSignature,
+} from '../funding/deposit/depositSignature.testUtils';
 import { findMatchingDepositTransaction } from '../funding/deposit/reconcileDepositTransfer';
 import {
   continueDeposit,
@@ -50,6 +55,15 @@ import {
   type PredictFundingServiceEvents,
 } from './PredictFundingService';
 
+const awaitingTransfer = {
+  ...awaitingTransferFixture,
+  ...makeDepositSignature(
+    awaitingTransferFixture.next as Extract<
+      PredictDepositOperation['next'],
+      { kind: 'wallet_transfer' }
+    >,
+  ),
+};
 const OPERATION_ID = awaitingTransfer.operationId;
 const DEPOSITS_PATH = '/v1/venues/kalshi/deposits';
 const DEPOSIT_PATH = `/v1/venues/kalshi/deposits/${OPERATION_ID}`;
@@ -61,6 +75,18 @@ const POSITIONS_PATH = '/v1/venues/kalshi/positions';
 const ACTIVITY_PATH = '/v1/venues/kalshi/activity';
 
 const TX_HASH = transferReported.txHash as PredictHex;
+
+const fundingFor = (
+  service: PredictFundingService,
+): DepositWorkflowDeps['funding'] => ({
+  prepareDeposit: async (params) =>
+    service.prepareDeposit(KALSHI_VENUE_ID, params, { kind: 'user-approved' }),
+  getDeposit: async (id) => service.getDeposit(KALSHI_VENUE_ID, id),
+  listOpenDeposits: async () => service.listOpenDeposits(KALSHI_VENUE_ID),
+  reportDepositTransfer: async (id, params) =>
+    service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
+  cancelDeposit: async (id) => service.cancelDeposit(KALSHI_VENUE_ID, id),
+});
 
 describe('PredictFundingService deposit resume across service restart', () => {
   const harnesses: PredictNextIntegrationHarness[] = [];
@@ -535,24 +561,12 @@ describe('PredictFundingService deposit resume across service restart', () => {
       ),
     }));
     const deps: DepositWorkflowDeps = {
-      funding: {
-        prepareDeposit: async (params) =>
-          sessionB.service.prepareDeposit(KALSHI_VENUE_ID, params, {
-            kind: 'user-approved',
-          }),
-        getDeposit: async (id) =>
-          sessionB.service.getDeposit(KALSHI_VENUE_ID, id),
-        listOpenDeposits: async () =>
-          sessionB.service.listOpenDeposits(KALSHI_VENUE_ID),
-        reportDepositTransfer: async (id, params) =>
-          sessionB.service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
-        cancelDeposit: async (id) =>
-          sessionB.service.cancelDeposit(KALSHI_VENUE_ID, id),
-      },
+      funding: fundingFor(sessionB.service),
       executor: { mode: 'wallet', send },
       network: BASE_SEPOLIA_DEPOSIT_NETWORK,
       from: DEFAULT_DEPOSIT_SENDER,
       walletAddresses: [DEFAULT_DEPOSIT_SENDER],
+      ...depositTestVerification,
       now: () => nowMs,
       wait: jest.fn(async () => undefined),
       addressPoll: { intervalMs: 2_000, attempts: 3 },
@@ -683,6 +697,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
               deposits: depositState === awaitingTransfer ? [depositState] : [],
             },
           }),
+          [DEPOSIT_PATH]: () => ({ body: depositState }),
           [CANCEL_PATH]: () => {
             depositState = cancelled;
             return { body: cancelled };
@@ -707,19 +722,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
 
       await service.listOpenDeposits(KALSHI_VENUE_ID);
       const deps: DepositWorkflowDeps = {
-        funding: {
-          prepareDeposit: async (params) =>
-            service.prepareDeposit(KALSHI_VENUE_ID, params, {
-              kind: 'user-approved',
-            }),
-          getDeposit: async (id) => service.getDeposit(KALSHI_VENUE_ID, id),
-          listOpenDeposits: async () =>
-            service.listOpenDeposits(KALSHI_VENUE_ID),
-          reportDepositTransfer: async (id, params) =>
-            service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
-          cancelDeposit: async (id) =>
-            service.cancelDeposit(KALSHI_VENUE_ID, id),
-        },
+        funding: fundingFor(service),
         executor: {
           mode: 'wallet',
           send: jest.fn(async () => {
@@ -729,6 +732,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
         network: BASE_SEPOLIA_DEPOSIT_NETWORK,
         from: DEFAULT_DEPOSIT_SENDER,
         walletAddresses: [DEFAULT_DEPOSIT_SENDER],
+        ...depositTestVerification,
         now: () => Date.parse(awaitingTransfer.createdAt) + 5_000,
         wait: jest.fn(async () => undefined),
         addressPoll: { intervalMs: 2_000, attempts: 3 },
@@ -738,7 +742,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
 
       const outcome = await payDeposit(
         deps,
-        awaitingTransfer as PredictDepositOperation,
+        parsePredictDepositOperation(awaitingTransfer),
         awaitingTransfer.amount as PredictAmount,
       );
 
@@ -766,11 +770,91 @@ describe('PredictFundingService deposit resume across service restart', () => {
     },
   );
 
-  it.each([TransactionStatus.rejected, TransactionStatus.failed] as const)(
-    'cancels the deposit on restart without reporting a transfer when the wallet transaction is %s',
-    async (txStatus) => {
+  const revertedDirectTx = {
+    status: TransactionStatus.failed,
+    hash: TX_HASH,
+    rawTx: '0x1234',
+    error: {
+      name: 'OnChainFailureError',
+      message: 'Transaction failed on-chain',
+    },
+  } satisfies Partial<TransactionMeta>;
+
+  const restartCases: {
+    reason: string;
+    tx: Partial<TransactionMeta>;
+    cancels: boolean;
+    other?: Partial<TransactionMeta>;
+  }[] = [
+    {
+      reason: 'rejected before signing',
+      tx: { status: TransactionStatus.rejected, hash: undefined },
+      cancels: true,
+    },
+    {
+      reason: 'failed before signing',
+      tx: { status: TransactionStatus.failed, hash: undefined },
+      cancels: true,
+    },
+    {
+      reason: 'a persisted direct revert',
+      tx: revertedDirectTx,
+      cancels: true,
+    },
+    {
+      reason: 'a local publish failure',
+      tx: { ...revertedDirectTx, error: { name: 'Error', message: 'offline' } },
+      cancels: false,
+    },
+    {
+      reason: 'a dropped direct transfer',
+      tx: { ...revertedDirectTx, status: TransactionStatus.dropped },
+      cancels: false,
+    },
+    {
+      reason: 'a revert marker on another chain',
+      tx: { ...revertedDirectTx, chainId: '0x1' },
+      cancels: false,
+    },
+    {
+      reason: 'a failed Pay parent with a missing leg',
+      tx: {
+        ...revertedDirectTx,
+        type: TransactionType.predictKalshiDeposit,
+        requiredTransactionIds: ['missing-leg'],
+      },
+      cancels: false,
+    },
+    {
+      reason: 'a direct revert and another uncertain attempt',
+      tx: revertedDirectTx,
+      other: {
+        ...revertedDirectTx,
+        error: { name: 'Error', message: 'offline' },
+        txParams: { from: DEFAULT_DEPOSIT_SENDER, to: '0x1234' },
+      },
+      cancels: false,
+    },
+  ];
+
+  it.each(restartCases)(
+    'reconciles $reason on restart without reporting a transfer',
+    async ({ tx, cancels, other }) => {
       let depositState: unknown = awaitingTransfer;
       const nowMs = Date.parse(awaitingTransfer.createdAt) + 5_000;
+      const persistedWalletRows: TransactionMeta[] = JSON.parse(
+        JSON.stringify([
+          makeDepositTransferTx(awaitingTransfer, { time: nowMs, ...tx }),
+          ...(other
+            ? [
+                makeDepositTransferTx(awaitingTransfer, {
+                  id: 'other-attempt',
+                  ...other,
+                }),
+              ]
+            : []),
+        ]),
+      );
       const harness = createPredictNextIntegrationHarness(
         routePredictApi({
           [DEPOSITS_PATH]: () => ({
@@ -778,6 +862,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
               deposits: depositState === awaitingTransfer ? [depositState] : [],
             },
           }),
+          [DEPOSIT_PATH]: () => ({ body: depositState }),
           [CANCEL_PATH]: () => {
             depositState = cancelled;
             return { body: cancelled };
@@ -796,30 +881,26 @@ describe('PredictFundingService deposit resume across service restart', () => {
         messenger,
         funding: harness.adapter.funding,
         venueId: harness.adapter.venueId,
-        getTransactions: () => [
-          makeDepositTransferTx(awaitingTransfer, {
-            id: `tx-${txStatus}`,
-            status: txStatus,
-            time: nowMs,
-            hash: undefined,
-          }),
-        ],
+        getTransactions: () => persistedWalletRows,
         now: () => nowMs,
       });
       services.push(service);
 
       await service.resumeDeposits();
 
-      expect(callsTo(harness, CANCEL_PATH)).toHaveLength(1);
+      expect(callsTo(harness, DEPOSIT_PATH)).toHaveLength(
+        cancels || other ? 1 : 0,
+      );
+      expect(callsTo(harness, CANCEL_PATH)).toHaveLength(cancels ? 1 : 0);
       expect(callsTo(harness, TRANSFER_PATH)).toHaveLength(0);
       expect(service.getDepositStatus(KALSHI_VENUE_ID)?.status).toBe(
-        'cancelled',
+        cancels ? 'cancelled' : 'awaiting_transfer',
       );
       expect(
         publishSpy.mock.calls.filter(
           ([event]) => event === 'PredictFundingService:depositResolved',
         ),
-      ).toHaveLength(1);
+      ).toHaveLength(cancels ? 1 : 0);
     },
   );
 
@@ -846,7 +927,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
 
     /** The Predict API: records a reported transfer once, and loses the
      * response to the first report. */
-    const makeApi = () => {
+    const makeApi = (cancelFails = false) => {
       const api = { state: awaitingTransfer as unknown, credits: 0 };
       let dropResponse = true;
       const routes = routePredictApi({
@@ -860,6 +941,9 @@ describe('PredictFundingService deposit resume across service restart', () => {
         }),
         [DEPOSIT_PATH]: () => ({ body: api.state }),
         [CANCEL_PATH]: () => {
+          if (cancelFails) {
+            return { status: 503, body: { code: 'unavailable' } };
+          }
           api.state = cancelled;
           return { body: cancelled };
         },
@@ -916,21 +1000,12 @@ describe('PredictFundingService deposit resume across service restart', () => {
       transactions: () => TransactionMeta[],
       now: () => number,
     ): DepositWorkflowDeps => ({
-      funding: {
-        prepareDeposit: async (params) =>
-          service.prepareDeposit(KALSHI_VENUE_ID, params, {
-            kind: 'user-approved',
-          }),
-        getDeposit: async (id) => service.getDeposit(KALSHI_VENUE_ID, id),
-        listOpenDeposits: async () => service.listOpenDeposits(KALSHI_VENUE_ID),
-        reportDepositTransfer: async (id, params) =>
-          service.reportDepositTransfer(KALSHI_VENUE_ID, id, params),
-        cancelDeposit: async (id) => service.cancelDeposit(KALSHI_VENUE_ID, id),
-      },
+      funding: fundingFor(service),
       executor: { mode: 'wallet', send: jest.fn() },
       network: BASE_SEPOLIA_DEPOSIT_NETWORK,
       from: DEFAULT_DEPOSIT_SENDER,
       walletAddresses: [DEFAULT_DEPOSIT_SENDER],
+      ...depositTestVerification,
       now,
       wait: jest.fn(async () => undefined),
       addressPoll: { intervalMs: 2_000, attempts: 3 },
@@ -949,10 +1024,10 @@ describe('PredictFundingService deposit resume across service restart', () => {
 
     it.each([
       [
-        'a signed direct payment with no publish response',
+        'a signed direct Base USDC payment with no publish response',
         [
           makeDepositTransferTx(awaitingTransfer, {
-            type: TransactionType.predictKalshiDeposit,
+            type: TransactionType.tokenMethodTransfer,
             status: TransactionStatus.signed,
             rawTx: '0x02f8',
             hash: undefined,
@@ -972,7 +1047,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
         jest.useFakeTimers();
         let nowMs = Date.parse(awaitingTransfer.createdAt) + 5_000;
         const now = () => nowMs;
-        const { api, handler } = makeApi();
+        const { api, handler } = makeApi(true);
         let transactions = initialTransactions;
         const sessionA = startAppSession(handler, () => transactions, now);
         await sessionA.service.listOpenDeposits(KALSHI_VENUE_ID);
@@ -993,7 +1068,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
         );
         const outcome = await continueDeposit(
           deps,
-          awaitingTransfer as PredictDepositOperation,
+          parsePredictDepositOperation(awaitingTransfer),
         );
 
         expect(outcome).toMatchObject({
@@ -1035,7 +1110,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
       const deps = makeWorkflowDeps(sessionB.service, () => transactions, now);
       const outcome = await payDeposit(
         deps,
-        awaitingTransfer as PredictDepositOperation,
+        parsePredictDepositOperation(awaitingTransfer),
         awaitingTransfer.amount as PredictAmount,
       );
 

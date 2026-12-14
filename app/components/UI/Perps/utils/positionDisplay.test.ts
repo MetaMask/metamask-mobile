@@ -52,6 +52,16 @@ describe('getDisplayedPositionMargin', () => {
     ).toBe('7.18');
   });
 
+  it('returns the allocated margin for an isolated Lighter position', () => {
+    const position = createPosition({
+      marginUsed: '3.34',
+      allocatedMargin: '10.43',
+      leverage: { type: 'isolated', value: 2 },
+    });
+
+    expect(getDisplayedPositionMargin(position)).toBe('10.43');
+  });
+
   it('falls back to marginUsed when display margin is blank', () => {
     const position = createPosition({ displayMarginUsed: '  ' });
 

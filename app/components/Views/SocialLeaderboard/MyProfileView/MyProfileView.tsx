@@ -29,6 +29,7 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import React, {
+  forwardRef,
   useCallback,
   useEffect,
   useMemo,
@@ -39,10 +40,11 @@ import { useSelector } from 'react-redux';
 import {
   AccessibilityInfo,
   findNodeHandle,
-  RefreshControl,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollView,
+  type ScrollViewProps,
   type View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -63,7 +65,10 @@ import {
   ImpactMoment,
   playSelection,
 } from '../../../../util/haptics';
-import { useTheme } from '../../../../util/theme';
+import {
+  PullToRefresh,
+  type PullToRefreshRenderProps,
+} from '../../../../component-library/components-temp/PullToRefresh';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
@@ -157,6 +162,18 @@ const END_REACHED_THRESHOLD_PX = 600;
 const REFRESH_MIN_DURATION_MS = 1000;
 const NO_POSITIONS: Position[] = [];
 
+// Reanimated attaches the header's scroll worklet to the ref forwarded by
+// the shared renderer, which also links the native scroll and pull gestures.
+const ProfileScrollView = forwardRef<
+  ScrollView,
+  ScrollViewProps & Pick<PullToRefreshRenderProps, 'renderScrollComponent'>
+>(({ renderScrollComponent, ...props }, ref) =>
+  renderScrollComponent({ ...props, ref }),
+);
+ProfileScrollView.displayName = 'ProfileScrollView';
+const AnimatedProfileScrollView =
+  Animated.createAnimatedComponent(ProfileScrollView);
+
 const linkedAddressesMatch = (
   traderAddress: string | null | undefined,
   linkedAccountAddress: string | null | undefined,
@@ -231,7 +248,6 @@ const MyProfileView: React.FC = () => {
   const traderAvatarUri = route.params?.traderAvatarUri;
 
   const tw = useTailwind();
-  const { colors } = useTheme();
   const { profile: myProfile, isLoading, error, refresh } = useMyProfile();
   const { openComposer } = useOpenSocialPostComposer();
   const isOwner =
@@ -397,7 +413,7 @@ const MyProfileView: React.FC = () => {
     },
     [activeTab, cancelPendingUncountedHeaderFocus],
   );
-  const scrollRef = useRef<Animated.ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const scrollContentRef = useRef<View>(null);
   const uncountedSectionRef = useRef<View>(null);
   const uncountedHeaderRef = useRef<View>(null);
@@ -956,6 +972,324 @@ const MyProfileView: React.FC = () => {
     loadMorePositions();
   }, [isFetchingMorePositions, loadMorePositions, showFilteredPositionLoading]);
 
+  type DisplayProfile = NonNullable<typeof displayProfile>;
+  type OverlayedStats = NonNullable<typeof overlayedStats>;
+
+  const getActionsPaddingBottom = (stats: OverlayedStats) => {
+    if (isPrivate) {
+      return 3;
+    }
+    if (stats.performanceCells.length === 0) {
+      return 8;
+    }
+    return undefined;
+  };
+
+  const renderHeaderSection = (
+    profile: DisplayProfile,
+    stats: OverlayedStats,
+  ) => (
+    <Box
+      testID={MyProfileViewSelectorsIDs.TITLE_SECTION_WRAPPER}
+      onLayout={handleTitleSectionLayout}
+    >
+      <MyProfileHeader
+        profile={profile}
+        overlayedStats={stats}
+        followingCount={
+          isOwner ? following.length : (profile.followingCount ?? 0)
+        }
+        isOwner={isOwner}
+        onEditAvatar={isOwner ? handleEditAvatar : undefined}
+        onFollowersPress={handleFollowersPress}
+        onFollowingPress={handleFollowingPress}
+      />
+    </Box>
+  );
+
+  const renderOwnerActions = () => (
+    <Box flexDirection={BoxFlexDirection.Row} gap={2}>
+      {isPrivate ? null : (
+        <Box className="flex-1">
+          <Button
+            variant={ButtonVariant.Secondary}
+            isFullWidth
+            onPress={handleOpenComposer}
+            accessibilityLabel={strings(
+              'social_leaderboard.my_profile.create_post',
+            )}
+            testID={MyProfileViewSelectorsIDs.CREATE_POST_BUTTON}
+          >
+            {strings('social_leaderboard.my_profile.create_post')}
+          </Button>
+        </Box>
+      )}
+      <Box className="flex-1">
+        <Button
+          variant={ButtonVariant.Secondary}
+          isFullWidth
+          onPress={handleEditProfile}
+          testID={MyProfileViewSelectorsIDs.EDIT_PROFILE_BUTTON}
+        >
+          {strings('social_leaderboard.my_profile.edit_profile')}
+        </Button>
+      </Box>
+    </Box>
+  );
+
+  const renderTraderActions = () => (
+    <Box flexDirection={BoxFlexDirection.Row} alignItems={BoxAlignItems.Center}>
+      <Box className="flex-1">
+        {isBlocked ? (
+          <Button
+            variant={ButtonVariant.Secondary}
+            isFullWidth
+            onPress={handleUnblock}
+            testID={MyProfileViewSelectorsIDs.UNBLOCK_BUTTON}
+          >
+            {strings('social_leaderboard.trader_profile.unblock')}
+          </Button>
+        ) : (
+          <Button
+            variant={
+              isFollowing ? ButtonVariant.Secondary : ButtonVariant.Primary
+            }
+            isFullWidth
+            isDisabled={isPrivacyPending}
+            onPress={handleFollowPress}
+            testID={MyProfileViewSelectorsIDs.FOLLOW_BUTTON}
+          >
+            {isFollowing
+              ? strings('social_leaderboard.following')
+              : strings('social_leaderboard.follow')}
+          </Button>
+        )}
+      </Box>
+      {showMuteChip && muteProfileId && !isPrivate ? (
+        <TraderMuteChip
+          isMuted={isChipMuted(muteProfileId)}
+          visible={isFollowing}
+          onPress={handleMutePress}
+          traderName={displayProfile?.displayName}
+          diameter={PROFILE_MUTE_CHIP_DIAMETER}
+          testID={MyProfileViewSelectorsIDs.MUTE_CHIP}
+        />
+      ) : null}
+    </Box>
+  );
+
+  const renderActionsSection = (stats: OverlayedStats) => {
+    let actions = null;
+    if (isOwner) {
+      actions = renderOwnerActions();
+    } else if (!isPrivate || isBlocked || isFollowing) {
+      actions = renderTraderActions();
+    }
+
+    return (
+      <Box
+        gap={2}
+        paddingHorizontal={4}
+        paddingBottom={getActionsPaddingBottom(stats)}
+      >
+        {actions}
+      </Box>
+    );
+  };
+
+  const renderBlockedState = (profile: DisplayProfile) => (
+    <Box alignItems={BoxAlignItems.Center} className="px-6 pt-12">
+      <TabEmptyState
+        icon={
+          <>
+            <Icon
+              name={IconName.Ban}
+              size={IconSize.Lg}
+              color={IconColor.IconAlternative}
+            />
+            <Text variant={TextVariant.HeadingSm} className="text-center">
+              {strings('social_leaderboard.trader_profile.blocked_title', {
+                name: profile.handle,
+              })}
+            </Text>
+          </>
+        }
+        description={strings(
+          'social_leaderboard.trader_profile.blocked_description',
+        )}
+        className="max-w-80"
+        testID={MyProfileViewSelectorsIDs.BLOCKED_STATE}
+      />
+    </Box>
+  );
+
+  const renderPrivateState = (profile: DisplayProfile) => (
+    <>
+      <SectionDivider marginVertical={4} />
+      <Box alignItems={BoxAlignItems.Center} className="px-8 py-12">
+        <TabEmptyState
+          icon={
+            <Box alignItems={BoxAlignItems.Center} gap={4} className="w-full">
+              <Box
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Icon
+                  name={IconName.EyeSlash}
+                  size={IconSize.Xl}
+                  color={IconColor.IconDefault}
+                />
+              </Box>
+              <Box gap={1} className="w-full">
+                <Text variant={TextVariant.HeadingSm} className="text-center">
+                  {strings(
+                    isOwner
+                      ? 'social_leaderboard.trader_profile.private_title_own'
+                      : 'social_leaderboard.trader_profile.private_title',
+                  )}
+                </Text>
+                <Text
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.TextAlternative}
+                  numberOfLines={3}
+                  ellipsizeMode="tail"
+                  className="text-center"
+                >
+                  {isOwner
+                    ? strings(
+                        'social_leaderboard.trader_profile.private_description_own',
+                      )
+                    : strings(
+                        'social_leaderboard.trader_profile.private_description',
+                        { name: profile.handle },
+                      )}
+                </Text>
+              </Box>
+            </Box>
+          }
+          actionButtonText={
+            isOwner
+              ? strings('social_leaderboard.trader_profile.privacy_settings')
+              : undefined
+          }
+          onAction={isOwner ? handleOpenPrivacySettings : undefined}
+          actionButtonProps={{
+            className: 'self-center rounded-xl',
+            testID: MyProfileViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
+          }}
+          className="w-full max-w-none"
+          testID={MyProfileViewSelectorsIDs.PRIVATE_STATE}
+        />
+      </Box>
+    </>
+  );
+
+  const renderContentSection = (
+    profile: DisplayProfile,
+    stats: OverlayedStats,
+  ) => (
+    <>
+      <MyProfilePerformanceStats
+        cells={stats.performanceCells}
+        uncountedCount={uncountedTarget.count}
+        onUncountedPress={handleUncountedNotePress}
+      />
+
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        className="mt-5 bg-default pr-4"
+      >
+        <Box className="min-w-0 flex-1">
+          <TabsBar
+            tabs={profileTabs}
+            activeIndex={PROFILE_CONTENT_TABS.indexOf(activeTab)}
+            onTabPress={handleProfileTabPress}
+          />
+        </Box>
+        <ButtonIcon
+          iconName={IconName.Filter}
+          iconProps={{
+            size: IconSize.Lg,
+            color: IconColor.IconDefault,
+          }}
+          size={ButtonIconSize.Md}
+          onPress={handleOpenAssetFilter}
+          accessibilityLabel={strings('social_leaderboard.shell.filters.title')}
+          accessibilityState={{ selected: isAssetFilterActive }}
+          testID={MyProfileViewSelectorsIDs.ASSET_FILTER_BUTTON}
+          className={isAssetFilterActive ? 'bg-pressed' : undefined}
+        />
+      </Box>
+
+      {activeTab !== 'posts' ? (
+        <ProfilePositionsTab
+          positions={positionTab.positions}
+          isLoading={positionTab.isLoading || isAwaitingPrivacy}
+          error={privacyLoadError ?? positionTab.error}
+          isClosed={positionTab.isClosed}
+          filter={assetFilter}
+          onPositionPress={handlePositionPress}
+          onRetry={handlePositionsRetry}
+          showFlaggedState={!isOwner}
+          uncountedSectionRef={uncountedSectionRef}
+          uncountedHeaderRef={uncountedHeaderRef}
+          onUncountedSectionLayout={handleUncountedSectionLayout}
+          onUncountedHeaderPress={handleOpenUncountedSheet}
+        />
+      ) : isAwaitingPrivacy ? (
+        <ProfilePostsLoadingState />
+      ) : privacyLoadError ? (
+        <SocialFeedError onRetry={handlePrivacyRetry} />
+      ) : null}
+      {/* Hidden, not unmounted, on the positions tabs: every post
+      mounts inside this scroll, so a remount rebuilds all of them. */}
+      {!isAwaitingPrivacy && !privacyLoadError ? (
+        <Box
+          paddingTop={4}
+          className={activeTab === 'posts' ? undefined : 'hidden'}
+        >
+          <SocialFeed
+            scope="all"
+            chains={postsChains}
+            profileId={profile.profileId}
+            commentedOnly
+            location="my_profile"
+            analyticsEnabled={isOwner}
+            realtime
+            refreshRef={postsFeedRef}
+            onCopyTrade={handleSpotCopyTrade}
+            onPositionPress={handlePostPositionPress}
+            emptyState={<ProfilePostsEmptyState message={postsEmptyMessage} />}
+            testID={MyProfileViewSelectorsIDs.POSTS_LIST}
+          />
+        </Box>
+      ) : null}
+      {activeTab !== 'posts' && isFetchingMorePositions ? (
+        <Box
+          alignItems={BoxAlignItems.Center}
+          className="px-4"
+          testID={MyProfileViewSelectorsIDs.POSITIONS_FOOTER_LOADING}
+        >
+          <Spinner />
+        </Box>
+      ) : null}
+    </>
+  );
+
+  const renderProfileState = (
+    profile: DisplayProfile,
+    stats: OverlayedStats,
+  ) => {
+    if (isBlocked) {
+      return renderBlockedState(profile);
+    }
+    if (isPrivate) {
+      return renderPrivateState(profile);
+    }
+    return renderContentSection(profile, stats);
+  };
+
   return (
     <SocialFeedSurfaceProvider
       location={isOwner ? 'my_profile' : 'trader_profile'}
@@ -1102,336 +1436,52 @@ const MyProfileView: React.FC = () => {
             </Button>
           </Box>
         ) : displayProfile && overlayedStats ? (
-          <Animated.ScrollView
-            ref={scrollRef}
-            innerViewRef={scrollContentRef as React.RefObject<View>}
-            testID={MyProfileViewSelectorsIDs.SCROLL}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={tw.style('flex-grow pb-6')}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            onLayout={(event: LayoutChangeEvent) => {
-              scrollViewportHeightRef.current = event.nativeEvent.layout.height;
-            }}
-            onContentSizeChange={(_width: number, height: number) => {
-              scrollContentHeightRef.current = height;
-              if (!scrollContentSizeStaleRef.current) {
-                return;
-              }
-              scrollContentSizeStaleRef.current = false;
-              if (
-                pendingUncountedHeaderFocusRef.current ||
-                pendingUncountedScrollRef.current
-              ) {
-                scrollToUncountedSection();
-              }
-            }}
-            onMomentumScrollEnd={handleMomentumScrollEnd}
-            onScrollEndDrag={handleScrollEndDrag}
-            refreshControl={
-              <RefreshControl
-                colors={[colors.primary.default]}
-                tintColor={colors.icon.default}
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-              />
-            }
+          <PullToRefresh
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            isActive={isFocused}
+            scrollY={scrollYShared}
           >
-            <Box
-              testID={MyProfileViewSelectorsIDs.TITLE_SECTION_WRAPPER}
-              onLayout={handleTitleSectionLayout}
-            >
-              <MyProfileHeader
-                profile={displayProfile}
-                overlayedStats={overlayedStats}
-                followingCount={
-                  isOwner
-                    ? following.length
-                    : (displayProfile.followingCount ?? 0)
-                }
-                isOwner={isOwner}
-                onEditAvatar={isOwner ? handleEditAvatar : undefined}
-                onFollowersPress={handleFollowersPress}
-                onFollowingPress={handleFollowingPress}
-              />
-            </Box>
-
-            <Box
-              gap={2}
-              paddingHorizontal={4}
-              paddingBottom={
-                isPrivate
-                  ? 3
-                  : overlayedStats.performanceCells.length === 0
-                    ? 8
-                    : undefined
-              }
-            >
-              {isOwner ? (
-                <Box flexDirection={BoxFlexDirection.Row} gap={2}>
-                  {isPrivate ? null : (
-                    <Box className="flex-1">
-                      <Button
-                        variant={ButtonVariant.Secondary}
-                        isFullWidth
-                        onPress={handleOpenComposer}
-                        accessibilityLabel={strings(
-                          'social_leaderboard.my_profile.create_post',
-                        )}
-                        testID={MyProfileViewSelectorsIDs.CREATE_POST_BUTTON}
-                      >
-                        {strings('social_leaderboard.my_profile.create_post')}
-                      </Button>
-                    </Box>
-                  )}
-                  <Box className="flex-1">
-                    <Button
-                      variant={ButtonVariant.Secondary}
-                      isFullWidth
-                      onPress={handleEditProfile}
-                      testID={MyProfileViewSelectorsIDs.EDIT_PROFILE_BUTTON}
-                    >
-                      {strings('social_leaderboard.my_profile.edit_profile')}
-                    </Button>
-                  </Box>
-                </Box>
-              ) : isPrivate && !isBlocked && !isFollowing ? null : (
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                >
-                  <Box className="flex-1">
-                    {isBlocked ? (
-                      <Button
-                        variant={ButtonVariant.Secondary}
-                        isFullWidth
-                        onPress={handleUnblock}
-                        testID={MyProfileViewSelectorsIDs.UNBLOCK_BUTTON}
-                      >
-                        {strings('social_leaderboard.trader_profile.unblock')}
-                      </Button>
-                    ) : (
-                      <Button
-                        variant={
-                          isFollowing
-                            ? ButtonVariant.Secondary
-                            : ButtonVariant.Primary
-                        }
-                        isFullWidth
-                        isDisabled={isPrivacyPending}
-                        onPress={handleFollowPress}
-                        testID={MyProfileViewSelectorsIDs.FOLLOW_BUTTON}
-                      >
-                        {isFollowing
-                          ? strings('social_leaderboard.following')
-                          : strings('social_leaderboard.follow')}
-                      </Button>
-                    )}
-                  </Box>
-                  {showMuteChip && muteProfileId && !isPrivate ? (
-                    <TraderMuteChip
-                      isMuted={isChipMuted(muteProfileId)}
-                      visible={isFollowing}
-                      onPress={handleMutePress}
-                      traderName={displayProfile?.displayName}
-                      diameter={PROFILE_MUTE_CHIP_DIAMETER}
-                      testID={MyProfileViewSelectorsIDs.MUTE_CHIP}
-                    />
-                  ) : null}
-                </Box>
-              )}
-            </Box>
-
-            {isBlocked ? (
-              <Box alignItems={BoxAlignItems.Center} className="px-6 pt-12">
-                <TabEmptyState
-                  icon={
-                    <>
-                      <Icon
-                        name={IconName.Ban}
-                        size={IconSize.Lg}
-                        color={IconColor.IconAlternative}
-                      />
-                      <Text
-                        variant={TextVariant.HeadingSm}
-                        className="text-center"
-                      >
-                        {strings(
-                          'social_leaderboard.trader_profile.blocked_title',
-                          { name: displayProfile.handle },
-                        )}
-                      </Text>
-                    </>
+            {({ scrollProps, refreshControl, renderScrollComponent }) => (
+              <AnimatedProfileScrollView
+                renderScrollComponent={renderScrollComponent}
+                ref={scrollRef}
+                innerViewRef={scrollContentRef as React.RefObject<View>}
+                testID={MyProfileViewSelectorsIDs.SCROLL}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={tw.style('flex-grow pb-6')}
+                {...scrollProps}
+                onScroll={onScroll}
+                scrollEventThrottle={16}
+                onLayout={(event: LayoutChangeEvent) => {
+                  scrollViewportHeightRef.current =
+                    event.nativeEvent.layout.height;
+                }}
+                onContentSizeChange={(_width: number, height: number) => {
+                  scrollContentHeightRef.current = height;
+                  if (!scrollContentSizeStaleRef.current) {
+                    return;
                   }
-                  description={strings(
-                    'social_leaderboard.trader_profile.blocked_description',
-                  )}
-                  className="max-w-80"
-                  testID={MyProfileViewSelectorsIDs.BLOCKED_STATE}
-                />
-              </Box>
-            ) : isPrivate ? (
-              <>
-                <SectionDivider marginVertical={4} />
-                <Box alignItems={BoxAlignItems.Center} className="px-8 py-12">
-                  <TabEmptyState
-                    icon={
-                      <Box
-                        alignItems={BoxAlignItems.Center}
-                        gap={4}
-                        className="w-full"
-                      >
-                        <Box
-                          accessibilityElementsHidden
-                          importantForAccessibility="no-hide-descendants"
-                        >
-                          <Icon
-                            name={IconName.EyeSlash}
-                            size={IconSize.Xl}
-                            color={IconColor.IconDefault}
-                          />
-                        </Box>
-                        <Box gap={1} className="w-full">
-                          <Text
-                            variant={TextVariant.HeadingSm}
-                            className="text-center"
-                          >
-                            {strings(
-                              isOwner
-                                ? 'social_leaderboard.trader_profile.private_title_own'
-                                : 'social_leaderboard.trader_profile.private_title',
-                            )}
-                          </Text>
-                          <Text
-                            variant={TextVariant.BodyMd}
-                            color={TextColor.TextAlternative}
-                            numberOfLines={3}
-                            ellipsizeMode="tail"
-                            className="text-center"
-                          >
-                            {isOwner
-                              ? strings(
-                                  'social_leaderboard.trader_profile.private_description_own',
-                                )
-                              : strings(
-                                  'social_leaderboard.trader_profile.private_description',
-                                  { name: displayProfile.handle },
-                                )}
-                          </Text>
-                        </Box>
-                      </Box>
-                    }
-                    actionButtonText={
-                      isOwner
-                        ? strings(
-                            'social_leaderboard.trader_profile.privacy_settings',
-                          )
-                        : undefined
-                    }
-                    onAction={isOwner ? handleOpenPrivacySettings : undefined}
-                    actionButtonProps={{
-                      className: 'self-center rounded-xl',
-                      testID: MyProfileViewSelectorsIDs.PRIVACY_SETTINGS_BUTTON,
-                    }}
-                    className="w-full max-w-none"
-                    testID={MyProfileViewSelectorsIDs.PRIVATE_STATE}
-                  />
-                </Box>
-              </>
-            ) : (
-              <>
-                <MyProfilePerformanceStats
-                  cells={overlayedStats.performanceCells}
-                  uncountedCount={uncountedTarget.count}
-                  onUncountedPress={handleUncountedNotePress}
-                />
+                  scrollContentSizeStaleRef.current = false;
+                  if (
+                    pendingUncountedHeaderFocusRef.current ||
+                    pendingUncountedScrollRef.current
+                  ) {
+                    scrollToUncountedSection();
+                  }
+                }}
+                onMomentumScrollEnd={handleMomentumScrollEnd}
+                onScrollEndDrag={handleScrollEndDrag}
+                refreshControl={refreshControl}
+              >
+                {renderHeaderSection(displayProfile, overlayedStats)}
 
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                  className="mt-5 bg-default pr-4"
-                >
-                  <Box className="min-w-0 flex-1">
-                    <TabsBar
-                      tabs={profileTabs}
-                      activeIndex={PROFILE_CONTENT_TABS.indexOf(activeTab)}
-                      onTabPress={handleProfileTabPress}
-                    />
-                  </Box>
-                  <ButtonIcon
-                    iconName={IconName.Filter}
-                    iconProps={{
-                      size: IconSize.Lg,
-                      color: IconColor.IconDefault,
-                    }}
-                    size={ButtonIconSize.Md}
-                    onPress={handleOpenAssetFilter}
-                    accessibilityLabel={strings(
-                      'social_leaderboard.shell.filters.title',
-                    )}
-                    accessibilityState={{ selected: isAssetFilterActive }}
-                    testID={MyProfileViewSelectorsIDs.ASSET_FILTER_BUTTON}
-                    className={isAssetFilterActive ? 'bg-pressed' : undefined}
-                  />
-                </Box>
+                {renderActionsSection(overlayedStats)}
 
-                {activeTab !== 'posts' ? (
-                  <ProfilePositionsTab
-                    positions={positionTab.positions}
-                    isLoading={positionTab.isLoading || isAwaitingPrivacy}
-                    error={privacyLoadError ?? positionTab.error}
-                    isClosed={positionTab.isClosed}
-                    filter={assetFilter}
-                    onPositionPress={handlePositionPress}
-                    onRetry={handlePositionsRetry}
-                    showFlaggedState={!isOwner}
-                    uncountedSectionRef={uncountedSectionRef}
-                    uncountedHeaderRef={uncountedHeaderRef}
-                    onUncountedSectionLayout={handleUncountedSectionLayout}
-                    onUncountedHeaderPress={handleOpenUncountedSheet}
-                  />
-                ) : isAwaitingPrivacy ? (
-                  <ProfilePostsLoadingState />
-                ) : privacyLoadError ? (
-                  <SocialFeedError onRetry={handlePrivacyRetry} />
-                ) : null}
-                {/* Hidden, not unmounted, on the positions tabs: every post
-                    mounts inside this scroll, so a remount rebuilds all of them. */}
-                {!isAwaitingPrivacy && !privacyLoadError ? (
-                  <Box
-                    paddingTop={4}
-                    className={activeTab === 'posts' ? undefined : 'hidden'}
-                  >
-                    <SocialFeed
-                      scope="all"
-                      chains={postsChains}
-                      profileId={displayProfile.profileId}
-                      commentedOnly
-                      location="my_profile"
-                      analyticsEnabled={isOwner}
-                      realtime
-                      refreshRef={postsFeedRef}
-                      onCopyTrade={handleSpotCopyTrade}
-                      onPositionPress={handlePostPositionPress}
-                      emptyState={
-                        <ProfilePostsEmptyState message={postsEmptyMessage} />
-                      }
-                      testID={MyProfileViewSelectorsIDs.POSTS_LIST}
-                    />
-                  </Box>
-                ) : null}
-                {activeTab !== 'posts' && isFetchingMorePositions ? (
-                  <Box
-                    alignItems={BoxAlignItems.Center}
-                    className="px-4"
-                    testID={MyProfileViewSelectorsIDs.POSITIONS_FOOTER_LOADING}
-                  >
-                    <Spinner />
-                  </Box>
-                ) : null}
-              </>
+                {renderProfileState(displayProfile, overlayedStats)}
+              </AnimatedProfileScrollView>
             )}
-          </Animated.ScrollView>
+          </PullToRefresh>
         ) : (
           <Box
             className="flex-1"

@@ -351,6 +351,16 @@ const PerpsTradeBottomSheet = <Screen extends string>({
     activeScreen !== rootScreen &&
     rootHeight !== null &&
     !contentSizedScreens?.includes(activeScreen);
+  /**
+   * The dialog caps the sheet at the screen height and clips overflow, so a
+   * root screen taller than that cap would lose whatever sits at its bottom
+   * (e.g. the keypad's last row). Letting the root screen shrink hands the
+   * constraint down to the screen's own scroll area instead. Nested screens
+   * keep their previous behaviour: they are either height-locked or sized to
+   * their own content.
+   */
+  const isRootScreen = activeScreen === rootScreen;
+  const rootScreenShrinkStyle = isRootScreen ? tw.style('shrink') : undefined;
 
   const reportCancelBeforeInteractive = useCallback(() => {
     if (!hasReportedInteractiveRef.current) {
@@ -411,13 +421,16 @@ const PerpsTradeBottomSheet = <Screen extends string>({
         testID={PerpsTradeSheetSelectorsIDs.CONTENT}
         onLayout={handleContentLayout}
         className="overflow-hidden"
-        style={isHeightLocked ? { height: rootHeight } : undefined}
+        style={isHeightLocked ? { height: rootHeight } : rootScreenShrinkStyle}
       >
         <Animated.View
           key={activeScreen}
           entering={hasNavigated ? entering : undefined}
           exiting={isClosing ? undefined : exiting}
-          style={tw.style('w-full', isHeightLocked && 'flex-1')}
+          style={tw.style(
+            'w-full',
+            isHeightLocked ? 'flex-1' : isRootScreen && 'shrink',
+          )}
         >
           {screens[activeScreen]}
         </Animated.View>

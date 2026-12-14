@@ -198,6 +198,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
         leverage: tempLeverage, // Final leverage value for API calls
         direction,
         asset,
+        providerId,
       },
       {
         debounceMs: PERFORMANCE_CONFIG.LiquidationPriceDebounceMs, // Debounced for performance
