@@ -689,6 +689,8 @@ export interface RewardsMoneyViewStateOptions {
    * is still running.
    */
   claimWaitUntil?: number;
+  /** Cached `GET /earnings/ledger` referral earnings first page. */
+  referralEarningsLedger?: LedgerEarningEntryDto[];
 }
 
 /**
@@ -717,6 +719,7 @@ export function rewardsMoneyViewState({
   vipSubscription = false,
   socialV1 = true,
   supportPreferenceSaved = false,
+  referralEarningsLedger,
 }: RewardsMoneyViewStateOptions = {}) {
   const profileId = REWARDS_MONEY_PROFILE_ID;
   const referralMe = seedReferralMe
@@ -806,6 +809,13 @@ export function rewardsMoneyViewState({
         pendingReferralCode,
         answeredReferralCode,
         isReferralLinkPending,
+        ...(referralEarningsLedger === undefined
+          ? {}
+          : {
+              referralEarningsLedger: {
+                [profileId]: referralEarningsLedger,
+              },
+            }),
         ...(claimWaitUntil === undefined
           ? {}
           : {
