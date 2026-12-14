@@ -363,16 +363,11 @@ function BuildQuote() {
 
     const timer = setTimeout(() => {
       lastShownUnavailableKeyRef.current = key;
-      const mainRoutesState = navigation.getState?.();
-      const hasPreviousRampScreen = Boolean(
-        mainRoutesState && mainRoutesState.index > 0,
-      );
       navigateWithDetails(
         navigation,
         createTokenNotAvailableModalNavigationDetails({
           assetId: effectiveAssetId ?? '',
           buyFlowOrigin: params?.buyFlowOrigin,
-          hasPreviousRampScreen,
         }),
       );
     }, 600);

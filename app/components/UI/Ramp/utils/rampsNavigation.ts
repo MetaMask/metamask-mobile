@@ -1,29 +1,4 @@
-import type { NavigationProp } from '@react-navigation/native';
 import Routes from '../../../../constants/navigation/Routes';
-import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import type { RampTokenListRootParamList } from '../types/navigation';
-
-/**
- * Resets the Ramp root stack to Token Selection as the sole main route so
- * BuildQuote (AmountInput) is not left underneath Token Selection when backing
- * out of the Buy flow.
- */
-export function resetToTokenSelection(navigation: AppNavigationProp): void {
-  const rootNavigation =
-    navigation.getParent?.<NavigationProp<RampTokenListRootParamList>>();
-  rootNavigation?.reset({
-    index: 0,
-    routes: [
-      {
-        name: Routes.RAMP.TOKEN_SELECTION_ROOT,
-        state: {
-          index: 0,
-          routes: [{ name: Routes.RAMP.TOKEN_SELECTION }],
-        },
-      },
-    ],
-  });
-}
 
 export interface RampsOrderDetailsParams {
   orderId?: string;

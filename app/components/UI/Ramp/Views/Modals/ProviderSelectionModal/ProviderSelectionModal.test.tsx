@@ -30,17 +30,10 @@ const mockNavigationState = {
 };
 
 const mockNavigate = jest.fn();
-const mockParentReset = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({
-    goBack: mockGoBack,
-    navigate: mockNavigate,
-    getParent: () => ({
-      reset: mockParentReset,
-    }),
-  }),
+  useNavigation: () => ({ goBack: mockGoBack, navigate: mockNavigate }),
   useNavigationState: (
     selector: (state: typeof mockNavigationState) => unknown,
   ) => selector(mockNavigationState),
@@ -371,7 +364,7 @@ describe('ProviderSelectionModal', () => {
     expect(queryByText('Other')).not.toBeOnTheScreen();
   });
 
-  it('resets to token selection when dismissed without action and skipQuotes is true', () => {
+  it('navigates to token selection when dismissed without action and skipQuotes is true', () => {
     mockUseParams.mockReturnValue({
       assetId: 'eip155:1/slip44:60',
       skipQuotes: true,
@@ -380,19 +373,12 @@ describe('ProviderSelectionModal', () => {
 
     capturedOnClose?.(false);
 
-    expect(mockParentReset).toHaveBeenCalledWith({
-      index: 0,
-      routes: [
-        {
-          name: Routes.RAMP.TOKEN_SELECTION_ROOT,
-          state: {
-            index: 0,
-            routes: [{ name: Routes.RAMP.TOKEN_SELECTION }],
-          },
-        },
-      ],
+    expect(mockNavigate).toHaveBeenCalledWith(Routes.RAMP.TOKEN_SELECTION, {
+      screen: Routes.RAMP.TOKEN_SELECTION_ROOT,
+      params: {
+        screen: Routes.RAMP.TOKEN_SELECTION,
+      },
     });
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('does not fetch quotes when selectedPaymentMethod is null', () => {
@@ -416,38 +402,6 @@ describe('ProviderSelectionModal', () => {
     expect(
       queryByText('fiat_on_ramp.no_quotes_available'),
     ).not.toBeOnTheScreen();
-  });
-
-  it('calls goBack when dismissed with skipQuotes and buyFlowOrigin is tokenInfo', () => {
-    mockUseParams.mockReturnValue({
-      assetId: 'eip155:1/slip44:60',
-      buyFlowOrigin: 'tokenInfo',
-      skipQuotes: true,
-    });
-    renderWithProvider(ProviderSelectionModal);
-
-    capturedOnClose?.(false);
-
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(mockParentReset).not.toHaveBeenCalled();
-  });
-
-  it('navigates to Home when dismissed with skipQuotes and buyFlowOrigin is homeTokenList', () => {
-    mockUseParams.mockReturnValue({
-      assetId: 'eip155:1/slip44:60',
-      buyFlowOrigin: 'homeTokenList',
-      skipQuotes: true,
-    });
-    renderWithProvider(ProviderSelectionModal);
-
-    capturedOnClose?.(false);
-
-    expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.HOME_TABS,
-      { screen: Routes.WALLET.HOME },
-      { pop: true },
-    );
-    expect(mockParentReset).not.toHaveBeenCalled();
   });
 
   it('does not navigate to token selection when dismissed without action and skipQuotes is false', () => {

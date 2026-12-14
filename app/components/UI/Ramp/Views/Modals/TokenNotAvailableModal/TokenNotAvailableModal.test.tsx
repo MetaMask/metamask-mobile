@@ -26,7 +26,6 @@ const MOCK_ASSET_ID =
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
-const mockParentReset = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
@@ -35,9 +34,6 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({
       navigate: mockNavigate,
       goBack: mockGoBack,
-      getParent: () => ({
-        reset: mockParentReset,
-      }),
     }),
   };
 });
@@ -144,60 +140,25 @@ describe('TokenNotAvailableModal', () => {
     expect(getByText('Change provider')).toBeOnTheScreen();
   });
 
-  it('resets to token selection when Change token is pressed without a previous Ramp screen', () => {
-    mockUseParams.mockReturnValue({
-      assetId: MOCK_ASSET_ID,
-      hasPreviousRampScreen: false,
-    });
+  it('navigates to token selection when Change token is pressed', () => {
     const { getByText } = render(TokenNotAvailableModal);
 
     fireEvent.press(getByText('Change token'));
 
     expect(mockOnCloseBottomSheet).toHaveBeenCalledWith(expect.any(Function));
-    expect(mockParentReset).toHaveBeenCalledWith({
-      index: 0,
-      routes: [
-        {
-          name: Routes.RAMP.TOKEN_SELECTION_ROOT,
-          state: {
-            index: 0,
-            routes: [{ name: Routes.RAMP.TOKEN_SELECTION }],
-          },
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.RAMP.TOKEN_SELECTION,
+      {
+        screen: Routes.RAMP.TOKEN_SELECTION_ROOT,
+        params: {
+          screen: Routes.RAMP.TOKEN_SELECTION,
         },
-      ],
-    });
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  it('resets to token selection when Change token is pressed with a previous Ramp screen', () => {
-    mockUseParams.mockReturnValue({
-      assetId: MOCK_ASSET_ID,
-      hasPreviousRampScreen: true,
-    });
-    const { getByText } = render(TokenNotAvailableModal);
-
-    fireEvent.press(getByText('Change token'));
-
-    expect(mockParentReset).toHaveBeenCalledWith({
-      index: 0,
-      routes: [
-        {
-          name: Routes.RAMP.TOKEN_SELECTION_ROOT,
-          state: {
-            index: 0,
-            routes: [{ name: Routes.RAMP.TOKEN_SELECTION }],
-          },
-        },
-      ],
-    });
-    expect(mockNavigate).not.toHaveBeenCalled();
+      },
+      { pop: true },
+    );
   });
 
   it('navigates to provider picker when Change provider is pressed', () => {
-    mockUseParams.mockReturnValue({
-      assetId: MOCK_ASSET_ID,
-      hasPreviousRampScreen: false,
-    });
     const { getByText } = render(TokenNotAvailableModal);
 
     fireEvent.press(getByText('Change provider'));
@@ -207,11 +168,7 @@ describe('TokenNotAvailableModal', () => {
       'RampModals',
       expect.objectContaining({
         screen: 'RampProviderSelectionModal',
-        params: {
-          assetId: MOCK_ASSET_ID,
-          buyFlowOrigin: undefined,
-          skipQuotes: true,
-        },
+        params: { assetId: MOCK_ASSET_ID, skipQuotes: true },
       }),
     );
   });
@@ -225,42 +182,21 @@ describe('TokenNotAvailableModal', () => {
     expect(mockOnCloseBottomSheet).toHaveBeenCalled();
   });
 
-  it('exits ramp via goBack when dismissed without a previous Ramp screen', () => {
-    mockUseParams.mockReturnValue({
-      assetId: MOCK_ASSET_ID,
-      hasPreviousRampScreen: false,
-    });
+  it('navigates to token selection when modal is dismissed without a pending action', () => {
     render(TokenNotAvailableModal);
 
     capturedOnClose?.(false);
 
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
-    expect(mockParentReset).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  it('resets to token selection when dismissed with a previous Ramp screen', () => {
-    mockUseParams.mockReturnValue({
-      assetId: MOCK_ASSET_ID,
-      hasPreviousRampScreen: true,
-    });
-    render(TokenNotAvailableModal);
-
-    capturedOnClose?.(false);
-
-    expect(mockParentReset).toHaveBeenCalledWith({
-      index: 0,
-      routes: [
-        {
-          name: Routes.RAMP.TOKEN_SELECTION_ROOT,
-          state: {
-            index: 0,
-            routes: [{ name: Routes.RAMP.TOKEN_SELECTION }],
-          },
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.RAMP.TOKEN_SELECTION,
+      {
+        screen: Routes.RAMP.TOKEN_SELECTION_ROOT,
+        params: {
+          screen: Routes.RAMP.TOKEN_SELECTION,
         },
-      ],
-    });
-    expect(mockNavigate).not.toHaveBeenCalled();
+      },
+      { pop: true },
+    );
   });
 
   it('does not navigate on dismiss when there is a pending action', () => {

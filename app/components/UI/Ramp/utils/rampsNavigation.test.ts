@@ -1,10 +1,8 @@
 import Routes from '../../../../constants/navigation/Routes';
-import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import {
   createBuildQuoteRoute,
   createRampsOrderDetailsRoute,
   getNavigateAfterExternalBrowserRoutes,
-  resetToTokenSelection,
 } from './rampsNavigation';
 
 describe('rampsNavigation', () => {
@@ -80,38 +78,6 @@ describe('rampsNavigation', () => {
           showCloseButton: true,
         },
       });
-    });
-  });
-
-  describe('resetToTokenSelection', () => {
-    it('resets the parent Ramp stack to TokenSelection when parent exists', () => {
-      const reset = jest.fn();
-      const navigation = {
-        getParent: () => ({ reset }),
-      } as unknown as AppNavigationProp;
-
-      resetToTokenSelection(navigation);
-
-      expect(reset).toHaveBeenCalledWith({
-        index: 0,
-        routes: [
-          {
-            name: Routes.RAMP.TOKEN_SELECTION_ROOT,
-            state: {
-              index: 0,
-              routes: [{ name: Routes.RAMP.TOKEN_SELECTION }],
-            },
-          },
-        ],
-      });
-    });
-
-    it('no-ops safely when parent navigator is absent', () => {
-      const navigation = {
-        getParent: () => undefined,
-      } as unknown as AppNavigationProp;
-
-      expect(() => resetToTokenSelection(navigation)).not.toThrow();
     });
   });
 });
