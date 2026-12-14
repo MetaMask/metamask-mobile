@@ -40,9 +40,9 @@ describe('getKalshiBannerState', () => {
     expect(getKalshiBannerState(status, reasons)).toBe(expected);
   });
 
-  // kyc-api reports `none` until the review has a result, so the step says
-  // whether the user hasn't started onboarding yet, is part way through, or
-  // is waiting: `decision` with `none` is a relay still processing the review.
+  // kyc-api reports `none` only before the user submits, so the step says
+  // whether the user hasn't started onboarding yet or is part way through.
+  // Once submitted, kyc-api reports `pending`, never `none` at `decision`.
   it.each([
     [null, 'getStarted'],
     [{ id: 'mfa' }, 'getStarted'],
@@ -52,7 +52,6 @@ describe('getKalshiBannerState', () => {
     [{ id: 'kalshi_mfa_challenge' }, 'needMoreInfo'],
     [{ id: 'sumsub' }, 'needMoreInfo'],
     [{ id: 'error' }, 'needMoreInfo'],
-    [{ id: 'decision' }, 'verifying'],
   ] as const)('maps status none at step %o', (step, expected) => {
     expect(getKalshiBannerState('none', [], step)).toBe(expected);
   });

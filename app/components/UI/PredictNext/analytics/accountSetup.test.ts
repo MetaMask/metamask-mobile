@@ -54,7 +54,6 @@ describe('PREDICT_BANNER_STATE', () => {
       ['sumsub', 'retry', ['edd_required', 'selfie_resubmit'], 'step_up'],
       ['sumsub', 'retry', ['edd_required', 'document_resubmit'], 'step_up'],
       ['sumsub', 'retry', ['edd_required'], 'step_up'],
-      ['decision', 'none', undefined, 'verifying'],
       ['decision', 'pending', undefined, 'verifying'],
       ['decision', 'rejected', undefined, 'cant_verify'],
       ['decision', 'approved', undefined, 'verified'],

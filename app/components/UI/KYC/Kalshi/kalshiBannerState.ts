@@ -56,8 +56,6 @@ const NOT_STARTED_STEPS: ReadonlySet<KycStep> = new Set<KycStep>([
  * - `none` with no step, or at `mfa` or `terms`: the user hasn't started
  * onboarding yet, so the entry banner. kyc-api also reports `none` when there
  * is no relay session at all.
- * - `none` at `decision`: the user has submitted and is waiting for the
- * review, so verifying.
  * - `none` at any other step: the user started onboarding and has not
  * finished it, so resume.
  * - `retry`: Kalshi asks for another identity check. A step-up (an approved
@@ -82,7 +80,7 @@ export const getKalshiBannerState = (
       if (!step || NOT_STARTED_STEPS.has(step.id)) {
         return 'getStarted';
       }
-      return step.id === 'decision' ? 'verifying' : 'needMoreInfo';
+      return 'needMoreInfo';
     case 'retry': {
       const plan = planKalshiRetry(reasons);
       return plan.isStepUp ? 'retryStepUp' : RETRY_BANNER_STATE[plan.screen];
