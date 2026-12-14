@@ -6,6 +6,7 @@ import {
   CampaignType,
   type CampaignDto,
 } from '../../../../../../core/Engine/controllers/rewards-controller/types';
+import { CampaignOptInError } from '../../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { ConfirmationLaunchSource } from '../../../../../Views/confirmations/components/confirm/confirm-component';
 import { createMoneyAccountSweepstakesLocalizedText } from './testUtils';
@@ -38,7 +39,8 @@ let mockHasActionableAddMoneyOptions: boolean;
 const mockEnsureOptedIn = jest.fn(
   async (): Promise<{
     success: boolean;
-    reason?: 'binding-conflict';
+    reason?: 'binding-conflict' | 'refused';
+    refusal?: { status: number; code?: string };
   }> => ({ success: true }),
 );
 const mockEnsureBound = jest.fn(
@@ -454,6 +456,34 @@ describe('MoneyAccountSweepstakesCampaignCTA', () => {
     );
     expect(mockShowToast).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('rejects the sheet opt-in with the refusal so the sheet can explain it', async () => {
+    mockEnsureOptedIn.mockResolvedValue({
+      success: false,
+      reason: 'refused',
+      refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+    });
+
+    const { getByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign()}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+    let error: unknown;
+    await act(async () => {
+      error = await latestOptInSheetProps?.onOptIn?.().catch((e: unknown) => e);
+    });
+
+    expect(error).toBeInstanceOf(CampaignOptInError);
+    expect(error).toMatchObject({
+      status: 400,
+      code: 'SOCIAL_PROFILE_ALREADY_JOINED',
+    });
   });
 
   it('does not navigate when opt-in fails before sheet close', async () => {

@@ -27,6 +27,7 @@ import { selectProfileControllerProfile } from '../../../../../../selectors/prof
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { useOpenSocialPostComposer } from '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import CampaignOptInSheet from '../CampaignOptInSheet';
+import { CampaignOptInError } from '../../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
 import {
   CAMPAIGN_CTA_TEST_IDS,
   shouldOpenSocialTabBeforeCampaignOptIn,
@@ -137,6 +138,11 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
       // generic error banner on top of the conflict-specific toast).
       setIsOptInSheetOpen(false);
       return false;
+    }
+    if (result.reason === 'refused' && result.refusal) {
+      // The sheet explains a refusal from its code instead of the generic
+      // error banner.
+      throw new CampaignOptInError(result.refusal.status, result.refusal.code);
     }
     return result.success;
   }, [ensureOptedIn, showBindingConflictToast]);
