@@ -5,11 +5,12 @@ import {
   type RouteProp,
 } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import { Box } from '@metamask/design-system-react-native';
+import { Box, IconSize, Spinner } from '@metamask/design-system-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
 import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import TabsBar from '../../../../../component-library/components-temp/Tabs/TabsBar';
 import type { TabItem } from '../../../../../component-library/components-temp/Tabs/TabsBar/TabsBar.types';
@@ -28,6 +29,8 @@ import MoneyEarningsFooter from './MoneyEarningsFooter';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { COMPONENT_NAMES, SCREEN_NAMES } from '../../constants/moneyEvents';
 import useMountEffect from '../../hooks/useMountEffect';
+import { selectMoneyEarningsTabVisibilityConfig } from '../../selectors/featureFlags';
+import { MoneyVaultKind } from '../../utils/moneyVaultState';
 
 type MoneyEarningsRoute = RouteProp<MoneyNavigationParamList, 'MoneyEarnings'>;
 
@@ -51,13 +54,17 @@ const MoneyEarningsView = (): React.ReactElement => {
   const navigation = useNavigation<AppNavigationProp>();
   const { bottom } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectMoneyBrandRefreshEnabled);
+  const tabVisibilityConfig = useSelector(
+    selectMoneyEarningsTabVisibilityConfig,
+  );
   const { params } = useRoute<MoneyEarningsRoute>();
   const initialActiveTab = getInitialActiveTab(params?.activeTab);
   const isScreenTransitionComplete = useScreenTransitionComplete();
   const [hardwareTier] = useState(() => getHardwareTier());
   const reduceMotion = useReduceMotion();
   const animationsEnabled = hardwareTier !== 'LOW' && !reduceMotion;
-  const [activeTab, setActiveTab] =
+  const { currentVault, positionsQuery } = useMoneyVaultState(false);
+  const [selectedTab, setSelectedTab] =
     useState<MoneyEarningsTab>(initialActiveTab);
 
   const { trackScreenViewed, trackSurfaceClicked } = useMoneyAnalytics({
@@ -66,7 +73,7 @@ const MoneyEarningsView = (): React.ReactElement => {
 
   useMountEffect(trackScreenViewed);
 
-  const tabs = useMemo<MoneyEarningsTabItem[]>(
+  const allTabs = useMemo<MoneyEarningsTabItem[]>(
     () => [
       {
         key: 'earnings',
@@ -89,23 +96,37 @@ const MoneyEarningsView = (): React.ReactElement => {
     ],
     [],
   );
+  const visibility =
+    tabVisibilityConfig[
+      currentVault === MoneyVaultKind.Premium ? 'premium' : 'standard'
+    ];
+
+  const enabledTabs = useMemo(
+    () => allTabs.filter(({ key }) => visibility[key]),
+    [allTabs, visibility],
+  );
+
+  const activeTab = enabledTabs.some(({ key }) => key === selectedTab)
+    ? selectedTab
+    : enabledTabs[0].key;
+
   const handleTabPress = useCallback(
     (index: number): void => {
-      const selectedTab = tabs[index];
+      const newTab = enabledTabs[index];
       if (
-        !selectedTab ||
-        selectedTab.isDisabled ||
-        !isEnabledTab(selectedTab.key) ||
-        activeTab === selectedTab.key
+        !newTab ||
+        newTab.isDisabled ||
+        !isEnabledTab(newTab.key) ||
+        activeTab === newTab.key
       ) {
         return;
       }
-      setActiveTab(selectedTab.key);
+      setSelectedTab(newTab.key);
 
       const componentName =
-        selectedTab.key === 'apy'
+        newTab.key === 'apy'
           ? COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY
-          : selectedTab.key === 'allocation'
+          : newTab.key === 'allocation'
             ? COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION
             : COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS;
 
@@ -114,9 +135,9 @@ const MoneyEarningsView = (): React.ReactElement => {
         redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
       });
     },
-    [activeTab, tabs, trackSurfaceClicked],
+    [activeTab, enabledTabs, trackSurfaceClicked],
   );
-  const activeTabIndex = tabs.findIndex(({ key }) => key === activeTab);
+  const activeTabIndex = enabledTabs.findIndex(({ key }) => key === activeTab);
 
   return (
     <Box
@@ -132,44 +153,58 @@ const MoneyEarningsView = (): React.ReactElement => {
         onBack={navigation.goBack}
         backButtonProps={{ testID: MoneyEarningsViewTestIds.BACK_BUTTON }}
       />
-      <Box className="py-4">
-        <TabsBar
-          tabs={tabs}
-          activeIndex={activeTabIndex}
-          onTabPress={handleTabPress}
-        />
-      </Box>
-      {activeTab === 'earnings' ? (
+      {positionsQuery.isLoading ? (
         <Box
-          testID={MoneyEarningsViewTestIds.EARNINGS_PANEL}
-          className="flex-1"
+          testID={MoneyEarningsViewTestIds.VAULT_LOADING}
+          className="flex-1 items-center justify-center"
         >
-          <EarningsTab
-            animationsEnabled={animationsEnabled}
-            isScreenTransitionComplete={isScreenTransitionComplete}
+          <Spinner
+            testID={MoneyEarningsViewTestIds.VAULT_LOADING_SPINNER}
+            spinnerIconProps={{ size: IconSize.Lg }}
           />
         </Box>
-      ) : null}
-      {activeTab === 'apy' ? (
-        <Box testID={MoneyEarningsViewTestIds.APY_PANEL} className="flex-1">
-          <ApyTab
-            animationsEnabled={animationsEnabled}
-            isScreenTransitionComplete={isScreenTransitionComplete}
-          />
-        </Box>
-      ) : null}
-      {activeTab === 'allocation' ? (
-        <Box
-          testID={MoneyEarningsViewTestIds.ALLOCATION_PANEL}
-          className="flex-1"
-        >
-          <AllocationTab
-            animationsEnabled={animationsEnabled}
-            isScreenTransitionComplete={isScreenTransitionComplete}
-          />
-        </Box>
-      ) : null}
-      <MoneyEarningsFooter />
+      ) : (
+        <>
+          <Box className="py-4">
+            <TabsBar
+              tabs={enabledTabs}
+              activeIndex={activeTabIndex}
+              onTabPress={handleTabPress}
+            />
+          </Box>
+          {activeTab === 'earnings' ? (
+            <Box
+              testID={MoneyEarningsViewTestIds.EARNINGS_PANEL}
+              className="flex-1"
+            >
+              <EarningsTab
+                animationsEnabled={animationsEnabled}
+                isScreenTransitionComplete={isScreenTransitionComplete}
+              />
+            </Box>
+          ) : null}
+          {activeTab === 'apy' ? (
+            <Box testID={MoneyEarningsViewTestIds.APY_PANEL} className="flex-1">
+              <ApyTab
+                animationsEnabled={animationsEnabled}
+                isScreenTransitionComplete={isScreenTransitionComplete}
+              />
+            </Box>
+          ) : null}
+          {activeTab === 'allocation' ? (
+            <Box
+              testID={MoneyEarningsViewTestIds.ALLOCATION_PANEL}
+              className="flex-1"
+            >
+              <AllocationTab
+                animationsEnabled={animationsEnabled}
+                isScreenTransitionComplete={isScreenTransitionComplete}
+              />
+            </Box>
+          ) : null}
+          <MoneyEarningsFooter />
+        </>
+      )}
     </Box>
   );
 };
