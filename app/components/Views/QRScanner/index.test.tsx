@@ -27,6 +27,7 @@ const mockLinkingOpenURL = jest.fn();
 const mockNavigateToSendPage = jest.fn();
 const mockDispatch = jest.fn();
 let lastCameraIsActive: boolean | undefined;
+let lastCameraOnError: ((error: Error) => void) | undefined;
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
@@ -45,8 +46,9 @@ jest.mock('@react-navigation/native', () => {
 });
 
 jest.mock('react-native-vision-camera', () => ({
-  Camera: (props: { isActive?: boolean }) => {
+  Camera: (props: { isActive?: boolean; onError?: (error: Error) => void }) => {
     lastCameraIsActive = props.isActive;
+    lastCameraOnError = props.onError;
     return null;
   },
   useCameraDevice: jest.fn(),
@@ -293,6 +295,7 @@ describe('QrScanner', () => {
 
     onCodeScannedCallback = null;
     lastCameraIsActive = undefined;
+    lastCameraOnError = undefined;
 
     const addDeviceScannerUtilsActual = jest.requireActual(
       './addDeviceScannerUtils',
@@ -2126,6 +2129,35 @@ describe('QrScanner', () => {
           expect(screen.getByText('Connection failed')).toBeOnTheScreen();
           expect(screen.getByText('Try again')).toBeOnTheScreen();
         });
+      });
+
+      it('keeps the add-device scanner mounted when the camera errors', async () => {
+        mockUseCameraPermission.mockReturnValue({
+          hasPermission: true,
+          requestPermission: jest.fn().mockResolvedValue('granted'),
+        });
+
+        renderWithProvider(
+          <QrScanner
+            onScanSuccess={jest.fn()}
+            origin={Routes.ONBOARDING.ADD_DEVICE_TO_WALLET}
+          />,
+          { state: initialState },
+        );
+
+        await waitFor(() => {
+          expect(lastCameraOnError).toBeDefined();
+        });
+
+        await act(async () => {
+          lastCameraOnError?.(new Error('camera failed'));
+        });
+
+        await waitFor(() => {
+          expect(screen.getByText('Connection failed')).toBeOnTheScreen();
+          expect(screen.getByText('Try again')).toBeOnTheScreen();
+        });
+        expect(mockGoBack).not.toHaveBeenCalled();
       });
     });
   });

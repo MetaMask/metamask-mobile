@@ -829,6 +829,16 @@ const QRScanner = ({
 
   const onError = useCallback(
     (error: Error) => {
+      // Add-device must stay on the scanner after a permission grant. A
+      // transient Camera onError used to goBack and drop the user to
+      // welcome/home.
+      if (isAddDeviceScanner) {
+        shouldReadBarCodeRef.current = false;
+        setIsCameraActive(false);
+        setAddDeviceScannerUiState(AddDeviceScannerUiState.ConnectionFailed);
+        return;
+      }
+
       navigation.goBack();
       setTimeout(() => {
         if (onScanError && error) {
@@ -836,7 +846,7 @@ const QRScanner = ({
         }
       }, 0);
     },
-    [onScanError, navigation],
+    [isAddDeviceScanner, onScanError, navigation],
   );
 
   if (isAddDeviceScanner && permissionCheckCompleted && !hasPermission) {

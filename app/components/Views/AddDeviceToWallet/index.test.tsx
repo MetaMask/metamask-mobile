@@ -330,7 +330,7 @@ describe('AddDeviceToWallet', () => {
       ).toBeNull();
     });
 
-    it('cancels QR sync when back is pressed on the waiting screen', async () => {
+    it('cancels QR sync and navigates back when back is pressed on the waiting screen', async () => {
       const { getByTestId } = renderComponent({
         phase: QrSyncPhases.AWAITING_SYNC_READY,
       });
@@ -339,8 +339,8 @@ describe('AddDeviceToWallet', () => {
 
       await waitFor(() => {
         expect(mockCancelSession).toHaveBeenCalledTimes(1);
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
       });
-      expect(mockGoBack).not.toHaveBeenCalled();
     });
   });
 

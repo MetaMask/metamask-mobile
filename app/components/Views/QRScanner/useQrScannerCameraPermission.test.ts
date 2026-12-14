@@ -109,4 +109,23 @@ describe('useQrScannerCameraPermission', () => {
 
     expect(mockRequestPermission).toHaveBeenCalled();
   });
+
+  it('re-requests permission on foreground resume even when scanner is inactive', async () => {
+    Object.defineProperty(AppState, 'currentState', {
+      configurable: true,
+      get: () => 'background',
+    });
+
+    renderHook(() => useQrScannerCameraPermission({ isActive: false }));
+
+    await flushAsyncEffects();
+    mockRequestPermission.mockClear();
+
+    await act(async () => {
+      appStateListener?.('active');
+      await Promise.resolve();
+    });
+
+    expect(mockRequestPermission).toHaveBeenCalled();
+  });
 });

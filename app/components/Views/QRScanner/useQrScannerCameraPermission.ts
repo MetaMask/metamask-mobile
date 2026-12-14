@@ -14,19 +14,29 @@ export function useQrScannerCameraPermission({
     useState(false);
   const appState = useRef<AppStateStatus>(AppState.currentState);
 
-  const refreshCameraPermission = useCallback(async () => {
-    if (!isActive || hasPermission) {
-      return;
-    }
+  const refreshCameraPermission = useCallback(
+    async ({ force = false }: { force?: boolean } = {}) => {
+      if (hasPermission) {
+        return;
+      }
 
-    try {
-      await requestPermission();
-    } catch {
-      // Permission denied or request failed; completion is still set in finally.
-    } finally {
-      setPermissionCheckCompleted(true);
-    }
-  }, [hasPermission, isActive, requestPermission]);
+      // Initial / focus-driven requests require an active scanner. AppState
+      // resume after Settings uses force so a brief blur while backgrounded
+      // cannot skip the re-check.
+      if (!force && !isActive) {
+        return;
+      }
+
+      try {
+        await requestPermission();
+      } catch {
+        // Permission denied or request failed; completion is still set in finally.
+      } finally {
+        setPermissionCheckCompleted(true);
+      }
+    },
+    [hasPermission, isActive, requestPermission],
+  );
 
   useEffect(() => {
     if (hasPermission) {
@@ -40,10 +50,6 @@ export function useQrScannerCameraPermission({
   }, [hasPermission, permissionCheckCompleted, refreshCameraPermission]);
 
   useEffect(() => {
-    if (!isActive) {
-      return undefined;
-    }
-
     const subscription = AppState.addEventListener(
       'change',
       (nextAppState: AppStateStatus) => {
@@ -54,8 +60,10 @@ export function useQrScannerCameraPermission({
 
         appState.current = nextAppState;
 
+        // Re-check on resume even if the scanner briefly lost focus while the
+        // user was in Settings.
         if (hasReturnedToForeground && !hasPermission) {
-          refreshCameraPermission();
+          refreshCameraPermission({ force: true });
         }
       },
     );
@@ -63,7 +71,7 @@ export function useQrScannerCameraPermission({
     return () => {
       subscription.remove();
     };
-  }, [hasPermission, isActive, refreshCameraPermission]);
+  }, [hasPermission, refreshCameraPermission]);
 
   return {
     hasPermission,
