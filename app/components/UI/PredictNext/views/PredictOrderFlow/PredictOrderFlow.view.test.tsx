@@ -1198,10 +1198,32 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent(/^Yes · Rhamondre Stevenson · 40\+/);
   });
 
-  it('shows the Predictions balance on the Pay with row', async () => {
+  it('keeps amount entry usable without Pay with or Buy when signed out', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+    renderPredictOrderFlow(BuyProbe, { isSignedIn: false });
+    fireEvent.press(screen.getByTestId(PROBE_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
+
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.PAY_WITH)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
+    typeAmount('20');
+    await awaitQuote();
+
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+    ).toHaveTextContent('$20');
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.PAY_WITH)).toBeNull();
+    expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
+  });
+
+  it('shows the Predictions balance and enables Buy after a quote when signed in', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
+    await typeAndQuote('20');
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+    ).toHaveTextContent('Buy');
     await waitFor(() =>
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),

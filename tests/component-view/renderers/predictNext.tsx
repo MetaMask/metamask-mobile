@@ -239,7 +239,9 @@ export const renderPredictOrderFlow = (
     remoteFeatureFlags,
     queryClient,
     geolocation,
+    isSignedIn = true,
   }: {
+    isSignedIn?: boolean;
     remoteFeatureFlags?: Record<string, unknown>;
     /** A caller-owned client, for tests that seed or watch the cache. */
     queryClient?: QueryClient;
@@ -256,7 +258,13 @@ export const renderPredictOrderFlow = (
           ? initialStatePredictNext().withRemoteFeatureFlags(remoteFeatureFlags)
           : initialStatePredictNext(),
         geolocation,
-      ).build(),
+      )
+        .withOverrides({
+          engine: {
+            backgroundState: { AuthenticationController: { isSignedIn } },
+          },
+        })
+        .build(),
     },
     undefined,
     queryClient,
@@ -753,6 +761,7 @@ export const renderPredictToastShell = ({
         .withOverrides({
           engine: {
             backgroundState: {
+              AuthenticationController: { isSignedIn: true },
               PredictVenueController: predictVenueState(venue),
             },
           },

@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable } from 'react-native';
+import { useSelector } from 'react-redux';
 import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -33,6 +34,7 @@ import {
 } from '../../../components/PredictAmountEntry';
 import { PredictFlowSheetHost } from '../../../components/PredictFlowSheetHost';
 import { strings } from '../../../../../../../locales/i18n';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
 import Logger from '../../../../../../util/Logger';
 import { useBalance } from '../../../hooks/useBalance';
 import { useVenueStatus } from '../../../hooks/useVenueStatus';
@@ -333,6 +335,8 @@ export const PredictOrderFlowSheet = ({
     [intent.action, reportBlocked],
   );
 
+  const isSignedIn = useSelector(selectIsSignedIn);
+  const showOrderControls = intent.action === 'sell' || isSignedIn;
   const balanceQuery = useBalance(intent.venueId);
   const availableBalance = balanceQuery.data?.available;
   const venueStatusQuery = useVenueStatus(intent.venueId);
@@ -1117,6 +1121,9 @@ export const PredictOrderFlowSheet = ({
         </Button>
       );
     }
+    if (!showOrderControls) {
+      return null;
+    }
     return (
       <Button
         variant={ButtonVariant.Primary}
@@ -1357,24 +1364,26 @@ export const PredictOrderFlowSheet = ({
                   isDisabled={!isAmountEditable}
                 />
               )}
-              <Box className="py-3">
-                {intent.action === 'sell' ? (
-                  // The Cash out tap approves proceeds that assume a full
-                  // fill, so the caveat stays beside it, never behind a tap.
-                  <Text
-                    variant={TextVariant.BodyXs}
-                    color={TextColor.TextAlternative}
-                    className="text-center"
-                    testID={PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER}
-                  >
-                    {strings(
-                      'predict_next.order_preview.partial_fill_proceeds_description',
-                    )}
-                  </Text>
-                ) : (
-                  <OrderSummaryRows balance={balanceLabel} />
-                )}
-              </Box>
+              {showOrderControls && (
+                <Box className="py-3">
+                  {intent.action === 'sell' ? (
+                    // The Cash out tap approves proceeds that assume a full
+                    // fill, so the caveat stays beside it, never behind a tap.
+                    <Text
+                      variant={TextVariant.BodyXs}
+                      color={TextColor.TextAlternative}
+                      className="text-center"
+                      testID={PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER}
+                    >
+                      {strings(
+                        'predict_next.order_preview.partial_fill_proceeds_description',
+                      )}
+                    </Text>
+                  ) : (
+                    <OrderSummaryRows balance={balanceLabel} />
+                  )}
+                </Box>
+              )}
               <Box className="gap-2">
                 {commitError ? (
                   <Text
