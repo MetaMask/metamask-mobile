@@ -98,7 +98,7 @@ Home and the order sheet call `usePredictDepositLauncher`. A production catalog,
 
 If setup is incomplete, `PredictDepositScreen` explains which account or network is needed and disables Continue before signing. If the catalog resolves to production while this fallback is open, it asks the user to go back and tap Add funds again. Try again checks the current wallet, catalog, deposit availability and location before starting and after any wait for earlier approvals. A transfer with an uncertain publish outcome keeps its deposit open for tracking and reconciliation.
 
-PredictNext verifies the signed wallet-transfer step in `deposit.next` against the configured Kalshi keys, audience and MetaMask Auth profile before using its destination. This applies to new and resumed deposits, including sandbox. Add funds verifies the refreshed plan again before handing it to Pay. The wallet owns signing and execution.
+PredictNext verifies the signed wallet-transfer step in `deposit.next` against the configured Kalshi keys, audience and MetaMask Auth profile before using its destination. This applies to new and resumed deposits, including sandbox. Add funds verifies the refreshed plan again before handing it to Pay. The wallet owns signing and execution. See the [Kalshi deposit key rotation runbook](./runbooks/kalshi-key-rotation.md).
 
 A Kalshi deposit paid through MetaMask Pay (PRED-1622) runs on the shared custom amount confirmation. `funding/payDeposit/` adds a placeholder USDC transfer with the transaction type and exact output that the Venue's MetaMask Pay config names (`findPayDepositVenue`), and tracks it in a session. Confirmations uses these exports:
 
