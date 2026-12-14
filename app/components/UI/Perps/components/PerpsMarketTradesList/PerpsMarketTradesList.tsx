@@ -135,6 +135,7 @@ const PerpsMarketTradesList: React.FC<PerpsMarketTradesListProps> = ({
                 symbol={item.asset}
                 size={iconSize}
                 recyclingKey={`${item.asset}-${item.id}`}
+                providerId={item.providerId}
               />
             </View>
             <View style={styles.tradeInfo}>

@@ -229,14 +229,24 @@ function PackCarouselContent({ packs }: Props) {
   const progress = useCarouselProgress(packs.length, selectIndex);
 
   const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
   const shouldOpenBuySheet = params?.openBuySheet;
+
+  function openCarouselPack() {
+    setBuyPackType(undefined);
+    buySheetRef.current?.present();
+  }
 
   useEffect(() => {
     if (!shouldOpenBuySheet) {
       return;
     }
+
     return navigation.addListener('transitionEnd', () => {
       navigation.setParams({ openBuySheet: undefined });
+      setBuyPackType(
+        shouldOpenBuySheet === true ? undefined : shouldOpenBuySheet,
+      );
       buySheetRef.current?.present();
     });
   }, [navigation, shouldOpenBuySheet]);
@@ -335,7 +345,7 @@ function PackCarouselContent({ packs }: Props) {
       </View>
       <View className="px-4 pt-6">
         <Button
-          onPress={() => buySheetRef.current?.present()}
+          onPress={openCarouselPack}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
@@ -373,7 +383,7 @@ function PackCarouselContent({ packs }: Props) {
         </Pressable>
       </View>
 
-      <BuySheet ref={buySheetRef} packType={pack.code} />
+      <BuySheet ref={buySheetRef} packType={buyPackType ?? pack.code} />
     </View>
   );
 }
