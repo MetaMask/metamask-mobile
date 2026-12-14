@@ -38,6 +38,11 @@ const eagerPathSegments = [
   'deviceCapability',
   'networkTierSnapshot',
   'latencyStore',
+  // `jest.isolateModules` harnesses (UIStartup, marketing-consent) capture
+  // these modules inside the window; a lazy getter defers the same require
+  // past the window and binds a second, stale instance.
+  'util/trace',
+  'util/analytics',
 ];
 
 // Import-specifier substrings for modules with import-time state that
