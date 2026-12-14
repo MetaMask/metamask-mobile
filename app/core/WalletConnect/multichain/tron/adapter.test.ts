@@ -297,6 +297,31 @@ describe('multichain/tron', () => {
       });
     });
 
+    it('returns an SEP-43 error envelope unchanged instead of a fabricated signature', async () => {
+      const envelope = {
+        error: { code: -32000, message: 'broadcast failed' },
+      };
+      mockedCallTronSnap.mockResolvedValue(envelope);
+
+      const result = await tronAdapter.handleRequest({
+        origin: 'channelId',
+        originMetadata: MOCK_ORIGIN_METADATA,
+        connectedAddresses: ['tron:0x2b6653dc:TTestAddress'],
+        scope: 'tron:728126428',
+        requestId: 1,
+        method: 'tron_signTransaction',
+        params: {
+          address: 'TTestAddress',
+          transaction: {
+            raw_data_hex: '0xabc',
+            txID: 'tx-123',
+          },
+        },
+      });
+
+      expect(result).toBe(envelope);
+    });
+
     it('forwards the per-session channel id as the Snap origin', async () => {
       mockedCallTronSnap.mockResolvedValue({
         signature: '0xsig',

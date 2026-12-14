@@ -1,3 +1,4 @@
+import type { Json } from '@metamask/utils';
 import type { RpcMethod } from '../types';
 
 /**
@@ -46,9 +47,17 @@ export interface TronWalletConnectSpec {
       address: string;
       transaction: TronWalletConnectTransaction;
     };
-    response: TronWalletConnectTransaction & {
-      signature: string[];
-    };
+    response:
+      | (TronWalletConnectTransaction & {
+          signature: string[];
+        })
+      | {
+          /**
+           * SEP-43 style error envelope, passed through to the dapp
+           * unchanged instead of being mapped into a fabricated response.
+           */
+          error: Record<string, Json>;
+        };
   };
 }
 

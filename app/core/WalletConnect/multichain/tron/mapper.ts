@@ -1,4 +1,4 @@
-import { isObject } from '@metamask/utils';
+import { isObject, type Json } from '@metamask/utils';
 import type { RpcRequest } from '../types';
 import type {
   TronAddress,
@@ -115,6 +115,9 @@ export function mapSignTransactionRequest({
  * Convert the Tron Snap transaction signature into the response expected by
  * WalletConnect Tron dapps: the original transaction with the signature
  * appended as `signature: [hexSignature]`.
+ *
+ * An SEP-43 style error envelope is returned unchanged so the dapp sees the
+ * failure instead of a fabricated transaction with a bogus signature.
  */
 export function mapSignTransactionResponse({
   params,
@@ -123,8 +126,32 @@ export function mapSignTransactionResponse({
   params: TronWalletConnectSpec['tron_signTransaction']['params'];
   result: TronSnapSpec['signTransaction']['response'];
 }): TronWalletConnectSpec['tron_signTransaction']['response'] {
+  if (isErrorEnvelope(result)) {
+    return result;
+  }
+
   return {
     ...unwrapTronTransaction(params.transaction),
     signature: [result.signature],
   };
+}
+
+/**
+ * Check whether a Snap response carries an SEP-43 style error envelope.
+ *
+ * @param result - The Snap response.
+ * @returns Whether the response is an object carrying an `error` object.
+ */
+function isErrorEnvelope(
+  result: TronSnapSpec['signTransaction']['response'],
+): result is Extract<
+  TronSnapSpec['signTransaction']['response'],
+  { error: Record<string, Json> }
+> {
+  return (
+    typeof result === 'object' &&
+    result !== null &&
+    typeof (result as { error?: unknown }).error === 'object' &&
+    (result as { error?: unknown }).error !== null
+  );
 }
