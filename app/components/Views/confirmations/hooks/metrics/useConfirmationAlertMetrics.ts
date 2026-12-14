@@ -131,6 +131,7 @@ const ALERTS_NAME_METRICS: AlertNameMetrics = {
   [AlertKeys.NoPayTokenQuotes]: 'no_payment_route_available',
   [AlertKeys.OriginTrustSignalMalicious]: 'origin_trust_signal_malicious',
   [AlertKeys.OriginTrustSignalWarning]: 'origin_trust_signal_warning',
+  [AlertKeys.PayBalanceUnavailable]: 'pay_balance_unavailable',
   [AlertKeys.PendingTransaction]: 'pending_transaction',
   [AlertKeys.PerpsDepositMinimum]: 'minimum_deposit',
   [AlertKeys.PredictDepositAccountUnsupported]:

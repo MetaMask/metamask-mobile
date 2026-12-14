@@ -3,8 +3,10 @@ import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { PaymentOverride } from '@metamask/transaction-pay-controller';
 
-import { LIGHTER_USDC_ASSET_ID } from '../../../temp-lighter/perps-lighter-transactions';
-import { HYPERLIQUID_USDC_ASSET_ID } from '../../../utils/perps-balance-asset';
+import {
+  HYPERLIQUID_USDC_ASSET_ID,
+  LIGHTER_USDC_ASSET_ID,
+} from '../../../utils/perps-balance-asset';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import {
   usePerpsTransferBalance,
@@ -52,7 +54,10 @@ describe('usePayWithPerpsAccountSection', () => {
       .mocked(useTransactionMetadataRequest)
       .mockReturnValue({ id: 'tx-1', txParams: {} } as never);
     jest.mocked(usePerpsTransferTarget).mockReturnValue('lighter');
-    jest.mocked(usePerpsTransferBalance).mockReturnValue('$4,718.18');
+    jest.mocked(usePerpsTransferBalance).mockReturnValue({
+      formatted: '$4,718.18',
+      status: 'loaded',
+    });
     jest
       .mocked(useClearPaymentOverride)
       .mockReturnValue(clearPaymentOverrideMock);
@@ -143,5 +148,27 @@ describe('usePayWithPerpsAccountSection', () => {
     const { result } = renderHook(() => usePayWithPerpsAccountSection());
 
     expect(result.current?.rows[0].isSelected).toBe(false);
+  });
+
+  it('shows unavailable subtitle when transfer balance status is unavailable', () => {
+    jest.mocked(usePerpsTransferBalance).mockReturnValue({
+      formatted: undefined,
+      status: 'unavailable',
+    });
+
+    const { result } = renderHook(() => usePayWithPerpsAccountSection());
+
+    expect(result.current?.rows[0].subtitle).toBe('transactions.unavailable');
+  });
+
+  it('omits subtitle while transfer balance status is loading', () => {
+    jest.mocked(usePerpsTransferBalance).mockReturnValue({
+      formatted: undefined,
+      status: 'loading',
+    });
+
+    const { result } = renderHook(() => usePayWithPerpsAccountSection());
+
+    expect(result.current?.rows[0].subtitle).toBeUndefined();
   });
 });

@@ -1,8 +1,8 @@
+import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { LIGHTER_BRIDGE_CONFIG } from '@metamask/perps-controller/constants/lighterConfig';
 import { Hex, decodeFunctionData, parseAbi } from 'viem';
 
 import {
@@ -11,7 +11,6 @@ import {
   buildLighterUsdcDepositTransaction,
   getLighterUsdcDepositAmountCalls,
   isLighterAccountCreationDeposit,
-  userHasLighterAccount,
 } from './lighter-usdc-deposit';
 
 const USER = '0x1111111111111111111111111111111111111111' as Hex;
@@ -23,87 +22,6 @@ const ERC20_ABI = parseAbi([
 const DEPOSIT_ABI = parseAbi([
   'function deposit(address _to, uint16 _assetIndex, uint8 _routeType, uint256 _amount)',
 ]);
-
-describe('userHasLighterAccount', () => {
-  const fetchMock = jest.fn();
-
-  beforeEach(() => {
-    fetchMock.mockReset();
-    global.fetch = fetchMock;
-  });
-
-  it('returns false when Lighter reports the address has no account', async () => {
-    fetchMock.mockResolvedValue({
-      ok: false,
-      status: 400,
-      json: async () => ({ code: 21100, message: 'account not found' }),
-    });
-
-    const hasAccount = await userHasLighterAccount(USER);
-
-    expect(hasAccount).toBe(false);
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining(`/api/v1/accountsByL1Address?l1_address=${USER}`),
-    );
-  });
-
-  it('returns true when the address has a Lighter sub-account', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        code: 200,
-        sub_accounts: [{ index: 7, l1_address: USER }],
-      }),
-    });
-
-    const hasAccount = await userHasLighterAccount(USER);
-
-    expect(hasAccount).toBe(true);
-  });
-
-  it('throws when the lookup fails for a reason other than a missing account', async () => {
-    fetchMock.mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: async () => ({ code: 500, message: 'unavailable' }),
-    });
-
-    await expect(userHasLighterAccount(USER)).rejects.toThrow('unavailable');
-  });
-
-  it('throws the status when the failure response has no message', async () => {
-    fetchMock.mockResolvedValue({
-      ok: false,
-      status: 503,
-      json: async () => ({ code: 503 }),
-    });
-
-    await expect(userHasLighterAccount(USER)).rejects.toThrow(
-      'Lighter account lookup failed (503)',
-    );
-  });
-
-  it('returns true when the response lists subAccounts', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, subAccounts: [{ index: 1 }] }),
-    });
-
-    await expect(userHasLighterAccount(USER)).resolves.toBe(true);
-  });
-
-  it('returns false when the account list is not an array', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ code: 200, sub_accounts: null }),
-    });
-
-    await expect(userHasLighterAccount(USER)).resolves.toBe(false);
-  });
-});
 
 describe('buildLighterUsdcDepositTransaction', () => {
   it('approves mainnet USDC for the Lighter contract and deposits it to perps', () => {
@@ -121,19 +39,19 @@ describe('buildLighterUsdcDepositTransaction', () => {
     expect(
       decodeFunctionData({ abi: ERC20_ABI, data: built.approve.data }),
     ).toStrictEqual({
-      functionName: 'approve',
       args: [bridgeContract, 1_500_000n],
+      functionName: 'approve',
     });
     expect(
       decodeFunctionData({ abi: DEPOSIT_ABI, data: built.deposit.data }),
     ).toStrictEqual({
-      functionName: 'deposit',
       args: [
         USER,
         LIGHTER_USDC_DEPOSIT_ASSET_INDEX,
         LIGHTER_PERPS_ROUTE_TYPE,
         1_500_000n,
       ],
+      functionName: 'deposit',
     });
   });
 });
@@ -144,8 +62,8 @@ describe('isLighterAccountCreationDeposit', () => {
 
     expect(
       isLighterAccountCreationDeposit({
-        type: TransactionType.perpsLighterDeposit,
         nestedTransactions: [built.approve, built.deposit],
+        type: TransactionType.perpsLighterDeposit,
       } as unknown as TransactionMeta),
     ).toBe(true);
   });
@@ -153,8 +71,8 @@ describe('isLighterAccountCreationDeposit', () => {
   it('is false for a deposit into an existing account, which has no calldata', () => {
     expect(
       isLighterAccountCreationDeposit({
-        type: TransactionType.perpsLighterDeposit,
         txParams: { from: USER, to: USER },
+        type: TransactionType.perpsLighterDeposit,
       } as unknown as TransactionMeta),
     ).toBe(false);
   });
@@ -164,8 +82,8 @@ describe('isLighterAccountCreationDeposit', () => {
 
     expect(
       isLighterAccountCreationDeposit({
-        type: TransactionType.perpsDeposit,
         nestedTransactions: [built.approve, built.deposit],
+        type: TransactionType.perpsDeposit,
       } as unknown as TransactionMeta),
     ).toBe(false);
   });
@@ -182,9 +100,9 @@ describe('getLighterUsdcDepositAmountCalls', () => {
     const calls = getLighterUsdcDepositAmountCalls(
       {
         id: 'tx-1',
-        type: TransactionType.perpsLighterDeposit,
-        txParams: { from: USER },
         nestedTransactions: [placeholder.approve, placeholder.deposit],
+        txParams: { from: USER },
+        type: TransactionType.perpsLighterDeposit,
       } as never,
       '1.5',
     );
@@ -200,8 +118,8 @@ describe('getLighterUsdcDepositAmountCalls', () => {
     const calls = getLighterUsdcDepositAmountCalls(
       {
         id: 'tx-1',
-        type: TransactionType.perpsLighterDeposit,
         txParams: { from: USER, to: USER },
+        type: TransactionType.perpsLighterDeposit,
       } as never,
       '1.5',
     );
@@ -213,8 +131,8 @@ describe('getLighterUsdcDepositAmountCalls', () => {
     const calls = getLighterUsdcDepositAmountCalls(
       {
         id: 'tx-1',
+        txParams: { data: '0xa9059cbb', from: USER },
         type: TransactionType.perpsDeposit,
-        txParams: { from: USER, data: '0xa9059cbb' },
       } as never,
       '1.5',
     );
@@ -228,9 +146,9 @@ describe('getLighterUsdcDepositAmountCalls', () => {
     const calls = getLighterUsdcDepositAmountCalls(
       {
         id: 'tx-1',
-        type: TransactionType.perpsLighterDeposit,
-        txParams: {},
         nestedTransactions: [placeholder.approve, placeholder.deposit],
+        txParams: {},
+        type: TransactionType.perpsLighterDeposit,
       } as never,
       '1',
     );
@@ -244,9 +162,9 @@ describe('getLighterUsdcDepositAmountCalls', () => {
     const calls = getLighterUsdcDepositAmountCalls(
       {
         id: 'tx-1',
-        type: TransactionType.perpsLighterDeposit,
-        txParams: { from: USER },
         nestedTransactions: [placeholder.approve, placeholder.deposit],
+        txParams: { from: USER },
+        type: TransactionType.perpsLighterDeposit,
       } as never,
       '-1',
     );
@@ -260,9 +178,9 @@ describe('getLighterUsdcDepositAmountCalls', () => {
     const calls = getLighterUsdcDepositAmountCalls(
       {
         id: 'tx-1',
-        type: TransactionType.perpsLighterDeposit,
-        txParams: { from: USER },
         nestedTransactions: [placeholder.deposit],
+        txParams: { from: USER },
+        type: TransactionType.perpsLighterDeposit,
       } as never,
       '1',
     );

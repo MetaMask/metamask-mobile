@@ -25,6 +25,10 @@ jest.mock('react-native-device-info', () => ({
 }));
 
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
+const mockUseLighterAccountState = jest.fn();
+jest.mock('../../../hooks/pay/useLighterAccountState', () => ({
+  useLighterAccountState: () => mockUseLighterAccountState(),
+}));
 const mockUsePerpsLiveAccount = jest.fn();
 jest.mock('../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount', () => ({
   usePerpsLiveAccount: () => mockUsePerpsLiveAccount(),
@@ -47,6 +51,16 @@ function ControlledRow() {
 function renderRow(
   remoteEnabled: boolean | undefined = true,
   transactionType: TransactionType = TransactionType.perpsWithdraw,
+  perpsBalances: Record<
+    string,
+    { lastUpdated: number; totalBalance: string; unrealizedPnl: string }
+  > = {
+    lighter: {
+      totalBalance: '12.349',
+      unrealizedPnl: '0',
+      lastUpdated: 1,
+    },
+  },
 ) {
   mockUseTransactionMetadataRequest.mockReturnValue({
     id: 'tx-1',
@@ -72,13 +86,7 @@ function renderRow(
           ...backgroundState,
           PerpsController: {
             ...backgroundState.PerpsController,
-            perpsBalances: {
-              lighter: {
-                totalBalance: '12.349',
-                unrealizedPnl: '0',
-                lastUpdated: 1,
-              },
-            },
+            perpsBalances,
           },
           RemoteFeatureFlagController: {
             ...backgroundState.RemoteFeatureFlagController,
@@ -93,6 +101,11 @@ function renderRow(
 describe('PerpsWithdrawFromRow', () => {
   beforeEach(() => {
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
+    mockUseLighterAccountState.mockReturnValue({
+      accountState: undefined,
+      error: undefined,
+      status: 'idle',
+    });
     mockUsePerpsLiveAccount.mockReturnValue({
       account: { totalBalance: '50.389' },
       isInitialLoading: false,
@@ -226,5 +239,32 @@ describe('PerpsWithdrawFromRow', () => {
     );
 
     expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
+  });
+
+  it('shows Unavailable in the row and sheet option when Lighter balance is unavailable', () => {
+    mockUseLighterAccountState.mockReturnValue({
+      accountState: undefined,
+      error: new Error('PROVIDER_NOT_FOUND'),
+      status: 'unavailable',
+    });
+
+    const { getByTestId, getByText } = renderRow(
+      true,
+      TransactionType.perpsLighterWithdraw,
+      {},
+    );
+
+    fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
+    expect(getByText(strings('transactions.unavailable'))).toBeOnTheScreen();
+
+    fireEvent.press(
+      getByTestId(`${PerpsWithdrawFromSelectorsIDs.OPTION}-lighter`),
+    );
+
+    expect(
+      getByText(`(${strings('transactions.unavailable')})`, {
+        includeHiddenElements: true,
+      }),
+    ).toBeOnTheScreen();
   });
 });

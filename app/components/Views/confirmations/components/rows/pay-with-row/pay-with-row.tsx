@@ -60,6 +60,7 @@ import {
   usePerpsTransferTarget,
 } from '../../../hooks/pay/usePerpsTransferTarget';
 import { getPerpsBalanceProvider } from '../../../utils/perps-balance-asset';
+import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
 import { PerpsProviderAvatar } from '../perps-select-row';
 import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
@@ -448,6 +449,8 @@ function PayWithRowPerpsAccount({
     });
   }, [navigation, preferredPaymentToken, setConfirmationMetric]);
 
+  const balanceText = formatPerpsBalanceText(balance);
+
   return (
     <PayWithRowLayout
       label={strings(
@@ -464,12 +467,14 @@ function PayWithRowPerpsAccount({
         testID={TransactionPayComponentIDs.PAY_WITH_SYMBOL}
       >
         {strings(`confirm.perps_withdraw_from.${provider}`)}
-        <Text
-          color={TextColor.TextAlternative}
-          testID={TransactionPayComponentIDs.PAY_WITH_BALANCE}
-        >
-          {` (${balance})`}
-        </Text>
+        {balanceText ? (
+          <Text
+            color={TextColor.TextAlternative}
+            testID={TransactionPayComponentIDs.PAY_WITH_BALANCE}
+          >
+            {` (${balanceText})`}
+          </Text>
+        ) : null}
       </Text>
     </PayWithRowLayout>
   );

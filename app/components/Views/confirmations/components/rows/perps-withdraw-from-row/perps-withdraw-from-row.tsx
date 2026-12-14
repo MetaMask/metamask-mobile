@@ -25,6 +25,7 @@ import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/s
 import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
+import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
 import { PerpsSelectRow } from '../perps-select-row';
 import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
@@ -65,12 +66,14 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
 
   const rowLabel = strings('confirm.label.from');
   const selectedLabel = strings(`confirm.perps_withdraw_from.${source}`);
-  const selectedBalance = providerBalance[source];
+  const selectedBalanceText = formatPerpsBalanceText(providerBalance[source], {
+    fallback: '--',
+  });
 
   return (
     <>
       <PerpsSelectRow
-        balance={selectedBalance}
+        balance={selectedBalanceText}
         label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
         provider={source}
@@ -106,6 +109,16 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
               <Box className="px-4 pb-4" gap={2}>
                 {SOURCES.map((option) => {
                   const isSelected = option === source;
+                  const description = formatPerpsBalanceText(
+                    providerBalance[option],
+                    {
+                      fallback: '--',
+                      formatAvailable: (amount) =>
+                        strings('confirm.perps_withdraw_from.available', {
+                          amount,
+                        }),
+                    },
+                  );
                   return (
                     <ListItemSelect
                       key={option}
@@ -117,10 +130,7 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
                           </Tag>
                         ) : undefined
                       }
-                      description={strings(
-                        'confirm.perps_withdraw_from.available',
-                        { amount: providerBalance[option] },
-                      )}
+                      description={description}
                       startAccessory={<PerpsBalanceAvatar provider={option} />}
                       endAccessory={
                         <RadioButton

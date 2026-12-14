@@ -11,8 +11,10 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useTransactionPayToken } from '../pay/useTransactionPayToken';
 import { useTransactionPayTotals } from '../pay/useTransactionPayData';
-import { LIGHTER_USDC_ASSET_ID } from '../../temp-lighter/perps-lighter-transactions';
-import { HYPERLIQUID_USDC_ASSET_ID } from '../../utils/perps-balance-asset';
+import {
+  HYPERLIQUID_USDC_ASSET_ID,
+  LIGHTER_USDC_ASSET_ID,
+} from '../../utils/perps-balance-asset';
 import { useLighterReceiveMinimumAlert } from './useLighterReceiveMinimumAlert';
 
 jest.mock('../transactions/useTransactionMetadataRequest');

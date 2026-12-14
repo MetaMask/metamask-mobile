@@ -22,6 +22,7 @@ export enum AlertKeys {
   NoPayTokenQuotes = 'no_pay_token_quotes',
   OriginTrustSignalMalicious = 'origin_trust_signal_malicious',
   OriginTrustSignalWarning = 'origin_trust_signal_warning',
+  PayBalanceUnavailable = 'pay_balance_unavailable',
   PendingTransaction = 'pending_transaction',
   PerpsDepositMinimum = 'perps_deposit_minimum',
   PredictDepositAccountUnsupported = 'predict_deposit_account_unsupported',

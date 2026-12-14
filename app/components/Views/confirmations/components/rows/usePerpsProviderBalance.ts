@@ -1,12 +1,17 @@
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
 
-import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
 import { usePerpsLiveAccount } from '../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
 import { selectPerpsBalances } from '../../../../UI/Perps/selectors/perpsController';
 import { parseCurrencyString } from '../../../../UI/Perps/utils/formatUtils';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
-import { useLighterTotalBalance } from '../../temp-lighter/useLighterWithdrawableBalance';
+import { useLighterAccountState } from '../../hooks/pay/useLighterAccountState';
+import type {
+  PerpsBalanceStatus,
+  PerpsFormattedBalance,
+} from '../../utils/perps-balance-display';
+
+export type { PerpsBalanceStatus, PerpsFormattedBalance };
 
 export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
   new BigNumber(parseCurrencyString(balance ?? '')).decimalPlaces(
@@ -16,32 +21,48 @@ export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
 
 /**
  * Hyperliquid uses the live perps account balance. Lighter uses the per-venue
- * balance the controller keeps in `perpsBalances`. Both are formatted with the
- * app-locale fiat formatter so they match the other amounts on the screen.
+ * balance the controller keeps in `perpsBalances`, falling back to
+ * `PerpsController:getAccountState` when `perpsBalances` has no Lighter entry
+ * (e.g. direct Hyperliquid mode). Both are formatted with the app-locale fiat
+ * formatter so they match the other amounts on the screen.
  */
 export function usePerpsProviderBalance(): {
-  hyperliquid: string;
-  lighter: string;
+  hyperliquid: PerpsFormattedBalance;
+  lighter: PerpsFormattedBalance;
 } {
   const { account } = usePerpsLiveAccount();
   const perpsBalances = useSelector(selectPerpsBalances);
-  const address = useSelector(selectSelectedInternalAccountAddress);
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
-  // TEMPORARY FALLBACK. Remove it once the Perps code fills `perpsBalances`
-  // for Lighter in every provider mode. The controller only does so in
-  // aggregated mode, so in direct Hyperliquid mode it has no Lighter entry.
-  // It is the total balance, like the controller entry and the Hyperliquid
-  // balance, not the withdrawable one.
-  const fallbackLighterBalance = useLighterTotalBalance(
-    address,
-    controllerLighterBalance === undefined,
-  );
+  const { accountState: lighterAccountState, status: lighterStatus } =
+    useLighterAccountState({
+      enabled: controllerLighterBalance === undefined,
+    });
+
+  let lighter: PerpsFormattedBalance;
+  if (controllerLighterBalance !== undefined) {
+    lighter = {
+      formatted: formatFiat(toPerpsFiatAmount(controllerLighterBalance)),
+      status: 'loaded',
+    };
+  } else if (lighterStatus === 'ready' && lighterAccountState) {
+    lighter = {
+      formatted: formatFiat(
+        toPerpsFiatAmount(lighterAccountState.totalBalance),
+      ),
+      status: 'loaded',
+    };
+  } else if (lighterStatus === 'loading' || lighterStatus === 'idle') {
+    lighter = { formatted: undefined, status: 'loading' };
+  } else {
+    lighter = { formatted: undefined, status: 'unavailable' };
+  }
 
   return {
-    hyperliquid: formatFiat(toPerpsFiatAmount(account?.totalBalance)),
-    lighter: formatFiat(
-      toPerpsFiatAmount(controllerLighterBalance ?? fallbackLighterBalance),
-    ),
+    hyperliquid: {
+      formatted: formatFiat(toPerpsFiatAmount(account?.totalBalance)),
+      status: 'loaded',
+    },
+    lighter,
   };
 }

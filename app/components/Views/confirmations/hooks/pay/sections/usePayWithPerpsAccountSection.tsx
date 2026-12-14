@@ -14,6 +14,7 @@ import {
 } from '../../../components/modals/pay-with-bottom-sheet/pay-with-bottom-sheet.types';
 import { PayWithBottomSheetIDs } from '../../../ConfirmationView.testIds';
 import { getPerpsBalanceAssetId } from '../../../utils/perps-balance-asset';
+import { formatPerpsBalanceText } from '../../../utils/perps-balance-display';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import {
   usePerpsTransferBalance,
@@ -70,15 +71,22 @@ export function usePayWithPerpsAccountSection(): PayWithSectionConfig | null {
       return null;
     }
 
+    const title = strings(`confirm.perps_withdraw_from.${target}`);
+    const subtitle = formatPerpsBalanceText(balance, {
+      formatAvailable: (amount) =>
+        strings('confirm.pay_with_bottom_sheet.available_balance', {
+          balance: amount,
+        }),
+    });
+    const trailingElement = isSelected ? 'checkmark' : 'none';
+
     const row: PayWithRowConfig = {
       id: `perps-account-${target}`,
       icon: <PerpsBalanceAvatar provider={target} />,
-      title: strings(`confirm.perps_withdraw_from.${target}`),
-      subtitle: strings('confirm.pay_with_bottom_sheet.available_balance', {
-        balance,
-      }),
+      title,
+      subtitle,
       isSelected,
-      trailingElement: isSelected ? 'checkmark' : 'none',
+      trailingElement,
       onPress: handleSelect,
       testID: PAY_WITH_PERPS_ACCOUNT_ROW_TEST_ID,
     };

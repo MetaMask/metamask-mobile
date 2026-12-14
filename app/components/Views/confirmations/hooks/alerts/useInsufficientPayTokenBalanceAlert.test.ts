@@ -2,6 +2,7 @@ import { type PaymentMethod } from '@metamask/ramps-controller';
 import {
   CHAIN_IDS,
   TransactionMeta,
+  TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
 import {
@@ -1357,6 +1358,50 @@ describe('useInsufficientPayTokenBalanceAlert', () => {
       const { result } = runHook();
 
       expect(result.current).toStrictEqual([]);
+    });
+  });
+
+  describe('pay balance loading or unavailable', () => {
+    it('returns no alert while pay balance is loading', () => {
+      jest.mocked(useTransactionPayBalance).mockReturnValue({
+        balanceRaw: '0',
+        balanceUsd: 0,
+        isLoading: true,
+      });
+
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual([]);
+    });
+
+    it('returns a blocking PayBalanceUnavailable alert when pay balance is unavailable', () => {
+      jest.mocked(useTransactionMetadataRequest).mockReturnValue({
+        chainId: CHAIN_IDS.MAINNET,
+        id: 'tx-id-1',
+        networkClientId: 'mainnet',
+        status: TransactionStatus.unapproved,
+        time: 0,
+        txParams: { from: '0x123' },
+        type: TransactionType.perpsLighterWithdraw,
+      } satisfies TransactionMeta);
+      jest.mocked(useTransactionPayBalance).mockReturnValue({
+        balanceRaw: '0',
+        balanceUsd: 0,
+        isUnavailable: true,
+      });
+
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual([
+        {
+          field: RowAlertKey.Amount,
+          isBlocking: true,
+          key: AlertKeys.PayBalanceUnavailable,
+          message: strings('alert_system.pay_balance_unavailable.message'),
+          severity: Severity.Danger,
+          title: strings('alert_system.pay_balance_unavailable.title'),
+        },
+      ]);
     });
   });
 });
