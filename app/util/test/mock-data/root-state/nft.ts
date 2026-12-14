@@ -45,7 +45,7 @@ export const MOCK_TX_NFT_TRANSFER = {
 
 export const MOCK_STATE_NFT = {
   collectibles: {
-    favorites: {},
+    isNftFetchingProgress: false,
   },
   engine: {
     backgroundState: {
