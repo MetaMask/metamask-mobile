@@ -583,8 +583,8 @@ describe('TotalRow', () => {
         ],
       });
 
-      expect(getByText('Unknown')).toBeOnTheScreen();
-      expect(queryByText('$0')).toBeNull();
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByText('$0')).not.toBeOnTheScreen();
     });
 
     it('renders Unknown instead of fee-only total when a non-zero required asset has no fiat rate', () => {
@@ -614,8 +614,8 @@ describe('TotalRow', () => {
         ],
       });
 
-      expect(getByText('Unknown')).toBeOnTheScreen();
-      expect(queryByText('$0.50')).toBeNull();
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByText('$0.50')).not.toBeOnTheScreen();
     });
 
     it('renders Unknown on ReceiveRow for a no-op route when a non-zero required asset has no fiat rate', () => {
@@ -641,8 +641,8 @@ describe('TotalRow', () => {
         ],
       });
 
-      expect(getByText('Unknown')).toBeOnTheScreen();
-      expect(queryByText('$0')).toBeNull();
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByText('$0')).not.toBeOnTheScreen();
     });
 
     it('renders Unknown when totals are unavailable and not loading', () => {
@@ -650,7 +650,7 @@ describe('TotalRow', () => {
 
       const { getByText } = render();
 
-      expect(getByText('Unknown')).toBeOnTheScreen();
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
     });
   });
 });

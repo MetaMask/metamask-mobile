@@ -1,4 +1,5 @@
 import React from 'react';
+import { strings } from '../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { merge } from 'lodash';
 import { simpleSendTransactionControllerMock } from '../../../__mocks__/controllers/transaction-controller-mock';
@@ -734,8 +735,25 @@ describe('BridgeFeeRow', () => {
 
       const { getByText, queryByText } = render();
 
-      expect(getByText('Unknown')).toBeOnTheScreen();
-      expect(queryByText('$0')).toBeNull();
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByText('$0')).not.toBeOnTheScreen();
+    });
+
+    it('renders Unknown when sourceNetwork estimate is missing', () => {
+      useTransactionTotalsMock.mockReturnValue({
+        fees: {
+          provider: { usd: '1.00' },
+          sourceNetwork: { estimate: {} },
+          targetNetwork: { usd: '0' },
+          metaMask: { usd: '0', fiat: '0' },
+        },
+      } as TransactionPayTotals);
+
+      const { getByTestId } = render();
+
+      expect(getByTestId('transaction-fee')).toHaveTextContent(
+        strings('confirm.unknown'),
+      );
     });
 
     it('renders Unknown when totals are unavailable and not loading', () => {
@@ -744,7 +762,7 @@ describe('BridgeFeeRow', () => {
 
       const { getByText } = render();
 
-      expect(getByText('Unknown')).toBeOnTheScreen();
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
     });
 
     it('renders Unknown in tooltip when network fee is unavailable', async () => {
@@ -757,13 +775,13 @@ describe('BridgeFeeRow', () => {
         },
       } as TransactionPayTotals);
 
-      const { getByTestId, getAllByText } = render();
+      const { getAllByText, getByTestId } = render();
 
       await act(async () => {
         fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
       });
 
-      expect(getAllByText('Unknown').length).toBeGreaterThanOrEqual(1);
+      expect(getAllByText(strings('confirm.unknown'))[1]).toBeOnTheScreen();
     });
   });
 });

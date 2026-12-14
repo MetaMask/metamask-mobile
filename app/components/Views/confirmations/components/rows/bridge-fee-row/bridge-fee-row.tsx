@@ -150,21 +150,19 @@ function TransactionFeeRow({
       return formatFiat(new BigNumber(0));
     }
 
-    if (!totals?.fees || totals.fees.targetNetwork.usd == null) {
+    const networkFeeUsdBN = getNetworkFeeUsdBN({ totals });
+    if (!totals?.fees || !networkFeeUsdBN) {
       return strings('confirm.unknown');
     }
 
     const metaMask = totals.fees.metaMask.usd ?? 0;
     const provider = totals.fees.provider.usd;
-    const sourceNetwork = totals.fees.sourceNetwork.estimate.usd;
-    const targetNetwork = totals.fees.targetNetwork.usd;
     const lighter = getLighterFee(totals.fees)?.usd ?? 0;
 
-    const totalFee = new BigNumber(metaMask)
+    const totalFee = networkFeeUsdBN
+      .plus(metaMask)
       .plus(lighter)
-      .plus(provider)
-      .plus(sourceNetwork)
-      .plus(targetNetwork);
+      .plus(provider);
 
     if (!hasQuotes && !isFiatPayment && !paidByMetaMask && totalFee.lte(0)) {
       return strings('confirm.unknown');
