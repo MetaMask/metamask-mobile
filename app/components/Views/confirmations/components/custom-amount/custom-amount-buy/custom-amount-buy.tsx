@@ -14,13 +14,14 @@ import {
 import { strings } from '../../../../../../../locales/i18n';
 import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigation';
 import { RAMPS_BUY_CUF_SURFACE } from '../../../../../UI/Ramp/constants/rampsBuyCufTags';
+import { PERPS_DEPOSIT_TYPES } from '../../../constants/confirmations';
 import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
 
 export function getBuyMessage(
   transactionMeta: TransactionMeta | undefined,
 ): string | undefined {
-  if (hasTransactionType(transactionMeta, [TransactionType.perpsDeposit])) {
+  if (hasTransactionType(transactionMeta, PERPS_DEPOSIT_TYPES)) {
     return strings('confirm.custom_amount.buy_perps');
   }
 
@@ -46,17 +47,23 @@ export function CustomAmountBuy() {
       token.chainId === primaryRequiredToken?.chainId,
   );
 
-  const assetId = toCaipAssetType(
-    'eip155',
-    Number(primaryRequiredToken?.chainId ?? '0x0').toString(),
-    'erc20',
-    asset?.assetId ?? '0x0',
-  );
+  const tokenAddress = asset?.assetId ?? primaryRequiredToken?.address;
+  const assetId =
+    primaryRequiredToken && tokenAddress
+      ? toCaipAssetType(
+          'eip155',
+          Number(primaryRequiredToken.chainId).toString(),
+          'erc20',
+          tokenAddress,
+        )
+      : undefined;
 
   const { goToBuy } = useRampNavigation();
 
   const handleBuyPress = useCallback(() => {
-    goToBuy({ assetId }, { surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION });
+    goToBuy(assetId ? { assetId } : undefined, {
+      surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION,
+    });
   }, [assetId, goToBuy]);
 
   return (

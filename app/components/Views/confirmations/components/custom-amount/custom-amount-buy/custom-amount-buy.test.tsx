@@ -100,12 +100,52 @@ describe('CustomAmountBuy', () => {
       { surface: 'confirmation' },
     );
   });
+
+  it('passes the required token address when the account has no token balance entry yet', () => {
+    useTransactionPayRequiredTokensMock.mockReturnValue([
+      {
+        address: TOKEN_ADDRESS_MOCK,
+        chainId: CHAIN_ID_MOCK,
+      },
+    ] as TransactionPayRequiredToken[]);
+
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    expect(mockGoToBuy).toHaveBeenCalledTimes(1);
+    expect(mockGoToBuy).toHaveBeenCalledWith(
+      {
+        assetId: 'eip155:1/erc20:0x123',
+      },
+      { surface: 'confirmation' },
+    );
+  });
+
+  it('opens token selection when no non-native required token is available', () => {
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    expect(mockGoToBuy).toHaveBeenCalledTimes(1);
+    expect(mockGoToBuy).toHaveBeenCalledWith(undefined, {
+      surface: 'confirmation',
+    });
+  });
 });
 
 describe('getBuyMessage', () => {
   it('returns the perps buy message for a perps deposit', () => {
     expect(
       getBuyMessage({ type: TransactionType.perpsDeposit } as TransactionMeta),
+    ).toBe(strings('confirm.custom_amount.buy_perps'));
+  });
+
+  it('returns the perps buy message for a Lighter perps deposit', () => {
+    expect(
+      getBuyMessage({
+        type: TransactionType.perpsLighterDeposit,
+      } as TransactionMeta),
     ).toBe(strings('confirm.custom_amount.buy_perps'));
   });
 
