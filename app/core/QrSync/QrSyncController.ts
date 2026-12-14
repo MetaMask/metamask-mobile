@@ -253,13 +253,13 @@ export class QrSyncController extends BaseController<
       await client.connect({ sessionRequest });
       await this.sendSyncOffer();
     } catch (error) {
-      // OTP timeout disconnects the channel and rejects `connect()`. Prefer the
-      // OTP-expired failure already recorded (or still in DISPLAYING_OTP) over
-      // overwriting it with a generic CHANNEL_INIT_FAILED / connection-lost UI.
+      // OTP timeout disconnects the channel and rejects `connect()`. Prefer an
+      // already-recorded failure (or a real OTP deadline expiry) over
+      // overwriting with CHANNEL_INIT_FAILED / connection-lost UI.
       if (this.state.phase === QrSyncPhases.FAILED) {
         return;
       }
-      if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+      if (this.isOtpExpired()) {
         this.terminateWithOtpExpired();
         return;
       }
@@ -511,8 +511,9 @@ export class QrSyncController extends BaseController<
       return;
     }
 
-    // Extension tears down the channel when the verification code times out.
-    if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+    // Extension may tear down the channel when the verification code times out.
+    // Only map to SESSION_EXPIRED once the OTP deadline has actually elapsed.
+    if (this.isOtpExpired()) {
       this.terminateWithOtpExpired();
       return;
     }
@@ -591,7 +592,7 @@ export class QrSyncController extends BaseController<
 
   private readonly handleClientError = (error: Error): void => {
     this.setConnectionStatus('errored');
-    if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+    if (this.isOtpExpired()) {
       this.terminateWithOtpExpired();
       return;
     }
@@ -640,7 +641,7 @@ export class QrSyncController extends BaseController<
         this.destroySession().catch(() => undefined);
         break;
       case QrSyncActionTypes.SYNC_ERROR:
-        if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+        if (this.isOtpExpired()) {
           this.terminateWithOtpExpired();
           break;
         }
@@ -871,6 +872,14 @@ export class QrSyncController extends BaseController<
     this.update((state) => {
       state.connectionStatus = status;
     });
+  }
+
+  private isOtpExpired(): boolean {
+    return (
+      this.state.phase === QrSyncPhases.DISPLAYING_OTP &&
+      this.state.otp !== null &&
+      this.state.otp.deadline <= Date.now()
+    );
   }
 
   private terminateWithOtpExpired(): void {
