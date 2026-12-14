@@ -23,10 +23,11 @@ export function getPredictHomepageUnrealizedPnlRowState(input: {
   // Snap to the displayed precision first (as getPredictPositionDisplay does
   // for rows), so a sub-cent loss never shows as a red "-$0.00".
   const cashUpnl = Math.round(pnl.amount * 100) / 100 || 0;
+  const percentUpnl =
+    pnl.percent === undefined ? 0 : Number(pnl.percent.toFixed(2)) || 0;
   const parts = formatPredictUnrealizedPnLStringParts({
     cashUpnl,
-    percentUpnl:
-      pnl.percent === undefined ? 0 : Number(pnl.percent.toFixed(2)) || 0,
+    percentUpnl,
   });
   // No cost basis means no meaningful percent: show the amount only, like the
   // Predict portfolio headers.
@@ -39,6 +40,12 @@ export function getPredictHomepageUnrealizedPnlRowState(input: {
     show: true,
     isLoading: false,
     valueText,
-    tone: cashUpnl > 0 ? 'positive' : cashUpnl < 0 ? 'negative' : 'neutral',
+    // A loss in either displayed number reads as a loss.
+    tone:
+      cashUpnl < 0 || percentUpnl < 0
+        ? 'negative'
+        : cashUpnl > 0
+          ? 'positive'
+          : 'neutral',
   };
 }

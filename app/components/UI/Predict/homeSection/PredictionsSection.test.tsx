@@ -648,6 +648,59 @@ describe('PredictionsSection', () => {
       expect(screen.getByText('45.45%')).toBeOnTheScreen();
     });
 
+    it('updates the header and the row together when the price falls to a loss', async () => {
+      const position = {
+        ...mockActivePositions[0],
+        size: 9819.52,
+        initialValue: 5400.72,
+        currentValue: 9819.52 * 0.8,
+      };
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({ positions: [position] }),
+      );
+      const { rerender } = renderWithProvider(
+        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+      await screen.findByText('+$2,454.90 (+45.45%)');
+
+      // Live best bid drops to 0.50: a new position object, as the cache sync writes.
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({
+          positions: [{ ...position, currentValue: 9819.52 * 0.5 }],
+        }),
+      );
+      rerender(<PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />);
+
+      const header = await screen.findByTestId(
+        'homepage-predict-unrealized-pnl',
+      );
+      expect(within(header).getByText('-$490.96 (-9.09%)')).toBeOnTheScreen();
+      expect(screen.getByText('-9.09%')).toBeOnTheScreen();
+      expect(screen.queryByText('+$2,454.90 (+45.45%)')).not.toBeOnTheScreen();
+      expect(screen.queryByText('45.45%')).not.toBeOnTheScreen();
+    });
+
+    it('shows no percent in the header or the row without a cost basis', async () => {
+      const position = {
+        ...mockActivePositions[0],
+        initialValue: 0,
+        currentValue: 4,
+      };
+      mockUsePredictPositionsForHomepage.mockReturnValue(
+        mockPositionsHookResult({ positions: [position] }),
+      );
+
+      renderWithProvider(
+        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
+      );
+
+      const header = await screen.findByTestId(
+        'homepage-predict-unrealized-pnl',
+      );
+      expect(within(header).getByText('+$4.00')).toBeOnTheScreen();
+      expect(screen.queryByText('0%')).not.toBeOnTheScreen();
+    });
+
     it('sums every open position, not only the displayed rows', async () => {
       const allPositions = Array.from({ length: 7 }, (_, index) => ({
         ...mockActivePositions[0],

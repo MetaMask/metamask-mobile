@@ -83,6 +83,35 @@ describe('getPredictHomepageUnrealizedPnlRowState', () => {
     });
   });
 
+  it('leaves a percent that rounds to zero unsigned next to a cent loss', () => {
+    // A $500 position that falls to $499.99.
+    const result = getPredictHomepageUnrealizedPnlRowState({
+      ...baseInput,
+      pnl: { amount: -0.01, percent: -0.002 },
+    });
+
+    expect(result).toEqual({
+      show: true,
+      isLoading: false,
+      valueText: '-$0.01 (0%)',
+      tone: 'negative',
+    });
+  });
+
+  it('leaves an amount that rounds to zero unsigned next to a percent loss', () => {
+    const result = getPredictHomepageUnrealizedPnlRowState({
+      ...baseInput,
+      pnl: { amount: -0.004, percent: -40 },
+    });
+
+    expect(result).toEqual({
+      show: true,
+      isLoading: false,
+      valueText: '$0.00 (-40%)',
+      tone: 'negative',
+    });
+  });
+
   it('shows only the amount when percent is undefined', () => {
     const result = getPredictHomepageUnrealizedPnlRowState({
       ...baseInput,
