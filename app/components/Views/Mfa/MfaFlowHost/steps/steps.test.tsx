@@ -9,7 +9,7 @@ import type {
   MfaReason,
 } from '../../../../../util/identity/mfa/engine/types';
 import { MfaFlowSelectorsIDs } from '../../Mfa.testIds';
-import CodeStep from './CodeStep';
+import CodeStep, { type CodeStepOverridesProps } from './CodeStep';
 import EmailEntryStep from './EmailEntryStep';
 import FailureStep from './FailureStep';
 import IntroStep from './IntroStep';
@@ -34,6 +34,7 @@ const buildState = <Step extends MfaFlowStep>(
   state: {
     step,
     busy: false,
+    canGoBack: false,
     progress: { current: 1, total: 1 },
     ...extra,
   },
@@ -69,7 +70,7 @@ describe('IntroStep', () => {
     expect(
       getByText('Confirm with your device or password manager'),
     ).toBeOnTheScreen();
-    expect(queryByText('Saved to this device')).toBeNull();
+    expect(queryByText('Saved to your password manager.')).toBeNull();
     fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
     expect(onAction).toHaveBeenCalledWith({ type: 'continue' });
   });
@@ -105,7 +106,7 @@ describe('IntroStep', () => {
       />,
     );
 
-    expect(getByText('Saved to this device')).toBeOnTheScreen();
+    expect(getByText('Saved to your password manager.')).toBeOnTheScreen();
     expect(
       getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD}-email_otp-done`),
     ).toBeOnTheScreen();
@@ -127,6 +128,34 @@ describe('IntroStep', () => {
     expect(
       getByText(/We’ll set up a few ways to confirm it’s you/),
     ).toBeOnTheScreen();
+  });
+
+  it('aligns method icons and ticks to the title and first description line', () => {
+    const { getByTestId } = render(
+      <IntroStep
+        {...buildState({
+          name: 'intro',
+          methods: ['passkey', 'totp'],
+          missing: ['totp'],
+        })}
+        reason={reason}
+        onAction={jest.fn()}
+      />,
+    );
+
+    const firstLinesAlignment = {
+      alignSelf: 'flex-start' as const,
+      marginTop: 3,
+    };
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_ICON}-passkey`),
+    ).toHaveStyle(firstLinesAlignment);
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_ICON}-totp`),
+    ).toHaveStyle(firstLinesAlignment);
+    expect(
+      getByTestId(`${MfaFlowSelectorsIDs.INTRO_METHOD_CHECK}-passkey`),
+    ).toHaveStyle({ ...firstLinesAlignment, height: 40 });
   });
 });
 
@@ -216,6 +245,32 @@ describe('PickerStep', () => {
       );
 
       expect(queryByText('To send $20.00') !== null).toBe(isShown);
+    },
+  );
+
+  it.each(['passkey_ceremony_cancelled', 'invalid_assertion'] as const)(
+    'offers to try again or use another method when the passkey fails (%s)',
+    (error) => {
+      const { getByText } = render(
+        <PickerStep
+          {...buildState(
+            {
+              name: 'picker',
+              purpose: 'verify',
+              options: ['passkey', 'totp'],
+            },
+            { error },
+          )}
+          reason={reason}
+          onAction={jest.fn()}
+        />,
+      );
+
+      expect(
+        getByText(
+          "Couldn't use your passkey. Try again or use another method.",
+        ),
+      ).toBeOnTheScreen();
     },
   );
 
@@ -388,6 +443,7 @@ describe('CodeStep', () => {
     step: MfaFlowStep,
     extra: Partial<MfaFlowState> = {},
     onAction = jest.fn(),
+    overrides?: CodeStepOverridesProps,
   ) => {
     const props = buildState(step, extra);
     return {
@@ -398,6 +454,7 @@ describe('CodeStep', () => {
           state={props.state}
           reason={reason}
           onAction={onAction}
+          overrides={overrides}
         />,
       ),
     };
@@ -422,6 +479,38 @@ describe('CodeStep', () => {
       expect(focus).toHaveBeenCalled();
     },
   );
+
+  const getAutofillProps = (overrides?: CodeStepOverridesProps) => {
+    const { UNSAFE_getByType } = renderCode(
+      otp(true),
+      {},
+      jest.fn(),
+      overrides,
+    );
+    const { textContentType, autoComplete, importantForAutofill } =
+      UNSAFE_getByType(TextInput).props;
+    return { textContentType, autoComplete, importantForAutofill };
+  };
+
+  it('offers a code from a message', () => {
+    expect(getAutofillProps()).toMatchInlineSnapshot(`
+      {
+        "autoComplete": "one-time-code",
+        "importantForAutofill": undefined,
+        "textContentType": "oneTimeCode",
+      }
+    `);
+  });
+
+  it('does not offer a code from a message when autofill is off', () => {
+    expect(getAutofillProps({ disableAutofill: true })).toMatchInlineSnapshot(`
+      {
+        "autoComplete": "off",
+        "importantForAutofill": "no",
+        "textContentType": "none",
+      }
+    `);
+  });
 
   it('focuses the input on tap when it is not focused', () => {
     const { UNSAFE_getByType, getByTestId } = renderCode(otp(true));
@@ -538,6 +627,24 @@ describe('CodeStep', () => {
     expect(getByText('Resend code in 29s')).toBeOnTheScreen();
   });
 
+  it('says the code is dead and counts down to a new one after too many attempts', () => {
+    const { onAction, getByText, getByTestId } = renderCode(otp(true), {
+      error: 'too_many_attempts',
+      resendAvailableAt: Date.now() + 30_000,
+    });
+
+    expect(
+      getByText('Too many incorrect codes. Get a new code.'),
+    ).toBeOnTheScreen();
+    expect(getByText('Get new code in 30s')).toBeOnTheScreen();
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+    expect(onAction).not.toHaveBeenCalled();
+    act(() => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(getByText('Get new code')).toBeOnTheScreen();
+  });
+
   it('lets the user resend once the cooldown ends, without its error', () => {
     const { onAction, getByText, queryByTestId } = renderCode(otp(true), {
       error: 'rate_limited',
@@ -577,6 +684,40 @@ describe('CodeStep', () => {
     );
   });
 
+  it('pastes an authenticator app code with the Paste button and submits it', async () => {
+    jest.spyOn(Clipboard, 'getString').mockResolvedValue('123 456');
+    const { onAction, getByTestId } = renderCode(totpCode);
+
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON));
+
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith({
+        type: 'submitCode',
+        code: '123456',
+      }),
+    );
+  });
+
+  it('pastes an email code with the Paste button and submits it', async () => {
+    jest.spyOn(Clipboard, 'getString').mockResolvedValue('654 321');
+    const { onAction, getByTestId } = renderCode(otp(true));
+
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON));
+
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith({
+        type: 'submitCode',
+        code: '654321',
+      }),
+    );
+  });
+
+  it('shows no Paste button before the code was sent', () => {
+    const { queryByTestId } = renderCode(otp(false));
+
+    expect(queryByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON)).toBeNull();
+  });
+
   it('offers a new code once the one on screen expired', () => {
     const { onAction, getByText } = renderCode(otp(true), {
       error: 'flow_expired',
@@ -589,18 +730,20 @@ describe('CodeStep', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'resend' });
   });
 
-  it('sends the first code by itself once the cooldown ends', () => {
+  it('lets the user send the first code once the cooldown ends, never by itself', () => {
     const { onAction, getByText } = renderCode(otp(false), {
       error: 'otp_resend_cooldown',
       resendAvailableAt: Date.now() + 2_000,
     });
 
-    expect(getByText('Sending a new code in 2s')).toBeOnTheScreen();
-    expect(onAction).not.toHaveBeenCalled();
+    expect(getByText('Send code in 2s')).toBeOnTheScreen();
+    expect(getByText(/^We'll send a 6-digit code to /)).toBeOnTheScreen();
     act(() => {
       jest.advanceTimersByTime(2_000);
     });
-    expect(onAction).toHaveBeenCalledWith({ type: 'resend', trigger: 'auto' });
+    expect(onAction).not.toHaveBeenCalled();
+    fireEvent.press(getByText('Send code'));
+    expect(onAction).toHaveBeenCalledWith({ type: 'resend' });
   });
 
   it('waits out a new cooldown before sending again', () => {
@@ -631,6 +774,22 @@ describe('CodeStep', () => {
     const { getByText } = renderCode(otp(true), { codeResent: true });
 
     expect(getByText('We sent you a new code.')).toBeOnTheScreen();
+  });
+
+  it.each([
+    ['email', otp(true)],
+    ['authenticator app', totpCode],
+  ])('spaces the %s code boxes 8 apart', (_case, step) => {
+    const { getByTestId } = renderCode(step);
+
+    const cells = Array.from({ length: 6 }, (_, index) =>
+      getByTestId(`${MfaFlowSelectorsIDs.CODE_CELL}-${index}`),
+    );
+
+    expect(cells[0]).not.toHaveStyle({ marginLeft: 8 });
+    cells.slice(1).forEach((cell) => {
+      expect(cell).toHaveStyle({ marginLeft: 8 });
+    });
   });
 
   it('asks for the code from the authenticator app, with nothing to resend', () => {
@@ -726,6 +885,99 @@ describe('CodeStep', () => {
 
     expect(getByText(message)).toBeOnTheScreen();
   });
+
+  describe('overrides', () => {
+    it('replaces the title and the description', () => {
+      const { getByText, queryByText } = renderCode(otp(true), {}, jest.fn(), {
+        title: 'Partner title',
+        description: 'Partner description',
+      });
+
+      expect(getByText('Partner title')).toBeOnTheScreen();
+      expect(getByText('Partner description')).toBeOnTheScreen();
+      expect(queryByText(/We sent a 6-digit code/u)).toBeNull();
+    });
+
+    it('keeps the MFA copy when the partner passes none', () => {
+      const { getByText } = renderCode(otp(true), {}, jest.fn(), {});
+
+      expect(
+        getByText(
+          'We sent a 6-digit code to a•••@b.co. Enter it below to verify your email.',
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the partner error message instead of the MFA one', () => {
+      const { getByText, queryByText } = renderCode(
+        otp(true),
+        { error: 'invalid_code' },
+        jest.fn(),
+        { errorMessage: 'Partner says no' },
+      );
+
+      expect(getByText('Partner says no')).toBeOnTheScreen();
+      expect(queryByText('This code isn’t correct. Try again')).toBeNull();
+    });
+
+    it('reads the partner error out to screen readers', () => {
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => undefined);
+
+      renderCode(otp(true), { error: 'invalid_code' }, jest.fn(), {
+        errorMessage: 'Partner says no',
+      });
+
+      expect(announce).toHaveBeenCalledWith('Partner says no');
+      announce.mockRestore();
+    });
+
+    it('hides the partner error once the user types again', () => {
+      const { getByTestId, queryByText } = renderCode(
+        otp(true),
+        { error: 'invalid_code' },
+        jest.fn(),
+        { errorMessage: 'Partner says no' },
+      );
+
+      fireEvent.changeText(getByTestId(MfaFlowSelectorsIDs.CODE_INPUT), '1');
+
+      expect(queryByText('Partner says no')).toBeNull();
+    });
+
+    it('shows the partner action under the resend button', () => {
+      const onPress = jest.fn();
+      const { getByTestId } = renderCode(otp(true), {}, jest.fn(), {
+        secondaryAction: { label: 'Do the other thing', onPress },
+      });
+
+      fireEvent.press(
+        getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      );
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('disables the partner action while a send or check is in flight', () => {
+      const onPress = jest.fn();
+      const { getByTestId } = renderCode(otp(true), { busy: true }, jest.fn(), {
+        secondaryAction: { label: 'Do the other thing', onPress },
+      });
+
+      expect(
+        getByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeDisabled();
+    });
+
+    it('shows no partner action by default', () => {
+      const { queryByTestId } = renderCode(otp(true));
+
+      expect(
+        queryByTestId(MfaFlowSelectorsIDs.PARTNER_SECONDARY_ACTION),
+      ).toBeNull();
+    });
+  });
 });
 
 describe('PasskeyStep', () => {
@@ -767,6 +1019,30 @@ describe('FailureStep', () => {
     expect(getByText('Something went wrong')).toBeOnTheScreen();
     expect(queryByText('Something went wrong. Try again.')).toBeNull();
     expect(queryByTestId(MfaFlowSelectorsIDs.SECONDARY_BUTTON)).toBeNull();
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
+    expect(onAction).toHaveBeenCalledWith({ type: 'retry' });
+  });
+
+  it('explains a passkey already in the password manager and offers to try again', () => {
+    const onAction = jest.fn();
+    const { getByTestId, getByText } = render(
+      <FailureStep
+        {...buildState({
+          name: 'failure',
+          code: 'passkey_already_exists',
+          canRetry: true,
+        })}
+        reason={reason}
+        onAction={onAction}
+      />,
+    );
+
+    expect(getByText("Can't create passkey")).toBeOnTheScreen();
+    expect(
+      getByText(
+        'A passkey already exists on this device. Try using a different password manager.',
+      ),
+    ).toBeOnTheScreen();
     fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PRIMARY_BUTTON));
     expect(onAction).toHaveBeenCalledWith({ type: 'retry' });
   });

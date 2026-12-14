@@ -1,6 +1,5 @@
 import React, { useCallback } from 'react';
 import { TouchableOpacity, View } from 'react-native';
-import { useSelector } from 'react-redux';
 import { Image } from 'expo-image';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 import {
@@ -18,12 +17,8 @@ import {
   TextVariant as ComponentTextVariant,
   TextColor as ComponentTextColor,
 } from '../../../../../component-library/components/Texts/Text/Text.types';
-import { selectPredictFeeCollectionFlag } from '../../selectors/featureFlags';
 import { formatPercentage, formatPrice } from '../../utils/format';
-import {
-  estimatePredictSellNetValue,
-  getPredictPositionDisplay,
-} from '../../utils/orders';
+import { getPredictPositionDisplay } from '../../utils/orders';
 import type { PredictPosition } from '../../types';
 import { strings } from '../../../../../../locales/i18n';
 
@@ -46,7 +41,6 @@ const PredictPositionRowBase = ({
   privacyMode,
 }: PredictPositionRowProps) => {
   const tw = useTailwind();
-  const feeCollection = useSelector(selectPredictFeeCollectionFlag);
 
   const handlePress = useCallback(() => {
     onPress(position);
@@ -55,10 +49,7 @@ const PredictPositionRowBase = ({
   const { title, outcome, initialValue, size, currentValue } = position;
   const { value, percentPnl } = getPredictPositionDisplay({
     initialValue,
-    netValue: estimatePredictSellNetValue({
-      grossValue: currentValue,
-      feeCollection,
-    }),
+    value: currentValue,
   });
 
   return (
@@ -75,7 +66,7 @@ const PredictPositionRowBase = ({
           style={tw.style('w-10 h-10 rounded-lg mt-1')}
         />
       ) : (
-        <Box twClassName="w-10 h-10 rounded-lg mt-1 bg-background-alternative" />
+        <Box className="mt-1 size-10 rounded-lg bg-background-alternative" />
       )}
       <Box style={tw.style('flex-1')} gap={0}>
         <Text variant={TextVariant.BodyMd} color={TextColor.TextDefault}>
@@ -99,7 +90,7 @@ const PredictPositionRowBase = ({
           })}
         </SensitiveText>
       </Box>
-      <Box twClassName="items-end" gap={0}>
+      <Box className="items-end" gap={0}>
         <SensitiveText
           variant={ComponentTextVariant.BodyMDMedium}
           isHidden={privacyMode}

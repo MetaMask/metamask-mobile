@@ -1,10 +1,8 @@
 import { useCallback, useMemo } from 'react';
+import { ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { IconName } from '../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../component-library/components/Toast';
-import type { ToastRef } from '../../../../component-library/components/Toast/Toast.types';
 import type { ToastRegistration } from '../../../Nav/App/ControllerEventToastBridge';
-import { useAppThemeFromContext } from '../../../../util/theme';
+import { showSuccessToast } from '../../Predict/utils/predictToasts';
 import type {
   PredictOrderOutcome,
   PredictOrderServiceOrderResolvedEvent,
@@ -59,14 +57,32 @@ const copyFor = (outcome: PredictOrderOutcome): OrderToastCopy => {
         ),
         isSuccess: false,
       };
-    default:
-      // Only terminal receipts resolve an operation; `not_filled` is the
-      // remaining one.
+    case 'needs_manual_review':
+      return {
+        title: strings('predict_next.order_receipt.needs_review_title'),
+        description: strings(
+          'predict_next.order_receipt.needs_review_description',
+        ),
+        isSuccess: false,
+      };
+    case 'pending':
+    case 'submitted':
+    case 'reconciliation_required':
+      return {
+        title: strings('predict_next.order_receipt.reconciling_title'),
+        description: strings(
+          'predict_next.order_receipt.reconciling_description',
+        ),
+        isSuccess: false,
+      };
+    case 'not_filled':
       return {
         title: strings('predict_next.order_receipt.not_filled_title'),
         isSuccess: false,
       };
   }
+  const unhandledStatus: never = receipt.status;
+  throw new Error(`Unhandled Predict order receipt status: ${unhandledStatus}`);
 };
 
 /**
@@ -78,33 +94,18 @@ const copyFor = (outcome: PredictOrderOutcome): OrderToastCopy => {
  * here.
  */
 export const usePredictOrderToastRegistrations = (): ToastRegistration[] => {
-  const theme = useAppThemeFromContext();
-
-  const handleOrderResolved = useCallback(
-    (payload: unknown, showToast: ToastRef['showToast']): void => {
-      const { presented, outcome } = payload as OrderResolvedPayload;
-      if (presented) {
-        return;
-      }
-      const { title, description, isSuccess } = copyFor(outcome);
-      showToast({
-        variant: ToastVariants.Icon,
-        iconName: isSuccess ? IconName.Confirmation : IconName.Warning,
-        iconColor: isSuccess
-          ? theme.colors.success.default
-          : theme.colors.warning.default,
-        labelOptions: description
-          ? [
-              { label: title, isBold: true },
-              { label: '\n', isBold: false },
-              { label: description, isBold: false },
-            ]
-          : [{ label: title, isBold: true }],
-        hasNoTimeout: false,
-      });
-    },
-    [theme.colors.success.default, theme.colors.warning.default],
-  );
+  const handleOrderResolved = useCallback((payload: unknown): void => {
+    const { presented, outcome } = payload as OrderResolvedPayload;
+    if (presented) {
+      return;
+    }
+    const { title, description, isSuccess } = copyFor(outcome);
+    showSuccessToast({
+      title,
+      description,
+      severity: isSuccess ? ToastSeverity.Success : ToastSeverity.Warning,
+    });
+  }, []);
 
   return useMemo(
     () => [

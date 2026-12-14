@@ -1,4 +1,3 @@
-import EventEmitter2 from 'eventemitter2';
 import type {
   MarkAsReadNotificationsParam,
   NotificationServicesControllerEnableNotificationsOptions,
@@ -15,34 +14,43 @@ const GET_NOTIFICATION_PREFERENCES_ACTION =
 const PUT_NOTIFICATION_PREFERENCES_ACTION =
   'AuthenticatedUserStorageService:putNotificationPreferences' as const;
 
-const previewTokenEventEmitter = new EventEmitter2();
-const PREVIEW_TOKEN_UPDATE_EVENT = 'previewTokenUpdate';
-let previewToken: string | undefined;
-
-export function setContentPreviewToken(newPreviewToken?: string | null) {
-  if (typeof newPreviewToken === 'string') {
-    previewToken = newPreviewToken;
-    previewTokenEventEmitter.emit(PREVIEW_TOKEN_UPDATE_EVENT, previewToken);
-  }
-}
-
-export function getContentPreviewToken() {
-  return previewToken;
-}
-
-export function subscribeToContentPreviewToken(
-  callback: (token: string) => void,
-) {
-  const sub = previewTokenEventEmitter.on(PREVIEW_TOKEN_UPDATE_EVENT, callback);
-  return () => sub.off(PREVIEW_TOKEN_UPDATE_EVENT, callback);
-}
-
 export const assertIsFeatureEnabled = () => {
   if (!isNotificationsFeatureEnabled()) {
     throw new Error(
       'Notifications Feature is not yet enabled, you should not have been able to access this yet!',
     );
   }
+};
+
+export type NotificationSetupBlocker = 'locked' | 'signed-out' | 'updating';
+
+/**
+ * Single source of truth for whether notification setup may proceed.
+ * Checks run in order: locked, signed out, then an update already in flight.
+ */
+export const getNotificationSetupBlocker = ({
+  requireUnlocked = false,
+  requireSignedIn = false,
+}: {
+  requireUnlocked?: boolean;
+  requireSignedIn?: boolean;
+} = {}): NotificationSetupBlocker | undefined => {
+  if (requireUnlocked && !Engine.context.KeyringController.state.isUnlocked) {
+    return 'locked';
+  }
+  if (
+    requireSignedIn &&
+    !Engine.context.AuthenticationController.state.isSignedIn
+  ) {
+    return 'signed-out';
+  }
+  if (
+    Engine.context.NotificationServicesController.state
+      .isUpdatingMetamaskNotifications
+  ) {
+    return 'updating';
+  }
+  return undefined;
 };
 
 const markBrazePushRegistrationDesiredSafely = async (): Promise<void> => {
@@ -63,7 +71,7 @@ const markBrazePushRegistrationDesiredSafely = async (): Promise<void> => {
  */
 export const enableNotifications = async (
   options?: NotificationServicesControllerEnableNotificationsOptions,
-) => {
+): Promise<void> => {
   assertIsFeatureEnabled();
   if (options?.registerPushNotifications !== false) {
     await markBrazePushRegistrationDesiredSafely();
@@ -207,9 +215,7 @@ export const enableAccounts = async (accounts: string[]) => {
  */
 export const fetchNotifications = async () => {
   assertIsFeatureEnabled();
-  await Engine.context.NotificationServicesController.fetchAndUpdateMetamaskNotifications(
-    getContentPreviewToken(),
-  );
+  await Engine.context.NotificationServicesController.fetchAndUpdateMetamaskNotifications();
 };
 
 /**

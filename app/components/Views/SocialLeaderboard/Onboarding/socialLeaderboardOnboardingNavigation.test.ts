@@ -1,38 +1,21 @@
 import Routes from '../../../../constants/navigation/Routes';
 import ReduxService from '../../../../core/redux';
 import type { RootState } from '../../../../reducers';
-import StorageWrapper from '../../../../store/storage-wrapper';
-import { SOCIAL_LEADERBOARD_ONBOARDING_SHOWN } from '../../../../constants/storage';
-import { selectAiSocialLeaderboardOnboardingEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
 import { resolveABTestAssignment } from '../../../../util/abTest';
 import {
+  finishProfileOnboardingToSocialTab,
+  popToSocialTab,
   getFollowTradingHomeRoute,
-  hasSeenSocialLeaderboardOnboarding,
   isSocialV1Treatment,
   navigateToSocialLeaderboard,
   navigateToSocialTab,
   pushSocialLeaderboard,
-  resetSocialLeaderboardOnboardingSeen,
-  shouldShowSocialLeaderboardOnboarding,
 } from './socialLeaderboardOnboardingNavigation';
 
-jest.mock('../terms/socialTermsAcceptance');
 jest.mock('../../../../core/redux', () => ({
   __esModule: true,
   default: { store: { getState: jest.fn() } },
 }));
-
-jest.mock('../../../../store/storage-wrapper', () => ({
-  __esModule: true,
-  default: { getItemSync: jest.fn(), removeItem: jest.fn() },
-}));
-
-jest.mock(
-  '../../../../selectors/featureFlagController/socialLeaderboard',
-  () => ({
-    selectAiSocialLeaderboardOnboardingEnabled: jest.fn(),
-  }),
-);
 
 jest.mock('../../../../selectors/featureFlagController', () => ({
   selectRemoteFeatureFlags: jest.fn(() => ({})),
@@ -48,21 +31,6 @@ jest.mock('../../../../util/abTest', () => ({
 
 const mockResolveABTestAssignment = jest.mocked(resolveABTestAssignment);
 const mockGetState = jest.mocked(ReduxService.store.getState);
-const mockGetItemSync = jest.mocked(StorageWrapper.getItemSync);
-const mockRemoveItem = jest.mocked(StorageWrapper.removeItem);
-const mockOnboardingEnabled = jest.mocked(
-  selectAiSocialLeaderboardOnboardingEnabled,
-);
-
-const mockCreatedSocialProfile = (profileId = 'profile-1') => {
-  mockGetState.mockReturnValue({
-    engine: {
-      backgroundState: {
-        ProfileController: { profile: { profileId } },
-      },
-    },
-  } as unknown as RootState);
-};
 
 const enableSocialV1 = () => {
   mockResolveABTestAssignment.mockReturnValue({
@@ -75,48 +43,14 @@ describe('socialLeaderboardOnboardingNavigation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetState.mockReturnValue({} as unknown as RootState);
-    mockOnboardingEnabled.mockReturnValue(true);
-    mockGetItemSync.mockReturnValue(null);
     mockResolveABTestAssignment.mockReturnValue({
       variantName: 'control',
       isActive: false,
     });
   });
 
-  describe('shouldShowSocialLeaderboardOnboarding', () => {
-    it('returns true when enabled and not previously seen', () => {
-      mockGetItemSync.mockReturnValue(null);
-      expect(shouldShowSocialLeaderboardOnboarding()).toBe(true);
-      expect(mockGetItemSync).toHaveBeenCalledWith(
-        SOCIAL_LEADERBOARD_ONBOARDING_SHOWN,
-      );
-    });
-
-    it('returns false when the onboarding has already been seen', () => {
-      mockGetItemSync.mockReturnValue('true');
-      expect(shouldShowSocialLeaderboardOnboarding()).toBe(false);
-    });
-
-    it('returns false when the onboarding flag is off (without reading storage)', () => {
-      mockOnboardingEnabled.mockReturnValue(false);
-      expect(shouldShowSocialLeaderboardOnboarding()).toBe(false);
-      expect(mockGetItemSync).not.toHaveBeenCalled();
-    });
-  });
-
   describe('navigateToSocialLeaderboard', () => {
-    it('navigates to the onboarding for a first-time user', () => {
-      mockGetItemSync.mockReturnValue(null);
-      const navigate = jest.fn();
-
-      navigateToSocialLeaderboard(navigate, { source: 'home_carousel' });
-
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.ONBOARDING);
-    });
-
-    it('navigates to the leaderboard with the source when onboarding is not due', () => {
-      mockGetItemSync.mockReturnValue('true');
+    it('navigates to the leaderboard with the source for control', () => {
       const navigate = jest.fn();
 
       navigateToSocialLeaderboard(navigate, { source: 'home_carousel' });
@@ -128,7 +62,6 @@ describe('socialLeaderboardOnboardingNavigation', () => {
     });
 
     it('navigates to the leaderboard without params when none are provided', () => {
-      mockGetItemSync.mockReturnValue('true');
       const navigate = jest.fn();
 
       navigateToSocialLeaderboard(navigate);
@@ -137,15 +70,11 @@ describe('socialLeaderboardOnboardingNavigation', () => {
     });
 
     it('selects the Social tab for the TSA-1122 treatment instead of pushing Social V1', () => {
-      mockGetItemSync.mockReturnValue('true');
       enableSocialV1();
-      mockCreatedSocialProfile();
       const navigate = jest.fn();
 
       navigateToSocialLeaderboard(navigate, {
         source: 'home_carousel',
-        landingTab: 'feed',
-        landingFeedAudience: 'all',
       });
 
       expect(navigate).toHaveBeenCalledTimes(1);
@@ -157,9 +86,7 @@ describe('socialLeaderboardOnboardingNavigation', () => {
     });
 
     it('forwards the initial tab to the Social tab for the TSA-1122 treatment', () => {
-      mockGetItemSync.mockReturnValue('true');
       enableSocialV1();
-      mockCreatedSocialProfile();
       const navigate = jest.fn();
 
       navigateToSocialLeaderboard(navigate, {
@@ -176,45 +103,16 @@ describe('socialLeaderboardOnboardingNavigation', () => {
         { pop: true },
       );
     });
-
-    it('returns a first-time TSA-1122 treatment user to the Social tab after onboarding', () => {
-      mockGetItemSync.mockReturnValue(null);
-      enableSocialV1();
-      mockCreatedSocialProfile();
-      const navigate = jest.fn();
-
-      navigateToSocialLeaderboard(navigate, { source: 'home_carousel' });
-
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.ONBOARDING, {
-        returnToTab: true,
-      });
-    });
   });
 
   describe('pushSocialLeaderboard', () => {
-    it('navigates to the onboarding without returning to the tab for a first-time TSA-1122 treatment user', () => {
-      mockGetItemSync.mockReturnValue(null);
-      enableSocialV1();
-      mockCreatedSocialProfile();
-      const navigate = jest.fn();
-
-      pushSocialLeaderboard(navigate, { source: 'perps_home' });
-
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.ONBOARDING);
-    });
-
     it('pushes the Social V1 route with the initial tab for the TSA-1122 treatment', () => {
-      mockGetItemSync.mockReturnValue('true');
       enableSocialV1();
-      mockCreatedSocialProfile();
       const navigate = jest.fn();
 
       pushSocialLeaderboard(navigate, {
         source: 'perps_home',
         initialTab: 'leaderboard',
-        landingTab: 'feed',
       });
 
       expect(navigate).toHaveBeenCalledTimes(1);
@@ -225,50 +123,20 @@ describe('socialLeaderboardOnboardingNavigation', () => {
     });
 
     it('pushes the legacy leaderboard with the params for control', () => {
-      mockGetItemSync.mockReturnValue('true');
       const navigate = jest.fn();
 
       pushSocialLeaderboard(navigate, {
         source: 'perps_home',
-        landingTab: 'feed',
       });
 
       expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.V0, {
         source: 'perps_home',
-        landingTab: 'feed',
       });
     });
   });
 
   describe('navigateToSocialTab', () => {
-    it('navigates to the onboarding for a first-time user', () => {
-      mockGetItemSync.mockReturnValue(null);
-      const navigate = jest.fn();
-
-      navigateToSocialTab(navigate, { source: 'nav_tab' });
-
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(
-        Routes.SOCIAL.ONBOARDING,
-        undefined,
-      );
-    });
-
-    it('returns to the Social tab after V1 treatment onboarding', () => {
-      mockGetItemSync.mockReturnValue(null);
-      enableSocialV1();
-      mockCreatedSocialProfile();
-      const navigate = jest.fn();
-
-      navigateToSocialTab(navigate, { source: 'nav_tab' });
-
-      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.ONBOARDING, {
-        returnToTab: true,
-      });
-    });
-
-    it('selects the Social tab with the source when onboarding is not due', () => {
-      mockGetItemSync.mockReturnValue('true');
+    it('selects the Social tab with the source', () => {
       const navigate = jest.fn();
 
       navigateToSocialTab(navigate, { source: 'nav_tab' });
@@ -280,9 +148,7 @@ describe('socialLeaderboardOnboardingNavigation', () => {
     });
 
     it('does not push the stack V0 or V1 home routes', () => {
-      mockGetItemSync.mockReturnValue('true');
       enableSocialV1();
-      mockCreatedSocialProfile();
       const navigate = jest.fn();
 
       navigateToSocialTab(navigate, { source: 'nav_tab' });
@@ -301,92 +167,57 @@ describe('socialLeaderboardOnboardingNavigation', () => {
     });
   });
 
-  describe('Social V1 profile gate', () => {
-    const expectProfileOnboarding = (navigate: jest.Mock) => {
-      expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE_ONBOARDING);
-      expect(navigate).not.toHaveBeenCalledWith(
-        Routes.SOCIAL.PROFILE_ONBOARDING,
-        expect.anything(),
-      );
-    };
-
+  describe('Social V1 browsing without terms or a profile', () => {
     beforeEach(() => {
       enableSocialV1();
-      mockGetItemSync.mockReturnValue('true');
     });
 
-    it('opens profile onboarding from Top traders when terms are accepted and no profile exists', () => {
+    it('opens the Social tab from the tab bar', () => {
+      const navigate = jest.fn();
+
+      navigateToSocialTab(navigate, { source: 'nav_tab' });
+
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.TAB, {
+        source: 'nav_tab',
+      });
+    });
+
+    it('opens the Social tab from Top traders', () => {
       const navigate = jest.fn();
 
       navigateToSocialLeaderboard(navigate, { source: 'home_carousel' });
 
-      expectProfileOnboarding(navigate);
-      expect(navigate).not.toHaveBeenCalledWith(
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(
         Routes.HOME_TABS,
-        expect.anything(),
-        expect.anything(),
+        { screen: Routes.SOCIAL.TAB, params: { source: 'home_carousel' } },
+        { pop: true },
       );
     });
 
-    it('opens profile onboarding from the Social tab when terms are accepted and no profile exists', () => {
-      const navigate = jest.fn();
-
-      navigateToSocialTab(navigate, { source: 'nav_tab' });
-
-      expectProfileOnboarding(navigate);
-      expect(navigate).not.toHaveBeenCalledWith(
-        Routes.SOCIAL.TAB,
-        expect.anything(),
-      );
-    });
-
-    it('opens profile onboarding from Perps when terms are accepted and no profile exists', () => {
+    it('pushes Social from Perps', () => {
       const navigate = jest.fn();
 
       pushSocialLeaderboard(navigate, { source: 'perps_home' });
 
-      expectProfileOnboarding(navigate);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.V1, {
+        source: 'perps_home',
+      });
+    });
+
+    it('never opens profile onboarding', () => {
+      const navigate = jest.fn();
+
+      navigateToSocialTab(navigate, { source: 'nav_tab' });
+      navigateToSocialLeaderboard(navigate, { source: 'home_carousel' });
+      pushSocialLeaderboard(navigate, { source: 'perps_home' });
+
       expect(navigate).not.toHaveBeenCalledWith(
-        Routes.SOCIAL.V1,
+        Routes.SOCIAL.PROFILE_ONBOARDING,
         expect.anything(),
       );
-    });
-
-    it('opens profile onboarding before the old leaderboard introduction', () => {
-      mockGetItemSync.mockReturnValue(null);
-      const navigate = jest.fn();
-
-      navigateToSocialTab(navigate, { source: 'nav_tab' });
-
-      expectProfileOnboarding(navigate);
-      expect(navigate).not.toHaveBeenCalledWith(
-        Routes.SOCIAL.ONBOARDING,
-        expect.anything(),
-      );
-    });
-
-    it('treats a blank profile id as a profile that has not been created', () => {
-      mockCreatedSocialProfile('   ');
-      const navigate = jest.fn();
-
-      navigateToSocialTab(navigate, { source: 'nav_tab' });
-
-      expectProfileOnboarding(navigate);
-    });
-
-    it('keeps the legacy leaderboard path when Social V1 is not assigned', () => {
-      mockResolveABTestAssignment.mockReturnValue({
-        variantName: 'control',
-        isActive: false,
-      });
-      const navigate = jest.fn();
-
-      navigateToSocialTab(navigate, { source: 'nav_tab' });
-
-      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.TAB, {
-        source: 'nav_tab',
-      });
       expect(navigate).not.toHaveBeenCalledWith(
         Routes.SOCIAL.PROFILE_ONBOARDING,
       );
@@ -399,40 +230,40 @@ describe('socialLeaderboardOnboardingNavigation', () => {
     });
 
     it('returns the v1 home route for treatment', () => {
-      mockResolveABTestAssignment.mockReturnValue({
-        variantName: 'treatment',
-        isActive: true,
-      });
+      enableSocialV1();
 
       expect(getFollowTradingHomeRoute()).toBe(Routes.SOCIAL.V1);
       expect(isSocialV1Treatment()).toBe(true);
     });
   });
+});
 
-  describe('hasSeenSocialLeaderboardOnboarding', () => {
-    it('returns true when the seen flag is persisted', () => {
-      mockGetItemSync.mockReturnValue('true');
-      expect(hasSeenSocialLeaderboardOnboarding()).toBe(true);
-      expect(mockGetItemSync).toHaveBeenCalledWith(
-        SOCIAL_LEADERBOARD_ONBOARDING_SHOWN,
-      );
-    });
+describe('finishProfileOnboardingToSocialTab', () => {
+  it('pops onboarding back to Home and selects the Social tab', () => {
+    const navigate = jest.fn();
 
-    it('returns false when the seen flag is absent', () => {
-      mockGetItemSync.mockReturnValue(null);
-      expect(hasSeenSocialLeaderboardOnboarding()).toBe(false);
-    });
+    finishProfileOnboardingToSocialTab({ navigate });
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      Routes.HOME_TABS,
+      { screen: Routes.SOCIAL.TAB },
+      { pop: true },
+    );
   });
+});
 
-  describe('resetSocialLeaderboardOnboardingSeen', () => {
-    it('removes the persisted seen flag', async () => {
-      mockRemoveItem.mockResolvedValue(undefined);
+describe('popToSocialTab', () => {
+  it('pops the current flow back to Home and selects the Social tab', () => {
+    const navigate = jest.fn();
 
-      await resetSocialLeaderboardOnboardingSeen();
+    popToSocialTab({ navigate });
 
-      expect(mockRemoveItem).toHaveBeenCalledWith(
-        SOCIAL_LEADERBOARD_ONBOARDING_SHOWN,
-      );
-    });
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      Routes.HOME_TABS,
+      { screen: Routes.SOCIAL.TAB },
+      { pop: true },
+    );
   });
 });

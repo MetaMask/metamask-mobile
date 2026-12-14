@@ -1,3 +1,4 @@
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 
@@ -6,7 +7,6 @@ import { View, ActivityIndicator } from 'react-native';
 import {
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   BottomSheetRef,
   Box,
   ButtonSize,
@@ -14,6 +14,7 @@ import {
   Text,
   TextColor,
   TextVariant,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import {
   ImpactMoment,
@@ -21,19 +22,16 @@ import {
   useHaptics,
 } from '../../../../../util/haptics';
 import { strings } from '../../../../../../locales/i18n';
-import { IconName } from '../../../../../component-library/components/Icons/Icon';
-import { ToastVariants } from '../../../../../component-library/components/Toast/Toast.types';
 import {
   usePerpsLivePositions,
   usePerpsCloseAllCalculations,
   usePerpsCloseAllPositions,
-  usePerpsRewardAccountOptedIn,
 } from '../../hooks';
 import { usePerpsLivePrices } from '../../hooks/stream';
 import usePerpsToasts, {
   type PerpsToastOptions,
 } from '../../hooks/usePerpsToasts';
-import PerpsCloseSummary from '../../components/PerpsCloseSummary';
+import PerpsCloseTotals from '../PerpsClosePositionBottomSheet/components/PerpsCloseTotals';
 import PerpsRebateBanner from '../../components/PerpsRebateBanner';
 import { createStyles } from './PerpsCloseAllPositionsView.styles';
 import { useTheme } from '../../../../../util/theme';
@@ -46,6 +44,9 @@ import {
   type Position,
 } from '@metamask/perps-controller';
 import { PerpsCloseAllPositionsViewSelectorsIDs } from '../../Perps.testIds';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 
 interface PerpsCloseAllPositionsViewProps {
   sheetRef?: React.RefObject<BottomSheetRef | null>;
@@ -64,6 +65,7 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   isFiltered = false,
   enableHaptics = false,
 }) => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const theme = useTheme();
   const styles = createStyles(theme);
   const navigation = useNavigation<AppNavigationProp>();
@@ -81,7 +83,10 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
 
   // Fetch current prices for fee calculations (throttled to avoid excessive updates)
   const symbols = useMemo(
-    () => (positions || []).map((pos) => pos.symbol),
+    () =>
+      (positions || []).map((pos) =>
+        buildVenueSymbolKey(pos.symbol, pos.providerId),
+      ),
     [positions],
   );
   const priceData = usePerpsLivePrices({
@@ -94,9 +99,6 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
     positions: positions || [],
     priceData,
   });
-  // Check opt-in status for rewards
-  const { accountOptedIn, account: rewardsAccount } =
-    usePerpsRewardAccountOptedIn(calculations?.totalEstimatedPoints);
 
   // Track screen viewed event
   usePerpsEventTracking({
@@ -115,46 +117,32 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
   const showSuccessToast = useCallback(
     (title: string, message?: string) => {
       const toastConfig: PerpsToastOptions = {
-        variant: ToastVariants.Icon,
-        iconName: IconName.CheckBold,
-        backgroundColor: theme.colors.accent03.normal,
-        iconColor: theme.colors.accent03.dark,
+        severity: ToastSeverity.Success,
         hapticsType: NotificationMoment.Success,
         hasNoTimeout: false,
-        labelOptions: message
-          ? [
-              { label: title, isBold: true },
-              { label: '\n', isBold: false },
-              { label: message, isBold: false },
-            ]
-          : [{ label: title, isBold: true }],
-      } as PerpsToastOptions;
+        showCloseButton: false,
+        title,
+        description: message,
+      };
       showToast(toastConfig);
     },
-    [showToast, theme.colors.accent03],
+    [showToast],
   );
 
   // Toast helper for errors
   const showErrorToast = useCallback(
     (title: string, message?: string) => {
       const toastConfig: PerpsToastOptions = {
-        variant: ToastVariants.Icon,
-        iconName: IconName.Warning,
-        backgroundColor: theme.colors.accent01.light,
-        iconColor: theme.colors.accent01.dark,
+        severity: ToastSeverity.Danger,
         hapticsType: NotificationMoment.Error,
         hasNoTimeout: false,
-        labelOptions: message
-          ? [
-              { label: title, isBold: true },
-              { label: '\n', isBold: false },
-              { label: message, isBold: false },
-            ]
-          : [{ label: title, isBold: true }],
-      } as PerpsToastOptions;
+        showCloseButton: false,
+        title,
+        description: message,
+      };
       showToast(toastConfig);
     },
-    [showToast, theme.colors.accent01],
+    [showToast],
   );
 
   // Handle success callback from hook
@@ -294,12 +282,13 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         onClose={onClose}
         testID={PerpsCloseAllPositionsViewSelectorsIDs.SHEET}
       >
-        <BottomSheetHeader
+        <BottomSheetHeaderGlass
+          isGlass={isGlassHeader}
           onClose={handleClose}
           testID={PerpsCloseAllPositionsViewSelectorsIDs.TITLE}
         >
           {title}
-        </BottomSheetHeader>
+        </BottomSheetHeaderGlass>
         <Box paddingHorizontal={4}>
           <View style={styles.loadingContainer}>
             <ActivityIndicator
@@ -321,12 +310,13 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
         onClose={onClose}
         testID={PerpsCloseAllPositionsViewSelectorsIDs.SHEET}
       >
-        <BottomSheetHeader
+        <BottomSheetHeaderGlass
+          isGlass={isGlassHeader}
           onClose={handleClose}
           testID={PerpsCloseAllPositionsViewSelectorsIDs.TITLE}
         >
           {title}
-        </BottomSheetHeader>
+        </BottomSheetHeaderGlass>
         <Box paddingHorizontal={4}>
           <View style={styles.emptyContainer}>
             <Text
@@ -349,14 +339,15 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
       onClose={onClose}
       testID={PerpsCloseAllPositionsViewSelectorsIDs.SHEET}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={handleClose}
         testID={PerpsCloseAllPositionsViewSelectorsIDs.TITLE}
       >
         {title}
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
 
-      <Box twClassName="py-2">
+      <Box className="py-2">
         <Box paddingHorizontal={4}>
           <Text
             variant={TextVariant.BodyMd}
@@ -388,31 +379,24 @@ const PerpsCloseAllPositionsView: React.FC<PerpsCloseAllPositionsViewProps> = ({
             </View>
           </Box>
         ) : (
-          <PerpsCloseSummary
-            totalMargin={calculations.totalMargin}
-            totalPnl={calculations.totalPnl}
-            totalFees={calculations.totalFees}
-            originalTotalFees={calculations.originalTotalFees}
-            feeDiscountPercentage={calculations.avgFeeDiscountPercentage}
-            feeDiscountKind={calculations.feeDiscountKind}
-            metamaskFeeRate={calculations.avgMetamaskFeeRate}
-            protocolFeeRate={calculations.avgProtocolFeeRate}
-            originalMetamaskFeeRate={calculations.avgOriginalMetamaskFeeRate}
-            receiveAmount={calculations.receiveAmount}
-            shouldShowRewards={calculations.shouldShowRewards}
-            estimatedPoints={calculations.totalEstimatedPoints}
-            bonusBips={calculations.avgBonusBips}
-            isLoadingFees={calculations.isLoading}
-            isLoadingRewards={calculations.isLoading}
-            hasRewardsError={calculations.hasError}
-            accountOptedIn={accountOptedIn}
-            rewardsAccount={rewardsAccount}
-            enableTooltips={false}
-            afterFees={<PerpsRebateBanner containerTwClassName="px-4 mb-3" />}
-            testIDs={{
-              feesValue: PerpsCloseAllPositionsViewSelectorsIDs.FEES_VALUE,
-            }}
-          />
+          <>
+            <PerpsCloseTotals
+              pnl={calculations.totalPnl}
+              receiveAmount={calculations.receiveAmount}
+              margin={calculations.totalMargin}
+              marginMode={calculations.summaryMarginMode}
+              showMargin
+              testIDs={{
+                marginValue:
+                  PerpsCloseAllPositionsViewSelectorsIDs.MARGIN_VALUE,
+                receiveValue:
+                  PerpsCloseAllPositionsViewSelectorsIDs.RECEIVE_VALUE,
+                pnlValue: PerpsCloseAllPositionsViewSelectorsIDs.PNL_VALUE,
+                pnlRow: PerpsCloseAllPositionsViewSelectorsIDs.PNL_ROW,
+              }}
+            />
+            <PerpsRebateBanner containerClassName="px-4 mb-3" />
+          </>
         )}
       </Box>
 

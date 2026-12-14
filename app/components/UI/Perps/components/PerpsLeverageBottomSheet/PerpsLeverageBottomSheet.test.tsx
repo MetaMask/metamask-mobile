@@ -10,6 +10,11 @@ import {
 import { PerpsLeverageBottomSheetSelectorsIDs } from '../../Perps.testIds';
 import PerpsLeverageBottomSheet from './PerpsLeverageBottomSheet';
 
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
+
 jest.mock('react-native-reanimated', () =>
   jest.requireActual('react-native-reanimated/mock'),
 );
@@ -86,6 +91,7 @@ jest.mock('../../hooks/usePerpsLiquidationPrice', () => ({
     entryPrice: number;
     leverage: number;
     direction: string;
+    providerId?: string;
   }) => mockUsePerpsLiquidationPrice(params),
 }));
 
@@ -153,6 +159,14 @@ describe('PerpsLeverageBottomSheet', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('estimates the liquidation price on the order venue', () => {
+    render(<PerpsLeverageBottomSheet {...defaultProps} providerId="lighter" />);
+
+    expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
   });
 
   describe('layout', () => {

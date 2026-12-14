@@ -1,7 +1,6 @@
-import React from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useSelector } from 'react-redux';
-import { ToastContext } from '../../../../component-library/components/Toast';
+import { toast } from '@metamask/design-system-react-native';
 import Logger from '../../../../util/Logger';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
@@ -9,10 +8,14 @@ import { getGasFeesSponsoredNetworkEnabled } from '../../../../selectors/feature
 import { selectCardFeatureFlag } from '../../../../selectors/featureFlagController/card';
 import {
   selectCardDelegationSettings,
+  selectCardSelectedCountry,
+  selectImmersveFundingChannelForSelectedCountry,
+  selectImmersveMoneyAccountMode,
+  selectCardHomeData,
   selectCardHomeDataStatus,
   selectIsCardAuthenticated,
   selectIsCardVerified,
-  selectIsCardholder,
+  selectHasCard,
   selectIsMoneyAccountCardLinkInProgress,
   selectIsMoneyAccountDelegatedForCard,
   selectIsCardResidencyBlocked,
@@ -142,11 +145,20 @@ jest.mock('../../../../util/theme', () => {
   };
 });
 
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
+
 jest.mock('../../Money/selectors/visibility', () => ({
   selectIsMoneyAccountVisible: jest.fn(),
 }));
 
 const mockUseSelector = useSelector as unknown as jest.Mock;
+const mockToast = jest.mocked(toast);
 const mockUseCardCapabilities = jest.mocked(useCardCapabilities);
 const mockResolveMoneyAccountCardToken =
   resolveMoneyAccountCardToken as jest.Mock;
@@ -252,7 +264,7 @@ const applySelectorMocks = (state: ReturnType<typeof buildSelectors>) => {
     if (selector === selectIsCardAuthenticated)
       return state.isCardAuthenticated;
     if (selector === selectIsCardVerified) return state.isCardVerified;
-    if (selector === selectIsCardholder) return state.isCardholder;
+    if (selector === selectHasCard) return state.isCardholder;
     if (selector === selectCardDelegationSettings)
       return state.delegationSettings;
     if (selector === selectCardHomeDataStatus) return state.cardHomeDataStatus;
@@ -275,8 +287,6 @@ const applySelectorMocks = (state: ReturnType<typeof buildSelectors>) => {
 };
 
 describe('useMoneyAccountCardLinkage', () => {
-  let mockShowToast: jest.Mock;
-  let mockToastRef: { current: { showToast: jest.Mock } };
   const expectedLinkCardSheetRoute = (
     entrypoint: CardEntryPoint | string = CardEntryPoint.MONEY_LINK_CARD_SHEET,
   ) => ({
@@ -284,19 +294,91 @@ describe('useMoneyAccountCardLinkage', () => {
     params: { entrypoint },
   });
 
-  const renderLinkageHook = () =>
-    renderHook(() => useMoneyAccountCardLinkage(), {
-      wrapper: ({ children }: { children: React.ReactNode }) => (
-        <ToastContext.Provider value={{ toastRef: mockToastRef } as never}>
-          {children}
-        </ToastContext.Provider>
-      ),
+  const renderLinkageHook = (
+    options?: Parameters<typeof useMoneyAccountCardLinkage>[0],
+  ) => renderHook(() => useMoneyAccountCardLinkage(options));
+
+  const mockMoneyAccountChannel = (
+    extras: { isCardVerified?: boolean } = {},
+  ) => {
+    mockResolveMoneyAccountCardToken.mockReturnValue(null);
+    applySelectorMocks(
+      buildSelectors({
+        isCardVerified: extras.isCardVerified ?? false,
+        cardFeatureFlag: { chains: {} },
+      }),
+    );
+    const previous = mockUseSelector.getMockImplementation();
+    mockUseSelector.mockImplementation((selector: (s: unknown) => unknown) => {
+      if (selector === selectCardSelectedCountry) return 'NZ';
+      if (selector === selectImmersveMoneyAccountMode) return true;
+      if (selector === selectImmersveFundingChannelForSelectedCountry) {
+        return {
+          source: 'moneyAccount',
+          fundingChannelId: 'd32fbc3527bc048e7de9e9fdc68c1966',
+          spenderAddress: '0xBcD8FAeD3A67d72Ac7697D227582A6198B968964',
+          network: 'monad-mainnet',
+          caipChainId: 'eip155:143',
+          tokenAddress: '0x1C8a336051D2024E318A229d01F9F6CF96efD316',
+          decimals: 6,
+        };
+      }
+      return previous?.(selector);
     });
+  };
+
+  it('uses the Money account channel token without the Baanx allowlist', () => {
+    mockMoneyAccountChannel();
+    mockUseCardCapabilities.mockReturnValue({
+      supportsMoneyAccountLinking: true,
+      reportsVerificationStatus: false,
+    } as ReturnType<typeof useCardCapabilities>);
+
+    const { result } = renderLinkageHook();
+
+    expect(mockResolveMoneyAccountCardToken).not.toHaveBeenCalled();
+    expect(result.current.moneyAccountCardToken).toMatchObject({
+      address: '0x1C8a336051D2024E318A229d01F9F6CF96efD316',
+      delegationContract: '0xBcD8FAeD3A67d72Ac7697D227582A6198B968964',
+      caipChainId: 'eip155:143',
+    });
+    expect(result.current.canLink).toBe(false);
+  });
+
+  it('links an Immersve Money account once the provider reports a card', () => {
+    mockMoneyAccountChannel();
+    const previous = mockUseSelector.getMockImplementation();
+    mockUseSelector.mockImplementation((selector: (s: unknown) => unknown) => {
+      if (selector === selectCardHomeData) {
+        return { card: { id: 'card-1' } };
+      }
+      return previous?.(selector);
+    });
+    mockUseCardCapabilities.mockReturnValue({
+      supportsMoneyAccountLinking: true,
+      reportsVerificationStatus: false,
+    } as ReturnType<typeof useCardCapabilities>);
+
+    const { result } = renderLinkageHook();
+
+    expect(result.current.canLink).toBe(true);
+  });
+
+  it('refuses an unverified Money account link when the provider reports verification', () => {
+    mockMoneyAccountChannel();
+    mockUseCardCapabilities.mockReturnValue({
+      supportsMoneyAccountLinking: true,
+      reportsVerificationStatus: true,
+    } as ReturnType<typeof useCardCapabilities>);
+
+    const { result } = renderLinkageHook();
+
+    expect(result.current.moneyAccountCardToken).not.toBeNull();
+    expect(result.current.canLink).toBe(false);
+  });
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockShowToast = jest.fn();
-    mockToastRef = { current: { showToast: mockShowToast } };
 
     mockResolveMoneyAccountCardToken.mockReturnValue(MOCK_TOKEN);
     mockUseCardCapabilities.mockReturnValue({
@@ -548,9 +630,9 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
-      expect(mockShowToast.mock.calls[0][0]).toMatchObject({
-        labelOptions: [{ label: 'Something went wrong linking your card' }],
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Something went wrong linking your card',
       });
     });
 
@@ -601,6 +683,19 @@ describe('useMoneyAccountCardLinkage', () => {
       expect(result.current.isMoneyCardSectionAvailable).toBe(true);
     });
 
+    it('keeps the card section when the provider can link a Money account', () => {
+      applySelectorMocks(buildSelectors({ isCardAuthenticated: true }));
+      mockUseCardCapabilities.mockReturnValue({
+        supportsMoneyAccountLinking: true,
+        reportsVerificationStatus: false,
+      } as ReturnType<typeof useCardCapabilities>);
+
+      const { result } = renderLinkageHook();
+
+      expect(result.current.reportsVerificationStatus).toBe(false);
+      expect(result.current.isMoneyCardSectionAvailable).toBe(true);
+    });
+
     it('hides the card section while an Immersve sign-in is in progress', () => {
       applySelectorMocks(
         buildSelectors({
@@ -640,7 +735,7 @@ describe('useMoneyAccountCardLinkage', () => {
         setPendingMoneyAccountCardLink(null),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
   });
 
@@ -661,7 +756,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('does not navigate from startLinkFlow when linkage is in progress', () => {
@@ -675,7 +770,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
     });
   });
@@ -693,7 +788,7 @@ describe('useMoneyAccountCardLinkage', () => {
         ...expectedLinkCardSheetRoute(),
       });
       expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(result.current.status).toBe('idle');
     });
 
@@ -707,9 +802,9 @@ describe('useMoneyAccountCardLinkage', () => {
 
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
-      expect(mockShowToast.mock.calls[0][0]).toMatchObject({
-        labelOptions: [{ label: 'Something went wrong linking your card' }],
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Something went wrong linking your card',
       });
     });
 
@@ -722,7 +817,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
     });
 
     it('fails closed when there is no primary Money account', () => {
@@ -734,7 +829,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
     });
 
     it('fails closed when the Money Account is already delegated (defensive guard for direct callers)', () => {
@@ -747,7 +842,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
     });
 
     it('tracks RESIDENCY_BLOCKED and fails closed when residency is blocked', () => {
@@ -759,7 +854,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockTrackEvent).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'built-event' }),
       );
@@ -791,7 +886,7 @@ describe('useMoneyAccountCardLinkage', () => {
         ...expectedLinkCardSheetRoute(),
       });
       expect(mockDispatch).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('no-ops when the user is authenticated but not VERIFIED', () => {
@@ -803,8 +898,50 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
+    it('does not open the Link Card sheet for a provider with no card', () => {
+      mockMoneyAccountChannel();
+      mockUseCardCapabilities.mockReturnValue({
+        supportsMoneyAccountLinking: true,
+        reportsVerificationStatus: false,
+      } as ReturnType<typeof useCardCapabilities>);
+      const { result } = renderLinkageHook();
+
+      act(() => {
+        result.current.startLinkFlow(ORIGIN);
+      });
+
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
+    });
+
+    it('opens the Link Card sheet when the provider reports a card and no verification status', () => {
+      mockMoneyAccountChannel();
+      const previous = mockUseSelector.getMockImplementation();
+      mockUseSelector.mockImplementation(
+        (selector: (s: unknown) => unknown) => {
+          if (selector === selectCardHomeData) {
+            return { card: { id: 'card-1' } };
+          }
+          return previous?.(selector);
+        },
+      );
+      mockUseCardCapabilities.mockReturnValue({
+        supportsMoneyAccountLinking: true,
+        reportsVerificationStatus: false,
+      } as ReturnType<typeof useCardCapabilities>);
+      const { result } = renderLinkageHook();
+
+      act(() => {
+        result.current.startLinkFlow(ORIGIN);
+      });
+
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        ...expectedLinkCardSheetRoute(),
+      });
     });
 
     it('no-ops when the user is authenticated and the Money Account is already delegated', () => {
@@ -816,7 +953,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
     });
 
@@ -830,7 +967,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
     });
 
     it('tracks RESIDENCY_BLOCKED and fails closed when residency is blocked', () => {
@@ -846,7 +983,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockAddProperties).toHaveBeenCalledWith(
         expect.objectContaining({
           flow: CardFlow.MONEY_ACCOUNT_LINKAGE,
@@ -866,7 +1003,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockDispatch).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
     });
 
     it('routes a not-authenticated cardholder to CardAuthentication with postAuthRedirect and sets the pending flag', () => {
@@ -891,7 +1028,7 @@ describe('useMoneyAccountCardLinkage', () => {
           params: { postAuthRedirect: ORIGIN, showAuthPrompt: true },
         },
       });
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('routes an unauthenticated cardholder to CardAuthentication when base requirements are met but VEDA is not allowlisted', () => {
@@ -935,7 +1072,7 @@ describe('useMoneyAccountCardLinkage', () => {
           params: { postAuthRedirect: ORIGIN, showAuthPrompt: true },
         },
       });
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('stores the origin entrypoint for the post-auth sheet resume', () => {
@@ -977,7 +1114,7 @@ describe('useMoneyAccountCardLinkage', () => {
           params: { postAuthRedirect: ORIGIN },
         },
       });
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('still routes a not-authenticated cardholder to CardAuthentication when the funding token is null (token resolves after login)', () => {
@@ -1001,7 +1138,7 @@ describe('useMoneyAccountCardLinkage', () => {
           params: { postAuthRedirect: ORIGIN, showAuthPrompt: true },
         },
       });
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('still routes a not-authenticated non-cardholder to onboarding without arming the sheet-resume flag when the funding token is null (token resolves after login)', () => {
@@ -1023,7 +1160,7 @@ describe('useMoneyAccountCardLinkage', () => {
           params: { postAuthRedirect: ORIGIN },
         },
       });
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
   });
 
@@ -1110,6 +1247,71 @@ describe('useMoneyAccountCardLinkage', () => {
       },
     );
 
+    it('drops a pending link when the provider has no card', () => {
+      mockMoneyAccountChannel();
+      const previous = mockUseSelector.getMockImplementation();
+      mockUseSelector.mockImplementation(
+        (selector: (s: unknown) => unknown) => {
+          if (selector === selectPendingMoneyAccountCardLink) {
+            return CardEntryPoint.MONEY_LINK_CARD_SHEET;
+          }
+          return previous?.(selector);
+        },
+      );
+      mockUseCardCapabilities.mockReturnValue({
+        supportsMoneyAccountLinking: true,
+        reportsVerificationStatus: false,
+      } as ReturnType<typeof useCardCapabilities>);
+
+      renderLinkageHook();
+
+      expect(mockDispatch).toHaveBeenCalledWith(
+        setPendingMoneyAccountCardLink(null),
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('opens the Link Card sheet for a pending link when the provider reports a card', () => {
+      mockMoneyAccountChannel();
+      const previous = mockUseSelector.getMockImplementation();
+      mockUseSelector.mockImplementation(
+        (selector: (s: unknown) => unknown) => {
+          if (selector === selectPendingMoneyAccountCardLink) {
+            return CardEntryPoint.MONEY_LINK_CARD_SHEET;
+          }
+          if (selector === selectCardHomeData) {
+            return { card: { id: 'card-1' } };
+          }
+          return previous?.(selector);
+        },
+      );
+      mockUseCardCapabilities.mockReturnValue({
+        supportsMoneyAccountLinking: true,
+        reportsVerificationStatus: false,
+      } as ReturnType<typeof useCardCapabilities>);
+
+      renderLinkageHook();
+
+      expect(mockDispatch).toHaveBeenCalledWith(
+        setPendingMoneyAccountCardLink(null),
+      );
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, {
+        ...expectedLinkCardSheetRoute(),
+      });
+    });
+
+    it('does not consume a pending link when consumesPendingLink is false', () => {
+      applySelectorMocks(
+        buildSelectors({
+          pendingMoneyAccountCardLink: CardEntryPoint.MONEY_LINK_CARD_SHEET,
+        }),
+      );
+      renderLinkageHook({ consumesPendingLink: false });
+
+      expect(mockDispatch).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
     it('opens the Link Card sheet and clears the flag when authenticated and canLink', () => {
       applySelectorMocks(
         buildSelectors({
@@ -1157,7 +1359,7 @@ describe('useMoneyAccountCardLinkage', () => {
         setPendingMoneyAccountCardLink(null),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('tracks RESIDENCY_BLOCKED, shows error toast, and clears the flag when residency is blocked after auth', () => {
@@ -1173,7 +1375,7 @@ describe('useMoneyAccountCardLinkage', () => {
         setPendingMoneyAccountCardLink(null),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(mockAddProperties).toHaveBeenCalledWith(
         expect.objectContaining({
           flow: CardFlow.MONEY_ACCOUNT_LINKAGE,
@@ -1196,7 +1398,7 @@ describe('useMoneyAccountCardLinkage', () => {
         setPendingMoneyAccountCardLink(null),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('does nothing while the user is not yet authenticated', () => {
@@ -1226,7 +1428,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
         expect(mockDispatch).not.toHaveBeenCalled();
         expect(mockNavigate).not.toHaveBeenCalled();
-        expect(mockShowToast).not.toHaveBeenCalled();
+        expect(mockToast).not.toHaveBeenCalled();
       },
     );
 
@@ -1246,7 +1448,7 @@ describe('useMoneyAccountCardLinkage', () => {
           setPendingMoneyAccountCardLink(null),
         );
         expect(mockNavigate).not.toHaveBeenCalled();
-        expect(mockShowToast).not.toHaveBeenCalled();
+        expect(mockToast).not.toHaveBeenCalled();
       },
     );
 
@@ -1292,7 +1494,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
       expect(mockDispatch).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('keeps the flag set when the funding token is null and card home data is still idle', () => {
@@ -1307,7 +1509,7 @@ describe('useMoneyAccountCardLinkage', () => {
 
       expect(mockDispatch).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('clears the flag silently once card home data has loaded but the funding token is still unresolved', () => {
@@ -1324,7 +1526,7 @@ describe('useMoneyAccountCardLinkage', () => {
         setPendingMoneyAccountCardLink(null),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('clears the flag silently when card home data fetch errors and the funding token cannot be resolved', () => {
@@ -1341,7 +1543,7 @@ describe('useMoneyAccountCardLinkage', () => {
         setPendingMoneyAccountCardLink(null),
       );
       expect(mockNavigate).not.toHaveBeenCalled();
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('opens the sheet on rerender once the funding token resolves after card home data succeeds', () => {
@@ -1435,10 +1637,10 @@ describe('useMoneyAccountCardLinkage', () => {
         linkPromise = result.current.confirmLinkInBackground();
       });
 
-      const pendingCall = mockShowToast.mock.calls[0]?.[0];
+      const pendingCall = mockToast.mock.calls[0]?.[0];
       expect(pendingCall).toMatchObject({
         hasNoTimeout: true,
-        labelOptions: [{ label: 'Linking your card' }],
+        title: 'Linking your card',
       });
       expect(pendingCall?.startAccessory).toBeDefined();
 
@@ -1447,9 +1649,9 @@ describe('useMoneyAccountCardLinkage', () => {
         await linkPromise;
       });
 
-      const successCall = mockShowToast.mock.calls[1]?.[0];
+      const successCall = mockToast.mock.calls[1]?.[0];
       expect(successCall).toMatchObject({
-        labelOptions: [{ label: 'Your card is ready to use' }],
+        title: 'Your card is ready to use',
         hasNoTimeout: false,
       });
     });
@@ -1514,9 +1716,9 @@ describe('useMoneyAccountCardLinkage', () => {
         is_revoke: false,
       });
 
-      const errorCall = mockShowToast.mock.calls.at(-1)?.[0];
+      const errorCall = mockToast.mock.calls.at(-1)?.[0];
       expect(errorCall).toMatchObject({
-        labelOptions: [{ label: 'Something went wrong linking your card' }],
+        title: 'Something went wrong linking your card',
         hasNoTimeout: false,
       });
     });
@@ -1548,7 +1750,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       // Only the pending toast should have fired — no error toast.
-      const lastCall = mockShowToast.mock.calls.at(-1)?.[0];
+      const lastCall = mockToast.mock.calls.at(-1)?.[0];
       expect(lastCall).toMatchObject({ hasNoTimeout: true });
       expect(Logger.error).not.toHaveBeenCalled();
     });
@@ -1577,9 +1779,9 @@ describe('useMoneyAccountCardLinkage', () => {
         reason: CardLinkingFailureReason.PRECONDITION_FAILED,
         is_revoke: false,
       });
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
-      expect(mockShowToast.mock.calls[0][0]).toMatchObject({
-        labelOptions: [{ label: 'Something went wrong linking your card' }],
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Something went wrong linking your card',
       });
     });
 
@@ -1623,9 +1825,9 @@ describe('useMoneyAccountCardLinkage', () => {
         reason: CardLinkingFailureReason.PRECONDITION_FAILED,
         is_revoke: true,
       });
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
-      expect(mockShowToast.mock.calls[0][0]).toMatchObject({
-        labelOptions: [{ label: 'Something went wrong unlinking your card' }],
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Something went wrong unlinking your card',
       });
     });
 
@@ -1670,9 +1872,9 @@ describe('useMoneyAccountCardLinkage', () => {
         });
       });
 
-      expect(mockShowToast).toHaveBeenLastCalledWith(
+      expect(mockToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Unlinking your card' }],
+          title: 'Unlinking your card',
         }),
       );
 
@@ -1681,9 +1883,9 @@ describe('useMoneyAccountCardLinkage', () => {
         await linkPromise;
       });
 
-      expect(mockShowToast).toHaveBeenLastCalledWith(
+      expect(mockToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Your card was unlinked' }],
+          title: 'Your card was unlinked',
         }),
       );
     });
@@ -1702,9 +1904,9 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(returned).toBe(false);
-      expect(mockShowToast).toHaveBeenLastCalledWith(
+      expect(mockToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Something went wrong unlinking your card' }],
+          title: 'Something went wrong unlinking your card',
         }),
       );
     });
@@ -1730,9 +1932,9 @@ describe('useMoneyAccountCardLinkage', () => {
         });
       });
 
-      expect(mockShowToast).toHaveBeenLastCalledWith(
+      expect(mockToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Updating your spending limit' }],
+          title: 'Updating your spending limit',
         }),
       );
 
@@ -1741,9 +1943,9 @@ describe('useMoneyAccountCardLinkage', () => {
         await linkPromise;
       });
 
-      expect(mockShowToast).toHaveBeenLastCalledWith(
+      expect(mockToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Your spending limit was updated' }],
+          title: 'Your spending limit was updated',
         }),
       );
     });
@@ -1762,11 +1964,9 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(returned).toBe(false);
-      expect(mockShowToast).toHaveBeenLastCalledWith(
+      expect(mockToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [
-            { label: 'Something went wrong updating your spending limit' },
-          ],
+          title: 'Something went wrong updating your spending limit',
         }),
       );
     });
@@ -1783,9 +1983,9 @@ describe('useMoneyAccountCardLinkage', () => {
         });
       });
 
-      expect(mockShowToast).toHaveBeenLastCalledWith(
+      expect(mockToast).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          labelOptions: [{ label: 'Your card is ready to use' }],
+          title: 'Your card is ready to use',
         }),
       );
     });
@@ -1812,6 +2012,226 @@ describe('useMoneyAccountCardLinkage', () => {
     });
   });
 
+  describe('confirmLinkInBackground - held toasts', () => {
+    const flushReleased = async () => {
+      await act(async () => {
+        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+
+    it('shows the pending toast only after the hold resolves, while the link is running', async () => {
+      let resolveLink: () => void = () => undefined;
+      mockLinkMoneyAccountCard.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          resolveLink = resolve;
+        }),
+      );
+      let release: () => void = () => undefined;
+      const holdToastsUntil = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { result } = renderLinkageHook();
+
+      let linkPromise: Promise<boolean> | undefined;
+      act(() => {
+        linkPromise = result.current.confirmLinkInBackground({
+          holdToastsUntil,
+        });
+      });
+      await flushReleased();
+      expect(mockToast).not.toHaveBeenCalled();
+
+      release();
+      await flushReleased();
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        hasNoTimeout: true,
+        title: 'Linking your card',
+      });
+
+      await act(async () => {
+        resolveLink();
+        await linkPromise;
+      });
+      expect(mockToast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          title: 'Your card is ready to use',
+        }),
+      );
+    });
+
+    it('shows nothing when the link succeeds before the hold resolves', async () => {
+      mockLinkMoneyAccountCard.mockResolvedValueOnce(undefined);
+      let release: () => void = () => undefined;
+      const holdToastsUntil = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { result } = renderLinkageHook();
+
+      let returned: boolean | undefined;
+      await act(async () => {
+        returned = await result.current.confirmLinkInBackground({
+          holdToastsUntil,
+        });
+      });
+
+      expect(returned).toBe(true);
+      expect(mockToast).not.toHaveBeenCalled();
+
+      release();
+      await flushReleased();
+
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(toast.dismiss).not.toHaveBeenCalled();
+    });
+
+    it('shows the error toast when the hold resolves after a failed link', async () => {
+      mockLinkMoneyAccountCard.mockRejectedValueOnce(new Error('boom'));
+      let release: () => void = () => undefined;
+      const holdToastsUntil = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { result } = renderLinkageHook();
+
+      let returned: boolean | undefined;
+      await act(async () => {
+        returned = await result.current.confirmLinkInBackground({
+          holdToastsUntil,
+        });
+      });
+
+      expect(returned).toBe(false);
+      expect(mockToast).not.toHaveBeenCalled();
+
+      release();
+      await flushReleased();
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Something went wrong linking your card',
+      });
+    });
+
+    it('shows the error toast after the pending toast when the link fails once released', async () => {
+      let rejectLink: (error: Error) => void = () => undefined;
+      mockLinkMoneyAccountCard.mockReturnValueOnce(
+        new Promise<void>((_resolve, reject) => {
+          rejectLink = reject;
+        }),
+      );
+      let release: () => void = () => undefined;
+      const holdToastsUntil = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { result } = renderLinkageHook();
+
+      let linkPromise: Promise<boolean> | undefined;
+      act(() => {
+        linkPromise = result.current.confirmLinkInBackground({
+          holdToastsUntil,
+        });
+      });
+      release();
+      await flushReleased();
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Linking your card',
+      });
+
+      await act(async () => {
+        rejectLink(new Error('boom'));
+        await linkPromise;
+      });
+
+      expect(mockToast).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          title: 'Something went wrong linking your card',
+        }),
+      );
+    });
+
+    it('holds a failed precondition until the user leaves', async () => {
+      applySelectorMocks(buildSelectors({ isCardAuthenticated: false }));
+      let release: () => void = () => undefined;
+      const holdToastsUntil = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { result } = renderLinkageHook();
+
+      let returned: boolean | undefined;
+      await act(async () => {
+        returned = await result.current.confirmLinkInBackground({
+          holdToastsUntil,
+        });
+      });
+
+      expect(returned).toBe(false);
+      expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
+
+      release();
+      await flushReleased();
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Something went wrong linking your card',
+      });
+    });
+
+    it('shows nothing when the user cancels before the hold resolves', async () => {
+      const { UserCancelledError } = jest.requireMock('./useCardDelegation');
+      mockLinkMoneyAccountCard.mockRejectedValueOnce(
+        new UserCancelledError('User denied'),
+      );
+      let release: () => void = () => undefined;
+      const holdToastsUntil = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const { result } = renderLinkageHook();
+
+      await act(async () => {
+        await result.current.confirmLinkInBackground({ holdToastsUntil });
+      });
+      release();
+      await flushReleased();
+
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(result.current.status).toBe('cancelled');
+    });
+
+    it('closes the pending toast instead of announcing the card is ready', async () => {
+      let resolveLink: () => void = () => undefined;
+      mockLinkMoneyAccountCard.mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          resolveLink = resolve;
+        }),
+      );
+      const { result } = renderLinkageHook();
+
+      let linkPromise: Promise<boolean> | undefined;
+      act(() => {
+        linkPromise = result.current.confirmLinkInBackground({
+          showSuccessToast: false,
+        });
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0]).toMatchObject({
+        title: 'Linking your card',
+      });
+
+      await act(async () => {
+        resolveLink();
+        await linkPromise;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(toast.dismiss).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('confirmLinkInBackground - singleflight', () => {
     it('silently no-ops when CardController.isLinkageInProgress() returns true', async () => {
       mockIsLinkageInProgress.mockReturnValue(true);
@@ -1824,7 +2244,7 @@ describe('useMoneyAccountCardLinkage', () => {
       });
 
       expect(returned).toBe(false);
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockLinkMoneyAccountCard).not.toHaveBeenCalled();
       expect(mockCreateEventBuilder).not.toHaveBeenCalled();
       expect(result.current.status).toBe('idle');
@@ -1852,8 +2272,8 @@ describe('useMoneyAccountCardLinkage', () => {
       // The pending toast WAS shown — we cleared the sync gate, so the
       // UI side-effect ran. But the in-progress catch branch must NOT
       // surface a success or error toast.
-      expect(mockShowToast).toHaveBeenCalledTimes(1);
-      const onlyToast = mockShowToast.mock.calls[0]?.[0];
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      const onlyToast = mockToast.mock.calls[0]?.[0];
       expect(onlyToast).toMatchObject({ hasNoTimeout: true });
       // Not an error: must not be logged or transitioned to error state.
       expect(Logger.error).not.toHaveBeenCalled();

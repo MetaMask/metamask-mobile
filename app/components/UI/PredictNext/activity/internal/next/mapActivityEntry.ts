@@ -4,6 +4,7 @@ import type {
   TokenAmount,
 } from '../../../../../../util/activity-adapters';
 import type { PredictActivityEntry, PredictAmount } from '../../../types';
+import { getOutcomeName } from '../../../utils/entryCopy';
 
 /** Canonical Activity is USD Balance movement, not a token transfer. */
 const toUsdToken = (
@@ -19,8 +20,10 @@ const toUsdToken = (
 /**
  * Maps one canonical Activity entry to the shared {@link ActivityListItem}.
  * `hash` carries the canonical id, which is the row's identity and its details
- * key, so the row has no explorer link. `status` is always `success`: canonical
- * Activity only holds executed Trades and completed Settlements.
+ * key, so the row has no explorer link. Trade and Settlement details ride on
+ * `data`, so the details template renders the item without its own Activity
+ * lookup. `status` is always `success`: canonical Activity only holds executed
+ * Trades and completed Settlements.
  *
  * @param entry - A canonical Trade or Settlement.
  * @param chainId - The Venue's Activity chain id from `getVenueActivityChainId`.
@@ -49,7 +52,8 @@ export const mapActivityEntry = (
       data: {
         ...presentation,
         token: toUsdToken(entry.proceeds, 'in'),
-        outcomeLabel: context?.outcomeLabel,
+        // Without context the template names the side itself.
+        outcomeLabel: context && getOutcomeName(entry.side, context),
         marketQuestion: context?.marketQuestion,
         side: entry.side,
         result: entry.result,
@@ -66,6 +70,13 @@ export const mapActivityEntry = (
     data: {
       ...presentation,
       token: toUsdToken(entry.amount, isBuy ? 'out' : 'in'),
+      // Without context the template names the side itself.
+      outcomeLabel: context && getOutcomeName(entry.side, context),
+      marketQuestion: context?.marketQuestion,
+      side: entry.side,
+      price: entry.price,
+      shares: entry.shares,
+      realizedPnl: entry.realizedPnl,
     },
   };
 };

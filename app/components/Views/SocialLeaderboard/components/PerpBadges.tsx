@@ -22,8 +22,8 @@ export interface PerpBadgesProps {
 /**
  * Renders the perp metadata badges shown next to a token symbol: an optional
  * leverage pill (e.g. "10x") and a direction pill (LONG green / SHORT red).
- * Used across the trader profile position list, the position detail header,
- * and individual trade rows so perp positions read consistently.
+ * Used across the trader profile position list and the position detail
+ * header so perp positions read consistently.
  */
 const PerpBadges: React.FC<PerpBadgesProps> = ({
   direction,
@@ -50,11 +50,11 @@ const PerpBadges: React.FC<PerpBadgesProps> = ({
           testID={testID ? `${testID}-leverage` : undefined}
         />
       ) : null}
-      <Box twClassName="bg-muted rounded-md px-1.5 self-center">
+      <Box className="self-center rounded-md bg-muted px-1.5">
         <Text
           variant={TextVariant.BodyXs}
           fontWeight={FontWeight.Medium}
-          twClassName={isLong ? 'text-success-default' : 'text-error-default'}
+          className={isLong ? 'text-success-default' : 'text-error-default'}
         >
           {directionLabel}
         </Text>

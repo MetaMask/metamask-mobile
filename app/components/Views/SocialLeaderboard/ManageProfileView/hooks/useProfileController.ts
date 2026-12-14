@@ -3,6 +3,9 @@ import type {
   CreateProfileParams,
   Profile,
   UpdateProfileParams,
+  FieldValidityResponse,
+  SearchProfilesParams,
+  SearchProfilesResponse,
   UsernameAvailabilityResponse,
   XProfile,
 } from '@metamask/profile-controller';
@@ -104,6 +107,12 @@ export interface UseProfileControllerResult {
   checkUsernameAvailability: (
     username: string,
   ) => Promise<UsernameAvailabilityResponse>;
+  checkDisplayNameValidity: (
+    displayName: string,
+  ) => Promise<FieldValidityResponse>;
+  searchProfiles: (
+    params: SearchProfilesParams,
+  ) => Promise<SearchProfilesResponse>;
   getXAuthorizationUrl: () => Promise<ConnectXSession>;
 }
 
@@ -134,6 +143,18 @@ export const useProfileController = (): UseProfileControllerResult => {
       await Engine.context.ProfileController.checkUsernameAvailability(
         username,
       ),
+    [],
+  );
+
+  const checkDisplayNameValidity = useCallback(
+    async (displayName: string): Promise<FieldValidityResponse> =>
+      await Engine.context.ProfileService.checkDisplayNameValidity(displayName),
+    [],
+  );
+
+  const searchProfiles = useCallback(
+    async (params: SearchProfilesParams): Promise<SearchProfilesResponse> =>
+      await Engine.context.ProfileService.searchProfiles(params),
     [],
   );
 
@@ -169,6 +190,8 @@ export const useProfileController = (): UseProfileControllerResult => {
     fetchAndUpdateXAccount,
     disconnectX,
     checkUsernameAvailability,
+    checkDisplayNameValidity,
+    searchProfiles,
     getXAuthorizationUrl,
   };
 };

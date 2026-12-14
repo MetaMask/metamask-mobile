@@ -34,6 +34,13 @@ export interface FilterChipSectionProps<T extends string> {
 }
 
 /**
+ * The selected chip renders as a secondary button, which has a 1px border. The
+ * unselected chip renders as a tertiary button with `border-0`. Reserving the
+ * same transparent border on both keeps every chip the same size when selected.
+ */
+const CHIP_BORDER_TW_CLASS_NAME = 'border border-transparent';
+
+/**
  * Section of single-select filter chips. Reuses MMDS `FilterButtonGroup` /
  * `FilterButton` with `FilterButtonVariant.Secondary` to match the Perps
  * order-book config sheet. Chips wrap to multiple rows when they exceed the
@@ -55,7 +62,7 @@ const FilterChipSection = <T extends string>({
   );
 
   return (
-    <Box twClassName="mt-4">
+    <Box className="mt-4">
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.Medium}
@@ -63,12 +70,12 @@ const FilterChipSection = <T extends string>({
       >
         {strings(titleKey)}
       </Text>
-      <Box twClassName="mt-2" testID={`${testID}-controls`}>
+      <Box className="mt-2" testID={`${testID}-controls`}>
         <FilterButtonGroup
           value={value}
           onChange={handleChange}
           variant={FilterButtonVariant.Secondary}
-          twClassName="gap-2"
+          className="gap-2"
         >
           {options.map((option) => (
             <FilterButton
@@ -76,6 +83,7 @@ const FilterChipSection = <T extends string>({
               value={option.id}
               size={FilterButtonSize.Sm}
               isSelected={option.id === value}
+              className={CHIP_BORDER_TW_CLASS_NAME}
               testID={`${testID}-${option.id}`}
             >
               {option.leadingEmoji

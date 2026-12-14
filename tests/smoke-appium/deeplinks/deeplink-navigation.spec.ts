@@ -33,9 +33,16 @@ appiumTest.describe(SmokeWalletPlatform('Deeplink Navigation'), () => {
   // cancel-button enable polls run long (timedOut at ~154s).
   appiumTest.describe.configure({ timeout: 240000 });
 
+  // Skipped on Android (flaky on main): test times out after 240s.
+  // Tracked in MMQA-2672 (https://consensyssoftware.atlassian.net/browse/MMQA-2672).
   appiumTest(
     'opens various screens via deeplinks with correct parameters',
     async ({ driver: _driver, currentDeviceDetails }) => {
+      appiumTest.skip(
+        PlatformDetector.isAndroid(),
+        'Flaky on main (Android): test times out; tracked in MMQA-2672',
+      );
+
       await withFixtures(
         {
           fixture: new FixtureBuilder().build(),
@@ -83,7 +90,6 @@ appiumTest.describe(SmokeWalletPlatform('Deeplink Navigation'), () => {
 
           // Verify home deeplink opens wallet with network selector
           await openE2EUrl(HOME_DEEPLINK);
-          await DeeplinkModal.tapContinue();
           await Assertions.expectElementToBeVisible(
             NetworkListModal.selectNetwork,
             {

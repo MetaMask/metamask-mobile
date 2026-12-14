@@ -1,4 +1,4 @@
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { RampsOrderStatus, type RampsOrder } from '@metamask/ramps-controller';
 import {
   orderStatusToFiatOrderState,

@@ -1,6 +1,6 @@
 import React from 'react';
 import QRAccountDisplay from './index';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderScreen } from '../../../util/test/renderWithProvider';
 import backgroundState from '../../../util/test/initial-background-state.json';
 import ClipboardManager from '../../../core/ClipboardManager';
@@ -11,6 +11,8 @@ import {
   TextColor,
   FontWeight,
   TextProps,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
 
@@ -27,6 +29,14 @@ jest.mock('../../hooks/useAnalytics/useAnalytics', () => ({
     createEventBuilder: mockCreateEventBuilder,
   }),
 }));
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 const initialState = {
   engine: {
@@ -56,6 +66,7 @@ const TestWrapper = ({
   description,
   descriptionProps,
   analyticsLocation,
+  analyticsSource,
   chainId,
 }: {
   accountAddress: string;
@@ -64,6 +75,7 @@ const TestWrapper = ({
   description?: string | React.ReactNode;
   descriptionProps?: Partial<TextProps>;
   analyticsLocation?: string;
+  analyticsSource?: string;
   chainId?: string;
 }) => (
   <QRAccountDisplay
@@ -73,6 +85,7 @@ const TestWrapper = ({
     description={description}
     descriptionProps={descriptionProps}
     analyticsLocation={analyticsLocation}
+    analyticsSource={analyticsSource}
     chainId={chainId}
   />
 );
@@ -112,6 +125,12 @@ describe('QRAccountDisplay', () => {
     expect(ClipboardManager.setString).toHaveBeenCalledWith(ACCOUNT);
     expect(ClipboardManager.setString).toHaveBeenCalledTimes(1);
     expect(ClipboardManager.getString()).toBe(ACCOUNT);
+    expect(toast).toHaveBeenCalledWith({
+      title: 'Address copied to clipboard',
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
   });
 
   it('renders Solana account address without 0x prefix', () => {
@@ -364,6 +383,33 @@ describe('QRAccountDisplay', () => {
       });
       expect(mockBuild).toHaveBeenCalled();
       expect(mockTrackEvent).toHaveBeenCalledWith({});
+    });
+
+    it('includes source in analytics when analyticsSource is provided', async () => {
+      // Arrange
+      const { getByTestId } = renderScreen(
+        () => (
+          <TestWrapper
+            accountAddress={ACCOUNT}
+            analyticsLocation="test_screen"
+            analyticsSource="onboarding_checklist"
+          />
+        ),
+        { name: 'QRAccountDisplay' },
+        // @ts-expect-error initialBackgroundState throws error
+        { state: initialState },
+      );
+
+      // Act
+      fireEvent.press(getByTestId('qr-account-display-copy-button'));
+
+      // Assert
+      await waitFor(() =>
+        expect(mockAddProperties).toHaveBeenCalledWith({
+          location: 'test_screen',
+          source: 'onboarding_checklist',
+        }),
+      );
     });
 
     it('does not include chain_id in analytics when chainId is not provided', async () => {

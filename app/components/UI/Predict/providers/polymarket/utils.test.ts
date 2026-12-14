@@ -2,6 +2,7 @@ import { query } from '@metamask/controller-utils';
 import EthQuery from '@metamask/eth-query';
 import { SignTypedDataVersion } from '@metamask/keyring-controller';
 import { Interface } from 'ethers/lib/utils';
+import { captureMessage } from '@sentry/react-native';
 // eslint-disable-next-line import-x/no-nodejs-modules
 import { webcrypto } from 'crypto';
 import Engine from '../../../../../core/Engine';
@@ -14,8 +15,10 @@ import {
   type PredictOutcome,
   type PredictSportsLeague,
 } from '../../types';
+import type { PredictFeeCollection } from '../../types/flags';
 import { PREDICT_ERROR_CODES } from '../../constants/errors';
 import { PREDICT_WIMBLEDON_DEFAULT_QUERY_PARAMS } from '../../constants/flags';
+import { PolymarketEdgeBlockedError } from './edgeBlock';
 import {
   DEFAULT_CLOB_BASE_URL,
   MATIC_CONTRACTS_V2,
@@ -30,6 +33,7 @@ import {
   calculateFees,
   clearClobMarketInfoCache,
   clearClobMarketInfoSessionState,
+  clearMarketTagSlugsCache,
   createApiKey,
   deriveApiKey,
   encodeRouterRedeem,
@@ -47,8 +51,10 @@ import {
   getIsApprovedForAll,
   getOrderBook,
   getPredictPositionStatus,
+  isPartialPayoutCandidate,
   getRawBalance,
   getTickSizeRoundConfig,
+  parseCryptoPriceProvider,
   parsePolymarketEvents,
   parsePolymarketMarket,
   parsePolymarketActivity,
@@ -92,6 +98,7 @@ const createPolymarketApiMarket = (): PolymarketApiMarket => ({
 });
 
 jest.mock('@metamask/controller-utils', () => ({
+  ...jest.requireActual('@metamask/controller-utils'),
   query: jest.fn(),
 }));
 
@@ -296,12 +303,102 @@ describe('polymarket utils', () => {
         curPrice: 0.005,
         expectedStatus: PredictPositionStatus.LOST,
       },
-      // Below break-even at an unsettled mid price: not proven redeemable.
+      // Below break-even at a mid price with no lost-cohort check: not proven
+      // redeemable.
       {
         claimable: true,
         cashPnl: -2,
         currentValue: 53,
         curPrice: 0.53,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // Same mid price listed in the REDEEMABLE_LOST cohort: a loser.
+      {
+        claimable: true,
+        cashPnl: -2,
+        currentValue: 53,
+        curPrice: 0.53,
+        settledLoss: true,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // LFMP partial payout below cost (PRED-1658): settled at 0.64, bought
+      // higher, confirmed outside the REDEEMABLE_LOST cohort.
+      {
+        claimable: true,
+        cashPnl: -2.4,
+        currentValue: 6.4,
+        curPrice: 0.64,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // LFMP partial payout bought at exactly the settle price.
+      {
+        claimable: true,
+        cashPnl: 0,
+        currentValue: 6.4,
+        curPrice: 0.64,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // Small LFMP partial payout for an underdog side.
+      {
+        claimable: true,
+        cashPnl: -0.8,
+        currentValue: 0.2,
+        curPrice: 0.02,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // Profitable LFMP settle: P&L decides, whatever the price.
+      {
+        claimable: true,
+        cashPnl: 1.4,
+        currentValue: 6.4,
+        curPrice: 0.64,
+        expectedStatus: PredictPositionStatus.WON,
+      },
+      // Sub-cent LFMP settle with enough shares to pay at least one cent.
+      {
+        claimable: true,
+        cashPnl: -9.9019,
+        currentValue: 0.098,
+        curPrice: 0.005,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      // Same stale sub-cent price on a loser the lost cohort lists.
+      {
+        claimable: true,
+        cashPnl: -9.9019,
+        currentValue: 0.098,
+        curPrice: 0.005,
+        settledLoss: true,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // Payout value gate at one cent, the Claim button's precision.
+      {
+        claimable: true,
+        cashPnl: -0.99,
+        currentValue: 0.01,
+        curPrice: 0.01,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.REDEEMABLE,
+      },
+      {
+        claimable: true,
+        cashPnl: -0.9801,
+        currentValue: 0.0099,
+        curPrice: 0.0099,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
+      // 0.1-share dust at a one-cent settle would render Claim $0.00.
+      {
+        claimable: true,
+        cashPnl: -0.049,
+        currentValue: 0.001,
+        curPrice: 0.01,
+        settledLoss: false,
         expectedStatus: PredictPositionStatus.LOST,
       },
       // Nothing to redeem even though P&L rounds to zero.
@@ -312,19 +409,80 @@ describe('polymarket utils', () => {
         curPrice: 0,
         expectedStatus: PredictPositionStatus.LOST,
       },
+      {
+        claimable: true,
+        cashPnl: -10,
+        currentValue: 0,
+        curPrice: 0,
+        settledLoss: false,
+        expectedStatus: PredictPositionStatus.LOST,
+      },
     ])(
-      'returns $expectedStatus when claimable is $claimable, cashPnl is $cashPnl, currentValue is $currentValue and curPrice is $curPrice',
-      ({ claimable, cashPnl, currentValue, curPrice, expectedStatus }) => {
+      'returns $expectedStatus when claimable is $claimable, cashPnl is $cashPnl, currentValue is $currentValue, curPrice is $curPrice and settledLoss is $settledLoss',
+      ({
+        claimable,
+        cashPnl,
+        currentValue,
+        curPrice,
+        settledLoss,
+        expectedStatus,
+      }: {
+        claimable: boolean;
+        cashPnl: number;
+        currentValue: number;
+        curPrice: number;
+        settledLoss?: boolean;
+        expectedStatus: PredictPositionStatus;
+      }) => {
         expect(
           getPredictPositionStatus({
             claimable,
             cashPnl,
             currentValue,
             curPrice,
+            settledLoss,
           }),
         ).toBe(expectedStatus);
       },
     );
+  });
+
+  describe('isPartialPayoutCandidate', () => {
+    it.each([
+      { curPrice: 0.64, cashPnl: -2.4, currentValue: 6.4, expected: true },
+      { curPrice: 0.02, cashPnl: -0.8, currentValue: 0.2, expected: true },
+      { curPrice: 0.5, cashPnl: -1, currentValue: 5, expected: false },
+      { curPrice: 1, cashPnl: -0.5, currentValue: 10, expected: false },
+      { curPrice: 0.005, cashPnl: -9.9, currentValue: 0.098, expected: true },
+      { curPrice: 0.01, cashPnl: -0.99, currentValue: 0.01, expected: true },
+      { curPrice: 0.01, cashPnl: -0.98, currentValue: 0.0099, expected: false },
+      { curPrice: 0.01, cashPnl: -0.049, currentValue: 0.001, expected: false },
+      { curPrice: 0.64, cashPnl: 1, currentValue: 6.4, expected: false },
+      { curPrice: 0.64, cashPnl: -10, currentValue: 0, expected: false },
+    ])(
+      'returns $expected for curPrice $curPrice, cashPnl $cashPnl and currentValue $currentValue',
+      ({ curPrice, cashPnl, currentValue, expected }) => {
+        expect(
+          isPartialPayoutCandidate({
+            claimable: true,
+            cashPnl,
+            currentValue,
+            curPrice,
+          }),
+        ).toBe(expected);
+      },
+    );
+
+    it('returns false for a position that is not claimable', () => {
+      expect(
+        isPartialPayoutCandidate({
+          claimable: false,
+          cashPnl: -2.4,
+          currentValue: 6.4,
+          curPrice: 0.64,
+        }),
+      ).toBe(false);
+    });
   });
 
   describe('parsePolymarketPositions', () => {
@@ -383,11 +541,49 @@ describe('polymarket utils', () => {
       expect(position.status).toBe(PredictPositionStatus.LOST);
       expect(position.claimable).toBe(true);
     });
+
+    it('marks an LFMP partial payout outside the lost cohort as redeemable', async () => {
+      const [position] = await parsePolymarketPositions({
+        positions: [
+          createRedeemablePosition({
+            size: 10,
+            cashPnl: -2.4,
+            curPrice: 0.64,
+            currentValue: 6.4,
+            initialValue: 8.8,
+            avgPrice: 0.88,
+            settledLoss: false,
+          }),
+        ],
+      });
+
+      expect(position.status).toBe(PredictPositionStatus.REDEEMABLE);
+      expect(position.currentValue).toBe(6.4);
+    });
+
+    it('marks a position in the lost cohort as lost', async () => {
+      const [position] = await parsePolymarketPositions({
+        positions: [
+          createRedeemablePosition({
+            size: 10,
+            cashPnl: -2.4,
+            curPrice: 0.64,
+            currentValue: 6.4,
+            initialValue: 8.8,
+            avgPrice: 0.88,
+            settledLoss: true,
+          }),
+        ],
+      });
+
+      expect(position.status).toBe(PredictPositionStatus.LOST);
+    });
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
     clearClobMarketInfoSessionState();
+    clearMarketTagSlugsCache();
     mockSignTypedMessage.mockResolvedValue('0xsig');
     mockFindNetworkClientIdByChainId.mockReturnValue('test-network-client-id');
     mockGetNetworkClientById.mockReturnValue({
@@ -3018,6 +3214,22 @@ describe('polymarket utils', () => {
     expect(mockLoggerError).toHaveBeenCalledTimes(2);
   });
 
+  it('does not log edge blocks in getClobMarketInfoSafe and does not suppress later failures', async () => {
+    mockFetch
+      .mockRejectedValueOnce(new PolymarketEdgeBlockedError(451))
+      .mockRejectedValueOnce(new Error('network down'));
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).not.toHaveBeenCalled();
+
+    await expect(
+      getClobMarketInfoSafe({ conditionId: 'condition-1' }),
+    ).resolves.toBeUndefined();
+    expect(mockLoggerError).toHaveBeenCalledTimes(1);
+  });
+
   describe('calculateConservativeBuyMarketFee', () => {
     it('uses endpoint maximum when no interior critical point is in the interval', () => {
       expect(
@@ -3261,6 +3473,66 @@ describe('polymarket utils', () => {
     });
 
     expect(result).toEqual({ fees: waivedFees });
+  });
+
+  describe('fee waiver market lookup', () => {
+    const waiverFeeCollection: PredictFeeCollection = {
+      enabled: true,
+      metamaskFee: 0.02,
+      providerFee: 0.03,
+      waiveList: ['middle-east'],
+      collector: '0x1111111111111111111111111111111111111111',
+      executors: [],
+      permit2Enabled: false,
+    };
+
+    it('fetches market tags once across repeated and overlapping previews', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue({
+          tags: [{ slug: 'middle-east' }],
+        }),
+      });
+      const params = {
+        feeCollection: waiverFeeCollection,
+        marketId: 'market-1',
+        userBetAmount: 10,
+      };
+
+      const results = await Promise.all([
+        calculateFees(params),
+        calculateFees(params),
+      ]);
+      results.push(await calculateFees(params));
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      for (const { fees } of results) {
+        expect(fees.totalFee).toBe(0);
+      }
+    });
+
+    it('retries the market tags lookup after a failure', async () => {
+      mockFetch
+        .mockRejectedValueOnce(new Error('gamma unavailable'))
+        .mockResolvedValueOnce({
+          ok: true,
+          json: jest.fn().mockResolvedValue({
+            tags: [{ slug: 'middle-east' }],
+          }),
+        });
+      const params = {
+        feeCollection: waiverFeeCollection,
+        marketId: 'market-1',
+        userBetAmount: 10,
+      };
+
+      const failed = await calculateFees(params);
+      const retried = await calculateFees(params);
+
+      expect(failed.fees.totalFee).toBe(0.5);
+      expect(retried.fees.totalFee).toBe(0);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('uses configured service fees when no membership policy is available', async () => {
@@ -4249,6 +4521,156 @@ describe('polymarket utils', () => {
     ]);
   });
 
+  it('falls back to pendingPriceToBeat when the endpoint omits priceToBeat', () => {
+    // `GET /events/:id`, used by the details screen, only returns
+    // `pendingPriceToBeat` while a window is live.
+    const event: PolymarketApiEvent = {
+      id: 'gold-event',
+      slug: 'xau-updown-15m-1795464000',
+      title: 'Gold Up or Down 15m',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      series: [
+        {
+          id: '12967',
+          slug: 'xau-up-or-down-15m',
+          title: 'Gold Up or Down 15m',
+          recurrence: '15m',
+        },
+      ],
+      markets: [],
+      tags: [
+        { id: 'crypto', label: 'Crypto', slug: 'crypto' },
+        { id: 'up-or-down', label: 'Up or Down', slug: 'up-or-down' },
+      ],
+      liquidity: 0,
+      volume: 0,
+      eventMetadata: {
+        pendingPriceToBeat: 3643.22,
+      },
+    };
+
+    expect(parsePolymarketEvents([event], 'crypto')).toEqual([
+      expect.objectContaining({
+        id: 'gold-event',
+        priceToBeat: 3643.22,
+      }),
+    ]);
+  });
+
+  it('prefers priceToBeat over pendingPriceToBeat', () => {
+    const event: PolymarketApiEvent = {
+      id: 'gold-event-both',
+      slug: 'xau-updown-15m-1795464000',
+      title: 'Gold Up or Down 15m',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      series: [],
+      markets: [],
+      tags: [],
+      liquidity: 0,
+      volume: 0,
+      eventMetadata: {
+        priceToBeat: 3643.22,
+        pendingPriceToBeat: 3600,
+      },
+    };
+
+    expect(parsePolymarketEvents([event], 'crypto')).toEqual([
+      expect.objectContaining({ priceToBeat: 3643.22 }),
+    ]);
+  });
+
+  it('parses startTime from event.startTime and falls back to markets[0].eventStartTime', () => {
+    const eventWithStartTime: PolymarketApiEvent = {
+      id: 'gold-event-start-time',
+      slug: 'xau-updown-15m-1795464000',
+      title: 'Gold Up or Down 15m',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      startTime: '2026-11-10T23:15:00Z',
+      series: [],
+      markets: [
+        {
+          ...createPolymarketApiMarket(),
+          eventStartTime: '2026-11-10T23:00:00Z',
+        },
+      ],
+      tags: [],
+      liquidity: 0,
+      volume: 0,
+    };
+    const eventWithMarketStartTime: PolymarketApiEvent = {
+      ...eventWithStartTime,
+      id: 'gold-event-market-start-time',
+      startTime: undefined,
+      markets: [
+        {
+          ...createPolymarketApiMarket(),
+          eventStartTime: '2026-11-10T23:15:00Z',
+        },
+      ],
+    };
+    const eventWithoutStartTime: PolymarketApiEvent = {
+      ...eventWithStartTime,
+      id: 'gold-event-no-start-time',
+      startTime: undefined,
+      markets: [],
+    };
+
+    expect(
+      parsePolymarketEvents(
+        [eventWithStartTime, eventWithMarketStartTime, eventWithoutStartTime],
+        'crypto',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        id: 'gold-event-start-time',
+        startTime: '2026-11-10T23:15:00Z',
+      }),
+      expect.objectContaining({
+        id: 'gold-event-market-start-time',
+        startTime: '2026-11-10T23:15:00Z',
+      }),
+      expect.not.objectContaining({ startTime: expect.anything() }),
+    ]);
+  });
+
+  it.each([
+    ['zero', 0],
+    ['negative', -1],
+    ['not a number', 'n/a'],
+  ])(
+    'ignores a %s pendingPriceToBeat',
+    (_label, pendingPriceToBeat: number | string) => {
+      const event: PolymarketApiEvent = {
+        id: 'gold-event-invalid',
+        slug: 'xau-updown-15m-1795464000',
+        title: 'Gold Up or Down 15m',
+        description: 'Description',
+        icon: '',
+        closed: false,
+        active: true,
+        series: [],
+        markets: [],
+        tags: [],
+        liquidity: 0,
+        volume: 0,
+        eventMetadata: { pendingPriceToBeat },
+      };
+
+      expect(parsePolymarketEvents([event], 'crypto')).toEqual([
+        expect.not.objectContaining({ priceToBeat: expect.anything() }),
+      ]);
+    },
+  );
+
   it('parses the TWAP window from Polymarket crypto market config', () => {
     const event: PolymarketApiEvent = {
       id: 'crypto-twap-event',
@@ -4319,6 +4741,180 @@ describe('polymarket utils', () => {
     expect(parsePolymarketEvents([event], 'crypto')[0]).not.toHaveProperty(
       'twapWindowSeconds',
     );
+  });
+});
+
+describe('parseCryptoPriceProvider', () => {
+  // resolutionSource values copied from live Gamma events on 2026-11-09.
+  it.each([
+    [
+      'btc-up-or-down-5m',
+      'https://data.chain.link/streams/btc-usd',
+      'chainlink',
+    ],
+    [
+      'btc-up-or-down-15m',
+      'https://data.chain.link/streams/btc-usd-twap-60s-streams',
+      'chainlink',
+    ],
+    [
+      'btc-up-or-down-4h',
+      'https://data.chain.link/streams/btc-usd-twap-60s-streams',
+      'chainlink',
+    ],
+    [
+      'btc-up-or-down-hourly',
+      'https://www.binance.com/en/trade/BTC_USDT',
+      'binance',
+    ],
+    [
+      'btc-up-or-down-daily',
+      'https://www.binance.com/en/trade/BTC_USDT',
+      'binance',
+    ],
+    [
+      'hype-up-or-down-hourly',
+      'https://www.binance.com/en/futures/HYPEUSDT',
+      'binance',
+    ],
+  ])('reads %s settled on %s as %s', (_series, resolutionSource, provider) => {
+    expect(parseCryptoPriceProvider({}, [{ resolutionSource }])).toBe(provider);
+  });
+
+  it.each([
+    ['a Pyth source', 'https://pythdata.app/explore/Equity.US.AAPL%2FUSD'],
+    ['a look-alike host', 'https://binance.com.example.org/trade'],
+    ['an empty source', ''],
+    ['no source', null],
+  ])('returns undefined for %s', (_case, resolutionSource) => {
+    expect(
+      parseCryptoPriceProvider({ resolutionSource }, [{ resolutionSource }]),
+    ).toBeUndefined();
+  });
+
+  it('prefers the market source over the event source', () => {
+    expect(
+      parseCryptoPriceProvider(
+        { resolutionSource: 'https://data.chain.link/streams/btc-usd' },
+        [{ resolutionSource: 'https://www.binance.com/en/trade/BTC_USDT' }],
+      ),
+    ).toBe('binance');
+  });
+
+  it('falls back to the event source when markets carry none', () => {
+    expect(
+      parseCryptoPriceProvider(
+        { resolutionSource: 'https://www.binance.com/en/trade/ETH_USDT' },
+        [{ resolutionSource: '' }],
+      ),
+    ).toBe('binance');
+  });
+
+  it('sets the provider on a parsed hourly crypto market', () => {
+    const event: PolymarketApiEvent = {
+      id: 'crypto-hourly-event',
+      slug: 'bitcoin-up-or-down-november-9-2026-1pm-et',
+      title: 'Bitcoin Up or Down',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      series: [],
+      markets: [
+        {
+          ...createPolymarketApiMarket(),
+          resolutionSource: 'https://www.binance.com/en/trade/BTC_USDT',
+        },
+      ],
+      tags: [],
+      liquidity: 0,
+      volume: 0,
+    };
+
+    expect(parsePolymarketEvents([event], 'crypto')[0]).toEqual(
+      expect.objectContaining({ cryptoPriceProvider: 'binance' }),
+    );
+  });
+
+  describe('a crypto up/down market without a known vendor', () => {
+    const cryptoEvent = (
+      id: string,
+      resolutionSource?: string,
+    ): PolymarketApiEvent => ({
+      id,
+      slug: 'btc-updown-5m-1763000000',
+      title: 'Bitcoin Up or Down',
+      description: 'Description',
+      icon: '',
+      closed: false,
+      active: true,
+      series: [
+        {
+          id: 'series',
+          slug: 'btc-up-or-down-5m',
+          title: 'BTC Up or Down 5m',
+          recurrence: '5m',
+        },
+      ],
+      markets: [{ ...createPolymarketApiMarket(), resolutionSource }],
+      tags: [
+        { id: 'crypto', label: 'Crypto', slug: 'crypto' },
+        { id: 'up-or-down', label: 'Up or Down', slug: 'up-or-down' },
+      ],
+      liquidity: 0,
+      volume: 0,
+    });
+
+    beforeEach(() => {
+      jest.mocked(captureMessage).mockClear();
+    });
+
+    it.each([
+      ['an unknown', 'unknown-source-event', 'https://pythdata.app/BTC'],
+      ['a missing', 'missing-source-event', undefined],
+    ])(
+      'warns Sentry once for %s resolution source',
+      (_case, id, resolutionSource) => {
+        const event = cryptoEvent(id, resolutionSource);
+
+        parsePolymarketEvents([event], 'crypto');
+        parsePolymarketEvents([event], 'crypto');
+
+        expect(jest.mocked(captureMessage).mock.calls).toEqual([
+          [
+            'Polymarket: crypto market settles on an unknown vendor',
+            {
+              level: 'warning',
+              tags: { feature: 'Predict', provider: 'polymarket' },
+              contexts: {
+                parsePolymarketEvents: {
+                  marketId: id,
+                  slug: 'btc-updown-5m-1763000000',
+                  symbol: 'BTC',
+                  resolutionSource: resolutionSource ?? null,
+                  defaultProvider: 'chainlink',
+                },
+              },
+            },
+          ],
+        ]);
+      },
+    );
+
+    it('does not warn for a known vendor or a market that is not crypto up/down', () => {
+      parsePolymarketEvents(
+        [
+          cryptoEvent(
+            'chainlink-source-event',
+            'https://data.chain.link/streams/btc-usd',
+          ),
+          { ...cryptoEvent('not-crypto-event'), tags: [] },
+        ],
+        'crypto',
+      );
+
+      expect(jest.mocked(captureMessage)).not.toHaveBeenCalled();
+    });
   });
 });
 

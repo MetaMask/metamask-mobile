@@ -1,26 +1,18 @@
 import {
   ActionListItem,
   BottomSheetDialog,
-  BottomSheetHeader,
   Box,
-  BoxAlignItems,
-  BoxFlexDirection,
-  BoxJustifyContent,
-  Button,
-  ButtonSize,
-  ButtonVariant,
-  FontWeight,
   IconName,
-  Text,
-  TextColor,
-  TextVariant,
+  toast,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Modal, Platform, Pressable } from 'react-native';
@@ -30,36 +22,44 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { strings } from '../../../../../locales/i18n';
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
 import { useTheme } from '../../../../util/theme';
+import { getHardwareTier } from '../../../../util/deviceCapability';
+import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { SocialEvent } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
+import ShareButtonSpinner from '../../../Views/SocialLeaderboard/components/ShareButtonSpinner';
+import { useSocialPostShare } from '../../../Views/SocialLeaderboard/hooks/useSocialPostShare';
 import { useSocialBlockLists } from '../hooks/useSocialBlockLists';
 import {
   type SocialModerationTarget,
   useSocialModerationActions,
 } from '../hooks/useSocialModerationActions';
+import { SocialEntryReportReason } from '../reportReasons';
+import type { SocialV1FeedPost } from '../types';
 import { isViewerSocialAuthor } from '../utils/isViewerSocialAuthor';
-import {
-  getSocialEntryReportReasonTestId,
-  SocialEntryOptionsBottomSheetSelectorsIDs,
-} from './SocialEntryOptionsBottomSheet.testIds';
+import SocialImpersonationSupport from './SocialImpersonationSupport';
+import SocialReportReasonPicker from './SocialReportReasonPicker';
+import { SocialEntryOptionsBottomSheetSelectorsIDs } from './SocialEntryOptionsBottomSheet.testIds';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
-export enum SocialEntryReportReason {
-  Spam = 'spam',
-  Harassment = 'harassment',
-  Misleading = 'misleading',
-  Other = 'other',
+export { SocialEntryReportReason };
+
+export interface SocialEntryOptionsTarget extends SocialModerationTarget {
+  /** Feed data needed to share a published post or its underlying position. */
+  post?: SocialV1FeedPost;
+  /**
+   * Set `false` to hide Share post and Copy link, e.g. on the single-post page
+   * the link already leads to. Defaults to showing them.
+   */
+  allowShare?: boolean;
 }
-
-const REPORT_REASONS = [
-  SocialEntryReportReason.Spam,
-  SocialEntryReportReason.Harassment,
-  SocialEntryReportReason.Misleading,
-  SocialEntryReportReason.Other,
-] as const;
-
-export type SocialEntryOptionsTarget = SocialModerationTarget;
 
 export interface SocialEntryOptionsBottomSheetProps {
   isOpen: boolean;
   onClose: () => void;
+  post?: SocialV1FeedPost;
+  /** Whether Share post and Copy link are offered. Defaults to true. */
+  allowShare?: boolean;
   /** Whether the post can be reported: only a post with a comment can. */
   canReport?: boolean;
   /** Whether the post author can be blocked. */
@@ -72,36 +72,85 @@ export interface SocialEntryOptionsBottomSheetProps {
 interface SocialEntryOptionsContextValue {
   open: (target: SocialEntryOptionsTarget) => void;
   isEntryHidden: (target: SocialEntryOptionsTarget) => boolean;
+  /** Blocked by the block lists or by this session's Block user action. */
+  isAuthorBlocked: (authorId: string) => boolean;
 }
 
 const SocialEntryOptionsContext =
   createContext<SocialEntryOptionsContextValue | null>(null);
 
 /**
- * The post options sheet: report, hide the post, or block its author.
+ * The post options sheet: share, report, hide the post, or block its author.
  */
 const SocialEntryOptionsBottomSheetInner: React.FC<
   Omit<SocialEntryOptionsBottomSheetProps, 'isOpen'>
 > = ({
   onClose,
+  post,
   onReport,
   onHidePost,
   onBlockUser,
+  allowShare = true,
   canReport = true,
   canBlockUser = true,
 }) => {
+  const glassHeadersEnabled = useSelector(selectGlassHeadersEnabled) === true;
+  const networkTier = useNetworkTier();
+  const isGlassHeader =
+    glassHeadersEnabled &&
+    getHardwareTier() !== 'LOW' &&
+    networkTier !== 'NONE';
   const tw = useTailwind();
   const { colors } = useTheme();
-  const [showReportReasons, setShowReportReasons] = useState(false);
+  const { canShare, canCopyLink, share, copyLink, isSharing } =
+    useSocialPostShare({ post, source: SocialEvent.Source.FEED_OVERFLOW_MENU });
+  const [shareAction, setShareAction] = useState<'share' | 'copy'>('share');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return (): void => {
+      mounted.current = false;
+    };
+  }, []);
+  const [step, setStep] = useState<'options' | 'reasons' | 'support'>(
+    'options',
+  );
   const [selectedReason, setSelectedReason] =
     useState<SocialEntryReportReason | null>(null);
 
+  const handleShare = (): void => {
+    setShareAction('share');
+    // Stay open with the spinner until the native share sheet is requested.
+    share(() => {
+      if (mounted.current) {
+        onClose();
+      }
+    });
+  };
+  const handleCopyLink = (): void => {
+    setShareAction('copy');
+    copyLink(() => {
+      if (mounted.current) {
+        onClose();
+      }
+      toast({
+        title: strings('social_leaderboard.entry_options.link_copied'),
+        showCloseButton: false,
+      });
+    });
+  };
+
   const handleReport = useCallback(() => {
-    setShowReportReasons(true);
+    setStep('reasons');
   }, []);
 
   const handleSubmitReport = useCallback(() => {
     if (!selectedReason) {
+      return;
+    }
+    // Impersonation is handled by customer support, not the social API.
+    if (selectedReason === SocialEntryReportReason.Impersonation) {
+      setStep('support');
       return;
     }
     onReport?.(selectedReason);
@@ -121,7 +170,7 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
   const overlay = (
     <SafeAreaProvider>
       <GestureHandlerRootView style={tw.style('flex-1')}>
-        <Box twClassName="absolute inset-0">
+        <Box className="absolute inset-0">
           <Pressable
             style={tw.style('absolute inset-0', {
               backgroundColor: colors.overlay.default,
@@ -133,99 +182,80 @@ const SocialEntryOptionsBottomSheetInner: React.FC<
           <BottomSheetDialog
             onClose={onClose}
             testID={
-              showReportReasons
-                ? SocialEntryOptionsBottomSheetSelectorsIDs.REPORT_REASON_SHEET
-                : SocialEntryOptionsBottomSheetSelectorsIDs.SHEET
+              step === 'support'
+                ? SocialEntryOptionsBottomSheetSelectorsIDs.IMPERSONATION_SUPPORT
+                : step === 'reasons'
+                  ? SocialEntryOptionsBottomSheetSelectorsIDs.REPORT_REASON_SHEET
+                  : SocialEntryOptionsBottomSheetSelectorsIDs.SHEET
             }
           >
-            <BottomSheetHeader
+            <BottomSheetHeaderGlass
+              isGlass={isGlassHeader}
               onClose={onClose}
               closeButtonProps={{
-                testID: showReportReasons
-                  ? SocialEntryOptionsBottomSheetSelectorsIDs.REPORT_REASON_CLOSE_BUTTON
-                  : SocialEntryOptionsBottomSheetSelectorsIDs.CLOSE_BUTTON,
+                testID:
+                  step === 'reasons'
+                    ? SocialEntryOptionsBottomSheetSelectorsIDs.REPORT_REASON_CLOSE_BUTTON
+                    : SocialEntryOptionsBottomSheetSelectorsIDs.CLOSE_BUTTON,
               }}
             >
               {strings(
-                showReportReasons
-                  ? 'social_leaderboard.entry_options.report_reason_title'
-                  : 'social_leaderboard.entry_options.title',
+                step === 'support'
+                  ? 'social_leaderboard.entry_options.impersonation_support_title'
+                  : step === 'reasons'
+                    ? 'social_leaderboard.entry_options.report_reason_title'
+                    : 'social_leaderboard.entry_options.title',
               )}
-            </BottomSheetHeader>
-            {showReportReasons ? (
-              <Box twClassName="px-4 pb-10">
-                <Text
-                  variant={TextVariant.BodyMd}
-                  color={TextColor.TextDefault}
-                  twClassName="mb-4"
-                >
-                  {strings(
-                    'social_leaderboard.entry_options.report_reason_description',
-                  )}
-                </Text>
-                <Box gap={4}>
-                  {REPORT_REASONS.map((reason) => {
-                    const isSelected = selectedReason === reason;
-                    return (
-                      <Pressable
-                        key={reason}
-                        onPress={() => setSelectedReason(reason)}
-                        style={({ pressed }) =>
-                          tw.style(pressed && 'opacity-70')
-                        }
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: isSelected }}
-                        testID={getSocialEntryReportReasonTestId(reason)}
-                      >
-                        <Box
-                          flexDirection={BoxFlexDirection.Row}
-                          alignItems={BoxAlignItems.Center}
-                          gap={3}
-                          twClassName="py-1"
-                        >
-                          <Box
-                            twClassName={`h-6 w-6 rounded-full border ${
-                              isSelected
-                                ? 'border-primary-default'
-                                : 'border-muted'
-                            }`}
-                            alignItems={BoxAlignItems.Center}
-                            justifyContent={BoxJustifyContent.Center}
-                          >
-                            {isSelected ? (
-                              <Box twClassName="h-3 w-3 rounded-full bg-primary-default" />
-                            ) : null}
-                          </Box>
-                          <Text
-                            variant={TextVariant.BodyMd}
-                            fontWeight={FontWeight.Regular}
-                          >
-                            {strings(
-                              `social_leaderboard.entry_options.report_reasons.${reason}`,
-                            )}
-                          </Text>
-                        </Box>
-                      </Pressable>
-                    );
-                  })}
-                </Box>
-                <Box twClassName="mt-6">
-                  <Button
-                    variant={ButtonVariant.Primary}
-                    size={ButtonSize.Lg}
-                    isFullWidth
-                    isDisabled={selectedReason === null}
-                    onPress={handleSubmitReport}
-                    testID={
-                      SocialEntryOptionsBottomSheetSelectorsIDs.REPORT_SUBMIT
-                    }
-                  >
-                    {strings('social_leaderboard.entry_options.submit_report')}
-                  </Button>
-                </Box>
-              </Box>
+            </BottomSheetHeaderGlass>
+            {step === 'support' ? (
+              <SocialImpersonationSupport onDismiss={onClose} />
+            ) : step === 'reasons' ? (
+              <SocialReportReasonPicker
+                selectedReason={selectedReason}
+                onSelectReason={setSelectedReason}
+                onSubmit={handleSubmitReport}
+              />
             ) : (
-              <Box twClassName="pb-4">
+              <Box className="pb-4">
+                {canShare && allowShare ? (
+                  <>
+                    <ActionListItem
+                      iconName={IconName.Share}
+                      label={strings(
+                        'social_leaderboard.entry_options.share_post',
+                      )}
+                      onPress={handleShare}
+                      isDisabled={isSharing}
+                      endAccessory={
+                        isSharing && shareAction === 'share' ? (
+                          <ShareButtonSpinner />
+                        ) : undefined
+                      }
+                      testID={
+                        SocialEntryOptionsBottomSheetSelectorsIDs.SHARE_POST
+                      }
+                    />
+                    {canCopyLink ? (
+                      <ActionListItem
+                        iconName={IconName.Link}
+                        label={strings(
+                          'social_leaderboard.entry_options.copy_link',
+                        )}
+                        onPress={handleCopyLink}
+                        isDisabled={isSharing}
+                        endAccessory={
+                          isSharing && shareAction === 'copy' ? (
+                            <ShareButtonSpinner />
+                          ) : undefined
+                        }
+                        testID={
+                          SocialEntryOptionsBottomSheetSelectorsIDs.COPY_LINK
+                        }
+                      />
+                    ) : null}
+                    <Box className="mx-4 my-2 border-b border-muted" />
+                  </>
+                ) : null}
                 {canReport ? (
                   <ActionListItem
                     iconName={IconName.Flag}
@@ -327,6 +357,11 @@ const SocialEntryOptionsHost: React.FC<{
       (entry.commentId !== undefined && blockedCommentIds.has(entry.commentId)),
     [blockedAuthorIds, blockedCommentIds, blockedProfileIds, hiddenPostIds],
   );
+  const isAuthorBlocked = useCallback(
+    (authorId: string) =>
+      blockedAuthorIds.has(authorId) || blockedProfileIds.has(authorId),
+    [blockedAuthorIds, blockedProfileIds],
+  );
   const hidePostLocally = useCallback(
     (postId: string) => ({
       apply: () => setHiddenPostIds((current) => withId(current, postId)),
@@ -362,14 +397,20 @@ const SocialEntryOptionsHost: React.FC<{
       !isViewerProfileLoading &&
       !isViewerSocialAuthor(target.authorId, profileId),
   );
-  const value = useMemo(() => ({ open, isEntryHidden }), [isEntryHidden, open]);
+  const value = useMemo(
+    () => ({ open, isEntryHidden, isAuthorBlocked }),
+    [isAuthorBlocked, isEntryHidden, open],
+  );
 
   return (
     <SocialEntryOptionsContext.Provider value={value}>
       {children}
       <SocialEntryOptionsBottomSheet
+        key={target?.postId}
         isOpen={target !== null}
         onClose={onClose}
+        post={target?.post}
+        allowShare={target?.allowShare}
         canReport={Boolean(target?.commentId) && canModerateAuthor}
         canBlockUser={canModerateAuthor}
         onHidePost={handleHidePost}
@@ -445,6 +486,8 @@ export const useSocialEntryOptions = (
       <SocialEntryOptionsBottomSheet
         isOpen={localOpen}
         onClose={closeLocal}
+        post={target.post}
+        allowShare={target.allowShare}
         canReport={Boolean(target.commentId) && canModerateAuthor}
         canBlockUser={canModerateAuthor}
         onHidePost={() => hidePost(target, hideLocally)}
@@ -464,6 +507,7 @@ export const useSocialEntryModeration = () => {
   const hosted = useContext(SocialEntryOptionsContext);
   return {
     isEntryHidden: hosted?.isEntryHidden ?? (() => false satisfies boolean),
+    isAuthorBlocked: hosted?.isAuthorBlocked ?? (() => false satisfies boolean),
   };
 };
 

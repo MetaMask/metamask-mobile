@@ -6,13 +6,17 @@ import {
   DEFAULT_APPLE_PAY_LEARN_MORE_URL,
   selectApplePayLearnMoreUrl,
   selectCardFeatureFlag,
+  selectCardApplePayUnavailableCountries,
+  readCardApplePayUnavailableCountries,
   selectMetalCardCheckoutFeatureFlag,
   selectPushProvisioningEnabled,
   selectCardForgotPasswordFeatureEnabled,
+  selectCardBaanxPasswordlessLoginEnabled,
   selectImmersveOnboardingEnabled,
   selectCardTransactionHistoryEnabled,
   selectCardImmersveMfaEnabled,
   selectCardIntercomSupportEnabled,
+  selectCardTravelEnabled,
 } from '.';
 import mockedEngine from '../../../core/__mocks__/MockedEngine';
 import { mockedEmptyFlagsState, mockedUndefinedFlagsState } from '../mocks';
@@ -56,7 +60,6 @@ const mockedSupportedToken: SupportedToken = {
 
 const mockedSupportedChain: SupportedChain = {
   enabled: true,
-  balanceScannerAddress: '0xabc',
   foxConnectAddresses: {
     global: '0xdef',
     us: '0xghi',
@@ -599,6 +602,78 @@ describe('selectCardForgotPasswordFeatureEnabled', () => {
   });
 });
 
+describe('selectCardBaanxPasswordlessLoginEnabled', () => {
+  const mockedValidatedVersionGatedFeatureFlag =
+    validatedVersionGatedFeatureFlag as jest.MockedFunction<
+      typeof validatedVersionGatedFeatureFlag
+    >;
+
+  const stateWithFlags = (remoteFeatureFlags: Record<string, unknown>) =>
+    ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags,
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    }) as never;
+
+  beforeEach(() => {
+    delete process.env.MM_CARD_BAANX_PASSWORDLESS_LOGIN_ENABLED;
+  });
+
+  it('returns true when the remote flag is enabled', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(true);
+
+    expect(
+      selectCardBaanxPasswordlessLoginEnabled(
+        stateWithFlags({
+          cardBaanxPasswordlessLogin: {
+            enabled: true,
+            minimumVersion: '8.0.0',
+          },
+        }),
+      ),
+    ).toBe(true);
+    expect(mockedValidatedVersionGatedFeatureFlag).toHaveBeenCalledWith({
+      enabled: true,
+      minimumVersion: '8.0.0',
+    });
+  });
+
+  it('returns false when the remote flag is disabled', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(false);
+
+    expect(
+      selectCardBaanxPasswordlessLoginEnabled(
+        stateWithFlags({
+          cardBaanxPasswordlessLogin: {
+            enabled: false,
+            minimumVersion: '8.0.0',
+          },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns false when the remote flag is absent', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(undefined);
+
+    expect(selectCardBaanxPasswordlessLoginEnabled(mockedEmptyFlagsState)).toBe(
+      false,
+    );
+  });
+
+  it('falls back to env when the remote flag is absent', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(undefined);
+    process.env.MM_CARD_BAANX_PASSWORDLESS_LOGIN_ENABLED = 'true';
+
+    expect(selectCardBaanxPasswordlessLoginEnabled.resultFunc({})).toBe(true);
+  });
+});
+
 describe('selectImmersveOnboardingEnabled', () => {
   const stateWithFlags = (remoteFeatureFlags: Record<string, unknown>) =>
     ({
@@ -869,6 +944,134 @@ describe('selectCardIntercomSupportEnabled', () => {
         cardIntercomSupport: { enabled: false, minimumVersion: '7.0.0' },
       }),
     ).toBe(false);
+  });
+});
+
+describe('selectCardTravelEnabled', () => {
+  const mockedValidatedVersionGatedFeatureFlag =
+    validatedVersionGatedFeatureFlag as jest.MockedFunction<
+      typeof validatedVersionGatedFeatureFlag
+    >;
+
+  const stateWithFlags = (remoteFeatureFlags: Record<string, unknown>) =>
+    ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags,
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    }) as Parameters<typeof selectCardTravelEnabled>[0];
+
+  beforeEach(() => {
+    delete process.env.MM_CARD_TRAVEL_ENABLED;
+  });
+
+  it('returns true when the flag is enabled and the version requirement is met', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(true);
+
+    const result = selectCardTravelEnabled(
+      stateWithFlags({
+        cardTravelEnabled: { enabled: true, minimumVersion: '8.24.0' },
+      }),
+    );
+
+    expect(result).toBe(true);
+    expect(mockedValidatedVersionGatedFeatureFlag).toHaveBeenCalledWith({
+      enabled: true,
+      minimumVersion: '8.24.0',
+    });
+  });
+
+  it('returns false when the flag is disabled', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(false);
+
+    expect(
+      selectCardTravelEnabled(
+        stateWithFlags({
+          cardTravelEnabled: { enabled: false, minimumVersion: '8.24.0' },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns false when the flag is absent and env is unset', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(undefined);
+
+    expect(selectCardTravelEnabled(mockedEmptyFlagsState)).toBe(false);
+  });
+
+  it('falls back to env when the remote flag is absent', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(undefined);
+    process.env.MM_CARD_TRAVEL_ENABLED = 'true';
+
+    expect(selectCardTravelEnabled.resultFunc({})).toBe(true);
+  });
+
+  it('lets the remote flag win over the env override', () => {
+    mockedValidatedVersionGatedFeatureFlag.mockReturnValue(false);
+    process.env.MM_CARD_TRAVEL_ENABLED = 'true';
+
+    expect(
+      selectCardTravelEnabled.resultFunc({
+        cardTravelEnabled: { enabled: false, minimumVersion: '8.24.0' },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('selectCardApplePayUnavailableCountries', () => {
+  const stateWithFlags = (remoteFeatureFlags: Record<string, unknown>) =>
+    ({
+      engine: {
+        backgroundState: {
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags,
+            cacheTimestamp: 0,
+          },
+        },
+      },
+    }) as Parameters<typeof selectCardApplePayUnavailableCountries>[0];
+
+  it('returns the configured countries uppercased', () => {
+    expect(
+      selectCardApplePayUnavailableCountries.resultFunc({
+        cardApplePayUnavailableCountries: ['th', 'Br'],
+      }),
+    ).toEqual(['TH', 'BR']);
+  });
+
+  it('returns an empty list when the flag is absent', () => {
+    expect(
+      selectCardApplePayUnavailableCountries(mockedEmptyFlagsState),
+    ).toEqual([]);
+    expect(
+      selectCardApplePayUnavailableCountries(mockedUndefinedFlagsState),
+    ).toEqual([]);
+  });
+
+  it('returns an empty list when the flag is malformed', () => {
+    expect(
+      selectCardApplePayUnavailableCountries.resultFunc({
+        cardApplePayUnavailableCountries: 'TH',
+      }),
+    ).toEqual([]);
+    expect(
+      selectCardApplePayUnavailableCountries.resultFunc({
+        cardApplePayUnavailableCountries: [42],
+      }),
+    ).toEqual([]);
+  });
+
+  it('reads the same list through the reader', () => {
+    expect(
+      readCardApplePayUnavailableCountries({
+        cardApplePayUnavailableCountries: ['TH'],
+      }),
+    ).toEqual(['TH']);
+    expect(readCardApplePayUnavailableCountries(null)).toEqual([]);
   });
 });
 

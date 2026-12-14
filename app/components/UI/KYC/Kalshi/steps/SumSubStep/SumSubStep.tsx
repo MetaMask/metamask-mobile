@@ -1,0 +1,142 @@
+import React, { useCallback, useEffect, useRef } from 'react';
+import { Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { KycStepStatus } from '@metamask/kyc-controller';
+import {
+  Box,
+  BoxAlignItems,
+  BoxJustifyContent,
+} from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
+import I18n, { strings } from '../../../../../../../locales/i18n';
+import Engine from '../../../../../../core/Engine';
+import VbaFoxLoader from '../../../../Ramp/Views/VirtualBankAccount/VbaFoxLoader';
+import { toSumSubLocale } from '../../../utils/toSumSubLocale';
+import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
+import KalshiStatusScreen from '../../components/KalshiStatusScreen';
+import { useKalshiAction } from '../../hooks/useKalshiAction';
+import { KALSHI_VENDOR } from '../../kalshiFlow';
+import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
+
+interface SumSubStepProps {
+  onBack: () => void;
+  /**
+   * How kyc-api reports verification. `retry` shows the reason-specific retry
+   * screen before SumSub opens. Any other value, or none, opens SumSub as soon
+   * as the page mounts.
+   */
+  status?: KycStepStatus | null;
+  /** Retry reasons reported by kyc-api when `status === 'retry'`. */
+  reasons?: readonly string[] | null;
+}
+
+/**
+ * Opens SumSub as soon as the phone code is accepted.
+ *
+ * The fox stays underneath the SumSub experience. If SumSub cannot open, a
+ * dialog offers another try or a way out. Closing SumSub early leaves the flow.
+ *
+ * When SumSub still wants something after a submission (`retry`), nothing
+ * opens by itself. A screen mapped from `reasons` explains what is needed and
+ * the user chooses to continue. Closing SumSub from that screen returns to it.
+ */
+const SumSubStep = ({ onBack, status, reasons }: SumSubStepProps) => {
+  const tw = useTailwind();
+  const { run, busy } = useKalshiAction();
+  const isRetry = status === 'retry';
+  /** The SDK opens by itself once per visit. Continue and Try again do not count. */
+  const autoStartedRef = useRef(false);
+  const launchRef = useRef<(returnToPage: boolean) => void>(() => undefined);
+
+  const launchSumSub = useCallback(
+    (returnToPage: boolean) => {
+      const openRetryDialog = () => {
+        Alert.alert(
+          strings('kyc.sumsub_kyc.error_title'),
+          strings('kyc.sumsub_kyc.error_description'),
+          [
+            {
+              text: strings('navigation.cancel'),
+              style: 'cancel',
+              onPress: onBack,
+            },
+            {
+              text: strings('kyc.sumsub_kyc.retry'),
+              onPress: () => launchRef.current(returnToPage),
+            },
+          ],
+        );
+      };
+
+      run(async () => {
+        const outcome =
+          await Engine.context.VendorOnboardingController.launchProviderFlow({
+            vendor: KALSHI_VENDOR,
+            locale: toSumSubLocale(I18n.locale),
+          }).catch((error: unknown) => {
+            if (getMfaErrorCode(error) === 'flow_cancelled') {
+              throw error;
+            }
+            openRetryDialog();
+            throw error;
+          });
+
+        if (outcome === 'abandoned') {
+          if (!returnToPage) {
+            onBack();
+          }
+          return;
+        }
+        if (outcome === 'failed') {
+          openRetryDialog();
+          throw new Error(strings('kyc.sumsub_kyc.error_description'));
+        }
+      });
+    },
+    [onBack, run],
+  );
+
+  launchRef.current = launchSumSub;
+
+  useEffect(() => {
+    if (isRetry || busy || autoStartedRef.current) {
+      return;
+    }
+    autoStartedRef.current = true;
+    launchSumSub(false);
+  }, [busy, isRetry, launchSumSub]);
+
+  const handleContinue = useCallback(() => {
+    launchSumSub(true);
+  }, [launchSumSub]);
+
+  if (!isRetry || busy) {
+    return (
+      <SafeAreaView
+        edges={['right', 'bottom', 'left']}
+        style={tw.style('flex-1 bg-default')}
+        testID={KalshiOnboardingTestIds.CONTAINER}
+      >
+        <Box
+          className="flex-1"
+          alignItems={BoxAlignItems.Center}
+          justifyContent={BoxJustifyContent.Center}
+        >
+          <VbaFoxLoader testID={KalshiOnboardingTestIds.LOADER} />
+        </Box>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <KalshiStatusScreen
+      content={getKalshiRetryScreenContent(reasons)}
+      onPrimary={handleContinue}
+      onSecondary={onBack}
+      onBack={onBack}
+    />
+  );
+};
+
+export default SumSubStep;

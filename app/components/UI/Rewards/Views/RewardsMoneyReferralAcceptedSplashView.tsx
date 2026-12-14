@@ -1,11 +1,11 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import {
   CommonActions,
   useNavigation,
   type NavigationState,
   type PartialState,
 } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Box,
@@ -30,6 +30,7 @@ import ErrorBoundary from '../../../Views/ErrorBoundary';
 import RewardsThemeImageComponent from '../components/ThemeImageComponent/RewardsThemeImageComponent';
 import { selectSessionProfileId } from '../../../../selectors/identity';
 import { selectReferralMeEntry } from '../../../../reducers/rewardsMoney/selectors';
+import { clearPendingReferralCode } from '../../../../reducers/rewardsMoney';
 import { formatRewardsDateLabel } from '../utils/formatUtils';
 
 export const REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS = {
@@ -150,9 +151,6 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
     ],
   );
 
-  // Rewards home is the root RewardsView stack. Drop the splash and every
-  // rewards screen above Home, then open the Money dashboard. Back leaves
-  // Rewards instead of returning to the pre-accept persona.
   const showMoneyDashboard = useCallback(() => {
     const kept = routesAtOrBelowHome(navigation.getState()?.routes);
     const routes: PartialState<NavigationState>['routes'] = [
@@ -170,9 +168,15 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
     );
   }, [navigation]);
 
-  const handleDismiss = useCallback(() => {
-    showMoneyDashboard();
-  }, [showMoneyDashboard]);
+  // Closing returns to the screen the invite was offered over, such as a
+  // deeplink's destination.
+  const handleClose = useCallback(() => {
+    if (!navigation.canGoBack()) {
+      showMoneyDashboard();
+      return;
+    }
+    navigation.goBack();
+  }, [navigation, showMoneyDashboard]);
 
   const handleStartTrading = useCallback(() => {
     showMoneyDashboard();
@@ -188,23 +192,23 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
       style={tw.style('flex-1 bg-default')}
       testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.CONTAINER}
     >
-      <Box alignItems={BoxAlignItems.End} twClassName="px-4 pt-3">
+      <Box alignItems={BoxAlignItems.End} className="px-4 pt-3">
         <ButtonIcon
           iconName={IconName.Close}
           size={ButtonIconSize.Sm}
-          onPress={handleDismiss}
+          onPress={handleClose}
           accessibilityLabel={localizedText?.inviteAcceptedCloseA11y ?? ''}
           testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.CLOSE}
         />
       </Box>
 
-      <Box alignItems={BoxAlignItems.Center} twClassName="px-6 pt-2">
+      <Box alignItems={BoxAlignItems.Center} className="px-6 pt-2">
         {Boolean(localizedText?.inviteAcceptedEyebrow) && (
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Medium}
             color={TextColor.SuccessDefault}
-            twClassName="uppercase text-center"
+            className="text-center uppercase"
             style={eyebrowTrackingStyle}
           >
             {localizedText?.inviteAcceptedEyebrow}
@@ -214,7 +218,7 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
           <Text
             variant={TextVariant.DisplayMd}
             fontWeight={FontWeight.Bold}
-            twClassName="mt-2 text-center"
+            className="mt-2 text-center"
             testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.TITLE}
           >
             {localizedText?.inviteAcceptedTitle}
@@ -224,7 +228,7 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
-            twClassName="mt-3 text-center"
+            className="mt-3 text-center"
             testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.BODY}
           >
             {body}
@@ -240,7 +244,7 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
        */}
       <Box
         justifyContent={BoxJustifyContent.Center}
-        twClassName="flex-1 w-full px-6 py-8"
+        className="w-full flex-1 px-6 py-8"
         testID={REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.HERO}
       >
         {inviteHero && (
@@ -252,7 +256,7 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
         )}
       </Box>
 
-      <Box twClassName="gap-3 px-4 pb-4">
+      <Box className="gap-3 px-4 pb-4">
         {Boolean(localizedText?.inviteAcceptedStartTrading) && (
           <Button
             variant={ButtonVariant.Primary}
@@ -271,7 +275,7 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Lg}
             isFullWidth
-            onPress={handleDismiss}
+            onPress={showMoneyDashboard}
             testID={
               REWARDS_MONEY_REFERRAL_ACCEPTED_SPLASH_TEST_IDS.VIEW_REWARDS
             }
@@ -286,6 +290,18 @@ const RewardsMoneyReferralAcceptedSplashViewContent: React.FC = () => {
 
 const RewardsMoneyReferralAcceptedSplashView: React.FC = () => {
   const navigation = useNavigation<AppNavigationProp>();
+  const dispatch = useDispatch();
+
+  // The invite sheet leaves a deeplink's code pending through an accept, so
+  // the push pre-prompt only follows once this splash is gone. Clear every
+  // pending code here, not just the accepted one: the user is now a referee,
+  // so a newer code cannot be accepted and must not prompt again.
+  useEffect(
+    () => () => {
+      dispatch(clearPendingReferralCode());
+    },
+    [dispatch],
+  );
 
   return (
     <ErrorBoundary

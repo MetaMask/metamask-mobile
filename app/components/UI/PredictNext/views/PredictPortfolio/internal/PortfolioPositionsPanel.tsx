@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { ActivityIndicator, FlatList } from 'react-native';
 import { Box } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import type { usePositions } from '../../../hooks/usePositions';
 import type { PredictEntityId, PredictPosition } from '../../../types';
@@ -14,10 +15,13 @@ import { dedupeLatestPositions, positionKey } from '../../../utils/positions';
 interface PortfolioPositionsPanelProps {
   query: ReturnType<typeof usePositions>;
   isPrivacyMode: boolean;
-  onOpenEvent: (eventId: PredictEntityId, titleSnapshot: string) => void;
+  /** `itemPosition` is the row's index in the loaded list, from 0. */
+  onOpenEvent: (
+    eventId: PredictEntityId,
+    titleSnapshot: string,
+    itemPosition: number,
+  ) => void;
   onBrowseMarkets: () => void;
-  /** Opens the Cash Out (sell) Order flow for one Position. */
-  onCashOut: (position: PredictPosition) => void;
 }
 
 /** Renders the independently cached Positions list for one Venue, open
@@ -27,7 +31,6 @@ export const PortfolioPositionsPanel = ({
   isPrivacyMode,
   onOpenEvent,
   onBrowseMarkets,
-  onCashOut,
 }: PortfolioPositionsPanelProps) => {
   const {
     data,
@@ -38,6 +41,7 @@ export const PortfolioPositionsPanel = ({
     isPending,
     refetch,
   } = query;
+  const tw = useTailwind();
   const positions = useMemo(
     () => dedupeLatestPositions(data?.pages ?? []),
     [data],
@@ -59,10 +63,14 @@ export const PortfolioPositionsPanel = ({
   const handlePress = useCallback(
     (position: PredictPosition) => {
       if (position.context?.eventId) {
-        onOpenEvent(position.context.eventId, position.context.eventTitle);
+        onOpenEvent(
+          position.context.eventId,
+          position.context.eventTitle,
+          positions.indexOf(position),
+        );
       }
     },
-    [onOpenEvent],
+    [onOpenEvent, positions],
   );
 
   const renderItem = useCallback(
@@ -71,10 +79,9 @@ export const PortfolioPositionsPanel = ({
         position={item}
         isPrivacyMode={isPrivacyMode}
         onPress={item.context?.eventId ? handlePress : undefined}
-        onCashOut={onCashOut}
       />
     ),
-    [handlePress, isPrivacyMode, onCashOut],
+    [handlePress, isPrivacyMode],
   );
 
   let content: React.ReactNode;
@@ -109,14 +116,15 @@ export const PortfolioPositionsPanel = ({
         keyExtractor={positionKey}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.6}
+        contentContainerStyle={tw.style('pt-3 pb-8')}
         showsVerticalScrollIndicator={false}
         ListFooterComponent={
           isFetchingNextPage ? (
             <Box
               testID={PredictPortfolioScreenTestIds.POSITIONS_NEXT_PAGE_LOADING}
-              twClassName="items-center py-4"
+              className="items-center justify-center py-4"
             >
-              <ActivityIndicator />
+              <ActivityIndicator size="small" />
             </Box>
           ) : null
         }
@@ -124,5 +132,5 @@ export const PortfolioPositionsPanel = ({
     );
   }
 
-  return <Box twClassName="flex-1">{content}</Box>;
+  return <Box className="flex-1">{content}</Box>;
 };

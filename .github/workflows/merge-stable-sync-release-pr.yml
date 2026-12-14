@@ -1,6 +1,7 @@
 name: Merge Stable Sync Release PR
 
 on:
+  # zizmor: ignore[dangerous-triggers] only MEMBER/OWNER commenters; no checkout, so PR code never runs; head/base are validated before merge-approved-pr runs
   issue_comment:
     types: [created]
 

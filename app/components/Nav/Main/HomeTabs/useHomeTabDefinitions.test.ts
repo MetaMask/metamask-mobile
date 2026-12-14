@@ -1,5 +1,10 @@
 import type { NativeBottomTabNavigationProp } from '@react-navigation/bottom-tabs/unstable';
-import type { ParamListBase } from '@react-navigation/native';
+import {
+  CommonActions,
+  TabRouter,
+  type ParamListBase,
+} from '@react-navigation/native';
+import { act } from '@testing-library/react-native';
 
 import Routes from '../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -26,8 +31,8 @@ jest.mock('../../../hooks/useAnalytics/useAnalytics', () => ({
 }));
 
 const mockNavigateToMoneyHome = jest.fn();
-jest.mock('../../../UI/Money/hooks/useMoneyNavigation', () => ({
-  useMoneyNavigation: () => ({
+jest.mock('../../../UI/Money/hooks/useMoneyHomeNavigation', () => ({
+  useMoneyHomeNavigation: () => ({
     navigateToMoneyHome: mockNavigateToMoneyHome,
   }),
 }));
@@ -69,6 +74,9 @@ const renderDefinitions = (
       }),
     { state: initialRootState },
   );
+
+const flushMicrotasks = async () =>
+  new Promise<void>((resolve) => queueMicrotask(resolve));
 
 describe('useHomeTabDefinitions', () => {
   beforeEach(() => {
@@ -208,13 +216,16 @@ describe('useHomeTabDefinitions', () => {
   });
 
   describe('native tab listeners', () => {
-    it('plays the haptic, tracks, runs the press effect and pops Home to its root', () => {
+    it('plays the haptic, tracks, runs the press effect and selects Home', async () => {
       const { result } = renderDefinitions();
       const home = result.current.tabs[0];
 
-      result.current
-        .getNativeTabListeners(home)({ navigation: mockNavigation })
-        .tabPress?.();
+      await act(async () => {
+        result.current
+          .getNativeTabListeners(home)({ navigation: mockNavigation })
+          .tabPress?.();
+        await flushMicrotasks();
+      });
 
       expect(playImpact).toHaveBeenCalledWith(ImpactMoment.TabChange);
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
@@ -223,10 +234,58 @@ describe('useHomeTabDefinitions', () => {
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
         MetaMetricsEvents.WALLET_OPENED,
       );
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(Routes.WALLET.HOME, {
-        screen: Routes.WALLET_VIEW,
-      });
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
+
+    it.each([true, false])(
+      'selects Wallet after native replay with cleanup: %s',
+      async (withCleanup) => {
+        const { result } = renderDefinitions();
+        const home = result.current.tabs[0];
+        const retainedParams = { openNetworkSelector: true };
+        const router = TabRouter({ initialRouteName: Routes.TRENDING_VIEW });
+        const options = {
+          routeNames: [Routes.TRENDING_VIEW, home.name],
+          routeParamList: {},
+          routeGetIdList: {},
+        };
+        let state = router.getInitialState(options);
+        const navigate = jest.fn((name: string, params?: object) => {
+          const nextState = router.getStateForAction(
+            state,
+            CommonActions.navigate(name, params, {}),
+            options,
+          );
+          if (nextState?.stale === false) {
+            state = nextState;
+          }
+        });
+        const navigation = {
+          navigate,
+        } as unknown as NativeBottomTabNavigationProp<ParamListBase>;
+
+        await act(async () => {
+          if (withCleanup) {
+            result.current
+              .getNativeTabListeners(home)({ navigation })
+              .tabPress?.();
+          }
+          navigate(home.name, retainedParams);
+          await flushMicrotasks();
+        });
+
+        expect(navigate.mock.calls).toEqual(
+          withCleanup
+            ? [[home.name, retainedParams], [home.name]]
+            : [[home.name, retainedParams]],
+        );
+        const selectedRoute = state.routes[state.index];
+        expect(selectedRoute.name).toBe(Routes.WALLET.HOME);
+        expect(selectedRoute.params).toEqual(
+          withCleanup ? undefined : retainedParams,
+        );
+      },
+    );
 
     it('opens Activity with the bottom nav entry point', () => {
       const { result } = renderDefinitions();
@@ -257,7 +316,7 @@ describe('useHomeTabDefinitions', () => {
       expect(mockNavigation.navigate).not.toHaveBeenCalled();
     });
 
-    it('stops the native Social tab from selecting before the Social V1 gate', () => {
+    it('lets UIKit select the Social V1 tab', () => {
       const { result } = renderDefinitions({
         showSocialTab: true,
         isSocialV1Enabled: true,
@@ -266,8 +325,37 @@ describe('useHomeTabDefinitions', () => {
         (tab) => tab.name === Routes.SOCIAL.TAB,
       );
 
-      expect(social?.tabBarSelectionEnabled).toBe(false);
+      expect(social?.tabBarSelectionEnabled).toBeUndefined();
+      expect(social?.initialParams).toEqual({ source: 'nav_tab' });
     });
+
+    it.each([
+      ['another tab is selected', Routes.WALLET.HOME, 1],
+      ['Social is still the selected tab', Routes.SOCIAL.TAB, 0],
+    ])(
+      'restores the Social V1 tap source on blur when %s',
+      (_, selectedRoute, expectedCalls) => {
+        const { result } = renderDefinitions({
+          showSocialTab: true,
+          isSocialV1Enabled: true,
+        });
+        const social = result.current.tabs[4];
+        const navigation = {
+          navigate: jest.fn(),
+          setParams: jest.fn(),
+          getState: () => ({ index: 0, routes: [{ name: selectedRoute }] }),
+        } as unknown as NativeBottomTabNavigationProp<ParamListBase>;
+
+        result.current.getNativeTabListeners(social)({ navigation }).blur?.();
+
+        expect(navigation.setParams).toHaveBeenCalledTimes(expectedCalls);
+        if (expectedCalls) {
+          expect(navigation.setParams).toHaveBeenCalledWith({
+            source: 'nav_tab',
+          });
+        }
+      },
+    );
 
     it('leaves native selection on for the control Social tab', () => {
       const { result } = renderDefinitions({ showSocialTab: true });
@@ -276,9 +364,10 @@ describe('useHomeTabDefinitions', () => {
       );
 
       expect(social?.tabBarSelectionEnabled).toBeUndefined();
+      expect(social?.initialParams).toBeUndefined();
     });
 
-    it('selects the Social tab through the onboarding-aware tab helper', () => {
+    it('selects the Social tab through navigateToSocialTab', () => {
       const { result } = renderDefinitions({ showSocialTab: true });
       const social = result.current.tabs.find(
         (tab) => tab.name === Routes.SOCIAL.TAB,

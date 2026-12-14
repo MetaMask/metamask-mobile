@@ -64,7 +64,9 @@ describe('Remote Feature Flags Helper', () => {
         'earnMoneyBalanceAnimationEnabled',
         'brazeBannerHomeMinVersion',
         'cardIntercomSupport',
+        'cardLinkApi',
         'crossmintApplePayCheckout',
+        'rewardsMoneyControllerEnabled',
       ];
 
       for (const flagName of disabledFlagNames) {
@@ -101,6 +103,74 @@ describe('Remote Feature Flags Helper', () => {
       expect(flagByName(overrideResponse, 'defiControllerV2')).toEqual({
         enabled: true,
       });
+    });
+
+    it('pins Social V1 bundle to control and lets a test override win', () => {
+      const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
+        string,
+        unknown
+      >[];
+      const overrideResponse = createRemoteFeatureFlagsMock({
+        socialAiTSA1122AbtestSocialBundleV1: 'treatment',
+      }).response as Record<string, unknown>[];
+      const flagByName = (response: Record<string, unknown>[], name: string) =>
+        response.find((obj) => name in obj)?.[name];
+
+      expect(
+        flagByName(defaultResponse, 'socialAiTSA1122AbtestSocialBundleV1'),
+      ).toBe('control');
+      expect(
+        flagByName(overrideResponse, 'socialAiTSA1122AbtestSocialBundleV1'),
+      ).toBe('treatment');
+    });
+
+    it('pins homeInterimHeaderNavBar off so floating tab bar does not hide trade-tab-bar-item-icon-container', () => {
+      const flagByName = (response: Record<string, unknown>[], name: string) =>
+        response.find((obj) => name in obj)?.[name];
+
+      const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
+        string,
+        unknown
+      >[];
+      const overrideResponse = createRemoteFeatureFlagsMock({
+        homeInterimHeaderNavBar: { enabled: true },
+      }).response as Record<string, unknown>[];
+
+      expect(
+        (
+          flagByName(defaultResponse, 'homeInterimHeaderNavBar') as Record<
+            string,
+            unknown
+          >
+        )?.enabled,
+      ).toBe(false);
+      expect(
+        (
+          flagByName(overrideResponse, 'homeInterimHeaderNavBar') as Record<
+            string,
+            unknown
+          >
+        )?.enabled,
+      ).toBe(true);
+    });
+
+    it('pins homeBrandRefreshSurfaces off for stable wallet home UI in smoke tests', () => {
+      const flagByName = (response: Record<string, unknown>[], name: string) =>
+        response.find((obj) => name in obj)?.[name];
+
+      const defaultResponse = createRemoteFeatureFlagsMock().response as Record<
+        string,
+        unknown
+      >[];
+
+      expect(
+        (
+          flagByName(defaultResponse, 'homeBrandRefreshSurfaces') as Record<
+            string,
+            unknown
+          >
+        )?.enabled,
+      ).toBe(false);
     });
 
     it('uses flask distribution when specified', () => {

@@ -141,7 +141,7 @@ describe('EarningsHistory Utils', () => {
         2000,
         1,
       );
-      expect(result).toBe('$2000');
+      expect(result).toBe('$2,000.00');
     });
 
     it('should format rewards to fiat currency when asset.isETH is false', () => {
@@ -152,7 +152,53 @@ describe('EarningsHistory Utils', () => {
         2000,
         1,
       );
-      expect(result).toBe('$2000');
+      expect(result).toBe('$2,000.00');
+    });
+
+    it('formats a lowercase non-USD currency code with its symbol', () => {
+      const result = formatRewardsFiat(
+        '1000000000000000000',
+        MOCK_STAKED_ETH_MAINNET_ASSET,
+        'eur',
+        1234.5,
+        1,
+      );
+
+      expect(result).toBe('€1,234.50');
+    });
+
+    it.each([
+      ['jpy', 0.42, '¥0'],
+      ['jpy', 1234.56, '¥1,235'],
+      ['krw', 0.42, '₩0'],
+      ['clp', 0.42, 'CLP\u00a00'],
+      ['idr', 0.42, 'IDR\u00a00'],
+      ['huf', 0.42, 'HUF\u00a00'],
+    ])(
+      'shows %s, which has no decimals, rounded to whole units (%s → %s)',
+      (currency, conversionRate, expected) => {
+        const result = formatRewardsFiat(
+          '1000000000000000000',
+          MOCK_STAKED_ETH_MAINNET_ASSET,
+          currency,
+          conversionRate,
+          1,
+        );
+
+        expect(result).toBe(expected);
+      },
+    );
+
+    it('keeps the legacy format for a crypto display currency', () => {
+      const result = formatRewardsFiat(
+        '1000000000000000000',
+        MOCK_STAKED_ETH_MAINNET_ASSET,
+        'btc',
+        0.5,
+        1,
+      );
+
+      expect(result).toBe('0.5 BTC');
     });
   });
 });

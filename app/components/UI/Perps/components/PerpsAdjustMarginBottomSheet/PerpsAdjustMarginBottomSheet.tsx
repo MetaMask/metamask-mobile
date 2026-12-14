@@ -43,6 +43,7 @@ import React, {
   useState,
 } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
+import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import ModalSafeAreaProvider from '../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { useStyles } from '../../../../../component-library/hooks';
@@ -59,6 +60,7 @@ import { TraceName } from '../../../../../util/trace';
 import Keypad from '../../../../Base/Keypad';
 import { LIQUIDATION_DISTANCE_DECIMALS } from '../../constants/perpsConfig';
 import { PerpsAdjustMarginBottomSheetSelectorsIDs } from '../../Perps.testIds';
+import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags';
 import { usePerpsAdjustMarginData } from '../../hooks/usePerpsAdjustMarginData';
 import { usePerpsFreshRemovalLimit } from '../../hooks/usePerpsFreshRemovalLimit';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
@@ -72,6 +74,7 @@ import {
 } from '../../utils/formatUtils';
 import LivePriceHeader from '../LivePriceDisplay/LivePriceHeader';
 import PerpsAmountDisplay from '../PerpsAmountDisplay';
+import PerpsMarginModeTag from '../PerpsMarginModeTag';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import {
   PerpsInlineInfoScreen,
@@ -137,6 +140,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
   PerpsAdjustMarginBottomSheetProps
 > = ({ position: routePosition, initialMode, enableHaptics = false }) => {
   const navigation = useNavigation<AppNavigationProp>();
+  const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
   const { styles } = useStyles(styleSheet);
   const sheetRef = useRef<BottomSheetRef>(null);
   const [isDepositCoverVisible, setIsDepositCoverVisible] = useState(false);
@@ -257,9 +261,14 @@ const PerpsAdjustMarginBottomSheet: React.FC<
     isAddMode,
   } = usePerpsAdjustMarginData({
     symbol: routePosition.symbol,
+    providerId: routePosition.providerId,
     mode,
     inputAmount: marginAmount,
   });
+  const marginMode =
+    (position?.leverage?.type ?? routePosition.leverage?.type) === 'cross'
+      ? 'cross'
+      : 'isolated';
 
   const { flooredMaxAmount, submitLimitAmount } = usePerpsFreshRemovalLimit({
     freshMaxAmount,
@@ -458,10 +467,14 @@ const PerpsAdjustMarginBottomSheet: React.FC<
     };
 
     if (isAddMode) {
-      await handleAddMargin(position.symbol, marginAmount);
+      await handleAddMargin(position.symbol, marginAmount, position.providerId);
       return;
     }
-    await handleRemoveMargin(position.symbol, marginAmount);
+    await handleRemoveMargin(
+      position.symbol,
+      marginAmount,
+      position.providerId,
+    );
   }, [
     enableHaptics,
     handleAddMargin,
@@ -547,7 +560,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
         testID={PerpsAdjustMarginBottomSheetSelectorsIDs.CONTAINER}
       >
         <HeaderSubpage
-          twClassName="h-16 min-h-[64px] px-4"
+          className="h-16 min-h-[64px] px-4"
           accessoryGap={2}
           title={strings('perps.adjust_margin.edit_title')}
           titleProps={{
@@ -611,8 +624,8 @@ const PerpsAdjustMarginBottomSheet: React.FC<
           }
         />
 
-        <Box accessible={false} twClassName="gap-4 py-3">
-          <Box accessible={false} twClassName="gap-4 px-4">
+        <Box accessible={false} className="gap-4 py-3">
+          <Box accessible={false} className="gap-4 px-4">
             <PerpsAmountDisplay
               variant="tradeSheet"
               amount={marginAmountString}
@@ -658,7 +671,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
             {displayedError && (
               <HelpText
                 severity={HelpTextSeverity.Danger}
-                twClassName="justify-center text-center"
+                className="justify-center text-center"
                 testID={PerpsAdjustMarginBottomSheetSelectorsIDs.ERROR}
                 accessibilityRole="alert"
               >
@@ -668,7 +681,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
 
             {hasNoRemovableMargin && !displayedError && (
               <HelpText
-                twClassName="justify-center text-center"
+                className="justify-center text-center"
                 testID={
                   PerpsAdjustMarginBottomSheetSelectorsIDs.NO_REMOVABLE_MARGIN
                 }
@@ -682,6 +695,16 @@ const PerpsAdjustMarginBottomSheet: React.FC<
             <KeyValueRow
               variant={KeyValueRowVariant.Summary}
               keyLabel={strings('perps.adjust_margin.margin_in_position')}
+              keyEndAccessory={
+                isCrossMarginEnabled ? (
+                  <PerpsMarginModeTag
+                    marginMode={marginMode}
+                    testID={
+                      PerpsAdjustMarginBottomSheetSelectorsIDs.MARGIN_MODE_TAG
+                    }
+                  />
+                ) : undefined
+              }
               value={renderTransitionValue(
                 formatPerpsFiat(displayCurrentMargin, {
                   ranges: PRICE_RANGES_MINIMAL_VIEW,
@@ -785,7 +808,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
                   onPress={() => handlePercentagePress(percentage)}
-                  twClassName="flex-1"
+                  className="flex-1"
                 >
                   {label}
                 </Button>
@@ -794,7 +817,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Md}
                 onPress={() => setIsInputFocused(false)}
-                twClassName="flex-1"
+                className="flex-1"
                 testID={PerpsAdjustMarginBottomSheetSelectorsIDs.DONE_BUTTON}
               >
                 {strings('perps.deposit.done_button')}
@@ -811,7 +834,7 @@ const PerpsAdjustMarginBottomSheet: React.FC<
 
         {!isInputFocused && (
           <BottomSheetFooter
-            twClassName="border-t border-muted pt-4 pb-2"
+            className="border-t border-muted pb-2 pt-4"
             primaryButtonProps={{
               children: isAddMode
                 ? strings('perps.adjust_margin.add_margin_sheet')

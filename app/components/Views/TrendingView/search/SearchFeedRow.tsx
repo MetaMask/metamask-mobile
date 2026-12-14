@@ -2,13 +2,16 @@ import React, { useCallback, useRef } from 'react';
 import { Box } from '@metamask/design-system-react-native';
 import type { TrendingAsset } from '@metamask/assets-controllers';
 import type { PerpsMarketData } from '@metamask/perps-controller';
-import type { PredictMarket as PredictMarketType } from '../../../UI/Predict/types';
-import { PredictEventProperties } from '../../../UI/Predict/constants/eventNames';
+import {
+  PredictTrendingSearchRow,
+  getPredictTrendingMarketAnalyticsProperties,
+  getPredictTrendingMarketVenueProperties,
+  type PredictTrendingMarket,
+} from '../../../UI/PredictNext';
 import type { SiteData } from '../../../UI/Sites/components/SiteRowItem/SiteRowItem';
 import { TokenSearchRowItem } from '../feeds/tokens/TokenRowItem';
 import TrendingTokensSkeleton from '../../../UI/Trending/components/TrendingTokenSkeleton/TrendingTokensSkeleton';
 import PerpsRowItem from '../feeds/perps/PerpsRowItem';
-import { PredictionSearchRowItem } from '../feeds/predictions/PredictionRowItem';
 import { SiteRowItem } from '../feeds/sites/SiteRowItem';
 import SiteSkeleton from '../../../UI/Sites/components/SiteSkeleton/SiteSkeleton';
 import type { SearchFeedId } from './useExploreSearch';
@@ -46,7 +49,7 @@ export const getItemId = (feedId: SearchFeedId, item: unknown): string => {
     case 'perps':
       return (item as PerpsMarketData).symbol ?? '';
     case 'predictions':
-      return (item as PredictMarketType).id ?? '';
+      return (item as PredictTrendingMarket).id ?? '';
     case 'sites':
       return (item as SiteData).url ?? '';
     case 'earn':
@@ -73,17 +76,22 @@ export const getPredictMarketProperties = (
   item: unknown,
 ): Pick<
   ExploreSearchInteractedProperties,
-  'market_id' | 'market_slug' | 'market_tags' | 'market_title'
+  | 'market_id'
+  | 'market_slug'
+  | 'market_tags'
+  | 'market_title'
+  | 'venue'
+  | 'predict_implementation'
+  | 'event_id'
+  | 'event_title'
 > => {
   if (feedId !== 'predictions') {
     return {};
   }
-  const { id, slug, tags, title } = item as PredictMarketType;
+  const market = item as PredictTrendingMarket;
   return {
-    ...(id ? { [PredictEventProperties.MARKET_ID]: id } : {}),
-    ...(slug ? { [PredictEventProperties.MARKET_SLUG]: slug } : {}),
-    ...(tags ? { [PredictEventProperties.MARKET_TAGS]: tags } : {}),
-    ...(title ? { [PredictEventProperties.MARKET_TITLE]: title } : {}),
+    ...getPredictTrendingMarketAnalyticsProperties(market),
+    ...getPredictTrendingMarketVenueProperties(market),
   };
 };
 
@@ -136,7 +144,7 @@ const SearchFeedRow: React.FC<SearchFeedRowProps> = ({
         // ListItem owns its own px-4 for the pressed state, so cancel the list
         // container's px-4 to avoid indenting perps rows an extra 16px.
         return (
-          <Box twClassName="-mx-4" testID={PERPS_ROW_WRAPPER_TEST_ID}>
+          <Box className="-mx-4" testID={PERPS_ROW_WRAPPER_TEST_ID}>
             <PerpsRowItem
               market={item as PerpsMarketData}
               source={PERPS_ANALYTICS_SOURCE_EXPLORE_SEARCH}
@@ -144,12 +152,14 @@ const SearchFeedRow: React.FC<SearchFeedRowProps> = ({
           </Box>
         );
       case 'predictions':
-        return <PredictionSearchRowItem market={item as PredictMarketType} />;
+        return (
+          <PredictTrendingSearchRow market={item as PredictTrendingMarket} />
+        );
       case 'sites':
         return <SiteRowItem site={item as SiteData} />;
       case 'earn':
         return (
-          <Box twClassName="-mx-4" testID={EARN_ROW_WRAPPER_TEST_ID}>
+          <Box className="-mx-4" testID={EARN_ROW_WRAPPER_TEST_ID}>
             <EarnSearchRow
               item={item as EarnSearchItem}
               position={index + 1}

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { earnRatesFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
 import {
   RewardsMoneyController,
   getRewardsMoneyControllerDefaultState,
@@ -9,6 +10,7 @@ import {
   profileCacheKey,
   REFERRAL_ME_CACHE_THRESHOLD_MS,
   EARNINGS_SUMMARY_CACHE_THRESHOLD_MS,
+  TAX_ME_CACHE_THRESHOLD_MS,
 } from './RewardsMoneyController';
 import type { RewardsMoneyControllerMessenger } from '../../messengers/rewards-money-controller-messenger';
 import { RewardsMoneyRebateQuoteError } from './services/rewards-money-data-service';
@@ -24,6 +26,7 @@ import type {
   ReferralLocalizedText,
   ReferralMeDto,
   RewardsMoneyControllerState,
+  TaxMeDto,
 } from './types';
 
 const mockReferralMe: ReferralMeDto = {
@@ -39,14 +42,14 @@ const mockReferralMe: ReferralMeDto = {
   },
   referral_code_status: 'ACTIVE',
   referred_by: null,
-  earn_rates: {
-    cashback_rate_bps: null,
-    cashback_earning_start: null,
-    cashback_earning_end: null,
+  earn_rates: earnRatesFixture({
     revshare_rate_bps: 1000,
-    revshare_earning_start: null,
-    revshare_earning_end: null,
-  },
+    revshare_by_product: {
+      perps: { rate_bps: 1000, source: 'DEFAULT' },
+      swaps: { rate_bps: 1000, source: 'DEFAULT' },
+      predict: null,
+    },
+  }),
   // No assertion reads copy keys; the server always sends all of them.
   localized_text: {} as ReferralLocalizedText,
   invite_hero: null,
@@ -318,6 +321,10 @@ describe('RewardsMoneyController', () => {
           'getSwapsRebateQuote',
           'getPerpsRebateQuote',
           'isRewardsMoneyFeatureEnabled',
+          'getTaxMe',
+          'submitTaxAttestation',
+          'submitTaxUsActivity',
+          'mintTaxFormToken',
           'setRewardsMoneyEnvUrl',
         ]),
       );
@@ -969,6 +976,128 @@ describe('RewardsMoneyController', () => {
 
       expect(dataServiceCalls(mockMessenger.call)).toHaveLength(2);
     });
+
+    const taxMe = (cleared: boolean): TaxMeDto => ({
+      state: cleared ? 'COMPLETE_OR_VERIFIED' : 'ACTION_REQUIRED',
+      next_action: cleared ? 'NONE' : 'ANSWER_ATTESTATION',
+      reason: cleared ? null : 'NO_ATTESTATION',
+      clears_until: null,
+      cleared,
+      can_change_answer: false,
+    });
+
+    it('caches getTaxMe for five minutes', async () => {
+      withProfileAndData('RewardsMoneyDataService:getTaxMe', taxMe(false));
+
+      const first = await controller.getTaxMe();
+      const second = await controller.getTaxMe();
+
+      expect(first).toEqual(taxMe(false));
+      expect(second).toEqual(taxMe(false));
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(1);
+      expect(controller.state.taxMe[PROFILE_A]?.payload).toEqual(taxMe(false));
+    });
+
+    it('refetches getTaxMe after the tax TTL', async () => {
+      withProfileAndData('RewardsMoneyDataService:getTaxMe', taxMe(false));
+
+      await controller.getTaxMe();
+      jest.advanceTimersByTime(TAX_ME_CACHE_THRESHOLD_MS + 1);
+      await controller.getTaxMe();
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(2);
+    });
+
+    it('remembers a form submission per profile and drops it when cleared', async () => {
+      const snapshot = {
+        state: 'ACTION_REQUIRED' as const,
+        next_action: 'OPEN_FORM' as const,
+        reason: 'NO_FORM' as const,
+      };
+
+      expect(await controller.getTaxFormSubmitted()).toBeNull();
+
+      await controller.noteTaxFormSubmitted(snapshot);
+
+      expect(await controller.getTaxFormSubmitted()).toEqual(snapshot);
+      expect(controller.state.taxFormSubmitted[PROFILE_A]).toEqual(snapshot);
+
+      await controller.clearTaxFormSubmitted();
+
+      expect(await controller.getTaxFormSubmitted()).toBeNull();
+      expect(controller.state.taxFormSubmitted[PROFILE_A]).toBeUndefined();
+    });
+
+    it('keeps a form submission from an older state that omitted the map', async () => {
+      const restored = new RewardsMoneyController({
+        messenger: mockMessenger,
+        state: { referralMe: {} },
+      });
+
+      expect(await restored.getTaxFormSubmitted()).toBeNull();
+    });
+
+    it('forceFresh bypasses the tax cache', async () => {
+      withProfileAndData('RewardsMoneyDataService:getTaxMe', taxMe(false));
+
+      await controller.getTaxMe();
+      await controller.getTaxMe({ forceFresh: true });
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(2);
+    });
+
+    it('drops the tax cache after an attestation so the next read fetches', async () => {
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getTaxMe') {
+          return Promise.resolve(taxMe(false));
+        }
+        if (action === 'RewardsMoneyDataService:submitTaxAttestation') {
+          return Promise.resolve({ review: 'NOT_NEEDED' });
+        }
+        return undefined;
+      });
+
+      await controller.getTaxMe();
+      await controller.submitTaxAttestation(false);
+      expect(controller.state.taxMe[PROFILE_A]).toBeUndefined();
+
+      await controller.getTaxMe();
+
+      expect(
+        dataServiceCalls(mockMessenger.call).filter(
+          (call: unknown[]) => call[0] === 'RewardsMoneyDataService:getTaxMe',
+        ),
+      ).toHaveLength(2);
+    });
+
+    it('does not let a read that started before the attestation refill the cache', async () => {
+      let resolveRead: (value: TaxMeDto) => void = () => undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getTaxMe') {
+          return new Promise<TaxMeDto>((resolve) => {
+            resolveRead = resolve;
+          });
+        }
+        if (action === 'RewardsMoneyDataService:submitTaxAttestation') {
+          return Promise.resolve({ review: 'NOT_NEEDED' });
+        }
+        return undefined;
+      });
+
+      const pending = controller.getTaxMe();
+      await Promise.resolve();
+      await controller.submitTaxAttestation(false);
+      resolveRead(taxMe(false));
+      await expect(pending).resolves.toEqual(taxMe(false));
+
+      expect(controller.state.taxMe[PROFILE_A]).toBeUndefined();
+    });
   });
 
   describe('validateReferralCode', () => {
@@ -1416,6 +1545,90 @@ describe('RewardsMoneyController', () => {
             call[0] === 'RewardsMoneyDataService:getCommissions',
         ),
       ).toHaveLength(1);
+    });
+
+    it('shares one request between concurrent reads of the same scope', async () => {
+      let resolveRead: (page: CommissionsPageDto) => void = () => undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolveRead = resolve;
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      resolveRead(mockCommissions);
+
+      await expect(reads).resolves.toEqual([
+        mockCommissions,
+        mockCommissions,
+        mockCommissions,
+      ]);
+      expect(
+        dataServiceCalls(mockMessenger.call).filter(
+          (call: unknown[]) =>
+            call[0] === 'RewardsMoneyDataService:getCommissions',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('does not share a rejected read with a later call', async () => {
+      let calls = 0;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          calls += 1;
+          return calls === 1
+            ? Promise.reject(new Error('commissions down'))
+            : Promise.resolve(mockCommissions);
+        }
+        return undefined;
+      });
+
+      await expect(controller.getCommissions()).rejects.toThrow(
+        'commissions down',
+      );
+      await expect(controller.getCommissions()).resolves.toEqual(
+        mockCommissions,
+      );
+      expect(calls).toBe(2);
+    });
+
+    it('fetches again for forceFresh while a normal read is in flight', async () => {
+      const resolvers: ((page: CommissionsPageDto) => void)[] = [];
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolvers.push(resolve);
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions(),
+        controller.getCommissions({ forceFresh: true }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(resolvers).toHaveLength(2);
+      resolvers.forEach((resolve) => resolve(mockCommissions));
+
+      await expect(reads).resolves.toHaveLength(2);
     });
 
     it('keeps separate mechanisms in separate buckets', async () => {

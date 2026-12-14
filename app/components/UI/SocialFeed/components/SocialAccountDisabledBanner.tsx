@@ -1,5 +1,4 @@
-import React, { useCallback } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import React from 'react';
 import {
   BannerAlert,
   BannerAlertSeverity,
@@ -9,11 +8,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
-import { METAMASK_SUPPORT_URL } from '../../../../constants/urls';
-import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import { getBetaSupportUrl } from '../../../../util/support/betaSupportUrl';
-import { useSupportConsent } from '../../../hooks/useSupportConsent';
+import { useOpenSocialSupport } from '../hooks/useOpenSocialSupport';
 import { useSocialModerationStatus } from '../hooks/useSocialModerationStatus';
 import { SocialAccountDisabledBannerSelectorsIDs } from './SocialAccountDisabledBanner.testIds';
 
@@ -21,7 +16,7 @@ export const SOCIAL_SUPPORT_EMAIL = 'support@metamask.io';
 
 interface SocialAccountDisabledBannerProps {
   /** Classes for the wrapper, which only renders while the viewer is banned. */
-  twClassName?: string;
+  className?: string;
 }
 
 /**
@@ -30,35 +25,16 @@ interface SocialAccountDisabledBannerProps {
  */
 const SocialAccountDisabledBanner: React.FC<
   SocialAccountDisabledBannerProps
-> = ({ twClassName }) => {
+> = ({ className }) => {
   const { isBanned, reason } = useSocialModerationStatus();
-  const navigation = useNavigation<AppNavigationProp>();
-  const { openSupportWithConsent } = useSupportConsent();
-
-  const handleContactSupport = useCallback(() => {
-    const openWebview = (url: string) =>
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url,
-          title: strings('app_settings.contact_support'),
-        },
-      });
-
-    const betaSupportUrl = getBetaSupportUrl();
-    if (betaSupportUrl) {
-      openWebview(betaSupportUrl);
-      return;
-    }
-    openSupportWithConsent(openWebview, METAMASK_SUPPORT_URL);
-  }, [navigation, openSupportWithConsent]);
+  const handleContactSupport = useOpenSocialSupport();
 
   if (!isBanned) {
     return null;
   }
 
   return (
-    <Box twClassName={twClassName}>
+    <Box className={className}>
       <BannerAlert
         severity={BannerAlertSeverity.Danger}
         title={strings('social_leaderboard.account_disabled.title')}

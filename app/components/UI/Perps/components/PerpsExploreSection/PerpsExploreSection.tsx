@@ -285,7 +285,7 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
         size: ButtonSize.Sm,
         textProps: isSelected
           ? undefined
-          : { twClassName: TextColor.TextAlternative },
+          : { className: TextColor.TextAlternative },
         onPress: () => handleTabPress(tab, index),
         testID: `${TEST_ID}-tab-${tab.id}`,
         accessibilityLabel: tab.label,
@@ -296,7 +296,7 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
       // otherwise keeps a label gap and wider trailing padding.
       if (tab.iconOnly) {
         return (
-          <Button {...sharedProps} twClassName="px-3">
+          <Button {...sharedProps} className="px-3">
             <Icon
               name={IconName.StarFilled}
               size={IconSize.Sm}
@@ -343,7 +343,7 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
   }
 
   return (
-    <Box testID={TEST_ID} twClassName="pb-4">
+    <Box testID={TEST_ID} className="pb-4">
       <SectionHeader
         title={strings('perps.home.explore')}
         isInteractive={activeTab !== null}
@@ -358,7 +358,7 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
         Skeleton={SectionPillsSkeleton}
         rowCount={EXPLORE_TAB_ROW_COUNT}
         maxPills={tabs.length}
-        wrapperTwClassName="bg-transparent pb-3"
+        wrapperClassName="bg-transparent pb-3"
         listTestId={`${TEST_ID}-tabs`}
       />
       {isMarketsLoading || !activeTab ? (
@@ -392,7 +392,7 @@ const PerpsExploreSection: React.FC<PerpsExploreSectionProps> = ({
               testID={`${TEST_ID}-list`}
             />
           )}
-          <Box accessible={false} twClassName="px-4 pt-3">
+          <Box accessible={false} className="px-4 pt-3">
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}

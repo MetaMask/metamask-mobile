@@ -5,6 +5,7 @@ import {
   PERPS_CONSTANTS,
   TimeDuration,
   calculate24hHighLow,
+  type PerpsProviderType,
   type PriceUpdate,
 } from '@metamask/perps-controller';
 import {
@@ -14,6 +15,7 @@ import {
   LARGE_NUMBER_RANGES_DETAILED,
   PRICE_RANGES_UNIVERSAL,
 } from '../utils/formatUtils';
+import { matchesPerpsProvider } from '../utils/marketUtils';
 import { usePerpsMarketContext } from './usePerpsMarketContext';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
 import Logger from '../../../../util/Logger';
@@ -48,13 +50,14 @@ export interface UsePerpsMarketStatsReturn extends MarketStats {
 
 export const usePerpsMarketStats = (
   symbol: string,
+  providerId?: PerpsProviderType,
 ): UsePerpsMarketStatsReturn => {
   const {
     key: marketContextKey,
     isReady: isMarketContextReady,
     isConnectionInitialized,
   } = usePerpsMarketContext();
-  const marketStatsIdentity = `${symbol}|${marketContextKey}`;
+  const marketStatsIdentity = `${symbol}|${providerId ?? ''}|${marketContextKey}`;
   const [marketData, setMarketData] = useState<MarketDataUpdate>({});
   const [marketDataSymbol, setMarketDataSymbol] = useState<string>();
   const [marketDataContextKey, setMarketDataContextKey] = useState<string>();
@@ -96,6 +99,7 @@ export const usePerpsMarketStats = (
     throttleMs: 1000,
     resetKey: marketContextKey,
     enabled: isMarketContextReady,
+    providerId,
   });
 
   // Subscribe to market data updates (funding, open interest, volume).
@@ -106,7 +110,11 @@ export const usePerpsMarketStats = (
 
     let unsubscribe: (() => void) | undefined;
     let isActive = true;
-    const findSymbol = (update: PriceUpdate) => update.symbol === symbol;
+    // The aggregated stream merges exchanges, so a symbol listed on several
+    // exchanges must be matched to the one this market belongs to.
+    const findSymbol = (update: PriceUpdate) =>
+      update.symbol === symbol &&
+      matchesPerpsProvider(update.providerId, providerId);
 
     const callback = (updates: PriceUpdate[]) => {
       if (
@@ -191,6 +199,7 @@ export const usePerpsMarketStats = (
     isMarketContextReady,
     marketContextKey,
     marketStatsIdentity,
+    providerId,
     symbol,
   ]);
 
@@ -205,7 +214,11 @@ export const usePerpsMarketStats = (
         ? candleData
         : null;
     const { high, low } = calculate24hHighLow(currentCandleData);
-    const hasCurrentMarketData = marketDataContextKey === marketContextKey;
+    // Same identity gate as the candles: marketContextKey does not change on
+    // an exchange switch, so it alone would let the outgoing exchange's
+    // numbers through until the reset effect runs.
+    const hasCurrentMarketData =
+      hasCurrentIdentity && marketDataContextKey === marketContextKey;
     const currentMarketData = hasCurrentMarketData ? marketData : {};
     const fallbackPrice =
       initialPrice?.identity === marketStatsIdentity

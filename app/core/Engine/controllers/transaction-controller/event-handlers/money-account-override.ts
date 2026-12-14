@@ -4,16 +4,18 @@ import {
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { isEvmAccountType } from '@metamask/keyring-api';
-import { Hex } from '@metamask/utils';
+import { getMoneyAccountDepositAtomic } from '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../../../components/Views/confirmations/constants/confirmations';
 
 import Engine from '../../../../Engine';
 import ReduxService from '../../../../redux';
-import type { RootState } from '../../../../../reducers';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import TransactionTypes from '../../../../TransactionTypes';
-import { replaceAccountInNestedTransactions } from '../../../../../components/Views/confirmations/utils/transaction-pay';
 import { loadAssetsForAddresses } from '../../../../Assets/accountGroupAssetLoader';
+import {
+  isBridgeDepositTx,
+  isBridgeWithdrawTx,
+} from '../../../../../util/bridge/money-operations';
 
 /**
  * Eagerly refresh native and token balances for the override account so that
@@ -59,9 +61,7 @@ function isMoneyAccountWithdraw(transaction: TransactionMeta): boolean {
  */
 function isMoneyAccountCardLinkApprove(transaction: TransactionMeta): boolean {
   if (transaction.origin !== TransactionTypes.MMM_CARD) return false;
-  const primary = selectPrimaryMoneyAccount(
-    ReduxService.store.getState() as RootState,
-  );
+  const primary = selectPrimaryMoneyAccount(ReduxService.store.getState());
   const from = transaction.txParams?.from;
   if (!primary?.address || !from) return false;
   return from.toLowerCase() === primary.address.toLowerCase();
@@ -86,6 +86,14 @@ export function handleUnapprovedTransactionAddedForMoneyAccount(
 
   const { TransactionPayController, AccountsController } = Engine.context;
 
+  /*
+   * Deposit/withdraw transactions can be queued before or after a swap or bridge.
+   * In this case the transactionConfig overrides are set by the bridge-status-controller
+   */
+  if (isBridgeDepositTx(transaction) || isBridgeWithdrawTx(transaction)) {
+    return;
+  }
+
   const existingOverride =
     TransactionPayController.state.transactionData[transaction.id]
       ?.accountOverride;
@@ -100,20 +108,19 @@ export function handleUnapprovedTransactionAddedForMoneyAccount(
     return;
   }
 
-  if (isMoneyAccountWithdraw(transaction)) {
-    replaceAccountInNestedTransactions({
-      transactionId: transaction.id,
-      nestedTransactions: transaction.nestedTransactions,
-      oldAddress: transaction.txParams?.from,
-      newAddress: selectedAccount.address,
-    });
-  }
-
   TransactionPayController.setTransactionConfig(transaction.id, (config) => {
-    config.accountOverride = selectedAccount.address as Hex;
+    config.accountOverride = selectedAccount.id;
 
     if (!isMoneyAccountWithdraw(transaction)) {
       config.isQuoteRequired = true;
+      const atomic = getMoneyAccountDepositAtomic({
+        state: ReduxService.store.getState(),
+        transaction,
+        isMaxAmount: false,
+      });
+      if (atomic !== undefined) {
+        config.atomic = atomic;
+      }
     }
   });
 

@@ -34,7 +34,6 @@ import { selectSelectedInternalAccountAddress } from '../../../../selectors/acco
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
 import { navigateToSocialV1Profile } from '../navigation/navigateToSocialV1Profile';
 import { useFollowToggleMany } from '../../../hooks/useFollowToggle';
-import { formatAddress } from '../../../../util/address';
 import {
   useFollowedTraders,
   type FollowedTrader,
@@ -291,9 +290,9 @@ const FollowConnectionsView: React.FC = () => {
         <ConnectionRow
           id={item.id}
           username={item.username}
-          subtitle={formatAddress(item.address, 'short')}
           address={item.address}
           avatarUri={item.avatarUri}
+          isVerified={item.verified}
           isFollowing={isFollowing(item.id, !isTraderList)}
           onFollowPress={
             isSelf ? undefined : () => handleFollowingFollowPress(item)
@@ -319,9 +318,9 @@ const FollowConnectionsView: React.FC = () => {
         <ConnectionRow
           id={item.id}
           username={item.username}
-          subtitle={formatAddress(item.address, 'short')}
           address={item.address}
           avatarUri={item.avatarUri}
+          isVerified={item.verified}
           isFollowing={isFollowing(item.id)}
           onFollowPress={
             isSelf ? undefined : () => handleFollowerFollowPress(item)
@@ -343,7 +342,7 @@ const FollowConnectionsView: React.FC = () => {
     if (isFollowingLoading && following.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           testID={FollowConnectionsViewSelectorsIDs.FOLLOWING_LOADING}
@@ -355,7 +354,7 @@ const FollowConnectionsView: React.FC = () => {
     if (followingError && following.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingHorizontal={4}
           paddingTop={12}
@@ -366,7 +365,7 @@ const FollowConnectionsView: React.FC = () => {
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('social_leaderboard.my_profile.load_error')}
           </Text>
@@ -374,7 +373,7 @@ const FollowConnectionsView: React.FC = () => {
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
             onPress={refreshFollowing}
-            twClassName="self-center"
+            className="self-center"
             testID={FollowConnectionsViewSelectorsIDs.FOLLOWING_RETRY}
           >
             {strings('social_leaderboard.my_profile.retry')}
@@ -385,7 +384,7 @@ const FollowConnectionsView: React.FC = () => {
     if (following.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           paddingHorizontal={4}
@@ -415,7 +414,7 @@ const FollowConnectionsView: React.FC = () => {
     if (isFollowersLoading && followers.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           testID={FollowConnectionsViewSelectorsIDs.FOLLOWERS_LOADING}
@@ -427,7 +426,7 @@ const FollowConnectionsView: React.FC = () => {
     if (followersError && followers.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingHorizontal={4}
           paddingTop={12}
@@ -438,7 +437,7 @@ const FollowConnectionsView: React.FC = () => {
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('social_leaderboard.my_profile.load_error')}
           </Text>
@@ -446,7 +445,7 @@ const FollowConnectionsView: React.FC = () => {
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
             onPress={refreshFollowers}
-            twClassName="self-center"
+            className="self-center"
             testID={FollowConnectionsViewSelectorsIDs.FOLLOWERS_RETRY}
           >
             {strings('social_leaderboard.my_profile.retry')}
@@ -457,7 +456,7 @@ const FollowConnectionsView: React.FC = () => {
     if (followers.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           paddingHorizontal={4}
@@ -483,7 +482,7 @@ const FollowConnectionsView: React.FC = () => {
     if (mutualFollowers.isLoading && mutualFollowers.followers.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           testID={FollowConnectionsViewSelectorsIDs.MUTUALS_LOADING}
@@ -495,7 +494,7 @@ const FollowConnectionsView: React.FC = () => {
     if (mutualFollowers.error && mutualFollowers.followers.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingHorizontal={4}
           paddingTop={12}
@@ -506,7 +505,7 @@ const FollowConnectionsView: React.FC = () => {
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
-            twClassName="text-center"
+            className="text-center"
           >
             {strings('social_leaderboard.my_profile.load_error')}
           </Text>
@@ -514,7 +513,7 @@ const FollowConnectionsView: React.FC = () => {
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Sm}
             onPress={mutualFollowers.refresh}
-            twClassName="self-center"
+            className="self-center"
             testID={FollowConnectionsViewSelectorsIDs.MUTUALS_RETRY}
           >
             {strings('social_leaderboard.my_profile.retry')}
@@ -525,7 +524,7 @@ const FollowConnectionsView: React.FC = () => {
     if (mutualFollowers.followers.length === 0) {
       return (
         <Box
-          twClassName="flex-1"
+          className="flex-1"
           alignItems={BoxAlignItems.Center}
           paddingTop={12}
           paddingHorizontal={4}
@@ -570,7 +569,7 @@ const FollowConnectionsView: React.FC = () => {
         }}
         testID={FollowConnectionsViewSelectorsIDs.HEADER}
       />
-      <Box twClassName="border-b border-muted">
+      <Box className="border-b border-muted">
         <TabsBar
           tabs={connectionTabs}
           activeIndex={activeIndex}
@@ -578,7 +577,7 @@ const FollowConnectionsView: React.FC = () => {
           testID={FollowConnectionsViewSelectorsIDs.TABS}
         />
       </Box>
-      <Box twClassName="flex-1">{activeContent}</Box>
+      <Box className="flex-1">{activeContent}</Box>
     </SafeAreaView>
   );
 };

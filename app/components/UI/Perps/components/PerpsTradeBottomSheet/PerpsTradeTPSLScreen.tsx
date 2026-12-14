@@ -31,19 +31,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  StyleSheet,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type TextInput,
-} from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
 import Keypad from '../../../../Base/Keypad';
 import { TP_SL_VIEW_CONFIG } from '../../constants/perpsConfig';
 import { usePerpsTPSLForm } from '../../hooks/usePerpsTPSLForm';
+import { useScrollSectionIntoView } from '../../hooks/useScrollSectionIntoView';
 import {
   formatLiquidationDistance,
   formatPerpsFiat,
@@ -99,7 +94,7 @@ const RoeSign: React.FC<{ sign: '+' | '-'; testID: string }> = ({
     importantForAccessibility="no-hide-descendants"
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Center}
-    twClassName="h-6 w-6 shrink-0 self-center rounded-full bg-muted"
+    className="size-6 shrink-0 self-center rounded-full bg-muted"
   >
     <Icon
       name={sign === '+' ? IconName.Add : IconName.Minus}
@@ -130,7 +125,7 @@ const ClearButton: React.FC<ClearButtonProps> = ({
     accessibilityLabel={accessibilityLabel}
     accessibilityState={{ disabled: isDisabled }}
     disabled={isDisabled}
-    twClassName={isDisabled ? 'opacity-50' : undefined}
+    className={isDisabled ? 'opacity-50' : undefined}
     testID={testID}
     onPress={onPress}
   >
@@ -232,8 +227,8 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
     stopLossPrice: null,
     stopLossPercentage: null,
   });
-  const scrollViewRef = useRef<ScrollView>(null);
-  const scrollOffsetRef = useRef(0);
+  const { scrollViewRef, onScroll, scrollToSection } =
+    useScrollSectionIntoView();
   const takeProfitSectionRef = useRef<View>(null);
   const stopLossSectionRef = useRef<View>(null);
   // A limit order can reach this screen before its price is set, so fall back
@@ -453,50 +448,18 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
     ],
   );
 
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-    },
-    [],
-  );
-
   // The keypad shrinks the scroll viewport, so keep the focused section — and
   // the validation message underneath it — inside what is left.
-  const scrollSectionIntoView = useCallback((input: TPSLInput) => {
-    const section =
-      input === 'takeProfitPrice' || input === 'takeProfitPercentage'
-        ? takeProfitSectionRef.current
-        : stopLossSectionRef.current;
-    const scrollView = scrollViewRef.current;
-    if (!section || !scrollView) {
-      return;
-    }
-
-    section.measureInWindow((_x, sectionY, _width, sectionHeight) => {
-      (scrollView as unknown as View).measureInWindow(
-        (_viewX, viewY, _viewWidth, viewHeight) => {
-          const margin = 16;
-          const sectionBottom = sectionY + sectionHeight;
-          const visibleBottom = viewY + viewHeight - margin;
-          const visibleTop = viewY + margin;
-
-          let delta = 0;
-          if (sectionBottom > visibleBottom) {
-            delta = sectionBottom - visibleBottom;
-          } else if (sectionY < visibleTop) {
-            delta = sectionY - visibleTop;
-          }
-
-          if (Math.abs(delta) > 1) {
-            scrollView.scrollTo({
-              y: Math.max(0, scrollOffsetRef.current + delta),
-              animated: true,
-            });
-          }
-        },
+  const scrollSectionIntoView = useCallback(
+    (input: TPSLInput) => {
+      scrollToSection(
+        input === 'takeProfitPrice' || input === 'takeProfitPercentage'
+          ? takeProfitSectionRef.current
+          : stopLossSectionRef.current,
       );
-    });
-  }, []);
+    },
+    [scrollToSection],
+  );
 
   // Runs after the keypad mounts and after a validation message changes the
   // section height.
@@ -596,7 +559,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
       : handleStopLossPercentageButton;
 
   return (
-    <Box accessible={false} twClassName="flex-1">
+    <Box accessible={false} className="flex-1">
       <HeaderStandard
         title={strings('perps.tpsl.title')}
         onBack={goBack}
@@ -608,7 +571,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
       <ScrollView
         ref={scrollViewRef}
         style={styles.scrollView}
-        onScroll={handleScroll}
+        onScroll={onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -635,7 +598,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
           />
         </Box>
 
-        <Box accessible={false} twClassName="my-3 h-px bg-muted" />
+        <Box accessible={false} className="my-3 h-px bg-muted" />
 
         <Box accessible={false} paddingHorizontal={4} gap={3}>
           <View ref={takeProfitSectionRef} collapsable={false}>
@@ -645,7 +608,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="min-h-8"
+                className="min-h-8"
               >
                 <Text
                   variant={TextVariant.BodySm}
@@ -668,7 +631,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                 gap={2}
               >
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   value={takeProfitPrice}
                   inputRef={(ref) => {
                     inputRefs.current.takeProfitPrice = ref;
@@ -694,7 +657,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                   }}
                 />
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   value={formattedTakeProfitPercentage}
                   inputRef={(ref) => {
                     inputRefs.current.takeProfitPercentage = ref;
@@ -745,7 +708,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
-                  twClassName="text-right"
+                  className="text-right"
                 >
                   {formatExpectedPnL(expectedTakeProfitPnL)}
                 </Text>
@@ -760,7 +723,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                 flexDirection={BoxFlexDirection.Row}
                 alignItems={BoxAlignItems.Center}
                 justifyContent={BoxJustifyContent.Between}
-                twClassName="min-h-8"
+                className="min-h-8"
               >
                 <Text
                   variant={TextVariant.BodySm}
@@ -783,7 +746,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                 gap={2}
               >
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   value={stopLossPrice}
                   inputRef={(ref) => {
                     inputRefs.current.stopLossPrice = ref;
@@ -809,7 +772,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                   }}
                 />
                 <TextField
-                  twClassName="flex-1"
+                  className="flex-1"
                   value={formattedStopLossPercentage}
                   inputRef={(ref) => {
                     inputRefs.current.stopLossPercentage = ref;
@@ -860,7 +823,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                 <Text
                   variant={TextVariant.BodySm}
                   color={TextColor.TextAlternative}
-                  twClassName="text-right"
+                  className="text-right"
                 >
                   {formatExpectedPnL(expectedStopLossPnL)}
                 </Text>
@@ -869,7 +832,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
           </View>
         </Box>
 
-        <Box accessible={false} twClassName="my-3 h-px bg-muted" />
+        <Box accessible={false} className="my-3 h-px bg-muted" />
 
         <Box accessible={false} paddingHorizontal={4} paddingBottom={3}>
           <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
@@ -879,7 +842,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
       </ScrollView>
       <Box
         accessible={false}
-        twClassName="w-full"
+        className="w-full"
         onLayout={handleKeypadFooterLayout}
       >
         <BottomSheetFooter primaryButtonProps={saveButtonProps} />
@@ -897,7 +860,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
                   key={percentage}
                   variant={ButtonVariant.Secondary}
                   size={ButtonSize.Md}
-                  twClassName="flex-1 px-1"
+                  className="flex-1 px-1"
                   onPress={() => handlePresetPress(percentage)}
                   isDisabled={inputsDisabled}
                   testID={
@@ -916,7 +879,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
               <Button
                 variant={ButtonVariant.Secondary}
                 size={ButtonSize.Md}
-                twClassName="flex-1 px-1"
+                className="flex-1 px-1"
                 onPress={handleDonePillPress}
                 testID={PerpsTPSLViewSelectorsIDs.DONE_BUTTON}
               >

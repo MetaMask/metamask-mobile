@@ -8,16 +8,14 @@ import type { TokenListItemCta } from '../../Tokens/TokenList/TokenListItem/Toke
 import { strings } from '../../../../../locales/i18n';
 import {
   COMPONENT_NAMES,
-  MONEY_BUTTON_INTENTS,
   MONEY_BUTTON_TYPES,
   SCREEN_NAMES,
 } from '../constants/moneyEvents';
-import { useMoneyAccountDeposit } from './useMoneyAccount';
 import useMoneyVaultApy from './useMoneyVaultApy';
+import type { MoneyRefetchInterval } from '../utils/moneyPolling';
 import { useMoneyAnalytics } from './useMoneyAnalytics';
 import { useMoneyCtaVisibility } from './useMoneyCtaVisibility';
-import { useMoneyOnboardingNavigation } from './useMoneyNavigation';
-import { MoneyPostOnboardingRedirectType } from '../types/navigation';
+import { useMoneyDepositNavigation } from './useMoneyDepositNavigation';
 
 const TOKEN_LIST_CTA_LABEL_KEY = 'money.token_list_cta.get_apy';
 
@@ -26,12 +24,20 @@ const TOKEN_LIST_CTA_LABEL_KEY = 'money.token_list_cta.get_apy';
  *
  * This hook is consumed once per list surface, avoiding per-row Money account
  * and analytics hook subscriptions.
+ *
+ * @param screenName - The list surface for analytics.
+ * @param refetchInterval - Optional APY polling interval, or false to pause polling.
  */
-export const useMoneyTokenListCta = (screenName: SCREEN_NAMES) => {
+export const useMoneyTokenListCta = (
+  screenName: SCREEN_NAMES,
+  refetchInterval?: MoneyRefetchInterval,
+) => {
   const { shouldShowMoneyTokenListItemCta } = useMoneyCtaVisibility();
-  const { initiateDeposit } = useMoneyAccountDeposit();
-  const { redirectToOnboardingIfNeeded } = useMoneyOnboardingNavigation();
-  const { apyPercent } = useMoneyVaultApy();
+  const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
+  const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: refetchInterval,
+    positionsRefetchInterval: refetchInterval,
+  });
   const { trackTokenButtonClicked } = useMoneyAnalytics({
     screen_name: screenName,
     component_name: COMPONENT_NAMES.MONEY_TOKEN_LIST_ITEM_CTA,
@@ -72,41 +78,28 @@ export const useMoneyTokenListCta = (screenName: SCREEN_NAMES) => {
         return;
       }
 
+      const tokenChainId = asset.chainId;
       const preferredPaymentToken = {
         address: toHex(asset.address),
-        chainId: toHex(asset.chainId),
+        chainId: toHex(tokenChainId),
       };
-      const redirectedToOnboarding = redirectToOnboardingIfNeeded({
-        postOnboardingRedirect: {
-          type: MoneyPostOnboardingRedirectType.DEPOSIT,
-          preferredPaymentToken,
-        },
-      });
-
-      trackTokenButtonClicked({
-        button_type: MONEY_BUTTON_TYPES.TEXT,
-        button_intent: redirectedToOnboarding
-          ? MONEY_BUTTON_INTENTS.GO_TO_MONEY_ONBOARDING
-          : MONEY_BUTTON_INTENTS.ADD_MONEY,
-        label_en: englishLabel,
-        label_localized: localizedLabel,
-        redirect_target: redirectedToOnboarding
-          ? SCREEN_NAMES.MONEY_ONBOARDING
-          : SCREEN_NAMES.MONEY_DEPOSIT,
-        token_symbol: asset.symbol,
-        token_position_in_list: context.tokenPositionInList,
-        token_chain_id: asset.chainId,
-        tokens_in_list: context.tokensInList,
-        token_has_balance: new BigNumber(asset.balance).gt(0),
-      });
-
-      if (redirectedToOnboarding) {
-        return;
-      }
-
       try {
-        await initiateDeposit({
+        await navigateToMoneyDeposit({
           preferredPaymentToken,
+          track: ({ redirect_target, button_intent }) => {
+            trackTokenButtonClicked({
+              button_type: MONEY_BUTTON_TYPES.TEXT,
+              button_intent,
+              label_en: englishLabel,
+              label_localized: localizedLabel,
+              redirect_target,
+              token_symbol: asset.symbol,
+              token_position_in_list: context.tokenPositionInList,
+              token_chain_id: tokenChainId,
+              tokens_in_list: context.tokensInList,
+              token_has_balance: new BigNumber(asset.balance).gt(0),
+            });
+          },
         });
       } catch (error) {
         Logger.error(
@@ -117,9 +110,8 @@ export const useMoneyTokenListCta = (screenName: SCREEN_NAMES) => {
     },
     [
       englishLabel,
-      initiateDeposit,
       localizedLabel,
-      redirectToOnboardingIfNeeded,
+      navigateToMoneyDeposit,
       trackTokenButtonClicked,
     ],
   );

@@ -1,39 +1,38 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import type { Position } from '@metamask/social-controllers';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
+import { strings } from '../../../../../../locales/i18n';
 import { MyProfileViewSelectorsIDs } from '../MyProfileView.testIds';
 import ProfilePositionsTab from './ProfilePositionsTab';
 
-jest.mock('../../../../UI/SocialFeed/utils/perp', () => ({
-  isPerpPosition: (position: { chain?: string; perpPositionType?: string }) =>
-    position.perpPositionType != null || position.chain === 'hyperliquid',
-}));
-
-jest.mock('../../TraderProfileView/components/PositionRow', () => {
-  const { Pressable, Text } = jest.requireActual('react-native');
+jest.mock('../../../../UI/SocialFeed/utils/perp', () => {
+  const actual = jest.requireActual('../../../../UI/SocialFeed/utils/perp');
   return {
-    __esModule: true,
-    default: ({
-      position,
-      onPress,
-      flaggedPresentation,
-    }: {
-      position: Position;
-      onPress?: (next: Position) => void;
-      flaggedPresentation?: 'excluded' | 'subline';
-    }) => (
-      <Pressable
-        testID={`position-row-${position.tokenSymbol}`}
-        accessibilityState={{ disabled: !onPress }}
-        accessibilityLabel={flaggedPresentation ?? 'default'}
-        onPress={() => onPress?.(position)}
-      >
-        <Text>{position.tokenSymbol}</Text>
-      </Pressable>
-    ),
+    ...actual,
+    isPerpPosition: (position: { chain?: string; perpPositionType?: string }) =>
+      position.perpPositionType != null || position.chain === 'hyperliquid',
   };
 });
+
+jest.mock('../../../../UI/SocialFeed/components/PositionTokenAvatar', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+const viewOpacities = () =>
+  screen.UNSAFE_getAllByType(View).map((view) => {
+    const style = StyleSheet.flatten(view.props.style) as
+      | { opacity?: number }
+      | undefined;
+    return style?.opacity;
+  });
+
+const rowTestIds = () =>
+  screen
+    .getAllByTestId(/^position-row-(?!subtitle-|flag-|perp-badges-)/)
+    .map((row) => row.props.testID as string);
 
 const openSpot: Position = {
   positionId: 'eth-spot',
@@ -98,6 +97,85 @@ describe('ProfilePositionsTab', () => {
     ).toHaveStyle({ paddingTop: 16 });
   });
 
+  it('lists open positions newest first', () => {
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[
+          positionRow('OLD', { lastTradeAt: 1_000 }),
+          positionRow('NEW', { lastTradeAt: 3_000 }),
+          positionRow('MID', { lastTradeAt: 2_000 }),
+        ]}
+        isLoading={false}
+        error={null}
+        isClosed={false}
+        filter="all"
+        onPositionPress={onPositionPress}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(rowTestIds()).toEqual([
+      'position-row-NEW',
+      'position-row-MID',
+      'position-row-OLD',
+    ]);
+  });
+
+  it('orders open positions by when they were opened when firstTradeAt is sent', () => {
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[
+          // Traded most recently, but opened long ago.
+          positionRow('TRADED', {
+            lastTradeAt: 9_000,
+            firstTradeAt: 1_000,
+          } as Partial<Position>),
+          positionRow('OPENED', {
+            lastTradeAt: 2_000,
+            firstTradeAt: 5_000,
+          } as Partial<Position>),
+        ]}
+        isLoading={false}
+        error={null}
+        isClosed={false}
+        filter="all"
+        onPositionPress={onPositionPress}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(rowTestIds()).toEqual([
+      'position-row-OPENED',
+      'position-row-TRADED',
+    ]);
+  });
+
+  it('lists closed positions newest first, by when they closed', () => {
+    const closed = {
+      positionAmount: 0,
+      soldUsd: 1500,
+      realizedPnl: 300,
+      currentValueUSD: 0,
+      pnlPercent: null,
+    };
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[
+          positionRow('OLD', { ...closed, lastTradeAt: 1_000 }),
+          positionRow('NEW', { ...closed, lastTradeAt: 3_000 }),
+        ]}
+        isLoading={false}
+        error={null}
+        isClosed
+        filter="all"
+        onPositionPress={onPositionPress}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(rowTestIds()).toEqual(['position-row-NEW', 'position-row-OLD']);
+  });
+
   it('renders tokens and perps in one list for All', () => {
     renderWithProvider(
       <ProfilePositionsTab
@@ -113,11 +191,11 @@ describe('ProfilePositionsTab', () => {
 
     expect(screen.queryByText('Tokens')).toBeNull();
     expect(screen.queryByText('Perpetuals')).toBeNull();
-    const rows = screen.getAllByTestId(/^position-row-/);
-    expect(rows.map((row) => row.props.testID)).toEqual([
-      'position-row-BTC',
-      'position-row-ETH',
-    ]);
+    expect(
+      screen
+        .getAllByTestId(/^position-row-[^-]+$/)
+        .map((row) => row.props.testID),
+    ).toEqual(['position-row-BTC', 'position-row-ETH']);
   });
 
   it('drops perp rows for the Tokens filter', () => {
@@ -213,17 +291,32 @@ describe('ProfilePositionsTab', () => {
     expect(
       screen.getByTestId(MyProfileViewSelectorsIDs.UNCOUNTED_SECTION),
     ).toBeOnTheScreen();
+    expect(screen.getByText('Not counted in P&L')).toBeOnTheScreen();
     expect(
-      screen.getByRole('header', { name: 'Not counted in P&L' }),
+      screen.getByRole('button', {
+        name: 'Not counted in P&L, 2 positions. Learn why',
+      }),
     ).toBeOnTheScreen();
     expect(
-      screen.getAllByTestId(/position-row-/).map((row) => row.props.testID),
-    ).toEqual([
+      StyleSheet.flatten(
+        screen.getByTestId(MyProfileViewSelectorsIDs.UNCOUNTED_SECTION_HEADER)
+          .props.style,
+      ),
+    ).toEqual(
+      expect.objectContaining({
+        alignSelf: 'flex-start',
+        minHeight: 44,
+      }),
+    );
+    expect(rowTestIds()).toEqual([
       'position-row-LOW',
       'position-row-MID',
       'position-row-Nigel',
       'position-row-Moodeng',
     ]);
+    expect(screen.getByText(/· Insider/)).toBeOnTheScreen();
+    expect(screen.getByText(/· Creator/)).toBeOnTheScreen();
+    expect(viewOpacities()).not.toContain(0.5);
     expect(
       screen.queryByTestId(MyProfileViewSelectorsIDs.POSITIONS_EMPTY),
     ).toBeNull();
@@ -252,8 +345,11 @@ describe('ProfilePositionsTab', () => {
     expect(
       screen.queryByTestId(MyProfileViewSelectorsIDs.TOKENS_SECTION),
     ).toBeNull();
-    expect(row.props.accessibilityState).toEqual({ disabled: false });
-    expect(row).toHaveProp('accessibilityLabel', 'default');
+    expect(screen.queryByText(/· Insider/)).not.toBeOnTheScreen();
+    expect(
+      screen.queryByText('Insider allocation - excluded'),
+    ).not.toBeOnTheScreen();
+    expect(viewOpacities()).not.toContain(0.5);
 
     fireEvent.press(row);
 
@@ -290,7 +386,7 @@ describe('ProfilePositionsTab', () => {
     },
   );
 
-  it('does not notify when a flagged row is pressed with showFlaggedState', () => {
+  it('notifies when a flagged row is pressed with showFlaggedState', () => {
     const flagged = { ...openSpot, flags: ['insider'] };
 
     renderTab([flagged], { showFlaggedState: true });
@@ -306,12 +402,60 @@ describe('ProfilePositionsTab', () => {
     expect(
       screen.getByTestId(MyProfileViewSelectorsIDs.UNCOUNTED_SECTION),
     ).toBeOnTheScreen();
+    expect(screen.getByText(/· Insider/)).toBeOnTheScreen();
+    expect(viewOpacities()).not.toContain(0.5);
 
     fireEvent.press(row);
 
-    expect(row.props.accessibilityState).toEqual({ disabled: true });
-    expect(onPositionPress).not.toHaveBeenCalled();
-    expect(row).toHaveProp('accessibilityLabel', 'subline');
+    expect(onPositionPress).toHaveBeenCalledTimes(1);
+    expect(onPositionPress).toHaveBeenCalledWith(flagged);
+  });
+
+  it('uses a singular accessibility label for one uncounted position', () => {
+    renderTab([{ ...openSpot, flags: ['insider'] }], {
+      showFlaggedState: true,
+    });
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Not counted in P&L, 1 position. Learn why',
+      }),
+    ).toBeOnTheScreen();
+  });
+
+  it('reports a press on the uncounted section header', () => {
+    const onUncountedHeaderPress = jest.fn();
+
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[{ ...openSpot, flags: ['insider'] }]}
+        isLoading={false}
+        error={null}
+        isClosed={false}
+        filter="all"
+        onPositionPress={onPositionPress}
+        onRetry={onRetry}
+        showFlaggedState
+        onUncountedHeaderPress={onUncountedHeaderPress}
+      />,
+    );
+
+    const header = screen.getByTestId(
+      MyProfileViewSelectorsIDs.UNCOUNTED_SECTION_HEADER,
+    );
+
+    expect(header).toHaveProp('accessibilityRole', 'button');
+    expect(header).toHaveProp(
+      'accessibilityLabel',
+      'Not counted in P&L, 1 position. Learn why',
+    );
+
+    fireEvent.press(header);
+
+    expect(onUncountedHeaderPress).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByTestId(MyProfileViewSelectorsIDs.UNCOUNTED_SHEET),
+    ).toBeNull();
   });
 
   it('retries after a load error', () => {
@@ -332,5 +476,27 @@ describe('ProfilePositionsTab', () => {
     );
 
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces the error title to screen readers once when the error appears', () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[]}
+        isLoading={false}
+        error="offline"
+        isClosed={false}
+        filter="all"
+        onPositionPress={jest.fn()}
+        onRetry={jest.fn()}
+      />,
+    );
+
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith(
+      strings('social_leaderboard.feed.error.title'),
+    );
   });
 });

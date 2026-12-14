@@ -33,6 +33,8 @@ export interface MarketGroupOptionSelectorProps {
   markets: readonly PredictMarket[];
   selectedMarketId: PredictMarket['id'];
   onSelect: (marketId: PredictMarket['id']) => void;
+  /** Names a row for screen readers; defaults to its team, line and price. */
+  getOptionAccessibilityLabel?: (market: PredictMarket) => string;
 }
 
 const ITEM_WIDTH = 56;
@@ -71,6 +73,7 @@ export function MarketGroupOptionSelector({
   markets,
   selectedMarketId,
   onSelect,
+  getOptionAccessibilityLabel,
 }: MarketGroupOptionSelectorProps): React.JSX.Element {
   const tw = useTailwind();
   const { colors } = useTheme();
@@ -151,7 +154,8 @@ export function MarketGroupOptionSelector({
   );
 
   return (
-    <Box twClassName={`relative h-[${SELECTOR_HEIGHT}px]`}>
+    // eslint-disable-next-line tailwindcss/classnames-order, tailwindcss/no-custom-classname
+    <Box className={`relative h-[${SELECTOR_HEIGHT}px]`}>
       <MaskedView
         style={tw.style('flex-1 overflow-hidden')}
         maskElement={fadeMask}
@@ -186,9 +190,9 @@ export function MarketGroupOptionSelector({
                 key={market.id}
                 testID={MarketGroupCardTestIds.option(groupKey, market.id)}
                 accessibilityRole="button"
-                accessibilityLabel={strings(
-                  'predict.market_groups.option_accessibility_label',
-                  {
+                accessibilityLabel={
+                  getOptionAccessibilityLabel?.(market) ??
+                  strings('predict.market_groups.option_accessibility_label', {
                     team:
                       yesOutcome?.label ??
                       strings('predict.market_groups.market_option'),
@@ -198,8 +202,8 @@ export function MarketGroupOptionSelector({
                     price:
                       formatAskPrice(yesOutcome?.askPrice) ??
                       strings('predict.market_groups.price_unavailable'),
-                  },
-                )}
+                  })
+                }
                 accessibilityState={{ selected: isSelected }}
                 onPress={() => onSelect(market.id)}
                 style={tw.style('items-center justify-center py-1', {

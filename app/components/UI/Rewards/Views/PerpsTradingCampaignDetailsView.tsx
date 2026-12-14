@@ -48,6 +48,7 @@ import { useGetPerpsTradingCampaignPrizePool } from '../hooks/useGetPerpsTrading
 import { usePerpsTradingCampaignParticipantOutcome } from '../hooks/usePerpsTradingCampaignParticipantOutcome';
 import { useRewardCampaigns } from '../hooks/useRewardCampaigns';
 import { strings } from '../../../../../locales/i18n';
+import { formatNumber } from '../utils/formatUtils';
 import Routes from '../../../../constants/navigation/Routes';
 import {
   CampaignType,
@@ -270,14 +271,14 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
           contentContainerStyle={tw.style('pb-4')}
         >
           {isCampaignsLoading && !campaign && (
-            <Box twClassName="px-4 pt-4 gap-4">
+            <Box className="gap-4 px-4 pt-4">
               <Skeleton style={tw.style('h-48 rounded-xl')} />
               <Skeleton style={tw.style('h-32 rounded-xl')} />
             </Box>
           )}
 
           {!isCampaignsLoading && hasCampaignsError && !campaign && (
-            <Box twClassName="px-4 pt-4">
+            <Box className="px-4 pt-4">
               <RewardsErrorBanner
                 title={strings('rewards.campaigns_view.error_title')}
                 description={strings(
@@ -296,7 +297,7 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
               <CampaignStatus campaign={campaign} optedIn={isOptedIn} />
 
               {showHowItWorksSection && (
-                <Box twClassName="p-4">
+                <Box className="p-4">
                   <CampaignHowItWorks
                     howItWorks={
                       campaign.details?.howItWorks as CampaignHowItWorksData
@@ -306,7 +307,7 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
               )}
 
               {showCampaignEndedStats && (
-                <Box twClassName="p-4 gap-4">
+                <Box className="gap-4 p-4">
                   <PerpsTradingCampaignEndedStats
                     leaderboard={leaderboard}
                     prizePool={prizePool}
@@ -330,12 +331,12 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
               )}
 
               {showStatsSummarySection && (
-                <Box twClassName="p-4">
+                <Box className="p-4">
                   <Pressable onPress={navigateToStats}>
                     <Box
                       flexDirection={BoxFlexDirection.Row}
                       alignItems={BoxAlignItems.Center}
-                      twClassName="gap-2 mb-3"
+                      className="mb-3 gap-2"
                     >
                       <Text
                         variant={TextVariant.HeadingMd}
@@ -374,13 +375,13 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
 
               {showLeaderboardSection && (
                 <>
-                  <Box twClassName="my-1 border-b border-border-muted" />
-                  <Box twClassName="py-4">
+                  <Box className="my-1 border-b border-border-muted" />
+                  <Box className="py-4">
                     <Pressable onPress={navigateToLeaderboard}>
                       <Box
                         flexDirection={BoxFlexDirection.Row}
                         alignItems={BoxAlignItems.Center}
-                        twClassName="px-4 gap-2 mb-1"
+                        className="mb-1 gap-2 px-4"
                       >
                         <Text
                           variant={TextVariant.HeadingMd}
@@ -398,7 +399,7 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
                       </Box>
                     </Pressable>
                     <Box
-                      twClassName="px-4 gap-0.5 mb-2"
+                      className="mb-2 gap-0.5 px-4"
                       testID={
                         PERPS_CAMPAIGN_LEADERBOARD_TEST_IDS.TOTAL_PARTICIPANTS
                       }
@@ -410,7 +411,7 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
                         >
                           {strings(
                             'rewards.perps_trading_campaign.leaderboard_total_participants',
-                            { count: totalParticipants.toLocaleString() },
+                            { count: formatNumber(totalParticipants) },
                           )}
                         </Text>
                       )}

@@ -1,6 +1,10 @@
 import React, { useCallback, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { useNavigation, NavigationProp } from '@react-navigation/native';
+import {
+  useIsFocused,
+  useNavigation,
+  NavigationProp,
+} from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import type { ListRenderItem } from '@shopify/flash-list';
 import type { TrendingAsset } from '@metamask/assets-controllers';
@@ -13,8 +17,10 @@ import type { PerpsNavigationParamList } from '../../../UI/Perps/types/navigatio
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { selectPerpsEnabledFlag } from '../../../UI/Perps';
 import {
+  PredictTrendingCarousel,
   selectPredictAvailability,
   usePredictEntryActions,
+  usePredictTrendingFeed,
 } from '../../../UI/PredictNext';
 import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
@@ -33,11 +39,10 @@ import PerpsToggleBlock, {
 } from '../feeds/perps/PerpsToggleBlock';
 import { normalizeFilterKey } from '../../../UI/Perps/utils/marketCategoryMapping';
 import { navigateToPerpsMarketList } from '../feeds/perps/perpsNavigation';
-import { usePredictionsFeed } from '../feeds/predictions/usePredictionsFeed';
-import PredictionsCarouselSection from '../feeds/predictions/PredictionsCarouselSection';
 import { navigateToExplorePredictionsList } from '../feeds/predictions/predictionsNavigation';
 import CardList from '../components/CardList';
 import ExploreScroll from '../components/ExploreScroll';
+import { useExploreActiveTab } from '../ExploreActiveTabContext';
 import ExploreSectionList, {
   type ExploreSectionItem,
 } from '../components/ExploreSectionList';
@@ -117,6 +122,8 @@ const RwasTabContent: React.FC<TabProps> = ({
   refreshing,
   onRefresh,
 }) => {
+  const isScreenFocused = useIsFocused();
+  const activeExploreTab = useExploreActiveTab();
   const appNavigation = useNavigation<AppNavigationProp>();
   const { openPredict } = usePredictEntryActions();
   const perpsNavigation =
@@ -131,7 +138,7 @@ const RwasTabContent: React.FC<TabProps> = ({
     EXPLORE_QUICK_BUY_EXPOSURE_METADATA,
   );
 
-  const politics = usePredictionsFeed({ variant: 'politics', refresh });
+  const politics = usePredictTrendingFeed({ tab: 'rwas', refresh });
   const stocks = useStocksFeed({
     refresh,
     pageSize: STOCKS_FEED_PREVIEW_PAGE_SIZE,
@@ -179,7 +186,7 @@ const RwasTabContent: React.FC<TabProps> = ({
       items.push({
         key: 'predictions',
         content: (
-          <PredictionsCarouselSection
+          <PredictTrendingCarousel
             feed={politics}
             tabName="RWAs"
             sectionName="predictions_politics"
@@ -258,6 +265,7 @@ const RwasTabContent: React.FC<TabProps> = ({
       <ExploreScroll
         refreshing={refreshing}
         onRefresh={onRefresh}
+        isActive={isScreenFocused && activeExploreTab === 'RWAs'}
         testID={TrendingViewSelectorsIDs.EXPLORE_RWAS_SCROLL_VIEW}
       >
         <ExploreSectionList sections={sections} />

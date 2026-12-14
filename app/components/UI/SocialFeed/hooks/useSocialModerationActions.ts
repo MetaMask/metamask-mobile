@@ -1,18 +1,26 @@
-import { useCallback, useContext } from 'react';
+import { useCallback } from 'react';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { reportSocialServiceFailure } from '../../../../util/social/socialServiceTelemetry';
 import { useSocialProfileId } from '../../../../util/social/useSocialProfileId';
 import { useRequireSocialProfileOnboarding } from '../../../Views/SocialLeaderboard/hooks/useRequireSocialProfileOnboarding';
+import {
+  SocialEvent,
+  useTrackSocialActionBlocked,
+} from '../../../Views/SocialLeaderboard/analytics';
+import type { SocialGate } from '../../../Views/SocialLeaderboard/analytics/socialEvents';
 import {
   blockComment,
   blockProfile,
   invalidateBlockLists,
 } from '../moderationApi';
+import { SocialEntryReportReason } from '../reportReasons';
 import { isViewerSocialAuthor } from '../utils/isViewerSocialAuthor';
+
+/** Block and report need a Social profile. */
+const MODERATION_GATE: SocialGate = {
+  trigger: SocialEvent.OnboardingTrigger.MODERATION,
+};
 
 /** The post an action is about. */
 export interface SocialModerationTarget {
@@ -56,20 +64,13 @@ export interface SocialModerationActions {
  * post comes back with an error toast.
  */
 export const useSocialModerationActions = (): SocialModerationActions => {
-  const { toastRef } = useContext(ToastContext);
-  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding();
-  const { profileId, isLoading: isViewerProfileLoading } = useSocialProfileId();
-
-  const showToast = useCallback(
-    (label: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Plain,
-        labelOptions: [{ label, isBold: true }],
-        hasNoTimeout: false,
-      });
-    },
-    [toastRef],
+  const onBlocked = useTrackSocialActionBlocked(
+    SocialEvent.Screen.POST_OPTIONS_SHEET,
   );
+  const { ensureSocialProfileOnboarding } = useRequireSocialProfileOnboarding({
+    onBlocked,
+  });
+  const { profileId, isLoading: isViewerProfileLoading } = useSocialProfileId();
 
   const run = useCallback(
     (
@@ -78,11 +79,11 @@ export const useSocialModerationActions = (): SocialModerationActions => {
       operation: string,
       request?: () => Promise<void>,
     ) => {
-      if (!ensureSocialProfileOnboarding()) {
+      if (!ensureSocialProfileOnboarding(MODERATION_GATE)) {
         return;
       }
       update.apply();
-      showToast(confirmation);
+      toast({ title: confirmation, showCloseButton: false });
       if (!request) {
         return;
       }
@@ -96,9 +97,11 @@ export const useSocialModerationActions = (): SocialModerationActions => {
           },
           (error: unknown) => {
             update.revert();
-            showToast(
-              strings('social_leaderboard.entry_options.action_failed'),
-            );
+            toast({
+              severity: ToastSeverity.Danger,
+              title: strings('social_leaderboard.entry_options.action_failed'),
+              showCloseButton: false,
+            });
             reportSocialServiceFailure(error, {
               surface: 'moderation',
               operation,
@@ -109,7 +112,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
           },
         );
     },
-    [ensureSocialProfileOnboarding, showToast],
+    [ensureSocialProfileOnboarding],
   );
 
   const hidePost = useCallback<SocialModerationActions['hidePost']>(
@@ -151,6 +154,7 @@ export const useSocialModerationActions = (): SocialModerationActions => {
       const { commentId } = target;
       if (
         !commentId ||
+        reason === SocialEntryReportReason.Impersonation ||
         isViewerProfileLoading ||
         isViewerSocialAuthor(target.authorId, profileId)
       ) {

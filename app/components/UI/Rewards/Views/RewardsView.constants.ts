@@ -9,6 +9,9 @@ export const REWARDS_VIEW_SELECTORS = {
   SETTINGS_BUTTON: 'rewards-view-settings-button',
   VIP_BUTTON: 'rewards-view-vip-button',
   VIP_REFEREE_BUTTON: 'rewards-view-vip-referee-button',
+  COPY_TRADING_SECTION: 'rewards-view-copy-trading-section',
+  COPY_TRADING_EMPTY: 'rewards-view-copy-trading-empty',
+  COPY_TRADING_ACTION: 'rewards-view-copy-trading-action',
   VIP_VIEW: 'rewards-view-vip-view',
   SEASON_SUMMARY_PLACEHOLDER: 'rewards-view-season-summary-placeholder',
   TAB_CONTENT_PREVIOUS_SEASON: 'rewards-view-tab-content-previous-season',
@@ -42,8 +45,6 @@ export const REWARDS_VIEW_SELECTORS = {
   CLAIM_MODAL_EMAIL_INPUT: 'rewards-view-claim-modal-email-input',
   CLAIM_MODAL_TELEGRAM_INPUT: 'rewards-view-claim-modal-telegram-input',
   CLAIM_BUTTON: 'rewards-view-claim-button',
-  SKIP_BUTTON: 'rewards-view-skip-button',
-  NEXT_BUTTON: 'rewards-view-next-button',
   SEASON_STATUS_LEVEL: 'rewards-view-season-status-level',
   SEASON_STATUS_TIER_NAME: 'rewards-view-season-status-tier-name',
   SEASON_STATUS_POINTS: 'rewards-view-season-status-points',
@@ -63,10 +64,10 @@ export const REWARDS_VIEW_SELECTORS = {
   BENEFIT_EMPTY_DARK_ICON: 'rewards-view-benefit-empty-dark-icon',
   // Earn rewards section
   EARN_REWARDS_PREVIEW: 'rewards-view-earn-rewards-preview',
+  EARN_REWARDS_HEADER_SPINNER: 'rewards-view-earn-rewards-header-spinner',
   EARN_REWARDS_MUSD_CARD: 'rewards-view-earn-rewards-musd-card',
   EARN_REWARDS_MUSD_DISCLAIMER_LINK:
     'rewards-view-earn-rewards-musd-disclaimer-link',
-  EARN_REWARDS_CARD_CARD: 'rewards-view-earn-rewards-card-card',
   // Campaigns
   CAMPAIGNS_PREVIEW: 'rewards-view-campaigns-preview',
   CAMPAIGNS_PREVIEW_ACTIVE_TILE: 'rewards-view-campaigns-preview-active-tile',

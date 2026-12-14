@@ -8,18 +8,19 @@ import React, {
 import { View, Dimensions } from 'react-native';
 import Modal from 'react-native-modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ButtonIcon,
-  ButtonIconSize,
-  IconName,
-} from '@metamask/design-system-react-native';
+import { ButtonIconSize, IconName } from '@metamask/design-system-react-native';
+import { useSelector } from 'react-redux';
 import { useStyles } from '../../../../../component-library/hooks';
 import TradingViewChart, {
   type TradingViewChartRef,
   type TPSLLines,
   type OhlcData,
 } from '../TradingViewChart';
-import { CandlePeriod, type CandleData } from '@metamask/perps-controller';
+import {
+  CandlePeriod,
+  type CandleData,
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
 import {
   PERPS_EVENT_PROPERTY,
   PERPS_EVENT_VALUE,
@@ -29,6 +30,8 @@ import PerpsAdvancedChart from '../PerpsAdvancedChart/PerpsAdvancedChart';
 import { PERPS_CHART_CONFIG } from '../../constants/chartConfig';
 import PerpsCandlestickChartIntervalSelector from '../PerpsCandlestickChartIntervalSelector/PerpsCandlestickChartIntervalSelector';
 import { styleSheet } from './PerpsChartFullscreenModal.styles';
+import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import PerpsOHLCVBar from '../PerpsOHLCVBar';
 import ComponentErrorBoundary from '../../../ComponentErrorBoundary';
 import { useScreenOrientation } from '../../../../../core/ScreenOrientation';
@@ -52,6 +55,8 @@ export interface PerpsChartFullscreenModalProps {
   isAdvancedChartEnabled?: boolean;
   /** Market symbol — required when isAdvancedChartEnabled is true. */
   symbol?: string;
+  /** Exchange whose candles the advanced chart shows; default exchange when omitted. */
+  providerId?: PerpsProviderType;
   /** Signed position size string for long/short side derivation. */
   positionSize?: string;
   /** Hyperliquid size decimals; forwarded so fullscreen advanced chart matches market precision. */
@@ -71,12 +76,14 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
   onVisibleCandleCountChange,
   isAdvancedChartEnabled,
   symbol,
+  providerId,
   positionSize,
   szDecimals,
   fallbackFetchMoreHistory,
 }) => {
   const { styles } = useStyles(styleSheet, {});
   const insets = useSafeAreaInsets();
+  const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
   const chartRef = React.useRef<TradingViewChartRef>(null);
   const previousIntervalRef = useRef<CandlePeriod | null>(null);
   const [ohlcData, setOhlcData] = useState<OhlcData | null>(null);
@@ -89,6 +96,8 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
   const lastHeightRef = useRef<number>(chartHeight);
   // Track OHLCV bar height to subtract from chart height
   const [ohlcvHeight, setOhlcvHeight] = useState<number>(0);
+  // Track indicator bar height (advanced chart, A/B treatment only)
+  const [indicatorBarHeight, setIndicatorBarHeight] = useState<number>(0);
   const { track } = usePerpsEventTracking();
   const configuredChartLibrary = useMemo(
     () => getPerpsChartLibrary(Boolean(isAdvancedChartEnabled)),
@@ -215,6 +224,7 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
 
   const handleAdvancedChartError = useCallback(() => {
     trackChartError();
+    setIndicatorBarHeight(0);
     setEffectiveChartLibrary(PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT);
     trackFullscreenChartScreenViewed(
       PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
@@ -256,7 +266,8 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
               onIntervalChange={onIntervalChange}
               style={styles.intervalSelectorWrapper}
             />
-            <ButtonIcon
+            <ButtonIconGlass
+              isCapsule={isBrandRefresh}
               iconName={IconName.Close}
               size={ButtonIconSize.Md}
               onPress={handleClose}
@@ -316,12 +327,19 @@ const PerpsChartFullscreenModal: React.FC<PerpsChartFullscreenModalProps> = ({
             {isAdvancedChartEnabled && symbol ? (
               <PerpsAdvancedChart
                 symbol={symbol}
+                providerId={providerId}
                 interval={selectedInterval}
                 visibleCandleCount={
                   visibleCandleCount ??
                   PERPS_CHART_CONFIG.CANDLE_COUNT.FULLSCREEN
                 }
-                height={Math.max(chartHeight - ohlcvHeight, 100)}
+                height={Math.max(
+                  chartHeight - ohlcvHeight - indicatorBarHeight,
+                  100,
+                )}
+                showIndicatorBar
+                inlineMAPicker
+                onIndicatorBarLayout={setIndicatorBarHeight}
                 tpslLines={tpslLines}
                 positionSize={positionSize}
                 szDecimals={szDecimals}

@@ -1,0 +1,690 @@
+name: Jest GitHub-hosted benchmark
+
+# Runs the Jest jobs of ci.yml (dependency prep, unit, component view and
+# integration shards, coverage merge and component view flakiness detection) on
+# GitHub-hosted runners next to the regular ci.yml run, so their duration,
+# failures and timeouts can be compared with the Namespace runs for the same
+# commit. Triggers, concurrency, job conditions and steps mirror ci.yml's
+# GitHub-hosted path. Temporary: remove once the comparison is done.
+#
+# Advisory only:
+#   - Not part of `Check all jobs pass`, and every job name is prefixed with
+#     `[benchmark]` so it can never satisfy or block a required check.
+#   - A failing Jest step does not fail its job (`continue-on-error`). The steps
+#     ci.yml would skip after a failure are skipped here too.
+#   - SonarCloud is left out: it would publish a second analysis of the commit.
+#
+# To stop it, disable this workflow from the Actions tab. Optional repo Actions
+# variables:
+#   JEST_GITHUB_BENCHMARK         `off` disables it; anything else, or unset,
+#                                 runs it. A repo secret with the same name is
+#                                 read when the variable is unset.
+#   JEST_GITHUB_BENCHMARK_SHARDS  `unit/view` shard counts, default `16/10`.
+on:
+  push:
+    branches: [main, 'release/*']
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    branches-ignore:
+      - stable
+  merge_group:
+  schedule:
+    - cron: '0 6-22/2 * * 1-5'
+    - cron: '0 12,20 * * 0,6'
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: 'Shard counts as unit/view (empty uses JEST_GITHUB_BENCHMARK_SHARDS, then 16/10)'
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{
+      github.event_name == 'schedule' && github.run_id ||
+      (github.ref == 'refs/heads/main' && github.sha || github.ref)
+    }}
+  cancel-in-progress: ${{ !(contains(github.ref, 'refs/heads/main') || contains(github.ref, 'refs/heads/stable')) }}
+
+permissions: {}
+
+# Runs on pushes to main and release/*, so nothing here may save a cache that
+# other workflows restore.
+cache-mode: none
+
+# Mirrors ci.yml's JEST_COVERAGE_FLAG (MMQA-2679): the benchmark exists to
+# compare durations with ci.yml for the same commit, so it must skip coverage
+# collection in merge queue runs too. Nothing consumes the coverage here
+# either — the coverage merge is skipped for merge_group.
+env:
+  JEST_COVERAGE_FLAG: ${{ github.event_name == 'merge_group' && '--coverage=false' || '' }}
+
+jobs:
+  plan:
+    name: '[benchmark] Plan'
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      unit_total: ${{ steps.plan.outputs.unit_total }}
+      unit_matrix: ${{ steps.plan.outputs.unit_matrix }}
+      view_total: ${{ steps.plan.outputs.view_total }}
+      view_matrix: ${{ steps.plan.outputs.view_matrix }}
+    steps:
+      - name: Decide whether to run and with how many shards
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MODE: ${{ vars.JEST_GITHUB_BENCHMARK || secrets.JEST_GITHUB_BENCHMARK || 'on' }}
+          SHARDS: ${{ inputs.shards || vars.JEST_GITHUB_BENCHMARK_SHARDS || '16/10' }}
+        run: |
+          set -euo pipefail
+          run=true
+          if [ "${EVENT_NAME}" != "workflow_dispatch" ] && [ "${MODE}" = "off" ]; then
+            run=false
+          fi
+          if [[ ! "${SHARDS}" =~ ^([1-9][0-9]?)/([1-9][0-9]?)$ ]]; then
+            echo "::error::Shard counts must look like 10/6, got '${SHARDS}'"
+            exit 1
+          fi
+          unit_total="${BASH_REMATCH[1]}"
+          view_total="${BASH_REMATCH[2]}"
+          {
+            echo "run=${run}"
+            echo "unit_total=${unit_total}"
+            echo "unit_matrix=[$(seq -s, 1 "${unit_total}")]"
+            echo "view_total=${view_total}"
+            echo "view_matrix=[$(seq -s, 1 "${view_total}")]"
+          } >> "$GITHUB_OUTPUT"
+          echo "Benchmark run: ${run} (mode '${MODE}', shards ${unit_total}/${view_total})" >> "$GITHUB_STEP_SUMMARY"
+
+  get_requirements:
+    name: '[benchmark] Get requirements'
+    needs: plan
+    if: ${{ needs.plan.outputs.run == 'true' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/get-requirements.yml
+
+  prepare-ci-js-deps:
+    name: '[benchmark] Prepare CI JS dependencies'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - get_requirements
+    if: ${{ needs.get_requirements.outputs.skip_everything != 'true' && needs.get_requirements.outputs.skip_jest_tests != 'true' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # Not setup-ci-js-deps: on GitHub-hosted runners it enables the setup-node
+      # yarn cache.
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Install Yarn dependencies with retry
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 #v4
+        with:
+          timeout_minutes: 10
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: yarn install --immutable
+      - name: Run project setup
+        run: yarn setup:github-ci --node
+      # zstd keeps node_modules/.bin symlinks and packs in seconds on 4 vCPU.
+      - name: Pack CI JS deps
+        run: tar --use-compress-program 'zstd -6 -T0' -cf "${RUNNER_TEMP}/ci-js-deps.tar.zst" node_modules app/util/termsOfUse/termsOfUseContent.ts
+      - name: Upload CI JS deps artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  unit-tests:
+    name: '[benchmark] Unit tests (${{ matrix.shard }})'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - prepare-ci-js-deps
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.unit_matrix) }}
+    env:
+      SHARD: ${{ matrix.shard }}
+      TOTAL: ${{ needs.plan.outputs.unit_total }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Prepare results directory
+        run: mkdir -p tests/results
+      - name: Run unit tests
+        id: jest
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max_old_space_size=12288
+        # Differs from ci.yml: the 4-vCPU runners push some tests past Jest's 5 s
+        # default. Component view and integration tests already use 30 s.
+        run: yarn test:unit --shard="${SHARD}/${TOTAL}" --testTimeout=30000 --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/unit-test-results-${SHARD}.json"
+      - name: Rename coverage report and extract test count for this shard
+        if: ${{ steps.jest.outcome == 'success' }}
+        shell: bash
+        run: |
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-unit-${SHARD}.json"
+          fi
+          cp "tests/results/unit-test-results-${SHARD}.json" ./tests/coverage/jest-results.json
+          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' "tests/results/unit-test-results-${SHARD}.json")
+          echo "{\"count\": $count}" > ./tests/coverage/count.json
+      - name: Upload coverage unit shard (artifact stores)
+        if: ${{ steps.jest.outcome == 'success' }}
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: coverage-unit-${{ matrix.shard }}
+          path: ./tests/coverage/
+          github-path: ./tests/coverage/jest-results.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Require clean working directory
+        if: ${{ steps.jest.outcome == 'success' }}
+        shell: bash
+        run: |
+          if ! git diff --exit-code; then
+            echo "Working tree dirty at end of job"
+            exit 1
+          else
+            echo "No changes detected"
+          fi
+      - name: Upload Jest results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-unit-results-${{ matrix.shard }}
+          path: tests/results/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Report outcome
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ steps.jest.outcome }}
+        run: |
+          echo "Unit tests shard outcome: ${OUTCOME}" >> "$GITHUB_STEP_SUMMARY"
+
+  component-view-tests:
+    name: '[benchmark] Component view tests (${{ matrix.shard }})'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - prepare-ci-js-deps
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.view_matrix) }}
+    env:
+      SHARD: ${{ matrix.shard }}
+      TOTAL: ${{ needs.plan.outputs.view_total }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Prepare results directory
+        run: mkdir -p tests/results
+      # The heap stays under the runner's 16 GB of RAM; an overrun is a hard exit-137.
+      - name: Run component view tests
+        id: jest
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: yarn test:view:ci --shard="${SHARD}/${TOTAL}" ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/cv-test-results-${SHARD}.json"
+      - name: Rename coverage report and extract test count for this shard
+        if: ${{ steps.jest.outcome == 'success' }}
+        shell: bash
+        run: |
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-cv-${SHARD}.json"
+          fi
+          cp "tests/results/cv-test-results-${SHARD}.json" ./tests/coverage/jest-results.json
+          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' "tests/results/cv-test-results-${SHARD}.json")
+          echo "{\"count\": $count}" > ./tests/coverage/count.json
+      - name: Upload coverage CV shard (artifact stores)
+        if: ${{ steps.jest.outcome == 'success' }}
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: coverage-cv-${{ matrix.shard }}
+          path: ./tests/coverage/
+          github-path: ./tests/coverage/jest-results.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Upload Jest results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-cv-results-${{ matrix.shard }}
+          path: tests/results/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Report outcome
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ steps.jest.outcome }}
+        run: |
+          echo "Component view tests shard outcome: ${OUTCOME}" >> "$GITHUB_STEP_SUMMARY"
+
+  integration-tests:
+    name: '[benchmark] Integration tests (${{ matrix.shard }})'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - plan
+      - prepare-ci-js-deps
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Prepare results directory
+        run: mkdir -p tests/results
+      - name: Run integration tests
+        id: jest
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
+        run: yarn test:integration:ci --shard="${SHARD}/2" ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile="tests/results/integration-test-results-${SHARD}.json"
+      - name: Rename coverage report and extract test count for this shard
+        if: ${{ steps.jest.outcome == 'success' }}
+        shell: bash
+        run: |
+          mkdir -p ./tests/coverage
+          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          if [ -f ./tests/coverage/coverage-final.json ]; then
+            mv ./tests/coverage/coverage-final.json "./tests/coverage/coverage-integration-${SHARD}.json"
+          fi
+          cp "tests/results/integration-test-results-${SHARD}.json" ./tests/coverage/jest-results.json
+          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' "tests/results/integration-test-results-${SHARD}.json")
+          echo "{\"count\": $count}" > ./tests/coverage/count.json
+      - name: Upload coverage integration shard (artifact stores)
+        if: ${{ steps.jest.outcome == 'success' }}
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: coverage-integration-${{ matrix.shard }}
+          path: ./tests/coverage/
+          github-path: ./tests/coverage/jest-results.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Upload Jest results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-integration-results-${{ matrix.shard }}
+          path: tests/results/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Report outcome
+        if: ${{ always() }}
+        env:
+          OUTCOME: ${{ steps.jest.outcome }}
+        run: |
+          echo "Integration tests shard outcome: ${OUTCOME}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Benchmark shards always succeed, so this stands in for ci.yml's
+  # `unit-tests.result == 'success' && component-view-tests.result == 'success'`
+  # condition: a shard only uploads coverage when its Jest step passed.
+  coverage-shards-check:
+    name: '[benchmark] Check coverage shards'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    needs:
+      - plan
+      - unit-tests
+      - component-view-tests
+    if: ${{ always() && github.event_name != 'merge_group' && !cancelled() && needs.unit-tests.result == 'success' && needs.component-view-tests.result == 'success' }}
+    outputs:
+      complete: ${{ steps.check.outputs.complete }}
+    steps:
+      - name: Count uploaded unit and component view coverage shards
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          UNIT_TOTAL: ${{ needs.plan.outputs.unit_total }}
+          VIEW_TOTAL: ${{ needs.plan.outputs.view_total }}
+        run: |
+          set -euo pipefail
+          names=$(gh api --paginate "repos/${REPOSITORY}/actions/runs/${RUN_ID}/artifacts?per_page=100" -q '.artifacts[].name')
+          unit=$(grep -c '^coverage-unit-' <<< "${names}" || true)
+          view=$(grep -c '^coverage-cv-' <<< "${names}" || true)
+          echo "Unit coverage shards: ${unit}/${UNIT_TOTAL}, component view: ${view}/${VIEW_TOTAL}"
+          if [ "${unit}" -eq "${UNIT_TOTAL}" ] && [ "${view}" -eq "${VIEW_TOTAL}" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+            echo "A Jest shard failed, so ci.yml would not run the coverage merge." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  merge-unit-and-component-view-tests:
+    name: '[benchmark] merge-unit-and-component-view-tests'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    needs:
+      - prepare-ci-js-deps
+      - integration-tests
+      - coverage-shards-check
+    if: ${{ always() && !cancelled() && needs.prepare-ci-js-deps.result == 'success' && needs.coverage-shards-check.outputs.complete == 'true' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Download coverage shards (current)
+        uses: actions/download-artifact@v7
+        with:
+          pattern: coverage-*
+          path: tests/coverage/
+      - name: Aggregate test counts and gather coverage reports
+        id: aggregate-coverage
+        shell: bash
+        env:
+          INTEGRATION_TESTS_RESULT: ${{ needs.integration-tests.result }}
+        run: |
+          echo "Upstream integration-tests result: ${INTEGRATION_TESTS_RESULT}"
+          integration_shard_count=$(
+            find ./tests/coverage -maxdepth 1 -type d -name 'coverage-integration-*' 2>/dev/null | wc -l | tr -d ' '
+          )
+          echo "Integration coverage shards present: ${integration_shard_count}"
+          if [[ "$INTEGRATION_TESTS_RESULT" =~ ^(failure|cancelled)$ ]]; then
+            echo "::warning::Integration tests did not fully succeed; merging available coverage shards only."
+          fi
+
+          unit_total=0
+          for file in ./tests/coverage/coverage-unit-*/count.json; do
+            [ -f "$file" ] || continue
+            count=$(jq '.count // 0' "$file")
+            unit_total=$((unit_total + count))
+          done
+          echo "{\"unit_test_number\": $unit_total}" > unit-test-stats.json
+          echo "Unit test count: $unit_total"
+
+          cv_total=0
+          for file in ./tests/coverage/coverage-cv-*/count.json; do
+            [ -f "$file" ] || continue
+            count=$(jq '.count // 0' "$file")
+            cv_total=$((cv_total + count))
+          done
+          echo "{\"component_view_test_number\": $cv_total}" > cv-test-stats.json
+          echo "CV test count: $cv_total"
+
+          integration_total=0
+          for file in ./tests/coverage/coverage-integration-*/count.json; do
+            [ -f "$file" ] || continue
+            count=$(jq '.count // 0' "$file")
+            integration_total=$((integration_total + count))
+          done
+          echo "{\"integration_test_number\": $integration_total}" > integration-test-stats.json
+          echo "Integration test count: $integration_total"
+
+          mkdir -p tests/coverage-cv-merged
+          for file in ./tests/coverage/coverage-cv-*/coverage-cv-*.json; do
+            [ -f "$file" ] && cp "$file" ./tests/coverage-cv-merged/
+          done
+
+          mkdir -p tests/coverage-integration-merged
+          for file in ./tests/coverage/coverage-integration-*/coverage-integration-*.json; do
+            [ -f "$file" ] && cp "$file" ./tests/coverage-integration-merged/
+          done
+
+          integration_json_count=$(
+            find ./tests/coverage-integration-merged -maxdepth 1 -name '*.json' 2>/dev/null | wc -l | tr -d ' '
+          )
+          if [[ "$integration_json_count" -gt 0 ]]; then
+            echo "has_integration_coverage=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_integration_coverage=false" >> "$GITHUB_OUTPUT"
+            echo "No integration coverage artifacts; downstream integration nyc/upload steps will be skipped."
+          fi
+
+          mkdir -p tests/coverage-unit-merged
+          for file in ./tests/coverage/coverage-unit-*/coverage-unit-*.json; do
+            [ -f "$file" ] && cp "$file" ./tests/coverage-unit-merged/
+          done
+
+          find ./tests/coverage/coverage-* -name 'coverage-*.json' -exec mv {} ./tests/coverage/ \;
+      - run: yarn test:merge-coverage
+      - run: yarn test:validate-coverage
+      - name: Upload lcov.info (artifact stores)
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: lcov.info
+          path: ./tests/merged-coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Upload cv-test-stats (artifact stores)
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: cv-test-stats
+          path: ./cv-test-stats.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Upload integration-test-stats (artifact stores)
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: integration-test-stats
+          path: ./integration-test-stats.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Upload unit-test-stats (artifact stores)
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: unit-test-stats
+          path: ./unit-test-stats.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Generate CV test coverage report
+        run: yarn nyc report --temp-dir ./tests/coverage-cv-merged --report-dir ./tests/coverage-cv-lcov --reporter html --reporter json-summary
+      - name: Upload cv-test-coverage-html (artifact stores)
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: cv-test-coverage-html
+          path: ./tests/coverage-cv-lcov/
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Upload cv-test-coverage-summary (artifact stores)
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: cv-test-coverage-summary
+          path: ./tests/coverage-cv-lcov/coverage-summary.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Generate integration test coverage report
+        if: ${{ steps.aggregate-coverage.outputs.has_integration_coverage == 'true' }}
+        run: yarn nyc report --temp-dir ./tests/coverage-integration-merged --report-dir ./tests/coverage-integration-lcov --reporter html --reporter json-summary
+      - name: Upload integration-test-coverage-html (artifact stores)
+        if: ${{ steps.aggregate-coverage.outputs.has_integration_coverage == 'true' }}
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: integration-test-coverage-html
+          path: ./tests/coverage-integration-lcov/
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Upload integration-test-coverage-summary (artifact stores)
+        if: ${{ steps.aggregate-coverage.outputs.has_integration_coverage == 'true' }}
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: integration-test-coverage-summary
+          path: ./tests/coverage-integration-lcov/coverage-summary.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Generate unit test coverage summary
+        run: yarn nyc report --temp-dir ./tests/coverage-unit-merged --report-dir ./tests/coverage-unit-lcov --reporter json-summary
+      - name: Upload unit-test-coverage-summary (artifact stores)
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: unit-test-coverage-summary
+          path: ./tests/coverage-unit-lcov/coverage-summary.json
+          if-no-files-found: error
+          retention-days: 7
+          runner-provider: current
+      - name: Require clean working directory
+        shell: bash
+        run: |
+          if ! git diff --exit-code; then
+            echo "Working tree dirty at end of job"
+            exit 1
+          else
+            echo "No changes detected"
+          fi
+
+  component-view-flakiness-detection:
+    name: '[benchmark] Component view flakiness detection'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # PR label check for skip-cv-flakiness-detection.
+      pull-requests: read
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.get_requirements.result == 'success' &&
+        needs.get_requirements.outputs.skip_everything != 'true' &&
+        needs.prepare-ci-js-deps.result == 'success' &&
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.base.ref == 'main' &&
+        needs.get_requirements.outputs.changed_cv_test_files != ''
+      }}
+    needs:
+      - get_requirements
+      - prepare-ci-js-deps
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download CI JS deps artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-js-deps
+          path: ${{ runner.temp }}/ci-js-deps
+      - name: Extract CI JS deps
+        run: |
+          tar --zstd -xf "${RUNNER_TEMP}/ci-js-deps/ci-js-deps.tar.zst"
+          rm -rf "${RUNNER_TEMP}/ci-js-deps"
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - name: Repeat changed component view tests
+        continue-on-error: true
+        run: node .github/scripts/qa-automation/cv-flakiness/cv-flakiness-detection.mjs
+        env:
+          CHANGED_CV_TEST_FILES: ${{ needs.get_requirements.outputs.changed_cv_test_files }}
+          REPEAT_COUNT: '5'
+          MAX_FILES: '10'
+          TIME_BUDGET_MINUTES: '60'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          NODE_OPTIONS: --max-old-space-size=12288
+      - name: Upload flakiness detection results (artifact stores)
+        if: ${{ always() }}
+        uses: ./.github/actions/dual-upload-e2e-artifact
+        with:
+          name: cv-flakiness-results
+          path: tests/results/cv-flakiness/
+          if-no-files-found: ignore
+          retention-days: 7
+          runner-provider: current

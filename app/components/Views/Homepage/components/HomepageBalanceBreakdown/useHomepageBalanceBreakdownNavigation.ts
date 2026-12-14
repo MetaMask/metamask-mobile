@@ -1,10 +1,8 @@
 import { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import { useSelector } from 'react-redux';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
-import { useMoneyNavigation } from '../../../../UI/Money/hooks/useMoneyNavigation';
-import { selectIsMoneyAccountGeoEligible } from '../../../../UI/Money/selectors/eligibility';
+import { useMoneyHomeNavigation } from '../../../../UI/Money/hooks/useMoneyHomeNavigation';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { usePredictEntryActions } from '../../../../UI/PredictNext';
 import { usePerpsNavigationHandlers } from '../../Sections/Perpetuals/hooks/usePerpsNavigationHandlers';
@@ -34,27 +32,21 @@ export function useHomepageBalanceBreakdownNavigation({
 }: UseHomepageBalanceBreakdownNavigationArgs = {}) {
   const navigation = useNavigation();
   const { entryPoint, appSessionId, visitId } = useHomepageScrollContext();
-  const { navigateToMoneyHome } = useMoneyNavigation();
-  const isMoneyAccountGeoEligible = useSelector(
-    selectIsMoneyAccountGeoEligible,
-  );
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
   const { navigateToPerpsHome } = usePerpsNavigationHandlers({
     transactionActiveAbTests,
   });
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { openPredict } = usePredictEntryActions();
 
-  const openSlice = useCallback(
-    (key: SliceKey, position: number) => {
-      const analyticsContext = createNavigationAnalyticsContext(
-        NavigationAnalyticsAttribution.HomepageBalanceBreakdown,
-      );
+  const trackRowTapped = useCallback(
+    (sectionName: string, position: number) => {
       trackEvent(
         createEventBuilder(MetaMetricsEvents.HOME_VIEWED)
           .addProperties({
             interaction_type: 'balance_breakdown_row_tapped',
             location: 'home',
-            section_name: BALANCE_BREAKDOWN_SECTION_NAMES[key],
+            section_name: sectionName,
             position,
             entry_point: entryPoint,
             app_session_id: appSessionId,
@@ -62,16 +54,29 @@ export function useHomepageBalanceBreakdownNavigation({
           })
           .build(),
       );
+    },
+    [appSessionId, createEventBuilder, entryPoint, trackEvent, visitId],
+  );
+
+  /** Rewards is not a balance slice, so it has its own row and handler. */
+  const openRewards = useCallback(
+    (position: number) => {
+      trackRowTapped('rewards', position);
+      navigation.navigate(Routes.REWARDS_VIEW);
+    },
+    [navigation, trackRowTapped],
+  );
+
+  const openSlice = useCallback(
+    (key: SliceKey, position: number) => {
+      const analyticsContext = createNavigationAnalyticsContext(
+        NavigationAnalyticsAttribution.HomepageBalanceBreakdown,
+      );
+      trackRowTapped(BALANCE_BREAKDOWN_SECTION_NAMES[key], position);
 
       switch (key) {
         case 'money':
-          if (isMoneyAccountGeoEligible) {
-            navigateToMoneyHome({ analyticsContext });
-          } else {
-            navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-              screen: Routes.MONEY.MODALS.GEO_BLOCK_SHEET,
-            });
-          }
+          navigateToMoneyHome({ analyticsContext });
           break;
         case 'tokens':
           navigation.navigate(Routes.WALLET.TOKENS_FULL_VIEW, {
@@ -96,19 +101,14 @@ export function useHomepageBalanceBreakdownNavigation({
       }
     },
     [
-      createEventBuilder,
-      entryPoint,
-      appSessionId,
-      isMoneyAccountGeoEligible,
       navigateToPerpsHome,
       navigateToMoneyHome,
       navigation,
       openPredict,
-      trackEvent,
+      trackRowTapped,
       transactionActiveAbTests,
-      visitId,
     ],
   );
 
-  return { openSlice };
+  return { openSlice, openRewards };
 }

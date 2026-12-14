@@ -14,6 +14,8 @@ export interface PerpsAggregatedFillsCheckboxProps {
   isSelected: boolean;
   onChange: (isSelected: boolean) => void;
   testID?: string;
+  /** Drops the pill background so a glass capsule behind it shows through. */
+  isGlass?: boolean;
 }
 
 /**
@@ -27,12 +29,12 @@ export interface PerpsAggregatedFillsCheckboxProps {
  */
 const PerpsAggregatedFillsCheckbox: React.FC<
   PerpsAggregatedFillsCheckboxProps
-> = ({ isSelected, onChange, testID }) => (
+> = ({ isSelected, onChange, testID, isGlass = false }) => (
   <ButtonBase
     size={ButtonBaseSize.Md}
     startAccessory={
       <Box
-        twClassName={`size-4 shrink-0 items-center justify-center rounded border ${
+        className={`size-4 shrink-0 items-center justify-center rounded border ${
           isSelected ? 'border-icon-default bg-icon-default' : 'border-default'
         }`}
       >
@@ -47,7 +49,7 @@ const PerpsAggregatedFillsCheckbox: React.FC<
       </Box>
     }
     contentWrapperProps={{ style: { gap: 6 } }}
-    twClassName="pl-4"
+    className={isGlass ? 'bg-transparent pl-4' : 'pl-4'}
     role="checkbox"
     accessibilityState={{ checked: isSelected }}
     onPress={() => onChange(!isSelected)}

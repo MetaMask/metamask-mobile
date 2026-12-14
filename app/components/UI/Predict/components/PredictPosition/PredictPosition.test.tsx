@@ -2,6 +2,7 @@ import React from 'react';
 import { screen, fireEvent } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
+import { mockTheme } from '../../../../../util/theme';
 import PredictPosition from './PredictPosition';
 import {
   PredictPositionStatus,
@@ -10,20 +11,10 @@ import {
 import { PredictPositionSelectorsIDs } from '../../Predict.testIds';
 
 import { POLYMARKET_PROVIDER_ID } from '../../providers/polymarket/constants';
+import { strings } from '../../../../../../locales/i18n';
 
-jest.mock('../../selectors/featureFlags', () => {
-  const feeCollection = {
-    enabled: true,
-    metamaskFee: 0.02,
-    providerFee: 0.02,
-  };
-
-  return {
-    ...jest.requireActual('../../selectors/featureFlags'),
-    selectPredictFeeCollectionFlag: jest.fn(() => feeCollection),
-  };
-});
 jest.mock('../../../../../../locales/i18n', () => ({
+  locale: 'en',
   strings: jest.fn((key: string, vars?: Record<string, string | number>) => {
     if (key === 'predict.position_info' && vars) {
       return `${vars.initialValue} on ${vars.outcome} to win ${vars.shares}`;
@@ -83,20 +74,43 @@ describe('PredictPosition', () => {
 
     expect(screen.getByText(basePosition.title)).toBeOnTheScreen();
     expect(screen.getByText('$123.45 on Yes to win $10')).toBeOnTheScreen();
-    expect(screen.getByText('$2,251.84')).toBeOnTheScreen();
-    expect(screen.getByText('1724.09%')).toBeOnTheScreen();
+    expect(screen.getByText('$2,345.67')).toBeOnTheScreen();
+    expect(screen.getByText('1800.1%')).toBeOnTheScreen();
   });
 
   it.each([
-    { currentValue: 50, initialValue: 100, expected: '-52%' },
-    { currentValue: 100, initialValue: 96, expected: '0%' },
-    { currentValue: 100, initialValue: 50, expected: '92%' },
+    {
+      currentValue: 50,
+      initialValue: 100,
+      expected: '-50%',
+      expectedColor: mockTheme.colors.error.default,
+    },
+    {
+      currentValue: 100,
+      initialValue: 100,
+      expected: '0%',
+      expectedColor: mockTheme.colors.success.default,
+    },
+    {
+      currentValue: 99.996,
+      initialValue: 100,
+      expected: '0%',
+      expectedColor: mockTheme.colors.success.default,
+    },
+    {
+      currentValue: 100,
+      initialValue: 50,
+      expected: '100%',
+      expectedColor: mockTheme.colors.success.default,
+    },
   ])(
-    'formats derived percent PnL from net value for currentValue $currentValue',
-    ({ currentValue, initialValue, expected }) => {
+    'formats percent PnL excluding fees for currentValue $currentValue',
+    ({ currentValue, initialValue, expected, expectedColor }) => {
       renderComponent({ currentValue, initialValue });
 
-      expect(screen.getByText(expected)).toBeOnTheScreen();
+      const pnlText = screen.getByText(expected);
+      expect(pnlText).toBeOnTheScreen();
+      expect(pnlText).toHaveStyle({ color: expectedColor });
     },
   );
 
@@ -182,7 +196,7 @@ describe('PredictPosition', () => {
     ({ value }) => {
       renderComponent({ percentPnl: value, currentValue: 5000.99 });
 
-      expect(screen.getByText('$4,800.95')).toBeOnTheScreen();
+      expect(screen.getByText('$5,000.99')).toBeOnTheScreen();
     },
   );
 
@@ -240,8 +254,8 @@ describe('PredictPosition', () => {
 
     expect(screen.getByText('Test Market Question?')).toBeOnTheScreen();
     expect(screen.getByText('$75.25 on Maybe to win $7.50')).toBeOnTheScreen();
-    expect(screen.getByText('$96.72')).toBeOnTheScreen();
-    expect(screen.getByText('28.53%')).toBeOnTheScreen();
+    expect(screen.getByText('$100.75')).toBeOnTheScreen();
+    expect(screen.getByText('33.89%')).toBeOnTheScreen();
   });
 
   describe('optimistic updates UI', () => {
@@ -252,16 +266,16 @@ describe('PredictPosition', () => {
     });
 
     it('hides percent PnL when position is optimistic', () => {
-      renderComponent({ optimistic: true, percentPnl: 5.25 });
+      renderComponent({ optimistic: true });
 
-      expect(screen.queryByText('+5.25%')).toBeNull();
+      expect(screen.queryByText('1800.1%')).toBeNull();
     });
 
     it('shows actual values when position is not optimistic', () => {
       renderComponent({ optimistic: false });
 
-      expect(screen.getByText('$2,251.84')).toBeOnTheScreen();
-      expect(screen.getByText('1724.09%')).toBeOnTheScreen();
+      expect(screen.getByText('$2,345.67')).toBeOnTheScreen();
+      expect(screen.getByText('1800.1%')).toBeOnTheScreen();
     });
 
     it('shows initial value line when optimistic', () => {
@@ -278,8 +292,8 @@ describe('PredictPosition', () => {
         { state: { engine: { backgroundState } } },
       );
 
-      expect(queryByText('$2,251.84')).toBeNull();
-      expect(queryByText('1724.09%')).toBeNull();
+      expect(queryByText('$2,345.67')).toBeNull();
+      expect(queryByText('1800.1%')).toBeNull();
       expect(queryByText('$123.45 on Yes to win $10')).toBeNull();
       expect(getByText(basePosition.title)).toBeOnTheScreen();
       expect(queryAllByText(/•+/).length).toBeGreaterThan(0);
@@ -289,8 +303,59 @@ describe('PredictPosition', () => {
       renderComponent();
 
       expect(screen.getByText('$123.45 on Yes to win $10')).toBeOnTheScreen();
-      expect(screen.getByText('$2,251.84')).toBeOnTheScreen();
-      expect(screen.getByText('1724.09%')).toBeOnTheScreen();
+      expect(screen.getByText('$2,345.67')).toBeOnTheScreen();
+      expect(screen.getByText('1800.1%')).toBeOnTheScreen();
+    });
+  });
+
+  describe('memoization', () => {
+    const positionInfoRenderCount = () =>
+      jest
+        .mocked(strings)
+        .mock.calls.filter(([key]) => key === 'predict.position_info').length;
+
+    it('skips re-rendering when props are referentially equal', () => {
+      const onPress = jest.fn();
+      const { rerender } = renderWithProvider(
+        <PredictPosition
+          position={basePosition}
+          onPress={onPress}
+          privacyMode={false}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      rerender(
+        <PredictPosition
+          position={basePosition}
+          onPress={onPress}
+          privacyMode={false}
+        />,
+      );
+
+      expect(positionInfoRenderCount()).toBe(1);
+    });
+
+    it('re-renders when the position reference changes', () => {
+      const onPress = jest.fn();
+      const { rerender } = renderWithProvider(
+        <PredictPosition
+          position={basePosition}
+          onPress={onPress}
+          privacyMode={false}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      rerender(
+        <PredictPosition
+          position={{ ...basePosition, currentValue: 3000 }}
+          onPress={onPress}
+          privacyMode={false}
+        />,
+      );
+
+      expect(positionInfoRenderCount()).toBe(2);
     });
   });
 });

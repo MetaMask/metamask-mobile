@@ -1,3 +1,4 @@
+import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import {
@@ -33,6 +34,7 @@ import {
   type ActivityAdapterEnvironment,
 } from './environment';
 import { decodeErc20Transfer } from '../../transactions/erc20-transfer';
+import { decodePaymentTokenAssetId } from '../../transactions/payment-token';
 
 const tokenTransferTypes = new Set<TransactionType>([
   TransactionType.tokenMethodTransfer,
@@ -192,10 +194,11 @@ function getEoaFacingMoneyToken(
 ): TokenAmount | undefined {
   const transaction = transactionGroup.initialTransaction;
   const paymentToken = transactionGroup.transactionPayData?.paymentToken;
+  const paymentTokenAsset = decodePaymentTokenAssetId(paymentToken);
   const tokenAddress =
-    paymentToken?.address ?? transaction.metamaskPay?.tokenAddress;
+    paymentTokenAsset?.address ?? transaction.metamaskPay?.tokenAddress;
   const tokenChainId =
-    paymentToken?.chainId ?? transaction.metamaskPay?.chainId;
+    paymentTokenAsset?.chainId ?? transaction.metamaskPay?.chainId;
   if (
     !tokenAddress ||
     !tokenChainId ||
@@ -218,8 +221,15 @@ function getEoaFacingMoneyToken(
     KnownCaipNamespace.Eip155,
     Number.parseInt(tokenChainId, 16).toString(),
   );
-  const isNative =
-    tokenAddress.toLowerCase() === environment.nativeTokenAddress.toLowerCase();
+  // Some chains use a chain-specific native token address, such as
+  // `0x…1010` for POL on Polygon.
+  const isNative = [
+    environment.nativeTokenAddress,
+    getNativeTokenAddress(tokenChainId),
+  ].some(
+    (nativeAddress) =>
+      nativeAddress.toLowerCase() === tokenAddress.toLowerCase(),
+  );
   let amount =
     transactionGroup.transactionPayData?.sourceAmounts?.[0]?.sourceAmountRaw;
   let symbol = paymentToken?.symbol;
@@ -429,21 +439,38 @@ function enrichLocalActivityKind(
     };
   }
 
-  const hasPredictDeposit = nested.some(
-    (call) =>
-      call.type === TransactionType.predictDeposit ||
-      call.type === TransactionType.predictDepositAndOrder,
-  );
+  const isTopLevelKalshiDeposit = hasTransactionType(initialTransaction, [
+    TransactionType.predictKalshiDeposit,
+  ]);
+  const isPredictDepositCall = (call: { type?: TransactionType }): boolean =>
+    call.type === TransactionType.predictDeposit ||
+    call.type === TransactionType.predictDepositAndOrder ||
+    call.type === TransactionType.predictKalshiDeposit;
+  const hasPredictDeposit =
+    isTopLevelKalshiDeposit || nested.some(isPredictDepositCall);
   const hasPredictWithdraw = nested.some(
     (call) => call.type === TransactionType.predictWithdraw,
   );
   if (hasPredictDeposit || hasPredictWithdraw) {
-    const fundsTx = nested.find((call) =>
+    const fundsCall = nested.find((call) =>
       hasPredictDeposit
-        ? call.type === TransactionType.predictDeposit ||
-          call.type === TransactionType.predictDepositAndOrder
+        ? isPredictDepositCall(call)
         : call.type === TransactionType.predictWithdraw,
     );
+    const isErc20Transfer = (call: { data?: string }): boolean =>
+      Boolean(
+        decodeErc20Transfer(call.data, TransactionType.tokenMethodTransfer),
+      );
+    // A batched or delegated Kalshi deposit carries the USDC transfer as a
+    // nested call, so the parent calldata is only the last resort. Its `to`
+    // is the funds token only when that calldata is a transfer itself.
+    const parentTransfer =
+      isTopLevelKalshiDeposit && isErc20Transfer(initialTransaction.txParams)
+        ? initialTransaction.txParams
+        : undefined;
+    const fundsTx = isTopLevelKalshiDeposit
+      ? (fundsCall ?? nested.find(isErc20Transfer) ?? parentTransfer)
+      : fundsCall;
 
     return {
       ...activity,

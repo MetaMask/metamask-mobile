@@ -16,18 +16,57 @@ import {
   InitializationState,
   type OrderBookPreferences,
   type PerpsActiveProviderMode,
+  type PerpsMarketData,
+  type PerpsProviderType,
   type PerpsMode,
   type ProLayoutPreferences,
 } from '@metamask/perps-controller';
 import { MOBILE_PRO_LAYOUT_DEFAULTS } from '../../constants/perpsConfig';
 
-const selectPerpsControllerState = (state: RootState) =>
+export const selectPerpsControllerState = (state: RootState) =>
   state.engine.backgroundState.PerpsController;
 
 const selectPerpsProvider = createSelector(
   selectPerpsControllerState,
   (perpsControllerState): PerpsActiveProviderMode | undefined =>
     perpsControllerState?.activeProvider,
+);
+
+/**
+ * Venue an order without a route provider goes to. This is the live
+ * effective provider once the controller has resolved one. Until then it
+ * falls back like Core's trade config key: the saved default in aggregated
+ * mode, otherwise the selected direct venue.
+ */
+const selectPerpsOrderProvider = createSelector(
+  selectPerpsControllerState,
+  (perpsControllerState): PerpsProviderType | null => {
+    if (!perpsControllerState) {
+      return null;
+    }
+    const { effectiveProvider, activeProvider, defaultProvider } =
+      perpsControllerState;
+    if (effectiveProvider) {
+      return effectiveProvider;
+    }
+    return activeProvider === 'aggregated'
+      ? (defaultProvider ?? null)
+      : (activeProvider ?? null);
+  },
+);
+
+/**
+ * Routing default venue (TAT-4407): the venue grouped market rows display and
+ * untagged streams follow. Null before the controller resolves one.
+ */
+const selectPerpsDefaultProvider = createSelector(
+  selectPerpsControllerState,
+  (perpsControllerState): PerpsProviderType | null => {
+    if (!perpsControllerState) {
+      return null;
+    }
+    return perpsControllerState.defaultProvider ?? null;
+  },
 );
 
 const selectPerpsAccountState = createSelector(
@@ -368,11 +407,20 @@ const selectPerpsProOrdersSortConfig = createSelector(
 );
 
 // Factory function to create selector for specific market
-export const createSelectIsWatchlistMarket = (symbol: string) =>
+export const createSelectIsWatchlistMarket = (
+  symbol: string,
+  marketKey?: string,
+  venues?: readonly PerpsMarketData[],
+) =>
   createSelector(selectPerpsControllerState, (perpsControllerState) => {
     try {
       return perpsControllerState
-        ? selectIsWatchlistMarket(perpsControllerState, symbol)
+        ? selectIsWatchlistMarket(
+            perpsControllerState,
+            symbol,
+            marketKey,
+            venues,
+          )
         : false;
     } catch {
       return false;
@@ -381,6 +429,8 @@ export const createSelectIsWatchlistMarket = (symbol: string) =>
 
 export {
   selectPerpsProvider,
+  selectPerpsDefaultProvider,
+  selectPerpsOrderProvider,
   selectPerpsAccountState,
   selectPerpsDepositState,
   selectPerpsEligibility,

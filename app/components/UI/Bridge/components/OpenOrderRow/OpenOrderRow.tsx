@@ -9,6 +9,7 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   BoxFlexWrap,
+  BoxJustifyContent,
   FontWeight,
   ListItem,
   ListItemProps,
@@ -52,13 +53,11 @@ function OpenOrderRow({
 
   const sharedListItemProps = {
     testID,
-    twClassName: 'bg-muted rounded-lg',
+    className: 'bg-muted rounded-lg',
     avatar: (
       <BadgeWrapper
         position={BadgeWrapperPosition.BottomRight}
-        badge={
-          <BadgeNetwork twClassName="rounded-md" src={networkImageSource} />
-        }
+        badge={<BadgeNetwork className="rounded-md" src={networkImageSource} />}
       >
         <AvatarToken
           name={token.symbol}
@@ -68,46 +67,78 @@ function OpenOrderRow({
       </BadgeWrapper>
     ),
     title: (
-      <Box
-        flexDirection={BoxFlexDirection.Row}
-        flexWrap={BoxFlexWrap.Wrap}
-        alignItems={BoxAlignItems.Center}
-        gap={1}
-        twClassName="flex-1 min-w-0"
-        testID={OpenOrderRowSelectorsIDs.TITLE_ROW}
-      >
-        <Text
-          variant={TextVariant.BodyMd}
-          color={titleColor}
-          fontWeight={FontWeight.Medium}
-          testID={OpenOrderRowSelectorsIDs.TITLE}
+      <Box className="w-full min-w-0">
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={4}
+          className="w-full min-w-0"
         >
-          {title}
-        </Text>
-        {titleEndAccessory ? (
-          <Box testID={OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY}>
-            {titleEndAccessory}
+          <Box
+            flexDirection={BoxFlexDirection.Row}
+            flexWrap={BoxFlexWrap.Wrap}
+            alignItems={BoxAlignItems.Center}
+            gap={1}
+            className="min-w-0 flex-1"
+            testID={OpenOrderRowSelectorsIDs.TITLE_ROW}
+          >
+            <Text
+              variant={TextVariant.BodySm}
+              color={titleColor}
+              fontWeight={FontWeight.Medium}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              className="shrink"
+              testID={OpenOrderRowSelectorsIDs.TITLE}
+            >
+              {title}
+            </Text>
+            {titleEndAccessory ? (
+              <Box testID={OpenOrderRowSelectorsIDs.TITLE_END_ACCESSORY}>
+                {titleEndAccessory}
+              </Box>
+            ) : null}
           </Box>
-        ) : null}
+          <Text
+            variant={TextVariant.BodySm}
+            color={primaryColor}
+            fontWeight={FontWeight.Medium}
+            numberOfLines={1}
+            className="shrink-0 grow-0"
+            testID={OpenOrderRowSelectorsIDs.PRIMARY}
+          >
+            {primaryValue}
+          </Text>
+        </Box>
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          justifyContent={BoxJustifyContent.Between}
+          gap={4}
+          className="w-full"
+        >
+          <Text
+            variant={TextVariant.BodySm}
+            color={subtitleColor}
+            fontWeight={FontWeight.Medium}
+            className="shrink-0"
+            testID={OpenOrderRowSelectorsIDs.SUBTITLE}
+          >
+            {subtitle}
+          </Text>
+          <Text
+            variant={TextVariant.BodySm}
+            color={TextColor.TextAlternative}
+            fontWeight={FontWeight.Medium}
+            numberOfLines={1}
+            className="shrink-0 grow-0"
+            testID={OpenOrderRowSelectorsIDs.SECONDARY}
+          >
+            {secondaryValue}
+          </Text>
+        </Box>
       </Box>
     ),
-    description: subtitle,
-    descriptionProps: {
-      color: subtitleColor,
-      fontWeight: FontWeight.Medium,
-      testID: OpenOrderRowSelectorsIDs.SUBTITLE,
-    },
-    value: primaryValue,
-    valueProps: {
-      color: primaryColor,
-      testID: OpenOrderRowSelectorsIDs.PRIMARY,
-      fontWeight: FontWeight.Medium,
-    },
-    subvalue: secondaryValue,
-    subvalueProps: {
-      testID: OpenOrderRowSelectorsIDs.SECONDARY,
-      fontWeight: FontWeight.Medium,
-    },
   } satisfies ListItemProps;
 
   if (onPress) {

@@ -15,7 +15,7 @@ import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import { ActivityScreenEntryPoint } from '../../../../core/Analytics/events/activity';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
-import { useMoneyNavigation } from '../../../../components/UI/Money/hooks/useMoneyNavigation';
+import { useMoneyHomeNavigation } from '../../../../components/UI/Money/hooks/useMoneyHomeNavigation';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { trackExploreSearchOpened } from '../../../../components/Views/TrendingView/search/analytics';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
@@ -32,8 +32,8 @@ import {
   TAB_BAR_FLOATING_GAP,
   TAB_BAR_FLOATING_HEIGHT,
   TAB_BAR_FLOATING_HORIZONTAL_INSET,
-  TAB_BAR_FLOATING_TEST_IDS,
 } from './TabBarFloating.constants';
+import { TAB_BAR_FLOATING_TEST_IDS } from './TabBarFloating.testIds';
 import { getTabBarFloatingBottomPadding } from './TabBarFloating.utils';
 
 /** What the circular button beside the pill does. */
@@ -76,7 +76,7 @@ const TabBarFloating = ({
   const { bottom: bottomInset } = useSafeAreaInsets();
 
   const bottomPadding = getTabBarFloatingBottomPadding(bottomInset);
-  const { navigateToMoneyHome } = useMoneyNavigation();
+  const { navigateToMoneyHome } = useMoneyHomeNavigation();
 
   const lastReportedHeight = useRef<number>(0);
   const handleLayout = useCallback(
@@ -97,7 +97,7 @@ const TabBarFloating = ({
   const handleSearchPress = useCallback(() => {
     playImpact(ImpactMoment.TabChange);
     trackExploreSearchOpened('nav_bar');
-    navigation.navigate(Routes.EXPLORE_SEARCH);
+    navigation.navigate(Routes.EXPLORE_SEARCH, { entryPoint: 'nav_bar' });
   }, [navigation]);
 
   // Tabs that stay mounted on blur (Explore) can only clean up via `onLeave`,
@@ -134,11 +134,15 @@ const TabBarFloating = ({
           previousTabIndexRef.current = index;
         }
         options.callback?.();
+        // Lets a focused screen react to its own tab being tapped again.
+        navigation.emit({
+          type: 'tabPress',
+          target: route.key,
+          canPreventDefault: true,
+        });
         switch (options.rootScreenName) {
           case Routes.WALLET_VIEW:
-            navigation.navigate(Routes.WALLET.HOME, {
-              screen: Routes.WALLET_VIEW,
-            });
+            navigation.navigate(Routes.WALLET.HOME);
             break;
           case Routes.TRENDING_VIEW:
             navigation.navigate(Routes.TRENDING_VIEW);
@@ -206,7 +210,7 @@ const TabBarFloating = ({
         <TabBarFloatingSurface
           isBlurAvailable={isBlurAvailable}
           colorScheme={colorScheme}
-          twClassName="flex-1 flex-row items-center rounded-full p-1"
+          className="flex-1 flex-row items-center rounded-full p-1"
           style={{ height: TAB_BAR_FLOATING_HEIGHT }}
           testID={TAB_BAR_FLOATING_TEST_IDS.PILL}
         >
@@ -217,7 +221,7 @@ const TabBarFloating = ({
         <TabBarFloatingSurface
           isBlurAvailable={isBlurAvailable}
           colorScheme={colorScheme}
-          twClassName="items-center justify-center rounded-full"
+          className="items-center justify-center rounded-full"
           style={{
             height: TAB_BAR_FLOATING_HEIGHT,
             width: TAB_BAR_FLOATING_HEIGHT,
@@ -235,7 +239,7 @@ const TabBarFloating = ({
               onPress={handleSearchPress}
               testID={TAB_BAR_FLOATING_TEST_IDS.SEARCH_BUTTON}
               accessibilityLabel={strings('wallet.search_accessibility_label')}
-              twClassName="h-full w-full rounded-full bg-transparent"
+              className="size-full rounded-full bg-transparent"
             />
           )}
         </TabBarFloatingSurface>

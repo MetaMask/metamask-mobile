@@ -15,6 +15,11 @@ const mockHandleFlipPosition = jest.fn();
 let mockIsFlipping = false;
 
 // Mock dependencies
+jest.mock('react-redux', () => ({
+  ...jest.requireActual('react-redux'),
+  useSelector: jest.fn(() => false),
+}));
+
 jest.mock('../../../../../util/theme', () => {
   const { mockTheme } = jest.requireActual('../../../../../util/theme');
   return {
@@ -250,7 +255,7 @@ describe('PerpsFlipPositionConfirmSheet', () => {
     expect(mockPerpsRebateBanner).toHaveBeenCalledWith(
       expect.objectContaining({
         coin: 'ETH',
-        containerTwClassName: 'px-4 mb-3',
+        containerClassName: 'px-4 mb-3',
         direction: 'short',
       }),
     );

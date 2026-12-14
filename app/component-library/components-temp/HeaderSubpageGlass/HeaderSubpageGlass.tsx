@@ -6,6 +6,7 @@ import {
 } from '@metamask/design-system-react-native';
 
 import HeaderGlass, { type HeaderGlassOptions } from '../HeaderGlass';
+import { glassHeaderClassName } from '../HeaderGlass/glassHeaderClassName';
 import {
   resolveEndAccessoryGlass,
   resolveStartAccessoryGlass,
@@ -30,10 +31,19 @@ const HeaderSubpageGlass = ({
   isFloating,
   scrollY,
   onLayout,
+  className,
   ...props
 }: HeaderSubpageGlassProps) => {
+  const headerClassName = glassHeaderClassName(className);
+
   if (!isGlass) {
-    return <HeaderSubpage {...props} onLayout={onLayout} />;
+    return (
+      <HeaderSubpage
+        {...props}
+        onLayout={onLayout}
+        className={headerClassName}
+      />
+    );
   }
 
   return (
@@ -46,6 +56,7 @@ const HeaderSubpageGlass = ({
     >
       <HeaderSubpage
         {...props}
+        className={headerClassName}
         startAccessory={resolveStartAccessoryGlass(props)}
         endAccessory={resolveEndAccessoryGlass(props)}
       />

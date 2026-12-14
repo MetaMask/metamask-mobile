@@ -32,6 +32,7 @@ interface ManageProfileTextEditorProps {
   prefix?: string;
   multiline?: boolean;
   maxLength?: number;
+  autoFocus?: boolean;
 }
 
 const ManageProfileTextEditor: React.FC<ManageProfileTextEditorProps> = ({
@@ -50,6 +51,7 @@ const ManageProfileTextEditor: React.FC<ManageProfileTextEditorProps> = ({
   prefix,
   multiline = false,
   maxLength,
+  autoFocus = false,
 }) => {
   const tw = useTailwind();
   const [value, setValue] = useState(initialValue);
@@ -65,18 +67,19 @@ const ManageProfileTextEditor: React.FC<ManageProfileTextEditorProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={tw.style('flex-1')}
       >
-        <Box twClassName="flex-1 px-4 pt-2" gap={2}>
+        <Box className="flex-1 px-4 pt-2" gap={2}>
           {multiline ? (
             <TextArea
               value={value}
               onChangeText={setValue}
               maxLength={maxLength}
+              autoFocus={autoFocus}
               testID={inputTestID}
             />
           ) : (
             <Box
               flexDirection={BoxFlexDirection.Row}
-              twClassName="items-center"
+              className="items-center"
               gap={2}
             >
               {prefix ? (
@@ -87,13 +90,14 @@ const ManageProfileTextEditor: React.FC<ManageProfileTextEditorProps> = ({
                   {prefix}
                 </Text>
               ) : null}
-              <Box twClassName="flex-1">
+              <Box className="flex-1">
                 <TextField
                   value={value}
                   onChangeText={setValue}
                   // TextField puts the rest of its props on the root Box, so
                   // the cap has to reach the inner input through `inputProps`.
                   inputProps={{ maxLength }}
+                  autoFocus={autoFocus}
                   testID={inputTestID}
                 />
               </Box>
@@ -113,7 +117,7 @@ const ManageProfileTextEditor: React.FC<ManageProfileTextEditorProps> = ({
             </Text>
           ) : null}
         </Box>
-        <Box twClassName="px-4 pb-8 pt-2">
+        <Box className="px-4 pb-8 pt-2">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

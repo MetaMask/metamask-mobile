@@ -11,10 +11,29 @@ import { DepositDetails } from './Earn/DepositDetails';
 import { NftDetails } from './NftDetails';
 import { SmartAccountUpgradeDetails } from './SmartAccountUpgradeDetails';
 import { PerpsDetails } from './Perps/PerpsDetails';
+import { PerpsConnectionProvider } from '../../../UI/Perps/providers/PerpsConnectionProvider';
+import { PerpsStreamProvider } from '../../../UI/Perps/providers/PerpsStreamManager';
 import { PredictActivityDetails } from '../../../UI/PredictNext';
 import { RampDetails } from './Ramps/RampDetails';
 import { SendDetails } from './SendDetails';
 import { SwapDetails } from './SwapDetails';
+
+/**
+ * Perps templates read the live connection + stream contexts. Mount those
+ * providers here, around the perps branches only: `ActivityDetails` renders
+ * this loader for every row, and a plain ETH send has no perps data to read.
+ * Mounting them at the screen level starts `PerpsConnectionProvider`'s 100 ms
+ * connection poll (and the stream manager wiring) for rows that never use it.
+ */
+function PerpsTemplate({ item }: { readonly item: ActivityListItem }) {
+  return (
+    <PerpsConnectionProvider suppressErrorView>
+      <PerpsStreamProvider>
+        <PerpsDetails item={item} />
+      </PerpsStreamProvider>
+    </PerpsConnectionProvider>
+  );
+}
 
 /**
  * Dispatches an {@link ActivityListItem} to its per-type details template,
@@ -30,7 +49,7 @@ export function TemplateLoader({
   }
 
   if (isPerpsOrderKind(item.type)) {
-    return <PerpsDetails item={item} />;
+    return <PerpsTemplate item={item} />;
   }
 
   switch (item.type) {
@@ -91,7 +110,7 @@ export function TemplateLoader({
     case 'perpsReceivedFundingFees':
     case 'perpsCloseShortTakeProfit':
     case 'perpsCloseLongTakeProfit':
-      return <PerpsDetails item={item} />;
+      return <PerpsTemplate item={item} />;
     default:
       return <DefaultDetails item={item} />;
   }

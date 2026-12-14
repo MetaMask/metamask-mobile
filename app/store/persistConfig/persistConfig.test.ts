@@ -16,6 +16,7 @@ jest.mock('../../core/Engine/constants', () => ({
     'KeyringController:stateChange',
     'PreferencesController:stateChange',
     'NetworkController:stateChange',
+    'CollectiblesController:stateChanged',
   ],
 }));
 
@@ -41,13 +42,27 @@ jest.mock('../getPersistentState/getPersistentState', () => ({
   getPersistentState: jest.fn((_state, _metadata) => ({ filtered: 'state' })),
 }));
 
+const mockStopStartupStep = jest.fn();
+jest.mock('../../core/Performance/startupStageSpans', () => ({
+  setStartupStageData: jest.fn(),
+  timeStartupStep: jest.fn(() => mockStopStartupStep),
+}));
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import FilesystemStorage from 'redux-persist-filesystem-storage';
 import Device from '../../util/device';
-import persistConfig, { ControllerStorage, createPersistController } from '.';
+import persistConfig, {
+  ControllerStorage,
+  createPersistController,
+  createPersistedStateReadStats,
+} from '.';
 import { version } from '../migrations';
 import { Transform } from 'redux-persist';
 import Logger from '../../util/Logger';
+import {
+  setStartupStageData,
+  timeStartupStep,
+} from '../../core/Performance/startupStageSpans';
 
 // Note: debounce is mocked to return the original function for testing simplicity
 
@@ -97,9 +112,14 @@ jest.mock('@metamask/base-controller', () => ({
   },
 }));
 
+const mockRunMigrations = jest.fn();
+
 // Mock redux-persist
 jest.mock('redux-persist', () => ({
-  createMigrate: () => () => Promise.resolve({}),
+  createMigrate:
+    () =>
+    (...args: unknown[]) =>
+      mockRunMigrations(...args),
   createTransform: (
     inbound: unknown,
     outbound: unknown,
@@ -168,6 +188,32 @@ describe('persistConfig', () => {
     });
   });
 
+  describe('migrate', () => {
+    it('runs the migrations and times them for the startup recorder', async () => {
+      const migratedState = { _persist: { version: 2, rehydrated: false } };
+      mockRunMigrations.mockResolvedValue(migratedState);
+
+      const result = await persistConfig.migrate(undefined, 2);
+
+      expect(result).toBe(migratedState);
+      expect(mockRunMigrations).toHaveBeenCalledWith(undefined, 2);
+      expect(timeStartupStep).toHaveBeenCalledWith(
+        'redux_persist_rehydration',
+        'startup.persist.migrate_ms',
+      );
+      expect(mockStopStartupStep).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the migration timer when a migration fails', async () => {
+      mockRunMigrations.mockRejectedValue(new Error('Migration failed'));
+
+      await expect(persistConfig.migrate(undefined, 2)).rejects.toThrow(
+        'Migration failed',
+      );
+      expect(mockStopStartupStep).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('storage operations', () => {
     const mockKey = 'test-key';
     const mockValue = 'test-value';
@@ -205,6 +251,35 @@ describe('persistConfig', () => {
       expect(AsyncStorage.getItem).toHaveBeenCalledWith(mockKey);
     });
 
+    it('times the root state read and records its size for the startup recorder', async () => {
+      (FilesystemStorage.getItem as jest.Mock).mockResolvedValue(
+        'persisted-root',
+      );
+
+      await persistConfig.storage.getItem(mockKey);
+
+      expect(timeStartupStep).toHaveBeenCalledWith(
+        'redux_persist_rehydration',
+        'startup.persist.read_ms',
+      );
+      expect(mockStopStartupStep).toHaveBeenCalledTimes(1);
+      expect(setStartupStageData).toHaveBeenCalledWith(
+        'redux_persist_rehydration',
+        'startup.persist.chars',
+        'persisted-root'.length,
+      );
+    });
+
+    it('records a missing root state as zero characters', async () => {
+      await persistConfig.storage.getItem(mockKey);
+
+      expect(setStartupStageData).toHaveBeenCalledWith(
+        'redux_persist_rehydration',
+        'startup.persist.chars',
+        0,
+      );
+    });
+
     it('set item using FilesystemStorage', async () => {
       await persistConfig.storage.setItem(mockKey, mockValue);
       expect(FilesystemStorage.setItem).toHaveBeenCalledWith(
@@ -238,12 +313,64 @@ describe('persistConfig', () => {
       jest.clearAllMocks();
     });
 
+    it('discovers Collectibles state through its registered stateChanged event', async () => {
+      jest
+        .mocked(FilesystemStorage.getItem)
+        .mockImplementation(async (key) =>
+          key === 'persist:CollectiblesController'
+            ? JSON.stringify({ _persist: { version } })
+            : undefined,
+        );
+
+      const result = await ControllerStorage.getAllPersistedState();
+
+      expect(result).toEqual({
+        backgroundState: { CollectiblesController: {} },
+      });
+    });
+
     it('returns empty backgroundState for fresh install (no persisted data)', async () => {
       (FilesystemStorage.getItem as jest.Mock).mockResolvedValue(null);
 
       const result = await ControllerStorage.getAllPersistedState();
 
       expect(result).toEqual({ backgroundState: {} });
+    });
+
+    it('fills in the read stats for the startup recorder', async () => {
+      const keyringData = JSON.stringify({ vault: 'encrypted_data' });
+      const preferencesData = JSON.stringify({});
+      (FilesystemStorage.getItem as jest.Mock).mockImplementation((key) => {
+        if (key === 'persist:KeyringController') {
+          return keyringData;
+        }
+        if (key === 'persist:PreferencesController') {
+          return preferencesData;
+        }
+        return null;
+      });
+      const stats = createPersistedStateReadStats();
+
+      await ControllerStorage.getAllPersistedState([], stats);
+
+      expect(stats).toEqual({
+        chars: keyringData.length + preferencesData.length,
+        parseMs: expect.any(Number),
+        controllers: 2,
+        largestController: 'KeyringController',
+        largestChars: keyringData.length,
+      });
+    });
+
+    it('leaves unparseable controller state out of the read stats', async () => {
+      (FilesystemStorage.getItem as jest.Mock).mockImplementation((key) =>
+        key === 'persist:KeyringController' ? 'invalid-json{' : null,
+      );
+      const stats = createPersistedStateReadStats();
+
+      await ControllerStorage.getAllPersistedState([], stats);
+
+      expect(stats).toEqual(createPersistedStateReadStats());
     });
 
     it('includes only controllers with meaningful state', async () => {
@@ -260,6 +387,33 @@ describe('persistConfig', () => {
       expect(result).toEqual({
         backgroundState: {
           KeyringController: { vault: 'encrypted_data', isUnlocked: false },
+        },
+      });
+    });
+
+    it('also loads the additional controllers it is given', async () => {
+      (FilesystemStorage.getItem as jest.Mock).mockImplementation((key) => {
+        if (key === 'persist:KeyringController') {
+          return JSON.stringify({ vault: 'encrypted_data' });
+        }
+        if (key === 'persist:TokensController') {
+          return JSON.stringify({ allTokens: {} });
+        }
+        return null;
+      });
+
+      const withoutAdditional = await ControllerStorage.getAllPersistedState();
+      const withAdditional = await ControllerStorage.getAllPersistedState([
+        'TokensController',
+      ]);
+
+      expect(withoutAdditional).toEqual({
+        backgroundState: { KeyringController: { vault: 'encrypted_data' } },
+      });
+      expect(withAdditional).toEqual({
+        backgroundState: {
+          KeyringController: { vault: 'encrypted_data' },
+          TokensController: { allTokens: {} },
         },
       });
     });
@@ -442,7 +596,82 @@ describe('persistConfig', () => {
         initialScreen: '',
         isAuthChecked: false,
         appServicesReady: false,
+        moneySplashSeen: false,
+        vbaSplashSeen: false,
       });
+    });
+
+    it('does not backfill moneySplashSeen from moneyOnboardingSeen', () => {
+      const userTransform = persistConfig.transforms[0] as Transform<
+        unknown,
+        unknown
+      > & {
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        userTransform.out({
+          userLoggedIn: false,
+          moneyOnboardingSeen: true,
+          passwordSet: true,
+        }),
+      ).toEqual(
+        expect.objectContaining({
+          moneyOnboardingSeen: true,
+          moneySplashSeen: false,
+        }),
+      );
+    });
+
+    it('keeps an explicit moneySplashSeen false', () => {
+      const userTransform = persistConfig.transforms[0] as Transform<
+        unknown,
+        unknown
+      > & {
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        userTransform.out({
+          userLoggedIn: false,
+          moneyOnboardingSeen: true,
+          moneySplashSeen: false,
+          passwordSet: true,
+        }),
+      ).toEqual(expect.objectContaining({ moneySplashSeen: false }));
+    });
+
+    it('defaults moneySplashSeen to false for a new state', () => {
+      const userTransform = persistConfig.transforms[0] as Transform<
+        unknown,
+        unknown
+      > & {
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        userTransform.out({ userLoggedIn: false, passwordSet: true }),
+      ).toEqual(expect.objectContaining({ moneySplashSeen: false }));
+    });
+
+    it('defaults vbaSplashSeen to false and keeps a persisted true', () => {
+      const userTransform = persistConfig.transforms[0] as Transform<
+        unknown,
+        unknown
+      > & {
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        userTransform.out({ userLoggedIn: false, passwordSet: true }),
+      ).toEqual(expect.objectContaining({ vbaSplashSeen: false }));
+      expect(
+        userTransform.out({
+          userLoggedIn: false,
+          passwordSet: true,
+          vbaSplashSeen: true,
+        }),
+      ).toEqual(expect.objectContaining({ vbaSplashSeen: true }));
     });
 
     it('has onboarding transform configured', () => {
@@ -461,6 +690,23 @@ describe('persistConfig', () => {
       expect(cardTransform.whitelist).toEqual(['card']);
     });
 
+    it('does not persist the last Immersve setup step', () => {
+      const cardTransform = persistConfig.transforms[2] as Transform<
+        unknown,
+        unknown
+      > & {
+        in: (state: Record<string, unknown>) => Record<string, unknown>;
+        out: (state: Record<string, unknown>) => Record<string, unknown>;
+      };
+
+      expect(
+        cardTransform.in({ immersveLastSetupStep: 'kyc', isDaimoDemo: false }),
+      ).toEqual({ isDaimoDemo: false });
+      expect(cardTransform.out({ isDaimoDemo: false })).toEqual(
+        expect.objectContaining({ immersveLastSetupStep: null }),
+      );
+    });
+
     it('has bridge transform configured', () => {
       const bridgeTransform = persistConfig.transforms[3] as Transform<
         unknown,
@@ -469,7 +715,7 @@ describe('persistConfig', () => {
       expect(bridgeTransform.whitelist).toEqual(['bridge']);
     });
 
-    it('does not persist the limit order session settings', () => {
+    it('does not persist advanced order session settings', () => {
       const bridgeTransform = persistConfig.transforms[3] as Transform<
         unknown,
         unknown
@@ -483,6 +729,7 @@ describe('persistConfig', () => {
           limitOrderCostTolerance: '3',
           limitOrderExpirationMinutes: 10080,
           limitOrderMarketComparison: undefined,
+          recurringPriceTolerance: '2',
         }),
       ).toEqual({
         sourceAmount: '1',
@@ -490,7 +737,7 @@ describe('persistConfig', () => {
       });
     });
 
-    it('clears limit order settings persisted by older app versions on rehydrate', () => {
+    it('clears advanced order settings on rehydrate', () => {
       const bridgeTransform = persistConfig.transforms[3] as Transform<
         unknown,
         unknown
@@ -503,11 +750,13 @@ describe('persistConfig', () => {
           sourceAmount: '1',
           limitOrderCostTolerance: '3',
           limitOrderExpirationMinutes: 10080,
+          recurringPriceTolerance: '2',
         }),
       ).toEqual({
         sourceAmount: '1',
         limitOrderCostTolerance: undefined,
         limitOrderExpirationMinutes: undefined,
+        recurringPriceTolerance: undefined,
       });
     });
   });

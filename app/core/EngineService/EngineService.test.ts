@@ -14,6 +14,11 @@ import {
 import { BACKGROUND_STATE_CHANGE_EVENT_NAMES } from '../Engine/constants';
 import { getPersistentState } from '../../store/getPersistentState/getPersistentState';
 import { setExistingUser } from '../../actions/user';
+import {
+  markStartup,
+  setStartupPersistedStateStats,
+  timeStartupStep,
+} from '../Performance/startupStageSpans';
 import { hydrateSocialFollowing } from '../Engine/controllers/social-controller-hydration';
 
 // Mock NavigationService
@@ -92,7 +97,21 @@ jest.mock('../../store/persistConfig', () => ({
     removeItem: jest.fn(),
   },
   createPersistController: jest.fn(() => jest.fn()),
+  createPersistedStateReadStats: () => ({
+    chars: 0,
+    parseMs: 0,
+    controllers: 0,
+    largestChars: 0,
+  }),
 }));
+
+jest.mock('../Performance/startupStageSpans', () => ({
+  markStartup: jest.fn(),
+  setStartupPersistedStateStats: jest.fn(),
+  timeStartupStep: jest.fn(),
+}));
+
+const mockStopStartupStep = jest.fn();
 
 // Unmock global Engine
 jest.unmock('../Engine');
@@ -197,6 +216,19 @@ jest.mock('../Engine', () => {
   };
 });
 
+// Redux-update subscriptions have 2 args; persistence subscriptions have 3.
+const getReduxUpdateListener = (eventName: string): (() => void) => {
+  const call = (
+    Engine.controllerMessenger.subscribe as unknown as jest.Mock
+  ).mock.calls.find(
+    (args: unknown[]) => args[0] === eventName && args.length === 2,
+  ) as [string, () => void] | undefined;
+  if (!call) {
+    throw new Error(`No Redux update subscription for ${eventName}`);
+  }
+  return call[1];
+};
+
 describe('EngineService', () => {
   let engineService: EngineService;
   let mockDispatch: jest.Mock;
@@ -205,6 +237,7 @@ describe('EngineService', () => {
     mockDispatch = jest.fn();
     jest.clearAllMocks();
     jest.resetAllMocks();
+    jest.mocked(timeStartupStep).mockReturnValue(mockStopStartupStep);
     // Use fake timers to prevent timeout issues after Jest teardown
     jest.useFakeTimers();
 
@@ -289,6 +322,40 @@ describe('EngineService', () => {
         },
       );
     });
+  });
+
+  it('marks the startup around the controller state read and the engine init', async () => {
+    jest.useRealTimers();
+
+    await engineService.start();
+
+    const mockGetAllPersistedState = jest.mocked(
+      ControllerStorage.getAllPersistedState,
+    );
+    const [, stats] = mockGetAllPersistedState.mock.calls[0];
+    expect(stats).toEqual({
+      chars: 0,
+      parseMs: 0,
+      controllers: 0,
+      largestChars: 0,
+    });
+    expect(setStartupPersistedStateStats).toHaveBeenCalledWith(stats);
+    expect(jest.mocked(markStartup).mock.calls).toEqual([
+      ['engineStart'],
+      ['controllerStateLoaded'],
+      ['engineEnd'],
+    ]);
+    const [engineStartOrder, controllerStateLoadedOrder] =
+      jest.mocked(markStartup).mock.invocationCallOrder;
+    const [readOrder] = mockGetAllPersistedState.mock.invocationCallOrder;
+    expect(engineStartOrder).toBeLessThan(readOrder);
+    expect(readOrder).toBeLessThan(controllerStateLoadedOrder);
+    expect(jest.mocked(timeStartupStep).mock.calls).toEqual([
+      ['engine_initialization', 'startup.engine.analytics_id_ms'],
+      ['engine_initialization', 'startup.engine.init_ms'],
+      ['engine_initialization', 'startup.engine.redux_and_persistence_ms'],
+    ]);
+    expect(mockStopStartupStep).toHaveBeenCalledTimes(3);
   });
 
   it('recovers vault on redux store and logs initialization', async () => {
@@ -481,6 +548,57 @@ describe('EngineService', () => {
     });
   });
 
+  describe('BridgeController updates', () => {
+    const eventNames =
+      BACKGROUND_STATE_CHANGE_EVENT_NAMES as unknown as string[];
+
+    beforeEach(() => {
+      eventNames.push('BridgeController:stateChange');
+    });
+
+    afterEach(() => {
+      eventNames.splice(eventNames.indexOf('BridgeController:stateChange'), 1);
+    });
+
+    const bridgeUpdate = {
+      type: UPDATE_BG_STATE_KEY,
+      payload: { key: 'BridgeController' },
+    };
+
+    const startWithBridgeQuotes = async (
+      quoteCount: number,
+    ): Promise<() => void> => {
+      await engineService.start();
+      (Engine.context as unknown as Record<string, unknown>).BridgeController =
+        {
+          state: { quotes: new Array(quoteCount).fill({}) },
+        };
+      mockDispatch.mockClear();
+      return getReduxUpdateListener('BridgeController:stateChange');
+    };
+
+    it('dispatches the first BridgeController quote immediately', async () => {
+      const emitStateChange = await startWithBridgeQuotes(1);
+
+      emitStateChange();
+
+      expect(mockDispatch).toHaveBeenCalledWith(bridgeUpdate);
+    });
+
+    it('holds later BridgeController updates until the batch timer fires', async () => {
+      const emitStateChange = await startWithBridgeQuotes(2);
+
+      emitStateChange();
+      expect(mockDispatch).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(250);
+
+      await waitFor(() =>
+        expect(mockDispatch).toHaveBeenCalledWith(bridgeUpdate),
+      );
+    });
+  });
+
   describe('initializeControllers edge cases', () => {
     // Type for accessing private methods
     interface EngineServiceWithInitializeControllers {
@@ -555,7 +673,6 @@ describe('EngineService', () => {
       await engineService.start();
 
       const mockEngine = Engine as unknown as MockEngineType;
-      const mockSubscribe = mockEngine.controllerMessenger.subscribe;
 
       // Mock missing vault metadata
       const originalContext = mockEngine.context;
@@ -567,19 +684,8 @@ describe('EngineService', () => {
         },
       };
 
-      // Find a Redux update subscription (not persistence subscription)
-      type SubscribeCall =
-        | [string, () => void]
-        | [string, () => void, () => unknown];
-      const reduxUpdateCall = mockSubscribe.mock.calls.find(
-        (call: unknown[]) =>
-          call[0] === 'KeyringController:stateChange' && call.length === 2, // Redux update has 2 args, persistence has 3
-      ) as SubscribeCall;
-      expect(reduxUpdateCall).toBeDefined();
-
       // Act - trigger the callback
-      const callback = reduxUpdateCall[1];
-      callback();
+      getReduxUpdateListener('KeyringController:stateChange')();
 
       // Assert
       expect(Logger.log).toHaveBeenCalledWith(

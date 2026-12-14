@@ -9,8 +9,6 @@ import {
   PERPS_ARBITRUM_MOCKS,
 } from '../../api-mocking/mock-responses/perps-arbitrum-mocks';
 import { RampsRegions, RampsRegionsEnum } from '../../framework/Constants';
-import { LocalNodeType } from '../../framework';
-import { Hardfork } from '../../seeder/anvil-manager';
 import { Performance } from '../../tags.performance';
 
 /* Dummy test to test fixtures */
@@ -49,12 +47,6 @@ test.describe(Performance, () => {
             RampsRegions[RampsRegionsEnum.SPAIN],
           );
         },
-        localNodeOptions: [
-          {
-            type: LocalNodeType.anvil,
-            options: { hardfork: 'prague' as Hardfork },
-          },
-        ],
       },
       async () => {
         console.log('currentDeviceDetails', currentDeviceDetails);

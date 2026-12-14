@@ -6,6 +6,7 @@ import { EthAccountType, SolAccountType } from '@metamask/keyring-api';
 import type { InternalAccount } from '@metamask/keyring-internal-api';
 
 import Engine from '../../../../Engine';
+import { getMoneyAccountDepositAtomic } from '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic';
 import { replaceAccountInNestedTransactions } from '../../../../../components/Views/confirmations/utils/transaction-pay';
 import { loadAssetsForAddresses } from '../../../../Assets/accountGroupAssetLoader';
 import { handleUnapprovedTransactionAddedForMoneyAccount } from './money-account-override';
@@ -38,6 +39,9 @@ jest.mock('../../../../Engine', () => ({
       TokenBalancesController: {
         updateBalances: jest.fn(),
       },
+      BridgeStatusController: {
+        state: { txHistory: {} },
+      },
     },
   },
 }));
@@ -64,12 +68,20 @@ jest.mock(
   }),
 );
 
+jest.mock(
+  '../../../../../components/UI/Money/utils/moneyAccountDepositAtomic',
+  () => ({
+    getMoneyAccountDepositAtomic: jest.fn(),
+  }),
+);
+
 jest.mock('../../../../Assets/accountGroupAssetLoader', () => ({
   loadAssetsForAddresses: jest.fn(),
 }));
 
 const TRANSACTION_ID_MOCK = 'tx-1';
 const EVM_ADDRESS_MOCK = '0xabc0000000000000000000000000000000000001';
+const EVM_ACCOUNT_ID_MOCK = 'evm-account-id';
 
 const buildTransactionMeta = (
   overrides: Partial<TransactionMeta> = {},
@@ -82,6 +94,7 @@ const buildTransactionMeta = (
   }) as TransactionMeta;
 
 const evmAccountMock = {
+  id: EVM_ACCOUNT_ID_MOCK,
   address: EVM_ADDRESS_MOCK,
   type: EthAccountType.Eoa,
 } as unknown as InternalAccount;
@@ -111,6 +124,10 @@ describe('money-account-override', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     Engine.context.TransactionPayController.state = { transactionData: {} };
+    Engine.context.BridgeStatusController.state = {
+      txHistory: {},
+      quoteUpdateStatusStore: {},
+    };
     Engine.context.NetworkController.state = {
       networkConfigurationsByChainId: { '0x1': {}, '0x89': {} },
     } as never;
@@ -120,6 +137,25 @@ describe('money-account-override', () => {
   });
 
   describe('handleUnapprovedTransactionAddedForMoneyAccount', () => {
+    it('sets non-atomic funding for a premium membership top-up', () => {
+      jest.mocked(getMoneyAccountDepositAtomic).mockReturnValueOnce(false);
+      const transaction = buildTransactionMeta({
+        chainId: '0x8f',
+        type: TransactionType.membershipSubscription,
+      });
+      const config: { atomic?: boolean } = {};
+
+      handleUnapprovedTransactionAddedForMoneyAccount(transaction);
+      setTransactionConfigMock.mock.calls[0][1](config);
+
+      expect(getMoneyAccountDepositAtomic).toHaveBeenCalledWith({
+        state: { engine: { backgroundState: {} } },
+        transaction,
+        isMaxAmount: false,
+      });
+      expect(config.atomic).toBe(false);
+    });
+
     it.each([
       TransactionType.moneyAccountDeposit,
       MEMBERSHIP_SUBSCRIPTION_TRANSACTION_TYPE,
@@ -138,10 +174,9 @@ describe('money-account-override', () => {
         const callback = setTransactionConfigMock.mock.calls[0][1];
         const config: { accountOverride?: string; isQuoteRequired?: boolean } =
           {};
-        callback(config as never);
+        callback(config);
 
-        expect(config.accountOverride).toBe(EVM_ADDRESS_MOCK);
-        expect(config.accountOverride).not.toBe(transactionMeta.txParams.from);
+        expect(config.accountOverride).toBe(EVM_ACCOUNT_ID_MOCK);
         expect(config.isQuoteRequired).toBe(true);
         expect(replaceAccountInNestedTransactionsMock).not.toHaveBeenCalled();
         expect(loadAssetsForAddressesMock).toHaveBeenCalledWith([
@@ -160,11 +195,56 @@ describe('money-account-override', () => {
       const callback = setTransactionConfigMock.mock.calls[0][1];
       const config: { accountOverride?: string; isQuoteRequired?: boolean } =
         {};
-      callback(config as never);
+      callback(config);
 
-      expect(config.accountOverride).toBe(EVM_ADDRESS_MOCK);
+      expect(config.accountOverride).toBe(EVM_ACCOUNT_ID_MOCK);
       expect(config.isQuoteRequired).toBeUndefined();
     });
+
+    it.each([
+      {
+        accountId: 'ledger-account-id',
+        address: '0x3333333333333333333333333333333333333333',
+        keyringType: 'Ledger Hardware',
+      },
+      {
+        accountId: 'qr-account-id',
+        address: '0x4444444444444444444444444444444444444444',
+        keyringType: 'QR Hardware Wallet Device',
+      },
+      {
+        accountId: 'onekey-account-id',
+        address: '0x5555555555555555555555555555555555555555',
+        keyringType: 'OneKey Hardware',
+      },
+    ])(
+      'seeds accountOverride when selected EVM account is a $keyringType account on withdraw',
+      ({ accountId, address, keyringType }) => {
+        getSelectedAccountMock.mockReturnValue({
+          address,
+          id: accountId,
+          metadata: { keyring: { type: keyringType }, name: keyringType },
+          type: EthAccountType.Eoa,
+        } as unknown as InternalAccount);
+
+        handleUnapprovedTransactionAddedForMoneyAccount(
+          buildTransactionMeta({ type: TransactionType.moneyAccountWithdraw }),
+        );
+
+        expect(setTransactionConfigMock).toHaveBeenCalledWith(
+          TRANSACTION_ID_MOCK,
+          expect.any(Function),
+        );
+
+        const callback = setTransactionConfigMock.mock.calls[0][1];
+        const config: { accountOverride?: string; isQuoteRequired?: boolean } =
+          {};
+        callback(config);
+
+        expect(config.accountOverride).toBe(accountId);
+        expect(config.isQuoteRequired).toBeUndefined();
+      },
+    );
 
     it.each([
       TransactionType.moneyAccountDeposit,
@@ -177,13 +257,46 @@ describe('money-account-override', () => {
             { type: TransactionType.tokenMethodApprove },
             { type },
           ],
-        } as never),
+        }),
       );
 
       expect(setTransactionConfigMock).toHaveBeenCalledWith(
         TRANSACTION_ID_MOCK,
         expect.any(Function),
       );
+    });
+
+    it('does nothing for a money deposit that is part of a bridge', () => {
+      Engine.context.BridgeStatusController.state = {
+        txHistory: {
+          'bridge-1': { depositTxMeta: { batchId: '0xbatch' } } as never,
+        },
+        quoteUpdateStatusStore: {},
+      };
+
+      handleUnapprovedTransactionAddedForMoneyAccount(
+        buildTransactionMeta({ batchId: '0xbatch' }),
+      );
+
+      expect(setTransactionConfigMock).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a money withdraw that is part of a bridge', () => {
+      Engine.context.BridgeStatusController.state = {
+        txHistory: {
+          'bridge-1': { withdrawTxMeta: { batchId: '0xbatch' } } as never,
+        },
+        quoteUpdateStatusStore: {},
+      };
+
+      handleUnapprovedTransactionAddedForMoneyAccount(
+        buildTransactionMeta({
+          type: TransactionType.moneyAccountWithdraw,
+          batchId: '0xbatch',
+        }),
+      );
+
+      expect(setTransactionConfigMock).not.toHaveBeenCalled();
     });
 
     it('does nothing for non-money-account transactions', () => {
@@ -209,10 +322,10 @@ describe('money-account-override', () => {
       Engine.context.TransactionPayController.state = {
         transactionData: {
           [TRANSACTION_ID_MOCK]: {
-            accountOverride: '0xexisting',
-          },
+            accountOverride: 'existing-account-id',
+          } as never,
         },
-      } as never;
+      };
 
       handleUnapprovedTransactionAddedForMoneyAccount(
         buildTransactionMeta({ type }),
@@ -241,38 +354,12 @@ describe('money-account-override', () => {
       expect(setTransactionConfigMock).not.toHaveBeenCalled();
     });
 
-    it('calls replaceAccountInNestedTransactions for a moneyAccountWithdraw transaction', () => {
+    it('does not call replaceAccountInNestedTransactions for a moneyAccountWithdraw transaction', () => {
       handleUnapprovedTransactionAddedForMoneyAccount(
         buildTransactionMeta({ type: TransactionType.moneyAccountWithdraw }),
       );
 
-      expect(replaceAccountInNestedTransactionsMock).toHaveBeenCalledWith({
-        transactionId: TRANSACTION_ID_MOCK,
-        nestedTransactions: undefined,
-        oldAddress: '0x123',
-        newAddress: EVM_ADDRESS_MOCK,
-      });
-    });
-
-    it('calls replaceAccountInNestedTransactions for a batch containing a nested moneyAccountWithdraw', () => {
-      const nestedTransactions = [
-        { type: TransactionType.tokenMethodApprove },
-        { type: TransactionType.moneyAccountWithdraw },
-      ];
-
-      handleUnapprovedTransactionAddedForMoneyAccount(
-        buildTransactionMeta({
-          type: TransactionType.batch,
-          nestedTransactions,
-        } as never),
-      );
-
-      expect(replaceAccountInNestedTransactionsMock).toHaveBeenCalledWith({
-        transactionId: TRANSACTION_ID_MOCK,
-        nestedTransactions,
-        oldAddress: '0x123',
-        newAddress: EVM_ADDRESS_MOCK,
-      });
+      expect(replaceAccountInNestedTransactionsMock).not.toHaveBeenCalled();
     });
 
     it('does not call replaceAccountInNestedTransactions for a moneyAccountDeposit transaction', () => {
@@ -289,7 +376,7 @@ describe('money-account-override', () => {
             { type: TransactionType.tokenMethodApprove },
             { type: TransactionType.moneyAccountDeposit },
           ],
-        } as never),
+        }),
       );
 
       expect(replaceAccountInNestedTransactionsMock).not.toHaveBeenCalled();
@@ -306,7 +393,7 @@ describe('money-account-override', () => {
     describe('balance refresh on override', () => {
       it('loads assets for the override account', () => {
         handleUnapprovedTransactionAddedForMoneyAccount(
-          buildTransactionMeta({ chainId: '0x1' as never }),
+          buildTransactionMeta({ chainId: '0x1' }),
         );
 
         // Must target the override account explicitly: the balance controllers
@@ -328,12 +415,14 @@ describe('money-account-override', () => {
       it('does not load assets when an override is already set', () => {
         Engine.context.TransactionPayController.state = {
           transactionData: {
-            [TRANSACTION_ID_MOCK]: { accountOverride: '0xExistingOverride' },
+            [TRANSACTION_ID_MOCK]: {
+              accountOverride: 'existing-account-id',
+            } as never,
           },
-        } as never;
+        };
 
         handleUnapprovedTransactionAddedForMoneyAccount(
-          buildTransactionMeta({ chainId: '0x1' as never }),
+          buildTransactionMeta({ chainId: '0x1' }),
         );
 
         expect(loadAssetsForAddressesMock).not.toHaveBeenCalled();
@@ -344,7 +433,7 @@ describe('money-account-override', () => {
 
         expect(() =>
           handleUnapprovedTransactionAddedForMoneyAccount(
-            buildTransactionMeta({ chainId: '0x1' as never }),
+            buildTransactionMeta({ chainId: '0x1' }),
           ),
         ).not.toThrow();
       });
@@ -358,7 +447,7 @@ describe('money-account-override', () => {
           buildTransactionMeta({
             type: TransactionType.tokenMethodApprove,
             origin: 'MetaMask Mobile Card',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS } as never,
+            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
           }),
         );
 
@@ -370,8 +459,8 @@ describe('money-account-override', () => {
         const callback = setTransactionConfigMock.mock.calls[0][1];
         const config: { accountOverride?: string; isQuoteRequired?: boolean } =
           {};
-        callback(config as never);
-        expect(config.accountOverride).toBe(EVM_ADDRESS_MOCK);
+        callback(config);
+        expect(config.accountOverride).toBe(EVM_ACCOUNT_ID_MOCK);
         expect(config.isQuoteRequired).toBe(true);
       });
 
@@ -382,7 +471,7 @@ describe('money-account-override', () => {
           buildTransactionMeta({
             type: TransactionType.tokenMethodApprove,
             origin: 'MetaMask Mobile Card',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS } as never,
+            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
           }),
         );
 
@@ -396,7 +485,7 @@ describe('money-account-override', () => {
           buildTransactionMeta({
             type: TransactionType.tokenMethodApprove,
             origin: 'MetaMask Mobile Card',
-            txParams: { from: '0xdeadbeef' } as never,
+            txParams: { from: '0xdeadbeef' },
           }),
         );
 
@@ -410,7 +499,7 @@ describe('money-account-override', () => {
           buildTransactionMeta({
             type: TransactionType.tokenMethodApprove,
             origin: 'some-other-dapp',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS } as never,
+            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
           }),
         );
 
@@ -428,7 +517,7 @@ describe('money-account-override', () => {
             origin: 'MetaMask Mobile Card',
             txParams: {
               from: PRIMARY_MONEY_ACCOUNT_ADDRESS.toLowerCase(),
-            } as never,
+            },
           }),
         );
 
@@ -442,7 +531,7 @@ describe('money-account-override', () => {
           buildTransactionMeta({
             type: TransactionType.tokenMethodApprove,
             origin: 'MetaMask Mobile Card',
-            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS } as never,
+            txParams: { from: PRIMARY_MONEY_ACCOUNT_ADDRESS },
           }),
         );
 

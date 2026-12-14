@@ -38,14 +38,10 @@ import {
 import WalletHeaderInterimActions, {
   WalletHeaderMenuButton,
 } from './WalletHeaderInterimActions';
-import WalletHeaderProfileAvatar, {
-  SOCIAL_HEADER_PROFILE_AVATAR_DIAMETER,
-} from './WalletHeaderProfileAvatar';
+import WalletHeaderProfileAvatar from './WalletHeaderProfileAvatar';
 import WalletHeaderAccountPickerRow from './WalletHeaderAccountPickerRow';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { createAccountSelectorNavDetails } from '../../../AccountSelector';
-// eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-import { createProfileDrawerNavDetails } from '../../../SocialProfile/ProfileDrawer';
 import { selectIsSocialV1Enabled } from '../../../../../selectors/featureFlagController/socialV1';
 import { useAccountsMenuAttention } from '../../../../hooks/useAccountsMenuAttention';
 import { WalletViewSelectorsIDs } from '../../WalletView.testIds';
@@ -81,7 +77,6 @@ export interface WalletHeaderProps {
   handleCardPress: () => void;
   handleHamburgerPress: () => void;
   handleRewardsPress?: () => void;
-  handleProfilePress?: () => void;
   touchAreaSlop: TouchAreaSlop;
   headerActionButtonsContainerStyle: ViewStyle;
   headerAccountPickerStyle: ViewStyle;
@@ -101,7 +96,6 @@ const WalletHeader = ({
   handleCardPress,
   handleHamburgerPress,
   handleRewardsPress,
-  handleProfilePress,
   touchAreaSlop,
   displayName,
   navigation,
@@ -139,7 +133,7 @@ const WalletHeader = ({
     <Box
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
-      twClassName="h-12"
+      className="h-12"
     >
       <WalletHeaderMenuButton
         handleHamburgerPress={handleHamburgerPress}
@@ -165,16 +159,10 @@ const WalletHeader = ({
   };
 
   const handleAccountPickerPress = useCallback(() => {
-    if (isSocialV1Enabled) {
-      (navigation as NavigationProp<ParamListBase>).navigate(
-        ...createProfileDrawerNavDetails({}),
-      );
-      return;
-    }
     (navigation as NavigationProp<ParamListBase>).navigate(
       ...createAccountSelectorNavDetails({}),
     );
-  }, [navigation, isSocialV1Enabled]);
+  }, [navigation]);
 
   const handleAccountSelectorPress = useCallback(() => {
     (navigation as NavigationProp<ParamListBase>).navigate(
@@ -212,7 +200,7 @@ const WalletHeader = ({
       accessibilityRole="button"
       accessibilityLabel={displayName}
       hitSlop={touchAreaSlop}
-      twClassName="h-10 w-10 rounded-full bg-transparent p-0"
+      className="size-10 rounded-full bg-transparent p-0"
     >
       <WalletHeaderProfileAvatar />
     </ButtonBase>
@@ -237,7 +225,7 @@ const WalletHeader = ({
   const socialAccountPicker = (
     <View style={accountPickerContainerStyle}>
       <CapsuleGlass
-        twClassName="mr-4 max-w-full self-start"
+        className="mr-4 max-w-full self-start"
         nonGlassClassName="px-1"
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ACCOUNT_PICKER_CAPSULE}
       >
@@ -252,13 +240,13 @@ const WalletHeader = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-1 pl-4 pr-3"
+            className="gap-1 pl-4 pr-3"
           >
             <Text
               variant={TextVariant.HeadingSm}
               fontWeight={FontWeight.Regular}
               numberOfLines={1}
-              twClassName="shrink"
+              className="shrink"
               testID={WalletViewSelectorsIDs.ACCOUNT_NAME_LABEL_TEXT}
             >
               {displayName}
@@ -277,7 +265,7 @@ const WalletHeader = ({
   if (isInterimLayout && isSocialLayout && !useSearchHeaderLayout) {
     const socialActions = (
       <CapsuleGlass
-        twClassName="shrink-0 px-2"
+        className="shrink-0 px-2"
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ACTIONS_CAPSULE}
       >
         <WalletHeaderInterimActions
@@ -298,24 +286,8 @@ const WalletHeader = ({
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={2}
-        twClassName="h-14 px-3"
+        className="h-14 px-4"
       >
-        <CapsuleGlass twClassName="h-10 w-10 shrink-0 justify-center">
-          <ButtonBase
-            onPress={() => handleProfilePress?.()}
-            testID={WalletViewSelectorsIDs.PROFILE_BUTTON}
-            accessibilityRole="button"
-            accessibilityLabel={strings(
-              'social_leaderboard.my_profile.open_profile',
-            )}
-            hitSlop={touchAreaSlop}
-            twClassName="h-10 w-10 items-center justify-center rounded-full bg-transparent p-0"
-          >
-            <WalletHeaderProfileAvatar
-              diameter={SOCIAL_HEADER_PROFILE_AVATAR_DIAMETER}
-            />
-          </ButtonBase>
-        </CapsuleGlass>
         {socialAccountPicker}
         {socialActions}
       </Box>
@@ -338,18 +310,18 @@ const WalletHeader = ({
         testID={WalletViewSelectorsIDs.WALLET_HEADER_ROOT}
         endAccessory={
           <CapsuleGlass
-            twClassName="px-2"
+            className="px-2"
             nonGlassClassName="px-3"
             testID={WalletViewSelectorsIDs.WALLET_HEADER_ACTIONS_CAPSULE}
           >
             {interimActions}
           </CapsuleGlass>
         }
-        twClassName="pl-3 pr-3"
+        className="px-4"
       >
         <View style={accountPickerContainerStyle}>
           <CapsuleGlass
-            twClassName="mr-4 max-w-full self-start"
+            className="mr-4 max-w-full self-start"
             nonGlassClassName="px-1"
             testID={WalletViewSelectorsIDs.WALLET_HEADER_ACCOUNT_PICKER_CAPSULE}
           >
@@ -428,7 +400,7 @@ const WalletHeader = ({
             </BadgeWrapper>
           </View>
         }
-        twClassName="pl-1 pr-3"
+        className="pl-1 pr-3"
       >
         {accountPicker}
       </HeaderRoot>,
@@ -442,7 +414,7 @@ const WalletHeader = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="h-12 gap-2"
+          className="h-12 gap-2"
           accessible={false}
         >
           {isMoneyAccountVisible ? (
@@ -462,12 +434,12 @@ const WalletHeader = ({
           )}
         </Box>
       }
-      twClassName="pl-3 pr-3 gap-2"
+      className="gap-2 px-3"
     >
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="h-12 flex-1 gap-2"
+        className="h-12 flex-1 gap-2"
       >
         {menuButton}
         <View

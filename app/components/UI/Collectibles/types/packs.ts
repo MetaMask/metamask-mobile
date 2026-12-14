@@ -1,0 +1,35 @@
+export interface HomePack {
+  code: string;
+  name: string;
+  subtitle: string;
+  imageUrl?: string;
+  imageContentFit?: 'contain' | 'cover';
+  // Packs opened over the past 7 days, across all users.
+  openedCount: number;
+  priceUsd: number;
+}
+
+export interface CatalogPack {
+  code: string;
+  name: string;
+  openedCount: number;
+  priceUsd?: number;
+  isMachineOpen: boolean;
+  imageUrl?: string;
+}
+
+export interface ListedPack extends CatalogPack {
+  priceUsd: number;
+  categoryId?: string;
+}
+
+export interface PackCategory {
+  id: string;
+  name: string;
+  iconUrl?: string;
+}
+
+export interface EpicHuntPack extends HomePack {
+  pullsOverAverage: number;
+  ratio: number;
+}

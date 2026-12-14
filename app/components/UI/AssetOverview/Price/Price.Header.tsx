@@ -26,9 +26,9 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
     displayDate,
     displayDiff,
     displayPrice,
-    dynamicComparePrice,
     getLinePriceDiffStyle,
     getPriceDiffStyle,
+    headerComparePrice,
     isCrosshairActive,
     isLineMode,
     isLoading,
@@ -78,7 +78,7 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
       price={displayPrice}
       displayDiff={displayDiff}
       comparePrice={
-        dynamicComparePrice ??
+        headerComparePrice ??
         (chartType === ChartType.Candles ? comparePrice : null)
       }
       periodLabel={showPeriodLabel ? displayDate : undefined}

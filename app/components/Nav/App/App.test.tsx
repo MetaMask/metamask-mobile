@@ -9,8 +9,6 @@ import Routes from '../../../constants/navigation/Routes';
 import {
   OPTIN_META_METRICS_UI_SEEN,
   EXISTING_USER,
-  CURRENT_APP_VERSION,
-  LAST_APP_VERSION,
 } from '../../../constants/storage';
 import {
   NavigationContainer,
@@ -21,6 +19,8 @@ import configureMockStore from 'redux-mock-store';
 import { legacy_createStore as createStore } from 'redux';
 import { Provider } from 'react-redux';
 import { mockTheme, ThemeContext } from '../../../util/theme';
+import { UIMessengerProvider } from '../../../contexts/ui-messenger';
+import { createMockUIMessenger } from '../../../util/test/mock-ui-messenger';
 import { View as MockView } from 'react-native';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { internalAccount1 as mockAccount } from '../../../util/test/accountsControllerTestUtils';
@@ -33,9 +33,12 @@ import { isNetworkUiRedesignEnabled } from '../../../util/networks/isNetworkUiRe
 import Logger from '../../../util/Logger';
 
 const mockQueueColdHomepageReadyTrace = jest.fn();
+const mockDiscardColdHomepageReadyTrace = jest.fn();
 jest.mock('../../../core/Performance/HomepageReady', () => ({
   queueColdHomepageReadyTrace: (...args: unknown[]) =>
     mockQueueColdHomepageReadyTrace(...args),
+  discardColdHomepageReadyTrace: (...args: unknown[]) =>
+    mockDiscardColdHomepageReadyTrace(...args),
 }));
 
 const initialState: DeepPartial<RootState> = {
@@ -61,6 +64,12 @@ jest.mock(
     },
 );
 
+// No test here renders HOME_NAV. Loading the real Main navigator (wallet,
+// browser, every tab) more than doubles this file's import time and grows the
+// worker's memory by about half under CI coverage, which stalls tests past the
+// Jest timeout.
+jest.mock('../Main', () => () => <MockView testID="mock-main" />);
+
 jest.mock('../../../core/NavigationService', () => ({
   navigation: {
     reset: jest.fn(),
@@ -77,6 +86,10 @@ jest.mock('../../UI/Predict/hooks/usePredictToastRegistrations', () => ({
 
 jest.mock('../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations', () => ({
   useQuickBuyToastRegistrations: jest.fn().mockReturnValue([]),
+}));
+
+jest.mock('../../UI/Bridge/hooks/useBridgeToastRegistrations', () => ({
+  useBridgeToastRegistrations: jest.fn().mockReturnValue([]),
 }));
 
 jest.mock('../../Views/SocialLeaderboard/PostTradeShareBottomSheet', () => ({
@@ -179,6 +192,16 @@ jest.mock('../../Views/LedgerSelectAccount', () => () => (
 jest.mock('../../Views/ConnectHardware/SelectHardware', () => () => (
   <MockView testID="mock-select-hw" />
 ));
+jest.mock('../../Views/AddWallet', () => () => (
+  <MockView testID="mock-add-wallet" />
+));
+jest.mock('../../Views/AddDeviceToWallet', () => () => (
+  <MockView testID="mock-add-device-to-wallet" />
+));
+jest.mock(
+  '../../Views/AddDeviceToWallet/VerificationCodeBottomSheet',
+  () => () => <MockView testID="mock-add-device-verification" />,
+);
 jest.mock('../../Views/WalletActions', () => () => (
   <MockView testID="mock-wallet-actions" />
 ));
@@ -231,12 +254,28 @@ jest.mock('../../Views/NetworksManagement/NetworkDetailsView', () => () => (
   <MockView testID="mock-network-details" />
 ));
 jest.mock('../../Views/ProHub', () => () => <MockView testID="mock-pro-hub" />);
+jest.mock('../../UI/Money/routes', () => ({
+  ...jest.requireActual('../../UI/Money/routes'),
+  MoneyModalGateway: () => <MockView testID="mock-money-modal-gateway" />,
+}));
 jest.mock('../../Views/ProHub/screens/Membership', () => () => (
   <MockView testID="mock-pro-hub-membership" />
 ));
 jest.mock('../../Views/ProHub/screens/Earned', () => () => (
   <MockView testID="mock-pro-hub-earned" />
 ));
+jest.mock('../../Views/ProHub/screens/ProHubDetail', () => ({
+  MembershipValue: () => <MockView testID="mock-pro-hub-membership-value" />,
+  MoneyEarnings: () => <MockView testID="mock-pro-hub-money-earnings" />,
+  CardEarnings: () => <MockView testID="mock-pro-hub-card-earnings" />,
+  SwapsEarnings: () => <MockView testID="mock-pro-hub-swaps-earnings" />,
+  PredictEarnings: () => <MockView testID="mock-pro-hub-predict-earnings" />,
+  PerpsEarnings: () => <MockView testID="mock-pro-hub-perps-earnings" />,
+  PrioritySupport: () => <MockView testID="mock-pro-hub-priority-support" />,
+  TransactionProtection: () => (
+    <MockView testID="mock-pro-hub-transaction-protection" />
+  ),
+}));
 jest.mock('../../Views/ProHub/screens/CancelMembership', () => () => (
   <MockView testID="mock-pro-hub-cancel-membership" />
 ));
@@ -311,6 +350,12 @@ jest.mock('../../../util/trace', () => ({
   ...jest.requireActual('../../../util/trace'),
   trace: (...args: unknown[]) => mockTrace(...args),
   endTrace: (...args: unknown[]) => mockEndTrace(...args),
+}));
+
+const mockMarkStartup = jest.fn();
+jest.mock('../../../core/Performance/startupStageSpans', () => ({
+  ...jest.requireActual('../../../core/Performance/startupStageSpans'),
+  markStartup: (...args: unknown[]) => mockMarkStartup(...args),
 }));
 
 const mockCheckIsSeedlessPasswordOutdated = jest
@@ -753,72 +798,6 @@ describe('App', () => {
     });
   });
 
-  describe('App version handling', () => {
-    it('should handle version storage operations', async () => {
-      const getItemSpy = jest
-        .spyOn(StorageWrapper, 'getItem')
-        .mockResolvedValue(null);
-
-      const mockStore = configureMockStore();
-      const store = mockStore(initialState);
-
-      const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer>
-          <Provider store={store}>
-            <ThemeContext.Provider value={mockTheme}>
-              {children}
-            </ThemeContext.Provider>
-          </Provider>
-        </NavigationContainer>
-      );
-
-      render(<App />, { wrapper: Providers });
-
-      // Flush startApp's microtasks. Avoid waitFor here: this suite uses fake
-      // timers and testSetup freezes Date.now, so waitFor's timeout never
-      // elapses and a delayed getItem call hangs until Jest's test timeout.
-      await act(async () => {
-        await Promise.resolve();
-      });
-
-      expect(getItemSpy).toHaveBeenCalledWith(CURRENT_APP_VERSION);
-      getItemSpy.mockRestore();
-    });
-  });
-
-  describe('App version handling branches', () => {
-    const renderAppForVersionTest = (state: DeepPartial<RootState>) => {
-      const mockStoreCreator = configureMockStore();
-      const store = mockStoreCreator(state);
-      const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer>
-          <Provider store={store}>
-            <ThemeContext.Provider value={mockTheme}>
-              {children}
-            </ThemeContext.Provider>
-          </Provider>
-        </NavigationContainer>
-      );
-      return render(<App />, { wrapper: Providers });
-    };
-
-    it('handles errors in startApp gracefully', async () => {
-      const getItemSpy = jest
-        .spyOn(StorageWrapper, 'getItem')
-        .mockRejectedValue(new Error('Storage error'));
-
-      renderAppForVersionTest(initialState);
-
-      await act(async () => {
-        await Promise.resolve();
-      });
-
-      expect(getItemSpy).toHaveBeenCalled();
-
-      getItemSpy.mockRestore();
-    });
-  });
-
   describe('AppFlow navigation structure', () => {
     const renderAppWithDefaultState = (
       routeState: PartialState<NavigationState>,
@@ -1052,10 +1031,6 @@ describe('App', () => {
 
     it('has multichain transaction details route defined', () => {
       expect(Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS).toBeDefined();
-    });
-
-    it('has transaction details route defined', () => {
-      expect(Routes.SHEET.TRANSACTION_DETAILS).toBeDefined();
     });
 
     it('has import wallet tip route defined', () => {
@@ -1340,10 +1315,6 @@ describe('App', () => {
     it('has multichain transaction details route defined', () => {
       expect(Routes.SHEET.MULTICHAIN_TRANSACTION_DETAILS).toBeDefined();
     });
-
-    it('has transaction details route defined', () => {
-      expect(Routes.SHEET.TRANSACTION_DETAILS).toBeDefined();
-    });
   });
 
   describe('Ramp screens', () => {
@@ -1450,6 +1421,16 @@ describe('App', () => {
       });
     });
 
+    it('marks the first commit for the startup recorder after mount', async () => {
+      mockMarkStartup.mockClear();
+
+      renderApp();
+
+      await waitFor(() => {
+        expect(mockMarkStartup).toHaveBeenCalledWith('appFirstCommit');
+      });
+    });
+
     it('queues Homepage Ready at app open for an unlocked existing user', () => {
       renderApp(getHomepageReadyState(true));
 
@@ -1499,20 +1480,22 @@ describe('App', () => {
 
       expect(mockQueueColdHomepageReadyTrace).toHaveBeenCalledTimes(1);
     });
-  });
 
-  describe('Version handling - detailed branches', () => {
-    const renderAppWithExistingUser = (existingUser: boolean) => {
-      const mockStore = configureMockStore();
-      const state: DeepPartial<RootState> = {
-        ...initialState,
+    it('does not queue Homepage Ready when a new user completes onboarding after mount', () => {
+      const newUserState: DeepPartial<RootState> = {
+        ...getHomepageReadyState(false),
         user: {
           ...initialState.user,
-          existingUser,
+          existingUser: false,
         },
       };
-      const store = mockStore(state);
-
+      const unlockedExistingUserState = getHomepageReadyState(true);
+      const store = createStore((state: unknown | undefined, action) => {
+        if (action.type === 'TEST/ONBOARDING_COMPLETE') {
+          return unlockedExistingUserState;
+        }
+        return state ?? newUserState;
+      }, newUserState as unknown);
       const Providers = ({ children }: { children: React.ReactElement }) => (
         <NavigationContainer>
           <Provider store={store}>
@@ -1523,113 +1506,13 @@ describe('App', () => {
         </NavigationContainer>
       );
 
-      return render(<App />, { wrapper: Providers });
-    };
+      render(<App />, { wrapper: Providers });
 
-    it('saves last and current version when currentVersion differs from savedVersion', async () => {
-      const setItemSpy = jest
-        .spyOn(StorageWrapper, 'setItem')
-        .mockResolvedValue();
-      jest.spyOn(StorageWrapper, 'getItem').mockImplementation(async (key) => {
-        if (key === CURRENT_APP_VERSION) return '0.9.0';
-        if (key === LAST_APP_VERSION) return '0.8.0';
-        return null;
+      act(() => {
+        store.dispatch({ type: 'TEST/ONBOARDING_COMPLETE' });
       });
 
-      renderAppWithExistingUser(false);
-
-      await waitFor(() => {
-        expect(setItemSpy).toHaveBeenCalledWith(LAST_APP_VERSION, '0.9.0');
-        expect(setItemSpy).toHaveBeenCalledWith(CURRENT_APP_VERSION, '1.0.0');
-      });
-
-      setItemSpy.mockRestore();
-    });
-
-    it('saves only current version when savedVersion is null', async () => {
-      const setItemSpy = jest
-        .spyOn(StorageWrapper, 'setItem')
-        .mockResolvedValue();
-      jest.spyOn(StorageWrapper, 'getItem').mockImplementation(async (key) => {
-        if (key === CURRENT_APP_VERSION) return null;
-        if (key === LAST_APP_VERSION) return null;
-        return null;
-      });
-
-      renderAppWithExistingUser(false);
-
-      await waitFor(() => {
-        expect(setItemSpy).toHaveBeenCalledWith(CURRENT_APP_VERSION, '1.0.0');
-        expect(setItemSpy).toHaveBeenCalledWith(LAST_APP_VERSION, '1.0.0');
-      });
-
-      setItemSpy.mockRestore();
-    });
-
-    it('sets lastVersion to 0.0.1 when existingUser is true and lastVersion is missing', async () => {
-      const setItemSpy = jest
-        .spyOn(StorageWrapper, 'setItem')
-        .mockResolvedValue();
-      jest.spyOn(StorageWrapper, 'getItem').mockImplementation(async (key) => {
-        if (key === CURRENT_APP_VERSION) return '1.0.0';
-        if (key === LAST_APP_VERSION) return null;
-        return null;
-      });
-
-      renderAppWithExistingUser(true);
-
-      await waitFor(() => {
-        expect(setItemSpy).toHaveBeenCalledWith(LAST_APP_VERSION, '0.0.1');
-      });
-
-      setItemSpy.mockRestore();
-    });
-
-    it('sets lastVersion to currentVersion when existingUser is false and lastVersion is missing', async () => {
-      const setItemSpy = jest
-        .spyOn(StorageWrapper, 'setItem')
-        .mockResolvedValue();
-      jest.spyOn(StorageWrapper, 'getItem').mockImplementation(async (key) => {
-        if (key === CURRENT_APP_VERSION) return '1.0.0';
-        if (key === LAST_APP_VERSION) return null;
-        return null;
-      });
-
-      renderAppWithExistingUser(false);
-
-      await waitFor(() => {
-        expect(setItemSpy).toHaveBeenCalledWith(LAST_APP_VERSION, '1.0.0');
-      });
-
-      setItemSpy.mockRestore();
-    });
-
-    it('does not overwrite versions when currentVersion matches savedVersion', async () => {
-      const setItemSpy = jest
-        .spyOn(StorageWrapper, 'setItem')
-        .mockResolvedValue();
-      jest.spyOn(StorageWrapper, 'getItem').mockImplementation(async (key) => {
-        if (key === CURRENT_APP_VERSION) return '1.0.0';
-        if (key === LAST_APP_VERSION) return '0.9.0';
-        return null;
-      });
-
-      renderAppWithExistingUser(false);
-
-      await waitFor(() => {
-        expect(StorageWrapper.getItem).toHaveBeenCalled();
-      });
-
-      expect(setItemSpy).not.toHaveBeenCalledWith(
-        CURRENT_APP_VERSION,
-        expect.anything(),
-      );
-      expect(setItemSpy).not.toHaveBeenCalledWith(
-        LAST_APP_VERSION,
-        expect.anything(),
-      );
-
-      setItemSpy.mockRestore();
+      expect(mockQueueColdHomepageReadyTrace).not.toHaveBeenCalled();
     });
   });
 
@@ -2057,6 +1940,19 @@ describe('App', () => {
       });
     });
 
+    it('registers the Money modal gateway at the root so Pro Hub can open it', async () => {
+      const routeState = {
+        index: 0,
+        routes: [{ name: Routes.PRO_HUB.MONEY_MODALS }],
+      };
+
+      const { getByTestId } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId('mock-money-modal-gateway')).toBeTruthy();
+      });
+    });
+
     it('renders the ProHubMembership screen', async () => {
       const routeState = {
         index: 0,
@@ -2093,6 +1989,31 @@ describe('App', () => {
 
       await waitFor(() => {
         expect(getByTestId('mock-pro-hub-cancel-membership')).toBeTruthy();
+      });
+    });
+
+    it.each([
+      [Routes.PRO_HUB.MEMBERSHIP_VALUE, 'mock-pro-hub-membership-value'],
+      [Routes.PRO_HUB.MONEY_EARNINGS, 'mock-pro-hub-money-earnings'],
+      [Routes.PRO_HUB.CARD_EARNINGS, 'mock-pro-hub-card-earnings'],
+      [Routes.PRO_HUB.SWAPS_EARNINGS, 'mock-pro-hub-swaps-earnings'],
+      [Routes.PRO_HUB.PREDICT_EARNINGS, 'mock-pro-hub-predict-earnings'],
+      [Routes.PRO_HUB.PERPS_EARNINGS, 'mock-pro-hub-perps-earnings'],
+      [Routes.PRO_HUB.PRIORITY_SUPPORT, 'mock-pro-hub-priority-support'],
+      [
+        Routes.PRO_HUB.TRANSACTION_PROTECTION,
+        'mock-pro-hub-transaction-protection',
+      ],
+    ])('renders the %s screen', async (routeName, mockTestId) => {
+      const routeState = {
+        index: 0,
+        routes: [{ name: routeName }],
+      };
+
+      const { getByTestId } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId(mockTestId)).toBeTruthy();
       });
     });
 
@@ -2161,16 +2082,77 @@ describe('App', () => {
       });
     });
 
-    it('renders the RevealPrivateCredential screen', async () => {
+    it('presents RevealPrivateCredential above AppFlow sheets', async () => {
       const routeState = {
-        index: 0,
-        routes: [{ name: Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL }],
+        index: 1,
+        routes: [
+          { name: Routes.FOX_LOADER },
+          { name: Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL },
+        ],
       };
 
-      const { toJSON } = renderAppAtRoute(routeState);
+      const { UNSAFE_root } = renderAppAtRoute(routeState);
 
       await waitFor(() => {
-        expect(toJSON()).toBeTruthy();
+        expect(
+          UNSAFE_root.findAll(
+            (node) =>
+              node.props.stackPresentation === 'fullScreenModal' &&
+              node.props.stackAnimation === 'slide_from_right',
+          ),
+        ).not.toHaveLength(0);
+      });
+    });
+
+    it('registers the simple webview on AppFlow', async () => {
+      const routeState = {
+        index: 0,
+        routes: [
+          {
+            name: Routes.WEBVIEW.MAIN,
+            state: {
+              index: 0,
+              routes: [{ name: Routes.WEBVIEW.SIMPLE }],
+            },
+          },
+        ],
+      };
+
+      const { getByTestId } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId('mock-webview')).toBeOnTheScreen();
+      });
+    });
+
+    it('registers the QR tab switcher on AppFlow', async () => {
+      const routeState = {
+        index: 1,
+        routes: [{ name: Routes.FOX_LOADER }, { name: Routes.QR_TAB_SWITCHER }],
+      };
+      const store = configureMockStore()(initialState);
+      const Providers = ({ children }: { children: React.ReactElement }) => (
+        <NavigationContainer initialState={routeState}>
+          <Provider store={store}>
+            <UIMessengerProvider value={createMockUIMessenger()}>
+              <ThemeContext.Provider value={mockTheme}>
+                {children}
+              </ThemeContext.Provider>
+            </UIMessengerProvider>
+          </Provider>
+        </NavigationContainer>
+      );
+
+      const { UNSAFE_root } = render(<App />, { wrapper: Providers });
+
+      await waitFor(() => {
+        expect(
+          UNSAFE_root.findAll(
+            (node) =>
+              node.props.stackPresentation === 'push' &&
+              node.props.stackAnimation === 'slide_from_bottom',
+          ),
+        ).not.toHaveLength(0);
       });
     });
 

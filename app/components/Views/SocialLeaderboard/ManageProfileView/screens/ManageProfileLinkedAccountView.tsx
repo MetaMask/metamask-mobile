@@ -1,11 +1,7 @@
 import {
-  AvatarAccount,
-  AvatarAccountSize,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxJustifyContent,
-  Checkbox,
   Icon,
   IconColor,
   IconName,
@@ -15,17 +11,18 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { parseCaipAccountId, type CaipAccountId } from '@metamask/utils';
-import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import { getAvatarAccountVariant } from '../../../../../component-library/components-temp/MultichainAccounts/avatarAccountVariant';
 import { selectSelectedInternalAccount } from '../../../../../selectors/accountsController';
-import { selectAvatarAccountType } from '../../../../../selectors/settings';
-import { useLinkableSocialAccounts } from '../../hooks/useLinkableSocialAccounts';
+import { useVerifiedLinkableSocialAccounts } from '../../hooks/useVerifiedLinkableSocialAccounts';
+import SocialAccountSectionList from '../../shared/SocialAccountSectionList';
 import ManageProfileScreenChrome from '../components/ManageProfileScreenChrome';
 import { ManageProfileLinkedAccountSelectorsIDs } from '../ManageProfileView.testIds';
 import { useProfileController } from '../hooks/useProfileController';
+import { getLinkedAccountUpdateError } from './linkedAccountUpdateError';
+import { getProfileSaveErrorCopy } from '../errors/profileApiErrorMessageKeys';
 import { useManageProfileAnalytics } from '../../../../../hooks/useManageProfileAnalytics';
 
 const getLinkedEvmAddress = (linkedAddress: string): string | undefined => {
@@ -40,21 +37,39 @@ const getLinkedEvmAddress = (linkedAddress: string): string | undefined => {
 };
 
 const ManageProfileLinkedAccountView: React.FC = () => {
-  const accounts = useLinkableSocialAccounts();
   const selectedAccount = useSelector(selectSelectedInternalAccount);
-  const avatarAccountType = useSelector(selectAvatarAccountType);
-  const avatarVariant = getAvatarAccountVariant(avatarAccountType);
-  const { isControllerBacked, linkedAddresses, updateProfile } =
+  const { isControllerBacked, profile, linkedAddresses, updateProfile } =
     useProfileController();
-  const trackProfileEdited = useManageProfileAnalytics();
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
   // The stored order is not guaranteed, so take the first EVM entry wherever
   // it sits; that is the address each row is matched on.
   const linkedAddress = linkedAddresses
     .map(getLinkedEvmAddress)
     .find((address) => address !== undefined);
+  // The current link stays in the list even when it is unverified, so it is
+  // still shown as selected. Rows show disabled while verification loads.
+  const {
+    accounts,
+    unsupportedAccounts,
+    isLoading: isVerificationLoading,
+  } = useVerifiedLinkableSocialAccounts({
+    keepAddress: linkedAddress,
+    showWhileLoading: true,
+  });
+  const trackProfileEdited = useManageProfileAnalytics();
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const accountsRef = useRef(accounts);
+  const profileRef = useRef(profile);
+  accountsRef.current = accounts;
+  profileRef.current = profile;
+
+  useEffect(() => {
+    if (!errorMessage) {
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(errorMessage);
+  }, [errorMessage]);
+
   const selectedAccountId = isControllerBacked
     ? accounts.find(
         (account) =>
@@ -63,8 +78,12 @@ const ManageProfileLinkedAccountView: React.FC = () => {
     : selectedAccount?.id;
 
   const handleAccountPress = useCallback(
-    async (nextLinkedAddresses: CaipAccountId[]): Promise<void> => {
-      if (!isControllerBacked) {
+    async (accountId: string): Promise<void> => {
+      const currentProfile = profileRef.current;
+      const account = accountsRef.current.find(
+        (candidate) => candidate.id === accountId,
+      );
+      if (!isControllerBacked || !currentProfile || !account) {
         return;
       }
 
@@ -72,11 +91,13 @@ const ManageProfileLinkedAccountView: React.FC = () => {
       setErrorMessage(null);
 
       try {
-        await updateProfile({ linked_addresses: nextLinkedAddresses });
+        await updateProfile({ linked_addresses: account.linkedAddresses });
         trackProfileEdited();
-      } catch {
+      } catch (error) {
         setErrorMessage(
-          strings('social_leaderboard.manage_profile.save_error'),
+          getLinkedAccountUpdateError(error) ??
+            getProfileSaveErrorCopy(error) ??
+            strings('social_leaderboard.manage_profile.save_error'),
         );
       } finally {
         setIsUpdating(false);
@@ -93,69 +114,30 @@ const ManageProfileLinkedAccountView: React.FC = () => {
       backTestID={ManageProfileLinkedAccountSelectorsIDs.BACK_BUTTON}
     >
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Box twClassName="mx-4 mt-2 bg-muted rounded-2xl overflow-hidden">
-          {accounts.map((account, index) => {
-            const isSelected = selectedAccountId === account.id;
-
-            return (
-              <Pressable
-                key={account.id}
-                accessibilityRole="button"
-                disabled={!isControllerBacked || isUpdating}
-                onPress={() => handleAccountPress(account.linkedAddresses)}
-                testID={`${ManageProfileLinkedAccountSelectorsIDs.ACCOUNT_ROW}-${account.id}`}
-              >
-                <Box
-                  flexDirection={BoxFlexDirection.Row}
-                  alignItems={BoxAlignItems.Center}
-                  justifyContent={BoxJustifyContent.Between}
-                  twClassName={`px-4 py-3 ${
-                    index > 0 ? 'border-t border-muted' : ''
-                  }`}
-                >
-                  <Box
-                    flexDirection={BoxFlexDirection.Row}
-                    alignItems={BoxAlignItems.Center}
-                    twClassName="flex-1 min-w-0 mr-3"
-                    gap={3}
-                  >
-                    <AvatarAccount
-                      address={account.address}
-                      size={AvatarAccountSize.Md}
-                      variant={avatarVariant}
-                    />
-                    <Box twClassName="flex-1 min-w-0">
-                      <Text variant={TextVariant.BodyMd} numberOfLines={1}>
-                        {account.name}
-                      </Text>
-                      {account.balanceLabel ? (
-                        <Text
-                          variant={TextVariant.BodySm}
-                          color={TextColor.TextAlternative}
-                          numberOfLines={1}
-                        >
-                          {account.balanceLabel}
-                        </Text>
-                      ) : null}
-                    </Box>
-                  </Box>
-                  <Checkbox
-                    isSelected={isSelected}
-                    pointerEvents="none"
-                    onChange={() => {
-                      void handleAccountPress(account.linkedAddresses);
-                    }}
-                  />
-                </Box>
-              </Pressable>
-            );
-          })}
+        <Box className="mt-2">
+          <SocialAccountSectionList
+            accounts={accounts}
+            disabled={
+              !isControllerBacked ||
+              !profile ||
+              isUpdating ||
+              isVerificationLoading
+            }
+            onSelect={(account) => {
+              void handleAccountPress(account.id);
+            }}
+            rowTestIdPrefix={ManageProfileLinkedAccountSelectorsIDs.ACCOUNT_ROW}
+            selectedAccountId={selectedAccountId}
+            unsupportedAccounts={unsupportedAccounts}
+          />
         </Box>
         {errorMessage ? (
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.ErrorDefault}
-            twClassName="mx-4 mt-3"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="mx-4 mt-3"
           >
             {errorMessage}
           </Text>
@@ -163,19 +145,19 @@ const ManageProfileLinkedAccountView: React.FC = () => {
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Start}
-          twClassName="mx-4 mt-4 px-3 py-3 rounded-2xl border border-muted"
+          className="mx-4 mt-4 rounded-2xl border border-muted p-3"
           gap={1}
         >
           <Icon
             name={IconName.Info}
             size={IconSize.Sm}
             color={IconColor.IconAlternative}
-            twClassName="mt-0.5"
+            className="mt-0.5"
           />
           <Text
             variant={TextVariant.BodySm}
             color={TextColor.TextAlternative}
-            twClassName="flex-1"
+            className="flex-1"
           >
             {strings(
               'social_leaderboard.manage_profile.linked_account_footnote',

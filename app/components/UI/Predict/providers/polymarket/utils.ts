@@ -5,6 +5,7 @@ import EthQuery from '@metamask/eth-query';
 import { Hex, numberToHex, stringToBytes } from '@metamask/utils';
 import { ethers } from 'ethers';
 import { Interface } from 'ethers/lib/utils';
+import { captureMessage } from '@sentry/react-native';
 import Engine from '../../../../../core/Engine';
 import DevLogger from '../../../../../core/SDKConnect/utils/DevLogger';
 import Logger from '../../../../../util/Logger';
@@ -22,7 +23,9 @@ import {
   PredictOutcomeToken,
   PredictMarketGame,
   type PredictFeePolicy,
+  type CryptoPriceProvider,
 } from '../../types';
+import { getCryptoSymbol, isCryptoUpDown } from '../../utils/cryptoUpDown';
 import { getRecurrence } from '../../utils/format';
 import {
   buildGameData,
@@ -41,6 +44,7 @@ import {
   getSportsMarketTeamLogo,
   resolveNegRiskMoneylineShortTitles,
 } from './sportsUtils';
+import { isPolymarketEdgeBlockedError } from './edgeBlock';
 import { fetchWithTimeout } from './fetchWithTimeout';
 import type {
   GetMarketsParams,
@@ -367,7 +371,9 @@ export const deriveApiKey = async ({
     headers,
   });
   if (!response.ok) {
-    throw new Error('Failed to derive API key');
+    throw new Error(
+      `Failed to derive API key, request failed: ${response.status}`,
+    );
   }
   const apiKeyRaw = await parseJsonOrThrow<ApiKeyCreds>(response, url);
   return apiKeyRaw;
@@ -424,7 +430,9 @@ export const getClobMarketInfo = async ({
   );
 
   if (!response.ok) {
-    throw new Error('Failed to get CLOB market info');
+    throw new Error(
+      `Failed to get CLOB market info, request failed: ${response.status}`,
+    );
   }
 
   const marketInfo = await response.json();
@@ -452,7 +460,10 @@ export const getClobMarketInfoSafe = async ({
   try {
     return await getClobMarketInfo({ conditionId, clobVersion, clobBaseUrl });
   } catch (error) {
-    if (!reportedClobMarketInfoFailures.has(failureKey)) {
+    if (
+      !isPolymarketEdgeBlockedError(error) &&
+      !reportedClobMarketInfoFailures.has(failureKey)
+    ) {
       Logger.error(
         ensureClobMarketInfoError(error),
         getClobMarketInfoFailureContext(conditionId),
@@ -983,13 +994,103 @@ const getPredictMarketStatus = (
   return PredictMarketStatus.OPEN;
 };
 
-const parseEventPriceToBeat = (
-  event: PolymarketApiEvent,
-): number | undefined => {
-  const priceToBeat = Number(event.eventMetadata?.priceToBeat);
-  return Number.isFinite(priceToBeat) && priceToBeat > 0
-    ? priceToBeat
-    : undefined;
+const toPositivePrice = (raw: unknown): number | undefined => {
+  const price = Number(raw);
+  return Number.isFinite(price) && price > 0 ? price : undefined;
+};
+
+/**
+ * Gamma exposes the target price under two names and which one is populated
+ * depends on the endpoint. `GET /events/:id` (the details screen) returns only
+ * `pendingPriceToBeat` for a window that is live, while the list endpoints
+ * (`/events`, `/events/keyset`) also return `priceToBeat`. Both carry the same
+ * value, so either is a valid source.
+ */
+const parseEventPriceToBeat = (event: PolymarketApiEvent): number | undefined =>
+  toPositivePrice(event.eventMetadata?.priceToBeat) ??
+  toPositivePrice(event.eventMetadata?.pendingPriceToBeat);
+
+const RESOLUTION_SOURCE_HOST = /^https?:\/\/([^/?#:]+)/iu;
+
+const isHostOf = (host: string, domain: string): boolean =>
+  host === domain || host.endsWith(`.${domain}`);
+
+const getResolutionSource = (
+  event: Pick<PolymarketApiEvent, 'resolutionSource'>,
+  markets: Pick<PolymarketApiMarket, 'resolutionSource'>[],
+): string | null | undefined =>
+  markets.find((market) => market.resolutionSource)?.resolutionSource ??
+  event.resolutionSource;
+
+/**
+ * Reads the vendor a market settles against from its Gamma resolution source.
+ * Settlement, not the series length, decides the vendor: 5m, 15m and 4h markets
+ * resolve on data.chain.link streams, and the hourly and daily series moved from
+ * binance.com USDT pairs to Chainlink on 2026-11-18, so one series can hold
+ * markets on both.
+ *
+ * @param event - Gamma event.
+ * @param markets - The event's markets. Their own source wins over the event's.
+ * @returns The settlement vendor, or undefined when it is neither of the two.
+ */
+export const parseCryptoPriceProvider = (
+  event: Pick<PolymarketApiEvent, 'resolutionSource'>,
+  markets: Pick<PolymarketApiMarket, 'resolutionSource'>[],
+): CryptoPriceProvider | undefined => {
+  const source = getResolutionSource(event, markets);
+  const host = source?.trim().match(RESOLUTION_SOURCE_HOST)?.[1]?.toLowerCase();
+  if (!host) {
+    return undefined;
+  }
+
+  if (isHostOf(host, 'binance.com')) {
+    return 'binance';
+  }
+
+  return isHostOf(host, 'chain.link') ? 'chainlink' : undefined;
+};
+
+const MAX_WARNED_DEFAULT_PROVIDER_MARKETS = 500;
+const warnedDefaultProviderMarkets = new Set<string>();
+
+/**
+ * Warns Sentry once per market when a crypto up/down market's resolution
+ * source is missing or names neither vendor. Its price streams then default
+ * to Chainlink, which may not be the vendor it settles on.
+ *
+ * @param market - The parsed market.
+ * @param resolutionSource - The Gamma source the vendor was read from.
+ */
+const warnDefaultCryptoPriceProvider = (
+  market: PredictMarket,
+  resolutionSource: string | null | undefined,
+): void => {
+  if (!isCryptoUpDown(market) || warnedDefaultProviderMarkets.has(market.id)) {
+    return;
+  }
+
+  if (
+    warnedDefaultProviderMarkets.size >= MAX_WARNED_DEFAULT_PROVIDER_MARKETS
+  ) {
+    warnedDefaultProviderMarkets.clear();
+  }
+  warnedDefaultProviderMarkets.add(market.id);
+  captureMessage('Polymarket: crypto market settles on an unknown vendor', {
+    level: 'warning',
+    tags: {
+      feature: PREDICT_CONSTANTS.FEATURE_NAME,
+      provider: POLYMARKET_PROVIDER_ID,
+    },
+    contexts: {
+      parsePolymarketEvents: {
+        marketId: market.id,
+        slug: market.slug,
+        symbol: getCryptoSymbol(market),
+        resolutionSource: resolutionSource ?? null,
+        defaultProvider: 'chainlink',
+      },
+    },
+  });
 };
 
 const parseTwapWindowSeconds = (
@@ -1193,36 +1294,46 @@ export const parsePolymarketEvents = (
 
       const priceToBeat = parseEventPriceToBeat(event);
       const twapWindowSeconds = parseTwapWindowSeconds(markets);
+      const cryptoPriceProvider = parseCryptoPriceProvider(event, markets);
+      const startTime = event.startTime ?? event.markets?.[0]?.eventStartTime;
 
-      return [
-        {
-          id: event.id,
-          slug: event.slug,
-          providerId: POLYMARKET_PROVIDER_ID,
-          title: event.title,
-          description,
-          image: event.icon,
-          status: event.closed
-            ? PredictMarketStatus.CLOSED
-            : PredictMarketStatus.OPEN,
-          active: event.active,
-          recurrence: getRecurrence(event.series),
-          endDate: event.endDate,
-          category,
-          tags: tags.map((t) => t.slug),
-          outcomes,
-          ...(outcomeGroups && { outcomeGroups }),
-          liquidity: event.liquidity,
-          volume: event.volume,
-          game,
-          ...(priceToBeat !== undefined && { priceToBeat }),
-          ...(twapWindowSeconds !== undefined && { twapWindowSeconds }),
-          ...(seriesData && { series: seriesData }),
-          ...(event.parentEventId !== undefined && {
-            parentMarketId: event.parentEventId,
-          }),
-        } as PredictMarket,
-      ];
+      const parsedMarket = {
+        id: event.id,
+        slug: event.slug,
+        providerId: POLYMARKET_PROVIDER_ID,
+        title: event.title,
+        description,
+        image: event.icon,
+        status: event.closed
+          ? PredictMarketStatus.CLOSED
+          : PredictMarketStatus.OPEN,
+        active: event.active,
+        recurrence: getRecurrence(event.series),
+        ...(startTime && { startTime }),
+        endDate: event.endDate,
+        category,
+        tags: tags.map((t) => t.slug),
+        outcomes,
+        ...(outcomeGroups && { outcomeGroups }),
+        liquidity: event.liquidity,
+        volume: event.volume,
+        game,
+        ...(priceToBeat !== undefined && { priceToBeat }),
+        ...(twapWindowSeconds !== undefined && { twapWindowSeconds }),
+        ...(cryptoPriceProvider && { cryptoPriceProvider }),
+        ...(seriesData && { series: seriesData }),
+        ...(event.parentEventId !== undefined && {
+          parentMarketId: event.parentEventId,
+        }),
+      } as PredictMarket;
+      if (!cryptoPriceProvider) {
+        warnDefaultCryptoPriceProvider(
+          parsedMarket,
+          getResolutionSource(event, markets),
+        );
+      }
+
+      return [parsedMarket];
     } catch (err) {
       Logger.error(err instanceof Error ? err : new Error(String(err)), {
         feature: 'predict',
@@ -1723,7 +1834,9 @@ export const fetchRelatedTagsFromPolymarketApi = async (
   const response = await fetchWithTimeout(endpoint);
 
   if (!response.ok) {
-    throw new Error('Failed to fetch related tags');
+    throw new Error(
+      `Failed to fetch related tags, request failed: ${response.status}`,
+    );
   }
 
   const data = await response.json();
@@ -1830,7 +1943,9 @@ export const searchEventsFromPolymarketApi = async ({
   const response = await fetchWithTimeout(endpoint);
 
   if (!response.ok) {
-    throw new Error('Failed to search markets');
+    throw new Error(
+      `Failed to search markets, request failed: ${response.status}`,
+    );
   }
 
   const data = await response.json();
@@ -1856,7 +1971,9 @@ export const fetchCarouselFromPolymarketApi = async (): Promise<
 
   const response = await fetchWithTimeout(HOMEPAGE_CAROUSEL_ENDPOINT);
   if (!response.ok) {
-    throw new Error('Failed to fetch carousel data');
+    throw new Error(
+      `Failed to fetch carousel data, request failed: ${response.status}`,
+    );
   }
   const data = await response.json();
   const rawItems: PolymarketCarouselItem[] = Array.isArray(data) ? data : [];
@@ -1896,7 +2013,9 @@ export const getMarketDetailsFromGammaApi = async ({
   );
 
   if (!response.ok) {
-    throw new Error('Failed to get market details');
+    throw new Error(
+      `Failed to get market details, request failed: ${response.status}`,
+    );
   }
 
   const responseData = await response.json();
@@ -1947,33 +2066,58 @@ export const mergeChildEventsIntoParent = (
 };
 
 /**
- * Per-share prices Polymarket's UMA adapter settles a market at: 1 for the
- * winning outcome, 0 for a loser, 0.5 for each side of a 50/50 push. Any other
- * `curPrice` on a `redeemable` position is a stale last-traded price.
+ * Per-share prices a binary or 50/50 settle pays: 1 for the winning outcome
+ * and 0.5 for each side of a push. Last Fair Market Price (LFMP) settles pay
+ * any price in between, so on their own these prices cannot tell a partial
+ * payout from a stale last-traded price.
  */
 const SETTLED_PAYOUT_PRICES: readonly number[] = [0.5, 1];
+
+/**
+ * Smallest partial payout worth a claim CTA: the Claim button shows two
+ * decimals, so anything lower would render as `Claim $0.00`.
+ */
+const MIN_PARTIAL_PAYOUT_VALUE = 0.01;
+
+interface PredictPositionStatusInput {
+  claimable: boolean;
+  cashPnl: number;
+  currentValue: number;
+  curPrice: number;
+  settledLoss?: boolean;
+}
+
+/**
+ * A redeemable position below break-even at a price other than 0.5 or 1:
+ * either an LFMP partial payout or a loser whose price has not settled yet.
+ * Only the Data API's `REDEEMABLE_LOST` cohort (`settledLoss`) tells them
+ * apart.
+ */
+export const isPartialPayoutCandidate = ({
+  claimable,
+  cashPnl,
+  currentValue,
+  curPrice,
+}: PredictPositionStatusInput): boolean =>
+  claimable &&
+  cashPnl <= 0 &&
+  currentValue >= MIN_PARTIAL_PAYOUT_VALUE &&
+  !SETTLED_PAYOUT_PRICES.includes(curPrice);
 
 /**
  * Polymarket marks every position in a resolved market `redeemable`, losers
  * included (they redeem for nothing), and flips that flag before it re-pins
  * `curPrice` to the payout. For a few minutes a loser can still carry its last
  * traded price (0.0005 and 0.005 observed in the wild) and a small positive
- * `currentValue`. P&L decides WON. Below break-even, only a settled payout
- * price proves there is something to claim: that makes a push bought above
- * 50c REDEEMABLE rather than LOST without handing a claim CTA to a loser whose
- * price has not settled yet.
+ * `currentValue`. P&L decides WON. Below break-even, a settled 0.5 or 1 price
+ * proves there is something to claim (a push bought above 50c, a winner
+ * dragged below cost by fees). Any other price is claimable only when the
+ * position is confirmed outside the `REDEEMABLE_LOST` cohort: that keeps LFMP
+ * partial payouts claimable without handing a claim CTA to a loser whose price
+ * has not settled yet.
  */
-export const getPredictPositionStatus = ({
-  claimable,
-  cashPnl,
-  currentValue,
-  curPrice,
-}: {
-  claimable: boolean;
-  cashPnl: number;
-  currentValue: number;
-  curPrice: number;
-}) => {
+export const getPredictPositionStatus = (input: PredictPositionStatusInput) => {
+  const { claimable, cashPnl, currentValue, curPrice, settledLoss } = input;
   if (!claimable) {
     return PredictPositionStatus.OPEN;
   }
@@ -1981,6 +2125,9 @@ export const getPredictPositionStatus = ({
     return PredictPositionStatus.WON;
   }
   if (currentValue > 0 && SETTLED_PAYOUT_PRICES.includes(curPrice)) {
+    return PredictPositionStatus.REDEEMABLE;
+  }
+  if (settledLoss === false && isPartialPayoutCandidate(input)) {
     return PredictPositionStatus.REDEEMABLE;
   }
   return PredictPositionStatus.LOST;
@@ -2048,6 +2195,7 @@ export const parsePolymarketPositions = async ({
         cashPnl: position.cashPnl,
         currentValue: position.currentValue,
         curPrice: position.curPrice,
+        settledLoss: position.settledLoss,
       }),
       realizedPnl: position.realizedPnl,
       percentPnl: position.percentPnl,
@@ -2244,6 +2392,26 @@ export function encodeRouterRedeem({
   ]) as Hex;
 }
 
+// Buy previews poll every second; a market's tags do not change between ticks.
+const marketTagSlugsCache = new Map<string, Promise<string[]>>();
+
+export const clearMarketTagSlugsCache = () => {
+  marketTagSlugsCache.clear();
+};
+
+const getMarketTagSlugs = (marketId: string): Promise<string[]> => {
+  const cached = marketTagSlugsCache.get(marketId);
+  if (cached) {
+    return cached;
+  }
+  const slugs = getMarketDetailsFromGammaApi({ marketId }).then(
+    (market) => market.tags?.map((t) => t.slug) ?? [],
+  );
+  marketTagSlugsCache.set(marketId, slugs);
+  slugs.catch(() => marketTagSlugsCache.delete(marketId));
+  return slugs;
+};
+
 async function waiveFees({
   marketId,
   waiveList,
@@ -2252,10 +2420,8 @@ async function waiveFees({
   waiveList: string[];
 }): Promise<boolean> {
   try {
-    const market = await getMarketDetailsFromGammaApi({ marketId });
-    const { tags } = market;
-    const slugs = tags?.map((t) => t.slug);
-    return slugs?.some((slug) => waiveList?.includes(slug)) ?? false;
+    const slugs = await getMarketTagSlugs(marketId);
+    return slugs.some((slug) => waiveList?.includes(slug));
   } catch (error) {
     // A fee-waiver lookup failure must never fail the preview — degrade
     // to standard (non-waived) fees instead.

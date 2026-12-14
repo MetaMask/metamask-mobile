@@ -4,26 +4,19 @@ import DevLogger from '../../../SDKConnect/utils/DevLogger';
 import {
   getFollowTradingHomeRoute,
   isSocialV1Treatment,
+  popToSocialTab,
 } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { navigateToSocialV1Profile } from '../../../../components/Views/SocialLeaderboard/navigation/navigateToSocialV1Profile';
-import { ensureSocialTermsAccepted } from '../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
+import { parseSocialTraderIdParam } from '../../util/deeplinks/socialDeeplinkPath';
+import { openSocialTraderPreviewIfNotJoined } from '../../../../components/Views/SocialLeaderboard/TraderPreviewSheet/openSocialTraderPreview';
 
 interface HandleSocialTraderUrlParams {
   actionPath: string;
 }
 
-const parseTraderId = (actionPath: string): string | undefined => {
-  const urlParams = new URLSearchParams(
-    actionPath.includes('?') ? actionPath.split('?')[1] : '',
-  );
-  return urlParams.get('traderId')?.trim() || undefined;
-};
-
 const navigateToFallback = () => {
-  if (
-    isSocialV1Treatment() &&
-    !ensureSocialTermsAccepted(NavigationService.navigation.navigate)
-  ) {
+  if (isSocialV1Treatment()) {
+    popToSocialTab(NavigationService.navigation);
     return;
   }
   NavigationService.navigation.navigate(
@@ -50,7 +43,7 @@ export const handleSocialTraderUrl = ({
   );
 
   try {
-    const traderId = parseTraderId(actionPath);
+    const traderId = parseSocialTraderIdParam(actionPath);
     DevLogger.log('[handleSocialTraderUrl] Parsed navigation parameters:', {
       traderId,
     });
@@ -66,7 +59,10 @@ export const handleSocialTraderUrl = ({
     const isV1Treatment = isSocialV1Treatment();
     if (
       isV1Treatment &&
-      !ensureSocialTermsAccepted(NavigationService.navigation.navigate)
+      openSocialTraderPreviewIfNotJoined(NavigationService.navigation, {
+        kind: 'trader',
+        traderId,
+      })
     ) {
       return;
     }

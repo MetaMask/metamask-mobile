@@ -7,14 +7,11 @@ import { SetFlowLoadingTextOptions } from '@metamask/approval-controller';
 import { recoverPersonalSignature } from '@metamask/eth-sig-util';
 import { rejectOriginPendingApprovals } from '../../util/permissions';
 import { CaipChainId, Hex, hexToBigInt } from '@metamask/utils';
-import {
-  getPermissionsHandler,
-  requestPermissionsHandler,
-  revokePermissionsHandler,
-} from '@metamask/eip1193-permission-middleware';
+import { methodHandlers } from '@metamask/eip1193-permission-middleware';
 import RPCMethods from './index.js';
 import { toHex } from '@metamask/controller-utils';
 import {
+  MethodNames,
   PermissionController,
   PermissionDoesNotExistError,
   RequestedPermissions,
@@ -32,6 +29,8 @@ import PPOMUtil, { type PPOMRequest } from '../../lib/ppom/ppom-util';
 import { setEventStageError, setEventStage } from '../../actions/rpcEvents';
 import { isWhitelistedRPC, RPCStageTypes } from '../../reducers/rpcEvents';
 import { regex } from '../../../app/util/regex';
+import { isSecretRecoveryPhraseOrPrivateKey } from '../../util/validators';
+import type { ScanSuccess } from '../../components/Views/QRTabSwitcher';
 import Logger from '../../../app/util/Logger';
 import DevLogger from '../SDKConnect/utils/DevLogger';
 import { addTransaction } from '../../util/transaction-controller';
@@ -55,14 +54,16 @@ const Engine = ImportedEngine as any;
 
 let appVersion = '';
 
-///: BEGIN:ONLY_INCLUDE_IF(keyring-snaps)
+const SCAN_QR_CODE_USER_CANCELLED = 'USER_CANCELLED';
+export const SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE =
+  'The scanned QR code contains content that cannot be shared with this site.';
+
 export const SNAP_MANAGE_ACCOUNTS_CONFIRMATION_TYPES = {
   confirmAccountCreation: 'snap_manageAccounts:confirmAccountCreation',
   confirmAccountRemoval: 'snap_manageAccounts:confirmAccountRemoval',
   showSnapAccountRedirect: 'snap_manageAccounts:showSnapAccountRedirect',
   showNameSnapAccount: 'snap_manageAccounts:showNameSnapAccount',
 };
-///: END:ONLY_INCLUDE_IF
 
 export enum ApprovalTypes {
   CONNECT_ACCOUNTS = 'CONNECT_ACCOUNTS',
@@ -78,11 +79,9 @@ export enum ApprovalTypes {
   RESULT_SUCCESS = 'result_success',
   SMART_TRANSACTION_STATUS = 'smart_transaction_status',
   CONFIRM_MEMBERSHIP = 'confirm_membership',
-  ///: BEGIN:ONLY_INCLUDE_IF(snaps)
   INSTALL_SNAP = 'wallet_installSnap',
   UPDATE_SNAP = 'wallet_updateSnap',
   SNAP_DIALOG = 'snap_dialog',
-  ///: END:ONLY_INCLUDE_IF
 }
 
 export interface RPCMethodsMiddleParameters {
@@ -356,30 +355,8 @@ export const getRpcMethodMiddlewareHooks = ({
   channelId?: string;
   getSource: () => string;
 }) => ({
-  getCaveat: ({
-    target,
-    caveatType,
-  }: {
-    target: string;
-    caveatType: string;
-  }) => {
-    try {
-      return Engine.context.PermissionController.getCaveat(
-        origin,
-        target,
-        caveatType,
-      );
-    } catch (e) {
-      if (e instanceof PermissionDoesNotExistError) {
-        // suppress expected error in case that the origin
-        // does not have the target permission yet
-      } else {
-        throw e;
-      }
-    }
-
-    return undefined;
-  },
+  getCaveat: ({ target, caveatType }: { target: string; caveatType: string }) =>
+    Engine.context.PermissionController.getCaveat(origin, target, caveatType),
   requestPermittedChainsPermissionIncrementalForOrigin: (options: {
     chainId: Hex;
     autoApprove: boolean;
@@ -564,11 +541,9 @@ export const getRpcMethodMiddleware = ({
       return responseData;
     };
 
-    // TODO: Replace "any" with type
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rpcMethods: any = {
+    const rpcMethods: Record<string, () => unknown> = {
       wallet_revokePermissions: async () =>
-        await revokePermissionsHandler.implementation(
+        await methodHandlers[MethodNames.RevokePermissions].implementation(
           req,
           res,
           next,
@@ -594,10 +569,10 @@ export const getRpcMethodMiddleware = ({
           },
         ),
       wallet_getPermissions: async () =>
-        // TODO: Replace "any" with type
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        new Promise<any>((resolve) => {
-          const handle = getPermissionsHandler.implementation(
+        new Promise<void>((resolve) => {
+          const handle = methodHandlers[
+            MethodNames.GetPermissions
+          ].implementation(
             req,
             res,
             next,
@@ -618,10 +593,8 @@ export const getRpcMethodMiddleware = ({
           });
         }),
       wallet_requestPermissions: async () =>
-        // TODO: Replace "any" with type
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        new Promise<any>((resolve, reject) => {
-          requestPermissionsHandler
+        new Promise<void>((resolve, reject) => {
+          methodHandlers[MethodNames.RequestPermissions]
             .implementation(
               req,
               res,
@@ -1003,31 +976,68 @@ export const getRpcMethodMiddleware = ({
       wallet_scanQRCode: () =>
         new Promise<void>((resolve, reject) => {
           checkTabActive();
+          const [pattern] = Array.isArray(req.params) ? req.params : [];
           navigation.navigate(Routes.QR_TAB_SWITCHER, {
-            // TODO: Replace "any" with type
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            onScanSuccess: (data: any) => {
-              if (!regex.exec(req.params[0], data)) {
-                reject({ message: 'NO_REGEX_MATCH', data });
-              } else if (regex.walletAddress.exec(data.target_address)) {
-                reject({
-                  message: 'INVALID_ETHEREUM_ADDRESS',
-                  data: data.target_address,
-                });
+            onScanSuccess: (data: ScanSuccess | string, content?: string) => {
+              const scannedContent =
+                typeof data === 'string'
+                  ? data
+                  : (content ?? data.content ?? '');
+
+              const isSecretObject =
+                typeof data !== 'string' &&
+                [data.seed, data.private_key, data.walletConnectURI].some(
+                  Boolean,
+                );
+              if (
+                isSecretObject ||
+                isSecretRecoveryPhraseOrPrivateKey(scannedContent)
+              ) {
+                reject(
+                  rpcErrors.invalidInput(
+                    SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
+                  ),
+                );
+                return;
               }
-              let result = data;
-              if (data.target_address) {
-                result = data.target_address;
-              } else if (data.scheme) {
-                result = JSON.stringify(data);
+
+              if (
+                typeof pattern === 'string' &&
+                !regex.exec(pattern, scannedContent)
+              ) {
+                reject(
+                  rpcErrors.internal({
+                    message: 'NO_REGEX_MATCH',
+                    data: scannedContent,
+                  }),
+                );
+                return;
               }
-              res.result = result;
+
+              const targetAddress =
+                typeof data === 'string' ? undefined : data.target_address;
+              if (
+                targetAddress !== undefined &&
+                !regex.walletAddress.test(targetAddress)
+              ) {
+                reject(
+                  rpcErrors.internal({
+                    message: 'INVALID_ETHEREUM_ADDRESS',
+                    data: targetAddress,
+                  }),
+                );
+                return;
+              }
+
+              res.result = targetAddress ?? scannedContent;
               resolve();
             },
-            // TODO: Replace "any" with type
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            onScanError: (e: { toString: () => any }) => {
-              throw rpcErrors.internal(e.toString());
+            onScanError: (error: string) => {
+              reject(
+                error === SCAN_QR_CODE_USER_CANCELLED
+                  ? providerErrors.userRejectedRequest()
+                  : rpcErrors.internal(error),
+              );
             },
           });
         }),

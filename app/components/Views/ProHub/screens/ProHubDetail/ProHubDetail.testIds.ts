@@ -1,0 +1,43 @@
+export const ProHubDetailTestIds = {
+  MEMBERSHIP_VALUE: 'pro-hub-membership-value',
+  MONEY_EARNINGS: 'pro-hub-money-earnings',
+  CARD_EARNINGS: 'pro-hub-card-earnings',
+  SWAPS_EARNINGS: 'pro-hub-swaps-earnings',
+  PREDICT_EARNINGS: 'pro-hub-predict-earnings',
+  PERPS_EARNINGS: 'pro-hub-perps-earnings',
+  PRIORITY_SUPPORT: 'pro-hub-priority-support',
+  TRANSACTION_PROTECTION: 'pro-hub-transaction-protection',
+  BACK_BUTTON: (screenTestId: string) => `${screenTestId}-back-button`,
+  CTA_BUTTON: (screenTestId: string) => `${screenTestId}-cta-button`,
+  CTA_HINT: (screenTestId: string) => `${screenTestId}-cta-hint`,
+  TOTAL_LABEL: (screenTestId: string) => `${screenTestId}-total-label`,
+  TOTAL_VALUE: (screenTestId: string) => `${screenTestId}-total`,
+  BODY: (screenTestId: string) => `${screenTestId}-body`,
+  OFFER_TITLE: (screenTestId: string) => `${screenTestId}-offer-title`,
+  HERO_HINT: (screenTestId: string) => `${screenTestId}-hero-hint`,
+  DETAIL_ROW: (screenTestId: string, rowId: string) =>
+    `${screenTestId}-detail-row-${rowId}`,
+  DETAIL_ROW_VALUE: (screenTestId: string, rowId: string) =>
+    `${screenTestId}-detail-row-${rowId}-value`,
+  PROGRESS: (screenTestId: string) => `${screenTestId}-progress`,
+  FOOTNOTE: (screenTestId: string) => `${screenTestId}-footnote`,
+  EARNINGS_SKELETON: (screenTestId: string) => `${screenTestId}-skeleton`,
+  FEES_TITLE: (screenTestId: string) => `${screenTestId}-fees-title`,
+  MEMBERSHIP_ID_HINT: (screenTestId: string) => `${screenTestId}-id-hint`,
+  COVERED_TITLE: (screenTestId: string) => `${screenTestId}-covered-title`,
+  COVERED_ITEM: (screenTestId: string, id: string) =>
+    `${screenTestId}-covered-${id}`,
+  COVERED_NOTE: (screenTestId: string) => `${screenTestId}-covered-note`,
+  TERMS_LINK: (screenTestId: string) => `${screenTestId}-terms-link`,
+  EXTENSION_BANNER: (screenTestId: string) =>
+    `${screenTestId}-extension-banner`,
+  MEMBER_SINCE: 'pro-hub-membership-value-member-since',
+  MEMBERSHIP_TITLE: 'pro-hub-membership-value-title',
+  VALUES_NOTE: 'pro-hub-membership-value-values-note',
+  ROW: (id: string) => `pro-hub-membership-value-row-${id}`,
+  ROW_VALUE: (id: string) => `pro-hub-membership-value-row-${id}-value`,
+  ROW_SUBTITLE: (id: string) => `pro-hub-membership-value-row-${id}-subtitle`,
+  SECTION_DIVIDER: (id: string) =>
+    `pro-hub-membership-value-section-divider-${id}`,
+  SECTION_HEADING: (id: string) => `pro-hub-membership-value-section-${id}`,
+} as const;

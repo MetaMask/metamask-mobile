@@ -1,7 +1,9 @@
 import { useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useRef } from 'react';
 import { BackHandler } from 'react-native';
+import Logger from '../../../../../util/Logger';
 import Device from '../../../../../util/device';
+import { ensureError } from '../../../../../util/errorUtils';
 import { useConfirmReject } from '../useConfirmReject';
 import { useFullScreenConfirmation } from './useFullScreenConfirmation';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -22,7 +24,12 @@ const useClearConfirmationOnBackSwipe = () => {
       }
 
       hasRejectedRef.current = true;
-      onReject(undefined, skipNavigation);
+      onReject(undefined, skipNavigation).catch((error) => {
+        Logger.error(
+          ensureError(error, '[Confirmation] Back press'),
+          '[Confirmation] Failed to reject confirmation on back press',
+        );
+      });
     },
     [isConfirmationSubmittingRef, onReject],
   );
@@ -54,6 +61,10 @@ const useClearConfirmationOnBackSwipe = () => {
       const backHandlerSubscription = BackHandler.addEventListener(
         'hardwareBackPress',
         () => {
+          if (!navigation.isFocused()) {
+            return false;
+          }
+
           if (!mmPayRequestInProgressNavHandler.current) {
             rejectConfirmation();
           }
@@ -68,6 +79,7 @@ const useClearConfirmationOnBackSwipe = () => {
   }, [
     mmPayRequestInProgressNavHandler,
     isFullScreenConfirmation,
+    navigation,
     rejectConfirmation,
   ]);
 
