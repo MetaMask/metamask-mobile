@@ -118,7 +118,7 @@ import { usePerpsMarginModeLock } from '../../../../hooks/usePerpsMarginModeLock
 import { usePerpsSavedMarginMode } from '../../../../hooks/usePerpsSavedMarginMode';
 import { selectPerpsSelectedAccountAddress } from '../../../../selectors/selectedAccountAddress';
 import type { PerpsStackParamList } from '../../../../types/navigation';
-import { getPerpsChartLibrary } from '../../../../utils/chartAnalytics';
+import { PERPS_CONFIGURED_CHART_LIBRARY } from '../../../../utils/chartAnalytics';
 import {
   formatPerpsFiat,
   formatPerpsPrice,
@@ -168,6 +168,7 @@ import {
   FAR_FROM_MARKET_WARNING_TYPE,
   MAX_PERPS_INPUT_DIGITS,
   PERPS_TWAP_UI_CONFIG,
+  PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS,
   PROVIDER_CONFIG,
 } from '../../../../constants/perpsConfig';
 import { CHASE_METAMETRICS_INTERACTION } from '../../../../constants/chaseAnalytics';
@@ -175,10 +176,7 @@ import {
   finalizeNumericTextInput,
   normalizeNumericTextInput,
 } from '../../../../../../Base/Keypad/normalizeNumericTextInput';
-import {
-  selectPerpsAdvancedChartEnabledFlag,
-  selectPerpsPositionModifyPreviewEnabledFlag,
-} from '../../../../selectors/featureFlags';
+import { selectPerpsPositionModifyPreviewEnabledFlag } from '../../../../selectors/featureFlags';
 import type {
   PerpsProOrderDirection,
   PerpsProOrderNotice,
@@ -696,13 +694,10 @@ export const usePerpsProOrderForm = ({
       route.params.stayOnCurrentScreen,
   );
 
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
   const isPositionModifyPreviewEnabled = useSelector(
     selectPerpsPositionModifyPreviewEnabledFlag,
   );
-  const chartLibrary = getPerpsChartLibrary(isAdvancedChartEnabled);
+  const chartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
 
   const { isInitialized } = usePerpsConnection();
   const { track } = usePerpsEventTracking();
@@ -1235,6 +1230,7 @@ export const usePerpsProOrderForm = ({
   const currentTopOfBook = usePerpsTopOfBook({
     symbol,
     providerId: market.providerId,
+    throttleMs: PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS,
   });
 
   const assetData = useMemo(() => {
@@ -2186,6 +2182,7 @@ export const usePerpsProOrderForm = ({
       refreshKey: getCrossLiquidationRefreshKey({
         account: liveAccount,
         positionSize: currentMarketPosition?.size,
+        providerId: market.providerId ?? PROVIDER_CONFIG.DefaultProvider,
       }),
       debounceMs: PERFORMANCE_CONFIG.ValidationDebounceMs,
     });

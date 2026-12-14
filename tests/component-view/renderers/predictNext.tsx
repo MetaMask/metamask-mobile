@@ -1,6 +1,7 @@
 import '../mocks';
 import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
+import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import { Pressable, Text } from 'react-native';
 import { act, waitFor, type RenderResult } from '@testing-library/react-native';
 import {
@@ -38,6 +39,12 @@ import {
 } from '@react-navigation/native-stack';
 import type { AppNavigationProp } from '../../../app/core/NavigationService/types';
 import { PredictRoot } from '../../../app/components/UI/PredictNext';
+import {
+  recordKalshiOnboardingStatus,
+  resetKalshiOnboardingStatusForTesting,
+  selectKalshiOnboardingStatusOwner,
+} from '../../../app/components/UI/PredictNext/accountReadiness';
+import type { KalshiOnboardingState } from '../../../app/components/UI/PredictNext/contracts/v1/onboarding';
 import type { PredictConfig } from '../../../app/components/UI/PredictNext/config/predictConfig';
 import type { PredictVenueControllerState } from '../../../app/components/UI/PredictNext/implementation/PredictVenueController';
 import type { PredictConfiguredVenue } from '../../../app/components/UI/PredictNext/implementation/types';
@@ -255,22 +262,96 @@ export const renderPredictOrderFlow = (
     queryClient,
   );
 
+interface HomeKalshiAccount {
+  step: KycStep;
+  status: KycStepStatus | null;
+  onboardingStatus?: KalshiOnboardingState;
+  canReadStatus?: boolean;
+}
+
+const readyKalshiAccount: HomeKalshiAccount = {
+  step: 'decision',
+  status: 'approved',
+  onboardingStatus: 'active',
+};
+
+export const PREDICT_KALSHI_KEYRING_ID = 'predict-kalshi-keyring';
+
+const homeKalshiAccountOverrides = (
+  account: HomeKalshiAccount,
+): DeepPartial<RootState> => ({
+  engine: {
+    backgroundState: {
+      VendorOnboardingController: {
+        vendors: {
+          kalshi: { step: { id: account.step }, status: account.status },
+        },
+      },
+      KeyringController: {
+        keyrings: [
+          {
+            type: 'HD Key Tree',
+            accounts: [],
+            metadata: { id: PREDICT_KALSHI_KEYRING_ID },
+          },
+        ],
+        ...(account.canReadStatus ? { isUnlocked: true } : {}),
+      },
+      ...(account.canReadStatus
+        ? { AuthenticationController: { isSignedIn: true } }
+        : {}),
+    },
+  },
+});
+
+// Home's onboarding read lives outside Redux; clear it between renders in
+// different tests just like the component-view Redux and query stores.
+beforeEach(resetKalshiOnboardingStatusForTesting);
+
+/** The Redux overrides of a trade-ready Kalshi account, for a renderer
+ * that builds its own state. Pair with {@link recordKalshiOnboardingFor}. */
+export const readyKalshiAccountOverrides = (): DeepPartial<RootState> =>
+  homeKalshiAccountOverrides(readyKalshiAccount);
+
+/**
+ * Records Predict's onboarding read for the wallet `state` holds, as Home's
+ * read would: under its primary keyring. Defaults to a trade-ready account.
+ */
+export const recordKalshiOnboardingFor = (
+  state: DeepPartial<RootState>,
+  onboardingStatus:
+    | KalshiOnboardingState
+    | undefined = readyKalshiAccount.onboardingStatus,
+): void =>
+  recordKalshiOnboardingStatus(
+    selectKalshiOnboardingStatusOwner(state as RootState),
+    onboardingStatus,
+  );
+
 export const renderPredictNext = (
   privacyMode = false,
   {
     venueId = DEFAULT_VENUE_ID,
     remoteFeatureFlags = {},
+    flagsLoaded = false,
     queryClient,
     geolocation,
+    kalshiAccount = readyKalshiAccount,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
+    flagsLoaded?: boolean;
     /** A caller-owned client, for tests that warm or refetch the cache. */
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
+    kalshiAccount?: HomeKalshiAccount;
   } = {},
-) =>
-  renderScreenWithRoutes(
+): ReturnType<typeof renderScreenWithRoutes> => {
+  const fixture = initialStatePredictNext(privacyMode)
+    .withRemoteFeatureFlags(remoteFeatureFlags)
+    .withOverrides(homeKalshiAccountOverrides(kalshiAccount));
+
+  return renderScreenWithRoutes(
     venueId === DEFAULT_VENUE_ID ? HomeScreen : homeScreenFor(venueId),
     { name: PredictNextRoutes.HOME },
     [
@@ -294,16 +375,23 @@ export const renderPredictNext = (
       { name: Routes.TRENDING_VIEW },
     ],
     {
-      state: withGeolocation(
-        initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
-          remoteFeatureFlags,
-        ),
-        geolocation,
-      ).build(),
+      state: (() => {
+        const state = withGeolocation(fixture, geolocation).build();
+        if (kalshiAccount.onboardingStatus !== undefined) {
+          recordKalshiOnboardingFor(state, kalshiAccount.onboardingStatus);
+        }
+        const flagState =
+          state.engine?.backgroundState?.RemoteFeatureFlagController;
+        if (flagsLoaded && flagState) {
+          flagState.cacheTimestamp = Date.now();
+        }
+        return state;
+      })(),
     },
     undefined,
     queryClient,
   );
+};
 
 export const renderPredictSearchScreen = (
   initialParams: PredictNextSearchParams,
@@ -471,9 +559,11 @@ export const renderPredictDepositScreen = (
   {
     queryClient,
     withoutWallet,
+    remoteFeatureFlags,
   }: {
     queryClient?: QueryClient;
     withoutWallet?: boolean;
+    remoteFeatureFlags?: Record<string, unknown>;
   } = {},
 ) => {
   const HomeProbe = () => {
@@ -484,7 +574,17 @@ export const renderPredictDepositScreen = (
     }, [navigation]);
     return <Text testID={getRouteProbeTestId(PredictNextRoutes.HOME)} />;
   };
-  const state = initialStatePredictNext().build();
+  const preset = initialStatePredictNext();
+  const state = remoteFeatureFlags
+    ? preset.withRemoteFeatureFlags(remoteFeatureFlags).build()
+    : preset.build();
+  if (
+    remoteFeatureFlags &&
+    state.engine?.backgroundState?.RemoteFeatureFlagController
+  ) {
+    state.engine.backgroundState.RemoteFeatureFlagController.cacheTimestamp =
+      Date.now();
+  }
   return renderScreenWithRoutes(
     HomeProbe,
     { name: PredictNextRoutes.HOME },
@@ -532,6 +632,8 @@ export interface RenderPredictRootOptions {
   venueState?: Partial<PredictVenueControllerState>;
   /** Extra remote flags, such as `predictHomeRedesign`. */
   remoteFeatureFlags?: Record<string, unknown>;
+  /** Seeds a trade-ready Kalshi account in the built state. */
+  readyKalshi?: boolean;
   /**
    * Params an entry point navigates to the `Predict` route with. They are
    * passed by navigating, not as `initialParams`, which the router would
@@ -552,6 +654,7 @@ export const renderPredictRoot = ({
   predictConfig,
   venueState = {},
   remoteFeatureFlags = {},
+  readyKalshi = false,
   entryParams,
   state,
 }: RenderPredictRootOptions) => {
@@ -572,8 +675,14 @@ export const renderPredictRoot = ({
             },
           },
         } as DeepPartial<RootState>)
+        .withOverrides(
+          readyKalshi ? homeKalshiAccountOverrides(readyKalshiAccount) : {},
+        )
         .build(),
   };
+  if (!state && readyKalshi) {
+    recordKalshiOnboardingFor(providerValues.state);
+  }
   if (!entryParams) {
     return renderComponentViewScreen(
       PredictRoot,

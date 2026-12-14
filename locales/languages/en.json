@@ -2456,6 +2456,23 @@
   "perps": {
     "basic_functionality_disabled_title": "Perps is not available",
     "title": "Perps",
+    "settings": {
+      "title": "Settings",
+      "save": "Save",
+      "preferences": "Preferences",
+      "default_exchange": "Default exchange",
+      "default_exchange_description": "Set a default exchange for all orders. You can change it anytime in settings.",
+      "select_default_exchange": "Select default exchange",
+      "markets": "Markets",
+      "fee": "Fee",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
+      "max_leverage": "Max leverage",
+      "open_interest": "Open interest",
+      "volume_24h": "24h volume",
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
+    },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."
     },
@@ -3476,6 +3493,9 @@
       "historyFailed": "We couldn't load your activity history. Try again.",
       "historyUnsupported": "Activity history isn't available for this account.",
       "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
+      "integratorApprovalRequired": "Approve MetaMask's trading fee on Lighter before placing this order, then try again.",
+      "integratorApprovalSlotsFull": "Your Lighter account has reached its limit of approved integrators. Revoke an unused approval in Lighter before trying again.",
+      "integratorFeeRejected": "The trading fee on this order was rejected. Refresh your account and try again.",
       "ordersFailed": "We couldn't load your orders. Try again.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "This order is no longer open. It may have already been filled or cancelled.",
@@ -3856,7 +3876,6 @@
       "positions": "Your positions",
       "orders": "Your orders",
       "orders_load_error": "Couldn’t connect to your trading account. Try again to load your orders.",
-      "activity_load_error": "Couldn't load your trading activity. Try again.",
       "perps": "Perps",
       "all": "All",
       "crypto": "Explore crypto",
@@ -3899,9 +3918,6 @@
       "title": "Learn about Perps",
       "description": "Discover how perpetual trading works and how to get started",
       "cta": "Learn more"
-    },
-    "settings": {
-      "title": "Settings"
     },
     "support": {
       "title": "Contact support",
@@ -4278,6 +4294,7 @@
       "label": "Trade on",
       "subtitle": "Select an exchange for this order. To set a default for all orders, go to settings.",
       "accessibility_label": "Trade on {{venue}}",
+      "at_dex": "at {{dex}}",
       "max_leverage": "max",
       "default_tag": "Default"
     }
@@ -4351,6 +4368,10 @@
       "title": "Balance unavailable",
       "description": "Unable to load your available balance.",
       "retry": "Try again"
+    },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
     },
     "unavailable_in_region": "Not available in your region",
     "venue_unavailable": {
@@ -4570,7 +4591,6 @@
       "view_all_markets": "View all {{count}} markets",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Closes {{date}}",
-      "card_volume": "${{volume}}",
       "market_layout": {
         "markets": "Markets",
         "moneyline": "Moneyline",
@@ -4777,6 +4797,9 @@
       "continue": "Continue",
       "add_funds": "Add funds",
       "plan_mismatch": "This deposit couldn't be verified, so nothing was sent. Try again.",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "Transfer cancelled. No funds were moved.",
       "failed": "Something went wrong. Your account wasn't funded.",
       "transfer_mismatch": "The transfer doesn't match this deposit. Contact support.",
@@ -4794,6 +4817,7 @@
         "continue": "Continue",
         "cancel": "Cancel deposit",
         "close": "Got it",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "This deposit couldn't be cancelled. Try again."
       },
       "status": {
@@ -4819,7 +4843,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {
@@ -6157,7 +6183,7 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
@@ -14211,6 +14237,11 @@
       "opting_in": "Opting in...",
       "opted_in": "You're opted in to this campaign",
       "opt_in_error": "Failed to opt in. Try again.",
+      "opt_in_error_social_profile_already_joined": "This social profile has already joined this campaign with another account, so it can't join again.",
+      "opt_in_error_social_profile_required": "Set up a social profile with a username to join this campaign.",
+      "opt_in_error_social_profile_ambiguous": "Several social profiles are linked to your wallets, so we can't tell which one to use.",
+      "opt_in_error_social_profile_unavailable": "We couldn't check your social profile right now. Try again in a moment.",
+      "opt_in_error_subscription_deleted": "Your Rewards account was deleted, so it can't join this campaign.",
       "join_campaign": "Join the campaign",
       "competition_closed_title": "Competition no longer open",
       "competition_closed_description": "Sorry, this competition is no longer open to join. You can follow the leaderboard below and check back for future campaigns.",
@@ -14991,7 +15022,7 @@
       "free_trial": "Free trial",
       "overdue": "Overdue",
       "deactivated": "Inactive",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "unavailable": "Unavailable"
     },
     "membership_value": "Membership value",
@@ -15168,7 +15199,7 @@
         "action": "Add funds"
       },
       "cancelled": {
-        "title": "Your membership is cancelled",
+        "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
         "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Renew membership"
@@ -15204,6 +15235,7 @@
       "paying_with": "Paying with",
       "money_account": "MetaMask Money",
       "renews_on": "Renews on",
+      "billed_on": "Billed on",
       "ends_on": "Ends on",
       "ended_on": "Ended on",
       "saved_per_year": "Saved {{amount}} a year",
