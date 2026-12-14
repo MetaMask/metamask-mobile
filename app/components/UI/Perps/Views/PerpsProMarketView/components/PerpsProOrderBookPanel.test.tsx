@@ -254,6 +254,75 @@ describe('PerpsProOrderBookPanel', () => {
     expect(getByTestId(`${testID}-ratio`)).toBeOnTheScreen();
   });
 
+  describe('ladder depth', () => {
+    const buildDeepLevels = (
+      side: 'bid' | 'ask',
+      count: number,
+    ): OrderBookData['bids'] => {
+      const step = side === 'bid' ? -1 : 1;
+      return Array.from({ length: count }, (_, index) => ({
+        price: String(50000 + step * (index + 1)),
+        size: '1',
+        total: String(index + 1),
+        notional: '50000',
+        totalNotional: String(50000 * (index + 1)),
+      }));
+    };
+
+    // Lighter serves every requested level (no fast-stream cap), so a book
+    // can be deeper than the order form beside it is tall (TAT-4990).
+    const deepOrderBook: OrderBookData = {
+      ...mockOrderBook,
+      bids: buildDeepLevels('bid', 20),
+      asks: buildDeepLevels('ask', 20),
+    };
+
+    beforeEach(() => {
+      mockUsePerpsLiveOrderBook.mockImplementation(() => ({
+        orderBook: deepOrderBook,
+        isLoading: false,
+        error: null,
+        connectionStatus: 'connected',
+        reconnect: mockReconnect,
+      }));
+    });
+
+    it('renders at most five rows per side for a deep venue book', () => {
+      const { getByTestId, queryByTestId } = renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          providerId="lighter"
+          marketPrice={50000}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      expect(getByTestId(`${testID}-ask-row-4`)).toBeOnTheScreen();
+      expect(getByTestId(`${testID}-bid-row-4`)).toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-ask-row-5`)).not.toBeOnTheScreen();
+      expect(queryByTestId(`${testID}-bid-row-5`)).not.toBeOnTheScreen();
+    });
+
+    it('requests only the rendered depth for the ladder channel', () => {
+      renderWithProvider(
+        <PerpsProOrderBookPanel
+          symbol="BTC"
+          providerId="lighter"
+          marketPrice={50000}
+        />,
+        { state: { engine: { backgroundState } } },
+      );
+
+      expect(mockUsePerpsLiveOrderBook).toHaveBeenCalledWith(
+        expect.objectContaining({
+          channel: 'orderBookAggregated',
+          providerId: 'lighter',
+          levels: 5,
+        }),
+      );
+    });
+  });
+
   it('hides a prior-symbol raw spread beside the current ladder', () => {
     mockUsePerpsLiveOrderBook.mockImplementation(
       (params: { channel?: string }) => ({

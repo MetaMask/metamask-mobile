@@ -92,6 +92,16 @@ import styles from './PerpsProOrderBookPanel.styles';
 
 const DEPTH_BAR_OPACITY = 0.15;
 
+/**
+ * Rows rendered per side of the ladder, for every venue. Hyperliquid's fast
+ * aggregated stream already caps its book at this depth, so the ladder
+ * (asks + spread + bids) is about as tall as the order form beside it. Other
+ * venues (Lighter) serve whatever `levels` is asked for, so the depth is capped
+ * here too; without it their 20-level book stretches the column far past the
+ * form and pushes the tabs below it down the page (TAT-4990).
+ */
+const PRO_ORDER_BOOK_LADDER_LEVELS = FAST_ORDER_BOOK_LEVELS;
+
 type OrderBookViewMode = 'default' | 'buy' | 'sell';
 
 export interface PerpsProOrderBookPanelProps {
@@ -673,7 +683,7 @@ const PerpsProOrderBookPanel = ({
     channel: 'orderBookAggregated',
     enabled: Boolean(symbol) && isMarketContextReady,
     resetKey: marketContextKey,
-    levels: ORDER_BOOK_AGGREGATED_LEVELS,
+    levels: PRO_ORDER_BOOK_LADDER_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
     throttleMs: bookCadence.throttleMs,
@@ -685,7 +695,7 @@ const PerpsProOrderBookPanel = ({
         ? groupOrderBook(
             aggregatedOrderBook,
             null,
-            ORDER_BOOK_AGGREGATED_LEVELS,
+            PRO_ORDER_BOOK_LADDER_LEVELS,
           )
         : null,
     [aggregatedOrderBook],

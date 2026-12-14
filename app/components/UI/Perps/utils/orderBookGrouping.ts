@@ -37,10 +37,9 @@ export const MAX_ORDER_BOOK_LEVELS = 20;
 export const FAST_ORDER_BOOK_LEVELS = 5;
 
 /**
- * Levels requested from (and rendered for) the server-aggregated order-book
- * stream on the dedicated AggregatedOrderBookConnection. The connection always
- * runs Hyperliquid's fast mode (≤5 levels per side); this depth matches the
- * Extension ladder display budget.
+ * Levels requested for the raw (full-precision) order-book stream that feeds
+ * the Pro panel's mid price and spread. The rendered ladder is capped
+ * separately, at `FAST_ORDER_BOOK_LEVELS` per side, by the panel itself.
  */
 export const ORDER_BOOK_AGGREGATED_LEVELS = 20;
 
