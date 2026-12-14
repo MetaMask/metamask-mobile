@@ -9,7 +9,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import type { CollectiblesCard } from '../types/collectibles';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { Image } from '../../primitives/Image';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
