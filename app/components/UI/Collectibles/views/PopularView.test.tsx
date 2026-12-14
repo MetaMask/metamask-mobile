@@ -14,6 +14,13 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
 }));
 
 jest.mock(
+  '#app/components/UI/Collectibles/hooks/presentation/useCollectiblesOpenings',
+  () => ({
+    useCollectiblesOpenings: (): { data: undefined } => ({ data: undefined }),
+  }),
+);
+
+jest.mock(
   '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPacks',
   () => ({
     useCollectiblesPacks: () => ({ data: undefined, isLoading: true }),
@@ -35,8 +42,8 @@ describe('PopularView', () => {
       screen.getByText(strings('collectibles.landing.epic_hunt')),
     ).toBeOnTheScreen();
     expect(
-      screen.queryByText(strings('collectibles.landing.just_opened')),
-    ).toBeNull();
+      screen.getByText(strings('collectibles.landing.just_opened')),
+    ).toBeOnTheScreen();
     expect(
       screen.getByText(strings('collectibles.landing.greatest_hits')),
     ).toBeOnTheScreen();
