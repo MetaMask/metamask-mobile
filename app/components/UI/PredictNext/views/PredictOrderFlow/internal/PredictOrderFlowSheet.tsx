@@ -6,12 +6,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Image,
-  Pressable,
-} from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
   BottomSheet,
@@ -1200,15 +1196,16 @@ export const PredictOrderFlowSheet = ({
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
-              <Image
-                source={{ uri: intent.eventImageUrl }}
-                style={tw.style('h-full w-full')}
-                resizeMode="contain"
+              <ExpoImage
+                source={intent.eventImageUrl}
+                recyclingKey={intent.eventImageUrl}
+                contentFit="cover"
+                style={tw.style('h-full w-full rounded-lg')}
                 accessible={false}
               />
             </Box>
           ) : (
-            <Box className="size-10 rounded-full bg-muted" />
+            <Box className="size-10 rounded-lg bg-muted" />
           )}
           <Box className="min-w-0 flex-1">
             <Text

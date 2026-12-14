@@ -54,6 +54,7 @@ export function CardTile({ card, buybackLabel }: Props) {
           {imageUrl && failedImageUrl !== imageUrl ? (
             <Image
               source={{ uri: imageUrl }}
+              recyclingKey={card.cardId}
               contentFit="contain"
               className="h-56 w-full rounded-lg"
               onError={() => setFailedImageUrl(imageUrl)}
