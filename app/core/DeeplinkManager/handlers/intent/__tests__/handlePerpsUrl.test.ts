@@ -8,6 +8,7 @@ import {
   selectIsFirstTimePerpsUser,
   selectPerpsLastViewedMarketSymbol,
   selectPerpsMode,
+  selectPerpsDefaultProvider,
 } from '../../../../../components/UI/Perps/selectors/perpsController';
 import { shouldPopPerpsRoute } from '../../../../../components/UI/Perps/utils/perpsModeSwitch';
 import {
@@ -611,6 +612,77 @@ describe('handlePerpsUrl', () => {
         expect(mockGetMarkets).not.toHaveBeenCalled();
       },
     );
+
+    it('opens a market only another venue lists on that venue', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+        { symbol: 'LITE', providerId: 'lighter' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=lite' });
+
+      expect(getNavigatedMarket()).toEqual(
+        expect.objectContaining({ symbol: 'LITE', providerId: 'lighter' }),
+      );
+    });
+
+    it('opens a market both venues list on the saved default venue', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'BTC', providerId: 'lighter' },
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=BTC' });
+
+      expect(getNavigatedMarket().providerId).toBe('hyperliquid');
+    });
+
+    it('opens a market both venues list on the product default before a default is saved', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue(null);
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'BTC', providerId: 'lighter' },
+        { symbol: 'BTC', providerId: 'hyperliquid' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=BTC' });
+
+      expect(getNavigatedMarket().providerId).toBe('hyperliquid');
+    });
+
+    it('keeps the venue of a Pro link when Lighter is the saved default', async () => {
+      jest.mocked(selectPerpsProModeEnabledFlag).mockReturnValue(true);
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('lighter');
+      mockGetCachedMarketDataForActiveProvider.mockReturnValue([
+        { symbol: 'LITE', providerId: 'lighter' },
+      ]);
+
+      await handlePerpsUrl({
+        perpsPath: 'perps?screen=asset&symbol=LITE&mode=pro',
+      });
+
+      const market = mockNavigate.mock.calls
+        .map((call) => call[1]?.params?.market)
+        .find(Boolean);
+      expect(market).toEqual(
+        expect.objectContaining({ symbol: 'LITE', providerId: 'lighter' }),
+      );
+    });
+
+    it('opens a fetched market only another venue lists on that venue', async () => {
+      jest.mocked(selectPerpsDefaultProvider).mockReturnValue('hyperliquid');
+      mockGetMarkets.mockResolvedValue([
+        { name: 'BTC', providerId: 'hyperliquid' },
+        { name: 'kPEPE', providerId: 'lighter' },
+      ]);
+
+      await handlePerpsUrl({ perpsPath: 'perps?screen=asset&symbol=kpepe' });
+
+      expect(getNavigatedMarket()).toEqual(
+        expect.objectContaining({ symbol: 'kPEPE', providerId: 'lighter' }),
+      );
+    });
 
     it('fetches standalone markets when the market cache is empty', async () => {
       jest.mocked(selectPerpsTerminalBackendEnabledFlag).mockReturnValue(true);
