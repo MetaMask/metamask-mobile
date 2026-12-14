@@ -1,8 +1,7 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
-import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 import { GreatestHitsSection } from '#app/components/UI/Collectibles/components/GreatestHitsSection';
 
 const card = {
@@ -25,13 +24,6 @@ jest.mock(
   }),
 );
 
-const mockNavigate = jest.fn();
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate: mockNavigate }),
-}));
-
 const cardButtonName = strings('collectibles.collection.card_label', {
   name: 'Charizard',
   value: '$12,500.00',
@@ -48,15 +40,5 @@ describe('GreatestHitsSection', () => {
       screen.getByRole('button', { name: cardButtonName }),
     ).toBeOnTheScreen();
     expect(screen.getByText('$12,500.00 · 6.5')).toBeOnTheScreen();
-  });
-
-  it('opens the card details from the card', () => {
-    render(<GreatestHitsSection />);
-
-    fireEvent.press(screen.getByRole('button', { name: cardButtonName }));
-
-    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.card, {
-      cardId: 'card-1',
-    });
   });
 });

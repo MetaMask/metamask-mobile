@@ -1,9 +1,7 @@
 import React from 'react';
 import { FlashList } from '@shopify/flash-list';
-import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
 import { greatestHitsOpenedPacksRequest } from '../Collectibles.constants';
 import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
@@ -24,20 +22,13 @@ export function GreatestHitsSection() {
   const { data, isLoading } = useOpenedPacks(greatestHitsOpenedPacksRequest);
   const cards = openingsFrom(data).map(({ card }) => card);
 
-  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
-
   if (!cards.length && !isLoading) {
     return null;
   }
 
   const renderItem = ({ item }: { item: CollectiblesInventoryCard }) => (
     <View style={{ width: packTileWidth }}>
-      <CardTile
-        card={item}
-        onPress={() =>
-          navigation.navigate(collectiblesRoutes.card, { cardId: item.cardId })
-        }
-      />
+      <CardTile card={item} />
     </View>
   );
 

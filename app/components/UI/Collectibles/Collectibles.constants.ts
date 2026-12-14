@@ -44,6 +44,8 @@ export const greatestHitsOpenedPacksRequest = {
   limit: 10,
 } satisfies OpenedPacksRequest;
 
+export const slabAspectRatio = 3 / 5;
+
 export const collectorCryptUrl = 'https://collectorcrypt.com/';
 
 export const packCategoryIcons: Partial<Record<string, typeof PokemonIcon>> = {

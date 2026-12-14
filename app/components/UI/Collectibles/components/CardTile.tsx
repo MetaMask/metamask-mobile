@@ -14,20 +14,19 @@ import { Image } from '../../primitives/Image';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { slabAspectRatio } from '../Collectibles.constants';
 import { ArtworkFallback } from './ArtworkFallback';
 import { CardRarityGlow } from './CardRarityGlow';
 
 interface Props {
   card: CollectiblesInventoryCard;
   buybackLabel?: string;
-  onPress?: () => void;
 }
 
-export function CardTile({ card, buybackLabel, onPress }: Props) {
+export function CardTile({ card, buybackLabel }: Props) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
-  const [aspectRatio, setAspectRatio] = useState<number>();
 
   const imageUrl = card.thumbnailUrl ?? card.imageUrl;
   const name = card.name ?? strings('collectibles.revealed_card.unnamed');
@@ -48,34 +47,29 @@ export function CardTile({ card, buybackLabel, onPress }: Props) {
       })}
       className="gap-2"
       pressedClassName="opacity-70"
-      onPress={onPress}
       testID={collectiblesTestIds.collectionTile(card.cardId)}
     >
       <View className="overflow-hidden rounded-xl border border-muted bg-default">
         {card.rarity ? <CardRarityGlow rarity={card.rarity} /> : null}
         <View className="p-3">
-          {imageUrl && failedImageUrl !== imageUrl ? (
-            <Image
-              source={{ uri: imageUrl }}
-              contentFit="contain"
-              className={
-                aspectRatio ? 'w-full rounded-lg' : 'h-56 w-full rounded-lg'
-              }
-              style={{ aspectRatio }}
-              onLoad={({ source }) =>
-                setAspectRatio(source.width / source.height)
-              }
-              onError={() => setFailedImageUrl(imageUrl)}
-              testID={collectiblesTestIds.collectionTileArt(card.cardId)}
-            />
-          ) : (
-            <ArtworkFallback
-              className="h-56 w-full rounded-lg"
-              testID={collectiblesTestIds.collectionTileArtFallback(
-                card.cardId,
-              )}
-            />
-          )}
+          <View style={{ aspectRatio: slabAspectRatio }}>
+            {imageUrl && failedImageUrl !== imageUrl ? (
+              <Image
+                source={{ uri: imageUrl }}
+                contentFit="contain"
+                className="size-full rounded-lg"
+                onError={() => setFailedImageUrl(imageUrl)}
+                testID={collectiblesTestIds.collectionTileArt(card.cardId)}
+              />
+            ) : (
+              <ArtworkFallback
+                className="size-full rounded-lg"
+                testID={collectiblesTestIds.collectionTileArtFallback(
+                  card.cardId,
+                )}
+              />
+            )}
+          </View>
           {buybackLabel ? (
             <View
               className="absolute left-2 top-2"
