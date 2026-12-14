@@ -1213,8 +1213,9 @@ jobs:
       # TOTAL_SHARDS must be kept in sync with the length of matrix.shard.
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
       # On PRs and merge_group, selective-unit-tests.mjs runs Jest with
-      # --findRelatedTests and --coverage=false, falling back to the full suite
-      # on main, deleted/renamed code files, or config/dependency/test-harness changes.
+      # --findRelatedTests (scoped --collectCoverageFrom on PRs, --coverage=false
+      # on merge_group), falling back to the full suite on main, deleted/renamed
+      # code/assets, or config/dependency/test-harness changes.
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: node .github/scripts/selective-unit-tests.mjs
         env:
@@ -1222,19 +1223,28 @@ jobs:
           SHARD: ${{ matrix.shard }}
           TOTAL_SHARDS: '10'
           OUTPUT_FILE: tests/results/unit-test-results-${{ matrix.shard }}.json
+          MODE_FILE: tests/results/unit-test-mode-${{ matrix.shard }}.txt
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
           mkdir -p ./tests/coverage
-          # No coverage-final.json when coverage is disabled (merge_group or selective PR runs)
+          # No coverage-final.json when coverage is disabled (merge_group, non-app PRs)
           # or when a shard runs zero tests.
           if [ -f ./tests/coverage/coverage-final.json ]; then
             mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-unit-${{ matrix.shard }}.json
           fi
-          cp tests/results/unit-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
-          count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/unit-test-results-${{ matrix.shard }}.json)
+          if [ -f tests/results/unit-test-mode-${{ matrix.shard }}.txt ]; then
+            cp tests/results/unit-test-mode-${{ matrix.shard }}.txt ./tests/coverage/unit-mode.txt
+          fi
+          if [ -f tests/results/unit-test-results-${{ matrix.shard }}.json ]; then
+            cp tests/results/unit-test-results-${{ matrix.shard }}.json ./tests/coverage/jest-results.json
+            count=$(jq '(.numPassedTests // 0) + (.numFailedTests // 0)' tests/results/unit-test-results-${{ matrix.shard }}.json)
+          else
+            echo '{"numPassedTests":0,"numFailedTests":0}' > ./tests/coverage/jest-results.json
+            count=0
+          fi
           echo "{\"count\": $count}" > ./tests/coverage/count.json
       # Namespace stores the full shard dir for merge; GitHub gets jest-results.json
       # only so qa-stats can read it via the GitHub API.
@@ -1388,16 +1398,25 @@ jobs:
           unit_json_count=$(
             find ./tests/coverage-unit-merged -maxdepth 1 -name '*.json' 2>/dev/null | wc -l | tr -d ' '
           )
+          selective_shard_count=$(
+            grep -l '^selective$' ./tests/coverage/coverage-unit-*/unit-mode.txt 2>/dev/null | wc -l | tr -d ' '
+          )
           if [[ "$unit_json_count" -gt 0 ]]; then
             echo "has_unit_coverage=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_unit_coverage=false" >> "$GITHUB_OUTPUT"
-            echo "No unit coverage artifacts (selective PR run); skipping global coverage threshold validation and unit nyc report."
+            echo "No unit coverage artifacts; skipping unit nyc report."
+          fi
+          if [[ "$unit_json_count" -gt 0 && "$selective_shard_count" -eq 0 ]]; then
+            echo "is_full_unit_coverage=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_full_unit_coverage=false" >> "$GITHUB_OUTPUT"
+            echo "Selective or missing unit coverage (unit_json_count=${unit_json_count}, selective_shards=${selective_shard_count}); skipping global coverage threshold validation."
           fi
 
           find ./tests/coverage/coverage-* -name 'coverage-*.json' -exec mv {} ./tests/coverage/ \;
       - run: yarn test:merge-coverage
-      - if: ${{ steps.aggregate-coverage.outputs.has_unit_coverage == 'true' }}
+      - if: ${{ steps.aggregate-coverage.outputs.is_full_unit_coverage == 'true' }}
         run: yarn test:validate-coverage
       - name: Upload lcov.info (artifact stores)
         uses: ./.github/actions/dual-upload-e2e-artifact

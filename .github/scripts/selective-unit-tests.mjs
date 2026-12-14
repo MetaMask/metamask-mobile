@@ -6,16 +6,25 @@
  * Full-suite fallback triggers:
  * - Non-PR / non-merge_group events (`push` to `main`, `workflow_dispatch`, etc.)
  * - Missing base commit (`HEAD^1` on PRs or `MERGE_GROUP_BASE_SHA` on `merge_group`)
- * - Any deleted or renamed code file (Jest's dependency graph cannot find
- *   importers of a deleted/renamed module)
- * - Changes to Jest, Babel, TypeScript, dependency, or shared test-harness files
- *   (`jest*`, `babel*`, `tsconfig*`, `package.json`, `yarn.lock`,
- *   `.yarn/patches/**`, `app/util/test/**`, `app/__mocks__/**`)
+ * - More than MAX_SELECTIVE_FILES (500) changed files (avoids ARG_MAX / E2BIG)
+ * - Any deleted or renamed code file or non-mocked asset under `app/` or `locales/`
+ *   (excluding `*.test.*`, `*.spec.*`, `__snapshots__/**`, and mocked `.svg`/`.png`/`.mp4`)
+ * - Changes to Jest, Babel, TypeScript, Node, dependency, or shared test-harness files
+ *   (`jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `tsconfig*.json`,
+ *   `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`, `patches/**`,
+ *   `app/util/test/**`, `app/util/testUtils/**`, `**\/__mocks__/**`)
+ *
+ * Coverage on selective PR runs:
+ * - Scoped via `--collectCoverageFrom` to changed non-test JS/TS files under `app/`
+ *   so SonarCloud's New Code Coverage gate stays accurate without instrumenting
+ *   the entire repo. Uses `--coverage=false` when no `app/` source files changed
+ *   or when `JEST_COVERAGE_FLAG=--coverage=false` (e.g. `merge_group`).
  *
  * Limitation: Jest's `--findRelatedTests` resolves static imports/requires only;
  * dynamic imports and string-path references are not detected.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 
 // Matches the unit-test roots and ignore patterns in package.json's `test:unit`
@@ -30,18 +39,36 @@ export const UNIT_TEST_PATH_IGNORE_PATTERN = [
   '.*\\.view(\\..*)?\\.test\\.(ts|tsx|js|jsx)$',
 ].join('|');
 
+export const MAX_SELECTIVE_FILES = 500;
+
 const CODE_FILE_EXTENSION_RE = /\.(?:[cm]?[jt]sx?|json)$/i;
+const APP_OR_LOCALES_RE = /^(?:app|locales)\//;
+const TEST_OR_SNAPSHOT_RE =
+  /(?:^|\/)(?:__snapshots__\/|.*\.(?:test|spec)\.[^/]+$)/i;
+// Replaced unconditionally by moduleNameMapper in jest.config.js even if deleted.
+const MOCKED_ASSET_EXTENSION_RE = /\.(?:svg|png|mp4)$/i;
+const APP_COVERAGE_SOURCE_RE = /^app\/.*\.(?:[jt]sx?)$/i;
 
 const FULL_SUITE_TRIGGER_PATTERNS = [
-  { label: 'jest config', pattern: /(?:^|\/)jest[^/]*$/i },
-  { label: 'babel config', pattern: /(?:^|\/)\.?babel[^/]*$/i },
+  {
+    label: 'jest config',
+    pattern: /(?:^|\/)jest(?:\.[^/]+)?\.(?:[cm]?[jt]s|json)$/i,
+  },
+  {
+    label: 'babel config',
+    pattern: /(?:^|\/)(?:\.?babel[^/]*\.(?:[cm]?[jt]s|json)|\.babelrc)$/i,
+  },
   { label: 'tsconfig', pattern: /(?:^|\/)tsconfig[^/]*\.json$/i },
+  { label: '.nvmrc', pattern: /^\.nvmrc$/ },
   { label: 'package.json', pattern: /(?:^|\/)package\.json$/ },
   { label: 'yarn.lock', pattern: /^yarn\.lock$/ },
   { label: '.yarn/patches', pattern: /^\.yarn\/patches\// },
-  { label: 'app/util/test', pattern: /^app\/util\/test(?:\/|$)/ },
-  { label: 'app/__mocks__', pattern: /^app\/__mocks__(?:\/|$)/ },
+  { label: 'patches', pattern: /^patches\// },
+  { label: 'app/util/test', pattern: /^app\/util\/test(?:Utils)?(?:\/|$)/ },
+  { label: '__mocks__', pattern: /(?:^|\/)__mocks__(?:\/|$)/ },
 ];
+
+const SELECTIVE_EVENTS = new Set(['pull_request', 'merge_group']);
 
 /**
  * Parses `git diff --name-status -z` output into structured entries.
@@ -90,6 +117,25 @@ export function matchFullSuiteTrigger(filePath) {
 }
 
 /**
+ * Returns true if deleting or renaming this path could silently break an
+ * un-selected test importer (so it must trigger a full-suite run).
+ *
+ * @param {string} filePath - Repo-relative file path.
+ * @returns {boolean}
+ */
+export function isDeleteOrRenameFullSuiteTrigger(filePath) {
+  if (TEST_OR_SNAPSHOT_RE.test(filePath)) {
+    return false;
+  }
+  if (MOCKED_ASSET_EXTENSION_RE.test(filePath)) {
+    return false;
+  }
+  return (
+    CODE_FILE_EXTENSION_RE.test(filePath) || APP_OR_LOCALES_RE.test(filePath)
+  );
+}
+
+/**
  * Decides whether to run the full unit-test suite or selective `--findRelatedTests`.
  *
  * @param {object} options
@@ -97,8 +143,6 @@ export function matchFullSuiteTrigger(filePath) {
  * @param {Array<{ status: string, path: string, previousPath?: string }>} options.diffEntries
  * @returns {{ mode: 'full' | 'selective', reason: string, changedFiles: string[] }}
  */
-const SELECTIVE_EVENTS = new Set(['pull_request', 'merge_group']);
-
 export function resolveUnitTestMode({ eventName, diffEntries }) {
   if (!SELECTIVE_EVENTS.has(eventName)) {
     return {
@@ -109,22 +153,26 @@ export function resolveUnitTestMode({ eventName, diffEntries }) {
   }
 
   for (const entry of diffEntries) {
-    if (entry.status.startsWith('D') && CODE_FILE_EXTENSION_RE.test(entry.path)) {
+    if (
+      entry.status.startsWith('D') &&
+      isDeleteOrRenameFullSuiteTrigger(entry.path)
+    ) {
       return {
         mode: 'full',
-        reason: `deleted code file (${entry.path})`,
+        reason: `deleted file (${entry.path})`,
         changedFiles: [],
       };
     }
 
     if (
       entry.status.startsWith('R') &&
-      (CODE_FILE_EXTENSION_RE.test(entry.path) ||
-        (entry.previousPath && CODE_FILE_EXTENSION_RE.test(entry.previousPath)))
+      (isDeleteOrRenameFullSuiteTrigger(entry.path) ||
+        (entry.previousPath &&
+          isDeleteOrRenameFullSuiteTrigger(entry.previousPath)))
     ) {
       return {
         mode: 'full',
-        reason: `renamed code file (${entry.previousPath} -> ${entry.path})`,
+        reason: `renamed file (${entry.previousPath} -> ${entry.path})`,
         changedFiles: [],
       };
     }
@@ -145,11 +193,33 @@ export function resolveUnitTestMode({ eventName, diffEntries }) {
     .filter((entry) => !entry.status.startsWith('D'))
     .map((entry) => entry.path);
 
+  if (changedFiles.length > MAX_SELECTIVE_FILES) {
+    return {
+      mode: 'full',
+      reason: `changed file count (${changedFiles.length}) exceeds limit (${MAX_SELECTIVE_FILES})`,
+      changedFiles: [],
+    };
+  }
+
   return {
     mode: 'selective',
-    reason: `PR with ${changedFiles.length} changed file(s)`,
+    reason: `${eventName} with ${changedFiles.length} changed file(s)`,
     changedFiles,
   };
+}
+
+/**
+ * Returns the subset of changed files that should be instrumented for scoped
+ * PR coverage (non-test JS/TS files under `app/`).
+ *
+ * @param {string[]} changedFiles
+ * @returns {string[]}
+ */
+export function getScopedCoverageTargets(changedFiles) {
+  return changedFiles.filter(
+    (file) =>
+      APP_COVERAGE_SOURCE_RE.test(file) && !TEST_OR_SNAPSHOT_RE.test(file),
+  );
 }
 
 /**
@@ -193,11 +263,25 @@ export function buildJestArgs({
     ];
   }
 
+  const coverageDisabled = coverageFlag === '--coverage=false';
+  const coverageTargets = coverageDisabled
+    ? []
+    : getScopedCoverageTargets(changedFiles);
+
+  const coverageArgs =
+    coverageTargets.length > 0
+      ? [
+          '--coverage=true',
+          '--coverageReporters=json',
+          ...coverageTargets.map((file) => `--collectCoverageFrom=${file}`),
+        ]
+      : ['--coverage=false'];
+
   return [
     'jest',
     `--testPathIgnorePatterns=${UNIT_TEST_PATH_IGNORE_PATTERN}`,
     '--passWithNoTests',
-    '--coverage=false',
+    ...coverageArgs,
     ...sharedArgs,
     ...(changedFiles.length > 0
       ? [
@@ -222,11 +306,15 @@ function getDiffEntries(eventName) {
     });
   }
 
-  const raw = execFileSync('git', ['diff', '--name-status', '-z', base, 'HEAD'], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 28,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
+  const raw = execFileSync(
+    'git',
+    ['diff', '--name-status', '-z', base, 'HEAD'],
+    {
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
   return parseNameStatusOutput(raw);
 }
 
@@ -236,6 +324,7 @@ function main() {
   const totalShards = process.env.TOTAL_SHARDS || '10';
   const outputFile =
     process.env.OUTPUT_FILE || `tests/results/unit-test-results-${shard}.json`;
+  const modeFile = process.env.MODE_FILE || '';
   const isNamespaceRunner = process.env.RESOLVED_RUNNER_PROVIDER === 'namespace';
   const coverageFlag = process.env.JEST_COVERAGE_FLAG || '';
 
@@ -256,6 +345,11 @@ function main() {
     }
   } else {
     resolution = resolveUnitTestMode({ eventName, diffEntries: [] });
+  }
+
+  if (modeFile) {
+    fs.mkdirSync(path.dirname(modeFile), { recursive: true });
+    fs.writeFileSync(modeFile, `${resolution.mode}\n`);
   }
 
   console.log(
