@@ -428,6 +428,80 @@ describe('SocialFeedVirtualized', () => {
     expect(lastFeedOptions()?.maxPages).toBeUndefined();
   });
 
+  it('restores the anchor post with its viewport offset when a page is evicted', async () => {
+    const initialPosts = Array.from({ length: 12 }, (_, index) =>
+      post(`post-${index}`),
+    );
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: initialPosts }));
+
+    const scrollToIndex = jest
+      .spyOn(FlatList.prototype, 'scrollToIndex')
+      .mockResolvedValue(undefined as never);
+    const listProto = FlatList.prototype as unknown as {
+      getLayout?: jest.Mock;
+      getFirstItemOffset?: jest.Mock;
+      getAbsoluteLastScrollOffset?: jest.Mock;
+    };
+    listProto.getLayout = jest.fn(() => ({
+      x: 0,
+      y: 500,
+      width: 390,
+      height: 120,
+    }));
+    listProto.getFirstItemOffset = jest.fn(() => 20);
+    listProto.getAbsoluteLastScrollOffset = jest.fn(() => 560);
+
+    try {
+      const { rerender } = renderFeed();
+
+      const nearTopWorklet = (
+        useAnimatedScrollHandler as jest.Mock
+      ).mock.calls.at(-1)?.[0]?.onScroll as (
+        event: { contentOffset: { y: number } },
+        context: { nearTop?: boolean },
+      ) => void;
+      act(() => {
+        nearTopWorklet({ contentOffset: { y: 560 } }, {});
+      });
+      await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+
+      const anchorPost = initialPosts[8];
+      act(() => {
+        getList().props.onViewableItemsChanged({
+          viewableItems: [
+            {
+              item: { kind: 'post', post: anchorPost },
+              isViewable: true,
+              index: 8,
+            } as ViewToken<SocialFeedListItem>,
+          ],
+        });
+      });
+
+      const evictedPosts = initialPosts.slice(6);
+      mockUseSocialFeed.mockReturnValue(feedState({ posts: evictedPosts }));
+      rerender(
+        <SocialFeedVirtualized
+          {...query}
+          location="social_live"
+          scrollMode="virtualized"
+          scrollTestID="feed-scroll"
+        />,
+      );
+
+      expect(scrollToIndex).toHaveBeenCalledWith({
+        index: 2,
+        animated: false,
+        viewOffset: -40,
+      });
+    } finally {
+      scrollToIndex.mockRestore();
+      delete listProto.getLayout;
+      delete listProto.getFirstItemOffset;
+      delete listProto.getAbsoluteLastScrollOffset;
+    }
+  });
+
   it('wires onStartReached to loadPrevious only when newer pages were evicted', () => {
     const loadPrevious = jest.fn();
     mockUseSocialFeed.mockReturnValue(

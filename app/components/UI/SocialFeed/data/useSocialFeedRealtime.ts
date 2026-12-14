@@ -395,12 +395,15 @@ export const useSocialFeedRealtime = (
   // cached page of the next request is never stale-refetched while streaming,
   // so it catches up on what the socket brought while it was not shown.
   const lastStreamRef = useRef<string | null>(null);
+  const previousServerRowsByIdRef =
+    useRef<ReadonlyMap<string, TraderFeedRow>>(EMPTY_ROWS_BY_ID);
   useEffect(() => {
     if (stream === null) {
       return;
     }
     if (lastStreamRef.current !== null && lastStreamRef.current !== stream) {
       storeRef.current = createStore();
+      previousServerRowsByIdRef.current = EMPTY_ROWS_BY_ID;
       publish();
       if (dataUpdatedAtRef.current !== undefined) {
         markCatchUp();
@@ -467,9 +470,24 @@ export const useSocialFeedRealtime = (
 
   useEffect(() => {
     if (!realtimeScope) {
+      previousServerRowsByIdRef.current = EMPTY_ROWS_BY_ID;
       return;
     }
     const store = storeRef.current;
+    // Remember rows dropped from the loaded server window (e.g. by `maxPages`)
+    // so later realtime updates for them are ignored instead of being queued as
+    // brand-new posts behind the pill.
+    previousServerRowsByIdRef.current.forEach((_row, feedItemId) => {
+      if (!serverRowsById.has(feedItemId)) {
+        rememberEvictedRevision(
+          store.evicted,
+          feedItemId,
+          store.revisedRows.get(feedItemId)?.realtimeRevision ?? 0,
+        );
+      }
+    });
+    previousServerRowsByIdRef.current = serverRowsById;
+
     serverRowsById.forEach((_row, feedItemId) =>
       store.evicted.delete(feedItemId),
     );
@@ -567,26 +585,6 @@ export const useSocialFeedRealtime = (
     });
     entrances.retain(eventIds);
   }, [entrances, view.revisedRows, view.socketRows]);
-
-  // A revision only applies to a server row. When `maxPages` evicts that row,
-  // drop its revision too, so revisions do not pile up while scrolling deep.
-  // A refetch brings the row back from the server.
-  useEffect(() => {
-    const store = storeRef.current;
-    let evictedAny = false;
-    const kept = new Map<string, SocialFeedRow>();
-    store.revisedRows.forEach((row, feedItemId) => {
-      if (serverRowsById.has(feedItemId)) {
-        kept.set(feedItemId, row);
-      } else {
-        evictedAny = true;
-      }
-    });
-    if (evictedAny) {
-      store.revisedRows = kept;
-      publish();
-    }
-  }, [publish, serverRowsById]);
 
   // Pinning is idempotent for the same rows, so a repeated render (strict
   // mode, a discarded concurrent render) recomputes the same placement.

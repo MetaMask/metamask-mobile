@@ -454,8 +454,20 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
       nextIndex >= 0 &&
       Math.abs(nextIndex - previousIndex) > SOCIAL_FEED_REVEAL_BATCH_SIZE
     ) {
-      listRef.current
-        ?.scrollToIndex({ index: nextIndex, animated: false })
+      const list = listRef.current;
+      const previousLayout = list?.getLayout?.(previousIndex);
+      const firstItemOffset = list?.getFirstItemOffset?.() ?? 0;
+      const scrollOffset = list?.getAbsoluteLastScrollOffset?.();
+      const viewOffset =
+        previousLayout !== undefined && scrollOffset !== undefined
+          ? previousLayout.y + firstItemOffset - scrollOffset
+          : undefined;
+      list
+        ?.scrollToIndex({
+          index: nextIndex,
+          animated: false,
+          ...(viewOffset !== undefined ? { viewOffset } : {}),
+        })
         .catch(() => undefined);
     }
   }, [listItems, maxPages, nearTop]);
