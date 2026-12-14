@@ -503,7 +503,7 @@ const PerpsProMarketView = ({
     tone: crossMarginTone,
     accountRatio: crossMarginRatio,
     accountLeverage: crossAccountLeverage,
-  } = usePerpsCrossMarginSummary();
+  } = usePerpsCrossMarginSummary({ providerId: market?.providerId });
   // The header badges the wallet button only for an alert tier.
   const healthChipTier = getCrossMarginRatioAlert(crossMarginTone);
   const healthChipProperties = useMemo(
@@ -897,6 +897,7 @@ const PerpsProMarketView = ({
         isVisible={isBalanceSheetVisible}
         onClose={handleBalanceSheetClose}
         buttonLocation={PERPS_EVENT_VALUE.BUTTON_LOCATION.PERP_MARKET_DETAILS}
+        providerId={market?.providerId}
       />
     </View>
   );
