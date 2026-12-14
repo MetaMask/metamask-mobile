@@ -257,8 +257,8 @@ describe('installStandaloneOutgoingFetchSpan', () => {
   });
 
   it('opens a root span for a fetch that has no active span', async () => {
-    const response = new Response(null);
-    const innerFetch = jest.fn(() => Promise.resolve(response));
+    const response = Promise.resolve(new Response(null));
+    const innerFetch = jest.fn(() => response);
     global.fetch = innerFetch as typeof fetch;
     mockedGetActiveSpan.mockReturnValue(undefined);
     const span = createSpan();
@@ -269,7 +269,7 @@ describe('installStandaloneOutgoingFetchSpan', () => {
       method: 'post',
     });
 
-    expect(result).toBe(response);
+    expect(result).toBe(await response);
     expect(mockedStartNewTrace).toHaveBeenCalledTimes(1);
     expect(mockedStartSpan).toHaveBeenCalledWith(
       {
