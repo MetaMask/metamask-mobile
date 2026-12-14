@@ -709,4 +709,16 @@ it('renders and disables button when input is empty or missing required field');
 
 Always run tests after changes • Confirm all pass before commit • **Do not add new `toMatchSnapshot()` calls** — migrate existing ones to explicit assertions or `toMatchInlineSnapshot()` when touching a test file
 
+## CI Selective Unit Test Runs
+
+On pull requests and merge queue (`merge_group`) runs, the `unit-tests` CI job (`.github/scripts/selective-unit-tests.mjs`) invokes Jest directly with `--findRelatedTests --passWithNoTests --coverage=false` for the files changed relative to `HEAD^1` (PRs) or `merge_group.base_sha` (merge queue).
+
+The full unit-test suite runs automatically on:
+
+- `main` (`push`) and other non-PR/non-merge_group runs
+- Any PR or merge-queue run that deletes or renames a code file (`.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.json`)
+- Any PR or merge-queue run that changes `jest*`, `babel*`, `tsconfig*`, `package.json`, `yarn.lock`, `.yarn/patches/**`, `app/util/test/**`, or `app/__mocks__/**`
+
+**Limitation**: Jest's `--findRelatedTests` resolves static imports and `require()` calls only. Dynamic imports (e.g. `import(variable)`) and string-path references (e.g. `fs.readFileSync('...')`) are not detected by selective runs; those suites still run in the full suite on `main`.
+
 **Resources**: [Contributor docs](https://github.com/MetaMask/contributor-docs/blob/main/docs/testing/unit-testing.md) • [Jest Matchers](https://jestjs.io/docs/using-matchers) • [React Native Testing Library](https://testing-library.com/docs/react-native-testing-library/intro/)

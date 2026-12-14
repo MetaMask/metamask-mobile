@@ -1,0 +1,292 @@
+/**
+ * Runs Jest unit tests for CI, using `--findRelatedTests` on pull requests and
+ * merge queue (`merge_group`) runs when safe, and falling back to the full
+ * unit-test suite otherwise.
+ *
+ * Full-suite fallback triggers:
+ * - Non-PR / non-merge_group events (`push` to `main`, `workflow_dispatch`, etc.)
+ * - Missing base commit (`HEAD^1` on PRs or `MERGE_GROUP_BASE_SHA` on `merge_group`)
+ * - Any deleted or renamed code file (Jest's dependency graph cannot find
+ *   importers of a deleted/renamed module)
+ * - Changes to Jest, Babel, TypeScript, dependency, or shared test-harness files
+ *   (`jest*`, `babel*`, `tsconfig*`, `package.json`, `yarn.lock`,
+ *   `.yarn/patches/**`, `app/util/test/**`, `app/__mocks__/**`)
+ *
+ * Limitation: Jest's `--findRelatedTests` resolves static imports/requires only;
+ * dynamic imports and string-path references are not detected.
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import path from 'node:path';
+
+// Matches the unit-test roots and ignore patterns in package.json's `test:unit`
+// script without passing positional globs, which would otherwise create a
+// ~175-suite floor on small PRs when combined with `--findRelatedTests`.
+export const UNIT_TEST_PATH_IGNORE_PATTERN = [
+  '^(?!<rootDir>/(app|locales)/)(?!<rootDir>/(tests|scripts|\\.github|\\.yarn/plugins)/.*\\.test\\.ts$)',
+  '.*/tests/smoke-appium/.*\\.spec\\.(ts|tsx|js)$',
+  '.*/e2e/.*\\.spec\\.(ts|tsx|js)$',
+  '.*\\.integration\\.test\\.(ts|tsx|js|jsx)$',
+  '.*/tests/llm-workflow/.*\\.test\\.(ts|tsx|js)$',
+  '.*\\.view(\\..*)?\\.test\\.(ts|tsx|js|jsx)$',
+].join('|');
+
+const CODE_FILE_EXTENSION_RE = /\.(?:[cm]?[jt]sx?|json)$/i;
+
+const FULL_SUITE_TRIGGER_PATTERNS = [
+  { label: 'jest config', pattern: /(?:^|\/)jest[^/]*$/i },
+  { label: 'babel config', pattern: /(?:^|\/)\.?babel[^/]*$/i },
+  { label: 'tsconfig', pattern: /(?:^|\/)tsconfig[^/]*\.json$/i },
+  { label: 'package.json', pattern: /(?:^|\/)package\.json$/ },
+  { label: 'yarn.lock', pattern: /^yarn\.lock$/ },
+  { label: '.yarn/patches', pattern: /^\.yarn\/patches\// },
+  { label: 'app/util/test', pattern: /^app\/util\/test(?:\/|$)/ },
+  { label: 'app/__mocks__', pattern: /^app\/__mocks__(?:\/|$)/ },
+];
+
+/**
+ * Parses `git diff --name-status -z` output into structured entries.
+ *
+ * @param {string} rawOutput - Raw NUL-delimited output from `git diff --name-status -z`.
+ * @returns {Array<{ status: string, path: string, previousPath?: string }>}
+ */
+export function parseNameStatusOutput(rawOutput) {
+  const tokens = rawOutput.split('\0').filter(Boolean);
+  const entries = [];
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const status = tokens[i];
+    if (status.startsWith('R') || status.startsWith('C')) {
+      const previousPath = tokens[i + 1];
+      const nextPath = tokens[i + 2];
+      if (previousPath && nextPath) {
+        entries.push({ status, path: nextPath, previousPath });
+      }
+      i += 2;
+    } else {
+      const filePath = tokens[i + 1];
+      if (filePath) {
+        entries.push({ status, path: filePath });
+      }
+      i += 1;
+    }
+  }
+
+  return entries;
+}
+
+/**
+ * Checks whether a single file path matches any full-suite trigger rule.
+ *
+ * @param {string} filePath - Repo-relative file path.
+ * @returns {string | null} Trigger label if matched, otherwise null.
+ */
+export function matchFullSuiteTrigger(filePath) {
+  for (const { label, pattern } of FULL_SUITE_TRIGGER_PATTERNS) {
+    if (pattern.test(filePath)) {
+      return label;
+    }
+  }
+  return null;
+}
+
+/**
+ * Decides whether to run the full unit-test suite or selective `--findRelatedTests`.
+ *
+ * @param {object} options
+ * @param {string} [options.eventName] - GitHub event name (`GITHUB_EVENT_NAME`).
+ * @param {Array<{ status: string, path: string, previousPath?: string }>} options.diffEntries
+ * @returns {{ mode: 'full' | 'selective', reason: string, changedFiles: string[] }}
+ */
+const SELECTIVE_EVENTS = new Set(['pull_request', 'merge_group']);
+
+export function resolveUnitTestMode({ eventName, diffEntries }) {
+  if (!SELECTIVE_EVENTS.has(eventName)) {
+    return {
+      mode: 'full',
+      reason: `non-PR/merge_group event (${eventName || 'unknown'})`,
+      changedFiles: [],
+    };
+  }
+
+  for (const entry of diffEntries) {
+    if (entry.status.startsWith('D') && CODE_FILE_EXTENSION_RE.test(entry.path)) {
+      return {
+        mode: 'full',
+        reason: `deleted code file (${entry.path})`,
+        changedFiles: [],
+      };
+    }
+
+    if (
+      entry.status.startsWith('R') &&
+      (CODE_FILE_EXTENSION_RE.test(entry.path) ||
+        (entry.previousPath && CODE_FILE_EXTENSION_RE.test(entry.previousPath)))
+    ) {
+      return {
+        mode: 'full',
+        reason: `renamed code file (${entry.previousPath} -> ${entry.path})`,
+        changedFiles: [],
+      };
+    }
+
+    const trigger =
+      matchFullSuiteTrigger(entry.path) ||
+      (entry.previousPath ? matchFullSuiteTrigger(entry.previousPath) : null);
+    if (trigger) {
+      return {
+        mode: 'full',
+        reason: `full-suite trigger ${trigger} (${entry.path})`,
+        changedFiles: [],
+      };
+    }
+  }
+
+  const changedFiles = diffEntries
+    .filter((entry) => !entry.status.startsWith('D'))
+    .map((entry) => entry.path);
+
+  return {
+    mode: 'selective',
+    reason: `PR with ${changedFiles.length} changed file(s)`,
+    changedFiles,
+  };
+}
+
+/**
+ * Builds the yarn/jest argument vector for the resolved mode.
+ *
+ * @param {object} options
+ * @param {'full' | 'selective'} options.mode
+ * @param {string[]} options.changedFiles
+ * @param {string} options.shard - Shard index (e.g. "1").
+ * @param {string} options.totalShards - Total shards (e.g. "10").
+ * @param {string} options.outputFile - Path for Jest JSON results output.
+ * @param {boolean} options.isNamespaceRunner
+ * @param {string} [options.coverageFlag] - Optional JEST_COVERAGE_FLAG (e.g. "--coverage=false").
+ * @returns {string[]} Arguments to pass to `yarn`.
+ */
+export function buildJestArgs({
+  mode,
+  changedFiles,
+  shard,
+  totalShards,
+  outputFile,
+  isNamespaceRunner,
+  coverageFlag = '',
+}) {
+  const sharedArgs = [
+    `--shard=${shard}/${totalShards}`,
+    ...(isNamespaceRunner ? ['--maxWorkers=33%'] : []),
+    '--workerIdleMemoryLimit=2GB',
+    '--forceExit',
+    '--silent',
+    '--json',
+    `--outputFile=${outputFile}`,
+  ];
+
+  if (mode === 'full') {
+    return [
+      'test:unit',
+      ...sharedArgs,
+      '--coverageReporters=json',
+      ...(coverageFlag ? [coverageFlag] : []),
+    ];
+  }
+
+  return [
+    'jest',
+    `--testPathIgnorePatterns=${UNIT_TEST_PATH_IGNORE_PATTERN}`,
+    '--passWithNoTests',
+    '--coverage=false',
+    ...sharedArgs,
+    ...(changedFiles.length > 0
+      ? [
+          '--findRelatedTests',
+          // The "./" prefix keeps a path starting with "-" from being parsed as an option.
+          ...changedFiles.map((file) => `./${file}`),
+        ]
+      : ['--testPathPattern=^$']),
+  ];
+}
+
+function getDiffEntries(eventName) {
+  let base = 'HEAD^1';
+  if (eventName === 'merge_group') {
+    base = process.env.MERGE_GROUP_BASE_SHA || '';
+    if (!base) {
+      throw new Error('MERGE_GROUP_BASE_SHA is not set');
+    }
+    execFileSync('git', ['fetch', '--no-tags', '--depth=1', 'origin', base], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+  }
+
+  const raw = execFileSync('git', ['diff', '--name-status', '-z', base, 'HEAD'], {
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  return parseNameStatusOutput(raw);
+}
+
+function main() {
+  const eventName = process.env.GITHUB_EVENT_NAME || '';
+  const shard = process.env.SHARD || '1';
+  const totalShards = process.env.TOTAL_SHARDS || '10';
+  const outputFile =
+    process.env.OUTPUT_FILE || `tests/results/unit-test-results-${shard}.json`;
+  const isNamespaceRunner = process.env.RESOLVED_RUNNER_PROVIDER === 'namespace';
+  const coverageFlag = process.env.JEST_COVERAGE_FLAG || '';
+
+  let resolution;
+  if (SELECTIVE_EVENTS.has(eventName)) {
+    try {
+      const diffEntries = getDiffEntries(eventName);
+      resolution = resolveUnitTestMode({ eventName, diffEntries });
+    } catch (error) {
+      console.warn(
+        `[selective-unit-tests] Failed to compute git diff for ${eventName}; falling back to full suite: ${error.message}`,
+      );
+      resolution = {
+        mode: 'full',
+        reason: `git diff failed for ${eventName}`,
+        changedFiles: [],
+      };
+    }
+  } else {
+    resolution = resolveUnitTestMode({ eventName, diffEntries: [] });
+  }
+
+  console.log(
+    `[selective-unit-tests] mode=${resolution.mode} reason="${resolution.reason}" shard=${shard}/${totalShards}`,
+  );
+
+  const yarnArgs = buildJestArgs({
+    mode: resolution.mode,
+    changedFiles: resolution.changedFiles,
+    shard,
+    totalShards,
+    outputFile,
+    isNamespaceRunner,
+    coverageFlag,
+  });
+
+  const result = spawnSync('yarn', yarnArgs, {
+    stdio: 'inherit',
+    env: process.env,
+  });
+
+  if (result.error) {
+    throw result.error;
+  }
+  process.exit(result.status ?? 1);
+}
+
+const isEntrypoint =
+  typeof process.argv[1] === 'string' &&
+  path.basename(process.argv[1]) === 'selective-unit-tests.mjs';
+
+if (isEntrypoint) {
+  main();
+}

@@ -1180,10 +1180,16 @@ jobs:
       - name: Skip on docs-only changes
         if: ${{ needs.get_requirements.outputs.skip_jest_tests == 'true' }}
         run: echo "Docs-only pull request; skipping this job's work and reporting success."
+      # Depth 2 keeps the first parent (HEAD^1) of the pull request merge commit
+      # so selective-unit-tests.mjs can diff PR changes against the base branch tip.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
+        with:
+          fetch-depth: 2
       - uses: actions/checkout@v6
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' && env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
+        with:
+          fetch-depth: 2
       # TEMP: artifact fallback for non-Namespace runners.
       # Remove these two steps once Namespace passes the trial and becomes the default.
       - name: Download CI JS deps artifact
@@ -1204,19 +1210,26 @@ jobs:
       - name: Prepare results directory
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         run: mkdir -p tests/results
-      # The "10" in this command is the total number of shards. It must be kept
-      # in sync with the length of matrix.shard
+      # TOTAL_SHARDS must be kept in sync with the length of matrix.shard.
       # Namespace Linux: --maxWorkers=33% (~3 workers on 8 vCPU) + 12GiB heap.
+      # On PRs and merge_group, selective-unit-tests.mjs runs Jest with
+      # --findRelatedTests and --coverage=false, falling back to the full suite
+      # on main, deleted/renamed code files, or config/dependency/test-harness changes.
       - if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
-        run: yarn test:unit --shard=${{ matrix.shard }}/10${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' && ' --maxWorkers=33%' || '' }} --workerIdleMemoryLimit=2GB --forceExit --silent --coverageReporters=json ${JEST_COVERAGE_FLAG:+$JEST_COVERAGE_FLAG} --json --outputFile=tests/results/unit-test-results-${{ matrix.shard }}.json
+        run: node .github/scripts/selective-unit-tests.mjs
         env:
           NODE_OPTIONS: --max_old_space_size=12288
+          SHARD: ${{ matrix.shard }}
+          TOTAL_SHARDS: '10'
+          OUTPUT_FILE: tests/results/unit-test-results-${{ matrix.shard }}.json
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
       - name: Rename coverage report and extract test count for this shard
         if: ${{ needs.get_requirements.outputs.skip_jest_tests != 'true' }}
         shell: bash
         run: |
           mkdir -p ./tests/coverage
-          # No coverage-final.json when JEST_COVERAGE_FLAG disabled collection (merge_group).
+          # No coverage-final.json when coverage is disabled (merge_group or selective PR runs)
+          # or when a shard runs zero tests.
           if [ -f ./tests/coverage/coverage-final.json ]; then
             mv ./tests/coverage/coverage-final.json ./tests/coverage/coverage-unit-${{ matrix.shard }}.json
           fi
@@ -1372,9 +1385,20 @@ jobs:
             [ -f "$file" ] && cp "$file" ./tests/coverage-unit-merged/
           done
 
+          unit_json_count=$(
+            find ./tests/coverage-unit-merged -maxdepth 1 -name '*.json' 2>/dev/null | wc -l | tr -d ' '
+          )
+          if [[ "$unit_json_count" -gt 0 ]]; then
+            echo "has_unit_coverage=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_unit_coverage=false" >> "$GITHUB_OUTPUT"
+            echo "No unit coverage artifacts (selective PR run); skipping global coverage threshold validation and unit nyc report."
+          fi
+
           find ./tests/coverage/coverage-* -name 'coverage-*.json' -exec mv {} ./tests/coverage/ \;
       - run: yarn test:merge-coverage
-      - run: yarn test:validate-coverage
+      - if: ${{ steps.aggregate-coverage.outputs.has_unit_coverage == 'true' }}
+        run: yarn test:validate-coverage
       - name: Upload lcov.info (artifact stores)
         uses: ./.github/actions/dual-upload-e2e-artifact
         with:
@@ -1447,8 +1471,10 @@ jobs:
           retention-days: 7
           runner-provider: ${{ env.RESOLVED_RUNNER_PROVIDER }}
       - name: Generate unit test coverage summary
+        if: ${{ steps.aggregate-coverage.outputs.has_unit_coverage == 'true' }}
         run: yarn nyc report --temp-dir ./tests/coverage-unit-merged --report-dir ./tests/coverage-unit-lcov --reporter json-summary
       - name: Upload unit-test-coverage-summary (artifact stores)
+        if: ${{ steps.aggregate-coverage.outputs.has_unit_coverage == 'true' }}
         uses: ./.github/actions/dual-upload-e2e-artifact
         with:
           name: unit-test-coverage-summary
