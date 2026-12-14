@@ -886,9 +886,11 @@ jobs:
         id: sign-ios
         if: matrix.platform == 'ios' && (needs.prepare.outputs.is_sim_build != 'true' || needs.prepare.outputs.is_device_build == 'true')
         env:
+          BUILD_NAME: ${{ inputs.build_name }}
           BUILD_TYPE: ${{ needs.prepare.outputs.metamask_build_type }}
           PROFILE: ${{ needs.prepare.outputs.profile }}
           CONFIGURATION: ${{ needs.prepare.outputs.configuration }}
+          IOS_PROVISIONING_PROFILE_UUID: ${{ steps.signing.outputs.ios-provisioning-profile-uuid }}
         run: |
           set -euo pipefail
           ARCHIVE_ZIP=$(find "$RUNNER_TEMP/unsigned-ios" -name '*.xcarchive.zip' -type f | head -1)
@@ -935,7 +937,13 @@ jobs:
           fi
           codesign --force --sign "$SIGN_IDENTITY" --keychain "$KEYCHAIN_PATH" --entitlements "$ENTITLEMENTS" "$APP_BUNDLE"
 
-          if [ "$BUILD_TYPE" = "flask" ]; then
+          if [[ "$BUILD_NAME" == *-internal ]]; then
+            EXPORT_PLIST="$RUNNER_TEMP/IosExportOptionsMetaMaskInternalRelease.plist"
+            cp "ios/MetaMask/IosExportOptionsMetaMaskInternalRelease.plist" "$EXPORT_PLIST"
+            if [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
+              /usr/libexec/PlistBuddy -c "Set :provisioningProfiles:io.metamask.MetaMask-Internal $IOS_PROVISIONING_PROFILE_UUID" "$EXPORT_PLIST"
+            fi
+          elif [ "$BUILD_TYPE" = "flask" ]; then
             if [ "$PROFILE" = "development" ]; then
               EXPORT_PLIST="ios/MetaMask/IosExportOptionsMetaMaskFlaskDevelopment.plist"
             else
