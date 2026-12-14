@@ -615,16 +615,6 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
           testID={AccountsMenuSelectorsIDs.MANAGE_CARD}
         />
 
-        {isDrawer ? (
-          <ActionListItem
-            startAccessory={<SlidersHorizontalIcon />}
-            label="Wallet settings"
-            labelTextProps={{ variant: TextVariant.BodyLg }}
-            onPress={onPressSettings}
-            testID="accounts-menu-wallet-settings"
-          />
-        ) : null}
-
         {/* Membership row for subscribed members, with Active tag */}
         {isOrangeMember && (
           <ActionListItem
@@ -632,6 +622,7 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
               <Icon name={IconName.MetamaskFoxOutline} size={IconSize.Lg} />
             }
             label={'MetaMask Orange'}
+            labelTextProps={{ variant: TextVariant.BodyLg }}
             endAccessory={
               <Box
                 style={tw.style('flex-row items-center gap-2')}
@@ -647,6 +638,16 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
             testID={AccountsMenuSelectorsIDs.MEMBERSHIP}
           />
         )}
+
+        {isDrawer ? (
+          <ActionListItem
+            startAccessory={<SlidersHorizontalIcon />}
+            label="Wallet settings"
+            labelTextProps={{ variant: TextVariant.BodyLg }}
+            onPress={onPressSettings}
+            testID="accounts-menu-wallet-settings"
+          />
+        ) : null}
 
         {/* Bottom Group: anchored to bottom on tall screens */}
         <View style={tw.style('flex-1')} />
