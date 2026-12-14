@@ -14997,7 +14997,7 @@
       "free_trial": "Free trial",
       "overdue": "Overdue",
       "deactivated": "Inactive",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "unavailable": "Unavailable"
     },
     "membership_value": "Membership value",
@@ -15174,7 +15174,7 @@
         "action": "Add funds"
       },
       "cancelled": {
-        "title": "Your membership is cancelled",
+        "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
         "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Renew membership"
