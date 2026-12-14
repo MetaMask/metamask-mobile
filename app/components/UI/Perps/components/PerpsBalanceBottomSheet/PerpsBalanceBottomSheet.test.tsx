@@ -451,9 +451,9 @@ describe('PerpsBalanceBottomSheet', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows each exchange with its own available and unrealized P&L, with the Default tag on the default exchange', () => {
+    it('shows each exchange with its own available and unrealized P&L', () => {
       mockVenues = [hyperliquidFunded(), lighterEmpty()];
-      const { getByTestId, queryByTestId } = renderSheet();
+      const { getByTestId } = renderSheet();
 
       expect(
         getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
@@ -467,18 +467,18 @@ describe('PerpsBalanceBottomSheet', () => {
       expect(
         getByTestId(getPerpsBalanceVenueSelector.pnl('lighter')),
       ).toHaveTextContent('-');
-      expect(
-        queryByTestId(getPerpsBalanceVenueSelector.defaultTag('lighter')),
-      ).not.toBeOnTheScreen();
     });
 
-    it('shows the Default tag on the default exchange', () => {
+    it('shows the Default tag on the default exchange only', () => {
       mockVenues = [hyperliquidFunded(), lighterEmpty()];
-      const { getByTestId } = renderSheet();
+      const { getByTestId, queryByTestId } = renderSheet();
 
       expect(
         getByTestId(getPerpsBalanceVenueSelector.defaultTag('hyperliquid')),
       ).toHaveTextContent('Default');
+      expect(
+        queryByTestId(getPerpsBalanceVenueSelector.defaultTag('lighter')),
+      ).not.toBeOnTheScreen();
     });
 
     it('shows the cross margin metric rows only on a funded exchange card', () => {
@@ -557,6 +557,22 @@ describe('PerpsBalanceBottomSheet', () => {
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
       ).toHaveTextContent(/^-$/);
       expect(queryByText('$1,234.56')).toBeNull();
+      expect(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toHaveTextContent('-');
+    });
+
+    it('shows no total when every exchange is unavailable and there is no aggregate yet', () => {
+      mockAggregate = null;
+      mockVenues = [
+        { providerId: 'hyperliquid', status: 'unavailable' },
+        { providerId: 'lighter', status: 'unavailable' },
+      ];
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
+      ).toHaveTextContent(/^-$/);
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
       ).toHaveTextContent('-');

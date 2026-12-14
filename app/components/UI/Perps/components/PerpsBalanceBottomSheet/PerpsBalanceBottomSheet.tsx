@@ -98,8 +98,12 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
   // The header total is a sum of the venues that reported. When a venue is
   // unavailable or pending, that sum is partial, so it is not shown as the
-  // full total.
-  const isPartialTotal = showVenueBreakdown && aggregate?.status === 'partial';
+  // full total. Before the stream connects there is no aggregate metadata, so
+  // the venue statuses decide as well.
+  const isPartialTotal =
+    showVenueBreakdown &&
+    (aggregate?.status === 'partial' ||
+      orderedVenues.some((venue) => venue.status !== 'available'));
   // Nothing funded and every venue has reported: offer the top-up.
   const showAddFundsFooter =
     showVenueBreakdown &&
