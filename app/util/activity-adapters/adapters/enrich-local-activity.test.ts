@@ -282,34 +282,38 @@ describe('local activity call-site mapping', () => {
     });
   });
 
-  it('classifies standalone predictKalshiDeposit transfers as predictionsAddFunds', () => {
-    const item = mapLocalActivity(
-      buildGroup({
-        chainId: '0x2105',
-        type: TransactionType.predictKalshiDeposit,
-        txParams: {
-          from,
-          to,
-          value: '0x0',
-          data: `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}1`,
+  describe.each([
+    TransactionType.predictDeposit,
+    TransactionType.predictDepositAndOrder,
+    TransactionType.predictKalshiDeposit,
+  ])('top-level %s', (type) => {
+    it('classifies standalone transfers as predictionsAddFunds', () => {
+      const item = mapLocalActivity(
+        buildGroup({
+          chainId: '0x2105',
+          type,
+          txParams: {
+            from,
+            to,
+            value: '0x0',
+            data: `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}1`,
+          },
+        }),
+      );
+
+      expect(item.type).toBe('predictionsAddFunds');
+      expect(item.data).toMatchObject({
+        from,
+        to,
+        token: {
+          direction: 'in',
+          symbol: 'USDC',
+          decimals: 6,
+          amount: '1',
         },
-      }),
-    );
-
-    expect(item.type).toBe('predictionsAddFunds');
-    expect(item.data).toMatchObject({
-      from,
-      to,
-      token: {
-        direction: 'in',
-        symbol: 'USDC',
-        decimals: 6,
-        amount: '1',
-      },
+      });
     });
-  });
 
-  describe('top-level predictKalshiDeposit with non-transfer calldata', () => {
     const baseUsdc = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
     const transferData = `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(62)}2a`;
     const approveData = `${'0x095ea7b3'}${'0'.repeat(128)}`;
@@ -319,7 +323,7 @@ describe('local activity call-site mapping', () => {
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to: from,
@@ -346,12 +350,12 @@ describe('local activity call-site mapping', () => {
       });
     });
 
-    it('prefers the nested call typed as the Kalshi deposit in a batch', () => {
+    it('prefers the nested call typed as the deposit in a batch', () => {
       const otherTransferData = `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}7`;
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to,
@@ -361,7 +365,7 @@ describe('local activity call-site mapping', () => {
           nestedTransactions: [
             { to: baseUsdc, data: otherTransferData },
             {
-              type: TransactionType.predictKalshiDeposit,
+              type,
               to: baseUsdc,
               data: transferData,
             },
@@ -377,7 +381,7 @@ describe('local activity call-site mapping', () => {
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to: from,
@@ -398,7 +402,7 @@ describe('local activity call-site mapping', () => {
       const item = mapLocalActivity(
         buildGroup({
           chainId: '0x2105',
-          type: TransactionType.predictKalshiDeposit,
+          type,
           txParams: {
             from,
             to: router,

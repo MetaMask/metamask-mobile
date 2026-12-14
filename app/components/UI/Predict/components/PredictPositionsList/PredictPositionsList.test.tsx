@@ -258,7 +258,7 @@ describe('PredictPositionsList', () => {
   });
 
   it('renders the retry state instead of the empty state when positions fail', () => {
-    const refetch = jest.fn();
+    const refetch = jest.fn().mockResolvedValue(undefined);
     renderList({
       portfolio: createPortfolio({
         openPositionsError: new Error('Network error'),

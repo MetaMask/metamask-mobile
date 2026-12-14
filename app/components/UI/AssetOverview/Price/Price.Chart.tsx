@@ -16,7 +16,6 @@ import {
   type AvatarMarker,
   type ChartLayoutSettledPayload,
 } from '../../Charts/AdvancedChart/AdvancedChart.types';
-import TimeRangeSelector from '../../Charts/AdvancedChart/TimeRangeSelector';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
 import LinePriceChart, {
@@ -85,9 +84,8 @@ const IntervalBarRow = () => {
 };
 
 /**
- * Below-chart controls: the time-range selector when technical indicators are
- * off, the indicator bar when they are on, and height-matched spacers so
- * switching modes never shifts the content underneath.
+ * Below-chart controls: the indicator bar in candle mode, and height-matched
+ * spacers so switching modes never shifts the content underneath.
  *
  * With `uniformSpacing`, the spacers collapse to a fixed 16px and the
  * indicator bar keeps 16px below it, so content underneath can shift when
@@ -101,56 +99,20 @@ const BottomChrome = ({
     activeIndicators,
     chartType,
     handleIndicatorToggle,
-    handleLineTimeRangeSelect,
     handleMAPress,
-    handleTimeRangeSelect,
-    initialAmbientColor,
     isLineMode,
-    isTechnicalIndicatorsEnabled,
     maLabel,
     showCandleEmptyState,
     styles,
-    timeRange,
-    toggleChartType,
   } = usePriceChartContext();
 
   const indicatorBarSpacing = uniformSpacing ? 'mt-4 mb-4' : 'mt-4 mb-6';
 
-  if (
-    uniformSpacing &&
-    isTechnicalIndicatorsEnabled &&
-    (isLineMode || showCandleEmptyState)
-  ) {
+  if (uniformSpacing && (isLineMode || showCandleEmptyState)) {
     return <Box className="pb-4" />;
   }
 
   if (isLineMode) {
-    if (isTechnicalIndicatorsEnabled) {
-      // Match the IndicatorBar height so switching modes doesn't shift buttons
-      return (
-        <Box
-          testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
-          className="mb-6 mt-4 w-full"
-          style={styles.indicatorBarSpacer}
-        />
-      );
-    }
-    return (
-      <View style={styles.timeRangeContainer}>
-        <View style={styles.timeRangeSelectorWrap}>
-          <TimeRangeSelector
-            selected={timeRange}
-            onSelect={handleLineTimeRangeSelect}
-            chartType={chartType}
-            onChartTypeToggle={toggleChartType}
-            selectedColor={initialAmbientColor}
-          />
-        </View>
-      </View>
-    );
-  }
-
-  if (showCandleEmptyState && isTechnicalIndicatorsEnabled) {
     // Match the IndicatorBar height so switching modes doesn't shift buttons
     return (
       <Box
@@ -161,7 +123,18 @@ const BottomChrome = ({
     );
   }
 
-  if (isTechnicalIndicatorsEnabled && chartType === ChartType.Candles) {
+  if (showCandleEmptyState) {
+    // Match the IndicatorBar height so switching modes doesn't shift buttons
+    return (
+      <Box
+        testID={PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID}
+        className="mb-6 mt-4 w-full"
+        style={styles.indicatorBarSpacer}
+      />
+    );
+  }
+
+  if (chartType === ChartType.Candles) {
     return (
       <Box className={`w-full ${indicatorBarSpacing}`}>
         <IndicatorBar
@@ -172,22 +145,6 @@ const BottomChrome = ({
           isGlass={isGlass}
         />
       </Box>
-    );
-  }
-
-  if (!isTechnicalIndicatorsEnabled) {
-    return (
-      <View style={styles.timeRangeContainer}>
-        <View style={styles.timeRangeSelectorWrap}>
-          <TimeRangeSelector
-            selected={timeRange}
-            onSelect={handleTimeRangeSelect}
-            chartType={chartType}
-            onChartTypeToggle={toggleChartType}
-            selectedColor={initialAmbientColor}
-          />
-        </View>
-      </View>
     );
   }
 
@@ -240,7 +197,6 @@ export const PriceChartSection = ({
     initialAmbientColor,
     isLineMode,
     isLoading,
-    isTechnicalIndicatorsEnabled,
     ohlcvData,
     ohlcvPagination,
     ohlcvSeriesKey,
@@ -252,8 +208,6 @@ export const PriceChartSection = ({
     theme,
     timeRange,
     legendMode,
-    visibleFromMs,
-    visibleToMs,
   } = usePriceChartContext();
 
   // Followed-trader avatar markers (ASSETS-4102), drawn on both the line and
@@ -278,13 +232,11 @@ export const PriceChartSection = ({
     () =>
       isLineMode
         ? { chart_type: 'line', chart_timeframe: timeRange }
-        : isTechnicalIndicatorsEnabled
-          ? {
-              chart_type: 'candlestick',
-              chart_granularity: displayInterval.toLowerCase(),
-            }
-          : { chart_type: 'candlestick', chart_timeframe: timeRange },
-    [isLineMode, isTechnicalIndicatorsEnabled, timeRange, displayInterval],
+        : {
+            chart_type: 'candlestick',
+            chart_granularity: displayInterval.toLowerCase(),
+          },
+    [isLineMode, timeRange, displayInterval],
   );
 
   // Candles: the bars on screen when the chart first lays out a series.
@@ -422,18 +374,13 @@ export const PriceChartSection = ({
   );
 
   // The interval bar above the chart already adds 8px of bottom padding.
-  let chartMarginTop = 'mt-3 ';
-  if (isTechnicalIndicatorsEnabled) {
-    chartMarginTop = uniformSpacing ? 'mt-1 ' : '';
-  }
+  const chartMarginTop = uniformSpacing ? 'mt-1 ' : '';
 
-  const showVolume = isTechnicalIndicatorsEnabled
-    ? chartType === ChartType.Candles && activeIndicators.has('Volume')
-    : chartType === ChartType.Candles;
+  const showVolume =
+    chartType === ChartType.Candles && activeIndicators.has('Volume');
 
-  // With Basic Functionality off, remote flags read as unset and the chart
-  // would fall back to its pre-indicators layout. Show the empty state instead
-  // of the chart and its controls.
+  // With Basic Functionality off, remote flags read as unset. Show the empty
+  // state instead of the chart and its controls.
   if (!isBasicFunctionalityEnabled) {
     return (
       <Box
@@ -451,8 +398,8 @@ export const PriceChartSection = ({
 
   return (
     <>
-      {/* ── IntervalBar (flag ON). Stays visible while the chart skeleton shows. */}
-      {isTechnicalIndicatorsEnabled && <IntervalBarRow />}
+      {/* ── IntervalBar. Stays visible while the chart skeleton shows. */}
+      <IntervalBarRow />
 
       {/* ── Chart area ─────────────────────────────────────────────────── */}
       {isLineMode && (
@@ -507,9 +454,7 @@ export const PriceChartSection = ({
           <AdvancedChart
             ohlcvData={ohlcvData}
             ohlcvSeriesKey={ohlcvSeriesKey}
-            webViewInstanceKey={
-              isTechnicalIndicatorsEnabled ? chartWebViewSessionKey : undefined
-            }
+            webViewInstanceKey={chartWebViewSessionKey}
             realtimeBar={realtimeBar}
             height={chartHeight}
             showVolume={showVolume}
@@ -523,15 +468,9 @@ export const PriceChartSection = ({
             indicators={showChartIndicators ? indicatorsArray : []}
             subPaneHeightRatio={chartPresets.subPaneHeightRatio}
             useSubscriptPriceFormat={chartPresets.useSubscriptPriceFormat}
-            isLoading={
-              isTechnicalIndicatorsEnabled
-                ? !hasChartBeenRevealed && chartLoading
-                : chartLoading
-            }
+            isLoading={!hasChartBeenRevealed && chartLoading}
             skeletonVariant="candles"
             ohlcvPagination={ohlcvPagination}
-            visibleFromMs={visibleFromMs}
-            visibleToMs={visibleToMs}
             onCrosshairMove={handleCrosshairMove}
             onChartInteracted={handleChartInteracted}
             onChartTradingViewClicked={handleChartTradingViewClicked}
