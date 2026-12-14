@@ -1961,7 +1961,7 @@ describe('resolveVbaOnboarding', () => {
   });
 });
 
-describe('resolveVbaOnboarding when mUSD may not be offered', () => {
+describe('resolveVbaOnboarding when the destination may not be offered', () => {
   const devGlobal = globalThis as { __DEV__?: boolean };
   const approvedSnapshot = {
     ...EMPTY_VBA_ONBOARDING_SNAPSHOT,
@@ -1974,6 +1974,10 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
   const euroOnramp = {
     currency: { type: 'Fiat', code: 'EUR' },
     flows: ['Onramp', 'Offramp'],
+  };
+  const usdcOnMonad = {
+    currency: { type: 'Crypto', token: 'USDC', blockchain: 'Monad' },
+    flows: ['Onramp'],
   };
   const abilities = ({
     sepa = 'Active',
@@ -2065,10 +2069,7 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
   });
 
   it.each([
-    [
-      'mUSD is offered',
-      abilities({ currencies: [euroOnramp, VBA_TEST_MUSD_ON_MONAD] }),
-    ],
+    ['USDC is offered', abilities({ currencies: [euroOnramp, usdcOnMonad] })],
     ['the rail is pending', abilities({ sepa: 'Pending' })],
     ['the rail is blocked', abilities({ sepa: 'Blocked' })],
     ['currencies are missing', { ...abilities(), currencies: undefined }],
@@ -2076,6 +2077,16 @@ describe('resolveVbaOnboarding when mUSD may not be offered', () => {
     mockRefreshCustomerAbilities.mockResolvedValue(customerAbilities);
 
     await expect(resolveDestination()).resolves.toBe('identityVerified');
+  });
+
+  it('opens the unavailable screen when EUR offers mUSD instead of USDC', async () => {
+    mockRefreshCustomerAbilities.mockResolvedValue(
+      abilities({ currencies: [euroOnramp, VBA_TEST_MUSD_ON_MONAD] }),
+    );
+
+    await expect(resolveDestination()).resolves.toBe(
+      'accountCreateUnavailable',
+    );
   });
 
   it('keeps Identity verified when abilities cannot be read', async () => {

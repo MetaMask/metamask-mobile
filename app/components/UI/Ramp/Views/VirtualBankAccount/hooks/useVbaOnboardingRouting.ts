@@ -51,14 +51,15 @@ import {
   applyVbaDevOverrides,
   getVbaKycStatusOverride,
 } from '../vbaDevOverrides';
-import {
-  findUsableAutoramp,
-  isMusdSetupUnavailable,
-} from '../ensureMusdAutoramp';
+import { findUsableAutoramp, isSetupUnavailable } from '../ensureAutoramp';
+import { getVbaAutorampDestination } from '../autorampDestination';
 import { selectVbaMarket } from '../vbaMarket';
 import { startVbaKycSession } from '../vbaKycSession';
 import { VBA_KYC_VENDOR } from '../constants';
-import type { VbaSourceCurrency } from '../../../../../../util/region/getVbaSourceCurrency';
+import type {
+  VbaMarket,
+  VbaSourceCurrency,
+} from '../../../../../../util/region/getVbaSourceCurrency';
 import { TraceName } from '../../../../../../util/trace';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
@@ -324,6 +325,19 @@ const hasPersistedApprovedAutoramp = (walletAddress: string): boolean => {
 };
 
 /**
+ * Market serving the user, for code that runs outside React. A store that
+ * cannot resolve one leaves the requested route unknown, which is what
+ * hydration assumed before the route was passed.
+ */
+const readVbaMarket = (): VbaMarket | undefined => {
+  try {
+    return selectVbaMarket(ReduxService.store.getState());
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * True when account details can open from persisted state, with no loading
  * route. Matches the fast path inside {@link openVbaEntry}.
  */
@@ -356,10 +370,17 @@ export const openVbaEntry = (
   );
   if (walletAddress && canOpenPersistedVbaDetails()) {
     openCompletedVbaAccount(navigation);
+    const market = readVbaMarket();
     Engine.context.RampsController.hydrateVbaOnboarding({
       walletAddress,
       refreshKyc: true,
       refreshAutoramps: true,
+      ...(market
+        ? {
+            sourceCurrency: market.currency,
+            destination: getVbaAutorampDestination(market.currency),
+          }
+        : {}),
     }).catch((error: unknown) => {
       Logger.error(error as Error, {
         tags: { feature: 'vba-onboarding' },
@@ -582,7 +603,11 @@ const isAccountSetupUnavailable = async (
   try {
     const market = selectVbaMarket(ReduxService.store.getState());
     return market
-      ? await isMusdSetupUnavailable(walletAddress, market.currency)
+      ? await isSetupUnavailable(
+          walletAddress,
+          market.currency,
+          getVbaAutorampDestination(market.currency),
+        )
       : false;
   } catch (error) {
     Logger.error(error as Error, {
@@ -620,11 +645,18 @@ export const resolveVbaOnboarding = async (
 
     await resumePersistedKycSession();
 
+    const market = readVbaMarket();
     const accountSnapshot = applyVbaDevOverrides(
       await Engine.context.RampsController.hydrateVbaOnboarding({
         walletAddress,
         refreshKyc: true,
         refreshAutoramps: true,
+        ...(market
+          ? {
+              sourceCurrency: market.currency,
+              destination: getVbaAutorampDestination(market.currency),
+            }
+          : {}),
       }),
     );
     if (
@@ -669,11 +701,11 @@ export const resolveVbaOnboarding = async (
           walletAddress,
         ),
       );
-    const isSetupUnavailable =
+    const setupUnavailable =
       funnelDestination === 'identityVerified' &&
       (await isAccountSetupUnavailable(walletAddress, snapshot, source));
     let destinationId: VbaOnboardingDestinationId = funnelDestination;
-    if (isSetupUnavailable) {
+    if (setupUnavailable) {
       destinationId = ACCOUNT_CREATE_ERROR_DESTINATION.unavailable;
     } else if (hasExistingAccount) {
       destinationId = 'complete';

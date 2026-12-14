@@ -11,6 +11,7 @@ import ExtendedKeyringTypes from '../../../app/constants/keyringTypes';
 import { MONEY_ENABLE_MONEY_ACCOUNT_FLAG_NAME } from '../../../app/lib/Money/feature-flags';
 import {
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY,
 } from '../../../app/selectors/featureFlagController/moneyAccount';
@@ -23,6 +24,7 @@ import { initialStateWallet } from './wallet';
 export interface VbaMarketsOption {
   brl?: boolean;
   usd?: boolean;
+  eur?: boolean;
 }
 
 interface InitialStateVbaOptions {
@@ -79,6 +81,13 @@ export const VBA_TEST_MUSD_ON_MONAD: NeoBankCurrencyAbility = {
   counterparts: [],
 };
 
+/** Customer abilities entry for USDC on Monad, the EUR account's destination. */
+export const VBA_TEST_USDC_ON_MONAD: NeoBankCurrencyAbility = {
+  currency: { type: 'Crypto', token: 'USDC', blockchain: 'Monad' },
+  flows: ['Onramp'],
+  counterparts: [],
+};
+
 /** Customer abilities entry for a token other than mUSD on Monad. */
 export const VBA_TEST_USDC_ON_ETHEREUM: NeoBankCurrencyAbility = {
   currency: { type: 'Crypto', token: 'USDC', blockchain: 'Ethereum' },
@@ -99,6 +108,23 @@ export const vbaTestBrlAbilities = (
   pix: NeoBankAbilityStatus = 'Active',
 ): NeoBankCustomerAbilities => ({
   fiat_deposit: { brl: { pix, pix_thirdparty: pix } },
+  fiat_payout: {},
+  currencies,
+  blocking_abilities: {},
+});
+
+/**
+ * MoonPay customer abilities with a SEPA rail, listing `currencies`.
+ *
+ * @param currencies - Abilities `currencies` entries.
+ * @param sepa - Status of the SEPA rail.
+ * @returns Customer abilities for a EUR customer.
+ */
+export const vbaTestEurAbilities = (
+  currencies: NeoBankCurrencyAbility[],
+  sepa: NeoBankAbilityStatus = 'Active',
+): NeoBankCustomerAbilities => ({
+  fiat_deposit: { eur: { sepa } },
   fiat_payout: {},
   currencies,
   blocking_abilities: {},
@@ -153,6 +179,16 @@ export const initialStateVba = ({
               minimumVersion: '0.0.0',
               currency: 'USD',
               regions: ['US'],
+            },
+          }),
+      ...(markets.eur === undefined
+        ? {}
+        : {
+            [MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY]: {
+              enabled: markets.eur,
+              minimumVersion: '0.0.0',
+              currency: 'EUR',
+              regions: ['FR'],
             },
           }),
     })

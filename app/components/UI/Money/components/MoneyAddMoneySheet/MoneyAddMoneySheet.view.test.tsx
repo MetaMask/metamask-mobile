@@ -28,7 +28,7 @@ import {
 } from '../../../../../../tests/component-view/renderers/vba';
 import { CreateVirtualBankAccountSelectorsIDs } from '../../../Ramp/Views/VirtualBankAccount/CreateVirtualBankAccount.testIds';
 import { KycIdentityVerifiedSelectorsIDs } from '../../../KYC/Views/Status/IdentityVerified';
-import { resetMusdAutorampSetupGuard } from '../../../Ramp/Views/VirtualBankAccount/ensureMusdAutoramp';
+import { resetAutorampSetupGuard } from '../../../Ramp/Views/VirtualBankAccount/ensureAutoramp';
 import { VbaAccountCreateErrorSelectorsIDs } from '../../../Ramp/Views/VirtualBankAccount/VbaAccountCreateError';
 import { VbaDetailsSelectorsIDs } from '../../../Ramp/Views/VirtualBankAccount/VbaDetails';
 import { VbaOnboardingLoadingSelectorsIDs } from '../../../Ramp/Views/VirtualBankAccount/VbaOnboardingLoading';
@@ -238,7 +238,7 @@ describeForPlatforms('MoneyAddMoneySheet VBA entry', () => {
     delete rampsController.refreshCustomerAbilities;
     delete engineContext.NeoBankService;
     restoreVbaReduxServiceStore();
-    resetMusdAutorampSetupGuard();
+    resetAutorampSetupGuard();
     netInfoMock.__resetMockNetInfo();
   });
 
