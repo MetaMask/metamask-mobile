@@ -136,7 +136,7 @@ const engineWithState = Engine as unknown as {
   state?: Record<string, unknown>;
 };
 
-// Mirrors the AnalyticsController consent update reaching Redux.
+// Mirrors MarketingConsentSyncService's AnalyticsController update reaching Redux.
 const syncMarketingConsentToRedux = (
   store: ReturnType<typeof renderUsePushPrePromptVariant>['store'],
   consent: boolean,
