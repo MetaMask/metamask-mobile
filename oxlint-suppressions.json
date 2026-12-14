@@ -10975,9 +10975,6 @@
     }
   },
   "app/components/UI/Rewards/Views/BenefitsFullView.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
