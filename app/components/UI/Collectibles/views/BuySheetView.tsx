@@ -343,6 +343,7 @@ export function BuySheetView({
                           <Text
                             variant={TextVariant.BodySm}
                             color={TextColor.TextAlternative}
+                            numberOfLines={1}
                           >
                             {strings(
                               'collectibles.buy_sheet.price_details_bridge_fee_detail',
@@ -353,6 +354,8 @@ export function BuySheetView({
                       value={strings(
                         'collectibles.buy_sheet.price_details_bridge_fee_free',
                       )}
+                      keyWrapperProps={{ className: 'min-w-0 flex-1' }}
+                      valueWrapperProps={{ className: 'flex-none' }}
                     />
 
                     <KeyValueRow
@@ -367,7 +370,7 @@ export function BuySheetView({
             }
             valueStartAccessory={
               isUsdcSolana ? (
-                <Tag severity={TagSeverity.Success}>
+                <Tag severity={TagSeverity.Success} className="self-center">
                   {strings('collectibles.buy_sheet.no_fees')}
                 </Tag>
               ) : undefined
@@ -376,20 +379,20 @@ export function BuySheetView({
           />
         </View>
 
-        <Text
-          variant={TextVariant.BodySm}
-          color={
-            statusMessage?.isAlert
-              ? TextColor.ErrorDefault
-              : TextColor.TextAlternative
-          }
-          className="text-center"
-          accessibilityRole={statusMessage?.isAlert ? 'alert' : undefined}
-          accessibilityElementsHidden={!statusMessage}
-          importantForAccessibility={statusMessage ? 'auto' : 'no'}
-        >
-          {statusMessage?.text ?? ' '}
-        </Text>
+        {statusMessage && (
+          <Text
+            variant={TextVariant.BodySm}
+            color={
+              statusMessage.isAlert
+                ? TextColor.ErrorDefault
+                : TextColor.TextAlternative
+            }
+            className="text-center"
+            accessibilityRole={statusMessage.isAlert ? 'alert' : undefined}
+          >
+            {statusMessage.text}
+          </Text>
+        )}
 
         <Button
           variant={ButtonVariant.Primary}
