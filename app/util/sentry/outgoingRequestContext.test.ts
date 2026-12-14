@@ -256,16 +256,16 @@ describe('installStandaloneOutgoingFetchSpan', () => {
     expect(mockedStartSpan).not.toHaveBeenCalled();
   });
 
-  it('opens a root span for a fetch that has no active span', () => {
-    const response = Promise.resolve(new Response(null));
-    const innerFetch = jest.fn(() => response);
+  it('opens a root span for a fetch that has no active span', async () => {
+    const response = new Response(null);
+    const innerFetch = jest.fn(() => Promise.resolve(response));
     global.fetch = innerFetch as typeof fetch;
     mockedGetActiveSpan.mockReturnValue(undefined);
     const span = createSpan();
     mockedStartSpan.mockImplementation((_options, callback) => callback(span));
 
     installStandaloneOutgoingFetchSpan();
-    const result = global.fetch('https://example.com/price', {
+    const result = await global.fetch('https://example.com/price', {
       method: 'post',
     });
 
@@ -281,6 +281,10 @@ describe('installStandaloneOutgoingFetchSpan', () => {
     expect(span.setAttribute).toHaveBeenCalledWith(
       OUTGOING_REQUEST_ROUTE_ATTRIBUTE,
       'WalletView',
+    );
+    expect(span.setAttribute).toHaveBeenCalledWith(
+      'http.response.status_code',
+      200,
     );
     expect(innerFetch).toHaveBeenCalledWith('https://example.com/price', {
       method: 'post',

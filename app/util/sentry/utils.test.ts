@@ -1599,6 +1599,32 @@ describe('EXPECTED_USER_STORAGE_404_IGNORE_SPANS', () => {
     ).toBe(true);
   });
 
+  it('keeps the standalone http.request wrapper when the response is 200', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist',
+          200,
+          'http.request',
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps the standalone http.request wrapper when the response is 500', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist',
+          500,
+          'http.request',
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(false);
+  });
+
   it('keeps the http.request wrapper for another host', () => {
     expect(
       shouldIgnoreSpan(
