@@ -215,7 +215,7 @@ export const StandardEventHeader = ({
       }
       title={event.title}
       titleProps={{
-        variant: TextVariant.HeadingMd,
+        variant: TextVariant.HeadingSm,
         testID: PredictEventScreenTestIds.TITLE,
         accessibilityRole: 'header',
       }}

@@ -4373,6 +4373,10 @@
       "description": "Unable to load your available balance.",
       "retry": "Try again"
     },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
+    },
     "unavailable_in_region": "Not available in your region",
     "venue_unavailable": {
       "title": "Unavailable in your region",
@@ -4591,7 +4595,6 @@
       "view_all_markets": "View all {{count}} markets",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Closes {{date}}",
-      "card_volume": "${{volume}}",
       "market_layout": {
         "markets": "Markets",
         "moneyline": "Moneyline",
@@ -14238,6 +14241,11 @@
       "opting_in": "Opting in...",
       "opted_in": "You're opted in to this campaign",
       "opt_in_error": "Failed to opt in. Try again.",
+      "opt_in_error_social_profile_already_joined": "This social profile has already joined this campaign with another account, so it can't join again.",
+      "opt_in_error_social_profile_required": "Set up a social profile with a username to join this campaign.",
+      "opt_in_error_social_profile_ambiguous": "Several social profiles are linked to your wallets, so we can't tell which one to use.",
+      "opt_in_error_social_profile_unavailable": "We couldn't check your social profile right now. Try again in a moment.",
+      "opt_in_error_subscription_deleted": "Your Rewards account was deleted, so it can't join this campaign.",
       "join_campaign": "Join the campaign",
       "competition_closed_title": "Competition no longer open",
       "competition_closed_description": "Sorry, this competition is no longer open to join. You can follow the leaderboard below and check back for future campaigns.",

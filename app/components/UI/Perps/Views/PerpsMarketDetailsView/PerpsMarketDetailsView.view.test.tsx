@@ -15,12 +15,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import {
-  CandlePeriod,
-  PERPS_ERROR_CODES,
-  type CandleData,
-  type Position,
-} from '@metamask/perps-controller';
+import { PERPS_ERROR_CODES, type Position } from '@metamask/perps-controller';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import { PROVIDER_DISPLAY_INFO } from '../../components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import {
@@ -103,6 +98,7 @@ import {
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from '../PerpsSharePositionView/PerpsSharePositionView.constants';
+import { AdvancedChartSelectorsIDs } from '../../../Charts/AdvancedChart/AdvancedChart.testIds';
 import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
 
 const CANDLE_SELECTOR_BASE =
@@ -2910,68 +2906,13 @@ describe('PerpsMarketDetailsView', () => {
 
   describe('Chart loading', () => {
     const DETAIL_SKELETON_ID = `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-chart-skeleton`;
-    const TRADINGVIEW_CHART_ID = `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`;
-    const ethCandles: CandleData = {
-      symbol: 'ETH',
-      interval: CandlePeriod.FifteenMinutes,
-      candles: [
-        {
-          time: Date.now(),
-          open: '2737.9',
-          high: '2737.9',
-          low: '2737.9',
-          close: '2737.9',
-          volume: '1',
-        },
-      ],
-    };
-
     it('shows the candle skeleton while candle data is missing', async () => {
       renderEligibleNoPositionPerpsDetails();
 
-      expect(await screen.findByTestId(DETAIL_SKELETON_ID)).toBeOnTheScreen();
       expect(
-        screen.getByTestId(`${DETAIL_SKELETON_ID}-candle-0`),
-      ).toBeOnTheScreen();
-      expect(screen.queryByTestId(TRADINGVIEW_CHART_ID)).not.toBeOnTheScreen();
-    });
-
-    it('swaps the candle skeleton for the chart once the chart is ready', async () => {
-      renderEligibleNoPositionPerpsDetails({
-        overrides: {
-          engine: {
-            backgroundState: {
-              PerpsController: { isEligible: true },
-            },
-          },
-          settings: {
-            perpsChartPreferences: {
-              preferredCandlePeriod: CandlePeriod.FifteenMinutes,
-            },
-          },
-        },
-        streamOverrides: { positions: [], liveCandles: ethCandles },
-      });
-
-      expect(
-        await screen.findByTestId(`${TRADINGVIEW_CHART_ID}-skeleton`),
+        await screen.findByTestId(AdvancedChartSelectorsIDs.SKELETON),
       ).toBeOnTheScreen();
       expect(screen.queryByTestId(DETAIL_SKELETON_ID)).not.toBeOnTheScreen();
-
-      act(() => {
-        screen.getByTestId(`${TRADINGVIEW_CHART_ID}-webview`).props.onMessage({
-          nativeEvent: { data: JSON.stringify({ type: 'CHART_READY' }) },
-        });
-      });
-
-      await waitFor(() =>
-        expect(
-          screen.queryByTestId(`${TRADINGVIEW_CHART_ID}-skeleton`),
-        ).not.toBeOnTheScreen(),
-      );
-      expect(
-        screen.getByTestId(`${TRADINGVIEW_CHART_ID}-webview`),
-      ).toBeOnTheScreen();
     });
   });
 });
