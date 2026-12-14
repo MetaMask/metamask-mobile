@@ -9,11 +9,11 @@ export function DeveloperButton({
   label,
   onPress,
   testID,
-}: {
+}: Readonly<{
   label: string;
   onPress: () => void;
   testID?: string;
-}) {
+}>) {
   return (
     <Button
       variant={ButtonVariant.Secondary}

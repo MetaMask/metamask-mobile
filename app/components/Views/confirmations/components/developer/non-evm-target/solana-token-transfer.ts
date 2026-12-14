@@ -1,10 +1,10 @@
 import { address, getProgramDerivedAddress } from '@solana/addresses';
 import { base58 } from 'ethers/lib/utils';
 
-const ASSOCIATED_TOKEN_PROGRAM_ADDRESS =
+const ASSOCIATED_SPL_PROGRAM_ADDRESS =
   'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
 
-const TOKEN_PROGRAM_ADDRESS = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const SPL_PROGRAM_ADDRESS = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 
 const SIGNATURE_LENGTH = 64;
 const TRANSFER_CHECKED_INSTRUCTION = 12;
@@ -40,7 +40,7 @@ export async function buildSolanaTokenSelfTransfer({
   const tokenAccount = await getAssociatedTokenAddress(owner, mint);
 
   // Signer and writable first, then writable, then read-only.
-  const accountKeys = [owner, tokenAccount, mint, TOKEN_PROGRAM_ADDRESS];
+  const accountKeys = [owner, tokenAccount, mint, SPL_PROGRAM_ADDRESS];
 
   // Source, mint, destination, owner.
   const instructionAccounts = [1, 2, 1, 0];
@@ -81,10 +81,8 @@ async function getAssociatedTokenAddress(
   mint: string,
 ): Promise<string> {
   const [tokenAccount] = await getProgramDerivedAddress({
-    programAddress: address(ASSOCIATED_TOKEN_PROGRAM_ADDRESS),
-    seeds: [owner, TOKEN_PROGRAM_ADDRESS, mint].map((key) =>
-      base58.decode(key),
-    ),
+    programAddress: address(ASSOCIATED_SPL_PROGRAM_ADDRESS),
+    seeds: [owner, SPL_PROGRAM_ADDRESS, mint].map((key) => base58.decode(key)),
   });
 
   return tokenAccount;

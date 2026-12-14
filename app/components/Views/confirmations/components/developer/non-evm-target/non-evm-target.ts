@@ -27,12 +27,12 @@ const DUMMY_EVM_TOKEN_ADDRESS = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831';
 const SOLANA_USDC_ASSET_ID =
   `${SolScope.Mainnet}/token:${SOLANA_USDC_MINT}` as CaipAssetType;
 
-const FINAL_STATUSES = [
+const FINAL_STATUSES = new Set([
   TransactionStatus.confirmed,
   TransactionStatus.dropped,
   TransactionStatus.failed,
   TransactionStatus.rejected,
-];
+]);
 
 /**
  * Create a placeholder transaction that MetaMask Pay funds by delivering
@@ -102,7 +102,7 @@ function submitSolanaSecondLegOnConfirmation(
   }) => {
     if (
       transactionMeta.id !== transactionId ||
-      !FINAL_STATUSES.includes(transactionMeta.status)
+      !FINAL_STATUSES.has(transactionMeta.status)
     ) {
       return;
     }

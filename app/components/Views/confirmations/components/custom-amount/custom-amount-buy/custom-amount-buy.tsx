@@ -17,6 +17,7 @@ import { RAMPS_BUY_CUF_SURFACE } from '../../../../../UI/Ramp/constants/rampsBuy
 import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
 import { isEvmRequiredToken } from '../../../utils/transaction-pay';
+import Logger from '../../../../../../util/Logger';
 
 export function getBuyMessage(
   transactionMeta: TransactionMeta | undefined,
@@ -57,7 +58,9 @@ export function CustomAmountBuy() {
   const { goToBuy } = useRampNavigation();
 
   const handleBuyPress = useCallback(() => {
-    goToBuy({ assetId }, { surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION });
+    goToBuy({ assetId }, { surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION }).catch(
+      (error) => Logger.error(error as Error, 'Failed to navigate to buy'),
+    );
   }, [assetId, goToBuy]);
 
   return (

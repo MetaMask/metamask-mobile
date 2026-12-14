@@ -48,6 +48,8 @@ describe('CustomAmountBuy', () => {
   beforeEach(() => {
     jest.resetAllMocks();
 
+    mockGoToBuy.mockResolvedValue(undefined);
+
     useRampNavigationMock.mockReturnValue({
       goToBuy: mockGoToBuy,
     } as never);

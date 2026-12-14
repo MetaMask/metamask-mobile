@@ -24,6 +24,7 @@ import {
 import useNavbar from '../../hooks/ui/useNavbar';
 import { useAddToken } from '../../hooks/tokens/useAddToken';
 import { POLYGON_PUSD } from '../../constants/predict';
+import { TEST_NON_EVM_TRANSACTION_TYPE } from '../../constants/confirmations';
 import { strings } from '../../../../../../locales/i18n';
 
 jest.mock('../../../../hooks/AssetPolling/AssetPollingProvider', () => ({
@@ -307,6 +308,28 @@ describe('Info', () => {
     });
 
     expect(getByTestId('custom-amount-info')).toBeOnTheScreen();
+  });
+
+  it('renders NonEvmTargetInfo for a test non-EVM transaction', () => {
+    const nonEvmConfirmation = {
+      chainId: CHAIN_IDS.ARBITRUM,
+      id: 'non-evm-confirmation-id',
+      networkClientId: 'arbitrum',
+      origin: 'metamask',
+      txParams: {
+        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        to: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
+        value: '0x0',
+      },
+      type: TEST_NON_EVM_TRANSACTION_TYPE,
+    } as unknown as TransactionMeta;
+
+    const { getByTestId } = renderWithProvider(<Info />, {
+      state: getAppStateForConfirmation(nonEvmConfirmation),
+    });
+
+    expect(getByTestId('custom-amount-info')).toBeOnTheScreen();
+    expect(useNavbar).toHaveBeenCalledWith('Non-EVM Target');
   });
 
   describe('Predict deposits', () => {

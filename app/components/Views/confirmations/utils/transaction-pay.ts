@@ -43,11 +43,11 @@ const FOUR_BYTE_TOKEN_TRANSFER = '0xa9059cbb';
 
 // CAIP namespaces of required assets identified by their EVM address, being
 // EVM tokens and the Lighter and Hyperliquid Perps balances.
-const EVM_ADDRESS_NAMESPACES: string[] = [
+const EVM_ADDRESS_NAMESPACES = new Set<string>([
   KnownCaipNamespace.Eip155,
   'hyperliq',
   'lighter',
-];
+]);
 
 function toAddressWord(address: string): string {
   return address.toLowerCase().replace(/^0x/, '').padStart(64, '0');
@@ -174,7 +174,7 @@ export function isEvmRequiredToken(
 ): boolean {
   const namespace = token.assetId?.split(':')[0];
 
-  return !namespace || EVM_ADDRESS_NAMESPACES.includes(namespace);
+  return !namespace || EVM_ADDRESS_NAMESPACES.has(namespace);
 }
 
 export function getTokenAddress(
