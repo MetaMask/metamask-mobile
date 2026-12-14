@@ -311,21 +311,13 @@ describe('Info', () => {
   });
 
   it('renders NonEvmTargetInfo for a test non-EVM transaction', () => {
-    const nonEvmConfirmation = {
-      chainId: CHAIN_IDS.ARBITRUM,
-      id: 'non-evm-confirmation-id',
-      networkClientId: 'arbitrum',
-      origin: 'metamask',
-      txParams: {
-        from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
-        to: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477',
-        value: '0x0',
-      },
-      type: TEST_NON_EVM_TRANSACTION_TYPE,
-    } as unknown as TransactionMeta;
-
     const { getByTestId } = renderWithProvider(<Info />, {
-      state: getAppStateForConfirmation(nonEvmConfirmation),
+      state: getAppStateForConfirmation({
+        chainId: CHAIN_IDS.ARBITRUM,
+        id: 'non-evm-confirmation-id',
+        txParams: { from: '0x935e73edb9ff52e23bac7f7e043a1ecd06d05477' },
+        type: TEST_NON_EVM_TRANSACTION_TYPE,
+      } as unknown as TransactionMeta),
     });
 
     expect(getByTestId('custom-amount-info')).toBeOnTheScreen();

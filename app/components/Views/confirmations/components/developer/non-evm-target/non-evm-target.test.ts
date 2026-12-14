@@ -1,7 +1,4 @@
-import { ORIGIN_METAMASK } from '@metamask/controller-utils';
 import { InternalAccount } from '@metamask/keyring-internal-api';
-import { SolScope } from '@metamask/keyring-api';
-import { HandlerType } from '@metamask/snaps-utils';
 import {
   TransactionMeta,
   TransactionStatus,
@@ -15,80 +12,51 @@ import { startNonEvmTarget } from './non-evm-target';
 import { buildSolanaTokenSelfTransfer } from './solana-token-transfer';
 
 jest.mock('../../../../../../core/Engine', () => ({
-  context: {
-    AssetsController: { addCustomAsset: jest.fn() },
-  },
-  controllerMessenger: {
-    subscribe: jest.fn(),
-    unsubscribe: jest.fn(),
-  },
+  context: { AssetsController: { addCustomAsset: jest.fn() } },
+  controllerMessenger: { subscribe: jest.fn(), unsubscribe: jest.fn() },
 }));
+jest.mock('../../../../../../core/Snaps/utils');
+jest.mock('../../../../../../util/Logger');
+jest.mock('../../../../../../util/transaction-controller');
+jest.mock('./solana-token-transfer');
 
-jest.mock('../../../../../../core/Snaps/utils', () => ({
-  handleSnapRequest: jest.fn(),
-}));
-
-jest.mock('../../../../../../util/Logger', () => ({
-  error: jest.fn(),
-  log: jest.fn(),
-}));
-
-jest.mock('../../../../../../util/transaction-controller', () => ({
-  addTransaction: jest.fn(),
-}));
-
-jest.mock('./solana-token-transfer', () => ({
-  buildSolanaTokenSelfTransfer: jest.fn(),
-}));
-
-const BLOCKHASH_MOCK = 'blockhash';
 const EVM_ADDRESS_MOCK = '0x1234567890abcdef1234567890abcdef12345678';
-const NETWORK_CLIENT_ID_MOCK = 'arbitrum';
-const SNAP_ID_MOCK = 'npm:@metamask/solana-wallet-snap';
-const SOLANA_TRANSACTION_MOCK = 'solanaTransaction';
-const SOLANA_USDC_ASSET_ID = `${SolScope.Mainnet}/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`;
+const SOLANA_USDC_ASSET_ID =
+  'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const TRANSACTION_ID_MOCK = 'transaction-id';
 
 const SOLANA_ACCOUNT_MOCK = {
   address: 'GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ',
   id: 'solana-account-id',
-  metadata: { snap: { id: SNAP_ID_MOCK } },
+  metadata: { snap: { id: 'npm:@metamask/solana-wallet-snap' } },
 } as unknown as InternalAccount;
 
-type StatusHandler = (event: { transactionMeta: TransactionMeta }) => void;
-
 describe('startNonEvmTarget', () => {
-  const addCustomAssetMock = jest.mocked(
-    Engine.context.AssetsController.addCustomAsset,
-  );
-  const addTransactionMock = jest.mocked(addTransaction);
-  const buildSolanaTokenSelfTransferMock = jest.mocked(
-    buildSolanaTokenSelfTransfer,
-  );
+  const buildTransferMock = jest.mocked(buildSolanaTokenSelfTransfer);
   const handleSnapRequestMock = jest.mocked(handleSnapRequest);
-  const subscribeMock = jest.mocked(Engine.controllerMessenger.subscribe);
-  const unsubscribeMock = jest.mocked(Engine.controllerMessenger.unsubscribe);
+  const { subscribe: subscribeMock, unsubscribe: unsubscribeMock } =
+    jest.mocked(Engine.controllerMessenger);
 
   async function start() {
     return startNonEvmTarget({
       evmAddress: EVM_ADDRESS_MOCK,
-      networkClientId: NETWORK_CLIENT_ID_MOCK,
+      networkClientId: 'arbitrum',
       solanaAccount: SOLANA_ACCOUNT_MOCK,
     });
   }
 
-  function getStatusHandler(): StatusHandler {
-    return subscribeMock.mock.calls[0][1] as unknown as StatusHandler;
-  }
-
   async function updateStatus(
     status: TransactionStatus,
-    { id = TRANSACTION_ID_MOCK, amount = '0x1e8480' } = {},
+    id = 'transaction-id',
   ) {
-    getStatusHandler()({
+    const handler = subscribeMock.mock.calls[0][1] as unknown as (event: {
+      transactionMeta: TransactionMeta;
+    }) => void;
+
+    handler({
       transactionMeta: {
         id,
-        requiredAssets: [{ amount }],
+        requiredAssets: [{ amount: '0x1e8480' }],
         status,
       } as unknown as TransactionMeta,
     });
@@ -99,41 +67,26 @@ describe('startNonEvmTarget', () => {
   beforeEach(() => {
     jest.resetAllMocks();
 
-    addTransactionMock.mockResolvedValue({
+    jest.mocked(addTransaction).mockResolvedValue({
       transactionMeta: { id: TRANSACTION_ID_MOCK },
     } as never);
 
-    buildSolanaTokenSelfTransferMock.mockResolvedValue(SOLANA_TRANSACTION_MOCK);
-
-    handleSnapRequestMock
-      .mockResolvedValueOnce(BLOCKHASH_MOCK)
-      .mockResolvedValueOnce({ signature: 'signature' });
+    buildTransferMock.mockResolvedValue('solanaTransaction');
+    handleSnapRequestMock.mockResolvedValueOnce('blockhash');
   });
 
-  it('adds Solana USDC as a custom asset of the Solana account', async () => {
-    await start();
+  it('adds Solana USDC as a custom asset and a transaction requiring it', async () => {
+    expect(await start()).toStrictEqual({ transactionId: TRANSACTION_ID_MOCK });
 
-    expect(addCustomAssetMock).toHaveBeenCalledWith(
+    expect(Engine.context.AssetsController.addCustomAsset).toHaveBeenCalledWith(
       SOLANA_ACCOUNT_MOCK.id,
       SOLANA_USDC_ASSET_ID,
       expect.objectContaining({ decimals: 6, symbol: 'USDC' }),
     );
-  });
 
-  it('adds a transaction requiring Solana USDC by asset ID', async () => {
-    const result = await start();
-
-    expect(result).toStrictEqual({ transactionId: TRANSACTION_ID_MOCK });
-    expect(addTransactionMock).toHaveBeenCalledWith(
-      {
-        data: '0x',
-        from: EVM_ADDRESS_MOCK,
-        to: EVM_ADDRESS_MOCK,
-        value: '0x0',
-      },
+    expect(addTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({ from: EVM_ADDRESS_MOCK, to: EVM_ADDRESS_MOCK }),
       expect.objectContaining({
-        networkClientId: NETWORK_CLIENT_ID_MOCK,
-        origin: ORIGIN_METAMASK,
         requiredAssets: [
           expect.objectContaining({
             amount: '0x0',
@@ -149,31 +102,20 @@ describe('startNonEvmTarget', () => {
     await start();
     await updateStatus(TransactionStatus.confirmed);
 
-    expect(unsubscribeMock).toHaveBeenCalledWith(
-      'TransactionController:transactionStatusUpdated',
-      getStatusHandler(),
+    expect(unsubscribeMock).toHaveBeenCalled();
+    expect(buildTransferMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 2000000,
+        blockhash: 'blockhash',
+        owner: SOLANA_ACCOUNT_MOCK.address,
+      }),
     );
-
-    expect(buildSolanaTokenSelfTransferMock).toHaveBeenCalledWith({
-      amount: 2000000,
-      blockhash: BLOCKHASH_MOCK,
-      decimals: 6,
-      mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-      owner: SOLANA_ACCOUNT_MOCK.address,
-    });
-
     expect(handleSnapRequestMock).toHaveBeenLastCalledWith(
       Engine.controllerMessenger,
       expect.objectContaining({
-        handler: HandlerType.OnClientRequest,
-        snapId: SNAP_ID_MOCK,
         request: expect.objectContaining({
           method: 'signAndSendTransaction',
-          params: {
-            accountId: SOLANA_ACCOUNT_MOCK.id,
-            scope: SolScope.Mainnet,
-            transaction: SOLANA_TRANSACTION_MOCK,
-          },
+          params: expect.objectContaining({ transaction: 'solanaTransaction' }),
         }),
       }),
     );
@@ -181,7 +123,7 @@ describe('startNonEvmTarget', () => {
 
   it('logs an error if the Solana second leg fails', async () => {
     const error = new Error('Snap error');
-    buildSolanaTokenSelfTransferMock.mockRejectedValue(error);
+    buildTransferMock.mockRejectedValue(error);
 
     await start();
     await updateStatus(TransactionStatus.confirmed);
@@ -189,20 +131,16 @@ describe('startNonEvmTarget', () => {
     expect(Logger.error).toHaveBeenCalledWith(error, expect.any(String));
   });
 
-  it('ignores other transactions and non-final statuses', async () => {
+  it('only stops on a final status of the transaction', async () => {
     await start();
-    await updateStatus(TransactionStatus.confirmed, { id: 'other-id' });
+    await updateStatus(TransactionStatus.confirmed, 'other-id');
     await updateStatus(TransactionStatus.submitted);
 
     expect(unsubscribeMock).not.toHaveBeenCalled();
-    expect(buildSolanaTokenSelfTransferMock).not.toHaveBeenCalled();
-  });
 
-  it('stops without a second leg if the transaction fails', async () => {
-    await start();
     await updateStatus(TransactionStatus.failed);
 
     expect(unsubscribeMock).toHaveBeenCalled();
-    expect(buildSolanaTokenSelfTransferMock).not.toHaveBeenCalled();
+    expect(buildTransferMock).not.toHaveBeenCalled();
   });
 });

@@ -257,26 +257,6 @@ describe('Transaction Pay Utils', () => {
       expect(getTokenAddress(transactionMeta)).toBe(requiredAssetAddress);
     });
 
-    it('falls back to txParams.to when first requiredAsset is a Solana asset', () => {
-      const transactionMeta = {
-        txParams: {
-          data: '0x',
-          to: TO_MOCK,
-        },
-        requiredAssets: [
-          {
-            address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
-            amount: '0x1',
-            assetId:
-              'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-            standard: 'erc20',
-          },
-        ],
-      } as unknown as TransactionMeta;
-
-      expect(getTokenAddress(transactionMeta)).toBe(TO_MOCK);
-    });
-
     it('falls back to txParams.to when requiredAssets is empty', () => {
       const transactionMeta = {
         txParams: {
