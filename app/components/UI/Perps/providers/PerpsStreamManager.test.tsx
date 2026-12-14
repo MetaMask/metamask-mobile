@@ -17,6 +17,8 @@ import {
   type Order,
   type OrderFill,
   type AccountState,
+  type MarginAdjustmentLimits,
+  type SubscribeMarginAdjustmentLimitsParams,
 } from '@metamask/perps-controller';
 import { trace, TraceName, TraceOperation } from '../../../../util/trace';
 import { PERPS_CUF_TAG } from '../constants/perpsCufTags';
@@ -5515,6 +5517,114 @@ describe('PerpsStreamManager', () => {
         expect.objectContaining({ symbol: 'BTC' }),
       );
       expect(ethCallback).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('MarginLimitsStreamChannel', () => {
+    const limits: MarginAdjustmentLimits = {
+      status: 'available',
+      maxAdd: '315.35',
+      maxRemove: '12.5',
+    };
+    const closeStream = jest.fn();
+    const openStream = jest.fn<
+      () => void,
+      [SubscribeMarginAdjustmentLimitsParams]
+    >();
+    const subscribe = (symbol = 'BTC') => {
+      const callback = jest.fn();
+      const unsubscribe = testStreamManager.marginLimits.subscribeToSymbol({
+        symbol,
+        providerId: 'hyperliquid',
+        callback,
+      });
+      return { callback, unsubscribe };
+    };
+    const streamFor = (index: number) => openStream.mock.calls[index][0];
+
+    beforeEach(() => {
+      openStream.mockReset().mockReturnValue(closeStream);
+      mockEngine.context.PerpsController.subscribeToMarginAdjustmentLimits =
+        openStream;
+    });
+
+    it('shares one Core stream between subscribers of a position', () => {
+      const first = subscribe();
+      streamFor(0).callback(limits);
+
+      const second = subscribe();
+
+      expect(openStream).toHaveBeenCalledTimes(1);
+      expect(streamFor(0)).toMatchObject({
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+      });
+      expect(first.callback).toHaveBeenLastCalledWith(limits);
+      expect(second.callback).toHaveBeenLastCalledWith(limits);
+    });
+
+    it('closes the Core stream after the last subscriber leaves', () => {
+      const first = subscribe();
+      const second = subscribe();
+
+      first.unsubscribe();
+      expect(closeStream).not.toHaveBeenCalled();
+      second.unsubscribe();
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+    });
+
+    it('delivers limits only to subscribers of that position', () => {
+      const btc = subscribe('BTC');
+      const eth = subscribe('ETH');
+
+      streamFor(1).callback(limits);
+
+      expect(eth.callback).toHaveBeenLastCalledWith(limits);
+      expect(btc.callback).not.toHaveBeenCalledWith(limits);
+    });
+
+    it('drops the limits on a stream error and opens only that stream again', () => {
+      const btc = subscribe('BTC');
+      subscribe('ETH');
+      streamFor(0).callback(limits);
+
+      streamFor(0).onError?.(new Error('closed'));
+      expect(btc.callback).toHaveBeenLastCalledWith(undefined);
+      testStreamManager.marginLimits.reopenFailed();
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+      expect(openStream).toHaveBeenCalledTimes(3);
+      expect(streamFor(2)).toMatchObject({ symbol: 'BTC' });
+    });
+
+    it('keeps healthy streams when asked to reopen failed ones', () => {
+      subscribe();
+      streamFor(0).callback(limits);
+
+      testStreamManager.marginLimits.reopenFailed();
+
+      expect(openStream).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the limits and ignores the closed stream after clearCache', () => {
+      const { callback } = subscribe();
+      streamFor(0).callback(limits);
+
+      testStreamManager.marginLimits.clearCache();
+      streamFor(0).callback(limits);
+
+      expect(closeStream).toHaveBeenCalledTimes(1);
+      expect(callback).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('opens the stream again on reconnect', () => {
+      const { callback } = subscribe();
+
+      testStreamManager.marginLimits.reconnect();
+      streamFor(1).callback(limits);
+
+      expect(callback).toHaveBeenLastCalledWith(limits);
     });
   });
 

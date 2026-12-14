@@ -227,7 +227,7 @@ const getImmediateValidationErrors = ({
   ) {
     errors.push(
       strings('perps.order.validation.minimum_amount', {
-        amount: minimumOrderSize.toString(),
+        amount: formatPerpsFiat(minimumOrderSize, { symbol: false }),
       }),
     );
   }
@@ -316,7 +316,7 @@ const getProtocolErrorContext = ({
         amount:
           minimumOrderSize === undefined
             ? PERPS_CONSTANTS.FallbackPriceDisplay.replace('$', '')
-            : minimumOrderSize.toString(),
+            : formatPerpsFiat(minimumOrderSize, { symbol: false }),
       };
     case PERPS_ERROR_CODES.ORDER_UNKNOWN_COIN:
       return { symbol: orderForm.asset };

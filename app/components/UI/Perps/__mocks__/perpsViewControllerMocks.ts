@@ -1,7 +1,6 @@
 import type {
   AssetRoute,
   PerpsOrderCapabilities,
-  SubscribeMarginAdjustmentLimitsParams,
 } from '@metamask/perps-controller';
 import Engine from '../../../../core/Engine';
 import { resetMarginModeControllerMocks as resetSharedMarginModeControllerMocks } from '../../../../../tests/component-view/helpers/perpsMarginModeTestHelpers';
@@ -24,21 +23,10 @@ export const arbitrumWithdrawalRoute: AssetRoute = {
 };
 
 /**
- * Controller reads the Perps views make that the shared component-view Engine
- * mock does not provide, or provides without a withdrawal route chain. Call
- * from `beforeEach` so each test starts from these defaults.
+ * Withdrawal routes with a chain, which the shared component-view Engine mock
+ * leaves out. Call from `beforeEach` so each test starts from these defaults.
  */
 export function installPerpsViewControllerMocks(): void {
-  const controller = Engine.context.PerpsController as unknown as Record<
-    string,
-    unknown
-  >;
-  controller.subscribeToMarginAdjustmentLimits = jest.fn(
-    ({ callback }: SubscribeMarginAdjustmentLimitsParams) => {
-      callback({ status: 'unavailable', reason: 'provider' });
-      return () => undefined;
-    },
-  );
   jest
     .mocked(Engine.context.PerpsController)
     .getWithdrawalRoutes.mockReturnValue([arbitrumWithdrawalRoute]);

@@ -993,6 +993,20 @@ describe('TradingViewChart — incremental update routing', () => {
       expect(posted).toStrictEqual([]);
     });
 
+    it('asks for the label of a price next to a sub-cent current price', () => {
+      const { windowStub, posted } = loadTemplatePriceLabels();
+      windowStub.currentPriceNumeric = 0.00000012;
+      windowStub.currentPriceLabel = '0.00000012';
+
+      const label = windowStub.chartPriceFormatter?.(0.00000015);
+      jest.runOnlyPendingTimers();
+
+      expect(label).toBe('');
+      expect(posted).toStrictEqual([
+        { type: 'FORMAT_PRICE_LABELS', prices: [0.00000015] },
+      ]);
+    });
+
     it('formats no price in the WebView itself', () => {
       const template = createTradingViewChartTemplate(mockTheme, '', true);
 

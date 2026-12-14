@@ -7,6 +7,7 @@ import {
   type ClosePositionParams,
   type OrdinaryOrderType,
 } from '@metamask/perps-controller';
+import { formatPerpsFiat } from '../utils/formatUtils';
 import { getLimitPriceTooFarMessage } from '../utils/triggerOrderValidation';
 import { usePerpsTrading } from './usePerpsTrading';
 
@@ -188,7 +189,7 @@ export function usePerpsClosePositionValidation(
         else if (closingValue < minimumOrderAmount) {
           errors.push(
             strings('perps.order.validation.minimum_amount', {
-              amount: minimumOrderAmount.toString(),
+              amount: formatPerpsFiat(minimumOrderAmount, { symbol: false }),
             }),
           );
         }

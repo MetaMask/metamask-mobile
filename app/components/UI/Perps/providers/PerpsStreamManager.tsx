@@ -18,6 +18,7 @@ import {
   venueMatchesSubscription,
 } from './venueKeys';
 import {
+  type MarginAdjustmentLimits,
   PERFORMANCE_CONFIG,
   PERPS_CONSTANTS,
   PerpsMeasurementName,
@@ -2867,6 +2868,112 @@ class FocusedPriceStreamChannel extends StreamChannel<PriceUpdate | undefined> {
   }
 }
 
+type MarginLimitsByVenueSymbol = Record<
+  string,
+  MarginAdjustmentLimits | undefined
+>;
+
+/**
+ * Margin an isolated position can take in and release, one Core stream per
+ * venue and symbol. `undefined` means unknown: nothing delivered yet, or the
+ * stream reported an error.
+ */
+class MarginLimitsStreamChannel extends StreamChannel<MarginLimitsByVenueSymbol> {
+  private limits: MarginLimitsByVenueSymbol = {};
+  private readonly streams = new Map<string, () => void>();
+  private readonly failedKeys = new Set<string>();
+
+  protected connect() {
+    if (!this.ensureReady()) return;
+
+    const context = this.getSubscriptionContext();
+    for (const key of this.symbolSubscribers.keys()) {
+      if (this.streams.has(key)) continue;
+      const publish = (limits?: MarginAdjustmentLimits) => {
+        if (!this.isSubscriptionContextCurrent(context)) return;
+        this.limits = { ...this.limits, [key]: limits };
+        this.notifySubscribersForSymbols(this.limits, [key]);
+      };
+      this.streams.set(
+        key,
+        Engine.context.PerpsController.subscribeToMarginAdjustmentLimits({
+          ...parseVenueSymbolKey(key),
+          callback: (limits) => {
+            this.failedKeys.delete(key);
+            publish(limits);
+          },
+          onReset: () => publish(undefined),
+          onError: (error) => {
+            DevLogger.log('Margin adjustment limits stream failed:', error);
+            this.failedKeys.add(key);
+            publish(undefined);
+          },
+        }),
+      );
+    }
+  }
+
+  private closeStream(key: string): void {
+    this.streams.get(key)?.();
+    this.streams.delete(key);
+    this.failedKeys.delete(key);
+    this.limits = { ...this.limits, [key]: undefined };
+  }
+
+  /** Open the streams that reported an error again; healthy ones are kept. */
+  public reopenFailed(): void {
+    if (this.failedKeys.size === 0) return;
+    [...this.failedKeys].forEach((key) => this.closeStream(key));
+    this.connect();
+  }
+
+  public subscribeToSymbol(params: {
+    symbol: string;
+    providerId?: PerpsProviderType;
+    callback: (limits: MarginAdjustmentLimits | undefined) => void;
+  }): () => void {
+    const { symbol, providerId, callback } = params;
+    const key = buildVenueSymbolKey(symbol, providerId);
+    const unsubscribe = this.subscribe({
+      symbols: [symbol],
+      providerId,
+      callback: (limits) => callback(limits[key]),
+    });
+    return () => {
+      unsubscribe();
+      if (!this.symbolSubscribers.has(key)) this.closeStream(key);
+    };
+  }
+
+  protected getCachedData(): MarginLimitsByVenueSymbol {
+    return this.limits;
+  }
+
+  protected getClearedData(): MarginLimitsByVenueSymbol {
+    return {};
+  }
+
+  public getSnapshot(): MarginLimitsByVenueSymbol {
+    return this.limits;
+  }
+
+  public disconnect(): void {
+    [...this.streams.keys()].forEach((key) => this.closeStream(key));
+    this.limits = {};
+    super.disconnect();
+  }
+
+  public clearCache(): void {
+    this.disconnect();
+    super.clearCache();
+  }
+
+  public reconnect(): void {
+    this.clearCache();
+    if (this.subscribers.size > 0) this.connect();
+  }
+}
+
 // Market data channel for caching market list data
 class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
   private lastFetchTime = 0;
@@ -3269,6 +3376,7 @@ export class PerpsStreamManager {
   public readonly oiCaps = new OICapStreamChannel();
   public readonly topOfBook = new TopOfBookStreamChannel();
   public readonly focusedPrice = new FocusedPriceStreamChannel();
+  public readonly marginLimits = new MarginLimitsStreamChannel();
   public readonly candles = new CandleStreamChannel(
     () => PerpsConnectionManager.getConnectionState().isInitialized,
   );
@@ -3551,6 +3659,7 @@ export class PerpsStreamManager {
     this.oiCaps.reconnect();
     this.topOfBook.reconnect();
     this.focusedPrice.reconnect();
+    this.marginLimits.reconnect();
     this.candles.reconnect();
     this.requestUserDataSnapshot();
   }

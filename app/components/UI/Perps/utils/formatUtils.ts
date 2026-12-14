@@ -1378,7 +1378,7 @@ export const formatDateSection = (timestamp: number): string => {
  * `formatPerpsFiat` alone would collapse. Core's `formatPerpsUsdInput` masks
  * the draft in the app language; it has no currency symbol, so the draft takes
  * the place of the amount in a Core-formatted price (`$1`, `1 $`). The stored
- * price stays canonical. Core follow-up for a price-draft formatter: TAT-5003.
+ * price stays canonical.
  */
 export const formatLimitPriceInput = (price: string): string => {
   if (!price || price === '0') {

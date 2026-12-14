@@ -121,8 +121,7 @@ export const createTradingViewChartTemplate = (
             // TradingView ignores axisLabelFormatter on price lines, so the
             // current price line label (sent with the line, as in the header)
             // is matched here.
-            if (window.currentPriceLabel && window.currentPriceNumeric !== undefined &&
-                Math.abs(price - window.currentPriceNumeric) < 0.0000001) {
+            if (window.currentPriceLabel && price === window.currentPriceNumeric) {
                 return window.currentPriceLabel;
             }
 

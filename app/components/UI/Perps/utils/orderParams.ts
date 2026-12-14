@@ -121,42 +121,38 @@ export const buildPerpsOrderTrackingData = ({
   maxSlippageBps,
   maxSlippageSource,
   estimatedSlippageBps,
-}: BuildPerpsOrderTrackingDataInput): OrderTrackingData =>
-  toCoreTrackingData({
-    marginUsed: Number(marginRequired),
-    totalFee: feeResults.totalFee,
-    marketPrice,
-    metamaskFee: feeResults.metamaskFee,
-    metamaskFeeRate: feeResults.metamaskFeeRate,
-    feeDiscountPercentage: feeResults.feeDiscountPercentage,
-    estimatedPoints: feeResults.estimatedPoints,
-    inputMethod,
-    source,
-    ...toPerpsEntryAttribution({ source, sourceSection }),
-    ...(feeResults.protocolFeeRate !== undefined
-      ? { hlFeeRate: feeResults.protocolFeeRate }
-      : {}),
-    tradeAction: derivePerpsTradeAction(currentMarketPosition, direction),
-    chartLibrary,
-    tradeWithToken: Boolean(hasCustomTokenSelected),
-    ...(hasCustomTokenSelected && payToken
-      ? {
-          mmPayTokenSelected: payToken.symbol ?? '',
-          mmPayNetworkSelected: String(payToken.chainId ?? ''),
-        }
-      : {}),
-    vipTier: vipTier ?? undefined,
-    vipDiscount: feeResults.feeDiscountPercentage,
-    ...(!isStrategyOrderType(orderType) && !isLimitExecutionOrderType(orderType)
-      ? {
-          ...(maxSlippageBps !== undefined ? { maxSlippageBps } : {}),
-          ...(maxSlippageSource !== undefined ? { maxSlippageSource } : {}),
-          ...(estimatedSlippageBps !== undefined
-            ? { estimatedSlippageBps }
-            : {}),
-        }
-      : {}),
-  });
+}: BuildPerpsOrderTrackingDataInput): OrderTrackingData => ({
+  marginUsed: Number(marginRequired),
+  ...toCoreTrackingData({ totalFee: feeResults.totalFee, marketPrice }),
+  metamaskFee: feeResults.metamaskFee,
+  metamaskFeeRate: feeResults.metamaskFeeRate,
+  feeDiscountPercentage: feeResults.feeDiscountPercentage,
+  estimatedPoints: feeResults.estimatedPoints,
+  inputMethod,
+  source,
+  ...toPerpsEntryAttribution({ source, sourceSection }),
+  ...(feeResults.protocolFeeRate !== undefined
+    ? { hlFeeRate: feeResults.protocolFeeRate }
+    : {}),
+  tradeAction: derivePerpsTradeAction(currentMarketPosition, direction),
+  chartLibrary,
+  tradeWithToken: Boolean(hasCustomTokenSelected),
+  ...(hasCustomTokenSelected && payToken
+    ? {
+        mmPayTokenSelected: payToken.symbol ?? '',
+        mmPayNetworkSelected: String(payToken.chainId ?? ''),
+      }
+    : {}),
+  vipTier: vipTier ?? undefined,
+  vipDiscount: feeResults.feeDiscountPercentage,
+  ...(!isStrategyOrderType(orderType) && !isLimitExecutionOrderType(orderType)
+    ? {
+        ...(maxSlippageBps !== undefined ? { maxSlippageBps } : {}),
+        ...(maxSlippageSource !== undefined ? { maxSlippageSource } : {}),
+        ...(estimatedSlippageBps !== undefined ? { estimatedSlippageBps } : {}),
+      }
+    : {}),
+});
 
 export interface BuildPerpsOrderParamsInput {
   asset: string;

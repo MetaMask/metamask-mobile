@@ -10,6 +10,7 @@ import {
   usePerpsOrderValidation,
   type ValidationAttempt,
 } from './usePerpsOrderValidation';
+import I18n from '../../../../../locales/i18n';
 import { usePerpsTrading } from './usePerpsTrading';
 import { usePerpsNetwork } from './usePerpsNetwork';
 
@@ -28,6 +29,8 @@ jest.mock('../../../../core/SDKConnect/utils/DevLogger', () => ({
   },
 }));
 jest.mock('../../../../../locales/i18n', () => ({
+  __esModule: true,
+  default: { locale: 'en', translations: { en: {}, de: {} } },
   strings: jest.fn((key: string, values?: Record<string, unknown>) => {
     const translations: Record<string, string> = {
       'perps.order.validation.existing_position': `Existing position for ${values?.asset}`,
@@ -961,6 +964,24 @@ describe('usePerpsOrderValidation', () => {
         expect(result.current.isValidating).toBe(false);
       });
       expect(mockValidateOrder).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the venue minimum in the app language', async () => {
+      mockValidateOrder.mockResolvedValue({ isValid: true });
+      I18n.locale = 'de';
+
+      const { result } = renderHook(() =>
+        usePerpsOrderValidation({
+          ...defaultParams,
+          originalUsdAmount: '1',
+          minimumOrderAmount: 10.5,
+        }),
+      );
+      I18n.locale = 'en';
+
+      await fastWaitFor(() => {
+        expect(result.current.errors).toContain('Minimum order size is $10,50');
+      });
     });
 
     it('skips the local minimum check while the minimum is unknown', async () => {

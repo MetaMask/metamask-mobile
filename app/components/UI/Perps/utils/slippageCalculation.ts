@@ -133,7 +133,6 @@ export function calculateMarketOrderLiquidity({
             }).formattedPrice,
           );
     // Same exact decimals as the estimate, so a level at the limit fills.
-    // Core follow-up: a limit-price check on estimateOrderBookSlippage (TAT-5003).
     const limitSlippageBps = new BigNumber(limitPrice)
       .minus(midPrice)
       .dividedBy(midPrice)
