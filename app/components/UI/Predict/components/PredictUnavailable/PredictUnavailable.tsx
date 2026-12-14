@@ -14,9 +14,7 @@ import {
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { InteractionManager, TouchableOpacity } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import { TouchableOpacity } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 
 // Internal dependencies.
@@ -28,7 +26,7 @@ import { PREDICT_UNAVAILABLE_TEST_IDS } from './PredictUnavailable.testIds';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
-import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
+import { useDeferredWebviewLink } from '../../../../hooks/useDeferredWebviewLink';
 
 interface PredictUnavailableProps {
   onDismiss?: () => void;
@@ -47,7 +45,10 @@ const PredictUnavailable = forwardRef<
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
-  const navigation = useNavigation<AppNavigationProp>();
+  const handlePolymarketTermsPress = useDeferredWebviewLink(
+    'https://polymarket.com/tos',
+    'predict.unavailable.webview_title',
+  );
 
   const handleSheetClosed = useCallback(() => {
     setIsVisible(false);
@@ -73,17 +74,6 @@ const PredictUnavailable = forwardRef<
   const handleGotItPress = () => {
     handleClose();
   };
-
-  const handlePolymarketTermsPress = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate(
-        ...createWebviewNavDetails({
-          url: 'https://polymarket.com/tos',
-          title: strings('predict.unavailable.webview_title'),
-        }),
-      );
-    });
-  }, [navigation]);
 
   useImperativeHandle(
     ref,

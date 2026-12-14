@@ -11,6 +11,7 @@ import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEv
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockSetOptions = jest.fn();
+const mockGetExplorerUrl = jest.fn();
 
 const mockTransaction = {
   id: '1',
@@ -39,7 +40,7 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('../../hooks', () => ({
   usePerpsBlockExplorerUrl: () => ({
-    getExplorerUrl: jest.fn().mockReturnValue('https://example.com/explorer'),
+    getExplorerUrl: mockGetExplorerUrl,
   }),
 }));
 
@@ -64,6 +65,7 @@ describe('PerpsFundingTransactionView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetExplorerUrl.mockReturnValue('https://example.com/explorer');
     mockRouteParams = { transaction: mockTransaction };
     jest.mocked(useAnalytics).mockReturnValue(
       createMockUseAnalyticsHook({
@@ -166,6 +168,22 @@ describe('PerpsFundingTransactionView', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
       url: 'https://example.com/explorer',
     });
+  });
+
+  it('stays on the transaction when no explorer URL is available', () => {
+    mockGetExplorerUrl.mockReturnValue(undefined);
+    const { getByTestId } = renderWithProvider(
+      <PerpsFundingTransactionView />,
+      {
+        state: initialState,
+      },
+    );
+
+    fireEvent.press(
+      getByTestId(PerpsTransactionSelectorsIDs.BLOCK_EXPLORER_BUTTON),
+    );
+
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('navigates back when back button is pressed', () => {

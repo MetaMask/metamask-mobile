@@ -386,3 +386,19 @@ export function describeQualityGateViolations(qualityGates) {
 
   return `Quality gates exceeded: ${lines.join('<br>')}`;
 }
+
+/**
+ * True when a failed test entry only reflects the quality-gate retry-abort
+ * guard (no new measurement was taken) rather than a real test failure.
+ */
+export function isQualityGateRetryAbort(test) {
+  if (test?.qualityGateRetryAborted === true) {
+    return true;
+  }
+  const message = test?.failureMessage;
+  return (
+    typeof message === 'string' &&
+    (message.includes('QualityGateRetryAbortedError') ||
+      message.includes('Retries are not allowed for quality gate failures.'))
+  );
+}

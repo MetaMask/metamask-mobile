@@ -1,8 +1,8 @@
-import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../../../funding/deposit/checkDepositPlan';
 import {
+  DEFAULT_DEPOSIT_AMOUNT_POLICY,
   meetsUsdMinimum,
   toUsdcBaseUnits,
-} from '../../../funding/deposit/usdcTransfer';
+} from '../../../funding';
 import type { PredictAmount } from '../../../types';
 
 const USDC_BASE_UNITS_PER_CENT = BigInt(10_000);
