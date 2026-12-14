@@ -62,7 +62,7 @@ describeForPlatforms(
       trackEventSpy = jest.spyOn(analytics, 'trackEvent');
       loggerErrorSpy = jest
         .spyOn(Logger, 'error')
-        .mockImplementation(() => Promise.resolve());
+        .mockImplementation(jest.fn());
     });
 
     afterEach(() => {
@@ -179,7 +179,7 @@ describeForPlatforms(
     });
 
     it('stores consent without sending consent signals while MetaMetrics is off', async () => {
-      setupSeedlessAuthServerMocks({});
+      setupSeedlessAuthServerMocks();
       const screen = renderSecuritySettingsMarketingSection({
         dataCollectionForMarketing: false,
         overrides: {
@@ -211,7 +211,7 @@ describeForPlatforms(
     });
 
     it('sends the consent signal when MetaMetrics is on', async () => {
-      setupSeedlessAuthServerMocks({});
+      setupSeedlessAuthServerMocks();
       const screen = renderSecuritySettingsMarketingSection({
         dataCollectionForMarketing: false,
       });

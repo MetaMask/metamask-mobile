@@ -22,6 +22,7 @@ import { ExperienceEnhancerBottomSheetSelectorsIDs } from './ExperienceEnhancerM
 import { UserProfileProperty } from '../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import { Text, TextVariant } from '@metamask/design-system-react-native';
 import OAuthService from '../../../core/OAuthService/OAuthService';
+import { ensureError } from '../../../util/errorUtils';
 import Logger from '../../../util/Logger';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 
@@ -39,7 +40,7 @@ const ExperienceEnhancerModal = () => {
   const syncMarketingConsentToServer = (value: boolean) => {
     if (isSocialLogin) {
       OAuthService.updateMarketingOptInStatus(value).catch((error) => {
-        Logger.error(error as Error);
+        Logger.error(ensureError(error));
       });
     }
   };

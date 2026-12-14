@@ -32,6 +32,7 @@ import { RootState } from '../../../../../../reducers';
 import { useAutoSignIn } from '../../../../../../util/identity/hooks/useAuthentication';
 import { updateCachedConsent } from '../../../../../../util/trace';
 import OAuthService from '../../../../../../core/OAuthService/OAuthService';
+import { ensureError } from '../../../../../../util/errorUtils';
 import Logger from '../../../../../../util/Logger';
 import { selectSeedlessOnboardingLoginFlow } from '../../../../../../selectors/seedlessOnboardingController';
 import { selectOnboardingAccountType } from '../../../../../../selectors/onboarding';
@@ -198,7 +199,7 @@ const MetaMetricsAndDataCollectionSection: React.FC<
     // that would overwrite the local choice are gone.
     if (isSeedlessOnboardingLoginFlow) {
       OAuthService.updateMarketingOptInStatus(value).catch((error) => {
-        Logger.error(error as Error);
+        Logger.error(ensureError(error));
       });
     }
   };

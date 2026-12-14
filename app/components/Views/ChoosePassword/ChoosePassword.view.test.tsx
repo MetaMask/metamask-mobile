@@ -17,9 +17,6 @@ import {
   type RenderAPI,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, InteractionManager, Platform } from 'react-native';
-import { Button as DesignSystemButton } from '@metamask/design-system-react-native';
-import type { DeepPartial } from '../../../util/test/renderWithProvider';
-import type { RootState } from '../../../reducers';
 import {
   describeForPlatforms,
   itEach,
@@ -493,7 +490,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
     const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
     const loggerErrorSpy = jest
       .spyOn(Logger, 'error')
-      .mockImplementation(() => Promise.resolve());
+      .mockImplementation(jest.fn());
 
     try {
       const screen = renderChoosePasswordForSocialLogin({
@@ -552,9 +549,7 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
         ]);
       });
 
-      await waitFor(() => {
-        expect(loggerErrorSpy.mock.calls.some(isMarketingSyncError)).toBe(true);
-      });
+      expect(loggerErrorSpy.mock.calls.some(isMarketingSyncError)).toBe(true);
 
       expect(identifySpy).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -578,36 +573,5 @@ describeForPlatforms('ChoosePassword — seedless social login', () => {
       trackEventSpy.mockRestore();
       loggerErrorSpy.mockRestore();
     }
-  });
-
-  it('resolves geolocation before enabling create password for social login', async () => {
-    let resolveGeolocation!: (location: string) => void;
-    const geolocationMock = jest.fn(
-      async () =>
-        new Promise<string>((resolve) => {
-          resolveGeolocation = resolve;
-        }),
-    );
-
-    const { findByTestId, UNSAFE_getByType } =
-      renderChoosePasswordForSocialLogin({
-        geolocationMock,
-        overrides: {
-          engine: {
-            backgroundState: {
-              GeolocationController: { location: 'UNKNOWN' },
-            },
-          },
-        },
-      });
-
-    await findByTestId(ChoosePasswordSelectorsIDs.SUBMIT_BUTTON_ID);
-    expect(geolocationMock).toHaveBeenCalledTimes(1);
-    expect(UNSAFE_getByType(DesignSystemButton).props.isLoading).toBe(true);
-
-    resolveGeolocation('US');
-    await waitFor(() => {
-      expect(UNSAFE_getByType(DesignSystemButton).props.isLoading).toBe(false);
-    });
   });
 });

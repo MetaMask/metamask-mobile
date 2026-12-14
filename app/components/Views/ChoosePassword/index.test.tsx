@@ -107,7 +107,7 @@ const mockCaptureException = captureException as jest.MockedFunction<
 
 OAuthLoginService.updateMarketingOptInStatus = jest
   .fn()
-  .mockResolvedValue({ is_opt_in: true });
+  .mockResolvedValue(undefined);
 
 const mockRefreshGeolocation = jest.fn().mockResolvedValue('GB');
 
@@ -1540,6 +1540,9 @@ describe('ChoosePassword', () => {
       await waitFor(() => {
         expect(mockNewWalletAndKeychain).toHaveBeenCalledTimes(1);
       });
+      expect(
+        OAuthLoginService.updateMarketingOptInStatus,
+      ).toHaveBeenCalledTimes(1);
       expect(OAuthLoginService.updateMarketingOptInStatus).toHaveBeenCalledWith(
         true,
       );
@@ -1600,6 +1603,9 @@ describe('ChoosePassword', () => {
       await waitFor(() => {
         expect(mockNewWalletAndKeychain).toHaveBeenCalledTimes(1);
       });
+      expect(
+        OAuthLoginService.updateMarketingOptInStatus,
+      ).toHaveBeenCalledTimes(1);
       expect(OAuthLoginService.updateMarketingOptInStatus).toHaveBeenCalledWith(
         true,
       );
@@ -1642,6 +1648,9 @@ describe('ChoosePassword', () => {
       await waitFor(() => {
         expect(mockNewWalletAndKeychain).toHaveBeenCalledTimes(1);
       });
+      expect(
+        OAuthLoginService.updateMarketingOptInStatus,
+      ).toHaveBeenCalledTimes(1);
       expect(OAuthLoginService.updateMarketingOptInStatus).toHaveBeenCalledWith(
         true,
       );
@@ -1680,6 +1689,9 @@ describe('ChoosePassword', () => {
       await waitFor(() => {
         expect(mockNewWalletAndKeychain).toHaveBeenCalledTimes(1);
       });
+      expect(
+        OAuthLoginService.updateMarketingOptInStatus,
+      ).toHaveBeenCalledTimes(1);
       expect(OAuthLoginService.updateMarketingOptInStatus).toHaveBeenCalledWith(
         false,
       );
@@ -1770,6 +1782,47 @@ describe('ChoosePassword', () => {
         expect(mockTrackEvent).toHaveBeenCalled();
         expect(mockMetrics.identify).toHaveBeenCalled();
       });
+
+      mockNewWalletAndKeychain.mockRestore();
+    });
+
+    it('keeps local marketing opt-in and completes wallet creation when OAuth opt-in sync fails', async () => {
+      const syncError = new Error('OAuth sync failed');
+      (
+        OAuthLoginService.updateMarketingOptInStatus as jest.Mock
+      ).mockRejectedValueOnce(syncError);
+      (
+        Authentication.componentAuthenticationType as jest.Mock
+      ).mockResolvedValue({
+        currentAuthType: 'passcode',
+        availableBiometryType: 'faceID',
+      });
+      const mockNewWalletAndKeychain = jest.spyOn(
+        Authentication,
+        'newWalletAndKeychain',
+      );
+      mockNewWalletAndKeychain.mockResolvedValue(undefined);
+      mockRoute.params = {
+        ...mockRoute.params,
+        [PREVIOUS_SCREEN]: ONBOARDING,
+        oauthLoginSuccess: true,
+        provider: 'google',
+      };
+
+      const component = renderWithProviders(<ChoosePassword />);
+      await waitForInit();
+      await fillAndSubmitForm(component);
+
+      await waitFor(() => {
+        expect(mockNewWalletAndKeychain).toHaveBeenCalledTimes(1);
+        expect(Logger.error).toHaveBeenCalledWith(syncError);
+      });
+      expect(store.getActions()).toContainEqual(
+        setDataCollectionForMarketing(true),
+      );
+      expect(store.getActions()).not.toContainEqual(
+        setDataCollectionForMarketing(false),
+      );
 
       mockNewWalletAndKeychain.mockRestore();
     });

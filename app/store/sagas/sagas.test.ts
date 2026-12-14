@@ -223,7 +223,6 @@ jest.mock('../../core/Performance/startupStageSpans', () => ({
 const defaultMockState = {
   onboarding: {
     completedOnboarding: false,
-    pendingSocialLoginMarketingConsentBackfill: null,
   },
   user: { existingUser: true },
   engine: { backgroundState: {} },

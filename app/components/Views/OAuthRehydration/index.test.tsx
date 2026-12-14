@@ -183,14 +183,8 @@ jest.mock('../../../core/Engine', () => ({
   },
 }));
 
-const mockGetMarketingOptInStatus = jest.fn().mockResolvedValue({
-  is_opt_in: false,
-});
-
 jest.mock('../../../core/OAuthService/OAuthService', () => ({
   resetOauthState: jest.fn(),
-  getMarketingOptInStatus: (...args: unknown[]) =>
-    mockGetMarketingOptInStatus(...args),
 }));
 
 jest.mock('../../../util/metrics/TrackOnboarding/trackOnboarding');
@@ -285,9 +279,6 @@ describe('OAuthRehydration', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockGetMarketingOptInStatus.mockResolvedValue({
-      is_opt_in: false,
-    });
     mockRoute.mockReturnValue({
       params: { locked: false, oauthLoginSuccess: true },
     });
@@ -392,7 +383,6 @@ describe('OAuthRehydration', () => {
       await waitFor(() => {
         expect(mockTrackOnboarding).toHaveBeenCalled();
       });
-      expect(mockGetMarketingOptInStatus).not.toHaveBeenCalled();
       expect(store.getState().security.dataCollectionForMarketing).toBe(false);
       expect(mockAnalyticsIdentify).not.toHaveBeenCalled();
     });
@@ -1216,7 +1206,6 @@ describe('OAuthRehydration', () => {
           }),
         );
       });
-      expect(mockGetMarketingOptInStatus).not.toHaveBeenCalled();
       expect(mockUnlockWallet.mock.invocationCallOrder[0]).toBeLessThan(
         mockRequestBiometricsAccessControlForIOS.mock.invocationCallOrder[0],
       );

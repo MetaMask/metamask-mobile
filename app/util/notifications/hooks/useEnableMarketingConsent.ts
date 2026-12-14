@@ -5,7 +5,8 @@ import { selectOnboardingAccountType } from '../../../selectors/onboarding';
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 import { selectDataCollectionForMarketingEnabled } from '../../../selectors/engagement';
 import OAuthService from '../../../core/OAuthService/OAuthService';
-import Logger from '../../../util/Logger';
+import { ensureError } from '../../errorUtils';
+import Logger from '../../Logger';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { AnalyticsEventBuilder } from '../../analytics/AnalyticsEventBuilder';
 import { analytics } from '../../analytics/analytics';
@@ -61,7 +62,7 @@ export function useEnableMarketingConsent({
       // auth service can create the HubSpot contact for email marketing.
       // A failed sync keeps the local decision; only reads are dropped.
       OAuthService.updateMarketingOptInStatus(true).catch((error) => {
-        Logger.error(error as Error);
+        Logger.error(ensureError(error));
       });
     }
   }, [
