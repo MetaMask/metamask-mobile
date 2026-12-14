@@ -118,6 +118,115 @@ const {
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
+/** The zero-delay flush that yields the event loop between reads, so the real
+ * timer behind an awaited event can fire within one of them and React's act
+ * queue drains at each yield; a stalled worker slows the yield and delays the
+ * deadline's check, never firing the timer early. */
+const flushEventLoop = async (): Promise<void> => {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+};
+
+/** React reads this global to decide whether updates must run inside `act`;
+ * with it on, a timer's update is queued for the act scope instead of
+ * rendering. RTL's own waitFor and findBy suspend it for the duration of the
+ * wait (wrapAsync), so the helpers below do the same around their flush
+ * loops. */
+const reactActEnvironment = globalThis as unknown as Record<
+  string,
+  boolean | undefined
+>;
+
+const getReactActEnvironment = (): boolean =>
+  reactActEnvironment.IS_REACT_ACT_ENVIRONMENT === true;
+
+const setReactActEnvironment = (enabled: boolean): void => {
+  reactActEnvironment.IS_REACT_ACT_ENVIRONMENT = enabled;
+};
+
+/**
+ * Waits until `count()` passes the value captured at arming. The act
+ * environment is suspended for the wait (as RTL's own waitFor does), so the
+ * real timer behind the event can render and dispatch normally, and the event
+ * loop is flushed between reads so that timer can fire. `timeoutMs` is a hang
+ * alarm, not a budget: the flush loop, not the clock, drives the wait.
+ */
+const waitForPredictEvent = async (
+  count: () => number,
+  event: string,
+  timeoutMs = 15000,
+): Promise<void> => {
+  const baseline = count();
+  const previousActEnvironment = getReactActEnvironment();
+  setReactActEnvironment(false);
+  try {
+    const deadline = Date.now() + timeoutMs;
+    while (count() <= baseline && Date.now() < deadline) {
+      await flushEventLoop();
+    }
+  } finally {
+    setReactActEnvironment(previousActEnvironment);
+  }
+  if (count() <= baseline) {
+    throw new Error(
+      `Timed out after ${timeoutMs}ms waiting for a ${event}. Check that the action before this wait triggers it and that no await lands between it and this wait.`,
+    );
+  }
+  // The event fired outside act, so one act-wrapped flush commits the state
+  // change and its passive effects before the reads that follow.
+  await act(async () => {
+    await flushEventLoop();
+  });
+};
+
+/**
+ * Waits until the query matching `queryKey` (prefix match, as
+ * `QueryCache#findAll` does) has settled in `queryClient` — `status` is no
+ * longer `pending` and `fetchStatus` is `idle`. The act environment is
+ * suspended for the wait (as RTL's own waitFor does), so updates that start
+ * or settle the query render normally, and the event loop is flushed between
+ * reads. A settled query means its data reached the mounted observers; the
+ * final act flush commits the render that data drives before the test asserts
+ * synchronously, instead of racing a `findBy*` wall-clock budget against a
+ * cold or loaded Jest worker. `timeoutMs` is a hang alarm, not a budget.
+ */
+const waitForPredictQuerySettled = async (
+  queryClient: ReturnType<typeof createComponentViewQueryClient>,
+  queryKey: readonly unknown[],
+  timeoutMs = 15000,
+): Promise<void> => {
+  const queryCache = queryClient.getQueryCache();
+  const hasSettled = (): boolean =>
+    queryCache
+      .findAll({ queryKey })
+      .some(
+        ({ state }) =>
+          state.status !== 'pending' && state.fetchStatus === 'idle',
+      );
+
+  const previousActEnvironment = getReactActEnvironment();
+  setReactActEnvironment(false);
+  try {
+    const deadline = Date.now() + timeoutMs;
+    while (!hasSettled() && Date.now() < deadline) {
+      await flushEventLoop();
+    }
+  } finally {
+    setReactActEnvironment(previousActEnvironment);
+  }
+  if (!hasSettled()) {
+    throw new Error(
+      `Timed out after ${timeoutMs}ms waiting for the query ${queryKey.join(':')} to settle. Check that the action before this wait triggers it and that no await lands between it and this wait.`,
+    );
+  }
+  // One act-wrapped flush commits the render the settled data drives before
+  // the synchronous reads that follow.
+  await act(async () => {
+    await flushEventLoop();
+  });
+};
+
 /** The pagination dots are hidden from screen readers. */
 const HIDDEN = { includeHiddenElements: true };
 
@@ -2518,18 +2627,33 @@ describe('PredictHome', () => {
     });
 
     it('opens the Politics Feed Screen on the Trump tab from the Politics chip', async () => {
-      const view = renderPredictNext();
+      const queryClient = createComponentViewQueryClient();
+      try {
+        const view = renderPredictNext(false, { queryClient });
 
-      fireEvent.press(
-        await view.findByTestId(PredictHomeTestIds.categoryChip('politics')),
-      );
+        // The Categories chips mount only once the Venue catalog read settles;
+        // await that query's settlement instead of racing findBy's 5 s wall
+        // clock against GC/coverage on a loaded shard.
+        await waitForPredictQuerySettled(queryClient, [
+          'PredictMarketDataService:getVenueCatalog',
+          KALSHI_VENUE_ID,
+        ]);
 
-      const feedScreen = await view.findByTestId(PredictFeedScreenTestIds.VIEW);
-      expect(within(feedScreen).getByText('Politics')).toBeOnTheScreen();
-      expect(
-        within(feedScreen).getByTestId(PredictFeedScreenTestIds.tab('trump'))
-          .props.accessibilityState,
-      ).toEqual({ selected: true });
+        fireEvent.press(
+          view.getByTestId(PredictHomeTestIds.categoryChip('politics')),
+        );
+
+        const feedScreen = await view.findByTestId(
+          PredictFeedScreenTestIds.VIEW,
+        );
+        expect(within(feedScreen).getByText('Politics')).toBeOnTheScreen();
+        expect(
+          within(feedScreen).getByTestId(PredictFeedScreenTestIds.tab('trump'))
+            .props.accessibilityState,
+        ).toEqual({ selected: true });
+      } finally {
+        queryClient.clear();
+      }
     });
 
     it('opens the Sports Feed Screen with NFL and NCAAF tabs, NFL first, from the Sports chip', async () => {
@@ -2850,6 +2974,16 @@ describe('PredictHome', () => {
       });
 
       it('opens search for the Active Venue', async () => {
+        // The search screen debounces input (SEARCH_DEBOUNCE_MS, a real timer)
+        // before the search query can dispatch, so count the debounced
+        // dispatches at the messenger and wait for the count to move by
+        // flushing the event loop while React's act environment is suspended,
+        // instead of racing waitFor's 5 s wall clock against a loaded shard.
+        const searchDispatches = (): number =>
+          messengerCall.mock.calls.filter(
+            ([action]) => action === 'PredictMarketDataService:searchEvents',
+          ).length;
+
         const view = renderPredictNext(false, { venueId });
 
         fireEvent.press(await view.findByTestId(PredictHomeTestIds.SEARCH));
@@ -2858,12 +2992,15 @@ describe('PredictHome', () => {
           'chiefs',
         );
 
-        await waitFor(() =>
-          expect(messengerCall).toHaveBeenCalledWith(
-            'PredictMarketDataService:searchEvents',
-            venueId,
-            expect.objectContaining({ q: 'chiefs' }),
-          ),
+        await waitForPredictEvent(
+          searchDispatches,
+          'search dispatch: the search screen debounces input (SEARCH_DEBOUNCE_MS) before the query can dispatch',
+        );
+
+        expect(messengerCall).toHaveBeenCalledWith(
+          'PredictMarketDataService:searchEvents',
+          venueId,
+          expect.objectContaining({ q: 'chiefs' }),
         );
       });
     });
@@ -3130,10 +3267,17 @@ describe('PredictHome', () => {
         fireEvent.press(
           view.getByTestId(PredictPortfolioScreenTestIds.ACTIVITY_TAB),
         );
+
+        // The Activity tab mounts its own paginated read over the stubbed
+        // fetch; await that query's settlement instead of racing findAllBy's
+        // 5 s wall clock against GC/coverage on a loaded shard.
+        await waitForPredictQuerySettled(queryClient, [
+          'PredictPortfolioService:getActivity',
+          KALSHI_VENUE_ID,
+        ]);
+
         expect(
-          await view.findAllByTestId(
-            PredictPortfolioScreenTestIds.ACTIVITY_ROW,
-          ),
+          view.getAllByTestId(PredictPortfolioScreenTestIds.ACTIVITY_ROW),
         ).toHaveLength(1);
         expect(activityFetchCount).toBe(1);
 
