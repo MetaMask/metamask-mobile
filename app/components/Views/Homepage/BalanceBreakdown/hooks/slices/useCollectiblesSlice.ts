@@ -23,17 +23,13 @@ export function useCollectiblesSlice(
   const isFocused = useIsScreenFocused();
   const [dailyBaseline, setDailyBaseline] = useState<DailyBaseline>();
 
-  const { data, isError, isPending, refetch } =
-    useCollectiblesWalletCardsBalance(address, {
+  const { data, isError, isPending } = useCollectiblesWalletCardsBalance(
+    address,
+    {
       enabled: isEnabled && hasAccount,
-    });
-
-  useEffect(() => {
-    if (!isFocused || !hasAccount || !isEnabled) {
-      return;
-    }
-    refetch().catch(() => undefined);
-  }, [hasAccount, isEnabled, isFocused, refetch]);
+      subscribed: isFocused,
+    },
+  );
 
   const { status, valueFiat, valueUsd } = useMemo((): {
     status: SliceStatus;
