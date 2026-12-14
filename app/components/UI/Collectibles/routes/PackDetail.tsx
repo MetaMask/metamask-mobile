@@ -28,7 +28,7 @@ import HeaderStandardGlass from '../../../../component-library/components-temp/H
 import { useFormatters } from '../../../hooks/useFormatters';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { View } from '../../primitives/View';
 import { CardStats } from '../components/CardDetails';
 import {
