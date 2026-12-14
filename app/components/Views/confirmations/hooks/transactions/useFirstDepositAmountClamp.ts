@@ -91,6 +91,8 @@ function isAtFirstDepositCap(
  * @param params.amountFiat - Fiat amount on the keypad.
  * @param params.amountHumanFromFiat - Converts a fiat amount to the pay-token amount.
  * @param params.balanceUsd - Current balance in USD.
+ * @param params.disabled - When true, the cap is never written, for a flow
+ * that writes its amount only when the user commits it.
  * @param params.ignoreNextAutomaticTokenChangeRef - Set so the automatic token
  * change that follows a provider switch does not clear the kept amount.
  * @param params.keepAmountAfterReplacementRef - Set so prefill does not
@@ -107,6 +109,7 @@ export function useFirstDepositAmountClamp({
   amountFiat,
   amountHumanFromFiat,
   balanceUsd,
+  disabled = false,
   ignoreNextAutomaticTokenChangeRef,
   keepAmountAfterReplacementRef,
   setAmountFiat,
@@ -119,6 +122,7 @@ export function useFirstDepositAmountClamp({
   amountFiat: string;
   amountHumanFromFiat: (amountFiat: string) => string;
   balanceUsd: number | undefined;
+  disabled?: boolean;
   ignoreNextAutomaticTokenChangeRef: { current: boolean };
   keepAmountAfterReplacementRef: { current: boolean };
   setAmountFiat: (amountFiat: string) => void;
@@ -165,19 +169,22 @@ export function useFirstDepositAmountClamp({
 
     if (amountFiat !== '0') {
       keepAmountAfterReplacementRef.current = true;
-      pendingClampRef.current = true;
+      pendingClampRef.current = !disabled;
       ignoreNextAutomaticTokenChangeRef.current = true;
       // The replacement is built from the uncapped amount, so a first Lighter
       // deposit is unsafe to confirm from now until the cap is written. Block
       // Continue while the balance and fiat rate load, not only once the
       // commit starts.
-      setIsClampCommitPending(isLighterAccountCreationDeposit(transactionMeta));
+      setIsClampCommitPending(
+        !disabled && isLighterAccountCreationDeposit(transactionMeta),
+      );
     } else {
       pendingClampRef.current = false;
       setIsClampCommitPending(false);
     }
   }, [
     amountFiat,
+    disabled,
     ignoreNextAutomaticTokenChangeRef,
     keepAmountAfterReplacementRef,
     transactionId,
@@ -189,6 +196,7 @@ export function useFirstDepositAmountClamp({
   // until a genuine pay-token change or manual edit clears it.
   useEffect((): void => {
     if (
+      disabled ||
       !pendingClampRef.current ||
       amountFiat === '0' ||
       !balanceUsd ||
@@ -298,6 +306,7 @@ export function useFirstDepositAmountClamp({
     amountHumanFromFiat,
     balanceUsd,
     clampRetryCounter,
+    disabled,
     setAmountFiat,
     skipFiatRateConversion,
     tokenFiatRate,

@@ -33,6 +33,14 @@ export const selectSeedphraseBackedUp = (state: RootState) =>
   state.user.seedphraseBackedUp;
 
 /**
+ * Selects the per-SRP backup status map (keyed by keyring id). Only generated
+ * SRPs have entries; a missing key means the status is unknown / not tracked.
+ */
+export const selectSrpBackupState = (
+  state: RootState,
+): Record<string, boolean> => state.user?.srpBackupState ?? {};
+
+/**
  * Selects the existingUser state
  */
 export const selectExistingUser = (state: RootState) => state.user.existingUser;

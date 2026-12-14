@@ -90,8 +90,6 @@ export const isTokenTrustworthyForPerps = (asset: Partial<TokenI>): boolean => {
 export const CONFIRMATION_HEADER_CONFIG = {
   /** Default: show Perps header when opening confirmations from Perps flows */
   DefaultShowPerpsHeader: true,
-  /** Hide Perps header when navigating from deposit-and-trade flow */
-  ShowPerpsHeaderForDepositAndTrade: false,
 } as const;
 
 /**
@@ -385,7 +383,6 @@ export const HOME_SCREEN_CONFIG = {
   // Note: positions and orders are intentionally uncapped on the home screen —
   // they render in a vertical ScrollView and must show every open entry.
   TrendingMarketsLimit: 5,
-  RecentActivityLimit: 3,
 
   // Carousel display behavior
   CarouselSnapAlignment: 'start' as const,

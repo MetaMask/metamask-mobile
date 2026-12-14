@@ -26,7 +26,11 @@ const refreshStep = Engine.context.VendorOnboardingController
   .refreshStep as unknown as jest.Mock;
 
 /** The real Predict root on the PredictNext Home, at a Kalshi KYC step. */
-const renderHomeAt = (step: KycStep, status: KycStepStatus) =>
+const renderHomeAt = (
+  step: KycStep,
+  status: KycStepStatus | null,
+  reasons: string[] = [],
+) =>
   renderPredictRoot({
     predictConfig: KALSHI_ONLY,
     state: initialStatePredict()
@@ -40,7 +44,7 @@ const renderHomeAt = (step: KycStep, status: KycStepStatus) =>
               sessionDefault: { venue: 'kalshi', source: 'geolocation' },
             },
             VendorOnboardingController: {
-              vendors: { kalshi: { step, status } },
+              vendors: { kalshi: { step: { id: step }, status, reasons } },
             },
           },
         },
@@ -67,7 +71,7 @@ describe('PredictHome verification card analytics', () => {
     resetPredictSessionForTesting();
     resetKalshiOnboardingStatusForTesting();
     resetLastPredictAccountReadinessForTesting();
-    refreshStep.mockResolvedValue(null);
+    refreshStep.mockReset().mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -78,18 +82,24 @@ describe('PredictHome verification card analytics', () => {
   // The banner has shown the wrong state before: the event names the card
   // rendered, and its account_readiness comes from the one shared mapping.
   it.each([
-    ['terms', 'none', 'get_started', 'setup_required'],
-    ['kalshi_phone_link', 'none', 'need_more_info', 'setup_in_progress'],
-    ['sumsub', 'retry', 'step_up', 'setup_in_progress'],
-    ['decision', 'pending', 'verifying', 'setup_in_progress'],
-    ['decision', 'rejected', 'cant_verify', 'ineligible'],
+    ['terms', null, 'get_started', 'setup_required', []],
+    ['kalshi_phone_link', 'none', 'need_more_info', 'setup_in_progress', []],
+    [
+      'sumsub',
+      'retry',
+      'step_up',
+      'setup_in_progress',
+      ['edd_required', 'selfie_required'],
+    ],
+    ['decision', 'pending', 'verifying', 'setup_in_progress', []],
+    ['decision', 'rejected', 'cant_verify', 'ineligible', []],
     // Approved KYC without Predict's onboarding read cannot tell setup from ready.
-    ['decision', 'approved', 'verified', 'unknown'],
+    ['decision', 'approved', 'verified', 'unknown', []],
   ] as const)(
     'reports the card at %s %s as %s with account_readiness %s',
-    async (step, status, bannerState, readiness) => {
+    async (step, status, bannerState, readiness, reasons) => {
       const trackEvent = jest.spyOn(analytics, 'trackEvent');
-      const view = renderHomeAt(step, status);
+      const view = renderHomeAt(step, status, [...reasons]);
       await view.findByTestId(PredictHomeTestIds.GET_STARTED_BANNER);
 
       await waitFor(() => expect(setupEvents(trackEvent)).toHaveLength(1));
@@ -109,9 +119,32 @@ describe('PredictHome verification card analytics', () => {
     },
   );
 
+  it('moves the card to verified when the controller decides, without Home reading kyc-api again', async () => {
+    const view = renderHomeAt('decision', 'pending');
+    await view.findByText('Verifying your identity');
+    const focusReads = refreshStep.mock.calls.length;
+
+    // The controller's own decision poll saved the approval.
+    await act(async () => {
+      engine.state = {
+        ...engine.state,
+        VendorOnboardingController: {
+          vendors: { kalshi: { step: { id: 'decision' }, status: 'approved' } },
+        },
+      };
+      view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));
+    });
+
+    await waitFor(() =>
+      expect(view.getByText('Identity verified')).toBeOnTheScreen(),
+    );
+    expect(view.queryByText('Verifying your identity')).not.toBeOnTheScreen();
+    expect(refreshStep).toHaveBeenCalledTimes(focusReads);
+  });
+
   it('reports the tap into the KYC onboarding with the prompt kyc_flow_id', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
-    const view = renderHomeAt('terms', 'none');
+    const view = renderHomeAt('terms', null);
     await waitFor(() => expect(setupEvents(trackEvent)).toHaveLength(1));
 
     fireEvent.press(view.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
@@ -140,7 +173,7 @@ describe('PredictHome verification card analytics', () => {
       engine.state = {
         ...engine.state,
         VendorOnboardingController: {
-          vendors: { kalshi: { step: 'decision', status: 'pending' } },
+          vendors: { kalshi: { step: { id: 'decision' }, status: 'pending' } },
         },
       };
       view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));

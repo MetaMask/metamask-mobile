@@ -28,6 +28,7 @@ interface WorkflowHarness {
   controller: CollectiblesController;
   fetchMock: jest.SpiedFunction<typeof fetch>;
   snapMock: jest.Mock;
+  getAccessToken: jest.MockedFunction<() => Promise<string>>;
   cleanup(): void;
   resetWallet(): void;
 }
@@ -62,6 +63,7 @@ export function buildPackPartnerIntegrationHarness(
     'CollectiblesApiDataService:invalidateQueries',
     jest.fn().mockResolvedValue(undefined),
   );
+  const getAccessToken = jest.fn(async () => 'test-token');
   const controller = new CollectiblesController({
     messenger: getCollectiblesControllerMessenger(messenger),
     state,
@@ -69,7 +71,7 @@ export function buildPackPartnerIntegrationHarness(
       getActiveAddress,
       api: createCollectiblesApiClient(
         'https://collectibles.example',
-        async () => 'test-token',
+        getAccessToken,
       ),
     },
   });
@@ -78,6 +80,7 @@ export function buildPackPartnerIntegrationHarness(
     controller,
     fetchMock,
     snapMock,
+    getAccessToken,
     resetWallet: (): void => controller.clearState(),
     cleanup: (): void => {
       controller.clearState();

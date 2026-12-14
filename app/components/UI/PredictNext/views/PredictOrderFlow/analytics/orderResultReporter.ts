@@ -3,6 +3,7 @@ import Logger from '../../../../../../util/Logger';
 import type { PredictTrackerSnapshot } from '../../../analytics/usePredictAnalytics';
 import type { PredictErrorCode } from '../../../errors';
 import type { PredictOrderOutcome } from '../../../services/PredictOrderService';
+import type { PredictOrderReceipt } from '../../../types';
 import {
   FINAL_ORDER_STATUSES,
   getFailureProperties,
@@ -39,6 +40,7 @@ export interface PendingOrderReport {
 export type SendOrderEvent = (
   tracker: PredictTrackerSnapshot,
   properties: PredictOrderProperties,
+  receipt?: PredictOrderReceipt,
 ) => void;
 
 const pending = new Map<string, PendingOrderReport>();
@@ -140,13 +142,18 @@ const send = (
   status: PredictOrderStatus,
   extra: PredictOrderProperties,
   sendEvent: SendOrderEvent,
+  receipt?: PredictOrderReceipt,
 ): void => {
-  sendEvent(entry.tracker, {
-    ...entry.properties,
-    status,
-    time_to_receipt_ms: Date.now() - entry.submittedAt,
-    ...extra,
-  });
+  sendEvent(
+    entry.tracker,
+    {
+      ...entry.properties,
+      status,
+      time_to_receipt_ms: Date.now() - entry.submittedAt,
+      ...extra,
+    },
+    receipt,
+  );
   if (RETRY_STATUSES.includes(status)) {
     const attempt = entry.properties.order_attempt_id;
     if (typeof attempt === 'string') {
@@ -189,6 +196,7 @@ export const reportOrderResolution = (
         is_observed_in_sheet: isObservedInSheet,
       },
       sendEvent,
+      outcome.receipt,
     );
     finish(previewId);
     return true;

@@ -37,3 +37,17 @@ export const PERPS_TRADE_ON_INTERACTION = {
   SHEET_OPENED: 'trade_on_sheet_opened',
   VENUE_CHANGED: 'trade_on_venue_changed',
 } as const;
+
+/**
+ * `surface` values on cross margin explainer and margin ratio alert events.
+ * The controller publishes the `surface` key but no values.
+ */
+export const PERPS_CROSS_MARGIN_SURFACE = {
+  PERPS_HOME: 'perps_home',
+  MARGIN_MODE_SHEET: 'margin_mode_sheet',
+  POSITION_CARD: 'position_card',
+  PRO_POSITION_CARD: 'pro_position_card',
+} as const;
+
+export type PerpsCrossMarginSurface =
+  (typeof PERPS_CROSS_MARGIN_SURFACE)[keyof typeof PERPS_CROSS_MARGIN_SURFACE];

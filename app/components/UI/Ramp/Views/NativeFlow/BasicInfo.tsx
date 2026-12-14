@@ -57,6 +57,7 @@ import {
 import type { AddressFormData } from '../../types/transakNativeForms';
 import { parseUserFacingError } from '../../utils/parseUserFacingError';
 import { useHeadlessRampProps } from '../../headless/useHeadlessRampProps';
+import { getSession } from '../../headless/sessionRegistry';
 import { BASIC_INFO_TEST_IDS } from './BasicInfo.testIds';
 import { createV2EnterEmailNavDetails } from './EnterEmail';
 import PhoneField from './components/PhoneField';
@@ -280,9 +281,12 @@ const V2BasicInfo = (): React.JSX.Element => {
       // TransakBuyQuote uses plain strings for fiatCurrency / cryptoCurrency
       // (not `{ symbol }` / `{ assetId }` objects).
       currency: quote?.fiatCurrency,
-      // CAIP asset id for post-logout OTP quote fetch — prefer controller
-      // (seeded in headless buy) over quote.cryptoCurrency (a display ticker).
-      assetId: selectedToken?.assetId,
+      // CAIP asset id for post-logout OTP quote fetch: prefer the live headless
+      // session's assetId over controller selectedToken (which may be unset or
+      // stale in headless mode).
+      assetId:
+        getSession(headlessSessionId)?.params?.assetId ??
+        selectedToken?.assetId,
     }),
     [headlessSessionId, quote, selectedToken?.assetId],
   );

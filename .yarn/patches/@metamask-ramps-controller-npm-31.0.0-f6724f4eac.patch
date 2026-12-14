@@ -1,3 +1,68 @@
+diff --git a/dist/RampsController.js b/dist/RampsController.js
+index 0000000000000000000000000000000000000000..1111111111111111111111111111111111111111 100644
+--- a/dist/RampsController.js
++++ b/dist/RampsController.js
+@@ -2672,8 +2672,23 @@
+             }
+             : options;
+         const body = { ...request, customer_id: customerId };
+-        const remote = await this.messenger.call('NeoBankService:createAutoramp', body, requestOptions);
+-        return this.#applyAutorampRemoteSnapshot(remote);
++        try {
++            const remote = await this.messenger.call('NeoBankService:createAutoramp', body, requestOptions);
++            return this.#applyAutorampRemoteSnapshot(remote);
++        }
++        catch (error) {
++            if (error instanceof HttpError && error.httpStatus === 409) {
++                await this.#replaceAutorampCursorFromList();
++                const match = walletAddress
++                    ? this.#findMatchingAutorampForWallet(customerId, walletAddress)
++                    : null;
++                if (match) {
++                    return match;
++                }
++                throw new Error(`Autoramp creation returned HTTP 409 (already exists), but no matching autoramp was found for customer ${customerId}${walletAddress ? ` and wallet ${walletAddress}` : ''}. The existing autoramp may belong to a different account or have been deleted.`);
++            }
++            throw error;
++        }
+     }
+     /**
+      * Resolves the vendor `customer_id` for autoramp / Money Account operations.
+@@ -3078,6 +3093,34 @@
+         });
+     }
+     /**
++     * Finds a matching autoramp by customer and recipient wallet address.
++     * Matches on identity fields only (customer + wallet), not source currency,
++     * so an existing BRL autoramp matches a USD create request for the same
++     * wallet. This prevents 409 infinite loops when the source currency differs.
++     *
++     * Returns the first usable (non-terminal) match, or the most recently
++     * updated terminal autoramp if no usable match is found.
++     *
++     * @param customerId - MoonPay customer id.
++     * @param walletAddress - Destination wallet address.
++     * @returns The matching autoramp, or null when none is found.
++     */
++    #findMatchingAutorampForWallet(customerId, walletAddress) {
++        const normalizedWallet = walletAddress.trim().toLowerCase();
++        const normalizedCustomer = customerId.trim();
++        const candidates = this.state.autoramps.filter((autoramp) => autoramp.customerId === normalizedCustomer &&
++            autoramp.walletAddress.toLowerCase() === normalizedWallet);
++        if (candidates.length === 0) {
++            return null;
++        }
++        const usable = candidates.find((autoramp) => autoramp.status !== AutorampStatus.Rejected &&
++            autoramp.status !== AutorampStatus.Cancelled);
++        if (usable) {
++            return usable;
++        }
++        return candidates.reduce((latest, current) => current.updatedAt > latest.updatedAt ? current : latest);
++    }
++    /**
+      * Whether a persisted KYC session belongs to the currently signed-in profile.
+      * A session's `externalUserId` is the canonical profile id captured when the
+      * session was created, so it must match the current profile for the session
 diff --git a/dist/TransakService.js b/dist/TransakService.js
 index 5e1f95801533580ed6e2a5563a2d99c2c8339cdd..37a0dcf30b6263594f30ce4b254d36cfcec77d5c 100644
 --- a/dist/TransakService.js

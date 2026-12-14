@@ -131,7 +131,7 @@ const PerpsTopMoversSectionInner: React.FC<PerpsTopMoversSectionProps> = ({
         Skeleton={SectionPillsSkeleton}
         rowCount={TOP_MOVERS_ROW_COUNT}
         maxPills={TOP_MOVERS_MAX_PILLS}
-        wrapperTwClassName="bg-transparent"
+        wrapperClassName="bg-transparent"
         listTestId={PerpsHomeViewSelectorsIDs.TOP_MOVERS_LIST}
       />
     </Box>

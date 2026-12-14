@@ -1,4 +1,7 @@
-import { getLocaleLanguageCode } from '../../../hooks/useFormatters';
+import {
+  getFormatters,
+  getLocaleLanguageCode,
+} from '../../../hooks/useFormatters';
 import { formatWithThreshold } from '../../../../util/assets';
 
 const FIAT_DISPLAY_THRESHOLD = 0.01;
@@ -33,7 +36,14 @@ export function formatBalanceAtPrice(
   return formatted === '' ? undefined : formatted;
 }
 
-/** Signed percent matching the balance row, e.g. `+1.20%` or `-2.34%`. */
+/**
+ * Signed percent change in the app language, e.g. `+1.20%`, `-2.34%`,
+ * `+0.00%` or `+<0.01%`. Takes a percent (`1.2`), not a ratio.
+ */
 export function formatSignedPercent(percent: number): string {
-  return `${percent >= 0 ? '+' : ''}${percent.toFixed(2)}%`;
+  // -0 would render as "-0.00%"; `|| 0` would also turn NaN into 0.
+  const ratio = percent === 0 ? 0 : percent / 100;
+  return getFormatters().formatPercentWithMinThreshold(ratio, {
+    signDisplay: 'always',
+  });
 }

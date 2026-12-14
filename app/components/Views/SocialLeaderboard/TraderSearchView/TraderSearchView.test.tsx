@@ -481,6 +481,7 @@ describe('TraderSearchView', () => {
       expect(mockFollowWithSetup).toHaveBeenCalledWith(
         false,
         expect.any(Function),
+        'crypto_cat',
       );
       expect(mockToggleFollow).toHaveBeenCalledWith('trader-1', {
         source: 'trader_search',

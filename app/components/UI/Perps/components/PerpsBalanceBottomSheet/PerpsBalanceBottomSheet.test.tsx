@@ -4,6 +4,7 @@ import { BottomSheet } from '@metamask/design-system-react-native';
 import PerpsBalanceBottomSheet from './PerpsBalanceBottomSheet';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import {
+  getPerpsBalanceVenueSelector,
   getPerpsCrossMarginSummaryLabelSelector,
   PerpsBalanceBottomSheetSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
@@ -16,6 +17,8 @@ import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMoc
 
 const mockHandleAddFunds = jest.fn();
 const mockHandleWithdraw = jest.fn();
+const mockHandleDepositToProvider = jest.fn();
+const mockHandleWithdrawFromProvider = jest.fn();
 const mockCloseEligibilityModal = jest.fn();
 let mockIsEligibilityModalVisible = false;
 let mockIsEligible = true;
@@ -24,6 +27,8 @@ jest.mock('../../hooks/usePerpsHomeActions', () => ({
   usePerpsHomeActions: jest.fn(() => ({
     handleAddFunds: mockHandleAddFunds,
     handleWithdraw: mockHandleWithdraw,
+    handleDepositToProvider: mockHandleDepositToProvider,
+    handleWithdrawFromProvider: mockHandleWithdrawFromProvider,
     isEligibilityModalVisible: mockIsEligibilityModalVisible,
     closeEligibilityModal: mockCloseEligibilityModal,
     isEligible: mockIsEligible,
@@ -44,9 +49,31 @@ let mockPerpsAccount: {
   returnOnEquity: '5.5',
 };
 
+let mockIsMultiProviderEnabled = false;
+let mockVenues: {
+  providerId: 'hyperliquid' | 'lighter';
+  status: 'available' | 'unavailable' | 'pending';
+  state?: {
+    spendableBalance: string;
+    totalBalance: string;
+  };
+}[] = [];
+
+jest.mock('../../hooks/usePerpsProvider', () => ({
+  usePerpsProvider: jest.fn(() => ({
+    isMultiProviderEnabled: mockIsMultiProviderEnabled,
+  })),
+}));
+
 jest.mock('../../hooks/stream', () => ({
   usePerpsLiveAccount: jest.fn(() => ({
     account: mockPerpsAccount,
+    isInitialLoading: false,
+  })),
+  usePerpsVenueBalances: jest.fn(() => ({
+    venues: mockVenues,
+    total: mockPerpsAccount,
+    aggregate: null,
     isInitialLoading: false,
   })),
 }));
@@ -102,6 +129,8 @@ describe('PerpsBalanceBottomSheet', () => {
     jest.clearAllMocks();
     mockIsEligibilityModalVisible = false;
     mockIsEligible = true;
+    mockIsMultiProviderEnabled = false;
+    mockVenues = [];
     mockPerpsAccount = {
       totalBalance: '1234.56',
       spendableBalance: '1000.00',
@@ -372,5 +401,31 @@ describe('PerpsBalanceBottomSheet', () => {
     expect(
       getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
     ).toBeOnTheScreen();
+  });
+
+  // Kept at unit level: in the home view the sheet unmounts on close, which
+  // cancels the deposit prep the press schedules, so the Engine call cannot be
+  // observed through component-view state.
+  it('hands the pressed exchange to the deposit action', () => {
+    mockIsMultiProviderEnabled = true;
+    mockVenues = [
+      {
+        providerId: 'hyperliquid',
+        status: 'available',
+        state: { spendableBalance: '70', totalBalance: '70' },
+      },
+      {
+        providerId: 'lighter',
+        status: 'available',
+        state: { spendableBalance: '50', totalBalance: '50' },
+      },
+    ];
+    const { getByTestId } = renderSheet();
+
+    fireEvent.press(
+      getByTestId(getPerpsBalanceVenueSelector.deposit('lighter')),
+    );
+
+    expect(mockHandleDepositToProvider).toHaveBeenCalledWith('lighter');
   });
 });

@@ -47,7 +47,7 @@ jest.mock('../../../../../../../locales/i18n', () => ({
       'card.card_spending_limit.spend_and_earn_description_no_apy':
         'Link your balance to your card and spend it anywhere Mastercard is accepted.',
       'card.card_spending_limit.spend_and_earn_cta': 'Link card',
-      'card.card_spending_limit.use_money_account_cta': 'Use Money account',
+      'card.card_spending_limit.use_money_account_cta': 'Use MetaMask Money',
     };
     return map[key] ?? key;
   },
@@ -106,7 +106,7 @@ describe('SpendAndEarnPromoCard', () => {
     render(<SpendAndEarnPromoCard {...defaultProps} />);
 
     const target = screen.getByTestId('use-money-account-cta');
-    expect(target.props.accessibilityLabel).toBe('Use Money account');
+    expect(target.props.accessibilityLabel).toBe('Use MetaMask Money');
     expect(target.props.accessibilityRole).toBe('button');
   });
 
@@ -160,7 +160,7 @@ describe('SpendAndEarnPromoCard', () => {
     });
   });
 
-  it('tracks the Use Money account CTA click before invoking onPress', () => {
+  it('tracks the Use MetaMask Money CTA click before invoking onPress', () => {
     const onPress = jest.fn();
 
     render(

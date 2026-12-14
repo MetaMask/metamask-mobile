@@ -1,4 +1,4 @@
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
@@ -35,7 +35,7 @@ export const getKalshiReadinessReason = ({
   onboardingState,
   previous,
 }: {
-  step: KycStep | null | undefined;
+  step: KycStepObject | null | undefined;
   status: KycStepStatus | null | undefined;
   onboardingState: KalshiOnboardingState | undefined;
   previous: PredictAccountReadiness;
@@ -44,12 +44,12 @@ export const getKalshiReadinessReason = ({
   if (onboardingState === 'active') {
     return 'setup_completed';
   }
-  if (step === 'decision' && status === 'approved') {
+  if (step?.id === 'decision' && status === 'approved') {
     return 'kyc_approved';
   }
   switch (onboardingState) {
     case 'unsupported':
-      return step === 'decision' ? 'kyc_rejected' : 'eligibility_changed';
+      return step?.id === 'decision' ? 'kyc_rejected' : 'eligibility_changed';
     case 'inconsistent':
       return 'mapping_broken';
     case 'link_pending':

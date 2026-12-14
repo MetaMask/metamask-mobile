@@ -377,6 +377,7 @@ const MoneyVaultApysChart = ({
               strokeWidth={2}
               strokeLinecap="round"
               clipPath={`url(#${lineClipId})`}
+              clipRule="nonzero"
               accessible={false}
             />
           ) : null}

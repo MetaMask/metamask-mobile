@@ -23,7 +23,6 @@ import {
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectHasSocialV1Access } from '../../../../../selectors/featureFlagController/socialV1';
@@ -53,12 +52,6 @@ import { navigateToSocialLeaderboard } from '../../../SocialLeaderboard/Onboardi
 import { navigateToSocialV1Profile } from '../../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { rankTradersByMetric } from '../../../SocialLeaderboard/TopTradersView/traderMetric';
-import {
-  LEADERBOARD_LANDING_FEED_AB_KEY,
-  LEADERBOARD_LANDING_FEED_VARIANTS,
-  // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-} from '../../../SocialLeaderboard/SocialV0View/abTestConfig';
-import { useABTest } from '../../../../../hooks/useABTest';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 
@@ -336,65 +329,39 @@ const TopTradersSection = forwardRef<
     return items;
   }, [traders, showViewMore]);
 
-  // TSA-1042: where this entry point lands inside Follow Trading. Exposure is
-  // emitted by the destination once it receives these params, so rendering the
-  // homepage carousel does not count a user as exposed.
-  const { variant: landingVariant } = useABTest(
-    LEADERBOARD_LANDING_FEED_AB_KEY,
-    LEADERBOARD_LANDING_FEED_VARIANTS,
-    { trackExposure: false },
-  );
-
   const handleViewAll = useCallback(() => {
-    if (isSocialV1) {
-      navigateToSocialLeaderboard(navigation.navigate, {
-        source,
-      });
-      return;
-    }
-    navigateToSocialLeaderboard(navigation.navigate, {
-      source,
-      landingTab: landingVariant.landingTab,
-      landingFeedAudience: landingVariant.landingFeedAudience,
-    });
-  }, [navigation, isSocialV1, landingVariant, source]);
+    navigateToSocialLeaderboard(navigation.navigate, { source });
+  }, [navigation, source]);
 
   const handleTraderPress = useCallback(
     (traderId: string, traderName: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      if (isSocialV1) {
-        navigateToSocialV1Profile(navigation, {
-          traderId,
-          traderName,
-          traderAddress: trader?.address,
-          traderAvatarUri: trader?.avatarUri,
-          source,
-          traderRank: trader?.rank,
-        });
-        return;
-      }
-      navigation.navigate(Routes.SOCIAL.PROFILE, {
+      navigateToSocialV1Profile(navigation, {
         traderId,
         traderName,
         traderAddress: trader?.address,
+        traderAvatarUri: trader?.avatarUri,
         source,
         traderRank: trader?.rank,
       });
     },
-    [isSocialV1, navigation, traders, source],
+    [navigation, traders, source],
   );
 
   const handleFollowPress = useCallback(
     async (traderId: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      await followWithSetup(trader?.isFollowing ?? false, () =>
-        toggleFollow(traderId, {
-          source,
-          traderAddress: trader?.address ?? '',
-          traderUsername: trader?.username,
-          traderRank: trader?.rank,
-          traderAvatarUri: trader?.avatarUri,
-        }),
+      await followWithSetup(
+        trader?.isFollowing ?? false,
+        () =>
+          toggleFollow(traderId, {
+            source,
+            traderAddress: trader?.address ?? '',
+            traderUsername: trader?.username,
+            traderRank: trader?.rank,
+            traderAvatarUri: trader?.avatarUri,
+          }),
+        trader?.username,
       );
     },
     [traders, toggleFollow, followWithSetup, source],
