@@ -42,7 +42,7 @@ describe('getNeoBankServiceMessenger', () => {
     );
   });
 
-  it('delegates the authentication actions the service needs', () => {
+  it('delegates the authentication action the service needs', () => {
     const mockRootMessenger = createMockRootMessenger();
 
     const result = getNeoBankServiceMessenger(mockRootMessenger as never);
