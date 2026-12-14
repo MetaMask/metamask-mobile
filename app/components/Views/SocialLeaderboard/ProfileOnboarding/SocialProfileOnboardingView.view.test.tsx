@@ -10,6 +10,7 @@
 
 import '../../../../../tests/component-view/mocks';
 import type { Profile } from '@metamask/profile-controller';
+import { createDeferredPromise } from '@metamask/utils';
 import NetInfo from '@react-native-community/netinfo';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
@@ -605,6 +606,10 @@ const restoreProfileControllerMocks = () => {
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   });
+  jest.mocked(Engine.context.ProfileController.disconnectX).mockReset();
+  jest
+    .mocked(Engine.context.ProfileController.disconnectX)
+    .mockResolvedValue(undefined);
 };
 
 const GATE = { trigger: SocialEvent.OnboardingTrigger.FOLLOW };
@@ -630,7 +635,6 @@ describe('SocialProfileOnboardingView', () => {
       .mocked(Engine.context.ProfileController.getXAuthorizationUrl)
       .mockClear();
     jest.mocked(Engine.context.ProfileController.connectX).mockClear();
-    jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
     restoreProfileControllerMocks();
   });
 
@@ -4792,6 +4796,40 @@ describe('SocialProfileOnboardingView', () => {
             Engine.context.ProfileController.disconnectX,
           ).toHaveBeenCalledTimes(1);
         });
+      });
+
+      it('waits for X to disconnect before reconnecting from the manual form', async () => {
+        const pendingDisconnect = createDeferredPromise<void>();
+        const { connectX, disconnectX, getXAuthorizationUrl } =
+          Engine.context.ProfileController;
+        jest.mocked(disconnectX).mockReturnValueOnce(pendingDisconnect.promise);
+        await renderOnXIdentityStep();
+
+        pressBack();
+        await waitFor(() =>
+          expect(disconnectX).toHaveBeenCalledWith(
+            SIGNED_IN_SESSION.canonicalProfileId,
+          ),
+        );
+        pressUseXProfile();
+
+        // Authorization is the first step of reconnecting and is recorded even
+        // if the mocked OAuth flow takes longer to reach connectX.
+        expect(getXAuthorizationUrl).toHaveBeenCalledTimes(1);
+        expect(connectX).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          pendingDisconnect.resolve();
+        });
+
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+            ),
+          ).toBeOnTheScreen(),
+        );
+        expect(connectX).toHaveBeenCalledTimes(2);
       });
 
       it('calls disconnectX when X is connected and the user dismisses via system back', async () => {
