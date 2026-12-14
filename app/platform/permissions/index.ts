@@ -1,13 +1,11 @@
 export {
-  /** Reads native statuses without prompting. Android does not report BLOCKED. */
   checkMultiple,
-  PERMISSIONS,
-  RESULTS,
   request,
   requestDevicePermissions,
+  RESULTS,
 } from './permissions';
 export type {
+  DevicePermission,
   DevicePermissionsResult,
-  Permission,
   PermissionStatus,
 } from './permissions';
