@@ -6251,9 +6251,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
-    },
-    "typescript/unbound-method": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsTransactionsView/PerpsOrderTransactionView.test.tsx": {
@@ -6264,9 +6261,6 @@
   "app/components/UI/Perps/Views/PerpsTransactionsView/PerpsOrderTransactionView.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
-    },
-    "typescript/unbound-method": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsTransactionsView/PerpsPositionTransactionView.test.tsx": {
@@ -6283,9 +6277,6 @@
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
-    },
-    "typescript/unbound-method": {
-      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsTransactionsView/PerpsTransactionsView.tsx": {

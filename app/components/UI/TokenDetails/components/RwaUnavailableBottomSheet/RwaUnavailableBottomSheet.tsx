@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { InteractionManager, TouchableOpacity } from 'react-native';
+import { TouchableOpacity } from 'react-native';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -18,13 +18,11 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useNavigation } from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { strings } from '../../../../../../locales/i18n';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
-import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
+import { useDeferredWebviewLink } from '../../../../hooks/useDeferredWebviewLink';
 
 const ONDO_ELIGIBILITY_URL =
   'https://docs.ondo.finance/ondo-global-markets/eligibility';
@@ -46,7 +44,10 @@ const RwaUnavailableBottomSheet = forwardRef<
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
-  const navigation = useNavigation<AppNavigationProp>();
+  const handleOndoEligibilityPress = useDeferredWebviewLink(
+    ONDO_ELIGIBILITY_URL,
+    'rwa.unavailable.link',
+  );
 
   const handleSheetClosed = useCallback(() => {
     setIsVisible(false);
@@ -63,17 +64,6 @@ const RwaUnavailableBottomSheet = forwardRef<
       setIsVisible(false);
     });
   }, [onDismiss]);
-
-  const handleOndoEligibilityPress = useCallback(() => {
-    InteractionManager.runAfterInteractions(() => {
-      navigation.navigate(
-        ...createWebviewNavDetails({
-          url: ONDO_ELIGIBILITY_URL,
-          title: strings('rwa.unavailable.link'),
-        }),
-      );
-    });
-  }, [navigation]);
 
   useImperativeHandle(
     ref,
