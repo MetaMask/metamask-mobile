@@ -77,6 +77,8 @@ import {
   getPerpsMarketDetailsTabSelector,
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsMarketHeaderSelectorsIDs,
+  PerpsMarketListViewSelectorsIDs,
+  getPerpsMarketRowItemSelector,
   PerpsProMarketViewSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
   PerpsBottomSheetTooltipSelectorsIDs,
@@ -86,6 +88,7 @@ import {
   PerpsTradeOnSelectorsIDs,
 } from '../../Perps.testIds';
 import PerpsTPSLView from '../PerpsTPSLView/PerpsTPSLView';
+import PerpsMarketListView from '../PerpsMarketListView/PerpsMarketListView';
 import {
   getCandlePeriodSelectorSelectors as getPerpsCandlePeriodSelector,
   getCandlePeriodBottomSheetSelectors as getPerpsCandlePeriodBottomSheetSelector,
@@ -1091,6 +1094,63 @@ describe('PerpsMarketDetailsView', () => {
       expect(
         await screen.findByTestId(`route-${Routes.PERPS.MARKET_LIST}`),
       ).toBeOnTheScreen();
+    });
+
+    it('switches market in place when another asset is picked from the header picker', async () => {
+      renderPerpsMarketDetailsView({
+        streamOverrides: {
+          positions: [],
+          marketData: [
+            createEthMarketForViews(),
+            {
+              ...createEthMarketForViews(),
+              symbol: 'BTC',
+              name: 'Bitcoin',
+              price: '$50,000',
+            },
+          ],
+        },
+        overrides: {
+          engine: {
+            backgroundState: {
+              PerpsController: { isEligible: true },
+            },
+          },
+        },
+        extraRoutes: [
+          {
+            name: Routes.PERPS.MARKET_LIST,
+            Component: PerpsMarketListView as ComponentType<unknown>,
+          },
+        ],
+      });
+
+      const headerBefore = await screen.findByTestId(
+        PerpsMarketDetailsViewSelectorsIDs.HEADER,
+      );
+      expect(screen.getByText('Ethereum')).toBeOnTheScreen();
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketHeaderSelectorsIDs.MARKET_LIST_BUTTON,
+        ),
+      );
+      fireEvent.press(
+        await screen.findByTestId(
+          getPerpsMarketRowItemSelector.assetLabel('BTC'),
+        ),
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Bitcoin')).toBeOnTheScreen();
+      });
+      expect(
+        screen.queryByTestId(PerpsMarketListViewSelectorsIDs.MARKET_LIST),
+      ).not.toBeOnTheScreen();
+      // Same mounted screen: the header host instance was reused, not rebuilt.
+      expect(
+        screen.getByTestId(PerpsMarketDetailsViewSelectorsIDs.HEADER),
+      ).toBe(headerBefore);
     });
 
     it('toggles watchlist when the header favorite button is pressed', async () => {
