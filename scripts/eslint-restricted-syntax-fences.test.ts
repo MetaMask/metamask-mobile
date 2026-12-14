@@ -19,9 +19,7 @@ const require = createRequire(__filename);
 const typescriptPlugin = require(
   '@typescript-eslint/eslint-plugin',
 ) as ESLint.Plugin;
-const typescriptParser = require(
-  '@typescript-eslint/parser',
-) as Linter.ParserModule;
+const typescriptParser = require('@typescript-eslint/parser') as Linter.Parser;
 const componentViewPlugin = require('./eslint/component-view-plugin') as {
   meta: { name: string; version: string };
   rules: Record<string, Rule.RuleModule>;
