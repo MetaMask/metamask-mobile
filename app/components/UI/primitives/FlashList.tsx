@@ -6,6 +6,8 @@ import {
 } from '@shopify/flash-list';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
+export type { ListRenderItem } from '@shopify/flash-list';
+
 interface Props<T> extends FlashListProps<T> {
   className?: string;
   contentContainerClassName?: string;

@@ -52,24 +52,24 @@ export function CardTile({ card, buybackLabel }: Props) {
       <View className="overflow-hidden rounded-xl border border-muted bg-default">
         {card.rarity ? <CardRarityGlow rarity={card.rarity} /> : null}
         <View className="p-3">
-          <View style={{ aspectRatio: slabAspectRatio }}>
-            {imageUrl && failedImageUrl !== imageUrl ? (
-              <Image
-                source={{ uri: imageUrl }}
-                contentFit="contain"
-                className="size-full rounded-lg"
-                onError={() => setFailedImageUrl(imageUrl)}
-                testID={collectiblesTestIds.collectionTileArt(card.cardId)}
-              />
-            ) : (
-              <ArtworkFallback
-                className="size-full rounded-lg"
-                testID={collectiblesTestIds.collectionTileArtFallback(
-                  card.cardId,
-                )}
-              />
-            )}
-          </View>
+          {imageUrl && failedImageUrl !== imageUrl ? (
+            <Image
+              source={{ uri: imageUrl }}
+              contentFit="contain"
+              className="w-full rounded-lg"
+              style={{ aspectRatio: slabAspectRatio }}
+              onError={() => setFailedImageUrl(imageUrl)}
+              testID={collectiblesTestIds.collectionTileArt(card.cardId)}
+            />
+          ) : (
+            <ArtworkFallback
+              className="w-full rounded-lg"
+              style={{ aspectRatio: slabAspectRatio }}
+              testID={collectiblesTestIds.collectionTileArtFallback(
+                card.cardId,
+              )}
+            />
+          )}
           {buybackLabel ? (
             <View
               className="absolute left-2 top-2"

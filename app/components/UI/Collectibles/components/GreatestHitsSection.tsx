@@ -21,6 +21,7 @@ export function GreatestHitsSection() {
     window: '30d',
     limit: 10,
   });
+
   const cards = openingsFrom(data)
     .map(({ card }) => card)
     .filter(

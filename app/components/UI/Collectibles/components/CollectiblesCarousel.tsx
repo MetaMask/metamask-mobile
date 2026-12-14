@@ -1,5 +1,4 @@
 import React from 'react';
-import { type ListRenderItem } from '@shopify/flash-list';
 import {
   FontWeight,
   Icon,
@@ -11,7 +10,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { FlashList } from '../../primitives/FlashList';
+import { FlashList, type ListRenderItem } from '../../primitives/FlashList';
 import { View } from '../../primitives/View';
 import type { HomePack } from '../types/packs';
 import { packTileWidth } from './PackTile';
