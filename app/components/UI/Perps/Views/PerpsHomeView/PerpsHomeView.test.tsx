@@ -129,7 +129,6 @@ jest.mock(
 const mockNavigateBack = jest.fn();
 const mockNavigateToWallet = jest.fn();
 const mockNavigateToMarketList = jest.fn();
-const mockNavigateToActivity = jest.fn();
 const mockNavigateToMarketDetails = jest.fn();
 const mockHandleAddFunds = jest.fn();
 const mockHandleWithdraw = jest.fn();
@@ -143,7 +142,6 @@ jest.mock('../../hooks', () => ({
     navigateTo: jest.fn(),
     navigateToMarketDetails: mockNavigateToMarketDetails,
     navigateToMarketList: mockNavigateToMarketList,
-    navigateToActivity: mockNavigateToActivity,
     navigateToWallet: mockNavigateToWallet,
     navigateBack: mockNavigateBack,
     goBack: jest.fn(),
@@ -862,18 +860,6 @@ describe('PerpsHomeView', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.SETTINGS,
       });
-    });
-
-    it('opens the activity screen when the activity button is pressed', () => {
-      // Arrange
-      mockNavigateToActivity.mockClear();
-      const { getByTestId } = render(<PerpsHomeView />);
-
-      // Act
-      fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON));
-
-      // Assert
-      expect(mockNavigateToActivity).toHaveBeenCalledTimes(1);
     });
 
     it('hides the More section when multi-provider is enabled', () => {

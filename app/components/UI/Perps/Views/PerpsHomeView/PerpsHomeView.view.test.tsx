@@ -206,6 +206,32 @@ describe('PerpsHomeView', () => {
     });
   });
 
+  it('opens the Activity screen from the header Activity button', async () => {
+    renderPerpsHomeView({
+      overrides: eligibleOverrides,
+      extraRoutes: [
+        {
+          name: Routes.PERPS.ACTIVITY,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.ACTIVITY,
+          ) as ComponentType<unknown>,
+        },
+      ],
+    });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON),
+    );
+
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.ACTIVITY),
+    );
+    expect(JSON.parse(probe.props.children as string)).toEqual({
+      redirectToPerpsTransactions: true,
+      showBackButton: true,
+    });
+  });
+
   it('shows Add funds as the next action for a no-funds trader', async () => {
     const depositWithConfirmation = Engine.context.PerpsController
       .depositWithConfirmation as jest.Mock;

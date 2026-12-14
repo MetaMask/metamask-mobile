@@ -146,7 +146,9 @@ import PerpsCancelAllOrdersView from '../PerpsCancelAllOrdersView/PerpsCancelAll
 import PerpsMoreSection from '../../components/PerpsMoreSection';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../../../component-library/components-temp/CapsuleGlass';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
@@ -1215,6 +1217,7 @@ const PerpsHomeView = () => {
   // With the brand refresh, the header actions share one glass capsule, so the
   // icons must not paint their own background over it.
   const headerIconClassName = isBrandRefresh ? 'bg-transparent' : undefined;
+  const headerIconHitSlop = isBrandRefresh ? CAPSULE_ITEM_HIT_SLOP : undefined;
   const headerActionButtons = (
     <>
       <ButtonIcon
@@ -1224,6 +1227,7 @@ const PerpsHomeView = () => {
         accessibilityLabel={strings('perps.home.recent_activity')}
         testID={PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON}
         className={headerIconClassName}
+        hitSlop={headerIconHitSlop}
       />
       <ButtonIcon
         iconName={IconName.Search}
@@ -1232,6 +1236,7 @@ const PerpsHomeView = () => {
         accessibilityLabel="Search"
         testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
         className={headerIconClassName}
+        hitSlop={headerIconHitSlop}
       />
       {isMultiProviderEnabled ? (
         <ButtonIcon
@@ -1241,6 +1246,7 @@ const PerpsHomeView = () => {
           accessibilityLabel="Settings"
           testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
           className={headerIconClassName}
+          hitSlop={headerIconHitSlop}
         />
       ) : null}
     </>
