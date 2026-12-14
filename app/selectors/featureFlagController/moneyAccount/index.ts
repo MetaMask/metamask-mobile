@@ -38,8 +38,8 @@ export const selectMoneyAccountWithdrawEnabledFlag = createSelector(
 
 /**
  * LaunchDarkly key: `money-movement-neobank`.
- * Client Config camelCases kebab-case keys before the app reads them, same as
- * `tokenDetailsTechnicalIndicators`. This is the key in `remoteFeatureFlags`.
+ * Client Config camelCases kebab-case keys before the app reads them. This is
+ * the key in `remoteFeatureFlags`.
  */
 export const MONEY_MOVEMENT_NEOBANK_FLAG_KEY = 'moneyMovementNeobank' as const;
 
