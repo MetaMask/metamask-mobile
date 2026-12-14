@@ -225,7 +225,9 @@ function getConfigForEnvironment(environment, env = process.env) {
     };
   }
 
-  return baseConfig;
+  return projectId
+    ? { ...baseConfig, updateUrl: `https://u.expo.dev/${projectId}` }
+    : baseConfig;
 }
 
 /**
