@@ -30,7 +30,7 @@ describe('getKalshiBannerState', () => {
   it.each([
     [undefined, undefined, 'getStarted'],
     [null, undefined, 'getStarted'],
-    ['none', [], 'needMoreInfo'],
+    ['none', [], 'getStarted'],
     ['pending', [], 'verifying'],
     ['approved', [], 'verified'],
     ['rejected', [], 'cantVerify'],
@@ -38,6 +38,22 @@ describe('getKalshiBannerState', () => {
     ['rejected', ['sanctions', 'compliance'], 'cantVerify'],
   ] as const)('maps status %s with reasons %s', (status, reasons, expected) => {
     expect(getKalshiBannerState(status, reasons)).toBe(expected);
+  });
+
+  // kyc-api reports `none` only before the user submits, so the step says
+  // whether the user hasn't started onboarding yet or is part way through.
+  // Once submitted, kyc-api reports `pending`, never `none` at `decision`.
+  it.each([
+    [null, 'getStarted'],
+    [{ id: 'mfa' }, 'getStarted'],
+    [{ id: 'terms' }, 'getStarted'],
+    [{ id: 'kalshi_email_link' }, 'needMoreInfo'],
+    [{ id: 'kalshi_phone_link' }, 'needMoreInfo'],
+    [{ id: 'kalshi_mfa_challenge' }, 'needMoreInfo'],
+    [{ id: 'sumsub' }, 'needMoreInfo'],
+    [{ id: 'error' }, 'needMoreInfo'],
+  ] as const)('maps status none at step %o', (step, expected) => {
+    expect(getKalshiBannerState('none', [], step)).toBe(expected);
   });
 
   it.each([
