@@ -86,6 +86,7 @@ const makeMarket = (
   symbol: string,
   change24hPercent: string,
   volumeNumber: number,
+  overrides: Partial<PerpsMarketData> = {},
 ): PerpsMarketData =>
   ({
     symbol,
@@ -94,6 +95,7 @@ const makeMarket = (
     volumeNumber,
     marketType: 'stock',
     isHip3: false,
+    ...overrides,
   }) as unknown as PerpsMarketData;
 
 const renderFeed = (options: Parameters<typeof usePerpsFeed>[0] = {}) =>
@@ -158,11 +160,60 @@ describe('usePerpsFeed', () => {
         isRefreshing: false,
       });
 
-      for (const variant of ['all', 'crypto', 'rwa'] as const) {
+      for (const variant of ['all', 'rwa'] as const) {
         const { result } = renderFeed({ variant });
         const symbols = result.current.data.map((d) => d.market.symbol);
         expect(symbols).toEqual(['HIGH', 'MID', 'LOW']);
       }
+    });
+
+    it('sorts the crypto variant by 24h price change descending', () => {
+      const markets = [
+        makeMarket('LOW', '1', 100, { marketType: 'crypto' }),
+        makeMarket('HIGH', '5', 50, { marketType: 'crypto' }),
+        makeMarket('MID', '3', 75, { marketType: 'crypto' }),
+      ];
+      (usePerpsMarkets as jest.Mock).mockReturnValue({
+        markets,
+        isLoading: false,
+        refresh: mockRefetch,
+        isRefreshing: false,
+      });
+
+      const { result } = renderFeed({ variant: 'crypto' });
+
+      expect(result.current.data.map((d) => d.market.symbol)).toEqual([
+        'HIGH',
+        'MID',
+        'LOW',
+      ]);
+    });
+
+    it('excludes non-crypto Lighter markets (isHip3 unset) from the crypto variant', () => {
+      const markets = [
+        makeMarket('BTC', '1', 100, {
+          marketType: 'crypto',
+          isHip3: undefined,
+        }),
+        makeMarket('XAU', '9', 100, {
+          marketType: 'commodity',
+          isHip3: undefined,
+        }),
+        makeMarket('NVDA', '8', 100, {
+          marketType: 'stock',
+          isHip3: undefined,
+        }),
+      ];
+      (usePerpsMarkets as jest.Mock).mockReturnValue({
+        markets,
+        isLoading: false,
+        refresh: mockRefetch,
+        isRefreshing: false,
+      });
+
+      const { result } = renderFeed({ variant: 'crypto' });
+
+      expect(result.current.data.map((d) => d.market.symbol)).toEqual(['BTC']);
     });
   });
 

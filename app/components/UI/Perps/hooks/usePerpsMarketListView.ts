@@ -17,6 +17,7 @@ import {
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import {
+  isCryptoMarket,
   isHip3Filter,
   isMemecoinMarket,
   filterMarketsByCategory,
@@ -540,7 +541,7 @@ export const usePerpsMarketListView = ({
       if (isRecentlyListed(market.listedAt, now)) {
         counts.new++;
       }
-      if (!market.isHip3) {
+      if (isCryptoMarket(market)) {
         counts.crypto++;
         // Memecoin overlaps with crypto — count independently so its pill
         // is not hidden when memecoin-tagged markets are present.
