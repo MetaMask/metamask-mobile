@@ -20,6 +20,7 @@ import {
   CROSS_MARGIN_SUMMARY_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS,
   CROSS_MARGIN_SUMMARY_SLOW_NETWORK_THROTTLE_MS,
 } from '../constants/perpsConfig';
+import { matchesPerpsProvider } from './marketUtils';
 
 export type CrossMarginRatioTone = 'safe' | 'warning' | 'danger';
 
@@ -38,22 +39,33 @@ const EMPTY_ACCOUNT_SUMMARY: PerpsAccountSummary = {
  *
  * Margin is per venue. An aggregated account carries summed totals and keeps
  * each venue's `crossMarginSummary` and `spotCollateral` under
- * `providerStates`, so its figures are read from the venue's own entry. A
- * direct venue account is returned as is.
+ * `providerStates`, so its figures are read from the venue's own entry.
+ *
+ * A direct account belongs to one venue. Core also sends that shape in
+ * aggregated mode while only one venue is loaded, so it is rejected when the
+ * caller asks for another venue.
  *
  * @param account - Streamed account, aggregated or direct.
- * @param providerId - Venue to read when the account is aggregated.
+ * @param providerId - Venue to read. Omit to accept any direct account.
+ * @param liveProviderId - Venue the controller runs. It owns a direct account
+ * that carries no venue of its own, as direct streams send.
  * @returns The venue account, or null when that venue has no data.
  */
 export const getCrossMarginVenueAccount = (
   account: AccountState | null | undefined,
   providerId: PerpsProviderType | null | undefined,
+  liveProviderId?: PerpsProviderType,
 ): AccountState | null => {
   if (!account) {
     return null;
   }
   if (!account.providerStates) {
-    return account;
+    return matchesPerpsProvider(
+      account.providerId ?? liveProviderId,
+      providerId ?? undefined,
+    )
+      ? account
+      : null;
   }
   const entry = providerId ? account.providerStates[providerId] : undefined;
   return entry?.status === 'available' ? entry.state : null;
@@ -68,14 +80,20 @@ export const getCrossMarginVenueAccount = (
  * Hyperliquid abstraction mode are known. Standard accounts report `'0'`.
  *
  * @param account - Streamed account, aggregated or direct.
- * @param providerId - Venue to summarize when the account is aggregated.
+ * @param providerId - Venue to summarize.
+ * @param liveProviderId - Venue that owns an untagged direct account.
  * @returns The account summary; empty when the venue has no data.
  */
 export const calculateCrossMarginAccountSummaryFromAccount = (
   account: AccountState | null | undefined,
   providerId?: PerpsProviderType | null,
+  liveProviderId?: PerpsProviderType,
 ): PerpsAccountSummary => {
-  const venueAccount = getCrossMarginVenueAccount(account, providerId);
+  const venueAccount = getCrossMarginVenueAccount(
+    account,
+    providerId,
+    liveProviderId,
+  );
   return venueAccount
     ? calculateAccountSummary({
         totalEquity: venueAccount.totalBalance,
@@ -136,7 +154,7 @@ export const getCrossLiquidationRefreshKey = ({
   account: AccountState | null | undefined;
   /** Signed size open on the market, if any. */
   positionSize: string | undefined;
-  /** Venue of the market, read when the account is aggregated. */
+  /** Venue of the market. */
   providerId?: PerpsProviderType | null;
 }): string => {
   const venueAccount = getCrossMarginVenueAccount(account, providerId);

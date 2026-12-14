@@ -309,23 +309,23 @@ const DepthRatioBars = ({
   sellPercent,
   buyColor,
   sellColor,
+  animate,
 }: {
   buyPercent: number;
   sellPercent: number;
   buyColor: string;
   sellColor: string;
+  /** Whether changes animate; same policy as the ladder depth bars. */
+  animate: boolean;
 }) => {
   const buyPercentSv = useSharedValue(buyPercent);
   const sellPercentSv = useSharedValue(sellPercent);
 
   useEffect(() => {
-    buyPercentSv.value = withTiming(buyPercent, {
-      duration: AnimationDuration.Fast,
-    });
-    sellPercentSv.value = withTiming(sellPercent, {
-      duration: AnimationDuration.Fast,
-    });
-  }, [buyPercent, sellPercent, buyPercentSv, sellPercentSv]);
+    const duration = animate ? AnimationDuration.Fast : 0;
+    buyPercentSv.value = withTiming(buyPercent, { duration });
+    sellPercentSv.value = withTiming(sellPercent, { duration });
+  }, [animate, buyPercent, sellPercent, buyPercentSv, sellPercentSv]);
 
   const buyBarStyle = useAnimatedStyle(() => ({
     width: `${buyPercentSv.value}%`,
@@ -1063,6 +1063,7 @@ const PerpsProOrderBookPanel = ({
               sellPercent={depthRatio.sellPercent}
               buyColor={buyColor}
               sellColor={sellColor}
+              animate={animateDepth}
             />
           </Box>
           {/* Figma renders the buy/sell sides as "+ 80%" / "− 20%" rather than

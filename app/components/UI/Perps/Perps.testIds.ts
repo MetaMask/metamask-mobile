@@ -677,9 +677,15 @@ export const PerpsProMarketViewSelectorsIDs = {
   TWAP_HISTORY_PAGE_LABEL: 'perps-pro-market-twap-history-page-label',
 };
 
-// Helper for dynamic Pro position row test IDs
-export const getPerpsProPositionRowSelector = (symbol: string) =>
-  `${PerpsProMarketViewSelectorsIDs.POSITION_ROW}-${symbol}`;
+// Helper for dynamic Pro position row test IDs. Two venues can hold the same
+// symbol, so a row tagged with a venue carries it in its ID.
+export const getPerpsProPositionRowSelector = (
+  symbol: string,
+  providerId?: string,
+) =>
+  `${PerpsProMarketViewSelectorsIDs.POSITION_ROW}-${symbol}${
+    providerId ? `-${providerId}` : ''
+  }`;
 
 export const getPerpsProOrderRowSelector = (symbol: string, index: number) =>
   `${PerpsProMarketViewSelectorsIDs.ORDER_ROW}-${symbol}-${index}`;

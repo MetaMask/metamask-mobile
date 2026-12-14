@@ -61,8 +61,8 @@ export const usePerpsCrossMarginSummary = (
   // Before the controller resolves a venue, read the product default, as the
   // streams do: otherwise an aggregated account has no venue to summarize
   // while every venue's cross positions still count as exposure.
-  const providerId =
-    options.providerId ?? orderProviderId ?? PROVIDER_CONFIG.DefaultProvider;
+  const liveProviderId = orderProviderId ?? PROVIDER_CONFIG.DefaultProvider;
+  const providerId = options.providerId ?? liveProviderId;
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
   const isActive = enabled && isCrossMarginEnabled;
   // UX matrix (app/util/deviceCapability/README.md): the tiers are read
@@ -97,6 +97,7 @@ export const usePerpsCrossMarginSummary = (
     const summary = calculateCrossMarginAccountSummaryFromAccount(
       isActive ? account : null,
       providerId,
+      liveProviderId,
     );
     const hasMaintenanceMargin =
       summary.maintenanceMargin !== undefined && summary.maintenanceMargin > 0;
@@ -110,5 +111,12 @@ export const usePerpsCrossMarginSummary = (
       hasCrossExposure,
       tone: getCrossMarginRatioTone(summary.accountRatio),
     };
-  }, [account, hasCrossPosition, isActive, isCrossMarginEnabled, providerId]);
+  }, [
+    account,
+    hasCrossPosition,
+    isActive,
+    isCrossMarginEnabled,
+    liveProviderId,
+    providerId,
+  ]);
 };

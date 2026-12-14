@@ -803,7 +803,9 @@ describe('PerpsProMarketView', () => {
 
     const { getByTestId } = renderView();
 
-    fireEvent.press(getByTestId(getPerpsProPositionRowSelector('BTC')));
+    fireEvent.press(
+      getByTestId(getPerpsProPositionRowSelector('BTC', 'hyperliquid')),
+    );
 
     expect(mockSetParams).not.toHaveBeenCalled();
     expect(playSelection).not.toHaveBeenCalled();
@@ -824,7 +826,9 @@ describe('PerpsProMarketView', () => {
 
     const { getByTestId } = renderView();
 
-    fireEvent.press(getByTestId(getPerpsProPositionRowSelector('BTC')));
+    fireEvent.press(
+      getByTestId(getPerpsProPositionRowSelector('BTC', 'lighter')),
+    );
 
     expect(mockSetParams).toHaveBeenCalledWith({
       market: { symbol: 'BTC', providerId: 'lighter' },

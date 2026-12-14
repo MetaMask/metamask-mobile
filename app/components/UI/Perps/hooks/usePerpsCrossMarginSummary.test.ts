@@ -225,6 +225,37 @@ describe('usePerpsCrossMarginSummary', () => {
     });
   });
 
+  describe('Lighter market while only Hyperliquid is live', () => {
+    it.each([
+      ['tagged', { ...crossAccount, providerId: 'hyperliquid' }],
+      ['untagged', crossAccount],
+    ])('shows no figures from a %s Hyperliquid account', (_, account) => {
+      mockUseSelector.mockImplementation((selector: unknown) =>
+        selector === selectPerpsOrderProvider ? 'hyperliquid' : true,
+      );
+      mockUsePerpsLiveAccount.mockReturnValue({
+        account,
+        isInitialLoading: false,
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsCrossMarginSummary({ providerId: 'lighter' }),
+      );
+
+      expect(result.current).toEqual(
+        expect.objectContaining({
+          providerId: 'lighter',
+          accountRatio: undefined,
+          maintenanceMargin: undefined,
+          accountLeverage: undefined,
+          crossMarginUsage: undefined,
+          tone: undefined,
+          hasCrossExposure: false,
+        }),
+      );
+    });
+  });
+
   it('returns empty metrics when the flag is off', () => {
     givenFlag(false);
 

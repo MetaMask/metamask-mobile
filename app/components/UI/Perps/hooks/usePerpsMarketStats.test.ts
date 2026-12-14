@@ -8,6 +8,8 @@ let mockProvider = 'hyperliquid';
 let mockHip3ConfigVersion = 1;
 let mockInitializedMarketContextKey: string | null = 'testnet|hyperliquid|1';
 let mockConnectionInitialized = true;
+// Mirrors the channel's retained error. `null` unless a test holds it.
+let mockFocusedPriceError: Error | null = null;
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: (state: object) => unknown) => selector({}),
@@ -50,6 +52,7 @@ jest.mock('../providers/PerpsStreamManager', () => {
   // Stable like the provider's context value.
   const stream = {
     focusedPrice: {
+      getError: () => mockFocusedPriceError,
       subscribeToSymbol: ({
         symbol,
         providerId,
@@ -114,6 +117,7 @@ describe('usePerpsMarketStats', () => {
     mockHip3ConfigVersion = 1;
     mockInitializedMarketContextKey = 'testnet|hyperliquid|1';
     mockConnectionInitialized = true;
+    mockFocusedPriceError = null;
     mockedUsePerpsConnection.mockReturnValue({
       isInitialized: true,
       isConnected: true,
@@ -825,6 +829,39 @@ describe('usePerpsMarketStats', () => {
 
     expect(result.current.hasError).toBe(false);
     consoleError.mockRestore();
+  });
+
+  it('keeps the error while the channel still reports one, and clears it on recovery', () => {
+    const loggerError = jest.spyOn(Logger, 'error').mockImplementation();
+    mockSubscribeToPrices.mockImplementation(() => jest.fn());
+    mockedUsePerpsLiveCandles.mockReturnValue({
+      candleData: mockCandleData,
+      isLoading: false,
+      isLoadingMore: false,
+      hasHistoricalData: true,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    });
+    const { result } = renderHook(() => usePerpsMarketStats('BTC', 'lighter'));
+    const { callback, onError } = mockSubscribeToPrices.mock.calls[0][0];
+    const tick = [{ symbol: 'BTC', price: '45000', providerId: 'lighter' }];
+    const streamError = new Error('focused price stream dropped');
+
+    // A row cached by another price stream arrives while this one is down.
+    act(() => {
+      mockFocusedPriceError = streamError;
+      onError(streamError);
+      callback(tick);
+    });
+    expect(result.current.hasError).toBe(true);
+
+    act(() => {
+      mockFocusedPriceError = null;
+      callback(tick);
+    });
+
+    expect(result.current.hasError).toBe(false);
+    loggerError.mockRestore();
   });
 
   it('exposes a terminal candle subscription error', () => {

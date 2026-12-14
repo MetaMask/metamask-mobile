@@ -118,6 +118,9 @@ export const usePerpsMarketStats = (
     let unsubscribe: (() => void) | undefined;
     let isActive = true;
     let hasResolvedSubscription = false;
+    // Starts true so the first healthy tick also clears an error left by an
+    // earlier subscription to this same market.
+    let hasUnclearedError = true;
     let lastMarketData: MarketDataUpdate | undefined;
     // The aggregated stream merges exchanges, so a symbol listed on several
     // exchanges must be matched to the one this market belongs to.
@@ -150,9 +153,14 @@ export const usePerpsMarketStats = (
         // as resolved once instead of scheduling the same state on each tick.
         if (!hasResolvedSubscription) {
           hasResolvedSubscription = true;
-          setMarketDataErrorContextKey(undefined);
           setMarketDataContextKey(marketContextKey);
           setMarketDataSymbol(symbol);
+        }
+        // The channel decides when its stream recovered: it also delivers rows
+        // cached by another price stream, and those keep the error.
+        if (hasUnclearedError && stream.focusedPrice.getError() === null) {
+          hasUnclearedError = false;
+          setMarketDataErrorContextKey(undefined);
         }
         // Only extract market data, ignore price changes to prevent re-renders.
         // Compare here rather than in a state updater: an updater that returns
@@ -186,8 +194,7 @@ export const usePerpsMarketStats = (
 
     const reportError = (error: unknown) => {
       if (!isActive) return;
-      // Let the next tick clear the error once the stream recovers.
-      hasResolvedSubscription = false;
+      hasUnclearedError = true;
       setMarketDataErrorContextKey(marketContextKey);
       Logger.error(
         ensureError(error, 'usePerpsMarketStats.subscribeToMarketData'),
@@ -211,16 +218,20 @@ export const usePerpsMarketStats = (
       );
     };
 
-    try {
-      unsubscribe = stream.focusedPrice.subscribeToSymbol({
-        symbol,
-        providerId,
-        callback,
-        onError: reportError,
-      });
-    } catch (error) {
-      reportError(error);
-    }
+    const subscribeToMarketData = async () => {
+      try {
+        unsubscribe = stream.focusedPrice.subscribeToSymbol({
+          symbol,
+          providerId,
+          callback,
+          onError: reportError,
+        });
+      } catch (error) {
+        reportError(error);
+      }
+    };
+
+    subscribeToMarketData();
 
     return () => {
       isActive = false;

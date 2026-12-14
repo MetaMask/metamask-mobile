@@ -877,7 +877,10 @@ const PerpsProPositionsPanel = ({
             <PerpsProPositionCard
               key={buildVenueSymbolKey(position.symbol, position.providerId)}
               position={position}
-              testID={getPerpsProPositionRowSelector(position.symbol)}
+              testID={getPerpsProPositionRowSelector(
+                position.symbol,
+                position.providerId,
+              )}
               onPress={onSelectMarket ? handleSelectPositionMarket : undefined}
               onClose={handleClosePosition}
               onReverse={handleReversePosition}

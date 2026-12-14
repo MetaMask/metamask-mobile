@@ -58,6 +58,17 @@ const aggregatedAccount = aggregateOf(hyperliquidAccount);
 
 describe('crossMarginSummary', () => {
   describe('getCrossMarginVenueAccount', () => {
+    const taggedHyperliquidAccount: AccountState = {
+      ...hyperliquidAccount,
+      providerId: 'hyperliquid',
+    };
+    const lighterUnavailableAccount: AccountState = {
+      ...aggregatedAccount,
+      providerStates: {
+        ...aggregatedAccount.providerStates,
+        lighter: { status: 'unavailable', providerId: 'lighter' },
+      },
+    };
     const pendingAccount: AccountState = {
       ...aggregatedAccount,
       providerStates: {
@@ -66,10 +77,40 @@ describe('crossMarginSummary', () => {
     };
     it.each([
       [
-        'a direct account unchanged',
+        'a direct account for its own venue',
+        taggedHyperliquidAccount,
+        'hyperliquid',
+        taggedHyperliquidAccount,
+      ],
+      [
+        'null for a direct account of another venue',
+        taggedHyperliquidAccount,
+        'lighter',
+        null,
+      ],
+      [
+        'an untagged direct account for the live venue',
+        hyperliquidAccount,
+        'hyperliquid',
+        hyperliquidAccount,
+      ],
+      [
+        'null for an untagged direct account when another venue is requested',
         hyperliquidAccount,
         'lighter',
-        hyperliquidAccount,
+        null,
+      ],
+      [
+        'a direct account when no venue is requested',
+        taggedHyperliquidAccount,
+        undefined,
+        taggedHyperliquidAccount,
+      ],
+      [
+        'null for an unavailable Lighter beside a reporting Hyperliquid',
+        lighterUnavailableAccount,
+        'lighter',
+        null,
       ],
       [
         'the named venue of an aggregate',
@@ -85,7 +126,9 @@ describe('crossMarginSummary', () => {
         null,
       ],
     ] as const)('returns %s', (_, account, providerId, expected) => {
-      expect(getCrossMarginVenueAccount(account, providerId)).toBe(expected);
+      expect(
+        getCrossMarginVenueAccount(account, providerId, 'hyperliquid'),
+      ).toBe(expected);
     });
   });
 
@@ -101,6 +144,20 @@ describe('crossMarginSummary', () => {
         accountRatio: 0.25,
         accountLeverage: 6.25,
         crossMarginUsage: 0.5,
+      });
+    });
+
+    it('leaves a Lighter market blank when only the Hyperliquid account is loaded', () => {
+      const result = calculateCrossMarginAccountSummaryFromAccount(
+        { ...hyperliquidAccount, providerId: 'hyperliquid' },
+        'lighter',
+      );
+
+      expect(result).toEqual({
+        maintenanceMargin: undefined,
+        accountRatio: undefined,
+        accountLeverage: undefined,
+        crossMarginUsage: undefined,
       });
     });
 

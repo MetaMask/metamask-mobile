@@ -1315,7 +1315,12 @@ describe('PerpsProPositionsPanel', () => {
     renderPanel();
 
     expectTabLabel('Positions (2)');
-    expect(screen.getAllByText('BTC')).toHaveLength(2);
+    expect(
+      screen.getByTestId(getPerpsProPositionRowSelector('BTC', 'hyperliquid')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(getPerpsProPositionRowSelector('BTC', 'lighter')),
+    ).toBeOnTheScreen();
     // React reports duplicate keys through console.error.
     expect(
       consoleError.mock.calls.some(([message]) =>

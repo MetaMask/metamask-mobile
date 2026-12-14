@@ -1,7 +1,9 @@
 import React from 'react';
 import { Animated, StyleSheet } from 'react-native';
+import { AnimationDuration } from '@metamask/design-tokens';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
-import { useReducedMotion } from 'react-native-reanimated';
+import { getHardwareTier } from '../../../../../../util/deviceCapability';
+import { useReducedMotion, withTiming } from 'react-native-reanimated';
 import { fireEvent, within } from '@testing-library/react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import PerpsProOrderBookPanel from './PerpsProOrderBookPanel';
@@ -27,14 +29,22 @@ jest.mock('react-native-reanimated', () => {
     ...actual,
     default: actual.default,
     useReducedMotion: jest.fn(() => false),
+    withTiming: jest.fn(actual.withTiming),
   };
 });
 const mockUseReducedMotion = jest.mocked(useReducedMotion);
+const mockWithTiming = jest.mocked(withTiming);
 
 jest.mock('../../../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: jest.fn(),
 }));
 const mockUseNetworkTier = jest.mocked(useNetworkTier);
+
+jest.mock('../../../../../../util/deviceCapability', () => ({
+  ...jest.requireActual('../../../../../../util/deviceCapability'),
+  getHardwareTier: jest.fn(),
+}));
+const mockGetHardwareTier = jest.mocked(getHardwareTier);
 
 jest.mock('../../../hooks/stream/usePerpsLiveOrderBook', () => ({
   usePerpsLiveOrderBook: (params: { symbol: string }) => {
@@ -172,6 +182,7 @@ describe('PerpsProOrderBookPanel', () => {
     jest.clearAllMocks();
     mockUseReducedMotion.mockReturnValue(false);
     mockUseNetworkTier.mockReturnValue('WIFI');
+    mockGetHardwareTier.mockReturnValue(null);
     mockOrderBookPosition = 'right';
     mockOrderBookMetric = 'total';
     mockSizeOnClickPreference = false;
@@ -1023,6 +1034,26 @@ describe('PerpsProOrderBookPanel', () => {
     );
     timing.mockRestore();
   });
+
+  it.each([
+    ['snaps', 'LOW', 'SLOW_CELLULAR', 0],
+    ['animates', 'LOW', 'WIFI', AnimationDuration.Fast],
+    ['animates', 'HIGH', 'SLOW_CELLULAR', AnimationDuration.Fast],
+    ['snaps', 'HIGH', 'NONE', 0],
+  ] as const)(
+    '%s the depth ratio bars on %s hardware with a %s network',
+    (_, hardwareTier, networkTier, duration) => {
+      mockGetHardwareTier.mockReturnValue(hardwareTier);
+      mockUseNetworkTier.mockReturnValue(networkTier);
+
+      renderLadder('right');
+
+      expect(mockWithTiming.mock.calls).toEqual([
+        [54, { duration }],
+        [46, { duration }],
+      ]);
+    },
+  );
 
   it('snaps depth bars when Reduce Motion is on', () => {
     mockUseReducedMotion.mockReturnValue(true);
