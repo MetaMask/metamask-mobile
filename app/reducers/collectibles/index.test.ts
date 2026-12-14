@@ -1,13 +1,7 @@
 import { KnownCaipNamespace } from '@metamask/utils';
-import reducer, {
-  hideNftFetchingLoadingIndicator,
-  multichainCollectiblesByEnabledNetworksSelector,
-  showNftFetchingLoadingIndicator,
-} from './index';
+import { multichainCollectiblesByEnabledNetworksSelector } from './index';
 import mockedEngine from '../../core/__mocks__/MockedEngine';
 import { RootState } from '../../reducers';
-
-const emptyAction = { type: null };
 
 jest.mock('../../core/Engine', () => ({
   init: () => mockedEngine.init(),
@@ -24,31 +18,6 @@ jest.mock('../../core/Engine', () => ({
     },
   },
 }));
-
-describe('collectibles reducer', () => {
-  it('returns the initial fetching flag', () => {
-    expect(reducer(undefined, emptyAction)).toEqual({
-      isNftFetchingProgress: false,
-    });
-  });
-
-  it('shows the nft fetching loader', () => {
-    expect(reducer(undefined, showNftFetchingLoadingIndicator())).toEqual({
-      isNftFetchingProgress: true,
-    });
-  });
-
-  it('hides the nft fetching loader', () => {
-    expect(
-      reducer(
-        { isNftFetchingProgress: true },
-        hideNftFetchingLoadingIndicator(),
-      ),
-    ).toEqual({
-      isNftFetchingProgress: false,
-    });
-  });
-});
 
 type MultichainCollectiblesSelector = (
   state: RootState,
