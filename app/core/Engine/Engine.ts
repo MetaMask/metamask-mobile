@@ -890,6 +890,30 @@ export class Engine {
       });
     });
 
+    // Keep the runtime China endpoint map in sync with periodic
+    // ConfigRegistryController refreshes (post-unlock Client Config API polls).
+    let lastSyncedChinaEndpointMap =
+      configRegistryController.state.configs?.chinaEndpointMap ?? null;
+    if (lastSyncedChinaEndpointMap) {
+      endpointMapService.applyRemoteMap(lastSyncedChinaEndpointMap, {
+        etag: configRegistryController.state.chinaEndpointMapEtag ?? null,
+        persist: true,
+      });
+    }
+    this.controllerMessenger.subscribe(
+      'ConfigRegistryController:stateChanged',
+      (state) => {
+        const nextChinaMap = state.configs?.chinaEndpointMap ?? null;
+        if (nextChinaMap && nextChinaMap !== lastSyncedChinaEndpointMap) {
+          lastSyncedChinaEndpointMap = nextChinaMap;
+          endpointMapService.applyRemoteMap(nextChinaMap, {
+            etag: state.chinaEndpointMapEtag ?? null,
+            persist: true,
+          });
+        }
+      },
+    );
+
     this.configureControllersOnNetworkChange();
     this.handleVaultBackup();
 

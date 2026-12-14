@@ -338,6 +338,8 @@ export function getMobileFixtureIgnoredKeys(): string[] {
     // etag change between runs, so they cannot be pinned in the fixture.
     'engine.backgroundState.ConfigRegistryController.configs.eventsConfig',
     'engine.backgroundState.ConfigRegistryController.eventsConfigEtag',
+    'engine.backgroundState.ConfigRegistryController.configs.chinaEndpointMap',
+    'engine.backgroundState.ConfigRegistryController.chinaEndpointMapEtag',
 
     // ── Networks present in app defaults but not in fixture (added by controller at runtime) ──
     'engine.backgroundState.NetworkController.networkConfigurationsByChainId.0x2105', // Base

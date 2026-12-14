@@ -1,67 +1,72 @@
-import type { EndpointMapDefinition, EndpointMapId, HostRule } from './types';
+import {
+  DEFAULT_CHINA_ENDPOINT_MAP_URL,
+  DEFAULT_CHOICE_TTL_MS,
+  DEFAULT_DEBOUNCE_MS,
+  DEFAULT_DNS_LOOKUP_TIMEOUT_MS,
+  DEFAULT_DNS_PROBE_HOSTNAMES,
+  DEFAULT_ENDPOINT_MAP,
+  DEFAULT_FAILURE_COOLDOWN_MS,
+  DEFAULT_FAILURE_THRESHOLD,
+  DEFAULT_FAILURE_WINDOW_MS,
+  DEFAULT_GATE_TIMEOUT_MS,
+  DEFAULT_PROBE_TIMEOUT_MS,
+  DEFAULT_PROBE_URL,
+  type EndpointMapConfig,
+  type EndpointMapDefinition,
+  type EndpointMapId,
+  type HostRule,
+} from '@metamask/config-registry-controller/endpoint-map';
 
-/** Hosts whose DNS answers are inspected to detect forged results. */
-export const DNS_PROBE_HOSTNAMES: readonly string[] = [
-  'client-config.api.cx.metamask.io',
-  'accounts.api.cx.metamask.io',
-];
-
-/** Timeout for one DNS lookup. Must stay well below `GATE_TIMEOUT_MS`. */
-export const DNS_LOOKUP_TIMEOUT_MS = 800;
-
-/** Timeout for the confirmation request against one map. */
-export const PROBE_TIMEOUT_MS = 2500;
-
-/** Longest a mapped request waits for a decision before using the current map. */
-export const GATE_TIMEOUT_MS = 1500;
-
-/** Network changes closer together than this are coalesced into one decision. */
-export const DEBOUNCE_MS = 400;
-
-/** A confirmed choice younger than this skips the HTTP probe when DNS is unchanged. */
-export const CHOICE_TTL_MS = 10 * 60 * 1000;
-
-/** Request-failure trigger: failures needed inside the window to try the China map. */
-export const FAILURE_THRESHOLD = 2;
-export const FAILURE_WINDOW_MS = 10 * 1000;
-/** Minimum time between failure-triggered probes of the China map. */
-export const FAILURE_COOLDOWN_MS = 30 * 1000;
-
-export const PERSISTENCE_KEY = 'MM_ENDPOINT_MAP_CHOICE';
-
-/**
- * The default map is the identity: today's `*.cx.metamask.io` hosts and
- * `mainnet.infura.io` are used as they are.
- */
-export const DEFAULT_MAP: EndpointMapDefinition = {
-  id: 'default',
-  rules: [],
+export {
+  DEFAULT_CHINA_ENDPOINT_MAP_URL,
+  DEFAULT_CHOICE_TTL_MS as CHOICE_TTL_MS,
+  DEFAULT_DEBOUNCE_MS as DEBOUNCE_MS,
+  DEFAULT_DNS_LOOKUP_TIMEOUT_MS as DNS_LOOKUP_TIMEOUT_MS,
+  DEFAULT_DNS_PROBE_HOSTNAMES as DNS_PROBE_HOSTNAMES,
+  DEFAULT_ENDPOINT_MAP as DEFAULT_MAP,
+  DEFAULT_FAILURE_COOLDOWN_MS as FAILURE_COOLDOWN_MS,
+  DEFAULT_FAILURE_THRESHOLD as FAILURE_THRESHOLD,
+  DEFAULT_FAILURE_WINDOW_MS as FAILURE_WINDOW_MS,
+  DEFAULT_GATE_TIMEOUT_MS as GATE_TIMEOUT_MS,
+  DEFAULT_PROBE_TIMEOUT_MS as PROBE_TIMEOUT_MS,
+  DEFAULT_PROBE_URL,
 };
 
+export const PERSISTENCE_KEY = 'MM_ENDPOINT_MAP_CHOICE';
+export const REMOTE_CACHE_PERSISTENCE_KEY = 'MM_ENDPOINT_MAP_REMOTE_CACHE';
+
 /**
- * Default-map hosts that the China map replaces. They also decide which
- * requests are gated and which failures count towards the failure trigger.
+ * Default allowlist of MetaMask-owned domains that remote China endpoint map
+ * rules may target. Any remote target outside this list is rejected.
+ */
+export const DEFAULT_ALLOWED_TARGET_DOMAINS: readonly string[] = ['din.dev'];
+
+/**
+ * Default-map hosts supported by optional local QA env overrides.
  */
 export const CX_HOST_SUFFIX = '.cx.metamask.io';
 export const INFURA_MAINNET_HOST = 'mainnet.infura.io';
 
 /**
- * Build-time inputs for the China map. They are literal `process.env.X`
- * reads so the build can inline them.
+ * Build-time inputs for the automatic China endpoint map. Literal
+ * `process.env.X` reads allow Babel to inline them at bundle time.
  *
- * - `MM_EDGEONE_CX_SUFFIX`: suffix that replaces `.cx.metamask.io`, e.g.
- * `.cx.example.com`. Every CX subdomain keeps its leading labels.
- * - `MM_EDGEONE_MAINNET_HOST`: hostname that replaces `mainnet.infura.io`.
- * The `/v3/<projectId>` path is kept.
- * - `MM_ENDPOINT_MAP_PROBE_URL`: known-good URL on the DEFAULT map (an
- * anonymous GET that returns 200 on both maps). Rewritten for the China map.
+ * - `MM_ENDPOINT_MAP_BOOTSTRAP_URL`: China-reachable Client Config API URL
+ * serving `/v1/config/endpoint-map/china` (e.g.
+ * `https://bootstrap.din.dev/v1/config/endpoint-map/china`). Setting this
+ * activates the Client Config API + bundled fallback flow.
+ * - `MM_ENDPOINT_MAP_ALLOWED_DOMAINS`: comma-separated allowlist of
+ * MetaMask-owned target domains (defaults to `din.dev`).
+ * - `MM_ENDPOINT_MAP_PROBE_URL`: known-good anonymous URL on the DEFAULT map
+ * that returns 200 on both maps. Rewritten for the China map.
  * - `MM_ENDPOINT_MAP_DISABLED=true`: kill switch, forces the default map.
  * - `MM_ENDPOINT_MAP_FORCE=china|default`: skips detection (QA aid).
- *
- * With neither China host set the China map has no rules, so the whole
- * feature stays off and the app behaves exactly as before.
+ * - `MM_EDGEONE_CX_SUFFIX` / `MM_EDGEONE_MAINNET_HOST`: optional local QA
+ * static overrides layered ahead of remote/bundled rules.
  */
 export interface EndpointMapEnv {
+  bootstrapUrl?: string;
+  allowedDomains?: string;
   edgeOneCxSuffix?: string;
   edgeOneMainnetHost?: string;
   probeUrl?: string;
@@ -69,11 +74,10 @@ export interface EndpointMapEnv {
   force?: string;
 }
 
-export const DEFAULT_PROBE_URL =
-  'https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod';
-
 export function readEndpointMapEnv(): EndpointMapEnv {
   return {
+    bootstrapUrl: process.env.MM_ENDPOINT_MAP_BOOTSTRAP_URL,
+    allowedDomains: process.env.MM_ENDPOINT_MAP_ALLOWED_DOMAINS,
     edgeOneCxSuffix: process.env.MM_EDGEONE_CX_SUFFIX,
     edgeOneMainnetHost: process.env.MM_EDGEONE_MAINNET_HOST,
     probeUrl: process.env.MM_ENDPOINT_MAP_PROBE_URL,
@@ -87,7 +91,18 @@ function normalizeSuffix(value: string): string {
   return trimmed.startsWith('.') ? trimmed : `.${trimmed}`;
 }
 
-export function buildChinaMap(env: EndpointMapEnv): EndpointMapDefinition {
+export function parseAllowedTargetDomains(raw?: string): string[] {
+  if (!raw?.trim()) {
+    return [...DEFAULT_ALLOWED_TARGET_DOMAINS];
+  }
+  const parsed = raw
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase().replace(/^\.+/, ''))
+    .filter((entry) => entry.length > 0);
+  return parsed.length > 0 ? parsed : [...DEFAULT_ALLOWED_TARGET_DOMAINS];
+}
+
+export function buildStaticOverrideRules(env: EndpointMapEnv): HostRule[] {
   const rules: HostRule[] = [];
 
   if (env.edgeOneCxSuffix?.trim()) {
@@ -102,25 +117,36 @@ export function buildChinaMap(env: EndpointMapEnv): EndpointMapDefinition {
       to: { host: env.edgeOneMainnetHost.trim().toLowerCase() },
     });
   }
-  return { id: 'china', rules };
+  return rules;
 }
 
-export interface EndpointMapConfig {
-  enabled: boolean;
-  forcedMapId?: EndpointMapId;
-  maps: Record<EndpointMapId, EndpointMapDefinition>;
-  probeUrl: string;
+export function buildChinaMap(env: EndpointMapEnv): EndpointMapDefinition {
+  return { id: 'china', rules: buildStaticOverrideRules(env) };
 }
 
 export function buildEndpointMapConfig(env: EndpointMapEnv): EndpointMapConfig {
   const china = buildChinaMap(env);
-  const forcedMapId =
+  const trimmedBootstrap = env.bootstrapUrl?.trim() ?? '';
+  const bootstrapConfigUrl =
+    trimmedBootstrap.length > 0 ? trimmedBootstrap : undefined;
+  const forcedMapId: EndpointMapId | undefined =
     env.force === 'china' || env.force === 'default' ? env.force : undefined;
   const probeUrl = env.probeUrl?.trim() ?? '';
+  const hasRemoteBootstrap = Boolean(bootstrapConfigUrl);
+  const hasAnyConfiguration =
+    hasRemoteBootstrap || china.rules.length > 0 || forcedMapId === 'china';
+
   return {
-    enabled: env.disabled !== 'true' && china.rules.length > 0,
+    enabled: env.disabled !== 'true' && hasAnyConfiguration,
     forcedMapId,
-    maps: { default: DEFAULT_MAP, china },
+    maps: { default: DEFAULT_ENDPOINT_MAP, china },
     probeUrl: probeUrl.length > 0 ? probeUrl : DEFAULT_PROBE_URL,
+    allowedTargetDomains: parseAllowedTargetDomains(env.allowedDomains),
+    ...(hasRemoteBootstrap
+      ? {
+          defaultConfigUrl: DEFAULT_CHINA_ENDPOINT_MAP_URL,
+          bootstrapConfigUrl,
+        }
+      : {}),
   };
 }

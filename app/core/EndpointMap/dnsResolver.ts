@@ -1,5 +1,5 @@
 import { NativeModules } from 'react-native';
-import type { DnsAnswers } from './types';
+import type { DnsAnswers } from '@metamask/config-registry-controller/endpoint-map';
 
 interface DnsResolverNativeModule {
   resolveHost(hostname: string, timeoutMs: number): Promise<DnsAnswers>;

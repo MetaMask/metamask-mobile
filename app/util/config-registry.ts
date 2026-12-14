@@ -15,11 +15,12 @@ import type { ImageSourcePropType } from 'react-native';
  */
 export function getDefaultConfigRegistryControllerState(): ConfigRegistryControllerState {
   return {
-    configs: { networks: {}, eventsConfig: null },
+    configs: { networks: {}, eventsConfig: null, chinaEndpointMap: null },
     version: null,
     lastFetched: null,
     etag: null,
     eventsConfigEtag: null,
+    chinaEndpointMapEtag: null,
   };
 }
 

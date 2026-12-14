@@ -1,0 +1,329 @@
+{
+  "schemaVersion": "1.0.0",
+  "region": "china",
+  "enabled": true,
+  "probeUrl": "https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod",
+  "hosts": {
+    "accounts.api.cx.metamask.io": {
+      "host": "accounts-api.din.dev",
+      "enabled": true
+    },
+    "auth-service.api.cx.metamask.io": {
+      "host": "auth-service-api.din.dev",
+      "enabled": true
+    },
+    "authentication.api.cx.metamask.io": {
+      "host": "authentication-api.din.dev",
+      "enabled": true
+    },
+    "bridge.api.cx.metamask.io": {
+      "host": "bridge-api.din.dev",
+      "enabled": true
+    },
+    "card.api.cx.metamask.io": {
+      "host": "card-api.din.dev",
+      "enabled": true
+    },
+    "chomp.api.cx.metamask.io": {
+      "host": "chomp-api.din.dev",
+      "enabled": true
+    },
+    "claims.api.cx.metamask.io": {
+      "host": "claims-api.din.dev",
+      "enabled": true
+    },
+    "client-config.api.cx.metamask.io": {
+      "host": "client-config-api.din.dev",
+      "enabled": true
+    },
+    "client-side-detection.api.cx.metamask.io": {
+      "host": "client-side-detection-api.din.dev",
+      "enabled": true
+    },
+    "compliance.api.cx.metamask.io": {
+      "host": "compliance-api.din.dev",
+      "enabled": true
+    },
+    "dapp-scanning.api.cx.metamask.io": {
+      "host": "dapp-scanning-api.din.dev",
+      "enabled": true
+    },
+    "defiadapters.api.cx.metamask.io": {
+      "host": "defiadapters-api.din.dev",
+      "enabled": true
+    },
+    "digest.api.cx.metamask.io": {
+      "host": "digest-api.din.dev",
+      "enabled": true
+    },
+    "gas.api.cx.metamask.io": {
+      "host": "gas-api.din.dev",
+      "enabled": true
+    },
+    "gateway.api.cx.metamask.io": {
+      "host": "gateway-api.din.dev",
+      "enabled": true
+    },
+    "geolocation.api.cx.metamask.io": {
+      "host": "geolocation-api.din.dev",
+      "enabled": true
+    },
+    "intents.api.cx.metamask.io": {
+      "host": "intents-api.din.dev",
+      "enabled": true
+    },
+    "kyc-api.api.cx.metamask.io": {
+      "host": "kyc-api.din.dev",
+      "enabled": true
+    },
+    "metamask-sdk.api.cx.metamask.io": {
+      "host": "metamask-sdk-api.din.dev",
+      "enabled": true
+    },
+    "mm-sdk-analytics.api.cx.metamask.io": {
+      "host": "mm-sdk-analytics-api.din.dev",
+      "enabled": true
+    },
+    "mm-sdk-relay.api.cx.metamask.io": {
+      "host": "mm-sdk-relay-api.din.dev",
+      "enabled": true
+    },
+    "money.api.cx.metamask.io": {
+      "host": "money-api.din.dev",
+      "enabled": true
+    },
+    "nft.api.cx.metamask.io": {
+      "host": "nft-api.din.dev",
+      "enabled": true
+    },
+    "notification.api.cx.metamask.io": {
+      "host": "notification-api.din.dev",
+      "enabled": true
+    },
+    "npm-ota.api.cx.metamask.io": {
+      "host": "npm-ota-api.din.dev",
+      "enabled": true
+    },
+    "oidc.api.cx.metamask.io": {
+      "host": "oidc-api.din.dev",
+      "enabled": true
+    },
+    "on-ramp.api.cx.metamask.io": {
+      "host": "on-ramp-api.din.dev",
+      "enabled": true
+    },
+    "on-ramp-cache.api.cx.metamask.io": {
+      "host": "on-ramp-cache-api.din.dev",
+      "enabled": true
+    },
+    "on-ramp-content.api.cx.metamask.io": {
+      "host": "on-ramp-content-api.din.dev",
+      "enabled": true
+    },
+    "perps.api.cx.metamask.io": {
+      "host": "perps-api.din.dev",
+      "enabled": true
+    },
+    "phishing-detection.api.cx.metamask.io": {
+      "host": "phishing-detection-api.din.dev",
+      "enabled": true
+    },
+    "portfolio.api.cx.metamask.io": {
+      "host": "portfolio-api.din.dev",
+      "enabled": true
+    },
+    "predict.api.cx.metamask.io": {
+      "host": "predict-api.din.dev",
+      "enabled": true
+    },
+    "price.api.cx.metamask.io": {
+      "host": "price-api.din.dev",
+      "enabled": true
+    },
+    "price-alerts.api.cx.metamask.io": {
+      "host": "price-alerts-api.din.dev",
+      "enabled": true
+    },
+    "profile.api.cx.metamask.io": {
+      "host": "profile-api.din.dev",
+      "enabled": true
+    },
+    "proxy.api.cx.metamask.io": {
+      "host": "proxy-api.din.dev",
+      "enabled": true
+    },
+    "push.api.cx.metamask.io": {
+      "host": "push-api.din.dev",
+      "enabled": true
+    },
+    "rewards.api.cx.metamask.io": {
+      "host": "rewards-api.din.dev",
+      "enabled": true
+    },
+    "rewards-money.api.cx.metamask.io": {
+      "host": "rewards-money-api.din.dev",
+      "enabled": true
+    },
+    "ruleset-engine.api.cx.metamask.io": {
+      "host": "ruleset-engine-api.din.dev",
+      "enabled": true
+    },
+    "security-alerts.api.cx.metamask.io": {
+      "host": "security-alerts-api.din.dev",
+      "enabled": true
+    },
+    "signature-insights.api.cx.metamask.io": {
+      "host": "signature-insights-api.din.dev",
+      "enabled": true
+    },
+    "social.api.cx.metamask.io": {
+      "host": "social-api.din.dev",
+      "enabled": true
+    },
+    "staking.api.cx.metamask.io": {
+      "host": "staking-api.din.dev",
+      "enabled": true
+    },
+    "static.cx.metamask.io": {
+      "host": "static.din.dev",
+      "enabled": true
+    },
+    "subscription.api.cx.metamask.io": {
+      "host": "subscription-api.din.dev",
+      "enabled": true
+    },
+    "swap.api.cx.metamask.io": {
+      "host": "swap-api.din.dev",
+      "enabled": true
+    },
+    "terminal.api.cx.metamask.io": {
+      "host": "terminal-api.din.dev",
+      "enabled": true
+    },
+    "token.api.cx.metamask.io": {
+      "host": "token-api.din.dev",
+      "enabled": true
+    },
+    "tokens.api.cx.metamask.io": {
+      "host": "tokens-api.din.dev",
+      "enabled": true
+    },
+    "trigger.api.cx.metamask.io": {
+      "host": "trigger-api.din.dev",
+      "enabled": true
+    },
+    "tx-sentinel-ethereum-mainnet.api.cx.metamask.io": {
+      "host": "tx-sentinel-ethereum-mainnet-api.din.dev",
+      "enabled": true
+    },
+    "user-storage.api.cx.metamask.io": {
+      "host": "user-storage-api.din.dev",
+      "enabled": true
+    },
+    "mainnet.infura.io": {
+      "host": "mainnet-rpc.din.dev",
+      "enabled": true
+    },
+    "linea-mainnet.infura.io": {
+      "host": "linea-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "arbitrum-mainnet.infura.io": {
+      "host": "arbitrum-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "base-mainnet.infura.io": {
+      "host": "base-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "optimism-mainnet.infura.io": {
+      "host": "optimism-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "polygon-mainnet.infura.io": {
+      "host": "polygon-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "avalanche-mainnet.infura.io": {
+      "host": "avalanche-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "bsc-mainnet.infura.io": {
+      "host": "bsc-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "sei-mainnet.infura.io": {
+      "host": "sei-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "monad-mainnet.infura.io": {
+      "host": "monad-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "hyperevm-mainnet.infura.io": {
+      "host": "hyperevm-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "zksync-mainnet.infura.io": {
+      "host": "zksync-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "megaeth-mainnet.infura.io": {
+      "host": "megaeth-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "arc-mainnet.infura.io": {
+      "host": "arc-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "robinhood-mainnet.infura.io": {
+      "host": "robinhood-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "xdc-mainnet.infura.io": {
+      "host": "xdc-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "palm-mainnet.infura.io": {
+      "host": "palm-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "bitcoin-mainnet.infura.io": {
+      "host": "bitcoin-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "solana-mainnet.infura.io": {
+      "host": "solana-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "stellar-mainnet.infura.io": {
+      "host": "stellar-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "tron-mainnet.infura.io": {
+      "host": "tron-mainnet-rpc.din.dev",
+      "enabled": false
+    },
+    "acl.execution.metamask.io": {
+      "host": "snaps-acl.din.dev",
+      "enabled": true
+    },
+    "execution.metamask.io": {
+      "host": "snaps-execution.din.dev",
+      "enabled": true
+    },
+    "api.metaswap.codefi.network": {
+      "host": "metaswap-gas.din.dev",
+      "enabled": true
+    },
+    "charting-assets.static.metamask.io": {
+      "host": "charting-assets.din.dev",
+      "enabled": true
+    },
+    "developer.metamask.io": {
+      "host": "developer.din.dev",
+      "enabled": true
+    }
+  },
+  "suffixRules": []
+}

@@ -3,10 +3,11 @@ export {
   setEndpointMapProbeFetch,
 } from './endpointMapInstance';
 export {
+  EndpointMapService,
   fetchWithEndpointMap,
   shouldUseEndpointMap,
   getInputUrl,
   type EndpointMapFetchInput,
-} from './endpointMapFetch';
-export { EndpointMapService } from './EndpointMapService';
-export type { EndpointMapId, EndpointMapStatus } from './types';
+  type EndpointMapId,
+  type EndpointMapStatus,
+} from '@metamask/config-registry-controller/endpoint-map';

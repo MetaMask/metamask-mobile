@@ -3,7 +3,7 @@ import {
   addEventListener as addNetInfoEventListener,
   type NetInfoState,
 } from '@react-native-community/netinfo';
-import type { TriggerHandlers } from './EndpointMapService';
+import type { TriggerHandlers } from '@metamask/config-registry-controller/endpoint-map';
 
 let online = true;
 

@@ -1,30 +1,38 @@
-import Logger from '../../util/Logger';
-import StorageWrapper from '../../store/storage-wrapper';
-import {
-  PERSISTENCE_KEY,
-  buildEndpointMapConfig,
-  readEndpointMapEnv,
-} from './config';
-import { resolveHost } from './dnsResolver';
 import {
   EndpointMapService,
   type EndpointMapServiceDeps,
-} from './EndpointMapService';
+} from '@metamask/config-registry-controller/endpoint-map';
+import Logger from '../../util/Logger';
+import StorageWrapper from '../../store/storage-wrapper';
+import bundledChinaMap from './bundledChinaMap.json';
+import {
+  PERSISTENCE_KEY,
+  REMOTE_CACHE_PERSISTENCE_KEY,
+  buildEndpointMapConfig,
+  buildStaticOverrideRules,
+  readEndpointMapEnv,
+} from './config';
+import { resolveHost } from './dnsResolver';
 import { isDeviceOnline, subscribeToNetworkTriggers } from './triggers';
 
 type ProbeFetch = EndpointMapServiceDeps['probeFetch'];
 
-// The probe must bypass the gate, so it uses the raw transport. The transport
-// is registered by NitroFetchSetup. Until then the probe uses the global fetch.
+// The probe and startup remote-config refresh must bypass the request gate, so
+// they use the raw transport registered by NitroFetchSetup. Until then they
+// fall back to globalThis.fetch.
 let probeTransport: ProbeFetch | undefined;
 
 export function setEndpointMapProbeFetch(probeFetch: ProbeFetch): void {
   probeTransport = probeFetch;
 }
 
+const env = readEndpointMapEnv();
+
 /** App-wide endpoint map. Inert until `start()` and when the feature is off. */
 export const endpointMapService = new EndpointMapService({
-  config: buildEndpointMapConfig(readEndpointMapEnv()),
+  config: buildEndpointMapConfig(env),
+  bundledRemoteMap: bundledChinaMap,
+  staticOverrideRules: buildStaticOverrideRules(env),
   resolveHost,
   probeFetch: async (url, init) =>
     (probeTransport ?? globalThis.fetch)(url, init),
@@ -32,6 +40,14 @@ export const endpointMapService = new EndpointMapService({
     read: () => StorageWrapper.getItemSync(PERSISTENCE_KEY),
     write: (value) => {
       StorageWrapper.setItem(PERSISTENCE_KEY, value, {
+        emitEvent: false,
+      }).catch(() => undefined);
+    },
+  },
+  remoteCacheStorage: {
+    read: () => StorageWrapper.getItemSync(REMOTE_CACHE_PERSISTENCE_KEY),
+    write: (value) => {
+      StorageWrapper.setItem(REMOTE_CACHE_PERSISTENCE_KEY, value, {
         emitEvent: false,
       }).catch(() => undefined);
     },

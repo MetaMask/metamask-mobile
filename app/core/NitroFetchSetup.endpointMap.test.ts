@@ -32,10 +32,14 @@ jest.mock('./Engine/controllers/remote-feature-flag-controller/utils', () => ({
   getFeatureFlagAppEnvironment: jest.fn(() => 'production'),
 }));
 
-// Build-time env vars are inlined by Babel, so the China host is injected here.
+// Build-time env vars are inlined by Babel, so tests can override them here.
+let mockEndpointMapEnv: Record<string, string | undefined> = {
+  edgeOneCxSuffix: '.cx.edge.example.com',
+};
+
 jest.mock('./EndpointMap/config', () => ({
   ...jest.requireActual('./EndpointMap/config'),
-  readEndpointMapEnv: () => ({ edgeOneCxSuffix: '.cx.edge.example.com' }),
+  readEndpointMapEnv: () => mockEndpointMapEnv,
 }));
 
 const mockGetItemSync = jest.fn<string | null, [string]>(() => null);
@@ -92,6 +96,7 @@ async function installWith(options: {
 describe('NitroFetchSetup — endpoint map enabled', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockEndpointMapEnv = { edgeOneCxSuffix: '.cx.edge.example.com' };
     (NativeModules as Record<string, unknown>).DnsResolver = { resolveHost };
   });
 
@@ -201,6 +206,67 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
     expect(mockSetItem).toHaveBeenCalledWith(
       'MM_ENDPOINT_MAP_CHOICE',
       expect.stringContaining('"mapId":"china"'),
+      { emitEvent: false },
+    );
+  });
+
+  it('uses bundledChinaMap.json on cold start and refreshes from bootstrap URL when configured', async () => {
+    const bootstrapUrl =
+      'https://bootstrap.din.dev/v1/config/endpoint-map/china';
+    mockEndpointMapEnv = {
+      bootstrapUrl,
+      allowedDomains: 'din.dev',
+    };
+    mockGetItemSync.mockReturnValue(null);
+    resolveHost.mockResolvedValue(FORGED);
+    mockNitroFetch.mockImplementation(async (input) => {
+      const url = asUrl(input);
+      if (url === bootstrapUrl) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              schemaVersion: '1.0.0',
+              version: 'remote-sha-1',
+              timestamp: 1_700_000_000_000,
+              region: 'china',
+              enabled: true,
+              hosts: {
+                'price.api.cx.metamask.io': {
+                  host: 'price-live.din.dev',
+                  enabled: true,
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { ETag: '"china-v1"' } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    await jest.isolateModulesAsync(async () => {
+      await import('./NitroFetchSetup');
+    });
+
+    await global.fetch(PRICE_URL, { method: 'GET' });
+    // Let the background remote-config refresh settle and write the ETag cache.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const requested = mockNitroFetch.mock.calls.map(([input]) => asUrl(input));
+    // Bundled fallback rewrites price.api.cx.metamask.io -> price-api.din.dev
+    // (or live refreshed price-live.din.dev) without any MM_EDGEONE_* env var.
+    expect(
+      requested.some(
+        (u) =>
+          u === 'https://price-api.din.dev/v3/spot-prices' ||
+          u === 'https://price-live.din.dev/v3/spot-prices',
+      ),
+    ).toBe(true);
+    expect(requested).not.toContain(PRICE_URL);
+    expect(requested).toContain(bootstrapUrl);
+    expect(mockSetItem).toHaveBeenCalledWith(
+      'MM_ENDPOINT_MAP_REMOTE_CACHE',
+      expect.stringContaining('"etag":"\\"china-v1\\""'),
       { emitEvent: false },
     );
   });
