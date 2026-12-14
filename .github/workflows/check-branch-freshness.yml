@@ -8,12 +8,11 @@ on:
   merge_group:
   schedule:
     - cron: '0 */2 * * *'
-  workflow_dispatch:
 
 concurrency:
   group: >-
     ${{ github.workflow }}-${{
-      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'sweep' ||
+      github.event_name == 'schedule' && 'sweep' ||
       (github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.number || github.run_id)
     }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

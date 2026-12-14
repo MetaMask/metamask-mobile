@@ -459,7 +459,7 @@ export async function main(
 
   const mode = env.BRANCH_FRESHNESS_MODE || env.GITHUB_EVENT_NAME || '';
   const isSweepMode =
-    mode === 'schedule' || mode === 'sweep' || mode === 'workflow_dispatch';
+    mode === 'schedule' || mode === 'sweep';
   const options: FreshnessOptions = {
     maxAgeHours: parsePositiveNumber(
       env.BRANCH_FRESHNESS_MAX_AGE_HOURS,
