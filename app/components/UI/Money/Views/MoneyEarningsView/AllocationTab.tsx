@@ -16,7 +16,12 @@ import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { useHistoricalVaultApys } from '../../hooks/useHistoricalVaultApys';
 import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyVaultComposition } from '../../hooks/useMoneyVaultComposition';
-import { COMPONENT_NAMES, SCREEN_NAMES } from '../../constants/moneyEvents';
+import {
+  COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
+  SCREEN_NAMES,
+} from '../../constants/moneyEvents';
 import AllocationDetails from './components/AllocationDetails';
 import MoneyVaultCompositionChart from './components/MoneyVaultCompositionChart';
 import MoneyVaultCompositionMarketsTable from './components/MoneyVaultCompositionMarketsTable';
@@ -39,10 +44,11 @@ const AllocationTab = ({
   isScreenTransitionComplete = true,
 }: AllocationTabProps): React.ReactElement => {
   const tw = useTailwind();
-  const { trackComponentViewed, trackSurfaceClicked } = useMoneyAnalytics({
-    screen_name: SCREEN_NAMES.MONEY_EARNINGS,
-    component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
-  });
+  const { trackComponentViewed, trackSurfaceClicked, trackButtonClicked } =
+    useMoneyAnalytics({
+      screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+    });
   useMountEffect(() => {
     trackComponentViewed();
   });
@@ -75,8 +81,13 @@ const AllocationTab = ({
   }, [trackSurfaceClicked]);
 
   const handleRetry = useCallback((): void => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+      label_key: 'money.earnings.allocation_retry',
+    });
     void refetch();
-  }, [refetch]);
+  }, [refetch, trackButtonClicked]);
 
   const renderContent = (): React.ReactElement => {
     if (isError || (!data && !isCompositionLoading)) {

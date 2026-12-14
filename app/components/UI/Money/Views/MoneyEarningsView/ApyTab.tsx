@@ -294,6 +294,11 @@ const ApyTab = ({
   );
 
   const handleRetry = useCallback(() => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+      label_key: 'money.earnings.apy_retry',
+    });
     refetchHistoricalVaultApys({ throwOnError: true }).catch(
       (error: unknown) => {
         const retryError =
@@ -304,7 +309,7 @@ const ApyTab = ({
         );
       },
     );
-  }, [refetchHistoricalVaultApys]);
+  }, [refetchHistoricalVaultApys, trackButtonClicked]);
 
   const renderApyContent = (): React.ReactElement | null => {
     if (isLoading) {

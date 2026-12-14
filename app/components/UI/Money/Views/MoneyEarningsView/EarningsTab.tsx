@@ -134,13 +134,18 @@ const EarningsTab = ({
   }, [trackSurfaceClicked]);
 
   const handleRetry = useCallback((): void => {
+    trackButtonClicked({
+      button_type: MONEY_BUTTON_TYPES.TEXT,
+      button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+      label_key: 'money.earnings.retry',
+    });
     refresh().catch((error: unknown) => {
       Logger.error(
         error instanceof Error ? error : new Error(String(error)),
         '[EarningsTab] Failed to refetch historical earnings',
       );
     });
-  }, [refresh]);
+  }, [refresh, trackButtonClicked]);
 
   const handleRangeChange = useCallback(
     (range: EarningsRange): void => {
