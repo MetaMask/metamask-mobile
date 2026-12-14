@@ -29,7 +29,6 @@ import {
   findVisibleTestId,
   formatMmSessionSetupCommand,
   getScreenBounds,
-  isCenterInside,
   parseMetroPort,
   stopDiagnosticsThenRestoreAppState,
 } from './runner-support';
@@ -203,92 +202,32 @@ function clickTestId(testId: string): void {
   runMm(['click', '--testid', testId, '--timeout', '10000']);
 }
 
-function swipe(
-  direction: 'down' | 'left',
-  x: number,
-  y: number,
-  distance: number,
-): void {
-  runMm([
-    'device-swipe',
-    direction,
-    '--startX',
-    String(Math.round(x)),
-    '--startY',
-    String(Math.round(y)),
-    '--distance',
-    String(Math.round(distance)),
-  ]);
-}
-
-function scrollToTestId(testId: string, axis?: 'horizontal'): void {
-  if (axis !== 'horizontal') {
-    runMm([
-      'scroll-to-element',
-      '--testid',
-      testId,
-      '--direction',
-      'down',
-      '--maxAttempts',
-      '8',
-      '--timeout',
-      '20000',
-    ]);
-    return;
-  }
-
-  // The More networks button can be clipped by the horizontal pill scroller.
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+async function clickNetworkPillIfPresent(testId: string): Promise<void> {
+  // All is omitted if only one network is available. If a previously selected
+  // network scrolled it off the left edge, reveal it without touching the list.
+  for (let attempt = 0; attempt <= 2; attempt += 1) {
     const output = runMm(['describe-screen']);
-    if (findVisibleTestId(output, [testId])) return;
-    const viewport = getScreenBounds(output);
     const target = getScreenBounds(output, testId);
-    if (!viewport || !target) break;
-    swipe(
-      'left',
-      viewport.x + viewport.width * 0.8,
-      target.y + target.height / 2,
-      viewport.width * 0.6,
-    );
-  }
-  throw new Error(`Could not reveal ${testId} in the network pills`);
-}
-
-async function clickListItem(
-  testId: string,
-  headerTestId: string,
-): Promise<void> {
-  scrollToTestId(testId);
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    // Let inertial scrolling finish before checking the actual tap point.
-    await delay(500);
-    const output = runMm(['describe-screen']);
-    const viewport = getScreenBounds(output);
-    const header = getScreenBounds(output, headerTestId);
-    const row = getScreenBounds(output, testId);
-    if (!viewport || !header || !row) break;
-
-    // mm considers the whole screen visible; the fixed picker header can
-    // occlude an otherwise in-viewport row.
-    const top = header.y + header.height;
-    const list = {
-      ...viewport,
-      y: top,
-      height: viewport.y + viewport.height - top,
-    };
-    if (isCenterInside(row, list)) {
+    if (!target && attempt === 0) return;
+    if (findVisibleTestId(output, [testId])) {
       clickTestId(testId);
       return;
     }
-    if (row.y + row.height / 2 >= top) break;
-    swipe(
-      'down',
-      list.x + list.width / 2,
-      list.y + list.height * 0.3,
-      list.height * 0.4,
-    );
+    const viewport = getScreenBounds(output);
+    if (!target || !viewport || attempt === 2) break;
+    runMm([
+      'device-swipe',
+      'right',
+      '--startX',
+      String(Math.round(viewport.x + viewport.width * 0.2)),
+      '--startY',
+      String(Math.round(target.y + target.height / 2)),
+      '--distance',
+      String(Math.round(viewport.width * 0.6)),
+    ]);
+    await delay(SCREEN_POLL_INTERVAL_MS);
   }
-  throw new Error(`Could not bring ${testId} clear of the token picker header`);
+  throw new Error(`Could not reveal ${testId} in the network pills`);
 }
 
 function createScenarioContext(): ScenarioContext {
@@ -299,8 +238,10 @@ function createScenarioContext(): ScenarioContext {
   return {
     log,
     clickTestId,
-    clickListItem,
-    scrollToTestId,
+    clickNetworkPillIfPresent,
+    typeTestId: (testId, text) => {
+      runMm(['type', '--testid', testId, text, '--timeout', '10000']);
+    },
     waitForTestId: (testId, timeoutMs) => {
       runMm(['wait-for', '--testid', testId, '--timeout', String(timeoutMs)]);
     },

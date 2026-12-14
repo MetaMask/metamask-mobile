@@ -8,22 +8,20 @@ function createContext(): {
   context: ScenarioContext;
   clicks: string[];
   waits: { testIds: readonly string[]; timeoutMs: number }[];
-  scrollToTestId: jest.Mock;
-  clickListItem: jest.Mock;
+  typeTestId: jest.Mock;
 } {
   const clicks: string[] = [];
   const waits: { testIds: readonly string[]; timeoutMs: number }[] = [];
-  const scrollToTestId = jest.fn();
-  const clickListItem = jest.fn(async (testId: string) => {
-    clicks.push(testId);
-  });
+  const typeTestId = jest.fn();
   let timestamp = 100;
 
   const context: ScenarioContext = {
     log: jest.fn(),
     clickTestId: (testId) => clicks.push(testId),
-    clickListItem,
-    scrollToTestId,
+    clickNetworkPillIfPresent: async (testId) => {
+      clicks.push(testId);
+    },
+    typeTestId,
     waitForTestId: (testId, timeoutMs) =>
       waits.push({ testIds: [testId], timeoutMs }),
     waitForVisibleTestId: async (testIds, timeoutMs) => {
@@ -35,9 +33,7 @@ function createContext(): {
         ? '0 ETH'
         : '1.25 USDC',
     getExactScreenText: () => 'ETH',
-    findVisibleTestId: (testIds) =>
-      testIds.find((testId) => testId === SCENARIO_001_LOCATORS.ethereumPill) ??
-      null,
+    findVisibleTestId: () => null,
     delay: async () => undefined,
     now: () => timestamp,
     measurePhase: async (name, action): Promise<ScenarioPhase> => {
@@ -48,7 +44,7 @@ function createContext(): {
     },
   };
 
-  return { context, clicks, waits, scrollToTestId, clickListItem };
+  return { context, clicks, waits, typeTestId };
 }
 
 describe('Scenario 001', () => {
@@ -64,7 +60,7 @@ describe('Scenario 001', () => {
   });
 
   it('executes the deterministic quote flow', async () => {
-    const { context, clicks, clickListItem } = createContext();
+    const { context, clicks, waits, typeTestId } = createContext();
 
     const result = await scenario001.run(context);
 
@@ -77,41 +73,59 @@ describe('Scenario 001', () => {
     expect(clicks).toEqual([
       walletSwap,
       SCENARIO_001_LOCATORS.destinationTokenSelector,
-      SCENARIO_001_LOCATORS.ethereumPill,
+      SCENARIO_001_LOCATORS.allNetworks,
       SCENARIO_001_LOCATORS.ethereumUsdc,
       SCENARIO_001_LOCATORS.sourceAmountInput,
       SCENARIO_001_LOCATORS.keypadDigitOne,
     ]);
-    expect(clickListItem).toHaveBeenCalledWith(
-      SCENARIO_001_LOCATORS.ethereumUsdc,
-      SCENARIO_001_LOCATORS.ethereumPill,
+    expect(typeTestId).toHaveBeenCalledWith(
+      SCENARIO_001_LOCATORS.tokenSearch,
+      '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
     );
+    expect(waits).toContainEqual({
+      testIds: [SCENARIO_001_LOCATORS.ethereumUsdc],
+      timeoutMs: 15_000,
+    });
     expect(result.preconditions).toEqual({
       walletUnlocked: true,
       sourceAmountInitiallyEmpty: true,
       sourceTokenText: 'ETH',
       destinationToken: 'USDC',
+      destinationSelection: 'contract-address-search',
       sourceAmount: '1',
     });
   });
 
-  it('uses the action-grid Wallet layout and opens More networks if Ethereum is not visible', async () => {
-    const { context, clicks, scrollToTestId } = createContext();
+  it('uses the action-grid Wallet layout when it is visible', async () => {
+    const { context, clicks } = createContext();
     context.findVisibleTestId = (testIds): string | null =>
       testIds.includes(gridSwap) ? gridSwap : null;
 
     await scenario001.run(context);
 
-    expect(clicks.slice(0, 5)).toEqual([
-      gridSwap,
+    expect(clicks[0]).toBe(gridSwap);
+  });
+
+  it('does not select a token or enter an amount when the Ethereum result is missing', async () => {
+    const { context, clicks } = createContext();
+    const waitForVisibleTestId = context.waitForVisibleTestId;
+    context.waitForVisibleTestId = async (
+      testIds,
+      timeoutMs,
+    ): Promise<string> => {
+      if (testIds.includes(SCENARIO_001_LOCATORS.ethereumUsdc)) {
+        throw new Error('Ethereum USDC is not visible');
+      }
+      return waitForVisibleTestId(testIds, timeoutMs);
+    };
+
+    await expect(scenario001.run(context)).rejects.toThrow(
+      'Ethereum USDC is not visible',
+    );
+    expect(clicks).toEqual([
+      walletSwap,
       SCENARIO_001_LOCATORS.destinationTokenSelector,
-      SCENARIO_001_LOCATORS.moreNetworks,
-      SCENARIO_001_LOCATORS.ethereumNetworkOption,
-      SCENARIO_001_LOCATORS.ethereumUsdc,
-    ]);
-    expect(scrollToTestId.mock.calls).toEqual([
-      [SCENARIO_001_LOCATORS.moreNetworks, 'horizontal'],
-      [SCENARIO_001_LOCATORS.ethereumNetworkOption],
+      SCENARIO_001_LOCATORS.allNetworks,
     ]);
   });
 
@@ -170,19 +184,16 @@ describe('Scenario 001', () => {
     });
   });
 
-  it('closes the network list and token selector before returning to Wallet', async () => {
+  it('closes the token selector before returning to Wallet', async () => {
     const { context, clicks, waits } = createContext();
     const visibleTestIds = new Set<string>([
-      SCENARIO_001_LOCATORS.closeNetworks,
+      SCENARIO_001_LOCATORS.tokenSelectorBack,
     ]);
     context.findVisibleTestId = (testIds): string | null =>
       testIds.find((testId) => visibleTestIds.has(testId)) ?? null;
     context.clickTestId = (testId): void => {
       clicks.push(testId);
-      if (testId === SCENARIO_001_LOCATORS.closeNetworks) {
-        visibleTestIds.delete(SCENARIO_001_LOCATORS.closeNetworks);
-        visibleTestIds.add(SCENARIO_001_LOCATORS.tokenSelectorBack);
-      } else if (testId === SCENARIO_001_LOCATORS.tokenSelectorBack) {
+      if (testId === SCENARIO_001_LOCATORS.tokenSelectorBack) {
         visibleTestIds.delete(SCENARIO_001_LOCATORS.tokenSelectorBack);
         visibleTestIds.add(SCENARIO_001_LOCATORS.swapsBack);
       } else if (testId === SCENARIO_001_LOCATORS.swapsBack) {
@@ -194,12 +205,10 @@ describe('Scenario 001', () => {
     await scenario001.restoreAppState(context);
 
     expect(clicks).toEqual([
-      SCENARIO_001_LOCATORS.closeNetworks,
       SCENARIO_001_LOCATORS.tokenSelectorBack,
       SCENARIO_001_LOCATORS.swapsBack,
     ]);
     expect(waits).toEqual([
-      { testIds: [SCENARIO_001_LOCATORS.tokenSelectorBack], timeoutMs: 10_000 },
       { testIds: [SCENARIO_001_LOCATORS.swapsBack], timeoutMs: 10_000 },
       { testIds: SCENARIO_001_LOCATORS.openSwaps, timeoutMs: 15_000 },
     ]);

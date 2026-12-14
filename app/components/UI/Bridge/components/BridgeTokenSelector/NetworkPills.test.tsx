@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import { NetworkPills } from './NetworkPills';
+import { BridgeTokenSelectorSelectorsIDs } from './BridgeTokenSelector.testIds';
 import { CaipChainId } from '@metamask/utils';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -363,7 +364,7 @@ describe('NetworkPills', () => {
 
   describe('interactions', () => {
     it('calls onChainSelect with undefined when All pill is pressed', () => {
-      const { getByText } = render(
+      const { getByTestId } = render(
         <NetworkPills
           selectedChainId={'eip155:1' as CaipChainId}
           onChainSelect={mockOnChainSelect}
@@ -371,7 +372,9 @@ describe('NetworkPills', () => {
         />,
       );
 
-      fireEvent.press(getByText('All'));
+      fireEvent.press(
+        getByTestId(BridgeTokenSelectorSelectorsIDs.ALL_NETWORKS),
+      );
 
       expect(mockOnChainSelect).toHaveBeenCalledWith(undefined);
     });

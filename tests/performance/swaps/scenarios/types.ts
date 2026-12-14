@@ -25,8 +25,8 @@ export type ScenarioPreconditionState = Record<
 export interface ScenarioContext {
   log(message: string): void;
   clickTestId(testId: string): void;
-  clickListItem(testId: string, headerTestId: string): Promise<void>;
-  scrollToTestId(testId: string, axis?: 'horizontal'): void;
+  clickNetworkPillIfPresent(testId: string): Promise<void>;
+  typeTestId(testId: string, text: string): void;
   waitForTestId(testId: string, timeoutMs: number): void;
   findVisibleTestId(testIds: readonly string[]): string | null;
   waitForVisibleTestId(

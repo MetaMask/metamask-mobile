@@ -6,7 +6,7 @@ Runs one non-transactional iOS Simulator scenario against the installed wallet:
 
 1. Open Swaps from the unlocked Wallet on Ethereum.
 2. Verify the source amount starts empty or at zero.
-3. Filter the destination picker to Ethereum and select the chain-scoped USDC row.
+3. Search the destination picker by the Ethereum USDC contract address and select the exact Ethereum USDC result.
 4. Enter `1` ETH.
 5. Wait until the first positive destination amount is visible.
 6. Stop and read diagnostics, then return to Wallet before ending the `mm` session.
@@ -18,7 +18,7 @@ The scenario uses the project-local `mm` CLI, real app state, and the real netwo
 - A booted iOS Simulator with a development build of MetaMask installed.
 - The installed wallet is on Login or unlocked and showing the Wallet view on Ethereum.
 - Metro is already running on port `8081` with the app attached.
-- `idb` and `idb_companion` pass `yarn mm:doctor`.
+- The client and companion from the official [idb 1.8.0 release](https://github.com/meta/idb/releases/tag/v1.8.0) pass `yarn mm:doctor`. The older `fb-idb` 1.1.7 client from PyPI rejects the `--command` flag used by `mm type`, so it cannot drive token search even if the wallet is already unlocked.
 
 Prepare the temporary dev-only render probes before Metro starts watching the source tree:
 
@@ -50,8 +50,6 @@ export SWAPS_PERF_WALLET_PASSWORD='your-wallet-password'
 ```
 
 The runner reads that environment variable, unlocks before installing diagnostics or measuring any phase, and does not print or store the password. Ethereum Mainnet must have been selected before the wallet was locked. If Login is visible and the variable is not set, the runner fails with that same export example. Unlock MetaMask manually and leave it on Wallet if you prefer not to set it.
-
-For auto-unlock, use the client and companion from the official [idb 1.8.0 release](https://github.com/meta/idb/releases/tag/v1.8.0). The older `fb-idb` 1.1.7 client from PyPI rejects the `--command` flag used by `mm`. With that client, unlock on the simulator and start from Wallet. `mm:doctor` checks that the tools are installed, not whether typing is compatible.
 
 Every run must start from Wallet. After the quote evidence is captured, the runner disables and reads the diagnostics collector before navigating back from Swaps. This lets the existing Bridge unmount cleanup clear the source amount without adding those cleanup renders or requests to the measurement. It then waits for the Wallet Swaps action before `mm cleanup` terminates the app. If navigation-based restoration fails, the artifact is marked failed and warns that the next run may not be clean.
 
@@ -87,6 +85,8 @@ yarn performance:swaps compare \
 ```
 
 The command requires at least two successful runs and recommends at least three. It validates every direct JSON file with the current artifact schema, requires successful runs to have the same commit, scenario, platform, persisted preconditions, and ordered phase names, and sorts all runs by their persisted creation time. Failed runs appear in the report with their failure messages but do not contribute to performance ranges. Nested folders are not read.
+
+Contract-address search adds a search request to the destination-selection phase. Don't mix these runs with runs that selected USDC by scrolling; the persisted `destinationSelection` precondition distinguishes them.
 
 The command writes or replaces `comparison.md` in the supplied scenario folder. It reports minimum, median, maximum, and absolute range for phase durations, total measured phase time, render counts, request totals, failures, console errors, and per-phase request counts. It also groups sanitized network requests across runs and reports call-frequency ranges and duration distributions. Findings identify failures, missing probes, intermittent requests, requests over five seconds, and phase or render-count ranges greater than 20 percent of their medians. That variability threshold is diagnostic guidance, not a regression gate.
 

@@ -59,7 +59,7 @@ export function extractInteractionText(
   return null;
 }
 
-export interface ScreenBounds {
+interface ScreenBounds {
   x: number;
   y: number;
   width: number;
@@ -113,10 +113,7 @@ export function getScreenBounds(
   return null;
 }
 
-export function isCenterInside(
-  target: ScreenBounds,
-  viewport: ScreenBounds,
-): boolean {
+function isCenterInside(target: ScreenBounds, viewport: ScreenBounds): boolean {
   const x = target.x + target.width / 2;
   const y = target.y + target.height / 2;
   return (

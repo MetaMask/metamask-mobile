@@ -9,6 +9,7 @@ import { SCENARIO_001_METADATA } from './metadata';
 
 const QUOTE_TIMEOUT_MS = 30_000;
 const QUOTE_POLL_INTERVAL_MS = 350;
+const ETHEREUM_USDC_CONTRACT = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 
 export function hasPositiveNumericValue(text: string | null): boolean {
   if (!text) {
@@ -78,7 +79,7 @@ async function runScenario001(
     );
   }
 
-  context.log('selecting Ethereum USDC as the destination');
+  context.log('searching for Ethereum USDC by contract address');
   phases.push(
     await context.measurePhase('select-destination', async () => {
       context.clickTestId(SCENARIO_001_LOCATORS.destinationTokenSelector);
@@ -86,25 +87,18 @@ async function runScenario001(
         [SCENARIO_001_LOCATORS.tokenSelectorBack],
         15_000,
       );
-      if (context.findVisibleTestId([SCENARIO_001_LOCATORS.ethereumPill])) {
-        context.clickTestId(SCENARIO_001_LOCATORS.ethereumPill);
-      } else {
-        context.scrollToTestId(
-          SCENARIO_001_LOCATORS.moreNetworks,
-          'horizontal',
-        );
-        context.clickTestId(SCENARIO_001_LOCATORS.moreNetworks);
-        context.scrollToTestId(SCENARIO_001_LOCATORS.ethereumNetworkOption);
-        context.clickTestId(SCENARIO_001_LOCATORS.ethereumNetworkOption);
-        await context.waitForVisibleTestId(
-          [SCENARIO_001_LOCATORS.ethereumPill],
-          10_000,
-        );
-      }
-      await context.clickListItem(
-        SCENARIO_001_LOCATORS.ethereumUsdc,
-        SCENARIO_001_LOCATORS.ethereumPill,
+      await context.clickNetworkPillIfPresent(
+        SCENARIO_001_LOCATORS.allNetworks,
       );
+      context.typeTestId(
+        SCENARIO_001_LOCATORS.tokenSearch,
+        ETHEREUM_USDC_CONTRACT,
+      );
+      await context.waitForVisibleTestId(
+        [SCENARIO_001_LOCATORS.ethereumUsdc],
+        15_000,
+      );
+      context.clickTestId(SCENARIO_001_LOCATORS.ethereumUsdc);
       await context.waitForVisibleTestId(
         [SCENARIO_001_LOCATORS.destinationAmountInput],
         10_000,
@@ -128,6 +122,7 @@ async function runScenario001(
       sourceAmountInitiallyEmpty: true,
       sourceTokenText,
       destinationToken: 'USDC',
+      destinationSelection: 'contract-address-search',
       sourceAmount: '1',
     },
   };
@@ -136,14 +131,6 @@ async function runScenario001(
 async function restoreScenario001AppState(
   context: ScenarioContext,
 ): Promise<void> {
-  if (context.findVisibleTestId([SCENARIO_001_LOCATORS.closeNetworks])) {
-    context.clickTestId(SCENARIO_001_LOCATORS.closeNetworks);
-    await context.waitForVisibleTestId(
-      [SCENARIO_001_LOCATORS.tokenSelectorBack],
-      10_000,
-    );
-  }
-
   const swapsControl = context.findVisibleTestId([
     SCENARIO_001_LOCATORS.tokenSelectorBack,
     SCENARIO_001_LOCATORS.swapsBack,
