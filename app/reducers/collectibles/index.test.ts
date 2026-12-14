@@ -1,23 +1,9 @@
 import { KnownCaipNamespace } from '@metamask/utils';
-import { multichainCollectiblesByEnabledNetworksSelector } from './index';
+import reducer, {
+  multichainCollectiblesByEnabledNetworksSelector,
+} from './index';
 import mockedEngine from '../../core/__mocks__/MockedEngine';
 import { RootState } from '../../reducers';
-
-jest.mock('../../core/Engine', () => ({
-  init: () => mockedEngine.init(),
-  context: {
-    NetworkController: {
-      getNetworkClientById: () => ({
-        configuration: {
-          chainId: '0x1',
-          rpcUrl: 'https://mainnet.infura.io/v3',
-          ticker: 'ETH',
-          type: 'custom',
-        },
-      }),
-    },
-  },
-}));
 
 type MultichainCollectiblesSelector = (
   state: RootState,
