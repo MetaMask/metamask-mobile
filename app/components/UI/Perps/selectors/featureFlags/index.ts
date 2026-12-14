@@ -320,8 +320,7 @@ export const selectPerpsTopMoversEnabledFlag = createSelector(
 
 /**
  * Selector for Perps Recently Added feature flag.
- * Controls visibility of the Recently Added section on the Perps home screen,
- * independently of the Terminal backend flag that supplies `listedAt` data.
+ * Controls visibility of the Recently Added section on the Perps home screen.
  *
  * @returns boolean - true if the Recently Added section should be shown, false otherwise
  */
@@ -490,23 +489,6 @@ export const selectPerpsProTwapEnabledFlag = createSelector(
     const remoteFlag = remoteFeatureFlags?.[
       PERPS_MOBILE_TWAP_FLAG_KEY
     ] as unknown as VersionGatedFeatureFlag;
-
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
-  },
-);
-
-/**
- * Selector for Terminal Backend feature flag.
- * Controls whether market-data calls route through the MetaMask Terminal API
- * (with HyperLiquid fallback) or go directly to HyperLiquid.
- *
- * @returns boolean - true if Terminal API should be used, false otherwise
- */
-export const selectPerpsTerminalBackendEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
-    const remoteFlag =
-      remoteFeatureFlags?.perpsTerminalBackendEnabled as unknown as VersionGatedFeatureFlag;
 
     return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
   },

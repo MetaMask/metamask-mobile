@@ -14,6 +14,7 @@ import I18n, { strings } from '../../../../../../locales/i18n';
 import HomepageBalanceBreakdown from './HomepageBalanceBreakdown';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
+import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
 import type {
   BreakdownData,
   SliceData,
@@ -122,6 +123,8 @@ jest.mock('../../Sections/Perpetuals/hooks/usePerpsNavigationHandlers', () => ({
 }));
 
 jest.mock('../../BalanceBreakdown/hooks/useBalanceBreakdown');
+
+jest.mock('../../../../UI/Rewards/hooks/useRewardsEarningsStatus');
 
 jest.mock(
   '../../../../UI/Assets/components/Balance/AccountGroupBalance',
@@ -300,6 +303,10 @@ describe('HomepageBalanceBreakdown', () => {
       });
     });
     jest.mocked(useBalanceBreakdown).mockReturnValue(breakdown);
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+      showClaimIndicator: false,
+      claimableBaseUnits: undefined,
+    });
   });
 
   afterAll(() => {
@@ -997,7 +1004,7 @@ describe('HomepageBalanceBreakdown', () => {
     expect(mockAccountGroupBalance).not.toHaveBeenCalled();
   });
 
-  it('hides action children and Money rows for zero-balance funding-list treatment', () => {
+  it('hides action children for zero-balance funding-list treatment', () => {
     mockShowFundingList = true;
     jest.mocked(useBalanceBreakdown).mockReturnValue({
       ...breakdown,
@@ -1030,16 +1037,73 @@ describe('HomepageBalanceBreakdown', () => {
       },
     });
 
-    const { queryByTestId, queryByText } = render(
+    const { queryByTestId } = render(
       <HomepageBalanceBreakdown>
         <Button testID="wallet-actions-mock">Actions</Button>
       </HomepageBalanceBreakdown>,
     );
 
     expect(queryByTestId('wallet-actions-mock')).not.toBeOnTheScreen();
+  });
+
+  it('hides Money rows for zero-balance funding-list treatment', () => {
+    mockShowFundingList = true;
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      hero: {
+        ...breakdown.hero,
+        totalFiat: 0,
+        status: 'ready',
+        isPartiallyLoaded: false,
+        hasErroredSlice: false,
+      },
+      slices: {
+        ...breakdown.slices,
+        money: makeSlice('money', { valueFiat: 0, percentOfTotal: 0 }),
+        tokens: makeSlice('tokens', { valueFiat: 0, percentOfTotal: 0 }),
+        perps: makeSlice('perps', {
+          valueFiat: 0,
+          percentOfTotal: 0,
+          isVisible: false,
+        }),
+        predict: makeSlice('predict', {
+          valueFiat: 0,
+          percentOfTotal: 0,
+          isVisible: false,
+        }),
+        defi: makeSlice('defi', {
+          valueFiat: 0,
+          percentOfTotal: 0,
+          isVisible: false,
+        }),
+      },
+    });
+
+    const { queryByTestId } = render(<HomepageBalanceBreakdown />);
+
     expect(
       queryByTestId(HomepageBalanceBreakdownTestIds.ROWS),
     ).not.toBeOnTheScreen();
-    expect(queryByText('Actions')).not.toBeOnTheScreen();
+  });
+
+  // Visibility, order, value and navigation of the Rewards row are covered in
+  // HomepageBalanceBreakdown.view.test.tsx. The analytics builder is mocked
+  // here, so the tap report stays at this layer next to the other row taps.
+  it('reports a tap on the Rewards row', () => {
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+      showClaimIndicator: true,
+      claimableBaseUnits: '2500000',
+    });
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    fireEvent.press(getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW));
+
+    expect(mockAddProperties).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interaction_type: 'balance_breakdown_row_tapped',
+        section_name: 'rewards',
+        position: SLICE_ORDER.length,
+      }),
+    );
   });
 });

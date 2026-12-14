@@ -9,7 +9,8 @@ import { KalshiOtpLayoutSelectorsIDs } from './KalshiOtpLayout';
 type Props = React.ComponentProps<typeof KalshiPhoneCode>;
 
 const buildProps = (overrides: Partial<Props> = {}): Props => ({
-  phoneNumber: '+1 (888) 888-8888',
+  description:
+    'Check your messages for a 6-digit code from Kalshi. We sent it to +1 (888) 888-8888.',
   codesSent: 1,
   isSending: false,
   onSubmit: jest.fn().mockResolvedValue(undefined),
@@ -33,7 +34,7 @@ const typeCode = (screen: ReturnType<typeof renderCode>, code: string) =>
   );
 
 describe('KalshiPhoneCode', () => {
-  it("shows Kalshi's title and the number the code went to", () => {
+  it("shows Kalshi's title and where the code went", () => {
     const { getByText, getByLabelText } = renderCode();
 
     expect(getByLabelText('Kalshi')).toBeOnTheScreen();

@@ -524,6 +524,8 @@ jobs:
         run-android-dev-onboarding-tests-testmu,
       ]
     if: always() && needs.prepare.outputs.run_tests == 'true'
+    outputs:
+      total_tests: ${{ steps.aggregate.outputs.total_tests }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -537,6 +539,7 @@ jobs:
           # the testmu-he- prefix used by the aggregator.
 
       - name: Run aggregation script
+        id: aggregate
         env:
           BRANCH_NAME: ${{ inputs.branch_name }}
           BUILD_VARIANT: ${{ inputs.build_variant || 'e2e' }}
@@ -545,6 +548,15 @@ jobs:
           echo "Running aggregation script..."
           node .github/scripts/qa-automation/performance-tests/aggregate-performance-reports.mjs
           echo "Aggregation completed"
+          SUMMARY="tests/aggregated-reports/summary.json"
+          TOTAL=0
+          if [ -f "$SUMMARY" ]; then
+            TOTAL=$(jq -r '.uniqueTests // .totalTests // 0' "$SUMMARY")
+          fi
+          if [ "$TOTAL" = "null" ] || [ -z "$TOTAL" ]; then
+            TOTAL=0
+          fi
+          echo "total_tests=${TOTAL}" >> "$GITHUB_OUTPUT"
 
       - name: Upload Final Combined Results
         uses: actions/upload-artifact@v7
@@ -635,7 +647,12 @@ jobs:
         run-android-imported-wallet-tests-testmu,
         aggregate-results,
       ]
-    if: always() && needs.aggregate-results.result != 'skipped'
+    if: >-
+      always() &&
+      !cancelled() &&
+      needs.aggregate-results.result != 'skipped' &&
+      needs.aggregate-results.outputs.total_tests != '' &&
+      needs.aggregate-results.outputs.total_tests != '0'
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

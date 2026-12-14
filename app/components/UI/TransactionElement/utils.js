@@ -25,6 +25,7 @@ import {
   isTransactionIncomplete,
 } from '../../../util/transactions';
 import { TransactionType } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../constants/predict-transactions';
 import {
   decodeBatchSellTx,
   decodeBridgeTx,
@@ -53,8 +54,7 @@ const POSITIVE_TRANSFER_TRANSACTION_TYPES = [
   TransactionType.perpsDeposit,
   TransactionType.perpsDepositAndOrder,
   TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,

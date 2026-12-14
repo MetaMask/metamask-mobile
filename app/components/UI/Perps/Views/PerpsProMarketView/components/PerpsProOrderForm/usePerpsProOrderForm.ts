@@ -113,7 +113,6 @@ import {
   recordPerpsUiScaleForm,
   unmountPerpsUiScaleForm,
 } from '../../../../utils/perpsUiObservations';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../../../hooks/usePerpsScreenVsBottomSheetAbTest';
 import { usePerpsFeeDisplayAbTest } from '../../../../hooks/usePerpsFeeDisplayAbTest';
 import { usePerpsMarginModeLock } from '../../../../hooks/usePerpsMarginModeLock';
 import { usePerpsSavedMarginMode } from '../../../../hooks/usePerpsSavedMarginMode';
@@ -169,6 +168,7 @@ import {
   FAR_FROM_MARKET_WARNING_TYPE,
   MAX_PERPS_INPUT_DIGITS,
   PERPS_TWAP_UI_CONFIG,
+  PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS,
   PROVIDER_CONFIG,
 } from '../../../../constants/perpsConfig';
 import { CHASE_METAMETRICS_INTERACTION } from '../../../../constants/chaseAnalytics';
@@ -710,11 +710,6 @@ export const usePerpsProOrderForm = ({
   const { playImpact } = useHaptics();
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { updatePositionTPSL } = usePerpsTrading();
-  // Tracks exposure. The positions panel on this same screen reads the
-  // experiment too, but `useABTest` emits once per session per assignment, so
-  // this cannot double-count — and silencing it here would drop exposure
-  // entirely whenever that panel is absent.
-  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
   // Fee row shows a $ amount, or Taker/Maker rates when treatment is assigned.
   const { feeDisplayMode } = usePerpsFeeDisplayAbTest();
 
@@ -1241,6 +1236,7 @@ export const usePerpsProOrderForm = ({
   const currentTopOfBook = usePerpsTopOfBook({
     symbol,
     providerId: market.providerId,
+    throttleMs: PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS,
   });
 
   const assetData = useMemo(() => {
@@ -2192,6 +2188,7 @@ export const usePerpsProOrderForm = ({
       refreshKey: getCrossLiquidationRefreshKey({
         account: liveAccount,
         positionSize: currentMarketPosition?.size,
+        providerId: market.providerId ?? PROVIDER_CONFIG.DefaultProvider,
       }),
       debounceMs: PERFORMANCE_CONFIG.ValidationDebounceMs,
     });
@@ -2682,6 +2679,8 @@ export const usePerpsProOrderForm = ({
       const confirmationPositionSize = isChaseExecutionRef.current
         ? chaseConfirmationPositionSizeRef.current
         : (result?.submittedSize ?? submissionPositionSize);
+      const chaseToastKey =
+        result?.placement === 'waiting' ? 'waiting' : 'confirmed';
       const toast = isTwapOrder
         ? PerpsToastOptions.orderManagement.twap.confirmed(
             orderForm.direction,
@@ -2690,7 +2689,7 @@ export const usePerpsProOrderForm = ({
             twapDuration,
           )
         : isChaseExecutionRef.current
-          ? PerpsToastOptions.orderManagement.chase.confirmed(
+          ? PerpsToastOptions.orderManagement.chase[chaseToastKey](
               orderForm.direction,
               confirmationPositionSize,
               orderForm.asset,
@@ -3744,7 +3743,6 @@ export const usePerpsProOrderForm = ({
       amount: effectiveUsdAmount,
       szDecimals,
       enableHaptics: true,
-      ...(useBottomSheet ? { useBottomSheet: true } : {}),
       onConfirm: async (
         _position?: Position,
         takeProfitPrice?: string,
@@ -3773,7 +3771,6 @@ export const usePerpsProOrderForm = ({
     setTakeProfitPrice,
     setStopLossPrice,
     szDecimals,
-    useBottomSheet,
   ]);
 
   const onLeverageConfirm = useCallback(

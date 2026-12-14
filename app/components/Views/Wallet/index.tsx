@@ -90,8 +90,7 @@ import {
   useRoute,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
-import type { WalletTabHomeParams } from '../../Nav/Main/types/navigation';
-import { replaceWalletHomeParentParams } from '../../Nav/Main/homeTabFlatParamsBridge';
+import type { HomeTabsParamList } from '../../Nav/Main/types/navigation';
 import { WalletViewSelectorsIDs } from './WalletView.testIds';
 import { useIsGlassSurfaceEnabled } from '../../hooks/useIsGlassSurfaceEnabled';
 import { selectHomeBrandRefreshSurfacesEnabled } from '../../../selectors/featureFlagController/homeBrandRefreshSurfaces';
@@ -300,8 +299,7 @@ export const useHomeDeepLinkEffects = (opts: {
     navigation,
   } = opts;
 
-  const route =
-    useRoute<RouteProp<{ params: WalletTabHomeParams }, 'params'>>();
+  const route = useRoute<RouteProp<HomeTabsParamList, 'WalletTabHome'>>();
 
   // Handle tab selection from navigation params (e.g., from deeplinks)
   // This uses useFocusEffect to ensure the tab selection happens when the screen receives focus
@@ -310,16 +308,18 @@ export const useHomeDeepLinkEffects = (opts: {
       const params = route.params;
 
       const clearParams = () => {
-        if (navigation?.setParams && params) {
-          // React-Navigation shallow merges params, so we need to set each param to null to clear them
-          const nullParams: Record<string, null> = {};
-          Object.keys(params).forEach((key) => {
-            nullParams[key] = null;
+        if (params) {
+          // Clear consumed deeplink params before Wallet receives focus again.
+          navigation.setParams({
+            ...('initialTab' in params && { initialTab: null }),
+            ...('shouldSelectPerpsTab' in params && {
+              shouldSelectPerpsTab: null,
+            }),
+            ...('openNetworkSelector' in params && {
+              openNetworkSelector: null,
+            }),
           });
-          navigation.setParams(nullParams);
         }
-
-        replaceWalletHomeParentParams(navigation);
       };
 
       const handleDelayedDeeplinkAction = (action: () => void) => {
@@ -1260,18 +1260,22 @@ const Wallet = ({
     )
   ) : null;
 
-  const homepageDiscoveryPills = showDiscoveryPills ? (
-    <HomepageDiscoveryPills iconStyle={discoveryPillsIconStyle} />
-  ) : null;
+  // Match breakdown treatment: hide discovery pills with the funding list.
+  const homepageDiscoveryPills =
+    showDiscoveryPills && !hideChromeForZeroBalanceFundingList ? (
+      <HomepageDiscoveryPills iconStyle={discoveryPillsIconStyle} />
+    ) : null;
 
   // The fund step can outlast incoming funds, so check both (TMCU-1264).
   const hideGrowthBannerForChecklist =
     inWalletHomePostOnboardingFlow &&
     (walletHomeOnboardingStepIndex === 0 || !isAccountGroupFunded);
 
-  // Hide growth banners when money account is enabled but user is geo-blocked.
+  // Hide growth banners when money account is enabled but user is geo-blocked,
+  // and match breakdown treatment by clearing them for the zero-balance list.
   const growthBanner =
     !hideGrowthBannerForChecklist &&
+    !hideChromeForZeroBalanceFundingList &&
     (!isMoneyAccountEnabled || isMoneyAccountVisible)
       ? homeGrowthBannerContent
       : null;
@@ -1358,7 +1362,9 @@ const Wallet = ({
         {walletHomeMainAssetDetailsActions}
         {growthBanner}
         {homepageDiscoveryPills}
-        {showMoneyBalanceCard && <MoneyBalanceCard isGlass={isHomeGlass} />}
+        {showMoneyBalanceCard && (
+          <MoneyBalanceCard isGlass={isHomeGlass} pollingEnabled={isFocused} />
+        )}
       </Box>
     </>
   );

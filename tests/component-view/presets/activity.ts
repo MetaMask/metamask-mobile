@@ -4,7 +4,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import type { CaipChainId } from '@metamask/utils';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,

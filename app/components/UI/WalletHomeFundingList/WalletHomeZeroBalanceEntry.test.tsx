@@ -43,7 +43,7 @@ describe('WalletHomeZeroBalanceEntry', () => {
     jest.clearAllMocks();
   });
 
-  it('wires useABTest and keeps the Add-funds banner for control', () => {
+  it('wires useABTest for the home funding list flag', () => {
     setVariant(HomeFundingListVariant.Control);
     render(
       <WalletHomeZeroBalanceEntry
@@ -57,13 +57,59 @@ describe('WalletHomeZeroBalanceEntry', () => {
       HOME_FUNDING_LIST_VARIANTS,
       HOME_FUNDING_LIST_AB_TEST_EXPOSURE_OPTIONS,
     );
-    expect(screen.getByLabelText('balance-empty-state')).toBeOnTheScreen();
-    expect(screen.getByTestId('zero-balance-entry')).toBeOnTheScreen();
-    expect(screen.queryByLabelText('funding-list')).toBeNull();
-    expect(screen.queryByTestId('balance-header')).toBeNull();
   });
 
-  it('renders balance header and funding list for treatment', () => {
+  it('keeps the Add-funds banner for control', () => {
+    setVariant(HomeFundingListVariant.Control);
+    render(
+      <WalletHomeZeroBalanceEntry
+        testID="zero-balance-entry"
+        balanceHeader={<Text testID="balance-header">$0.00</Text>}
+      />,
+    );
+
+    expect(screen.getByLabelText('balance-empty-state')).toBeOnTheScreen();
+    expect(screen.getByTestId('zero-balance-entry')).toBeOnTheScreen();
+  });
+
+  it('hides the funding list for control', () => {
+    setVariant(HomeFundingListVariant.Control);
+    render(
+      <WalletHomeZeroBalanceEntry
+        testID="zero-balance-entry"
+        balanceHeader={<Text testID="balance-header">$0.00</Text>}
+      />,
+    );
+
+    expect(screen.queryByLabelText('funding-list')).not.toBeOnTheScreen();
+  });
+
+  it('hides the balance header for control', () => {
+    setVariant(HomeFundingListVariant.Control);
+    render(
+      <WalletHomeZeroBalanceEntry
+        testID="zero-balance-entry"
+        balanceHeader={<Text testID="balance-header">$0.00</Text>}
+      />,
+    );
+
+    expect(screen.queryByTestId('balance-header')).not.toBeOnTheScreen();
+  });
+
+  it('renders the funding list for treatment', () => {
+    setVariant(HomeFundingListVariant.Treatment);
+    render(
+      <WalletHomeZeroBalanceEntry
+        testID="zero-balance-entry"
+        balanceHeader={<Text testID="balance-header">$0.00</Text>}
+      />,
+    );
+
+    expect(screen.getByLabelText('funding-list')).toBeOnTheScreen();
+    expect(screen.getByTestId('zero-balance-entry')).toBeOnTheScreen();
+  });
+
+  it('renders the balance header for treatment', () => {
     setVariant(HomeFundingListVariant.Treatment);
     render(
       <WalletHomeZeroBalanceEntry
@@ -73,8 +119,19 @@ describe('WalletHomeZeroBalanceEntry', () => {
     );
 
     expect(screen.getByTestId('balance-header')).toBeOnTheScreen();
-    expect(screen.getByLabelText('funding-list')).toBeOnTheScreen();
-    expect(screen.getByTestId('zero-balance-entry')).toBeOnTheScreen();
-    expect(screen.queryByLabelText('balance-empty-state')).toBeNull();
+  });
+
+  it('hides the Add-funds banner for treatment', () => {
+    setVariant(HomeFundingListVariant.Treatment);
+    render(
+      <WalletHomeZeroBalanceEntry
+        testID="zero-balance-entry"
+        balanceHeader={<Text testID="balance-header">$0.00</Text>}
+      />,
+    );
+
+    expect(
+      screen.queryByLabelText('balance-empty-state'),
+    ).not.toBeOnTheScreen();
   });
 });

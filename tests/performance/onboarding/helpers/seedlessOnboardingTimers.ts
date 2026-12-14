@@ -1,60 +1,105 @@
 import TimerHelper from '../../../framework/TimerHelper';
-import { AppiumAssertions } from '../../../framework';
+import { sleep } from '../../../framework';
+import type { AppiumElement } from '../../../framework/AppiumElement';
+import {
+  addOverheadSleep,
+  withImplicitWait,
+} from '../../../framework/AppiumUtilities';
 import OnboardingInterestQuestionnaireView from '../../../page-objects/Onboarding/OnboardingInterestQuestionnaireView';
+import OnboardingNotificationPermissionView from '../../../page-objects/Onboarding/OnboardingNotificationPermissionView';
 import WalletView from '../../../page-objects/wallet/WalletView';
 
-const waitForFirstSuccessful = async <T>(promises: Promise<T>[]): Promise<T> =>
-  await new Promise<T>((resolve, reject) => {
-    let rejectedCount = 0;
+const SCREEN_POLL_INTERVAL_MS = 100;
+const SCREEN_DETECTION_TIMEOUT_MS = 30_000;
 
-    promises.forEach((promise) => {
-      promise.then(resolve).catch(() => {
-        rejectedCount += 1;
-        if (rejectedCount === promises.length) {
-          reject(new Error('All screen detection promises failed'));
-        }
-      });
-    });
-  });
-
-const expectWalletHomeVisible = async (): Promise<void> => {
-  await AppiumAssertions.expectElementToBeVisible(WalletView.accountIcon, {
-    description: 'Wallet main screen should be visible',
-  });
+const isElementDisplayedNow = async (
+  elem: Promise<AppiumElement>,
+): Promise<boolean> => {
+  try {
+    const resolved = await elem;
+    return await resolved.isVisible();
+  } catch {
+    return false;
+  }
 };
+
+type PostCreatePasswordStep = 'notification-permission' | 'questionnaire';
+type PostCreatePasswordDestination = PostCreatePasswordStep | 'home';
+
+/**
+ * Polls sequentially with 0ms implicit wait and non-recovering probes so no
+ * losing wait keeps polling the shared Appium session or triggers interrupting
+ * screen recovery mid-flow.
+ */
+const detectPostCreatePasswordScreen = async (
+  remainingSkips: Set<PostCreatePasswordStep>,
+): Promise<PostCreatePasswordDestination> =>
+  withImplicitWait(0, async () => {
+    const deadline = Date.now() + SCREEN_DETECTION_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (await isElementDisplayedNow(WalletView.accountIcon)) {
+        return 'home' as const;
+      }
+      if (
+        remainingSkips.has('notification-permission') &&
+        (await isElementDisplayedNow(
+          OnboardingNotificationPermissionView.skipButton,
+        ))
+      ) {
+        return 'notification-permission' as const;
+      }
+      if (
+        remainingSkips.has('questionnaire') &&
+        (await isElementDisplayedNow(
+          OnboardingInterestQuestionnaireView.skipButton,
+        ))
+      ) {
+        return 'questionnaire' as const;
+      }
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        break;
+      }
+      const delay = Math.min(SCREEN_POLL_INTERVAL_MS, remaining);
+      addOverheadSleep(delay);
+      await sleep(delay);
+    }
+    throw new Error(
+      `Post-create-password destination not visible within ${SCREEN_DETECTION_TIMEOUT_MS}ms`,
+    );
+  });
 
 /**
  * After Create Password tap: measure Create Password → wallet home.
- * Home-first (no survey): timer records the full create → home latency.
- * Questionnaire-first: skip is untimed after the race; timer is re-measured for
- * post-skip → home only (survey time is not kept in the recorded duration).
+ * Home-first (no intermediate prompts): timer records the full create → home
+ * latency. If notification permission or the interest questionnaire appears
+ * first, each skip is untimed and the timer is re-measured for post-skip →
+ * home only (prompt time is not kept in the recorded duration).
  */
 export async function measureCreatePasswordToWalletHome(
   timer: TimerHelper,
 ): Promise<void> {
-  let questionnaireFirst = false;
+  const remainingSkips = new Set<PostCreatePasswordStep>([
+    'notification-permission',
+    'questionnaire',
+  ]);
 
-  await timer.measure(async () => {
-    const next = await waitForFirstSuccessful([
-      AppiumAssertions.expectElementToBeVisible(
-        OnboardingInterestQuestionnaireView.skipButton,
-        {
-          description: 'Interest questionnaire Skip should be visible',
-        },
-      ).then(() => 'questionnaire' as const),
-      expectWalletHomeVisible().then(() => 'home' as const),
-    ]);
+  while (true) {
+    let destination: PostCreatePasswordDestination = 'home';
 
-    if (next === 'questionnaire') {
-      questionnaireFirst = true;
-    }
-  });
-
-  if (questionnaireFirst) {
-    await OnboardingInterestQuestionnaireView.tapSkipButton();
-    // Overwrites the race-to-questionnaire duration with post-skip → home only.
     await timer.measure(async () => {
-      await expectWalletHomeVisible();
+      destination = await detectPostCreatePasswordScreen(remainingSkips);
     });
+
+    if (destination === 'home') {
+      return;
+    }
+
+    remainingSkips.delete(destination);
+    if (destination === 'notification-permission') {
+      await OnboardingNotificationPermissionView.skip();
+    } else {
+      await OnboardingInterestQuestionnaireView.tapSkipButton();
+    }
   }
 }

@@ -16,8 +16,11 @@ import { selectEvmChainId } from '../../../../../selectors/networkController';
 import { selectShouldShowWalletHomeOnboardingSteps } from '../../../../../selectors/onboarding';
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
+import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
+import { isPositiveBaseUnits } from '../../../../UI/Rewards/utils/formatUtils';
 import HomepageBalanceBreakdownHero from './HomepageBalanceBreakdownHero';
 import HomepageBalanceBreakdownRow from './HomepageBalanceBreakdownRow';
+import HomepageBalanceBreakdownRewardsRow from './HomepageBalanceBreakdownRewardsRow';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { getHomepageBalanceBreakdownEmptyState } from './useHomepageBalanceBreakdownHero';
 import { useHomepageBalanceBreakdownNavigation } from './useHomepageBalanceBreakdownNavigation';
@@ -39,9 +42,15 @@ const HomepageBalanceBreakdown = ({
   contentLayoutDuration = AnimationDuration.Regularly,
 }: HomepageBalanceBreakdownProps) => {
   const { hero, slices } = useBalanceBreakdown();
-  const { openSlice } = useHomepageBalanceBreakdownNavigation({
+  const { openSlice, openRewards } = useHomepageBalanceBreakdownNavigation({
     transactionActiveAbTests,
   });
+  // The Rewards row is what is still waiting to be claimed, not a wallet
+  // balance, so it stays out of the hero total and the allocation percentages.
+  // It leaves out what was already claimed: that money is in the Money row, and
+  // showing it again would count the same funds twice.
+  const { claimableBaseUnits } = useRewardsEarningsStatus();
+  const showRewardsRow = isPositiveBaseUnits(claimableBaseUnits);
   const isWalletHomeOnboardingActive = useSelector(
     selectShouldShowWalletHomeOnboardingSteps,
   );
@@ -100,7 +109,7 @@ const HomepageBalanceBreakdown = ({
           </Animated.View>
         </Box>
       ) : null}
-      {!shouldHideRows && visibleSliceKeys.length > 0 ? (
+      {!shouldHideRows && (visibleSliceKeys.length > 0 || showRewardsRow) ? (
         <Box testID={HomepageBalanceBreakdownTestIds.ROWS}>
           <SectionDivider
             testID={HomepageBalanceBreakdownTestIds.ROWS_DIVIDER}
@@ -113,6 +122,12 @@ const HomepageBalanceBreakdown = ({
               userCurrency={hero.userCurrency}
             />
           ))}
+          {showRewardsRow && claimableBaseUnits ? (
+            <HomepageBalanceBreakdownRewardsRow
+              claimableBaseUnits={claimableBaseUnits}
+              onPress={() => openRewards(SLICE_ORDER.length)}
+            />
+          ) : null}
         </Box>
       ) : null}
     </Box>
