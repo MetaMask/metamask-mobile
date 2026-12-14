@@ -662,7 +662,7 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
                 <Icon
                   name={IconName.Setting}
                   size={IconSize.Md}
-                  color={IconColor.IconDefault}
+                  color={IconColor.IconAlternative}
                 />
               </Box>
             }
@@ -684,7 +684,7 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
                 <Icon
                   name={IconName.MessageQuestion}
                   size={IconSize.Md}
-                  color={IconColor.IconDefault}
+                  color={IconColor.IconAlternative}
                 />
               </Box>
             }
@@ -704,7 +704,7 @@ const AccountsMenu = ({ isDrawer = false }: AccountsMenuProps) => {
                 <Icon
                   name={IconName.Lock}
                   size={IconSize.Md}
-                  color={IconColor.IconDefault}
+                  color={IconColor.IconAlternative}
                 />
               </Box>
             }
