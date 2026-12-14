@@ -28,15 +28,29 @@ const KalshiOnboarding = () => {
   const navigation = useNavigation();
   const flow = useSelector(selectKalshiFlow);
   const [mfaSession] = useState(createKalshiMfaSession);
+  const [stepReadFailed, setStepReadFailed] = useState(false);
   const step = flow?.step;
   const screen = deriveKalshiScreen(
     step,
     flow?.status ?? 'none',
-    flow?.stepReadFailed,
+    stepReadFailed,
   );
 
+  const retryStepRead = useCallback(async () => {
+    const nextStep = await refreshKalshiStep();
+    setStepReadFailed(nextStep === undefined);
+  }, []);
+
   useEffect(() => {
-    void refreshKalshiStep();
+    let cancelled = false;
+    void refreshKalshiStep().then((nextStep) => {
+      if (!cancelled) {
+        setStepReadFailed(nextStep === undefined);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // The "code sent" flag only matters on the email step, so clear it once the
@@ -94,7 +108,7 @@ const KalshiOnboarding = () => {
     case 'done':
       return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':
-      return <ErrorStep onBack={exit} />;
+      return <ErrorStep onBack={exit} onRetry={retryStepRead} />;
   }
 };
 

@@ -1,24 +1,18 @@
 import React from 'react';
-import Engine from '../../../../../../core/Engine';
 import KalshiStatusScreen from '../../components/KalshiStatusScreen';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
-import { KALSHI_VENDOR } from '../../kalshiFlow';
 import { getKalshiErrorScreenContent } from '../../kalshiStatusScreenContent';
 
 interface ErrorStepProps {
   onBack: () => void;
+  onRetry: () => Promise<void>;
 }
 
 /** Shown when kyc-api cannot be reached or returns an unknown step. */
-const ErrorStep = ({ onBack }: ErrorStepProps) => {
+const ErrorStep = ({ onBack, onRetry }: ErrorStepProps) => {
   const { run, busy } = useKalshiAction();
 
-  const tryAgain = () =>
-    run(async () =>
-      Engine.context.VendorOnboardingController.refreshStep({
-        vendor: KALSHI_VENDOR,
-      }),
-    );
+  const tryAgain = () => run(onRetry);
 
   return (
     <KalshiStatusScreen

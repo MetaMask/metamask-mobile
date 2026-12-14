@@ -82,25 +82,22 @@ const render = (
   status: KycStepStatus = 'none',
   mfaCompleted = false,
   reasons: string[] = [],
-  stepReadFailed = false,
 ) =>
   renderWithProvider(<KalshiOnboarding />, {
     state: {
       engine: {
         backgroundState: {
           VendorOnboardingController: {
-            vendors:
-              step || stepReadFailed
-                ? {
-                    kalshi: {
-                      step: step ? { id: step } : null,
-                      status,
-                      mfaCompleted,
-                      reasons,
-                      stepReadFailed,
-                    },
-                  }
-                : {},
+            vendors: step
+              ? {
+                  kalshi: {
+                    step: { id: step },
+                    status,
+                    mfaCompleted,
+                    reasons,
+                  },
+                }
+              : {},
           },
         },
       },
@@ -124,25 +121,19 @@ describe('KalshiOnboarding', () => {
     ).toBeOnTheScreen();
   });
 
-  it('keeps the saved step when kyc-api cannot be reached', async () => {
+  it('shows the error page when kyc-api cannot be reached and no step is saved', async () => {
     refreshStep.mockRejectedValue(new Error('offline'));
-    const screen = render('mfa');
+    const screen = render();
 
-    await waitFor(() => expect(refreshStep).toHaveBeenCalled());
-    expect(screen.getByText('confirm:false')).toBeOnTheScreen();
-  });
-
-  it('shows the error page when stepReadFailed is true and no step is saved', () => {
-    const screen = render(undefined, 'none', false, [], true);
-
-    expect(screen.getByText('error')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByText('error')).toBeOnTheScreen());
     expect(screen.queryByTestId(KalshiOnboardingTestIds.LOADER)).toBeNull();
   });
 
-  it('shows the error page when stepReadFailed is true even if a step is saved', () => {
-    const screen = render('mfa', 'none', false, [], true);
+  it('shows the error page when kyc-api cannot be reached even if a step is saved', async () => {
+    refreshStep.mockRejectedValue(new Error('offline'));
+    const screen = render('mfa');
 
-    expect(screen.getByText('error')).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByText('error')).toBeOnTheScreen());
   });
 
   it.each([

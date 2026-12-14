@@ -24,7 +24,7 @@ export type KalshiScreen =
  * @param step - The step kyc-api decided, or `null` / `undefined` before it
  * answered.
  * @param status - How verification is going, as kyc-api reported it.
- * @param stepReadFailed - Whether the last non-silent step read failed.
+ * @param stepReadFailed - Whether the last step read failed.
  * @returns The page to show.
  */
 export function deriveKalshiScreen(
