@@ -178,8 +178,6 @@ export function useClaimEarnings(
   const claimLock = useSelector((state: RootState) =>
     selectClaimLock(state, profileId),
   );
-  const claimLockRef = useRef(claimLock);
-  claimLockRef.current = claimLock;
   const moneyAccount = useSelector(selectPrimaryMoneyAccount);
   // The render-time `moneyAccount` can be stale after an await, so a retry
   // reads the store directly.
@@ -291,7 +289,7 @@ export function useClaimEarnings(
       if (
         !localizedText ||
         isClaimingRef.current ||
-        claimLockRef.current != null ||
+        selectClaimLock(store.getState(), profileId) != null ||
         (waitingUntil !== null && waitingUntil > Date.now()) ||
         routes.length === 0
       ) {

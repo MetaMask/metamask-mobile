@@ -1938,4 +1938,29 @@ describe('useClaimEarnings', () => {
     remounted.rerender();
     expect(remounted.result.current.isClaiming).toBe(false);
   });
+
+  it('ignores a press on another mounted hook before it re-renders with the store lock', async () => {
+    let release: (result: InitiateClaimResult) => void = () => undefined;
+    mockEngineCall.mockImplementation(
+      () =>
+        new Promise<InitiateClaimResult>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const first = renderClaim();
+    const second = renderClaim();
+    let runningClaim: Promise<void> = Promise.resolve();
+
+    await act(async () => {
+      runningClaim = first.result.current.claim(summary(ONE_DOLLAR));
+      await second.result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(mockEngineCall).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      release(authorized());
+      await runningClaim;
+    });
+  });
 });
