@@ -65,4 +65,6 @@ export type WalletCardBalance = Infer<typeof walletCardBalanceStruct>;
 export type WalletCards = WalletCardBalance & {
   items: ApiCard[];
   nextCursor: string | null;
+  /** Categories represented in this wallet, in catalogue order. */
+  categories?: { id: string; name: string; sortOrder: number }[];
 };

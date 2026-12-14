@@ -17,10 +17,10 @@ import type { TestSuiteParams } from '../../framework/index.js';
 
 const DEFAULT_ACCOUNT_NAME = 'Account 1';
 
-const enableAddDeviceSyncFlag = async (mockServer: Mockttp) => {
+const enableQrSyncFlag = async (mockServer: Mockttp) => {
   await setupRemoteFeatureFlagsMock(mockServer, {
     ...remoteFeatureMultichainAccountsAccountDetails(),
-    addDeviceSyncEnabled: true,
+    mobileQRUi: { enabled: true },
   });
 };
 
@@ -39,7 +39,7 @@ appiumTest.describe(
             fixture: new FixtureBuilder().withOnboardingFixture().build(),
             restartDevice: true,
             currentDeviceDetails,
-            testSpecificMock: enableAddDeviceSyncFlag,
+            testSpecificMock: enableQrSyncFlag,
             useCommandQueueServer: true,
           },
           async ({ commandQueueServer }: TestSuiteParams) => {
@@ -66,7 +66,7 @@ appiumTest.describe(
             fixture: new FixtureBuilder().build(),
             restartDevice: true,
             currentDeviceDetails,
-            testSpecificMock: enableAddDeviceSyncFlag,
+            testSpecificMock: enableQrSyncFlag,
             useCommandQueueServer: true,
           },
           async ({ commandQueueServer }: TestSuiteParams) => {

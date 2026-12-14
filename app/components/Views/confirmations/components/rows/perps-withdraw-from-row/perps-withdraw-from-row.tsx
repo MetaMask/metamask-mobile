@@ -7,11 +7,9 @@ import {
 } from '@metamask/transaction-controller';
 import type { PerpsProviderType } from '@metamask/perps-controller';
 import {
-  AvatarTokenSize,
   BottomSheet,
   BottomSheetHeader,
   Box,
-  KeyValueSelect,
   ListItemSelect,
   RadioButton,
   Tag,
@@ -27,8 +25,9 @@ import { selectPerpsLighterProviderEnabledFlag } from '../../../../../UI/Perps/s
 import { isLighterProviderEnabled } from '../../../../../UI/Perps/utils/lighterFeatureFlags';
 import { PerpsWithdrawFromSelectorsIDs } from '../../../ConfirmationView.testIds';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
-import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
+import { PerpsSelectRow } from '../perps-select-row';
+import { usePerpsProviderBalance } from '../usePerpsProviderBalance';
 
 export type PerpsWithdrawSource = PerpsProviderType;
 
@@ -70,29 +69,14 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
 
   return (
     <>
-      <Box className="-mx-2">
-        <KeyValueSelect
-          accessibilityLabel={`${rowLabel}, ${selectedLabel}, ${selectedBalance}`}
-          keyLabel={rowLabel}
-          onPress={() => setIsSheetVisible(true)}
-          selectButtonProps={{}}
-          testID={PerpsWithdrawFromSelectorsIDs.ROW}
-          value={selectedLabel}
-          valueStartAccessory={
-            <PerpsBalanceAvatar provider={source} size={AvatarTokenSize.Sm} />
-          }
-        />
-        <Text
-          variant={TextVariant.BodyMd}
-          color={TextColor.TextAlternative}
-          className="self-end pr-4"
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        >
-          {`(${selectedBalance})`}
-        </Text>
-      </Box>
+      <PerpsSelectRow
+        balance={selectedBalance}
+        label={rowLabel}
+        onPress={() => setIsSheetVisible(true)}
+        provider={source}
+        testID={PerpsWithdrawFromSelectorsIDs.ROW}
+        valueLabel={selectedLabel}
+      />
       {isSheetVisible && (
         <Modal
           visible

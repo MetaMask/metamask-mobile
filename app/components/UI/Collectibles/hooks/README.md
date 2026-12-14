@@ -15,10 +15,19 @@ query keys, network gating and optional foreground polling. Public hooks remain
 named after their endpoint; snapshot and pagination policies stay in their
 specialized hooks.
 
-Use `useCollectiblesPackTypes` for catalogue sorting (including volume/epic ratio),
-`useCollectiblesPacks` for public openings or greatest hits, and the wallet/card
-hooks for ownership, balance and statistics. Keep supported endpoint hooks even
-when their replacement screen is not connected yet.
+Use `usePackTypes` for the ranked catalogue. Each item contains
+`{ pack, stats }`. A catalogue read also populates the detail cache for the same
+API source. For five minutes from that request, `usePackType(packType)`
+can read the pack without a detail GET, regardless of the catalogue's filters or
+reporting window. A cold or stale detail reads the individual pack type from the API.
+
+Use `useCollectiblesPackTypeStats({ packType, window: '24h' })` for period-specific
+activity, or pass `from` and `to` for an explicit interval. Stats stay fresh for
+two seconds. The opening count and
+volume use that period. The last-Epic indicators describe the current streak.
+Use `useOpenedPacks` for public openings or greatest hits, and the wallet
+and card hooks for ownership, balance and statistics. Keep supported endpoint
+hooks even when their replacement screen is not connected yet.
 
 `providers/pack-partner/hooks/` exposes current operations and purchase commands,
 without localized feedback or toasts.

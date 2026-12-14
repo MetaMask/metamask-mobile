@@ -804,7 +804,7 @@ const ExploreSearchScreen: React.FC = () => {
       showPastePill={showPastePill}
       onPastePress={handlePastePress}
       clipboardButtonTestID={ExploreSearchScreenSelectorsIDs.CLIPBOARD_BUTTON}
-      rowTwClassName={isHomepageSearch ? 'flex-1' : undefined}
+      rowClassName={isHomepageSearch ? 'flex-1' : undefined}
       isGlass={isSearchGlass}
     />
   );

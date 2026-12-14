@@ -525,10 +525,8 @@ describe('PredictMarketDetails', () => {
       await findByTestId(
         PredictMarketDetailsSelectorsIDs.POSITIONS_TAB_CONTENT,
       );
-      // The current value stays behind a skeleton until the sell-order preview
-      // query settles, which happens after the tab content is already on screen.
-      // Display is cash-out proceeds after fees ($60 gross → $57.60 net).
-      await findByText('$57.60');
+      // Unrealized value and P&L exclude fees: $60 gross on a $50 cost basis.
+      await findByText('$60');
 
       const positionsTab = getByTestId(
         PredictMarketDetailsSelectorsIDs.POSITIONS_TAB_CONTENT,
@@ -536,12 +534,14 @@ describe('PredictMarketDetails', () => {
       expect(
         within(positionsTab).getByText('$50 on Yes to win $50'),
       ).toBeOnTheScreen();
-      expect(within(positionsTab).getByText('$57.60')).toBeOnTheScreen();
+      expect(within(positionsTab).getByText('$60')).toBeOnTheScreen();
+      expect(within(positionsTab).getByText('20%')).toBeOnTheScreen();
       expect(
         within(positionsTab).getByTestId(
           PredictMarketDetailsSelectorsIDs.MARKET_DETAILS_CASH_OUT_BUTTON,
         ),
       ).toBeOnTheScreen();
+      expect(controllerMock('previewOrder')).not.toHaveBeenCalled();
     });
 
     it('opens the sell preview sheet when the user cashes a position out', async () => {

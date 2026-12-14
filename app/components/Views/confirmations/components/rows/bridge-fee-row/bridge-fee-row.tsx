@@ -265,10 +265,10 @@ function PaidByLabel() {
     >
       <Icon
         name={IconName.CheckBold}
-        color={IconColor.Success}
+        color={IconColor.Alternative}
         size={IconSize.Sm}
       />
-      <Text variant={TextVariant.BodyMd} color={TextColor.SuccessDefault}>
+      <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
         {strings('transactions.paid_by_metamask')}
       </Text>
     </Box>
@@ -306,7 +306,9 @@ const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
   [TransactionType.perpsDeposit]:
     'confirm.tooltip.perps_deposit.transaction_fee',
   [TransactionType.perpsLighterDeposit]:
-    'confirm.tooltip.perps_deposit.transaction_fee',
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
+  [TransactionType.perpsLighterDepositAndOrder]:
+    'confirm.tooltip.perps_lighter_deposit.transaction_fee',
   [TransactionType.perpsLighterWithdraw]:
     'confirm.tooltip.perps_withdraw.swap_to_token',
 };

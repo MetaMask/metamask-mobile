@@ -613,6 +613,18 @@ describe('LighterSignerWebView', () => {
     ).toBe(true);
   });
 
+  it('refuses a client result that still carries the private key', () => {
+    expect(
+      isValidLighterSignerResult('_createClient', {
+        success: true,
+        pk: 'public-key',
+        pubKeySuccess: true,
+        body: 'body',
+        prv: 'private',
+      }),
+    ).toBe(false);
+  });
+
   it('accepts the transfer plaintext body from _getTransferTransaction', () => {
     expect(
       isValidLighterSignerResult(GET_TRANSFER_TRANSACTION, {
@@ -723,6 +735,37 @@ describe('LighterSignerWebView', () => {
 
     await expect(pending).resolves.toEqual(
       new Error('Invalid Lighter signer result for _createAuthToken'),
+    );
+  });
+
+  it('rejects a signer result that still carries the private key', async () => {
+    render(<LighterSignerWebView />);
+    act(() => {
+      mockWebViewProps.onMessage?.(messageEvent({ type: 'ready' }));
+    });
+    const pending = lighterSignerBridge
+      .execute({
+        function: '_signCreateOrder',
+        params: [59, 4096, 123456, '13', '808550', 0, 1, 0, 0, '0', 0, 2],
+      })
+      .catch((error: Error) => error);
+    await act(async () => undefined);
+    const posted = JSON.parse(mockPostMessage.mock.calls[0][0]) as {
+      executeId: string;
+    };
+
+    act(() => {
+      mockWebViewProps.onMessage?.(
+        messageEvent({
+          type: 'executeResult',
+          executeId: posted.executeId,
+          result: { txInfo: 'signed', prv: 'private' },
+        }),
+      );
+    });
+
+    await expect(pending).resolves.toEqual(
+      new Error('Invalid Lighter signer result for _signCreateOrder'),
     );
   });
 
