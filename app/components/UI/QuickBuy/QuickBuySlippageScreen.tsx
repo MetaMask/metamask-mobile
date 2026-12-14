@@ -15,7 +15,6 @@ interface Props {
   returnScreen: QuickBuyScreen;
 }
 
-// In-sheet slippage, since Android draws Bridge's slippage modal under sheets.
 function QuickBuySlippageScreen({ returnScreen }: Props) {
   const dispatch = useDispatch();
   const slippage = useSelector(selectSlippage);

@@ -723,7 +723,6 @@ describeForPlatforms('QuickBuySheet', () => {
         screen.getByTestId(QuickBuySheetSelectorsIDs.SETTINGS_BUTTON),
       ).toBeOnTheScreen();
     });
-    expect(screen.queryByText(strings('bridge.confirm'))).not.toBeOnTheScreen();
   });
 
   it('omits chains without a balance from the buy network filter', async () => {

@@ -118,7 +118,6 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const [isContentReady, setIsContentReady] = useState(false);
   const [activeScreen, setActiveScreen] = useState<QuickBuyScreen>('amount');
-  // Where slippage goes back to: amount or quote details.
   const [slippageReturnScreen, setSlippageReturnScreen] =
     useState<QuickBuyScreen>('amount');
   // True once a dismissal is requested via the CTA/Cancel so the content drops
