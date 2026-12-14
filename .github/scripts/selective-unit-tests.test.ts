@@ -134,50 +134,47 @@ describe('selective-unit-tests', () => {
   });
 
   describe('resolveUnitTestMode', () => {
-    it('always runs full suite on push and workflow_dispatch events', () => {
-      const diffEntries = [{ status: 'M', path: 'app/util/foo.ts' }];
+    it.each(['push', 'workflow_dispatch'])(
+      'always runs full suite on %s events',
+      (eventName) => {
+        const diffEntries = [{ status: 'M', path: 'app/util/foo.ts' }];
 
-      expect(resolveUnitTestMode({ eventName: 'push', diffEntries }).mode).toBe(
-        'full',
-      );
-      expect(
-        resolveUnitTestMode({ eventName: 'workflow_dispatch', diffEntries })
-          .mode,
-      ).toBe('full');
-    });
-
-    it('selects related tests on pull_request and merge_group for ordinary edits', () => {
-      const diffEntries = [
-        { status: 'M', path: 'app/util/foo.ts' },
-        { status: 'A', path: 'app/util/bar.test.ts' },
-      ];
-
-      for (const eventName of ['pull_request', 'merge_group']) {
         const result = resolveUnitTestMode({ eventName, diffEntries });
+
+        expect(result.mode).toBe('full');
+      },
+    );
+
+    it.each(['pull_request', 'merge_group'])(
+      'selects related tests on %s for ordinary edits',
+      (eventName) => {
+        const diffEntries = [
+          { status: 'M', path: 'app/util/foo.ts' },
+          { status: 'A', path: 'app/util/bar.test.ts' },
+        ];
+
+        const result = resolveUnitTestMode({ eventName, diffEntries });
+
         expect(result.mode).toBe('selective');
         expect(result.reason).toContain(eventName);
         expect(result.changedFiles).toEqual([
           'app/util/foo.ts',
           'app/util/bar.test.ts',
         ]);
-      }
-    });
+      },
+    );
 
-    it('falls back to full suite when a code file or non-mocked app asset is deleted', () => {
-      expect(
-        resolveUnitTestMode({
+    it.each(['app/util/removedModule.ts', 'app/animations/fox.riv'])(
+      'falls back to full suite when %s is deleted',
+      (deletedPath) => {
+        const result = resolveUnitTestMode({
           eventName: 'pull_request',
-          diffEntries: [{ status: 'D', path: 'app/util/removedModule.ts' }],
-        }).mode,
-      ).toBe('full');
+          diffEntries: [{ status: 'D', path: deletedPath }],
+        });
 
-      expect(
-        resolveUnitTestMode({
-          eventName: 'pull_request',
-          diffEntries: [{ status: 'D', path: 'app/animations/fox.riv' }],
-        }).mode,
-      ).toBe('full');
-    });
+        expect(result.mode).toBe('full');
+      },
+    );
 
     it('stays selective when a test, snapshot, mocked asset, or doc is deleted', () => {
       const result = resolveUnitTestMode({
@@ -323,8 +320,8 @@ describe('selective-unit-tests', () => {
       ]);
     });
 
-    it('disables coverage in selective mode on merge_group (coverageFlag=--coverage=false) or when no app/ source files changed', () => {
-      const mergeGroupArgs = buildJestArgs({
+    it('disables coverage in selective mode when coverageFlag is --coverage=false (merge_group)', () => {
+      const args = buildJestArgs({
         mode: 'selective',
         changedFiles: ['app/util/foo.ts'],
         shard: '1',
@@ -333,10 +330,13 @@ describe('selective-unit-tests', () => {
         isNamespaceRunner: false,
         coverageFlag: '--coverage=false',
       });
-      expect(mergeGroupArgs).toContain('--coverage=false');
-      expect(mergeGroupArgs).not.toContain('--coverage=true');
 
-      const nonAppArgs = buildJestArgs({
+      expect(args).toContain('--coverage=false');
+      expect(args).not.toContain('--coverage=true');
+    });
+
+    it('disables coverage in selective mode when no app/ source files changed', () => {
+      const args = buildJestArgs({
         mode: 'selective',
         changedFiles: ['.github/scripts/selective-unit-tests.mjs'],
         shard: '1',
@@ -344,8 +344,9 @@ describe('selective-unit-tests', () => {
         outputFile: 'tests/results/unit-test-results-1.json',
         isNamespaceRunner: false,
       });
-      expect(nonAppArgs).toContain('--coverage=false');
-      expect(nonAppArgs).not.toContain('--coverage=true');
+
+      expect(args).toContain('--coverage=false');
+      expect(args).not.toContain('--coverage=true');
     });
 
     it('matches no tests when selective mode has zero changed files', () => {

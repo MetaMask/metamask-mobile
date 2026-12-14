@@ -1399,7 +1399,7 @@ jobs:
             find ./tests/coverage-unit-merged -maxdepth 1 -name '*.json' 2>/dev/null | wc -l | tr -d ' '
           )
           selective_shard_count=$(
-            grep -l '^selective$' ./tests/coverage/coverage-unit-*/unit-mode.txt 2>/dev/null | wc -l | tr -d ' '
+            (grep -l '^selective$' ./tests/coverage/coverage-unit-*/unit-mode.txt 2>/dev/null || true) | wc -l | tr -d ' '
           )
           if [[ "$unit_json_count" -gt 0 ]]; then
             echo "has_unit_coverage=true" >> "$GITHUB_OUTPUT"
