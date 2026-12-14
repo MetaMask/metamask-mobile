@@ -1617,6 +1617,31 @@ describe('BuildQuote', () => {
           params: expect.objectContaining({
             assetId: TOKEN_ASSET,
             buyFlowOrigin: 'tokenInfo',
+            hasPreviousRampScreen: false,
+          }),
+        }),
+      );
+    });
+
+    it('passes hasPreviousRampScreen true when preceded by another Ramp screen', () => {
+      (useNavigation as jest.Mock).mockReturnValue({
+        reset: mockNavigationReset,
+        setParams: jest.fn(),
+        navigate: mockNavigate,
+        goBack: mockGoBack,
+        getState: () => ({ index: 1 }),
+      });
+      mockUnavailableController({ providers: [transakProvider] });
+      renderWithProvider(<BuildQuote />, { state: initialRootState });
+      act(() => {
+        jest.advanceTimersByTime(650);
+      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'RampModals',
+        expect.objectContaining({
+          screen: 'RampTokenNotAvailableModal',
+          params: expect.objectContaining({
+            hasPreviousRampScreen: true,
           }),
         }),
       );

@@ -24,7 +24,7 @@ import { useStyles } from '../../../../../hooks/useStyles';
 import { useRampsProviders } from '../../../hooks/useRampsProviders';
 import { useRampsTokens } from '../../../hooks/useRampsTokens';
 import { createProviderSelectionModalNavigationDetails } from '../ProviderSelectionModal';
-import { createNestedTokenSelectionNavDetails } from '../../TokenSelection';
+import { resetToTokenSelection } from '../../../utils/rampsNavigation';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import { TOKEN_NOT_AVAILABLE_MODAL_TEST_IDS } from './TokenNotAvailableModal.testIds';
@@ -37,6 +37,8 @@ export interface TokenNotAvailableModalParams {
   assetId: string;
   /** Which flow the user used to enter the Buy screen. */
   buyFlowOrigin?: BuyFlowOrigin;
+  /** True when BuildQuote sits on top of another Ramp screen (e.g. Token Selection). */
+  hasPreviousRampScreen?: boolean;
 }
 
 export const createTokenNotAvailableModalNavigationDetails =
@@ -48,7 +50,8 @@ export const createTokenNotAvailableModalNavigationDetails =
 function TokenNotAvailableModal() {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { assetId, buyFlowOrigin } = useParams<TokenNotAvailableModalParams>();
+  const { assetId, buyFlowOrigin, hasPreviousRampScreen } =
+    useParams<TokenNotAvailableModalParams>();
   const navigation = useNavigation<AppNavigationProp>();
   const sheetRef = useRef<BottomSheetRef>(null);
   const { styles } = useStyles(styleSheet, {});
@@ -94,11 +97,7 @@ function TokenNotAvailableModal() {
           { pop: true },
         );
       } else {
-        navigateWithDetails(
-          navigation,
-          createNestedTokenSelectionNavDetails(),
-          { pop: true },
-        );
+        resetToTokenSelection(navigation);
       }
     });
   }, [
@@ -124,6 +123,7 @@ function TokenNotAvailableModal() {
         navigation,
         createProviderSelectionModalNavigationDetails({
           assetId,
+          buyFlowOrigin,
           skipQuotes: true,
         }),
       );
@@ -131,6 +131,7 @@ function TokenNotAvailableModal() {
   }, [
     navigation,
     assetId,
+    buyFlowOrigin,
     selectedProvider?.name,
     trackEvent,
     createEventBuilder,
@@ -163,16 +164,16 @@ function TokenNotAvailableModal() {
             { screen: Routes.WALLET.HOME },
             { pop: true },
           );
+        } else if (hasPreviousRampScreen) {
+          resetToTokenSelection(navigation);
         } else {
-          navigateWithDetails(
-            navigation,
-            createNestedTokenSelectionNavDetails(),
-            { pop: true },
-          );
+          // Direct BuildQuote entry (no Token Selection in stack): exit ramp
+          // back to the screen the user came from.
+          navigation.goBack();
         }
       }
     },
-    [navigation, buyFlowOrigin],
+    [buyFlowOrigin, hasPreviousRampScreen, navigation],
   );
 
   return (

@@ -1,5 +1,2 @@
 export { default } from './TokenSelection';
-export {
-  createTokenSelectionNavDetails,
-  createNestedTokenSelectionNavDetails,
-} from './TokenSelection';
+export { createTokenSelectionNavDetails } from './TokenSelection';

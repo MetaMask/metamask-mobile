@@ -11,11 +11,11 @@ import type { AppNavigationProp } from '../../../../../../core/NavigationService
 import {
   createNavigationDetails,
   useParams,
-  navigateWithDetails,
 } from '../../../../../../util/navigation/navUtils';
 import Routes from '../../../../../../constants/navigation/Routes';
 import ProviderSelection from './ProviderSelection';
-import { createNestedTokenSelectionNavDetails } from '../../TokenSelection';
+import type { BuyFlowOrigin } from '../../BuildQuote/BuildQuote';
+import { resetToTokenSelection } from '../../../utils/rampsNavigation';
 import { useRampsController } from '../../../hooks/useRampsController';
 import { useRampsQuotes } from '../../../hooks/useRampsQuotes';
 import useRampAccountAddress from '../../../hooks/useRampAccountAddress';
@@ -37,6 +37,7 @@ import {
 export interface ProviderSelectionModalParams {
   amount?: number;
   assetId?: string;
+  buyFlowOrigin?: BuyFlowOrigin;
   skipQuotes?: boolean;
 }
 
@@ -57,6 +58,7 @@ function ProviderSelectionModal() {
   const {
     amount: routeAmount,
     assetId: paramAssetId,
+    buyFlowOrigin,
     skipQuotes = false,
   } = useParams<ProviderSelectionModalParams>();
 
@@ -146,10 +148,20 @@ function ProviderSelectionModal() {
   const handleDismiss = useCallback(
     (hasPendingAction?: boolean) => {
       if (!hasPendingAction && skipQuotes) {
-        navigateWithDetails(navigation, createNestedTokenSelectionNavDetails());
+        if (buyFlowOrigin === 'tokenInfo') {
+          navigation.goBack();
+        } else if (buyFlowOrigin === 'homeTokenList') {
+          navigation.navigate(
+            Routes.HOME_TABS,
+            { screen: Routes.WALLET.HOME },
+            { pop: true },
+          );
+        } else {
+          resetToTokenSelection(navigation);
+        }
       }
     },
-    [navigation, skipQuotes],
+    [buyFlowOrigin, navigation, skipQuotes],
   );
 
   const handleBack = useCallback(() => {
