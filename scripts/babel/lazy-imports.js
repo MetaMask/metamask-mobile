@@ -20,6 +20,7 @@ const eagerPackages = [
   'i18n-js',
   '@metamask/native-utils',
   '@keystonehq/ur-decoder',
+  '@metamask/multichain-api-middleware',
 ];
 
 // Directory path segments that must be imported eagerly from any test file:

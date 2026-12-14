@@ -37,12 +37,6 @@ jest.mock('../../core/pinTslibHelpers', () => {
   return { pinTslibHelpers };
 });
 
-require('@open-rpc/spec-types');
-require('@open-rpc/spec');
-require(
-  `${process.cwd()}/node_modules/@metamask/multichain-api-middleware/node_modules/@open-rpc/schema-utils-js/build/get-meta-schema-for-version.js`,
-);
-
 // Set up global polyfills for base64 functions
 global.base64FromArrayBuffer = base64js.fromByteArray;
 global.base64ToArrayBuffer = base64js.toByteArray;
