@@ -2383,10 +2383,12 @@ jobs:
         ${{
           (inputs.runner_provider != '' && inputs.runner_provider != 'inherit' && inputs.runner_provider || vars.NAMESPACE_RUNNER_LINUX || vars.NAMESPACE_RUNNER_PROVIDER || 'current')
         }}
-    # Only run this job if the merge group event fails, skip on forks
-    if: ${{ github.event_name == 'merge_group' && failure() }}
+    # Only run this job if the merge group event fails, skip on forks and
+    # intentional stale-branch evictions from get_requirements.
+    if: ${{ github.event_name == 'merge_group' && failure() && needs.get_requirements.outputs.branch_stale != 'true' }}
     needs:
       - check-all-jobs-pass
+      - get_requirements
     steps:
       - name: Log merge group failure to Google Sheets
         uses: MetaMask/github-tools/.github/actions/log-merge-group-failure@v1

@@ -47,6 +47,9 @@ on:
       use_main_builds_for_test_only_prs:
         description: 'Whether test-only E2E runs should reuse Android/iOS builds from main and fall back to fresh native builds when unavailable; false for normal E2E runs.'
         value: ${{ jobs.detect-changes.outputs.use_main_builds_for_test_only_prs }}
+      branch_stale:
+        description: 'Whether the queued PR branch failed the merge-queue branch freshness gate (out of sync with main beyond the configured threshold).'
+        value: ${{ jobs.detect-changes.outputs.branch_stale }}
 
 jobs:
   detect-changes:
@@ -54,20 +57,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      skip_everything: ${{ steps.skip-merge-queue.outputs.up-to-date == 'true' && 'true' || 'false' }}
+      skip_everything: ${{ (steps.skip-merge-queue.outputs.up-to-date == 'true' || steps.check-branch-freshness.outputs.branch_stale == 'true') && 'true' || 'false' }}
       skip_jest_tests: ${{ steps.set-jest-outputs.outputs.skip_jest_tests || 'false' }}
       skip_e2e: ${{ steps.set-e2e-outputs.outputs.e2e_needed != 'true' && 'true' || 'false' }}
       android_e2e_needed: ${{ steps.set-e2e-outputs.outputs.android_final }}
       ios_e2e_needed: ${{ steps.set-e2e-outputs.outputs.ios_final }}
       changed_spec_files: ${{ steps.set-e2e-outputs.outputs.changed_spec_files }}
       changed_cv_test_files: ${{ steps.cv-test-files.outputs.changed_cv_test_files }}
-      block_merge_for_e2e_readiness: ${{ steps.set-e2e-outputs.outputs.block_merge }}
+      block_merge_for_e2e_readiness: ${{ steps.set-e2e-outputs.outputs.block_merge || 'false' }}
       run_smart_e2e_selection: ${{ steps.set-e2e-outputs.outputs.run_smart_e2e_selection }}
       run_smart_e2e_contracts: ${{ steps.filter.outputs.smart_e2e_contracts }}
       run_performance: ${{ steps.set-e2e-outputs.outputs.run_performance }}
       performance_tags: ${{ steps.set-e2e-outputs.outputs.performance_tags }}
       performance_tags_reasoning: ${{ steps.set-e2e-outputs.outputs.performance_tags_reasoning }}
       use_main_builds_for_test_only_prs: ${{ steps.set-e2e-outputs.outputs.use_main_builds_for_test_only_prs }}
+      branch_stale: ${{ steps.check-branch-freshness.outputs.branch_stale || 'false' }}
     env:
       # For a `pull_request` event, the head commit hash is `github.event.pull_request.head.sha`.
       # For a `push` event, the head commit hash is `github.sha`.
@@ -84,13 +88,31 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Setup Node.js
+        if: steps.skip-merge-queue.outputs.up-to-date != 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Check merge queue branch freshness
+        id: check-branch-freshness
+        if: github.event_name == 'merge_group' && steps.skip-merge-queue.outputs.up-to-date != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BRANCH_FRESHNESS_MODE: merge-queue-gate
+          BRANCH_FRESHNESS_MAX_AGE_HOURS: ${{ vars.BRANCH_FRESHNESS_MAX_AGE_HOURS || '72' }}
+          BRANCH_FRESHNESS_BASE_BRANCH: main
+          MERGE_GROUP_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: node .github/scripts/branch-freshness.ts
+
       - name: Fetch HEAD commit for message checks
-        if: ${{ steps.skip-merge-queue.outputs.up-to-date != 'true' }}
+        if: ${{ steps.skip-merge-queue.outputs.up-to-date != 'true' && steps.check-branch-freshness.outputs.branch_stale != 'true' }}
         run: git fetch --depth=1 origin "${HEAD_COMMIT_HASH}"
 
       - name: Check skip E2E commit tag
         id: skip-e2e-tag
-        if: steps.skip-merge-queue.outputs.up-to-date != 'true'
+        if: steps.skip-merge-queue.outputs.up-to-date != 'true' && steps.check-branch-freshness.outputs.branch_stale != 'true'
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
@@ -165,7 +187,7 @@ jobs:
 
       - name: Filter changed files
         id: filter
-        if: steps.skip-merge-queue.outputs.up-to-date != 'true'
+        if: steps.skip-merge-queue.outputs.up-to-date != 'true' && steps.check-branch-freshness.outputs.branch_stale != 'true'
         uses: dorny/paths-filter@9d7afb8d214ad99e78fbd4247752c4caed2b6e4c # v4.0.0
         with:
           filters: .github/rules/filter-rules.yml
@@ -173,7 +195,7 @@ jobs:
 
       - name: Compute Jest skip flag
         id: set-jest-outputs
-        if: steps.skip-merge-queue.outputs.up-to-date != 'true'
+        if: steps.skip-merge-queue.outputs.up-to-date != 'true' && steps.check-branch-freshness.outputs.branch_stale != 'true'
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           ALL_CHANGES_COUNT: ${{ steps.filter.outputs.all_changes_count }}
@@ -211,12 +233,6 @@ jobs:
             echo "CV_TEST_FILES_EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js for E2E requirement computation
-        if: steps.skip-merge-queue.outputs.up-to-date != 'true'
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: '.nvmrc'
-
       # Pull request file status is the three-dot diff, so a spec deleted on the
       # base after branch point is not "added". Platform selection accepts only
       # status "added" with no previous filename.
@@ -236,7 +252,7 @@ jobs:
 
       - name: Compute E2E flags
         id: set-e2e-outputs
-        if: steps.skip-merge-queue.outputs.up-to-date != 'true'
+        if: steps.skip-merge-queue.outputs.up-to-date != 'true' && steps.check-branch-freshness.outputs.branch_stale != 'true'
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           CI_REF_NAME: ${{ github.ref_name }}

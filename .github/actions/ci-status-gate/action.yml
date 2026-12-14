@@ -103,6 +103,7 @@ runs:
 
         skip_everything="$(get_requirement skip_everything)"
         block_merge_for_e2e_readiness="$(get_requirement block_merge_for_e2e_readiness)"
+        branch_stale="$(get_requirement branch_stale)"
         skip_jest_tests="$(get_requirement skip_jest_tests)"
         prepare_ci_js_deps_result="$(jq -nr 'env.NEEDS_JSON | fromjson | .["prepare-ci-js-deps"].result // ""')"
         unit_tests_result="$(jq -nr 'env.NEEDS_JSON | fromjson | .["unit-tests"].result // ""')"
@@ -111,6 +112,11 @@ runs:
 
         if [[ "$block_merge_for_e2e_readiness" == "true" ]]; then
           echo "::error::The 'pr-not-ready-for-e2e' label is still applied. Remove it to trigger E2E tests before merging."
+          exit 1
+        fi
+
+        if [[ "$branch_stale" == "true" ]]; then
+          echo "::error::This PR branch is out of sync with main beyond the allowed freshness window. Update the branch and re-queue."
           exit 1
         fi
 
