@@ -8,6 +8,11 @@ import { useIsScreenFocused } from '../../../../../../hooks/useIsScreenFocused';
 import type { BalanceSlice, FiatConverter, SliceStatus } from '../../types';
 import { syncCollectiblesPortfolioDailySamples } from '../../utils/collectiblesPortfolioDailyBaseline';
 
+interface DailyBaseline {
+  address: string;
+  fiat: number;
+}
+
 export function useCollectiblesSlice(
   toUserCurrency: FiatConverter,
 ): BalanceSlice {
@@ -16,9 +21,7 @@ export function useCollectiblesSlice(
   const address = account?.address ?? '';
   const hasAccount = Boolean(address);
   const isFocused = useIsScreenFocused();
-  const [dailyBaselineFiat, setDailyBaselineFiat] = useState<
-    number | undefined
-  >();
+  const [dailyBaseline, setDailyBaseline] = useState<DailyBaseline>();
 
   const { data, isError, isPending, refetch } =
     useCollectiblesWalletCardsBalance(address, {
@@ -61,7 +64,7 @@ export function useCollectiblesSlice(
 
   useEffect(() => {
     if (status !== 'ready' || !hasAccount || valueUsd === undefined) {
-      setDailyBaselineFiat(undefined);
+      setDailyBaseline(undefined);
       return;
     }
     let cancelled = false;
@@ -72,9 +75,9 @@ export function useCollectiblesSlice(
         }
         const baselineFiat =
           baselineUsd !== undefined ? toUserCurrency(baselineUsd) : undefined;
-        setDailyBaselineFiat(
+        setDailyBaseline(
           baselineFiat !== undefined && Number.isFinite(baselineFiat)
-            ? baselineFiat
+            ? { address, fiat: baselineFiat }
             : undefined,
         );
       })
@@ -83,6 +86,9 @@ export function useCollectiblesSlice(
       cancelled = true;
     };
   }, [address, hasAccount, status, toUserCurrency, valueUsd]);
+
+  const dailyBaselineFiat =
+    dailyBaseline?.address === address ? dailyBaseline.fiat : undefined;
 
   const delta = useMemo(() => {
     if (
