@@ -26,15 +26,14 @@ const styleSheet = (params: { theme: Theme }) => {
       alignSelf: 'stretch',
     },
 
-    // Keeps the amount fixed. The caption hangs below it, so swapping the
-    // APY line for an alert does not change the amount's position.
+    // Reserves space in normal flow so alerts (e.g. "Insufficient funds")
+    // never overlap the account selector in bottomBlock, while minHeight
+    // keeps the amount steady when swapping one-line captions.
     amountCaption: {
-      position: 'absolute',
-      top: '100%',
-      left: 0,
-      right: 0,
       marginTop: 14,
+      minHeight: 24,
       alignItems: 'center',
+      alignSelf: 'stretch',
     },
 
     // Sits on top of the safe-area inset, so the confirm button and the keypad
