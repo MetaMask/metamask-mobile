@@ -1,3 +1,4 @@
+import I18n from '../../../../../../locales/i18n';
 import {
   formatAmount,
   formatCurrency,
@@ -28,6 +29,16 @@ describe('RedeemWallet.utils', () => {
 
     it('returns 0.00 for NaN', () => {
       expect(formatAmount('invalid')).toBe('0.00');
+    });
+
+    it('follows the app language', () => {
+      const originalLocale = I18n.locale;
+      I18n.locale = 'de';
+
+      const results = [formatAmount('1234.5'), formatAmount(0.00009)];
+      I18n.locale = originalLocale;
+
+      expect(results).toEqual(['1234,50', '0,00']);
     });
   });
 

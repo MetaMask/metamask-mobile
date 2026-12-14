@@ -36,8 +36,12 @@ import {
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
-import { renderPerpsHomeView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
+import {
+  renderPerpsHomeView,
+  type PerpsStreamControls,
+} from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
+import { buildActivityCvPerpsOverviewOrderFill } from '../../../../../../tests/component-view/presets/activity';
 import {
   getPerpsCrossMarginSummaryLabelSelector,
   getPerpsBalanceVenueSelector,
@@ -48,6 +52,7 @@ import {
   PerpsHomeViewSelectorsIDs,
   PerpsMarketBalanceActionsSelectorsIDs,
   PerpsProviderLogosSelectorsIDs,
+  PerpsRecentActivityListSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
   PerpsWatchlistSelectorsIDs,
 } from '../../Perps.testIds';
@@ -303,6 +308,63 @@ describe('PerpsHomeView', () => {
       expect(
         screen.queryByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY),
       ).not.toBeOnTheScreen();
+    });
+  });
+
+  describe('Recent activity stream reset', () => {
+    const rowId = PerpsRecentActivityListSelectorsIDs.ROW(0);
+
+    const renderActivityWaitingForReplacement =
+      async (): Promise<PerpsStreamControls> => {
+        const { stream } = renderPerpsHomeView({
+          overrides: eligibleOverrides,
+        });
+        act(() => {
+          stream.emitFills([buildActivityCvPerpsOverviewOrderFill('openLong')]);
+        });
+        await waitFor(() =>
+          expect(screen.getByTestId(rowId)).toBeOnTheScreen(),
+        );
+
+        act(() => {
+          stream.emitFills(null);
+        });
+
+        expect(
+          screen.getByText(strings('perps.home.recent_activity')),
+        ).toBeOnTheScreen();
+        expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
+        return stream;
+      };
+
+    it('keeps Recent activity loading until an empty replacement snapshot arrives', async () => {
+      const stream = await renderActivityWaitingForReplacement();
+
+      act(() => {
+        stream.emitFills([]);
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.queryByText(strings('perps.home.recent_activity')),
+        ).not.toBeOnTheScreen();
+        expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
+      });
+    });
+
+    it('keeps Recent activity loading until a nonempty replacement snapshot arrives', async () => {
+      const stream = await renderActivityWaitingForReplacement();
+
+      act(() => {
+        stream.emitFills([buildActivityCvPerpsOverviewOrderFill('closeLong')]);
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.getByText(strings('perps.home.recent_activity')),
+        ).toBeOnTheScreen();
+        expect(screen.getByTestId(rowId)).toBeOnTheScreen();
+      });
     });
   });
 

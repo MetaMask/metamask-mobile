@@ -20,10 +20,10 @@ import type { AppNavigationProp } from '../../../../../../core/NavigationService
 import Routes from '../../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../../reducers';
 import {
-  isCopyTradingOnly,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
+  usesCopyTradingEmptyActivity,
 } from '../../../../../../reducers/rewardsMoney/selectors';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { selectRewardsSubscriptionId } from '../../../../../../selectors/rewards';
@@ -370,12 +370,12 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     referralMe?.referral_code,
     referralMe?.referral_code_status,
   );
-  const copyTradingOnly = isCopyTradingOnly(roles);
+  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const copyTradingOnly = usesCopyTradingEmptyActivity(roles, socialEnabled);
   const { openComposer } = useOpenSocialPostComposer();
   const openComposerPress = useCallback(() => {
     openComposer();
   }, [openComposer]);
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
   const {
     categorizedCampaigns: { active: activeCampaigns },
   } = useRewardCampaigns();
