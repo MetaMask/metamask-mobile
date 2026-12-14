@@ -1680,6 +1680,8 @@ describe('runEarningsClaim', () => {
   });
 
   it('leaves an opened claim pending when the batch is not sent', async () => {
+    const submitError = new Error('rejected');
+    const onSubmitVoucherError = jest.fn();
     const outcomes = await runEarningsClaim({
       moneyAccountAddress: '0xmoney',
       routes: ['referral-trade-fee-cashback'],
@@ -1688,8 +1690,9 @@ describe('runEarningsClaim', () => {
       signMessage: jest.fn(),
       getMoneyAccountAddress: () => undefined,
       submitVoucher: async () => {
-        throw new Error('rejected');
+        throw submitError;
       },
+      onSubmitVoucherError,
     });
 
     expect(outcomes).toEqual([
@@ -1700,6 +1703,12 @@ describe('runEarningsClaim', () => {
         reason: 'BATCH_NOT_SUBMITTED',
       },
     ]);
+    expect(onSubmitVoucherError).toHaveBeenCalledTimes(1);
+    expect(onSubmitVoucherError).toHaveBeenCalledWith({
+      error: submitError,
+      route: 'referral-trade-fee-cashback',
+      reason: 'BATCH_NOT_SUBMITTED',
+    });
     expect(claimToastKey(outcomes)).toBe('claimFailureRetryToast');
   });
 });

@@ -6,6 +6,7 @@
  */
 import { act, renderHook } from '@testing-library/react-hooks';
 import type { Action } from '@reduxjs/toolkit';
+import { captureException } from '@sentry/react-native';
 import { KeyringTypes } from '@metamask/keyring-controller';
 import {
   BtcAccountType,
@@ -103,6 +104,10 @@ jest.mock(
 
 jest.mock('../../../../util/networks', () => ({
   isMonadMainnetChainId: jest.fn(() => true),
+}));
+
+jest.mock('@sentry/react-native', () => ({
+  captureException: jest.fn(),
 }));
 
 jest.mock('../../../../core/Engine', () => ({
@@ -1267,8 +1272,38 @@ describe('useClaimEarnings', () => {
       });
       expect(onOpened).toHaveBeenCalledTimes(1);
       expect(onSubmitted).not.toHaveBeenCalled();
+      expect(captureException).toHaveBeenCalledWith(
+        expect.any(ClaimBatchConfirmationError),
+        {
+          tags: {
+            feature: 'rewards-money',
+            context: 'claimEarnings.submitVoucher',
+            route: 'referral-trade-fee-cashback',
+            reason,
+          },
+        },
+      );
     },
   );
+
+  it('reports the caught error to Sentry when voucher submission throws before confirmation', async () => {
+    const submitError = new Error('sponsorship rejected');
+    mockSubmitClaimVoucher.mockRejectedValue(submitError);
+    const { result } = renderClaim();
+
+    await act(async () => {
+      await result.current.claim(summary(ONE_DOLLAR));
+    });
+
+    expect(captureException).toHaveBeenCalledWith(submitError, {
+      tags: {
+        feature: 'rewards-money',
+        context: 'claimEarnings.submitVoucher',
+        route: 'referral-trade-fee-cashback',
+        reason: 'BATCH_NOT_SUBMITTED',
+      },
+    });
+  });
 
   it('shows the generic failure toast when the vault is missing', async () => {
     (selectMoneyAccountVaultConfig as unknown as jest.Mock).mockReturnValue(
