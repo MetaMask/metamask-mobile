@@ -1009,31 +1009,31 @@
   "previewBuilds": {
     "@metamask/eth-sig-util": {
       "type": "non-breaking",
-      "previewVersion": "11.0.0-preview-a0b78c6"
+      "previewVersion": "11.0.0-preview-3041862"
     },
     "@metamask/key-tree": {
       "type": "non-breaking",
-      "previewVersion": "11.0.0-preview-a0b78c6"
+      "previewVersion": "11.0.0-preview-3041862"
     },
     "@metamask/kyc-controller": {
       "type": "non-breaking",
-      "previewVersion": "6.0.1-preview-a0b78c6"
+      "previewVersion": "6.0.1-preview-3041862"
     },
     "@metamask/mfa-recovery-controller": {
       "type": "non-breaking",
-      "previewVersion": "0.3.0-preview-a0b78c6"
+      "previewVersion": "0.3.0-preview-3041862"
     },
     "@metamask/phishing-controller": {
       "type": "non-breaking",
-      "previewVersion": "18.3.2-preview-a0b78c6"
+      "previewVersion": "18.3.2-preview-3041862"
     },
     "@metamask/profile-sync-controller": {
       "type": "non-breaking",
-      "previewVersion": "36.3.1-preview-a0b78c6"
+      "previewVersion": "36.3.1-preview-3041862"
     },
     "@metamask/utils": {
       "type": "non-breaking",
-      "previewVersion": "12.1.0-preview-a0b78c6"
+      "previewVersion": "12.1.0-preview-3041862"
     }
   }
 }
