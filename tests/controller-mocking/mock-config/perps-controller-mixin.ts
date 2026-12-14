@@ -810,6 +810,7 @@ export function buildE2EMockStreamManagerPlain(): Record<
      */
     focusedPrice: {
       getSnapshot: (): PriceUpdate | undefined | null => null,
+      getError: (): Error | null => null,
       clearCache: (): void => undefined,
       subscribeToSymbol: (params: {
         symbol: string;

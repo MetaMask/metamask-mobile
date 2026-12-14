@@ -8,6 +8,10 @@ import { useEffect as mockUseEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { NetworkTier } from '../../../../util/deviceCapability/types';
 import {
+  getKalshiOnboardingStatusSnapshot,
+  resetKalshiOnboardingStatusForTesting,
+} from '../accountReadiness';
+import {
   ACTIVATION_STATUS_READ_TIMEOUT_MS,
   MAX_ACTIVATION_POLL_DURATION_MS,
   MAX_ACTIVATION_POLL_FAILURES,
@@ -25,9 +29,12 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: (): boolean => mockIsFocused,
 }));
 
+const OWNER = 'primary-keyring';
+
 describe('useKalshiActivationStatus', () => {
   beforeEach(() => {
     mockIsFocused = true;
+    resetKalshiOnboardingStatusForTesting();
   });
 
   it('reads and refreshes the focused account status', async () => {
@@ -39,13 +46,18 @@ describe('useKalshiActivationStatus', () => {
         .mockResolvedValueOnce({ state: 'active' }),
     };
     const { result } = renderHook(() =>
-      useKalshiActivationStatus({ client, enabled: true }),
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
     );
     await waitFor(() => expect(result.current.status).toBe('approved'));
     await act(async () => {
       await result.current.refresh();
     });
     await waitFor(() => expect(result.current.status).toBe('active'));
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: OWNER,
+      state: 'active',
+      read: 'idle',
+    });
   });
   it('keeps the approved status while a refresh is in flight', async () => {
     // ES2022 has no Promise.withResolvers; keep the test barrier explicit.
@@ -62,7 +74,7 @@ describe('useKalshiActivationStatus', () => {
         ),
     };
     const { result } = renderHook(() =>
-      useKalshiActivationStatus({ client, enabled: true }),
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
     );
     await waitFor(() => expect(result.current.status).toBe('approved'));
 
@@ -71,6 +83,11 @@ describe('useKalshiActivationStatus', () => {
     });
 
     expect(result.current.status).toBe('approved');
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: OWNER,
+      state: 'approved',
+      read: 'reading',
+    });
 
     await act(async () => resolveRefresh({ state: 'active' }));
 
@@ -95,7 +112,7 @@ describe('useKalshiActivationStatus', () => {
           .mockReturnValueOnce(new Promise(() => undefined)),
       };
       const { result } = renderHook(() =>
-        useKalshiActivationStatus({ client, enabled: true }),
+        useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
       );
       await waitFor(() => expect(result.current.status).toBe(settled));
 
@@ -115,7 +132,7 @@ describe('useKalshiActivationStatus', () => {
         .mockResolvedValueOnce({ state: 'approved' }),
     };
     const { result } = renderHook(() =>
-      useKalshiActivationStatus({ client, enabled: true }),
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
     );
     await waitFor(() => expect(result.current.status).toBe('other'));
 
@@ -132,7 +149,7 @@ describe('useKalshiActivationStatus', () => {
         .mockRejectedValueOnce(new Error('down')),
     };
     const { result } = renderHook(() =>
-      useKalshiActivationStatus({ client, enabled: true }),
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
     );
     await waitFor(() => expect(result.current.status).toBe('other'));
 
@@ -149,7 +166,7 @@ describe('useKalshiActivationStatus', () => {
       }),
     };
     const { result } = renderHook(() =>
-      useKalshiActivationStatus({ client, enabled: true }),
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
     );
 
     await act(async () => {
@@ -168,12 +185,159 @@ describe('useKalshiActivationStatus', () => {
       ),
     };
     const { result, rerender } = renderHook(
-      ({ enabled }) => useKalshiActivationStatus({ client, enabled }),
+      ({ enabled }) =>
+        useKalshiActivationStatus({ client, enabled, owner: OWNER }),
       { initialProps: { enabled: true } },
     );
     rerender({ enabled: false });
     await act(async () => resolve({ state: 'approved' }));
     expect(result.current.status).toBe('idle');
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: OWNER,
+      state: undefined,
+      read: 'unavailable',
+    });
+  });
+
+  it.each(['approved', 'active'] as const)(
+    'keeps the %s status and its recorded state when a refresh fails',
+    async (state) => {
+      const client = {
+        activate: jest.fn(),
+        getStatus: jest
+          .fn()
+          .mockResolvedValueOnce({ state })
+          .mockRejectedValueOnce(new Error('Status unavailable')),
+      };
+      const { result } = renderHook(() =>
+        useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
+      );
+      await waitFor(() => expect(result.current.status).toBe(state));
+
+      await act(async () => {
+        await result.current.refresh();
+      });
+
+      await waitFor(() =>
+        expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+          owner: OWNER,
+          state,
+          read: 'failed',
+        }),
+      );
+      expect(result.current.status).toBe(state);
+    },
+  );
+
+  it('reports an error when the first read fails', async () => {
+    const client = {
+      activate: jest.fn(),
+      getStatus: jest.fn().mockRejectedValue(new Error('Status unavailable')),
+    };
+    const { result } = renderHook(() =>
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
+    );
+
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: OWNER,
+      state: undefined,
+      read: 'failed',
+    });
+  });
+
+  it('keeps the approved card after a remount whose first read fails', async () => {
+    const client = {
+      activate: jest.fn(),
+      getStatus: jest
+        .fn()
+        .mockResolvedValueOnce({ state: 'approved' })
+        .mockRejectedValueOnce(new Error('Status unavailable')),
+    };
+    const first = renderHook(() =>
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
+    );
+    await waitFor(() => expect(first.result.current.status).toBe('approved'));
+    first.unmount();
+
+    const { result } = renderHook(() =>
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
+    );
+
+    expect(result.current.status).toBe('approved');
+    await waitFor(() =>
+      expect(getKalshiOnboardingStatusSnapshot().read).toBe('failed'),
+    );
+    expect(result.current.status).toBe('approved');
+  });
+
+  it("ignores another wallet's cached and in-flight answers after a reset", async () => {
+    let resolveStale: (value: { state: 'active' }) => void = () => undefined;
+    const client = {
+      activate: jest.fn(),
+      getStatus: jest
+        .fn()
+        .mockResolvedValueOnce({ state: 'active' })
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveStale = resolve;
+          }),
+        )
+        .mockRejectedValueOnce(new Error('Status unavailable')),
+    };
+    const { result, rerender } = renderHook(
+      ({ owner }) =>
+        useKalshiActivationStatus({ client, enabled: true, owner }),
+      { initialProps: { owner: OWNER } },
+    );
+    await waitFor(() => expect(result.current.status).toBe('active'));
+    act(() => {
+      result.current.refresh().catch(() => undefined);
+    });
+
+    rerender({ owner: 'keyring-after-reset' });
+
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    await act(async () => resolveStale({ state: 'active' }));
+    expect(result.current.status).toBe('error');
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: 'keyring-after-reset',
+      state: undefined,
+      read: 'failed',
+    });
+  });
+
+  it('applies a confirmed activation without another read, dropping a read in flight', async () => {
+    let resolveStale: (value: { state: 'approved' }) => void = () => undefined;
+    const client = {
+      activate: jest.fn(),
+      getStatus: jest
+        .fn()
+        .mockResolvedValueOnce({ state: 'approved' })
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            resolveStale = resolve;
+          }),
+        ),
+    };
+    const { result } = renderHook(() =>
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
+    );
+    await waitFor(() => expect(result.current.status).toBe('approved'));
+    act(() => {
+      result.current.refresh().catch(() => undefined);
+    });
+
+    act(() => result.current.confirmActive());
+    await act(async () => resolveStale({ state: 'approved' }));
+
+    expect(result.current.status).toBe('active');
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: OWNER,
+      state: 'active',
+      read: 'idle',
+    });
+    expect(client.getStatus).toHaveBeenCalledTimes(2);
   });
   it('records whether a read came from a focus or the poll', async () => {
     const client = {
@@ -181,7 +345,7 @@ describe('useKalshiActivationStatus', () => {
       getStatus: jest.fn().mockResolvedValue({ state: 'approved' }),
     };
     const { result } = renderHook(() =>
-      useKalshiActivationStatus({ client, enabled: true }),
+      useKalshiActivationStatus({ client, enabled: true, owner: OWNER }),
     );
     await waitFor(() => expect(result.current.source).toBe('focus'));
 
@@ -233,6 +397,7 @@ describe('useKalshiActivationStatus', () => {
           useKalshiActivationStatus({
             client,
             enabled: true,
+            owner: OWNER,
             pollEnabled,
             networkTier,
           }),
@@ -280,6 +445,11 @@ describe('useKalshiActivationStatus', () => {
       expect(getStatus).toHaveBeenCalledTimes(3);
       expect(result.current.status).toBe('approved');
       expect(result.current.source).toBe('poll');
+      expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+        owner: OWNER,
+        state: 'approved',
+        read: 'idle',
+      });
 
       await advance(60_000);
       expect(getStatus).toHaveBeenCalledTimes(3);
@@ -599,6 +769,11 @@ describe('useKalshiActivationStatus', () => {
 
       const [{ signal }] = getStatus.mock.calls[0] as [{ signal: AbortSignal }];
       expect(signal.aborted).toBe(true);
+      expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+        owner: OWNER,
+        state: undefined,
+        read: 'idle',
+      });
     });
 
     it('takes a fresh reading on refocus when the old read never answers', async () => {

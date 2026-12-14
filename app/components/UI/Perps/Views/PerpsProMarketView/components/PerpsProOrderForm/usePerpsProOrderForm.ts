@@ -168,6 +168,7 @@ import {
   FAR_FROM_MARKET_WARNING_TYPE,
   MAX_PERPS_INPUT_DIGITS,
   PERPS_TWAP_UI_CONFIG,
+  PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS,
   PROVIDER_CONFIG,
 } from '../../../../constants/perpsConfig';
 import { CHASE_METAMETRICS_INTERACTION } from '../../../../constants/chaseAnalytics';
@@ -1229,6 +1230,7 @@ export const usePerpsProOrderForm = ({
   const currentTopOfBook = usePerpsTopOfBook({
     symbol,
     providerId: market.providerId,
+    throttleMs: PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS,
   });
 
   const assetData = useMemo(() => {
@@ -2180,6 +2182,7 @@ export const usePerpsProOrderForm = ({
       refreshKey: getCrossLiquidationRefreshKey({
         account: liveAccount,
         positionSize: currentMarketPosition?.size,
+        providerId: market.providerId ?? PROVIDER_CONFIG.DefaultProvider,
       }),
       debounceMs: PERFORMANCE_CONFIG.ValidationDebounceMs,
     });

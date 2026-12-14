@@ -2461,6 +2461,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     refreshKey: getCrossLiquidationRefreshKey({
       account,
       positionSize: currentMarketPosition?.size,
+      providerId: liquidationProviderId,
     }),
     hasValidAmount,
     isolatedPrice: liquidationPrice,
