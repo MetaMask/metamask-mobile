@@ -302,12 +302,10 @@ const GameScore = ({
 /**
  * The short status indicator between the scores: LIVE, SCHEDULED, FINAL. Its
  * one line is all it is given, so a long word shrinks to fit the narrowest
- * supported width and ellipsizes past that instead of spilling over a score;
- * the period and clock are {@link GameStatusDetail}, on their own line under
- * the row.
+ * supported width and ellipsizes past that instead of spilling over a score.
  */
 const GameStatus = ({ label, isLive }: { label: string; isLive: boolean }) => (
-  <Box className="min-w-0 flex-1 flex-row items-center justify-center gap-1">
+  <Box className="flex-row items-center justify-center gap-1">
     {isLive ? (
       <Box
         testID={PredictEventScreenTestIds.LIVE_DOT}
@@ -329,9 +327,8 @@ const GameStatus = ({ label, isLive }: { label: string; isLive: boolean }) => (
 );
 
 /**
- * The period and clock, or a scheduled Game's start, under the row. It gets
- * the header's whole width, so "End of 4th Quarter · 0:00" stays on one line
- * instead of wrapping between the two scores.
+ * The start time sits directly under the status. When scores take up the
+ * middle column, the period and clock get the full header width instead.
  */
 const GameStatusDetail = ({ metadata }: { metadata: string }) =>
   metadata ? (
@@ -354,6 +351,9 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
 
   const presentation = createGamePresentation(event, game);
   const order = getGameTeamOrder(game);
+  const detail = (
+    <GameStatusDetail metadata={presentation.status.detail.metadata} />
+  );
   const teamProps = (selection: GameSelection): GameTeamProps => {
     const { team, abbreviation } = presentation.teams[selection];
     return {
@@ -374,14 +374,17 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
       <Box className="flex-row items-center justify-between gap-2">
         <GameTeam {...teamProps(order[0])} />
         <GameScore score={game.score?.[order[0]]} selection={order[0]} />
-        <GameStatus
-          label={presentation.status.detail.label}
-          isLive={game.status === 'in_progress'}
-        />
+        <Box accessible={false} className="min-w-0 flex-1 gap-1">
+          <GameStatus
+            label={presentation.status.detail.label}
+            isLive={game.status === 'in_progress'}
+          />
+          {game.score ? null : detail}
+        </Box>
         <GameScore score={game.score?.[order[1]]} selection={order[1]} />
         <GameTeam {...teamProps(order[1])} />
       </Box>
-      <GameStatusDetail metadata={presentation.status.detail.metadata} />
+      {game.score ? detail : null}
     </Box>
   );
 };
