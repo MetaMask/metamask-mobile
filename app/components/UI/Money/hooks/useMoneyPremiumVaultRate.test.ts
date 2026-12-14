@@ -183,6 +183,18 @@ describe('useMoneyPremiumVaultRate', () => {
     expect(result.current.ratePercentFormatted).toBeUndefined();
   });
 
+  it('returns no rate when the premium APY is zero and no fallback is configured', () => {
+    mockPositions([
+      { vault_address: MOCK_VAULT_ADDRESS, current_apy: '0.0000' },
+    ]);
+
+    const { result } = renderHook(() => useMoneyPremiumVaultRate());
+
+    expect(result.current.rate).toBeUndefined();
+    expect(result.current.ratePercent).toBeUndefined();
+    expect(result.current.ratePercentFormatted).toBeUndefined();
+  });
+
   it('returns no percentage for an APY that is not a number', () => {
     mockPositions([
       { vault_address: MOCK_VAULT_ADDRESS, current_apy: 'not-an-apy' },
@@ -190,7 +202,7 @@ describe('useMoneyPremiumVaultRate', () => {
 
     const { result } = renderHook(() => useMoneyPremiumVaultRate());
 
-    expect(result.current.rate).toBe('not-an-apy');
+    expect(result.current.rate).toBeUndefined();
     expect(result.current.ratePercent).toBeUndefined();
     expect(result.current.ratePercentFormatted).toBeUndefined();
   });
@@ -313,6 +325,67 @@ describe('useMoneyPremiumVaultRate', () => {
     it.each([
       ['has no premium position', { data: { positions: [] }, isError: false }],
       ['errors', { data: undefined, isError: true }],
+      [
+        'has undefined current_apy',
+        {
+          data: {
+            positions: [
+              {
+                vault_address: MOCK_VAULT_ADDRESS,
+                current_apy: undefined as unknown as string,
+              },
+            ],
+          },
+          isError: false,
+        },
+      ],
+      [
+        'has null current_apy',
+        {
+          data: {
+            positions: [
+              {
+                vault_address: MOCK_VAULT_ADDRESS,
+                current_apy: null as unknown as string,
+              },
+            ],
+          },
+          isError: false,
+        },
+      ],
+      [
+        'has zero current_apy',
+        {
+          data: {
+            positions: [
+              { vault_address: MOCK_VAULT_ADDRESS, current_apy: '0.0000' },
+            ],
+          },
+          isError: false,
+        },
+      ],
+      [
+        'has current_apy that rounds to 0%',
+        {
+          data: {
+            positions: [
+              { vault_address: MOCK_VAULT_ADDRESS, current_apy: '0.0001' },
+            ],
+          },
+          isError: false,
+        },
+      ],
+      [
+        'has negative current_apy',
+        {
+          data: {
+            positions: [
+              { vault_address: MOCK_VAULT_ADDRESS, current_apy: '-0.01' },
+            ],
+          },
+          isError: false,
+        },
+      ],
     ])(
       'uses the premium fallback when the positions query %s',
       (_name, query) => {

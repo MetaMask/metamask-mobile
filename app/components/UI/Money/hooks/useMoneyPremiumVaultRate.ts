@@ -93,12 +93,14 @@ const useMoneyPremiumVaultRate = ({
   const positions = vaultRateQuery.data?.positions;
   const position = findVault(positions, vaultAddress, 'premium');
   const liveRate = position?.current_apy;
-  const shouldUseFallback =
-    !vaultRateQuery.isLoading && parseApy(liveRate) === undefined;
+  const livePercent = toApyPercent(parseApy(liveRate));
+  const hasUsableLiveRate = livePercent !== undefined && livePercent > 0;
+  const shouldUseFallback = !vaultRateQuery.isLoading && !hasUsableLiveRate;
   const fallbackApy = shouldUseFallback ? premiumVaultApyFallback : undefined;
   const configuredApy = premiumVaultApyOverride ?? fallbackApy;
+  const usableLiveRate = hasUsableLiveRate ? liveRate : undefined;
   const rate =
-    configuredApy === undefined ? liveRate : configuredApy.toString();
+    configuredApy === undefined ? usableLiveRate : configuredApy.toString();
   const ratePercent = toApyPercent(parseApy(rate));
   const ratePercentFormatted =
     ratePercent !== undefined ? `${ratePercent}%` : undefined;
