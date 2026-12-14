@@ -1272,6 +1272,8 @@ const PerpsHomeView = () => {
         testID: PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON,
       }}
       endAccessory={headerActions}
+      // Drop the equal-width slots so the title centers between back and actions.
+      startAccessoryWrapperProps={{ style: undefined }}
       testID="perps-home"
     />
   );
