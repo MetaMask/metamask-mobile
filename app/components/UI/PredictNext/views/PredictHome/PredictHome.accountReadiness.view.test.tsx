@@ -8,14 +8,13 @@ import {
   messengerCall,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { findTrackedEvent } from '../../../../../../tests/component-view/helpers/analytics';
+import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import {
   PREDICT_KALSHI_KEYRING_ID,
   renderPredictNext,
 } from '../../../../../../tests/component-view/renderers/predictNext';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
-import Engine from '../../../../../core/Engine';
-import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { recordKalshiOnboardingStatus } from '../../accountReadiness';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
@@ -216,24 +215,30 @@ describe('Predict Home account readiness', () => {
       recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'kyc_review'),
     );
 
-    const engine = Engine as unknown as { state: Record<string, unknown> };
-    const originalState = engine.state;
+    const kyc = createEngineStateHarness(
+      view.store,
+      'VendorOnboardingController',
+    );
+    const onboardingState =
+      view.store.getState().engine.backgroundState.VendorOnboardingController;
     try {
-      act(() => {
-        engine.state = {
-          ...originalState,
-          VendorOnboardingController: {
-            vendors: {
-              kalshi: { step: { id: 'decision' }, status: 'approved' },
+      act(() =>
+        kyc.publish({
+          ...onboardingState,
+          vendors: {
+            ...onboardingState.vendors,
+            kalshi: {
+              step: { id: 'decision' },
+              status: 'approved',
+              reasons: [],
+              mfaCompleted: false,
+              pendingConsents: null,
             },
           },
-        };
-        view.store.dispatch(
-          updateBgState({ key: 'VendorOnboardingController' }),
-        );
-      });
+        }),
+      );
     } finally {
-      engine.state = originalState;
+      kyc.cleanup();
     }
 
     expect(await view.findByText('Identity verified')).toBeOnTheScreen();
