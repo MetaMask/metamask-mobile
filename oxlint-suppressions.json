@@ -7900,9 +7900,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictCryptoUpDownDetails/PredictCryptoUpDownDetails.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -7956,9 +7953,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictGameDetailsContent/PredictGameDetailsContent.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
@@ -8066,11 +8060,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictPositionsHeader/PredictPositionsHeader.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/components/PredictPositionsList/PredictPositionsList.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -8762,12 +8751,9 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
-    "typescript/no-unnecessary-type-assertion": {
+    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
@@ -8831,7 +8817,7 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -8893,11 +8879,6 @@
       "count": 5
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/views/PredictTransactionsView/PredictTransactionsView.test.tsx": {
-    "typescript/await-thenable": {
       "count": 1
     }
   },
