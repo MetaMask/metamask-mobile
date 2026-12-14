@@ -3,6 +3,7 @@ import {
   UserActionType,
   type SetTokenOverviewChartTypeAction,
   type SetTokenOverviewChartIntervalAction,
+  type SetTokenOverviewChartHeightRatioAction,
   type SetTokenIndicatorsAction,
   type SetMoneySplashSeenAction,
   type SetVbaSplashSeenAction,
@@ -413,6 +414,19 @@ describe('user reducer', () => {
       const newState = userReducer(userInitialState, action);
 
       expect(newState.tokenOverviewChartInterval).toBe('1h');
+    });
+  });
+
+  describe('SET_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO', () => {
+    it('updates tokenOverviewChartHeightRatio', () => {
+      const action: SetTokenOverviewChartHeightRatioAction = {
+        type: UserActionType.SET_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO,
+        payload: { ratio: 0.4 },
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.tokenOverviewChartHeightRatio).toBe(0.4);
     });
   });
 

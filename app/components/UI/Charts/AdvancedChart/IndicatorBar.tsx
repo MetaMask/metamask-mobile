@@ -38,6 +38,8 @@ interface IndicatorBarProps {
   fillsActive?: boolean;
   /** Adds the fills toggle (two stacked pills) after the indicators. */
   onFillsToggle?: () => void;
+  /** Adds a Chart settings gear button at the end of the bar. */
+  onSettingsPress?: () => void;
 }
 
 const IndicatorBar: React.FC<IndicatorBarProps> = ({
@@ -49,6 +51,7 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
   toggleIndicators = TOKEN_DETAILS_TOGGLE_INDICATORS,
   fillsActive = false,
   onFillsToggle,
+  onSettingsPress,
 }) => {
   const tw = useTailwind();
 
@@ -135,6 +138,25 @@ const IndicatorBar: React.FC<IndicatorBarProps> = ({
             </View>
           </Pressable>
         </>
+      ) : null}
+
+      {onSettingsPress ? (
+        <Pressable
+          style={({ pressed }) =>
+            tw.style('ml-auto pl-3', pressed && 'opacity-70')
+          }
+          onPress={onSettingsPress}
+          accessibilityRole="button"
+          accessibilityLabel={strings('asset_overview.chart_settings.title')}
+          testID={IndicatorBarSelectorsIDs.SETTINGS_BUTTON}
+          hitSlop={8}
+        >
+          <Icon
+            name={IconName.Setting}
+            size={IconSize.Sm}
+            className="text-icon-alternative"
+          />
+        </Pressable>
       ) : null}
     </>
   );

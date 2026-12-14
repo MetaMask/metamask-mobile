@@ -49,6 +49,7 @@ import TraderPositionPnl, {
   type TraderPositionPnlProps,
 } from '../TraderPositionPnl/TraderPositionPnl';
 import TraderPositionPnlDetails from '../TraderPositionPnl/TraderPositionPnlDetails';
+import { useChartSettingsFooterRef } from '../../AssetOverview/Price/ChartSettings/ChartSettingsContext';
 import RwaUnavailableBottomSheet, {
   type RwaUnavailableBottomSheetRef,
 } from './RwaUnavailableBottomSheet/RwaUnavailableBottomSheet';
@@ -198,6 +199,7 @@ const TokenDetailsStickyFooter: React.FC<TokenStickyFooterProps> = ({
 }) => {
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
+  const chartSettingsFooterRef = useChartSettingsFooterRef();
   const { colors, themeAppearance } = useTheme();
   const isLightMode = themeAppearance === AppThemeKey.light;
 
@@ -636,6 +638,8 @@ const TokenDetailsStickyFooter: React.FC<TokenStickyFooterProps> = ({
     <>
       <Box
         testID="bottomsheetfooter"
+        // The Chart settings sheet ends just above this button row.
+        ref={chartSettingsFooterRef}
         style={[
           styles.footer,
           (isTokenDetailsV1 || showTraderPositionLayout) &&

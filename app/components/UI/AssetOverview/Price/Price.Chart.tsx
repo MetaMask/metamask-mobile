@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { View, Platform } from 'react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
@@ -41,6 +42,82 @@ import {
   TIME_PERIOD_MS,
 } from './tokenOverviewChart.constants';
 import { usePriceChartContext } from './Price.context';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import { useChartSettings } from './ChartSettings/ChartSettingsContext';
+
+/**
+ * Outline that previews the new chart height while the Chart height slider
+ * is dragged in `outline` resize mode. Drawn over the chart and the content
+ * below it; hidden otherwise.
+ */
+const CHART_HEIGHT_OUTLINE_CLASSES =
+  'absolute top-0 left-0 right-0 z-20 rounded-lg border-2 border-dashed border-primary-default bg-primary-muted';
+
+type ChartSettingsValue = NonNullable<ReturnType<typeof useChartSettings>>;
+
+/**
+ * Advanced chart container whose height follows Chart settings (UI thread),
+ * plus the outline-mode preview.
+ */
+const ResizableChartContainer = ({
+  settings,
+  style,
+  children,
+}: {
+  settings: ChartSettingsValue;
+  style: React.ComponentProps<typeof View>['style'];
+  children: React.ReactNode;
+}) => {
+  const tw = useTailwind();
+  const { chartHeight, outlineHeight, outlineOpacity } = settings;
+  const heightStyle = useAnimatedStyle(() => ({ height: chartHeight.value }));
+  const outlineStyle = useAnimatedStyle(() => ({
+    height: outlineHeight.value,
+    opacity: outlineOpacity.value,
+  }));
+  return (
+    <View>
+      <Animated.View
+        testID="advanced-chart-touch-container"
+        style={[style, heightStyle]}
+      >
+        {children}
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        style={[tw.style(CHART_HEIGHT_OUTLINE_CLASSES), outlineStyle]}
+      />
+    </View>
+  );
+};
+
+/**
+ * Resizable container inside a `ChartSettingsProvider` (Token Details);
+ * otherwise a plain container with a fixed height.
+ */
+const ChartContainer = ({
+  style,
+  chartHeight,
+  children,
+}: {
+  style: React.ComponentProps<typeof View>['style'];
+  chartHeight: number;
+  children: React.ReactNode;
+}) => {
+  const settings = useChartSettings();
+  return settings ? (
+    <ResizableChartContainer settings={settings} style={style}>
+      {children}
+    </ResizableChartContainer>
+  ) : (
+    <View
+      testID="advanced-chart-touch-container"
+      style={[style, { height: chartHeight }]}
+    >
+      {children}
+    </View>
+  );
+};
 
 const NO_MARKERS: AvatarMarker[] = [];
 
@@ -113,6 +190,7 @@ const BottomChrome = ({
     timeRange,
     toggleChartType,
   } = usePriceChartContext();
+  const chartSettings = useChartSettings();
 
   const indicatorBarSpacing = uniformSpacing ? 'mt-4 mb-4' : 'mt-4 mb-6';
 
@@ -170,6 +248,7 @@ const BottomChrome = ({
           activeIndicators={activeIndicators}
           onIndicatorToggle={handleIndicatorToggle}
           isGlass={isGlass}
+          onSettingsPress={chartSettings?.openSheet}
         />
       </Box>
     );
@@ -255,6 +334,7 @@ export const PriceChartSection = ({
     visibleFromMs,
     visibleToMs,
   } = usePriceChartContext();
+  const isChartResizable = Boolean(useChartSettings());
 
   // Followed-trader avatar markers (ASSETS-4102), drawn on both the line and
   // candlestick charts. Gated inside the hook on the Chart Social Markers flag
@@ -497,14 +577,12 @@ export const PriceChartSection = ({
             : undefined
         }
       >
-        <View
-          testID="advanced-chart-touch-container"
-          style={[styles.chartContainer, { height: chartHeight }]}
-        >
+        <ChartContainer style={styles.chartContainer} chartHeight={chartHeight}>
           {Platform.OS === 'ios' && (
             <View style={styles.edgeOverlay} pointerEvents="box-only" />
           )}
           <AdvancedChart
+            fillParent={isChartResizable}
             ohlcvData={ohlcvData}
             ohlcvSeriesKey={ohlcvSeriesKey}
             webViewInstanceKey={
@@ -544,7 +622,7 @@ export const PriceChartSection = ({
             errorColorOverride={ambientErrorRed}
             legendMode={legendMode}
           />
-        </View>
+        </ChartContainer>
       </Box>
 
       {/* ── Bottom chrome ──────────────────────────────────────────────── */}

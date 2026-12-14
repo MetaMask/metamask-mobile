@@ -48,6 +48,7 @@ import {
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import Price from '../../AssetOverview/Price/Price';
+import { ChartSettingsSheetHost } from '../../AssetOverview/Price/ChartSettings/ChartSettingsSheet';
 import { useTokenDetailsFeedCopyTrade } from '../hooks/useTokenDetailsFeedCopyTrade';
 import PriceChartContext, {
   PriceChartProvider,
@@ -978,6 +979,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
         )}
 
         {feedCopyTradeSheet}
+        <ChartSettingsSheetHost />
       </View>
     </PriceChartProvider>
   );

@@ -216,6 +216,11 @@ const userReducer = (
         ...state,
         tokenOverviewChartInterval: action.payload.interval,
       };
+    case UserActionType.SET_TOKEN_OVERVIEW_CHART_HEIGHT_RATIO:
+      return {
+        ...state,
+        tokenOverviewChartHeightRatio: action.payload.ratio,
+      };
     case UserActionType.SET_TOKEN_INDICATORS:
       return {
         ...state,

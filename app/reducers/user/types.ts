@@ -63,6 +63,11 @@ export interface UserState {
   tokenOverviewChartType: ChartType;
   /** Candle interval (e.g. '15m') when technical indicators chart is enabled. */
   tokenOverviewChartInterval: string;
+  /**
+   * Token overview chart height as a fraction of the screen height, picked in
+   * Chart settings. Unset until the user changes it.
+   */
+  tokenOverviewChartHeightRatio?: number;
   tokenIndicators: string[];
   onboardingStepperProgress: Record<string, number>;
   /** Terminal marker: the App Installed event has been emitted post-consent. */
