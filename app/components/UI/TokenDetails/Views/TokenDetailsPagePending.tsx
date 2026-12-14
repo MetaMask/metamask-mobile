@@ -14,16 +14,13 @@ import { TokenDetailsInlineHeader } from '../components/TokenDetailsInlineHeader
 import { TokenDetailsActionsSkeleton } from '../components/TokenDetailsActions';
 import type { TokenDetailsRouteParams } from '../constants/constants';
 import { TokenDetailsIds } from '../testIds';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import ChartCandleSkeleton from '../../Charts/ChartCandleSkeleton';
 import ChartLineSkeleton from '../../Charts/ChartLineSkeleton';
 import IndicatorBar from '../../Charts/AdvancedChart/IndicatorBar';
 import { getMALabel } from '../../Charts/AdvancedChart/indicatorRegistry';
 import IntervalBar from '../../Charts/AdvancedChart/IntervalBar';
-import TimeRangeSelector, {
-  type TimeRange,
-} from '../../Charts/AdvancedChart/TimeRangeSelector';
+import { type TimeRange } from '../../Charts/AdvancedChart/TimeRangeSelector';
 import { useTokenChartPreferences } from '../../AssetOverview/Price/hooks/useTokenChartPreferences';
 import { TokenPriceTitleHub } from '../../AssetOverview/Price/TokenPriceTitleHub';
 import {
@@ -98,9 +95,6 @@ const TokenDetailsPagePending = ({
     setChartInterval,
     setIndicators,
   } = useTokenChartPreferences();
-  const isTechnicalIndicatorsEnabled = useSelector(
-    selectTokenDetailsTechnicalIndicatorsEnabled,
-  );
   const [timeRange, setTimeRange] = useState<TimeRange>('1D');
   const isLineMode = chartType === ChartType.Line;
 
@@ -122,15 +116,9 @@ const TokenDetailsPagePending = ({
     setIndicators([...next]);
   };
 
-  const toggleChartType = (): void => {
-    setChartType(
-      chartType === ChartType.Candles ? ChartType.Line : ChartType.Candles,
-    );
-  };
-
   const chart = (
     <Box
-      className={`w-full ${isTechnicalIndicatorsEnabled ? 'mt-1' : 'mt-3'}`}
+      className="mt-1 w-full"
       style={{ height: TOKEN_OVERVIEW_CHART_HEIGHT }}
     >
       {chartType === ChartType.Candles ? (
@@ -161,42 +149,26 @@ const TokenDetailsPagePending = ({
         currentCurrency=""
         isLoading
       />
-      {isTechnicalIndicatorsEnabled ? (
-        <>
-          <Box className="w-full py-2">
-            <IntervalBar
-              intervals={isLineMode ? LINE_CHART_TIME_RANGES : undefined}
-              selectedInterval={isLineMode ? timeRange : chartInterval}
-              onIntervalSelect={isLineMode ? handleLineRange : setChartInterval}
-              chartType={chartType}
-              onChartTypeSelect={setChartType}
-            />
-          </Box>
-          {chart}
-          {isLineMode ? (
-            <Box className="pb-4" />
-          ) : (
-            <Box className="my-4 w-full">
-              <IndicatorBar
-                maLabel={getMALabel(indicators)}
-                activeIndicators={new Set(indicators)}
-                onIndicatorToggle={handleIndicatorToggle}
-              />
-            </Box>
-          )}
-        </>
+      <Box className="w-full py-2">
+        <IntervalBar
+          intervals={isLineMode ? LINE_CHART_TIME_RANGES : undefined}
+          selectedInterval={isLineMode ? timeRange : chartInterval}
+          onIntervalSelect={isLineMode ? handleLineRange : setChartInterval}
+          chartType={chartType}
+          onChartTypeSelect={setChartType}
+        />
+      </Box>
+      {chart}
+      {isLineMode ? (
+        <Box className="pb-4" />
       ) : (
-        <>
-          {chart}
-          <Box className="w-full pb-6 pt-3">
-            <TimeRangeSelector
-              selected={timeRange}
-              onSelect={setTimeRange}
-              chartType={chartType}
-              onChartTypeToggle={toggleChartType}
-            />
-          </Box>
-        </>
+        <Box className="my-4 w-full">
+          <IndicatorBar
+            maLabel={getMALabel(indicators)}
+            activeIndicators={new Set(indicators)}
+            onIndicatorToggle={handleIndicatorToggle}
+          />
+        </Box>
       )}
       <TokenDetailsActionsSkeleton />
       <PendingBodySkeleton />

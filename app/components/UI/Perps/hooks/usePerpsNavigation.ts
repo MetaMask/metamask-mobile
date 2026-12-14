@@ -20,11 +20,13 @@ import {
 } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
 import {
+  selectPerpsDefaultProvider,
   selectPerpsOrderProvider,
   selectPerpsProvider,
 } from '../selectors/perpsController';
 import usePerpsToasts from './usePerpsToasts';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
@@ -302,6 +304,8 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
 
   const { depositWithOrder } = usePerpsTrading();
   const activeProvider = useSelector(selectPerpsProvider);
+  const defaultProvider = useSelector(selectPerpsDefaultProvider);
+  const isLighterAvailable = usePerpsLighterAvailable();
   const defaultOrderProvider = useSelector(selectPerpsOrderProvider);
   const selectedAccountAddress = useSelector(selectPerpsSelectedAccountAddress);
   const { showToast, PerpsToastOptions } = usePerpsToasts();
@@ -350,7 +354,11 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
         onSettled?.(true);
         return;
       }
-      const depositProvider = resolveDepositOrderProvider(activeProvider);
+      const depositProvider = resolveDepositOrderProvider(
+        activeProvider,
+        defaultProvider,
+        isLighterAvailable,
+      );
       const createOrder = async () =>
         depositWithOrder({
           providerId: (params.providerId ??
@@ -409,6 +417,8 @@ export const usePerpsNavigation = (): PerpsNavigationHandlers => {
       navigation,
       depositWithOrder,
       activeProvider,
+      defaultProvider,
+      isLighterAvailable,
       defaultOrderProvider,
       selectedAccountAddress,
       showToast,
