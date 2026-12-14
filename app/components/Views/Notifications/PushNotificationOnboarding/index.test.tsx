@@ -9,6 +9,7 @@ import {
   ToastSeverity,
 } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { engineWithMarketingConsent } from '../../../../util/test/marketingConsentState';
 import PushNotificationOnboarding from '.';
 import type { PushPrePromptVariant } from '../../../../util/notifications/hooks/usePushPrePromptVariant';
 
@@ -194,9 +195,7 @@ const renderPushNotificationOnboarding = (
 ) =>
   renderWithProvider(buildOnboarding(props), {
     state: {
-      security: {
-        dataCollectionForMarketing: false,
-      },
+      engine: engineWithMarketingConsent(false),
     },
   });
 
@@ -346,7 +345,7 @@ describe('PushNotificationOnboarding', () => {
   it('passes existing marketing consent when push permission Yes is pressed', async () => {
     const { getByTestId } = renderWithProvider(
       buildOnboarding({ nativeOsPermissionEnabled: true }),
-      { state: { security: { dataCollectionForMarketing: true } } },
+      { state: { engine: engineWithMarketingConsent(true) } },
     );
 
     fireEvent.press(getByTestId('mock-push-permission-yes'));
