@@ -66,9 +66,14 @@ runs:
           # The Namespace volume is shared across runs, so node_modules is only
           # reusable when the install recorded in this state dir matches the
           # current lockfile. Jobs that do not write the state dir can still
-          # reinstall node_modules, so the state also records a hash of yarn's own
-          # install state and must match what is on disk now.
+          # reinstall node_modules (overwriting patch-package and allow-scripts
+          # changes without changing .yarn-state.yml's content), so we also
+          # check both the .yarn-state.yml hash and a post-setup sentinel inside
+          # node_modules that must not be older than .yarn-state.yml.
           if [ -f node_modules/.yarn-state.yml ] \
+            && [ -f node_modules/.metamask-ci-setup-key ] \
+            && [ "$(cat node_modules/.metamask-ci-setup-key)" = "$INSTALL_STATE_KEY" ] \
+            && [ ! node_modules/.yarn-state.yml -nt node_modules/.metamask-ci-setup-key ] \
             && [ -f "$install_state_dir/key" ] \
             && [ "$(cat "$install_state_dir/key")" = "$INSTALL_STATE_KEY" ] \
             && [ -f "$install_state_dir/node-modules-state" ] \
@@ -83,6 +88,7 @@ runs:
             # instead of removing the directory itself.
             mkdir -p "$install_state_dir"
             find "$install_state_dir" -mindepth 1 -delete
+            rm -f node_modules/.metamask-ci-setup-key
             echo "needs-install=true" >> "$GITHUB_OUTPUT"
           fi
         else
@@ -123,6 +129,7 @@ runs:
         cp docs/assets/termsOfUse.html "$install_state_dir/termsOfUse.html"
         sha256sum node_modules/.yarn-state.yml | cut -d' ' -f1 > "$install_state_dir/node-modules-state"
         printf '%s' "$INSTALL_STATE_KEY" > "$install_state_dir/key"
+        printf '%s' "$INSTALL_STATE_KEY" > node_modules/.metamask-ci-setup-key
     # babel-jest's cache key includes the absolute source path and cacheDirectory.
     # Pin both so a cache saved on main hits on every runner.
     - name: Pin Jest workspace and cache directory
