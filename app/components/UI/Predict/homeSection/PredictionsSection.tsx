@@ -41,11 +41,12 @@ import {
 } from './hooks/usePredictionsSectionNavigation';
 import { usePredictionsDefaultSectionModel } from './hooks/usePredictionsDefaultSectionModel';
 import { selectPrivacyMode } from '../../../../selectors/preferencesController';
-import { useUnrealizedPnL } from '../hooks/useUnrealizedPnL';
 import { getPredictHomepageUnrealizedPnlRowState } from './utils/getPredictHomepageUnrealizedPnlRowState';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { PredictEventProperties } from '../constants/eventNames';
+import { PredictPositionStatus } from '../types';
+import { getOpenPositionsPnl } from '../utils/positions';
 import { withLegacyPredictVenue } from '../utils/legacyVenueAnalytics';
 import {
   PredictPositionsEmptyStateVariant,
@@ -211,6 +212,7 @@ const usePredictPositionsSectionData = (homepageQueriesEnabled: boolean) => {
 
   const {
     positions,
+    allPositions,
     isLoading: isLoadingPositions,
     error: positionsError,
     refetch: refetchPositions,
@@ -220,27 +222,27 @@ const usePredictPositionsSectionData = (homepageQueriesEnabled: boolean) => {
   });
 
   const hasPositions = positions.length > 0;
-  const {
-    data: predictUnrealizedPnL,
-    isLoading: isPredictUnrealizedPnLLoading,
-  } = useUnrealizedPnL({
-    enabled: hasPositions,
-  });
+  // Same open positions and live best-bid valuation as the rows and the
+  // Balance Breakdown, so the header cannot disagree with them.
+  const predictUnrealizedPnL = useMemo(
+    () =>
+      getOpenPositionsPnl(
+        allPositions.filter(
+          (position) => position.status === PredictPositionStatus.OPEN,
+        ),
+      ),
+    [allPositions],
+  );
 
   const predictHomepageUnrealizedPnl = useMemo(
     () =>
       getPredictHomepageUnrealizedPnlRowState({
         hasPositions,
         privacyMode,
-        isPnlLoading: isPredictUnrealizedPnLLoading,
+        isPnlLoading: isLoadingPositions,
         pnl: predictUnrealizedPnL,
       }),
-    [
-      hasPositions,
-      privacyMode,
-      isPredictUnrealizedPnLLoading,
-      predictUnrealizedPnL,
-    ],
+    [hasPositions, privacyMode, isLoadingPositions, predictUnrealizedPnL],
   );
 
   return {
@@ -264,7 +266,6 @@ const PredictionsSectionDefault = forwardRef<
   ) => {
     const {
       isPredictEnabled,
-      queryClient,
       title,
       analyticsName,
       handleViewAllPredictions,
@@ -377,7 +378,6 @@ const PredictionsSectionDefault = forwardRef<
       : undefined;
 
     const refreshPositions = useRefreshPredictPositions({
-      queryClient,
       refetchPositions,
     });
 

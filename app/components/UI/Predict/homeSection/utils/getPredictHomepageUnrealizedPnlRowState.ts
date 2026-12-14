@@ -1,5 +1,4 @@
 import { strings } from '../../../../../../locales/i18n';
-import type { UnrealizedPnL } from '../../types';
 import { formatPredictUnrealizedPnLStringParts } from '../../utils/format';
 import type { PredictHomepageUnrealizedPnlRowState } from '../predictionsSectionTypes';
 
@@ -7,7 +6,7 @@ export function getPredictHomepageUnrealizedPnlRowState(input: {
   hasPositions: boolean;
   privacyMode: boolean;
   isPnlLoading: boolean;
-  pnl: UnrealizedPnL | null | undefined;
+  pnl: { amount: number; percent?: number } | null | undefined;
 }): PredictHomepageUnrealizedPnlRowState {
   const { hasPositions, privacyMode, isPnlLoading, pnl } = input;
 
@@ -21,12 +20,12 @@ export function getPredictHomepageUnrealizedPnlRowState(input: {
     return { show: false, isLoading: false, tone: 'neutral' };
   }
 
-  const cashUpnl = pnl.cashUpnl ?? 0;
+  const cashUpnl = pnl.amount;
   const valueText = strings(
     'predict.unrealized_pnl_value',
     formatPredictUnrealizedPnLStringParts({
       cashUpnl,
-      percentUpnl: pnl.percentUpnl ?? 0,
+      percentUpnl: pnl.percent ?? 0,
     }),
   );
 

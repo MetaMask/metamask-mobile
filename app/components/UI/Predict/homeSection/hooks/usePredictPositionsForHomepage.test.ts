@@ -89,6 +89,26 @@ describe('usePredictPositionsForHomepage', () => {
     expect(result.current.positions[1].outcomeId).toBe('outcome-2');
   });
 
+  it('returns the unsliced list as allPositions when maxPositions is set', () => {
+    const { result } = renderHook(() =>
+      usePredictPositionsForHomepage({ maxPositions: 2 }),
+    );
+
+    expect(result.current.positions).toHaveLength(2);
+    expect(result.current.allPositions).toHaveLength(3);
+  });
+
+  it('returns empty allPositions when data is undefined', () => {
+    mockUsePredictPositionsReturn = {
+      ...mockUsePredictPositionsReturn,
+      data: undefined,
+    };
+
+    const { result } = renderHook(() => usePredictPositionsForHomepage());
+
+    expect(result.current.allPositions).toEqual([]);
+  });
+
   it('returns all positions when maxPositions is omitted', () => {
     const { result } = renderHook(() => usePredictPositionsForHomepage());
 

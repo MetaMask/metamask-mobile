@@ -4,6 +4,8 @@ import type { PredictPosition } from '../../types';
 
 export interface UsePredictPositionsForHomepageResult {
   positions: PredictPosition[];
+  /** Unsliced list, for aggregates that must cover every position. */
+  allPositions: PredictPosition[];
   isLoading: boolean;
   error: string | null;
   refetch: () => Promise<unknown>;
@@ -44,6 +46,7 @@ export const usePredictPositionsForHomepage = (
 
   return {
     positions,
+    allPositions,
     isLoading,
     error: error
       ? error instanceof Error
