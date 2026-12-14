@@ -817,6 +817,55 @@ export const getSessionDepositTransfer = (
 ): SubmittedDepositTransfer | undefined =>
   sessionDepositTransfers.get(sessionTransferKey(key))?.transfer;
 
+export interface FindLocalDepositTransferParams
+  extends FindMatchingDepositTransactionParams {
+  venueId: PredictVenueId;
+}
+
+const isUnapprovedPendingMatch = (
+  match: MatchedDepositTransaction | undefined,
+): boolean =>
+  match?.kind === 'pending' &&
+  match.transactionMeta.status === TransactionStatus.unapproved;
+
+/**
+ * Finds an existing wallet or in-session transfer for a deposit. Committed
+ * wallet transactions take precedence over the in-memory session record; a
+ * non-failed session hash takes precedence over an `unapproved` wallet match.
+ */
+export const findLocalDepositTransfer = ({
+  transactions,
+  venueId,
+  from,
+  plan,
+  createdAt,
+  operationId,
+}: FindLocalDepositTransferParams): MatchedDepositTransaction | undefined => {
+  const matched = findMatchingDepositTransaction({
+    transactions,
+    from,
+    plan,
+    createdAt,
+    operationId,
+  });
+  if (matched && !isUnapprovedPendingMatch(matched)) {
+    return matched;
+  }
+  const sessionTransfer = getSessionDepositTransfer({
+    venueId,
+    operationId,
+    from,
+    plan,
+  });
+  if (
+    sessionTransfer &&
+    !isKnownFailedDepositHash(transactions, sessionTransfer.txHash)
+  ) {
+    return { kind: 'submitted', transfer: sessionTransfer };
+  }
+  return matched;
+};
+
 /** Removes the recorded transfer once reported to the backend. */
 export const clearSessionDepositTransfer = (
   key: SessionDepositTransferKey,

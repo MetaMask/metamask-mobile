@@ -40,6 +40,9 @@ jest.mock('../../../../../../core/Engine', () => ({
     ApprovalController: {
       rejectRequest: jest.fn(),
     },
+    NetworkController: {
+      findNetworkClientIdByChainId: jest.fn(() => 'base-mainnet'),
+    },
   },
   controllerMessenger: {
     call: jest.fn(),
@@ -48,18 +51,16 @@ jest.mock('../../../../../../core/Engine', () => ({
   },
 }));
 
+const mockNavigateToConfirmation = jest.fn();
+
 jest.mock(
   '../../../../../Views/confirmations/hooks/useConfirmNavigation',
   () => ({
     useConfirmNavigation: () => ({
-      navigateToConfirmation: jest.fn(),
+      navigateToConfirmation: mockNavigateToConfirmation,
     }),
   }),
 );
-
-jest.mock('./useUsdcBalance', () => ({
-  findNetworkClientId: jest.fn(() => 'base-mainnet'),
-}));
 
 const VENUE_ID = 'kalshi' as PredictVenueId;
 const FUNDING_WALLET: PredictHex = '0x0000000000000000000000000000000000000001';
@@ -386,6 +387,168 @@ describe('useDepositFlow', () => {
       expect(
         Engine.context.TransactionController.addTransaction,
       ).not.toHaveBeenCalled();
+    });
+
+    it('prefers a submitted session hash over an unapproved wallet tx and reports without reopening confirmation', async () => {
+      const deposit = makeDeposit();
+      const reportedDeposit = makeDeposit({ status: 'processing' });
+      Engine.context.TransactionController.state.transactions = [
+        makeTx({ status: TransactionStatus.unapproved, hash: undefined }),
+      ];
+      recordSessionDepositTransfer(
+        {
+          venueId: VENUE_ID,
+          operationId: deposit.operationId,
+          from: FUNDING_WALLET,
+          plan: {
+            chainId: BASE_DEPOSIT_NETWORK.chainId,
+            tokenContract: USDC,
+            amount: AMOUNT,
+            depositAddress: DEPOSIT_ADDRESS,
+            planExpiresAt: deposit.planExpiresAt as PredictTimestamp,
+          },
+        },
+        {
+          txHash: TX_HASH,
+          chainId: BASE_DEPOSIT_NETWORK.chainId,
+          to: USDC,
+          data: TRANSFER_DATA,
+        },
+      );
+      jest.mocked(Engine.controllerMessenger.call).mockImplementation((async (
+        action: string,
+      ) => {
+        if (action === 'PredictFundingService:getDeposit') {
+          return deposit;
+        }
+        if (action === 'PredictFundingService:reportDepositTransfer') {
+          return reportedDeposit;
+        }
+        return undefined;
+      }) as never);
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: undefined,
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      expect(result.current.hasSubmittedTransfer(deposit)).toBe(true);
+
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await result.current.payOpenDeposit(deposit);
+      });
+
+      expect(outcome).toStrictEqual({
+        kind: 'submitted',
+        deposit: reportedDeposit,
+        reported: true,
+      });
+      expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+        'PredictFundingService:reportDepositTransfer',
+        VENUE_ID,
+        deposit.operationId,
+        {
+          txHash: TX_HASH,
+          chainId: BASE_DEPOSIT_NETWORK.chainId,
+        },
+      );
+      expect(mockNavigateToConfirmation).not.toHaveBeenCalled();
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('retry after a lost report', () => {
+    it('keeps funding identity stable across retries so runDeposit reuses its cached transfer without resending', async () => {
+      const deposit = signTestDeposit(makeDeposit());
+      const reportedDeposit = makeDeposit({ status: 'processing' });
+      let reportAttempts = 0;
+      jest.mocked(Engine.controllerMessenger.call).mockImplementation((async (
+        action: string,
+      ) => {
+        if (action === 'PredictFundingService:getDeposit') {
+          return deposit;
+        }
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return { canonicalProfileId: DEPOSIT_TEST_SUBJECT };
+        }
+        if (action === 'PredictFundingService:reportDepositTransfer') {
+          reportAttempts += 1;
+          if (reportAttempts === 1) {
+            throw new Error('report timed out');
+          }
+          return reportedDeposit;
+        }
+        return undefined;
+      }) as never);
+      jest
+        .mocked(Engine.context.TransactionController.addTransaction)
+        .mockImplementation(async (txParams, options) => {
+          const meta = makeTx({
+            id: 'tx-retry-cache',
+            status: TransactionStatus.submitted,
+            hash: TX_HASH,
+            requestId: options?.requestId,
+            txParams,
+          });
+          return {
+            result: Promise.resolve(TX_HASH),
+            transactionMeta: meta,
+          };
+        });
+
+      const { result } = renderHookWithProvider(
+        () =>
+          useDepositFlow({
+            venueId: VENUE_ID,
+            environment: {
+              network: BASE_DEPOSIT_NETWORK,
+              transferMode: 'wallet',
+            },
+            fundingWallet: FUNDING_WALLET,
+            addressPollIntervalMs: 1000,
+          }),
+        { state: TEST_STATE },
+      );
+
+      let firstOutcome: unknown;
+      await act(async () => {
+        firstOutcome = await result.current.payOpenDeposit(deposit);
+      });
+
+      expect(firstOutcome).toStrictEqual({
+        kind: 'submitted',
+        deposit,
+        reported: false,
+      });
+
+      // Clear both wallet transactions and the session store so only
+      // runDeposit's WeakMap keyed by `deps.funding` retains the transfer.
+      Engine.context.TransactionController.state.transactions = [];
+      clearAllSessionDepositTransfers();
+
+      let secondOutcome: unknown;
+      await act(async () => {
+        secondOutcome = await result.current.payOpenDeposit(deposit);
+      });
+
+      expect(secondOutcome).toStrictEqual({
+        kind: 'submitted',
+        deposit: reportedDeposit,
+        reported: true,
+      });
+      expect(
+        Engine.context.TransactionController.addTransaction,
+      ).toHaveBeenCalledTimes(1);
+      expect(reportAttempts).toBe(2);
     });
   });
 
