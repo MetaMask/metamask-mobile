@@ -10191,7 +10191,7 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -10363,7 +10363,7 @@
   },
   "app/components/UI/Ramp/Views/OrderDetails/OrderDetails.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
