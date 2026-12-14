@@ -5528,7 +5528,7 @@
     },
     "home_funding_list": {
       "title": "Add funds to get started",
-      "subtitle_apy": "Earn {{percentage}}% APY on your Money",
+      "subtitle_apy": "Earn up to {{percentage}}% APY on your Money",
       "subtitle_no_apy": "Earn APY on your Money",
       "receive_title": "Receive crypto",
       "receive_subtitle": "From another wallet or exchange",
