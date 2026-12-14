@@ -6152,6 +6152,8 @@
       "adding_funds": "Adding funds…",
       "buying": "Buying…",
       "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "purchase_unavailable": "Purchases aren't available yet. You weren't charged.",
+      "try_again": "Try again",
       "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "You must be 18 or older to purchase",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",

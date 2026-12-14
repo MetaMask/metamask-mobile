@@ -45,6 +45,9 @@ import { InlineInfo } from '../../InlineInfo/InlineInfo';
 import { useBuyFlow } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
+import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
+import { toPackPartnerError } from '../providers/pack-partner/services/errors';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   return (
@@ -69,19 +72,25 @@ function getButtonLabel(
     : strings('collectibles.buy_sheet.insufficient_funds');
 }
 
+function getPurchaseFailedMessage(error: Error | null) {
+  const { code } = toPackPartnerError(error);
+
+  if (code === 'SNAP_UNSUPPORTED' || code === 'CONFIGURATION_ERROR') {
+    return strings('collectibles.buy_sheet.purchase_unavailable');
+  }
+
+  return strings('collectibles.buy_sheet.purchase_failed');
+}
+
 interface Props {
-  name: string;
-  priceUsd: number;
-  buybackPercent?: number;
+  pack: CataloguePack;
   onDismiss: (onDismissed?: () => void) => void;
 }
 
-export function BuySheetView({
-  name,
-  priceUsd,
-  buybackPercent,
-  onDismiss,
-}: Props) {
+export function BuySheetView({ pack, onDismiss }: Props) {
+  const { name, instantBuybackPercent: buybackPercent } = pack;
+  const priceUsd = usdFromBaseUnits(pack.price);
+
   const navigation = useNavigation();
   const { style } = useTailwind();
   const { formatCurrency, formatNumber } = useFormatters();
@@ -107,7 +116,8 @@ export function BuySheetView({
     mutate: buyPacks,
     isPending: isBuying,
     isError: isBuyFailed,
-  } = useBuyPacks();
+    error: buyError,
+  } = useBuyPacks(pack);
 
   const { flow, funds } = useBuyFlow(payToken, totalUsd);
   const isUsdcSolana = payToken.address === usdcSolanaAssetId;
@@ -132,7 +142,7 @@ export function BuySheetView({
       return;
     }
 
-    buyPacks(undefined, {
+    buyPacks(quantity, {
       onSuccess: (params) =>
         onDismiss(() =>
           navigation.dispatch(
@@ -161,7 +171,7 @@ export function BuySheetView({
 
     if (isBuyFailed) {
       return {
-        text: strings('collectibles.buy_sheet.purchase_failed'),
+        text: getPurchaseFailedMessage(buyError),
         isAlert: true,
       };
     }
@@ -407,7 +417,9 @@ export function BuySheetView({
           isDisabled={isBusy || !canSubmit}
           onPress={handlePress}
         >
-          {getButtonLabel(quantity, isShort, isUsdcSolana)}
+          {isBuyFailed
+            ? strings('collectibles.buy_sheet.try_again')
+            : getButtonLabel(quantity, isShort, isUsdcSolana)}
         </Button>
       </View>
 
