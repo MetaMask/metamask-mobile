@@ -98,14 +98,14 @@ Code: `app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetails
 
 ## PerpsHomeView
 
-Lite landing screen with positions, open orders, watchlist and recent activity.
+Lite landing screen with positions, open orders, watchlist and explore sections; the header Activity button opens the Activity screen.
 
-| Components                                                                                                                                                                                          | Hooks                                                                                                                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PerpsMarketBalanceActions`, `PerpsCard`, `PerpsWatchlistMarkets`, `PerpsMarketTypeSection`, `PerpsRecentActivityList`; embedded `PerpsCloseAllPositionsView` and `PerpsCancelAllOrdersView` sheets | `usePerpsHomeData`, `usePerpsHomeActions`, `usePerpsNavigation`, `usePerpsHeaderEntryNavigation`, `usePerpsMeasurement`, `usePerpsEventTracking` |
+| Components                                                                                                                                                               | Hooks                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PerpsMarketBalanceActions`, `PerpsCard`, `PerpsWatchlistMarkets`, `PerpsMarketTypeSection`; embedded `PerpsCloseAllPositionsView` and `PerpsCancelAllOrdersView` sheets | `usePerpsHomeData`, `usePerpsHomeActions`, `usePerpsNavigation`, `usePerpsHeaderEntryNavigation`, `usePerpsMeasurement`, `usePerpsEventTracking` |
 
 - Enters from the Lite entry points above.
-- Leaves to `MARKET_DETAILS` (tap a market) and `MARKET_LIST`.
+- Leaves to `MARKET_DETAILS` (tap a market), `MARKET_LIST`, and the Activity screen (header Activity button).
 - Close all and cancel all open as embedded sheets, not routes.
 - Tracks a screen view with `screen_type` `perps_home` and the route `source`.
 

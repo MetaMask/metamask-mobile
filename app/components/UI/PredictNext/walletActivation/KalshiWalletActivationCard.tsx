@@ -177,20 +177,22 @@ const KalshiCard = ({
     () => (enabled ? createKalshiActivationClient() : undefined),
     [enabled],
   );
-  // Prompt once per Home mount. After "Not now" the card remains as the
-  // entry point, so returning to Home does not reopen the sheet.
+  // Prompt once per Home mount, and only for an approval Home found when it
+  // gained focus. An approval the poll finds mid-visit shows the card as the
+  // entry point without opening setup over what the user is doing. After
+  // "Not now" the card remains as the entry point, so returning to Home does
+  // not reopen the sheet.
   const { isBlocked, isSettled, guard } = setupGuard;
   useEffect(() => {
-    if (
-      status.status !== 'approved' ||
-      prompted.current ||
-      !isSettled ||
-      isBlocked
-    )
+    if (status.status !== 'approved' || prompted.current) return;
+    if (status.source === 'poll') {
+      prompted.current = true;
       return;
+    }
+    if (status.source !== 'focus' || !isSettled || isBlocked) return;
     prompted.current = true;
     setOpen(true);
-  }, [isBlocked, isSettled, status.status]);
+  }, [isBlocked, isSettled, status.status, status.source]);
   if (!client || !walletAddress || !mode || status.status !== 'approved')
     return null;
   return (

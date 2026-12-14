@@ -25,6 +25,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import {
   BottomSheetRef,
   Button,
+  ButtonIcon,
   ButtonIconSize,
   ButtonVariant,
   ButtonSize,
@@ -100,7 +101,6 @@ import { PERPS_CROSS_MARGIN_SURFACE } from '../../constants/perpsAnalytics';
 import PerpsCard from '../../components/PerpsCard';
 import PerpsWatchlistMarkets from '../../components/PerpsWatchlistMarkets/PerpsWatchlistMarkets';
 import PerpsMarketTypeSection from '../../components/PerpsMarketTypeSection';
-import PerpsRecentActivityList from '../../components/PerpsRecentActivityList/PerpsRecentActivityList';
 import PerpsHomeSection from '../../components/PerpsHomeSection';
 import PerpsHomeSectionList from '../../components/PerpsHomeSectionList';
 import PerpsRowSkeleton from '../../components/PerpsRowSkeleton';
@@ -146,7 +146,9 @@ import PerpsCancelAllOrdersView from '../PerpsCancelAllOrdersView/PerpsCancelAll
 import PerpsMoreSection from '../../components/PerpsMoreSection';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ButtonIconGlass from '../../../../../component-library/components-temp/ButtonIconGlass';
+import CapsuleGlass, {
+  CAPSULE_ITEM_HIT_SLOP,
+} from '../../../../../component-library/components-temp/CapsuleGlass';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
 import { useIsGlassSurfaceEnabled } from '../../../../hooks/useIsGlassSurfaceEnabled';
@@ -448,8 +450,6 @@ const PerpsHomeView = () => {
     orders,
     ordersError,
     retryOrders,
-    activityError,
-    retryActivity,
     watchlistMarkets,
     suggestedWatchlistMarkets,
     perpsMarkets, // Crypto markets (renamed from trendingMarkets)
@@ -457,15 +457,13 @@ const PerpsHomeView = () => {
     stocksMarkets, // Equity markets only
     forexMarkets,
     recentlyAddedMarkets,
-    recentActivity,
     sortBy,
     isLoading,
   } = usePerpsHomeData({});
   const isExploreVisible =
     showExploreTable && (isLoading.markets || exploreTabs.length > 0);
 
-  // Independently gates the section from the Terminal backend flag that
-  // supplies `listedAt` data, so it can be hidden even when that data flows.
+  // Gated by the Recently Added flag.
   const isRecentlyAddedVisible =
     isRecentlyAddedEnabled && recentlyAddedMarkets.length > 0;
 
@@ -509,7 +507,7 @@ const PerpsHomeView = () => {
     }, [hasPositions, unrealizedPnl, roe]);
 
   // Determine if any data is loading for initial load tracking
-  // Orders and activity load via WebSocket instantly, only track positions and markets
+  // Orders load via WebSocket instantly, only track positions and markets
   const isAnyLoading = isLoading.positions || isLoading.markets;
 
   // Performance tracking: Measure screen load time until data is displayed
@@ -621,9 +619,6 @@ const PerpsHomeView = () => {
     // 30 days, or when the feature flag is off.
     if (isRecentlyAddedVisible)
       sections.push(PERPS_EVENT_VALUE.SECTION_NAME.RECENTLY_ADDED);
-    // Recent activity shows a skeleton while loading, then self-hides when empty.
-    if (activityError || isLoading.activity || recentActivity.length > 0)
-      sections.push(PERPS_EVENT_VALUE.SECTION_NAME.RECENT_ACTIVITY);
     return sections;
   }, [
     isLoading,
@@ -641,8 +636,6 @@ const PerpsHomeView = () => {
     commoditiesMarkets,
     stocksMarkets,
     forexMarkets,
-    recentActivity,
-    activityError,
     ordersError,
   ]);
 
@@ -1078,47 +1071,6 @@ const PerpsHomeView = () => {
         ),
       },
       {
-        key: 'recent-activity',
-        visible:
-          Boolean(activityError) ||
-          isLoading.activity ||
-          recentActivity.length > 0,
-        onLayout: handleSectionLayout(
-          PERPS_EVENT_VALUE.SECTION_NAME.RECENT_ACTIVITY,
-        ),
-        content: (
-          <PerpsRecentActivityList
-            transactions={recentActivity}
-            isLoading={isLoading.activity}
-            errorContent={
-              activityError && (
-                <Box
-                  paddingHorizontal={4}
-                  paddingVertical={3}
-                  gap={2}
-                  testID={PerpsHomeViewSelectorsIDs.ACTIVITY_ERROR}
-                >
-                  <Text
-                    variant={TextVariant.BodyMd}
-                    color={TextColor.ErrorDefault}
-                  >
-                    {strings('perps.home.activity_load_error')}
-                  </Text>
-                  <Button
-                    variant={ButtonVariant.Secondary}
-                    size={ButtonSize.Md}
-                    onPress={retryActivity}
-                    testID={PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY}
-                  >
-                    {strings('perps.errors.connectionFailed.retry')}
-                  </Button>
-                </Box>
-              )
-            }
-          />
-        ),
-      },
-      {
         key: 'more',
         // Its links move into perps settings when the Lighter flag is on.
         visible: !isMultiProviderEnabled,
@@ -1133,8 +1085,6 @@ const PerpsHomeView = () => {
       orders,
       ordersError,
       retryOrders,
-      retryActivity,
-      activityError,
       privacyMode,
       positionsSubtitle,
       positionsSubtitleColor,
@@ -1165,7 +1115,6 @@ const PerpsHomeView = () => {
       stocksMarkets,
       forexMarkets,
       sortBy,
-      recentActivity,
       handleSectionLayout,
       moreItems,
       isMultiProviderEnabled,
@@ -1264,6 +1213,56 @@ const PerpsHomeView = () => {
   // Always navigate to wallet home to avoid navigation loops (tutorial/onboarding flow)
   const handleBackPress = perpsNavigation.navigateToWallet;
 
+  // With the brand refresh, the header actions share one glass capsule, so the
+  // icons must not paint their own background over it.
+  const headerIconClassName = isBrandRefresh ? 'bg-transparent' : undefined;
+  const headerIconHitSlop = isBrandRefresh ? CAPSULE_ITEM_HIT_SLOP : undefined;
+  const headerActionButtons = (
+    <>
+      <ButtonIcon
+        iconName={IconName.Clock}
+        size={ButtonIconSize.Md}
+        onPress={perpsNavigation.navigateToActivity}
+        accessibilityLabel={strings('perps.home.recent_activity')}
+        testID={PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON}
+        className={headerIconClassName}
+        hitSlop={headerIconHitSlop}
+      />
+      <ButtonIcon
+        iconName={IconName.Search}
+        size={ButtonIconSize.Md}
+        onPress={handleSearchToggle}
+        accessibilityLabel="Search"
+        testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
+        className={headerIconClassName}
+        hitSlop={headerIconHitSlop}
+      />
+      {isMultiProviderEnabled ? (
+        <ButtonIcon
+          iconName={IconName.Setting}
+          size={ButtonIconSize.Md}
+          onPress={handleSettingsPress}
+          accessibilityLabel={strings('perps.settings.title')}
+          testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
+          className={headerIconClassName}
+          hitSlop={headerIconHitSlop}
+        />
+      ) : null}
+    </>
+  );
+  const headerActions = isBrandRefresh ? (
+    <CapsuleGlass className="gap-2 px-1">{headerActionButtons}</CapsuleGlass>
+  ) : (
+    <Box
+      accessible={false}
+      flexDirection={BoxFlexDirection.Row}
+      alignItems={BoxAlignItems.Center}
+      gap={2}
+    >
+      {headerActionButtons}
+    </Box>
+  );
+
   const header = (
     <HeaderStandardAnimatedGlass
       isGlass={isBrandRefresh}
@@ -1277,33 +1276,9 @@ const PerpsHomeView = () => {
         accessibilityLabel: 'Back',
         testID: PerpsHomeViewSelectorsIDs.BACK_HOME_BUTTON,
       }}
-      endAccessory={
-        <Box
-          accessible={false}
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          gap={2}
-        >
-          <ButtonIconGlass
-            isCapsule={isBrandRefresh}
-            iconName={IconName.Search}
-            size={ButtonIconSize.Md}
-            onPress={handleSearchToggle}
-            accessibilityLabel="Search"
-            testID={PerpsHomeViewSelectorsIDs.SEARCH_TOGGLE}
-          />
-          {isMultiProviderEnabled ? (
-            <ButtonIconGlass
-              isCapsule={isBrandRefresh}
-              iconName={IconName.Setting}
-              size={ButtonIconSize.Md}
-              onPress={handleSettingsPress}
-              accessibilityLabel="Settings"
-              testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
-            />
-          ) : null}
-        </Box>
-      }
+      endAccessory={headerActions}
+      // Drop the equal-width slots so the title centers between back and actions.
+      startAccessoryWrapperProps={{ style: undefined }}
       testID="perps-home"
     />
   );

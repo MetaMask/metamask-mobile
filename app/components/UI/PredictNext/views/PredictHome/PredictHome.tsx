@@ -38,7 +38,10 @@ import {
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
-import { usePredictDepositLauncher } from '../PredictDeposit';
+import {
+  DepositStatusLine,
+  usePredictDepositLauncher,
+} from '../PredictDeposit';
 import type {
   PredictEvent,
   PredictHomeSection,
@@ -47,7 +50,6 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
-import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
 import {
   KalshiWalletActivationCard,
@@ -576,6 +578,10 @@ const PredictHomeView = ({
   // Home owns the one onboarding status read; readiness and the activation
   // card both follow it.
   const activationStatus = useHomeKalshiActivationStatus(venueId);
+  const { refresh: refreshActivationStatus } = activationStatus;
+  const refreshAccountStatus = useCallback(() => {
+    refreshActivationStatus().catch(() => undefined);
+  }, [refreshActivationStatus]);
   const accountReadiness = usePredictAccountReadiness(venueId);
   const portfolioMode = getHomePortfolioMode(accountReadiness);
   // An account that is not set up has no balance or Positions to read, and
@@ -762,7 +768,7 @@ const PredictHomeView = ({
                 isSummaryLoading={summaryQuery.isPending}
                 summaryError={summaryQuery.error}
                 onRetryBalance={retryBalance}
-                onRefreshAccountStatus={activationStatus.refresh}
+                onRefreshAccountStatus={refreshAccountStatus}
                 openPositions={openPositions}
                 depositStatus={
                   <DepositStatusLine

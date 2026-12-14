@@ -11,11 +11,14 @@ import { DEMO_PAYOUT_WALLET } from './walletActivationConfig';
 import { KalshiWalletActivationCard } from './KalshiWalletActivationCard';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
 import type {
+  KalshiActivationReadSource,
   KalshiActivationStatus,
   KalshiActivationStatusRead,
 } from './useKalshiActivationStatus';
 
-const mockRefresh = jest.fn();
+const mockRefresh = jest
+  .fn<Promise<undefined>, []>()
+  .mockResolvedValue(undefined);
 const mockConfirmActive = jest.fn();
 let mockActivationStep = 'wallet';
 let mockOnActivated: () => void = () => undefined;
@@ -102,8 +105,10 @@ const openGuard = {
 const blockedGuard = { isBlocked: true, isSettled: true, guard: jest.fn() };
 const statusRead = (
   status: KalshiActivationStatus = 'approved',
+  source: KalshiActivationReadSource = 'focus',
 ): KalshiActivationStatusRead => ({
   status,
+  source,
   refresh: mockRefresh,
   confirmActive: mockConfirmActive,
 });
@@ -111,12 +116,13 @@ const statusRead = (
 const renderCard = (
   setupGuard = openGuard,
   status?: KalshiActivationStatus,
+  source?: KalshiActivationReadSource,
 ): RenderResult =>
   render(
     <KalshiWalletActivationCard
       venueId={KALSHI_VENUE_ID}
       setupGuard={setupGuard}
-      activationStatus={statusRead(status)}
+      activationStatus={statusRead(status, source)}
     />,
   );
 
@@ -152,6 +158,41 @@ describe('KalshiWalletActivationCard', () => {
 
     expect(mockConfirmActive).toHaveBeenCalledTimes(1);
     expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  describe('after the KYC decision', () => {
+    it('shows the card without opening setup for an approval the poll found', () => {
+      const view = renderCard(openGuard, 'approved', 'poll');
+
+      expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
+      expect(mockSheet).not.toHaveBeenCalled();
+    });
+
+    const renderPollApprovalThenFocus = () => {
+      const view = renderCard(openGuard, 'approved', 'poll');
+      view.rerender(
+        <KalshiWalletActivationCard
+          venueId={KALSHI_VENUE_ID}
+          setupGuard={openGuard}
+          activationStatus={statusRead()}
+        />,
+      );
+      return view;
+    };
+
+    it('does not open setup on a later focus after the poll showed the card', () => {
+      renderPollApprovalThenFocus();
+
+      expect(mockSheet).not.toHaveBeenCalled();
+    });
+
+    it('opens setup from the card after the poll showed it', () => {
+      const view = renderPollApprovalThenFocus();
+
+      fireEvent.press(view.getByText('Set up'));
+
+      expect(mockSheet).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('does not render for another venue', () => {

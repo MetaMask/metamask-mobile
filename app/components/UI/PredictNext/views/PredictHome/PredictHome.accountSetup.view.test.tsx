@@ -71,7 +71,7 @@ describe('PredictHome verification card analytics', () => {
     resetPredictSessionForTesting();
     resetKalshiOnboardingStatusForTesting();
     resetLastPredictAccountReadinessForTesting();
-    refreshStep.mockResolvedValue(null);
+    refreshStep.mockReset().mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -118,6 +118,29 @@ describe('PredictHome verification card analytics', () => {
       );
     },
   );
+
+  it('moves the card to verified when the controller decides, without Home reading kyc-api again', async () => {
+    const view = renderHomeAt('decision', 'pending');
+    await view.findByText('Verifying your identity');
+    const focusReads = refreshStep.mock.calls.length;
+
+    // The controller's own decision poll saved the approval.
+    await act(async () => {
+      engine.state = {
+        ...engine.state,
+        VendorOnboardingController: {
+          vendors: { kalshi: { step: { id: 'decision' }, status: 'approved' } },
+        },
+      };
+      view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));
+    });
+
+    await waitFor(() =>
+      expect(view.getByText('Identity verified')).toBeOnTheScreen(),
+    );
+    expect(view.queryByText('Verifying your identity')).not.toBeOnTheScreen();
+    expect(refreshStep).toHaveBeenCalledTimes(focusReads);
+  });
 
   it('reports the tap into the KYC onboarding with the prompt kyc_flow_id', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');

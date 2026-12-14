@@ -741,14 +741,9 @@
       "count": 1
     }
   },
-  "app/components/UI/AssetOverview/Price/Price.advanced.test.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 10
+      "count": 7
     }
   },
   "app/components/UI/AssetOverview/Price/Price.test.tsx": {
@@ -6699,16 +6694,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/components/PerpsRecentActivityList/PerpsRecentActivityList.test.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 3
-    }
-  },
-  "app/components/UI/Perps/components/PerpsRecentActivityList/PerpsRecentActivityList.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
   "app/components/UI/Perps/components/PerpsRowSkeleton/PerpsRowSkeleton.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -6796,11 +6781,6 @@
   "app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 3
-    }
-  },
-  "app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/UI/Perps/components/PerpsTutorialCarousel/PerpsTutorialCarousel.view.test.tsx": {
@@ -7110,11 +7090,6 @@
       "count": 1
     },
     "typescript/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsHomeData.ts": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -7925,9 +7900,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictCryptoUpDownDetails/PredictCryptoUpDownDetails.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
@@ -7981,9 +7953,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictGameDetailsContent/PredictGameDetailsContent.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
@@ -8091,11 +8060,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictPositionsHeader/PredictPositionsHeader.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/components/PredictPositionsList/PredictPositionsList.tsx": {
     "typescript/no-misused-promises": {
       "count": 1
     }
@@ -8787,12 +8751,9 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     },
-    "typescript/no-unnecessary-type-assertion": {
+    "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
     }
   },
@@ -8856,7 +8817,7 @@
       "count": 1
     },
     "typescript/no-misused-promises": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -8918,11 +8879,6 @@
       "count": 5
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/views/PredictTransactionsView/PredictTransactionsView.test.tsx": {
-    "typescript/await-thenable": {
       "count": 1
     }
   },
@@ -9270,7 +9226,7 @@
       "count": 2
     },
     "typescript/promise-function-async": {
-      "count": 10
+      "count": 9
     }
   },
   "app/components/UI/PredictNext/services/PredictOrderService.integration.test.ts": {
@@ -9383,7 +9339,7 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 12
+      "count": 6
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/PredictEventScreen.tsx": {
