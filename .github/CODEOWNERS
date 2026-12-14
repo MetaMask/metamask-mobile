@@ -559,6 +559,11 @@ app/util/networks                                           @MetaMask/networks
 app/components/UI/NetworkMultiSelectorList                  @MetaMask/networks
 app/enablement/assets/                                      @MetaMask/networks
 
+# Branch freshness check (MMQA-2665)
+.github/scripts/branch-freshness.ts                         @MetaMask/qa @MetaMask/mobile-platform
+.github/scripts/branch-freshness.test.ts                    @MetaMask/qa @MetaMask/mobile-platform
+.github/workflows/check-branch-freshness.yml                @MetaMask/qa @MetaMask/devops @MetaMask/mobile-platform
+
 # Snapshots – no code owners assigned
 # This allows anyone with write access to approve changes to any *.snap files.
 # ⚠️ Note: Leaving this rule unassigned disables Code Owner review enforcement for snapshot files.
