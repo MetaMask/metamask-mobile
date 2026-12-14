@@ -1439,6 +1439,37 @@ describe('selectMoneyEarningsTabVisibilityConfig', () => {
     expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
   });
 
+  it('falls back to all tabs when a vault config disables every tab', () => {
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+    const state = createState({
+      earnMoneyEarningsTabVisibility: {
+        standard: {
+          earnings: false,
+          apy: false,
+          allocation: false,
+        },
+        premium: {
+          earnings: true,
+          apy: true,
+          allocation: true,
+        },
+      },
+    });
+
+    const result = selectMoneyEarningsTabVisibilityConfig(state as never);
+
+    expect(result).toBe(DEFAULT_MONEY_EARNINGS_TAB_VISIBILITY_CONFIG);
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Invalid earnMoneyEarningsTabVisibility remote feature flag config',
+      }),
+    );
+    loggerErrorSpy.mockRestore();
+  });
+
   it('reports malformed remote config and shows all tabs', () => {
     const loggerErrorSpy = jest
       .spyOn(Logger, 'error')

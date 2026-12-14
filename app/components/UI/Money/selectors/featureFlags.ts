@@ -402,7 +402,8 @@ const isMoneyEarningsTabVisibility = (
   return (
     typeof visibility.earnings === 'boolean' &&
     typeof visibility.apy === 'boolean' &&
-    typeof visibility.allocation === 'boolean'
+    typeof visibility.allocation === 'boolean' &&
+    Boolean(visibility.earnings || visibility.apy || visibility.allocation)
   );
 };
 
