@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Modal, Platform, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { FullWindowOverlay } from 'react-native-screens';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -13,6 +15,13 @@ import {
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
+import ModalSafeAreaProvider from '../../../component-library/components-temp/ModalSafeAreaProvider';
+
+const styles = StyleSheet.create({
+  gestureRoot: {
+    flex: 1,
+  },
+});
 
 export interface MarketingConsentSheetProps {
   title: string;
@@ -71,53 +80,78 @@ const MarketingConsentSheet = ({
     close();
   }, [close, onConfirm]);
 
-  return (
-    <BottomSheet
-      ref={sheetRef}
-      isInteractable={!isSubmitting}
-      keyboardAvoidingViewEnabled={false}
-      onClose={onDismiss}
-      testID={testID}
-    >
-      <BottomSheetHeader
-        onClose={handleClose}
-        closeButtonProps={{ testID: `${testID}-close` }}
-      >
-        {title}
-      </BottomSheetHeader>
-      <Box twClassName="px-4 pb-2 gap-4">
-        {description}
-        {hasError ? (
-          <Text
-            variant={TextVariant.BodyMd}
-            color={TextColor.ErrorDefault}
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-            testID={`${testID}-error`}
+  const sheet = (
+    <ModalSafeAreaProvider>
+      <GestureHandlerRootView style={styles.gestureRoot}>
+        <BottomSheet
+          ref={sheetRef}
+          isInteractable={!isSubmitting}
+          keyboardAvoidingViewEnabled={false}
+          onClose={onDismiss}
+          testID={testID}
+        >
+          <BottomSheetHeader
+            onClose={handleClose}
+            closeButtonProps={{ testID: `${testID}-close` }}
           >
-            {strings('marketing_consent_sheet.error')}
-          </Text>
-        ) : null}
-      </Box>
-      <BottomSheetFooter
-        buttonsAlignment={ButtonsAlignment.Vertical}
-        primaryButtonProps={{
-          children: confirmLabel,
-          onPress: () => void handleConfirm(),
-          isLoading: isSubmitting,
-          isDisabled: isSubmitting,
-          size: ButtonSize.Lg,
-          testID: `${testID}-confirm`,
-        }}
-        secondaryButtonProps={{
-          children: strings('marketing_consent_sheet.cancel'),
-          onPress: handleClose,
-          isDisabled: isSubmitting,
-          size: ButtonSize.Lg,
-          testID: `${testID}-cancel`,
-        }}
-      />
-    </BottomSheet>
+            {title}
+          </BottomSheetHeader>
+          <Box twClassName="px-4 pb-2 gap-4">
+            {description}
+            {hasError ? (
+              <Text
+                variant={TextVariant.BodyMd}
+                color={TextColor.ErrorDefault}
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                testID={`${testID}-error`}
+              >
+                {strings('marketing_consent_sheet.error')}
+              </Text>
+            ) : null}
+          </Box>
+          <BottomSheetFooter
+            buttonsAlignment={ButtonsAlignment.Vertical}
+            primaryButtonProps={{
+              children: confirmLabel,
+              onPress: () => void handleConfirm(),
+              isLoading: isSubmitting,
+              isDisabled: isSubmitting,
+              size: ButtonSize.Lg,
+              testID: `${testID}-confirm`,
+            }}
+            secondaryButtonProps={{
+              children: strings('marketing_consent_sheet.cancel'),
+              onPress: handleClose,
+              isDisabled: isSubmitting,
+              size: ButtonSize.Lg,
+              testID: `${testID}-cancel`,
+            }}
+          />
+        </BottomSheet>
+      </GestureHandlerRootView>
+    </ModalSafeAreaProvider>
+  );
+
+  // Design-system BottomSheet lays itself out `absolute inset-0` inside its
+  // parent container. Hosting in FullWindowOverlay (iOS) / Modal (Android)
+  // lifts it out of the caller's scroll/screen tree so it dims the whole
+  // window and stacks cleanly above underlying screens and sheets.
+  if (Platform.OS === 'ios') {
+    return <FullWindowOverlay>{sheet}</FullWindowOverlay>;
+  }
+
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      presentationStyle="overFullScreen"
+      onRequestClose={handleClose}
+    >
+      {sheet}
+    </Modal>
   );
 };
 
