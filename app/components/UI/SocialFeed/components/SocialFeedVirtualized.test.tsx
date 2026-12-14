@@ -436,7 +436,7 @@ describe('SocialFeedVirtualized', () => {
 
     const scrollToIndex = jest
       .spyOn(FlatList.prototype, 'scrollToIndex')
-      .mockResolvedValue(undefined as never);
+      .mockImplementation(() => Promise.resolve() as unknown as void);
     const listProto = FlatList.prototype as unknown as {
       getLayout?: jest.Mock;
       getFirstItemOffset?: jest.Mock;

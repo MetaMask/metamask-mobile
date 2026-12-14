@@ -477,12 +477,12 @@ export const useSocialFeedRealtime = (
     // Remember rows dropped from the loaded server window (e.g. by `maxPages`)
     // so later realtime updates for them are ignored instead of being queued as
     // brand-new posts behind the pill.
-    previousServerRowsByIdRef.current.forEach((_row, feedItemId) => {
+    previousServerRowsByIdRef.current.forEach((row, feedItemId) => {
       if (!serverRowsById.has(feedItemId)) {
         rememberEvictedRevision(
           store.evicted,
           feedItemId,
-          store.revisedRows.get(feedItemId)?.realtimeRevision ?? 0,
+          store.revisedRows.get(feedItemId)?.revision ?? row.core.revision ?? 0,
         );
       }
     });
