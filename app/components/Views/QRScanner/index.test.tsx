@@ -76,6 +76,14 @@ jest.mock('../../../core/SDKConnectV2', () => ({
   },
 }));
 
+jest.mock('../../../core/QrSync/qrSyncTelemetry', () => {
+  const actual = jest.requireActual('../../../core/QrSync/qrSyncTelemetry');
+  return {
+    ...actual,
+    reportQrSyncFailure: jest.fn(),
+  };
+});
+
 jest.mock(
   '../../../core/DeeplinkManager/handlers/intent/handleBrowserUrl',
   () => ({
@@ -2132,6 +2140,11 @@ describe('QrScanner', () => {
       });
 
       it('keeps the add-device scanner mounted when the camera errors', async () => {
+        const { reportQrSyncFailure } = jest.requireMock<{
+          reportQrSyncFailure: jest.Mock;
+        }>('../../../core/QrSync/qrSyncTelemetry');
+        reportQrSyncFailure.mockClear();
+
         mockUseCameraPermission.mockReturnValue({
           hasPermission: true,
           requestPermission: jest.fn().mockResolvedValue('granted'),
@@ -2149,8 +2162,9 @@ describe('QrScanner', () => {
           expect(lastCameraOnError).toBeDefined();
         });
 
+        const cameraError = new Error('camera failed');
         await act(async () => {
-          lastCameraOnError?.(new Error('camera failed'));
+          lastCameraOnError?.(cameraError);
         });
 
         await waitFor(() => {
@@ -2158,6 +2172,11 @@ describe('QrScanner', () => {
           expect(screen.getByText('Try again')).toBeOnTheScreen();
         });
         expect(mockGoBack).not.toHaveBeenCalled();
+        expect(reportQrSyncFailure).toHaveBeenCalledWith(cameraError, {
+          surface: 'scanner',
+          operation: 'camera_error',
+          source: 'QRScanner.addDevice',
+        });
       });
     });
   });

@@ -833,6 +833,11 @@ const QRScanner = ({
       // transient Camera onError used to goBack and drop the user to
       // welcome/home.
       if (isAddDeviceScanner) {
+        reportQrSyncFailure(error, {
+          surface: QrSyncSurfaces.SCANNER,
+          operation: QrSyncOperations.CAMERA_ERROR,
+          source: QrSyncTelemetrySources.QR_SCANNER_ADD_DEVICE,
+        });
         shouldReadBarCodeRef.current = false;
         setIsCameraActive(false);
         setAddDeviceScannerUiState(AddDeviceScannerUiState.ConnectionFailed);
