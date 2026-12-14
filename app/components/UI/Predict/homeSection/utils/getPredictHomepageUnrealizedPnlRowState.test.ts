@@ -26,7 +26,7 @@ describe('getPredictHomepageUnrealizedPnlRowState', () => {
     expect(result.show).toBe(false);
   });
 
-  it('shows a loading row while positions load', () => {
+  it('shows a loading row when positions exist and pnl is loading', () => {
     const result = getPredictHomepageUnrealizedPnlRowState({
       ...baseInput,
       isPnlLoading: true,
@@ -61,15 +61,39 @@ describe('getPredictHomepageUnrealizedPnlRowState', () => {
       pnl: { amount: -10, percent: -50 },
     });
 
-    expect(result).toMatchObject({ show: true, tone: 'negative' });
+    expect(result).toEqual({
+      show: true,
+      isLoading: false,
+      valueText: '-$10.00 (-50%)',
+      tone: 'negative',
+    });
   });
 
-  it('uses neutral tone and zero percent when percent is undefined', () => {
+  it('uses neutral tone for a sub-cent loss that rounds to zero', () => {
     const result = getPredictHomepageUnrealizedPnlRowState({
       ...baseInput,
-      pnl: { amount: 0, percent: undefined },
+      pnl: { amount: -0.004, percent: -0.004 },
     });
 
-    expect(result).toMatchObject({ show: true, tone: 'neutral' });
+    expect(result).toEqual({
+      show: true,
+      isLoading: false,
+      valueText: '+$0.00 (+0%)',
+      tone: 'neutral',
+    });
+  });
+
+  it('shows only the amount when percent is undefined', () => {
+    const result = getPredictHomepageUnrealizedPnlRowState({
+      ...baseInput,
+      pnl: { amount: 4, percent: undefined },
+    });
+
+    expect(result).toEqual({
+      show: true,
+      isLoading: false,
+      valueText: '+$4.00',
+      tone: 'positive',
+    });
   });
 });

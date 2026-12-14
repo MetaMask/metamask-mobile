@@ -45,7 +45,6 @@ import { getPredictHomepageUnrealizedPnlRowState } from './utils/getPredictHomep
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { PredictEventProperties } from '../constants/eventNames';
-import { PredictPositionStatus } from '../types';
 import { getOpenPositionsPnl } from '../utils/positions';
 import { withLegacyPredictVenue } from '../utils/legacyVenueAnalytics';
 import {
@@ -224,13 +223,9 @@ const usePredictPositionsSectionData = (homepageQueriesEnabled: boolean) => {
   const hasPositions = positions.length > 0;
   // Same open positions and live best-bid valuation as the rows and the
   // Balance Breakdown, so the header cannot disagree with them.
+  // allPositions holds only open positions (see usePredictPositionsForHomepage).
   const predictUnrealizedPnL = useMemo(
-    () =>
-      getOpenPositionsPnl(
-        allPositions.filter(
-          (position) => position.status === PredictPositionStatus.OPEN,
-        ),
-      ),
+    () => getOpenPositionsPnl(allPositions),
     [allPositions],
   );
 

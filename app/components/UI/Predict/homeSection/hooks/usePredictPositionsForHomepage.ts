@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { usePredictPositions } from '../../hooks/usePredictPositions';
-import type { PredictPosition } from '../../types';
+import { PredictPositionStatus, type PredictPosition } from '../../types';
 
 export interface UsePredictPositionsForHomepageResult {
   positions: PredictPosition[];
@@ -34,7 +34,15 @@ export const usePredictPositionsForHomepage = (
     livePriceUpdates: true,
   });
 
-  const allPositions = useMemo(() => data ?? [], [data]);
+  // Open positions only, matching usePredictPortfolio, so the rows, the
+  // header P&L and the Balance Breakdown all read the same set.
+  const allPositions = useMemo(
+    () =>
+      (data ?? []).filter(
+        (position) => position.status === PredictPositionStatus.OPEN,
+      ),
+    [data],
+  );
 
   const positions = useMemo(
     () =>

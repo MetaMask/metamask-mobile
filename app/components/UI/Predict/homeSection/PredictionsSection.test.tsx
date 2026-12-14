@@ -645,6 +645,7 @@ describe('PredictionsSection', () => {
       expect(
         within(header).getByText('+$2,454.90 (+45.45%)'),
       ).toBeOnTheScreen();
+      expect(screen.getByText('45.45%')).toBeOnTheScreen();
     });
 
     it('sums every open position, not only the displayed rows', async () => {
@@ -670,29 +671,6 @@ describe('PredictionsSection', () => {
         'homepage-predict-unrealized-pnl',
       );
       expect(within(header).getByText('+$70.00 (+100%)')).toBeOnTheScreen();
-    });
-
-    it('excludes non-open positions from the header', async () => {
-      const closed = {
-        ...mockActivePositions[0],
-        status: PredictPositionStatus.REDEEMABLE,
-        initialValue: 10,
-        currentValue: 1000,
-      };
-      mockUsePredictPositionsForHomepage.mockReturnValue(
-        mockPositionsHookResult({
-          positions: [mockActivePositions[0], closed],
-        }),
-      );
-
-      renderWithProvider(
-        <PredictionsSection sectionIndex={0} totalSectionsLoaded={1} />,
-      );
-
-      const header = await screen.findByTestId(
-        'homepage-predict-unrealized-pnl',
-      );
-      expect(within(header).getByText(/\+\$2\.00/)).toBeOnTheScreen();
     });
   });
 

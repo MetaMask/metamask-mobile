@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import { usePredictPositionsForHomepage } from './usePredictPositionsForHomepage';
-import type { PredictPosition } from '../../types';
+import { PredictPositionStatus, type PredictPosition } from '../../types';
 
 const mockRefetch = jest.fn().mockResolvedValue(undefined);
 const mockUsePredictPositions = jest.fn();
@@ -37,6 +37,7 @@ const createMockPosition = (id: string, currentValue = 12): PredictPosition =>
     currentValue,
     size: 15,
     percentPnl: 20,
+    status: PredictPositionStatus.OPEN,
   }) as unknown as PredictPosition;
 
 describe('usePredictPositionsForHomepage', () => {
@@ -151,6 +152,28 @@ describe('usePredictPositionsForHomepage', () => {
     await result.current.refetch();
 
     expect(mockRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('excludes non-open positions from positions and allPositions', () => {
+    mockUsePredictPositionsReturn = {
+      ...mockUsePredictPositionsReturn,
+      data: [
+        createMockPosition('1'),
+        {
+          ...createMockPosition('2'),
+          status: PredictPositionStatus.REDEEMABLE,
+        },
+      ],
+    };
+
+    const { result } = renderHook(() => usePredictPositionsForHomepage());
+
+    expect(result.current.positions.map((p) => p.outcomeId)).toEqual([
+      'outcome-1',
+    ]);
+    expect(result.current.allPositions.map((p) => p.outcomeId)).toEqual([
+      'outcome-1',
+    ]);
   });
 
   it('requests active positions with live price updates', () => {

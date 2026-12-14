@@ -20,14 +20,20 @@ export function getPredictHomepageUnrealizedPnlRowState(input: {
     return { show: false, isLoading: false, tone: 'neutral' };
   }
 
-  const cashUpnl = pnl.amount;
-  const valueText = strings(
-    'predict.unrealized_pnl_value',
-    formatPredictUnrealizedPnLStringParts({
-      cashUpnl,
-      percentUpnl: pnl.percent ?? 0,
-    }),
-  );
+  // Snap to the displayed precision first (as getPredictPositionDisplay does
+  // for rows), so a sub-cent loss never shows as a red "-$0.00".
+  const cashUpnl = Math.round(pnl.amount * 100) / 100 || 0;
+  const parts = formatPredictUnrealizedPnLStringParts({
+    cashUpnl,
+    percentUpnl:
+      pnl.percent === undefined ? 0 : Number(pnl.percent.toFixed(2)) || 0,
+  });
+  // No cost basis means no meaningful percent: show the amount only, like the
+  // Predict portfolio headers.
+  const valueText =
+    pnl.percent === undefined
+      ? parts.amount
+      : strings('predict.unrealized_pnl_value', parts);
 
   return {
     show: true,
