@@ -55,12 +55,14 @@ type CardDetailsData = Pick<
 function SlabFace({
   uri,
   isBack,
+  isPlaceholder,
   isSold,
   onLoad,
   onError,
 }: {
   uri?: string;
   isBack?: boolean;
+  isPlaceholder?: boolean;
   isSold?: boolean;
   onLoad?: () => void;
   onError?: () => void;
@@ -68,7 +70,7 @@ function SlabFace({
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>(
     'loading',
   );
-  const hasFailed = status === 'failed' || (!uri && !isBack);
+  const hasFailed = status === 'failed' || (!uri && !isBack && !isPlaceholder);
 
   return (
     <View
@@ -151,12 +153,14 @@ function Slab({
   backUri,
   name,
   allowMotion,
+  isPlaceholder,
   isSold,
 }: {
   uri?: string;
   backUri?: string;
   name: string;
   allowMotion?: boolean;
+  isPlaceholder?: boolean;
   isSold?: boolean;
 }) {
   const tw = useTailwind();
@@ -288,6 +292,7 @@ function Slab({
         <Animated.View style={[faceStyle, frontStyle]}>
           <SlabFace
             uri={uri}
+            isPlaceholder={isPlaceholder}
             isSold={isSold}
             onLoad={() => setIsFrontLoaded(true)}
             onError={() => setIsFrontLoaded(false)}
@@ -450,7 +455,7 @@ export function CardDetailsSkeleton() {
       className="items-center gap-4"
       testID={collectiblesTestIds.revealedCardSkeleton}
     >
-      <Slab name="" />
+      <Slab name="" isPlaceholder />
       <Skeleton className="h-7 w-2/3" />
       <Skeleton className="h-5 w-1/2" />
       <Skeleton className="h-16 w-full rounded-xl" />
