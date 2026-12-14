@@ -102,6 +102,7 @@ describe('getTransactionTypeValue', () => {
   it.each([
     ['predict_claim', TransactionType.predictClaim],
     ['predict_deposit', TransactionType.predictDeposit],
+    ['predict_kalshi_deposit', TransactionType.predictKalshiDeposit],
     ['predict_withdraw', TransactionType.predictWithdraw],
     ['perps_withdraw', TransactionType.perpsWithdraw],
     ['money_account_deposit', TransactionType.moneyAccountDeposit],
@@ -147,6 +148,7 @@ describe('getTransactionTypeValue', () => {
   it.each([
     ['musd_relay_deposit', TransactionType.musdRelayDeposit],
     ['perps_relay_deposit', TransactionType.perpsRelayDeposit],
+    ['predict_kalshi_deposit', TransactionType.predictKalshiDeposit],
     ['predict_relay_deposit', TransactionType.predictRelayDeposit],
   ])('returns %s for standalone relay deposit type %s', (expected, txType) => {
     expect(getTransactionTypeValue(txType)).toBe(expected);

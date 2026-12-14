@@ -151,6 +151,14 @@ const generateGroupedKey = (
   index: number = 0,
 ): string => getGroupedActivityListItemKey(item, index);
 
+/**
+ * Headers and rows share one `data` array but are structurally different
+ * cells (different heights, different sub-components). Telling FlashList the
+ * type keeps recycling within a type, so a recycled header never mounts as a
+ * row (and vice versa).
+ */
+const getGroupedItemType = (item: GroupedActivityListItem): string => item.type;
+
 const PERPS_WALLET_TX_TYPES = [
   TransactionType.perpsDeposit,
   TransactionType.perpsDepositAndOrder,
@@ -840,7 +848,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
           if (rawOrder) {
             if (resolveRampOrderTarget(rawOrder) === 'deposit-resume-buy') {
-              goToBuy(undefined, { surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY });
+              void goToBuy(undefined, {
+                surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY,
+              });
               return;
             }
 
@@ -906,7 +916,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           maxVisibleIndex >=
             Math.max(lastConfirmedEvmIndex - confirmedEvmOverscan, 0)
         ) {
-          fetchNextPage();
+          void fetchNextPage();
         }
 
         // Domain sources interleave with EVM by time, so the trigger is nearing
@@ -923,7 +933,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           perps.hasMore &&
           !perps.isFetchingMore
         ) {
-          perps.loadMore();
+          void perps.loadMore();
         }
         if (
           isPredictEnabled &&
@@ -1020,6 +1030,13 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     // different, so keeping the prior scroll depth is disorienting. (Don't rely
     // on useTransactionAutoScroll's "new item" heuristic, which fires
     // inconsistently across filter switches.)
+    //
+    // This is the reset the list used to get from a `key` on the FlashList. The
+    // `key` reset the offset too, but it also tore down and rebuilt every
+    // mounted cell on each filter change. `networkFilterKey` collapses the
+    // array to its content, so a new array identity with the same ids is not a
+    // filter change.
+    const networkFilterKey = networkFilter?.join(',') ?? '';
     const isInitialFilterRender = useRef(true);
     useEffect(() => {
       if (isInitialFilterRender.current) {
@@ -1036,7 +1053,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       if (scrollY) {
         scrollY.value = 0;
       }
-    }, [typeFilter, networkFilter, subFilterKinds, scrollY]);
+    }, [typeFilter, networkFilterKey, subFilterKinds, scrollY]);
 
     const runAutoScroll = useCallback(() => {
       handleScroll();
@@ -1196,14 +1213,12 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                     </View>
                   ) : (
                     <AnimatedFlashList
-                      key={`${typeFilter ?? 'all'}|${
-                        networkFilter?.join(',') ?? 'all'
-                      }`}
                       ref={listRef}
                       data={items}
                       testID={ActivityListSelectorsIDs.CONTAINER}
                       renderItem={renderItem}
                       keyExtractor={generateGroupedKey}
+                      getItemType={getGroupedItemType}
                       ListHeaderComponent={header}
                       ListEmptyComponent={
                         isRelevantActivityLoading

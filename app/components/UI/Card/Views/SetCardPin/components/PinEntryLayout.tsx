@@ -90,7 +90,7 @@ const PinEntryLayout: React.FC<PinEntryLayoutProps> = ({
         isGlass={isGlassHeader}
         isFloating={false}
         includesTopInset
-        twClassName="bg-background-default"
+        className="bg-background-default"
         {...resolvedHeaderHandlers}
       />
       <Box className="flex-1 px-4">

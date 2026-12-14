@@ -262,7 +262,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
       )}
       <Box className="px-4">
         <TitleHub
-          twClassName="w-full"
+          className="w-full"
           title={strings('wallet.predict')}
           amount={
             <SensitiveText
@@ -277,7 +277,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
           bottomLabel={strings('predict.available_balance')}
           amountEndAccessory={amountEndAccessory}
           amountWrapperProps={{
-            twClassName: 'w-full justify-between items-end',
+            className: 'w-full justify-between items-end',
           }}
         />
         <Box flexDirection={BoxFlexDirection.Row} className="mt-4 gap-3">

@@ -34,6 +34,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import {
   MMM_ORIGIN,
   MONEY_ACCOUNT_DEPOSIT_TYPES,
@@ -61,7 +62,7 @@ const HIDE_FOOTER_BY_DEFAULT_TYPES = [
   TransactionType.perpsLighterDepositAndOrder,
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
-  TransactionType.predictDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 

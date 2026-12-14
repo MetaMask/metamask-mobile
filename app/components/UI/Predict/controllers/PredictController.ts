@@ -68,6 +68,7 @@ import { PREDICT_BALANCE_PLACEHOLDER_ADDRESS } from '../constants/transactions';
 import { PolymarketProvider } from '../providers/polymarket/PolymarketProvider';
 import { calculateFees } from '../providers/polymarket/utils';
 import { isExpectedPolymarketRequestAbort } from '../providers/polymarket/fetchWithTimeout';
+import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import {
   COLLATERAL_ONRAMP_ADDRESS,
   COLLATERAL_TOKEN_DECIMALS,
@@ -102,6 +103,7 @@ import {
   OrderPreview,
   PendingOrderPreview,
   PlaceOrderParams,
+  PredictPositionStatus,
   PredictAccountMeta,
   PredictActivityPage,
   PredictBalance,
@@ -139,6 +141,7 @@ import { PredictFeatureFlags, PredictHiddenMarketsFlag } from '../types/flags';
 import {
   classifyPredictBuyFailure,
   mapClaimFailureReason,
+  sanitizePredictFailureReason,
 } from '../utils/analytics';
 import { resolveCryptoTargetPrice } from '../utils/cryptoUpDown';
 import { validateMarketBettable } from '../utils/marketState';
@@ -613,6 +616,29 @@ export class PredictController extends BaseController<
   private predictBuyAttempts = new Map<string, PredictBuyAttemptContext>();
 
   private retryablePredictBuyAttemptIdsByAddress = new Map<string, string>();
+
+  /**
+   * Claims that reached the relayer as more than one batch. Their transaction
+   * carries only the last batch's hash, so its receipt under-reports the payout
+   * and the amount has to come from the claimed positions instead.
+   */
+  private readonly chunkedClaimTransactionIds = new Set<string>();
+
+  /** Settled losers from the original claim snapshot, keyed by lowercase address. */
+  private readonly pendingClaimLosers = new Map<string, PredictPosition[]>();
+
+  private readonly claimLoserSweepsInFlight = new Set<string>();
+
+  private readonly queuedClaimLosers = new Map<
+    string,
+    Map<string, PredictPosition>
+  >();
+
+  /**
+   * Accounts whose last claim failed, keyed by lowercased address. Their next
+   * claim refetches positions instead of trusting the cached snapshot.
+   */
+  private readonly claimablePositionsToRefetch = new Set<string>();
 
   private readonly traceable: TraceableController = {
     update: (updater) => this.update(updater),
@@ -1786,7 +1812,7 @@ export class PredictController extends BaseController<
       status: isUserCancelled
         ? PredictTradeStatus.CANCELLED
         : PredictTradeStatus.FAILED,
-      failureReason: ensureError(error).message,
+      failureReason: sanitizePredictFailureReason(ensureError(error)),
     });
 
     return isUserCancelled;
@@ -1840,7 +1866,7 @@ export class PredictController extends BaseController<
         status: isUserCancelled
           ? PredictTradeStatus.CANCELLED
           : PredictTradeStatus.FAILED,
-        failureReason: e.message,
+        failureReason: sanitizePredictFailureReason(e),
       });
 
       throw error;
@@ -2001,16 +2027,18 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      // Log to Sentry with preview context (no sensitive amounts)
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: params.side,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        // Log to Sentry with preview context (no sensitive amounts)
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: params.side,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -2030,15 +2058,17 @@ export class PredictController extends BaseController<
         signer,
       });
     } catch (error) {
-      Logger.error(
-        ensureError(error),
-        this.getErrorContext('previewMaxBuyOrder', {
-          providerId: POLYMARKET_PROVIDER_ID,
-          side: Side.BUY,
-          marketId: params.marketId,
-          outcomeId: params.outcomeId,
-        }),
-      );
+      if (!isPolymarketEdgeBlockedError(error)) {
+        Logger.error(
+          ensureError(error),
+          this.getErrorContext('previewMaxBuyOrder', {
+            providerId: POLYMARKET_PROVIDER_ID,
+            side: Side.BUY,
+            marketId: params.marketId,
+            outcomeId: params.outcomeId,
+          }),
+        );
+      }
 
       throw error;
     }
@@ -2734,19 +2764,28 @@ export class PredictController extends BaseController<
       // refresh once before deciding there is nothing to claim: controller
       // state is not persisted, so the map can be empty or stale even though
       // the CTA that brought us here was correct (PRED-1321).
-      let claimablePositions = this.getClaimablePositionsByAddress(
-        signer.address,
-      );
+      const refetchKey = signer.address.toLowerCase();
+      let claimablePositions = this.claimablePositionsToRefetch.has(refetchKey)
+        ? undefined
+        : this.getClaimablePositionsByAddress(signer.address);
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
         claimablePositions = await this.getPositions({
           address: signer.address,
           claimable: true,
         });
+        this.claimablePositionsToRefetch.delete(refetchKey);
       }
 
       if (!claimablePositions?.some(isActionableClaimablePosition)) {
         throw new Error('No claimable positions found');
+      }
+
+      const losers = claimablePositions.filter(
+        ({ status }) => status === PredictPositionStatus.LOST,
+      );
+      if (losers.length > 0) {
+        this.pendingClaimLosers.set(refetchKey, losers);
       }
 
       // Stash claim analytics context so the terminal-status handler can fire
@@ -2787,10 +2826,8 @@ export class PredictController extends BaseController<
         throw new Error('Chain ID not provided by claim preparation');
       }
 
-      // The provider can skip positions (Protocol V2 ones while the kill
-      // switch is on). Keep only the claimed ones, so the confirmation,
-      // beforeSign, publish, and confirmClaim leave the skipped positions
-      // claimable.
+      // Keep only the positions the provider prepared for payout. Skipped
+      // positions are picked up by the refresh after the claim confirms.
       const claimedPositions = prepareClaimResult.positions;
       if (
         claimedPositions &&
@@ -3037,11 +3074,16 @@ export class PredictController extends BaseController<
         analyticsProperties,
       });
     } else {
+      const errorMessage = transactionMeta.error?.message;
       this.trackPredictOrderEvent({
         status: PredictTradeStatus.FAILED,
         amountUsd: amount,
         analyticsProperties,
-        failureReason: mapClaimFailureReason(transactionMeta.error?.message),
+        failureReason: mapClaimFailureReason(errorMessage),
+        ...(typeof errorMessage === 'string' &&
+          errorMessage.length > 0 && {
+            errorMessage: sanitizePredictFailureReason(errorMessage),
+          }),
       });
     }
 
@@ -3127,7 +3169,7 @@ export class PredictController extends BaseController<
     transactionMeta: TransactionMeta;
   }): string {
     if (transactionMeta.error?.message) {
-      return transactionMeta.error.message;
+      return sanitizePredictFailureReason(transactionMeta.error.message);
     }
 
     switch (type) {
@@ -3282,6 +3324,29 @@ export class PredictController extends BaseController<
       });
       return eligibility;
     } catch (error) {
+      if (isPolymarketEdgeBlockedError(error)) {
+        // Polymarket's edge rejected the region before the geoblock API could
+        // answer. That is a definitive "cannot trade here", not an outage, so
+        // it must not be retried. The country is not known; 'UNKNOWN' matches
+        // Perps' geolocation convention. `reportPredictError` downgrades this
+        // error to a breadcrumb, so it never opens a Sentry issue.
+        const eligibility: PredictEligibility = {
+          status: 'ineligible',
+          country: 'UNKNOWN',
+          eligible: false,
+        };
+        this.update((state) => {
+          state.eligibility = eligibility;
+        });
+        reportPredictError(
+          error,
+          this.getErrorContext('refreshEligibility.provider', {
+            providerId: POLYMARKET_PROVIDER_ID,
+          }),
+        );
+        return eligibility;
+      }
+
       const eligibility: PredictEligibility = {
         status: 'unavailable',
         eligible: false,
@@ -3938,6 +4003,7 @@ export class PredictController extends BaseController<
 
   private clearPendingClaimForAddress({ address }: { address: string }): void {
     const normalizedAddress = address.toLowerCase();
+    this.pendingClaimLosers.delete(normalizedAddress);
     this.update((state) => {
       const matchedAddress = Object.keys(state.pendingClaims).find(
         (addressKey) => addressKey.toLowerCase() === normalizedAddress,
@@ -4351,12 +4417,26 @@ export class PredictController extends BaseController<
       }
     }
 
+    let claimLosers: PredictPosition[] | undefined;
     if (type === 'claim' && isTerminal) {
+      claimLosers = this.pendingClaimLosers.get(address);
       this.clearPendingClaimForAddress({ address });
     }
 
     if (type === 'claim' && status === 'confirmed') {
       this.confirmClaim({ address });
+      this.getPositions({ address, claimable: true }).catch(() => undefined);
+      if (claimLosers?.length) {
+        this.sweepClaimLosers(address, claimLosers).catch(() => undefined);
+      }
+    }
+
+    if (type === 'claim' && status === 'failed') {
+      // A claim can go out as several relayer batches, so a later batch can
+      // fail after an earlier one redeemed its positions. Any refetch can
+      // write the cache back before the API catches up, so dropping it is not
+      // enough: flag the account and make the retry read positions itself.
+      this.claimablePositionsToRefetch.add(address.toLowerCase());
       this.getPositions({ address, claimable: true }).catch(() => undefined);
     }
 
@@ -4364,8 +4444,64 @@ export class PredictController extends BaseController<
       this.clearWithdrawTransaction();
     }
 
+    if (isTerminal) {
+      this.chunkedClaimTransactionIds.delete(transactionMeta.id);
+    }
+
     if (status === 'confirmed') {
       this.getBalance({ address }).catch(() => undefined);
+    }
+  }
+
+  /** Remove confirmed sweep IDs from this account before refreshing its claimable list. */
+  private async sweepClaimLosers(
+    address: string,
+    positions: PredictPosition[],
+  ): Promise<void> {
+    // Transaction status updates already normalize the sender address.
+    if (this.claimLoserSweepsInFlight.has(address)) {
+      const queued =
+        this.queuedClaimLosers.get(address) ??
+        new Map<string, PredictPosition>();
+      positions.forEach((position) => queued.set(position.id, position));
+      this.queuedClaimLosers.set(address, queued);
+      return;
+    }
+
+    this.claimLoserSweepsInFlight.add(address);
+    let sweptIds: string[] | undefined;
+    try {
+      sweptIds = await this.provider.sweepClaimLosers?.({
+        positions,
+        signer: this.getSigner(address),
+      });
+      if (!sweptIds?.length) {
+        return;
+      }
+
+      const sweptIdSet = new Set(sweptIds);
+      const addressKey = this.findClaimablePositionsAddress(address);
+      if (addressKey) {
+        this.update((state) => {
+          state.claimablePositions[addressKey] = state.claimablePositions[
+            addressKey
+          ].filter(({ id }) => !sweptIdSet.has(id));
+        });
+      }
+      await this.getPositions({ address, claimable: true });
+    } finally {
+      this.claimLoserSweepsInFlight.delete(address);
+      const queued = this.queuedClaimLosers.get(address);
+      if (queued?.size) {
+        this.queuedClaimLosers.delete(address);
+        const sweptIdSet = new Set(sweptIds ?? []);
+        const remaining = [...queued.values()].filter(
+          ({ id }) => !sweptIdSet.has(id),
+        );
+        if (remaining.length) {
+          this.sweepClaimLosers(address, remaining).catch(() => undefined);
+        }
+      }
     }
   }
 
@@ -4620,6 +4756,15 @@ export class PredictController extends BaseController<
     }
 
     if (type === 'claim') {
+      // A chunked claim's receipt only covers the final batch, so read the
+      // positions it redeemed instead of a fraction of the payout.
+      if (
+        status === 'confirmed' &&
+        this.chunkedClaimTransactionIds.has(transactionMeta.id)
+      ) {
+        return this.getClaimAmountByAddress(address);
+      }
+
       const actualClaimAmount = this.getActualClaimAmount(transactionMeta, {
         treatMissingRelevantTokenChangesAsZero: status === 'confirmed',
       });
@@ -5209,11 +5354,17 @@ export class PredictController extends BaseController<
       return { transactionHash: undefined };
     }
 
-    return this.provider.publishClaim({
+    const result = await this.provider.publishClaim({
       transactionMeta: request.transactionMeta,
       signer: claimContext.signer,
       positions: claimContext.positions,
     });
+
+    if ((result.batchCount ?? 0) > 1) {
+      this.chunkedClaimTransactionIds.add(request.transactionMeta.id);
+    }
+
+    return { transactionHash: result.transactionHash };
   }
 
   public clearWithdrawTransaction(): void {

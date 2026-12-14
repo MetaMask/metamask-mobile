@@ -635,7 +635,7 @@ describe('PerpsAdvancedChart', () => {
     const { rerender } = renderChart({ onResolved });
 
     act(() => {
-      advancedChartProps().onChartLayoutSettled?.();
+      advancedChartProps().onChartLayoutSettled?.({});
     });
     expect(onResolved).not.toHaveBeenCalled();
 
@@ -674,7 +674,7 @@ describe('PerpsAdvancedChart', () => {
     const { rerender } = renderChart({ onResolved });
 
     act(() => {
-      advancedChartProps().onChartLayoutSettled?.();
+      advancedChartProps().onChartLayoutSettled?.({});
     });
     expect(onResolved).not.toHaveBeenCalled();
 

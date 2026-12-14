@@ -1,7 +1,7 @@
-import type { VaultCompositionComponent } from '../../../../types/moneyVaultComposition';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 
 export interface MoneyVaultCompositionMarketRowProps {
-  component?: VaultCompositionComponent;
+  component?: VaultCompositionResponse['components'][number];
   isLoading?: boolean;
   animationsEnabled?: boolean;
   networkLabel: string;

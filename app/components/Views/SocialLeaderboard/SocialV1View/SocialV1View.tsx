@@ -1,4 +1,9 @@
 import {
+  BadgeStatus,
+  BadgeStatusStatus,
+  BadgeWrapper,
+  BadgeWrapperPosition,
+  BadgeWrapperPositionAnchorShape,
   BannerAlert,
   BannerAlertSeverity,
   Box,
@@ -55,6 +60,7 @@ import {
   useSocialLeaderboardAnalytics,
   useSocialInteraction,
   useTrackSocialActionBlocked,
+  buildFeedFilterAppliedProperties,
 } from '../analytics';
 import type { SocialGate } from '../analytics/socialEvents';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -69,6 +75,7 @@ import {
 } from '../../../../component-library/components-temp/Tabs';
 import { SocialV1ViewSelectorsIDs } from './SocialV1View.testIds';
 import { useSocialV1Exposure } from '../../../../hooks/useSocialV1Exposure';
+import { useRewardsEarningsStatus } from '../../../UI/Rewards/hooks/useRewardsEarningsStatus';
 import FollowingView from '../FollowingView';
 import LeaderboardShellTabPage from '../shell/LeaderboardShellTabPage';
 import {
@@ -114,6 +121,7 @@ import {
 } from '../PostTradeShareBottomSheet';
 import { useQuoteTokensQuery } from '../PostTradeShareBottomSheet/useQuoteTokensQuery';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
+import { selectSocialTraderSearchEnabled } from '../../../../selectors/featureFlagController/socialTraderSearch';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import type { SocialPerformanceContext } from '../../../../util/social/socialPerformance';
@@ -243,6 +251,7 @@ const SocialV1ViewContent: React.FC = () => {
   const { track } = useSocialLeaderboardAnalytics();
   const programmaticTabChangeRef = useRef(false);
   const isSocialV1Treatment = useSelector(selectIsSocialV1Enabled);
+  const isTraderSearchEnabled = useSelector(selectSocialTraderSearchEnabled);
   useQuoteTokensQuery(isSocialV1Treatment);
   const isFocused = useIsFocused();
   const networkTier = useNetworkTier();
@@ -333,10 +342,11 @@ const SocialV1ViewContent: React.FC = () => {
     if (openTab && hasDraftChanges) {
       trackFilter(Interaction.FILTER_APPLIED, {
         filter_name: Filter.SOCIAL_FILTERS,
+        ...buildFeedFilterAppliedProperties(openTab, draft, applied[openTab]),
       });
     }
     applyFilters();
-  }, [applyFilters, hasDraftChanges, openTab, trackFilter]);
+  }, [applied, applyFilters, draft, hasDraftChanges, openTab, trackFilter]);
 
   const handleOpenLiveFilters = useCallback(() => {
     openSheet('live');
@@ -476,6 +486,13 @@ const SocialV1ViewContent: React.FC = () => {
 
   const handleOpenRewards = useCallback(() => {
     navigation.navigate(Routes.REWARDS_VIEW);
+  }, [navigation]);
+
+  // Same claim dot as the wallet header's Rewards button.
+  const { showClaimIndicator } = useRewardsEarningsStatus();
+
+  const handleOpenSearch = useCallback(() => {
+    navigation.navigate(Routes.SOCIAL.TRADER_SEARCH);
   }, [navigation]);
 
   // Rendered outside the tab view, where a page would clip the inline sheet; null inside the home tabs host.
@@ -954,7 +971,7 @@ const SocialV1ViewContent: React.FC = () => {
               // avatar needs the other 8px to share that left edge.
               style={tw.style('ml-2')}
             >
-              <SocialHeaderGlassSurface twClassName="w-10 justify-center">
+              <SocialHeaderGlassSurface className="w-10 justify-center">
                 {myProfile ? (
                   <ProfileAvatar
                     imageUrl={myProfile.imageUrl}
@@ -975,18 +992,50 @@ const SocialV1ViewContent: React.FC = () => {
             </Pressable>
           }
           endAccessory={
-            <SocialHeaderGlassSurface twClassName="gap-2 px-2">
-              <ButtonIcon
-                iconName={IconName.Gift}
-                iconProps={{ color: IconColor.IconDefault }}
-                size={ButtonIconSize.Md}
-                onPress={handleOpenRewards}
-                accessibilityLabel={strings(
-                  'wallet.rewards_accessibility_label',
-                )}
-                testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
-                className="bg-transparent"
-              />
+            <SocialHeaderGlassSurface className="gap-2 px-2">
+              {isTraderSearchEnabled ? (
+                <ButtonIcon
+                  iconName={IconName.Search}
+                  iconProps={{ color: IconColor.IconDefault }}
+                  size={ButtonIconSize.Md}
+                  onPress={handleOpenSearch}
+                  accessibilityLabel={strings(
+                    'social_leaderboard.trader_search.open_search',
+                  )}
+                  testID={SocialV1ViewSelectorsIDs.SEARCH_BUTTON}
+                  className="bg-transparent"
+                />
+              ) : null}
+              <BadgeWrapper
+                className="self-center"
+                position={BadgeWrapperPosition.TopRight}
+                positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
+                badge={
+                  showClaimIndicator ? (
+                    <BadgeStatus
+                      status={BadgeStatusStatus.Active}
+                      // Drops the dot onto the glyph's corner, as on the Social tab.
+                      className="translate-y-1"
+                      pointerEvents="none"
+                      testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON_BADGE}
+                    />
+                  ) : null
+                }
+              >
+                <ButtonIcon
+                  iconName={IconName.Gift}
+                  iconProps={{ color: IconColor.IconDefault }}
+                  size={ButtonIconSize.Md}
+                  onPress={handleOpenRewards}
+                  accessibilityLabel={strings(
+                    showClaimIndicator
+                      ? 'wallet.rewards_claimable_accessibility_label'
+                      : 'wallet.rewards_accessibility_label',
+                  )}
+                  testID={SocialV1ViewSelectorsIDs.REWARDS_BUTTON}
+                  className="bg-transparent"
+                />
+              </BadgeWrapper>
               <ButtonIcon
                 iconName={IconName.FeedPost}
                 iconProps={{ color: IconColor.IconDefault }}

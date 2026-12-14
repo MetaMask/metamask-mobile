@@ -111,6 +111,49 @@ describe('useFollowWithNotificationSetup', () => {
     expect(openSetupIfNeeded).not.toHaveBeenCalled();
   });
 
+  it('follows once the profile is created after onboarding intercepted the tap', async () => {
+    mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+    const openSetupIfNeeded = setGate(true);
+    const performFollow = jest.fn();
+    const { result } = renderHook(() =>
+      useFollowWithNotificationSetup({ requireSocialProfile: true }),
+    );
+    await result.current.followWithSetup(false, performFollow);
+    expect(performFollow).not.toHaveBeenCalled();
+
+    const resume = (
+      mockEnsureSocialProfileOnboarding.mock.calls as unknown as [
+        unknown,
+        () => void,
+      ][]
+    )[0][1];
+    resume();
+
+    await waitFor(() => expect(openSetupIfNeeded).toHaveBeenCalledTimes(1));
+    expect(performFollow).toHaveBeenCalledTimes(1);
+  });
+
+  it('replays an intercepted unfollow once without opening notification setup', async () => {
+    mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+    const openSetupIfNeeded = setGate(true);
+    const performFollow = jest.fn();
+    const { result } = renderHook(() =>
+      useFollowWithNotificationSetup({ requireSocialProfile: true }),
+    );
+    await result.current.followWithSetup(true, performFollow);
+
+    const resume = (
+      mockEnsureSocialProfileOnboarding.mock.calls as unknown as [
+        unknown,
+        () => void,
+      ][]
+    )[0][1];
+    resume();
+
+    await waitFor(() => expect(performFollow).toHaveBeenCalledTimes(1));
+    expect(openSetupIfNeeded).not.toHaveBeenCalled();
+  });
+
   it('skips an unfollow when there is no linked social wallet', async () => {
     mockEnsureSocialProfileOnboarding.mockReturnValue(false);
     const openSetupIfNeeded = setGate(true);

@@ -12,14 +12,22 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import type {
+  ApyDirection,
+  ApyHistoryPeriod,
+  ApyHistoryPeriods,
+} from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../locales/i18n';
 import Logger from '../../../../../util/Logger';
+import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import useMountEffect from '../../hooks/useMountEffect';
 import { useHistoricalVaultApys } from '../../hooks/useHistoricalVaultApys';
-import type {
-  VaultApyHistoryDirection,
-  VaultApyHistoryPeriod,
-  VaultApyHistoryPeriods,
-} from '../../types/moneyHistoricalVaultApys';
+import {
+  COMPONENT_NAMES,
+  MONEY_BUTTON_INTENTS,
+  MONEY_BUTTON_TYPES,
+  SCREEN_NAMES,
+} from '../../constants/moneyEvents';
 import EarningsApyHero from './EarningsApyHero';
 import MoneyVaultApysChart, {
   MoneyVaultApysChartEmptyState,
@@ -41,8 +49,16 @@ const DEFAULT_APY_RANGE: MoneyVaultApysChartRange = '1M';
 const APY_VALUE_PLACEHOLDER = 'X.X%';
 const APY_CHANGE_PLACEHOLDER = '+X.X%';
 
+const RANGE_LABEL_KEYS: Record<MoneyVaultApysChartRange, string> = {
+  '1W': 'money.earnings.range_1w',
+  '1M': 'money.earnings.range_1m',
+  '3M': 'money.earnings.range_3m',
+  '6M': 'money.earnings.range_6m',
+  All: 'money.earnings.range_1y',
+};
+
 const AVERAGE_APY_PERIODS: {
-  key: keyof VaultApyHistoryPeriods;
+  key: keyof ApyHistoryPeriods;
   labelKey:
     | 'money.earnings.apy_period_7d'
     | 'money.earnings.apy_period_30d'
@@ -55,14 +71,12 @@ const AVERAGE_APY_PERIODS: {
   { key: '180d', labelKey: 'money.earnings.apy_period_180d' },
 ];
 
-const getApyValueColor = (period: VaultApyHistoryPeriod): TextColor =>
+const getApyValueColor = (period: ApyHistoryPeriod): TextColor =>
   period.status === 'available'
     ? TextColor.SuccessDefault
     : TextColor.TextAlternative;
 
-const getApyChangeColor = (
-  direction: VaultApyHistoryDirection | null,
-): TextColor => {
+const getApyChangeColor = (direction: ApyDirection | null): TextColor => {
   if (direction === 'increase') {
     return TextColor.SuccessDefault;
   }
@@ -75,7 +89,7 @@ const getApyChangeColor = (
 };
 
 interface AverageApySectionProps {
-  periods?: VaultApyHistoryPeriods;
+  periods?: ApyHistoryPeriods;
   isLoading?: boolean;
   animationsEnabled?: boolean;
 }
@@ -85,10 +99,7 @@ const AverageApySection = ({
   isLoading = false,
   animationsEnabled = true,
 }: AverageApySectionProps): React.ReactElement => (
-  <Box
-    testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION}
-    twClassName="gap-2"
-  >
+  <Box testID={MoneyEarningsViewTestIds.AVERAGE_APY_SECTION} className="gap-2">
     <Text
       testID={MoneyEarningsViewTestIds.AVERAGE_APY_HEADER}
       variant={TextVariant.HeadingMd}
@@ -140,14 +151,14 @@ const AverageApySection = ({
             );
           }
 
-          return <Box twClassName="h-4" />;
+          return <Box className="h-4" />;
         };
 
         return (
           <Box
             key={key}
             testID={MoneyEarningsViewTestIds.AVERAGE_APY_ROW(key)}
-            twClassName="flex-row items-center py-3"
+            className="flex-row items-center py-3"
           >
             <Text
               variant={TextVariant.BodyMd}
@@ -157,7 +168,7 @@ const AverageApySection = ({
             >
               {strings(labelKey)}
             </Text>
-            <Box twClassName="min-h-5 items-end gap-1">
+            <Box className="min-h-5 items-end gap-1">
               {isLoading ? (
                 <Skeleton
                   testID={MoneyEarningsViewTestIds.AVERAGE_APY_VALUE_LOADING(
@@ -213,6 +224,14 @@ const ApyTab = ({
   isScreenTransitionComplete = true,
 }: ApyTabProps): React.ReactElement => {
   const tw = useTailwind();
+  const { trackComponentViewed, trackSurfaceClicked, trackButtonClicked } =
+    useMoneyAnalytics({
+      screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY,
+    });
+  useMountEffect(() => {
+    trackComponentViewed();
+  });
   const {
     data,
     isError,
@@ -225,6 +244,7 @@ const ApyTab = ({
     null,
   );
   const scrollViewRef = useRef<ScrollView>(null);
+  const hasTrackedChartInteraction = useRef(false);
 
   const model = useMemo(
     () => buildApyChartModel(data, selectedRange),
@@ -237,12 +257,40 @@ const ApyTab = ({
     scrollViewRef.current?.setNativeProps({ scrollEnabled: enabled });
   }, []);
 
+  const handleChartInteraction = useCallback((): void => {
+    if (hasTrackedChartInteraction.current) {
+      return;
+    }
+
+    trackSurfaceClicked({
+      component_name: COMPONENT_NAMES.MONEY_APY_CHART,
+      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+    });
+    hasTrackedChartInteraction.current = true;
+  }, [trackSurfaceClicked]);
+
+  const handleActiveIndexChange = useCallback(
+    (index: number | null): void => {
+      setSelectedPointIndex(index);
+      if (index !== null) {
+        handleChartInteraction();
+      }
+    },
+    [handleChartInteraction],
+  );
+
   const handleRangeChange = useCallback(
     (range: MoneyVaultApysChartRange): void => {
+      trackButtonClicked({
+        button_type: MONEY_BUTTON_TYPES.TEXT,
+        button_intent: MONEY_BUTTON_INTENTS.FILTER,
+        component_name: COMPONENT_NAMES.MONEY_APY_RANGE_SELECTOR,
+        label_key: RANGE_LABEL_KEYS[range],
+      });
       setSelectedPointIndex(null);
       setSelectedRange(range);
     },
-    [],
+    [trackButtonClicked],
   );
 
   const handleRetry = useCallback(() => {
@@ -274,7 +322,7 @@ const ApyTab = ({
           <EarningsApyHero model={model} selectedPoint={selectedPoint} />
           <MoneyVaultApysChart
             model={model}
-            onActiveIndexChange={setSelectedPointIndex}
+            onActiveIndexChange={handleActiveIndexChange}
             setScrollEnabled={setScrollEnabled}
             isScreenTransitionComplete={isScreenTransitionComplete}
             animationsEnabled={animationsEnabled}

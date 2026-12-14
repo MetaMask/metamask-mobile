@@ -15,6 +15,15 @@ const fill = (overrides: Partial<OrderFill>): OrderFill => ({
 });
 
 describe('getFillMarkers', () => {
+  it('treats HyperLiquid live sides (B / A) as buy / sell', () => {
+    const markers = getFillMarkers([
+      fill({ orderId: 'o1', side: 'B', timestamp: 1000 }),
+      fill({ orderId: 'o2', side: 'A', timestamp: 2000 }),
+    ]);
+
+    expect(markers.map((m) => m.label)).toEqual(['B', 'S']);
+  });
+
   it('maps a buy to a B pill and a sell to an S pill', () => {
     const markers = getFillMarkers([
       fill({ orderId: 'o1', side: 'buy', timestamp: 1000 }),

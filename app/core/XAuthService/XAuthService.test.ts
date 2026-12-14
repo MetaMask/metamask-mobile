@@ -56,14 +56,18 @@ jest.mock('../Engine', () => ({
         disconnectX: jest.fn(),
         state: { profile: { profileId: 'profile-1' } },
       },
+      AuthenticationController: {
+        getSessionProfile: jest.fn(),
+      },
     },
   },
 }));
 
-const { ProfileController } = Engine.context;
+const { ProfileController, AuthenticationController } = Engine.context;
 
 const AUTHORIZATION_URL = 'https://backend.example.com/x/authorize?state=xyz';
 const SESSION_STATE = 'session-state-1';
+const SESSION_PROFILE_ID = 'session-profile-1';
 const REDIRECT_WITH = (params: string) => `${X_REDIRECT_URI}?${params}`;
 
 const X_PROFILE: XProfile = {
@@ -98,6 +102,9 @@ describe('XAuthService (app-relay flow)', () => {
     jest.clearAllMocks();
     Platform.OS = 'ios';
     ProfileController.state.profile.profileId = 'profile-1';
+    jest.mocked(AuthenticationController.getSessionProfile).mockResolvedValue({
+      canonicalProfileId: SESSION_PROFILE_ID,
+    } as never);
     jest.mocked(ProfileController.getXAuthorizationUrl).mockResolvedValue({
       authorizationUrl: AUTHORIZATION_URL,
       state: SESSION_STATE,
@@ -835,15 +842,20 @@ describe('XAuthService (app-relay flow)', () => {
   });
 
   describe('disconnectXAccount', () => {
-    it('disconnects with the current profile id', async () => {
+    it('disconnects with the canonical session profile ID instead of the one in ProfileController state', async () => {
       jest.mocked(ProfileController.disconnectX).mockResolvedValue(undefined);
 
       await expect(disconnectXAccount()).resolves.toBeUndefined();
-      expect(ProfileController.disconnectX).toHaveBeenCalledWith('profile-1');
+
+      expect(ProfileController.disconnectX).toHaveBeenCalledWith(
+        SESSION_PROFILE_ID,
+      );
     });
 
     it('throws NotSignedIn when no profile id exists', async () => {
-      ProfileController.state.profile.profileId = '';
+      jest
+        .mocked(AuthenticationController.getSessionProfile)
+        .mockResolvedValue(null as never);
       await expect(disconnectXAccount()).rejects.toMatchObject({
         type: XAuthErrorType.NotSignedIn,
       });

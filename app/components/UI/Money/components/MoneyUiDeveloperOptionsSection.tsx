@@ -8,10 +8,12 @@ import {
   clearMoneyEarnBannerDismissedTokens,
   setMoneySplashSeen,
   setOnboardingStepperStep,
+  setVbaSplashSeen,
 } from '../../../../actions/user';
 import {
   selectMoneyEarnBannerDismissedTokens,
   selectMoneySplashSeen,
+  selectVbaSplashSeen,
 } from '../../../../reducers/user/selectors';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { useStyles } from '../../../../component-library/hooks';
@@ -41,6 +43,7 @@ export const MoneyUiDeveloperOptionsSection = () => {
   const navigation = useNavigation<AppNavigationProp>();
 
   const hasSeenMoneySplash = useSelector(selectMoneySplashSeen);
+  const hasSeenVbaSplash = useSelector(selectVbaSplashSeen);
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const moneyAccountAddress = primaryMoneyAccount?.address;
   const earnBannerDismissedTokens = useSelector(
@@ -53,6 +56,10 @@ export const MoneyUiDeveloperOptionsSection = () => {
 
   const handleResetSplashSeenState = useCallback(() => {
     dispatch(setMoneySplashSeen(false));
+  }, [dispatch]);
+
+  const handleResetVbaSplashSeenState = useCallback(() => {
+    dispatch(setVbaSplashSeen(false));
   }, [dispatch]);
 
   const handleResetOnboardingStepperStep = useCallback(() => {
@@ -96,6 +103,24 @@ export const MoneyUiDeveloperOptionsSection = () => {
           isFullWidth
         >
           {'Reset splash screen'}
+        </Button>
+      </Box>
+      <Box>
+        <Text
+          color={TextColor.TextAlternative}
+          variant={TextVariant.BodyMd}
+          style={styles.desc}
+        >
+          {`VBA splash seen: ${String(hasSeenVbaSplash)}`}
+        </Text>
+        <Button
+          variant={ButtonVariant.Secondary}
+          style={styles.accessory}
+          size={ButtonSize.Lg}
+          onPress={handleResetVbaSplashSeenState}
+          isFullWidth
+        >
+          {'Reset VBA splash screen'}
         </Button>
       </Box>
       <Box>

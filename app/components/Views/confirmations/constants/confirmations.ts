@@ -1,5 +1,6 @@
 import { ApprovalType } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../constants/predict-transactions';
 
 export const MMM_ORIGIN = 'metamask';
 export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
@@ -33,6 +34,21 @@ export const CONVERT_DEPOSIT_TYPES = [
   TransactionType.predictDeposit,
 ];
 
+export const PERPS_DEPOSIT_TYPES = [
+  TransactionType.perpsDeposit,
+  TransactionType.perpsLighterDeposit,
+];
+
+export const PERPS_DEPOSIT_AND_ORDER_TYPES = [
+  TransactionType.perpsDepositAndOrder,
+  TransactionType.perpsLighterDepositAndOrder,
+];
+
+export const PERPS_WITHDRAW_TYPES = [
+  TransactionType.perpsWithdraw,
+  TransactionType.perpsLighterWithdraw,
+];
+
 export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.batch,
   TransactionType.contractInteraction,
@@ -40,11 +56,10 @@ export const CONFIRMATION_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsLighterDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsLighterDepositAndOrder,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   TransactionType.predictDepositAndOrder,
+  TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
   TransactionType.stakingClaim,
@@ -76,14 +91,10 @@ export const TRANSFER_TRANSACTION_TYPES = [
 export const FULL_SCREEN_CONFIRMATIONS = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsLighterDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsLighterDepositAndOrder,
-  TransactionType.perpsWithdraw,
-  TransactionType.perpsLighterWithdraw,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictDeposit,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
@@ -105,8 +116,7 @@ export const EARN_CONTRACT_INTERACTION_TYPES = [
  * Used when pay token selection is constrained to a single network (e.g. Perps).
  */
 export const HIDE_NETWORK_FILTER_TYPES = [
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsLighterDepositAndOrder,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   TransactionType.predictDepositAndOrder,
 ];
 
@@ -143,14 +153,10 @@ export const ACTIVITY_FIAT_FRACTION_DIGITS = 2;
 export const PAY_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsLighterDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsLighterDepositAndOrder,
-  TransactionType.perpsWithdraw,
-  TransactionType.perpsLighterWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ] as const;
 
@@ -165,15 +171,11 @@ export const MM_PAY_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,
   TransactionType.musdClaim,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsLighterDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsLighterDepositAndOrder,
-  TransactionType.perpsWithdraw,
-  TransactionType.perpsLighterWithdraw,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 
@@ -192,10 +194,7 @@ export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
  * legitimately submit without engaging MetaMask Pay.
  */
 export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsLighterDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsLighterDepositAndOrder,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PERPS_DEPOSIT_TYPES,
+  ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+  ...PREDICT_DEPOSIT_TYPES,
 ] as const;

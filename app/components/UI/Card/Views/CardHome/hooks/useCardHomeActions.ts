@@ -68,6 +68,7 @@ export function useCardHomeActions({
     isCardDetailsImageLoading,
     onCardDetailsImageLoad,
     cardDetailsImageUrl,
+    cardDetailsHostedPageUrl,
     onCardDetailsImageError,
     cardSensitiveDetails,
     isSensitiveDetailsLoading,
@@ -532,24 +533,12 @@ export function useCardHomeActions({
     navigation.navigate(Routes.CARD.CREDIT_REDEEM);
   }, [navigation, trackEvent, createEventBuilder, activeProviderId]);
 
-  const transactionHistoryAction = useCallback(
-    (destination: 'card' | 'money') => {
-      if (destination === 'money') {
-        // The top-level Money stack, so back returns to Card Home and the
-        // Money tab keeps its own state.
-        navigation.navigate(Routes.MONEY.ROOT, {
-          screen: Routes.MONEY.ACTIVITY,
-        });
-        return;
-      }
-
-      if (!isAuthenticated) {
-        return;
-      }
-      navigation.navigate(Routes.CARD.TRANSACTION_HISTORY);
-    },
-    [isAuthenticated, navigation],
-  );
+  const transactionHistoryAction = useCallback(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+    navigation.navigate(Routes.CARD.TRANSACTION_HISTORY);
+  }, [isAuthenticated, navigation]);
 
   return {
     freeze,
@@ -559,6 +548,7 @@ export function useCardHomeActions({
     isCardDetailsImageLoading,
     onCardDetailsImageLoad,
     cardDetailsImageUrl,
+    cardDetailsHostedPageUrl,
     onCardDetailsImageError,
     cardSensitiveDetails,
     isSensitiveDetailsLoading,

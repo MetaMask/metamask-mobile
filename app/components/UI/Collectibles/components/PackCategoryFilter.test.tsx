@@ -48,6 +48,17 @@ describe('PackCategoryFilter', () => {
     expect(onSelect).toHaveBeenCalledWith('sports');
   });
 
+  it('renders unknown categories without an icon', () => {
+    render(
+      <PackCategoryFilter
+        categories={[{ id: 'custom', name: 'Custom' }]}
+        onSelect={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Custom')).toBeOnTheScreen();
+  });
+
   it('reports no category when "All" is pressed', () => {
     const onSelect = jest.fn();
     render(

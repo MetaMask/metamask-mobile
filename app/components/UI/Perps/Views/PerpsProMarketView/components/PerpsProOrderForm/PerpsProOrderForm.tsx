@@ -742,9 +742,9 @@ const PerpsProOrderForm = ({
                   children is a string. Translations such as el "Αγορά (Long)"
                   are far wider than en "Long", so the default px-4 is narrowed
                   to px-1 to give them room before they have to ellipsize.
-                  The direction colour rides on twClassName rather than `color`
+                  The direction colour rides on className rather than `color`
                   because the Secondary variant appends its own `text-default`
-                  after the colour prop, and only twClassName is merged last. */}
+                  after the colour prop, and only className is merged last. */}
               <FilterButton
                 value="long"
                 disabled={isScaleFormLocked}
@@ -798,9 +798,10 @@ const PerpsProOrderForm = ({
               className={
                 marginModeTag
                   ? 'flex-1 rounded-xl bg-muted pl-3 pr-2'
-                  : 'flex-1 rounded-xl bg-muted'
+                  : 'flex-1 rounded-xl bg-muted px-3'
               }
               style={marginModeTag ? styles.marginModeButtonWithTag : undefined}
+              contentWrapperProps={{ className: 'w-full justify-between' }}
               textProps={{ variant: TextVariant.BodySm }}
               endAccessory={
                 <Box
@@ -833,7 +834,8 @@ const PerpsProOrderForm = ({
               size={ButtonBaseSize.Md}
               onPress={handleLeveragePress}
               isDisabled={isScaleFormLocked || !onLeveragePress}
-              className="flex-1 rounded-xl bg-muted px-2"
+              className="flex-1 rounded-xl bg-muted px-3"
+              contentWrapperProps={{ className: 'w-full justify-between' }}
               textProps={{ variant: TextVariant.BodySm }}
               endIconName={IconName.ArrowDown}
               endIconProps={{
@@ -1087,7 +1089,7 @@ const PerpsProOrderForm = ({
           coin={rebateQuote?.coin}
           direction={rebateQuote?.direction}
           notionalUsd={rebateQuote?.notionalUsd}
-          textTwClassName="text-body-xs leading-[16px]"
+          textClassName="text-body-xs leading-[16px]"
         />
       </Box>
       <PerpsProInputKeyboardAccessory

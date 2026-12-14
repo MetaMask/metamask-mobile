@@ -1013,8 +1013,7 @@
         "showFavoritesOnly": false
       },
       "primaryCurrency": "ETH",
-      "searchEngine": "Google",
-      "showAccountOnLeaderboard": true
+      "searchEngine": "Google"
     },
     "socialEarlyAccess": {
       "hasAccess": false,

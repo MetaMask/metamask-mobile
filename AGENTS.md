@@ -219,7 +219,6 @@ Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in you
 | E2E Testing               | `/docs/readme/e2e-testing.md`                |
 | Debugging                 | `/docs/readme/debugging.md`                  |
 | Performance               | `/docs/performance/`                         |
-| Storybook                 | `/docs/readme/storybook.md`                  |
 | Troubleshooting           | `/docs/readme/troubleshooting.md`            |
 | MetaMask Contributor Docs | https://github.com/MetaMask/contributor-docs |
 | E2E CI Decision Tree      | `.github/guidelines/E2E_DECISION_TREE.md`    |

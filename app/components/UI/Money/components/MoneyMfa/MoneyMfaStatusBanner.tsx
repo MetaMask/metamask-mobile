@@ -15,27 +15,19 @@ import { MoneyMfaTestIds } from './MoneyMfa.testIds';
 
 interface MoneyMfaStatusBannerProps {
   status: MoneyMfaStatus;
-  isSettingUpDismissed: boolean;
-  onDismissSettingUp: () => void;
   onRetry: () => void;
   onRetrySignIn: () => void;
 }
 
 const MoneyMfaStatusBanner = ({
   status,
-  isSettingUpDismissed,
-  onDismissSettingUp,
   onRetry,
   onRetrySignIn,
 }: MoneyMfaStatusBannerProps) => {
   const isSigningIn = status === 'signing_in';
   const isSettingUp = status === 'setting_up' || isSigningIn;
   const isSignInFailed = status === 'sign_in_failed';
-  const isVisible =
-    isSigningIn ||
-    (isSettingUp && !isSettingUpDismissed) ||
-    status === 'failed' ||
-    isSignInFailed;
+  const isVisible = isSettingUp || status === 'failed' || isSignInFailed;
   let titleKey = 'money.mfa.failed_title';
   if (isSigningIn) {
     titleKey = 'money.mfa.signing_in_title';
@@ -69,11 +61,6 @@ const MoneyMfaStatusBanner = ({
           isSigningIn ? undefined : strings('money.mfa.setting_up_description')
         }
         descriptionProps={{ color: TextColor.TextAlternative }}
-        onClose={isSigningIn ? undefined : onDismissSettingUp}
-        closeButtonProps={{
-          accessibilityLabel: strings('money.mfa.dismiss'),
-          testID: MoneyMfaTestIds.SETTING_UP_BANNER_CLOSE,
-        }}
         testID={
           isSigningIn
             ? MoneyMfaTestIds.SIGNING_IN_BANNER

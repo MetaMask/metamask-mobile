@@ -35,12 +35,6 @@ const entityId = refine(
 );
 const side = enums(['yes', 'no'] as const);
 
-const positiveInteger = refine(
-  number(),
-  'PredictPositiveInteger',
-  (value) => Number.isInteger(value) && value > 0,
-);
-
 /** A positive contract count in hundredths. BigNumber reads the number's
  * shortest decimal form, so values such as 0.29 are not misjudged by
  * floating-point multiplication. */
@@ -78,7 +72,7 @@ const previewHeader = {
 };
 
 /** A buy on a fractional Market quotes hundredths of a contract; a sell
- * offers and quotes whole contracts only. */
+ * offers and quotes the held count, in hundredths too (PRED-1664). */
 const buyPreviewSchema = object({
   ...previewHeader,
   estimatedContracts: positiveContracts,
@@ -92,9 +86,9 @@ const buyPreviewSchema = object({
 
 const sellPreviewSchema = object({
   ...previewHeader,
-  estimatedContracts: positiveInteger,
+  estimatedContracts: positiveContracts,
   action: literal('sell'),
-  requestedContracts: positiveInteger,
+  requestedContracts: positiveContracts,
   estimatedProceeds: amount,
   estimatedNetProceeds: amount,
 });
@@ -137,6 +131,8 @@ const buyReceiptSchema = object({
   filledContracts: nullable(amount),
   requestedMaxSpend: amount,
   actualSpend: nullable(amount),
+  actualDebit: optional(amount),
+  chargedFee: optional(amount),
   // Full resolution value of the filled contracts; each binary contract
   // pays one settlement unit. Present only for non-zero fills.
   payoutExposure: nullable(amount),
@@ -173,6 +169,8 @@ const SELL_ONLY_PREVIEW_FIELDS = [
 const BUY_ONLY_RECEIPT_FIELDS = [
   'requestedMaxSpend',
   'actualSpend',
+  'actualDebit',
+  'chargedFee',
   'payoutExposure',
 ] as const;
 const SELL_ONLY_RECEIPT_FIELDS = ['actualProceeds', 'netProceeds'] as const;

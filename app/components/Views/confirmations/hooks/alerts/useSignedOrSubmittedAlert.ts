@@ -4,6 +4,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import { AlertKeys } from '../../constants/alerts';
 import { NO_ALERTS, Severity } from '../../types/alerts';
 import { strings } from '../../../../../../locales/i18n';
@@ -20,7 +21,7 @@ import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 export const PAY_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.perpsDeposit,
-  TransactionType.predictDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
 ];
 
 const INCOMPLETE_STATUSES = [

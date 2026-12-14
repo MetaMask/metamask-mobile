@@ -156,7 +156,7 @@ const SitesFullView: React.FC = () => {
               testID: 'sites-full-view-header-search-close',
               className: 'self-center',
               textProps: {
-                twClassName: 'text-default',
+                className: 'text-default',
               },
             }}
             className="mb-0 mr-0"

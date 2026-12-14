@@ -8,6 +8,7 @@ tailwind.config.js                   @MetaMask/design-system-engineers
 # Platform Team
 .github/                                                    @MetaMask/mobile-platform
 .github/CODEOWNERS                                          @MetaMask/mobile-platform
+.github/pages/                                              @MetaMask/mobile-platform
 # Native projects (signing configs, entitlements, native dependencies)
 /android/                                                   @MetaMask/mobile-platform
 /ios/                                                       @MetaMask/mobile-platform
@@ -116,7 +117,7 @@ app/selectors/cardController.ts                            @MetaMask/card
 
 # Confirmation Team
 app/components/Views/confirmations                              @MetaMask/confirmations
-app/components/Views/confirmations/external/staking             @MetaMask/confirmations @MetaMask/earn
+app/components/Views/confirmations/external/staking             @MetaMask/confirmations @MetaMask/money-account
 app/components/Views/confirmations/hooks/useIsExternalAppRequest.ts @MetaMask/confirmations @MetaMask/product-safety
 app/core/Analytics/events/confirmations                         @MetaMask/confirmations
 app/core/Engine/controllers/approval-controller                 @MetaMask/confirmations
@@ -240,20 +241,20 @@ app/util/test/mock-ui-messenger.ts                        @MetaMask/core-platfor
 # Co-owned by Confirmations team and Core Platform team
 app/components/UI/TemplateRenderer   @MetaMask/confirmations @MetaMask/core-platform
 
-# Earn Team
-app/components/UI/Stake              @MetaMask/earn
-app/core/Engine/controllers/earn-controller @MetaMask/earn
-app/core/Engine/messengers/earn-controller-messenger @MetaMask/earn
-app/core/Engine/controllers/chomp-api-service-init*                    @MetaMask/earn
-app/core/Engine/controllers/money-account-upgrade-controller-init*     @MetaMask/earn
-app/core/Engine/messengers/chomp-api-service-messenger*                @MetaMask/earn
-app/core/Engine/messengers/money-account-upgrade-controller-messenger* @MetaMask/earn
-app/selectors/earnController         @MetaMask/earn
-app/selectors/featureFlagController/chompApi/ @MetaMask/earn
-**/Earn/**                           @MetaMask/earn
-**/earn/**                           @MetaMask/earn
-**/Money/**                          @MetaMask/earn
-**/money/**                          @MetaMask/earn
+# Money Account Team
+app/components/UI/Stake              @MetaMask/money-account
+app/core/Engine/controllers/earn-controller @MetaMask/money-account
+app/core/Engine/messengers/earn-controller-messenger @MetaMask/money-account
+app/core/Engine/controllers/chomp-api-service-init*                    @MetaMask/money-account
+app/core/Engine/controllers/money-account-upgrade-controller-init*     @MetaMask/money-account
+app/core/Engine/messengers/chomp-api-service-messenger*                @MetaMask/money-account
+app/core/Engine/messengers/money-account-upgrade-controller-messenger* @MetaMask/money-account
+app/selectors/earnController         @MetaMask/money-account
+app/selectors/featureFlagController/chompApi/ @MetaMask/money-account
+**/Earn/**                           @MetaMask/money-account
+**/earn/**                           @MetaMask/money-account
+**/Money/**                          @MetaMask/money-account
+**/money/**                          @MetaMask/money-account
 # Card product UI that lives under Money.
 # Must stay below **/Money/** — last matching pattern wins.
 app/components/UI/Money/components/MoneyMetaMaskCard/      @MetaMask/card
@@ -263,14 +264,13 @@ app/components/UI/Money/components/MoneyCardFlipAnimation/ @MetaMask/card
 app/components/UI/Money/utils/moneyMetaMaskCardMode.ts     @MetaMask/card
 app/components/UI/Money/utils/moneyMetaMaskCardMode.test.ts @MetaMask/card
 # Money 2-step verification. Must stay below **/Money/** — last matching pattern wins.
-app/components/UI/Money/components/MoneyMfa/       @MetaMask/mfa-team @MetaMask/earn
-app/components/UI/Money/Views/MoneyMfaIntroView/   @MetaMask/mfa-team @MetaMask/earn
-app/components/UI/Money/hooks/useMoneyMfa*         @MetaMask/mfa-team @MetaMask/earn
-app/lib/Money/mfa/                                 @MetaMask/mfa-team @MetaMask/earn
+app/components/UI/Money/components/MoneyMfa/       @MetaMask/mfa-team @MetaMask/money-account
+app/components/UI/Money/Views/MoneyMfaIntroView/   @MetaMask/mfa-team @MetaMask/money-account
+app/components/UI/Money/hooks/useMoneyMfa*         @MetaMask/mfa-team @MetaMask/money-account
+app/lib/Money/mfa/                                 @MetaMask/mfa-team @MetaMask/money-account
 app/core/MpcMoneyKeyring/                          @MetaMask/mfa-team
-app/util/identity/mfa/                             @MetaMask/mfa-team
-app/components/Views/Homepage/Sections/Cash/ @MetaMask/earn
-**/EarnSection/**    @MetaMask/earn
+app/components/Views/Homepage/Sections/Cash/ @MetaMask/money-account
+**/EarnSection/**    @MetaMask/money-account
 
 
 # Rewards Team
@@ -549,8 +549,8 @@ app/core/Analytics/events/activity/                         @MetaMask/mobile-cor
 # Feature-specific Activity templates (co-owned)
 app/components/Views/ActivityDetails/templates/Perps/       @MetaMask/perps @MetaMask/mobile-core-ux
 app/components/Views/ActivityDetails/templates/Ramps/       @MetaMask/money-movement @MetaMask/mobile-core-ux
-app/components/Views/ActivityDetails/templates/Earn/        @MetaMask/earn @MetaMask/mobile-core-ux
-app/util/activity-adapters/adapters/earn/                   @MetaMask/earn @MetaMask/mobile-core-ux
+app/components/Views/ActivityDetails/templates/Earn/        @MetaMask/money-account @MetaMask/mobile-core-ux
+app/util/activity-adapters/adapters/earn/                   @MetaMask/money-account @MetaMask/mobile-core-ux
 app/components/Views/ActivityList/perps/                    @MetaMask/perps @MetaMask/mobile-core-ux
 app/util/activity-adapters/adapters/perps/                  @MetaMask/perps @MetaMask/mobile-core-ux
 

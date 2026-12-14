@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Pressable as NativePressable, type TextStyle } from 'react-native';
 import {
   Box,
-  ButtonBase,
   FontWeight,
   Text,
   TextColor,
@@ -18,6 +17,7 @@ import type {
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
 import { formatVolume, getAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
+import { OutcomeRow } from '../shared/ui';
 import {
   WINDOW_FINAL_STRETCH_MS,
   formatSpokenTimeLeft,
@@ -89,20 +89,15 @@ const SIDES = [
     side: 'yes',
     labelKey: 'predict_next.up_down.side_up',
     testId: TestIds.up,
-    className: 'h-10 flex-1 rounded-full bg-success-muted px-2',
-    color: TextColor.SuccessDefault,
+    tone: 'success',
   },
   {
     side: 'no',
     labelKey: 'predict_next.up_down.side_down',
     testId: TestIds.down,
-    className: 'h-10 flex-1 rounded-full bg-error-muted px-2',
-    color: TextColor.ErrorDefault,
+    tone: 'error',
   },
 ] as const;
-
-/** The 40pt pills reach a 48pt touch target. */
-const PILL_HIT_SLOP = { top: 4, bottom: 4 };
 
 /**
  * The status line per phase: the colour of its dot and timer, the dot's halo
@@ -343,7 +338,7 @@ const UpDownPills = ({ event, market, endsAt, onOrder }: UpDownPillsProps) => {
   const isClosed = isWindowOver(endsAt, useSharedNowMs());
   return (
     <Box className="flex-row gap-2">
-      {SIDES.map(({ side, labelKey, testId, className, color }) => {
+      {SIDES.map(({ side, labelKey, testId, tone }) => {
         const outcome = market.outcomes.find((item) => item.side === side);
         if (!outcome) {
           return null;
@@ -352,11 +347,12 @@ const UpDownPills = ({ event, market, endsAt, onOrder }: UpDownPillsProps) => {
         const formattedPrice = formatUpDownOdds(outcome.askPrice);
         const price = formattedPrice ?? '—';
         return (
-          <ButtonBase
+          <OutcomeRow.Quote
             key={side}
             testID={testId(event.id)}
-            className={className}
-            hitSlop={PILL_HIT_SLOP}
+            price={`${sideLabel} · ${price}`}
+            tone={tone}
+            className="flex-1 px-2"
             isDisabled={
               !onOrder || isClosed || !isOutcomeTradeable(market, outcome)
             }
@@ -375,16 +371,7 @@ const UpDownPills = ({ event, market, endsAt, onOrder }: UpDownPillsProps) => {
                 onOrder?.(event, market, outcome);
               }
             }}
-          >
-            <Text
-              variant={TextVariant.BodyMd}
-              fontWeight={FontWeight.Medium}
-              color={color}
-              numberOfLines={1}
-            >
-              {sideLabel} · {price}
-            </Text>
-          </ButtonBase>
+          />
         );
       })}
     </Box>
@@ -530,7 +517,7 @@ const UpDownContent = ({
   return (
     <EventCard.Root
       testID={TestIds.root(event.venueId, event.id)}
-      twClassName="gap-3 p-4"
+      className="gap-3 p-4"
     >
       {/* Touch only: the title is the card's button for screen readers, and
           the status line and the chart are their own stops. */}

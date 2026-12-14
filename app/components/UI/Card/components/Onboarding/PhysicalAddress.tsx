@@ -319,37 +319,37 @@ const PhysicalAddress = () => {
 
   const openESignConsentDisclosureUS = useCallback(() => {
     if (eSignConsentDisclosureUSUrl) {
-      Linking.openURL(eSignConsentDisclosureUSUrl);
+      void Linking.openURL(eSignConsentDisclosureUSUrl);
     }
   }, [eSignConsentDisclosureUSUrl]);
 
   const openCoinmeTerms = useCallback(() => {
     if (COINME_TERMS_URL) {
-      Linking.openURL(COINME_TERMS_URL);
+      void Linking.openURL(COINME_TERMS_URL);
     }
   }, []);
 
   const openCrbTerms = useCallback(() => {
     if (crbTermsUrl) {
-      Linking.openURL(crbTermsUrl);
+      void Linking.openURL(crbTermsUrl);
     }
   }, [crbTermsUrl]);
 
   const openCrbAccountOpening = useCallback(() => {
     if (crbAccountOpeningUrl) {
-      Linking.openURL(crbAccountOpeningUrl);
+      void Linking.openURL(crbAccountOpeningUrl);
     }
   }, [crbAccountOpeningUrl]);
 
   const openCrbPrivacyNotice = useCallback(() => {
     if (crbNoticeOfPrivacyUrl) {
-      Linking.openURL(crbNoticeOfPrivacyUrl);
+      void Linking.openURL(crbNoticeOfPrivacyUrl);
     }
   }, [crbNoticeOfPrivacyUrl]);
 
   const openCrbPrivacyPolicy = useCallback(() => {
     if (CRB_PRIVACY_POLICY_URL) {
-      Linking.openURL(CRB_PRIVACY_POLICY_URL);
+      void Linking.openURL(CRB_PRIVACY_POLICY_URL);
     }
   }, []);
 
@@ -716,7 +716,7 @@ const PhysicalAddress = () => {
           }
           // Top-align the box with multi-line legal copy (DS gap: Checkbox has
           // no top-align option).
-          twClassName="items-start"
+          className="items-start"
           testID="physical-address-electronic-consent-checkbox"
         />
       )}
@@ -750,7 +750,7 @@ const PhysicalAddress = () => {
           }
           // Top-align the box with multi-line legal copy (DS gap: Checkbox has
           // no top-align option).
-          twClassName="items-start"
+          className="items-start"
           testID="physical-address-coinme-terms-checkbox"
         />
       )}
@@ -796,7 +796,7 @@ const PhysicalAddress = () => {
           }
           // Top-align the box with multi-line legal copy (DS gap: Checkbox has
           // no top-align option).
-          twClassName="items-start"
+          className="items-start"
           testID="physical-address-crb-consent-checkbox"
         />
       )}

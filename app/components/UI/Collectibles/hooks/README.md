@@ -1,0 +1,46 @@
+# Collectibles hooks
+
+`collectibles-api/` exposes one named hook per supported read endpoint. Pass the
+API options explicitly; responses keep their original field names and base units.
+Screens choose filters, sort, time windows and page size. All reads support an
+activation option. Paginated endpoints expose their cursor or next-page controls.
+Authenticated observers use `useCollectiblesQueryOptions`: queries and polling
+pause while locked, and focus/reconnect refetches are disabled to avoid requesting
+a bearer token before React processes an auto-lock. Unlock re-enables queries;
+screens can explicitly refresh. Offline collection snapshots remain readable when
+the wallet is unlocked.
+
+Online reads with a single request object share `useCollectiblesApiQuery` for
+query keys, network gating and optional foreground polling. Public hooks remain
+named after their endpoint; snapshot and pagination policies stay in their
+specialized hooks.
+
+Use `usePackTypes` for the ranked catalogue. Each item contains
+`{ pack, stats }`. A catalogue read also populates the detail cache for the same
+API source. For five minutes from that request, `usePackType(packType)`
+can read the pack without a detail GET, regardless of the catalogue's filters or
+reporting window. A cold or stale detail reads the individual pack type from the API.
+
+Use `useCollectiblesPackTypeStats({ packType, window: '24h' })` for period-specific
+activity, or pass `from` and `to` for an explicit interval. Stats stay fresh for
+two seconds. The opening count and
+volume use that period. The last-Epic indicators describe the current streak.
+Use `useOpenedPacks` for public openings or greatest hits, and the wallet
+and card hooks for ownership, balance and statistics. Keep supported endpoint
+hooks even when their replacement screen is not connected yet.
+
+`providers/pack-partner/hooks/` exposes current operations and purchase commands,
+without localized feedback or toasts.
+
+Social hooks and presentation adapters, including the recent-openings queue,
+remain in `collectibles-rest`. Do not add a mapper or screen-specific default to a
+generic endpoint hook. Additional behavior belongs in a presentation hook.
+
+## Validation
+
+Hook contract tests verify endpoint options and query descriptors. Provider-hook
+tests cover selected accounts, operation state and commands. Service integration
+tests own cache, pagination and offline snapshot behavior.
+
+Settlement USDC balance reads and their tests remain in `collectibles-rest` until
+the transport and Devnet support are resolved.

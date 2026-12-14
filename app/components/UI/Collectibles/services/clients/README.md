@@ -3,7 +3,11 @@
 `CollectiblesApi.types.ts` owns the wire contracts. `createCollectiblesApiClient`
 selects authenticated HTTP when `MM_COLLECTIBLES_API_URL` is configured, or the
 static mock when it is absent. A configured server failure never falls back to
-fixtures. The authentication callback obtains the existing MetaMask bearer token.
+fixtures. The transport obtains the current MetaMask bearer token for each request.
+The API uses it for admission and caller quotas. Receipt reads always specify the
+wallet. An operation ID fetches one receipt, while a cursor pages through pending
+receipts. Recovery can look up the same receipt after the token changes without
+signing or submitting again.
 
 Reads and commands return API responses unchanged, with base-unit money and
 opaque identifiers. Commands do not pass through read cache or retry policies.

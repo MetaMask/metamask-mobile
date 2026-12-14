@@ -37,6 +37,7 @@ export const handleBridgeFetch = async (
 
   // Marks run on the JS thread, so on a busy device they include queueing delay.
   if (urlString.includes('/getQuoteStream')) {
+    swapQuoteFetchTrace.markStreamRequest();
     const traceId = swapQuoteFetchTrace.mark('stream_fetch_start_ms');
     if (!traceId) {
       return expoFetch(urlString, options);
@@ -78,6 +79,14 @@ export const handleBridgeFetch = async (
   }
 
   return handleFetch(url, options);
+};
+
+// Quote streams use expo/fetch, whose connection pool is separate from React
+// Native fetch, so only a request through it warms the stream's connection.
+export const warmUpBridgeConnection = (): void => {
+  expoFetch(`${BRIDGE_API_BASE_URL}/health`)
+    .then(async (response) => response.text())
+    .catch(() => undefined);
 };
 
 export const bridgeControllerInit: MessengerClientInitFunction<

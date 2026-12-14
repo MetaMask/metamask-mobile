@@ -186,7 +186,8 @@ const CampaignTile: React.FC<CampaignTileProps> = ({ campaign, onPress }) => {
   };
 
   return (
-    <Box twClassName="h-50 overflow-hidden rounded-xl bg-muted">
+    // eslint-disable-next-line tailwindcss/no-custom-classname
+    <Box className="h-50 overflow-hidden rounded-xl bg-muted">
       <Pressable
         onPress={handlePress}
         disabled={!isInteractive}

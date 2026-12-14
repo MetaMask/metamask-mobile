@@ -17,28 +17,52 @@ const READY_STATE_MAP: Record<string, number> = {
   CLOSED: 3,
 };
 
-// Plain W3C-shaped event objects — no instanceof checks, field-based interop.
-interface WsEvent {
-  type: string;
-}
-interface WsMessageEvent extends WsEvent {
-  type: 'message';
-  data: string | ArrayBuffer;
-  origin: string;
-}
-interface WsCloseEvent extends WsEvent {
-  type: 'close';
-  code: number;
-  reason: string;
-  wasClean: boolean;
-}
-interface WsErrorEvent extends WsEvent {
-  type: 'error';
-  message: string;
-}
-type WsAnyEvent = WsEvent | WsMessageEvent | WsCloseEvent | WsErrorEvent;
+// Listeners get real Event instances: React Native's EventTarget (used by
+// @nktkas/rews in the Hyperliquid SDK) only accepts Events, and rews copies an
+// event with `new event.constructor(type, init)`, so each class takes its
+// fields from an init dictionary.
+class WsMessageEvent extends Event {
+  readonly data: string | ArrayBuffer;
+  readonly origin: string;
 
-type WsListener = (event: WsAnyEvent) => void;
+  constructor(
+    type: string,
+    init?: { data?: string | ArrayBuffer; origin?: string },
+  ) {
+    super(type);
+    this.data = init?.data ?? '';
+    this.origin = init?.origin ?? '';
+  }
+}
+
+class WsCloseEvent extends Event {
+  readonly code: number;
+  readonly reason: string;
+  readonly wasClean: boolean;
+
+  constructor(
+    type: string,
+    init?: { code?: number; reason?: string; wasClean?: boolean },
+  ) {
+    super(type);
+    this.code = init?.code ?? 0;
+    this.reason = init?.reason ?? '';
+    this.wasClean = init?.wasClean ?? false;
+  }
+}
+
+class WsErrorEvent extends Event {
+  readonly message: string;
+  readonly error: unknown;
+
+  constructor(type: string, init?: { message?: string; error?: unknown }) {
+    super(type);
+    this.message = init?.message ?? '';
+    this.error = init?.error;
+  }
+}
+
+type WsListener = (event: Event) => void;
 type EventType = 'open' | 'message' | 'close' | 'error';
 
 type ListenerOptions = boolean | { once?: boolean; signal?: AbortSignal };
@@ -86,24 +110,26 @@ class NitroWebSocketAdapter {
     this._ws = new NitroWebSocket(url, protocols, headers);
 
     this._ws.onopen = () => {
-      this.dispatchEvent({ type: 'open' });
+      this.dispatchEvent(new Event('open'));
     };
 
     this._ws.onmessage = (e: NitroMessageEvent) => {
-      this.dispatchEvent({
-        type: 'message',
-        data: e.isBinary ? (e.binaryData ?? e.data) : e.data,
-        origin: '',
-      });
+      this.dispatchEvent(
+        new WsMessageEvent('message', {
+          data: e.isBinary ? (e.binaryData ?? e.data) : e.data,
+          origin: '',
+        }),
+      );
     };
 
     this._ws.onclose = (e: NitroCloseEvent) => {
-      this.dispatchEvent({
-        type: 'close',
-        code: e.code,
-        reason: e.reason,
-        wasClean: e.wasClean,
-      });
+      this.dispatchEvent(
+        new WsCloseEvent('close', {
+          code: e.code,
+          reason: e.reason,
+          wasClean: e.wasClean,
+        }),
+      );
       // Clean up abort handlers and listener maps on close.
       this._abortCleanups.forEach((cleanup) => cleanup());
       this._abortCleanups.clear();
@@ -111,7 +137,7 @@ class NitroWebSocketAdapter {
     };
 
     this._ws.onerror = (error: string) => {
-      this.dispatchEvent({ type: 'error', message: error });
+      this.dispatchEvent(new WsErrorEvent('error', { message: error }));
     };
   }
 
@@ -208,7 +234,7 @@ class NitroWebSocketAdapter {
   }
 
   // Dispatches to .onX handler + all registered listeners; throwing listeners are isolated.
-  dispatchEvent(event: WsAnyEvent): boolean {
+  dispatchEvent(event: Event): boolean {
     const type = event.type as EventType;
 
     const onHandler = this._onHandlerFor(type);

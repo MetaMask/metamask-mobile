@@ -8,4 +8,5 @@ export const KalshiOnboardingTestIds = {
   ERROR: 'kalshi-onboarding-error',
   LOADER: 'kalshi-onboarding-loader',
   LEARN_MORE: 'kalshi-onboarding-learn-more',
+  HERO: 'kalshi-onboarding-hero',
 } as const;

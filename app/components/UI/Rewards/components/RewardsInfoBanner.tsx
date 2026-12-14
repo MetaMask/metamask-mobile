@@ -46,7 +46,7 @@ const RewardsInfoBanner: React.FC<RewardsInfoBannerProps> = ({
       <Icon
         name={IconName.Info}
         size={IconSize.Xl}
-        twClassName="text-info-default"
+        className="text-info-default"
       />
     )}
 

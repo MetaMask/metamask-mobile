@@ -27,6 +27,7 @@ const response = (
 const makeClient = (fetchImpl: FetchImpl): RemoteVenueProfileClient =>
   new RemoteVenueProfileClient({
     clientVersion: '7.60.0',
+    clientPlatform: 'ios',
     fetch: fetchImpl as typeof fetch,
   });
 
@@ -68,6 +69,7 @@ describe('RemoteVenueProfileClient', () => {
       Accept: 'application/json',
       'x-metamask-clientproduct': 'metamask-mobile',
       'x-metamask-clientversion': '7.60.0',
+      'x-metamask-clientplatform': 'ios',
     });
   });
 
@@ -116,6 +118,7 @@ describe('RemoteVenueProfileClient', () => {
       const client = new RemoteVenueProfileClient({
         baseUrl,
         clientVersion: '7.60.0',
+        clientPlatform: 'ios',
         fetch: fetchMock as typeof fetch,
       });
 

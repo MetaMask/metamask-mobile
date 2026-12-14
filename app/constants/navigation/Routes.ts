@@ -1,8 +1,10 @@
 const Routes = {
   MAIN_FLOW: 'Main',
   HOME_TABS: 'Home',
+  // Tab and analytics identity for Wallet home.
   WALLET_VIEW: 'WalletView',
   BROWSER_TAB_HOME: 'BrowserTabHome',
+  // Tab and analytics identity for Browser home.
   BROWSER_VIEW: 'BrowserView',
   ACCOUNTS_MENU_VIEW: 'AccountsMenuView',
   ACCOUNT_HUB_VIEW: 'AccountHubView',
@@ -231,6 +233,7 @@ const Routes = {
     REHYDRATE: 'Rehydrate',
     WALLET_CREATION_ERROR: 'WalletCreationError',
     ADD_DEVICE_TO_WALLET: 'AddDeviceToWallet',
+    NOTIFICATION_PERMISSION: 'OnboardingNotificationPermission',
     INTEREST_QUESTIONNAIRE: 'OnboardingInterestQuestionnaire',
     CRYPTO_EXPERIENCE_QUESTIONNAIRE: 'OnboardingCryptoExperienceQuestionnaire',
   },
@@ -306,7 +309,6 @@ const Routes = {
     UNSUPPORTED_REGION_MODAL: 'UnsupportedRegionModal',
     RAMPS_SERVICE_DISRUPTION_MODAL: 'RampsServiceDisruptionModal',
     MULTICHAIN_TRANSACTION_DETAILS: 'MultichainTransactionDetails',
-    TRANSACTION_DETAILS: 'TransactionDetailsSheet',
     IMPORT_WALLET_TIP: 'ImportWalletTipSheet',
     MULTICHAIN_ACCOUNT_DETAILS: {
       ACCOUNT_ACTIONS: 'MultichainAccountActions',
@@ -335,7 +337,6 @@ const Routes = {
   },
   WALLET: {
     HOME: 'WalletTabHome',
-    TAB_STACK_FLOW: 'WalletTabStackFlow',
     WALLET_CONNECT_SESSIONS_VIEW: 'WalletConnectSessionsView',
     NFTS_FULL_VIEW: 'NftFullView',
     TOKENS_FULL_VIEW: 'TokensFullView',
@@ -430,7 +431,6 @@ const Routes = {
     TPSL: 'PerpsTPSL',
     ADJUST_MARGIN: 'PerpsAdjustMargin',
     SELECT_MODIFY_ACTION: 'PerpsSelectModifyAction',
-    SELECT_ADJUST_MARGIN_ACTION: 'PerpsSelectAdjustMarginAction',
     SELECT_ORDER_TYPE: 'PerpsSelectOrderType',
     ORDER_DETAILS: 'PerpsOrderDetailsView',
     PNL_HERO_CARD: 'PerpsPnlHeroCard',
@@ -445,7 +445,6 @@ const Routes = {
       CANCEL_ALL_ORDERS: 'PerpsCancelAllOrders',
       TOOLTIP: 'PerpsTooltip',
       CROSS_MARGIN_WARNING: 'PerpsCrossMarginWarning',
-      SELECT_PROVIDER: 'PerpsSelectProvider',
       MODE_SELECTION: 'PerpsModeSelection',
       OUTREACH_DETAILS: 'PerpsOutreachDetails',
       SHARE_POSITION: 'PerpsSharePosition',
@@ -455,6 +454,7 @@ const Routes = {
     FUNDING_TRANSACTION: 'PerpsFundingTransaction',
     PRICE_ALERTS: 'PerpsPriceAlerts',
     CREATE_PRICE_ALERT: 'PerpsCreatePriceAlert',
+    SETTINGS: 'PerpsSettings',
   },
   MARKET_INSIGHTS: {
     ROOT: 'MarketInsights',
@@ -469,6 +469,7 @@ const Routes = {
     V1_PROFILE: 'SocialV1ProfileView',
     FOLLOW_CONNECTIONS: 'FollowConnectionsView',
     PROFILES_TO_FOLLOW: 'ProfilesToFollowView',
+    TRADER_SEARCH: 'TraderSearchView',
     MANAGE_PROFILE: 'ManageProfileView',
     MANAGE_PROFILE_TEXT_EDITOR: 'ManageProfileTextEditorView',
     MANAGE_PROFILE_TRADING_ACTIVITY: 'ManageProfileTradingActivityView',
@@ -476,12 +477,13 @@ const Routes = {
     EDIT_AVATAR: 'EditProfileAvatarView',
     POSITION: 'TraderPositionView',
     POSITION_SHEET: 'SocialPositionDetailsSheet',
-    ONBOARDING: 'SocialLeaderboardOnboarding',
     V1: 'SocialV1View',
     POST_COMPOSER: 'SocialPostComposerView',
+    POST_PAGE: 'SocialPostPage',
     POST_DECISION: 'SocialPostDecisionView',
     POST_APPEAL: 'SocialPostAppealView',
     PROFILE_ONBOARDING: 'SocialProfileOnboardingView',
+    PROFILE_GATE_SHEET: 'SocialProfileGateSheet',
     TRADING_SIGNALS_SETUP: 'TradingSignalsSetupBottomSheet',
     TRADER_PREVIEW_SHEET: 'SocialTraderPreviewSheet',
     CHART_MARKERS_SHEET: 'SocialChartMarkersSheet',
@@ -722,6 +724,27 @@ const Routes = {
     EARNED: 'ProHubEarned',
     /** Cancel membership screen — cancellation survey and confirmation. */
     CANCEL_MEMBERSHIP: 'ProHubCancelMembership',
+    /** Lifetime membership value — total earned across all benefits. */
+    MEMBERSHIP_VALUE: 'ProHubMembershipValue',
+    /** Earnings from the Money balance. */
+    MONEY_EARNINGS: 'ProHubMoneyEarnings',
+    /** Earnings from Card cashback. */
+    CARD_EARNINGS: 'ProHubCardEarnings',
+    /** Member pricing savings on Swaps. */
+    SWAPS_EARNINGS: 'ProHubSwapsEarnings',
+    /** Member pricing savings on Predict. */
+    PREDICT_EARNINGS: 'ProHubPredictEarnings',
+    /** Member pricing savings on Perps. */
+    PERPS_EARNINGS: 'ProHubPerpsEarnings',
+    /** Priority support benefit details. */
+    PRIORITY_SUPPORT: 'ProHubPrioritySupport',
+    /** Transaction protection benefit details. */
+    TRANSACTION_PROTECTION: 'ProHubTransactionProtection',
+    /**
+     * Money sheets opened over Pro Hub. It holds the same gateway as the Money
+     * route in the main navigator, but at the root, so the hub stays below.
+     */
+    MONEY_MODALS: 'ProHubMoneyModals',
   },
 } as const;
 

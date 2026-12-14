@@ -97,6 +97,85 @@ describe('ProfilePositionsTab', () => {
     ).toHaveStyle({ paddingTop: 16 });
   });
 
+  it('lists open positions newest first', () => {
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[
+          positionRow('OLD', { lastTradeAt: 1_000 }),
+          positionRow('NEW', { lastTradeAt: 3_000 }),
+          positionRow('MID', { lastTradeAt: 2_000 }),
+        ]}
+        isLoading={false}
+        error={null}
+        isClosed={false}
+        filter="all"
+        onPositionPress={onPositionPress}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(rowTestIds()).toEqual([
+      'position-row-NEW',
+      'position-row-MID',
+      'position-row-OLD',
+    ]);
+  });
+
+  it('orders open positions by when they were opened when firstTradeAt is sent', () => {
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[
+          // Traded most recently, but opened long ago.
+          positionRow('TRADED', {
+            lastTradeAt: 9_000,
+            firstTradeAt: 1_000,
+          } as Partial<Position>),
+          positionRow('OPENED', {
+            lastTradeAt: 2_000,
+            firstTradeAt: 5_000,
+          } as Partial<Position>),
+        ]}
+        isLoading={false}
+        error={null}
+        isClosed={false}
+        filter="all"
+        onPositionPress={onPositionPress}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(rowTestIds()).toEqual([
+      'position-row-OPENED',
+      'position-row-TRADED',
+    ]);
+  });
+
+  it('lists closed positions newest first, by when they closed', () => {
+    const closed = {
+      positionAmount: 0,
+      soldUsd: 1500,
+      realizedPnl: 300,
+      currentValueUSD: 0,
+      pnlPercent: null,
+    };
+    renderWithProvider(
+      <ProfilePositionsTab
+        positions={[
+          positionRow('OLD', { ...closed, lastTradeAt: 1_000 }),
+          positionRow('NEW', { ...closed, lastTradeAt: 3_000 }),
+        ]}
+        isLoading={false}
+        error={null}
+        isClosed
+        filter="all"
+        onPositionPress={onPositionPress}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(rowTestIds()).toEqual(['position-row-NEW', 'position-row-OLD']);
+  });
+
   it('renders tokens and perps in one list for All', () => {
     renderWithProvider(
       <ProfilePositionsTab

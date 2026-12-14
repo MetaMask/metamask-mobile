@@ -125,7 +125,7 @@ const FeedItemRow: React.FC<FeedItemRowProps> = ({
       ? null
       : NEW_POSITION_LABEL_KEYS[assetClass];
 
-  const tradeCardTwClassName = usePositionCardChrome
+  const tradeCardClassName = usePositionCardChrome
     ? 'bg-background-alternative rounded-2xl p-3 border border-muted'
     : 'bg-muted rounded-2xl p-3';
 
@@ -215,7 +215,7 @@ const FeedItemRow: React.FC<FeedItemRowProps> = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={3}
-          className={tradeCardTwClassName}
+          className={tradeCardClassName}
         >
           <PositionTokenAvatar
             position={item.tokenAvatar}

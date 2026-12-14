@@ -41,7 +41,6 @@ import {
   isTronChainId,
   isNonEvmChainId,
 } from '../../../../../core/Multichain/utils';
-import useEarnNetworkPolling from '../../hooks/useEarnNetworkPolling';
 import { EARN_INPUT_VIEW_ACTIONS } from '../../Views/EarnInputView/EarnInputView.types';
 import EarnDepositTokenListItem from '../EarnDepositTokenListItem';
 import EarnWithdrawalTokenListItem from '../EarnWithdrawalTokenListItem';
@@ -97,10 +96,6 @@ export interface EarnTokenListProps {
 
 const EarnTokenList = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
-  // Start polling lending networks when this component mounts and stops when it unmounts
-  // This is currently the main component that needs data cross chain on boot
-  useEarnNetworkPolling();
-
   // Temp: Used as workaround for BadgeNetwork not properly anchoring to its parent BadgeWrapper.
   const [, forceUpdate] = useReducer((x) => x + 1, 0);
   const { createEventBuilder, trackEvent } = useAnalytics();

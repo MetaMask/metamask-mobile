@@ -1,11 +1,9 @@
 import {
-  CubistEscrowProvider,
   type MfaRecoveryControllerMessenger,
   type MfaRecoveryControllerState,
   RecoveryRegistrationLockProvider,
   UserStorageTrustedIdentifierStore,
 } from '@metamask/mfa-recovery-controller';
-import { isMfaRecoveryEnabled } from '../../../MfaRecovery/isMfaRecoveryEnabled';
 import { mobilePasskeyAdapter } from '../../../../util/identity/mfa/passkeyAdapter';
 import type { MessengerClientInitFunction } from '../../types';
 import {
@@ -15,27 +13,80 @@ import {
 } from '../../messengers/mfa-recovery-controller-messenger';
 import { RecoveryIdentifierRouter } from './auth/identifier-auth-provider';
 import { MobileMfaRecoveryController } from './mobile-mfa-recovery-controller';
-import { createCubistSessionTokenProvider } from './auth/session-token-provider';
 import { createSrpSiweSignerFromMessenger } from './auth/srp-siwe-signer';
-import { tryGetCubistEscrowConfig, tryGetRegistrationUrl } from './config';
-import { createCubistClientGetter } from './cubist-escrow-provider';
+import { tryGetRegistrationUrl } from './config';
+import { EmptyEscrowProvider } from './empty-escrow-provider';
+import { identifierSessionStore } from '../../../MfaRecovery/identifierSessionCache';
+import { withLockedApprovalFallback } from '../../../MfaRecovery/lockedApprovalMessenger';
 
 /**
- * Earlier preview builds persisted `pendingOperation` as an encrypted JSON
- * string; current builds store the plain object without the recovery secret.
- * Drop a legacy string so it cannot block new mutations, while keeping current
- * pending operations so they can be resumed after restart.
+ * Whether a persisted pending operation names only escrows this build
+ * configures. Mirrors the controller's audience check: every audience must be a
+ * configured escrow id, in configured order, so an operation naming a removed
+ * escrow (or lacking audiences) fails validation on every load.
+ *
+ * @param pending - Persisted `pendingOperation` value.
+ * @param escrowIds - Ids of the escrows configured for this build.
+ * @returns `true` when the operation's audiences match the configured escrows.
  */
-function withoutLegacyPendingOperation(
-  state: Partial<MfaRecoveryControllerState> | undefined,
-): Partial<MfaRecoveryControllerState> | undefined {
-  return state && typeof state.pendingOperation === 'string'
-    ? { ...state, pendingOperation: null }
-    : state;
+function hasConfiguredAudiences(
+  pending: unknown,
+  escrowIds: string[],
+): boolean {
+  if (
+    typeof pending !== 'object' ||
+    pending === null ||
+    !('mutation' in pending)
+  ) {
+    return false;
+  }
+  const { mutation } = pending;
+  if (
+    typeof mutation !== 'object' ||
+    mutation === null ||
+    !('audiences' in mutation)
+  ) {
+    return false;
+  }
+  const { audiences } = mutation;
+  if (!Array.isArray(audiences)) {
+    return false;
+  }
+  const expected = escrowIds.filter((id) => audiences.includes(id));
+  return (
+    audiences.length > 0 &&
+    audiences.length === expected.length &&
+    audiences.every((id, index) => id === expected[index])
+  );
 }
 
 /**
- * Initializes the MFA recovery controller with the Cubist escrow, the
+ * Drops a persisted `pendingOperation` that the current build cannot resume:
+ * a legacy encrypted JSON string from earlier preview builds, or an object whose
+ * audiences name escrows this build no longer configures (such as the removed
+ * Cubist escrow). Such operations would block new mutations, so they are cleared.
+ * Operations whose audiences match the configured escrows are kept so they can
+ * be resumed after restart.
+ *
+ * @param state - Persisted controller state, if any.
+ * @param escrowIds - Ids of the escrows configured for this build.
+ * @returns The state with an unusable `pendingOperation` cleared, or the input unchanged.
+ */
+function withoutStalePendingOperation(
+  state: Partial<MfaRecoveryControllerState> | undefined,
+  escrowIds: string[],
+): Partial<MfaRecoveryControllerState> | undefined {
+  const pending = state?.pendingOperation;
+  if (pending === undefined || pending === null) {
+    return state;
+  }
+  const isUsable =
+    typeof pending !== 'string' && hasConfiguredAudiences(pending, escrowIds);
+  return isUsable ? state : { ...state, pendingOperation: null };
+}
+
+/**
+ * Initializes the MFA recovery controller with a placeholder escrow, the
  * platform passkey sheet, and SIWE signing with the primary SRP.
  */
 export const mfaRecoveryControllerInit: MessengerClientInitFunction<
@@ -43,35 +94,8 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
   MfaRecoveryControllerMessenger,
   MfaRecoveryControllerInitMessenger
 > = ({ controllerMessenger, initMessenger, persistedState }) => {
-  const tokenProvider = createCubistSessionTokenProvider({
-    isUnlocked: () =>
-      initMessenger.call('KeyringController:getState').isUnlocked,
-    getCanonicalProfileId: async () => {
-      const { canonicalProfileId } = await initMessenger.call(
-        'AuthenticationController:getSessionProfile',
-      );
-      if (canonicalProfileId) {
-        return canonicalProfileId;
-      }
-      return await initMessenger.call(
-        'AuthenticationController:refreshCanonicalProfileId',
-      );
-    },
-    getBearerToken: async () =>
-      await initMessenger.call('AuthenticationController:getBearerToken'),
-    exchangeSocialAccessToken: async () =>
-      await initMessenger.call(
-        'AuthenticationController:exchangeSocialAccessToken',
-      ),
-  });
-
-  const getClient = createCubistClientGetter({
-    tokenProvider,
-    isEnabled: isMfaRecoveryEnabled,
-  });
   const clearCaches = (): void => {
-    tokenProvider.clear();
-    getClient.clear();
+    identifierSessionStore.clear();
   };
   initMessenger.subscribe('KeyringController:lock', clearCaches);
   initMessenger.subscribe('AuthenticationController:stateChange', (state) => {
@@ -80,14 +104,13 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     }
   });
 
-  const escrow = new CubistEscrowProvider({
-    getClient,
-    ...tryGetCubistEscrowConfig(),
-  });
-
+  const escrows = [new EmptyEscrowProvider()];
   const controller = new MobileMfaRecoveryController({
-    messenger: controllerMessenger,
-    state: withoutLegacyPendingOperation(persistedState.MfaRecoveryController),
+    messenger: withLockedApprovalFallback(controllerMessenger),
+    state: withoutStalePendingOperation(
+      persistedState.MfaRecoveryController,
+      escrows.map((escrow) => escrow.id),
+    ),
     lockProvider: new RecoveryRegistrationLockProvider({
       baseUrl: tryGetRegistrationUrl(),
       messenger: getRecoveryRegistrationLockProviderMessenger(initMessenger),
@@ -100,7 +123,7 @@ export const mfaRecoveryControllerInit: MessengerClientInitFunction<
     trustedIdentifierStore: new UserStorageTrustedIdentifierStore({
       messenger: getUserStorageTrustedIdentifierStoreMessenger(initMessenger),
     }),
-    escrows: [escrow],
+    escrows,
   });
 
   return { controller };

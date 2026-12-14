@@ -146,7 +146,7 @@ describe('useQuickBuyToastRegistrations', () => {
     mockGetHistoryItem.mockReturnValue(
       historyItemWithStatus(StatusTypes.COMPLETE),
     );
-    renderHandler().handler({}, jest.fn());
+    renderHandler().handler({});
 
     expect(buildQuickBuyToastOptions).toHaveBeenCalledWith('complete', {
       trade: buyTrade,
@@ -162,7 +162,7 @@ describe('useQuickBuyToastRegistrations', () => {
     mockGetHistoryItem.mockReturnValue(
       historyItemWithStatus(StatusTypes.FAILED),
     );
-    renderHandler().handler({}, jest.fn());
+    renderHandler().handler({});
 
     expect(buildQuickBuyToastOptions).toHaveBeenCalledWith('failed', {
       trade: sellTrade,
@@ -178,7 +178,7 @@ describe('useQuickBuyToastRegistrations', () => {
     mockGetHistoryItem.mockReturnValue(
       historyItemWithStatus(StatusTypes.PENDING),
     );
-    renderHandler().handler({}, jest.fn());
+    renderHandler().handler({});
 
     expect(toast).not.toHaveBeenCalled();
     expect(getTrackedQuickBuyTradeIds()).toEqual(['tx-1']);
@@ -188,7 +188,7 @@ describe('useQuickBuyToastRegistrations', () => {
     mockGetHistoryItem.mockReturnValue(
       historyItemWithStatus(StatusTypes.COMPLETE),
     );
-    renderHandler().handler({}, jest.fn());
+    renderHandler().handler({});
 
     expect(mockGetHistoryItem).not.toHaveBeenCalled();
     expect(toast).not.toHaveBeenCalled();
@@ -200,8 +200,8 @@ describe('useQuickBuyToastRegistrations', () => {
       historyItemWithStatus(StatusTypes.COMPLETE),
     );
     const registration = renderHandler();
-    registration.handler({}, jest.fn());
-    registration.handler({}, jest.fn());
+    registration.handler({});
+    registration.handler({});
 
     expect(toast).toHaveBeenCalledTimes(1);
   });
@@ -211,7 +211,7 @@ describe('useQuickBuyToastRegistrations', () => {
     mockGetHistoryItem.mockReturnValue(undefined);
     setMultichainTransaction('sig-1', KeyringTransactionStatus.Confirmed);
     const { result } = renderHook(() => useQuickBuyToastRegistrations());
-    result.current[1].handler({}, jest.fn());
+    result.current[1].handler({});
 
     expect(toast).toHaveBeenCalledWith({ kind: 'complete' });
     expect(playSuccessNotification).toHaveBeenCalledTimes(1);
@@ -222,7 +222,7 @@ describe('useQuickBuyToastRegistrations', () => {
     trackQuickBuyTrade('sig-1', solanaTrade);
     mockGetHistoryItem.mockReturnValue(undefined);
     setMultichainTransaction('sig-1', KeyringTransactionStatus.Failed);
-    renderHandler().handler({}, jest.fn());
+    renderHandler().handler({});
 
     expect(toast).toHaveBeenCalledWith({ kind: 'failed' });
     expect(playErrorNotification).toHaveBeenCalledTimes(1);
@@ -233,7 +233,7 @@ describe('useQuickBuyToastRegistrations', () => {
     trackQuickBuyTrade('sig-1', solanaTrade);
     mockGetHistoryItem.mockReturnValue(undefined);
     setMultichainTransaction('sig-1', KeyringTransactionStatus.Submitted);
-    renderHandler().handler({}, jest.fn());
+    renderHandler().handler({});
 
     expect(toast).not.toHaveBeenCalled();
     expect(getTrackedQuickBuyTradeIds()).toEqual(['sig-1']);

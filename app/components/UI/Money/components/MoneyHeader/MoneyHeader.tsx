@@ -66,7 +66,7 @@ const MoneyHeader = (props: MoneyHeaderProps) => {
     accessibilityLabel: 'Menu',
     testID: MoneyHeaderTestIds.MENU_BUTTON,
     // The icon sits on a glass capsule; the default press fill covers it.
-    twClassName: 'bg-transparent',
+    className: 'bg-transparent',
   };
 
   if (props.onBack) {

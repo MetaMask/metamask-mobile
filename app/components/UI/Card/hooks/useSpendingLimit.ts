@@ -47,7 +47,11 @@ import { CaipChainId, Hex } from '@metamask/utils';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { CardActions, CardScreens, withCardProvider } from '../util/metrics';
-import { selectCardActiveProviderId } from '../../../../selectors/cardController';
+import {
+  selectCardActiveProviderId,
+  selectMoneyAccountVedaTokenConfig,
+} from '../../../../selectors/cardController';
+import { isMoneyAccountFundingToken } from '../util/isMoneyAccountEntry';
 
 export type LimitType = 'full' | 'restricted';
 
@@ -140,10 +144,15 @@ const useSpendingLimit = ({
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const { sdk } = useCardSDK();
+  const vedaConfig = useSelector(selectMoneyAccountVedaTokenConfig);
 
-  const initialLimitState = initialToken
-    ? deriveLimitStateFromToken(initialToken)
-    : { limitType: 'full' as const, customLimit: '' };
+  const isInitialMoneyAccountToken = Boolean(
+    initialToken && isMoneyAccountFundingToken(initialToken, vedaConfig),
+  );
+  const initialLimitState =
+    initialToken && !isInitialMoneyAccountToken
+      ? deriveLimitStateFromToken(initialToken)
+      : { limitType: 'full' as const, customLimit: '' };
 
   // Form state
   const [selectedToken, setSelectedToken] = useState<CardFundingToken | null>(
@@ -157,7 +166,9 @@ const useSpendingLimit = ({
   );
   const [isProcessing, setIsProcessing] = useState(false);
   const [hasInitialized, setHasInitialized] = useState(false);
-  const [isMoneyAccountSource, setIsMoneyAccountSource] = useState(false);
+  const [isMoneyAccountSource, setIsMoneyAccountSource] = useState(
+    isInitialMoneyAccountToken,
+  );
   // True when selectedToken came from auto-init (not an explicit user choice).
   const [isAutoSelectedDefault, setIsAutoSelectedDefault] = useState(false);
 
@@ -172,9 +183,15 @@ const useSpendingLimit = ({
 
   const {
     moneyAccountCardToken,
+    primaryMoneyAccount,
     confirmLinkInBackground: confirmMoneyAccountLinkInBackground,
     canLink: canLinkMoneyAccount,
   } = useMoneyAccountCardLinkage();
+  const isMoneyAccountLocked = Boolean(
+    isManageFlow &&
+      priorityToken &&
+      isMoneyAccountFundingToken(priorityToken, vedaConfig),
+  );
   const { totalFiatFormatted: moneyAccountTotalFiatFormatted } =
     useMoneyAccountBalance();
   const { apyPercent: moneyAccountApyPercent } = useMoneyVaultApy();
@@ -185,7 +202,7 @@ const useSpendingLimit = ({
   const hasUserExitedMoneyAccountSourceRef = useRef(false);
   const isExitingRef = useRef(false);
   const isLoadingRef = useRef(false);
-  const isMoneyAccountSourceRef = useRef(false);
+  const isMoneyAccountSourceRef = useRef(isInitialMoneyAccountToken);
 
   // Track account changes to reset token selection when user switches account
   const selectedAccount = useSelector(selectSelectedInternalAccount);
@@ -201,12 +218,15 @@ const useSpendingLimit = ({
       setHasInitialized(false);
       setSelectedToken(null);
       setIsAutoSelectedDefault(false);
-      if (isMoneyAccountSource) {
+      // A locked manage flow is already delegated from the Money Account.
+      // Switching the selected EVM account must not turn that into a wallet
+      // delegation of VEDA.
+      if (isMoneyAccountSource && !isMoneyAccountLocked) {
         setIsMoneyAccountSource(false);
         hasUserExitedMoneyAccountSourceRef.current = true;
       }
     }
-  }, [selectedAccount?.id, isMoneyAccountSource]);
+  }, [selectedAccount?.id, isMoneyAccountSource, isMoneyAccountLocked]);
 
   // Delegation hook (includes faucet check)
   const {
@@ -254,6 +274,78 @@ const useSpendingLimit = ({
     setLimitType(nextLimitState.limitType);
     setCustomLimitState(nextLimitState.customLimit);
   }, []);
+
+  const showErrorToast = useCallback((message?: string) => {
+    toast({
+      title: message || strings('card.card_spending_limit.update_error'),
+      severity: ToastSeverity.Danger,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  }, []);
+
+  // Money Account delegations always use the canonical token and a full
+  // allowance. The signing wallet is the Money Account, never the selected
+  // EVM account.
+  const enterMoneyAccountSource = useCallback(() => {
+    if (!moneyAccountCardToken) return false;
+    hasUserExitedMoneyAccountSourceRef.current = false;
+    isMoneyAccountSourceRef.current = true;
+    setIsMoneyAccountSource(true);
+    applySelectedToken(moneyAccountCardToken);
+    setLimitType('full');
+    setCustomLimitState('');
+    return true;
+  }, [moneyAccountCardToken, applySelectedToken]);
+
+  /**
+   * Single entry point for token selection.
+   *
+   * A Money Account / VEDA token is never applied as a regular wallet token.
+   * When the Money Account can sign, it becomes the source. Otherwise the
+   * selection is rejected and the previous token is kept.
+   */
+  const selectSourceToken = useCallback(
+    (
+      token: CardFundingToken,
+      options?: { notifyOnReject?: boolean },
+    ): boolean => {
+      if (isMoneyAccountFundingToken(token, vedaConfig)) {
+        if (moneyAccountCardToken && primaryMoneyAccount?.address) {
+          return enterMoneyAccountSource();
+        }
+        if (options?.notifyOnReject) {
+          showErrorToast();
+        }
+        return false;
+      }
+      isMoneyAccountSourceRef.current = false;
+      setIsMoneyAccountSource(false);
+      applySelectedToken(token);
+      return true;
+    },
+    [
+      vedaConfig,
+      moneyAccountCardToken,
+      primaryMoneyAccount?.address,
+      enterMoneyAccountSource,
+      showErrorToast,
+      applySelectedToken,
+    ],
+  );
+
+  // Linkage details are not ready yet. Keep the Money Account as the source
+  // so this row is never submitted from the selected EVM wallet.
+  const holdMoneyAccountSource = useCallback(
+    (token: CardFundingToken) => {
+      isMoneyAccountSourceRef.current = true;
+      setIsMoneyAccountSource(true);
+      applySelectedToken(token);
+      setLimitType('full');
+      setCustomLimitState('');
+    },
+    [applySelectedToken],
+  );
 
   // Returns 'network:symbol' (e.g. 'linea:musd', 'base:usdc') for analytics.
   // For card chains, uses the friendly network name from caipChainIdToNetwork.
@@ -349,19 +441,35 @@ const useSpendingLimit = ({
     if (hasInitialized) return;
 
     if (initialToken) {
-      applySelectedToken(initialToken);
-      setIsAutoSelectedDefault(false);
-      setHasInitialized(true);
-      return;
+      if (!isMoneyAccountFundingToken(initialToken, vedaConfig)) {
+        selectSourceToken(initialToken);
+        setIsAutoSelectedDefault(false);
+        setHasInitialized(true);
+        return;
+      }
+      if (!hasUserExitedMoneyAccountSourceRef.current) {
+        if (selectSourceToken(initialToken)) {
+          setIsAutoSelectedDefault(false);
+          setHasInitialized(true);
+          return;
+        }
+        // Stay uninitialized so the canonical token is applied once the
+        // Money Account linkage resolves.
+        holdMoneyAccountSource(initialToken);
+        return;
+      }
+      // The user left Money Account mode, so pick a regular default below.
     }
 
     if (
       isManageFlow &&
-      priorityToken?.isMoneyAccountEntry &&
+      priorityToken &&
+      isMoneyAccountFundingToken(priorityToken, vedaConfig) &&
       !hasUserExitedMoneyAccountSourceRef.current
     ) {
-      setIsMoneyAccountSource(true);
-      applySelectedToken(priorityToken);
+      if (!selectSourceToken(priorityToken)) {
+        holdMoneyAccountSource(priorityToken);
+      }
       setIsAutoSelectedDefault(true);
       setHasInitialized(true);
       return;
@@ -373,18 +481,21 @@ const useSpendingLimit = ({
       !hasUserExitedMoneyAccountSourceRef.current &&
       moneyAccountCardToken
     ) {
-      setIsMoneyAccountSource(true);
-      applySelectedToken(moneyAccountCardToken);
+      enterMoneyAccountSource();
       setIsAutoSelectedDefault(true);
       setHasInitialized(true);
       return;
     }
 
     if (!selectedToken && priorityToken) {
-      applySelectedToken(priorityToken);
-      setIsAutoSelectedDefault(true);
-      setHasInitialized(true);
-      return;
+      const skipMoneyAccountPriority =
+        isMoneyAccountFundingToken(priorityToken, vedaConfig) &&
+        hasUserExitedMoneyAccountSourceRef.current;
+      if (!skipMoneyAccountPriority && selectSourceToken(priorityToken)) {
+        setIsAutoSelectedDefault(true);
+        setHasInitialized(true);
+        return;
+      }
     }
 
     const notEnabledTokens = allTokens.filter(
@@ -400,13 +511,16 @@ const useSpendingLimit = ({
           }[]
       : undefined;
 
-    const tokensToSearch =
+    const candidateTokens =
       notEnabledTokens.length > 0
         ? notEnabledTokens
         : buildDelegationTokenList({
             delegationSettings,
             getSupportedTokensByChainId: getSdkTokens ?? (() => []),
           });
+    const tokensToSearch = candidateTokens.filter(
+      (token) => !isMoneyAccountFundingToken(token, vedaConfig),
+    );
 
     if (tokensToSearch.length > 0) {
       const sorted = tokensToSearch
@@ -439,10 +553,14 @@ const useSpendingLimit = ({
     delegationSettings,
     sdk,
     applySelectedToken,
+    selectSourceToken,
+    enterMoneyAccountSource,
+    holdMoneyAccountSource,
     isManageFlow,
     isMoneyAccountPreselectAllowed,
     canLinkMoneyAccount,
     moneyAccountCardToken,
+    vedaConfig,
   ]);
 
   // Upgrade auto-picked default to Money Account when canLink resolves late.
@@ -453,8 +571,7 @@ const useSpendingLimit = ({
     if (hasUserExitedMoneyAccountSourceRef.current) return;
     if (!canLinkMoneyAccount || !moneyAccountCardToken) return;
 
-    setIsMoneyAccountSource(true);
-    applySelectedToken(moneyAccountCardToken);
+    enterMoneyAccountSource();
     setIsAutoSelectedDefault(true);
   }, [
     isMoneyAccountPreselectAllowed,
@@ -462,7 +579,7 @@ const useSpendingLimit = ({
     isMoneyAccountSource,
     canLinkMoneyAccount,
     moneyAccountCardToken,
-    applySelectedToken,
+    enterMoneyAccountSource,
   ]);
 
   // Handle returned values from modal sheets
@@ -477,9 +594,14 @@ const useSpendingLimit = ({
         | undefined;
 
       if (params?.returnedSelectedToken) {
-        applySelectedToken(params.returnedSelectedToken);
-        setIsAutoSelectedDefault(false);
-        setHasInitialized(true);
+        if (
+          selectSourceToken(params.returnedSelectedToken, {
+            notifyOnReject: true,
+          })
+        ) {
+          setIsAutoSelectedDefault(false);
+          setHasInitialized(true);
+        }
         navigation.setParams({
           returnedSelectedToken: undefined,
           selectedToken: undefined,
@@ -487,16 +609,19 @@ const useSpendingLimit = ({
       }
 
       if (params?.returnedLimitType !== undefined) {
-        setLimitType(params.returnedLimitType);
-        if (params.returnedCustomLimit !== undefined) {
-          setCustomLimitState(params.returnedCustomLimit);
+        // Money Account delegations have no user-chosen limit.
+        if (!isMoneyAccountSourceRef.current && !isMoneyAccountLocked) {
+          setLimitType(params.returnedLimitType);
+          if (params.returnedCustomLimit !== undefined) {
+            setCustomLimitState(params.returnedCustomLimit);
+          }
         }
         navigation.setParams({
           returnedLimitType: undefined,
           returnedCustomLimit: undefined,
         } as Record<string, unknown>);
       }
-    }, [routeParams, navigation, applySelectedToken]),
+    }, [routeParams, navigation, selectSourceToken, isMoneyAccountLocked]),
   );
 
   // Computed delegation amount
@@ -570,21 +695,14 @@ const useSpendingLimit = ({
   ]);
 
   const selectMoneyAccountAsSource = useCallback(() => {
-    if (!moneyAccountCardToken) return;
-    hasUserExitedMoneyAccountSourceRef.current = false;
-    setIsMoneyAccountSource(true);
-    applySelectedToken(moneyAccountCardToken);
+    if (!enterMoneyAccountSource()) return;
     setIsAutoSelectedDefault(false);
-  }, [moneyAccountCardToken, applySelectedToken]);
+  }, [enterMoneyAccountSource]);
 
   const canShowMoneyAccountCta =
     (isOnboardingLikeFlow || isEnablingNotEnabledToken) &&
     !isMoneyAccountSource &&
     canLinkMoneyAccount;
-
-  const isMoneyAccountLocked = Boolean(
-    isManageFlow && priorityToken?.isMoneyAccountEntry,
-  );
 
   const handleLimitSelect = useCallback(() => {
     navigateWithDetails(
@@ -607,15 +725,6 @@ const useSpendingLimit = ({
     toast({
       title: strings('card.card_spending_limit.update_success'),
       severity: ToastSeverity.Success,
-      hasNoTimeout: false,
-      showCloseButton: false,
-    });
-  }, []);
-
-  const showErrorToast = useCallback((message?: string) => {
-    toast({
-      title: message || strings('card.card_spending_limit.update_error'),
-      severity: ToastSeverity.Danger,
       hasNoTimeout: false,
       showCloseButton: false,
     });
@@ -654,7 +763,7 @@ const useSpendingLimit = ({
       setIsProcessing(true);
       try {
         const success = await confirmMoneyAccountLinkInBackground({
-          delegationAmountHuman: delegationAmount,
+          delegationAmountHuman: BAANX_MAX_LIMIT,
         });
         if (success) {
           try {
@@ -680,6 +789,16 @@ const useSpendingLimit = ({
       return;
     }
 
+    const tokenToUse = selectedToken ?? priorityToken;
+    if (tokenToUse && isMoneyAccountFundingToken(tokenToUse, vedaConfig)) {
+      const refused = new Error(
+        'Refusing to delegate a Money Account token from a non-Money-Account wallet',
+      );
+      Logger.error(refused, 'useSpendingLimit: refused VEDA wallet delegation');
+      showErrorToast();
+      return;
+    }
+
     if (!sdk) {
       Logger.error(
         new Error('SDK not available'),
@@ -689,7 +808,6 @@ const useSpendingLimit = ({
       return;
     }
 
-    const tokenToUse = selectedToken ?? priorityToken;
     if (!tokenToUse) {
       showErrorToast();
       return;
@@ -756,6 +874,7 @@ const useSpendingLimit = ({
     activeProviderId,
     isMoneyAccountSource,
     confirmMoneyAccountLinkInBackground,
+    vedaConfig,
   ]);
 
   const cancel = useCallback(() => {

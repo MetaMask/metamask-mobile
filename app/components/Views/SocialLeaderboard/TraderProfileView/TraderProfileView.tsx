@@ -247,8 +247,8 @@ const TraderProfileView = () => {
       })),
     [],
   );
-  const [openSort, setOpenSort] = useState<OpenSortKey>('value');
-  const [closedSort, setClosedSort] = useState<ClosedSortKey>('value');
+  const [openSort, setOpenSort] = useState<OpenSortKey>('recent');
+  const [closedSort, setClosedSort] = useState<ClosedSortKey>('recent');
 
   const handleBack = useCallback(() => {
     navigation.goBack();
@@ -311,15 +311,18 @@ const TraderProfileView = () => {
 
   const handleFollowPress = useCallback(
     async () =>
-      followWithSetup(isFollowing, () =>
-        toggleFollow({
-          source: 'trader_profile',
-          traderAddress: traderAddress || profile?.profile.address || '',
-          traderUsername: profile?.profile.name,
-          traderAvatarUri: profile?.profile.imageUrl,
-          // Rank only meaningful when arriving from a ranked surface; omit on
-          // trader_profile to keep schema clean.
-        }),
+      followWithSetup(
+        isFollowing,
+        () =>
+          toggleFollow({
+            source: 'trader_profile',
+            traderAddress: traderAddress || profile?.profile.address || '',
+            traderUsername: profile?.profile.name,
+            traderAvatarUri: profile?.profile.imageUrl,
+            // Rank only meaningful when arriving from a ranked surface; omit on
+            // trader_profile to keep schema clean.
+          }),
+        profile?.profile.name,
       ),
     [toggleFollow, traderAddress, profile, isFollowing, followWithSetup],
   );
@@ -461,7 +464,7 @@ const TraderProfileView = () => {
           testID: TraderProfileViewSelectorsIDs.BACK_BUTTON,
         }}
         endAccessory={
-          <SocialHeaderGlassSurface twClassName="px-1">
+          <SocialHeaderGlassSurface className="px-1">
             {isSharing ? (
               <ShareButtonSpinner
                 testID={TraderProfileViewSelectorsIDs.SHARE_SPINNER}
@@ -638,7 +641,7 @@ const TraderProfileView = () => {
                             : handlePositionPress
                         }
                         isClosed={activeTab === 'closed'}
-                        showTradeDate={currentSortKey === 'recent'}
+                        showTradeDate
                         flaggedPresentation="excluded"
                       />
                     ))

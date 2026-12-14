@@ -30,10 +30,10 @@ interface BrazeBannerCardProps {
 /** Shared dismiss control; callers only customize its placement. */
 const BannerDismissButton = ({
   onDismiss,
-  twClassName,
+  className,
 }: {
   onDismiss: () => void;
-  twClassName?: string;
+  className?: string;
 }) => {
   const tw = useTailwind();
   return (
@@ -41,7 +41,7 @@ const BannerDismissButton = ({
       testID={BRAZE_BANNER_TEST_IDS.DISMISS_BUTTON}
       onPress={onDismiss}
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      style={tw.style(twClassName)}
+      style={tw.style(className)}
     >
       <Icon
         name={IconName.Close}
@@ -123,7 +123,7 @@ const BannerWithCta = ({
     </Box>
     <BannerDismissButton
       onDismiss={onDismiss}
-      twClassName="absolute top-3 right-3"
+      className="absolute right-3 top-3"
     />
   </>
 );

@@ -16,7 +16,7 @@ const KalshiStepInput = ({
   placeholder,
   keyboardType,
 }: KalshiStepInputProps) => (
-  <Box twClassName="mt-6">
+  <Box className="mt-6">
     <TextField
       testID={KalshiOnboardingTestIds.INPUT}
       value={value}

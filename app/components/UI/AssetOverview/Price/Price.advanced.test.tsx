@@ -1,7 +1,6 @@
 import React from 'react';
 import { render, fireEvent, act } from '@testing-library/react-native';
 import PriceAdvanced, { type PriceAdvancedProps } from './Price.advanced';
-import PriceLegacy from './Price.legacy';
 import type { TokenPrice } from '../../../../components/hooks/useTokenHistoricalPrices';
 import type { TokenI } from '../../Tokens/types';
 import { TokenOverviewSelectorsIDs } from '../TokenOverview.testIds';
@@ -10,9 +9,10 @@ import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock'
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
 import { ChartType } from '../../Charts/AdvancedChart/AdvancedChart.types';
 import { selectTokenOverviewChartType } from '../../../../reducers/user/selectors';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import Routes from '../../../../constants/navigation/Routes';
 import { ImpactMoment, playImpact } from '../../../../util/haptics';
+import { MetaMetricsEvents } from '../../../../core/Analytics';
+import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 
 jest.mock('../../../hooks/useAnalytics/useAnalytics');
 
@@ -38,15 +38,6 @@ jest.mock(
   }),
 );
 
-const mockSelectTechnicalIndicatorsEnabled = jest.fn(() => false);
-jest.mock(
-  '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators',
-  () => ({
-    selectTokenDetailsTechnicalIndicatorsEnabled:
-      mockSelectTechnicalIndicatorsEnabled,
-  }),
-);
-
 const {
   selectTokenIndicators: selectTokenIndicatorsActual,
   selectTokenOverviewChartInterval: selectTokenOverviewChartIntervalActual,
@@ -55,9 +46,6 @@ const {
 const mockUseSelector = jest.fn((selector: unknown): unknown => {
   if (selector === selectTokenIndicatorsActual) return [];
   if (selector === selectTokenOverviewChartIntervalActual) return '15m';
-  if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-    return mockSelectTechnicalIndicatorsEnabled();
-  }
   return ChartType.Candles;
 });
 
@@ -79,6 +67,7 @@ jest.mock('@react-navigation/native', () => ({
     navigate: mockNavigate,
     goBack: jest.fn(),
   }),
+  useIsFocused: () => true,
 }));
 
 jest.mock('react-native-skeleton-placeholder', () => {
@@ -135,50 +124,6 @@ jest.mock('../../Charts/AdvancedChart/useOHLCVRealtime', () => ({
   useOHLCVRealtime: () => ({ latestBar: null }),
 }));
 
-jest.mock('../../Charts/AdvancedChart/TimeRangeSelector', () => {
-  const { View, Pressable, Text } = jest.requireActual('react-native');
-  const { ChartType: MockChartType } = jest.requireActual(
-    '../../Charts/AdvancedChart/AdvancedChart.types',
-  );
-  const MockSelector = ({
-    onSelect,
-    onChartTypeSelect,
-    onChartTypeToggle,
-  }: {
-    onSelect: (r: string) => void;
-    onChartTypeSelect?: (type: number) => void;
-    onChartTypeToggle?: () => void;
-  }) => (
-    <View testID="mock-time-range-selector">
-      <Pressable testID="select-1W" onPress={() => onSelect('1W')} />
-      <Pressable testID="select-1D" onPress={() => onSelect('1D')} />
-      {(onChartTypeSelect || onChartTypeToggle) && (
-        <Pressable
-          testID="toggle-chart-type"
-          onPress={() =>
-            onChartTypeSelect
-              ? onChartTypeSelect(MockChartType.Candles)
-              : onChartTypeToggle?.()
-          }
-        >
-          <Text>Toggle</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-  return {
-    __esModule: true,
-    default: MockSelector,
-    TIME_RANGE_CONFIGS: {
-      '1H': { timePeriod: '1h', durationMs: 60 * 60 * 1000 },
-      '1D': { timePeriod: '1d', durationMs: 24 * 60 * 60 * 1000 },
-      '1W': { timePeriod: '1w', durationMs: 7 * 24 * 60 * 60 * 1000 },
-      '1M': { timePeriod: '1m', durationMs: 30 * 24 * 60 * 60 * 1000 },
-      '1Y': { timePeriod: '1y', durationMs: 365 * 24 * 60 * 60 * 1000 },
-    },
-  };
-});
-
 jest.mock('../../Charts/AdvancedChart/IndicatorBar', () => {
   const { View, Pressable } = jest.requireActual('react-native');
   return {
@@ -212,6 +157,9 @@ jest.mock('../../Charts/AdvancedChart/IndicatorBar', () => {
 
 jest.mock('../../Charts/AdvancedChart/IntervalBar', () => {
   const { View, Pressable, Text } = jest.requireActual('react-native');
+  const { ChartType: MockChartType } = jest.requireActual(
+    '../../Charts/AdvancedChart/AdvancedChart.types',
+  );
   const { TOKEN_OVERVIEW_CHART_INTERVALS } = jest.requireActual(
     './tokenOverviewChart.constants',
   );
@@ -220,11 +168,17 @@ jest.mock('../../Charts/AdvancedChart/IntervalBar', () => {
     default: ({
       intervals = TOKEN_OVERVIEW_CHART_INTERVALS,
       onIntervalSelect,
+      onChartTypeSelect,
     }: {
       intervals?: readonly string[];
       onIntervalSelect?: (interval: string) => void;
+      onChartTypeSelect?: (type: number) => void;
     }) => (
       <View testID="mock-interval-bar">
+        <Pressable
+          testID="toggle-chart-type"
+          onPress={() => onChartTypeSelect?.(MockChartType.Line)}
+        />
         {intervals.map((interval: string) => (
           <Pressable
             key={interval}
@@ -240,9 +194,18 @@ jest.mock('../../Charts/AdvancedChart/IntervalBar', () => {
 });
 
 const mockUseFollowingTokenCandleAvatarMarkers = jest.fn(
-  (_assetId: string, _options?: { enabled?: boolean }) => ({
-    markers: [] as unknown[],
-    avatars: {} as Record<string, string>,
+  (
+    _assetId: string,
+    _options?: { enabled?: boolean },
+  ): {
+    markers: unknown[];
+    avatars: Record<string, string>;
+    byId: Record<string, unknown>;
+    isLoading?: boolean;
+    hasLoadedMarkers?: boolean;
+  } => ({
+    markers: [],
+    avatars: {},
     byId: {},
   }),
 );
@@ -260,14 +223,6 @@ jest.mock('../PriceChart/PriceChart', () => {
     default: (props: Record<string, unknown>) => (
       <View testID="mock-price-chart" {...props} />
     ),
-  };
-});
-
-jest.mock('./Price.legacy', () => {
-  const { View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: jest.fn(() => <View testID="price-legacy-fallback" />),
   };
 });
 
@@ -317,13 +272,11 @@ describe('PriceAdvanced', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
     mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
       markers: [],
       avatars: {},
       byId: {},
     });
-    jest.mocked(PriceLegacy).mockClear();
     const analyticsHook = createMockUseAnalyticsHook({
       createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
     });
@@ -348,9 +301,7 @@ describe('PriceAdvanced', () => {
       if (selector === selectTokenIndicatorsActual) return [];
       if (selector === selectTokenOverviewChartIntervalActual) return '15m';
       if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return mockSelectTechnicalIndicatorsEnabled();
-      }
+      if (selector === selectIsSocialV1Enabled) return true;
       return ChartType.Candles;
     });
   });
@@ -368,13 +319,8 @@ describe('PriceAdvanced', () => {
     expect(queryByText('Test Token')).toBeNull();
   });
 
-  it('shows loading skeletons when isLoading is true', () => {
-    const { getByTestId } = render(<PriceAdvanced {...baseProps} isLoading />);
-    expect(getByTestId('loading-price-diff')).toBeOnTheScreen();
-  });
-
-  it('does not show header skeletons when only chart is loading', () => {
-    mockUseOHLCVChart.mockReturnValueOnce({
+  it('shows the change loading state while the chart is loading', () => {
+    mockUseOHLCVChart.mockReturnValue({
       ohlcvData: [],
       isLoading: true,
       error: undefined,
@@ -382,7 +328,14 @@ describe('PriceAdvanced', () => {
       nextCursor: null,
       hasEmptyData: false,
     });
-    const { queryByTestId } = render(<PriceAdvanced {...baseProps} />);
+    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+    expect(getByTestId('loading-price-diff')).toBeOnTheScreen();
+  });
+
+  it('does not show the change loading state once the chart has loaded', () => {
+    const { queryByTestId } = render(
+      <PriceAdvanced {...baseProps} isLoading />,
+    );
     expect(queryByTestId('loading-price-diff')).not.toBeOnTheScreen();
   });
 
@@ -403,7 +356,7 @@ describe('PriceAdvanced', () => {
   it('passes follower avatar markers and images to AdvancedChart', () => {
     const markers = [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }];
     const avatars = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
-    mockUseFollowingTokenCandleAvatarMarkers.mockReturnValueOnce({
+    mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
       markers,
       avatars,
       byId: {},
@@ -417,8 +370,16 @@ describe('PriceAdvanced', () => {
   });
 
   it('opens the chart markers sheet with the tapped trades and plays a haptic', () => {
-    const alice = { id: 'm1', actor: { name: 'Alice' } };
-    const bob = { id: 'm2', actor: { name: 'Bob' } };
+    const alice = {
+      id: 'm1',
+      actor: { profileId: 'alice', name: 'Alice' },
+      trade: { direction: 'buy' },
+    };
+    const bob = {
+      id: 'm2',
+      actor: { profileId: 'bob', name: 'Bob' },
+      trade: { direction: 'sell' },
+    };
     mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
       markers: [],
       avatars: {},
@@ -437,7 +398,7 @@ describe('PriceAdvanced', () => {
     expect(playImpact).toHaveBeenCalledWith(ImpactMoment.SecondaryCTA);
     expect(mockNavigate).toHaveBeenCalledWith(
       Routes.SOCIAL.CHART_MARKERS_SHEET,
-      { entries: [bob, alice] },
+      expect.objectContaining({ entries: [bob, alice] }),
     );
   });
 
@@ -454,6 +415,298 @@ describe('PriceAdvanced', () => {
     );
   });
 
+  describe('chart social markers analytics', () => {
+    const eventsNamed = (event: { category: string }) =>
+      mockTrackEvent.mock.calls
+        .map(([built]) => built)
+        .filter(({ name }) => name === event.category);
+    const views = () =>
+      eventsNamed(MetaMetricsEvents.CHART_SOCIAL_MARKERS_VIEWED);
+    // The WebView posts CHART_LAYOUT_SETTLED once the candles are laid out.
+    const settle = (
+      getByTestId: (id: string) => { props: Record<string, unknown> },
+      payload: { visibleFromMs?: number; visibleToMs?: number } = {},
+    ) =>
+      act(() => {
+        (
+          getByTestId('mock-advanced-chart').props.onChartLayoutSettled as (
+            p: typeof payload,
+          ) => void
+        )(payload);
+      });
+    const entry = (
+      id: string,
+      profileId: string,
+      direction: 'buy' | 'sell',
+    ) => ({
+      id,
+      actor: { profileId, address: `0x${profileId}`, name: profileId },
+      trade: { direction, intent: 'enter', classification: 'spot' },
+      position: {},
+    });
+    const byId = {
+      m1: entry('m1', 'alice', 'buy'),
+      m2: entry('m2', 'bob', 'sell'),
+      m3: entry('m3', 'alice', 'buy'),
+    };
+
+    it('tracks Chart Social Markers Viewed once with the markers in the load window', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [
+          { id: 'm1', time: 300, intent: 'enter', rank: 0 },
+          { id: 'm2', time: 300, intent: 'exit', rank: 1 },
+          { id: 'm3', time: 5000, intent: 'enter', rank: 0 },
+        ],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      expect(views()).toEqual([]);
+      settle(getByTestId, { visibleFromMs: 0, visibleToMs: 1000 });
+      rerender(<PriceAdvanced {...baseProps} />);
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual({
+        chain_id: '0x1',
+        caip19: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
+        chart_type: 'candlestick',
+        chart_granularity: '15m',
+        marker_count: 2,
+        total_marker_count: 3,
+      });
+    });
+
+    it('tracks zero in-window markers when every marker is outside the load window', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 5000, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId, { visibleFromMs: 0, visibleToMs: 1000 });
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual(
+        expect.objectContaining({ marker_count: 0, total_marker_count: 1 }),
+      );
+    });
+
+    it('waits for the positions to load before checking', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [],
+        avatars: {},
+        byId: {},
+        isLoading: true,
+      });
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      settle(getByTestId);
+      expect(views()).toEqual([]);
+
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        isLoading: false,
+        hasLoadedMarkers: true,
+      });
+      rerender(<PriceAdvanced {...baseProps} />);
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual(
+        expect.objectContaining({ marker_count: 1 }),
+      );
+    });
+
+    it('ignores markers that arrive after the timeframe was checked', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [],
+        avatars: {},
+        byId: {},
+        hasLoadedMarkers: true,
+      });
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      settle(getByTestId);
+
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+      rerender(<PriceAdvanced {...baseProps} />);
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual(
+        expect.objectContaining({ marker_count: 0, total_marker_count: 0 }),
+      );
+    });
+
+    it('does not track a view when the markers are off or failed to load', () => {
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId);
+
+      expect(views()).toEqual([]);
+    });
+
+    it('checks again after a granularity switch, once per granularity', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+      const selectInterval = (interval: string) =>
+        mockUseSelector.mockImplementation((selector: unknown) => {
+          if (selector === selectTokenIndicatorsActual) return [];
+          if (selector === selectTokenOverviewChartIntervalActual) {
+            return interval;
+          }
+          if (selector === selectIsSocialV1Enabled) return true;
+          return ChartType.Candles;
+        });
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      settle(getByTestId);
+
+      selectInterval('1h');
+      rerender(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId);
+      selectInterval('15m');
+      rerender(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId);
+
+      expect(
+        views().map(({ properties }) => properties.chart_granularity),
+      ).toEqual(['15m', '1h']);
+    });
+
+    it('waits for the candle layout to settle before checking', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+
+      render(<PriceAdvanced {...baseProps} />);
+
+      expect(views()).toEqual([]);
+    });
+
+    it('counts the markers in the bars on screen at first layout', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [
+          { id: 'm1', time: 300, intent: 'enter', rank: 0 },
+          { id: 'm2', time: 3000, intent: 'exit', rank: 0 },
+          { id: 'm3', time: 5000, intent: 'enter', rank: 0 },
+        ],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      settle(getByTestId, { visibleFromMs: 2000, visibleToMs: 5999 });
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual(
+        expect.objectContaining({ marker_count: 2, total_marker_count: 3 }),
+      );
+    });
+
+    it('keeps the first layout of a series and ignores later settles', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId: {},
+        isLoading: true,
+      });
+      const { getByTestId, rerender } = render(
+        <PriceAdvanced {...baseProps} />,
+      );
+      settle(getByTestId, { visibleFromMs: 1000, visibleToMs: 2000 });
+      // e.g. older bars loaded on scroll-back: now covers the marker.
+      settle(getByTestId, { visibleFromMs: 0, visibleToMs: 2000 });
+
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }],
+        avatars: {},
+        byId,
+        isLoading: false,
+        hasLoadedMarkers: true,
+      });
+      rerender(<PriceAdvanced {...baseProps} />);
+
+      expect(views()).toHaveLength(1);
+      expect(views()[0].properties).toEqual(
+        expect.objectContaining({ marker_count: 0, total_marker_count: 1 }),
+      );
+    });
+
+    it('tracks a marker_tapped interaction with the face trader and counts', () => {
+      mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
+        markers: [
+          { id: 'm1', time: 300, intent: 'enter', rank: 1 },
+          { id: 'm2', time: 300, intent: 'exit', rank: 0 },
+        ],
+        avatars: {},
+        byId,
+        hasLoadedMarkers: true,
+      });
+
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      act(() => {
+        getByTestId('mock-advanced-chart').props.onAvatarMarkerPress([
+          'm1',
+          'm2',
+        ]);
+      });
+
+      const taps = eventsNamed(
+        MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED,
+      );
+      expect(taps).toHaveLength(1);
+      expect(taps[0].properties).toEqual({
+        interaction_type: 'marker_tapped',
+        chain_id: '0x1',
+        caip19: 'eip155:1/erc20:0x1234567890123456789012345678901234567890',
+        chart_type: 'candlestick',
+        chart_granularity: '15m',
+        marker_count: 2,
+        trader_count: 2,
+        trader_address: '0xbob',
+        trader_username: 'bob',
+        side: 'sell',
+      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.SOCIAL.CHART_MARKERS_SHEET,
+        { entries: expect.any(Array) },
+      );
+    });
+
+    it('does not track a tap whose ids are not in the lookup', () => {
+      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      act(() => {
+        getByTestId('mock-advanced-chart').props.onAvatarMarkerPress(['gone']);
+      });
+
+      expect(
+        eventsNamed(MetaMetricsEvents.CHART_SOCIAL_MARKERS_INTERACTED),
+      ).toEqual([]);
+    });
+  });
+
   describe('line chart avatar markers', () => {
     const markers = [{ id: 'm1', time: 300, intent: 'enter', rank: 0 }];
     const avatars = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
@@ -463,9 +716,6 @@ describe('PriceAdvanced', () => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Line;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return mockSelectTechnicalIndicatorsEnabled();
-        }
         return ChartType.Line;
       });
       return render(<PriceAdvanced {...baseProps} />);
@@ -492,7 +742,11 @@ describe('PriceAdvanced', () => {
     });
 
     it('opens the chart markers sheet when a line marker is tapped', () => {
-      const alice = { actor: { name: 'Alice' } };
+      const alice = {
+        id: 'm1',
+        actor: { profileId: 'alice', name: 'Alice' },
+        trade: { direction: 'buy' },
+      };
       mockUseFollowingTokenCandleAvatarMarkers.mockReturnValue({
         markers,
         avatars,
@@ -531,11 +785,6 @@ describe('PriceAdvanced', () => {
     expect(getByTestId('mock-advanced-chart').props.skeletonVariant).toBe(
       'candles',
     );
-  });
-
-  it('renders TimeRangeSelector when chart has data', () => {
-    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-    expect(getByTestId('mock-time-range-selector')).toBeOnTheScreen();
   });
 
   it('shows candle empty state when hasEmptyData is true', () => {
@@ -601,31 +850,6 @@ describe('PriceAdvanced', () => {
     expect(getByTestId('price-chart-no-data')).toBeOnTheScreen();
   });
 
-  it('tracks chart_interacted with timeframe_changed when a different time range is selected', () => {
-    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-
-    fireEvent.press(getByTestId('select-1W'));
-
-    expect(mockTrackEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'chart_interacted',
-        properties: expect.objectContaining({
-          interaction_type: 'timeframe_changed',
-          chart_timeframe: '1W',
-          chart_type: expect.stringMatching(/^(candlestick|line)$/),
-        }),
-      }),
-    );
-  });
-
-  it('does not track when selecting the already-active time range', () => {
-    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-
-    fireEvent.press(getByTestId('select-1D'));
-
-    expect(mockTrackEvent).not.toHaveBeenCalled();
-  });
-
   it('tracks chart_interacted with chart_type_changed when chart type is toggled', () => {
     const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
 
@@ -649,21 +873,6 @@ describe('PriceAdvanced', () => {
       expect.objectContaining({
         timePeriod: '1d',
         vsCurrency: 'USD',
-      }),
-    );
-  });
-
-  it('re-fetches with new params after time range change', () => {
-    const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-    mockUseOHLCVChart.mockClear();
-
-    act(() => {
-      fireEvent.press(getByTestId('select-1W'));
-    });
-
-    expect(mockUseOHLCVChart).toHaveBeenCalledWith(
-      expect.objectContaining({
-        timePeriod: '1w',
       }),
     );
   });
@@ -1167,43 +1376,11 @@ describe('PriceAdvanced', () => {
       expect(getByTestId('price-chart-no-data')).toBeOnTheScreen();
     });
 
-    it('keeps the time range buttons visible while the advanced chart loads', () => {
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-
-      expect(getByTestId('mock-time-range-selector')).toBeOnTheScreen();
-
-      act(() => {
-        getByTestId('mock-advanced-chart').props.onSkeletonHidden?.();
-      });
-
-      expect(getByTestId('mock-time-range-selector')).toBeOnTheScreen();
-    });
-
-    it('keeps TimeRangeSelector visible after time range change when technical indicators FF is OFF', () => {
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-
-      act(() => {
-        getByTestId('mock-advanced-chart').props.onSkeletonHidden?.();
-      });
-
-      expect(getByTestId('mock-time-range-selector')).toBeOnTheScreen();
-
-      act(() => {
-        fireEvent.press(getByTestId('select-1W'));
-      });
-
-      expect(getByTestId('mock-time-range-selector')).toBeOnTheScreen();
-    });
-
     it('draws the indicator bar on glass when the screen passes isGlass', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -1217,14 +1394,10 @@ describe('PriceAdvanced', () => {
     });
 
     it('shows interval and indicator bars while the advanced chart loads', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -1242,14 +1415,10 @@ describe('PriceAdvanced', () => {
     });
 
     it('shows candle empty state without indicator bar when init fails', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -1267,14 +1436,16 @@ describe('PriceAdvanced', () => {
       expect(queryByTestId('mock-indicator-bar')).toBeNull();
     });
 
-    it('starts time range visibility trace when time range changes', () => {
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+    it('starts time range visibility trace when the interval changes', () => {
+      const { rerender } = render(<PriceAdvanced {...baseProps} />);
 
       mockTrace.mockClear();
-
-      act(() => {
-        fireEvent.press(getByTestId('select-1W'));
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectTokenIndicatorsActual) return [];
+        if (selector === selectTokenOverviewChartIntervalActual) return '1h';
+        return ChartType.Candles;
       });
+      rerender(<PriceAdvanced {...baseProps} />);
 
       expect(mockTrace).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1285,13 +1456,15 @@ describe('PriceAdvanced', () => {
     });
 
     it('supersedes previous trace when series key changes before skeleton hidden', () => {
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      const { rerender } = render(<PriceAdvanced {...baseProps} />);
 
       mockEndTrace.mockClear();
-
-      act(() => {
-        fireEvent.press(getByTestId('select-1W'));
+      mockUseSelector.mockImplementation((selector: unknown) => {
+        if (selector === selectTokenIndicatorsActual) return [];
+        if (selector === selectTokenOverviewChartIntervalActual) return '1h';
+        return ChartType.Candles;
       });
+      rerender(<PriceAdvanced {...baseProps} />);
 
       expect(mockEndTrace).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -1411,15 +1584,11 @@ describe('PriceAdvanced', () => {
       );
     });
 
-    it('passes webViewInstanceKey and onChartLayoutSettled when technical indicators FF is ON', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
+    it('passes webViewInstanceKey and onChartLayoutSettled', () => {
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -1432,23 +1601,11 @@ describe('PriceAdvanced', () => {
       expect(advancedChart.props.onChartLayoutSettled).toBeInstanceOf(Function);
     });
 
-    it('does not pass webViewInstanceKey or onChartLayoutSettled when technical indicators FF is OFF', () => {
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-      const advancedChart = getByTestId('mock-advanced-chart');
-
-      expect(advancedChart.props.webViewInstanceKey).toBeUndefined();
-      expect(advancedChart.props.onChartLayoutSettled).toBeUndefined();
-    });
-
-    it('ends interval visibility trace via onChartLayoutSettled after first reveal when FF is ON', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
+    it('ends interval visibility trace via onChartLayoutSettled after first reveal', () => {
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -1467,9 +1624,6 @@ describe('PriceAdvanced', () => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '1h';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -1490,7 +1644,7 @@ describe('PriceAdvanced', () => {
       expect(mockEndTrace).not.toHaveBeenCalled();
 
       act(() => {
-        getByTestId('mock-advanced-chart').props.onChartLayoutSettled?.();
+        getByTestId('mock-advanced-chart').props.onChartLayoutSettled?.({});
       });
 
       expect(mockEndTrace).toHaveBeenCalledWith(
@@ -1500,15 +1654,11 @@ describe('PriceAdvanced', () => {
       );
     });
 
-    it('passes isLoading=false to AdvancedChart after first reveal while refetching when FF is ON', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
+    it('passes isLoading=false to AdvancedChart after first reveal while refetching', () => {
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -1788,7 +1938,6 @@ describe('PriceAdvanced', () => {
       );
 
       // PriceAdvanced should NOT call callback (guarded by shouldFallbackToLegacy)
-      // PriceLegacy will call it instead when !isLoading
       expect(mockOnPriceDirectionChange).not.toHaveBeenCalled();
     });
 
@@ -1823,53 +1972,15 @@ describe('PriceAdvanced', () => {
     });
   });
 
-  describe('effectiveTimePeriod selection based on feature flag', () => {
-    beforeEach(() => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
-    });
-
-    it('uses config.timePeriod when technical indicators flag is OFF', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
-
-      render(<PriceAdvanced {...baseProps} />);
-
-      // Default timeRange is '1D' which maps to timePeriod '1d' in TIME_RANGE_CONFIGS
-      expect(mockUseOHLCVChart).toHaveBeenCalledWith(
-        expect.objectContaining({
-          timePeriod: '1d',
-        }),
-      );
-    });
-
-    it('uses config.timePeriod for 1H time range when technical indicators flag is OFF', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
-
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-
-      mockUseOHLCVChart.mockClear();
-
-      // Simulate selecting 1H time range
-      const mockTimeRangeSelector = getByTestId('mock-time-range-selector');
-      // Since the mock doesn't have a 1H button, we'll verify the initial state
-      // The important part is that when flag is OFF, it should use config.timePeriod
-
-      // For '1H' timeRange:
-      // - WS_INTERVAL_BY_TIME_RANGE['1H'] = '1m'
-      // - CHART_INTERVAL_CONFIGS['1m'] = '1d'
-      // - TIME_RANGE_CONFIGS['1H'].timePeriod = '1h'
-      // With flag OFF, should use '1h', not '1d'
-    });
-
-    it('uses CHART_INTERVAL_CONFIGS when technical indicators flag is ON', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
-
+  describe('effectiveTimePeriod selection', () => {
+    it('uses CHART_INTERVAL_CONFIGS', () => {
       render(<PriceAdvanced {...baseProps} />);
 
       // Default timeRange is '1D':
       // - displayInterval starts as wsInterval = WS_INTERVAL_BY_TIME_RANGE['1D'] = '15m'
       // - chartInterval = '15m'
       // - CHART_INTERVAL_CONFIGS['15m'] = '1d'
-      // With flag ON, should use '1d' from CHART_INTERVAL_CONFIGS
+      // Should use '1d' from CHART_INTERVAL_CONFIGS
       expect(mockUseOHLCVChart).toHaveBeenCalledWith(
         expect.objectContaining({
           timePeriod: '1d',
@@ -1878,36 +1989,7 @@ describe('PriceAdvanced', () => {
       );
     });
 
-    it('correctly derives timePeriod for each time range when flag is OFF', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
-
-      const testCases: {
-        range: string;
-        expectedTimePeriod: string;
-        wsInterval: string;
-      }[] = [
-        { range: '1H', expectedTimePeriod: '1h', wsInterval: '1m' },
-        { range: '1D', expectedTimePeriod: '1d', wsInterval: '15m' },
-        { range: '1W', expectedTimePeriod: '1w', wsInterval: '1h' },
-        { range: '1M', expectedTimePeriod: '1m', wsInterval: '1d' },
-        { range: '1Y', expectedTimePeriod: '1y', wsInterval: '1d' },
-      ];
-
-      // We can only test the initial render with '1D'
-      // since our mock selector doesn't expose all time ranges
-      const { rerender } = render(<PriceAdvanced {...baseProps} />);
-
-      expect(mockUseOHLCVChart).toHaveBeenCalledWith(
-        expect.objectContaining({
-          timePeriod: '1d', // Initial timeRange is '1D'
-          interval: undefined, // flag OFF: config.interval omitted (API default)
-        }),
-      );
-    });
-
-    it('correctly uses CHART_INTERVAL_CONFIGS for candle intervals when flag is ON', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
-
+    it('correctly uses CHART_INTERVAL_CONFIGS for candle intervals', () => {
       render(<PriceAdvanced {...baseProps} />);
 
       // For '1D' timeRange:
@@ -1934,9 +2016,6 @@ describe('PriceAdvanced', () => {
         return persistedInterval;
       }
       if (selector === selectTokenOverviewChartType) return chartType;
-      if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-        return mockSelectTechnicalIndicatorsEnabled();
-      }
       return chartType;
     };
 
@@ -1944,16 +2023,11 @@ describe('PriceAdvanced', () => {
       mockUseSelector.mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return mockSelectTechnicalIndicatorsEnabled();
-        }
         return ChartType.Candles;
       });
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
     });
 
     it('keeps indicators in Redux and restores chart props when returning to candlestick', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       let chartType: ChartType = ChartType.Candles;
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) =>
         defaultUseSelectorImpl(selector, chartType, ['RSI']),
@@ -1996,32 +2070,21 @@ describe('PriceAdvanced', () => {
 
   describe('chart interval persistence', () => {
     const enableIndicatorBar = (persistedInterval = '15m') => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) {
           return persistedInterval;
         }
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
     };
 
-    beforeEach(() => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
-    });
-
-    it('uses persisted interval for OHLCV fetch when technical indicators flag is ON', () => {
+    it('uses persisted interval for OHLCV fetch', () => {
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenOverviewChartIntervalActual) return '1h';
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
 
@@ -2062,7 +2125,7 @@ describe('PriceAdvanced', () => {
       );
     });
 
-    it('maps 4h interval to 1m timePeriod when flag is ON', () => {
+    it('maps 4h interval to 1m timePeriod', () => {
       enableIndicatorBar('4h');
 
       render(<PriceAdvanced {...baseProps} />);
@@ -2075,7 +2138,7 @@ describe('PriceAdvanced', () => {
       );
     });
 
-    it('maps 1w interval to 1y timePeriod when flag is ON', () => {
+    it('maps 1w interval to 1y timePeriod', () => {
       enableIndicatorBar('1w');
 
       render(<PriceAdvanced {...baseProps} />);
@@ -2087,41 +2150,14 @@ describe('PriceAdvanced', () => {
         }),
       );
     });
-
-    it('does not dispatch interval persistence when technical indicators flag is OFF', () => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
-      mockUseSelector.mockImplementation((selector: unknown) => {
-        if (selector === selectTokenIndicatorsActual) return [];
-        if (selector === selectTokenOverviewChartIntervalActual) return '15m';
-        if (selector === selectTokenOverviewChartType) return ChartType.Line;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return false;
-        }
-        return ChartType.Line;
-      });
-
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-
-      fireEvent.press(getByTestId('select-1W'));
-
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'SET_TOKEN_OVERVIEW_CHART_INTERVAL',
-        }),
-      );
-    });
   });
 
   describe('handleIndicatorToggle', () => {
     const enableIndicatorBar = (persisted: string[] = []) => {
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       (mockUseSelector as jest.Mock).mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return persisted;
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Candles;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return true;
-        }
         return ChartType.Candles;
       });
     };
@@ -2130,12 +2166,8 @@ describe('PriceAdvanced', () => {
       mockUseSelector.mockImplementation((selector: unknown) => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return mockSelectTechnicalIndicatorsEnabled();
-        }
         return ChartType.Candles;
       });
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(false);
     });
 
     it('tracks indicator_toggled on when an indicator is turned on', () => {
@@ -2213,9 +2245,6 @@ describe('PriceAdvanced', () => {
         if (selector === selectTokenIndicatorsActual) return [];
         if (selector === selectTokenOverviewChartIntervalActual) return '15m';
         if (selector === selectTokenOverviewChartType) return ChartType.Line;
-        if (selector === selectTokenDetailsTechnicalIndicatorsEnabled) {
-          return mockSelectTechnicalIndicatorsEnabled();
-        }
         return ChartType.Line;
       });
     };
@@ -2229,15 +2258,8 @@ describe('PriceAdvanced', () => {
       expect(getByTestId('mock-advanced-chart')).toBeOnTheScreen();
     });
 
-    it('renders TimeRangeSelector in line mode when flag OFF', () => {
+    it('renders IntervalBar with time ranges in line mode', () => {
       enableLineMode();
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
-      expect(getByTestId('mock-time-range-selector')).toBeOnTheScreen();
-    });
-
-    it('renders IntervalBar with time ranges when flag ON and line mode', () => {
-      enableLineMode();
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       const { getByTestId, getByText } = render(
         <PriceAdvanced {...baseProps} />,
       );
@@ -2249,18 +2271,17 @@ describe('PriceAdvanced', () => {
       expect(getByText('1Y')).toBeOnTheScreen();
     });
 
-    it('does not render IndicatorBar in line mode even when flag ON', () => {
+    it('does not render IndicatorBar in line mode', () => {
       enableLineMode();
-      mockSelectTechnicalIndicatorsEnabled.mockReturnValue(true);
       const { queryByTestId } = render(<PriceAdvanced {...baseProps} />);
       expect(queryByTestId('mock-indicator-bar')).toBeNull();
     });
 
     it('tracks timeframe_changed with chart_type line when time range is selected', () => {
       enableLineMode();
-      const { getByTestId } = render(<PriceAdvanced {...baseProps} />);
+      const { getByLabelText } = render(<PriceAdvanced {...baseProps} />);
 
-      fireEvent.press(getByTestId('select-1W'));
+      fireEvent.press(getByLabelText('1W'));
 
       expect(mockTrackEvent).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -2272,6 +2293,15 @@ describe('PriceAdvanced', () => {
           }),
         }),
       );
+    });
+
+    it('does not track when selecting the already-active time range', () => {
+      enableLineMode();
+      const { getByLabelText } = render(<PriceAdvanced {...baseProps} />);
+
+      fireEvent.press(getByLabelText('1D'));
+
+      expect(mockTrackEvent).not.toHaveBeenCalled();
     });
 
     it('syncs timePeriod to parent when entering line mode', () => {

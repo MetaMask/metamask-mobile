@@ -15,4 +15,3 @@ scripts
 .detoxrc.js
 .prettierignore
 locales
-.rnstorybook/storybook.requires.ts

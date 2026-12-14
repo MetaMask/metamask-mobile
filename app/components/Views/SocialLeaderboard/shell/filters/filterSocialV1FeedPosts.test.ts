@@ -4,6 +4,7 @@ import {
   mockOpenPerpsFeedItem,
   mockOpenSpotFeedItem,
 } from '../../../../UI/SocialFeed/mocks/socialV1Feed.mock';
+import { mockSpotFeedItem } from '../../../../UI/SocialFeed/mocks/coreFeed.mock';
 import type {
   SocialV1FeedPost,
   SocialV1SpotShareFeedItem,
@@ -191,5 +192,69 @@ describe('filterSocialV1FeedPosts', () => {
     );
 
     expect(result).toHaveLength(3);
+  });
+
+  describe('minimum win rate and position size', () => {
+    const candidate = (
+      id: string,
+      winRatePercent: number | null,
+      boughtUsd: number | null,
+    ) =>
+      post({
+        id,
+        item: mockOpenSpotFeedItem({
+          id: `${id}-item`,
+          author: { id, username: id, winRatePercent },
+        }),
+        position: mockSpotFeedItem({ positionId: id, boughtUsd }),
+      });
+    const candidates = [
+      candidate('weak-small', 30, 500),
+      candidate('strong-small', 80, 500),
+      candidate('strong-large', 80, 20_000),
+      candidate('unknown', null, null),
+    ];
+    const ids = (applied: SocialShellFilters) =>
+      filterSocialV1FeedPosts(candidates, applied).map((p) => p.id);
+
+    it('keeps every post when both are All', () => {
+      expect(ids(filters())).toStrictEqual([
+        'weak-small',
+        'strong-small',
+        'strong-large',
+        'unknown',
+      ]);
+    });
+
+    it('drops traders below the minimum win rate', () => {
+      expect(ids(filters({ minWinRate: '75' }))).toStrictEqual([
+        'strong-small',
+        'strong-large',
+      ]);
+    });
+
+    it('drops positions whose cost or margin is below the minimum', () => {
+      expect(ids(filters({ minPositionSize: '1000' }))).toStrictEqual([
+        'strong-large',
+      ]);
+    });
+
+    it('compares the win rate as shown, rounded to a whole percent', () => {
+      const shownAtFifty = candidate('shown-at-50', 49.6, 500);
+      const shownAtFortyNine = candidate('shown-at-49', 49.4, 500);
+
+      expect(
+        filterSocialV1FeedPosts(
+          [shownAtFifty, shownAtFortyNine],
+          filters({ minWinRate: '50' }),
+        ).map((p) => p.id),
+      ).toStrictEqual(['shown-at-50']);
+    });
+
+    it('combines both thresholds', () => {
+      expect(
+        ids(filters({ minWinRate: '25', minPositionSize: '100' })),
+      ).toStrictEqual(['weak-small', 'strong-small', 'strong-large']);
+    });
   });
 });

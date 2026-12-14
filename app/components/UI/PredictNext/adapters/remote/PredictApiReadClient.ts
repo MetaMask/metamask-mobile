@@ -201,6 +201,8 @@ type PredictApiReadQueryParams = FetchFeedParams &
 export interface PredictApiReadClientOptions {
   baseUrl?: string;
   clientVersion: string;
+  /** `ios` or `android`; sent as `x-metamask-clientplatform`. */
+  clientPlatform: string;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /**
@@ -334,6 +336,7 @@ export class PredictReadBudgetExhaustedError extends PredictHttpError {
 export class PredictApiReadClient implements PredictApiReadTransport {
   readonly #baseUrl?: URL;
   readonly #clientVersion: string;
+  readonly #clientPlatform: string;
   readonly #fetch: typeof fetch;
   readonly #getBearerToken: () => Promise<string | undefined>;
   readonly #signOperation?: SignOperation;
@@ -343,6 +346,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   constructor({
     baseUrl,
     clientVersion,
+    clientPlatform,
     fetch: fetchFn = global.fetch,
     getBearerToken,
     signOperation,
@@ -351,6 +355,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
   }: PredictApiReadClientOptions) {
     this.#baseUrl = parseBaseUrl(baseUrl);
     this.#clientVersion = clientVersion;
+    this.#clientPlatform = clientPlatform;
     this.#fetch = fetchFn;
     this.#getBearerToken = getBearerToken;
     this.#signOperation = signOperation;
@@ -826,8 +831,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'x-metamask-clientproduct': 'metamask-mobile',
-        'x-metamask-clientversion': this.#clientVersion,
+        ...this.#clientHeaders(),
         ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
         ...(deviceAuth ? { [deviceAuth.name]: deviceAuth.value } : {}),
         ...(deviceAuth && signed
@@ -957,6 +961,17 @@ export class PredictApiReadClient implements PredictApiReadTransport {
     );
   }
 
+  /**
+   * Client identification headers for every request.
+   */
+  #clientHeaders(): Record<string, string> {
+    return {
+      'x-metamask-clientproduct': 'metamask-mobile',
+      'x-metamask-clientversion': this.#clientVersion,
+      'x-metamask-clientplatform': this.#clientPlatform,
+    };
+  }
+
   async #post(
     segments: readonly string[],
     body: PredictApiPostBody,
@@ -978,8 +993,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
       headers: {
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        'x-metamask-clientproduct': 'metamask-mobile',
-        'x-metamask-clientversion': this.#clientVersion,
+        ...this.#clientHeaders(),
         Authorization: `Bearer ${bearerToken}`,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -1023,8 +1037,7 @@ export class PredictApiReadClient implements PredictApiReadTransport {
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
-          'x-metamask-clientproduct': 'metamask-mobile',
-          'x-metamask-clientversion': this.#clientVersion,
+          ...this.#clientHeaders(),
           Authorization: `Bearer ${bearerToken}`,
           [signed.header.name]: signed.header.value,
         },

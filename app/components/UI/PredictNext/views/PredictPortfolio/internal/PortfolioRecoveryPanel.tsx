@@ -18,8 +18,11 @@ import type {
  * refresh observations; it never opens an approval or submits an Order. */
 export const PortfolioRecoveryPanel = ({
   venueId,
+  onRefreshPress,
 }: {
   venueId: PredictVenueId;
+  /** The user asked to check the pending outcomes again. */
+  onRefreshPress?: () => void;
 }) => {
   const [operations, setOperations] = useState<
     readonly PredictOrderRecoveryItem[]
@@ -80,6 +83,7 @@ export const PortfolioRecoveryPanel = ({
           isDisabled={refreshing}
           testID="predict-recovery-refresh"
           onPress={() => {
+            onRefreshPress?.();
             setRefreshing(true);
             Engine.controllerMessenger
               .call('PredictOrderService:refreshRecovery', venueId)

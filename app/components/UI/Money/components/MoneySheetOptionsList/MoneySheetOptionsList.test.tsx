@@ -1,4 +1,5 @@
 import React from 'react';
+import { Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
 import { IconName } from '@metamask/design-system-react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
@@ -134,7 +135,7 @@ describe('MoneySheetOptionsList', () => {
     ).toBeNull();
   });
 
-  it('renders disabled options after enabled ones regardless of input order', () => {
+  it('renders options in the supplied order regardless of disabled state', () => {
     const options = [
       createOption({
         label: 'External address',
@@ -166,11 +167,65 @@ describe('MoneySheetOptionsList', () => {
       (row) => row.props.testID,
     );
     expect(renderedTestIds).toEqual([
-      'money-sheet-option-convert-crypto',
-      'money-sheet-option-deposit-funds',
       'money-sheet-option-receive-external',
+      'money-sheet-option-convert-crypto',
       'money-sheet-option-add-musd',
+      'money-sheet-option-deposit-funds',
     ]);
+  });
+
+  it('renders the supplied badge next to a plain label', () => {
+    const options = [
+      createOption({
+        label: 'Bank transfer',
+        icon: IconName.Bank,
+        testID: 'money-sheet-option-bank-account',
+        labelBadge: <Text>Bank badge</Text>,
+      }),
+    ];
+
+    const { getByTestId, getByText } = renderWithProvider(
+      <MoneySheetOptionsList options={options} />,
+    );
+
+    expect(getByTestId('money-sheet-option-bank-account')).toBeOnTheScreen();
+    expect(getByText('Bank badge')).toBeOnTheScreen();
+  });
+
+  it('renders the supplied badge next to a label in privacy mode', () => {
+    jest.mocked(selectPrivacyMode).mockReturnValueOnce(true);
+    const options = [
+      createOption({
+        label: { maskedText: '$14.78', suffix: 'mUSD' },
+        testID: 'money-sheet-option-move-stablecoin',
+        labelBadge: <Text>Deposit badge</Text>,
+      }),
+    ];
+
+    const { getByTestId, getByText, queryByText } = renderWithProvider(
+      <MoneySheetOptionsList options={options} />,
+    );
+
+    expect(getByTestId('money-sheet-option-move-stablecoin')).toBeOnTheScreen();
+    expect(queryByText('$14.78')).toBeNull();
+    expect(getByText('mUSD')).toBeOnTheScreen();
+    expect(getByText('Deposit badge')).toBeOnTheScreen();
+  });
+
+  it('does not add a default badge when none is supplied', () => {
+    const options = [
+      createOption({
+        label: { maskedText: '$14.78', suffix: 'mUSD' },
+        testID: 'money-sheet-option-move-stablecoin',
+      }),
+    ];
+
+    const { getByTestId, queryByText } = renderWithProvider(
+      <MoneySheetOptionsList options={options} />,
+    );
+
+    expect(getByTestId('money-sheet-option-move-stablecoin')).toBeOnTheScreen();
+    expect(queryByText(strings('money.add_money_sheet.no_fees'))).toBeNull();
   });
 
   describe('privacy-masked label', () => {

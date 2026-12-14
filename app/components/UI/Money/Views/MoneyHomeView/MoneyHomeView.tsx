@@ -5,15 +5,16 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { RefreshControl, type LayoutChangeEvent } from 'react-native';
+import { type LayoutChangeEvent } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import {
+  NATIVE_HEADER_BAR_HEIGHT,
   NativeHeaderBackdrop,
   useNativeHeaderScroll,
 } from '../../../../hooks/useNativeHeader';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import Animated from 'react-native-reanimated';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { useFloatingTabBarInset } from '../../../../../component-library/components/Navigation/TabBarFloating';
 import {
@@ -59,6 +60,7 @@ import {
 import { STEPPER_IDS } from '../../hooks/useOnboardingStep';
 import { selectOnboardingStepperProgress } from '../../../../../reducers/user/selectors';
 import {
+  useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
@@ -99,6 +101,10 @@ import {
 import { openInAppBrowser } from '../../utils/openInAppBrowser';
 import MoneyActivityLoading from '../../components/MoneyActivityLoading/MoneyActivityLoading';
 import useMoneyAccountBalance from '../../hooks/useMoneyAccountBalance';
+import { MONEY_BALANCE_POLL_INTERVAL_MS } from '../../constants/polling';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
+import { MONEY_BALANCE_POLL_DEADLINE } from '../../utils/moneyPolling';
 import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import { MoneyVaultStatus } from '../../utils/moneyVaultState';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
@@ -129,7 +135,6 @@ import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { MONEY_HOME_CARD_ORIGIN } from '../../../Card/hooks/useCardPostAuthRedirect';
 import Logger from '../../../../../util/Logger';
-import { useTheme } from '../../../../../util/theme';
 import { MoneyBalanceDisplayState } from '../../types';
 import { Hex } from '@metamask/utils';
 import type { MoneyDepositAsset } from '../../selectors/depositTokens';
@@ -192,12 +197,18 @@ const MoneyHomeView = () => {
   // than rooted in the tab bar, which is the only case that gets a back
   // affordance and the title that collapses into the header on scroll.
   const isPushed = Boolean(showBackButton);
+  const isFocused = useIsScreenFocused();
+  const isTabSelected = React.useContext(TabSelectionContext);
+  const isTabScreen = isTabSelected !== undefined;
+  const networkTier = useNetworkTier();
+  const pollingEnabled =
+    networkTier !== 'NONE' &&
+    (isTabScreen ? isTabSelected && isFocused : isPushed || isFocused);
   const { titleSectionHeightSv, setTitleSectionHeight } =
     useHeaderStandardAnimated();
   const insets = useSafeAreaInsets();
   const { styles } = useStyles(styleSheet, {});
   const floatingTabBarInset = useFloatingTabBarInset();
-  const { colors } = useTheme();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const activeProviderId = useSelector(selectCardActiveProviderId);
   const hasTrackedCardActionRowViewRef = useRef(false);
@@ -223,13 +234,19 @@ const MoneyHomeView = () => {
     isBalanceLoading,
     lastKnownTotalFiatFormatted,
     refetchBalance,
-  } = useMoneyAccountBalance();
+  } = useMoneyAccountBalance({
+    refetchInterval: pollingEnabled
+      ? isTabScreen
+        ? MONEY_BALANCE_POLL_DEADLINE
+        : MONEY_BALANCE_POLL_INTERVAL_MS
+      : false,
+  });
   const {
     status: vaultStatus,
     apyPercent,
     apyDecimal,
     isLoading: isVaultApyLoading,
-  } = useMoneyVaultState();
+  } = useMoneyVaultState(pollingEnabled, isTabScreen);
   const { last30DaysQuery, sinceInceptionQuery, refetchInterest } =
     useMoneyAccountInterest();
 
@@ -252,6 +269,7 @@ const MoneyHomeView = () => {
   // session GET.
   const vbaHomeCard = useVbaHomeCard();
   useVbaHomeCardRefresh();
+  useVbaAccountDiscovery();
   const {
     isEligible: isVbaEligible,
     isLoading: isVbaEligibilityLoading,
@@ -365,8 +383,6 @@ const MoneyHomeView = () => {
   const {
     status: mfaStatus,
     retry: retryMfaSetup,
-    isSettingUpBannerDismissed: isMfaBannerDismissed,
-    dismissSettingUpBanner: dismissMfaBanner,
     refreshCredentials: refreshMfaCredentials,
     hasUnseenEnabledConfirmation,
     showEnabledConfirmation,
@@ -473,15 +489,6 @@ const MoneyHomeView = () => {
     void retryMfaSetup();
   }, [retryMfaSetup, trackButtonClicked]);
 
-  const handleMfaBannerDismiss = useCallback(() => {
-    trackButtonClicked({
-      button_type: MONEY_BUTTON_TYPES.ICON,
-      button_intent: MONEY_BUTTON_INTENTS.DISMISS,
-      component_name: COMPONENT_NAMES.MONEY_MFA_STATUS_BANNER,
-    });
-    dismissMfaBanner();
-  }, [dismissMfaBanner, trackButtonClicked]);
-
   const handleMfaBadgePress = useCallback(() => {
     trackButtonClicked({
       button_type: MONEY_BUTTON_TYPES.ICON,
@@ -508,7 +515,6 @@ const MoneyHomeView = () => {
   } = useMoneyAccountCardLinkage();
 
   const hardwareTier = useMemo(() => getHardwareTier(), []);
-  const networkTier = useNetworkTier();
   const cardSetupPollIntervalMs = deriveMoneyCardSetupPollIntervalMs(
     hardwareTier,
     networkTier,
@@ -609,13 +615,18 @@ const MoneyHomeView = () => {
     new BigNumber(totalFiatRaw).abs().gte(DUST_THRESHOLD);
   const isFunded = hasSpendableBalance || activityItems.length > 0;
 
+  // Providers without a verification status never resolve card state, so card
+  // home data settling is what makes the card mode final for them.
+  const isCardModeResolved = reportsVerificationStatus
+    ? isCardStateResolved
+    : isCardHomeDataResolved;
   // Keep the last settled sections while balances reload so the layout doesn't jump.
   const isLayoutLoading =
     isBalanceLoading ||
     isCryptoBalanceLoading ||
     isActivitySettling ||
     isVbaEligibilityLoading ||
-    !isCardStateResolved;
+    !isCardModeResolved;
   const homeCardVariant =
     'variant' in liveHomeCard ? liveHomeCard.variant : undefined;
   const stableLiveHomeCard = useMemo(
@@ -819,6 +830,11 @@ const MoneyHomeView = () => {
   const isFloatingHeader = isBrandRefresh && !isNativeHeader;
   const { inset: floatingHeaderInset, onLayout: handleFloatingHeaderLayout } =
     useHeaderGlassInset(isFloatingHeader, insets.top);
+  // UIKit already accounts for its automatic inset when placing the native
+  // spinner. Only the custom indicator needs the native overlay's height.
+  const refreshIndicatorTopInset = isNativeHeader
+    ? insets.top + NATIVE_HEADER_BAR_HEIGHT
+    : floatingHeaderInset;
   const topInset = isNativeHeader || isFloatingHeader ? 0 : insets.top;
 
   const handleTitleSectionLayout = useCallback(
@@ -1526,30 +1542,29 @@ const MoneyHomeView = () => {
           onLayout={isFloatingHeader ? handleFloatingHeaderLayout : undefined}
         />
       )}
-      <Animated.ScrollView
-        testID={MoneyHomeViewTestIds.SCROLL_VIEW}
-        contentInsetAdjustmentBehavior={
-          isNativeHeader ? 'automatic' : undefined
-        }
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: floatingHeaderInset,
-            paddingBottom: 40 + floatingTabBarInset,
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handlePullRefresh}
-            tintColor={colors.icon.default}
-            colors={[colors.primary.default]}
-            progressViewOffset={floatingHeaderInset}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={refreshing}
+        onRefresh={handlePullRefresh}
+        scrollY={scrollDistance}
+        isActive={isFocused && isTabSelected !== false}
+        indicatorTopInset={refreshIndicatorTopInset}
+        refreshControlTopInset={floatingHeaderInset}
+        scrollViewProps={{
+          testID: MoneyHomeViewTestIds.SCROLL_VIEW,
+          contentInsetAdjustmentBehavior: isNativeHeader
+            ? 'automatic'
+            : undefined,
+          contentContainerStyle: [
+            styles.scrollContent,
+            {
+              paddingTop: floatingHeaderInset,
+              paddingBottom: 40 + floatingTabBarInset,
+            },
+          ],
+          showsVerticalScrollIndicator: false,
+          onScroll,
+          scrollEventThrottle: 16,
+        }}
       >
         {/* Everything above the action buttons is measured as one block: the
             header's compact title should only appear once the large title has
@@ -1560,8 +1575,6 @@ const MoneyHomeView = () => {
         >
           <MoneyMfaStatusBanner
             status={mfaStatus}
-            isSettingUpDismissed={isMfaBannerDismissed}
-            onDismissSettingUp={handleMfaBannerDismiss}
             onRetry={handleMfaRetry}
             onRetrySignIn={handleMfaSignIn}
           />
@@ -1662,7 +1675,7 @@ const MoneyHomeView = () => {
             {section.node}
           </React.Fragment>
         ))}
-      </Animated.ScrollView>
+      </PullToRefreshScrollView>
       {isNativeHeader && (
         <NativeHeaderBackdrop
           scrollDistance={scrollDistance}

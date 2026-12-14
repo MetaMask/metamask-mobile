@@ -46,6 +46,13 @@ jest.mock('../../../util/trace', () => ({
     QRTabSwitcher: 'QRTabSwitcher',
   },
 }));
+const mockResetState = jest.fn();
+const mockCancelSession = jest.fn();
+const mockHandleScannedQrPayload = jest.fn(async () => undefined);
+const mockImportRemainingSecrets = jest.fn(async () => undefined);
+const mockGetAccounts = jest.fn<Promise<string[]>, []>(async () => []);
+const mockHasPendingSecretImports = jest.fn().mockResolvedValue(false);
+
 jest.mock('../../../core/Engine', () => {
   const { defaultQrSyncControllerState: mockDefaultQrSyncControllerState } =
     jest.requireActual('../../../core/QrSync/QrSyncController');
@@ -54,6 +61,11 @@ jest.mock('../../../core/Engine', () => {
     context: {
       QrSyncController: {
         state: { ...mockDefaultQrSyncControllerState },
+        resetState: () => mockResetState(),
+        importRemainingSecrets: async () => mockImportRemainingSecrets(),
+      },
+      KeyringController: {
+        getAccounts: async () => mockGetAccounts(),
       },
     },
   };
@@ -72,16 +84,6 @@ import { startExistingUserQrMetadataProvisioning } from '../../../core/QrSync/st
 const mockStartExistingUserQrMetadataProvisioning = jest.mocked(
   startExistingUserQrMetadataProvisioning,
 );
-
-const mockResetState = jest.fn();
-const mockCancelSession = jest.fn();
-const mockHandleScannedQrPayload = jest.fn(() => Promise.resolve());
-const mockImportRemainingSecrets = jest.fn(() => Promise.resolve());
-const mockGetAccounts = jest.fn<Promise<string[]>, []>(() =>
-  Promise.resolve([]),
-);
-const mockHasPendingSecretImports = jest.fn().mockResolvedValue(false);
-const mockProvisionFromMetadata = jest.fn(() => Promise.resolve());
 
 jest.mock('../../../core/QrSync/qrSyncTelemetry', () => ({
   ...jest.requireActual('../../../core/QrSync/qrSyncTelemetry'),
@@ -433,7 +435,11 @@ describe('QRTabSwitcher', () => {
       expect(mockStartExistingUserQrMetadataProvisioning).toHaveBeenCalledTimes(
         1,
       );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.ONBOARDING.HOME_NAV,
+        undefined,
+        { pop: true },
+      );
     });
     expect(mockResetState).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalledWith(

@@ -1,6 +1,8 @@
 import type {
   BlockedContentResponse,
   BlockedProfilesResponse,
+  FeedResponse,
+  QuoteTokensResponse,
   TraderProfileResponse,
 } from '@metamask/social-controllers';
 import { FEED_CAIP2_CHAINS } from '../../../../app/components/UI/SocialFeed/data/feed-constants';
@@ -80,6 +82,18 @@ const NO_BLOCKED_PROFILES: BlockedProfilesResponse = {
 };
 const NO_BLOCKED_CONTENT: BlockedContentResponse = { items: [], cursor: null };
 
+/** Empty social feed — the Social V1 home and Explore token rows fetch it. */
+const EMPTY_FEED: FeedResponse = {
+  items: [],
+  pagination: { olderCursor: null, newerCursor: null },
+};
+
+/** No holders for the token (`GET /api/v1/positions/:assetId`), and no next page. */
+const NO_TOKEN_HOLDERS = { items: [], pagination: { hasMore: false } };
+
+/** No quote tokens, so no asset qualifies for a post-trade share. */
+const NO_QUOTE_TOKENS: QuoteTokensResponse = { natives: [], stablecoins: [] };
+
 /**
  * Chains social-api serves (`GET /v1/supportedNetworks`, CAIP-2). Mirrors the
  * built-in `FEED_CAIP2_CHAINS` fallback so the open-position gate behaves the
@@ -157,6 +171,25 @@ export const SOCIAL_API_MOCKS: MockEventsObject = {
       ),
       responseCode: 200,
       response: NO_BLOCKED_CONTENT,
+    },
+    {
+      urlEndpoint: new RegExp(`^${SOCIAL_HOST}\\/api\\/v1\\/feed(?:\\?.*)?$`),
+      responseCode: 200,
+      response: EMPTY_FEED,
+    },
+    {
+      urlEndpoint: new RegExp(
+        `^${SOCIAL_HOST}\\/api\\/v1\\/tokens\\/quote-tokens(?:\\?.*)?$`,
+      ),
+      responseCode: 200,
+      response: NO_QUOTE_TOKENS,
+    },
+    {
+      urlEndpoint: new RegExp(
+        `^${SOCIAL_HOST}\\/api\\/v1\\/positions\\/[^/?]+(?:\\?.*)?$`,
+      ),
+      responseCode: 200,
+      response: NO_TOKEN_HOLDERS,
     },
   ],
 };

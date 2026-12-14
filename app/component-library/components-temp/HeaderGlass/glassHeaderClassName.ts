@@ -6,7 +6,7 @@
  * caller `px-*`.
  *
  * @param classNames - Caller classes to keep, in merge order (later classes
- * win on conflicts, for example the deprecated `twClassName` then `className`).
+ * win on conflicts).
  * @returns The merged Tailwind class string.
  */
 export const glassHeaderClassName = (

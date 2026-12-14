@@ -35,6 +35,7 @@ import {
   type PredictMarketChartSeries,
 } from './PredictMarketChart';
 import { PredictMarketHistoryTestIds } from './PredictMarketHistory.testIds';
+import { useTrackEventInteraction } from './eventAnalytics';
 
 // `LIVE` spans minutes, so it is the only range wide enough for the live quote
 // trail to read as a line rather than a moving endpoint.
@@ -123,6 +124,7 @@ const MarketHistoryContent = ({
   onRetry,
   legend,
 }: MarketHistoryContentProps) => {
+  const trackInteraction = useTrackEventInteraction();
   const chartStateStyle = { height: PREDICT_MARKET_CHART_HEIGHT };
   // PredictMarketChart rebuilds d3 paths when this array's identity changes.
   const chartSeries = useMemo<PredictMarketChartSeries[]>(
@@ -211,9 +213,14 @@ const MarketHistoryContent = ({
       <Box style={styles.rangeRow}>
         <FilterButtonGroup
           value={range}
-          onChange={(value) =>
-            onRangeChange(value as PredictMarketHistoryRange)
-          }
+          onChange={(value) => {
+            if (value !== range) {
+              trackInteraction('chart_range_changed', {
+                interaction_value: value,
+              });
+            }
+            onRangeChange(value as PredictMarketHistoryRange);
+          }}
           variant={FilterButtonVariant.Secondary}
           style={styles.rangeGroup}
           contentContainerStyle={styles.rangeGroupContent}

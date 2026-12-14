@@ -44,6 +44,7 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { CardActions, CardScreens, withCardProvider } from '../../util/metrics';
 import { CardProviderIds } from '../../../../../core/Engine/controllers/card-controller/provider-types';
+import { useApplePayUnavailable } from '../../hooks/useApplePayUnavailable';
 import { ChooseYourCardSelectors } from './ChooseYourCard.testIds';
 import { CardType, CardStatus } from '../../types';
 import CardImage from '../../components/CardImage/CardImage';
@@ -89,6 +90,9 @@ const ChooseYourCard = () => {
   const headerMode: CardHeaderMode = flow === 'onboarding' ? 'none' : 'back';
   const headerHandlers = useCardHeaderHandlers(headerMode);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
+  // No wallet provisioning exists before a card is chosen, so the hook falls
+  // back to the selected card country.
+  const applePayUnavailable = useApplePayUnavailable();
 
   // Arrow bounce animation for swipe indicator
   useEffect(() => {
@@ -124,7 +128,12 @@ const ChooseYourCard = () => {
         price: strings('card.choose_your_card.virtual_card.price'),
         features: [
           {
-            label: strings('card.choose_your_card.virtual_card.feature_1'),
+            label: strings(
+              // Regions without Apple Pay see a Google Pay-only line.
+              applePayUnavailable
+                ? 'card.choose_your_card.virtual_card.feature_1_google_pay'
+                : 'card.choose_your_card.virtual_card.feature_1',
+            ),
             isHighlighted: false,
           },
           {
@@ -155,7 +164,7 @@ const ChooseYourCard = () => {
         ],
       },
     ],
-    [],
+    [applePayUnavailable],
   );
 
   const cardOptions = useMemo(
@@ -324,7 +333,7 @@ const ChooseYourCard = () => {
         <Text
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Regular}
-          twClassName={`flex-1 ${isHighlighted ? 'text-text-default' : 'text-text-alternative'}`}
+          className={`flex-1 ${isHighlighted ? 'text-text-default' : 'text-text-alternative'}`}
         >
           {feature}
         </Text>
@@ -384,7 +393,7 @@ const ChooseYourCard = () => {
           isGlass={isGlassHeader}
           isFloating={false}
           includesTopInset
-          twClassName="bg-background-default"
+          className="bg-background-default"
           {...headerHandlers}
         />
       )}

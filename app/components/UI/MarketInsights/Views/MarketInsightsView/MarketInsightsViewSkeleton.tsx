@@ -19,7 +19,8 @@ const MarketInsightsViewSkeleton: React.FC<MarketInsightsViewSkeletonProps> = ({
 
   return (
     <Box
-      twClassName={`flex-1 bg-default pt-[${insets.top}px]`}
+      // eslint-disable-next-line tailwindcss/classnames-order, tailwindcss/no-custom-classname
+      className={`flex-1 bg-default pt-[${insets.top}px]`}
       testID={MarketInsightsSelectorsIDs.VIEW_SKELETON}
     >
       <MarketInsightsViewHeader onBackPress={onBackPress} />

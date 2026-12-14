@@ -136,7 +136,6 @@ fireEvent.press(closeButton);
 
 1. **Check TypeScript types** - Look at the component's props interface for props ending in `Props`
 2. **Check component source** - Search for `Props` suffix patterns
-3. **Check Storybook** - Component stories demonstrate these props
 
 ```tsx
 // Example: BottomSheetHeader TypeScript interface shows:

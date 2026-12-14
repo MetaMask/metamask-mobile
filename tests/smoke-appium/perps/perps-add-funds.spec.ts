@@ -1,32 +1,38 @@
 import { Mockttp } from 'mockttp';
 import { PerpsMarketBalanceActionsSelectorsIDs } from '../../../app/components/UI/Perps/Perps.testIds.js';
-import {
-  PERPS_ARBITRUM_MOCKS,
-  mockPerpsGeolocation,
-} from '../../api-mocking/mock-responses/perps-arbitrum-mocks.js';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper.js';
 import Assertions from '../../framework/Assertions.js';
-import { RampsRegions, RampsRegionsEnum } from '../../framework/Constants.js';
 import Gestures from '../../framework/Gestures.js';
 import Matchers from '../../framework/Matchers.js';
 import Utilities from '../../framework/Utilities.js';
 import FixtureBuilder from '../../framework/fixtures/FixtureBuilder.js';
 import { withFixtures } from '../../framework/fixtures/FixtureHelper.js';
 import { test as appiumTest } from '../../framework/fixtures/playwright/index.js';
-import { LocalNodeType, TestSuiteParams } from '../../framework/types.js';
+import { TestSuiteParams } from '../../framework/types.js';
 import {
-  beginPerpsSmokeTestPlaywright,
-  PERPS_SMOKE_PERMISSIONS,
-} from '../../helpers/perps/perps-smoke-helpers.js';
+  PREDEFINED_TOKENS,
+  type TokenHolding,
+} from '../../framework/fixtures/mmpay-token-holdings-registry.js';
+import TransactionPayConfirmation from '../../page-objects/Confirmation/TransactionPayConfirmation.js';
+import { beginPerpsSmokeTestPlaywright } from '../../helpers/perps/perps-smoke-helpers.js';
+import { perpsDepositFlags } from '../../api-mocking/mock-responses/pay/feature-flag-mocks.js';
+import { PERPS_DEPOSIT_MOCKS } from '../../api-mocking/mock-responses/pay/perps-deposit-mocks.js';
+import { applyTokenHoldingsMocks } from '../../api-mocking/mock-responses/pay/holdings-mocks.js';
 import PerpsE2EModifiers from '../../helpers/perps/perps-modifiers.js';
 import PerpsDepositView from '../../page-objects/Perps/PerpsDepositView.js';
 import PerpsHomeView from '../../page-objects/Perps/PerpsHomeView.js';
 import ToastModal from '../../page-objects/wallet/ToastModal.js';
 import WalletView from '../../page-objects/wallet/WalletView.js';
-import { Hardfork } from '../../seeder/anvil-manager.js';
 import { SmokePerps } from '../../tags.js';
 
-appiumTest.describe.skip(
+const PERPS_HOLDINGS: TokenHolding[] = [
+  { ...PREDEFINED_TOKENS.ETHEREUM.USDC, amount: '500' },
+  { ...PREDEFINED_TOKENS.ETHEREUM.ETH, amount: '1' },
+  { ...PREDEFINED_TOKENS.ARBITRUM.USDC, amount: '0' },
+  { ...PREDEFINED_TOKENS.ARBITRUM.ETH, amount: '0' },
+];
+
+appiumTest.describe(
   SmokePerps('Perps - Add funds (has funds, not first time)'),
   () => {
     appiumTest(
@@ -37,8 +43,7 @@ appiumTest.describe.skip(
             fixture: new FixtureBuilder()
               .withPerpsProfile('no-positions')
               .withPerpsFirstTimeUser(false)
-              .withAccountTreeController()
-              .withKeyringControllerOfMultipleAccounts()
+              .withDisabledSmartTransactions()
               .withNetworkController({
                 type: 'rpc',
                 chainId: '0xa4b1',
@@ -46,47 +51,20 @@ appiumTest.describe.skip(
                 nickname: 'Arbitrum One',
                 ticker: 'ETH',
               })
-              .withTokensForAllPopularNetworks([
-                {
-                  address: '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8',
-                  symbol: 'USDC',
-                  decimals: 6,
-                  name: 'USD Coin',
-                  type: 'erc20',
-                },
-              ])
-              .withTokens(
-                [
-                  {
-                    address: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
-                    symbol: 'USDC',
-                    decimals: 6,
-                    name: 'USD Coin',
-                    type: 'erc20',
-                  },
-                ],
-                '0xa4b1',
-                '0xbacec2e26c5c794de6e82a1a7e21b9c329fa8cf6',
-              )
+              .withTokenHoldings(PERPS_HOLDINGS)
+              .withDetectedGeolocation('FR')
               .build(),
             restartDevice: true,
             currentDeviceDetails,
-            permissions: PERPS_SMOKE_PERMISSIONS,
             testSpecificMock: async (mockServer: Mockttp) => {
-              await setupRemoteFeatureFlagsMock(mockServer, {});
-              await PERPS_ARBITRUM_MOCKS(mockServer);
-              await mockPerpsGeolocation(
+              await setupRemoteFeatureFlagsMock(
                 mockServer,
-                RampsRegions[RampsRegionsEnum.SPAIN],
+                perpsDepositFlags(),
               );
+              await applyTokenHoldingsMocks(mockServer, PERPS_HOLDINGS);
+              await PERPS_DEPOSIT_MOCKS(mockServer);
             },
             useCommandQueueServer: true,
-            localNodeOptions: [
-              {
-                type: LocalNodeType.anvil,
-                options: { hardfork: 'prague' as Hardfork },
-              },
-            ],
           },
           async ({ commandQueueServer }: TestSuiteParams) => {
             if (!commandQueueServer) {
@@ -94,9 +72,6 @@ appiumTest.describe.skip(
             }
 
             await beginPerpsSmokeTestPlaywright();
-            await Assertions.expectElementToBeVisible(WalletView.container, {
-              description: 'Wallet view visible',
-            });
 
             await WalletView.scrollAndTapPerpsSection();
             await PerpsHomeView.tapExploreCryptoIfVisible();
@@ -143,16 +118,19 @@ appiumTest.describe.skip(
               { interval: 1000, timeout: 30000 },
             );
 
-            await Assertions.expectElementToNotBeVisible(ToastModal.container, {
-              description: 'No toast visible before entering amount',
-              timeout: 10000,
-            });
+            await Assertions.expectElementToNotBeVisible(
+              ToastModal.designSystemContainer,
+              {
+                description: 'No toast visible before entering amount',
+                timeout: 10000,
+              },
+            );
 
             await PerpsDepositView.expectLoaded();
             await PerpsDepositView.focusAmount();
             await PerpsDepositView.typeUSD('80');
             await PerpsDepositView.tapContinue();
-            await Assertions.expectTextDisplayed('Transaction fee');
+            await TransactionPayConfirmation.verifyTransactionFeeVisible();
             await PerpsDepositView.tapAddFunds();
 
             await PerpsE2EModifiers.applyDepositUSDServer(

@@ -6,7 +6,9 @@ import {
   IconName,
   IconSize,
   Spinner,
+  toast,
   type ToastOptions,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 
 /**
@@ -24,11 +26,7 @@ export const PREDICT_PENDING_TOAST_ACCESSORY = (
  * level, so the icon is passed as a `startAccessory` instead.
  */
 export const PREDICT_INFO_TOAST_ACCESSORY = (
-  <Icon
-    name={IconName.Info}
-    color={IconColor.PrimaryDefault}
-    size={IconSize.Lg}
-  />
+  <Icon name={IconName.Info} color={IconColor.IconDefault} size={IconSize.Lg} />
 );
 
 /**
@@ -50,3 +48,79 @@ export const buildPredictInlineToastAction = (
   actionButtonLayout: BannerBaseActionButtonLayout.End,
   showCloseButton: false,
 });
+
+/**
+ * Shows an in-flight Predict toast: spinner accessory, auto-dismissing, no
+ * close button. Pass `trackLabel` and `onTrack` to add an inline action.
+ */
+export const showPendingToast = ({
+  title,
+  description,
+  trackLabel,
+  onTrack,
+}: {
+  title: string;
+  description?: string;
+  trackLabel?: string;
+  onTrack?: () => void;
+}) =>
+  toast({
+    title,
+    description,
+    startAccessory: PREDICT_PENDING_TOAST_ACCESSORY,
+    hasNoTimeout: false,
+    showCloseButton: false,
+    ...(trackLabel && onTrack
+      ? buildPredictInlineToastAction(trackLabel, onTrack)
+      : {}),
+  });
+
+/**
+ * Shows an auto-dismissing Predict toast without a close button. Severity
+ * defaults to Success; pass `severity` to reuse the same defaults for another
+ * outcome, such as a Warning.
+ */
+export const showSuccessToast = ({
+  title,
+  description,
+  severity = ToastSeverity.Success,
+}: {
+  title: string;
+  description?: string;
+  severity?: ToastSeverity;
+}) =>
+  toast({
+    title,
+    description,
+    severity,
+    hasNoTimeout: false,
+    showCloseButton: false,
+  });
+
+/**
+ * Shows a Danger Predict toast, optionally with a retry action button.
+ */
+export const showErrorToast = ({
+  title,
+  description,
+  retryLabel,
+  onRetry,
+}: {
+  title: string;
+  description?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
+}) =>
+  toast({
+    title,
+    description,
+    severity: ToastSeverity.Danger,
+    hasNoTimeout: false,
+    showCloseButton: false,
+    ...(retryLabel && onRetry
+      ? {
+          actionButtonLabel: retryLabel,
+          actionButtonOnPress: onRetry,
+        }
+      : {}),
+  });

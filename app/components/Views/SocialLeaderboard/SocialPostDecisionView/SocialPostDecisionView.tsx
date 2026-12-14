@@ -152,16 +152,16 @@ interface KeyValueProps {
   label: string;
   value: string;
   testID: string;
-  twClassName?: string;
+  className?: string;
 }
 
 const KeyValue: React.FC<KeyValueProps> = ({
   label,
   value,
   testID,
-  twClassName,
+  className,
 }) => (
-  <Box twClassName={twClassName ? `gap-0.5 ${twClassName}` : 'gap-0.5'}>
+  <Box className={className ? `gap-0.5 ${className}` : 'gap-0.5'}>
     <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
       {label}
     </Text>
@@ -201,7 +201,7 @@ const ProfilePreview: React.FC<PreviewIdentity> = ({
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     gap={2}
-    twClassName="rounded-2xl bg-muted px-4 py-3"
+    className="rounded-2xl bg-muted px-4 py-3"
     testID={SocialPostDecisionViewSelectorsIDs.PROFILE_PREVIEW}
   >
     <TraderAvatar
@@ -210,7 +210,7 @@ const ProfilePreview: React.FC<PreviewIdentity> = ({
       size={PREVIEW_AVATAR_SIZE}
       testID={SocialPostDecisionViewSelectorsIDs.PROFILE_PREVIEW_AVATAR}
     />
-    <Box twClassName="flex-1 min-w-0">
+    <Box className="min-w-0 flex-1">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
@@ -221,7 +221,7 @@ const ProfilePreview: React.FC<PreviewIdentity> = ({
           fontWeight={FontWeight.Bold}
           color={TextColor.TextDefault}
           numberOfLines={1}
-          twClassName="shrink min-w-0"
+          className="min-w-0 shrink"
           testID={SocialPostDecisionViewSelectorsIDs.PROFILE_PREVIEW_NAME}
         >
           {handle}
@@ -261,7 +261,7 @@ const PostPreview: React.FC<PostPreviewProps> = ({
   <Box
     flexDirection={BoxFlexDirection.Row}
     gap={2}
-    twClassName="rounded-2xl bg-muted px-4 py-3"
+    className="rounded-2xl bg-muted px-4 py-3"
     testID={SocialPostDecisionViewSelectorsIDs.POST_PREVIEW}
   >
     <TraderAvatar
@@ -270,7 +270,7 @@ const PostPreview: React.FC<PostPreviewProps> = ({
       size={PREVIEW_AVATAR_SIZE}
       testID={SocialPostDecisionViewSelectorsIDs.POST_PREVIEW_AVATAR}
     />
-    <Box gap={2} twClassName="flex-1 min-w-0">
+    <Box gap={2} className="min-w-0 flex-1">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
@@ -280,14 +280,14 @@ const PostPreview: React.FC<PostPreviewProps> = ({
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={1}
-          twClassName="shrink min-w-0"
+          className="min-w-0 shrink"
         >
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Bold}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink min-w-0"
+            className="min-w-0 shrink"
             testID={SocialPostDecisionViewSelectorsIDs.POST_PREVIEW_HANDLE}
           >
             {handle}
@@ -306,7 +306,7 @@ const PostPreview: React.FC<PostPreviewProps> = ({
             variant={TextVariant.BodyXs}
             fontWeight={FontWeight.Medium}
             color={TextColor.TextAlternative}
-            twClassName="shrink-0"
+            className="shrink-0"
             testID={SocialPostDecisionViewSelectorsIDs.POST_PREVIEW_AGE}
           />
         )}
@@ -346,14 +346,14 @@ const DecisionDetails: React.FC<DecisionDetailsProps> = ({
         label={strings('social_leaderboard.post_decision.reason_label')}
         value={reason}
         testID={SocialPostDecisionViewSelectorsIDs.REASON_VALUE}
-        twClassName="flex-1"
+        className="flex-1"
       />
       {reportDate ? (
         <KeyValue
           label={strings('social_leaderboard.post_decision.your_report_label')}
           value={reportDate}
           testID={SocialPostDecisionViewSelectorsIDs.REPORT_VALUE}
-          twClassName="flex-1"
+          className="flex-1"
         />
       ) : null}
     </Box>
@@ -380,7 +380,7 @@ const DecisionDetails: React.FC<DecisionDetailsProps> = ({
       <Text
         variant={TextVariant.BodySm}
         color={TextColor.TextAlternative}
-        twClassName="flex-1"
+        className="flex-1"
       >
         {strings('social_leaderboard.post_decision.ai_disclosure')}
       </Text>
@@ -532,7 +532,7 @@ const SocialPostDecisionView: React.FC = () => {
         />
       </ScrollView>
       <Box
-        twClassName="px-4 pt-4 bg-default"
+        className="bg-default px-4 pt-4"
         style={{
           paddingBottom: Math.max(insets.bottom, MIN_FOOTER_BOTTOM_PADDING),
         }}

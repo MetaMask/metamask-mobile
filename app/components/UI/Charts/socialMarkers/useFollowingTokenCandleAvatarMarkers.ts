@@ -27,6 +27,14 @@ export interface FollowingTokenCandleAvatarMarkers {
   /** Marker `avatarUrl` key -> resolved `data:` URI (each image sent once). */
   avatars: Record<string, string>;
   byId: CandleAvatarMarkerLookup;
+  /** True while the first positions page is in flight. */
+  isLoading: boolean;
+  /**
+   * True once markers are on (flag, Social access, served chain) and the first
+   * positions page has loaded, even with no trades. False when off, still
+   * loading, offline with no cache, or the first page failed.
+   */
+  hasLoadedMarkers: boolean;
 }
 
 export interface UseFollowingTokenCandleAvatarMarkersOptions {
@@ -75,7 +83,7 @@ export const useFollowingTokenCandleAvatarMarkers = (
     [networkTier],
   );
 
-  const { data } = useFollowingTokenPositions(assetId, {
+  const { data, isLoading } = useFollowingTokenPositions(assetId, {
     enabled: isEnabled,
     canFetch,
     maxPages,
@@ -94,9 +102,17 @@ export const useFollowingTokenCandleAvatarMarkers = (
     { maxImages: maxAvatarImages, allowDownloads: canDownloadAvatars },
   );
 
+  const hasLoadedMarkers = isEnabled && data !== undefined;
+
   return useMemo(
-    () => ({ markers: resolvedMarkers, avatars, byId }),
-    [resolvedMarkers, avatars, byId],
+    () => ({
+      markers: resolvedMarkers,
+      avatars,
+      byId,
+      isLoading,
+      hasLoadedMarkers,
+    }),
+    [resolvedMarkers, avatars, byId, isLoading, hasLoadedMarkers],
   );
 };
 

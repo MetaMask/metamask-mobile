@@ -85,8 +85,6 @@ const arrange = ({
     retry: jest.fn(),
     turnOff: jest.fn(),
     signIn: jest.fn(),
-    isSettingUpBannerDismissed: false,
-    dismissSettingUpBanner: jest.fn(),
     refreshCredentials: jest.fn(),
     hasUnseenEnabledConfirmation: false,
     showEnabledConfirmation: jest.fn(() => false),

@@ -115,7 +115,7 @@ function logPriceToY(
  * `getPriceYForLastCloseOverlay`. Returns null when the pane / scale /
  * range isn't available. Log-scale mode uses log mapping.
  */
-export function priceToY(chart: TVActiveChart, price: number): number | null {
+function priceToY(chart: TVActiveChart, price: number): number | null {
   if (!Number.isFinite(price)) return null;
   if (typeof chart.getPanes !== 'function') return null;
   try {
@@ -146,7 +146,7 @@ export function priceToY(chart: TVActiveChart, price: number): number | null {
 }
 
 /** Resolve the plot width (in pixels) from the chart's time scale. */
-export function getPlotWidth(chart: TVActiveChart): number {
+function getPlotWidth(chart: TVActiveChart): number {
   try {
     const ts = chart.getTimeScale();
     if (ts && typeof ts.width === 'function') return ts.width();

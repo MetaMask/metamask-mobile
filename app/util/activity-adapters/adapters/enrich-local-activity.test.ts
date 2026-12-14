@@ -282,6 +282,137 @@ describe('local activity call-site mapping', () => {
     });
   });
 
+  it('classifies standalone predictKalshiDeposit transfers as predictionsAddFunds', () => {
+    const item = mapLocalActivity(
+      buildGroup({
+        chainId: '0x2105',
+        type: TransactionType.predictKalshiDeposit,
+        txParams: {
+          from,
+          to,
+          value: '0x0',
+          data: `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}1`,
+        },
+      }),
+    );
+
+    expect(item.type).toBe('predictionsAddFunds');
+    expect(item.data).toMatchObject({
+      from,
+      to,
+      token: {
+        direction: 'in',
+        symbol: 'USDC',
+        decimals: 6,
+        amount: '1',
+      },
+    });
+  });
+
+  describe('top-level predictKalshiDeposit with non-transfer calldata', () => {
+    const baseUsdc = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+    const transferData = `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(62)}2a`;
+    const approveData = `${'0x095ea7b3'}${'0'.repeat(128)}`;
+    const delegatedExecuteData = `0xe9ae5c53${'0'.repeat(128)}`;
+
+    it('reads the amount from the nested transfer of a delegated deposit', () => {
+      const item = mapLocalActivity(
+        buildGroup({
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+          txParams: {
+            from,
+            to: from,
+            value: '0x0',
+            data: delegatedExecuteData,
+          },
+          nestedTransactions: [
+            { to: baseUsdc, data: approveData },
+            { to: baseUsdc, data: transferData },
+          ],
+        } as never),
+      );
+
+      expect(item.type).toBe('predictionsAddFunds');
+      expect(item.data).toMatchObject({
+        token: {
+          direction: 'in',
+          amount: '42',
+          assetId: mobileActivityAdapterEnvironment.toAssetId(
+            baseUsdc,
+            'eip155:8453',
+          ),
+        },
+      });
+    });
+
+    it('prefers the nested call typed as the Kalshi deposit in a batch', () => {
+      const otherTransferData = `${'0xa9059cbb'}${'0'.repeat(64)}${'0'.repeat(63)}7`;
+      const item = mapLocalActivity(
+        buildGroup({
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+          txParams: {
+            from,
+            to,
+            value: '0x0',
+            data: delegatedExecuteData,
+          },
+          nestedTransactions: [
+            { to: baseUsdc, data: otherTransferData },
+            {
+              type: TransactionType.predictKalshiDeposit,
+              to: baseUsdc,
+              data: transferData,
+            },
+          ],
+        } as never),
+      );
+
+      expect(item.type).toBe('predictionsAddFunds');
+      expect(item.data).toMatchObject({ token: { amount: '42' } });
+    });
+
+    it('keeps the row without a token when no call is a transfer', () => {
+      const item = mapLocalActivity(
+        buildGroup({
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+          txParams: {
+            from,
+            to: from,
+            value: '0x0',
+            data: delegatedExecuteData,
+          },
+          nestedTransactions: [{ to: baseUsdc, data: approveData }],
+        } as never),
+      );
+
+      expect(item.type).toBe('predictionsAddFunds');
+      expect(item.data).toMatchObject({ from, to: from });
+      expect((item.data as { token?: unknown }).token).toBeUndefined();
+    });
+
+    it('ignores parent router calldata when there are no nested calls', () => {
+      const router = '0x4444444444444444444444444444444444444444';
+      const item = mapLocalActivity(
+        buildGroup({
+          chainId: '0x2105',
+          type: TransactionType.predictKalshiDeposit,
+          txParams: {
+            from,
+            to: router,
+            value: '0x0',
+            data: delegatedExecuteData,
+          },
+        }),
+      );
+
+      expect(item.type).toBe('predictionsAddFunds');
+      expect((item.data as { token?: unknown }).token).toBeUndefined();
+    });
+  });
+
   it('maps a Money Account deposit to an EOA send with the transferred mUSD amount', () => {
     const moneyAccountAddress = '0x3333333333333333333333333333333333333333';
     const moneyChainId = '0x8f';

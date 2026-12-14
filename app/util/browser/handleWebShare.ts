@@ -1,6 +1,10 @@
-import { InteractionManager, Platform, Share as RNShare } from 'react-native';
+import { Platform, Share as RNShare } from 'react-native';
 import Share from 'react-native-share';
 import Logger from '../Logger';
+import {
+  WEB_VIEW_CALLBACK_BOUND_MS,
+  yieldForWebViewCallback,
+} from './yieldForWebViewCallback';
 
 /** Base64 file payloads can exceed normal dapp postMessage limits. */
 export const WEB_SHARE_MAX_MESSAGE_LENGTH = 15_000_000;
@@ -160,22 +164,6 @@ const shareWithFiles = async (
   return interpretShareOpenResult(result);
 };
 
-const runAfterInteractions = (): Promise<void> =>
-  new Promise((resolve) => {
-    InteractionManager.runAfterInteractions(() => {
-      resolve();
-    });
-  });
-
-/** Avoid blocking forever when InteractionManager never idles (e.g. active WebView). */
-const runAfterInteractionsOrTimeout = (timeoutMs = 500): Promise<void> =>
-  Promise.race([
-    runAfterInteractions(),
-    new Promise<void>((resolve) => {
-      setTimeout(resolve, timeoutMs);
-    }),
-  ]);
-
 export async function handleWebShare(
   param: WebShareAPIParam | undefined,
 ): Promise<WebShareResult> {
@@ -189,12 +177,11 @@ export async function handleWebShare(
   }
 
   try {
-    // The share sheet is launched from the WebView message handler; defer to
-    // avoid contending with in-flight touch/gesture interactions on Android.
-    // Guard with a timeout so an active WebView (scrolling/animation) that
-    // never lets InteractionManager idle can't hang the share flow forever.
+    // The share sheet is opened from the WebView message handler. Yield one
+    // macrotask, bounded by the existing timeout, so that callback can return
+    // before Android presents the native sheet.
     if (Platform.OS === 'android') {
-      await runAfterInteractionsOrTimeout();
+      await yieldForWebViewCallback(WEB_VIEW_CALLBACK_BOUND_MS);
     }
 
     if (param.files && param.files.length > 0) {

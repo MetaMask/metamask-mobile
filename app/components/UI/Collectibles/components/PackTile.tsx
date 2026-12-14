@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
-import { useLinkProps } from '@react-navigation/native';
 import {
+  Button,
   Text,
   TextColor,
   TextVariant,
@@ -9,9 +9,8 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import { View } from '../../primitives/View';
 import { PackArt } from './PackArt';
 
 export const packTileWidth = 192;
@@ -21,6 +20,8 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
+  onPress?: () => void;
+  onBuyPress?: () => void;
 }
 
 export function PackTile({
@@ -28,15 +29,13 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
+  onPress,
+  onBuyPress,
 }: Props) {
   const { formatCurrency } = useFormatters();
-
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packCode: pack.code, name: pack.name, priceUsd: pack.priceUsd },
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD', {
+    maximumFractionDigits: 0,
   });
-
-  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
 
   return (
     <View
@@ -44,43 +43,53 @@ export function PackTile({
       style={{ width }}
       testID={collectiblesTestIds.tile(pack.code)}
     >
-      <PackArt
-        code={pack.code}
-        openedCount={pack.openedCount}
-        imageUrl={pack.imageUrl}
-        imageContentFit={pack.imageContentFit}
-        className="p-3"
-        artClassName="h-[276px]"
-        badge={badge}
-      />
       <View>
-        <Text variant={TextVariant.BodyMd} numberOfLines={1}>
-          {pack.name}
-        </Text>
-        {caption ? (
-          <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.TextAlternative}
-            numberOfLines={1}
-          >
-            {caption}
-          </Text>
-        ) : null}
         <Pressable
-          {...buySheetLink}
-          role="button"
           accessibilityRole="button"
-          className="mt-1 self-center rounded-full bg-background-alternative px-3 py-1"
+          accessibilityLabel={pack.name}
+          disabled={!onPress}
           pressedClassName="opacity-70"
-          accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
-            name: pack.name,
-          })}
-          hitSlop={11}
+          onPress={onPress}
         >
-          <Text variant={TextVariant.BodySm} color={TextColor.TextDefault}>
-            {strings('collectibles.packs.open_price', { price: priceLabel })}
-          </Text>
+          <PackArt
+            code={pack.code}
+            imageUrl={pack.imageUrl}
+            imageContentFit={pack.imageContentFit}
+            className="p-3"
+            artClassName="h-[276px]"
+          />
         </Pressable>
+        {badge && <View className="absolute left-2 top-2">{badge}</View>}
+      </View>
+
+      <View className="gap-2">
+        <View>
+          <Text numberOfLines={1}>{pack.name}</Text>
+
+          {caption ? (
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+              numberOfLines={1}
+            >
+              {caption}
+            </Text>
+          ) : null}
+        </View>
+
+        {onBuyPress && (
+          <Button
+            onPress={onBuyPress}
+            variant="secondary"
+            size="sm"
+            isFullWidth
+            accessibilityHint={strings('collectibles.buy_sheet.open_hint', {
+              name: pack.name,
+            })}
+          >
+            {strings('collectibles.packs.open_price', { price: priceLabel })}
+          </Button>
+        )}
       </View>
     </View>
   );

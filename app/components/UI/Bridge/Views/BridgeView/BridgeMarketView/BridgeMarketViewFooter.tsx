@@ -42,12 +42,14 @@ interface Props {
   location: MetaMetricsSwapsEventSource;
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
   rebatePercent?: number | null;
+  onGetNewQuote: () => void;
 }
 
 export const BridgeMarketViewFooter = ({
   location,
   transactionActiveAbTests,
   rebatePercent,
+  onGetNewQuote,
 }: Props) => {
   const { styles } = useStyles(createStyles);
   const { colors } = useTheme();
@@ -80,6 +82,7 @@ export const BridgeMarketViewFooter = ({
         <SwapsMarketOrderConfirmButton
           location={location}
           transactionActiveAbTests={transactionActiveAbTests}
+          onGetNewQuote={onGetNewQuote}
         />
       </Box>
     );
@@ -105,6 +108,7 @@ export const BridgeMarketViewFooter = ({
         <SwapsMarketOrderConfirmButton
           location={location}
           transactionActiveAbTests={transactionActiveAbTests}
+          onGetNewQuote={onGetNewQuote}
         />
         <Box flexDirection={BoxFlexDirection.Column} gap={2}>
           <Box

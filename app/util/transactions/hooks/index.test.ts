@@ -535,7 +535,7 @@ describe('getTransactionControllerHooks', () => {
       );
     });
 
-    it('does not throw for perps deposit paying with the required token when only optional conversions are pending', async () => {
+    it('throws for perps deposit paying with the required token when any conversion is pending without an executable quote', async () => {
       const hooks = getTransactionControllerHooks(
         buildPayStateRequest({
           paymentToken: REQUIRED_PAYMENT_TOKEN,
@@ -545,18 +545,25 @@ describe('getTransactionControllerHooks', () => {
         }),
       );
 
-      const result = await hooks.publish?.(PERPS_DEPOSIT_TX);
-
-      expect(result).toStrictEqual({ transactionHash: undefined });
+      await expect(hooks.publish?.(PERPS_DEPOSIT_TX)).rejects.toThrow(
+        'MetaMask Pay: Cannot submit without quote',
+      );
     });
 
-    it('does not throw for perps deposit with only a no-op quote on a validated direct route', async () => {
+    it('does not throw for perps deposit with a matching no-op quote on a validated direct route', async () => {
       const hooks = getTransactionControllerHooks(
         buildPayStateRequest({
           paymentToken: {
             assetId: `eip155:42161/erc20:${REQUIRED_TOKEN.address.toLowerCase()}`,
           },
-          quotes: [{ strategy: 'none' }],
+          quotes: [
+            {
+              request: {
+                sourceAssetId: `eip155:42161/erc20:${REQUIRED_TOKEN.address.toLowerCase()}`,
+              },
+              strategy: 'none',
+            },
+          ],
           sourceAmounts: [],
           tokens: [REQUIRED_TOKEN],
         }),
@@ -565,6 +572,26 @@ describe('getTransactionControllerHooks', () => {
       const result = await hooks.publish?.(PERPS_DEPOSIT_TX);
 
       expect(result).toStrictEqual({ transactionHash: undefined });
+    });
+
+    it('throws for perps deposit when the no-op quote asset does not match paymentToken', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          paymentToken: REQUIRED_PAYMENT_TOKEN,
+          quotes: [
+            {
+              request: { sourceAssetId: 'eip155:1/erc20:0x123' },
+              strategy: 'none',
+            },
+          ],
+          sourceAmounts: [],
+          tokens: [REQUIRED_TOKEN],
+        }),
+      );
+
+      await expect(hooks.publish?.(PERPS_DEPOSIT_TX)).rejects.toThrow(
+        'MetaMask Pay: Cannot submit without quote',
+      );
     });
   });
 
@@ -640,7 +667,28 @@ describe('getTransactionControllerHooks', () => {
       );
     });
 
-    it('does not throw for predict withdraw on a validated direct route', async () => {
+    it('does not throw for predict withdraw on a validated direct route with matching no-op quote', async () => {
+      const hooks = getTransactionControllerHooks(
+        buildPayStateRequest({
+          isPostQuote: true,
+          paymentToken: PAYMENT_TOKEN,
+          quotes: [
+            {
+              request: { sourceAssetId: PAYMENT_TOKEN.assetId },
+              strategy: 'none',
+            },
+          ],
+          sourceAmounts: [],
+          tokens: [REQUIRED_TOKEN],
+        }),
+      );
+
+      const result = await hooks.publish?.(PREDICT_WITHDRAW_TX);
+
+      expect(result).toStrictEqual({ transactionHash: undefined });
+    });
+
+    it('throws for predict withdraw with paymentToken set when no matching no-op quote exists', async () => {
       const hooks = getTransactionControllerHooks(
         buildPayStateRequest({
           isPostQuote: true,
@@ -651,9 +699,9 @@ describe('getTransactionControllerHooks', () => {
         }),
       );
 
-      const result = await hooks.publish?.(PREDICT_WITHDRAW_TX);
-
-      expect(result).toStrictEqual({ transactionHash: undefined });
+      await expect(hooks.publish?.(PREDICT_WITHDRAW_TX)).rejects.toThrow(
+        'MetaMask Pay: Cannot submit without quote',
+      );
     });
 
     it('does not throw for predict withdraw with no preferred or last-used token and no pending conversion', async () => {
@@ -673,6 +721,31 @@ describe('getTransactionControllerHooks', () => {
 
       expect(result).toStrictEqual({ transactionHash: undefined });
     });
+
+    it.each([
+      { fiatPayment: { selectedPaymentMethodId: 'pm-1' } },
+      { isHyperliquidSource: true },
+      { isPolymarketDepositWallet: true },
+      { isQuoteRequired: true },
+      { paymentOverride: 'money-account' },
+    ])(
+      'throws for predict withdraw with unset paymentToken when %j requires an executable quote',
+      async (override) => {
+        const hooks = getTransactionControllerHooks(
+          buildPayStateRequest({
+            isPostQuote: true,
+            paymentToken: undefined,
+            quotes: [],
+            sourceAmounts: [],
+            ...override,
+          }),
+        );
+
+        await expect(hooks.publish?.(PREDICT_WITHDRAW_TX)).rejects.toThrow(
+          'MetaMask Pay: Cannot submit without quote',
+        );
+      },
+    );
 
     it('does not throw for predict withdraw when an executable quote is in state', async () => {
       const hooks = getTransactionControllerHooks(
@@ -747,11 +820,12 @@ describe('getTransactionControllerHooks', () => {
     });
 
     it('does not throw for direct same-token money account withdraw', async () => {
+      const assetId = `eip155:143/erc20:${MUSD_ADDRESS}`;
       const hooks = getTransactionControllerHooks(
         buildPayStateRequest({
           isPostQuote: true,
-          paymentToken: { assetId: `eip155:143/erc20:${MUSD_ADDRESS}` },
-          quotes: [{ strategy: 'none' }],
+          paymentToken: { assetId },
+          quotes: [{ request: { sourceAssetId: assetId }, strategy: 'none' }],
           sourceAmounts: [],
           tokens: [
             {

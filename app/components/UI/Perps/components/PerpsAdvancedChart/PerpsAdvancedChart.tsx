@@ -11,6 +11,7 @@ import type {
   CandlePeriod,
   CandleData,
   TimeDuration,
+  PerpsProviderType,
 } from '@metamask/perps-controller';
 import AdvancedChart from '../../../Charts/AdvancedChart/AdvancedChart';
 import {
@@ -46,6 +47,8 @@ import performance from 'react-native-performance';
 
 export interface PerpsAdvancedChartProps {
   symbol: string;
+  /** Exchange whose candles are shown; default exchange when omitted. */
+  providerId?: PerpsProviderType;
   interval: CandlePeriod;
   visibleCandleCount: number;
   height: number;
@@ -224,6 +227,7 @@ function getPerpsChartVisibilityTrace(
  */
 const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
   symbol,
+  providerId,
   interval,
   visibleCandleCount,
   height,
@@ -294,6 +298,7 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     interval,
     visibleCandleCount,
     paginationDuration,
+    providerId,
   });
 
   // Per-mount error fallback: once errored, stay on Lightweight until unmount.

@@ -18,7 +18,10 @@ import {
   VENUE_AUTHORIZATION_HEADER,
 } from '../../../app/components/UI/PredictNext/auth/venueSigningProfiles';
 import { renderRequest } from '../../../app/components/UI/PredictNext/auth/signing/profileTemplates';
-import { PredictOrderService } from '../../../app/components/UI/PredictNext/services/PredictOrderService';
+import {
+  PredictOrderService,
+  type PredictOrderServiceOptions,
+} from '../../../app/components/UI/PredictNext/services/PredictOrderService';
 import { PredictPortfolioService } from '../../../app/components/UI/PredictNext/services/PredictPortfolioService';
 import { getPredictOrderServiceMessenger } from '../../../app/core/Engine/messengers/predict-order-service-messenger';
 import { getPredictFundingServiceMessenger } from '../../../app/core/Engine/messengers/predict-funding-service-messenger';
@@ -760,12 +763,16 @@ const signRead: SignRead = async ({ method, path, query }) => ({
   value: JSON.stringify({ method, path, query }),
 });
 
+/** The profile the fixture signer renders with; the installed resolver
+ * holds the same bytes. */
+let fixtureProfileRaw = TEST_VENUE_PROFILE_RAW;
+
 /** Renders one intent from the fixture as the Engine signer does. */
 const renderIntent = async (
   operation: string,
   input?: Parameters<SignOperation>[1],
 ) => {
-  const profile = validateSigningProfile(JSON.parse(TEST_VENUE_PROFILE_RAW));
+  const profile = validateSigningProfile(JSON.parse(fixtureProfileRaw));
   const intent = profile?.intents.find(({ id }) => id === operation);
   const payloadName = intent?.payloads[0];
   const payload = payloadName && profile?.payloads[payloadName];
@@ -798,7 +805,7 @@ const previewIntent = async (
   input?: Parameters<SignOperation>[1],
 ) => {
   const request = await renderIntent(operation, input);
-  const profile = validateSigningProfile(JSON.parse(TEST_VENUE_PROFILE_RAW));
+  const profile = validateSigningProfile(JSON.parse(fixtureProfileRaw));
   if (!request.display) {
     return undefined;
   }
@@ -808,9 +815,18 @@ const previewIntent = async (
   };
 };
 
+/** Switches the resolver and the fixture signer to one published profile,
+ * such as a later version with different signing rules. */
+export const installPredictNextVenueProfile = (
+  profileRaw: string = TEST_VENUE_PROFILE_RAW,
+): void => {
+  fixtureProfileRaw = profileRaw;
+  installVenueProfileFixture({ profileRaw });
+};
+
 /** Installs the Engine rendering seam used by the adapter's review dependency. */
 export const installPredictNextPreviewOperation = (): void => {
-  installVenueProfileFixture();
+  installPredictNextVenueProfile();
   (
     Engine.context as unknown as Record<string, unknown>
   ).PredictDeviceAuthService = {
@@ -824,7 +840,7 @@ export const installPredictNextPreviewOperation = (): void => {
 
 const signOperation: SignOperation = async (operation, input) => {
   const rendered = await renderIntent(operation, input);
-  const profile = validateSigningProfile(JSON.parse(TEST_VENUE_PROFILE_RAW));
+  const profile = validateSigningProfile(JSON.parse(fixtureProfileRaw));
   return {
     header: { name: VENUE_AUTHORIZATION_HEADER, value: operation },
     body: rendered.body,
@@ -843,6 +859,9 @@ export const composePredictNextOrderService = (
   rootMessenger: Messenger<MockAnyNamespace, never, never> = new Messenger({
     namespace: MOCK_ANY_NAMESPACE,
   }),
+  {
+    backgroundObservationDelaysMs,
+  }: Pick<PredictOrderServiceOptions, 'backgroundObservationDelaysMs'> = {},
 ): PredictOrderService => {
   // The adapter asks the Engine for checked review figures before approval.
   installPredictNextPreviewOperation();
@@ -855,6 +874,7 @@ export const composePredictNextOrderService = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
       signRead,
@@ -870,6 +890,7 @@ export const composePredictNextOrderService = (
     messenger,
     trading: adapter.trading,
     venueId: adapter.venueId,
+    backgroundObservationDelaysMs,
   });
 };
 
@@ -889,6 +910,7 @@ export const composePredictNextPortfolioTrading = () => {
     new PredictApiReadClient({
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
       signRead,
@@ -943,6 +965,7 @@ export const composePredictNextFundingService = (
     new PredictApiReadClient({
       baseUrl: 'https://predict.example',
       clientVersion: '1.0.0',
+      clientPlatform: 'ios',
       getBearerToken: () =>
         Engine.context.AuthenticationController.getBearerToken(),
     }),

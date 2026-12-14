@@ -1,4 +1,4 @@
-import { Order, OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { Order, OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { FiatOrder } from '../../../../reducers/fiatOrders';
 import { getOrderAmount } from './getOrderAmount';
 

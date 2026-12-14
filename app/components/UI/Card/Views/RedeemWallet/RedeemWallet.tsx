@@ -54,6 +54,7 @@ import {
   getRedeemWithdrawalAmounts,
 } from './RedeemWallet.utils';
 import { REDEEM_CONFIG } from './RedeemWallet.config';
+import Engine from '../../../../../core/Engine';
 import { CardRedeemWithdrawalInProgressError } from '../../../../../core/Engine/controllers/card-controller/provider-types';
 import { capRedeemAmount } from '../../../../../core/Engine/controllers/card-controller/utils/redeemAmount';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -80,7 +81,9 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const {
     wallet,
     isLoading,
+    isFetchingWallet,
     error,
+    fetchWallet,
     estimation,
     isEstimating,
     estimationError,
@@ -186,6 +189,21 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
   const isFundingStatusUnavailable =
     isFundingStatusLoading || hasFundingStatusError;
   const showLoadingError = !!error || hasFundingStatusError;
+
+  // Retry only the sources that failed: the wallet query and/or card home data.
+  // Card home data is forced because the controller skips fresh-looking fetches.
+  // The button stays disabled while a wallet refetch is in flight: after an
+  // error the query is no longer "loading", only "fetching".
+  const handleRetryLoad = useCallback(() => {
+    if (error) {
+      fetchWallet().catch(() => undefined);
+    }
+    if (hasFundingStatusError) {
+      Engine.context.CardController.fetchCardHomeData({ force: true }).catch(
+        () => undefined,
+      );
+    }
+  }, [error, fetchWallet, hasFundingStatusError]);
 
   const useMoneyAccountFlow = destination.isMoneyAccountDestination;
   const needsSetup =
@@ -450,13 +468,27 @@ const RedeemWallet: React.FC<RedeemWalletProps> = ({ mode }) => {
         </Box>
 
         {showLoadingError ? (
-          <Box className="items-center rounded-xl bg-background-muted p-4">
+          <Box
+            className="items-center gap-3 rounded-xl bg-background-muted p-4"
+            testID={testIds.LOADING_ERROR}
+          >
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
             >
               {strings(config.strings.loadingError)}
             </Text>
+            <Button
+              variant={ButtonVariant.Secondary}
+              size={ButtonSize.Md}
+              onPress={handleRetryLoad}
+              isDisabled={
+                isLoading || isFetchingWallet || isFundingStatusLoading
+              }
+              testID={testIds.LOADING_ERROR_RETRY_BUTTON}
+            >
+              {strings(config.strings.retry)}
+            </Button>
           </Box>
         ) : (
           <Box

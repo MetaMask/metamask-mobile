@@ -80,6 +80,7 @@ import {
   ConfigRegistryApiService,
 } from '@metamask/config-registry-controller';
 import {
+  KeyringBuilder,
   KeyringController,
   KeyringControllerActions,
   KeyringControllerEvents,
@@ -151,6 +152,7 @@ import {
   SelectedNetworkControllerState,
 } from '@metamask/selected-network-controller';
 import {
+  PermissionConstraint,
   PermissionController,
   PermissionControllerActions,
   PermissionControllerEvents,
@@ -244,7 +246,6 @@ import {
   AccountsControllerEvents,
   AccountsControllerState,
 } from '@metamask/accounts-controller';
-import { getPermissionSpecifications } from '../Permissions/specifications.js';
 import { STATELESS_NON_CONTROLLER_NAMES } from './constants';
 import {
   RemoteFeatureFlagController,
@@ -346,20 +347,15 @@ import {
   type CollectiblesControllerState,
 } from '../../components/UI/Collectibles/controllers/CollectiblesController';
 import type {
-  PackPartnerDataService,
-  PackPartnerDataServiceActions,
-  PackPartnerDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/PackPartnerDataService';
-import type {
   CollectiblesApiDataService,
   CollectiblesApiDataServiceActions,
   CollectiblesApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/CollectiblesApiDataService';
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesApiDataService';
 import type {
   CollectiblesSocialApiDataService,
   CollectiblesSocialApiDataServiceActions,
   CollectiblesSocialApiDataServiceEvents,
-} from '../../components/UI/Collectibles/services/data/CollectiblesSocialApiDataService';
+} from '../../components/UI/Collectibles/services/data-services/CollectiblesSocialApiDataService';
 import { UiSlotsController } from './controllers/ui-slots-controller/UiSlotsController';
 import type {
   UiSlotsControllerActions,
@@ -632,6 +628,10 @@ import type {
   MfaRecoveryControllerState,
 } from '@metamask/mfa-recovery-controller';
 import type { MobileMfaRecoveryController } from './controllers/mfa-recovery-controller/mobile-mfa-recovery-controller';
+import type {
+  WatchOnlyAccountService,
+  WatchOnlyAccountServiceActions,
+} from '@metamask/watch-only-account-service';
 import { captureException } from '@sentry/react-native';
 import { Wallet } from '@metamask/wallet';
 
@@ -651,6 +651,7 @@ type RequiredControllers = Omit<
   | 'ComplianceService'
   | 'KycService'
   | 'ChompApiService'
+  | 'WatchOnlyAccountService'
 >;
 
 /**
@@ -669,10 +670,8 @@ type OptionalControllers = Pick<
   | 'ComplianceService'
   | 'KycService'
   | 'ChompApiService'
+  | 'WatchOnlyAccountService'
 >;
-
-type PermissionsByRpcMethod = ReturnType<typeof getPermissionSpecifications>;
-type Permissions = PermissionsByRpcMethod[keyof PermissionsByRpcMethod];
 
 /**
  * Declared structurally to match `PerpsControllerAllowedActions`, which lists
@@ -756,7 +755,6 @@ export type GlobalActions =
   | PerpsControllerActions
   | PredictControllerActions
   | CollectiblesControllerActions
-  | PackPartnerDataServiceActions
   | CollectiblesApiDataServiceActions
   | CollectiblesSocialApiDataServiceActions
   | PredictMarketDataServiceActions
@@ -819,7 +817,8 @@ export type GlobalActions =
   | MoneyAccountLifecycleControllerActions
   | MfaRecoveryControllerActions
   | SentinelApiServiceActions
-  | MarketStatsServiceActions;
+  | MarketStatsServiceActions
+  | WatchOnlyAccountServiceActions;
 
 export type GlobalEvents =
   | SamplePetnamesControllerEvents
@@ -880,7 +879,6 @@ export type GlobalEvents =
   | PerpsControllerEvents
   | PredictControllerEvents
   | CollectiblesControllerEvents
-  | PackPartnerDataServiceEvents
   | CollectiblesApiDataServiceEvents
   | CollectiblesSocialApiDataServiceEvents
   | PredictMarketDataServiceEvents
@@ -1035,7 +1033,6 @@ export type MessengerClients = {
   PerpsController: PerpsController;
   PredictController: PredictController;
   CollectiblesController: CollectiblesController;
-  PackPartnerDataService: PackPartnerDataService;
   CollectiblesApiDataService: CollectiblesApiDataService;
   CollectiblesSocialApiDataService: CollectiblesSocialApiDataService;
   PredictMarketDataService: PredictMarketDataService;
@@ -1082,6 +1079,7 @@ export type MessengerClients = {
   MoneyAccountUpgradeController: MoneyAccountUpgradeController;
   MoneyAccountLifecycleController: MoneyAccountLifecycleController;
   MfaRecoveryController: MobileMfaRecoveryController;
+  WatchOnlyAccountService: WatchOnlyAccountService;
 };
 
 /**
@@ -1128,7 +1126,7 @@ export type EngineState = {
   NotificationServicesPushController: NotificationServicesPushControllerState;
   SnapInterfaceController: SnapInterfaceControllerState;
   CronjobController: CronjobControllerState;
-  PermissionController: PermissionControllerState<Permissions>;
+  PermissionController: PermissionControllerState<PermissionConstraint>;
   ApprovalController: ApprovalControllerState;
   LoggingController: LoggingControllerState;
   AnalyticsController: AnalyticsControllerState;
@@ -1237,7 +1235,6 @@ export type MessengerClientsToInitialize =
   | 'PerpsController'
   | 'PredictController'
   | 'CollectiblesController'
-  | 'PackPartnerDataService'
   | 'CollectiblesApiDataService'
   | 'CollectiblesSocialApiDataService'
   | 'PredictMarketDataService'
@@ -1285,7 +1282,8 @@ export type MessengerClientsToInitialize =
   | 'ChompApiService'
   | 'MoneyAccountUpgradeController'
   | 'MoneyAccountLifecycleController'
-  | 'MfaRecoveryController';
+  | 'MfaRecoveryController'
+  | 'WatchOnlyAccountService';
 
 /**
  * Callback that returns a controller messenger for a specific controller.
@@ -1385,7 +1383,7 @@ export type MessengerClientInitRequest<
  * Function to initialize a controller instance and return associated data.
  */
 export type MessengerClientInitFunction<
-  MessengerClientType extends MessengerClient,
+  MessengerClientType extends MessengerClient | undefined,
   ControllerMessengerType extends ControllerMessenger,
   InitMessengerType extends void | ControllerMessenger = void,
 > = (
@@ -1401,8 +1399,11 @@ export type MessengerClientInitFunction<
  * Map of messenger client init functions by messenger client name.
  */
 export type MessengerClientInitFunctionsByMessengerClientName = {
+  // Optional clients may be left uninitialized (see `EngineContext`).
   [Name in MessengerClientsToInitialize]: MessengerClientInitFunction<
-    MessengerClientsByName[Name],
+    Name extends keyof OptionalControllers
+      ? MessengerClientsByName[Name] | undefined
+      : MessengerClientsByName[Name],
     ReturnType<(typeof MESSENGER_FACTORIES)[Name]['getMessenger']>,
     ReturnType<(typeof MESSENGER_FACTORIES)[Name]['getInitMessenger']>
   >;
@@ -1428,6 +1429,14 @@ export interface InitMessengerClientsFunctionRequest {
 export type InitializedMessengerClientsByName = {
   [Name in MessengerClientsToInitialize]: MessengerClientsByName[Name];
 };
+
+/**
+ * A non-atomic keyring builder, callable without a `KeyringBuilderContext`.
+ */
+export type LegacyKeyringBuilder = Extract<
+  KeyringBuilder,
+  { atomic?: undefined }
+>;
 
 /**
  * Function to initialize the messenger clients in the engine.

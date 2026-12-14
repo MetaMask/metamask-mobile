@@ -5,6 +5,7 @@ import type { PerpsMarketData } from '@metamask/perps-controller';
 import {
   PredictTrendingSearchRow,
   getPredictTrendingMarketAnalyticsProperties,
+  getPredictTrendingMarketVenueProperties,
   type PredictTrendingMarket,
 } from '../../../UI/PredictNext';
 import type { SiteData } from '../../../UI/Sites/components/SiteRowItem/SiteRowItem';
@@ -75,14 +76,23 @@ export const getPredictMarketProperties = (
   item: unknown,
 ): Pick<
   ExploreSearchInteractedProperties,
-  'market_id' | 'market_slug' | 'market_tags' | 'market_title'
+  | 'market_id'
+  | 'market_slug'
+  | 'market_tags'
+  | 'market_title'
+  | 'venue'
+  | 'predict_implementation'
+  | 'event_id'
+  | 'event_title'
 > => {
   if (feedId !== 'predictions') {
     return {};
   }
-  return getPredictTrendingMarketAnalyticsProperties(
-    item as PredictTrendingMarket,
-  );
+  const market = item as PredictTrendingMarket;
+  return {
+    ...getPredictTrendingMarketAnalyticsProperties(market),
+    ...getPredictTrendingMarketVenueProperties(market),
+  };
 };
 
 /** Renders a search-result row for any feed and tracks taps with analytics. */

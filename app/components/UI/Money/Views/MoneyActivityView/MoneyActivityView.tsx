@@ -288,6 +288,7 @@ const MoneyActivityView = () => {
       <Button
         variant={ButtonVariant.Secondary}
         size={ButtonSize.Md}
+        className="self-center"
         onPress={refetch}
         testID={MoneyActivityViewTestIds.RETRY_BUTTON}
       >
@@ -428,7 +429,7 @@ const MoneyActivityView = () => {
             <Button
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Md}
-              className="mt-4"
+              className="mt-4 self-center"
               onPress={refetch}
               testID={MoneyActivityViewTestIds.RETRY_BUTTON}
             >
@@ -447,6 +448,7 @@ const MoneyActivityView = () => {
           onEndReached={handleEndReached}
           onEndReachedThreshold={0.5}
           ListFooterComponent={listFooter}
+          contentContainerStyle={{ paddingBottom: insets.bottom }}
         />
       )}
     </Box>

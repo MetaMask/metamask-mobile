@@ -11,6 +11,7 @@ import {
 } from '../constants/errors';
 import { PlaceOrderOutcome } from '../hooks/usePredictPlaceOrder';
 import { PlaceOrderParams } from '../types';
+import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 
 /**
  * Ensures we have a proper Error object for logging
@@ -113,7 +114,7 @@ export function isNetworkError(error: unknown): boolean {
 
 const PREDICT_NETWORK_BREADCRUMB_CATEGORY = 'predict.network';
 const NETWORK_FAILURE_CODE =
-  /NSURLErrorDomain Code=(-\d+)|net::(ERR_[A-Z_]+)|failed: (\d{3})\b/u;
+  /NSURLErrorDomain Code=(-\d+)|net::(ERR_[A-Z_]+)|failed: (\d{3})\b|\(status (\d{3})\)/u;
 
 // Short, fixed breadcrumb: the raw NSError text is ~1 KB and polling repeats it.
 function addPredictNetworkBreadcrumb(
@@ -154,7 +155,8 @@ export function reportPredictError(
   error: unknown,
   errorContext: LoggerErrorOptions,
 ): void {
-  if (isNetworkError(error)) {
+  // Edge blocks (HTTP 451) are the region's answer, not a bug: breadcrumb only.
+  if (isNetworkError(error) || isPolymarketEdgeBlockedError(error)) {
     addPredictNetworkBreadcrumb(error, errorContext);
     return;
   }

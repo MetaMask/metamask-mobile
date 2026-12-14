@@ -1,5 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import {
+  POLYMARKET_EDGE_BLOCK_STATUS,
+  PolymarketEdgeBlockedError,
+} from '../providers/polymarket/edgeBlock';
+import {
   PredictPositionStatus,
   type AccountState,
   type PredictPosition,
@@ -9,6 +13,7 @@ import { usePredictAccountState } from './usePredictAccountState';
 import { usePredictBalance } from './usePredictBalance';
 import { usePredictClaim } from './usePredictClaim';
 import { usePredictDeposit } from './usePredictDeposit';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { usePredictPositions } from './usePredictPositions';
 import { usePredictWithdraw } from './usePredictWithdraw';
 
@@ -45,6 +50,7 @@ export interface PredictPortfolioModel {
   openPositionsValue: number;
   portfolioValue: number;
   positionsBadgeCount: number;
+  /** Refreshes the portfolio and rejects if a required query fails. */
   refetch: () => Promise<void>;
   showPnlLine: boolean;
   showUnrealizedPnl: boolean;
@@ -85,6 +91,21 @@ export function usePredictPortfolio({
   enabled = true,
   livePriceUpdates = true,
 }: UsePredictPortfolioOptions = {}): PredictPortfolioModel {
+  // Keep balance enabled so on-chain collateral stays visible during an edge
+  // block, while pausing Polymarket API reads (positions, account state)
+  // until the latch expires.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const polymarketApiEnabled = enabled && !isEdgeBlocked;
+  // Pausing positions queries avoids 451 retries, but callers (Predict tab,
+  // positions view) still need to know positions could not be loaded.
+  const edgeBlockedError = useMemo(
+    () =>
+      enabled && isEdgeBlocked
+        ? new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS)
+        : null,
+    [enabled, isEdgeBlocked],
+  );
+
   const {
     data: availableBalance = 0,
     isLoading: isBalanceLoading,
@@ -95,12 +116,12 @@ export function usePredictPortfolio({
 
   const activePositionsQuery = usePredictPositions({
     claimable: false,
-    enabled,
+    enabled: polymarketApiEnabled,
     livePriceUpdates,
   });
   const claimablePositionsQuery = usePredictPositions({
     claimable: true,
-    enabled,
+    enabled: polymarketApiEnabled,
   });
 
   const activePositions = activePositionsQuery.data ?? EMPTY_POSITIONS;
@@ -135,7 +156,7 @@ export function usePredictPortfolio({
   const { withdraw, withdrawTransaction } = usePredictWithdraw();
 
   const accountStateQuery = usePredictAccountState({
-    enabled: enabled && portfolioValue > 0,
+    enabled: polymarketApiEnabled && portfolioValue > 0,
   });
   const refetchAccountState = accountStateQuery.refetch;
   const totalUnrealizedPnl = useMemo(
@@ -159,12 +180,28 @@ export function usePredictPortfolio({
     Math.abs(totalUnrealizedPnlAmount) >= PNL_DISPLAY_THRESHOLD;
 
   const refetch = useCallback(async () => {
-    await Promise.all([
-      refetchBalance(),
-      refetchActivePositions(),
-      refetchClaimablePositions(),
-      refetchAccountState(),
-    ]);
+    const [balance, activePositionsResult, claimablePositionsResult] =
+      await Promise.allSettled([
+        refetchBalance(),
+        refetchActivePositions(),
+        // Both positions observers share a query key. Join the refresh started
+        // above instead of canceling it and masking its result.
+        refetchClaimablePositions({ cancelRefetch: false }),
+        refetchAccountState(),
+      ]);
+
+    for (const result of [
+      balance,
+      activePositionsResult,
+      claimablePositionsResult,
+    ]) {
+      if (result.status === 'rejected') {
+        throw result.reason;
+      }
+      if (result.value.isError) {
+        throw result.value.error;
+      }
+    }
   }, [
     refetchBalance,
     refetchActivePositions,
@@ -182,13 +219,13 @@ export function usePredictPortfolio({
     claimableAmount,
     claimablePositionCount,
     claimablePositions,
-    claimablePositionsError: claimablePositionsQuery.error ?? null,
+    claimablePositionsError: claimablePositionsQuery.error ?? edgeBlockedError,
     deposit,
     error:
       balanceError ??
       activePositionsQuery.error ??
       claimablePositionsQuery.error ??
-      null,
+      edgeBlockedError,
     hasClaimableWinnings: actionableClaimablePositions.length > 0,
     isBalanceLoading,
     isClaimPending,
@@ -203,7 +240,7 @@ export function usePredictPortfolio({
       accountStateQuery.isRefetching,
     openPositionCount,
     openPositions,
-    openPositionsError: activePositionsQuery.error ?? null,
+    openPositionsError: activePositionsQuery.error ?? edgeBlockedError,
     openPositionsValue,
     portfolioValue,
     positionsBadgeCount,

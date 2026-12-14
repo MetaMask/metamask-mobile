@@ -1,14 +1,14 @@
+import type {
+  ApyDirection,
+  ApyHistoryDailyApy,
+  ApyHistoryResponse,
+} from '@metamask/money-account-api-data-service';
 import I18n, { strings } from '../../../../../../locales/i18n';
 import {
   getIntlDateTimeFormatter,
   getIntlNumberFormatter,
 } from '../../../../../util/intl';
 import { parseApy, toApyPercent } from '../../utils/apy';
-import type {
-  VaultApyHistoryDailyPoint,
-  VaultApyHistoryDirection,
-  VaultApyHistoryResponse,
-} from '../../types/moneyHistoricalVaultApys';
 import type {
   MoneyVaultApysChartGeometry,
   MoneyVaultApysChartModel,
@@ -69,7 +69,7 @@ const isFiniteTimestamp = (timestamp: string): boolean =>
   Number.isFinite(Date.parse(timestamp));
 
 const toChartPoint = (
-  point: VaultApyHistoryDailyPoint,
+  point: ApyHistoryDailyApy,
 ): MoneyVaultApysChartPoint | undefined => {
   if (point.status !== 'available' || !isFiniteTimestamp(point.boundary_at)) {
     return undefined;
@@ -89,7 +89,7 @@ const toChartPoint = (
  * @returns Chronological chart points, or an empty array when unavailable.
  */
 export const getApyChartPoints = (
-  response: VaultApyHistoryResponse | undefined,
+  response: ApyHistoryResponse | undefined,
   range: MoneyVaultApysChartRange,
 ): MoneyVaultApysChartPoint[] => {
   const dailyApy = response?.vaults[0]?.daily_apy;
@@ -114,7 +114,7 @@ export const getApyChartPoints = (
 };
 
 const getCurrentApyDateRange = (
-  dailyApy: VaultApyHistoryDailyPoint[],
+  dailyApy: ApyHistoryDailyApy[],
 ): MoneyVaultApysDateRange | undefined => {
   const latestSeven = dailyApy.slice(-CURRENT_APY_DAYS);
   const firstTimestamp = latestSeven.find((point) =>
@@ -137,7 +137,7 @@ const getCurrentApyDateRange = (
  * @returns APY model, or undefined when no finite chart data exists.
  */
 export const buildApyChartModel = (
-  response: VaultApyHistoryResponse | undefined,
+  response: ApyHistoryResponse | undefined,
   range: MoneyVaultApysChartRange,
 ): MoneyVaultApysChartModel | undefined => {
   const vault = response?.vaults[0];
@@ -238,7 +238,7 @@ export const formatApyPercent = (
  */
 export const formatSignedApyPercentageValue = (
   percentage: number | undefined,
-  direction?: VaultApyHistoryDirection | null,
+  direction?: ApyDirection | null,
 ): string | undefined => {
   if (percentage === undefined || !Number.isFinite(percentage)) {
     return undefined;
@@ -274,7 +274,7 @@ export const formatSignedApyPercentageValue = (
  */
 export const formatSignedApyChange = (
   value: string | null | undefined,
-  direction?: VaultApyHistoryDirection | null,
+  direction?: ApyDirection | null,
 ): string | undefined => {
   const decimalChange = parseApy(value);
   if (decimalChange === undefined) {

@@ -38,6 +38,9 @@ jest.mock('../../../../core/HardwareWallet', () => ({
 jest.mock('../../../../core/HardwareWallet/helpers', () => ({
   getDeviceIdForAddress: jest.fn().mockResolvedValue('device-1'),
   getHardwareWalletTypeName: jest.fn(() => 'Ledger'),
+  requiresBlindSigningForTransaction: jest.requireActual(
+    '../../../../core/HardwareWallet/helpers',
+  ).requiresBlindSigningForTransaction,
 }));
 
 jest.mock('../../../Views/confirmations/hooks/useApprovalRequest', () => ({

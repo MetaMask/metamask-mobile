@@ -147,14 +147,17 @@ describe('useClearPaymentOverride', () => {
     expect(config.atomic).toBe(false);
   });
 
-  it('clears atomic for a non-max money account deposit', () => {
+  it.each([
+    ['the atomic hint of a fixed-spread Max', true, undefined],
+    ['a premium non-atomic deposit', false, false],
+  ])('keeps %s on a money account deposit', (_case, isMaxAmount, atomic) => {
     useTransactionMetadataRequestMock.mockReturnValue({
       id: TRANSACTION_ID,
       type: TransactionType.moneyAccountDeposit,
     } as never);
     mockSelectors({
       paymentOverride: PaymentOverride.MoneyAccount,
-      isMaxAmount: false,
+      isMaxAmount,
     });
 
     const { result } = renderHook(() => useClearPaymentOverride());
@@ -163,10 +166,10 @@ describe('useClearPaymentOverride', () => {
       result.current();
     });
 
-    const config = { atomic: false } as Record<string, unknown>;
+    const config = { atomic } as Record<string, unknown>;
     setTransactionConfigMock.mock.calls[0][1](config as never);
 
-    expect(config.atomic).toBeUndefined();
+    expect(config.atomic).toBe(atomic);
   });
 
   it('clears atomic for a max-amount non-deposit transaction', () => {

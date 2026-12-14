@@ -99,7 +99,7 @@ const KycIdentityVerifiedV2 = ({
         <TitleStandard
           title={
             <Animated.View style={[tw.style('w-full'), titleStyle]}>
-              <MarketingMomentTitle twClassName="w-full text-center">
+              <MarketingMomentTitle className="w-full text-center">
                 {strings('kyc.identity_verified.title')}
               </MarketingMomentTitle>
             </Animated.View>
@@ -110,7 +110,7 @@ const KycIdentityVerifiedV2 = ({
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="text-center"
+                className="text-center"
               >
                 {strings('kyc.identity_verified.description')}
               </Text>
@@ -123,7 +123,7 @@ const KycIdentityVerifiedV2 = ({
           topAccessory={
             <Box
               alignItems={BoxAlignItems.Center}
-              twClassName="mb-5 w-full"
+              className="mb-5 w-full"
               testID={KycIdentityVerifiedV2SelectorsIDs.ILLUSTRATION}
             >
               <VerifiedCheckAnimation
@@ -139,7 +139,7 @@ const KycIdentityVerifiedV2 = ({
         pointerEvents={isButtonInteractive ? 'auto' : 'none'}
         testID={KycIdentityVerifiedV2SelectorsIDs.FOOTER}
       >
-        <Box twClassName="px-4 pb-2 pt-4">
+        <Box className="px-4 pb-2 pt-4">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

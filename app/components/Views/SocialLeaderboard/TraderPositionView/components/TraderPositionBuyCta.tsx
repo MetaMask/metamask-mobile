@@ -146,7 +146,7 @@ const TraderPositionBuyCta: React.FC<TraderPositionBuyCtaProps> = ({
       if (
         requireSocialProfile &&
         (!ensureSocialTermsAccepted(BUY_GATE, buyPress) ||
-          !ensureSocialProfileOnboarding(BUY_GATE))
+          !ensureSocialProfileOnboarding(BUY_GATE, buyPress))
       ) {
         return;
       }

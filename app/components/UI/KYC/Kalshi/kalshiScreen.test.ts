@@ -11,21 +11,22 @@ describe('deriveKalshiScreen', () => {
     ['mfa', 'confirm'],
     ['terms', 'terms'],
     ['kalshi_email_link', 'email'],
+    ['kalshi_mfa_challenge', 'vendorMfa'],
     ['kalshi_phone_link', 'phone'],
     ['sumsub', 'sumsub'],
     ['error', 'error'],
   ] as const)('maps %s to the %s page', (step, expected) => {
-    expect(deriveKalshiScreen(step, 'none')).toBe(expected);
+    expect(deriveKalshiScreen({ id: step }, 'none')).toBe(expected);
   });
 
   it('has a page for every step kyc-api can send', () => {
     for (const step of KYC_STEPS) {
-      expect(deriveKalshiScreen(step, 'none')).not.toBe('loading');
+      expect(deriveKalshiScreen({ id: step }, 'none')).not.toBe('loading');
     }
   });
 
   it('shows a retry on the same page as the first attempt', () => {
-    expect(deriveKalshiScreen('sumsub', 'retry')).toBe('sumsub');
+    expect(deriveKalshiScreen({ id: 'sumsub' }, 'retry')).toBe('sumsub');
   });
 
   it.each([
@@ -34,6 +35,6 @@ describe('deriveKalshiScreen', () => {
     ['pending', 'waiting'],
     ['none', 'waiting'],
   ] as const)('shows a %s decision as the %s page', (status, expected) => {
-    expect(deriveKalshiScreen('decision', status)).toBe(expected);
+    expect(deriveKalshiScreen({ id: 'decision' }, status)).toBe(expected);
   });
 });

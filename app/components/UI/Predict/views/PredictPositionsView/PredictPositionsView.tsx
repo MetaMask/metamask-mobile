@@ -81,7 +81,7 @@ const PredictPositionsTabs = ({
                 {tab.label}
               </Text>
               <Box
-                twClassName={`h-0.5 w-full ${
+                className={`h-0.5 w-full ${
                   isActive ? 'bg-icon-default' : 'bg-transparent'
                 }`}
               />

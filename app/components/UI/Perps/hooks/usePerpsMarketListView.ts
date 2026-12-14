@@ -32,7 +32,6 @@ import {
 } from '../selectors/perpsController';
 import {
   selectAvailableProviderIds,
-  selectEffectivePerpsVenueFilter,
   selectPerpsMarketListPreferences,
 } from '../selectors/marketListPreferences';
 import { setPerpsMarketListPreferences } from '../../../../actions/settings';
@@ -202,6 +201,19 @@ export const usePerpsMarketListView = ({
   showZeroVolume = false,
   showZeroOpenInterest = showZeroVolume,
 }: UsePerpsMarketListViewParams = {}): UsePerpsMarketListViewReturn => {
+  // Venue filter local to this list (not persisted). The effective filter is
+  // the selection limited to available venues, falling back to all of them,
+  // so a venue that becomes unavailable can't empty the list.
+  const availableProviderIds = useSelector(selectAvailableProviderIds);
+  const [selectedVenueIds, setSelectedVenueIds] =
+    useState<PerpsProviderType[]>();
+  const effectiveVenueFilter = useMemo(() => {
+    const effective = (selectedVenueIds ?? []).filter((id) =>
+      availableProviderIds.includes(id),
+    );
+    return effective.length > 0 ? effective : availableProviderIds;
+  }, [selectedVenueIds, availableProviderIds]);
+
   // Fetch markets data
   // Market activity filtering is handled at the data layer in usePerpsMarkets
   const {
@@ -213,6 +225,7 @@ export const usePerpsMarketListView = ({
     enablePolling,
     showZeroVolume,
     showZeroOpenInterest,
+    selectedProviderIds: effectiveVenueFilter,
   });
 
   // `usePerpsMarkets` is a cached REST snapshot with no continuous updates, so
@@ -233,13 +246,6 @@ export const usePerpsMarketListView = ({
     selectPerpsMarketListPreferences,
   );
   const dispatch = useDispatch();
-
-  // TAT-4407: venue filter state for the markets list. The effective filter is
-  // the saved selection ∩ available venues (never empty), and the trigger is
-  // only shown when more than one venue is available.
-  const effectiveVenueFilter = useSelector(selectEffectivePerpsVenueFilter);
-  const availableProviderIds = useSelector(selectAvailableProviderIds);
-  const isExchangeFilterVisible = availableProviderIds.length > 1;
 
   // The category and watchlist filters are mutually exclusive, so they live in
   // one state atom: callers change them through two separate setters within a
@@ -276,23 +282,6 @@ export const usePerpsMarketListView = ({
   // Mirrors `filters` so back-to-back setter calls in one handler read the
   // pending value rather than the one captured at render.
   const filtersRef = useRef(filters);
-
-  const handleExchangeFilterSave = useCallback(
-    (providerIds: PerpsProviderType[]) => {
-      if (providerIds.length === 0) {
-        // The reducer refuses an empty selection; never dispatch one.
-        return;
-      }
-      dispatch(
-        setPerpsMarketListPreferences({
-          marketTypeFilter: filtersRef.current.marketTypeFilter,
-          showFavoritesOnly: filtersRef.current.showFavoritesOnly,
-          selectedProviderIds: providerIds,
-        }),
-      );
-    },
-    [dispatch],
-  );
 
   const applyFilters = useCallback((next: MarketListFilters) => {
     filtersRef.current = next;
@@ -388,12 +377,8 @@ export const usePerpsMarketListView = ({
   // `filterMarketsByCategory`'s own 'new' bucket is the controller's concept
   // of uncategorised HIP-3 markets; mobile's "New" means markets listed
   // within the last 30 days instead (same criterion as the home "Recently
-  // added" rail and the "New" pill/badge gated by useHasNewMarkets — see
-  // `relatedMarkets.ts` for the same distinction). `listedAt` is only
-  // populated when the Terminal backend flag is on (see useHasNewMarkets); a
-  // caller that reaches this filter directly (e.g. a deep link or restored
-  // navigation state) while that flag is off will simply see an empty list
-  // rather than an error, since every market's `listedAt` will be undefined.
+  // added" rail and the "New" pill/badge from useHasNewMarkets — see
+  // `relatedMarkets.ts` for the same distinction).
   const marketTypeFilteredMarkets = useMemo(() => {
     if (marketTypeFilter === 'new') {
       return searchedMarkets.filter((market) =>
@@ -599,9 +584,9 @@ export const usePerpsMarketListView = ({
     isLoading: isLoadingMarkets,
     error,
     exchangeFilterState: {
-      isVisible: isExchangeFilterVisible,
+      isVisible: availableProviderIds.length > 1,
       selectedProviderIds: effectiveVenueFilter,
-      onSave: handleExchangeFilterSave,
+      onSave: setSelectedVenueIds,
       availableProviderIds,
     },
   };

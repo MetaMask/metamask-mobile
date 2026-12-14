@@ -28,7 +28,7 @@ interface DetailRowProps {
   value: string;
   valueColor?: TextColor;
   testID: string;
-  twClassName?: string;
+  className?: string;
 }
 
 const getPnlColor = (value: string): TextColor | undefined => {
@@ -46,13 +46,13 @@ const DetailRow: React.FC<DetailRowProps> = ({
   value,
   valueColor,
   testID,
-  twClassName,
+  className,
 }) => (
   <Box
     testID={testID}
     flexDirection={BoxFlexDirection.Row}
     justifyContent={BoxJustifyContent.Between}
-    className={twClassName ? `py-1 ${twClassName}` : 'py-1'}
+    className={className ? `py-1 ${className}` : 'py-1'}
   >
     <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
       {label}
@@ -120,7 +120,7 @@ const TraderPositionPnlDetails: React.FC<TraderPositionPnlDetailsProps> = ({
         testID={`${testID}-hold-time`}
         label={strings('asset_overview.position_pnl.hold_time')}
         value={holdTime}
-        twClassName="mb-2"
+        className="mb-2"
       />
     </Box>
   </Box>

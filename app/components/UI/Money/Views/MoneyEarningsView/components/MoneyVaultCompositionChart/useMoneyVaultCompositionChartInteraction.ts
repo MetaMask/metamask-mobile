@@ -15,6 +15,7 @@ interface UseMoneyVaultCompositionChartInteractionOptions {
   width: number | null;
   barX: number | null;
   setScrollEnabled?: (enabled: boolean) => void;
+  onInteraction?: () => void;
 }
 
 interface UseMoneyVaultCompositionChartInteractionResult {
@@ -63,6 +64,7 @@ const useMoneyVaultCompositionChartInteraction = ({
   width,
   barX,
   setScrollEnabled,
+  onInteraction,
 }: UseMoneyVaultCompositionChartInteractionOptions): UseMoneyVaultCompositionChartInteractionResult => {
   const [activeKey, setActiveKey] = useState<ComponentKey | null>(null);
   const [isInteracting, setIsInteracting] = useState(false);
@@ -147,6 +149,7 @@ const useMoneyVaultCompositionChartInteraction = ({
           isInteractingRef.current = true;
           setIsInteracting(true);
           setScrollEnabled?.(false);
+          onInteraction?.();
           selectKey(nextKey);
         },
         onPanResponderMove: (event, gestureState) => {
@@ -167,6 +170,7 @@ const useMoneyVaultCompositionChartInteraction = ({
       barX,
       finishInteraction,
       getKeyAtEvent,
+      onInteraction,
       selectKey,
       setScrollEnabled,
       width,

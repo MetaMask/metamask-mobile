@@ -5,7 +5,9 @@ import {
   mockPredictNextMessenger,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import { getTotalMemorySync } from 'react-native-device-info';
@@ -210,6 +212,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
   afterEach(() => {
     netInfoMock.__resetMockNetInfo();
+    jest.restoreAllMocks();
   });
 
   describe('header', () => {
@@ -912,21 +915,38 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
     });
 
-    it('opens the next window from the next round button', async () => {
-      // The next window is the one that is trading now.
+    it('shows the next window without counting a second asset view', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      const next = {
+        ...liveEvent,
+        id: 'KXBTC15M-26NOV261830' as PredictEntityId,
+      };
       const justClosed: PredictEvent = {
         ...settledEvent,
         window: settledEvent.window && {
           ...settledEvent.window,
           next: {
-            eventId: 'KXBTC15M-26NOV261830' as PredictEntityId,
+            eventId: next.id,
             opensAt: new Date(
               Date.now() - 60_000,
             ).toISOString() as PredictTimestamp,
           },
         },
       };
-      serveEvent(justClosed);
+      mockPredictNextMessenger(
+        async (action: string, _venueId: string, id: string) => {
+          if (action === 'PredictMarketDataService:getEvent') {
+            return id === next.id ? next : justClosed;
+          }
+          if (action === 'PredictMarketDataService:getMarketHistory') {
+            return historyFor(id);
+          }
+          if (action === 'PredictPortfolioService:getPositions') {
+            return { venueId, positions: [] };
+          }
+          return undefined;
+        },
+      );
       const view = renderEvent(justClosed);
 
       fireEvent.press(
@@ -934,12 +954,24 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
 
       await waitFor(() =>
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictMarketDataService:getEvent',
-          venueId,
-          'KXBTC15M-26NOV261830',
+        expect(trackEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.PREDICT_EVENT_VIEWED.category,
+            properties: expect.objectContaining({ event_id: next.id }),
+          }),
         ),
       );
+      const assetViews = trackEvent.mock.calls
+        .map(([sent]) => sent)
+        .filter(
+          ({ name }) =>
+            name === MetaMetricsEvents.PREDICT_ASSET_VIEWED.category,
+        );
+      expect(assetViews).toEqual([
+        expect.objectContaining({
+          properties: expect.objectContaining({ event_id: justClosed.id }),
+        }),
+      ]);
     });
 
     it('offers the next round of an old window without guessing when it closes', async () => {
@@ -1052,9 +1084,10 @@ describe('PredictEventScreen for an Up/Down window', () => {
       };
       serveEvent(closed, [upPosition(closed)]);
       const view = renderEvent(closed);
-      fireEvent.press(
-        await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB),
-      );
+      await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
+      // TabsBar remounts every Tab once the Positions tab joins the bar, so
+      // press the live instance rather than the one the waiter resolved.
+      fireEvent.press(view.getByTestId(EventMarketListTestIds.POSITIONS_TAB));
 
       expect(
         await view.findByTestId(

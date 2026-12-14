@@ -240,7 +240,11 @@ describe('createCollectiblesRequest', () => {
       }
       const error = await rejected;
 
-      expect(error).toEqual(new Error('Read aborted'));
+      expect(error).toMatchObject(
+        cause === 'caller'
+          ? { message: 'Read aborted' }
+          : { name: 'TimeoutError' },
+      );
       expect(signal.aborted).toBe(true);
       expect(fetcher).toHaveBeenCalledTimes(1);
       expect(removeListener).toHaveBeenCalledWith(

@@ -1,4 +1,6 @@
 import type {
+  SocialFilterMinPositionSize,
+  SocialFilterMinWinRate,
   SocialFilterNetwork,
   SocialFilterPositionStatus,
   SocialFilterTimeframe,
@@ -42,6 +44,8 @@ export const DEFAULT_FILTERS: SocialShellFilters = {
   traderCohort: 'all',
   verification: 'all',
   positionStatus: 'all',
+  minWinRate: 'all',
+  minPositionSize: 'all',
   timeframe: '7d',
   network: 'all',
   marketCap: { ...MARKET_CAP_RANGE },
@@ -112,6 +116,39 @@ export const POSITION_STATUS_LABEL_KEY: Record<
   all: 'social_leaderboard.shell.filters.type.all',
   open: 'social_leaderboard.shell.filters.position_status.open',
   closed: 'social_leaderboard.shell.filters.position_status.closed',
+};
+
+export const MIN_WIN_RATE_OPTIONS: SocialFilterMinWinRate[] = [
+  'all',
+  '25',
+  '50',
+  '75',
+];
+
+/** All reuses the asset-type All string. */
+export const MIN_WIN_RATE_LABEL_KEY: Record<SocialFilterMinWinRate, string> = {
+  all: 'social_leaderboard.shell.filters.type.all',
+  '25': 'social_leaderboard.shell.filters.min_win_rate.25',
+  '50': 'social_leaderboard.shell.filters.min_win_rate.50',
+  '75': 'social_leaderboard.shell.filters.min_win_rate.75',
+};
+
+export const MIN_POSITION_SIZE_OPTIONS: SocialFilterMinPositionSize[] = [
+  'all',
+  '100',
+  '1000',
+  '10000',
+];
+
+/** All reuses the asset-type All string. */
+export const MIN_POSITION_SIZE_LABEL_KEY: Record<
+  SocialFilterMinPositionSize,
+  string
+> = {
+  all: 'social_leaderboard.shell.filters.type.all',
+  '100': 'social_leaderboard.shell.filters.min_position_size.100',
+  '1000': 'social_leaderboard.shell.filters.min_position_size.1000',
+  '10000': 'social_leaderboard.shell.filters.min_position_size.10000',
 };
 
 export const VERIFICATION_OPTIONS: SocialFilterVerification[] = [

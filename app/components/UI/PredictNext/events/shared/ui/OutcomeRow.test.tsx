@@ -130,7 +130,7 @@ describe('OutcomeRow', () => {
           isDisabled={false}
           onPress={jest.fn()}
           testID="price"
-          twClassName="min-w-[64px] h-[37px] px-3"
+          className="h-[37px] min-w-[64px] px-3"
         />,
       );
 

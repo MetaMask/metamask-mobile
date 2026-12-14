@@ -57,10 +57,6 @@ const config: KnipConfig = {
     'tests/**/*.{js,mjs,cjs,ts,tsx}',
     '.github/**/*.{js,mjs,cjs,ts}',
     '.ai-pr-analyzer/**/*.{js,mjs,ts}',
-    // Storybook (React Native, on-device). Stories are also picked up from
-    // .rnstorybook/main.ts by the Storybook plugin.
-    '.rnstorybook/**/*.{ts,tsx}',
-    'app/**/*.stories.{js,jsx,ts,tsx}',
     // Node polyfills injected by Metro.
     'polyfills/**/*.js',
     // Standalone translator utility run by hand against locales/.

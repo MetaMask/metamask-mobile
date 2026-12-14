@@ -61,7 +61,7 @@ function TileCarousel<T>({
           {onViewMore && (
             <ViewMoreCard
               onPress={onViewMore}
-              twClassName="w-[180px] flex-1"
+              className="w-[180px] flex-1"
               testID={viewMoreTestID}
             />
           )}

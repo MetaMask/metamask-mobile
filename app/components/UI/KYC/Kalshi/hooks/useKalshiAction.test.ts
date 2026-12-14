@@ -32,7 +32,7 @@ const runFailing = async (error: unknown) => {
 describe('useKalshiAction', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    refreshStep.mockResolvedValue('terms');
+    refreshStep.mockResolvedValue({ id: 'terms' });
   });
 
   it('is busy while the action runs', async () => {
@@ -56,6 +56,18 @@ describe('useKalshiAction', () => {
     expect(result.current.error).toBeUndefined();
   });
 
+  it('shows the generic message for an unrecognized kyc-api code without its raw text', async () => {
+    const result = await runFailing(
+      new KycApiError(
+        400,
+        "Fetching 'https://kyc-api.example/sessions/abc/onboarding/email/verify-otp' failed with status '400': something_unexpected: invalid_request",
+        'invalid_request',
+      ),
+    );
+
+    expect(result.current.error).toBe('Something went wrong.');
+  });
+
   it('shows what went wrong with the status and code', async () => {
     const result = await runFailing(
       Object.assign(new Error('Kalshi refused'), {
@@ -77,11 +89,11 @@ describe('useKalshiAction', () => {
 
   it('words a relay error code for the user', async () => {
     const result = await runFailing(
-      new KycApiError(400, 'Bad code', 'invalid_or_expired_code'),
+      new KycApiError(400, 'Bad code', 'otp_incorrect'),
     );
 
     expect(result.current.error).toMatchInlineSnapshot(
-      `"That code is wrong or has expired. Check it and try again, or send a new code."`,
+      `"That code is wrong or has expired. Check it, or tap Resend code to get a new one."`,
     );
   });
 

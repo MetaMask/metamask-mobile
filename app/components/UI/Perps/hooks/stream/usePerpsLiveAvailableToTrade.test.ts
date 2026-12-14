@@ -72,6 +72,16 @@ describe('usePerpsLiveAvailableToTrade', () => {
     );
   });
 
+  it('subscribes to the requested provider when one is given', () => {
+    renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+
+    expect(subscribe()).toHaveBeenCalledWith(
+      expect.objectContaining({ symbol: 'BTC', providerId: 'lighter' }),
+    );
+  });
+
   it('stores the venue long and short strings without deriving them', () => {
     const { result } = renderHook(() =>
       usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
@@ -93,6 +103,26 @@ describe('usePerpsLiveAvailableToTrade', () => {
       short: '150',
     });
     expect(result.current.isInitialLoading).toBe(false);
+  });
+
+  it('waits for the replacement venue instead of reusing the previous buying power', () => {
+    const { result } = renderHook(() =>
+      usePerpsLiveAvailableToTrade({ symbol: 'ETH' }),
+    );
+    act(() =>
+      latestParams().callback({
+        providerId: 'hyperliquid',
+        symbol: 'ETH',
+        long: '800',
+        short: '150',
+      }),
+    );
+    act(() => latestParams().onReset?.());
+    expect(result.current).toEqual({
+      availableToTrade: null,
+      isInitialLoading: true,
+      isUnavailable: false,
+    });
   });
 
   it('clears the value when the stream errors', () => {
