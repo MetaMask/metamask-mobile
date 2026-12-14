@@ -214,6 +214,11 @@ interface VolumeFooterProps {
   volume?: string;
   /** Opens the Event, like the rest of the card. */
   onPress: () => void;
+  /**
+   * Extra classes for the row, such as side padding on a card whose Root has
+   * none. Padding here stays inside the touch target.
+   */
+  className?: string;
   testID?: string;
   volumeTestID?: string;
 }
@@ -227,12 +232,20 @@ interface VolumeFooterProps {
 const VolumeFooter = ({
   volume,
   onPress,
+  className,
   testID,
   volumeTestID,
 }: VolumeFooterProps) =>
   formatVolume(volume) === undefined ? null : (
-    <NativePressable onPress={onPress} accessible={false} testID={testID}>
-      <Footer className="flex-row items-center justify-end">
+    <NativePressable
+      onPress={onPress}
+      accessible={false}
+      focusable={false}
+      testID={testID}
+    >
+      <Footer
+        className={`flex-row items-center justify-end${className ? ` ${className}` : ''}`}
+      >
         <Volume value={volume} testID={volumeTestID} />
       </Footer>
     </NativePressable>

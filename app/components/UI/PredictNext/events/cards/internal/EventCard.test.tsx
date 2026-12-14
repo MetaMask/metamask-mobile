@@ -178,12 +178,11 @@ describe('EventCard primitives', () => {
     expect(screen.queryByText(/more$/)).toBeNull();
   });
 
-  it('shows the volume footer as a row that opens the Event', () => {
-    const onPress = jest.fn();
+  it('shows the volume in the volume footer', () => {
     render(
       <EventCard.VolumeFooter
         volume="4200000"
-        onPress={onPress}
+        onPress={jest.fn()}
         testID="volume-footer"
         volumeTestID="volume-text"
       />,
@@ -192,7 +191,20 @@ describe('EventCard primitives', () => {
     expect(screen.getByTestId('volume-text')).toHaveTextContent('$4.2M vol.', {
       exact: true,
     });
+  });
+
+  it('opens the Event when the volume footer is pressed', () => {
+    const onPress = jest.fn();
+    render(
+      <EventCard.VolumeFooter
+        volume="4200000"
+        onPress={onPress}
+        testID="volume-footer"
+      />,
+    );
+
     fireEvent.press(screen.getByTestId('volume-footer'));
+
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
@@ -205,8 +217,8 @@ describe('EventCard primitives', () => {
       />,
     );
 
-    expect(screen.queryByTestId('volume-footer')).toBeNull();
-    expect(screen.queryByTestId('volume-text')).toBeNull();
+    expect(screen.queryByTestId('volume-footer')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('volume-text')).not.toBeOnTheScreen();
   });
 });
 

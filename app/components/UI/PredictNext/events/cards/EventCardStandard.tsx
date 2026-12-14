@@ -329,14 +329,13 @@ const TrendingStandardCard = ({
         ))}
       </EventCard.Body>
       {/* The Root has no horizontal padding, so the row pads its own sides. */}
-      <Box className="px-4">
-        <EventCard.VolumeFooter
-          volume={event.volume}
-          onPress={onPress}
-          testID={EventCardTestIds.volumeFooter(event.id)}
-          volumeTestID={EventCardTestIds.volume(event.id)}
-        />
-      </Box>
+      <EventCard.VolumeFooter
+        volume={event.volume}
+        onPress={onPress}
+        className="px-4"
+        testID={EventCardTestIds.volumeFooter(event.id)}
+        volumeTestID={EventCardTestIds.volume(event.id)}
+      />
     </EventCard.Root>
   );
 };
