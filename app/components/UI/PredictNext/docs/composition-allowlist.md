@@ -21,6 +21,8 @@ Every external product caller imports Predict only through the PredictNext entry
 
 Each group matches a key of `predictCompositionGroups`. The `PRED-1356` column says what happens to each file. Tests next to a file follow that file.
 
+Never expand `legacyController` or `legacyTransactionHooks` for Kalshi or MetaMask Pay verification. Use shared code for verification only if PredictNext cannot own the check.
+
 ### `legacyController`: legacy controller init, types, messenger, and persistence
 
 | File                                                               | Imports                                               | PRED-1356                                                                         |

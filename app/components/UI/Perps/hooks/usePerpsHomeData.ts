@@ -1,10 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  usePerpsLivePositions,
-  usePerpsLiveOrders,
-  usePerpsLiveFills,
-} from './stream';
+import { usePerpsLivePositions, usePerpsLiveOrders } from './stream';
 import { usePerpsMarkets } from './usePerpsMarkets';
 import {
   MARKET_SORTING_CONFIG,
@@ -13,19 +9,11 @@ import {
   type Position,
   type Order,
   type PerpsMarketData,
-  type OrderFill,
   type SortField,
 } from '@metamask/perps-controller';
 
-import type { PerpsTransaction } from '../types/transactionHistory';
-import {
-  transformFillsToTransactions,
-  mergeOrderFills,
-} from '../utils/transactionTransforms';
-import Engine from '../../../../core/Engine';
 import { HOME_SCREEN_CONFIG } from '../constants/perpsConfig';
 import { selectPerpsWatchlistMarkets } from '../selectors/perpsController';
-import { usePerpsConnection } from './usePerpsConnection';
 import { getSuggestedWatchlistMarkets } from '../utils/marketUtils';
 import { usePerpsIsMarketWatchlisted } from './usePerpsIsMarketWatchlisted';
 import { filterMarketsByCategory } from '../utils/marketCategoryMapping';
@@ -36,7 +24,6 @@ interface UsePerpsHomeDataParams {
   positionsLimit?: number;
   ordersLimit?: number;
   trendingLimit?: number;
-  activityLimit?: number;
   searchQuery?: string;
 }
 
@@ -59,19 +46,15 @@ interface UsePerpsHomeDataReturn {
    * type not bucketed into the home-screen explore slices.
    */
   hasMarkets: boolean;
-  recentActivity: PerpsTransaction[];
   sortBy: SortField;
   isLoading: {
     positions: boolean;
     orders: boolean;
     markets: boolean;
-    activity: boolean;
   };
   refresh: () => Promise<void>;
   ordersError?: Error | null;
   retryOrders: () => void;
-  activityError?: Error | null;
-  retryActivity: () => void;
 }
 
 /**
@@ -83,12 +66,8 @@ export const usePerpsHomeData = ({
   positionsLimit,
   ordersLimit,
   trendingLimit = HOME_SCREEN_CONFIG.TrendingMarketsLimit,
-  activityLimit = HOME_SCREEN_CONFIG.RecentActivityLimit,
   searchQuery = '',
 }: UsePerpsHomeDataParams = {}): UsePerpsHomeDataReturn => {
-  // Get connection state to guard REST calls that require an initialized controller
-  const { isConnected, isInitialized, isConnecting } = usePerpsConnection();
-
   // Fetch positions via WebSocket with throttling for performance
   const { positions, isInitialLoading: isPositionsLoading } =
     usePerpsLivePositions({
@@ -107,70 +86,6 @@ export const usePerpsHomeData = ({
     // Reduce-only orders (e.g. limit closes) are shown so they appear in the
     // "Your orders" section, matching the portfolio "Perpetuals" section.
   });
-
-  // Fetch fills via WebSocket for recent activity (instant updates, already cached)
-  const {
-    fills: liveFills,
-    isInitialLoading: isFillsLoading,
-    error: activityError,
-    retry: retryActivity,
-  } = usePerpsLiveFills({
-    throttleMs: 0, // No throttle for instant activity updates
-  });
-
-  // REST API fills state - WebSocket snapshot only contains recent fills,
-  // so we need to fetch complete history via REST API
-  const [restFills, setRestFills] = useState<OrderFill[]>([]);
-
-  // Fetch historical fills via REST API on mount (background, non-blocking)
-  // This ensures we have complete fill history, not just WebSocket snapshot
-  // Note: We don't track loading state - WebSocket data displays immediately,
-  // REST fills merge silently in the background via mergedFills
-  useEffect(() => {
-    // Clear REST history whenever the perps context is reconnecting so we
-    // never blend the previous account/provider's fills into the new context.
-    if (!isConnected || !isInitialized || isConnecting) {
-      setRestFills([]);
-      return;
-    }
-
-    let isMounted = true;
-    const fetchFills = async () => {
-      try {
-        const controller = Engine.context.PerpsController;
-        if (!controller?.getActiveProviderOrNull()) {
-          return;
-        }
-
-        // Route through the controller so the MarketDataService request-coalesce
-        // layer absorbs bursty mounts.
-        const fills = await controller.getOrderFills({
-          aggregateByTime: false,
-        });
-        if (isMounted) {
-          setRestFills(fills);
-        }
-      } catch (error) {
-        // Log error but don't fail - WebSocket fills still work
-        console.error('[usePerpsHomeData] Failed to fetch REST fills:', error);
-      }
-    };
-    fetchFills();
-    return () => {
-      isMounted = false;
-    };
-  }, [isConnected, isInitialized, isConnecting]);
-
-  const mergedFills = useMemo(
-    () => mergeOrderFills(restFills, liveFills),
-    [restFills, liveFills],
-  );
-
-  // Transform merged fills to PerpsTransaction format for activity display
-  const tradesOnly = useMemo(
-    () => transformFillsToTransactions(mergedFills),
-    [mergedFills],
-  );
 
   // Fetch markets data for trending section (markets don't need real-time updates)
   // Volume filtering is handled at the data layer in usePerpsMarkets
@@ -309,7 +224,6 @@ export const usePerpsHomeData = ({
           orders: allOrders,
           watchlistMarkets, // Show all watchlisted markets
           markets: perpsMarkets, // Show top 5 perps (crypto) when no search
-          transactions: tradesOnly, // Only trades, same as Trades tab
         };
       }
 
@@ -337,20 +251,9 @@ export const usePerpsHomeData = ({
             market.symbol?.toLowerCase().includes(lowerQuery) ||
             market.name?.toLowerCase().includes(lowerQuery),
         ),
-        // Filter trades only (same as Trades tab)
-        transactions: tradesOnly.filter((transaction: PerpsTransaction) =>
-          transaction.asset?.toLowerCase().includes(lowerQuery),
-        ),
       };
     },
-    [
-      positions,
-      allOrders,
-      watchlistMarkets,
-      perpsMarkets,
-      allMarkets,
-      tradesOnly,
-    ],
+    [positions, allOrders, watchlistMarkets, perpsMarkets, allMarkets],
   );
 
   // Apply filtering and limits
@@ -379,10 +282,6 @@ export const usePerpsHomeData = ({
   const limitedWatchlistMarkets = useMemo(
     () => filteredData.watchlistMarkets,
     [filteredData.watchlistMarkets],
-  );
-  const limitedActivity = useMemo(
-    () => filteredData.transactions.slice(0, activityLimit),
-    [filteredData.transactions, activityLimit],
   );
 
   // When searching, split filtered markets by type
@@ -437,8 +336,6 @@ export const usePerpsHomeData = ({
   return {
     ordersError,
     retryOrders,
-    activityError,
-    retryActivity,
     positions: limitedPositions,
     orders: limitedOrders,
     watchlistMarkets: limitedWatchlistMarkets,
@@ -450,7 +347,6 @@ export const usePerpsHomeData = ({
     forexMarkets: searchedForexMarkets,
     recentlyAddedMarkets,
     hasMarkets: allMarkets.length > 0,
-    recentActivity: limitedActivity,
     sortBy,
     // Hooks handle reconnection internally: clearCache() sends null →
     // callback sets isInitialLoading=true. No need to override with
@@ -461,7 +357,6 @@ export const usePerpsHomeData = ({
       positions: isPositionsLoading,
       orders: isOrdersLoading,
       markets: isMarketsLoading,
-      activity: !activityError && (isFillsLoading || isConnecting),
     },
     refresh,
   };
