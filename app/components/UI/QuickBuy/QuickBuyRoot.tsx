@@ -62,6 +62,7 @@ export type { QuickBuyRootProps } from './types';
 
 function renderActiveScreen(
   activeScreen: QuickBuyScreen,
+  slippageReturnScreen: QuickBuyScreen,
   children: React.ReactNode | undefined,
 ): React.ReactNode {
   if (children !== undefined && children !== null) {
@@ -80,7 +81,7 @@ function renderActiveScreen(
     case 'priceImpactConfirm':
       return <QuickBuyPriceImpactConfirmScreen />;
     case 'slippage':
-      return <QuickBuySlippageScreen />;
+      return <QuickBuySlippageScreen returnScreen={slippageReturnScreen} />;
     case 'amount':
     default:
       return <QuickBuyAmountScreen />;
@@ -117,6 +118,9 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
   const bottomSheetRef = useRef<BottomSheetRef>(null);
   const [isContentReady, setIsContentReady] = useState(false);
   const [activeScreen, setActiveScreen] = useState<QuickBuyScreen>('amount');
+  // Where slippage goes back to: amount or quote details.
+  const [slippageReturnScreen, setSlippageReturnScreen] =
+    useState<QuickBuyScreen>('amount');
   // True once a dismissal is requested via the CTA/Cancel so the content drops
   // with the sheet instead of running its horizontal screen-exit transition.
   const [isClosing, setIsClosing] = useState(false);
@@ -137,13 +141,18 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
   const navigateToScreen = useCallback(
     (next: QuickBuyScreen) => {
       setHasNavigated(true);
+
+      if (next === 'slippage') {
+        setSlippageReturnScreen(activeScreen);
+      }
+
       setActiveScreen((current) => {
         directionSV.value =
           SCREEN_DEPTH[next] >= SCREEN_DEPTH[current] ? 1 : -1;
         return next;
       });
     },
-    [directionSV],
+    [activeScreen, directionSV],
   );
 
   const trackSheetViewed = useCallback(() => {
@@ -238,7 +247,11 @@ const QuickBuyRootInner: React.FC<QuickBuyRootInnerProps> = ({
               <SwapsFeatureIdProvider
                 featureId={getQuickBuyFeatureId(analyticsContext?.source)}
               >
-                {renderActiveScreen(activeScreen, children)}
+                {renderActiveScreen(
+                  activeScreen,
+                  slippageReturnScreen,
+                  children,
+                )}
               </SwapsFeatureIdProvider>
             </Animated.View>
           </Box>

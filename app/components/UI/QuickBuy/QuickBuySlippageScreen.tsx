@@ -9,9 +9,14 @@ import { CustomSlippageModalBody } from '../Bridge/components/SlippageModal/Cust
 import { DefaultSlippageModalBody } from '../Bridge/components/SlippageModal/DefaultSlippageModal';
 import QuickBuySubScreenHeader from './components/QuickBuySubScreenHeader';
 import { useQuickBuyContext } from './useQuickBuyContext';
+import type { QuickBuyScreen } from './types';
+
+interface Props {
+  returnScreen: QuickBuyScreen;
+}
 
 // In-sheet slippage, since Android draws Bridge's slippage modal under sheets.
-function QuickBuySlippageScreen() {
+function QuickBuySlippageScreen({ returnScreen }: Props) {
   const dispatch = useDispatch();
   const slippage = useSelector(selectSlippage);
   const { sourceToken, destToken, setActiveScreen } = useQuickBuyContext();
@@ -20,7 +25,7 @@ function QuickBuySlippageScreen() {
 
   function handleSubmit(nextSlippage: string | undefined) {
     dispatch(setSlippageUserOverride(nextSlippage));
-    setActiveScreen('amount');
+    setActiveScreen(returnScreen);
   }
 
   function handleBack() {
@@ -29,7 +34,7 @@ function QuickBuySlippageScreen() {
       return;
     }
 
-    setActiveScreen('amount');
+    setActiveScreen(returnScreen);
   }
 
   return (
@@ -44,7 +49,7 @@ function QuickBuySlippageScreen() {
           sourceChainId={sourceToken?.chainId}
           destChainId={destToken?.chainId}
           onConfirmSlippage={handleSubmit}
-          onCancel={() => setActiveScreen('amount')}
+          onCancel={() => setActiveScreen(returnScreen)}
         />
       ) : (
         <DefaultSlippageModalBody

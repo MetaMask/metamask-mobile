@@ -32,7 +32,6 @@ interface CustomSlippageModalBodyProps extends CustomSlippageModalContentProps {
   onCancel: () => void;
 }
 
-/** Custom slippage stepper and keypad, without the sheet, so hosts can embed it. */
 export const CustomSlippageModalBody = ({
   initialSlippage,
   sourceChainId,

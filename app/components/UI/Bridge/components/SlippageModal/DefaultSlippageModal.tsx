@@ -29,7 +29,6 @@ interface DefaultSlippageModalContentProps {
   onOpenCustomSlippage: () => void;
 }
 
-/** Slippage presets and submit, without the sheet, so hosts can embed it. */
 export const DefaultSlippageModalBody = ({
   initialSlippage,
   sourceChainId,
