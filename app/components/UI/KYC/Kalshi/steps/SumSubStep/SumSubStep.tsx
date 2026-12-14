@@ -58,11 +58,17 @@ const SumSubStep = ({
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
   const isRetry = status === 'retry';
-  const waitsForUser = isRetry && !skipRetryScreen;
   /** The SDK opens by itself once per visit. Continue and Try again do not count. */
   const [autoStarted, setAutoStarted] = useState(false);
   /** SumSub has been through a submission, so what it still wants is news. */
   const [submitted, setSubmitted] = useState(false);
+  /**
+   * The retry screen has been on screen this visit. Skipping it after that
+   * would open SumSub without the user asking, so the skip no longer applies.
+   */
+  const [retryScreenShown, setRetryScreenShown] = useState(false);
+  const skipsRetryScreen = skipRetryScreen && !retryScreenShown;
+  const waitsForUser = isRetry && !skipsRetryScreen;
   const launchRef = useRef<(returnToPage: boolean) => void>(() => undefined);
 
   const launchSumSub = useCallback(
@@ -117,7 +123,11 @@ const SumSubStep = ({
   launchRef.current = launchSumSub;
 
   useEffect(() => {
-    if (waitsForUser || busy || autoStarted) {
+    if (busy || autoStarted) {
+      return;
+    }
+    if (waitsForUser) {
+      setRetryScreenShown(true);
       return;
     }
     setAutoStarted(true);
@@ -128,7 +138,7 @@ const SumSubStep = ({
     launchSumSub(true);
   }, [launchSumSub]);
 
-  if (!isRetry || busy || (skipRetryScreen && !submitted)) {
+  if (!isRetry || busy || (skipsRetryScreen && !submitted)) {
     return (
       <SafeAreaView
         edges={['right', 'bottom', 'left']}

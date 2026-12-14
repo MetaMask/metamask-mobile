@@ -318,6 +318,30 @@ describe('SumSubStep', () => {
 ]
 `);
     });
+    it('does not open SumSub by itself once the retry screen has shown', async () => {
+      const screen = launch('retry', ['document_resubmit', 'invalid_address']);
+
+      fireEvent.press(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+        ).toBeOnTheScreen(),
+      );
+      screen.rerender(
+        <SumSubStep
+          onBack={screen.onBack}
+          status="retry"
+          reasons={['document_resubmit']}
+          skipRetryScreen
+        />,
+      );
+
+      expect(flow.launchProviderFlow).toHaveBeenCalledTimes(1);
+      expect(screen.onBack).not.toHaveBeenCalled();
+      expect(
+        screen.getByTestId(KalshiOnboardingTestIds.PRIMARY),
+      ).toBeOnTheScreen();
+    });
   });
 
   describe('when SumSub still wants something', () => {
