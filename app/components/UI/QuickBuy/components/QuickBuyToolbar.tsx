@@ -15,6 +15,9 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { AppNavigationProp } from '../../../../core/NavigationService/types';
+import Routes from '../../../../constants/navigation/Routes';
 import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import { TouchableOpacity } from 'react-native';
 import { QuickBuySheetSelectorsIDs } from '../QuickBuySheet.testIds';
@@ -23,6 +26,7 @@ import { strings } from '../../../../../locales/i18n';
 import QuickBuyTokenIcon from './QuickBuyTokenIcon';
 
 const QuickBuyToolbar: React.FC = () => {
+  const navigation = useNavigation<AppNavigationProp>();
   const {
     features,
     hasSellableBalance,
@@ -37,6 +41,9 @@ const QuickBuyToolbar: React.FC = () => {
   } = useQuickBuyContext();
 
   const showFullToggle = features.tradeModes.length > 1 && hasSellableBalance;
+  const handleOpenSlippage = () => {
+    setActiveScreen('slippage');
+  };
   const headerToken = tradeMode === 'sell' ? sourceToken : destToken;
   const tokenPriceLabel =
     tokenPrice !== undefined
@@ -116,7 +123,7 @@ const QuickBuyToolbar: React.FC = () => {
         <ButtonIcon
           iconName={DsIconName.Setting}
           size={ButtonIconSize.Md}
-          onPress={() => setActiveScreen('slippage')}
+          onPress={handleOpenSlippage}
           testID={QuickBuySheetSelectorsIDs.SETTINGS_BUTTON}
         />
       </Box>
