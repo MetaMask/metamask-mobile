@@ -158,7 +158,7 @@ async function estimateDirectRouteGas(
   const currentKey = buildGasEstimationKey(transactionMeta);
 
   try {
-    let gasHex: Hex | undefined;
+    let gasHex: string | undefined;
 
     if (transactionMeta.nestedTransactions?.length) {
       const { totalGasLimit } = await transactionController.estimateGasBatch({
@@ -184,7 +184,7 @@ async function estimateDirectRouteGas(
         return false;
       }
 
-      gasHex = gas as Hex;
+      gasHex = gas;
     }
 
     transactionController.updateTransactionMetadata({
@@ -199,7 +199,10 @@ async function estimateDirectRouteGas(
 
     return true;
   } catch (error) {
-    Logger.error(error as Error, 'Failed to estimate direct route gas');
+    Logger.error(
+      error instanceof Error ? error : new Error(String(error)),
+      'Failed to estimate direct route gas',
+    );
     return false;
   }
 }
@@ -312,7 +315,7 @@ export function useDirectRouteNetworkFee(): DirectRouteNetworkFeeResult {
   }, [estimationKey, shouldEstimateGas, transactionMeta]);
 
   return useMemo(() => {
-    if (!needsFallback) {
+    if (!needsFallback || !transactionMeta) {
       return {
         fallbackNetworkFeeUsd: undefined,
         isEstimatingGas: false,
@@ -348,7 +351,7 @@ export function useDirectRouteNetworkFee(): DirectRouteNetworkFeeResult {
 
     const feePerGasWei = getFeePerGasWei({
       gasFeeEstimates,
-      transactionMeta: transactionMeta as TransactionMeta,
+      transactionMeta,
     });
 
     if (!feePerGasWei?.isFinite() || feePerGasWei.lte(0)) {
