@@ -15210,6 +15210,7 @@
       "paying_with": "Paying with",
       "money_account": "MetaMask Money",
       "renews_on": "Renews on",
+      "billed_on": "Billed on",
       "ends_on": "Ends on",
       "ended_on": "Ended on",
       "saved_per_year": "Saved {{amount}} a year",
