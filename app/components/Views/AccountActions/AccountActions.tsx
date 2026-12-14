@@ -332,7 +332,7 @@ const AccountActions = () => {
           onPress={onShare}
           testID={AccountActionsBottomSheetSelectorsIDs.SHARE_ADDRESS}
         />
-        {selectedAddress && isEvmAccountType(selectedAccount.type) && (
+        {Boolean(selectedAddress) && isEvmAccountType(selectedAccount.type) && (
           <AccountAction
             actionTitle={strings('account_details.show_private_key')}
             iconName={IconName.Key}
@@ -340,17 +340,18 @@ const AccountActions = () => {
             testID={AccountActionsBottomSheetSelectorsIDs.SHOW_PRIVATE_KEY}
           />
         )}
-        {selectedAddress && isHDOrFirstPartySnapAccount(selectedAccount) && (
-          <AccountAction
-            actionTitle={strings('accounts.reveal_secret_recovery_phrase')}
-            iconName={IconName.Key}
-            onPress={goToExportSRP}
-            testID={
-              AccountActionsBottomSheetSelectorsIDs.SHOW_SECRET_RECOVERY_PHRASE
-            }
-          />
-        )}
-        {selectedAddress && isHardwareAccount(selectedAddress) && (
+        {Boolean(selectedAddress) &&
+          isHDOrFirstPartySnapAccount(selectedAccount) && (
+            <AccountAction
+              actionTitle={strings('accounts.reveal_secret_recovery_phrase')}
+              iconName={IconName.Key}
+              onPress={goToExportSRP}
+              testID={
+                AccountActionsBottomSheetSelectorsIDs.SHOW_SECRET_RECOVERY_PHRASE
+              }
+            />
+          )}
+        {Boolean(selectedAddress) && isHardwareAccount(selectedAddress) && (
           <AccountAction
             actionTitle={strings('accounts.remove_hardware_account')}
             iconName={IconName.Close}
@@ -360,7 +361,7 @@ const AccountActions = () => {
             }
           />
         )}
-        {selectedAddress && isSnapAccount(selectedAddress) && (
+        {Boolean(selectedAddress) && isSnapAccount(selectedAddress) && (
           <AccountAction
             actionTitle={strings('accounts.remove_snap_account')}
             iconName={IconName.Close}
