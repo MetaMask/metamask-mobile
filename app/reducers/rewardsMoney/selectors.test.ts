@@ -14,6 +14,7 @@ import type { EarningsSummaryEntry, ReferralMeEntry } from '.';
 import {
   canAcceptMoneyReferralInvite,
   isCopyTradingOnly,
+  usesCopyTradingEmptyActivity,
   moneyDashboardPersona,
   moneyEarnSections,
   moneyReferralInviteRefusal,
@@ -239,6 +240,34 @@ describe('rewardsMoney selectors', () => {
       expect(isCopyTradingOnly(['CASHBACK_EXPERIMENT'])).toBe(false);
       expect(isCopyTradingOnly(['REFERRER'])).toBe(false);
       expect(isCopyTradingOnly([])).toBe(false);
+    });
+  });
+
+  describe('usesCopyTradingEmptyActivity', () => {
+    it('returns true for copy-trading-only sharers and plain users when Social V1 is on', () => {
+      expect(usesCopyTradingEmptyActivity(['COPY_TRADING'], true)).toBe(true);
+      expect(usesCopyTradingEmptyActivity(['COPY_TRADING'], false)).toBe(true);
+      expect(usesCopyTradingEmptyActivity([], true)).toBe(true);
+    });
+
+    it('returns false for plain users when Social V1 is off', () => {
+      expect(usesCopyTradingEmptyActivity([], false)).toBe(false);
+    });
+
+    it('returns false when roles are missing or include trading rebates or referrer', () => {
+      expect(usesCopyTradingEmptyActivity(undefined, true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(null, true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFEREE'], true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['CASHBACK_EXPERIMENT'], true)).toBe(
+        false,
+      );
+      expect(
+        usesCopyTradingEmptyActivity(
+          ['CASHBACK_EXPERIMENT', 'COPY_TRADING'],
+          true,
+        ),
+      ).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFERRER'], true)).toBe(false);
     });
   });
 
