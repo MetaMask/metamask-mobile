@@ -7,6 +7,7 @@ import {
   StyleProp,
   TouchableOpacity,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Box,
   FontWeight,
@@ -225,6 +226,7 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
   shouldTrackActivityViewed = true,
 }) => {
   const tw = useTailwind();
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const {
     activity,
     error,
@@ -568,6 +570,12 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
     (isLoading || (Boolean(error) && isFetching)) && !hasContentSections;
   const shouldShowErrorState = Boolean(error) && !hasContentSections;
 
+  const baseListContentStyle = tw.style('p-2', containerStyle);
+  const baseListPaddingBottom =
+    typeof baseListContentStyle.paddingBottom === 'number'
+      ? baseListContentStyle.paddingBottom
+      : 0;
+
   const renderContent = shouldShowLoadingState ? (
     <Box className="h-full items-center justify-center">
       <ActivityIndicator
@@ -594,7 +602,10 @@ const PredictTransactionsView: React.FC<PredictTransactionsViewProps> = ({
       keyExtractor={keyExtractor}
       renderItem={renderItem}
       renderSectionHeader={renderSectionHeader}
-      contentContainerStyle={tw.style('p-2', containerStyle)}
+      contentContainerStyle={[
+        baseListContentStyle,
+        { paddingBottom: baseListPaddingBottom + bottomInset },
+      ]}
       showsVerticalScrollIndicator={false}
       style={tw.style('flex-1')}
       stickySectionHeadersEnabled
