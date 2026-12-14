@@ -1085,20 +1085,6 @@ const MultichainAccountDetailsActions = () => {
   );
 };
 
-const ModalSwitchAccountType = () => (
-  <NativeStack.Navigator
-    screenOptions={{
-      headerShown: false,
-      contentStyle: { backgroundColor: importedColors.transparent },
-    }}
-  >
-    <NativeStack.Screen
-      name={Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE}
-      component={SwitchAccountTypeModal as ScreenComponent}
-    />
-  </NativeStack.Navigator>
-);
-
 const AppFlow = () => {
   const { colors, themeAppearance } = useTheme();
   const onboardingCanvasColor = getOnboardingCanvasColor(
@@ -1378,7 +1364,10 @@ const AppFlow = () => {
       />
       <NativeStack.Screen
         name={Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE}
-        component={ModalSwitchAccountType}
+        component={SwitchAccountTypeModal}
+        options={{
+          contentStyle: { backgroundColor: importedColors.transparent },
+        }}
       />
       <NativeStack.Screen
         name={Routes.CONFIRMATION_PAY_WITH_MODAL}

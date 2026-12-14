@@ -706,7 +706,7 @@ describe('AccountActions', () => {
       expect(getByText('Switch to smart account')).toBeTruthy();
     });
 
-    it('calls navigate function when option to switch account type is clicked', () => {
+    it('opens the switch account modal with the selected address', () => {
       const { getByText } = renderWithProvider(<AccountActions />, {
         state: initialState,
       });
@@ -714,38 +714,46 @@ describe('AccountActions', () => {
       fireEvent.press(getByText('Switch to smart account'));
 
       expect(mockNavigate).toHaveBeenCalledWith(
-        'ConfirmationSwitchAccountType',
-        {
-          params: {
-            address: '0x123',
-          },
-          screen: 'ConfirmationSwitchAccountType',
-        },
+        Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE,
+        { address: '0x123' },
       );
     });
 
     it('option should not be displayed if there is no network supporting 7702 for selected address', () => {
-      jest.spyOn(Networks7702, 'useEIP7702Networks').mockReturnValue({
+      jest.mocked(Networks7702.useEIP7702Networks).mockReturnValue({
         pending: false,
         network7702List: [],
         networkSupporting7702Present: false,
       });
 
-      const { queryByText } = renderWithProvider(<AccountActions />, {
+      const { queryByTestId } = renderWithProvider(<AccountActions />, {
         state: initialState,
       });
 
-      expect(queryByText('Switch to Smart account')).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(
+          AccountActionsBottomSheetSelectorsIDs.SWITCH_TO_SMART_ACCOUNT,
+        ),
+      ).not.toBeOnTheScreen();
     });
 
     it('option should not be displayed for hardware wallet accounts', () => {
+      jest.mocked(Networks7702.useEIP7702Networks).mockReturnValue({
+        pending: false,
+        network7702List: [],
+        networkSupporting7702Present: true,
+      });
       jest.spyOn(AddressUtils, 'isHardwareAccount').mockReturnValue(true);
 
-      const { queryByText } = renderWithProvider(<AccountActions />, {
+      const { queryByTestId } = renderWithProvider(<AccountActions />, {
         state: initialState,
       });
 
-      expect(queryByText('Switch to Smart account')).not.toBeOnTheScreen();
+      expect(
+        queryByTestId(
+          AccountActionsBottomSheetSelectorsIDs.SWITCH_TO_SMART_ACCOUNT,
+        ),
+      ).not.toBeOnTheScreen();
     });
   });
 

@@ -168,10 +168,7 @@ const AccountActions = () => {
 
   const goToSwitchAccountType = () => {
     navigate(Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE, {
-      screen: Routes.CONFIRMATION_SWITCH_ACCOUNT_TYPE,
-      params: {
-        address: selectedAddress,
-      },
+      address: selectedAddress,
     });
   };
 
