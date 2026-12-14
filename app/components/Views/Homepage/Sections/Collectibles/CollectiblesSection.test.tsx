@@ -88,6 +88,7 @@ describe('CollectiblesSection', () => {
       data: undefined,
       isPending: true,
       isLoading: false,
+      refetch: jest.fn().mockResolvedValue(undefined),
     };
     renderSection();
     fireEvent.press(
