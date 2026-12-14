@@ -147,7 +147,7 @@ describe('usePerpsFeed', () => {
   );
 
   describe('no-query path', () => {
-    it('sorts all/crypto/rwa variants by 24h price change descending', () => {
+    it('sorts all/rwa variants by 24h price change descending', () => {
       const markets = [
         makeMarket('LOW', '1', 100),
         makeMarket('HIGH', '5', 50),
@@ -249,28 +249,40 @@ describe('usePerpsFeed', () => {
 
   describe('query path', () => {
     it('preserves Fuse.js relevance order for every variant', () => {
-      const markets = [
-        makeMarket('BTC', '1', 100),
-        makeMarket('ETH', '5', 50),
-        makeMarket('SOL', '3', 75),
-      ];
-      (usePerpsMarkets as jest.Mock).mockReturnValue({
-        markets,
-        isLoading: false,
-        refresh: mockRefetch,
-        isRefreshing: false,
-      });
-
-      // Fuse returns a specific relevance order (SOL first, then ETH, then BTC)
-      const fuseRelevanceOrder = [
-        makeMarket('SOL', '3', 75),
-        makeMarket('ETH', '5', 50),
-        makeMarket('BTC', '1', 100),
-      ];
-      mockFuseSearch.mockReturnValue(fuseRelevanceOrder);
+      // Each variant only keeps markets of its own kind, so give the fixtures
+      // a marketType that survives that variant's filter.
+      const marketTypeByVariant = {
+        all: 'stock',
+        crypto: 'crypto',
+        rwa: 'stock',
+      } as const;
 
       for (const variant of ['all', 'crypto', 'rwa'] as const) {
+        const marketType = marketTypeByVariant[variant];
+        const markets = [
+          makeMarket('BTC', '1', 100, { marketType }),
+          makeMarket('ETH', '5', 50, { marketType }),
+          makeMarket('SOL', '3', 75, { marketType }),
+        ];
+        (usePerpsMarkets as jest.Mock).mockReturnValue({
+          markets,
+          isLoading: false,
+          refresh: mockRefetch,
+          isRefreshing: false,
+        });
+
+        // Fuse returns a specific relevance order (SOL first, then ETH, then BTC)
+        const fuseRelevanceOrder = [
+          makeMarket('SOL', '3', 75, { marketType }),
+          makeMarket('ETH', '5', 50, { marketType }),
+          makeMarket('BTC', '1', 100, { marketType }),
+        ];
+        mockFuseSearch.mockReturnValue(fuseRelevanceOrder);
+
         const { result } = renderFeed({ variant, query: 'S' });
+        // The variant filter must keep every market, otherwise Fuse would be
+        // searching an empty subset and this test would prove nothing.
+        expect(mockFuseSearch.mock.calls.at(-1)?.[0]).toHaveLength(3);
         const symbols = result.current.data.map((d) => d.market.symbol);
         // Must match fuse order, NOT sorted by price change (which would be ETH→SOL→BTC)
         expect(symbols).toEqual(['SOL', 'ETH', 'BTC']);
