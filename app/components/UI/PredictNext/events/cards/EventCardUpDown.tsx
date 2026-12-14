@@ -16,7 +16,7 @@ import type {
   PredictIndexPoint,
 } from '../../contracts/v1/liveData';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { formatVolume, getAskPricePercent } from '../shared/formatting';
+import { getAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import {
   WINDOW_FINAL_STRETCH_MS,
@@ -525,8 +525,6 @@ const UpDownContent = ({
           coin: windowInfo.coin,
           minutes,
         });
-  const volume = formatVolume(event.volume);
-
   return (
     <EventCard.Root
       testID={TestIds.root(event.venueId, event.id)}
@@ -609,23 +607,12 @@ const UpDownContent = ({
         endsAt={endsAt}
         onOrder={onOrder}
       />
-      {volume === undefined ? null : (
-        <NativePressable
-          onPress={onPress}
-          accessible={false}
-          style={tw.style('pt-1')}
-          testID={TestIds.footer(event.id)}
-        >
-          <Text
-            variant={TextVariant.BodyXs}
-            fontWeight={FontWeight.Regular}
-            color={TextColor.TextAlternative}
-            testID={TestIds.volume(event.id)}
-          >
-            {strings('predict_next.event.card_volume_label', { volume })}
-          </Text>
-        </NativePressable>
-      )}
+      <EventCard.VolumeFooter
+        volume={event.volume}
+        onPress={onPress}
+        testID={TestIds.footer(event.id)}
+        volumeTestID={TestIds.volume(event.id)}
+      />
     </EventCard.Root>
   );
 };
