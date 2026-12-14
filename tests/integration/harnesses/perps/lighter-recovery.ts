@@ -228,10 +228,18 @@ export function buildLighterRecoveryHarness(
         orderIdentity = {
           Orders: Array.from(
             { length: Number(call.params[2]) },
-            (_, index) => ({
-              ClientOrderIndex: Number(call.params[4 + index * 10]),
-              OrderExpiry: orderExpiry(call.params[12 + index * 10]),
-            }),
+            (_, index) => {
+              const rawExpiry = call.params[12 + index * 10];
+              if (rawExpiry === undefined) {
+                throw new Error(
+                  `Missing order expiry at index ${12 + index * 10}`,
+                );
+              }
+              return {
+                ClientOrderIndex: Number(call.params[4 + index * 10]),
+                OrderExpiry: orderExpiry(rawExpiry),
+              };
+            },
           ),
         };
         break;
