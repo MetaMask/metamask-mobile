@@ -12,12 +12,12 @@ import type { RootState } from '../../../../../reducers';
 import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
 import type { PredictDepositNetwork } from '../../config/depositEnvironment';
 import type { PredictDepositAmountPolicy } from '../../types';
+import { logDepositError } from '../deposit/depositEngine';
 import { signatureRefusal } from '../deposit/depositRefusal';
 import { formatUsd } from '../../utils/formatUsd';
 import {
   createPayDepositContinueDeps,
   findPayDepositTransaction,
-  logPayDepositError,
 } from './payDepositEngine';
 import {
   getPayDepositSession,
@@ -250,10 +250,7 @@ async function checkSubmit(
       if (!findDepositSession(transactionMeta)) {
         return undefined;
       }
-      logPayDepositError(
-        error,
-        'PredictNext: failed to read the deposit again',
-      );
+      logDepositError(error, 'PredictNext: failed to read the deposit again');
       throw new Error(strings('predict_next.deposit.unavailable_error'));
     },
   );

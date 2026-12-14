@@ -64,7 +64,7 @@ export function SoldCardFooter({ card }: Props) {
   function openAgain() {
     navigation.popTo(
       collectiblesRoutes.home,
-      { openBuySheet: true },
+      { openBuySheet: card.sourcePackType ?? true },
       { merge: true },
     );
   }

@@ -67,6 +67,7 @@ export interface MetricsEntry {
   testFailed?: boolean;
   failureReason?: string | null;
   failureMessage?: string | null;
+  qualityGateRetryAborted?: boolean;
   note?: string;
   thresholdMarginPercent?: number;
   timestamp?: string;
@@ -308,6 +309,7 @@ export interface FailedTestEntry {
   failureReason: string | null;
   /** First line of the Playwright error, e.g. which element was not found. */
   failureMessage?: string | null;
+  qualityGateRetryAborted?: boolean;
   qualityGatesViolations?: {
     stepName: string;
     actual: number;
