@@ -8,6 +8,7 @@ import { useEffect as mockUseEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { NetworkTier } from '../../../../util/deviceCapability/types';
 import {
+  ACTIVATION_STATUS_READ_TIMEOUT_MS,
   MAX_ACTIVATION_POLL_DURATION_MS,
   MAX_ACTIVATION_POLL_FAILURES,
   useKalshiActivationStatus,
@@ -343,7 +344,8 @@ describe('useKalshiActivationStatus', () => {
 
       await advance(5_000);
       changeAppState('background');
-      await advance(30_000);
+      // Shorter than the read deadline, so the slow read is still running.
+      await advance(ACTIVATION_STATUS_READ_TIMEOUT_MS / 2);
       changeAppState('active');
       await flush();
       expect(getStatus).toHaveBeenCalledTimes(2);
@@ -531,6 +533,95 @@ describe('useKalshiActivationStatus', () => {
       await advance(10_000);
 
       expect(getStatus).toHaveBeenCalledTimes(4);
+    });
+
+    it.each(['unsupported', 'cancelled'] as const)(
+      'reports %s as unavailable',
+      async (state) => {
+        const getStatus = jest
+          .fn()
+          .mockResolvedValueOnce({ state: 'kyc_review' })
+          .mockResolvedValueOnce({ state });
+        const { result } = renderPolling(getStatus);
+        await flush();
+
+        await advance(5_000);
+
+        expect(result.current.status).toBe('unavailable');
+      },
+    );
+
+    it.each(['unsupported', 'cancelled'] as const)(
+      'stops polling once Kalshi answers %s',
+      async (state) => {
+        const getStatus = jest
+          .fn()
+          .mockResolvedValueOnce({ state: 'kyc_review' })
+          .mockResolvedValue({ state });
+        renderPolling(getStatus);
+        await flush();
+        await advance(5_000);
+
+        await advance(60_000);
+
+        expect(getStatus).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('fails a read that outlasts the deadline', async () => {
+      const getStatus = jest.fn().mockReturnValue(new Promise(() => undefined));
+      const { result } = renderPolling(getStatus);
+      await flush();
+
+      await advance(ACTIVATION_STATUS_READ_TIMEOUT_MS);
+
+      expect(result.current.status).toBe('error');
+    });
+
+    it('aborts the request of a read that outlasts the deadline', async () => {
+      const getStatus = jest.fn().mockReturnValue(new Promise(() => undefined));
+      renderPolling(getStatus);
+      await flush();
+
+      await advance(ACTIVATION_STATUS_READ_TIMEOUT_MS);
+
+      const [{ signal }] = getStatus.mock.calls[0] as [{ signal: AbortSignal }];
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('aborts the read in flight when Home loses focus', async () => {
+      const getStatus = jest.fn().mockReturnValue(new Promise(() => undefined));
+      const { rerender } = renderPolling(getStatus);
+      await flush();
+
+      mockIsFocused = false;
+      rerender({});
+
+      const [{ signal }] = getStatus.mock.calls[0] as [{ signal: AbortSignal }];
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('takes a fresh reading on refocus when the old read never answers', async () => {
+      const getStatus = jest
+        .fn()
+        .mockResolvedValueOnce({ state: 'kyc_review' })
+        .mockReturnValueOnce(new Promise(() => undefined))
+        .mockResolvedValueOnce({ state: 'approved' });
+      const { result, rerender } = renderPolling(getStatus);
+      await flush();
+      await advance(5_000);
+
+      mockIsFocused = false;
+      rerender({});
+      mockIsFocused = true;
+      rerender({});
+      await flush();
+      await flush();
+
+      expect(getStatus).toHaveBeenCalledTimes(3);
+      expect(result.current).toEqual(
+        expect.objectContaining({ status: 'approved', source: 'focus' }),
+      );
     });
   });
 });

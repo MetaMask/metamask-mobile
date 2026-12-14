@@ -4,16 +4,78 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 
 import type { NetworkTier } from '../../../../util/deviceCapability/types';
 import { recordKalshiOnboardingStatus } from '../analytics/accountReadiness';
+import type {
+  KalshiOnboardingState,
+  KalshiOnboardingStatus,
+} from '../contracts/v1/onboarding';
 import { activationStatusPollDelayMs } from './activationStatusPollDelay';
 import type { KalshiActivationApi } from './useKalshiWalletActivation';
 
+/**
+ * `unavailable`: Kalshi will not onboard this account as it stands
+ * (`unsupported`, `cancelled`), so reading again cannot change the answer.
+ * `other`: onboarding is still on its way (`kyc_pending`, `kyc_review`, ...).
+ */
 export type KalshiActivationStatus =
   | 'idle'
   | 'loading'
   | 'approved'
   | 'active'
+  | 'unavailable'
   | 'other'
   | 'error';
+
+/** How long one status read may take before it is aborted as a failure. */
+export const ACTIVATION_STATUS_READ_TIMEOUT_MS = 20_000;
+
+const toActivationStatus = (
+  state: KalshiOnboardingState,
+): KalshiActivationStatus => {
+  switch (state) {
+    case 'approved':
+    case 'active':
+      return state;
+    case 'unsupported':
+    case 'cancelled':
+      return 'unavailable';
+    default:
+      return 'other';
+  }
+};
+
+const isUnsettled = (status: KalshiActivationStatus | undefined): boolean =>
+  status === 'other' || status === 'error';
+
+/**
+ * Reads the status, aborting the request after `timeoutMs` or when
+ * `controller` aborts. The returned promise settles then even if the client
+ * is stuck before its request starts (token or signing).
+ */
+const readStatusWithDeadline = async (
+  client: KalshiActivationApi,
+  controller: AbortController,
+  timeoutMs: number,
+): Promise<KalshiOnboardingStatus> => {
+  const { signal } = controller;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let onAbort: (() => void) | undefined;
+  try {
+    return await new Promise((resolve, reject) => {
+      onAbort = (): void => {
+        const aborted = new Error('The status read was aborted.');
+        aborted.name = 'AbortError';
+        reject(aborted);
+      };
+      signal.addEventListener('abort', onAbort);
+      client.getStatus({ signal }).then(resolve, reject);
+    });
+  } finally {
+    clearTimeout(timer);
+    if (onAbort) {
+      signal.removeEventListener('abort', onAbort);
+    }
+  }
+};
 
 /** What asked for a read: Home gaining focus (or another direct call), or
  * the poll while Home stays on screen. */
@@ -29,7 +91,7 @@ interface UseKalshiActivationStatusOptions {
   enabled: boolean;
   /** Lets the status be read again on the decision pace while it is not
    * settled yet (`other`, `error`), Home is focused, the app is active and
-   * there is a connection. */
+   * there is a connection. `approved`, `active` and `unavailable` end it. */
   pollEnabled?: boolean;
   networkTier?: NetworkTier | null;
 }
@@ -77,6 +139,10 @@ export const useKalshiActivationStatus = ({
     result: Promise<KalshiActivationStatus | undefined>;
   }>(undefined);
   const visit = useRef(newPollVisit());
+  /** Aborts the read the current focus owns. */
+  const abortRead = useRef<AbortController>(undefined);
+  const networkTierRef = useRef(networkTier);
+  networkTierRef.current = networkTier;
 
   const refresh = useCallback(
     async (
@@ -92,8 +158,8 @@ export const useKalshiActivationStatus = ({
         if (pending.id === id) {
           return pending.result;
         }
-        // A previous focus lost ownership of this response. Let it finish
-        // before taking a fresh reading for the current focus.
+        // Let the previous focus's aborted read settle before starting a
+        // fresh reading. This does not wait on the underlying client.
         await pending.result;
         if (request.current !== id) {
           return undefined;
@@ -110,19 +176,26 @@ export const useKalshiActivationStatus = ({
       );
 
       const budget = visit.current;
+      const controller = new AbortController();
+      abortRead.current = controller;
+      const timeoutMs =
+        networkTierRef.current === 'SLOW_CELLULAR'
+          ? ACTIVATION_STATUS_READ_TIMEOUT_MS * 2
+          : ACTIVATION_STATUS_READ_TIMEOUT_MS;
       const result = (async (): Promise<KalshiActivationStatus | undefined> => {
         let status: KalshiActivationStatus;
         try {
-          const response = await client.getStatus();
+          const response = await readStatusWithDeadline(
+            client,
+            controller,
+            timeoutMs,
+          );
           if (request.current !== id) {
             return undefined;
           }
           // Lets account readiness tell an approved KYC decision apart.
           recordKalshiOnboardingStatus(response.state);
-          status =
-            response.state === 'approved' || response.state === 'active'
-              ? response.state
-              : 'other';
+          status = toActivationStatus(response.state);
         } catch {
           if (request.current !== id) {
             return undefined;
@@ -141,6 +214,9 @@ export const useKalshiActivationStatus = ({
         return await result;
       } finally {
         inFlight.current = undefined;
+        if (abortRead.current === controller) {
+          abortRead.current = undefined;
+        }
       }
     },
     [client, enabled],
@@ -159,13 +235,16 @@ export const useKalshiActivationStatus = ({
       refresh().catch(() => undefined);
       return (): void => {
         request.current += 1;
+        // Leaving Home drops the read, so the next focus starts a fresh one
+        // instead of waiting on a request that may never answer.
+        abortRead.current?.abort();
       };
     }, [refresh]),
   );
 
   const isFocused = useIsFocused();
   const previouslyPollEnabled = useRef(pollEnabled);
-  const needsStatus = read.status === 'other' || read.status === 'error';
+  const needsStatus = isUnsettled(read.status);
 
   useEffect(() => {
     const justEnabled = pollEnabled && !previouslyPollEnabled.current;
@@ -205,7 +284,8 @@ export const useKalshiActivationStatus = ({
         return;
       }
       const afterRead = (status: KalshiActivationStatus | undefined): void => {
-        if (status !== 'approved' && status !== 'active') {
+        // `undefined`: a read the current focus no longer owns.
+        if (status === undefined || isUnsettled(status)) {
           schedule();
         }
       };
