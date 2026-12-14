@@ -8735,25 +8735,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  perpsAdvancedChartEnabled: {
-    name: 'perpsAdvancedChartEnabled',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: false,
-    status: FeatureFlagStatus.Active,
-  },
-
-  perpsAdvancedChartEnabledV2: {
-    name: 'perpsAdvancedChartEnabledV2',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: true,
-      minimumVersion: '8.3.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
   perpsPriceAlertsEnabled: {
     name: 'perpsPriceAlertsEnabled',
     type: FeatureFlagType.Remote,

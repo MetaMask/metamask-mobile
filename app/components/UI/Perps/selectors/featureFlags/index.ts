@@ -85,31 +85,6 @@ export const selectPerpsMobileChaseEnabledFlag = createSelector(
 );
 
 /**
- * Client-config / Redux key for the Perps advanced chart feature flag.
- * LaunchDarkly key (kebab-case): `perps-advanced-chart-enabled-v2`
- */
-export const PERPS_ADVANCED_CHART_ENABLED_FLAG_KEY =
-  'perpsAdvancedChartEnabledV2' as const;
-
-/**
- * Selector for Perps advanced chart feature flag.
- * Controls whether market detail and fullscreen charts use the shared AdvancedChart
- * (TradingView) instead of the Lightweight Charts WebView.
- *
- * @returns boolean - true if advanced chart should be shown, false otherwise
- */
-export const selectPerpsAdvancedChartEnabledFlag = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags) => {
-    const remoteFlag = remoteFeatureFlags?.[
-      PERPS_ADVANCED_CHART_ENABLED_FLAG_KEY
-    ] as unknown as VersionGatedFeatureFlag;
-
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
-  },
-);
-
-/**
  * Client-config / Redux key for the Perps show full asset names feature flag.
  * LaunchDarkly key (kebab-case): `perps-show-full-asset-names`
  */

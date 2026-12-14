@@ -683,7 +683,6 @@ jest.mock(
   }),
 );
 
-let mockPerpsAdvancedChartEnabled = false;
 let mockPaymentOverride: PaymentOverride | undefined;
 let mockTradeWithAnyTokenEnabled = false;
 let mockPerpsSizeDenomination: 'usd' | 'asset' = 'usd';
@@ -752,12 +751,6 @@ jest.mock('react-redux', () => {
       );
       if (selector === selectSelectedInternalAccountByScope) {
         return () => mockSelectedEvmAccount;
-      }
-      if (
-        selector.toString().includes('selectPerpsAdvancedChartEnabledFlag') ||
-        selector.toString().includes('perpsAdvancedChart')
-      ) {
-        return mockPerpsAdvancedChartEnabled;
       }
       if (selector.toString().includes('selectTokenList')) {
         return {};
@@ -1468,7 +1461,6 @@ describe('PerpsOrderView', () => {
       insufficientBalanceErrors: [],
       validateNow: jest.fn(),
     });
-    mockPerpsAdvancedChartEnabled = false;
     mockSliderDragValue = 0;
     mockLeverageConfirmValue = 3;
     mockIsPaySubmitReady = true;
