@@ -308,7 +308,7 @@ export async function runSwapsPerformanceScenario(
     await scenarioContext.waitForVisibleTestId(
       scenario.startingTestIds,
       MM_COMMAND_TIMEOUT_MS,
-      'Wallet did not become ready. Unlock MetaMask manually or configure DEV_AUTO_UNLOCK_PASSWORD in .js.env and restart Metro before relaunching the dev app. Start the run on Wallet.',
+      'Wallet did not become ready. Check DEV_AUTO_UNLOCK_PASSWORD and METAMASK_ENVIRONMENT=dev in .js.env, then restart Metro and relaunch the dev app. Wait for Wallet before rerunning.',
     );
 
     preconditions = { walletUnlocked: true };

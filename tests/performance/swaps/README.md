@@ -16,11 +16,11 @@ The scenario uses the project-local `mm` CLI, real app state, and the real netwo
 ## Prerequisites
 
 - A booted iOS Simulator with a development build of MetaMask installed.
-- The installed wallet is unlocked and showing the Wallet view on Ethereum before measurement.
+- Mobile's built-in dev auto-unlock is configured for a disposable simulator wallet on Ethereum Mainnet.
 - Metro is already running on port `8081` with the app attached.
 - The client and companion from the official [idb 1.8.0 release](https://github.com/meta/idb/releases/tag/v1.8.0) pass `yarn mm:doctor`. The older `fb-idb` 1.1.7 client from PyPI rejects the `--command` flag used by `mm type`, so it cannot drive token search even if the wallet is already unlocked.
 
-For repeated runs, you can configure Mobile's built-in dev auto-unlock before starting Metro. Set `DEV_AUTO_UNLOCK_PASSWORD` in the Git-ignored `.js.env` to the password for the existing disposable simulator wallet, with `METAMASK_ENVIRONMENT=dev`. Restart Metro after changing `.js.env`, then relaunch the app so Mobile can unlock at startup. Use a dummy password only: Metro can inline the value into the dev bundle. If you skip this setup, or the app stays locked, unlock it manually.
+Before starting Metro, set `DEV_AUTO_UNLOCK_PASSWORD` in the Git-ignored `.js.env` to the password for the existing disposable simulator wallet, with `METAMASK_ENVIRONMENT=dev`. Use a dummy password only: Metro can inline the value into the dev bundle. If `.js.env` changes, restart Metro and relaunch the app so Mobile can unlock at startup.
 
 Prepare the temporary dev-only render probes before Metro starts watching the source tree:
 
@@ -43,7 +43,7 @@ In another terminal, establish the simulator, accessibility, and Hermes session:
 yarn mm launch --metro-port 8081
 ```
 
-This setup launch may refresh the app if it is not already healthily attached to Metro. Wait for the Wallet view on Ethereum before running the scenario. The runner reuses the active session and waits for Wallet before installing diagnostics. It does not launch, refresh, or unlock the app itself.
+This setup launch may refresh the app if it is not already healthily attached to Metro. Wait for Mobile to auto-unlock to the Wallet view on Ethereum before running the scenario. If it stays on Login, stop and check the dev auto-unlock setup before collecting any runs. The runner reuses the active session and waits for Wallet before installing diagnostics. It does not launch, refresh, or unlock the app itself.
 
 Every run must start from Wallet. After the quote evidence is captured, the runner disables and reads the diagnostics collector before navigating back from Swaps. This lets the existing Bridge unmount cleanup clear the source amount without adding those cleanup renders or requests to the measurement. It then waits for the Wallet Swaps action before `mm cleanup` terminates the app. If navigation-based restoration fails, the artifact is marked failed and warns that the next run may not be clean.
 

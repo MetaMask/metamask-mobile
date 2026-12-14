@@ -10,7 +10,8 @@ export const SCENARIO_001_METADATA: ScenarioMetadata = {
   platform: 'ios-simulator',
   preconditions: [
     'A booted iOS Simulator with a development build installed.',
-    'An unlocked Wallet view on Ethereum Mainnet.',
+    'Mobile dev auto-unlock configured for a disposable wallet on Ethereum Mainnet.',
+    'An unlocked Wallet view.',
     'The Swaps source amount is empty or zero when the screen opens.',
     'An active mm and Hermes session connected to Metro.',
     'The temporary Swaps performance instrumentation is prepared before Metro starts.',
