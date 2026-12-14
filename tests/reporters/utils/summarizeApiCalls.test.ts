@@ -38,6 +38,7 @@ describe('summarizeApiCalls', () => {
       duplicates: 0,
       failed: 0,
       byHost: {},
+      byKind: {},
       app: { total: 0, unique: 0, duplicates: 0, failed: 0 },
       topEndpoints: [],
     });
@@ -98,12 +99,12 @@ describe('summarizeApiCalls', () => {
   it('lists the top endpoints by count with their failures', () => {
     const summary = summarizeApiCalls(
       [
-        okCall('https://a.test/rare'),
-        call('https://a.test/hot', 200),
-        call('https://a.test/hot', 500),
-        call('https://a.test/hot', 200),
-        okCall('https://a.test/warm'),
-        okCall('https://a.test/warm'),
+        okCall('https://price.api.cx.metamask.io/rare'),
+        call('https://price.api.cx.metamask.io/hot', 200),
+        call('https://price.api.cx.metamask.io/hot', 500),
+        call('https://price.api.cx.metamask.io/hot', 200),
+        okCall('https://price.api.cx.metamask.io/warm'),
+        okCall('https://price.api.cx.metamask.io/warm'),
       ],
       null,
       2,
@@ -113,8 +114,20 @@ describe('summarizeApiCalls', () => {
       throw new Error('Expected a captured summary');
     }
     expect(summary.topEndpoints).toEqual([
-      { method: 'GET', kind: 'app', url: 'a.test/hot', count: 3, failed: 1 },
-      { method: 'GET', kind: 'app', url: 'a.test/warm', count: 2, failed: 0 },
+      {
+        method: 'GET',
+        kind: 'app',
+        url: 'price.api.cx.metamask.io/hot',
+        count: 3,
+        failed: 1,
+      },
+      {
+        method: 'GET',
+        kind: 'app',
+        url: 'price.api.cx.metamask.io/warm',
+        count: 2,
+        failed: 0,
+      },
     ]);
   });
 
@@ -124,11 +137,15 @@ describe('summarizeApiCalls', () => {
         okCall('http://localhost:8000/mock'),
         okCall('http://localhost:8000/mock'),
         okCall('http://localhost:8000/mock'),
-        { method: 'OPTIONS', url: 'https://a.test/x', status: 204 },
+        {
+          method: 'OPTIONS',
+          url: 'https://price.api.cx.metamask.io/x',
+          status: 204,
+        },
         okCall('https://o1.ingest.sentry.io/api/1/envelope/'),
-        okCall('https://a.test/x'),
-        call('https://a.test/x', 500),
-        okCall('https://a.test/y'),
+        okCall('https://price.api.cx.metamask.io/x'),
+        call('https://price.api.cx.metamask.io/x', 500),
+        okCall('https://price.api.cx.metamask.io/y'),
       ],
       null,
       3,
@@ -144,18 +161,49 @@ describe('summarizeApiCalls', () => {
       duplicates: 1,
       failed: 1,
     });
+    expect(summary.byKind).toEqual({
+      test_infra: 3,
+      preflight: 1,
+      telemetry: 1,
+      app: 3,
+    });
     expect(
       summary.topEndpoints.map(({ method, kind, url }) => [method, kind, url]),
     ).toEqual([
-      ['GET', 'app', 'a.test/x'],
-      ['GET', 'app', 'a.test/y'],
+      ['GET', 'app', 'price.api.cx.metamask.io/x'],
+      ['GET', 'app', 'price.api.cx.metamask.io/y'],
       ['GET', 'test_infra', 'localhost:8000/mock'],
     ]);
   });
 
-  it('defaults to the ten most requested endpoints', () => {
+  it('does not count proxy tunnel entries as failures', () => {
+    const summary = summarizeApiCalls([
+      {
+        method: 'CONNECT',
+        url: 'https://price.api.cx.metamask.io:443',
+        status: 0,
+      },
+      { method: 'GET', url: 'https://price.api.cx.metamask.io:443', status: 0 },
+      okCall('https://price.api.cx.metamask.io/v2/spot-prices'),
+    ]);
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+    expect(summary.total).toBe(3);
+    expect(summary.failed).toBe(0);
+    expect(summary.app).toEqual({
+      total: 1,
+      unique: 1,
+      duplicates: 0,
+      failed: 0,
+    });
+    expect(summary.byKind).toEqual({ proxy_tunnel: 2, app: 1 });
+  });
+
+  it('records every endpoint by default so endpoint counts sum to total', () => {
     const calls = Array.from({ length: 15 }, (_, index) =>
-      okCall(`https://a.test/endpoint-${index}`),
+      okCall(`https://price.api.cx.metamask.io/endpoint-${index}`),
     );
 
     const summary = summarizeApiCalls(calls);
@@ -164,6 +212,9 @@ describe('summarizeApiCalls', () => {
       throw new Error('Expected a captured summary');
     }
     expect(summary.unique).toBe(15);
-    expect(summary.topEndpoints).toHaveLength(10);
+    expect(summary.topEndpoints).toHaveLength(15);
+    expect(summary.topEndpoints.reduce((sum, ep) => sum + ep.count, 0)).toBe(
+      summary.total,
+    );
   });
 });

@@ -1344,7 +1344,8 @@ describe('PerformanceReporter', () => {
           ).toEqual([
             ['type amount → quote shown', 'network_only', 1],
             ['phase:login_wallet_home', 'phase', 1],
-            ['unattributed', 'none', 2],
+            ['unattributed', 'none', 1],
+            ['teardown', 'lifecycle', 1],
           ]);
         });
       });

@@ -498,6 +498,72 @@ describe('summarizeApiCallsByStep', () => {
     });
   });
 
+  it('separates pre-test, test window, and teardown and scopes target totals to the test window', () => {
+    const calls = [
+      call(5_000, 'https://price.api.cx.metamask.io/pre-1'),
+      call(9_999, 'https://price.api.cx.metamask.io/pre-2'),
+      call(12_000, 'https://price.api.cx.metamask.io/in-step'),
+      call(19_000, 'https://price.api.cx.metamask.io/in-test-unattributed'),
+      call(20_001, 'https://price.api.cx.metamask.io/teardown'),
+    ];
+    const summary = summarizeApiCallsByStep({
+      apiCalls: calls,
+      steps: [step('open TDP', 11_000, 13_000)],
+      testStartedAt: 10_000,
+      testEndedAt: 20_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+    // Target totals reflect only the 2 test-window calls, not pre-test or teardown.
+    expect(summary.total).toBe(2);
+    expect(summary.lifecycle).toEqual({
+      preTest: 2,
+      test: 2,
+      teardown: 1,
+      missingTimestamp: 0,
+      sessionTotal: 5,
+    });
+    expect(
+      summary.steps?.map(({ step: name, source, total }) => [
+        name,
+        source,
+        total,
+      ]),
+    ).toEqual([
+      ['pre_test', 'lifecycle', 2],
+      ['open TDP', 'timed', 1],
+      ['unattributed', 'none', 1],
+      ['teardown', 'lifecycle', 1],
+    ]);
+    expect(summary.stepAttribution).toMatchObject({
+      attributed: 1,
+      unattributed: 1,
+    });
+  });
+
+  it('records every endpoint of every step without a 10-endpoint cap', () => {
+    const calls = Array.from({ length: 15 }, (_, index) =>
+      call(1_500, `https://price.api.cx.metamask.io/e${index}`),
+    );
+    const summary = summarizeApiCallsByStep({
+      apiCalls: calls,
+      steps: [step('open TDP', 1_000, 2_000)],
+      testStartedAt: 0,
+      testEndedAt: 3_000,
+    });
+
+    if (summary?.status !== 'captured') {
+      throw new Error('Expected a captured summary');
+    }
+    expect(summary.topEndpoints).toHaveLength(15);
+    expect(summary.steps?.[0].topEndpoints).toHaveLength(15);
+    expect(
+      summary.steps?.[0].topEndpoints.reduce((sum, ep) => sum + ep.count, 0),
+    ).toBe(summary.steps?.[0].total);
+  });
+
   it('passes through capture errors and missing captures', () => {
     expect(
       summarizeApiCallsByStep({ apiCalls: null, apiCallsError: 'boom' }),
