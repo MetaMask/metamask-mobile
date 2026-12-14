@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
-import { FlashList } from '../../primitives/FlashList';
+import { FlashList } from '@shopify/flash-list';
 import {
   ButtonIcon,
   FontWeight,
