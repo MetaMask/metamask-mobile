@@ -196,6 +196,73 @@ test('does not call a crashed run a pass', () => {
   assert.doesNotMatch(text, /all .* tests passed/);
 });
 
+test('does not call a cancelled run a pass', () => {
+  const text = buildSlackMessage(
+    { uniqueTests: 0, failedTestsStats: { failedTestsByTeam: {} } },
+    { runCancelled: true, runUrl: 'https://github.com/MetaMask/metamask-mobile/actions/runs/1' },
+  );
+
+  assert.match(text, /run was cancelled/);
+  assert.doesNotMatch(text, /all .* tests passed/);
+});
+
+test('prioritizes job failure over cancellation when both flags are set', () => {
+  const text = buildSlackMessage(
+    { uniqueTests: 0, failedTestsStats: { failedTestsByTeam: {} } },
+    {
+      runIncomplete: true,
+      runCancelled: true,
+      runUrl: 'https://github.com/MetaMask/metamask-mobile/actions/runs/1',
+    },
+  );
+
+  assert.match(text, /a test job failed before its results were recorded/);
+  assert.doesNotMatch(text, /run was cancelled/);
+});
+
+test('does not call a zero-result run a pass', () => {
+  const text = buildSlackMessage(
+    { uniqueTests: 0, failedTestsStats: { failedTestsByTeam: {} } },
+    { runUrl: 'https://github.com/MetaMask/metamask-mobile/actions/runs/1' },
+  );
+
+  assert.match(text, /no test results were recorded/);
+  assert.doesNotMatch(text, /all 0 tests passed/);
+});
+
+test('reports the last failing attempt when duplicate failure rows exist for a retried test', () => {
+  const text = buildSlackMessage({
+    uniqueTests: 1,
+    failedTestsStats: {
+      failedTestsByTeam: {
+        perps: {
+          tests: [
+            {
+              testName: 'Perps add funds',
+              platform: 'Android',
+              device: 'Pixel 8 Pro',
+              failureReason: 'no_performance_metrics',
+              failureMessage: 'first attempt transient error',
+            },
+            {
+              testName: 'Perps add funds',
+              platform: 'Android',
+              device: 'Pixel 8 Pro',
+              failureReason: 'failed',
+              failureMessage:
+                'element ("android=new UiSelector().resourceId("keypad-key-1")") still not displayed after 10000ms',
+            },
+          ],
+        },
+      },
+    },
+  });
+
+  assert.match(text, /^\*Performance E2E: 1 of 1 tests failed\*/);
+  assert.match(text, /Element "keypad-key-1" not found/);
+  assert.doesNotMatch(text, /first attempt transient error/);
+});
+
 test('fails when summary.json is not valid JSON', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slack-summary-'));
   const file = path.join(dir, 'summary.json');

@@ -1,6 +1,7 @@
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
+import { toChecksumAddress } from '../../../../../util/address';
 import { TokenFiatRateRequest, useTokenFiatRates } from './useTokenFiatRates';
 
 jest.mock('../../../../../util/address', () => ({
@@ -130,6 +131,16 @@ describe('useTokenFiatRates', () => {
       PRICE_1_MOCK * CONVERSION_RATE_1_MOCK,
       PRICE_2_MOCK * CONVERSION_RATE_2_MOCK,
     ]);
+  });
+
+  it('returns undefined without resolving the address when the request has no token', () => {
+    jest.mocked(toChecksumAddress).mockClear();
+    const result = runHook({
+      requests: [{ address: undefined as never, chainId: undefined as never }],
+    });
+
+    expect(result).toEqual([undefined]);
+    expect(toChecksumAddress).not.toHaveBeenCalled();
   });
 
   it('returns undefined if token price not found', () => {

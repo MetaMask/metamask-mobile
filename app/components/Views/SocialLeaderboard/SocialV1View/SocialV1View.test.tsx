@@ -309,6 +309,13 @@ jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
 }));
 
 let mockIsTraderSearchEnabled = true;
+let mockShowRewardsClaimIndicator = false;
+jest.mock('../../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
+  useRewardsEarningsStatus: () => ({
+    showClaimIndicator: mockShowRewardsClaimIndicator,
+    claimableBaseUnits: undefined,
+  }),
+}));
 jest.mock(
   '../../../../selectors/featureFlagController/socialTraderSearch',
   () => ({
@@ -1032,6 +1039,27 @@ describe('SocialV1View', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.REWARDS_VIEW);
+  });
+
+  it('shows the claim dot on the gift button when Rewards has something to claim', () => {
+    mockShowRewardsClaimIndicator = true;
+    try {
+      renderWithProvider(<SocialV1View />);
+
+      expect(
+        screen.getByTestId(SocialV1ViewSelectorsIDs.REWARDS_BUTTON_BADGE),
+      ).toBeOnTheScreen();
+    } finally {
+      mockShowRewardsClaimIndicator = false;
+    }
+  });
+
+  it('shows no claim dot on the gift button when nothing is claimable', () => {
+    renderWithProvider(<SocialV1View />);
+
+    expect(
+      screen.queryByTestId(SocialV1ViewSelectorsIDs.REWARDS_BUTTON_BADGE),
+    ).toBeNull();
   });
 
   it('keeps the header action icons transparent while pressed', () => {

@@ -11,6 +11,7 @@ import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringContr
 import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
 import type { PredictHex, PredictVenueId } from '../../types';
+import { createDepositPlanVerification } from '../deposit/depositPlanVerification';
 import type { DepositFunding } from '../deposit/runDeposit';
 import type { PayDepositContinueDeps } from './payDepositTransfer';
 import {
@@ -160,8 +161,11 @@ const restoreRequestId = (
  * deposit the call data does not pay.
  */
 export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
-  async ({ transactionId, data, requestId }) => {
+  async ({ transactionId, data, requestId, canWrite }) => {
     const gas = await estimateTransferGas(findPending(transactionId), data);
+    if (!canWrite()) {
+      throw new Error('The deposit plan can no longer be quoted');
+    }
     const { requestId: previousRequestId } = findPending(transactionId);
     const { TransactionController } = Engine.context;
     TransactionController.updateTransactionMetadata({
@@ -188,17 +192,26 @@ export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
 
 export const createPayDepositSharedDeps = (venueId: PredictVenueId) => ({
   funding: createEngineDepositFunding(venueId),
-  walletAddresses: readWalletAddresses(),
+  ...createDepositPlanVerification(
+    () => ReduxService.store.getState(),
+    async () =>
+      Engine.controllerMessenger.call(
+        'AuthenticationController:getSessionProfile',
+      ),
+  ),
   now: Date.now,
   wait,
   addressPoll: ADDRESS_POLL,
   logError: logPayDepositError,
+  getTransactions: () =>
+    Engine.context.TransactionController.state.transactions,
 });
 
 export const createPayDepositContinueDeps = (
   venueId: PredictVenueId,
 ): PayDepositContinueDeps => ({
   ...createPayDepositSharedDeps(venueId),
+  walletAddresses: readWalletAddresses(),
   // MetaMask Pay quotes MFA accounts only non-atomic, and an exact output
   // needs an atomic quote.
   requiresMfa: (address) =>

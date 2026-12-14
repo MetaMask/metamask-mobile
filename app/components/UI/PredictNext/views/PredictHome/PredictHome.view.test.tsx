@@ -45,6 +45,12 @@ import {
   makeDepositTransferTx,
   makeFailedDeposit,
 } from '../../funding/deposit/testUtils';
+import {
+  DEPOSIT_TEST_SUBJECT,
+  depositTestFeatureFlags,
+  signTestDeposit,
+} from '../../funding/deposit/depositSignature.testUtils';
+import { parsePredictDepositOperation } from '../../contracts/v1/funding';
 import { encodeUsdcTransfer } from '../../funding/deposit/usdcTransfer';
 import {
   clearAllSessionDepositTransfers,
@@ -3230,6 +3236,113 @@ describe('PredictHome', () => {
       },
     );
 
+    it.each([false, true])(
+      'shows the expired offer refusal until the next deposit (retry cancellation: %s)',
+      async (retry) => {
+        let failCancel = retry;
+        const planExpiresAt = new Date(Date.now() - 60_000).toISOString();
+        const expired = signTestDeposit(
+          parsePredictDepositOperation({
+            ...awaitingTransferDeposit,
+            planExpiresAt,
+            next: { ...awaitingTransferDeposit.next, planExpiresAt },
+          }),
+        );
+        configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
+        configurePredictNextCatalog({
+          ...KALSHI_STATIC_VENUE_CATALOG,
+          environment: 'sandbox',
+        });
+        const base = messengerCall.getMockImplementation();
+        messengerCall.mockImplementation(
+          (action: string, ...args: unknown[]) => {
+            switch (action) {
+              case 'PredictFundingService:getDeposit':
+                return Promise.resolve(expired);
+              case 'PredictFundingService:cancelDeposit':
+                if (failCancel) {
+                  failCancel = false;
+                  return Promise.reject(new Error('offline'));
+                }
+                return Promise.resolve(cancelledDeposit);
+              case 'AuthenticationController:getSessionProfile':
+                return Promise.resolve({
+                  canonicalProfileId: DEPOSIT_TEST_SUBJECT,
+                });
+              default:
+                return base?.(action, ...args);
+            }
+          },
+        );
+        const view = renderPredictNext(false, {
+          remoteFeatureFlags: depositTestFeatureFlags,
+          flagsLoaded: true,
+        });
+        fireEvent.press(
+          await view.findByTestId(PredictHomeTestIds.DEPOSIT_STATUS),
+        );
+        await waitFor(() =>
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ).toBeEnabled(),
+        );
+
+        await act(async () =>
+          fireEvent.press(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE),
+          ),
+        );
+
+        if (retry) {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.offer_expired'),
+          );
+          await waitFor(() =>
+            expect(
+              view.getByTestId(
+                PredictDepositScreenTestIds.IN_PROGRESS_CONTINUE,
+              ),
+            ).toBeDisabled(),
+          );
+          await act(async () =>
+            fireEvent.press(
+              view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+            ),
+          );
+        }
+        await waitFor(() =>
+          expect(
+            view.getByTestId(`${PredictHomeTestIds.DEPOSIT_STATUS}-refusal`),
+          ).toHaveTextContent(strings('predict_next.deposit.address_expired')),
+        );
+        expect(callsTo('PredictFundingService:cancelDeposit')).toHaveLength(
+          retry ? 2 : 1,
+        );
+        expect(messengerCall).toHaveBeenCalledWith(
+          'PredictFundingService:cancelDeposit',
+          'kalshi',
+          expired.operationId,
+        );
+        expect(
+          Engine.context.TransactionController.addTransaction,
+        ).not.toHaveBeenCalled();
+        expect(
+          callsTo('PredictFundingService:reportDepositTransfer'),
+        ).toHaveLength(0);
+        act(() =>
+          publishPredictNextDepositStatus({
+            ...transferReportedDeposit,
+            operationId: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60',
+          }),
+        );
+        await waitFor(() =>
+          expect(
+            view.queryByTestId(PredictHomeTestIds.DEPOSIT_STATUS + '-refusal'),
+          ).toBeNull(),
+        );
+      },
+    );
+
     it('hides Continue live when an open sheet transitions to cancelled', async () => {
       configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
       const view = renderPredictNext();
@@ -3285,14 +3398,25 @@ describe('PredictHome', () => {
         PredictDepositScreenTestIds.IN_PROGRESS_ALERT,
         strings('predict_next.deposit.unavailable'),
       ],
+      [
+        'failed detail read',
+        'pending' as const,
+        PredictDepositScreenTestIds.IN_PROGRESS_LOADING,
+        strings('predict_next.deposit.in_progress.checking_availability'),
+      ],
     ])(
       'shows %s reason and disables Continue while keeping Cancel enabled on the open sheet',
-      async (_label, catalogState, statusTestId, expectedCopy) => {
+      async (label, catalogState, statusTestId, expectedCopy) => {
         configurePredictNextFeeds({ depositStatus: awaitingTransferDeposit });
         configurePredictNextCatalog(catalogState);
         const baseImplementation = messengerCall.getMockImplementation();
         messengerCall.mockImplementation(
           (action: string, ...args: unknown[]) => {
+            if (action === 'PredictFundingService:getDeposit') {
+              return label === 'failed detail read'
+                ? Promise.reject(new Error('detail unavailable'))
+                : Promise.resolve(awaitingTransferDeposit);
+            }
             if (action === 'PredictFundingService:cancelDeposit') {
               return Promise.resolve({
                 ...awaitingTransferDeposit,
@@ -3328,12 +3452,31 @@ describe('PredictHome', () => {
           );
         });
 
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictFundingService:cancelDeposit',
-          'kalshi',
-          awaitingTransferDeposit.operationId,
+        if (label === 'failed detail read') {
+          await view.findByText(
+            strings('predict_next.deposit.in_progress.cancel_failed'),
+          );
+          expect(
+            view.getByTestId(PredictDepositScreenTestIds.IN_PROGRESS_CANCEL),
+          ).toBeEnabled();
+        } else {
+          await waitForDepositSheetClosed(view);
+        }
+        const detail = 'PredictFundingService:getDeposit';
+        const cancel = 'PredictFundingService:cancelDeposit';
+        const expectedActions =
+          label === 'failed detail read' ? [detail, detail] : [detail, cancel];
+        expect(
+          messengerCall.mock.calls.filter(
+            ([action]) => action === detail || action === cancel,
+          ),
+        ).toEqual(
+          expectedActions.map((action) => [
+            action,
+            'kalshi',
+            awaitingTransferDeposit.operationId,
+          ]),
         );
-        await waitForDepositSheetClosed(view);
       },
     );
 

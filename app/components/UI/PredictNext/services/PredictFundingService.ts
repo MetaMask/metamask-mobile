@@ -9,6 +9,7 @@ import { TraceName, TraceOperation } from '../../../../util/trace';
 import { PredictError, PredictErrorCode } from '../errors';
 import { isUnsentCommitFailure } from '../errors/commitOutcome';
 import type { VenueFundingAdapter } from '../adapters/types';
+import { cancelQuietly } from '../funding/deposit/runDeposit';
 import {
   clearAllSessionDepositTransfers,
   matchDepositTransferForResume,
@@ -379,8 +380,8 @@ export interface PredictFundingServiceOptions {
  * deposit apart from the last answer. An answer at an earlier
  * {@link stageOf | stage} is older and is ignored. A move between
  * `completed` and `under_review`, which can go either way, counts only from
- * a call sent after the answer the service last took arrived. The caller
- * still gets every answer as the backend sent it.
+ * a call sent after the answer the service last took arrived. A superseded wallet-transfer
+ * detail is rejected so Continue cannot authorize a stale payment.
  *
  * **Withdrawals.** The server quote, the Commit of an approved quote, and the
  * receipt read a surface polls. The phone supplies no identity, destination,
@@ -552,7 +553,9 @@ export class PredictFundingService {
           { signal },
         ),
     )
-      .then((deposit) => this.#track(deposit, ticket, { isCreation: true }))
+      .then((deposit) =>
+        this.#trackDepositPlan(deposit, ticket, deposit.operationId, true),
+      )
       .finally(() => {
         if (this.#preparing.get(key) === prepared) {
           this.#preparing.delete(key);
@@ -573,7 +576,24 @@ export class PredictFundingService {
       options?.signal,
       async (signal) => this.#funding.getDeposit(operationId, { signal }),
     );
-    return this.#track(deposit, ticket);
+    return this.#trackDepositPlan(deposit, ticket, operationId);
+  }
+
+  /** Neither a delayed create nor a detail read may revive a superseded plan. */
+  #trackDepositPlan(
+    deposit: PredictDepositOperation,
+    ticket: CallTicket,
+    operationId: string,
+    isCreation = false,
+  ): PredictDepositOperation {
+    this.#track(deposit, ticket, { isCreation });
+    if (
+      deposit.next?.kind === 'wallet_transfer' &&
+      this.#openDeposits.get(operationId) !== deposit
+    ) {
+      throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
+    }
+    return deposit;
   }
 
   /** Deposits that are not final yet, oldest first. */
@@ -1570,7 +1590,9 @@ export class PredictFundingService {
       transactions: this.#getTransactions(),
       deposit,
     });
-    if (generation !== this.#generation || isSignalAborted(signal)) {
+    const isCurrent = (): boolean =>
+      generation === this.#generation && !isSignalAborted(signal);
+    if (!isCurrent()) {
       return;
     }
     if (match.kind === 'report') {
@@ -1595,7 +1617,7 @@ export class PredictFundingService {
         ) {
           this.#refusedTransferReports.add(reportKey);
         }
-        if (!isSignalAborted(signal) && generation === this.#generation) {
+        if (isCurrent()) {
           Logger.error(
             ensureError(error, 'PredictFundingService.reportResumedTransfer'),
             'PredictNext: failed to report matched deposit transfer on resume',
@@ -1605,18 +1627,24 @@ export class PredictFundingService {
       return;
     }
     if (match.kind === 'cancel') {
-      try {
-        await this.cancelDeposit(this.#venueId, deposit.operationId, {
-          signal,
-        });
-      } catch (error) {
-        if (!isSignalAborted(signal) && generation === this.#generation) {
-          Logger.error(
-            ensureError(error, 'PredictFundingService.cancelFailedTransfer'),
-            'PredictNext: failed to cancel deposit after failed/rejected transfer',
-          );
-        }
-      }
+      await cancelQuietly(
+        {
+          funding: {
+            getDeposit: async (id) =>
+              this.getDeposit(this.#venueId, id, { signal }),
+            cancelDeposit: async (id) =>
+              this.cancelDeposit(this.#venueId, id, { signal }),
+          },
+          getTransactions: this.#getTransactions,
+          logError: (error, message) => {
+            if (isCurrent()) {
+              Logger.error(ensureError(error), message);
+            }
+          },
+        },
+        deposit,
+        isCurrent,
+      );
     }
   }
 
