@@ -13,6 +13,7 @@ import rewardsMoneyReducer, {
   setPendingReferralCode,
   setReferralLinkPending,
   setCashbackLedger,
+  setReferralEarningsLedger,
   setCommissionMechanisms,
   setCommissions,
   setEarningsHistory,
@@ -99,6 +100,7 @@ describe('rewardsMoneyReducer', () => {
       commissions: {},
       commissionMechanisms: {},
       cashbackLedger: {},
+      referralEarningsLedger: {},
       earningsHistory: {},
       inFlightClaims: {},
       claimWaitingUntil: {},
@@ -117,6 +119,7 @@ describe('rewardsMoneyReducer', () => {
       commissions: {},
       commissionMechanisms: {},
       cashbackLedger: {},
+      referralEarningsLedger: {},
       earningsHistory: {},
       inFlightClaims: {},
       claimWaitingUntil: {},
@@ -432,6 +435,39 @@ describe('rewardsMoneyReducer', () => {
       expect(state.commissionMechanisms).toEqual({});
     });
 
+    it('keeps the referral earnings ledger rows across rehydrate', () => {
+      const persisted = {
+        ...initialState,
+        referralEarningsLedger: {
+          [PROFILE_A]: [
+            {
+              type: 'earning' as const,
+              id: 'earn-ref-1',
+              earning_origin_type: 'REFERRAL_REV_SHARE' as const,
+              musd_amount: '500000',
+              voided_musd_amount: '0',
+              fee_amount_usd: '0.5',
+              entry_count: 1,
+              transaction_hash: null,
+              chain_id: null,
+              day: '2026-09-01',
+              token: null,
+              predict_source: null,
+            },
+          ],
+        },
+      };
+
+      const state = rewardsMoneyReducer(initialState, {
+        type: 'persist/REHYDRATE',
+        payload: { rewardsMoney: persisted },
+      } as Action);
+
+      expect(state.referralEarningsLedger[PROFILE_A]).toEqual(
+        persisted.referralEarningsLedger[PROFILE_A],
+      );
+    });
+
     it('drops a pending referral code so a link from an earlier session cannot prompt', () => {
       const persisted = {
         ...initialState,
@@ -469,6 +505,7 @@ describe('rewardsMoneyReducer', () => {
         commissions: {},
         commissionMechanisms: {},
         cashbackLedger: {},
+        referralEarningsLedger: {},
         earningsHistory: {},
         inFlightClaims: {},
         claimWaitingUntil: {},
@@ -664,6 +701,7 @@ describe('rewardsMoneyReducer', () => {
         commissions: {},
         commissionMechanisms: {},
         cashbackLedger: {},
+        referralEarningsLedger: {},
         earningsHistory: {},
         inFlightClaims: {},
         claimWaitingUntil: {},
@@ -773,6 +811,33 @@ describe('rewardsMoneyReducer', () => {
       );
 
       expect(state.cashbackLedger[PROFILE_A]).toEqual(items);
+    });
+
+    it('caches referral earnings ledger rows by profile', () => {
+      const items = [
+        {
+          type: 'earning' as const,
+          id: 'earn-ref-1',
+          earning_origin_type: 'REFERRAL_REV_SHARE' as const,
+          musd_amount: '500000',
+          voided_musd_amount: '0',
+          fee_amount_usd: '0.5',
+          entry_count: 1,
+          transaction_hash: null,
+          chain_id: null,
+          day: '2026-09-01',
+          token: null,
+          predict_source: null,
+        },
+      ];
+
+      const state = rewardsMoneyReducer(
+        initialState,
+        setReferralEarningsLedger({ profileId: PROFILE_A, items }),
+      );
+
+      expect(state.referralEarningsLedger[PROFILE_A]).toEqual(items);
+      expect(state.referralEarningsLedger[PROFILE_B]).toBeUndefined();
     });
 
     it('caches unified earnings history by profile', () => {

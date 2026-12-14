@@ -3,6 +3,7 @@ import { earnRatesFixture } from '../../../tests/component-view/presets/rewardsM
 import type {
   ClaimDto,
   EarningsSummaryDto,
+  LedgerEarningEntryDto,
   ReferralMeDto,
   ReferralRole,
 } from '../../core/Engine/controllers/rewards-money-controller/types';
@@ -21,6 +22,7 @@ import {
   refereeMoneySections,
   selectCashbackLedger,
   selectClaimLock,
+  selectReferralEarningsLedger,
   selectClaimWaitingUntil,
   selectCommissionMechanisms,
   selectCommissions,
@@ -521,6 +523,38 @@ describe('rewardsMoney selectors', () => {
     });
   });
 
+  describe('selectReferralEarningsLedger', () => {
+    it('returns the cached first page for the profile', () => {
+      const items: LedgerEarningEntryDto[] = [
+        {
+          type: 'earning',
+          id: 'earn-ref-1',
+          earning_origin_type: 'REFERRAL_REV_SHARE',
+          musd_amount: '500000',
+          voided_musd_amount: '0',
+          fee_amount_usd: '0.5',
+          entry_count: 1,
+          transaction_hash: null,
+          chain_id: null,
+          day: '2026-09-01',
+          token: null,
+          predict_source: null,
+        },
+      ];
+      const state = {
+        ...initialRootState,
+        rewardsMoney: {
+          ...initialRootState.rewardsMoney,
+          referralEarningsLedger: { [PROFILE_A]: items },
+        },
+      } as RootState;
+
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toEqual(items);
+      expect(selectReferralEarningsLedger(state, PROFILE_B)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, undefined)).toBeUndefined();
+    });
+  });
+
   describe('selectInFlightClaims', () => {
     it('returns the open claims stored for the profile', () => {
       const claims = [{ id: 'claim-open' }] as ClaimDto[];
@@ -547,6 +581,7 @@ describe('rewardsMoney selectors', () => {
       expect(selectCommissions(state, PROFILE_A)).toBeUndefined();
       expect(selectCommissionMechanisms(state, PROFILE_A)).toBeUndefined();
       expect(selectCashbackLedger(state, PROFILE_A)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toBeUndefined();
       expect(selectEarningsHistory(state, PROFILE_A)).toBeUndefined();
       expect(selectInFlightClaims(state, PROFILE_A)).toBeUndefined();
       expect(selectClaimWaitingUntil(state, PROFILE_A)).toBeUndefined();
