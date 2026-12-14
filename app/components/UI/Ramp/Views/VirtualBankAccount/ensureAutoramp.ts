@@ -1,7 +1,9 @@
 import {
-  buildMusdAutorampRequest,
-  getMusdAutorampDepositRailReadiness,
-  type MusdAutorampDepositRailReadiness,
+  autorampRouteMatches,
+  buildAutorampRequest,
+  getAutorampDepositRailReadiness,
+  type AutorampDepositRailReadiness,
+  type AutorampDestination,
 } from '@metamask/ramps-controller';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
@@ -17,12 +19,11 @@ import {
 } from './accountCreateError';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from './vbaCufTrace';
 import { VBA_CUF_END_REASON, type VbaCufEndReason } from './vbaCufTags';
-
-/** Destination of every VBA autoramp: mUSD on Monad (CAIP-2 `eip155:143`). */
-const AUTORAMP_DESTINATION = {
-  currency_destination_symbol: 'mUSD',
-  token_chain_id: 'eip155:143',
-} as const;
+import {
+  getAutorampAnalyticsDestination,
+  getVbaAutorampDestination,
+} from './autorampDestination';
+import { hasDestinationDelegation } from './autorampDelegation';
 
 /** Analytics reasons for a create that failed or was not sent. */
 const CREATE_FAILURE_REASON = {
@@ -48,7 +49,7 @@ const trackAutorampCreateFailed = (
  * deposit rail for the requested fiat is not Active yet.
  * `terminal`: only Rejected or Cancelled autoramps, and no replacement asked.
  */
-export type MusdAutorampSetupOutcome =
+export type AutorampSetupOutcome =
   | 'ready'
   | 'waiting'
   | 'awaiting_provider'
@@ -59,6 +60,16 @@ interface AutorampCursor {
   walletAddress: string;
   status: string;
   depositRailsSummary?: { currency?: string };
+  /** Source fiat of the route, when the remote named it. */
+  sourceCurrency?: string;
+  /** Token and chain the autoramp delivers to, when the remote named them. */
+  destination?: AutorampDestination;
+}
+
+/** Route a caller asks an autoramp to serve. An absent field matches anything. */
+export interface AutorampRoute {
+  sourceCurrency?: string;
+  destination?: AutorampDestination;
 }
 
 /** Only `ready` means an autoramp exists, so every other outcome ends with a reason. */
@@ -68,15 +79,12 @@ const SETUP_END_REASON = {
   awaiting_provider: VBA_CUF_END_REASON.KYC_PENDING,
   terminal: VBA_CUF_END_REASON.KYC_REJECTED,
   failed: VBA_CUF_END_REASON.ERROR,
-} as const satisfies Record<
-  MusdAutorampSetupOutcome,
-  VbaCufEndReason | undefined
->;
+} as const satisfies Record<AutorampSetupOutcome, VbaCufEndReason | undefined>;
 
-const setupByWallet = new Map<string, Promise<MusdAutorampSetupOutcome>>();
+const setupByWallet = new Map<string, Promise<AutorampSetupOutcome>>();
 
 /** Clears the in-flight setup guard between tests. */
-export const resetMusdAutorampSetupGuard = (): void => {
+export const resetAutorampSetupGuard = (): void => {
   setupByWallet.clear();
 };
 
@@ -93,15 +101,18 @@ const knownCurrency = (autoramp: AutorampCursor): string | undefined =>
   autoramp.depositRailsSummary?.currency;
 
 /**
- * First autoramp for this wallet that is not Rejected or Cancelled.
- * An exact fiat match wins over an earlier autoramp whose fiat is not known
- * yet. An autoramp with no fiat still matches when nothing else does, so a
- * create that has not received deposit rails is not repeated.
+ * First autoramp for this wallet that is not Rejected or Cancelled and serves
+ * the requested route. Core's `autorampRouteMatches` decides what serves it, so
+ * a route stored before the cursor carried one still matches. An exact route
+ * wins over an earlier autoramp whose route is only partly known, and an
+ * autoramp with no route still matches when nothing else does, so a create that
+ * has not received deposit rails is not repeated. With no route requested, the
+ * first usable autoramp is returned.
  */
 export const findUsableAutoramp = <T extends AutorampCursor>(
   autoramps: readonly T[],
   walletAddress: string,
-  sourceCurrency?: string,
+  route?: AutorampRoute,
 ): T | undefined => {
   const usable = autoramps.filter(
     (autoramp) =>
@@ -109,12 +120,30 @@ export const findUsableAutoramp = <T extends AutorampCursor>(
       !isTerminal(autoramp) &&
       !isAccountCreateFailure(autoramp),
   );
-  if (!sourceCurrency) {
+  if (!route?.sourceCurrency && !route?.destination) {
     return usable[0];
   }
+  const matches = (autoramp: T) =>
+    autorampRouteMatches(
+      {
+        // Core reads the route's fiat before the deposit-rail summary; resolving
+        // it here keeps the mobile cursor's looser summary type out of core.
+        sourceCurrency: autoramp.sourceCurrency ?? knownCurrency(autoramp),
+        destination: autoramp.destination,
+      },
+      route,
+    );
+  const hasKnownFiat = (autoramp: T) =>
+    Boolean(autoramp.sourceCurrency ?? knownCurrency(autoramp));
   return (
-    usable.find((autoramp) => knownCurrency(autoramp) === sourceCurrency) ??
-    usable.find((autoramp) => !knownCurrency(autoramp))
+    usable.find(
+      (autoramp) =>
+        hasKnownFiat(autoramp) &&
+        autoramp.destination !== undefined &&
+        matches(autoramp),
+    ) ??
+    usable.find((autoramp) => hasKnownFiat(autoramp) && matches(autoramp)) ??
+    usable.find((autoramp) => !hasKnownFiat(autoramp) && matches(autoramp))
   );
 };
 
@@ -149,17 +178,18 @@ const throwExistingAccountCreateFailure = (
 };
 
 /**
- * Creates the fiat to mUSD autoramp and reports the call as
+ * Creates the fiat to destination autoramp and reports the call as
  * `Money VBA Autoramp Create Updated`. A failure is reported once, then thrown
  * as an account-creation error for the caller's existing handling.
  */
 const createAutoramp = async (
   walletAddress: string,
   sourceCurrency: VbaSourceCurrency,
+  destination: AutorampDestination,
 ): Promise<void> => {
   try {
     const response = await Engine.context.RampsController.createAutoramp(
-      buildMusdAutorampRequest(walletAddress, sourceCurrency),
+      buildAutorampRequest(walletAddress, sourceCurrency, destination),
     );
     const result = getAccountCreateResultFromResponse(response);
     if (
@@ -174,7 +204,7 @@ const createAutoramp = async (
       ...buildVbaBaseProperties({ currencySource: sourceCurrency }),
       status: 'succeeded',
       autoramp_id: response.id,
-      ...AUTORAMP_DESTINATION,
+      ...getAutorampAnalyticsDestination(destination),
     }));
   } catch (error) {
     if (error instanceof AccountCreateRegistrationError) {
@@ -193,11 +223,16 @@ const createAutoramp = async (
 
 const getRailReadiness = async (
   sourceCurrency: VbaSourceCurrency,
-): Promise<MusdAutorampDepositRailReadiness> => {
+  destination: AutorampDestination,
+): Promise<AutorampDepositRailReadiness> => {
   try {
     const abilities =
       await Engine.context.RampsController.refreshCustomerAbilities();
-    return getMusdAutorampDepositRailReadiness(abilities, sourceCurrency);
+    return getAutorampDepositRailReadiness(
+      abilities,
+      sourceCurrency,
+      destination,
+    );
   } catch (error) {
     // Fail open: a closed rail still comes back from create as a 422.
     Logger.error(error as Error, {
@@ -211,13 +246,15 @@ const getRailReadiness = async (
 /**
  * Creates the autoramp only once its deposit rail is Active, so MoonPay never
  * answers the create with a 422. A pending rail keeps the user waiting. A
- * customer who is not offered mUSD fails without sending the create.
+ * customer who is not offered the destination fails without sending the
+ * create.
  */
 const createAutorampWhenRailActive = async (
   walletAddress: string,
   sourceCurrency: VbaSourceCurrency,
-): Promise<MusdAutorampSetupOutcome> => {
-  const readiness = await getRailReadiness(sourceCurrency);
+  destination: AutorampDestination,
+): Promise<AutorampSetupOutcome> => {
+  const readiness = await getRailReadiness(sourceCurrency, destination);
   if (readiness === 'pending') {
     return 'awaiting_provider';
   }
@@ -233,26 +270,36 @@ const createAutorampWhenRailActive = async (
     trackAutorampCreateFailed(sourceCurrency);
     throw new AccountCreateRegistrationError({ kind: 'http', status: 422 });
   }
-  await createAutoramp(walletAddress, sourceCurrency);
+  // The standing delegation is signed for mUSD until TRAM-4578, so a create
+  // for another token is reported as not sent instead of rejected by MoonPay.
+  if (!hasDestinationDelegation(destination)) {
+    trackAutorampCreateFailed(
+      sourceCurrency,
+      CREATE_FAILURE_REASON.TOKEN_UNAVAILABLE,
+    );
+    throw new AccountCreateRegistrationError({ kind: 'unavailable' });
+  }
+  await createAutoramp(walletAddress, sourceCurrency, destination);
   return 'ready';
 };
 
 /**
- * Whether account setup would stop because mUSD is not offered to this
- * customer. Reports it like a create that was not sent, since the caller then
- * skips setup. A wallet that already has an autoramp is left to account
- * details, which handles Rejected, Cancelled and failed ones.
+ * Whether account setup would stop because the market's destination is not
+ * offered to this customer. Reports it like a create that was not sent, since
+ * the caller then skips setup. A wallet that already has an autoramp is left to
+ * account details, which handles Rejected, Cancelled and failed ones.
  */
-export const isMusdSetupUnavailable = async (
+export const isSetupUnavailable = async (
   walletAddress: string,
   sourceCurrency: VbaSourceCurrency,
+  destination: AutorampDestination = getVbaAutorampDestination(sourceCurrency),
 ): Promise<boolean> => {
   if (
     readAutoramps().some((autoramp) => isForWallet(autoramp, walletAddress))
   ) {
     return false;
   }
-  if ((await getRailReadiness(sourceCurrency)) !== 'unavailable') {
+  if ((await getRailReadiness(sourceCurrency, destination)) !== 'unavailable') {
     return false;
   }
   trackAutorampCreateFailed(
@@ -265,14 +312,16 @@ export const isMusdSetupUnavailable = async (
 const runSetup = async (
   walletAddress: string,
   sourceCurrency: VbaSourceCurrency,
+  destination: AutorampDestination,
   replaceTerminal: boolean,
-): Promise<MusdAutorampSetupOutcome> => {
+): Promise<AutorampSetupOutcome> => {
+  const route: AutorampRoute = { sourceCurrency, destination };
   throwExistingAccountCreateFailure(
     readAutoramps(),
     walletAddress,
     sourceCurrency,
   );
-  if (findUsableAutoramp(readAutoramps(), walletAddress, sourceCurrency)) {
+  if (findUsableAutoramp(readAutoramps(), walletAddress, route)) {
     return 'ready';
   }
 
@@ -280,6 +329,8 @@ const runSetup = async (
     walletAddress,
     refreshKyc: false,
     refreshAutoramps: true,
+    sourceCurrency,
+    destination,
   });
 
   throwExistingAccountCreateFailure(
@@ -287,14 +338,18 @@ const runSetup = async (
     walletAddress,
     sourceCurrency,
   );
-  if (findUsableAutoramp(readAutoramps(), walletAddress, sourceCurrency)) {
+  if (findUsableAutoramp(readAutoramps(), walletAddress, route)) {
     return 'ready';
   }
 
-  // Hydrate reports ready when any fiat is usable. A different known fiat
+  // Hydrate reports ready when any fiat is usable. A different known route
   // does not satisfy this request, so create one for the requested currency.
   if (snapshot.autorampStatus === 'ready') {
-    return await createAutorampWhenRailActive(walletAddress, sourceCurrency);
+    return await createAutorampWhenRailActive(
+      walletAddress,
+      sourceCurrency,
+      destination,
+    );
   }
 
   if (
@@ -352,31 +407,46 @@ const runSetup = async (
     walletAddress,
     sourceCurrency,
   );
-  if (findUsableAutoramp(readAutoramps(), walletAddress, sourceCurrency)) {
+  if (findUsableAutoramp(readAutoramps(), walletAddress, route)) {
     return 'ready';
   }
 
-  return await createAutorampWhenRailActive(walletAddress, sourceCurrency);
+  return await createAutorampWhenRailActive(
+    walletAddress,
+    sourceCurrency,
+    destination,
+  );
 };
 
 /**
- * Registers the wallet when needed, then creates the fiat autoramp. Overlapping
- * calls for the same wallet and currency share one run. Rejected or Cancelled
- * autoramps are only replaced when `replaceTerminal` is set (Retry).
+ * Registers the wallet when needed, then creates the fiat to destination
+ * autoramp. Overlapping calls for the same wallet, currency and destination
+ * share one run. Rejected or Cancelled autoramps are only replaced when
+ * `replaceTerminal` is set (Retry).
  */
-export const ensureMusdAutoramp = (
+export const ensureAutoramp = (
   walletAddress: string,
   sourceCurrency: VbaSourceCurrency,
-  { replaceTerminal = false }: { replaceTerminal?: boolean } = {},
-): Promise<MusdAutorampSetupOutcome> => {
-  const key = `${walletAddress.toLowerCase()}:${sourceCurrency}`;
+  {
+    destination = getVbaAutorampDestination(sourceCurrency),
+    replaceTerminal = false,
+  }: { destination?: AutorampDestination; replaceTerminal?: boolean } = {},
+): Promise<AutorampSetupOutcome> => {
+  const key = `${walletAddress.toLowerCase()}:${sourceCurrency}:${
+    destination.token
+  }:${destination.blockchain}`;
   const inFlight = setupByWallet.get(key);
   if (inFlight) {
     return inFlight;
   }
 
   const setupTraceId = startVbaCufChildTrace(TraceName.VbaAutorampSetup);
-  const run = runSetup(walletAddress, sourceCurrency, replaceTerminal)
+  const run = runSetup(
+    walletAddress,
+    sourceCurrency,
+    destination,
+    replaceTerminal,
+  )
     .then((outcome) => {
       endVbaCufChildTrace(
         setupTraceId,
@@ -392,7 +462,7 @@ export const ensureMusdAutoramp = (
       }
       Logger.error(error as Error, {
         tags: { feature: 'vba-onboarding' },
-        context: { name: 'ensureMusdAutoramp', data: { sourceCurrency } },
+        context: { name: 'ensureAutoramp', data: { sourceCurrency } },
       });
       return 'failed' as const;
     })

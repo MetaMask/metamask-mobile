@@ -10498,12 +10498,12 @@
       "count": 2
     }
   },
-  "app/components/UI/Ramp/Views/VirtualBankAccount/ensureMusdAutoramp.test.ts": {
+  "app/components/UI/Ramp/Views/VirtualBankAccount/ensureAutoramp.test.ts": {
     "typescript/promise-function-async": {
       "count": 1
     }
   },
-  "app/components/UI/Ramp/Views/VirtualBankAccount/ensureMusdAutoramp.ts": {
+  "app/components/UI/Ramp/Views/VirtualBankAccount/ensureAutoramp.ts": {
     "typescript/promise-function-async": {
       "count": 1
     }
