@@ -9677,19 +9677,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/client-utils@npm:^3.5.0":
-  version: 3.5.0
-  resolution: "@metamask/client-utils@npm:3.5.0"
+"@metamask/client-utils@npm:^3.6.0":
+  version: 3.6.0
+  resolution: "@metamask/client-utils@npm:3.6.0"
   dependencies:
     "@metamask/contract-metadata": "npm:^2.5.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
     "@metamask/core-backend": "npm:^15.0.0"
-    "@metamask/keyring-api": "npm:^24.3.0"
+    "@metamask/keyring-api": "npm:^24.4.0"
     "@metamask/slip44": "npm:^4.5.0"
-    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/transaction-controller": "npm:^74.9.0"
     "@metamask/utils": "npm:^12.1.0"
-    eth-chainlist: "npm:^0.0.888"
-  checksum: 10/be44a9c4cb3873ed2ae3c1d834e880ad202dd054f5245945d094a4cc93d39e3d8dce7ebd25e340a9bb895d1102b547271a87ec5fb3d48a958db20915806b415d
+    eth-chainlist: "npm:^0.0.892"
+  checksum: 10/bd3902134943340bab75b4cfd859bcda68dbc1bacea2fb7fcc87cbc52e57807d39516e05b2fac0ca2e9df2005fdec748b21d7149decd93f16006675a54e6698d
   languageName: node
   linkType: hard
 
@@ -9866,11 +9866,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/design-system-react-native@npm:^0.61.0":
-  version: 0.61.0
-  resolution: "@metamask/design-system-react-native@npm:0.61.0"
+"@metamask/design-system-react-native@npm:^0.62.0":
+  version: 0.62.0
+  resolution: "@metamask/design-system-react-native@npm:0.62.0"
   dependencies:
-    "@metamask/design-system-shared": "npm:^0.48.0"
+    "@metamask/design-system-shared": "npm:^0.49.0"
     react-native-jazzicon: "npm:^0.1.2"
   peerDependencies:
     "@metamask/design-system-twrnc-preset": ^0.14.0
@@ -9884,18 +9884,18 @@ __metadata:
     react-native-reanimated: ">=4.2.0"
     react-native-safe-area-context: ">=5.0.0"
     react-native-worklets: ">=0.7.4"
-  checksum: 10/fe493fe6ed9c0e8a098d7baca14c91c6771de683ac61071ae4c95c0ec52d7b92e1d93e8252d8b595c0e0c02d8b3bc24b7cac84c4e2affca07a9ee298a419a166
+  checksum: 10/32e726a1b21b9a7b7fa62ec509af75441192331c27b3ac5f6bd06d919e88f8d4176189480f15d554be2295944a3bbc22ca23d3a81e5baaa47d7b32b05ec7c93d
   languageName: node
   linkType: hard
 
-"@metamask/design-system-shared@npm:^0.48.0":
-  version: 0.48.0
-  resolution: "@metamask/design-system-shared@npm:0.48.0"
+"@metamask/design-system-shared@npm:^0.49.0":
+  version: 0.49.0
+  resolution: "@metamask/design-system-shared@npm:0.49.0"
   dependencies:
     "@metamask/utils": "npm:^11.12.1"
   peerDependencies:
     react: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10/ba2a71d7c33232ab6610df9a71bb860d3a359f137ccc787929208ec5da0f27e1bfcf22ead90eb2470a956334206dc1b4e45681a299396e1085fd05e32723190e
+  checksum: 10/56c8b9ea7de692591583c931c93f7a88375087a6b489f80485ac3c5d6c6d221b2e51e6329c07130bf5afbe460e6db2b62fd94a1aa16adb902d5a80880c8760e8
   languageName: node
   linkType: hard
 
@@ -30204,10 +30204,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eth-chainlist@npm:^0.0.888":
-  version: 0.0.888
-  resolution: "eth-chainlist@npm:0.0.888"
-  checksum: 10/a6526cb6098cbd55d3c9b7786129f1ca1590352fb801eaf2df6a75cfd40636c29b86308b0e56236fff64b766ec68d32409bf2ca49658a0ced347323ac1505e7d
+"eth-chainlist@npm:^0.0.892":
+  version: 0.0.892
+  resolution: "eth-chainlist@npm:0.0.892"
+  checksum: 10/f81c5ff7e91110cd8386471bd216f620cffd5851fc1f975fb4043066142ff0611422a39d7169c91361e75f73ce613d32338b46e472a3643213a97027c0e4ec60
   languageName: node
   linkType: hard
 
@@ -37698,7 +37698,7 @@ __metadata:
     "@metamask/claims-controller": "npm:^1.1.0"
     "@metamask/client-controller": "npm:^2.0.0"
     "@metamask/client-mcp-core": "npm:^0.17.0"
-    "@metamask/client-utils": "npm:^3.5.0"
+    "@metamask/client-utils": "npm:^3.6.0"
     "@metamask/compliance-controller": "npm:3.0.0"
     "@metamask/config-registry-controller": "npm:^6.0.0"
     "@metamask/connectivity-controller": "npm:^1.0.0"
@@ -37707,7 +37707,7 @@ __metadata:
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/delegation-controller": "npm:^4.0.0"
     "@metamask/delegation-deployments": "npm:^2.1.0"
-    "@metamask/design-system-react-native": "npm:^0.61.0"
+    "@metamask/design-system-react-native": "npm:^0.62.0"
     "@metamask/design-system-twrnc-preset": "npm:^0.14.0"
     "@metamask/design-tokens": "npm:^13.0.0"
     "@metamask/device-mcp": "npm:^0.11.0"

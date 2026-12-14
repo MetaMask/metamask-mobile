@@ -59,6 +59,7 @@ import {
   homeCarouselPacksLimit,
 } from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
+import { ArtworkFallback } from './ArtworkFallback';
 
 export const slotRatio = 0.62;
 
@@ -84,6 +85,8 @@ export function PackCarouselItem({
   isLowHardware: boolean;
 }) {
   const imageUrl = pack.imageUrl;
+  const [failedImageUrl, setFailedImageUrl] = useState<string>();
+  const hasArtFailed = failedImageUrl === imageUrl;
   const translateY = useSharedValue(0);
   const bobStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -117,16 +120,26 @@ export function PackCarouselItem({
       onPress={onPress}
       testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
-      {imageUrl && shouldRenderArtwork && (
+      {shouldRenderArtwork && (
         <Animated.View style={bobStyle}>
-          <View className="h-[420px] w-[250px]">
-            <Image
-              source={{ uri: imageUrl }}
-              contentFit="contain"
-              className="flex-1"
-              testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
+          {imageUrl && !hasArtFailed ? (
+            <View className="h-[420px] w-[250px]">
+              <Image
+                source={{ uri: imageUrl }}
+                contentFit="contain"
+                className="flex-1"
+                onError={() => setFailedImageUrl(imageUrl)}
+                testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
+              />
+            </View>
+          ) : (
+            <ArtworkFallback
+              className="h-[420px] w-[250px] rounded-xl"
+              testID={collectiblesTestIds.packCarouselPackArtFallback(
+                pack.code,
+              )}
             />
-          </View>
+          )}
         </Animated.View>
       )}
     </Pressable>
