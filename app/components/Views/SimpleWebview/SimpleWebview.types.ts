@@ -5,7 +5,7 @@ import type { SimpleWebviewParams } from '../Webview/Webview.types';
 // Re-export for backwards compatibility
 export type { SimpleWebviewParams };
 
-const createWebviewNavDetails = (params?: SimpleWebviewParams) =>
+const createWebviewNavDetails = (params: SimpleWebviewParams) =>
   [Routes.WEBVIEW.MAIN, params] as const;
 
 export default createWebviewNavDetails;
