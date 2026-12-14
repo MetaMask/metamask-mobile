@@ -1680,9 +1680,34 @@ describe('runEarningsClaim', () => {
   });
 
   it('leaves an opened claim pending when the batch is not sent', async () => {
+    const outcomes = await runEarningsClaim({
+      moneyAccountAddress: '0xmoney',
+      routes: ['referral-trade-fee-cashback'],
+      initiateClaim: async () => ({ kind: 'authorized', body: opened() }),
+      canSignEarningAddress: () => true,
+      signMessage: jest.fn(),
+      getMoneyAccountAddress: () => undefined,
+      submitVoucher: async () => {
+        throw new Error('rejected');
+      },
+    });
+
+    expect(outcomes).toEqual([
+      {
+        route: 'referral-trade-fee-cashback',
+        submitted: false,
+        opened: true,
+        reason: 'BATCH_NOT_SUBMITTED',
+      },
+    ]);
+    expect(claimToastKey(outcomes)).toBe('claimFailureRetryToast');
+  });
+
+  it('calls onSubmitVoucherError with the caught error and reason', async () => {
     const submitError = new Error('rejected');
     const onSubmitVoucherError = jest.fn();
-    const outcomes = await runEarningsClaim({
+
+    await runEarningsClaim({
       moneyAccountAddress: '0xmoney',
       routes: ['referral-trade-fee-cashback'],
       initiateClaim: async () => ({ kind: 'authorized', body: opened() }),
@@ -1695,21 +1720,12 @@ describe('runEarningsClaim', () => {
       onSubmitVoucherError,
     });
 
-    expect(outcomes).toEqual([
-      {
-        route: 'referral-trade-fee-cashback',
-        submitted: false,
-        opened: true,
-        reason: 'BATCH_NOT_SUBMITTED',
-      },
-    ]);
     expect(onSubmitVoucherError).toHaveBeenCalledTimes(1);
     expect(onSubmitVoucherError).toHaveBeenCalledWith({
       error: submitError,
       route: 'referral-trade-fee-cashback',
       reason: 'BATCH_NOT_SUBMITTED',
     });
-    expect(claimToastKey(outcomes)).toBe('claimFailureRetryToast');
   });
 });
 

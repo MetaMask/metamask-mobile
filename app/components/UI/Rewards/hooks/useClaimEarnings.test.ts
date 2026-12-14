@@ -1272,6 +1272,22 @@ describe('useClaimEarnings', () => {
       });
       expect(onOpened).toHaveBeenCalledTimes(1);
       expect(onSubmitted).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['CONFIRMATION_FAILED', 'CONFIRMATION_TIMEOUT'] as const)(
+    'reports %s confirmation errors to Sentry',
+    async (reason) => {
+      mockSubmitClaimVoucher.mockImplementation(async (request) => {
+        request.onBatchSubmitted?.('0xbatch');
+        throw new ClaimBatchConfirmationError(reason, reason);
+      });
+      const { result } = renderClaim();
+
+      await act(async () => {
+        await result.current.claim(summary(ONE_DOLLAR));
+      });
+
       expect(captureException).toHaveBeenCalledWith(
         expect.any(ClaimBatchConfirmationError),
         {
