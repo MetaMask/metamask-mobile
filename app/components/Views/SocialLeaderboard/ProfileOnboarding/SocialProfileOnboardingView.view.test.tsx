@@ -57,6 +57,7 @@ import { SocialEvent } from '../analytics/socialEvents';
 import { SocialOnboardingVariant } from './abTestConfig';
 import { XAuthError, XAuthErrorType } from '../../../../core/XAuthService';
 import { analytics } from '../../../../util/analytics/analytics';
+import { flushPromises } from '../../../../util/test/utils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
 import {
@@ -456,6 +457,24 @@ const renderOnboarding = async (
     // (session read, then ProfileController fetch) settles and the screen
     // re-renders; the framework's 5s default covers that wait.
   );
+  return result;
+};
+
+const renderNoIntro = async (
+  extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
+  {
+    trackSocialAnalytics = false,
+    pna25Acknowledged = true,
+    withEntryRoute = false,
+  } = {},
+): Promise<ReturnType<typeof renderSocialProfileOnboarding>> => {
+  const result = renderSocialProfileOnboarding(extraRoutes, {
+    skipIntro: true,
+    trackSocialAnalytics,
+    pna25Acknowledged,
+    withEntryRoute,
+  });
+  await waitFor(() => expect(continueDisabled()).toBe(false));
   return result;
 };
 
@@ -3474,21 +3493,6 @@ describe('SocialProfileOnboardingView', () => {
   });
 
   describe('no-intro treatment (TSA-1925)', () => {
-    const renderNoIntro = async (
-      extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
-      { trackSocialAnalytics = false, pna25Acknowledged = true } = {},
-    ) => {
-      const result = renderSocialProfileOnboarding(extraRoutes, {
-        skipIntro: true,
-        trackSocialAnalytics,
-        pna25Acknowledged,
-      });
-      await waitFor(() => {
-        expect(continueDisabled()).toBe(false);
-      });
-      return result;
-    };
-
     beforeEach(async () => {
       await resetSocialTermsAcceptance();
     });
@@ -4669,6 +4673,35 @@ describe('SocialProfileOnboardingView', () => {
     });
 
     describe('disconnect X on onboarding exit', () => {
+      const pressUseXProfile = (): void => {
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+      };
+
+      const renderOnXIdentityStep = async ({
+        withEntryRoute = false,
+      } = {}): Promise<void> => {
+        await acceptSocialTerms();
+        await renderNoIntro([], { withEntryRoute });
+        pressUseXProfile();
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+      };
+
+      const closeOnboardingAndFlush = async (): Promise<void> => {
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+        // Cleanup looks up the auth session before calling disconnectX.
+        await act(async () => {
+          await flushPromises();
+        });
+      };
+
       it('disconnects X using the session profile ID when the user closes before creating a profile', async () => {
         signIn();
         await renderFromSheet('x');
@@ -4688,14 +4721,11 @@ describe('SocialProfileOnboardingView', () => {
       });
 
       it('does not call disconnectX when the profile was created before closing', async () => {
-        // The contextual-sheet beforeEach resets social terms; accept them so
-        // the regular onboarding flow can reach X_IDENTITY_STEP.
+        // Accept terms so the intro can start X sign-in without a terms sheet.
         await acceptSocialTerms();
         signIn();
         await renderOnboarding();
 
-        // X_IDENTITY → (CONTINUE) → account → (CONTINUE) → ready step
-        // where runSync calls createProfile and sets profileCreatedRef.current.
         fireEvent.press(
           screen.getByTestId(
             SocialProfileOnboardingSelectorsIDs.CONNECT_X_BUTTON,
@@ -4709,29 +4739,16 @@ describe('SocialProfileOnboardingView', () => {
             SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
           ),
         );
-        // Account step — press Continue to reach the ready step.
         await screen.findByText('Account 1');
         fireEvent.press(
           screen.getByTestId(
             SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
           ),
         );
-        // letsGoDisabled() becomes false once publishCreatedProfile sets
-        // profileCreated state, meaning profileCreatedRef.current is true.
         await waitFor(() => expect(letsGoDisabled()).toBe(false));
 
-        jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
+        await closeOnboardingAndFlush();
 
-        fireEvent.press(
-          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
-        );
-
-        // disconnectXAccount awaits getSocialProfileId before calling
-        // disconnectX, so flush pending promises to let any queued microtask
-        // run before asserting the absence.
-        await act(async () => {
-          await new Promise(setImmediate);
-        });
         expect(
           Engine.context.ProfileController.disconnectX,
         ).not.toHaveBeenCalled();
@@ -4742,18 +4759,8 @@ describe('SocialProfileOnboardingView', () => {
         await renderFromSheet('manual');
         await waitFor(() => expect(continueDisabled()).toBe(false));
 
-        jest.mocked(Engine.context.ProfileController.disconnectX).mockClear();
+        await closeOnboardingAndFlush();
 
-        fireEvent.press(
-          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
-        );
-
-        // disconnectXAccount awaits getSocialProfileId before calling
-        // disconnectX, so flush pending promises to let any queued microtask
-        // run before asserting the absence.
-        await act(async () => {
-          await new Promise(setImmediate);
-        });
         expect(
           Engine.context.ProfileController.disconnectX,
         ).not.toHaveBeenCalled();
@@ -4766,8 +4773,6 @@ describe('SocialProfileOnboardingView', () => {
           SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
         );
 
-        // pressBack in the contextual-sheet flow with step=x-identity calls
-        // handleBack → reopenGateSheet, which cleans up the X link.
         pressBack();
 
         await waitFor(() => {
@@ -4778,26 +4783,7 @@ describe('SocialProfileOnboardingView', () => {
       });
 
       it('calls disconnectX when X is connected and the user goes back to the manual form', async () => {
-        // skip-intro (Treatment) variant without gate-sheet entry: handleBack
-        // from x-identity calls startManualOnboarding and cleans up X first.
-        await acceptSocialTerms();
-        signIn();
-        renderSocialProfileOnboarding([], {
-          variant: SocialOnboardingVariant.Treatment,
-        });
-        // Wait for the username step to be fully interactive (username check
-        // resolved, continue button enabled) before pressing USE_X_PROFILE_BUTTON.
-        // Mirrors renderNoIntro() which uses the same waitFor gate.
-        await waitFor(() => expect(continueDisabled()).toBe(false));
-
-        fireEvent.press(
-          screen.getByTestId(
-            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
-          ),
-        );
-        await screen.findByTestId(
-          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
-        );
+        await renderOnXIdentityStep();
 
         pressBack();
 
@@ -4809,34 +4795,10 @@ describe('SocialProfileOnboardingView', () => {
       });
 
       it('calls disconnectX when X is connected and the user dismisses via system back', async () => {
-        // Covers the beforeRemove listener path: swipe-to-dismiss (iOS) and
-        // hardware back (Android) fire GO_BACK without a source, which
-        // getOnboardingExitMethod maps to SYSTEM_BACK and triggers cleanup.
-        // withEntryRoute puts the onboarding on top of an entry screen so
-        // canGoBack() returns true and the BackHandler listener calls goBack().
         const hardwareBack = jest.spyOn(BackHandler, 'addEventListener');
+        await renderOnXIdentityStep({ withEntryRoute: true });
 
-        await acceptSocialTerms();
-        signIn();
-        renderSocialProfileOnboarding([], {
-          variant: SocialOnboardingVariant.Treatment,
-          withEntryRoute: true,
-        });
-        await waitFor(() => expect(continueDisabled()).toBe(false));
-
-        fireEvent.press(
-          screen.getByTestId(
-            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
-          ),
-        );
-        await screen.findByTestId(
-          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
-        );
-
-        // Call the BackHandler listener React Navigation registered via
-        // useBackButton. It calls navigation.goBack() on the container ref
-        // (no source injected), which fires beforeRemove with GO_BACK and
-        // source=undefined — the path getOnboardingExitMethod recognises.
+        // Invoke React Navigation's hardware-back handler, not the header button.
         const backListener = hardwareBack.mock.calls
           .filter(([event]) => event === 'hardwareBackPress')
           .at(-1)?.[1] as (() => boolean | null | undefined) | undefined;
@@ -4852,10 +4814,6 @@ describe('SocialProfileOnboardingView', () => {
       });
 
       it('calls disconnectX when connectX resolves after the sheet is closed', async () => {
-        // Covers the race: user closes while ProfileController.connectX is
-        // in-flight, the abort signal fires, but the backend request completes
-        // anyway — leaving an orphaned x_profiles row. The post-abort branch
-        // must fire disconnectXAccount to clean it up.
         signIn();
 
         type ConnectXResult = Awaited<
@@ -4871,20 +4829,17 @@ describe('SocialProfileOnboardingView', () => {
           );
 
         await renderFromSheet('x');
-        // Wait for the existing-profile check to settle and beginConnectX to
-        // fire, without waiting for connectX itself (which is deferred).
         await waitFor(() =>
           expect(
             Engine.context.ProfileController.connectX,
           ).toHaveBeenCalledTimes(1),
         );
 
-        // Close the sheet while connectX is still in-flight — aborts the signal.
         fireEvent.press(
           screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
         );
 
-        // Resolve connectX post-abort (backend link completed after cancellation).
+        // The backend can finish linking after the user closes onboarding.
         await act(async () => {
           resolveConnectX({
             xUserId: 'x-user-1',
