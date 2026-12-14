@@ -2002,7 +2002,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         key: 'recent-trades',
         visible: Boolean(market?.symbol) && isDeferredReady,
         content: market?.symbol ? (
-          <PerpsMarketTradesList symbol={market.symbol} />
+          <PerpsMarketTradesList
+            symbol={market.symbol}
+            providerId={market.providerId}
+          />
         ) : null,
       },
       {

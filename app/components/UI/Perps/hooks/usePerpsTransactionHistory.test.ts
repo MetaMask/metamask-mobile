@@ -945,7 +945,12 @@ describe('usePerpsTransactionHistory', () => {
 
       expect(result.current.error).toBeNull();
       // Fills were still fetched and handed to the transform despite the failure
-      expect(mockMergeOrderFills).toHaveBeenCalled();
+      expect(mockMergeOrderFills).toHaveBeenLastCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ orderId: mockFills[0].orderId }),
+        ]),
+        [],
+      );
       expect(mockProvider.getOrderFills).toHaveBeenCalled();
       expect(mockProvider.getFunding).toHaveBeenCalled();
     });
