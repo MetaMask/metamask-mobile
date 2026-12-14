@@ -59,7 +59,6 @@ const MoneyVaultPerformanceFeeSheet = () => {
           color={TextColor.TextAlternative}
           testID={MoneyVaultPerformanceFeeSheetTestIds.DESCRIPTION}
           variant={TextVariant.BodyMd}
-          className="text-center"
         >
           {strings(
             'money.earnings.allocation_details.performance_fee_description',
