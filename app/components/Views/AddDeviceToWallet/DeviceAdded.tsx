@@ -25,11 +25,6 @@ interface DeviceAddedProps {
   onCancel: () => void;
 }
 
-/**
- * Waiting-for-extension handoff. Shown from QRTabSwitcher (primary) and
- * AddDeviceToWallet when the scanner route is closed. Back must cancel the
- * pairing session via `onCancel` on a single tap.
- */
 const DeviceAdded = memo(
   ({ onCancel }: DeviceAddedProps): React.ReactElement => {
     const tw = useTailwind();
