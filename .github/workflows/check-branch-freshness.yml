@@ -7,12 +7,7 @@ on:
       - main
   merge_group:
   schedule:
-    # Sweep open non-draft PRs targeting main so stale branches are flagged with
-    # a failing `ci/branch-freshness` status before they can enter the merge queue.
-    # Cron cannot express "every 2.5 hours", so runs alternate 2h/3h gaps
-    # (00, 02, 05, 07, 10, 12, 15, 17, 20, 22 UTC): 10 runs/day, averaging 2.5h.
-    # Kept sparse because GITHUB_TOKEN is limited to 1,000 requests/hour per repo.
-    - cron: '0 0,2,5,7,10,12,15,17,20,22 * * *'
+    - cron: '0 */2 * * *'
   workflow_dispatch:
 
 concurrency:

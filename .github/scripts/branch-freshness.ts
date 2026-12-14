@@ -107,11 +107,6 @@ function extractCommitDate(
   return entry?.commit?.committer?.date ?? entry?.commit?.author?.date ?? null;
 }
 
-/**
- * `ahead_by` is how many base commits the PR is missing. Age runs from the first
- * base commit after the merge-base; past GitHub's 250-commit compare cap that list
- * is truncated, so `merge_base_commit` is used instead.
- */
 export function evaluateBranchFreshness(
   compare: CompareResponse,
   options: FreshnessOptions,
@@ -129,7 +124,6 @@ export function evaluateBranchFreshness(
         extractCommitDate(compare.merge_base_commit));
   const outOfSyncMs = since ? Date.parse(since) : Number.NaN;
   if (Number.isNaN(outOfSyncMs)) {
-    // Fail open: never block a PR on a timestamp we cannot read.
     return {
       isStale: false,
       commitsBehind,
@@ -377,7 +371,6 @@ export async function runSweepMode(params: {
         pr.head.sha,
         STATUS_CONTEXT,
       );
-      // Only write when missing or changed: GitHub caps statuses per SHA.
       if (existing?.state === state) {
         continue;
       }
@@ -483,8 +476,6 @@ export async function main(
     return 0;
   }
 
-  // Merge queue: report success so the required check never blocks queued runs.
-  // Any PR that slipped past the sweep runs normally and is removed at the end if it fails.
   if (mode === 'merge_group') {
     const mergeGroupHeadSha = env.MERGE_GROUP_HEAD_SHA || env.GITHUB_SHA || '';
     if (!mergeGroupHeadSha) {
