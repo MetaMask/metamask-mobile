@@ -574,7 +574,19 @@ describe('App', () => {
       { parent: 'AppFlow', fromGroupDetails: false },
       { parent: 'MultichainAccountGroupDetails', fromGroupDetails: true },
     ])('$parent list screens', ({ fromGroupDetails }) => {
-      it.each([
+      const renderListCaller = () =>
+        renderAppWithRouteState({
+          routes: [
+            fromGroupDetails
+              ? {
+                  name: Routes.MULTICHAIN_ACCOUNTS.ACCOUNT_GROUP_DETAILS,
+                  params: { accountGroup: mockAccountGroup },
+                }
+              : { name: Routes.FOX_LOADER },
+          ],
+        });
+
+      describe.each([
         {
           name: Routes.MULTICHAIN_ACCOUNTS.ADDRESS_LIST,
           testID: 'mock-address-list',
@@ -590,21 +602,9 @@ describe('App', () => {
           testID: 'mock-pk-list',
           params: { groupId: mockAccountGroupId, title: 'Private keys' },
         },
-      ])(
-        'opens $name directly and returns to its caller',
-        async ({ name, testID, params }) => {
-          const { getByTestId, navigationRef } = renderAppWithRouteState({
-            routes: [
-              fromGroupDetails
-                ? {
-                    name: Routes.MULTICHAIN_ACCOUNTS.ACCOUNT_GROUP_DETAILS,
-                    params: { accountGroup: mockAccountGroup },
-                  }
-                : { name: Routes.FOX_LOADER },
-            ],
-          });
-          const callerKey = navigationRef.getCurrentRoute()?.key;
-          expect(callerKey).toBeDefined();
+      ])('$name', ({ name, testID, params }) => {
+        it('mounts directly with the supplied params', async () => {
+          const { getByTestId, navigationRef } = renderListCaller();
 
           await act(async () => {
             navigationRef.dispatch(CommonActions.navigate(name, params));
@@ -623,14 +623,24 @@ describe('App', () => {
           expect(route).toMatchObject({ name, params });
           expect(route?.state).toBeUndefined();
           expect(navigationRef.getCurrentRoute()?.key).toBe(route?.key);
+        });
+
+        it('returns to its caller on Back', async () => {
+          const { navigationRef } = renderListCaller();
+          const callerKey = navigationRef.getCurrentRoute()?.key;
+          expect(callerKey).toBeDefined();
+          await act(async () => {
+            navigationRef.dispatch(CommonActions.navigate(name, params));
+          });
+          expect(navigationRef.getCurrentRoute()?.name).toBe(name);
 
           await act(async () => {
             navigationRef.goBack();
           });
 
           expect(navigationRef.getCurrentRoute()?.key).toBe(callerKey);
-        },
-      );
+        });
+      });
     });
 
     it('renders the multichain account details screen when navigated to', async () => {
