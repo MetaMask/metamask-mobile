@@ -174,9 +174,10 @@ describe('RulesBottomSheet', () => {
   });
 
   it('caps the rules content height to the viewport so it scrolls', () => {
+    const { height } = Dimensions.get('window');
+
     renderRulesSheet({ eventRules: 'Very long event rule.' });
 
-    const { height } = Dimensions.get('window');
     expect(screen.getByTestId(RulesBottomSheetTestIds.CONTENT)).toHaveStyle({
       maxHeight: height * RULES_MAX_HEIGHT_RATIO,
     });

@@ -7,7 +7,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, { useCallback } from 'react';
-import { ScrollView, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictMarket, PredictSettlementSource } from '../../../types';
 import { openPredictLink } from '../../../utils/openPredictLink';
