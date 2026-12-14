@@ -305,11 +305,16 @@ export async function runSwapsPerformanceScenario(
     );
 
     log('waiting for the unlocked Wallet before performance measurement');
-    await scenarioContext.waitForVisibleTestId(
-      scenario.startingTestIds,
-      MM_COMMAND_TIMEOUT_MS,
-      'Wallet did not become ready. Check DEV_AUTO_UNLOCK_PASSWORD and METAMASK_ENVIRONMENT=dev in .js.env, then restart Metro and relaunch the dev app. Wait for Wallet before rerunning.',
-    );
+    const startTestId =
+      findVisibleTestId(
+        parseCommandOutput(sessionProbe.stdout),
+        scenario.startingTestIds,
+      ) ??
+      (await scenarioContext.waitForVisibleTestId(
+        scenario.startingTestIds,
+        MM_COMMAND_TIMEOUT_MS,
+        'Wallet did not become ready. Check DEV_AUTO_UNLOCK_PASSWORD and METAMASK_ENVIRONMENT=dev in .js.env, then restart Metro and relaunch the dev app. Wait for Wallet before rerunning.',
+      ));
 
     preconditions = { walletUnlocked: true };
 
@@ -320,7 +325,7 @@ export async function runSwapsPerformanceScenario(
     diagnosticsInstalled = true;
 
     scenarioAttempted = true;
-    const result = await scenario.run(scenarioContext);
+    const result = await scenario.run(scenarioContext, startTestId);
     phases = result.phases;
     preconditions = result.preconditions;
 

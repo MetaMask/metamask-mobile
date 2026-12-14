@@ -44,12 +44,9 @@ async function waitForPositiveQuote(context: ScenarioContext): Promise<void> {
 
 async function runScenario001(
   context: ScenarioContext,
+  walletSwapButton: string,
 ): Promise<ScenarioRunResult> {
   const phases: ScenarioPhase[] = [];
-  const walletSwapButton = await context.waitForVisibleTestId(
-    SCENARIO_001_LOCATORS.openSwaps,
-    10_000,
-  );
 
   context.log('opening Swaps');
   phases.push(

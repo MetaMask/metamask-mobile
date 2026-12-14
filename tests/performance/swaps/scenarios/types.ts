@@ -52,6 +52,9 @@ export interface ScenarioRunResult {
 export interface SwapsPerformanceScenario {
   metadata: ScenarioMetadata;
   startingTestIds: readonly string[];
-  run(context: ScenarioContext): Promise<ScenarioRunResult>;
+  run(
+    context: ScenarioContext,
+    startTestId: string,
+  ): Promise<ScenarioRunResult>;
   restoreAppState(context: ScenarioContext): Promise<void>;
 }

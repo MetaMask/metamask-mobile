@@ -59,10 +59,10 @@ describe('Scenario 001', () => {
     expect(result).toBe(expected);
   });
 
-  it('executes the deterministic quote flow', async () => {
+  it.each([walletSwap, gridSwap])('quotes from %s', async (swapButton) => {
     const { context, clicks, waits, typeTestId } = createContext();
 
-    const result = await scenario001.run(context);
+    const result = await scenario001.run(context, swapButton);
 
     expect(scenario001.startingTestIds).toEqual([walletSwap, gridSwap]);
     expect(result.phases.map(({ name }) => name)).toEqual([
@@ -71,7 +71,7 @@ describe('Scenario 001', () => {
       'fetch-first-quote',
     ]);
     expect(clicks).toEqual([
-      walletSwap,
+      swapButton,
       SCENARIO_001_LOCATORS.destinationTokenSelector,
       SCENARIO_001_LOCATORS.allNetworks,
       SCENARIO_001_LOCATORS.ethereumUsdc,
@@ -86,6 +86,9 @@ describe('Scenario 001', () => {
       testIds: [SCENARIO_001_LOCATORS.ethereumUsdc],
       timeoutMs: 15_000,
     });
+    expect(waits.map(({ testIds }) => testIds)).not.toContainEqual(
+      SCENARIO_001_LOCATORS.openSwaps,
+    );
     expect(result.preconditions).toEqual({
       walletUnlocked: true,
       sourceAmountInitiallyEmpty: true,
@@ -94,16 +97,6 @@ describe('Scenario 001', () => {
       destinationSelection: 'contract-address-search',
       sourceAmount: '1',
     });
-  });
-
-  it('uses the action-grid Wallet layout when it is visible', async () => {
-    const { context, clicks } = createContext();
-    context.findVisibleTestId = (testIds): string | null =>
-      testIds.includes(gridSwap) ? gridSwap : null;
-
-    await scenario001.run(context);
-
-    expect(clicks[0]).toBe(gridSwap);
   });
 
   it('does not select a token or enter an amount when the Ethereum result is missing', async () => {
@@ -119,7 +112,7 @@ describe('Scenario 001', () => {
       return waitForVisibleTestId(testIds, timeoutMs);
     };
 
-    await expect(scenario001.run(context)).rejects.toThrow(
+    await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
       'Ethereum USDC is not visible',
     );
     expect(clicks).toEqual([
@@ -133,7 +126,7 @@ describe('Scenario 001', () => {
     const { context, clicks } = createContext();
     context.getVisibleText = () => '1 ETH';
 
-    await expect(scenario001.run(context)).rejects.toThrow(
+    await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
       'Expected an empty source amount before measurement',
     );
     expect(clicks).toEqual([walletSwap]);
@@ -143,7 +136,7 @@ describe('Scenario 001', () => {
     const { context } = createContext();
     context.getExactScreenText = () => 'POL';
 
-    await expect(scenario001.run(context)).rejects.toThrow(
+    await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
       'Expected ETH as the source token',
     );
   });
@@ -157,7 +150,7 @@ describe('Scenario 001', () => {
       return nowCalls === 1 ? 0 : 30_001;
     };
 
-    await expect(scenario001.run(context)).rejects.toThrow(
+    await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
       'First quote did not become visible within 30000ms',
     );
   });
