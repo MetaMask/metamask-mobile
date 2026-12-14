@@ -1209,9 +1209,11 @@ describe('PredictOrderFlow', () => {
     typeAmount('20');
     await awaitQuote();
 
-    expect(
-      screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
-    ).toHaveTextContent('$20');
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+      ).toHaveTextContent('$20'),
+    );
     expect(screen.queryByTestId(PredictOrderFlowTestIds.PAY_WITH)).toBeNull();
     expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
   });
