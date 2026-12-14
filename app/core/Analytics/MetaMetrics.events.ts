@@ -446,6 +446,7 @@ enum EVENT_NAME {
   SEND_RECIPIENT_SELECTED = 'Send Recipient Selected',
   SEND_EXIT = 'Send Flow Exited',
   SEND_FAILED = 'Send Failed',
+  DAPP_TRANSACTION_FAILED = 'Dapp Transaction Failed',
 
   // Swaps
   SWAPS_OPENED = 'Swaps Opened',
@@ -2838,6 +2839,7 @@ const legacyMetaMetricsEvents = {
     DESCRIPTION.SEND_EXIT,
   ),
   SEND_FAILED: generateOpt(EVENT_NAME.SEND_FAILED),
+  DAPP_TRANSACTION_FAILED: generateOpt(EVENT_NAME.DAPP_TRANSACTION_FAILED),
   SEND_FLOW_ADDS_RECIPIENT: generateOpt(
     EVENT_NAME.SEND_FLOW,
     ACTIONS.SEND_FLOW,

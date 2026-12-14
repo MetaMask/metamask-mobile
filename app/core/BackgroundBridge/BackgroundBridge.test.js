@@ -10,6 +10,7 @@ import {
 } from '@metamask/chain-agnostic-permission';
 import { createMultichainApiMethodMiddleware } from '../RPCMethods/utils';
 import Logger from '../../util/Logger';
+import { analytics } from '../../util/analytics/analytics';
 import {
   EthAccountType,
   SolAccountType,
@@ -112,6 +113,14 @@ jest.mock('../Permissions', () => ({
   ...jest.requireActual('../Permissions'),
   getPermittedAccounts: jest.fn(),
 }));
+
+jest.mock('../../util/analytics/analytics', () => ({
+  analytics: {
+    trackEvent: jest.fn(),
+  },
+}));
+
+const mockTrackEvent = jest.mocked(analytics.trackEvent);
 
 jest.mock('../RPCMethods/getSessionCapabilities', () => ({
   buildGetCapabilitiesHooks: jest.fn(() => ({})),
@@ -2075,6 +2084,56 @@ describe('BackgroundBridge', () => {
       const options = createMultichainApiMethodMiddleware.mock.calls.at(-1)[0];
 
       expect(options.getCapabilities).toBe(sessionCapabilities.getCapabilities);
+    });
+  });
+
+  describe('handleNonEvmRequestForOrigin metrics wiring', () => {
+    it('reports a failed transaction request once and rethrows the original error', async () => {
+      const url = 'https://www.mock.io';
+      setupBackgroundBridge(url);
+
+      const options = createMultichainApiMethodMiddleware.mock.calls.at(-1)[0];
+      const rejection = { code: 4001, message: 'User rejected the request.' };
+      const originalMessengerCall = Engine.controllerMessenger.call;
+      Engine.controllerMessenger.call = jest.fn((method) =>
+        method === 'MultichainRoutingService:handleRequest'
+          ? Promise.reject(rejection)
+          : undefined,
+      );
+
+      try {
+        await expect(
+          options.handleNonEvmRequestForOrigin({
+            connectedAddresses: [],
+            scope: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+            request: {
+              id: 1,
+              jsonrpc: '2.0',
+              method: 'signTransaction',
+              params: [],
+            },
+          }),
+        ).rejects.toBe(rejection);
+
+        expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+        const event = mockTrackEvent.mock.calls[0][0];
+        expect(event.name).toBe('Dapp Transaction Failed');
+        expect(event.properties).toMatchObject({
+          failure_phase: 'confirmation',
+          error_code: 'user_rejected',
+          origin: url,
+          chain_id_caip: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+          method: 'signTransaction',
+          client: 'mobile',
+        });
+        // The routed request keeps the bridge origin.
+        expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
+          'MultichainRoutingService:handleRequest',
+          expect.objectContaining({ origin: url }),
+        );
+      } finally {
+        Engine.controllerMessenger.call = originalMessengerCall;
+      }
     });
   });
 

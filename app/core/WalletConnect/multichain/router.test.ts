@@ -7,11 +7,18 @@ jest.mock('../../Engine', () => ({
   },
 }));
 
-import type { CaipAccountId, CaipChainId } from '@metamask/utils';
+jest.mock('../../../util/analytics/analytics', () => ({
+  analytics: {
+    trackEvent: jest.fn(),
+  },
+}));
+
 import Engine from '../../Engine';
+import { analytics } from '../../../util/analytics/analytics';
 import { createSnapCaller } from './router';
 
 const mockedCall = Engine.controllerMessenger.call as jest.Mock;
+const mockTrackEvent = jest.mocked(analytics.trackEvent);
 
 const MOCK_ORIGIN_METADATA = {
   transport: 'WalletConnect',
@@ -19,6 +26,10 @@ const MOCK_ORIGIN_METADATA = {
 };
 
 interface TestSpec {
+  signTransaction: {
+    params: { foo: string };
+    response: { signature: string };
+  };
   test_method: {
     params: { foo: string };
     response: { signature: string };
@@ -45,8 +56,8 @@ describe('createSnapCaller', () => {
     const result = await callSnap({
       origin: 'channel-id-1',
       originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: ['tron:728126428:TAddr' as CaipAccountId],
-      scope: 'tron:728126428' as CaipChainId,
+      connectedAddresses: ['tron:728126428:TAddr'],
+      scope: 'tron:728126428',
       requestId: 42,
       request: { method: 'test_method', params: { foo: 'bar' } },
     });
@@ -76,16 +87,16 @@ describe('createSnapCaller', () => {
     await callSnap({
       origin: 'channel-id-1',
       originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: ['tron:728126428:TAddr' as CaipAccountId],
-      scope: 'tron:728126428' as CaipChainId,
+      connectedAddresses: ['tron:728126428:TAddr'],
+      scope: 'tron:728126428',
       requestId: 1,
       request: { method: 'test_method', params: { foo: 'bar' } },
     });
     await callSnap({
       origin: 'channel-id-2',
       originMetadata: MOCK_ORIGIN_METADATA,
-      connectedAddresses: ['tron:728126428:TAddr' as CaipAccountId],
-      scope: 'tron:728126428' as CaipChainId,
+      connectedAddresses: ['tron:728126428:TAddr'],
+      scope: 'tron:728126428',
       requestId: 1,
       request: { method: 'test_method', params: { foo: 'bar' } },
     });
@@ -102,7 +113,7 @@ describe('createSnapCaller', () => {
       origin: 'channel-id-1',
       originMetadata: MOCK_ORIGIN_METADATA,
       connectedAddresses: [],
-      scope: 'tron:728126428' as CaipChainId,
+      scope: 'tron:728126428',
       requestId: 7,
       request: { method: 'test_method_no_params', params: undefined },
     });
@@ -117,5 +128,110 @@ describe('createSnapCaller', () => {
         },
       }),
     );
+  });
+
+  it('emits one Dapp Transaction Failed event and rethrows when a transaction method rejects', async () => {
+    const error = { code: 4001, message: 'User rejected the request.' };
+    mockedCall.mockRejectedValue(error);
+    const callSnap = createSnapCaller<TestSpec>();
+
+    await expect(
+      callSnap({
+        origin: 'channel-id-1',
+        originMetadata: MOCK_ORIGIN_METADATA,
+        connectedAddresses: ['tron:728126428:TAddr'],
+        scope: 'tron:728126428',
+        requestId: 42,
+        request: { method: 'signTransaction', params: { foo: 'bar' } },
+      }),
+    ).rejects.toBe(error);
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    const event = mockTrackEvent.mock.calls[0][0];
+    expect(event.name).toBe('Dapp Transaction Failed');
+    expect(event.properties).toStrictEqual({
+      failure_phase: 'confirmation',
+      error_code: 'user_rejected',
+      origin: 'https://metamask.io',
+      chain_id_caip: 'tron:728126428',
+      method: 'signTransaction',
+      client: 'mobile',
+    });
+    // The Snap-visible origin stays the unspoofable channel id.
+    expect(mockedCall).toHaveBeenCalledWith(
+      'MultichainRoutingService:handleRequest',
+      expect.objectContaining({ origin: 'channel-id-1' }),
+    );
+  });
+
+  it('does not emit for non-transaction methods', async () => {
+    const error = { code: -32000, message: 'boom' };
+    mockedCall.mockRejectedValue(error);
+    const callSnap = createSnapCaller<TestSpec>();
+
+    await expect(
+      callSnap({
+        origin: 'channel-id-1',
+        originMetadata: MOCK_ORIGIN_METADATA,
+        connectedAddresses: ['tron:728126428:TAddr'],
+        scope: 'tron:728126428',
+        requestId: 42,
+        request: { method: 'test_method', params: { foo: 'bar' } },
+      }),
+    ).rejects.toBe(error);
+
+    expect(mockTrackEvent).not.toHaveBeenCalled();
+  });
+
+  it('emits once for an error envelope and returns the result unchanged', async () => {
+    const result = {
+      error: { code: -32000, data: { failure_phase: 'broadcast' } },
+    };
+    mockedCall.mockResolvedValue(result);
+    const callSnap = createSnapCaller<TestSpec>();
+
+    await expect(
+      callSnap({
+        origin: 'channel-id-1',
+        originMetadata: MOCK_ORIGIN_METADATA,
+        connectedAddresses: ['tron:728126428:TAddr'],
+        scope: 'tron:728126428',
+        requestId: 42,
+        request: { method: 'signTransaction', params: { foo: 'bar' } },
+      }),
+    ).resolves.toBe(result);
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    const event = mockTrackEvent.mock.calls[0][0];
+    expect(event.properties).toMatchObject({
+      failure_phase: 'broadcast',
+      error_code: '-32000',
+      origin: 'https://metamask.io',
+      chain_id_caip: 'tron:728126428',
+      method: 'signTransaction',
+      client: 'mobile',
+    });
+  });
+
+  it('falls back to the channel id origin when the session carries no self-reported URL', async () => {
+    const error = { code: -32000, message: 'boom' };
+    mockedCall.mockRejectedValue(error);
+    const callSnap = createSnapCaller<TestSpec>();
+
+    await expect(
+      callSnap({
+        origin: 'channel-id-1',
+        originMetadata: { transport: 'WalletConnect', selfReportedOrigin: '' },
+        connectedAddresses: ['tron:728126428:TAddr'],
+        scope: 'tron:728126428',
+        requestId: 42,
+        request: { method: 'signTransaction', params: { foo: 'bar' } },
+      }),
+    ).rejects.toBe(error);
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    expect(mockTrackEvent.mock.calls[0][0].properties).toMatchObject({
+      origin: 'channel-id-1',
+    });
   });
 });

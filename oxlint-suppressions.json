@@ -21856,11 +21856,6 @@
       "count": 1
     }
   },
-  "app/core/WalletConnect/multichain/router.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 7
-    }
-  },
   "app/core/WalletConnect/multichain/tron/adapter.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 4

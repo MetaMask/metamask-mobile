@@ -9,6 +9,15 @@ import { setupMultiplex } from '../../util/streams';
 import Engine from '../Engine/Engine';
 import { createMultichainApiMethodMiddleware } from '../RPCMethods/utils';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
+import { analytics } from '../../util/analytics/analytics';
+
+jest.mock('../../util/analytics/analytics', () => ({
+  analytics: {
+    trackEvent: jest.fn(),
+  },
+}));
+
+const mockTrackEvent = jest.mocked(analytics.trackEvent);
 
 jest.mock('../RPCMethods/getSessionCapabilities', () => ({
   buildGetCapabilitiesHooks: jest.fn(() => ({})),
@@ -313,5 +322,49 @@ describe('SnapBridge', () => {
       mockedCreateMultichainApiMethodMiddleware.mock.calls.at(-1)?.[0];
 
     expect(options?.getCapabilities).toBe(sessionCapabilities.getCapabilities);
+  });
+
+  it('reports a failed transaction request once and rethrows the original error', async () => {
+    const snapId = 'npm:@metamask/example-snap' as SnapId;
+    const mockedCreateMultichainApiMethodMiddleware = jest.mocked(
+      createMultichainApiMethodMiddleware,
+    );
+    createBridge(snapId);
+
+    const options =
+      mockedCreateMultichainApiMethodMiddleware.mock.calls.at(-1)?.[0];
+    const rejection = { code: 4001, message: 'User rejected the request.' };
+    const messengerCall = jest.mocked(Engine.controllerMessenger.call);
+    messengerCall.mockRejectedValueOnce(rejection);
+
+    await expect(
+      options?.handleNonEvmRequestForOrigin({
+        connectedAddresses: [],
+        scope: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        request: {
+          id: 1,
+          jsonrpc: '2.0',
+          method: 'signTransaction',
+          params: [],
+        },
+      }),
+    ).rejects.toBe(rejection);
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    const event = mockTrackEvent.mock.calls[0][0];
+    expect(event.name).toBe('Dapp Transaction Failed');
+    expect(event.properties).toMatchObject({
+      failure_phase: 'confirmation',
+      error_code: 'user_rejected',
+      origin: snapId,
+      chain_id_caip: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+      method: 'signTransaction',
+      client: 'mobile',
+    });
+    // The routed request keeps the snap id as its origin.
+    expect(messengerCall).toHaveBeenCalledWith(
+      'MultichainRoutingService:handleRequest',
+      expect.objectContaining({ origin: snapId }),
+    );
   });
 });

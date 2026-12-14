@@ -88,6 +88,7 @@ import {
 import { parseCaipAccountId } from '@metamask/utils';
 import { toFormattedAddress, areAddressesEqual } from '../../util/address';
 import { isSameOrigin } from '../../util/url';
+import { wrapHandleNonEvmRequestForOrigin } from '../Analytics/dapp-transaction-failed-metrics';
 import PPOMUtil from '../../lib/ppom/ppom-util';
 import { AccountTreeController } from '@metamask/account-tree-controller';
 import { createTrustSignalsMiddleware } from '../RPCMethods/TrustSignalsMiddleware';
@@ -763,14 +764,17 @@ export class BackgroundBridge extends EventEmitter {
           Engine.controllerMessenger,
           'MultichainRoutingService:isSupportedScope',
         ),
-        handleNonEvmRequestForOrigin: (params) =>
-          Engine.controllerMessenger.call(
-            'MultichainRoutingService:handleRequest',
-            {
-              ...params,
-              origin: this.origin,
-            },
-          ),
+        handleNonEvmRequestForOrigin: wrapHandleNonEvmRequestForOrigin({
+          origin: this.origin,
+          handleRequest: (params) =>
+            Engine.controllerMessenger.call(
+              'MultichainRoutingService:handleRequest',
+              {
+                ...params,
+                origin: this.origin,
+              },
+            ),
+        }),
         getNonEvmAccountAddresses: Engine.controllerMessenger.call.bind(
           Engine.controllerMessenger,
           'MultichainRoutingService:getSupportedAccounts',

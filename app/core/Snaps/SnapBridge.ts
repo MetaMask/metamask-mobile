@@ -53,7 +53,7 @@ import {
   UNSUPPORTED_RPC_METHODS,
   createMultichainApiMethodMiddleware,
 } from '../RPCMethods/utils';
-import { MultichainRoutingService } from '@metamask/snaps-controllers';
+import { wrapHandleNonEvmRequestForOrigin } from '../Analytics/dapp-transaction-failed-metrics';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
 import { sortMultichainAccountsByLastSelected } from '../Permissions';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
@@ -301,19 +301,17 @@ export default class SnapBridge {
           Engine.controllerMessenger,
           'MultichainRoutingService:isSupportedScope',
         ),
-        handleNonEvmRequestForOrigin: (
-          params: Omit<
-            Parameters<MultichainRoutingService['handleRequest']>[0],
-            'origin'
-          >,
-        ) =>
-          Engine.controllerMessenger.call(
-            'MultichainRoutingService:handleRequest',
-            {
-              ...params,
-              origin: this.#snapId,
-            },
-          ),
+        handleNonEvmRequestForOrigin: wrapHandleNonEvmRequestForOrigin({
+          origin: this.#snapId,
+          handleRequest: (params) =>
+            Engine.controllerMessenger.call(
+              'MultichainRoutingService:handleRequest',
+              {
+                ...params,
+                origin: this.#snapId,
+              },
+            ),
+        }),
         // @ts-expect-error Type mismatch due to binding.
         getNonEvmAccountAddresses: Engine.controllerMessenger.call.bind(
           Engine.controllerMessenger,
