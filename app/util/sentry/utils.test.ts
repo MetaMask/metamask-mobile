@@ -1,4 +1,5 @@
 /* eslint-disable dot-notation */
+import { shouldIgnoreSpan } from '@sentry/core';
 import {
   Scope,
   captureFeedback,
@@ -24,6 +25,7 @@ import {
   isSentryEnabled,
   getNavIntegration,
   setupSentry,
+  EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
 } from './utils';
 import { DeepPartial } from '../test/renderWithProvider';
 import { RootState } from '../../reducers';
@@ -1494,6 +1496,53 @@ describe('getNavIntegration', () => {
     // Without this assertion the test passes whether the early-return exists or not
     // because jest.fn() also returns a function that returns undefined.
     expect(mockedFactory).not.toHaveBeenCalled();
+  });
+});
+
+describe('EXPECTED_USER_STORAGE_404_IGNORE_SPANS', () => {
+  const WATCHLIST =
+    'https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist';
+  const CUSTOM_TOKENS =
+    'https://user-storage.api.cx.metamask.io/api/v1/preferences/custom-tokens';
+  const OTHER_HOST =
+    'https://other-storage.example.com/api/v1/preferences/assets-watchlist';
+
+  const isIgnored = ({
+    op,
+    name,
+    status,
+  }: {
+    op: string;
+    name: string;
+    status: number;
+  }): boolean =>
+    shouldIgnoreSpan(
+      {
+        description: name,
+        op,
+        attributes: { 'http.response.status_code': status },
+      },
+      EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+    );
+
+  it.each([
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${CUSTOM_TOKENS}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 404 },
+  ])('ignores $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(true);
+  });
+
+  it.each([
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.client', name: `PUT ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${OTHER_HOST}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.request', name: `GET ${OTHER_HOST}`, status: 404 },
+  ])('keeps $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(false);
   });
 });
 

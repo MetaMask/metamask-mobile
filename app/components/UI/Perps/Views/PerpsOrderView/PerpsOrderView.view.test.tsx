@@ -954,8 +954,13 @@ describe('PerpsOrderView', () => {
       expect(placeOrder).not.toHaveBeenCalled();
     });
 
-    it('shows the cached asset-screen chart price before a new price tick', async () => {
-      renderTradeSheet({ streamOverrides: headerCache });
+    it('shows the cached asset-screen chart price (lightweight fallback) before a new price tick', async () => {
+      renderTradeSheet({
+        initialParams: {
+          chartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+        },
+        streamOverrides: headerCache,
+      });
 
       expect(
         await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
@@ -1036,7 +1041,12 @@ describe('PerpsOrderView', () => {
     });
 
     it('follows the live mid once the sheet subscription delivers', async () => {
-      const { stream } = renderTradeSheet({ streamOverrides: headerCache });
+      const { stream } = renderTradeSheet({
+        initialParams: {
+          chartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
+        },
+        streamOverrides: headerCache,
+      });
 
       expect(
         await screen.findByTestId(PerpsTradeSheetSelectorsIDs.HEADER_PRICE),
