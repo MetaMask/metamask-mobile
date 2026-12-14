@@ -6114,8 +6114,7 @@
     "landing": {
       "just_opened": "Just opened",
       "epic_hunt": "Epic Hunt",
-      "greatest_hits": "Greatest hits",
-      "top_card": "Top card {{value}}"
+      "greatest_hits": "Greatest hits"
     },
     "marketplace": {
       "coming_soon": "Coming soon"

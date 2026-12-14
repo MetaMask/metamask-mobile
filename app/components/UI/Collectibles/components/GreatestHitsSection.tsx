@@ -1,46 +1,44 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
+import { useWindowDimensions } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
-import type { HomePack } from '../types/packs';
-import { useGreatestHitsPacks } from '../hooks/useGreatestHitsPacks';
-import {
-  CollectiblesCarousel,
-  CollectiblesCarouselSkeleton,
-} from './CollectiblesCarousel';
-import { BuySheet } from '../routes/BuySheet';
-import type { SheetRef } from './Sheet';
+import type { CollectiblesInventoryCard } from '../types/collectibles';
+import { useGreatestHits } from '../hooks/useGreatestHits';
+import { View } from '../../primitives/View';
+import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
+import { CardTile } from './CardTile';
 import { LandingSection } from './LandingSection';
-import { PackTile } from './PackTile';
+
+function keyExtractor(card: CollectiblesInventoryCard) {
+  return card.cardId;
+}
 
 export function GreatestHitsSection() {
-  const { data: packs, isLoading } = useGreatestHitsPacks();
+  const tw = useTailwind();
+
+  const { width } = useWindowDimensions();
+  const cardWidth = width * 0.52;
+
+  const { data: cards, isLoading } = useGreatestHits();
 
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
 
-  const buySheetRef = useRef<SheetRef>(null);
-  const [buyPackType, setBuyPackType] = useState<string>();
-
-  function openBuy(packType: string) {
-    setBuyPackType(packType);
-    buySheetRef.current?.present();
-  }
-
-  if (!packs.length && !isLoading) {
+  if (!cards.length && !isLoading) {
     return null;
   }
 
-  const renderItem = ({ item }: { item: HomePack }) => (
-    <PackTile
-      pack={item}
-      caption={item.subtitle}
-      onPress={() =>
-        navigation.navigate(collectiblesRoutes.packDetail, {
-          packType: item.code,
-        })
-      }
-      onBuyPress={() => openBuy(item.code)}
-    />
+  const renderItem = ({ item }: { item: CollectiblesInventoryCard }) => (
+    <View style={{ width: cardWidth }}>
+      <CardTile
+        card={item}
+        onPress={() =>
+          navigation.navigate(collectiblesRoutes.card, { cardId: item.cardId })
+        }
+      />
+    </View>
   );
 
   return (
@@ -48,13 +46,21 @@ export function GreatestHitsSection() {
       name="greatest-hits"
       title={strings('collectibles.landing.greatest_hits')}
     >
-      {packs.length ? (
-        <CollectiblesCarousel packs={packs} renderItem={renderItem} />
+      {cards.length ? (
+        <FlashList
+          horizontal
+          data={cards}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          ItemSeparatorComponent={TileGap}
+          snapToInterval={cardWidth + 16}
+          decelerationRate="fast"
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={tw.style('px-4 pt-2')}
+        />
       ) : (
         <CollectiblesCarouselSkeleton />
       )}
-
-      <BuySheet ref={buySheetRef} packType={buyPackType} />
     </LandingSection>
   );
 }

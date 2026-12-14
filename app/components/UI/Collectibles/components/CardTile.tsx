@@ -8,7 +8,7 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import type { CollectiblesCard } from '../types/collectibles';
+import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { CapsuleGlass } from '../../primitives/CapsuleGlass';
 import { Image } from '../../primitives/Image';
 import { Pressable } from '../../primitives/Pressable';
@@ -18,11 +18,12 @@ import { ArtworkFallback } from './ArtworkFallback';
 import { CardRarityGlow } from './CardRarityGlow';
 
 interface Props {
-  card: CollectiblesCard;
+  card: CollectiblesInventoryCard;
   buybackLabel?: string;
+  onPress?: () => void;
 }
 
-export function CardTile({ card, buybackLabel }: Props) {
+export function CardTile({ card, buybackLabel, onPress }: Props) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
@@ -46,6 +47,7 @@ export function CardTile({ card, buybackLabel }: Props) {
       })}
       className="gap-2"
       pressedClassName="opacity-70"
+      onPress={onPress}
       testID={collectiblesTestIds.collectionTile(card.cardId)}
     >
       <View className="overflow-hidden rounded-xl border border-muted bg-default">

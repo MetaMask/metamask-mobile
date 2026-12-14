@@ -13,8 +13,8 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
-jest.mock('#app/components/UI/Collectibles/hooks/useGreatestHitsPacks', () => ({
-  useGreatestHitsPacks: () => ({ data: [], isLoading: true }),
+jest.mock('#app/components/UI/Collectibles/hooks/useGreatestHits', () => ({
+  useGreatestHits: () => ({ data: [], isLoading: true }),
 }));
 
 describe('PopularView', () => {

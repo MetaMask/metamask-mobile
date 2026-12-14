@@ -26,7 +26,7 @@ function keyExtractor(pack: HomePack) {
   return pack.code;
 }
 
-function TileGap() {
+export function TileGap() {
   return <View className="w-4" />;
 }
 
