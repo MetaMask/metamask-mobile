@@ -464,6 +464,13 @@ export function earningRow(index: number): LedgerEarningEntryDto {
   };
 }
 
+export function referralEarningRow(index: number): LedgerEarningEntryDto {
+  return {
+    ...earningRow(index),
+    earning_origin_type: 'REFERRAL_REV_SHARE',
+  };
+}
+
 export const EARNINGS_HISTORY_ROW: LedgerEntryDto = earningRow(0);
 
 export const CASHBACK_LEDGER_FIXTURE: LedgerEarningEntryDto[] = Array.from(

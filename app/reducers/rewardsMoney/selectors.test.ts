@@ -1,9 +1,11 @@
 import type { RootState } from '..';
-import { earnRatesFixture } from '../../../tests/component-view/presets/rewardsMoney';
+import {
+  earnRatesFixture,
+  referralEarningRow,
+} from '../../../tests/component-view/presets/rewardsMoney';
 import type {
   ClaimDto,
   EarningsSummaryDto,
-  LedgerEarningEntryDto,
   ReferralMeDto,
   ReferralRole,
 } from '../../core/Engine/controllers/rewards-money-controller/types';
@@ -525,25 +527,7 @@ describe('rewardsMoney selectors', () => {
 
   describe('selectReferralEarningsLedger', () => {
     it('returns the cached first page for the profile', () => {
-      const items: LedgerEarningEntryDto[] = [
-        {
-          type: 'earning',
-          id: 'earn-ref-1',
-          earning_origin_type: 'REFERRAL_REV_SHARE',
-          musd_amount: '500000',
-          voided_musd_amount: '0',
-          fee_amount_usd: '0.5',
-          entry_count: 1,
-          transaction_hash: null,
-          chain_id: null,
-          ledger_timestamp: '2026-09-01T00:00:00.000Z',
-          claim_status: 'unclaimed',
-          claimable_at: '2026-09-02T00:00:00.000Z',
-          swaps_source: null,
-          perps_source: null,
-          predict_source: null,
-        },
-      ];
+      const items = [referralEarningRow(1)];
       const state = {
         ...initialRootState,
         rewardsMoney: {

@@ -3,17 +3,13 @@ import {
   resetMoneyEngineMock,
 } from '../../../../../tests/component-view/renderers/rewardsMoney';
 import {
-  earningRow,
+  referralEarningRow,
   REWARDS_MONEY_PROFILE_ID,
 } from '../../../../../tests/component-view/presets/rewardsMoney';
-import type { LedgerEarningEntryDto } from '../../../../core/Engine/controllers/rewards-money-controller/types';
 import { selectReferralEarningsLedger } from '../../../../reducers/rewardsMoney/selectors';
 import { waitFor } from '../../../../../tests/component-view/render';
 
-const REFERRAL_EARNING_ROW: LedgerEarningEntryDto = {
-  ...earningRow(1),
-  earning_origin_type: 'REFERRAL_REV_SHARE',
-};
+const REFERRAL_EARNING_ROW = referralEarningRow(1);
 
 describe('RewardsMoneyReferralsView (component-view)', () => {
   beforeEach(() => {

@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import Engine from '../../../../core/Engine';
 import { setReferralEarningsLedger } from '../../../../reducers/rewardsMoney';
-import { earningRow } from '../../../../../tests/component-view/presets/rewardsMoney';
+import { referralEarningRow } from '../../../../../tests/component-view/presets/rewardsMoney';
 import { useReferralEarningsLedger } from './useReferralEarningsLedger';
 
 jest.mock('react-redux', () => ({
@@ -23,10 +23,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const PROFILE_A = 'profile-a';
-const earning = {
-  ...earningRow(1),
-  earning_origin_type: 'REFERRAL_REV_SHARE' as const,
-};
+const earning = referralEarningRow(1);
 const claim = {
   type: 'claim' as const,
   id: 'claim-1',
