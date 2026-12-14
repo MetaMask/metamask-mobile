@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
+import { Pressable } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import {
   Box,
   Skeleton,
@@ -11,8 +13,19 @@ import type {
   VaultCompositionResponse,
 } from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../../../locales/i18n';
+import Routes from '../../../../../../../constants/navigation/Routes';
+import type { AppNavigationProp } from '../../../../../../../core/NavigationService/types';
+import { useTheme } from '../../../../../../../util/theme';
+import DottedUnderline from '../../../../../DottedUnderline';
+import {
+  COMPONENT_NAMES,
+  MONEY_TOOLTIP_NAMES,
+  MONEY_TOOLTIP_TYPES,
+} from '../../../../constants/moneyEvents';
+import { useMoneyAnalytics } from '../../../../hooks/useMoneyAnalytics';
 import { parseApy, toApyPercent } from '../../../../utils/apy';
 import { AllocationDetailsTestIds } from './AllocationDetails.testIds';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
 const getApyValue = (parsedApy: number | undefined): string => {
   if (parsedApy === undefined) {
@@ -56,6 +69,34 @@ const AllocationDetails = ({
   isApyLoading = false,
   isCompositionLoading = false,
 }: AllocationDetailsProps): React.ReactElement => {
+  const { colors } = useTheme();
+  const tw = useTailwind();
+  const navigation = useNavigation<AppNavigationProp>();
+  const { trackTooltipClicked } = useMoneyAnalytics();
+  const handlePlatformFeePress = useCallback(() => {
+    trackTooltipClicked({
+      tooltip_name: MONEY_TOOLTIP_NAMES.VAULT_PLATFORM_FEE,
+      tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+    });
+
+    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+      screen: Routes.MONEY.MODALS.VAULT_PLATFORM_FEE_SHEET,
+    });
+  }, [navigation, trackTooltipClicked]);
+
+  const handlePerformanceFeePress = useCallback(() => {
+    trackTooltipClicked({
+      tooltip_name: MONEY_TOOLTIP_NAMES.VAULT_PERFORMANCE_FEE,
+      tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+    });
+
+    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+      screen: Routes.MONEY.MODALS.VAULT_PERFORMANCE_FEE_SHEET,
+    });
+  }, [navigation, trackTooltipClicked]);
+
   const historicalVault = historicalApyData?.vaults[0];
   const averageApy =
     historicalVault?.periods['30d'].status === 'available'
@@ -99,6 +140,7 @@ const AllocationDetails = ({
     value: string;
     color?: TextColor;
     isLoading?: boolean;
+    onLabelPress?: () => void;
   }[] = [
     {
       key: 'vault',
@@ -128,12 +170,14 @@ const AllocationDetails = ({
       label: strings('money.earnings.allocation_details.platform_fee'),
       value: platformFee,
       isLoading: isCompositionLoading,
+      onLabelPress: handlePlatformFeePress,
     },
     {
       key: 'performance-fee',
       label: strings('money.earnings.allocation_details.performance_fee'),
       value: performanceFee,
       isLoading: isCompositionLoading,
+      onLabelPress: handlePerformanceFeePress,
     },
     {
       key: 'lockup-period',
@@ -166,19 +210,48 @@ const AllocationDetails = ({
       </Text>
       <Box accessible={false}>
         {details.map(
-          ({ key, label, value, color, isLoading: detailIsLoading }, index) => (
+          (
+            {
+              key,
+              label,
+              value,
+              color,
+              isLoading: detailIsLoading,
+              onLabelPress,
+            },
+            index,
+          ) => (
             <Box
               key={key}
               className={`flex-row items-center ${index === 0 ? 'pt-6' : 'pt-8'}`}
             >
-              <Text
-                testID={AllocationDetailsTestIds.LABEL(key)}
-                variant={TextVariant.BodyMd}
-                color={TextColor.TextAlternative}
-                className="min-w-0 flex-1"
-              >
-                {label}
-              </Text>
+              {onLabelPress ? (
+                <Box className="min-w-0 flex-1 items-start">
+                  <Pressable
+                    onPress={onLabelPress}
+                    testID={AllocationDetailsTestIds.LABEL(key)}
+                    style={({ pressed }) => pressed && tw.style('opacity-50')}
+                  >
+                    <DottedUnderline color={colors.text.alternative}>
+                      <Text
+                        color={TextColor.TextAlternative}
+                        variant={TextVariant.BodyMd}
+                      >
+                        {label}
+                      </Text>
+                    </DottedUnderline>
+                  </Pressable>
+                </Box>
+              ) : (
+                <Text
+                  testID={AllocationDetailsTestIds.LABEL(key)}
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.TextAlternative}
+                  className="min-w-0 flex-1"
+                >
+                  {label}
+                </Text>
+              )}
               {detailIsLoading ? (
                 <Skeleton
                   testID={AllocationDetailsTestIds.VALUE(key)}

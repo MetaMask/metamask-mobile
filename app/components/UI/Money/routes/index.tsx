@@ -23,6 +23,8 @@ import MoneyEarningsInfoSheet from '../components/MoneyEarningsInfoSheet';
 import MoneyBalanceInfoSheet from '../components/MoneyBalanceInfoSheet';
 import MoneyLinkCardSheet from '../components/MoneyLinkCardSheet';
 import MoneyEarnCryptoInfoSheet from '../components/MoneyEarnCryptoInfoSheet';
+import MoneyVaultPlatformFeeSheet from '../components/MoneyVaultPlatformFeeSheet';
+import MoneyVaultPerformanceFeeSheet from '../components/MoneyVaultPerformanceFeeSheet';
 import { Confirm } from '../../../Views/confirmations/components/confirm';
 import { useEmptyNavHeaderForConfirmations } from '../../../Views/confirmations/hooks/ui/useEmptyNavHeaderForConfirmations';
 import { useUpgradeMoneyAccountOnFocus } from '../hooks/useUpgradeMoneyAccountOnFocus';
@@ -177,6 +179,16 @@ const MoneyModalStack = () => {
       <ModalStack.Screen
         name={Routes.MONEY.MODALS.EARN_CRYPTO_INFO_SHEET}
         component={MoneyEarnCryptoInfoSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
+        name={Routes.MONEY.MODALS.VAULT_PLATFORM_FEE_SHEET}
+        component={MoneyVaultPlatformFeeSheet}
+        options={{ headerShown: false }}
+      />
+      <ModalStack.Screen
+        name={Routes.MONEY.MODALS.VAULT_PERFORMANCE_FEE_SHEET}
+        component={MoneyVaultPerformanceFeeSheet}
         options={{ headerShown: false }}
       />
       <ModalStack.Screen

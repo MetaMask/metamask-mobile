@@ -127,6 +127,8 @@ export type MoneyModalsNavigationParamList = {
   MoneyBalanceInfoSheet: undefined;
   MoneyLinkCardSheet: { entrypoint?: string } | undefined;
   MoneyEarnCryptoInfoSheet: { showMoneyHomeCta?: boolean } | undefined;
+  MoneyVaultPlatformFeeSheet: undefined;
+  MoneyVaultPerformanceFeeSheet: undefined;
   MoneyGeoBlockSheet: undefined;
   MoneyMfaPromptSheet: undefined;
   MoneyMfaEnabledSheet: undefined;

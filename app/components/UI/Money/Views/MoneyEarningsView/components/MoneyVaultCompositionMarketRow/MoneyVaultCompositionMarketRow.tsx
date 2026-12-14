@@ -103,7 +103,8 @@ const MoneyVaultCompositionMarketRow = ({
   }
 
   const componentKey = component.component_key;
-  const isZeroEstimatedApy = parseApy(component.organic_supply_apy) === 0;
+  const isZeroEstimatedApy =
+    parseApy(component.estimated_total_annual_rate) === 0;
   const protocolLabel = formatVaultCompositionProtocolName(component.protocol);
   const primaryLabel =
     component.protocol === 'liquidity_buffer'
@@ -157,13 +158,16 @@ const MoneyVaultCompositionMarketRow = ({
         testID={MoneyVaultCompositionMarketRowTestIds.APY(componentKey)}
         variant={TextVariant.BodyMd}
         color={
-          component.organic_supply_apy !== null && !isZeroEstimatedApy
+          component.estimated_total_annual_rate !== null && !isZeroEstimatedApy
             ? TextColor.SuccessDefault
             : TextColor.TextDefault
         }
         className="w-16 text-right"
       >
-        {getApyDisplayValue(component.organic_supply_apy, isZeroEstimatedApy)}
+        {getApyDisplayValue(
+          component.estimated_total_annual_rate,
+          isZeroEstimatedApy,
+        )}
       </Text>
     </Box>
   );
