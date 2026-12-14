@@ -706,7 +706,7 @@ describeForPlatforms('QuickBuySheet', () => {
     });
   });
 
-  it('sets custom slippage in the sheet from the settings button', async () => {
+  it('opens the slippage modal from the settings button', async () => {
     const screen = renderQuickBuySheet();
 
     await waitForSheetReady(screen);
@@ -1038,7 +1038,7 @@ describeForPlatforms('QuickBuySheet', () => {
     expect(screen.getByText('0%')).toBeOnTheScreen();
   });
 
-  it('sets slippage in the sheet from quote details and returns there', async () => {
+  it('opens the slippage modal from quote details', async () => {
     const screen = renderQuickBuySheet();
 
     await selectQuarterBuy(screen);

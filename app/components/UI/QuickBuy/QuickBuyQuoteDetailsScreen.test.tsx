@@ -154,7 +154,7 @@ describe('QuickBuyQuoteDetailsScreen', () => {
     expect(setActiveScreen).toHaveBeenCalledWith('selectQuote');
   });
 
-  it('calls setActiveScreen("slippage") when slippage is pressed', () => {
+  it('navigates to slippage modal with token chainIds (including CAIP)', () => {
     const setActiveScreen = jest.fn();
     (useQuickBuyContext as jest.Mock).mockReturnValue(
       buildContext({ setActiveScreen }),
