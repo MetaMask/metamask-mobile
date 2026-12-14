@@ -160,4 +160,49 @@ describe('KalshiPhoneCode', () => {
 
     expect(screen.props.onBack).toHaveBeenCalledTimes(1);
   });
+
+  describe('totp method', () => {
+    it('hides resend and resent notice for authenticator app codes and submits a full code', async () => {
+      const screen = renderCode({
+        method: 'totp',
+        description:
+          'Open your authenticator app and enter the 6-digit code for Kalshi.',
+        codesSent: 2,
+        onResend: undefined,
+      });
+
+      const collectText = (
+        node: ReturnType<typeof screen.toJSON> | string,
+      ): string[] => {
+        if (node === null) {
+          return [];
+        }
+        if (typeof node === 'string') {
+          return [node];
+        }
+        if (Array.isArray(node)) {
+          return node.flatMap(collectText);
+        }
+        return (node.children ?? []).flatMap(collectText);
+      };
+
+      expect(
+        screen.queryByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
+      ).toBeNull();
+      expect(collectText(screen.toJSON())).toMatchInlineSnapshot(`
+        [
+          "Enter Kalshi's verification code",
+          "Open your authenticator app and enter the 6-digit code for Kalshi.",
+          "Paste",
+        ]
+      `);
+
+      typeCode(screen, '654321');
+
+      await waitFor(() =>
+        expect(screen.props.onSubmit).toHaveBeenCalledWith('654321'),
+      );
+      expect(screen.props.onSubmit).toHaveBeenCalledTimes(1);
+    });
+  });
 });
