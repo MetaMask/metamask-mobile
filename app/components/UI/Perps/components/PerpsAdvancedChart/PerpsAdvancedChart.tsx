@@ -42,7 +42,10 @@ import TradingViewChart, {
   type TPSLLines,
 } from '../TradingViewChart/TradingViewChart';
 import { getPerpsVolumeColors } from '../../utils/chartColors';
-import { PERPS_EVENT_VALUE } from '@metamask/perps-controller/constants';
+import {
+  DECIMAL_PRECISION_CONFIG,
+  PERPS_EVENT_VALUE,
+} from '@metamask/perps-controller/constants';
 import performance from 'react-native-performance';
 
 export interface PerpsAdvancedChartProps {
@@ -361,12 +364,12 @@ const PerpsAdvancedChart: React.FC<PerpsAdvancedChartProps> = ({
     [colors],
   );
 
-  const priceDecimals = useMemo(() => {
-    if (typeof szDecimals !== 'number' || !Number.isFinite(szDecimals)) {
-      return undefined;
-    }
-    return Math.max(0, 6 - szDecimals);
-  }, [szDecimals]);
+  // Always a number: turning market-aware precision on later would rebuild the
+  // WebView. The real value is forwarded once szDecimals loads.
+  const priceDecimals =
+    typeof szDecimals === 'number' && Number.isFinite(szDecimals)
+      ? Math.max(0, DECIMAL_PRECISION_CONFIG.MaxPriceDecimals - szDecimals)
+      : DECIMAL_PRECISION_CONFIG.MaxPriceDecimals;
 
   const volumeColors = useMemo(() => getPerpsVolumeColors(colors), [colors]);
 

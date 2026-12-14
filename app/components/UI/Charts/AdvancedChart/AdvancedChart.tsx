@@ -256,6 +256,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     const initialVolumeSuccessColorRef = useRef(volumeSuccessColorOverride);
     const initialVolumeErrorColorRef = useRef(volumeErrorColorOverride);
     const themeColorsSentRef = useRef(false);
+    // The template bakes this value; later values are forwarded via
+    // SET_PRICE_DECIMALS. Only turning market-aware precision on or off
+    // rebuilds the template (it also changes the datafeed price scale).
+    const hasMarketPriceDecimals = priceDecimals != null;
+    const bakedPriceDecimalsRef = useRef(priceDecimals);
+    if ((bakedPriceDecimalsRef.current != null) !== hasMarketPriceDecimals) {
+      bakedPriceDecimalsRef.current = priceDecimals;
+    }
 
     const htmlContent = useMemo(() => {
       // Snapshot current color-override prop values at the moment the template
@@ -278,7 +286,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         enableDrawingTools,
         disabledFeatures,
         useSubscriptPriceFormat,
-        priceDecimals,
+        priceDecimals: bakedPriceDecimalsRef.current,
         hidePaneSeparator,
         gridLineColorOverride,
         lineColorOverride,
@@ -300,7 +308,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       enableDrawingTools,
       disabledFeatures,
       useSubscriptPriceFormat,
-      priceDecimals,
+      hasMarketPriceDecimals,
       labelStyleOverrides,
       hidePaneSeparator,
       gridLineColorOverride,
@@ -812,6 +820,14 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
     );
 
     // ---- Declarative prop syncing ----
+
+    // Forward the current price precision once the page is loaded. Declared
+    // before the OHLCV-sync effect so it reaches the WebView before the
+    // candles. Re-posting an unchanged value is harmless.
+    useEffect(() => {
+      if (!webViewLoaded || priceDecimals == null) return;
+      postMessage({ type: 'SET_PRICE_DECIMALS', payload: { priceDecimals } });
+    }, [priceDecimals, webViewLoaded, postMessage]);
 
     // Hot-swap chart colors via postMessage whenever overrides change.
     // IMPORTANT: this effect MUST be declared BEFORE the OHLCV-sync effect

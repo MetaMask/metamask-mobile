@@ -142,6 +142,62 @@ describe('AdvancedChart', () => {
     expect(webView.props.source.html).toMatch(/priceDecimals:\s*4/);
   });
 
+  describe('price decimals', () => {
+    const priceDecimalsMessages = () =>
+      mockPostMessage.mock.calls.filter(([raw]) =>
+        String(raw).includes('"SET_PRICE_DECIMALS"'),
+      );
+
+    it('keeps the WebView document and posts the new decimals when the value changes', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={1} />,
+      );
+      const htmlBefore = getByTestId('mock-webview').props.source.html;
+      act(() => {
+        getByTestId('mock-webview').props.onLoadEnd();
+      });
+      mockPostMessage.mockClear();
+
+      rerender(<AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={4} />);
+
+      expect(getByTestId('mock-webview').props.source.html).toBe(htmlBefore);
+      expect(priceDecimalsMessages()).toEqual([
+        [
+          JSON.stringify({
+            type: 'SET_PRICE_DECIMALS',
+            payload: { priceDecimals: 4 },
+          }),
+        ],
+      ]);
+    });
+
+    it('posts the current decimals once the WebView has loaded', () => {
+      const { getByTestId } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={4} />,
+      );
+      expect(priceDecimalsMessages()).toHaveLength(0);
+
+      act(() => {
+        getByTestId('mock-webview').props.onLoadEnd();
+      });
+
+      expect(priceDecimalsMessages()).toHaveLength(1);
+    });
+
+    it('rebuilds the template when market-aware precision turns on', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} />,
+      );
+      const htmlBefore = getByTestId('mock-webview').props.source.html;
+
+      rerender(<AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={2} />);
+
+      expect(getByTestId('mock-webview').props.source.html).not.toBe(
+        htmlBefore,
+      );
+    });
+  });
+
   it('keeps loading overlay while isLoading until parent clears it', () => {
     const { getByTestId, queryByTestId, rerender } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} isLoading />,
