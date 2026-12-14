@@ -383,7 +383,6 @@ export const HOME_SCREEN_CONFIG = {
   // Note: positions and orders are intentionally uncapped on the home screen —
   // they render in a vertical ScrollView and must show every open entry.
   TrendingMarketsLimit: 5,
-  RecentActivityLimit: 3,
 
   // Carousel display behavior
   CarouselSnapAlignment: 'start' as const,

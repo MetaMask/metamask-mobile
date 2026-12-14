@@ -52,7 +52,6 @@ import {
   PerpsHomeViewSelectorsIDs,
   PerpsMarketBalanceActionsSelectorsIDs,
   PerpsProviderLogosSelectorsIDs,
-  PerpsRecentActivityListSelectorsIDs,
   PerpsTradeSheetSelectorsIDs,
   PerpsWatchlistSelectorsIDs,
 } from '../../Perps.testIds';
@@ -207,6 +206,32 @@ describe('PerpsHomeView', () => {
     });
   });
 
+  it('opens the Activity screen from the header Activity button', async () => {
+    renderPerpsHomeView({
+      overrides: eligibleOverrides,
+      extraRoutes: [
+        {
+          name: Routes.PERPS.ACTIVITY,
+          Component: createRouteParamsProbe(
+            Routes.PERPS.ACTIVITY,
+          ) as ComponentType<unknown>,
+        },
+      ],
+    });
+
+    fireEvent.press(
+      await screen.findByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON),
+    );
+
+    const probe = await screen.findByTestId(
+      getRouteParamsProbeTestId(Routes.PERPS.ACTIVITY),
+    );
+    expect(JSON.parse(probe.props.children as string)).toEqual({
+      redirectToPerpsTransactions: true,
+      showBackButton: true,
+    });
+  });
+
   it('shows Add funds as the next action for a no-funds trader', async () => {
     const depositWithConfirmation = Engine.context.PerpsController
       .depositWithConfirmation as jest.Mock;
@@ -265,106 +290,6 @@ describe('PerpsHomeView', () => {
       expect(
         screen.queryByTestId(PerpsHomeViewSelectorsIDs.ORDERS_RETRY),
       ).not.toBeOnTheScreen();
-    });
-  });
-
-  it('retries an activity authentication failure and accepts an empty snapshot', async () => {
-    const { stream } = renderPerpsHomeView({ overrides: eligibleOverrides });
-    await screen.findByTestId(PerpsHomeViewSelectorsIDs.HOME_HEADING);
-
-    act(() => {
-      stream.emitFillsError(new Error('Trading key unavailable'));
-    });
-
-    const activityError = await screen.findByTestId(
-      PerpsHomeViewSelectorsIDs.ACTIVITY_ERROR,
-    );
-    expect(
-      screen.getByText(strings('perps.home.recent_activity')),
-    ).toBeOnTheScreen();
-    expect(
-      within(activityError).getByText(
-        strings('perps.home.activity_load_error'),
-      ),
-    ).toBeOnTheScreen();
-    expect(
-      within(activityError).getByTestId(
-        PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY,
-      ),
-    ).toBeOnTheScreen();
-    fireEvent.press(
-      screen.getByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY),
-    );
-    expect(stream.getFillsReconnectCount()).toBe(1);
-    expect(stream.getOrdersReconnectCount()).toBe(1);
-    act(() => {
-      stream.emitFills([]);
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.queryByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_ERROR),
-      ).not.toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_RETRY),
-      ).not.toBeOnTheScreen();
-    });
-  });
-
-  describe('Recent activity stream reset', () => {
-    const rowId = PerpsRecentActivityListSelectorsIDs.ROW(0);
-
-    const renderActivityWaitingForReplacement =
-      async (): Promise<PerpsStreamControls> => {
-        const { stream } = renderPerpsHomeView({
-          overrides: eligibleOverrides,
-        });
-        act(() => {
-          stream.emitFills([buildActivityCvPerpsOverviewOrderFill('openLong')]);
-        });
-        await waitFor(() =>
-          expect(screen.getByTestId(rowId)).toBeOnTheScreen(),
-        );
-
-        act(() => {
-          stream.emitFills(null);
-        });
-
-        expect(
-          screen.getByText(strings('perps.home.recent_activity')),
-        ).toBeOnTheScreen();
-        expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
-        return stream;
-      };
-
-    it('keeps Recent activity loading until an empty replacement snapshot arrives', async () => {
-      const stream = await renderActivityWaitingForReplacement();
-
-      act(() => {
-        stream.emitFills([]);
-      });
-
-      await waitFor(() => {
-        expect(
-          screen.queryByText(strings('perps.home.recent_activity')),
-        ).not.toBeOnTheScreen();
-        expect(screen.queryByTestId(rowId)).not.toBeOnTheScreen();
-      });
-    });
-
-    it('keeps Recent activity loading until a nonempty replacement snapshot arrives', async () => {
-      const stream = await renderActivityWaitingForReplacement();
-
-      act(() => {
-        stream.emitFills([buildActivityCvPerpsOverviewOrderFill('closeLong')]);
-      });
-
-      await waitFor(() => {
-        expect(
-          screen.getByText(strings('perps.home.recent_activity')),
-        ).toBeOnTheScreen();
-        expect(screen.getByTestId(rowId)).toBeOnTheScreen();
-      });
     });
   });
 
@@ -2113,7 +2038,6 @@ describe('PerpsHomeView', () => {
       watchlistSymbols = [],
       productsEnabled = false,
       watchlistEnabled = true,
-      terminalEnabled = false,
       deferMarkets = false,
       withRoutes = false,
       forwardAbTests = false,
@@ -2123,7 +2047,6 @@ describe('PerpsHomeView', () => {
       watchlistSymbols?: string[];
       productsEnabled?: boolean;
       watchlistEnabled?: boolean;
-      terminalEnabled?: boolean;
       deferMarkets?: boolean;
       withRoutes?: boolean;
       forwardAbTests?: boolean;
@@ -2147,7 +2070,6 @@ describe('PerpsHomeView', () => {
                     .remoteFeatureFlags,
                   perpsProductsEnabled: enabledFlag(productsEnabled),
                   perpsWatchlistV2Enabled: enabledFlag(watchlistEnabled),
-                  perpsTerminalBackendEnabled: enabledFlag(terminalEnabled),
                 },
               },
             },
@@ -2679,7 +2601,6 @@ describe('PerpsHomeView', () => {
         variant: PerpsHomeExploreVariant.Treatment,
         markets: [btcMarket, recentUnflagged, flaggedButOld],
         productsEnabled: true,
-        terminalEnabled: true,
       });
 
       await userEvent.press(await screen.findByTestId(exploreTab(NEW_TAB_ID)));
