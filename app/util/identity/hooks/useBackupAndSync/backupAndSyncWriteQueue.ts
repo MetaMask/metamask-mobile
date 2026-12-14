@@ -7,13 +7,6 @@ type BackupAndSyncWrite = (
   enabled: boolean,
 ) => Promise<void>;
 
-/**
- * Latest value requested for each feature, including a write that has already
- * started. Rapid toggles read this so they flip the in-flight intent rather
- * than a rendered value that has not caught up.
- */
-const latestIntent = new Map<BackupAndSyncFeature, boolean>();
-
 interface PendingBackupAndSyncWrite {
   enabled: boolean;
   write: BackupAndSyncWrite;
@@ -80,27 +73,9 @@ export function setBackupAndSyncStorageError(next: string | null): void {
  */
 export function resetBackupAndSyncWriteQueueForTests(): void {
   queueGeneration += 1;
-  latestIntent.clear();
   pendingWrites.clear();
   writeChain = Promise.resolve();
   setBackupAndSyncStorageError(null);
-}
-
-/**
- * Next toggle value for a feature.
- * Uses the newest requested value while a write is still catching up to it.
- *
- * @param feature - Backup-and-sync feature being toggled.
- * @param renderedEnabled - Value currently shown by the switch.
- * @returns The value the next write should persist.
- */
-export function peekNextBackupAndSyncValue(
-  feature: BackupAndSyncFeature,
-  renderedEnabled: boolean,
-): boolean {
-  const remembered = latestIntent.get(feature);
-  const base = remembered ?? renderedEnabled;
-  return !base;
 }
 
 async function drainBackupAndSyncWrites(
@@ -113,7 +88,6 @@ async function drainBackupAndSyncWrites(
 
   const next = pendingWrites.entries().next().value;
   if (!next) {
-    latestIntent.clear();
     return;
   }
 
@@ -146,7 +120,6 @@ export async function enqueueBackupAndSyncWrite(
   enabled: boolean,
   write: BackupAndSyncWrite,
 ): Promise<void> {
-  latestIntent.set(feature, enabled);
   pendingWrites.set(feature, { enabled, write });
 
   const run = writeChain.then(async () => {

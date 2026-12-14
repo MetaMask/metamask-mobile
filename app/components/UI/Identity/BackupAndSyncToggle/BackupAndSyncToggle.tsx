@@ -28,7 +28,6 @@ import Routes from '../../../../constants/navigation/Routes';
 import { useNavigation } from '@react-navigation/native';
 import { strings } from '../../../../../locales/i18n';
 import { BACKUP_AND_SYNC_TOGGLE_TEST_IDS } from './BackupAndSyncToggle.testIds';
-import { peekNextBackupAndSyncValue } from '../../../../util/identity/hooks/useBackupAndSync/backupAndSyncWriteQueue';
 
 interface Props {
   trackBackupAndSyncToggleEventOverride?: (newValue: boolean) => void;
@@ -48,7 +47,8 @@ const BackupAndSyncToggle = ({
 
   const { colors } = theme;
 
-  const { setIsBackupAndSyncFeatureEnabled, error } = useBackupAndSync();
+  const { setIsBackupAndSyncFeatureEnabled, error, dismissError } =
+    useBackupAndSync();
 
   const isBackupAndSyncEnabled = useSelector(selectIsBackupAndSyncEnabled);
   const isBackupAndSyncUpdateLoading = useSelector(
@@ -102,11 +102,7 @@ const BackupAndSyncToggle = ({
     void Linking.openURL(AppConstants.URLS.PROFILE_SYNC);
   };
 
-  const handleBackupAndSyncToggleSetValue = () => {
-    const nextValue = peekNextBackupAndSyncValue(
-      BACKUPANDSYNC_FEATURES.main,
-      Boolean(isBackupAndSyncEnabled),
-    );
+  const handleBackupAndSyncToggleSetValue = (nextValue: boolean) => {
     trackBackupAndSyncToggleEvent(nextValue);
 
     if (!nextValue) {
@@ -172,6 +168,7 @@ const BackupAndSyncToggle = ({
         loading={isBackupAndSyncUpdateLoading}
         loadingText=""
         error={error || undefined}
+        onDismiss={dismissError}
       />
     </View>
   );

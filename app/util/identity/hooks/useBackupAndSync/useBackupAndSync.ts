@@ -14,7 +14,7 @@ import {
  * Storage errors are shared, so the settings error modal shows the latest
  * failure from the main, account, or contact write.
  *
- * @returns The setter for a feature value and the latest storage error.
+ * @returns The feature setter, the latest storage error, and its dismiss action.
  */
 export function useBackupAndSync(): {
   setIsBackupAndSyncFeatureEnabled: (
@@ -22,6 +22,7 @@ export function useBackupAndSync(): {
     enabled: boolean,
   ) => Promise<void>;
   error: string | null;
+  dismissError: () => void;
 } {
   const error = useSyncExternalStore(
     subscribeBackupAndSyncStorageError,
@@ -56,5 +57,9 @@ export function useBackupAndSync(): {
     [],
   );
 
-  return { setIsBackupAndSyncFeatureEnabled, error };
+  const dismissError = useCallback(() => {
+    setBackupAndSyncStorageError(null);
+  }, []);
+
+  return { setIsBackupAndSyncFeatureEnabled, error, dismissError };
 }

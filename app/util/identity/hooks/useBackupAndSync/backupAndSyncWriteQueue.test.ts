@@ -1,7 +1,6 @@
 import { BACKUPANDSYNC_FEATURES } from '@metamask/profile-sync-controller/user-storage';
 import {
   enqueueBackupAndSyncWrite,
-  peekNextBackupAndSyncValue,
   resetBackupAndSyncWriteQueueForTests,
   type BackupAndSyncFeature,
 } from './backupAndSyncWriteQueue';
@@ -12,11 +11,6 @@ const accountFeature = BACKUPANDSYNC_FEATURES.accountSyncing;
 describe('backupAndSyncWriteQueue', () => {
   beforeEach(() => {
     resetBackupAndSyncWriteQueueForTests();
-  });
-
-  it('reads the next toggle without storing it', () => {
-    expect(peekNextBackupAndSyncValue(mainFeature, false)).toBe(true);
-    expect(peekNextBackupAndSyncValue(mainFeature, false)).toBe(true);
   });
 
   it('persists only the latest value when toggles overlap before the write starts', async () => {
@@ -46,7 +40,6 @@ describe('backupAndSyncWriteQueue', () => {
 
     const first = enqueueBackupAndSyncWrite(mainFeature, false, write);
     await Promise.resolve();
-    expect(peekNextBackupAndSyncValue(mainFeature, false)).toBe(true);
 
     const second = enqueueBackupAndSyncWrite(mainFeature, true, write);
     releaseFirst();
@@ -73,16 +66,13 @@ describe('backupAndSyncWriteQueue', () => {
     expect(write).toHaveBeenNthCalledWith(2, accountFeature, true);
   });
 
-  it('forgets an intent cleared between tests', () => {
-    const hangingWrite = async () => {
-      await new Promise<void>(() => undefined);
-    };
-    void enqueueBackupAndSyncWrite(mainFeature, true, hangingWrite);
-
-    expect(peekNextBackupAndSyncValue(mainFeature, false)).toBe(false);
+  it('clears writes waiting to start when the queue resets', async () => {
+    const write = jest.fn().mockResolvedValue(undefined);
+    const queued = enqueueBackupAndSyncWrite(mainFeature, true, write);
 
     resetBackupAndSyncWriteQueueForTests();
+    await queued;
 
-    expect(peekNextBackupAndSyncValue(mainFeature, false)).toBe(true);
+    expect(write).not.toHaveBeenCalled();
   });
 });

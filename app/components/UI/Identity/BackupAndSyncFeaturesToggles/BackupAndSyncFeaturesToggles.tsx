@@ -24,7 +24,6 @@ import { strings } from '../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { BACKUP_AND_SYNC_FEATURES_TOGGLES_TEST_IDS } from './BackupAndSyncFeaturesToggles.testIds';
-import { peekNextBackupAndSyncValue } from '../../../../util/identity/hooks/useBackupAndSync/backupAndSyncWriteQueue';
 
 export const backupAndSyncFeaturesTogglesSections = [
   {
@@ -77,11 +76,7 @@ const FeatureToggle = ({
     [trackEvent, createEventBuilder, section.id],
   );
 
-  const handleToggleFeature = () => {
-    const nextValue = peekNextBackupAndSyncValue(
-      section.backupAndSyncfeatureKey,
-      Boolean(isFeatureEnabled),
-    );
+  const handleToggleFeature = (nextValue: boolean) => {
     trackBackupAndSyncToggleEvent(nextValue);
     void setIsBackupAndSyncFeatureEnabled(
       section.backupAndSyncfeatureKey,
