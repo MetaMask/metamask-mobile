@@ -1218,32 +1218,6 @@ describe('PerpsMarketDetailsView', () => {
       mockIsPerpsSocialEnabled = false;
     });
 
-    it('shows the social tabs for a Hyperliquid market', () => {
-      mockRouteParams.market = {
-        ...mockRouteParams.market,
-        providerId: 'hyperliquid',
-      };
-
-      const { getByTestId } = renderSocialView();
-
-      expect(
-        getByTestId(PerpsMarketDetailsViewSelectorsIDs.SOCIAL_TABS),
-      ).toBeOnTheScreen();
-    });
-
-    it('hides the social tabs for a Lighter market', () => {
-      mockRouteParams.market = {
-        ...mockRouteParams.market,
-        providerId: 'lighter',
-      };
-
-      const { queryByTestId } = renderSocialView();
-
-      expect(
-        queryByTestId(PerpsMarketDetailsViewSelectorsIDs.SOCIAL_TABS),
-      ).toBeNull();
-    });
-
     it('opens the Feed tab without activating the feed list refresh', () => {
       const { getByTestId } = renderSocialView();
 

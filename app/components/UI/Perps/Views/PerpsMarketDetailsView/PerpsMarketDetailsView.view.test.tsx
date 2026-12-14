@@ -2452,6 +2452,22 @@ describe('PerpsMarketDetailsView', () => {
       }
     });
 
+    it('shows no tab bar for a Lighter market even when Perps social is on', async () => {
+      setupLeaderboardApiMock({ feedItems: [ethPost] });
+      const lighterMarket = twoVenueEth('lighter');
+
+      renderPerpsMarketDetailsView({
+        overrides: socialOverrides,
+        socialEnabled: true,
+        initialParams: { market: lighterMarket, providerId: 'lighter' },
+      });
+
+      expect(await screen.findByTestId(statsSectionTestId)).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsMarketDetailsViewSelectorsIDs.SOCIAL_TABS),
+      ).not.toBeOnTheScreen();
+    });
+
     it('keeps the current layout with no tab bar when Perps social is off', async () => {
       setupLeaderboardApiMock({ feedItems: [ethPost] });
 
