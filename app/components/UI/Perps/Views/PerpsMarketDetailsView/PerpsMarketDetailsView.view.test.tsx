@@ -77,6 +77,8 @@ import {
   getPerpsMarketDetailsTabSelector,
   PerpsMarketDetailsViewSelectorsIDs,
   PerpsMarketHeaderSelectorsIDs,
+  PerpsMarketListViewSelectorsIDs,
+  getPerpsMarketRowItemSelector,
   PerpsProMarketViewSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
   PerpsBottomSheetTooltipSelectorsIDs,
@@ -86,6 +88,7 @@ import {
   PerpsTradeOnSelectorsIDs,
 } from '../../Perps.testIds';
 import PerpsTPSLView from '../PerpsTPSLView/PerpsTPSLView';
+import PerpsMarketListView from '../PerpsMarketListView/PerpsMarketListView';
 import {
   getCandlePeriodSelectorSelectors as getPerpsCandlePeriodSelector,
   getCandlePeriodBottomSheetSelectors as getPerpsCandlePeriodBottomSheetSelector,
@@ -287,6 +290,38 @@ describe('PerpsMarketDetailsView', () => {
       expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
 
+    it('shows the HIP-3 DEX in the row while Hyperliquid is picked and drops it on Lighter', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid', {
+        marketSource: 'xyz',
+      });
+      const lighterMarket = twoVenueEth('lighter');
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      renderPerpsMarketDetailsView({
+        ...scenario,
+        initialParams: { market: hyperliquidMarket },
+        streamOverrides: {
+          ...scenario.streamOverrides,
+          positions: [],
+          marketData: [hyperliquidMarket, lighterMarket],
+        },
+      });
+
+      await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW);
+      expect(screen.getByText('at trade[XYZ]')).toBeOnTheScreen();
+
+      fireEvent.press(screen.getByTestId(PerpsTradeOnSelectorsIDs.ROW));
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
+      );
+      fireEvent.press(
+        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByText('at trade[XYZ]')).toBeNull(),
+      );
+    });
+
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {
       const hyperliquidMarket = twoVenueEth('hyperliquid');
       const lighterMarket = twoVenueEth('lighter', { symbol: 'ETH-LIGHTER' });
@@ -478,6 +513,52 @@ describe('PerpsMarketDetailsView', () => {
         expect(
           screen.getByTestId(PerpsTradeOnSelectorsIDs.ROW),
         ).toBeOnTheScreen();
+      } finally {
+        jest
+          .mocked(Engine.context.PerpsController.subscribeToPrices)
+          .mockImplementation(() => () => undefined);
+      }
+    });
+
+    it('keeps the HIP-3 DEX in a read-only row when trading is halted on a single-venue market', async () => {
+      const hyperliquidMarket = twoVenueEth('hyperliquid', {
+        marketSource: 'xyz',
+      });
+      const scenario = perpsTwoExchangeState('sameMarketOnBoth');
+      jest
+        .mocked(Engine.context.PerpsController.subscribeToPrices)
+        .mockImplementation(({ callback }) => {
+          callback([
+            {
+              symbol: 'ETH',
+              price: '2000',
+              oraclePrice: '1000',
+              isTradable: true,
+              timestamp: Date.now(),
+              providerId: 'hyperliquid',
+            },
+          ] as never);
+          return () => undefined;
+        });
+      try {
+        renderPerpsMarketDetailsView({
+          ...scenario,
+          overrides: eligibleOverrides(scenario.overrides),
+          initialParams: { market: hyperliquidMarket },
+          streamOverrides: {
+            ...scenario.streamOverrides,
+            positions: [],
+            marketData: [hyperliquidMarket],
+          },
+        });
+
+        expect(await screen.findByText('at trade[XYZ]')).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(`${PerpsTradeOnSelectorsIDs.ROW}-chevron`),
+        ).toBeNull();
+        expect(
+          screen.queryByTestId(PerpsMarketDetailsViewSelectorsIDs.LONG_BUTTON),
+        ).toBeNull();
       } finally {
         jest
           .mocked(Engine.context.PerpsController.subscribeToPrices)
@@ -1013,6 +1094,63 @@ describe('PerpsMarketDetailsView', () => {
       expect(
         await screen.findByTestId(`route-${Routes.PERPS.MARKET_LIST}`),
       ).toBeOnTheScreen();
+    });
+
+    it('switches market in place when another asset is picked from the header picker', async () => {
+      renderPerpsMarketDetailsView({
+        streamOverrides: {
+          positions: [],
+          marketData: [
+            createEthMarketForViews(),
+            {
+              ...createEthMarketForViews(),
+              symbol: 'BTC',
+              name: 'Bitcoin',
+              price: '$50,000',
+            },
+          ],
+        },
+        overrides: {
+          engine: {
+            backgroundState: {
+              PerpsController: { isEligible: true },
+            },
+          },
+        },
+        extraRoutes: [
+          {
+            name: Routes.PERPS.MARKET_LIST,
+            Component: PerpsMarketListView as ComponentType<unknown>,
+          },
+        ],
+      });
+
+      const headerBefore = await screen.findByTestId(
+        PerpsMarketDetailsViewSelectorsIDs.HEADER,
+      );
+      expect(screen.getByText('Ethereum')).toBeOnTheScreen();
+
+      fireEvent.press(
+        await screen.findByTestId(
+          PerpsMarketHeaderSelectorsIDs.MARKET_LIST_BUTTON,
+        ),
+      );
+      fireEvent.press(
+        await screen.findByTestId(
+          getPerpsMarketRowItemSelector.assetLabel('BTC'),
+        ),
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Bitcoin')).toBeOnTheScreen();
+      });
+      expect(
+        screen.queryByTestId(PerpsMarketListViewSelectorsIDs.MARKET_LIST),
+      ).not.toBeOnTheScreen();
+      // Same mounted screen: the header host instance was reused, not rebuilt.
+      expect(
+        screen.getByTestId(PerpsMarketDetailsViewSelectorsIDs.HEADER),
+      ).toBe(headerBefore);
     });
 
     it('toggles watchlist when the header favorite button is pressed', async () => {
@@ -2372,6 +2510,22 @@ describe('PerpsMarketDetailsView', () => {
       } finally {
         trackEventSpy.mockRestore();
       }
+    });
+
+    it('shows no tab bar for a Lighter market even when Perps social is on', async () => {
+      setupLeaderboardApiMock({ feedItems: [ethPost] });
+      const lighterMarket = twoVenueEth('lighter');
+
+      renderPerpsMarketDetailsView({
+        overrides: socialOverrides,
+        socialEnabled: true,
+        initialParams: { market: lighterMarket, providerId: 'lighter' },
+      });
+
+      expect(await screen.findByTestId(statsSectionTestId)).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PerpsMarketDetailsViewSelectorsIDs.SOCIAL_TABS),
+      ).not.toBeOnTheScreen();
     });
 
     it('keeps the current layout with no tab bar when Perps social is off', async () => {

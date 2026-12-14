@@ -54,7 +54,6 @@ Redux key, selector, env fallback and default (flag missing, a field of the wron
 | `perpsTopMoversEnabled`                            | `selectPerpsTopMoversEnabledFlag`                    | none                                           | false   |
 | `perpsRecentlyAddedEnabled`                        | `selectPerpsRecentlyAddedEnabledFlag`                | none                                           | false   |
 | `perpsWatchlistV2Enabled`                          | `selectPerpsWatchlistEnabledFlag`                    | none                                           | false   |
-| `perpsTerminalBackendEnabled`                      | `selectPerpsTerminalBackendEnabledFlag`              | none                                           | false   |
 | `perpsPriceAlertsEnabled`                          | `selectPerpsPriceAlertsEnabledFlag`                  | none                                           | false   |
 | `perpsPriceAlertsPercentChangeEnabled`             | `selectPerpsPriceAlertsPercentChangeEnabledFlag`     | none                                           | false   |
 | `perpsSocialEnabled`                               | `selectPerpsSocialEnabledFlag`                       | none                                           | false   |
@@ -63,7 +62,7 @@ Redux key, selector, env fallback and default (flag missing, a field of the wron
 - Scale, TWAP, Chase, position-modify preview and cross margin are independent. Enabling one enables no other.
 - Social UI gates on `usePerpsSocialEnabled`, never on the flag. It is true only when `perpsSocialEnabled` is on and the user is in the Social V1 treatment (`socialAiTSA1122AbtestSocialBundleV1`). Non-React code uses `selectIsPerpsSocialEnabled`.
 - Lighter is selectable only when `MM_PERPS_LIGHTER_PROVIDER_ENABLED` is `true` at build time and `selectPerpsLighterProviderEnabledFlag` is true. See [lighter-api-keys.md](./lighter-api-keys.md). Core reads the same remote flag; see Core [contracts/feature-flags.md](https://github.com/MetaMask/core/blob/main/packages/perps-controller/docs/contracts/feature-flags.md).
-- `perpsTerminalBackendEnabled` is passed as `useTerminalApi` on the stream manager's market and price fetches, and is part of `MarketDataChannel`'s source key. The schema-v4 snapshot is not a flag; see [Env passed to Core](#env-passed-to-core).
+- Mobile always passes `useTerminalApi: true` on market and price fetches; the former `perpsTerminalBackendEnabled` flag is retired. The schema-v4 snapshot is not a flag; see [Env passed to Core](#env-passed-to-core).
 - `vipProgramEnabled` is not a Perps selector. `selectVipProgramEnabled` drives `RewardsController`'s `isVipDisabled`, which changes the Perps fee discount indirectly.
 
 Code: `app/components/UI/Perps/selectors/featureFlags/index.ts`; `app/components/UI/Perps/hooks/usePerpsSocialEnabled.ts`; `app/constants/socialV1.ts` `SOCIAL_V1_AB_KEY`; `app/components/UI/Perps/hooks/usePerpsProvider.ts`; `app/selectors/featureFlagController/vipProgram/index.ts` `selectVipProgramEnabled`; `app/core/Engine/controllers/rewards-controller/index.ts`.

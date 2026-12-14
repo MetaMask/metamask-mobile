@@ -46,7 +46,6 @@ import {
   selectCurrentCurrency,
 } from '../../../../selectors/currencyRateController';
 import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 import Price from '../../AssetOverview/Price/Price';
 import { useTokenDetailsFeedCopyTrade } from '../hooks/useTokenDetailsFeedCopyTrade';
 import PriceChartContext, {
@@ -510,9 +509,6 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   }, [viewportHeight, tabBarHeight, footerHeight]);
 
   const socialEnabled = useSelector(selectIsSocialV1Enabled);
-  const isTechnicalIndicatorsEnabled = useSelector(
-    selectTokenDetailsTechnicalIndicatorsEnabled,
-  );
   const showSocialTabs = socialEnabled && Boolean(caip19AssetId);
 
   const { handleFeedCopyTrade, feedCopyTradeSheet } =
@@ -860,11 +856,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                       />
                     </Box>
                     {/* The interval bar above the chart adds 8px of its own top padding. */}
-                    <Box
-                      className={
-                        isTechnicalIndicatorsEnabled ? 'pb-2 pt-4' : 'py-4'
-                      }
-                    >
+                    <Box className="pb-2 pt-4">
                       <StatBar
                         variant={variant}
                         stats={tokenStats}

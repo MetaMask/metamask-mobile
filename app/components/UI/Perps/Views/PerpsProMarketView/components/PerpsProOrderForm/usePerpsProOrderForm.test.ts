@@ -236,6 +236,7 @@ const limitSubmitted = jest.fn(() => ({ id: 'limit-submitted' }));
 const limitConfirmed = jest.fn(() => ({ id: 'limit-confirmed' }));
 const limitCreationFailed = jest.fn(() => ({ id: 'limit-failed' }));
 const chaseSubmitted = jest.fn(() => ({ id: 'chase-submitted' }));
+const chaseWaiting = jest.fn(() => ({ id: 'chase-waiting' }));
 const chaseConfirmed = jest.fn(() => ({ id: 'chase-confirmed' }));
 const chaseCreationFailed = jest.fn(() => ({ id: 'chase-failed' }));
 const twapSubmitted = jest.fn(() => ({ id: 'twap-submitted' }));
@@ -262,6 +263,7 @@ const mockPerpsToastOptions = {
     chase: {
       submitted: chaseSubmitted,
       confirmed: chaseConfirmed,
+      waiting: chaseWaiting,
       creationFailed: chaseCreationFailed,
     },
     twap: {
@@ -4970,6 +4972,26 @@ describe('usePerpsProOrderForm', () => {
 
       // Assert
       expect(confirmed).toHaveBeenCalled();
+      expect(chaseConfirmed).not.toHaveBeenCalled();
+    });
+
+    it('shows the waiting toast when Chase has not placed its first child', async () => {
+      mockOrderForm.type = 'chase';
+      const { result } = renderProForm();
+      await act(async () => {
+        await result.current.onPlaceOrderPress();
+      });
+
+      act(() => {
+        mockExecutionOptions.onSuccess?.(undefined, {
+          success: true,
+          orderId: 'chase-handle',
+          childOrderIds: [],
+          placement: 'waiting',
+        });
+      });
+
+      expect(chaseWaiting).toHaveBeenCalled();
       expect(chaseConfirmed).not.toHaveBeenCalled();
     });
 
