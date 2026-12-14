@@ -11357,9 +11357,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@npm:^29.1.0":
-  version: 29.1.0
-  resolution: "@metamask/perps-controller@npm:29.1.0"
+"@metamask/perps-controller@npm:^29.1.1":
+  version: 29.1.1
+  resolution: "@metamask/perps-controller@npm:29.1.1"
   dependencies:
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11371,7 +11371,7 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/2472e3cbbda8005676af1d02800580e7ce034dc79189cb7c63b3ca71b46c133ee89c908c28221e60f5c53276990765e8b2ad566ab65fd5d914f9454a1e4e77d6
+  checksum: 10/7ca3ded0d5244573185f8ae6134fbc9859179c606af4ec3b4da886c485318c47c94f837389572475468b7a9bbef417e9f595a2be4ed3c3fea727177baca32abb
   languageName: node
   linkType: hard
 
@@ -37794,7 +37794,7 @@ __metadata:
     "@metamask/notification-services-controller": "npm:^29.0.3"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
-    "@metamask/perps-controller": "npm:^29.1.0"
+    "@metamask/perps-controller": "npm:^29.1.1"
     "@metamask/phishing-controller": "npm:^18.3.1"
     "@metamask/platform-api-docs": "npm:^0.2.1"
     "@metamask/post-message-stream": "npm:^10.0.0"
