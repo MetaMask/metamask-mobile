@@ -176,4 +176,4 @@ export async function requestDevicePermissions<
 }
 
 export { RESULTS };
-export type { PermissionStatus };
+export type { PermissionStatus, Rationale };

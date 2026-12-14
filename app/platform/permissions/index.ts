@@ -8,4 +8,5 @@ export type {
   DevicePermission,
   DevicePermissionsResult,
   PermissionStatus,
+  Rationale,
 } from './permissions';
