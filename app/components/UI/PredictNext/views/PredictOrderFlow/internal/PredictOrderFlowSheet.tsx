@@ -1192,13 +1192,19 @@ export const PredictOrderFlowSheet = ({
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           {/* The event mark is unboxed, as the Kalshi x Predict design
-           * does with team logos. */}
+           * does with team logos. Inner padding keeps edge-to-edge
+           * artwork off the frame. */}
           {intent.eventImageUrl ? (
-            <Image
-              source={{ uri: intent.eventImageUrl }}
-              style={tw.style('h-10 w-10')}
-              resizeMode="contain"
-            />
+            <Box
+              className="size-10 p-1"
+              testID={PredictOrderFlowTestIds.EVENT_IMAGE}
+            >
+              <Image
+                source={{ uri: intent.eventImageUrl }}
+                style={tw.style('h-full w-full')}
+                resizeMode="contain"
+              />
+            </Box>
           ) : (
             <Box className="size-10 rounded-full bg-muted" />
           )}

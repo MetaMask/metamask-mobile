@@ -1098,6 +1098,22 @@ describe('PredictOrderFlow', () => {
     fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
   };
 
+  it('insets the event image from the header frame', async () => {
+    stubFetch(() => ({ body: makePreview() }));
+
+    await openSheet();
+
+    const frame = screen.getByTestId(PredictOrderFlowTestIds.EVENT_IMAGE);
+    expect(StyleSheet.flatten(frame.props.style)).toMatchObject({
+      width: 40,
+      height: 40,
+      paddingTop: 4,
+      paddingRight: 4,
+      paddingBottom: 4,
+      paddingLeft: 4,
+    });
+  });
+
   it('renders the buy header outcome with askPrice odds and omits the swap icon', async () => {
     stubFetch(() => ({ body: makePreview() }));
 

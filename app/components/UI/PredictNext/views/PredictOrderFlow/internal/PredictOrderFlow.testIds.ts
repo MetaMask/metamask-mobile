@@ -6,6 +6,7 @@ const AMOUNT_ENTRY = PredictAmountEntryTestIds;
 
 export const PredictOrderFlowTestIds = {
   SHEET: 'predict-order-flow-sheet',
+  EVENT_IMAGE: 'predict-order-flow-event-image',
   VENUE_CHANGED: 'predict-order-flow-venue-changed',
   OUTCOME_LABEL: 'predict-order-flow-outcome-label',
   TO_WIN: 'predict-order-flow-to-win',
