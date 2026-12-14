@@ -1,7 +1,5 @@
 import { KnownCaipNamespace } from '@metamask/utils';
-import reducer, {
-  multichainCollectiblesByEnabledNetworksSelector,
-} from './index';
+import { multichainCollectiblesByEnabledNetworksSelector } from './index';
 import mockedEngine from '../../core/__mocks__/MockedEngine';
 import { RootState } from '../../reducers';
 
