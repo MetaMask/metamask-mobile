@@ -7,12 +7,16 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, { useCallback } from 'react';
-import { ScrollView } from 'react-native';
+import { useWindowDimensions } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../../locales/i18n';
 import type { PredictMarket, PredictSettlementSource } from '../../../types';
 import { openPredictLink } from '../../../utils/openPredictLink';
 import { EventInfoSheet } from './EventInfoSheet';
 import { RulesBottomSheetTestIds } from './RulesBottomSheet.testIds';
+
+/** Cap the scrollable rules at this share of the window height. */
+const RULES_MAX_HEIGHT_RATIO = 0.6;
 
 export interface RulesBottomSheetProps {
   isVisible: boolean;
@@ -30,6 +34,7 @@ const RulesBottomSheet = ({
   onClose,
 }: RulesBottomSheetProps) => {
   const tw = useTailwind();
+  const { height: windowHeight } = useWindowDimensions();
   const eventRules = eventRulesValue?.trim();
   const marketRules = market?.rules?.trim();
   const shouldShowMarketRules = Boolean(
@@ -57,7 +62,10 @@ const RulesBottomSheet = ({
       onClose={onClose}
     >
       <ScrollView
-        style={tw.style('px-4')}
+        style={[
+          tw.style('px-4'),
+          { maxHeight: windowHeight * RULES_MAX_HEIGHT_RATIO },
+        ]}
         contentContainerStyle={tw.style('pb-8')}
         testID={RulesBottomSheetTestIds.CONTENT}
       >
