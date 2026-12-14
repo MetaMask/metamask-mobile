@@ -1830,7 +1830,7 @@ describe('useClaimEarnings', () => {
     try {
       let rejectClaim: (error: unknown) => void = () => undefined;
       mockEngineCall.mockImplementation(
-        () =>
+        async () =>
           new Promise((_resolve, reject) => {
             rejectClaim = reject;
           }),
@@ -1871,7 +1871,7 @@ describe('useClaimEarnings', () => {
   it('ignores a second press while a claim is in flight', async () => {
     let release: (result: InitiateClaimResult) => void = () => undefined;
     mockEngineCall.mockImplementation(
-      () =>
+      async () =>
         new Promise<InitiateClaimResult>((resolve) => {
           release = resolve;
         }),
@@ -1909,7 +1909,7 @@ describe('useClaimEarnings', () => {
   it('keeps Claim disabled after the tab remounts while a claim is running', async () => {
     let release: (result: InitiateClaimResult) => void = () => undefined;
     mockEngineCall.mockImplementation(
-      () =>
+      async () =>
         new Promise<InitiateClaimResult>((resolve) => {
           release = resolve;
         }),
@@ -1942,7 +1942,7 @@ describe('useClaimEarnings', () => {
   it('ignores a press on another mounted hook before it re-renders with the store lock', async () => {
     let release: (result: InitiateClaimResult) => void = () => undefined;
     mockEngineCall.mockImplementation(
-      () =>
+      async () =>
         new Promise<InitiateClaimResult>((resolve) => {
           release = resolve;
         }),
