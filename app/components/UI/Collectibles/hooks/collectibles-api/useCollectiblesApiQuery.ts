@@ -29,7 +29,11 @@ export function useCollectiblesApiQuery<Key extends Method>(
   {
     enabled = true,
     refetchInterval = false,
-  }: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
+    placeholderData,
+  }: CollectiblesQueryOptions & {
+    refetchInterval?: number | false;
+    placeholderData?: CollectiblesApiResult<Key>;
+  } = {},
 ): UseQueryResult<CollectiblesApiResult<Key>> {
   const online = useNetworkTier() !== 'NONE';
   const queryOptions = useCollectiblesQueryOptions(enabled && online);
@@ -42,5 +46,6 @@ export function useCollectiblesApiQuery<Key extends Method>(
     ...queryOptions,
     refetchInterval: queryOptions.enabled ? refetchInterval : false,
     refetchIntervalInBackground: false,
+    placeholderData,
   });
 }

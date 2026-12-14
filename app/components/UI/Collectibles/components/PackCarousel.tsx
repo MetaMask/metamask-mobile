@@ -145,8 +145,7 @@ function packIndexFromProgress(progress: number, count: number) {
   return ((Math.round(progress) % count) + count) % count;
 }
 
-// Live index while dragging, hopping to JS only when the centred pack changes.
-export function useCarouselProgress(
+export function useCarouselIndex(
   count: number,
   onIndexChange: (index: number) => void,
 ) {
@@ -226,7 +225,7 @@ function PackCarouselContent({ packs }: Props) {
   const selectIndex = (nextIndex: number) =>
     setSelectedCode(packs[nextIndex].code);
 
-  const progress = useCarouselProgress(packs.length, selectIndex);
+  const progress = useCarouselIndex(packs.length, selectIndex);
 
   const buySheetRef = useRef<SheetRef>(null);
   const [buyPackType, setBuyPackType] = useState<string>();

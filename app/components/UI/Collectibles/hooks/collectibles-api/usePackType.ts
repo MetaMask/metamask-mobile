@@ -1,6 +1,4 @@
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useQuery } from '@metamask/react-data-query';
-import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import type {
   CataloguePack,
   PackCatalogue,
@@ -8,32 +6,29 @@ import type {
 import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
 import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
 import type { CollectiblesQueryOptions } from './collectiblesApiQuery.types';
-import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
+import { useCollectiblesApiQuery } from './useCollectiblesApiQuery';
 
 /**
  * Read the pack's catalogue details independently of its activity.
  */
 export function usePackType(
   packType: string,
-  { enabled = true }: CollectiblesQueryOptions = {},
+  options?: CollectiblesQueryOptions,
 ): UseQueryResult<CataloguePack> {
-  const queryClient = useQueryClient();
-  const online = useNetworkTier() !== 'NONE';
-  const queryOptions = useCollectiblesQueryOptions(enabled && online);
-  const scope = collectiblesQueryScope();
-
-  // Show the cached catalogue copy while the detail read resolves.
-  // An empty request matches every cached catalogue request.
-  const placeholderData = queryClient
+  const placeholderData = useQueryClient()
     .getQueriesData<PackCatalogue>({
-      queryKey: collectiblesQueryKeys.api('getPackTypes', scope, {}),
+      queryKey: collectiblesQueryKeys.api(
+        'getPackTypes',
+        collectiblesQueryScope(),
+        {},
+      ),
     })
     .flatMap(([, catalogue]) => catalogue?.items ?? [])
     .find(({ pack }) => pack.packType === packType)?.pack;
 
-  return useQuery<CataloguePack>({
-    queryKey: collectiblesQueryKeys.api('getPackType', scope, { packType }),
-    ...queryOptions,
-    placeholderData,
-  });
+  return useCollectiblesApiQuery(
+    'getPackType',
+    { packType },
+    { ...options, placeholderData },
+  );
 }

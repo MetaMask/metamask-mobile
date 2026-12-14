@@ -38,7 +38,7 @@ import {
   packWheelItemStyle,
   slotRatio,
   springAnimation,
-  useCarouselProgress,
+  useCarouselIndex,
 } from '../components/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useHomePacks } from '../hooks/useHomePacks';
@@ -137,7 +137,7 @@ function PackDetailContent({
   const pack = packs[selectedIndex];
   const selectIndex = (index: number) => setSelectedCode(packs[index].code);
 
-  const progress = useCarouselProgress(packs.length, selectIndex);
+  const progress = useCarouselIndex(packs.length, selectIndex);
 
   const cataloguePack = catalogue?.items.find(
     (item) => item.pack.packType === pack.code,
