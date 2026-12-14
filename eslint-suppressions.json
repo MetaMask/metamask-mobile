@@ -552,28 +552,8 @@
       "count": 1
     }
   },
-  "app/components/UI/Predict/components/PredictCryptoUpDownDetails/PredictCryptoUpDownDetails.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/components/PredictGameDetailsContent/PredictGameDetailsContent.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
   "app/components/UI/Predict/views/PredictBuyWithAnyToken/components/PredictPayWithRow/PredictPayWithRow.tsx": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/views/PredictFeed/PredictFeed.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Predict/views/PredictMarketDetails/PredictMarketDetails.tsx": {
-    "@typescript-eslint/no-restricted-imports": {
       "count": 1
     }
   },
