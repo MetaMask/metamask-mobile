@@ -210,6 +210,13 @@ const WalletHomeFundingList = ({
         >
           {strings('wallet.home_funding_list.title')}
         </Text>
+        <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+          {!isBaseApyLoading && isPositiveNumberOrZero(apyPercent)
+            ? strings('wallet.home_funding_list.subtitle_apy', {
+                percentage: apyPercent,
+              })
+            : strings('wallet.home_funding_list.subtitle_no_apy')}
+        </Text>
       </Box>
       <Box flexDirection={BoxFlexDirection.Column} gap={2}>
         <FundingRow

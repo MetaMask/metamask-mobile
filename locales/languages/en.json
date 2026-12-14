@@ -5528,10 +5528,8 @@
     },
     "home_funding_list": {
       "title": "Add funds to get started",
-      "subtitle_prefix": "Move them into Money to earn ",
-      "subtitle_apy": "{{percentage}}% APY",
-      "subtitle_suffix": ".",
-      "subtitle_no_apy": "Move them into Money to earn APY.",
+      "subtitle_apy": "Earn {{percentage}}% APY on your Money",
+      "subtitle_no_apy": "Earn APY on your Money",
       "receive_title": "Receive crypto",
       "receive_subtitle": "From another wallet or exchange",
       "most_used_badge": "Most used",
