@@ -3,6 +3,8 @@ import { render, fireEvent } from '@testing-library/react-native';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 import Routes from '../../../../../constants/navigation/Routes';
 import PerpsPillItem from './PerpsPillItem';
+import { formatPercentage } from '../../utils/formatUtils';
+import I18n from '../../../../../../locales/i18n';
 import type { PerpsFeedItem } from '../../types/perpsFeedTypes';
 import { createActiveABTestAssignment } from '../../../../../util/analytics/activeABTestAssignments';
 
@@ -120,16 +122,30 @@ describe('PerpsPillItem', () => {
     expect(queryByText(/%/)).toBeNull();
   });
 
-  it('renders +0.00% and signed changes for valid numbers', () => {
+  it('formats valid changes with the Perps percent formatter', () => {
     const { getByText, rerender } = render(
       <PerpsPillItem item={buildItem('0')} />,
     );
-    expect(getByText('+0.00%')).toBeTruthy();
+    expect(getByText(formatPercentage('0'))).toBeTruthy();
 
     rerender(<PerpsPillItem item={buildItem('3.456')} />);
     expect(getByText('+3.46%')).toBeTruthy();
 
     rerender(<PerpsPillItem item={buildItem('-0.5')} />);
     expect(getByText('-0.50%')).toBeTruthy();
+  });
+
+  it('matches the Perps market list in another app language', () => {
+    const originalLocale = I18n.locale;
+    I18n.locale = 'de';
+    try {
+      const { getByText } = render(
+        <PerpsPillItem item={buildItem('+5.25%')} />,
+      );
+
+      expect(getByText('+5.25%')).toBeTruthy();
+    } finally {
+      I18n.locale = originalLocale;
+    }
   });
 });
