@@ -181,38 +181,61 @@ describe('device permissions', () => {
     },
   );
 
-  it('returns unavailable without calling native permissions on unsupported platforms', async () => {
+  it('returns unavailable from request on unsupported platforms', async () => {
     jest.replaceProperty(Platform, 'OS', 'windows');
 
     expect(await request('camera')).toBe(RESULTS.UNAVAILABLE);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('returns unavailable from checkMultiple on unsupported platforms', async () => {
+    jest.replaceProperty(Platform, 'OS', 'windows');
+
     expect(await checkMultiple(['camera'])).toEqual({ camera: 'unavailable' });
+    expect(mockCheckMultiple).not.toHaveBeenCalled();
+  });
+
+  it('returns unavailable from batch requests on unsupported platforms', async () => {
+    jest.replaceProperty(Platform, 'OS', 'windows');
+
     expect(await requestDevicePermissions(['camera'])).toEqual({
       allGranted: false,
       statuses: { camera: 'unavailable' },
     });
-    expect(mockRequest).not.toHaveBeenCalled();
-    expect(mockCheckMultiple).not.toHaveBeenCalled();
     expect(mockRequestMultiple).not.toHaveBeenCalled();
   });
 
-  it('does not call the native API for an empty batch', async () => {
+  it('returns an empty result for empty checks', async () => {
     expect(await checkMultiple([])).toEqual({});
+    expect(mockCheckMultiple).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty granted result for empty batch requests', async () => {
     expect(await requestDevicePermissions([])).toEqual({
       allGranted: true,
       statuses: {},
     });
-    expect(mockCheckMultiple).not.toHaveBeenCalled();
     expect(mockRequestMultiple).not.toHaveBeenCalled();
   });
 
-  it('propagates native rejections unchanged', async () => {
+  it('propagates checkMultiple rejections unchanged', async () => {
     const error = new Error('Native permission operation failed');
     mockCheckMultiple.mockRejectedValueOnce(error);
-    mockRequest.mockRejectedValueOnce(error);
-    mockRequestMultiple.mockRejectedValueOnce(error);
 
     await expect(checkMultiple(['camera'])).rejects.toBe(error);
+  });
+
+  it('propagates request rejections unchanged', async () => {
+    const error = new Error('Native permission operation failed');
+    mockRequest.mockRejectedValueOnce(error);
+
     await expect(request('camera')).rejects.toBe(error);
+  });
+
+  it('propagates batch request rejections unchanged', async () => {
+    const error = new Error('Native permission operation failed');
+    mockRequestMultiple.mockRejectedValueOnce(error);
+
     await expect(requestDevicePermissions(['camera'])).rejects.toBe(error);
   });
 });

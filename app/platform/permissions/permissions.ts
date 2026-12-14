@@ -11,6 +11,10 @@ import {
 } from 'react-native-permissions';
 
 type NativeStatuses = Partial<Record<NativePermission, PermissionStatus>>;
+type NativePermissions = Record<
+  'ios' | 'android',
+  Record<DevicePermission, readonly NativePermission[]>
+>;
 type DevicePermissionStatuses<Permission extends DevicePermission> = Record<
   Permission,
   PermissionStatus
@@ -25,7 +29,7 @@ export interface DevicePermissionsResult<Permission extends DevicePermission> {
 
 const { ANDROID, IOS } = NATIVE_PERMISSIONS;
 const ANDROID_12_API_LEVEL = 31;
-const nativePermissions = {
+const nativePermissions: NativePermissions = {
   ios: {
     camera: [IOS.CAMERA],
     microphone: [IOS.MICROPHONE],
@@ -36,10 +40,7 @@ const nativePermissions = {
     microphone: [ANDROID.RECORD_AUDIO],
     bluetooth: [ANDROID.BLUETOOTH_SCAN, ANDROID.BLUETOOTH_CONNECT],
   },
-} as const satisfies Record<
-  'ios' | 'android',
-  Record<DevicePermission, readonly NativePermission[]>
->;
+};
 
 const incompleteStatuses = [
   RESULTS.UNAVAILABLE,
