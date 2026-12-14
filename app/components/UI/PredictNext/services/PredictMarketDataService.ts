@@ -16,10 +16,13 @@ import {
   type InvalidateOptions,
   type InvalidateQueryFilters,
 } from '@tanstack/query-core';
+import Logger from '../../../../util/Logger';
+import { ensureError } from '../../../../util/errorUtils';
 import { TraceName, TraceOperation } from '../../../../util/trace';
 import type { VenueMarketDataAdapter } from '../adapters/types';
 import { PredictError, PredictErrorCode } from '../errors';
 import {
+  MARKET_DATA_EVENT_STALE_TIME,
   marketDataQueries,
   type FeedParams,
   type GetEventResult,
@@ -44,12 +47,25 @@ import { withPredictNextTrace } from './withPredictNextTrace';
 export const PREDICT_MARKET_DATA_SERVICE_NAME =
   'PredictMarketDataService' as const;
 
-/** Bound on Feed/Search Event snapshots retained for card-scoped live watches. */
+/**
+ * Maximum number of recent Feed and Search Event snapshots retained in LRU
+ * order for card-scoped live watches. A Feed page or Search response typically
+ * carries 20 Events, so 200 covers roughly 10 pages across Home, Feed, Search,
+ * and discovery carousels concurrently. Entries share object references with
+ * the service's QueryCache while those list queries stay live, and expired
+ * entries past {@link MARKET_DATA_EVENT_STALE_TIME} are pruned on lookup, new
+ * list writes, QueryCache removal, invalidation, session loss, and destroy.
+ */
 const MAX_LIST_EVENT_SNAPSHOTS = 200;
 
 interface ListEventSnapshot {
   event: PredictEvent;
   fetchedAt: number;
+}
+
+interface FreshEventForListWatch {
+  event: PredictEvent;
+  listSnapshot?: ListEventSnapshot;
 }
 
 export interface PredictGetEventOptions extends PredictReadOptions {
@@ -142,6 +158,8 @@ export interface PredictMarketDataServiceOptions {
   messenger: PredictMarketDataServiceMessenger;
   marketData: VenueMarketDataAdapter;
   venueId: PredictVenueId;
+  /** Checks the active session before reusing cached snapshots without HTTP. */
+  getBearerToken: () => Promise<string | undefined>;
   policyOptions?: Pick<
     CreateServicePolicyOptions,
     'backoff' | 'circuitBreakDuration' | 'maxConsecutiveFailures'
@@ -155,14 +173,19 @@ export class PredictMarketDataService extends BaseDataService<
 > {
   readonly #marketData: VenueMarketDataAdapter;
   readonly #venueId: PredictVenueId;
+  readonly #getBearerToken: () => Promise<string | undefined>;
   readonly #queryCache: QueryCache;
+  readonly #unsubscribeQueryCache: () => void;
   /** Recent Feed and Search Events keyed by Event id, in LRU order. */
   readonly #listEventSnapshots = new Map<PredictEntityId, ListEventSnapshot>();
+  /** In-flight bearer token verification shared across concurrent same-tick snapshot hits. */
+  #pendingSessionCheck: Promise<void> | undefined;
 
   constructor({
     messenger,
     marketData,
     venueId,
+    getBearerToken,
     policyOptions,
   }: PredictMarketDataServiceOptions) {
     const queryCache = new QueryCache();
@@ -180,6 +203,12 @@ export class PredictMarketDataService extends BaseDataService<
     this.#queryCache = queryCache;
     this.#marketData = marketData;
     this.#venueId = venueId;
+    this.#getBearerToken = getBearerToken;
+    this.#unsubscribeQueryCache = queryCache.subscribe((event) => {
+      if (event.type === 'removed') {
+        this.#pruneExpiredListSnapshots(Date.now());
+      }
+    });
 
     messenger.registerActionHandler(
       'PredictMarketDataService:getVenueStatus',
@@ -305,13 +334,23 @@ export class PredictMarketDataService extends BaseDataService<
     this.#assertVenue(venueId);
     const descriptor = marketDataQueries.getEvent(venueId, eventId);
     if (options?.allowListSnapshot && !options.signal?.aborted) {
-      const cached = this.#getFreshEventForListWatch(
+      const hit = this.#getFreshEventForListWatch(
         descriptor.queryKey,
         eventId,
         descriptor.staleTime,
       );
-      if (cached) {
-        return cached;
+      if (hit) {
+        await this.#assertActiveSession();
+        if (!options.signal?.aborted) {
+          if (
+            hit.listSnapshot &&
+            this.#listEventSnapshots.get(eventId) === hit.listSnapshot
+          ) {
+            this.#listEventSnapshots.delete(eventId);
+            this.#listEventSnapshots.set(eventId, hit.listSnapshot);
+          }
+          return hit.event;
+        }
       }
     }
     return withPredictNextTrace(
@@ -406,12 +445,49 @@ export class PredictMarketDataService extends BaseDataService<
   }
 
   destroy(): void {
+    this.#unsubscribeQueryCache();
+    this.#pendingSessionCheck = undefined;
     this.#listEventSnapshots.clear();
     super.destroy();
   }
 
+  async #assertActiveSession(): Promise<void> {
+    if (!this.#pendingSessionCheck) {
+      const check = this.#verifyBearerToken().finally(() => {
+        if (this.#pendingSessionCheck === check) {
+          this.#pendingSessionCheck = undefined;
+        }
+      });
+      this.#pendingSessionCheck = check;
+    }
+    await this.#pendingSessionCheck;
+  }
+
+  async #verifyBearerToken(): Promise<void> {
+    const token = await this.#getBearerToken().catch((error: unknown) => {
+      Logger.error(
+        ensureError(error, 'PredictMarketDataService.verifyBearerToken'),
+        'PredictNext: failed to get the Predict API bearer token',
+      );
+      return undefined;
+    });
+    if (!token?.trim()) {
+      this.#listEventSnapshots.clear();
+      throw PredictError.from(PredictErrorCode.UNAUTHENTICATED);
+    }
+  }
+
+  #pruneExpiredListSnapshots(now: number): void {
+    for (const [eventId, snapshot] of this.#listEventSnapshots) {
+      if (now - snapshot.fetchedAt >= MARKET_DATA_EVENT_STALE_TIME) {
+        this.#listEventSnapshots.delete(eventId);
+      }
+    }
+  }
+
   #recordListEvents(events: readonly PredictEvent[]): void {
     const fetchedAt = Date.now();
+    this.#pruneExpiredListSnapshots(fetchedAt);
     for (const event of events) {
       this.#listEventSnapshots.delete(event.id);
       this.#listEventSnapshots.set(event.id, { event, fetchedAt });
@@ -428,7 +504,7 @@ export class PredictMarketDataService extends BaseDataService<
     queryKey: readonly unknown[],
     eventId: PredictEntityId,
     staleTime: number,
-  ): PredictEvent | undefined {
+  ): FreshEventForListWatch | undefined {
     const now = Date.now();
     const detailState = this.#queryCache.find<GetEventResult>({
       queryKey,
@@ -456,9 +532,11 @@ export class PredictMarketDataService extends BaseDataService<
       detailData &&
       (!listSnapshot || detailData.updatedAt >= listSnapshot.fetchedAt)
     ) {
-      return detailData.event;
+      return { event: detailData.event };
     }
-    return listSnapshot?.event;
+    return listSnapshot
+      ? { event: listSnapshot.event, listSnapshot }
+      : undefined;
   }
 
   #invalidateListEventSnapshots(

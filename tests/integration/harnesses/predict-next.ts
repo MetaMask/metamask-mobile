@@ -387,6 +387,7 @@ export const buildPredictNextIntegrationHarness = (
     messenger: marketDataMessenger,
     marketData: adapter.marketData,
     venueId: adapter.venueId,
+    getBearerToken: getBearerTokenMock,
     policyOptions,
   });
   const portfolioService = new PredictPortfolioService({

@@ -51,13 +51,14 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
   PredictMarketDataServiceMessenger,
   PredictMarketDataServiceInitMessenger
 > = ({ controllerMessenger, initMessenger }) => {
+  const getBearerToken = (): Promise<string | undefined> =>
+    initMessenger.call('AuthenticationController:getBearerToken');
   const adapter = new KalshiRemoteAdapter(
     new PredictApiReadClient({
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
       clientPlatform: Platform.OS,
-      getBearerToken: () =>
-        initMessenger.call('AuthenticationController:getBearerToken'),
+      getBearerToken,
     }),
   );
   return {
@@ -65,6 +66,7 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
       messenger: controllerMessenger,
       marketData: adapter.marketData,
       venueId: adapter.venueId,
+      getBearerToken,
     }),
   };
 };

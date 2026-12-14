@@ -753,4 +753,69 @@ describe('PredictNext live-data subscriptions', () => {
       'fg-total',
     ]);
   });
+
+  it('fails closed on a warm Feed card watch with an open socket when the bearer token is missing', async () => {
+    const feedId = 'sports-football-nfl-games' as PredictFeedId;
+    const cardA = {
+      venueId: 'kalshi',
+      id: 'card-a',
+      title: 'Card A',
+      markets: [market('m-a')],
+    };
+    const cardB = {
+      venueId: 'kalshi',
+      id: 'card-b',
+      title: 'Card B',
+      markets: [market('m-b')],
+    };
+    const harness = createPredictNextIntegrationHarness((url) => {
+      if (url.includes(`/feeds/${feedId}`)) {
+        return {
+          body: {
+            venueId: 'kalshi',
+            id: feedId,
+            title: 'NFL Games',
+            events: [cardA, cardB],
+          },
+        };
+      }
+      return { status: 404 };
+    });
+    harnesses.push(harness);
+
+    await harness.messenger.call(
+      'PredictMarketDataService:getFeed',
+      KALSHI_VENUE_ID,
+      feedId,
+      { limit: 20 },
+    );
+
+    // Watch card A first so the live-data socket opens and completes welcome.
+    harness.messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [id('card-a')],
+      { marketScope: 'card' },
+    );
+    const socket = await openAndWelcome(harness);
+    await settle();
+    expect(socket.subscribedIds('market')).toEqual(['m-a']);
+
+    // Session loses its bearer token while the socket is still open.
+    harness.getBearerTokenMock.mockClear();
+    harness.getBearerTokenMock.mockResolvedValue(undefined);
+    const fetchCallsBefore = harness.fetchMock.mock.calls.length;
+
+    harness.messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [id('card-b')],
+      { marketScope: 'card' },
+    );
+    await settle();
+
+    expect(harness.getBearerTokenMock).toHaveBeenCalledTimes(1);
+    expect(harness.fetchMock.mock.calls).toHaveLength(fetchCallsBefore);
+    expect(socket.subscribedIds('market')).toEqual(['m-a']);
+  });
 });
