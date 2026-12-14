@@ -398,6 +398,7 @@ describe('Feed Screens from the Venue catalog', () => {
       feeds: {
         ...KALSHI_STATIC_VENUE_CATALOG.feeds,
         'nba-games': 'sports-basketball-nba-games',
+        'nba-props': 'sports-basketball-nba-props',
       },
       screens: [
         ...KALSHI_STATIC_VENUE_CATALOG.screens,
@@ -405,7 +406,10 @@ describe('Feed Screens from the Venue catalog', () => {
           id: 'sports-basketball-nba',
           title: 'Basketball',
           subtitle: 'NBA',
-          tabs: [{ id: 'games', title: 'Matchups', feed: 'nba-games' }],
+          tabs: [
+            { id: 'games', title: 'Matchups', feed: 'nba-games' },
+            { id: 'props', title: 'Player props', feed: 'nba-props' },
+          ],
         },
       ],
     });
@@ -428,7 +432,7 @@ describe('Feed Screens from the Venue catalog', () => {
     expect(view.getByText('NBA')).toBeOnTheScreen();
     expect(
       feedScreenTabLabels(view.getByTestId(PredictFeedScreenTestIds.VIEW)),
-    ).toEqual(['Matchups']);
+    ).toEqual(['Matchups', 'Player props']);
   });
 
   it('shows a tab added only on the server to a screen the app knows', async () => {
@@ -622,7 +626,7 @@ describe('PredictFeedScreen', () => {
   });
 
   describe('Venue capabilities', () => {
-    it('shows only the tabs whose Feed key the Venue supports', async () => {
+    it('shows cards without a tab bar when the Venue supports only one Feed', async () => {
       configurePredictNextCatalog({
         ...KALSHI_STATIC_VENUE_CATALOG,
         feeds: { 'nfl-props': NFL_WIN_TOTALS_FEED_ID },
@@ -634,11 +638,11 @@ describe('PredictFeedScreen', () => {
         feedScreenId: NFL_FEED_SCREEN_ID,
       });
 
+      await view.findByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, gameEvent.id),
+      );
       expect(
-        await view.findByTestId(PredictFeedScreenTestIds.tab('props')),
-      ).toBeOnTheScreen();
-      expect(
-        view.queryByTestId(PredictFeedScreenTestIds.tab('games')),
+        view.queryByTestId(PredictFeedScreenTestIds.TABS),
       ).not.toBeOnTheScreen();
       expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
         NFL_WIN_TOTALS_FEED_ID,
