@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { useNetworkTier } from '../../../../hooks/useNetworkTier';
+import { useNetworkTierState } from '../../../../hooks/useNetworkTier';
 import Logger from '../../../../util/Logger';
 import { getMoneyVaultChainId } from '../utils/getMoneyVaultChainId';
 import { getMoneyHistoricalEarningsQueryOptions } from './useMoneyHistoricalEarnings';
@@ -21,13 +21,15 @@ export const usePrefetchMoneyHistoricalEarnings = ({
   const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
   const vaultConfig = useSelector(selectMoneyAccountVaultConfig);
   const queryClient = useQueryClient();
-  const networkTier = useNetworkTier();
+  const { tier: networkTier, isResolved: networkIsResolved } =
+    useNetworkTierState();
   const normalizedAddress = primaryMoneyAccount?.address?.toLowerCase();
   const chainId = getMoneyVaultChainId(vaultConfig);
 
   useEffect(() => {
     if (
       !enabled ||
+      !networkIsResolved ||
       networkTier === 'NONE' ||
       networkTier === 'SLOW_CELLULAR' ||
       !normalizedAddress ||
@@ -44,7 +46,14 @@ export const usePrefetchMoneyHistoricalEarnings = ({
           '[usePrefetchMoneyHistoricalEarnings] Failed to prefetch historical earnings',
         );
       });
-  }, [chainId, enabled, networkTier, normalizedAddress, queryClient]);
+  }, [
+    chainId,
+    enabled,
+    networkIsResolved,
+    networkTier,
+    normalizedAddress,
+    queryClient,
+  ]);
 };
 
 export default usePrefetchMoneyHistoricalEarnings;

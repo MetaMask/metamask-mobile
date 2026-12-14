@@ -556,6 +556,28 @@ describeForPlatforms('MoneyHomeView earnings history prefetch', () => {
     expect(historicalEarningsRequests).toBe(1);
   });
 
+  it('waits for NetInfo to resolve before prefetching history', async () => {
+    netInfoMock.__setMockNetInfo({
+      type: 'unknown',
+      isInternetReachable: null,
+    });
+    const view = renderMoneyHomeWithEarnings();
+
+    await waitFor(() => {
+      expect(view.getByTestId(MoneyEarningsTestIds.HEADER)).toBeOnTheScreen();
+    });
+    expect(historicalEarningsRequests).toBe(0);
+
+    netInfoMock.__setMockNetInfo({
+      type: 'wifi',
+      isInternetReachable: true,
+    });
+
+    await waitFor(() => {
+      expect(historicalEarningsRequests).toBe(1);
+    });
+  });
+
   it('waits until Earnings opens before fetching history on slow cellular', async () => {
     netInfoMock.__setMockNetInfo({
       type: 'cellular',
