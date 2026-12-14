@@ -197,9 +197,6 @@ const setupStreamManagerMocks = ({ provider }: { provider: string }): void => {
     isConnecting: false,
     error: null,
   });
-  mockPerpsConnectionManager.isCurrentlyConnecting = jest
-    .fn()
-    .mockReturnValue(false);
   mockPerpsConnectionManager.waitForConnection = jest.fn().mockReturnValue(
     new Promise((_resolve) => {
       /* never resolves */
@@ -3000,6 +2997,7 @@ describe('PerpsStreamManager', () => {
       await waitFor(() => {
         expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
           useTerminalApi: true,
+          standalone: true,
         });
       });
 
@@ -3264,9 +3262,7 @@ describe('PerpsStreamManager', () => {
         activeProvider: 'hyperliquid',
       };
 
-      const streamManager = new PerpsStreamManager(
-        'http://127.0.0.1:9332/v4/perpetuals',
-      );
+      const streamManager = new PerpsStreamManager();
 
       const unsubscribe = streamManager.marketData.subscribe({
         callback,
@@ -3319,9 +3315,7 @@ describe('PerpsStreamManager', () => {
         activeProvider: 'hyperliquid',
       };
 
-      const streamManager = new PerpsStreamManager(
-        'http://127.0.0.1:9332/v4/perpetuals',
-      );
+      const streamManager = new PerpsStreamManager();
 
       // subscribe() should call getCachedData() which reads the controller
       // cache as a fallback when the channel's internal cache is empty.
@@ -3475,11 +3469,8 @@ describe('PerpsStreamManager', () => {
         isInGracePeriod: false,
         error: null,
       });
-      mockPerpsConnectionManager.isCurrentlyConnecting.mockReturnValue(true);
       const callback = jest.fn();
-      const streamManager = new PerpsStreamManager(
-        'http://127.0.0.1:9332/v4/perpetuals',
-      );
+      const streamManager = new PerpsStreamManager();
 
       const unsubscribe = streamManager.marketData.subscribe({ callback });
 
@@ -3516,7 +3507,6 @@ describe('PerpsStreamManager', () => {
         isInGracePeriod: false,
         error: null,
       }));
-      mockPerpsConnectionManager.isCurrentlyConnecting.mockReturnValue(true);
       let finishConnecting: () => void = () => undefined;
       mockPerpsConnectionManager.waitForConnection.mockReturnValue(
         new Promise<void>((resolve) => {
@@ -3529,9 +3519,7 @@ describe('PerpsStreamManager', () => {
         providersBuilt ? [...hyperliquidRows, ...lighterRows] : hyperliquidRows,
       );
       const callback = jest.fn();
-      const streamManager = new PerpsStreamManager(
-        'http://127.0.0.1:9332/v4/perpetuals',
-      );
+      const streamManager = new PerpsStreamManager();
 
       const unsubscribe = streamManager.marketData.subscribe({
         callback,
@@ -3557,24 +3545,9 @@ describe('PerpsStreamManager', () => {
       unsubscribe();
     });
 
-    it('falls back to the provider when the snapshot URL is missing', async () => {
-      const streamManager = new PerpsStreamManager();
-      const unsubscribe = streamManager.marketData.subscribe({
-        callback: jest.fn(),
-      });
-
-      await waitFor(() => {
-        expect(mockGetMarketDataWithPrices).toHaveBeenCalledWith({
-          useTerminalApi: true,
-        });
-      });
-      unsubscribe();
-    });
-
     it('uses the Terminal snapshot for Lighter after TAT-4395/TAT-4407', () => {
       // The snapshot gate is no longer tied to `activeProvider ===
-      // 'hyperliquid'`: with a snapshot URL configured, the standalone fetch
-      // runs for every venue core can read from the snapshot (TAT-4407).
+      // 'hyperliquid'`: the standalone fetch runs for every venue core can read from the snapshot (TAT-4407).
       mockEngine.context.PerpsController.state = {
         activeProvider: 'lighter',
         isTestnet: false,
@@ -3582,10 +3555,7 @@ describe('PerpsStreamManager', () => {
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
         isInitialized: true,
       } as never);
-      mockPerpsConnectionManager.isCurrentlyConnecting.mockReturnValue(true);
-      const streamManager = new PerpsStreamManager(
-        'https://terminal.api.cx.metamask.io/v4/perpetuals',
-      );
+      const streamManager = new PerpsStreamManager();
 
       const unsubscribe = streamManager.marketData.subscribe({
         callback: jest.fn(),
@@ -3600,79 +3570,8 @@ describe('PerpsStreamManager', () => {
   });
 
   describe('MarketDataChannel race condition prevention', () => {
-    it('calls isCurrentlyConnecting during connection flow', async () => {
-      // Arrange
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-
-      // Mock getMarketDataWithPrices on the controller (fetchMarketData calls controller directly)
-      mockEngine.context.PerpsController.getMarketDataWithPrices = jest
-        .fn()
-        .mockResolvedValue([]);
-
-      const streamManager = new PerpsStreamManager();
-
-      // Act - trigger connect() by subscribing
-      const callback = jest.fn();
-      const unsubscribe = streamManager.marketData.subscribe({ callback });
-
-      // Let connection logic run
-      await act(async () => {
-        await Promise.resolve();
-      });
-
-      // Assert
-      expect(
-        mockPerpsConnectionManager.isCurrentlyConnecting,
-      ).toHaveBeenCalled();
-
-      unsubscribe();
-    });
-
-    it('includes error handling logic in connect method', () => {
-      // Given - race condition prevention and error handling are in the same connect method
-      // When - we test the path exists by checking the new isCurrentlyConnecting integration
-      // Then - we verify the code path is covered (Logger.error calls are in the same method)
-
-      // Arrange
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-
-      // Assert - the new code includes both race condition prevention and error logging
-      expect(mockPerpsConnectionManager.isCurrentlyConnecting).toBeDefined();
-      expect(mockLogger.error).toBeDefined();
-    });
-
-    it('defers connect when isCurrentlyConnecting returns true', () => {
-      // Arrange — connection is initialized but still connecting
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => true);
-      mockPerpsConnectionManager.getConnectionState = jest
-        .fn()
-        .mockReturnValue({ isInitialized: true });
-
-      const mockGetMarketData = jest.fn().mockResolvedValue([]);
-      mockEngine.context.PerpsController.getMarketDataWithPrices =
-        mockGetMarketData;
-
-      const streamManager = new PerpsStreamManager();
-      const callback = jest.fn();
-
-      // Act — subscribe triggers connect() → ensureReady passes but isCurrentlyConnecting guard defers
-      streamManager.marketData.subscribe({ callback, throttleMs: 0 });
-
-      // Assert — should NOT have called getMarketDataWithPrices yet
-      expect(mockGetMarketData).not.toHaveBeenCalled();
-
-      // Now flip the guard and advance timer so deferConnect fires
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-      jest.advanceTimersByTime(250);
-
-      // Now it should have called getMarketDataWithPrices
-      expect(mockGetMarketData).toHaveBeenCalled();
-    });
-
     it('discards fetched data when provider changes during in-flight fetch', async () => {
       // Arrange
-      mockPerpsConnectionManager.isCurrentlyConnecting = jest.fn(() => false);
-
       const staleMarketData: PerpsMarketData[] = [
         {
           symbol: 'BTC',
@@ -3745,8 +3644,8 @@ describe('PerpsStreamManager', () => {
       expect(mockDevLogger.log).toHaveBeenCalledWith(
         'PerpsStreamManager: Provider/network/source changed during fetch, discarding data',
         expect.objectContaining({
-          fetchedFor: 'providerA:mainnet:0:terminal',
-          current: 'providerB:mainnet:0:terminal',
+          fetchedFor: 'providerA:mainnet:0',
+          current: 'providerB:mainnet:0',
         }),
       );
 
