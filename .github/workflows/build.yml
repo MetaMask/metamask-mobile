@@ -102,6 +102,10 @@ on:
           - main-dev
           - main-dev-testflight
           - main-dev-expo
+          - main-rc-internal
+          - main-exp-internal
+          - main-beta-internal
+          - main-dev-internal
           - flask-prod
           - flask-test
           - flask-e2e
@@ -160,6 +164,7 @@ jobs:
       signing_aws_role: ${{ steps.config.outputs.signing_aws_role }}
       signing_aws_secret: ${{ steps.config.outputs.signing_aws_secret }}
       signing_android_keystore_path: ${{ steps.config.outputs.signing_android_keystore_path }}
+      signing_ios_from_environment: ${{ steps.config.outputs.signing_ios_from_environment }}
       script_name: ${{ steps.config.outputs.script_name }}
       build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
       checkout_ref_for_setup: ${{ inputs.source_branch }}
@@ -234,6 +239,7 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_role=' + (signing ? signing.aws_role || '' : '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_secret=' + (signing ? signing.aws_secret || '' : '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_android_keystore_path=' + (signing && signing.android_keystore_path ? signing.android_keystore_path : '') + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_ios_from_environment=' + (signing && signing.ios_signing_from_environment === true) + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'script_name=' + (build.script_name || process.env.BUILD_NAME) + '\n');
           "
 
@@ -604,6 +610,11 @@ jobs:
           platform: ${{ matrix.platform }}
           aws-secret-name: ${{ needs.prepare.outputs.signing_aws_secret }}
           android-keystore-path: ${{ needs.prepare.outputs.signing_android_keystore_path }}
+          # Only *-internal builds may set the flag (validate-build-config.js), so main builds never read these.
+          ios-signing-from-environment: ${{ needs.prepare.outputs.signing_ios_from_environment }}
+          ios-signing-keystore: ${{ needs.prepare.outputs.signing_ios_from_environment == 'true' && secrets.IOS_SIGNING_KEYSTORE || '' }}
+          ios-signing-keystore-password: ${{ needs.prepare.outputs.signing_ios_from_environment == 'true' && secrets.IOS_SIGNING_KEYSTORE_PASSWORD || '' }}
+          ios-signing-profile: ${{ needs.prepare.outputs.signing_ios_from_environment == 'true' && secrets.IOS_SIGNING_PROFILE || '' }}
 
       # iOS: Configure Node path for Xcode build scripts (React Native Codegen)
       - name: Configure Node path for Xcode
@@ -648,12 +659,15 @@ jobs:
           CMAKE_VERSION: '3.22.1'
           # Signer secret from configure-signing; empty when the build has no signing.
           SIGNING_ENV_FILE: ${{ steps.signing.outputs.env-file }}
+          # build.sh signs MetaMask-Internal with this profile instead of the one named in the Xcode project.
+          IOS_PROVISIONING_PROFILE_UUID: ${{ steps.signing.outputs.ios-provisioning-profile-uuid }}
           # App secrets are mapped on this step only, so no other step can read them. The
           # same list is in eas-update-platform.yml, build-rc-repack.yml and
           # build-android-upload-to-testmu.yml; keep them in sync.
           MM_SENTRY_AUTH_TOKEN: ${{ secrets.MM_SENTRY_AUTH_TOKEN }}
           MM_SENTRY_DSN: ${{ secrets.MM_SENTRY_DSN }}
-          GOOGLE_SERVICES_B64_IOS: ${{ secrets.GOOGLE_SERVICES_B64_IOS }}
+          # MetaMask Internal (io.metamask.MetaMask-Internal, *-internal builds) is a separate Firebase iOS app.
+          GOOGLE_SERVICES_B64_IOS: ${{ endsWith(inputs.build_name, '-internal') && secrets.GOOGLE_SERVICES_B64_IOS_INTERNAL || secrets.GOOGLE_SERVICES_B64_IOS }}
           GOOGLE_SERVICES_B64_ANDROID: ${{ secrets.GOOGLE_SERVICES_B64_ANDROID }}
           MM_INFURA_PROJECT_ID: ${{ secrets.MM_INFURA_PROJECT_ID }}
           WALLET_CONNECT_PROJECT_ID: ${{ secrets.WALLET_CONNECT_PROJECT_ID }}
@@ -752,12 +766,14 @@ jobs:
             SCRIPT_NAME="build:${{ matrix.platform }}:${SCRIPT_BASE//-/:}"
             yarn "$SCRIPT_NAME"
 
+      # Skipped for MetaMask Internal (MM_APP_VARIANT=internal): it builds internalRelease, not prodRelease.
       - name: Android Play Store lint and bundle validation (prodRelease, non-blocking)
         if: >-
           success() &&
           matrix.platform == 'android' &&
           env.CONFIGURATION != 'Debug' &&
-          env.METAMASK_BUILD_TYPE == 'main'
+          env.METAMASK_BUILD_TYPE == 'main' &&
+          env.MM_APP_VARIANT == ''
         env:
           SENTRY_DISABLE_AUTO_UPLOAD: true
         run: node scripts/android-play-store-check-slack.mjs
