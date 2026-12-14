@@ -1585,6 +1585,32 @@ describe('EXPECTED_USER_STORAGE_404_IGNORE_SPANS', () => {
       ),
     ).toBe(false);
   });
+
+  it('drops the standalone http.request wrapper for the assets-watchlist URL', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://user-storage.api.cx.metamask.io/api/v1/preferences/assets-watchlist',
+          404,
+          'http.request',
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the http.request wrapper for another host', () => {
+    expect(
+      shouldIgnoreSpan(
+        makeSpan(
+          'GET https://other-storage.example.com/api/v1/preferences/assets-watchlist',
+          404,
+          'http.request',
+        ),
+        EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('setupSentry', () => {

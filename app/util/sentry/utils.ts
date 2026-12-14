@@ -735,6 +735,10 @@ export const EXPECTED_USER_STORAGE_404_IGNORE_SPANS: NonNullable<
     name: EXPECTED_USER_STORAGE_404,
     attributes: { 'http.response.status_code': 404 },
   },
+  {
+    op: 'http.request',
+    name: EXPECTED_USER_STORAGE_404,
+  },
 ];
 
 // Setup sentry remote error reporting
