@@ -262,18 +262,117 @@ describe('readVbaTransactionBaseProperties', () => {
       }),
     ).toMatchInlineSnapshot(`
       {
+        "currency_destination_symbol": "mUSD",
         "currency_source": "USD",
         "kyc_status": "approved",
         "provider_flow_status": "submitted",
         "region": "unknown",
+        "token_chain_id": "eip155:143",
       }
     `);
+  });
+
+  it('reports the destination named by the autoramp cursor', () => {
+    expect(
+      readVbaTransactionBaseProperties('ar-1', {
+        RampsController: {
+          autoramps: [
+            {
+              id: 'ar-1',
+              sourceCurrency: 'EUR',
+              destination: { token: 'USDC', blockchain: 'Monad' },
+              depositRailsSummary: { currency: 'EUR' },
+            },
+          ],
+        },
+      }),
+    ).toMatchObject({
+      currency_destination_symbol: 'USDC',
+      token_chain_id: 'eip155:143',
+    });
+  });
+
+  it('reports the destination default of the stored fiat when the cursor has no destination', () => {
+    expect(
+      readVbaTransactionBaseProperties('ar-1', {
+        RampsController: {
+          autoramps: [
+            {
+              id: 'ar-1',
+              sourceCurrency: 'EUR',
+              depositRailsSummary: { currency: 'EUR' },
+            },
+          ],
+        },
+      }),
+    ).toMatchObject({
+      currency_destination_symbol: 'USDC',
+      token_chain_id: 'eip155:143',
+    });
+  });
+
+  it('falls back to mUSD on Monad for a cursor with no route or fiat', () => {
+    expect(
+      readVbaTransactionBaseProperties('ar-1', {
+        RampsController: {
+          autoramps: [{ id: 'ar-1' }],
+        },
+      }),
+    ).toMatchObject({
+      currency_destination_symbol: 'mUSD',
+      token_chain_id: 'eip155:143',
+    });
   });
 
   it('returns an empty object when background state is missing', () => {
     expect(readVbaTransactionBaseProperties('ar-1', undefined)).toStrictEqual(
       {},
     );
+  });
+});
+
+describe('buildMoneyVbaTransactionUpdatedProperties destination', () => {
+  it('reports USDC on Monad for a EUR transaction', () => {
+    expect(
+      buildMoneyVbaTransactionUpdatedProperties(
+        payload('Completed'),
+        {
+          currency_source: 'EUR',
+          currency_destination_symbol: 'USDC',
+          token_chain_id: 'eip155:143',
+        },
+        NOW,
+      ),
+    ).toMatchObject({
+      currency_destination_symbol: 'USDC',
+      token_chain_id: 'eip155:143',
+    });
+  });
+
+  it('keeps a BRL transaction on mUSD on Monad', () => {
+    expect(
+      buildMoneyVbaTransactionUpdatedProperties(
+        payload('Completed'),
+        {
+          currency_source: 'BRL',
+          currency_destination_symbol: 'mUSD',
+          token_chain_id: 'eip155:143',
+        },
+        NOW,
+      ),
+    ).toMatchObject({
+      currency_destination_symbol: 'mUSD',
+      token_chain_id: 'eip155:143',
+    });
+  });
+
+  it('falls back to mUSD on Monad when the base names no destination', () => {
+    expect(
+      buildMoneyVbaTransactionUpdatedProperties(payload('Completed'), {}, NOW),
+    ).toMatchObject({
+      currency_destination_symbol: 'mUSD',
+      token_chain_id: 'eip155:143',
+    });
   });
 });
 

@@ -1,4 +1,7 @@
-import type { AutorampTransactionSummary } from '@metamask/ramps-controller';
+import type {
+  AutorampDestination,
+  AutorampTransactionSummary,
+} from '@metamask/ramps-controller';
 import { MetaMetricsEvents } from '../../../../Analytics';
 import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEventBuilder';
 import { analytics } from '../../../../../util/analytics/analytics';
@@ -9,6 +12,11 @@ import {
 } from '../../../../../util/analytics/analyticsRegion';
 import Logger from '../../../../../util/Logger';
 import ReduxService from '../../../../redux';
+import {
+  getAutorampAnalyticsDestination,
+  getVbaAutorampDestination,
+} from '../../../../../components/UI/Ramp/Views/VirtualBankAccount/autorampDestination';
+import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
 
 /**
  * Payload of `trackAutorampTransactionStatusChanged`. Declared here until
@@ -52,11 +60,46 @@ const VBA_ANALYTICS_VENDOR = 'moonpay';
  * `ready` whenever this event fires.
  */
 const VBA_AUTORAMP_STATUS = 'ready';
-/** Every VBA autoramp delivers mUSD on Monad (CAIP-2 `eip155:143`). */
-const VBA_DESTINATION = {
+/**
+ * Destination of an autoramp whose cursor names neither the route nor its fiat:
+ * every VBA autoramp delivered mUSD on Monad (CAIP-2 `eip155:143`) before the
+ * cursor carried the route.
+ */
+const LEGACY_VBA_DESTINATION = {
   currency_destination_symbol: 'mUSD',
   token_chain_id: 'eip155:143',
 } as const;
+
+interface AutorampCursorShape {
+  sourceCurrency?: string;
+  destination?: AutorampDestination;
+  depositRailsSummary?: { currency?: string };
+}
+
+/**
+ * Analytics destination of an autoramp: the route it stores, otherwise the
+ * default destination of its fiat, otherwise the legacy mUSD pair.
+ *
+ * @param autoramp - Cursor of the autoramp the transaction belongs to.
+ * @returns The `currency_destination_symbol` and `token_chain_id` values.
+ */
+const resolveAnalyticsDestination = (
+  autoramp: AutorampCursorShape | undefined,
+): { currency_destination_symbol: string; token_chain_id: string } => {
+  if (autoramp?.destination) {
+    return getAutorampAnalyticsDestination(autoramp.destination);
+  }
+  const fiatCode =
+    autoramp?.sourceCurrency ?? autoramp?.depositRailsSummary?.currency;
+  if (!fiatCode) {
+    return LEGACY_VBA_DESTINATION;
+  }
+  // Stored fiats are the market currencies; core's default still answers for
+  // any code it does not know.
+  return getAutorampAnalyticsDestination(
+    getVbaAutorampDestination(fiatCode as VbaSourceCurrency),
+  );
+};
 
 type AnalyticsStatus = 'pending' | 'completed' | 'failed';
 
@@ -66,10 +109,7 @@ interface KycSessionShape {
 
 interface BackgroundControllers {
   RampsController?: {
-    autoramps?: {
-      id?: string;
-      depositRailsSummary?: { currency?: string };
-    }[];
+    autoramps?: (AutorampCursorShape & { id?: string })[];
   };
   KycController?: {
     vendor?: string | null;
@@ -178,7 +218,7 @@ const readBackgroundControllers = (): BackgroundControllers | undefined => {
  * VBA properties read from state when the transaction event is emitted.
  * Screen name is omitted: this fires from the controller fetch, not from a
  * screen. Constant properties (entry point, vendor, autoramp status and the
- * mUSD destination) are added by {@link buildMoneyVbaTransactionUpdatedProperties}.
+ * destination) are added by {@link buildMoneyVbaTransactionUpdatedProperties}.
  *
  * @param autorampId - Autoramp whose transaction changed.
  * @param backgroundState - Engine background state, when the store is up.
@@ -190,7 +230,12 @@ export function readVbaTransactionBaseProperties(
 ): Partial<
   Pick<
     MoneyVbaTransactionUpdatedProperties,
-    'kyc_status' | 'provider_flow_status' | 'region' | 'currency_source'
+    | 'kyc_status'
+    | 'provider_flow_status'
+    | 'region'
+    | 'currency_source'
+    | 'currency_destination_symbol'
+    | 'token_chain_id'
   >
 > {
   if (!backgroundState) {
@@ -217,6 +262,7 @@ export function readVbaTransactionBaseProperties(
       : {}),
     region,
     ...(fiatCode ? { currency_source: fiatCode } : {}),
+    ...resolveAnalyticsDestination(autoramp),
   };
 }
 
@@ -250,7 +296,11 @@ export function buildMoneyVbaTransactionUpdatedProperties(
     autoramp_status: VBA_AUTORAMP_STATUS,
     kyc_status: base.kyc_status ?? 'none',
     provider_flow_status: base.provider_flow_status ?? 'not_started',
-    ...VBA_DESTINATION,
+    currency_destination_symbol:
+      base.currency_destination_symbol ??
+      LEGACY_VBA_DESTINATION.currency_destination_symbol,
+    token_chain_id:
+      base.token_chain_id ?? LEGACY_VBA_DESTINATION.token_chain_id,
     region: base.region ?? ANALYTICS_REGION_UNKNOWN,
     ...(base.currency_source ? { currency_source: base.currency_source } : {}),
     status,
