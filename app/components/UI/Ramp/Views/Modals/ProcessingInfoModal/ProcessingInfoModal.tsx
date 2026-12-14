@@ -26,6 +26,7 @@ import { PROCESSING_INFO_MODAL_TEST_IDS } from './ProcessingInfoModal.testIds';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../../selectors/featureFlagController/glassHeaders';
+import createWebviewNavDetails from '../../../../../Views/SimpleWebview/SimpleWebview.types';
 
 export interface ProcessingInfoModalParams {
   providerName: string;
@@ -82,13 +83,12 @@ function ProcessingInfoModal() {
       // Navigate without closing the sheet first. If we called handleClose() here,
       // goBack would run after the close animation and pop the Webview screen off the
       // stack instead of the modal.
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: providerSupportUrl,
           title: providerName,
-        },
-      });
+        }),
+      );
     }
   }, [
     providerSupportUrl,

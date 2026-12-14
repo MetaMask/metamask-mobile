@@ -28,6 +28,7 @@ import { PREDICT_UNAVAILABLE_TEST_IDS } from './PredictUnavailable.testIds';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 interface PredictUnavailableProps {
   onDismiss?: () => void;
@@ -75,13 +76,12 @@ const PredictUnavailable = forwardRef<
 
   const handlePolymarketTermsPress = useCallback(() => {
     InteractionManager.runAfterInteractions(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: 'https://polymarket.com/tos',
           title: strings('predict.unavailable.webview_title'),
-        },
-      });
+        }),
+      );
     });
   }, [navigation]);
 

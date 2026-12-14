@@ -41,6 +41,7 @@ import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/ext
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import { PerpsTransactionSelectorsIDs } from '../../Perps.testIds';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 const PerpsPositionTransactionView: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
@@ -96,12 +97,11 @@ const PerpsPositionTransactionView: React.FC = () => {
       text: strings('perps.transactions.view_on_explorer'),
       url: explorerUrl,
     });
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: explorerUrl,
-      },
-    });
+      }),
+    );
   };
 
   const handleTradeAgain = () => {

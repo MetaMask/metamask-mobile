@@ -56,6 +56,7 @@ import { useSelector } from 'react-redux';
 import { usePredictPreviewSheet } from '../../contexts';
 import PredictOffline from '../../components/PredictOffline';
 import { useScreenTransitionComplete } from '../../../../hooks/useScreenTransitionComplete';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 // Use theme tokens instead of hex values for multi-series charts
 
@@ -359,13 +360,12 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
 
   const handlePolymarketResolution = useCallback(() => {
     InteractionManager.runAfterInteractions(() => {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: 'https://docs.polymarket.com/polymarket-learn/markets/how-are-markets-resolved',
           title: strings('predict.market_details.resolution_details'),
-        },
-      });
+        }),
+      );
     });
   }, [navigation]);
 

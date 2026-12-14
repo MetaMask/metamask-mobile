@@ -41,6 +41,7 @@ import { PerpsConnectionProvider } from '../../providers/PerpsConnectionProvider
 import { PerpsStreamProvider } from '../../providers/PerpsStreamManager';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 interface PerpsOrderDetailRow {
   key: string;
@@ -102,12 +103,11 @@ const PerpsOrderTransactionViewContent: React.FC = () => {
       text: strings('perps.transactions.view_on_explorer'),
       url: explorerUrl,
     });
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: explorerUrl,
-      },
-    });
+      }),
+    );
   };
 
   const order = transaction.order;

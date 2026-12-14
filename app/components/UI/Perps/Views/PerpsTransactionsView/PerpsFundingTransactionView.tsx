@@ -33,6 +33,7 @@ import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { trackBlockExplorerLinkClicked } from '../../../../../util/analytics/externalLinkTracking';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 const PerpsFundingTransactionView: React.FC = () => {
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
@@ -80,12 +81,11 @@ const PerpsFundingTransactionView: React.FC = () => {
       text: strings('perps.transactions.view_on_explorer'),
       url: explorerUrl,
     });
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: explorerUrl,
-      },
-    });
+      }),
+    );
   };
 
   const feeNumber = transaction.fundingAmount?.feeNumber || 0;
