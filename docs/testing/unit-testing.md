@@ -717,8 +717,10 @@ The full unit-test suite runs automatically on:
 
 - `main` (`push`) and other non-PR/non-merge_group runs
 - Any PR or merge-queue run with more than 500 changed files
-- Any PR or merge-queue run that deletes or renames a code file or non-mocked asset under `app/` or `locales/` (exempting `*.test.*`, `*.spec.*`, `__snapshots__/**`, and mocked `.svg`/`.png`/`.mp4` files)
-- Any PR or merge-queue run that changes `jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `tsconfig*.json`, `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`, `patches/**`, `app/util/test/**`, `app/util/testUtils/**`, or `**/__mocks__/**`
+- Any PR or merge-queue run that deletes or renames a snapshot, code file, or non-mocked asset under `app/` or `locales/` (exempting `*.test.*`, `*.spec.*`, and mocked `.svg`/`.png`/`.mp4` files)
+- Any PR or merge-queue run that changes `jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `scripts/react-compiler.js`, `tsconfig*.json`, `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`, `patches/**`, `app/util/test/**`, `app/util/testUtils/**`, or `**/__mocks__/**`
+
+If the changed-file diff cannot be computed, that shard fails instead of switching to the full suite, so every shard keeps the same test list.
 
 **Limitation**: Jest's `--findRelatedTests` resolves static imports and `require()` calls only. Dynamic imports (e.g. `import(variable)`) and string-path references (e.g. `fs.readFileSync('...')`) are not detected by selective runs; those suites still run in the full suite on `main`.
 

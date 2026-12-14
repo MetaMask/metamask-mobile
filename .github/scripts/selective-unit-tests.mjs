@@ -5,14 +5,17 @@
  *
  * Full-suite fallback triggers:
  * - Non-PR / non-merge_group events (`push` to `main`, `workflow_dispatch`, etc.)
- * - Missing base commit (`HEAD^1` on PRs or `MERGE_GROUP_BASE_SHA` on `merge_group`)
  * - More than MAX_SELECTIVE_FILES (500) changed files (avoids ARG_MAX / E2BIG)
- * - Any deleted or renamed code file or non-mocked asset under `app/` or `locales/`
- *   (excluding `*.test.*`, `*.spec.*`, `__snapshots__/**`, and mocked `.svg`/`.png`/`.mp4`)
+ * - Any deleted or renamed snapshot, code file, or non-mocked asset under `app/`
+ *   or `locales/` (excluding `*.test.*`, `*.spec.*`, and mocked `.svg`/`.png`/`.mp4`)
  * - Changes to Jest, Babel, TypeScript, Node, dependency, or shared test-harness files
- *   (`jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `tsconfig*.json`,
- *   `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`, `patches/**`,
- *   `app/util/test/**`, `app/util/testUtils/**`, `**\/__mocks__/**`)
+ *   (`jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `scripts/react-compiler.js`,
+ *   `tsconfig*.json`, `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`,
+ *   `patches/**`, `app/util/test/**`, `app/util/testUtils/**`, `**\/__mocks__/**`)
+ *
+ * A failure to compute the diff (missing `HEAD^1` or `MERGE_GROUP_BASE_SHA`)
+ * fails the shard instead of falling back to the full suite, so every shard
+ * keeps the same test list.
  *
  * Coverage on selective PR runs:
  * - Scoped via `--collectCoverageFrom` to changed non-test JS/TS files under `app/`
@@ -43,8 +46,8 @@ export const MAX_SELECTIVE_FILES = 500;
 
 const CODE_FILE_EXTENSION_RE = /\.(?:[cm]?[jt]sx?|json)$/i;
 const APP_OR_LOCALES_RE = /^(?:app|locales)\//;
-const TEST_OR_SNAPSHOT_RE =
-  /(?:^|\/)(?:__snapshots__\/|.*\.(?:test|spec)\.[^/]+$)/i;
+const SNAPSHOT_RE = /(?:^|\/)__snapshots__\//;
+const TEST_FILE_RE = /(?:^|\/).*\.(?:test|spec)\.[^/]+$/i;
 // Replaced unconditionally by moduleNameMapper in jest.config.js even if deleted.
 const MOCKED_ASSET_EXTENSION_RE = /\.(?:svg|png|mp4)$/i;
 const APP_COVERAGE_SOURCE_RE = /^app\/.*\.(?:[jt]sx?)$/i;
@@ -57,6 +60,10 @@ const FULL_SUITE_TRIGGER_PATTERNS = [
   {
     label: 'babel config',
     pattern: /(?:^|\/)(?:\.?babel[^/]*\.(?:[cm]?[jt]s|json)|\.babelrc)$/i,
+  },
+  {
+    label: 'react compiler babel config',
+    pattern: /^scripts\/react-compiler\.(?:[cm]?js|ts)$/,
   },
   { label: 'tsconfig', pattern: /(?:^|\/)tsconfig[^/]*\.json$/i },
   { label: '.nvmrc', pattern: /^\.nvmrc$/ },
@@ -124,7 +131,10 @@ export function matchFullSuiteTrigger(filePath) {
  * @returns {boolean}
  */
 export function isDeleteOrRenameFullSuiteTrigger(filePath) {
-  if (TEST_OR_SNAPSHOT_RE.test(filePath)) {
+  if (SNAPSHOT_RE.test(filePath)) {
+    return true;
+  }
+  if (TEST_FILE_RE.test(filePath)) {
     return false;
   }
   if (MOCKED_ASSET_EXTENSION_RE.test(filePath)) {
@@ -218,7 +228,7 @@ export function resolveUnitTestMode({ eventName, diffEntries }) {
 export function getScopedCoverageTargets(changedFiles) {
   return changedFiles.filter(
     (file) =>
-      APP_COVERAGE_SOURCE_RE.test(file) && !TEST_OR_SNAPSHOT_RE.test(file),
+      APP_COVERAGE_SOURCE_RE.test(file) && !TEST_FILE_RE.test(file),
   );
 }
 
@@ -334,14 +344,10 @@ function main() {
       const diffEntries = getDiffEntries(eventName);
       resolution = resolveUnitTestMode({ eventName, diffEntries });
     } catch (error) {
-      console.warn(
-        `[selective-unit-tests] Failed to compute git diff for ${eventName}; falling back to full suite: ${error.message}`,
+      console.error(
+        `[selective-unit-tests] Failed to compute git diff for ${eventName}; failing this shard so it does not run a different suite from the others: ${error.message}`,
       );
-      resolution = {
-        mode: 'full',
-        reason: `git diff failed for ${eventName}`,
-        changedFiles: [],
-      };
+      process.exit(1);
     }
   } else {
     resolution = resolveUnitTestMode({ eventName, diffEntries: [] });

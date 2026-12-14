@@ -77,6 +77,7 @@ describe('selective-unit-tests', () => {
       ['packages/foo/jest.config.ts', 'jest config'],
       ['babel.config.js', 'babel config'],
       ['.babelrc', 'babel config'],
+      ['scripts/react-compiler.js', 'react compiler babel config'],
       ['tsconfig.json', 'tsconfig'],
       ['tsconfig.build.json', 'tsconfig'],
       ['.nvmrc', '.nvmrc'],
@@ -114,6 +115,7 @@ describe('selective-unit-tests', () => {
       'app/images/banner.jpg',
       'app/animations/fox.riv',
       'app/fonts/Inter.ttf',
+      'app/components/__snapshots__/Foo.test.tsx.snap',
       'locales/languages/fr.json',
       'scripts/helper.mjs',
     ])('returns true for %s', (filePath) => {
@@ -123,7 +125,6 @@ describe('selective-unit-tests', () => {
     it.each([
       'app/util/foo.test.ts',
       'app/components/Foo.view.test.tsx',
-      'app/components/__snapshots__/Foo.test.tsx.snap',
       'app/images/logo.svg',
       'app/images/icon.png',
       'app/videos/intro.mp4',
@@ -176,7 +177,7 @@ describe('selective-unit-tests', () => {
       },
     );
 
-    it('stays selective when a test, snapshot, mocked asset, or doc is deleted', () => {
+    it('stays selective when a test, mocked asset, or doc is deleted', () => {
       const result = resolveUnitTestMode({
         eventName: 'pull_request',
         diffEntries: [
@@ -225,6 +226,7 @@ describe('selective-unit-tests', () => {
     it.each([
       'jest.config.js',
       'babel.config.js',
+      'scripts/react-compiler.js',
       'tsconfig.json',
       '.nvmrc',
       'package.json',
