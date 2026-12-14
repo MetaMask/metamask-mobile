@@ -60,6 +60,10 @@ export const CustomSlippageModalBody = ({
       onAttemptExceedMaxChange: setHasAttemptedToExceedMax,
     });
 
+  const handleClose = useCallback(() => {
+    onCancel();
+  }, [onCancel]);
+
   const handleConfirm = useCallback(() => {
     const sanitizedInputAmount = inputAmount.endsWith('.')
       ? inputAmount.slice(0, -1)
@@ -125,7 +129,7 @@ export const CustomSlippageModalBody = ({
           <Button
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Lg}
-            onPress={onCancel}
+            onPress={handleClose}
             isFullWidth
           >
             {strings('bridge.cancel')}
