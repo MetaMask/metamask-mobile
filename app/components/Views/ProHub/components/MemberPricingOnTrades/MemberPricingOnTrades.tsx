@@ -68,15 +68,19 @@ const MemberPricingOnTrades = ({ onItemPress }: MemberPricingOnTradesProps) => {
     items,
     retry,
     benefitsPaused = false,
+    isRefreshing,
   } = useMoneyAccountPlusBenefits();
 
   const showError = status === MoneyAccountPlusBenefitsStatus.Failed;
   const showPending = status === MoneyAccountPlusBenefitsStatus.Pending;
   const showUnavailable = status === MoneyAccountPlusBenefitsStatus.Unavailable;
-  const showLoading = status === MoneyAccountPlusBenefitsStatus.Loading;
+  const showLoading =
+    status === MoneyAccountPlusBenefitsStatus.Loading || isRefreshing;
+  const showPaused = benefitsPaused && !showLoading;
   const showRows =
-    status === MoneyAccountPlusBenefitsStatus.Ready ||
-    status === MoneyAccountPlusBenefitsStatus.Incomplete;
+    !showLoading &&
+    (status === MoneyAccountPlusBenefitsStatus.Ready ||
+      status === MoneyAccountPlusBenefitsStatus.Incomplete);
 
   if (status === MoneyAccountPlusBenefitsStatus.Empty) {
     return null;
@@ -122,7 +126,7 @@ const MemberPricingOnTrades = ({ onItemPress }: MemberPricingOnTradesProps) => {
         </Text>
       ) : null}
 
-      {benefitsPaused ? (
+      {showPaused ? (
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}

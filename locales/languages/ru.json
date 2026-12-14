@@ -127,7 +127,7 @@
       "title": "Нет котировок"
     },
     "pay_amount_too_low": {
-      "message": "This amount is below the minimum for this route. Enter a higher amount to continue."
+      "message": "Эта сумма меньше минимальной для выбранного маршрута. Чтобы продолжить, введите сумму больше."
     },
     "account_no_funds": {
       "message": "Нет доступных средств. Используйте другой счет.",
@@ -377,7 +377,7 @@
     "sign_in_with_telegram": "Войти с помощью Telegram",
     "your_wallet": "Вы успешно сбросили настройки кошелька.",
     "delete_current": "Сбросить текущий кошелек",
-    "have_existing_wallet": "Use an existing wallet",
+    "have_existing_wallet": "Использовать существующий кошелек",
     "import_using_srp": "Использовать секретную фразу восстановления",
     "import_using_srp_social_login": "У меня есть кошелек",
     "by_continuing": "Продолжая, вы соглашаетесь с",
@@ -385,8 +385,8 @@
     "privacy_notice": "Уведомлением о конфиденциальности MetaMask",
     "and": "и",
     "import_wallet_options_title": "Импортировать кошелек",
-    "metamask_extension": "From MetaMask extension",
-    "using_secret_recovery_phrase": "Using Secret Recovery Phrase"
+    "metamask_extension": "Из расширения MetaMask",
+    "using_secret_recovery_phrase": "С помощью секретной фразы для восстановления"
   },
   "onboarding_success": {
     "title": "Храните свою секретную фразу для восстановления в безопасности!",
@@ -1223,6 +1223,12 @@
   },
   "virtual_bank_account": {
     "loading_accessibility_label": "Загрузка",
+    "splash": {
+      "title": "Стали доступны\nбанковские переводы",
+      "description": "Получите реквизиты счёта и перемещайте деньги из своего банка прямо на счёт MetaMask Money.",
+      "cta": "С чего начать",
+      "dismiss": "Не сейчас"
+    },
     "create_virtual_bank_account": {
       "navbar_title": "Банковский счет",
       "title": "Пополнение с банковского счета",
@@ -1271,6 +1277,12 @@
         "description": "Не удалось завершить настройку банковских переводов. Повторите попытку через несколько минут.",
         "primary": "Повторить попытку",
         "secondary": "Выполнено"
+      },
+      "unavailable": {
+        "title": "Ваш регион пока не поддерживается",
+        "description": "Жителям вашего региона пока недоступны банковские переводы на счет Money Account.",
+        "primary": "Выполнено",
+        "secondary": "Связаться с поддержкой"
       }
     },
     "error": {
@@ -1334,7 +1346,7 @@
       "benefit_delete_title": "Удалите данные в любой момент",
       "benefit_delete_description": "Удалить результаты верификации можно в любое время в настройках.",
       "agreement": "Продолжая, я принимаю {{termsOfUse}} MetaMask, подтверждаю ознакомление с документом «{{privacyNotice}}» MetaMask и даю согласие на хранение моих данных в MetaMask и их передачу в idOS.",
-      "agreement_kalshi": "By continuing, I agree to the MetaMask {{termsOfUse}}, acknowledge the MetaMask {{privacyNotice}} and consent to MetaMask storing and transferring my information to idOS and Kalshi.",
+      "agreement_kalshi": "Продолжая, я принимаю {{termsOfUse}} MetaMask, подтверждаю ознакомление с документом «{{privacyNotice}}» MetaMask и даю согласие на то, чтобы MetaMask хранил мои данные и передавал их idOS и Kalshi.",
       "agreement_terms_of_use": "Условиями использования",
       "agreement_privacy_notice": "Уведомлении о конфиденциальности",
       "disclaimers_error": "Не удалось загрузить условия использования.",
@@ -1360,6 +1372,48 @@
       "scroll_to_continue_button": "Прокрутите вниз, чтобы продолжить",
       "agree_to_consent_above_button": "Подтвердить согласие",
       "button": "Согласиться и продолжить"
+    },
+    "kalshi_terms": {
+      "title": "Kalshi terms",
+      "description": "Review and accept Kalshi's terms to open a Kalshi account.",
+      "section_title": "Условия и конфиденциальность",
+      "kalshi_group_title": "Kalshi",
+      "socure_group_title": "Socure",
+      "socure_description": "Kalshi receives the ID photos and selfie you take in MetaMask and shares them with Socure, its service provider, to verify you. Kalshi never sells them.",
+      "socure_consent": "I explicitly consent to Socure, Kalshi's service provider, collecting, using and keeping my facial images and the biometric data derived from them for up to 2 years to verify my identity, as described in Socure's {{termsOfUse}} and {{privacyNotice}}.",
+      "socure_terms_of_use": "Условиями использования",
+      "socure_privacy_notice": "Уведомлении о конфиденциальности",
+      "agreement": "By tapping Agree and continue, I agree to Kalshi's Member Agreements and Rulebooks and acknowledge Kalshi's {{privacyPolicy}}.",
+      "agreement_privacy_policy": "Политикой конфиденциальности"
+    },
+    "kalshi_email_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "use_kalshi_email": "Use a different email",
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+    },
+    "kalshi_email_entry": {
+      "title": "Already have a Kalshi account?",
+      "description": "Enter the email you use for Kalshi. We'll send it a 6-digit code to link your account to MetaMask.",
+      "placeholder": "Kalshi account email",
+      "invalid": "Введите действительный адрес эл. почты.",
+      "send_code": "Отправить код"
+    },
+    "kalshi_phone_entry": {
+      "title": "Verify your phone number",
+      "description": "Kalshi will text a 6-digit code to this number.",
+      "send_code": "Отправить код"
+    },
+    "kalshi_phone_code": {
+      "title": "Enter Kalshi's verification code",
+      "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
+    },
+    "kalshi_code_not_sent": {
+      "title": "Couldn't send your code",
+      "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
+      "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "cancel": "Отмена",
+      "try_again": "Повторить попытку"
     },
     "kyc_email": {
       "error_title": "Не удалось начать проверку",
@@ -1403,44 +1457,42 @@
     },
     "kalshi_onboarding": {
       "back": "Назад",
-      "check_again": "Check again",
+      "check_again": "Проверить еще раз",
       "try_again": "Повторить попытку",
       "generic_error": "Что-то пошло не так.",
-      "error_title": "Can’t finish setup",
-      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "error_title": "Не удалось завершить настройку",
+      "error_body": "На этом этапе произошла ошибка. Попробуйте чуть позже.",
       "continue": "Продолжить",
-      "confirm_with_metamask": "Confirm with MetaMask",
-      "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
-      "confirm_done_body": "MetaMask confirmed you. Continue to the terms.",
-      "mfa_email_unconfirmed": "MetaMask couldn’t confirm your email.",
-      "mfa_step_stuck": "MetaMask confirmed you, but setup didn’t move on. Try again.",
-      "kalshi_terms_title": "Kalshi terms",
-      "kalshi_terms_body": "Review Kalshi’s agreements to open a Kalshi account.",
-      "accept_and_submit": "Accept and submit",
-      "email_title": "Your email",
-      "email_body": "Kalshi creates your account with this email and sends you a code. It can differ from your MetaMask email.",
-      "email_code_title": "Check your email",
-      "email_code_body": "Enter the code Kalshi sent to your email.",
-      "verify_email": "Verify email",
-      "send_new_code": "Send a new code",
-      "use_another_email": "Use another email",
-      "phone_title": "Your phone",
-      "phone_body": "Kalshi texts a code to this number.",
-      "phone_code_title": "Check your phone",
-      "phone_code_body": "Enter the code Kalshi texted you.",
+      "confirm_with_metamask": "Подтвердить через MetaMask",
+      "confirm_body": "Сначала MetaMask подтвердит вашу личность. Затем вы выберете адрес электронной почты для Kalshi.",
+      "confirm_done_body": "MetaMask подтвердил вашу личность. Перейдите к условиям использования.",
+      "mfa_email_unconfirmed": "Не удалось подтвердить ваш адрес электронной почты через MetaMask.",
+      "mfa_step_stuck": "MetaMask подтвердил вашу личность, но перейти к следующему этапу настройки не удалось. Попробуйте еще раз.",
+      "kalshi_terms_title": "Условия использования Kalshi",
+      "kalshi_terms_body": "Ознакомьтесь с соглашениями Kalshi, чтобы открыть счет в Kalshi.",
+      "accept_and_submit": "Принять и отправить",
+      "phone_title": "Ваш номер телефона",
+      "phone_body": "Kalshi отправит на этот номер SMS с кодом.",
+      "phone_code_title": "Проверьте SMS",
+      "phone_code_body": "Введите код из SMS от Kalshi.",
       "send_code": "Отправить код",
-      "verify_phone": "Verify phone",
-      "use_another_number": "Use another number",
+      "verify_phone": "Подтвердить номер телефона",
+      "use_another_number": "Использовать другой номер",
+      "sumsub_retry_title": "Подтвердите личность, чтобы продолжить торговлю",
+      "sumsub_retry_body": "Чтобы вы могли продолжить, Kalshi необходимо подтвердить вашу личность. Это займет несколько минут.",
+      "not_now": "Не сейчас",
       "errors": {
-        "invalid_or_expired_code": "That code is wrong or has expired. Check it and try again, or send a new code.",
-        "signed_request_rejected": "Kalshi couldn’t confirm this request. Try again.",
-        "signed_request_sub_mismatch": "This Kalshi sign-in doesn’t match your MetaMask account. Sign out of MetaMask, sign back in, and try again.",
-        "signed_request_email_mismatch": "Kalshi has to be linked to the email you confirmed with MetaMask. Enter that address and try again.",
-        "signed_request_a2t_invalid": "MetaMask couldn’t prove your Kalshi sign-in. Try again.",
-        "account_exists": "This phone number already has a Kalshi account. Linking an existing account isn’t supported yet.",
-        "relay_unavailable": "The verification service is unavailable. Try again in a moment.",
-        "not_found": "Kalshi couldn’t find this sign-up. Try again, and contact support if it keeps happening. (not_found)",
-        "unknown_code": "MetaMask couldn’t send this request to Kalshi. Try again. ({{code}})"
+        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_expired": "That code has expired. Tap Resend code to get a new one.",
+        "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
+        "signed_request_rejected": "Kalshi не удалось подтвердить этот запрос. Попробуйте еще раз.",
+        "signed_request_sub_mismatch": "Данные для входа в Kalshi не соответствуют вашему счету MetaMask. Выйдите из MetaMask, войдите снова и повторите попытку.",
+        "signed_request_email_mismatch": "Счет Kalshi должен быть привязан к адресу электронной почты, который вы подтвердили через MetaMask. Введите этот адрес и попробуйте еще раз.",
+        "signed_request_a2t_invalid": "MetaMask не удалось подтвердить ваш вход в Kalshi. Попробуйте еще раз.",
+        "account_exists": "К этому номеру телефона уже привязан счет Kalshi. Привязка существующего счета пока не поддерживается.",
+        "relay_unavailable": "Сервис проверки недоступен. Попробуйте чуть позже.",
+        "not_found": "Kalshi не удалось найти данные этой регистрации. Попробуйте еще раз. Если ошибка повторится, обратитесь в службу поддержки. (not_found)",
+        "unknown_code": "MetaMask не удалось отправить запрос в Kalshi. Попробуйте еще раз. ({{code}})"
       }
     }
   },
@@ -1450,11 +1502,12 @@
     }
   },
   "social_leaderboard": {
+    "unsupported_accounts": "Не поддерживается",
     "chart_markers_sheet": {
-      "title": "Trader activity",
-      "filter_buys": "Buys",
-      "filter_sells": "Sells",
-      "amount_at_price": "{{amount}} at {{price}}"
+      "title": "Активность трейдера",
+      "filter_buys": "Покупки",
+      "filter_sells": "Продажи",
+      "amount_at_price": "{{amount}} по {{price}}"
     },
     "account_disabled": {
       "title": "Ваш аккаунт временно отключен",
@@ -1742,11 +1795,13 @@
       "retry": "Повторить попытку",
       "posting": "Публикация...",
       "post_failed": "Не удалось создать публикацию. Повторите попытку.",
+      "toast_add_position": "Добавьте позицию, чтобы опубликовать запись",
+      "toast_add_words": "Напишите несколько слов, чтобы опубликовать запись",
       "linked_account_missing": "Ваш привязанный к Social счет отсутствует в этом кошельке.",
       "showing_linked_account": "Показаны позиции счета {{account}}",
       "post_pending_index": "Опубликовано. Публикация появится в ленте после индексации сделки.",
       "private_description": "В закрытых профилях нельзя размещать публикации. Сделайте профиль общедоступным, чтобы начать публиковать.",
-      "post_failed_announcement": "Couldn't post"
+      "post_failed_announcement": "Не удалось опубликовать запись"
     },
     "post_trade_share": {
       "trade_in_progress": "Сделка выполняется",
@@ -1795,11 +1850,23 @@
           "network": "Сеть",
           "market_cap": "По рыночной капитализации",
           "volume_24h": "Объем за 24 ч",
-          "positions": "Позиции"
+          "positions": "Позиции",
+          "win_rate": "Min win rate",
+          "position_size": "Min size"
         },
         "position_status": {
           "open": "Открыть",
           "closed": "Закрыто"
+        },
+        "min_win_rate": {
+          "25": "25%",
+          "50": "50%",
+          "75": "75%"
+        },
+        "min_position_size": {
+          "100": "$100",
+          "1000": "$1K",
+          "10000": "$10K"
         },
         "type": {
           "all": "Все",
@@ -1842,26 +1909,6 @@
         }
       }
     },
-    "onboarding": {
-      "slide_trade": {
-        "title": "Торгуйте как профи",
-        "description": "Отслеживайте в реальном времени, когда они обменивают или торгуют бессрочными контрактами, токенами и реальными активами."
-      },
-      "slide_follow": {
-        "title": "Следите за лучшими",
-        "description": "Нажмите, чтобы подписаться на десятку лучших трейдеров, которые хорошо заработали на этой неделе."
-      },
-      "slide_notify": {
-        "title": "Не упускайте ни одного движения",
-        "description_followed": "Когда трейдер, за которым вы следите, совершает действие, вы получите уведомление. Одно нажатие, чтобы сделать то же самое.",
-        "description_default": "Когда будете готовы, подпишитесь на трейдера, чтобы получать уведомления в момент, когда он совершает действие."
-      },
-      "next": "Далее",
-      "follow_top_ten": "Подписаться на десятку лучших",
-      "maybe_later": "Может быть, позже",
-      "got_it": "Понятно",
-      "allow_notifications": "Разрешить уведомления"
-    },
     "notification_preferences": {
       "title": "Лучшие трейдеры",
       "allow_push_notifications": "Разрешить push-уведомления",
@@ -1886,6 +1933,14 @@
       "empty": "Пока нет трейдеров для отображения.",
       "error": "Не удалось загрузить трейдеров",
       "retry": "Повторить попытку"
+    },
+    "trader_search": {
+      "open_search": "Поиск трейдеров",
+      "placeholder": "Поиск трейдеров",
+      "empty_title": "Трейдеры не найдены",
+      "empty_description": "Попробуйте другое имя пользователя или отображаемое имя.",
+      "results_announcement_one": "Найден 1 трейдер",
+      "results_announcement_other": "Найдено трейдеров: {{count}}"
     },
     "win_rate_tag": "{{winRate}} успешных сделок",
     "mute": {
@@ -2091,7 +2146,44 @@
       "feed_awaits_description": "Совершите сделку, поделитесь своим мнением и получайте 15% от комиссий, когда кто-то копирует вас.",
       "hi": "Здравствуйте!",
       "lets_go": "Вперед",
-      "continue": "Продолжить"
+      "continue": "Продолжить",
+      "create_profile": "Создайте свой профиль",
+      "create_profile_description": "По имени пользователя другие трейдеры могут найти вас и начать копировать ваши сделки. Когда кто-то копирует ваши сделки, вы получаете 15% от комиссий.",
+      "or_divider": "или",
+      "use_x_profile": "Use your 𝕏 profile",
+      "use_x_profile_accessibility_label": "Использовать профиль X",
+      "terms_footnote_before_link": "Используя MetaMask Social, вы принимаете",
+      "terms_footnote_link": "Дополнительные условия использования MetaMask Social",
+      "terms_footnote_privacy_before_link": "и подтверждаете, что ознакомились с документом",
+      "terms_footnote_after_link": ".",
+      "privacy_notice_link": "«Уведомление MetaMask о конфиденциальности»",
+      "intro_privacy_notice_before_link": "Продолжая, вы подтверждаете, что ознакомились с документом",
+      "intro_privacy_notice_after_link": ".",
+      "verifying_accounts": "Проверяем ваши счета…",
+      "verifying_accounts_description": "Это может занять несколько секунд.",
+      "verification_failed": "Не удалось проверить ваши счета",
+      "verification_error_timeout": "Проверка ваших счетов занимает больше времени, чем ожидалось. Попробуйте еще раз.",
+      "verification_error_network": "Не удалось связаться с MetaMask для проверки счетов. Проверьте подключение и попробуйте еще раз.",
+      "verification_error_service": "Сервис проверки сейчас недоступен. Попробуйте чуть позже.",
+      "verification_error_signing": "Не удалось подтвердить, что эти счета принадлежат вам. Попробуйте еще раз.",
+      "verification_error_unknown": "При проверке ваших счетов произошла ошибка. Попробуйте еще раз."
+    },
+    "profile_gate_sheet": {
+      "follow_title": "Follow @{{username}}",
+      "follow_title_generic": "Follow this trader",
+      "follow_description": "Create your Social profile to follow {{username}} and see their trades in your feed.",
+      "follow_description_generic": "Create your Social profile to follow traders and see their trades in your feed.",
+      "react_title": "React to @{{username}}’s post",
+      "react_title_generic": "React to this post",
+      "react_description": "Create your Social profile to react to posts and join the conversation.",
+      "copy_trade_title": "Copy @{{username}}’s trade",
+      "copy_trade_title_generic": "Copy this trade",
+      "copy_trade_description": "Create your Social profile to copy this trade and see your result next to theirs.",
+      "generic_title": "Create your Social profile",
+      "generic_description": "Create your Social profile to follow traders, react to posts, and copy trades.",
+      "create_manually": "Create manually",
+      "continue_with_x": "Continue with 𝕏",
+      "continue_with_x_accessibility_label": "Continue with X"
     },
     "trading_activity_benefits": {
       "positions": "В вашем профиле отображаются все позиции этого счета.",
@@ -3191,7 +3283,6 @@
       "failedToEstablishAllMids": "Не удалось установить глобальную подписку allMids",
       "failedToEstablishMarketData": "Не удалось установить подписку на рыночные данные для {{symbol}}",
       "failed_to_toggle_network": "Не удалось сменить сеть",
-      "failed_to_switch_provider": "Не удалось сменить поставщика",
       "noAccountSelected": "Счет не выбран",
       "unsupportedMethod": "Неподдерживаемый метод: {{method}}",
       "invalidAddressFormat": "Неверный формат адреса: {{address}}",
@@ -3279,7 +3370,10 @@
       "batchCancelFailed": "Некоторые заказы не удалось отменить. Повторите попытку.",
       "batchCloseFailed": "Некоторые позиции не удалось закрыть. Повторите попытку.",
       "batchIncomplete": "Не удалось обновить некоторые ордера или позиции. Повторите попытку.",
+      "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
+      "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
       "ordersFailed": "Не удалось загрузить ваши ордера. Повторите попытку.",
+      "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "Этот ордер больше не открыт. Возможно, он уже исполнен или отменен.",
       "liquidationPriceUnavailable": "Цена ликвидации недоступна. Повторите попытку.",
       "insufficientMargin": "Недостаточно маржи для исполнения этой сделки. Рассмотрите возможность пополнения счета или уменьшения размера позиции.",
@@ -3702,6 +3796,9 @@
       "description": "Узнайте, как работает торговля бессрочными опционами (перпами) и с чего начать",
       "cta": "Подробнее"
     },
+    "settings": {
+      "title": "Настройки"
+    },
     "support": {
       "title": "Связаться со службой поддержки",
       "description": "Обратитесь в службу поддержки MetaMask за помощью"
@@ -3835,9 +3932,6 @@
       "clear": "Очистить",
       "reset": "Сброс"
     },
-    "provider_selector": {
-      "title": "Выбор поставщика"
-    },
     "selection_sheet": {
       "save": "Сохранить"
     },
@@ -3887,7 +3981,6 @@
     "mainnet": "Мейн-нет",
     "developer_options": {
       "hyperliquid_network_toggle": "Переключение сети Hyperliquid",
-      "provider_mode_toggle": "Режим поставщика",
       "simulate_connection_error": "Имитировать ошибку подключения"
     },
     "transactions": {
@@ -4073,7 +4166,9 @@
     "balance_bottom_sheet": {
       "close_button": "Закрыть",
       "history_button": "Смотреть активность",
-      "available": "Доступно"
+      "available": "Доступно",
+      "venue_pending": "Загрузка",
+      "venue_unavailable": "Couldn't load this balance"
     },
     "price_alerts": {
       "open": "Открыть оповещения о цене"
@@ -4119,6 +4214,34 @@
     }
   },
   "predict_next": {
+    "wallet_activation": {
+      "card": {
+        "title": "Set up withdrawals",
+        "description": "Add a wallet to receive your Kalshi payouts.",
+        "action": "Настроить"
+      },
+      "sheet": {
+        "title": "Withdrawal wallet",
+        "description": "Kalshi sends your payouts to this wallet on Base.",
+        "wallet_label": "Кошелек",
+        "network_base": "Base",
+        "activate": "Активировать",
+        "not_now": "Не сейчас",
+        "working": "Setting up your withdrawal wallet",
+        "done_title": "Withdrawal wallet set up",
+        "done_description": "Kalshi can now send payouts to this wallet.",
+        "done": "Выполнено",
+        "close": "Закрыть",
+        "try_again": "Повторить попытку"
+      },
+      "errors": {
+        "generic": "We couldn’t set up your withdrawal wallet. Try again.",
+        "wallet_invalid": "This wallet can’t receive Kalshi payouts.",
+        "rate_limited": "Too many requests. Try again in a moment.",
+        "unsupported": "This account can’t be activated for payouts.",
+        "activation_timeout": "We couldn’t confirm your withdrawal wallet. Try again."
+      }
+    },
     "available_balance": "Доступный баланс",
     "home_section": {
       "position_info": "{{costBasis}} при {{outcome}} для получения {{payout}}",
@@ -4130,6 +4253,12 @@
       "retry": "Повторить попытку"
     },
     "unavailable_in_region": "Недоступно в вашем регионе",
+    "venue_unavailable": {
+      "title": "Недоступно в вашем регионе",
+      "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
+      "button": "Понятно!"
+    },
     "home_title": "Прогнозы",
     "venue_selector": {
       "button_label": "Выберите рынок прогнозов",
@@ -4203,12 +4332,12 @@
       },
       "need_more_info": {
         "title": "Завершите подтверждение вашей личности",
-        "description": "Pick up where you left off. Kalshi still needs a few details from you.",
+        "description": "Продолжите с того места, где остановились. Kalshi нужны еще некоторые сведения о вас.",
         "action": "Продолжить"
       },
       "step_up": {
-        "title": "Verify ID to keep trading",
-        "description": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
+        "title": "Подтвердите личность, чтобы продолжить торговлю",
+        "description": "Чтобы вы могли продолжить, Kalshi необходимо подтвердить вашу личность. Это займет несколько минут.",
         "action": "Продолжить"
       },
       "verifying": {
@@ -4217,60 +4346,60 @@
       },
       "cant_verify": {
         "title": "Не удается подтвердить вашу личность",
-        "description": "Prediction markets aren’t available to you right now.",
+        "description": "Сейчас рынки прогнозов вам недоступны.",
         "action": "Узнайте подробнее."
       },
       "verified": {
         "title": "Личность подтверждена",
-        "description": "You’re all set. Start predicting what happens next."
+        "description": "Всё готово. Теперь вы можете делать прогнозы."
       }
     },
     "up_down": {
       "section_title": "Крипто",
-      "card_title": "{{coin}} Up/Down - {{minutes}} min",
-      "delta_above_target": "+{{amount}} above target",
-      "delta_below_target": "-{{amount}} below target",
-      "delta_at_target": "At target",
-      "status_live_accessibility_label": "Live, {{time}}",
-      "status_stale_accessibility_label": "Price delayed, {{time}}",
-      "status_closing_accessibility_label": "Closing, {{time}}",
-      "status_closing_stale_accessibility_label": "Closing, price delayed, {{time}}",
-      "status_paused_accessibility_label": "Paused, {{time}}",
-      "status_closed": "Round ended",
-      "time_left_minutes": "{{minutes}} minutes left",
-      "time_left_one_minute": "1 minute left",
-      "time_left_under_one_minute": "less than 1 minute left",
+      "card_title": "{{coin}}: рост или падение за {{minutes}} мин",
+      "delta_above_target": "+{{amount}} к целевой цене",
+      "delta_below_target": "−{{amount}} относительно целевой цены",
+      "delta_at_target": "На уровне целевой цены",
+      "status_live_accessibility_label": "В реальном времени, {{time}}",
+      "status_stale_accessibility_label": "Цена с задержкой, {{time}}",
+      "status_closing_accessibility_label": "Рынок закрывается, {{time}}",
+      "status_closing_stale_accessibility_label": "Рынок закрывается, цена с задержкой, {{time}}",
+      "status_paused_accessibility_label": "Приостановлено, {{time}}",
+      "status_closed": "Раунд завершен",
+      "time_left_minutes": "Осталось {{minutes}} мин",
+      "time_left_one_minute": "Осталась 1 минута",
+      "time_left_under_one_minute": "осталось меньше минуты",
       "time_minutes": "{{minutes}} минут(-ы)",
-      "time_one_minute": "1 minute",
-      "time_under_one_minute": "less than 1 minute",
-      "side_up": "Up",
-      "side_down": "Down",
-      "chart_accessibility_label": "Price {{price}}, {{delta}}",
-      "chart_price_accessibility_label": "Price {{price}}",
-      "chart_loading_accessibility_label": "Loading price",
-      "chart_waiting": "Waiting for price",
-      "chart_setting_target": "Setting target price…",
-      "chart_paused": "Live price paused",
-      "chart_delayed": "Price delayed",
-      "price_to_beat": "Price to beat",
+      "time_one_minute": "1 минута",
+      "time_under_one_minute": "меньше минуты",
+      "side_up": "Рост",
+      "side_down": "Падение",
+      "chart_accessibility_label": "Цена: {{price}}, изменение: {{delta}}",
+      "chart_price_accessibility_label": "Цена: {{price}}",
+      "chart_loading_accessibility_label": "Загружаем цену",
+      "chart_waiting": "Ожидаем данные о цене",
+      "chart_setting_target": "Определяем целевую цену…",
+      "chart_paused": "Обновление цены приостановлено",
+      "chart_delayed": "Цена поступает с задержкой",
+      "price_to_beat": "Целевая цена",
       "settlement_info_accessibility_label": "Узнайте, как рассчитывается этот рынок",
       "settlement_close_accessibility_label": "Закрыть",
       "settlement_title": "Как рассчитывается этот рынок",
-      "settlement_description": "This market settles on the average {{coin}} price over the last {{seconds}} seconds before it closes, as reported by the {{index}} index. It doesn’t settle on the price at the exact moment it closes.",
-      "settlement_disclaimer": "This information may be incomplete. Kalshi sets the market rules and decides the final result.",
+      "settlement_description": "Результат на этом рынке определяется по средней цене {{coin}} за последние {{seconds}} с до закрытия по данным индекса {{index}}. Цена в сам момент закрытия для расчета не используется.",
+      "settlement_disclaimer": "Эти сведения могут быть неполными. Правила рынка устанавливает Kalshi. Окончательный результат также определяет Kalshi.",
       "live": "Идет сейчас",
-      "opens_in": "Opens in",
-      "status_upcoming_accessibility_label": "Opens in {{time}}",
+      "opens_in": "До открытия",
+      "status_upcoming_accessibility_label": "До открытия: {{time}}",
       "current_price": "Текущая цена",
-      "final_price": "Final price",
-      "chart_target": "Target",
-      "chart_disconnected": "There’s an issue connecting. Try again later.",
-      "chart_stale": "The live price is delayed.",
-      "awaiting_result": "Waiting for the result",
-      "result_won": "{{outcome}} won",
-      "result_disputed": "Result disputed",
-      "result_slow": "This is taking longer than usual. Pull down to check again.",
-      "next_round": "Go to the next round"
+      "final_price": "Итоговая цена",
+      "chart_target": "Цель",
+      "chart_disconnected": "Не удалось подключиться. Попробуйте позже.",
+      "chart_stale": "Данные о текущей цене поступают с задержкой.",
+      "awaiting_result": "Ожидаем результат",
+      "result_won": "Победивший исход: {{outcome}}",
+      "result_disputed": "Результат оспаривается",
+      "result_slow": "Это занимает больше времени, чем обычно. Потяните экран вниз, чтобы проверить еще раз.",
+      "next_round": "Перейти к следующему раунду"
     },
     "event": {
       "your_positions": "Ваши позиции",
@@ -4279,9 +4408,9 @@
       "categories": {
         "sports": "Спорт",
         "politics": "Политика",
-        "financials": "Financials",
+        "financials": "Финансы",
         "entertainment": "Развлечения",
-        "science_and_technology": "Science and technology",
+        "science_and_technology": "Наука и технологии",
         "crypto": "Крипто"
       },
       "view_all_markets": "Показать все рынки: {{count}}",
@@ -4312,12 +4441,12 @@
         "chance_to_win": "Вероятность выигрыша: {{percent}}%",
         "buy": "Купить {{price}}",
         "buy_price_unavailable": "Купить, цена недоступна",
-        "trading_closed": "Trading closed",
+        "trading_closed": "Торги завершены",
         "holding": "Доли: {{shares}} по {{price}}",
         "holding_shares": "{{shares}} акции(-ий)",
-        "won": "Won {{amount}}",
-        "lost": "Lost {{amount}}",
-        "side_won": "{{outcome}} won"
+        "won": "Выигрыш: {{amount}}",
+        "lost": "Проигрыш: {{amount}}",
+        "side_won": "Победивший исход: {{outcome}}"
       },
       "game_quote_price": "· {{price}}",
       "game_quote_buy_accessibility_label": "{{team}}, {{price}}, купить",
@@ -4376,7 +4505,7 @@
       "positions_value": "Позиции",
       "claimable_value": "К получению",
       "unrealized_pnl": "Нереализованные П/У",
-      "summary_incomplete": "Partial P&L: some positions couldn't be valued right now.",
+      "summary_incomplete": "Прибыль и убыток рассчитаны частично: пока не удалось оценить некоторые позиции.",
       "summary_unavailable": "Стоимость портфеля недоступна",
       "value_unavailable": "Нет цены",
       "unknown_market": "Сведения о рынке недоступны",
@@ -4399,11 +4528,11 @@
     },
     "order_preview": {
       "amount": "Сумма в USD",
-      "contracts": "Share count",
+      "contracts": "Количество контрактов",
       "minimum_amount": "Введите как минимум ${{amount}}.",
-      "minimum_contracts": "Enter at least 1 share.",
-      "over_sell": "You can sell up to {{contracts}} shares.",
-      "held_contracts": "You hold {{contracts}} shares",
+      "minimum_sell_contracts": "Enter a share count of at least {{contracts}}.",
+      "over_sell": "Вы можете продать до {{contracts}} контрактов.",
+      "held_contracts": "Контрактов в вашей позиции: {{contracts}}",
       "proceeds": "Выручка",
       "net_proceeds": "Чистая выручка",
       "net_proceeds_line": "Чистая выручка: {{amount}}",
@@ -4411,15 +4540,15 @@
       "fee": "Комиссия",
       "max_cost": "Максимальная стоимость (подписано)",
       "proceeds_if_fully_filled": "Выручка при полном исполнении (подписано)",
-      "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
+      "partial_fill_proceeds_description": "Сумма рассчитана для случая, когда заявка исполнена полностью. При частичном исполнении вы можете получить меньше. Если заявка не будет исполнена даже частично, контракты останутся у вас и вы не получите выручку.",
       "to_win": "К выигрышу {{amount}}",
       "outcome_at_odds": "{{outcome}} при {{odds}}",
       "pay_with": "Оплатить с помощью",
       "predictions_balance": "Баланс Прогнозов",
       "odds": "Коэффициенты",
-      "contracts_row": "Shares",
+      "contracts_row": "Контракты",
       "fees": "Комиссии",
-      "prediction_order_description": "~{{count}} shares at {{price}} each. Final amount may vary based on order book availability.",
+      "prediction_order_description": "Количество контрактов: ~{{count}}, цена за контракт: {{price}}. Итоговая сумма зависит от доступных заявок в книге ордеров.",
       "you_will_receive": "Вы получите",
       "you_will_receive_value": "{{amount}} (средняя цена: {{price}})",
       "estimated_payout": "Ожидаемая выплата",
@@ -4439,12 +4568,12 @@
     "order_receipt": {
       "filled_title": "Ордер выполнен",
       "partial_title": "Ордер исполнен частично",
-      "partial_description": "{{filled}} of {{quoted}} shares filled. The remaining {{remainder}} were canceled and won't be placed.",
-      "position_context": "You now own {{contracts}} {{outcome}} shares",
+      "partial_description": "Куплено контрактов: {{filled}} из {{quoted}}. Заявка на оставшиеся контракты ({{remainder}}) отменена и повторно выставляться не будет.",
+      "position_context": "Теперь у вас контрактов на исход «{{outcome}}»: {{contracts}}",
       "sell_filled_title": "Продажа завершена",
       "sell_partial_title": "Продажа исполнена частично",
-      "sell_partial_description": "{{filled}} of {{quoted}} shares sold. The other {{remainder}} remain in your position.",
-      "sold_context": "You sold {{contracts}} {{outcome}} shares",
+      "sell_partial_description": "Продано контрактов: {{filled}} из {{quoted}}. Остальные ({{remainder}}) остаются в вашей позиции.",
+      "sold_context": "Вы продали контракты на исход «{{outcome}}» в количестве {{contracts}}",
       "filled_contracts": "Выполнен",
       "average_fill_price": "Ср. цена исполнения",
       "actual_spend": "Потрачено",
@@ -4458,6 +4587,8 @@
       "reconciling_title": "Ордер еще подтверждается",
       "reconciling_description": "Мы все еще проверяем, что произошло с вашим ордером. Следите за обновлениями здесь или позже посмотрите результат в разделе «История».",
       "keep_checking": "Продолжить проверку",
+      "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Повторить попытку",
       "needs_review_title": "Не удалось подтвердить этот ордер",
       "needs_review_description": "Не удалось подтвердить результат исполнения ордера. Проверьте историю операций или обратитесь в службу поддержки.",
@@ -4466,6 +4597,10 @@
     "order_notification": {
       "not_placed_title": "Ордер не размещен",
       "not_placed_description": "Средства с вашего баланса не списаны. Получите новую котировку и повторите попытку."
+    },
+    "step_up": {
+      "title": "Подтвердите свою личность",
+      "body": "Kalshi needs to check your identity again before you continue. No funds moved."
     },
     "deposit": {
       "title": "Внести средства для прогнозирования",
@@ -4477,6 +4612,11 @@
       "simulated_sandbox": "Симулированный депозит («песочница»)",
       "unavailable": "Депозиты сейчас недоступны.",
       "unavailable_error": "Депозиты сейчас недоступны. Повторите попытку чуть позже.",
+      "approval_timeout": "Couldn't open deposit",
+      "finish_approval": "Finish or dismiss your pending confirmation, then tap Add funds again.",
+      "base_required": "Add the Base network to your wallet, then go back and tap Add funds again.",
+      "wallet_required": "Switch to an account with an Ethereum address, then try again.",
+      "reopen_pay": "Go back and tap Add funds again to use MetaMask Pay.",
       "retry": "Повтор",
       "minimum": "Минимум 1 $",
       "not_enough_usdc": "Недостаточно USDC в сети {{network}}",
@@ -4513,11 +4653,19 @@
         "cancelled": "Депозит отменен"
       },
       "notification": {
-        "completed_title": "Внесение средств завершено",
-        "completed_description": "Сумма {{amount}} доступна для торговли.",
-        "pending_description": "Your funds are on their way",
-        "unknown_title": "Deposit not confirmed yet",
-        "unknown_description": "Track it before you add more funds"
+        "pending_description": "Ваши средства уже в пути",
+        "unknown_title": "Пополнение пока не подтверждено",
+        "unknown_description": "Проверьте статус перевода перед следующим пополнением"
+      },
+      "pay_errors": {
+        "account_unsupported": "You can't add funds from this account yet. Switch to another account and try again.",
+        "minimum": "The minimum deposit is {{amount}}.",
+        "precision": "Enter an amount with no more than two decimals.",
+        "in_progress": "A deposit is already in progress. Check it on the Predictions home screen, then try again.",
+        "amount_rejected": "This amount wasn't accepted. Try a different amount.",
+        "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
+        "signing_refused": "This deposit couldn't be authorized. Try again.",
+        "offer_expired": "This deposit is no longer available. Try again."
       }
     },
     "withdraw": {
@@ -4554,6 +4702,7 @@
         "title": "Кошелек-песочница",
         "body": "Средства будут отправлены на кошелек-песочницу, указанный при настройке демо-счета. Изменить его здесь нельзя."
       },
+      "registered_notice": "This is the wallet you registered for withdrawals during Kalshi setup. It can't be changed here.",
       "status": {
         "processing": {
           "title": "Вывод обрабатывается",
@@ -4585,8 +4734,6 @@
         "insufficient_balance_body": "Ваш баланс изменился до размещения запроса. Средства не списаны.",
         "amount_below_minimum": "Слишком маленькая сумма",
         "amount_below_minimum_body": "Площадка требует не менее 1,00 $. Средства не списаны.",
-        "step_up_verification_required": "Требуется проверка",
-        "step_up_verification_required_body": "Для этого вывода требуется дополнительная верификация, которая пока недоступна в приложении. Средства не списаны.",
         "venue_rejected": "Вывод не принят",
         "venue_rejected_body": "Площадка отклонила этот вывод. Средства не списаны."
       },
@@ -5392,6 +5539,22 @@
       "progress_a11y": "Шаг {{current}} из {{total}}",
       "balance_loading_a11y": "Загрузка баланса кошелька"
     },
+    "home_funding_list": {
+      "title": "Пополните счет, чтобы начать",
+      "subtitle_prefix": "Переведите средства в Money, чтобы получать",
+      "subtitle_apy": "{{percentage}}% годовых",
+      "subtitle_suffix": ".",
+      "subtitle_no_apy": "Переведите средства в Money, чтобы получать годовой процентный доход.",
+      "receive_title": "Получить криптовалюту",
+      "receive_subtitle": "Из другого кошелька или с биржи",
+      "most_used_badge": "Часто используется",
+      "receive_badge": "Часто используется",
+      "receive_hint": "Открывает ваши адреса для получения средств",
+      "buy_title": "Купить криптовалюту",
+      "buy_subtitle": "Картой, через банк или другим способом",
+      "buy_hint": "Открывает экран покупки криптовалюты",
+      "loading_a11y": "Загружаем способы пополнения"
+    },
     "add_funds": "Внести средства",
     "next": "Далее",
     "buy_asset": "Купить {{asset}}",
@@ -5782,40 +5945,82 @@
       "coming_soon": "Скоро появятся"
     },
     "buy_sheet": {
-      "open_hint": "Opens the buy sheet for {{name}}",
+      "open_hint": "Открывает окно покупки набора {{name}}",
       "pack_count": {
-        "one": "{{count}} pack",
-        "other": "{{count}} packs"
+        "one": "Наборов: {{count}}",
+        "other": "Наборов: {{count}}"
       },
-      "quantity": "Number of packs",
+      "quantity": "Количество наборов",
       "max": "Максимум",
-      "auto_buyback": "Auto-buyback for Commons",
-      "skip_reveals": "Skip reveals",
+      "auto_buyback": "Автовыкуп обычных карт",
+      "skip_reveals": "Пропустить показ карт",
       "pay_with": "Оплатить с помощью",
       "pay_with_balance": "{{symbol}} ({{balance}})",
-      "pay_with_hint": "Opens payment token selector",
+      "pay_with_hint": "Открывает список токенов для оплаты",
       "total": "Итого",
       "no_fees": "Без комиссий",
       "open_packs": {
-        "one": "Open {{count}} pack",
-        "other": "Open {{count}} packs"
+        "one": "Открыть наборы ({{count}})",
+        "other": "Открыть наборы ({{count}})"
       },
       "add_funds": "Внести средства",
-      "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
-      "age_disclaimer": "You must be 18 or older to purchase",
-      "auto_buyback_title": "Auto-buyback for {{name}}",
-      "auto_buyback_info": "Commons are bought back at 85% of market value as they're revealed.",
-      "price_details_title": "Price details",
-      "price_details_cta": "Got it",
-      "price_details_packs": "Packs",
-      "price_details_packs_detail": "{{count}} pack at {{price}} each",
-      "price_details_bridge_fee": "Bridge fee",
+      "add_funds_shortfall": "Добавьте {{amount}}, чтобы завершить покупку.",
+      "insufficient_funds": "Недостаточно средств",
+      "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
+      "adding_funds": "Adding funds…",
+      "buying": "Buying…",
+      "purchase_failed": "We couldn't complete your purchase. Please try again.",
+      "pack_unavailable": "This pack isn't available right now.",
+      "age_disclaimer": "Покупки доступны с 18 лет",
+      "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "price_details_title": "Детали цены",
+      "price_details_cta": "Понятно!",
+      "price_details_packs": "Наборы",
+      "price_details_packs_detail": "Количество наборов: {{count}}, цена за набор: {{price}}",
+      "price_details_bridge_fee": "Комиссия моста",
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
-      "price_details_bridge_fee_free": "Free"
+      "price_details_bridge_fee_free": "Бесплатно"
+    },
+    "pack_detail": {
+      "stats": "Pack stats",
+      "buyback_rate": "Buyback rate",
+      "avg_card_value": "Avg. card value",
+      "top_card": "Top card",
+      "info_provided_by": "All information provided by"
+    },
+    "revealed_card": {
+      "unnamed": "Collectible card",
+      "show_front": "Show front of card",
+      "show_back": "Show back of card",
+      "year": "Year",
+      "market_value": "Рыночная стоимость",
+      "grade": "Grade",
+      "rarity": {
+        "common": "Common",
+        "uncommon": "Uncommon",
+        "rare": "Rare",
+        "epic": "Epic"
+      },
+      "keep_card": "Keep card",
+      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "buyback_unavailable": "Buyback is not available for this card.",
+      "load_error": "We couldn't load your card. Try again.",
+      "card_safe": "Your card is safe in your collection.",
+      "retry": "Повторить попытку"
+    },
+    "sold_card": {
+      "sold": "Sold",
+      "received": "You received {{amount}} USDC",
+      "open_again": "Open again"
     },
     "packs": {
       "all": "Все",
       "categories": "Категории наборов",
+      "search_placeholder": "Search packs",
+      "pack_count": {
+        "one": "Наборов: {{count}}",
+        "other": "Наборов: {{count}}"
+      },
       "all_prices": "Все цены",
       "lowest_price": "Самая низкая цена",
       "filter_sort": "{{filter}} · {{sort}}",
@@ -5827,20 +6032,25 @@
       "empty": "Сейчас нет доступных наборов"
     },
     "carousel": {
-      "category_tier": "{{category}} · Tier {{tier}}",
       "powered_by": "На основе",
       "provider": "Collector Crypt"
     },
     "epic_hunt": {
-      "info": "About Epic Hunt",
+      "info": "Об Epic Hunt",
       "pulls_line": {
-        "one": "Epic {{odds}} · {{formattedCount}} pull since last Epic",
-        "other": "Epic {{odds}} · {{formattedCount}} pulls since last Epic"
+        "one": "Шанс на эпическую карту: {{odds}} · Открыто с последней эпической карты: {{formattedCount}}",
+        "other": "Шанс на эпическую карту: {{odds}} · Открыто с последней эпической карты: {{formattedCount}}"
       },
-      "gauge_label": "{{value}} pulls compared with the average per Epic",
-      "info_ranking": "Packs are ranked by how many cards have been pulled since their last Epic, compared with the average number of pulls per Epic.",
-      "info_gauge": "The number on each pack shows how far it is from that average. A negative number means fewer pulls than average, a positive one means more.",
-      "info_independent": "Every pull is independent: past pulls don't change the odds of the next one."
+      "gauge_label": "Отклонение от среднего числа открытий на одну эпическую карту: {{value}}",
+      "how_it_works": "Как это работает",
+      "info_ranking": "Наборы упорядочены по числу открытий с момента выпадения последней эпической карты с учетом шанса ее выпадения. Число показывает, насколько больше или меньше наборов этого типа открыто с тех пор по сравнению со средним значением.",
+      "info_independent": "При каждом открытии набора шансы одинаковы. Прошлые результаты не влияют на ваши шансы.",
+      "below_average": "Below average",
+      "at_average": "At average",
+      "just_past_average": "Just past average",
+      "well_past_average": "Well past average",
+      "far_past_average": "Far past average",
+      "got_it": "Понятно!"
     }
   },
   "collectible": {
@@ -6162,6 +6372,8 @@
     "allow_notifications": "Разрешить уведомления",
     "enable_push_notifications": "Включить push-уведомления",
     "allow_notifications_desc": "Выберите, о чем и как вы хотите получать уведомления.",
+    "push_permission_denied": "Turn on notifications in your device settings to get push alerts.",
+    "push_permission_open_settings": "Открыть Настройки",
     "notifications_opts": {
       "preferences_title": "Настройки",
       "push_recommended": "Push-уведомление",
@@ -6577,6 +6789,15 @@
         "description": "Очищает сохраненную сессию аутентификации. Используйте это после переключения MM_API_ENV, иначе JWT, выпущенный в рабочей среде, будет передаваться потребителям dev-API до истечения срока его действия. Текущий MM_API_ENV: {{env}}.",
         "clear_auth_session_button": "Очистить сохраненную сессию аутентификации"
       },
+      "profile_metrics": {
+        "title": "Показатели профиля",
+        "description": "Синхронизируйте счета, ожидающие обработки, и повторите попытку получить недостающие подтверждения владения. По-прежнему проверяются согласие и разблокировка. Даже если операция завершена, проверка на сервере может не пройти.",
+        "status": "Состояние контроллера: {{status}}",
+        "sync_now": "Синхронизировать сейчас",
+        "pending": "Синхронизируем показатели профиля",
+        "finished": "Попытка синхронизации показателей профиля завершена",
+        "error": "При синхронизации произошла непредвиденная ошибка. Проверьте настройки контроллера и попробуйте еще раз."
+      },
       "notifications": {
         "title": "Уведомления",
         "description": "Сбросьте флаг предварительного запроса push-уведомлений, чтобы повторно вызвать окно при следующем подходящем запуске.",
@@ -6584,11 +6805,16 @@
       },
       "social_leaderboard": {
         "title": "Таблица лидеров в соцсетях",
-        "description": "Сбросить онбординг для таблицы лидеров в соцсетях, чтобы она снова отображалась при следующем открытии этой функции.",
-        "onboarding_seen": "Онбординг просмотрен: {{seen}}",
-        "reset_onboarding": "Сбросить онбординг",
         "terms_accepted": "Условия использования Social приняты: {{accepted}}",
         "reset_terms": "Сбросить принятие условий использования Social"
+      },
+      "watch_only": {
+        "title": "Watch-only account",
+        "description": "Add any EVM address as a watch-only account to see the app as that account. It cannot sign or send.",
+        "address_placeholder": "0x... address to watch",
+        "add_button": "Add watch-only account",
+        "added": "Added {{name}}",
+        "add_error": "Could not add this address: {{message}}"
       },
       "new_wallet": {
         "title": "Новый кошелек",
@@ -6657,15 +6883,15 @@
       "enter_verification_code_desc": "В целях безопасности введите код, отображаемый в приложении MetaMask на вашем устройстве.",
       "add_device_to_wallet": "Импортировать из расширения MetaMask",
       "points": {
-        "one_title": "Open MetaMask extension",
-        "one_description": "On your computer, open your unlocked wallet.",
-        "two_title": "Open extension on your computer",
-        "two_description_prefix": "In the MetaMask extension, go to",
-        "two_description_path": "Settings > Add to mobile.",
+        "one_title": "Откройте расширение MetaMask",
+        "one_description": "Откройте разблокированный кошелек на компьютере.",
+        "two_title": "Откройте расширение на компьютере",
+        "two_description_prefix": "В расширении MetaMask выберите",
+        "two_description_path": "«Настройки» > «Добавить на мобильное устройство».",
         "three_title": "Отсканируйте QR-код",
         "three_description": "Наведите камеру этого устройства на код.",
-        "four_title": "Enter the verification code",
-        "four_description": "Type it in your extension to confirm."
+        "four_title": "Введите код подтверждения",
+        "four_description": "Для подтверждения введите код в расширении."
       },
       "scan_qr_code_button": "Сканировать QR-код",
       "scanner": {
@@ -6683,38 +6909,38 @@
         "open_settings": "Открыть Настройки"
       },
       "enter_code_on_extension": "Введите код в расширении",
-      "enter_code_on_extension_desc": "В целях безопасности введите код подтверждения ниже в расширении MetaMask.",
+      "enter_code_on_extension_desc": "Enter this code in the MetaMask extension. Never share it with anyone.",
       "done": "Готово",
       "waiting_for_extension": "Ожидание расширения",
-      "waiting_for_extension_description": "Finish choosing accounts on your computer. Don’t go back or close MetaMask until your accounts are imported.",
-      "extension_cancelled_title": "Import canceled",
-      "extension_cancelled_description": "The account import was canceled. Try again.",
+      "waiting_for_extension_description": "Завершите выбор счетов на компьютере. До окончания импорта счетов не возвращайтесь назад и не закрывайте MetaMask.",
+      "extension_cancelled_title": "Импорт отменен",
+      "extension_cancelled_description": "Импорт счетов отменен. Попробуйте еще раз.",
       "extension_cancelled_button": "Повторить попытку",
-      "already_synced_title": "Account already imported",
-      "already_synced_description": "This account has already been imported to this device.",
+      "already_synced_title": "Счет уже импортирован",
+      "already_synced_description": "Этот счет уже импортирован на это устройство.",
       "already_synced_button": "Закрыть",
       "import_failed_title": "Не удалось добавить счет",
       "import_failed_description": "Что-то пошло не так при добавлении счета из вашего расширения. Повторите попытку.",
       "import_failed_button": "Закрыть",
       "verification_code_expires_in": "Истекает через {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired": "Срок действия кода истек. Начните заново с новым QR-кодом.",
       "import_summary": {
-        "one_account_title": "1 account imported",
-        "accounts_title": "{{count}} accounts imported",
-        "one_wallet_description": "Your wallet is now on this device. Next, create a password to keep it secure.",
-        "wallets_description": "Your {{count}} wallets are now on this device. Next, create a password to keep them secure.",
-        "wallet_fallback": "Wallet {{count}}",
-        "wallet_one_account": "{{name}} (1 account)",
-        "wallet_accounts": "{{name}} ({{count}} accounts)",
-        "account_fallback": "Account {{count}}",
-        "create_password": "Create password",
-        "discard_title": "Discard these accounts",
-        "discard_description": "These accounts will be removed from this device. To import them again, start over from your extension.",
-        "discard_action": "Discard",
-        "discard_cancel": "Cancel"
+        "one_account_title": "Импортирован 1 счет",
+        "accounts_title": "Импортировано счетов: {{count}}",
+        "one_wallet_description": "Ваш кошелек теперь на этом устройстве. Создайте пароль для его защиты.",
+        "wallets_description": "Теперь на этом устройстве ваши кошельки ({{count}}). Создайте пароль для их защиты.",
+        "wallet_fallback": "Кошелек {{count}}",
+        "wallet_one_account": "{{name}} (1 счет)",
+        "wallet_accounts": "{{name}} (счетов: {{count}})",
+        "account_fallback": "Счет {{count}}",
+        "create_password": "Создать пароль",
+        "discard_title": "Удалить эти счета",
+        "discard_description": "Эти счета будут удалены с устройства. Чтобы импортировать их снова, начните процесс заново в расширении.",
+        "discard_action": "Удалить",
+        "discard_cancel": "Отмена"
       },
-      "connection_lost_title": "Connection lost",
-      "connection_lost_description": "We lost the connection to your extension. Open MetaMask on your computer and try again."
+      "connection_lost_title": "Соединение потеряно",
+      "connection_lost_description": "Связь с расширением потеряна. Откройте MetaMask на компьютере и попробуйте еще раз."
     }
   },
   "aes_crypto_test_form": {
@@ -6757,7 +6983,7 @@
     "disconnect_all_accounts_desc": "Если вы отключите все счета от {{dapp}}, вам потребуется предоставить разрешения на их повторное подключение.",
     "disconnect_account_desc": "Если вы отключите {{account}} от {{dapp}}, вам потребуется предоставить разрешения на его повторное подключение.",
     "disconnect_confirm": "Отключиться",
-    "disconnect_failed": "Couldn't disconnect. Try again.",
+    "disconnect_failed": "Не удалось отключиться. Попробуйте еще раз.",
     "cancel": "Отмена"
   },
   "sdk_return_to_app_toast": {
@@ -6810,7 +7036,7 @@
     ],
     "private_key_explanation": "Сохраните ее в надежном секретном месте.",
     "private_key_warning": "Это закрытый ключ для текущего выбранного счета: {{accountName}}. Никогда никому не сообщайте этот ключ. Любой, у кого есть ваш закрытый ключ, может полностью контролировать ваш счет, включая перевод любых средств.",
-    "seed_phrase_warning_explanation": "Убедитесь, что никто не смотрит на ваш экран. Служба поддержки MetaMask никогда не будет задавать этот вопрос.",
+    "seed_phrase_warning_explanation": "Убедитесь, что никто не видит ваш экран. Служба поддержки MetaMask никогда не попросит вас сообщить секретную фразу для восстановления. Для входа на сайт вводить эту фразу не требуется.",
     "private_key_warning_explanation": "Никогда никому не сообщайте этот ключ. Любой, у кого есть ваш закрытый ключ, может полностью контролировать ваш счет, включая перевод любых ваших средств.",
     "reveal_srp_description": "Ваша секретная фраза для восстановления предоставляет полный доступ к вашему кошельку. Не сообщайте ее никому.",
     "reveal_credential_modal": [
@@ -7030,6 +7256,9 @@
       "all": "Все"
     },
     "ma_picker_title": "Скользящая средняя",
+    "fills_toggle": "Исполненные сделки",
+    "fill_buy_label": "Б",
+    "fill_sell_label": "С",
     "done": "Готово",
     "no_chart_data": {
       "title": "Нет данных графика",
@@ -7915,7 +8144,7 @@
     "tx_details_free": "Бесплатно",
     "tx_details_not_available": "Недоступен",
     "smart_contract_interaction": "Взаимодействие с контрактом",
-    "money_account_deposit": "Пополнение Money account",
+    "money_account_deposit": "Transfer to Money account",
     "money_account_withdraw": "Перевод из Money account",
     "swaps_transaction": "Транзакция свопа",
     "bridge_transaction": "Мост",
@@ -8179,6 +8408,10 @@
     "learn_more": "Узнайте подробнее",
     "read_more": "Подробная информация"
   },
+  "watch_only": {
+    "blocked_title": "Watch-only account",
+    "blocked_message": "This account can't sign. Switch to an account you own to continue."
+  },
   "watch_asset_request": {
     "title": "Добавить рекомендуемый токен",
     "cancel": "Отмена",
@@ -8261,6 +8494,7 @@
     "example": "например,\n3a1076bf45ab87712ad64ccb3b10217737f7faacbf2872e88fdd9a537d8fe266",
     "error_title": "Что-то пошло не так",
     "error_message": "Мы не смогли импортировать этот закрытый ключ. Убедитесь, что вы ввели его правильно.",
+    "error_duplicate_account": "This account is already in your wallet.",
     "error_empty_message": "Вам нужно ввести свой закрытый ключ.",
     "or_scan_a_qr_code": "или отсканировать QR-код"
   },
@@ -8652,6 +8886,28 @@
       "cta": "Включить"
     },
     "push_onboarding": {
+      "onboarding": {
+        "title": "Get instant updates",
+        "setup_error": "We couldn’t turn on notifications. Try again or skip for now.",
+        "body": "Get notifications about your transactions, prediction results, important news, and more based on how you use MetaMask.",
+        "enable": "Включить уведомления",
+        "skip": "Пока пропустить",
+        "preview_price": {
+          "time": "Сейчас",
+          "title": "ETH вырос на 4,2% сегодня",
+          "message": "Now at $2,334.23, above your price alert"
+        },
+        "preview_transaction": {
+          "time": "2m ago",
+          "title": "Транзакция отправлена",
+          "message": "Swapping 0.01 ETH to USDT"
+        },
+        "preview_prediction": {
+          "time": "14m ago",
+          "title": "🎉 You won your prediction",
+          "message": "$52.23 paid out for Team A vs Team B"
+        }
+      },
       "new_user": {
         "title": "Не упускайте ни одного движения",
         "body": "Получайте оповещения в реальном времени об изменениях цен, подтверждениях сделок, активности портфеля и наградах на основе того, как вы используете MetaMask.",
@@ -9060,7 +9316,7 @@
     "maximum": "Максимальный депозит равен",
     "insufficient_balance": "Эта сумма превышает ваш баланс",
     "insufficient_native_balance": "У вас недостаточно {{currency}} для оплаты комиссий сети.",
-    "network_fee_unavailable": "We couldn't estimate the network fee. You'll review it before you send.",
+    "network_fee_unavailable": "Не удалось рассчитать комиссию сети. Вы увидите ее перед отправкой.",
     "enter_larger_amount": "Введите большую сумму, чтобы продолжить",
     "enter_smaller_amount": "Введите меньшую сумму, чтобы продолжить",
     "enter_lower_gas_fees": "Введите меньшую сумму для оплаты комиссий сети",
@@ -9173,8 +9429,8 @@
       "retry_validation": "Повторить попытку"
     },
     "snap_validation": {
-      "validation_unavailable": "Unable to verify this amount. Please try again.",
-      "insufficient_funds_max": "Insufficient funds. You can send up to {{amount}} {{symbol}}."
+      "validation_unavailable": "Не удалось проверить сумму. Попробуйте еще раз.",
+      "insufficient_funds_max": "Недостаточно средств. Вы можете отправить до {{amount}} {{symbol}}."
     },
     "notifications": {
       "purchase_failed_title": "Не удалось купить {{currency}}. Повторите попытку через мгновение.",
@@ -9424,8 +9680,8 @@
   "deeplink": {
     "invalid": "Недействительный диплинк",
     "not_supported": "Диплинк не поддерживается",
-    "site_not_connected_title": "Site not connected",
-    "site_not_connected_description": "Connect your account to this site before it can request a transaction.",
+    "site_not_connected_title": "Сайт не подключен",
+    "site_not_connected_description": "Подключите счет к этому сайту, чтобы сайт мог запрашивать транзакции.",
     "solana_pay_transaction_request_not_supported": "Этот QR-код Solana Pay использует запрос на транзакцию, который пока не поддерживается.",
     "solana_pay_reference_not_supported": "Этот QR-код Solana Pay включает ссылку на платеж, которая пока не поддерживается.",
     "solana_pay_memo_not_supported": "Этот QR-код Solana Pay включает мемо, которое пока не поддерживается.",
@@ -9531,7 +9787,7 @@
       "title": "Настроить двухэтапную проверку",
       "description": "Мы настроим несколько способов подтверждения вашей личности. Если вы потеряете доступ к одному методу, вы сможете использовать другой.",
       "passkey_description": "Подтвердить с помощью вашего устройства или менеджера паролей",
-      "passkey_done": "Saved to your password manager.",
+      "passkey_done": "Сохранено в менеджере паролей.",
       "email_description": "Получить 6-значный код на электронную почту",
       "totp_description": "Получайте 6-значный код в приложении, например Google Authenticator",
       "totp_done": "Настроено в приложении-аутентификаторе",
@@ -9543,7 +9799,7 @@
       "email_otp": "Получить код подтверждения",
       "totp": "Использовать приложение-аутентификатор",
       "or": "или",
-      "passkey_failed": "Couldn't use your passkey. Try again or use another method."
+      "passkey_failed": "Не удалось использовать ключ доступа. Попробуйте еще раз или выберите другой способ."
     },
     "email_entry": {
       "title": "Подтвердить адрес эл. почты",
@@ -9551,6 +9807,17 @@
       "placeholder": "Адрес элю почты",
       "invalid": "Введите действительный адрес эл. почты.",
       "continue": "Продолжить"
+    },
+    "phone_entry": {
+      "title": "Verify your phone number",
+      "description": "We’ll send a text with a one-time code for verification.",
+      "disclaimer": "We’ll only use this number to send security codes.",
+      "invalid": "Введите корректный номер телефона.",
+      "continue": "Продолжить",
+      "country_label": "Код страны",
+      "country_picker_title": "Выберите страну телефона",
+      "country_search_placeholder": "Поиск по стране",
+      "country_no_results": "No countries found for “{{searchString}}”."
     },
     "otp": {
       "title": "Введите код подтверждения",
@@ -9643,7 +9910,7 @@
       "used_for_money": "Подтверждение транзакций Money",
       "used_for_wallet_recovery": "Восстановление кошелька",
       "remove_passkey": "Удалить ключ доступа",
-      "remove_passkey_description": "You won't be able to use this passkey in MetaMask. To delete it completely, remove it from your password manager.",
+      "remove_passkey_description": "Вы больше не сможете использовать этот ключ доступа в MetaMask. Чтобы полностью удалить ключ, удалите его из менеджера паролей.",
       "remove_email": "Удалить адрес электронной почты",
       "remove_email_description": "Вы больше не сможете входить и подтверждать транзакции с помощью кода, отправленного по электронной почте.",
       "remove_totp": "Удалить приложение-аутентификатор",
@@ -9655,7 +9922,6 @@
       "last_email_description": "Этот адрес электронной почты — единственный способ защиты этого счета. Прежде чем удалить его, добавьте другой способ.",
       "last_totp_title": "Приложение-аутентификатор нельзя удалить",
       "last_totp_description": "Это приложение-аутентификатор — единственный способ защиты этого счета. Прежде чем удалить его, добавьте другой способ.",
-      "only_passkeys_description": "Ключи доступа можно удалить только после проверки другим способом. Сначала добавьте электронную почту или приложение-аутентификатор.",
       "got_it": "Понятно!",
       "passkey_added": "Ключ доступа добавлен",
       "passkey_removed": "Ключ доступа удален",
@@ -10326,7 +10592,6 @@
     "your_balance": "Ваш баланс",
     "apy_label": "{{percentage}}% годовых",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Премиум",
     "apy_upgrading_pill": "Переход на премиальную APY",
     "apy_downgrading_pill": "Переход на стандартную APY",
     "balance_unavailable": "Баланс недоступен",
@@ -10414,7 +10679,7 @@
       }
     },
     "first_time_deposit": {
-      "title": "Первый депозит выполнен",
+      "title": "Все готово",
       "content": "Средства на вашем Money Account —\n и уже приносят доход.",
       "button_text": "Готово"
     },
@@ -10477,55 +10742,59 @@
       "chart_bucket_unavailable_accessibility_label": "{{date}}, недоступно",
       "add_funds": "Внести средства",
       "chart_allocation_accessibility_label": "{{label}}, {{percentage}}",
-      "cash_reserve": "Cash reserve",
+      "vault_composition": "Хранилище MetaMask Money",
+      "vault_composition_position_one": "{{count}} позиция",
+      "vault_composition_positions_other": "{{count}} позиции(-ий)",
+      "cash_reserve": "Денежный резерв",
       "markets": "Рынки",
       "allocation": "Распределение",
       "apy": "APY",
       "unavailable": "Недоступно",
-      "apy_average_title": "Average APY",
+      "apy_average_title": "Средняя APY",
       "apy_period_7d": "7 дней",
       "apy_period_30d": "30 дней",
       "apy_period_90d": "90 дней",
       "apy_period_180d": "180 дней",
-      "apy_average_disclaimer": "Variable rate, paid in MetaMask USD. Past rates don’t guarantee future returns.",
-      "apy_current": "Current APY",
-      "apy_past": "Past APY",
+      "apy_average_disclaimer": "Ставка меняется. Доход выплачивается в MetaMask USD. Прошлые ставки не гарантируют будущую доходность.",
+      "apy_current": "Текущая APY",
+      "apy_past": "APY за прошлые периоды",
       "apy_change": "{{change}}",
+      "apy_less_than_percentage": "<{{percentage}}%",
       "apy_axis_label": "{{percentage}}%",
-      "apy_point_accessibility": "{{percentage}}% APY on {{date}}",
-      "apy_current_accessibility": "Current APY, {{percentage}}% APY",
-      "apy_chart_accessibility": "APY history chart",
-      "apy_range_selector_accessibility": "APY history range",
-      "apy_empty": "No APY data is available for this period.",
-      "apy_error": "We couldn't load APY data. Try again.",
+      "apy_point_accessibility": "APY на {{date}} — {{percentage}}%",
+      "apy_current_accessibility": "Текущая APY — {{percentage}}%",
+      "apy_chart_accessibility": "График изменения APY",
+      "apy_range_selector_accessibility": "Период отображения APY",
+      "apy_empty": "Данных об APY за этот период нет.",
+      "apy_error": "Не удалось загрузить данные об APY. Попробуйте еще раз.",
       "apy_retry": "Повторить попытку",
       "monad": "Monad",
-      "chart_empty": "No allocation data is available yet.",
-      "chart_invalid": "We couldn't display allocation data. Try again later.",
-      "allocation_loading": "Loading allocation data",
-      "allocation_error": "We couldn't load allocation data. Try again.",
+      "chart_empty": "Данных о распределении активов пока нет.",
+      "chart_invalid": "Не удалось отобразить данные о распределении активов. Попробуйте позже.",
+      "allocation_loading": "Загружаем данные о распределении активов",
+      "allocation_error": "Не удалось загрузить данные о распределении активов. Попробуйте еще раз.",
       "allocation_retry": "Повторить попытку",
-      "allocation_empty": "No allocation data is available yet.",
-      "allocation_degraded": "Allocation data may be out of date.",
+      "allocation_empty": "Данных о распределении активов пока нет.",
+      "allocation_degraded": "Данные о распределении активов могли устареть.",
       "allocation_details": {
         "title": "Подробности",
-        "vault": "Vault",
+        "vault": "Хранилище",
         "vault_value": "MetaMask Money",
-        "base_asset": "Base asset",
+        "base_asset": "Базовый актив",
         "base_asset_value": "MetaMask USD (mUSD)",
-        "average_apy": "30-day average APY",
+        "average_apy": "Средняя APY за 30 дней",
         "average_apy_value": "{{value}}% годовых",
         "average_apy_zero": "—",
-        "lockup_period": "Lockup period",
+        "lockup_period": "Срок блокировки",
         "lockup_period_value": "Нет",
-        "managed_by": "Managed by",
+        "managed_by": "Управление",
         "managed_by_value": "Veda",
-        "monitored_by": "Monitored by",
+        "monitored_by": "Мониторинг",
         "monitored_by_value": "Steakhouse Financial"
       },
       "risks_and_disclosures": {
         "title": "Риски и раскрытие информации",
-        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money account involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
+        "description": "MetaMask Money не является банковским счетом, сберегательным счетом или застрахованным депозитным продуктом. Годовая процентная доходность (APY) может меняться и не гарантируется. Использование счета MetaMask Money Account сопряжено с рисками, связанными со смарт-контрактами, протоколами и ликвидностью, а также с другими рисками. Вы можете потерять часть средств или всю сумму. Действуют региональные ограничения. Применяются условия использования."
       },
       "error": "Не удалось загрузить доход. Повторите попытку.",
       "retry": "Повтор",
@@ -10591,16 +10860,16 @@
       "update_pending_title": "Обновление вашего лимита расходов",
       "update_success_title": "Ваш лимит расходов обновлен",
       "update_error": "Что-то пошло не так при обновлении лимита расходов",
-      "link_card_sheet_title": "Spend your crypto",
+      "link_card_sheet_title": "Расплачивайтесь криптовалютой",
       "link_card_sheet_description_prefix": "Привяжите карту, чтобы оплачивать покупки с баланса Money, продолжая получать доходность до",
       "link_card_sheet_description_suffix": " (переменная ставка).",
       "link_card_sheet_description_no_apy": "Привяжите карту, чтобы оплачивать покупки с баланса Money везде, где принимают Mastercard.",
       "link_card_sheet_cta": "Привязать карту",
-      "unlink_card_sheet_title_no_funding_source": "Отвязать Money Account?",
+      "unlink_card_sheet_title_no_funding_source": "Unlink MetaMask Money?",
       "unlink_card_sheet_title_with_funding_source": "Вы уверены?",
-      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your Money balance. Future card spend will be declined. Reconnect your Money account anytime.",
-      "unlink_card_sheet_description_with_funding_source": "Средства для покупок по карте больше не будут списываться с баланса Money. Новым источником средств для оплаты станет {{fundingSource}}. Вы можете снова подключить Money account в любое время.",
-      "unlink_card_sheet_another_money_account": "другой Money Account",
+      "unlink_card_sheet_description_no_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be declined. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_description_with_funding_source": "Your card will no longer spend from your MetaMask Money balance. Future card spend will be funded by {{fundingSource}}. Reconnect MetaMask Money anytime.",
+      "unlink_card_sheet_another_money_account": "another MetaMask Money balance",
       "unlink_card_sheet_keep_linked": "Оставить подключенным",
       "unlink_card_sheet_unlink_account": "Отвязать счет",
       "verification_pending": "Результаты проверки вашей личности находятся на рассмотрении. Большинство заявок рассматривается в течение нескольких часов."
@@ -10634,45 +10903,44 @@
       "contact_support": "Связаться с поддержкой"
     },
     "mfa": {
-      "card_title": "Protect your Money account",
-      "card_description": "Add 2-step verification on transactions.",
+      "card_title": "Защитите свой счет Money Account",
+      "card_description": "Включите двухэтапную проверку для транзакций.",
       "card_cta": "Настройте сейчас",
-      "intro_title": "Protect your account with a passkey",
-      "intro_description": "Get an extra layer of protection in case you lose your wallet or your login is compromised.",
-      "intro_benefit_login": "Log in without your password",
-      "intro_benefit_devices": "Use it across your devices",
-      "intro_benefit_approve": "Approve every Money transaction",
+      "intro_title": "Защитите свой счет с помощью ключа доступа",
+      "intro_description": "Обеспечьте дополнительную защиту на случай потери кошелька или компрометации данных для входа.",
+      "intro_benefit_login": "Входите без пароля",
+      "intro_benefit_devices": "Используйте ключ доступа на разных устройствах",
+      "intro_benefit_approve": "Подтверждайте каждую транзакцию в Money",
       "intro_cta": "Добавить ключ доступа",
-      "intro_screen_title": "Protect your\nMoney account",
-      "intro_screen_description": "Confirm it’s you before money moves, adding protection even if your password or recovery phrase is compromised.",
+      "intro_screen_title": "Защитите свой\nсчет Money Account",
+      "intro_screen_description": "Подтверждайте свою личность перед каждым переводом средств. Это обеспечит дополнительную защиту, даже если кто-то узнает ваш пароль или фразу для восстановления.",
       "intro_continue": "Продолжить",
       "intro_not_now": "Не сейчас",
-      "setting_up_title": "Setting up 2-step verification",
-      "setting_up_description": "We're getting everything ready. This takes about a minute.",
-      "failed_title": "Couldn't turn on 2-step verification",
+      "setting_up_title": "Настраиваем двухэтапную проверку",
+      "setting_up_description": "Всё готовится к работе. Это займет около минуты.",
+      "failed_title": "Не удалось включить двухэтапную проверку",
       "failed_description": "Что-то пошло не так.",
       "failed_retry": "Повторить попытку",
-      "enabled_title": "2-step verification is on",
-      "enabled_description": "Passkeys are used to confirm every Money account transaction, protecting you from unauthorized transfers.",
+      "enabled_title": "Двухэтапная проверка включена",
+      "enabled_description": "Каждую транзакцию по счету Money Account нужно подтвердить ключом доступа. Это защищает вас от несанкционированных переводов.",
       "got_it": "Понятно!",
-      "send_blocked_title": "Setting up verification",
-      "send_blocked_description": "Your Money account will be ready to use once setup is complete. This takes about a minute.",
+      "send_blocked_title": "Настраиваем проверку",
+      "send_blocked_description": "После настройки вы сможете пользоваться счетом Money Account. Это займет около минуты.",
       "more_sheet_title": "Двухэтапная проверка",
-      "more_sheet_description": "Protect your Money transactions.",
-      "turn_off_title": "Turn off 2-step verification",
-      "turn_off_description": "Your Money account will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
+      "more_sheet_description": "Защитите свои транзакции в Money.",
+      "turn_off_title": "Отключить двухэтапную проверку",
+      "turn_off_description": "Ваш счет Money Account лишится дополнительной защиты. Если злоумышленник обойдет другой способ защиты, риск несанкционированных транзакций возрастет.",
       "turn_off_cta": "Выключить",
-      "turn_off_verify_description": "Verify it's you to turn off 2-step verification",
+      "turn_off_verify_description": "Подтвердите свою личность, чтобы отключить двухэтапную проверку",
       "cancel": "Отмена",
-      "dismiss": "Отклонить",
-      "badge_label": "2-step verification is on",
-      "toast_on": "2-step verification is on",
-      "toast_off": "2-step verification is off",
-      "sign_in_verify_description": "Use your passkey or another method to access your Money account.",
-      "sign_in_toast": "Money account is ready",
-      "signing_in_title": "Signing in to your Money account",
-      "sign_in_failed_title": "Couldn't sign in to your Money account",
-      "sign_in_failed_description": "Your funds are safe. Try again to use your Money account on this device."
+      "badge_label": "Двухэтапная проверка включена",
+      "toast_on": "Двухэтапная проверка включена",
+      "toast_off": "Двухэтапная проверка отключена",
+      "sign_in_verify_description": "Для доступа к счету Money Account используйте ключ доступа или другой способ входа.",
+      "sign_in_toast": "Счет Money Account готов к работе",
+      "signing_in_title": "Выполняется вход в счет Money Account",
+      "sign_in_failed_title": "Не удалось войти в счет Money Account",
+      "sign_in_failed_description": "Ваши средства в безопасности. Попробуйте снова, чтобы воспользоваться счетом Money Account на этом устройстве."
     },
     "transfer_sheet": {
       "move_title": "Переместить средства",
@@ -10711,12 +10979,12 @@
       "in_progress_body": "Это может занять несколько минут.",
       "deposit_in_progress_title_convert": "Конвертация криптовалюты",
       "deposit_in_progress_title_add_musd": "Добавление средств",
-      "deposit_in_progress_title_card": "Внесение депозита",
+      "deposit_in_progress_title_card": "Добавление средств",
       "deposit_in_progress_body_card": "Заказ карты может занять несколько минут.",
       "success_title": "Транзакция завершена",
       "deposit_success_title_convert": "Конвертация завершена",
       "deposit_success_title_add_musd": "Средства добавлены",
-      "deposit_success_title_card": "Внесение средств завершено",
+      "deposit_success_title_card": "Средства добавлены",
       "deposit_success_body": "{{amount}} внесено на Money Account.",
       "deposit_success_body_no_amount": "Внесено на Money Account.",
       "withdraw_in_progress_title": "Перевод в процессе",
@@ -10726,7 +10994,7 @@
       "withdraw_fallback_destination": "ваш счет",
       "deposit_failed_title_convert": "Ошибка конвертации",
       "deposit_failed_title_add_musd": "Не удалось добавить средства",
-      "deposit_failed_title_card": "Ошибка депозита",
+      "deposit_failed_title_card": "Не удалось добавить средства",
       "deposit_failed_body_convert": "Не удалось конвертировать. Повторите попытку.",
       "deposit_failed_body_add_musd": "Не удалось добавить средства. Повторите попытку.",
       "deposit_declined_title_card": "Оплата картой отклонена",
@@ -10756,7 +11024,8 @@
       "where_it_comes_from_title": "Откуда берется доход",
       "where_it_comes_from_body": "Ваши средства поступают в хранилище DeFi, которое предоставляет займы на проверенных рынках. Хранилищем управляет Veda, а Steakhouse Financial контролирует его риски.",
       "paragraph_3": "При привязке карты MetaMask Card покупки будут списываться с этого баланса.",
-      "paragraph_4": "Money Account работает на базе Monad."
+      "paragraph_4": "Money Account работает на базе Monad.",
+      "learn_more": "Подробнее"
     },
     "estimated_balance_sheet": {
       "title": "Ваши {{depositAmount}} могут вырасти до {{projectedAmount}}",
@@ -10794,7 +11063,7 @@
       "retry": "Повтор",
       "pending": "Ожидающий",
       "filter_all": "Все",
-      "filter_deposits": "Депозиты",
+      "filter_deposits": "Adds",
       "filter_sends": "Отправки",
       "filter_purchases": "Покупки"
     },
@@ -10804,7 +11073,7 @@
       "what_you_get_title": "Изучите свои преимущества"
     },
     "transaction": {
-      "deposited": "Внесено",
+      "deposited": "Добавлено",
       "bank_transfer": "Банковский перевод",
       "microdeposit": "Проверочный депозит",
       "microdeposit_from": "От {{name}}",
@@ -10818,11 +11087,12 @@
       "refund": "Возврат",
       "musd_back": "Кэшбэк в mUSD",
       "converted": "Конвертировано",
-      "depositing": "Внесение депозита",
+      "depositing": "Добавление средств",
+      "adding": "Adding",
       "converting": "Конвертация",
       "sending": "Отправка",
       "receiving": "Получено",
-      "deposit_failed": "Ошибка депозита",
+      "deposit_failed": "Не удалось добавить средства",
       "conversion_failed": "Ошибка конвертации",
       "send_failed": "Не удалось отправить",
       "received_from": "От: {{address}}",
@@ -10878,8 +11148,12 @@
       "faq_a1_no_apy": "Это счет с переменной годовой процентной доходностью (APY). Внесенные средства хранятся на счете в виде mUSD — стейблкоина MetaMask, обеспеченного долларами. Вы можете использовать или выводить средства в любое время без штрафов, а также оплачивать покупки картой MetaMask Card более чем в 150 млн торговых точек по всему миру, принимающих Mastercard.",
       "faq_q2": "Безопасен ли счет MetaMask Money Account?",
       "faq_a2": "Да, но, как и любые продукты DeFi, он связан с риском. Это некастодиальный кошелек: вы полностью контролируете свой счет с помощью секретной фразы для восстановления. Риски включают сбои смарт-контрактов, эксплойты протоколов, нехватку ликвидности, сбои третьих сторон, а также правовые или регуляторные ограничения. Money account не застрахован FDIC или каким-либо государственным агентством. Существует риск потерь.",
-      "faq_q3": "Кто контролирует мой MetaMask Money Account?",
-      "faq_a3": "Вы. MetaMask — некастодиальный кошелек, поэтому MetaMask не может получить доступ к вашим средствам, заморозить или переместить их. Это отличает нас от банков и кастодиальных криптоплатформ. Ваши средства не хранятся у третьих сторон. Ваш Money account привязан к секретной фразе для восстановления, поэтому создайте ее резервную копию и храните в надежном месте. Импорт счета с помощью закрытого ключа не восстановит ваш Money account. Если вы потеряете секретную фразу для восстановления, вы потеряете доступ к средствам на Money account.",
+      "faq_q3": "Кто распоряжается моими средствами в MetaMask Money?",
+      "faq_a3": "Только вы. MetaMask — самодепозитарный кошелек. У MetaMask нет доступа к вашим средствам, поэтому мы не можем их заморозить или перевести. Этим мы отличаемся от банков и криптоплатформ, которые хранят средства клиентов. Вы никому не передаете свои средства на хранение. MetaMask Money привязан к вашей основной cекретной фразе для восстановления. Сделайте резервную копию фразы и храните ее в надежном месте. Импорт счета с помощью закрытого ключа не восстановит доступ к MetaMask Money. Если вы потеряете основную cекретную фразу для восстановления, то потеряете доступ к своим средствам в MetaMask Money.",
+      "faq_q11": "К какой cекретной фразе для восстановления привязан MetaMask Money?",
+      "faq_a11": "MetaMask Money привязан к вашей основной cекретной фразе для восстановления. Это первая фраза в вашем кошельке — та, которую вы создали при настройке MetaMask или импортировали первой. Пополнение со счета, связанного с другой фразой, не меняет привязку к основной фразе. Сделайте резервную копию основной cекретной фразы для восстановления и храните ее в надежном месте. Если вы потеряете фразу, то потеряете доступ к своим средствам в MetaMask Money.",
+      "faq_q12": "После переустановки MetaMask у меня пропал баланс в MetaMask Money. Что произошло?",
+      "faq_a12": "В MetaMask Money отображаются только средства, привязанные к вашей основной Секретной фразе для восстановления. Если при восстановлении кошелька вы сначала использовали другую фразу, в MetaMask Money вы увидите баланс, связанный с той фразой. Чтобы снова увидеть свой баланс, переустановите MetaMask и первой импортируйте основную cекретную фразу для восстановления. Импорт счета с помощью закрытого ключа не восстановит доступ к MetaMask Money.",
       "faq_q4": "Какие комиссии по MetaMask Money Account?",
       "faq_a4": "Открытие Money account и пополнение стейблкоинами бесплатны. При пополнении токенами, не являющимися стейблкоинами, взимается комиссия. Также предусмотрены комиссии за транзакции по MetaMask Card, снятие наличных в банкоматах и вывод в местной валюте. ",
       "faq_a4_link": "Полную разбивку комиссий по карте смотрите здесь.",
@@ -10992,6 +11266,10 @@
     },
     "stake_eth": "Выполнить стейкинг ETH",
     "unstake_eth": "Отменить стейкинг ETH",
+    "end_of_service_banner": {
+      "description": "Pooled Staking ends January 31 2027. Unstake and claim now to get your ETH and rewards.",
+      "cta": "Unstake and claim now"
+    },
     "staked_balance": "Баланс стейкинга",
     "staked_ethereum": "Ethereum в стейкинге",
     "unstake": "Отменить стейкинг",
@@ -11321,8 +11599,14 @@
       "perps_deposit": {
         "transaction_fee": "Мы обменяем ваши токены на USDC в HyperCore, сети, используемой перпами. Поставщики услуг свопов могут взимать комиссию, но MetaMask не взимает ее."
       },
+      "perps_lighter_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Lighter, the network used by Perps. Swap providers may charge a fee, but MetaMask won't."
+      },
       "predict_deposit": {
         "transaction_fee": "Мы обменяем ваши токены на pUSD в Polygon — сети, используемой Прогнозами. Поставщикик услуг обмена могут взимать комиссию, но MetaMask — нет."
+      },
+      "predict_kalshi_deposit": {
+        "transaction_fee": "We'll swap your tokens for USDC on Base to fund Predictions. Fees include network costs and may include provider fees."
       },
       "perps_withdraw": {
         "swap_to_token": "MetaMask обменяет средства на нужный вам токен."
@@ -11702,6 +11986,7 @@
         "other": "Раз: {{count}}"
       },
       "percent_filled": "{{percent}}% исполнено",
+      "cancelled_at_percent": "Cancelled (at {{percent}}%)",
       "completed": "Завершено",
       "cancelled": "Отменено",
       "you_sent": "Вы отправили",
@@ -11794,7 +12079,6 @@
     "slippage": "Проскальзывание",
     "slippage_info": "Если цена меняется между моментом размещения и подтверждения вашего ордера, это называется «проскальзывание». Ваш своп будет автоматически отменен, если проскальзывание превысит значение, которое вы установили здесь .",
     "network_fee": "Комиссия сети",
-    "stablecoin_account": "Счет в стейблкоинах",
     "relayer_fee": "Комиссия ретранслятора",
     "gas_fees_sponsored": "Оплачено MetaMask",
     "included": "Включен",
@@ -11808,9 +12092,9 @@
     "quote_info_title": "Курс",
     "network_fee_info_title": "Комиссия сети",
     "network_fee_info_content": "Комиссии сети зависят от загруженности сети и сложности транзакции.",
-    "network_fee_info_content_high_fee": "Network fees depend on how busy the network is and how complex your transaction is. This fee is {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
-    "network_fee_info_content_gasless": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. Network fees depend on how busy the network is and how complex your transaction is.",
-    "network_fee_info_content_gasless_high_fee": "This fee is paid in {{feeToken}} and taken from your swap, so you can swap without {{networkToken}}. It's {{percent}}% of what you'll receive. Swapping a larger amount lowers that share.",
+    "network_fee_info_content_high_fee": "Комиссия сети зависит от загрузки сети и сложности транзакции. В данном случае комиссия составляет {{percent}}% от суммы, которую вы получите. При обмене большей суммы эта доля уменьшится.",
+    "network_fee_info_content_gasless": "Комиссия взимается в {{feeToken}} и вычитается из суммы обмена, поэтому для обмена вам не нужен токен {{networkToken}}. Комиссия сети зависит от загрузки сети и сложности транзакции.",
+    "network_fee_info_content_gasless_high_fee": "Комиссия взимается в {{feeToken}} и вычитается из суммы обмена, поэтому для обмена вам не нужен токен {{networkToken}}. Комиссия составляет {{percent}}% от суммы, которую вы получите. При обмене большей суммы эта доля уменьшится.",
     "batch_sell_network_fee_info_content": "Комиссии сети зависят от загруженности сети и сложности вашей транзакции. Если у вас недостаточно средств для оплаты комиссии, мы спишем ее из токена, в который вы конвертируете.",
     "network_fee_info_content_sponsored": "Комиссию сети оплачивает MetaMask, поэтому вы можете совершать транзакции, даже если у вас на счету нет {{nativeToken}}.",
     "points": "Прим. баллов",
@@ -11938,7 +12222,7 @@
     "submit": "Отправить",
     "default_slippage_description": "Ваша транзакция не будет завершена, если изменение цены превысит допустимый процент проскальзывания.",
     "cost_tolerance": "Допустимое отклонение цены",
-    "cost_tolerance_tooltip_content": "Includes slippage, price impact, network fees, and MetaMask fee.",
+    "cost_tolerance_tooltip_content": "Учитывает проскальзывание, влияние на цену, комиссию сети и комиссию MetaMask.",
     "default_cost_tolerance_description": "Ваш лимитный ордер не будет исполнен, если мы не сможем выполнить его в пределах {{costTolerance}}% от отображаемой суммы на выходе.",
     "exceeding_lower_cost_tolerance_error": "Enter a price tolerance greater than {{value}}%",
     "exceeding_upper_cost_tolerance_error": "Enter a price tolerance lower than {{value}}%",
@@ -12169,13 +12453,13 @@
       "confirm_button": "Подтвердить"
     },
     "add_wallet": "Добавить кошелек",
-    "add_wallet_srp_description": "Using your Secret Recovery Phrase",
-    "add_wallet_private_key_description": "Via a Private Key",
+    "add_wallet_srp_description": "С помощью секретной фразы для восстановления",
+    "add_wallet_private_key_description": "С помощью закрытого ключа",
     "add_wallet_hardware_description": "Используя Bluetooth или QR-код",
     "add_hardware_wallet": "Добавить аппаратный кошелек",
     "syncing": "Синхронизируется",
     "link_metamask_extension": "Импортировать из расширения MetaMask",
-    "link_metamask_extension_description": "Scan the QR code in your extension",
+    "link_metamask_extension_description": "Отсканируйте QR-код в расширении",
     "account_details": {
       "header_title": "Сведения о счете",
       "account_name": "Имя счета",
@@ -12201,7 +12485,7 @@
     "private_key_list": {
       "list_title": "Закрытые ключи",
       "warning_title": "Не передавайте никому свой закрытый ключ",
-      "warning_description": "Этот ключ предоставляет полный контроль над вашим счетом соответствующего блокчейна.",
+      "warning_description": "Этот ключ дает полный контроль над вашим счетом в соответствующей сети. Для входа на сайт никогда не требуется вводить закрытый ключ.",
       "learn_more": "Подробнее",
       "enter_password": "Введите пароль",
       "password_placeholder": "Пароль",
@@ -12292,8 +12576,8 @@
       "remove": "Удалить",
       "remove_wallet": "Удалить кошелек"
     },
-    "create_wallet_description": "Generates a new Secret Recovery Phrase",
-    "import_wallet_description": "From MetaMask extension or Secret Recovery Phrase"
+    "create_wallet_description": "Создает новую секретную фразу для восстановления",
+    "import_wallet_description": "Из расширения MetaMask или с помощью секретной фразы для восстановления"
   },
   "deep_link_modal": {
     "private_link": {
@@ -12555,7 +12839,7 @@
       "immersve_funding_approval": {
         "title": "Настроить пополнение карты",
         "description": "Одобрите использование картой MetaMask ваших USDC в сети Base для покупок.",
-        "money_account_description": "Разрешите MetaMask Card использовать средства из Money account для оплаты покупок.",
+        "money_account_description": "Approve MetaMask Card to use your MetaMask Money balance for purchases.",
         "helper_text": "Обычно это занимает несколько секунд. Не закрывайте приложение.",
         "confirm_button": "Одобрить пополнение",
         "retry_button": "Повторить попытку",
@@ -12872,7 +13156,7 @@
         "manage_spending_limit_description_restricted": "Активирован лимит расходов",
         "manage_spending_limit_description_remaining": "Осталось {{remaining}} {{symbol}} из {{total}} {{symbol}}",
         "manage_spending_limit_description_full": "Активирован полный доступ",
-        "unlink_money_account": "Отвязать Money Account",
+        "unlink_money_account": "Unlink MetaMask Money",
         "unlink_money_account_description": "Stop spending from your Money balance",
         "unlink_funding_account": "Отвязать карту",
         "unlink_funding_account_description": "Предотвратить будущие покупки со счета {{accountName}}",
@@ -12883,7 +13167,7 @@
         "order_metal_card": "Металлическая карта",
         "order_metal_card_description": "Закажите свою физическую металлическую карту прямо сейчас",
         "cashback": "Кэшбэк в mUSD",
-        "cashback_description": "View your balance",
+        "cashback_description": "Посмотреть баланс",
         "freeze_card": "Заблокировать карту",
         "unfreeze_card": "Разблокировать карту",
         "freeze_card_description": "Приостановить все расходы по вашей карте",
@@ -12986,7 +13270,7 @@
       "report_email_body": "Ид. транзакции: {{transactionId}}",
       "report_back": "Отмена",
       "you_withdrew": "Вы сняли",
-      "you_deposited": "Вы внесли",
+      "you_deposited": "You added",
       "you_received": "Вы получили",
       "manage_entry_title": "История транзакций",
       "manage_entry_description": "Покупки и операции по карте"
@@ -13019,10 +13303,10 @@
       "on_linea": "на Linea",
       "account_label": "Счет",
       "token_label": "Токен",
-      "money_account_label": "Money Account",
+      "money_account_label": "MetaMask Money",
       "money_account_token_symbol": "mUSD",
-      "use_money_account_cta": "Использовать Money Account",
-      "spend_and_earn_title": "Spend your crypto",
+      "use_money_account_cta": "Use MetaMask Money",
+      "spend_and_earn_title": "Расплачивайтесь криптовалютой",
       "spend_and_earn_description_prefix": "Привяжите баланс к карте и оплачивайте покупки где угодно. А еще получайте доходность до ",
       "spend_and_earn_description_apy": "{{apy}}% годовых",
       "spend_and_earn_description_suffix": " (переменная ставка) на свой баланс.",
@@ -13038,19 +13322,20 @@
       "withdraw": "Вывести средства",
       "withdraw_unavailable": "Вывод недоступен",
       "withdrawal_success": "Вывод средств завершен",
-      "withdrawal_success_description": "It may take up to a few minutes for these funds to appear in your account.",
+      "withdrawal_success_description": "Средства поступят на ваш счет в течение нескольких минут.",
       "withdrawal_failed": "Не удалось вывести средства. Повторите попытку.",
       "no_cashback": "Кэшбэк mUSD недоступен",
-      "loading_error": "Не удалось загрузить кэшбэк в mUSD. Повторите попытку.",
+      "loading_error": "Не удалось загрузить данные о возврате в mUSD.",
+      "retry": "Повторить попытку",
       "funding_required": {
         "title": "Настройка пополнения через Linea",
         "description": "Вам нужен как минимум один одобренный источник пополнения в Linea перед тем, как обналичить кэшбэк mUSD.",
         "confirm_button_label": "Настроить пополнение"
       },
       "money_account_required": {
-        "title": "Настройте Money account",
-        "description": "Чтобы получить кешбэк в mUSD, сначала привяжите Money account.",
-        "confirm_button_label": "Настроить Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your mUSD back.",
+        "confirm_button_label": "Set up MetaMask Money"
       }
     },
     "credit_screen": {
@@ -13060,38 +13345,39 @@
       "expected_to_receive": "Ожидается к получению",
       "to": "Место назначения",
       "withdraw": "Переместить средства",
-      "withdraw_to_money_account": "Переместить на Money Account",
+      "withdraw_to_money_account": "Move to MetaMask Money",
       "withdraw_unavailable": "Вывод недоступен",
       "withdrawal_success": "Вывод успешно завершен",
       "withdrawal_failed": "Не удалось выполнить обмен кредита. Повторите попытку.",
-      "loading_error": "Не удалось загрузить кредит. Повторите попытку.",
+      "loading_error": "Не удалось загрузить данные о кредите.",
+      "retry": "Повторить попытку",
       "funding_required": {
         "title": "Настроить пополнение",
         "description": "Вам нужен как минимум один одобренный источник финансирования перед выводом средств.",
         "confirm_button_label": "Настроить пополнение"
       },
       "money_account_required": {
-        "title": "Настройте Money account",
-        "description": "Чтобы использовать начисленные средства, сначала привяжите Money account.",
-        "confirm_button_label": "Настроить Money account"
+        "title": "Set up MetaMask Money",
+        "description": "Link MetaMask Money to redeem your credit.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "refund_info": {
         "title": "Баланс возвратов",
-        "description": "Этот баланс включает в себя все полученные вами возвраты. Это первый баланс, с которого будут списываться средства при покупках по карте. Его можно переместить на ваш Money Account в любое время.",
+        "description": "This balance includes any refunds you've received. It's the first balance your card purchases will pull from. You can move it to MetaMask Money anytime.",
         "description_no_money_account": "Этот баланс включает в себя все полученные вами возвраты. Это первый баланс, с которого будут списываться средства при покупках по карте. Его можно вывести на ваш кошелек в любое время."
       }
     },
     "credit_balance_tooltip": {
       "title": "Доступный баланс",
-      "description": "Ваш баланс складывается из баланса Money Account и всех полученных вами возвратов.",
+      "description": "Your balance is made up of your MetaMask Money balance and any refunds you've received.",
       "description_no_money_account": "Ваш баланс складывается из баланса вашего кошелька и всех полученных вами возвратов.",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "wallet": "Кошелек",
       "refund_balance": "Баланс возвратов"
     },
     "credit_banner": {
       "title": "Баланс возвратов: {{amount}}",
-      "description": "Потратьте его или переместите на свой Money Account, чтобы продолжать получать доход на свой баланс.",
+      "description": "Spend it or move it to MetaMask Money to keep earning on your balance.",
       "description_no_money_account": "Потратьте его или выведите на свой кошелек.",
       "confirm_button_label": "Переместить средства"
     },
@@ -13138,9 +13424,9 @@
       "request_email_code_button": "Получить код по электронной почте",
       "login_button": "Войти",
       "money_account_required": {
-        "title": "Настройте Money account",
-        "description": "Для получения карты в вашей стране необходим Money account.",
-        "confirm_button_label": "Настроить Money account"
+        "title": "Set up MetaMask Money",
+        "description": "You need MetaMask Money to get the card in your country.",
+        "confirm_button_label": "Set up MetaMask Money"
       },
       "continue_button": "Продолжить",
       "uk_login_button": "Войти с этим счетом",
@@ -13320,6 +13606,7 @@
     "report_submitted": "Отчет об ошибке отправлен."
   },
   "pay_with_modal": {
+    "balance_too_low": "Balance too low",
     "modal_title": "Выберите токен",
     "no_gas": "Нет нативного баланса для оплаты газа",
     "not_supported": "Не поддерживается",
@@ -14014,7 +14301,7 @@
       "predict_claim": "Востребованные выигрыши",
       "predict_deposit": "Счет «Прогнозирование» пополнен",
       "predict_withdraw": "Вывод средств",
-      "money_account_deposit": "Пополнение Money account",
+      "money_account_deposit": "Transfer to Money account",
       "money_account_withdraw": "Перевод из Money account",
       "default": "Сведения о транзакции"
     },
@@ -14504,65 +14791,177 @@
     "also_included": {
       "title": "Также включает",
       "transaction_protection": {
-        "title": "Защита транзакций",
-        "badge": "Продление",
-        "subtitle": "Ончейн-защита до $10 000"
+        "title": "Transaction Protection"
       },
       "priority_support": {
-        "title": "Приоритетная поддержка",
-        "subtitle": "Поддержка живыми людьми, круглосуточно"
+        "title": "Приоритетная поддержка"
       },
       "disclaimer": "Лимиты сбрасываются ежемесячно. APY является переменным и не гарантируется. Преимущества и доступность карты зависят от региона."
     },
-    "membership_brand": "METAMASK",
-    "membership_label": "Pro",
     "membership_status": {
       "active": "Активный",
-      "processing": "Обработка...",
       "free_trial": "Бесплатная пробная версия",
       "overdue": "Просрочена",
       "deactivated": "Деактивирована",
       "cancelled": "Отменено",
       "unavailable": "Недоступно"
     },
-    "lifetime_earnings": "Заработок за все время",
-    "money_balance": "{{apy}} годовых на баланс Money",
-    "musd_back": "{{rate}} кешбэка в mUSD",
+    "membership_value": "Membership value",
+    "details": {
+      "total_earned": "Всего заработано",
+      "member_since": "Member since {{date}}",
+      "maximize_title": "Put your membership to work",
+      "membership_so_far_title": "Your membership at work",
+      "no_fees_title": "No MetaMask fees",
+      "values_note": "Values based on entire membership period.",
+      "money_earnings": "Member rate",
+      "card_earnings": "Кэшбэк в mUSD",
+      "swaps_earnings": "Свопы",
+      "predict_earnings": "Прогнозы",
+      "perps_earnings": "Перпы",
+      "apy_title": "Up to {{rate}} APY",
+      "money_subtitle_filled": "On MetaMask Money",
+      "money_subtitle_empty": "Add funds to MetaMask Money",
+      "card_back_title": "3% кешбэка в mUSD",
+      "card_subtitle_filled": "On eligible card purchases",
+      "card_subtitle_empty": "Spend with your MetaMask Orange Card",
+      "predictions_title": "Прогнозы",
+      "up_to_per_month": "Up to {{amount}}/mo",
+      "trades_per_month": "{{count}} per month",
+      "transaction_protection_subtitle": "Up to $10,000 on eligible transactions",
+      "priority_support_subtitle": "Faster help from a real person",
+      "orange_card_title": "MetaMask Orange Card",
+      "orange_card_subtitle": "Included with an annual plan",
+      "physical_card_title": "Physical MetaMask Card",
+      "physical_card_subtitle": "Coming soon for annual plans",
+      "go_to_money": "Go to MetaMask Money",
+      "go_to_card": "Go to MetaMask Card",
+      "get_orange_card": "Get MetaMask Orange Card",
+      "go_to_swaps": "Начать своп",
+      "go_to_predict": "Сделать прогноз",
+      "go_to_perps": "Торгуйте перпами",
+      "contact_support": "Связаться с поддержкой",
+      "learn_more": "Узнайте подробнее.",
+      "earned_with_orange": "Earned with Orange",
+      "saved_with_orange": "Saved with Orange",
+      "included_with_orange": "Included with Orange",
+      "money_offer_title": "You’re earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_unavailable": "You’re earning a higher rate on MetaMask Money",
+      "money_offer_title_empty": "You could be earning up to {{rate}} APY on MetaMask Money",
+      "money_offer_title_empty_unavailable": "You could be earning a higher rate on MetaMask Money",
+      "money_offer_body_empty": "Your membership gives you a higher rate. Add funds to start earning.",
+      "money_cta_hint": "Want to earn even more? Add to MetaMask Money.",
+      "standard_rate": "Standard rate",
+      "your_rate": "Your rate",
+      "member_rate": "Member rate",
+      "earned_this_month": "Заработано в этом месяце",
+      "apy_up_to": "Up to {{apy}} APY",
+      "money_risk": "APY is variable and isn't guaranteed. It moves with borrowing demand and with incentives, which can change or end. Rates come from third-party DeFi protocols. Risks apply, including a risk of loss.",
+      "card_offer_title": "You’re earning 3% mUSD back on card purchases",
+      "card_offer_title_empty": "You could be earning 3% mUSD back on card purchases",
+      "card_offer_body": "Paid to your MetaMask Money balance, where it earns up to {{apy}}.",
+      "card_offer_body_unavailable": "Paid to your MetaMask Money balance, where it starts earning.",
+      "monthly_members": "Monthly members",
+      "annual_members": "Annual members",
+      "up_to_a_month": "Up to {{amount}} a month",
+      "up_to_a_year": "Up to {{amount}} a year",
+      "left_on_eligible_spend": "Left on eligible spend",
+      "purchases_this_month": "Purchases this month",
+      "card_fees_title": "No added fees from MetaMask",
+      "card_fees_body": "No ATM or foreign transaction fees from MetaMask. Use your card at more than 150 million merchants worldwide, anywhere Mastercard is accepted. Other banks and ATMs may still charge their own fees.",
+      "card_region_note": "MetaMask Card availability varies by region.",
+      "swaps_empty_hint": "Make your first swap trade to start saving on MetaMask fees.",
+      "swaps_offer_title": "Swap with no MetaMask fee",
+      "swaps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Network and provider fees still apply.",
+      "amount_left": "Осталось {{amount}}",
+      "left_before_fees": "Left before fees apply",
+      "allowance_resets": "Resets",
+      "swaps_this_month": "Swaps this month",
+      "perps_empty_hint": "Make your first perps trade to start saving on MetaMask fees.",
+      "perps_offer_title": "Trade perps with no MetaMask fee",
+      "perps_offer_body": "You have {{left}} this month before MetaMask fees apply again. Other trading fees still apply.",
+      "perps_offer_body_empty": "On up to {{allowance}} a month. Other trading fees still apply.",
+      "perps_this_month": "Perps this month",
+      "predict_empty_hint": "Make your first prediction to use your fee-free trade.",
+      "predict_offer_title": "Pay no MetaMask fee on one prediction each month",
+      "fee_free_trades": "Fee-free trades",
+      "trades_every_month": "{{count}} every month",
+      "left_this_month": "Left this month",
+      "trade_available": "{{count}} trade available",
+      "trades_available": "{{count}} trades available",
+      "predict_footnote": "Unused trades don't roll over. Network and provider fees still apply.",
+      "membership_id": "Membership ID",
+      "membership_id_hint": "Support may ask for it.",
+      "membership_id_copied": "Membership ID copied",
+      "protection_title": "Защита до 10 000 $",
+      "protection_body": "You're protected on eligible transactions in the MetaMask extension.",
+      "transactions": "Транзакции",
+      "transactions_up_to": "Up to 100 a month",
+      "limit_resets": "Limit resets",
+      "whats_covered": "What's covered",
+      "covered_defi": "DeFi-свопы",
+      "covered_nft": "Минт NFT",
+      "covered_airdrop": "Клейм аирдропов",
+      "protection_note": "You'll get an in-app alert whenever a transaction is covered. Losses that happen before or after a transaction aren't covered.",
+      "terms_apply": "Применяются условия",
+      "extension_only_title": "Only in the MetaMask extension",
+      "extension_only_body": "Transaction Protection works for transactions in the MetaMask extension.",
+      "get_extension": "Get the extension",
+      "priority_support_body": "Get priority support anytime, any day. Your requests go to the priority queue."
+    },
+    "your_benefits": {
+      "title": "Ваши преимущество",
+      "money": "Финансы",
+      "card": "Карта",
+      "apy": "{{apy}} APY",
+      "back": "{{rate}} back",
+      "earned": "{{amount}} earned"
+    },
+    "money_card": {
+      "start_earning": "Начать зарабатывать"
+    },
+    "money_upsell": {
+      "pay_for_itself_prefix": "Your membership could pay for itself if you add",
+      "pay_for_itself_suffix": "to your Money account",
+      "earn_more_prefix": "Вы могли заработать",
+      "earn_more_suffix": "if you add your idle assets",
+      "add_funds": "Add funds to your Money account to start earning"
+    },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
-      "title": "Цены для участников на сделки",
       "allowance_currency": "${{amount}}",
-      "allowance_count_one": "{{count}} сделка",
-      "allowance_count_other": "{{count}} сделок",
+      "total_count_one": "{{count}} сделка",
+      "total_count_other": "{{count}} сделок",
+      "available_currency": "Доступно: {{amount}}",
+      "available_count_one": "{{count}} trade available",
+      "available_count_other": "{{count}} trades available",
       "swaps": {
-        "label": "Свопы",
-        "footnote": "Лимит обновляется ежемесячно. Комиссии применяются свыше $500."
+        "label": "Свопы"
       },
       "perps": {
-        "label": "Перпы",
-        "footnote": "Лимит обновляется ежемесячно. Комиссии применяются свыше $1000."
+        "label": "Перпы"
       },
       "predict": {
-        "label": "Прогнозы",
-        "footnote": "Одна сделка на прогнозах в месяц. Неиспользованные сделки не переносятся."
+        "label": "Прогнозы"
       },
-      "resets_on": "Сброс: {{date}}",
       "load_error": "Не удалось загрузить ваши лимиты.",
       "pending_confirmation": "Цены для участников начнут действовать после подтверждения вашего участия.",
       "unavailable": "Цены для участников сейчас недоступны.",
       "paused": "Цены для подписчиков недоступны, пока ваша подписка деактивирована.",
       "retry": "Повторить попытку"
     },
-    "physical_card": {
-      "title": "Получите бесплатную карту MetaMask Card",
-      "description": "Получаайте 3% кешбэка в mUSD за покупки по карте",
-      "trial_title": "Unlock {{rate}} mUSD back",
-      "trial_description": "Unlock card when you complete your free trial"
+    "unlock_more_value": {
+      "title": "Unlock more value",
+      "description": "Earn {{rate}} back on purchases with your free MetaMask Card",
+      "trial_description": "Unlock card when you complete your free trial",
+      "cta": "Get {{rate}} back"
     },
     "membership_alert": {
       "low_balance": {
         "title": "Пополните счет до {{date}}",
+        "title_no_date": "Your Money account is low.",
         "description": "На вашем счете Money Account заканчиваются средства. Пополните его, чтобы сохранить подписку.",
+        "description_no_date": "Add funds to keep your membership.",
         "action": "Повторить попытку"
       },
       "renewal_failed": {
@@ -14582,43 +14981,48 @@
       },
       "cancelled": {
         "title": "Ваша подписка отменена",
-        "description": "Продлите подписку до {{date}}, чтобы и дальше получать 7% APY, 3% кэшбэка в mUSD и другие преимущества.",
+        "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Продлить подписку"
       },
       "pending_cancel": {
-        "description": "Возобновите подписку до {{date}}, чтобы сохранить 7% APY, 3% кешбэка в mUSD и другие преимущества."
+        "description": "Resume before {{date}} to keep {{rate}} APY, 3% mUSD back, and more.",
+        "description_no_rate": "Resume before {{date}} to keep the member rate, 3% mUSD back, and more.",
+        "action": "Возобновить"
       }
     },
     "earned": {
       "total_label": "Заработано с момента подключения Pro",
       "interest_title": "Проценты",
-      "interest_subtitle": "До 7% годовых на баланс Money",
+      "interest_subtitle": "Up to {{rate}} APY on Money balance",
+      "interest_subtitle_unavailable": "A higher rate on Money balance",
       "card_cashback_title": "Кэшбэк по карте",
       "card_cashback_subtitle": "3% в mUSD на {{amount}}",
       "paid_for_itself_title": "Подписка Pro окупилась",
       "paid_for_itself_description": "Возвращено с момента регистрации — {{multiplier}}x от вашей абонентской платы в размере {{fee}}.",
       "grow_title": "Увеличивайте свой баланс",
-      "grow_description": "Каждая 1000 долларов на вашем счете Money account приносит около 70 $ в год при доходности до 7% годовых.",
+      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
       "add_money": "Пополнить"
     },
     "membership": {
+      "header_title": "Управление подпиской",
       "title": "Ваш тариф",
       "plan": "Тариф",
-      "lifetime_earnings": "Заработок за все время",
+      "membership_value": "Membership value",
       "payment_details": "Детали платежа",
       "total": "Итого",
+      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Оплата с помощью",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "renews_on": "Продлевается",
       "ends_on": "Действует до",
       "ended_on": "Закончилась",
-      "months_on_us_one": "{{count}} месяц бесплатно",
-      "months_on_us_other": "Бесплатных месяцев: {{count}}",
+      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Управление планом",
-      "invoices": "Счета-фактуры",
-      "invoices_in_progress": "Открытие счетов на оплату",
-      "invoices_failed": "Не удалось открыть счета на оплату. Повторите попытку.",
-      "contact_support": "Связаться с поддержкой",
+      "invoices": "Billing history",
+      "invoices_in_progress": "Opening billing history",
+      "invoices_failed": "We couldn't open your billing history. Try again.",
       "cancel_membership": "Отменить подписку",
       "cancel_not_allowed": "Отмена сейчас недоступна.",
       "resume_membership": "Возобновить подписку",
@@ -14649,9 +15053,6 @@
   },
   "pro_subscription": {
     "title": "MetaMask Orange",
-    "description": "{{monthlyPrice}}/мес. ({{annualPrice}} при годовой подписке)",
-    "description_monthly": "{{monthlyPrice}}/мес.",
-    "description_annual": "{{annualPrice}} при годовой подписке",
     "join_pro": "Улучшить тариф",
     "join_error": "Не удалось оформить подписку Orange. Повторите попытку.",
     "join_error_geo_blocked": "MetaMask Orange недоступен в вашем регионе, поэтому оформить подписку не удалось.",
@@ -14662,6 +15063,46 @@
     "insufficient_balance": "На вашем Money account недостаточно средств для оформления подписки Orange.",
     "enable_stripe_test_clocks": "Включить Stripe Test Clocks (только для разработки и тестирования)",
     "pro": "Оранжевый",
+    "splash": {
+      "eyebrow": "MetaMask Orange",
+      "title": "Everyone earns.\nMembers earn more.",
+      "body": "One membership for a higher rate, MetaMask USD back, and member pricing.",
+      "close": "Закрыть",
+      "benefits": {
+        "rate": {
+          "title": "Member rate",
+          "body": "Up to {{rate}} APY on MetaMask Money",
+          "body_unavailable": "A higher rate on MetaMask Money"
+        },
+        "usd_back": {
+          "title": "MetaMask USD back",
+          "body": "3% on eligible card purchases, up to $12,000 a year"
+        },
+        "pricing": {
+          "title": "Member pricing",
+          "body": "No MetaMask fee on first trades each month"
+        },
+        "protection": {
+          "title": "Transaction Protection",
+          "body": "Up to $10,000 on eligible transactions"
+        },
+        "card": {
+          "title": "MetaMask Orange Card",
+          "body": "Included with an annual plan"
+        },
+        "support": {
+          "title": "Приоритетная поддержка",
+          "body": "Faster help from a real person"
+        }
+      }
+    },
+    "plan_sheet": {
+      "title": "Выберите свой план",
+      "subtitle": "No commitment. Cancel anytime.",
+      "subtitle_trial": "Try MetaMask Orange free for {{days}} days.",
+      "continue": "Подключить MetaMask Orange",
+      "cta_trial": "Start {{days}}-day free trial"
+    },
     "pricing": {
       "loading": "Загрузка тарифов...",
       "error": "Не удалось загрузить цены тарифов. Повторите попытку.",
@@ -14702,7 +15143,7 @@
         "label": "За год",
         "price": "{{price}}",
         "sub_price": "({{price}}/мес.)",
-        "badge": "2 месяца бесплатно",
+        "badge": "Save {{amount}} a year",
         "cta": "Подключить Pro за {{price}}/мес."
       },
       "monthly": {
@@ -14758,11 +15199,14 @@
       "view_membership": "Посмотреть подписку",
       "failed_title": "Платеж не выполнен",
       "failed_body": "Переведите средства на счет Money account, чтобы сохранить доступ к преимуществам подписки.",
-      "try_again": "Повторить попытку"
+      "try_again": "Повторить попытку",
+      "ended_title": "Your membership didn’t start",
+      "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
+      "join_again": "Join again"
     },
     "success": {
-      "title": "[insert header]",
-      "description": "[insert subheader]",
+      "title": "Добро пожаловать в MetaMask Orange",
+      "description": "Теперь у вас есть доступ.",
       "cta": "Продолжить",
       "continue_error": "Не удалось подтвердить подписку. Повторите попытку."
     }

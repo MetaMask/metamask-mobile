@@ -170,17 +170,19 @@ export function getTokenAddress(
 }
 
 export function getAvailableTokens({
+  blockedTokens,
+  fiatPayment,
+  minimumUsableTokenBalance = 0,
   payToken,
   requiredTokens,
   tokens,
-  blockedTokens,
-  fiatPayment,
 }: {
+  blockedTokens?: BlockedTokensListConfig;
+  fiatPayment?: TransactionFiatPayment;
+  minimumUsableTokenBalance?: number;
   payToken?: TransactionPaymentToken;
   requiredTokens?: TransactionPayRequiredToken[];
   tokens: AssetType[];
-  blockedTokens?: BlockedTokensListConfig;
-  fiatPayment?: TransactionFiatPayment;
 }): AssetType[] {
   const hasFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
 
@@ -216,12 +218,22 @@ export function getAvailableTokens({
     })
     .map((token) => {
       const blocked = isTokenBlocked(token, blockedTokens);
+      const tokenFiatBalance =
+        token.balanceInSelectedCurrencyAmount ?? token.fiat?.balance;
+      const isBelowMinimumBalance =
+        minimumUsableTokenBalance > 0 &&
+        tokenFiatBalance !== undefined &&
+        Number.isFinite(tokenFiatBalance) &&
+        tokenFiatBalance < minimumUsableTokenBalance;
 
-      const disabled = blocked;
+      const disabled = blocked || isBelowMinimumBalance;
 
-      const disabledMessage = blocked
-        ? strings('pay_with_modal.not_supported')
-        : undefined;
+      let disabledMessage: string | undefined;
+      if (blocked) {
+        disabledMessage = strings('pay_with_modal.not_supported');
+      } else if (isBelowMinimumBalance) {
+        disabledMessage = strings('pay_with_modal.balance_too_low');
+      }
 
       const isSelected = hasFiatPayment
         ? false

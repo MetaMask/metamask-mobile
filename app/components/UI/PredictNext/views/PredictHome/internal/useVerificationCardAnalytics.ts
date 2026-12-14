@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import type { RootState } from '../../../../../../reducers';
@@ -10,17 +10,18 @@ import { KALSHI_KYC_VENDOR } from '../../../../KYC/vendors/kalshi';
 import { usePredictAnalytics } from '../../../analytics';
 import {
   claimPredictBannerPrompt,
+  getPredictBannerState,
   getPredictKycFlowId,
   getPredictKycResult,
   markPredictKycStarted,
-  PREDICT_BANNER_STATE,
   takePredictKycReturn,
   type PredictAccountSetupStatus,
 } from '../../../analytics/accountSetup';
 
 interface KycStepRead {
-  step?: KycStep | null;
+  step?: KycStepObject | null;
   status?: KycStepStatus | null;
+  reasons?: readonly string[] | null;
 }
 
 /** The step kyc-api last answered, as the controller holds it. */
@@ -28,6 +29,12 @@ const readControllerKalshiStep = (): KycStepRead | undefined =>
   Engine.context.VendorOnboardingController?.state?.vendors?.[
     KALSHI_KYC_VENDOR.id
   ];
+
+/** Reasons as a comparable key: order and repeats do not count as a change. */
+const reasonsKey = (reasons?: readonly string[] | null): string =>
+  Array.from(new Set(reasons ?? []))
+    .sort()
+    .join(',');
 
 const selectReduxKalshiStep = (state: RootState): KycStepRead | undefined =>
   state.engine.backgroundState.VendorOnboardingController?.vendors?.[
@@ -113,11 +120,13 @@ export const useVerificationCardAnalytics = (
     // Redux mirrors the controller up to a batch later. `account_readiness`
     // is read from Redux when the event is sent, so wait until Redux holds
     // the answer the controller has: the card, its result and the readiness
-    // then all come from the same step.
+    // then all come from the same step, status and reasons.
     const latest = readControllerKalshiStep();
     if (
       latest &&
-      (latest.step !== reduxKyc?.step || latest.status !== reduxKyc?.status)
+      (latest.step?.id !== reduxKyc?.step?.id ||
+        latest.status !== reduxKyc?.status ||
+        reasonsKey(latest.reasons) !== reasonsKey(reduxKyc?.reasons))
     ) {
       return;
     }
@@ -132,7 +141,11 @@ export const useVerificationCardAnalytics = (
     if (!isShown) {
       return;
     }
-    const shownState = PREDICT_BANNER_STATE[bannerState];
+    const shownState = getPredictBannerState(
+      bannerState,
+      reduxKyc?.status,
+      reduxKyc?.reasons,
+    );
     if (claimPredictBannerPrompt(shownState)) {
       track('prompted', { banner_state: shownState });
     }
@@ -140,12 +153,22 @@ export const useVerificationCardAnalytics = (
 
   return {
     trackStarted: () => {
-      const shownState = PREDICT_BANNER_STATE[bannerState];
+      const shownState = getPredictBannerState(
+        bannerState,
+        reduxKyc?.status,
+        reduxKyc?.reasons,
+      );
       track('started', { banner_state: shownState });
       markPredictKycStarted(shownState, getPredictKycFlowId());
     },
     trackDismissed: () => {
-      track('dismissed', { banner_state: PREDICT_BANNER_STATE[bannerState] });
+      track('dismissed', {
+        banner_state: getPredictBannerState(
+          bannerState,
+          reduxKyc?.status,
+          reduxKyc?.reasons,
+        ),
+      });
     },
   };
 };

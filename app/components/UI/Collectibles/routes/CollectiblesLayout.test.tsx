@@ -16,14 +16,12 @@ import {
   collectiblesRoutes,
   type CollectiblesParamList,
 } from '#app/components/UI/Collectibles/routeNames';
+import { mockRevealedCard } from '#app/components/UI/Collectibles/mocks/revealedCard';
+import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/components/UI/Collectibles/services/clients/collectiblesApiScope';
 import { CollectiblesLayout } from './CollectiblesLayout';
 
-jest.mock('#app/components/UI/Collectibles/hooks/usePopularPacks', () => ({
-  usePopularPacks: () => ({ data: undefined }),
-}));
-
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
-  usePacksCatalog: () => ({ packs: [], categories: [], isPending: true }),
+  usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
 }));
 
 const mockPack = {
@@ -37,11 +35,27 @@ const mockPack = {
 };
 let mockHasPack = false;
 
-jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
-  useEpicHuntPacks: () => ({
-    data: mockHasPack ? [mockPack] : [],
-    isPending: !mockHasPack,
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: mockHasPack ? [mockPack] : undefined }),
+}));
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: () => ({
+      data: {
+        packType: mockPack.code,
+        name: mockPack.name,
+        price: String(mockPack.priceUsd * 1e6),
+        instantBuybackPercent: 85,
+      },
+      isPending: false,
+    }),
   }),
+);
+
+jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
+  useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
 jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
@@ -58,6 +72,10 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
+}));
+
+jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({
+  useCollectionCards: () => ({ data: [], isPending: false, isError: false }),
 }));
 
 interface MockPagerProps {
@@ -121,6 +139,15 @@ function openFromEntry(button = 'open', mutationCache?: MutationCache) {
       mutations: { gcTime: Infinity },
     },
   });
+  queryClient.setQueryData(
+    [
+      'CollectiblesApiDataService:getCard',
+      collectiblesApiScope,
+      mockRevealedCard.cardId,
+      true,
+    ],
+    mockRevealedCard,
+  );
   renderWithProvider(
     <QueryClientProvider client={queryClient}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -185,7 +212,7 @@ describe('CollectiblesLayout', () => {
     ).toBeOnTheScreen();
   });
 
-  it('reveals a mock pull for a multi-pack purchase with dev mode off, then returns to Popular', async () => {
+  it('reveals a mock pull for a multi-pack purchase with dev mode off, then shows the collection', async () => {
     const devGlobal = globalThis as { __DEV__?: boolean };
     const originalDev = devGlobal.__DEV__;
     devGlobal.__DEV__ = false;
@@ -195,10 +222,12 @@ describe('CollectiblesLayout', () => {
       openFromEntry();
       const { formatCurrency } = getFormatters();
       const buyLink = strings('collectibles.packs.open_price', {
-        price: formatCurrency(mockPack.priceUsd, 'USD'),
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
       fireEvent.press(
         await screen.findByText(
           strings('collectibles.buy_sheet.pack_count', { count: 5 }),
@@ -212,11 +241,8 @@ describe('CollectiblesLayout', () => {
       fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
 
       expect(
-        await screen.findByRole('link', { name: buyLink }),
+        await screen.findByTestId(collectiblesTestIds.collectionView),
       ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(collectiblesTestIds.buySheetClose),
-      ).toBeNull();
     } finally {
       mockHasPack = false;
       devGlobal.__DEV__ = originalDev;
@@ -235,10 +261,12 @@ describe('CollectiblesLayout', () => {
       openFromEntry('open', mutationCache);
       const { formatCurrency } = getFormatters();
       const buyLink = strings('collectibles.packs.open_price', {
-        price: formatCurrency(mockPack.priceUsd, 'USD'),
+        price: formatCurrency(mockPack.priceUsd, 'USD', {
+          maximumFractionDigits: 0,
+        }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
       fireEvent.press(
         await screen.findByText(
           strings('collectibles.buy_sheet.open_packs', { count: 1 }),

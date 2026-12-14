@@ -1,3 +1,4 @@
+import { HttpError } from '@metamask/controller-utils';
 import { SolScope } from '@metamask/keyring-api';
 import type { ApiCard } from './CollectiblesApiCard.schema';
 import type {
@@ -5,6 +6,21 @@ import type {
   OpenedPack,
 } from './CollectiblesApi.types';
 import fixture from './fixtures/devnet.json';
+import walletCards from './fixtures/walletCards.json';
+import { mockRevealedCard } from '../../mocks/revealedCard';
+
+const packStats = new Map(Object.entries(fixture.packStats.byType));
+
+function compareEpicRatios(
+  a: number | null,
+  b: number | null,
+  direction: number,
+) {
+  if (a === null || b === null) {
+    return Number(a === null) - Number(b === null);
+  }
+  return (a - b) * direction;
+}
 
 const offlineOpening: Awaited<ReturnType<CollectiblesApiClient['open']>> = {
   packId: 'demo',
@@ -56,20 +72,26 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     return offlineOpening;
   }
   async getWalletCards(): ReturnType<CollectiblesApiClient['getWalletCards']> {
+    const { items, nextCursor, totalInsuredValue, asOf, categories } =
+      walletCards;
     return {
-      items: [],
-      nextCursor: null,
-      totalInsuredValue: '0',
-      asOf: '2026-11-26T12:00:00.000Z',
+      items: items as ApiCard[],
+      nextCursor,
+      totalInsuredValue,
+      asOf,
+      categories,
     };
   }
   async getWalletCardsBalance(): ReturnType<
     CollectiblesApiClient['getWalletCardsBalance']
   > {
-    return { totalInsuredValue: '0', asOf: '2026-11-26T12:00:00.000Z' };
+    const { totalInsuredValue, asOf } = walletCards;
+    return { totalInsuredValue, asOf };
   }
-  async getCard(): ReturnType<CollectiblesApiClient['getCard']> {
-    return fixture.card as ApiCard;
+  async getCard(cardId?: string): ReturnType<CollectiblesApiClient['getCard']> {
+    return cardId === mockRevealedCard.cardId
+      ? { ...mockRevealedCard, external_id: cardId }
+      : (fixture.card as ApiCard);
   }
   async getPackTypeCards(): ReturnType<
     CollectiblesApiClient['getPackTypeCards']
@@ -77,15 +99,36 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     return { items: [fixture.card as ApiCard], nextCursor: null };
   }
   async getPackTypes(
-    _request: Parameters<CollectiblesApiClient['getPackTypes']>[0],
+    request: Parameters<CollectiblesApiClient['getPackTypes']>[0],
   ): ReturnType<CollectiblesApiClient['getPackTypes']> {
-    return fixture.catalogue;
+    if (request.sort !== 'epicRatio') {
+      return fixture.catalogue;
+    }
+    const direction = request.order === 'asc' ? 1 : -1;
+    const items = [...fixture.catalogue.items].sort((a, b) =>
+      compareEpicRatios(a.stats.epicRatio, b.stats.epicRatio, direction),
+    );
+    return { ...fixture.catalogue, items };
   }
 
-  async getPackTypeStats(
-    _request: Parameters<CollectiblesApiClient['getPackTypeStats']>[0],
-  ): ReturnType<CollectiblesApiClient['getPackTypeStats']> {
-    return fixture.packStats;
+  async getPackType({
+    packType,
+  }: Parameters<CollectiblesApiClient['getPackType']>[0]): ReturnType<
+    CollectiblesApiClient['getPackType']
+  > {
+    const item = fixture.catalogue.items.find(
+      ({ pack }) => pack.packType === packType,
+    );
+    if (!item) throw new HttpError(404, 'Pack type not found');
+    return item.pack;
+  }
+
+  async getPackTypeStats({
+    packType,
+  }: Parameters<CollectiblesApiClient['getPackTypeStats']>[0]): ReturnType<
+    CollectiblesApiClient['getPackTypeStats']
+  > {
+    return packStats.get(packType) ?? fixture.packStats.empty;
   }
 
   async getPacks(

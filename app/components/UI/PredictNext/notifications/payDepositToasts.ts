@@ -4,7 +4,6 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { TransactionPayStrategy } from '@metamask/transaction-pay-controller';
 import { RPC } from '../../../../constants/network';
 import Engine from '../../../../core/Engine';
 import NavigationService from '../../../../core/NavigationService';
@@ -196,6 +195,8 @@ export const classifyPayDepositSubmitError = (
   const wasSent =
     observedSubmission ||
     Boolean(transaction?.hash) ||
+    Boolean(transaction?.rawTx) ||
+    transaction?.status === TransactionStatus.signed ||
     (transaction !== undefined &&
       hasDispatchedPayRoute(transaction, transactions));
   if (
@@ -205,16 +206,7 @@ export const classifyPayDepositSubmitError = (
   ) {
     return 'rejected';
   }
-  // An external provider can accept a route without returning a source hash.
-  // A signed direct send can also fail locally after the RPC accepted it.
-  const strategy = transaction?.metamaskPay?.strategy;
-  return !observedSubmission &&
-    transaction?.status === TransactionStatus.failed &&
-    !transaction.hash &&
-    !transaction.rawTx &&
-    !transaction.isExternalSign &&
-    (!strategy || strategy === TransactionPayStrategy.None) &&
-    !hasDispatchedPayRoute(transaction, transactions)
+  return !wasSent && transaction?.status === TransactionStatus.failed
     ? 'failed'
     : 'unknown';
 };

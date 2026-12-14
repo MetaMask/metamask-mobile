@@ -7,6 +7,8 @@ import React, {
 } from 'react';
 import { View, Platform } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
+import { selectBasicFunctionalityEnabled } from '../../../../selectors/settings';
 import { Box } from '@metamask/design-system-react-native';
 import AdvancedChart from '../../Charts/AdvancedChart/AdvancedChart';
 import {
@@ -44,6 +46,9 @@ const NO_MARKERS: AvatarMarker[] = [];
 
 export const PRICE_CHART_INDICATOR_BAR_SPACER_TEST_ID =
   'price-chart-indicator-bar-spacer';
+
+export const PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID =
+  'price-chart-basic-functionality-off';
 
 /** Interval selector in line mode, granularity selector in candle mode. */
 const IntervalBarRow = () => {
@@ -262,6 +267,10 @@ export const PriceChartSection = ({
     hasLoadedMarkers,
   } = useFollowingTokenCandleAvatarMarkers(assetId);
 
+  const isBasicFunctionalityEnabled = useSelector(
+    selectBasicFunctionalityEnabled,
+  );
+
   // Chart mode + active timeframe selector, as Chart Interacted sends them:
   // candles with the interval bar report the candle interval, every other
   // chart the time range.
@@ -421,6 +430,24 @@ export const PriceChartSection = ({
   const showVolume = isTechnicalIndicatorsEnabled
     ? chartType === ChartType.Candles && activeIndicators.has('Volume')
     : chartType === ChartType.Candles;
+
+  // With Basic Functionality off, remote flags read as unset and the chart
+  // would fall back to its pre-indicators layout. Show the empty state instead
+  // of the chart and its controls.
+  if (!isBasicFunctionalityEnabled) {
+    return (
+      <Box
+        testID={PRICE_CHART_BASIC_FUNCTIONALITY_OFF_TEST_ID}
+        className={`${chartMarginTop}mb-4 w-full`}
+        style={{ height: chartHeight }}
+      >
+        <NoDataOverlay
+          chartHeight={chartHeight}
+          chartPlaceholderFill={theme.colors.border.muted}
+        />
+      </Box>
+    );
+  }
 
   return (
     <>

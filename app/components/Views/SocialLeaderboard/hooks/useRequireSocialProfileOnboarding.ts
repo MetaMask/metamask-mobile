@@ -3,7 +3,6 @@ import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import ReduxService from '../../../../core/redux/ReduxService';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
-import Routes from '../../../../constants/navigation/Routes';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
 import {
   SocialEvent,
@@ -11,6 +10,7 @@ import {
   type SocialGate,
 } from '../analytics/socialEvents';
 import { isSocialProfileOnboardingRequired } from '../navigation/resolveSocialPostComposerWallet';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 import { setPendingSocialEntry } from '../terms/socialTermsAcceptance';
 
 export interface UseRequireSocialProfileOnboardingOptions {
@@ -91,8 +91,9 @@ export const useRequireSocialProfileOnboarding = ({
       });
       const navigate = (): void => {
         setPendingSocialEntry(onAccepted);
-        navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
+        navigateToSocialOnboarding(navigation.navigate, {
           trigger: gate.trigger,
+          targetUsername: gate.targetUsername,
         });
       };
       if (runNavigation) {

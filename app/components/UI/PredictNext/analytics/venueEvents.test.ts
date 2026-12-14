@@ -12,7 +12,7 @@ const kycState = (step: string | undefined, status: string | null = null) =>
     engine: {
       backgroundState: {
         VendorOnboardingController: {
-          vendors: step ? { kalshi: { step, status } } : {},
+          vendors: step ? { kalshi: { step: { id: step }, status } } : {},
         },
       },
     },

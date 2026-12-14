@@ -32,15 +32,6 @@ export const MOCK_PRO_HUB_STATS: ProHubStats = {
   musdBackRate: 3,
 };
 
-// TODO: replace with real data. The price comes from the plan. The stablecoin
-// amount is what the user holds outside the Money account.
-export const MOCK_MONEY_UPSELL = {
-  /** Annual membership price in USD. At 7% APY the break-even is $885. */
-  membershipAnnualPrice: 61.95,
-  /** Stablecoins held in other wallets, in USD. */
-  stablecoinsElsewhere: 15435.48,
-} as const;
-
 // TODO: replace with real data once the membership endpoint reports savings
 // by product. Money comes from the live interest query. Card uses the same
 // mock as the hub row.
@@ -52,10 +43,10 @@ export const MOCK_BENEFIT_EARNINGS = {
 } as const;
 
 // TODO: replace with real data. Interest earned this month on Money, and card
-// spend so far this year in USD.
+// spend so far this month in USD.
 export const MOCK_BENEFIT_DETAILS = {
   moneyEarnedThisMonth: '$12.40',
-  cardSpendThisYear: 60.48,
+  cardSpendThisMonth: 60.48,
 } as const;
 
 /** Standard Money rate that members beat, as a percentage. */

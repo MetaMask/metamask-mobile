@@ -14,7 +14,7 @@ import type { RewardsMoneyTabRouting } from './useRewardsMoneyTabRouting';
 
 type UseRewardsTabPerformanceConfig = Pick<
   RewardsMoneyTabRouting,
-  'moneyEnabled' | 'moneyReferralResolved' | 'moneyPersona'
+  'moneyEnabled' | 'moneyReferralResolved'
 > & {
   /** True when RewardsHome shows the update-required screen. */
   isVersionBlocked: boolean;
@@ -37,7 +37,6 @@ export function useRewardsTabPerformance({
   isVersionBlocked,
   moneyEnabled,
   moneyReferralResolved,
-  moneyPersona,
 }: UseRewardsTabPerformanceConfig): void {
   const subscriptionId = useSelector(selectRewardsSubscriptionId);
   const candidateSubscriptionId = useSelector(selectCandidateSubscriptionId);
@@ -48,7 +47,6 @@ export function useRewardsTabPerformance({
     candidateSubscriptionId,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
   const contentState =
     tabContent.status === 'ready' ? tabContent.variant : null;

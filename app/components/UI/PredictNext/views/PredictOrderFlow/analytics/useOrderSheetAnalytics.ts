@@ -10,7 +10,7 @@ import type { PredictOrderPreview, PredictOrderReceipt } from '../../../types';
 import {
   getFailureProperties,
   getQuoteProperties,
-  ORDER_CONSTANT_PROPERTIES,
+  trackOrderEvent,
   type PredictOrderAmountEntryMethod,
   type PredictOrderDismissalMethod,
   type PredictOrderFailureStage,
@@ -41,12 +41,8 @@ export interface OrderSheetAnalytics {
 export const useSendOrderEvent = (): SendOrderEvent => {
   const { restore } = usePredictAnalytics();
   return useCallback<SendOrderEvent>(
-    (snapshot: PredictTrackerSnapshot, properties) => {
-      restore(snapshot).trackEvent(MetaMetricsEvents.PREDICT_ORDER, {
-        ...ORDER_CONSTANT_PROPERTIES,
-        ...properties,
-      });
-    },
+    (snapshot, properties, receipt) =>
+      trackOrderEvent(restore(snapshot), properties, receipt),
     [restore],
   );
 };
@@ -90,8 +86,7 @@ export const useOrderSheetAnalytics = (analytics: OrderSheetAnalytics) => {
     restore: latestRestore,
   };
   const sendOrderEvent = useCallback<SendOrderEvent>(
-    (snapshot, properties) =>
-      sendersRef.current.sendOrderEvent(snapshot, properties),
+    (...args) => sendersRef.current.sendOrderEvent(...args),
     [],
   );
   const restore = useCallback(
@@ -124,11 +119,14 @@ export const useOrderSheetAnalytics = (analytics: OrderSheetAnalytics) => {
     [analytics, sendOrderEvent],
   );
 
+  const hasReportedOpen = useRef(false);
   useEffect(() => {
-    track('sheet_opened');
-    // Once per opening: the sheet is keyed per opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // The sheet is keyed by its opening, even when its effects run again.
+    if (!hasReportedOpen.current) {
+      hasReportedOpen.current = true;
+      track('sheet_opened');
+    }
+  }, [track]);
 
   return useMemo(() => {
     const state = stateRef.current;

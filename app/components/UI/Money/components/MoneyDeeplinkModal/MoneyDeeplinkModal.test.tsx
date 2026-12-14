@@ -12,9 +12,9 @@ const mockTrackBottomSheetViewed = jest.fn();
 const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
 const mockNavigate = jest.fn();
 
-const DEFAULT_TITLE = 'Money account is temporarily unavailable';
+const DEFAULT_TITLE = 'MetaMask Money is temporarily unavailable';
 const DEFAULT_DESCRIPTION =
-  "We're working on it. Money Account will be back up shortly — check back soon.";
+  "We're working on it. MetaMask Money will be back up shortly — check back soon.";
 
 jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),

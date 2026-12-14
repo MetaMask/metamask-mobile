@@ -96,7 +96,7 @@ export function CollectiblesSection({
   totalSectionsLoaded,
 }: Props) {
   const sectionViewRef = useRef<ComponentRef<typeof View>>(null);
-  const { data: packs, isPending, refetch } = useHomePacks();
+  const { data: packs, isLoading, refetch } = useHomePacks();
 
   const collectiblesLink = useLinkProps<CollectiblesParamList>({
     screen: collectiblesRoutes.root,
@@ -126,7 +126,7 @@ export function CollectiblesSection({
 
   const { onLayout } = useHomeViewedEvent({
     sectionRef: sectionViewRef,
-    isLoading: isPending,
+    isLoading,
     sectionName: HomeSectionNames.COLLECTIBLES,
     sectionIndex,
     totalSectionsLoaded,
@@ -137,10 +137,10 @@ export function CollectiblesSection({
 
   useSectionPerformance({
     sectionId: HomeSectionNames.COLLECTIBLES,
-    contentReady: !isPending,
+    contentReady: !isLoading,
     isEmpty,
-    demandStarted: isPending || Boolean(packs?.length),
-    isLoading: isPending,
+    demandStarted: isLoading || Boolean(packs?.length),
+    isLoading,
   });
 
   return (
@@ -157,12 +157,12 @@ export function CollectiblesSection({
         {...collectiblesLink}
         testID={homepageSectionTitleTestId(HomeSectionNames.COLLECTIBLES)}
       />
-      {isPending ? (
-        <CollectiblesCarouselSkeleton />
-      ) : isEmpty ? (
-        <CollectiblesCarouselEmpty />
-      ) : (
+      {packs?.length ? (
         <CollectiblesCarousel packs={packs} renderItem={renderPack} />
+      ) : isLoading ? (
+        <CollectiblesCarouselSkeleton />
+      ) : (
+        <CollectiblesCarouselEmpty />
       )}
     </View>
   );

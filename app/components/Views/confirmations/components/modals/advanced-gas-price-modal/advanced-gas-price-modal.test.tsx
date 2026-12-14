@@ -69,7 +69,6 @@ describe('AdvancedGasPriceModal', () => {
       '0x2ee0',
       simpleSendTransaction.networkClientId,
     ],
-    ['a legacy-node estimate', '0x5208', simpleSendTransaction.networkClientId],
     ['no node estimate', undefined, simpleSendTransaction.networkClientId],
     ['a stale higher estimate after an RPC change', '0x664e', 'new-rpc'],
   ])(

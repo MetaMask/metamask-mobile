@@ -41,7 +41,7 @@ function createService({
 }: {
   status?: 'Enabled' | 'NotEnabled';
   unenrolledPasskeys?: Identifier[];
-  /** `null` when Cubist does not have the passkey being removed. */
+  /** `null` when the escrow does not have the passkey being removed. */
   enrolledPasskey?: Identifier | null;
 } = {}) {
   const service = {
@@ -151,7 +151,7 @@ describe('syncRecoveryAfterEnroll', () => {
     expect(service.setup).not.toHaveBeenCalled();
   });
 
-  it('adds every passkey Cubist does not have in one update', async () => {
+  it('adds every passkey the escrow does not have in one update', async () => {
     const service = createService({
       unenrolledPasskeys: [PASSKEY, NEW_PASSKEY],
     });
@@ -174,7 +174,7 @@ describe('syncRecoveryAfterEnroll', () => {
     expect(service.addIdentifiers).not.toHaveBeenCalled();
   });
 
-  it('does nothing when Cubist already has every passkey', async () => {
+  it('does nothing when the escrow already has every passkey', async () => {
     const service = createService({ unenrolledPasskeys: [] });
 
     await syncRecoveryAfterEnroll('passkey', { verifyMfa });
@@ -263,7 +263,7 @@ describe('removePasskeyFromRecovery', () => {
     expect(service.removeIdentifier).not.toHaveBeenCalled();
   });
 
-  it('does nothing when Cubist does not have the passkey', async () => {
+  it('does nothing when the escrow does not have the passkey', async () => {
     const service = createService({ enrolledPasskey: null });
 
     await removePasskeyFromRecovery('credential', { verifyMfa });
