@@ -1,5 +1,5 @@
 import React from 'react';
-import { Linking } from 'react-native';
+import { Dimensions, Linking } from 'react-native';
 import {
   fireEvent,
   render,
@@ -13,7 +13,7 @@ import type {
   PredictMarket,
   PredictSettlementSource,
 } from '../../../types';
-import RulesBottomSheet from './RulesBottomSheet';
+import RulesBottomSheet, { RULES_MAX_HEIGHT_RATIO } from './RulesBottomSheet';
 import { RulesBottomSheetTestIds } from './RulesBottomSheet.testIds';
 
 jest.mock('react-redux', () => ({
@@ -171,5 +171,14 @@ describe('RulesBottomSheet', () => {
     fireEvent.press(screen.getByTestId(RulesBottomSheetTestIds.CLOSE_BUTTON));
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('caps the rules content height to the viewport so it scrolls', () => {
+    renderRulesSheet({ eventRules: 'Very long event rule.' });
+
+    const { height } = Dimensions.get('window');
+    expect(screen.getByTestId(RulesBottomSheetTestIds.CONTENT)).toHaveStyle({
+      maxHeight: height * RULES_MAX_HEIGHT_RATIO,
+    });
   });
 });
