@@ -6690,15 +6690,18 @@ describe('PerpsMarketDetailsView', () => {
     });
 
     // iOS drops a progressViewOffset set before the refresh control attaches to the scroll view.
-    it('offsets the refresh spinner below the header once the scroll view is laid out', () => {
+    it('offsets the refresh spinner and the Rive indicator below the header once the scroll view is laid out', () => {
       withSelectors(new Map([[selectPerpsBrandRefreshEnabled, true]]));
 
-      const { getByTestId } = renderLite({ edgeInsets });
+      const { getByTestId, UNSAFE_getByType } = renderLite({ edgeInsets });
       const getOffset = () =>
         getByTestId(PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW).props
           .refreshControl.props.progressViewOffset;
+      const getIndicatorOffset = () =>
+        UNSAFE_getByType(PullToRefresh).props.indicatorTopInset;
 
       expect(getOffset()).toBe(0);
+      expect(getIndicatorOffset()).toBe(0);
 
       fireEvent(
         getByTestId(PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW),
@@ -6707,6 +6710,7 @@ describe('PerpsMarketDetailsView', () => {
       );
 
       expect(getOffset()).toBe(111);
+      expect(getIndicatorOffset()).toBe(111);
     });
 
     it('reserves the header height with a spacer on Android', () => {

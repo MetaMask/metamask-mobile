@@ -5867,9 +5867,6 @@
     "react-hooks/rules-of-hooks": {
       "count": 1
     },
-    "typescript/await-thenable": {
-      "count": 6
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -5879,7 +5876,7 @@
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 11
+      "count": 10
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3

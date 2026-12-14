@@ -2480,6 +2480,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             refreshing={refreshing}
             onRefresh={handleRefresh}
             scrollY={scrollYShared}
+            indicatorTopInset={isScrollLaidOut ? headerInset : 0}
             refreshControlTopInset={isScrollLaidOut ? headerInset : 0}
             scrollViewProps={{
               style: styles.mainContentScrollView,
