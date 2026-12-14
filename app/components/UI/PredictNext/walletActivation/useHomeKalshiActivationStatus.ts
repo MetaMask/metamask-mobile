@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { selectIsSignedIn } from '../../../../selectors/identity';
 import { selectIsUnlocked } from '../../../../selectors/keyringController';
+import { selectKalshiOnboardingStatusOwner } from '../accountReadiness';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { resolveVenueAuthProfile } from '../config/predictConfig';
 import { selectPredictConfig } from '../selectors/predictConfig';
@@ -32,9 +33,10 @@ export const useHomeKalshiActivationStatus = (
       signedIn &&
       unlocked,
   );
+  const owner = useSelector(selectKalshiOnboardingStatusOwner);
   const client = useMemo(
     () => (enabled ? createKalshiActivationClient() : undefined),
     [enabled],
   );
-  return useKalshiActivationStatus({ client, enabled });
+  return useKalshiActivationStatus({ client, enabled, owner });
 };

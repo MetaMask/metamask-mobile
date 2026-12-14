@@ -17,6 +17,9 @@ import {
   type PredictAccountReadinessView,
 } from './usePredictAccountReadiness';
 
+/** The primary keyring of the wallet the hook reads for. */
+const OWNER = 'primary-keyring';
+
 const renderReadiness = (
   venue: PredictVenueId,
 ): RenderHookResult<PredictAccountReadinessView, undefined> => {
@@ -25,6 +28,11 @@ const renderReadiness = (
       backgroundState: {
         VendorOnboardingController: {
           vendors: { kalshi: { step: { id: 'decision' }, status: 'approved' } },
+        },
+        KeyringController: {
+          keyrings: [
+            { type: 'HD Key Tree', accounts: [], metadata: { id: OWNER } },
+          ],
         },
       },
     },
@@ -52,7 +60,7 @@ describe('usePredictAccountReadiness', () => {
   ] as const)(
     'maps a %s onboarding read of an approved KYC decision to a %s check',
     (read, check) => {
-      recordKalshiOnboardingRead(read);
+      recordKalshiOnboardingRead(OWNER, read);
 
       const { result } = renderReadiness('kalshi' as PredictVenueId);
 
@@ -66,7 +74,7 @@ describe('usePredictAccountReadiness', () => {
   ] as const)(
     'settles an approved KYC decision read as %s to %s',
     (state, readiness) => {
-      recordKalshiOnboardingStatus(state);
+      recordKalshiOnboardingStatus(OWNER, state);
 
       const { result } = renderReadiness('kalshi' as PredictVenueId);
 
@@ -75,8 +83,8 @@ describe('usePredictAccountReadiness', () => {
   );
 
   it('stays settled when a refresh fails after an approved read', () => {
-    recordKalshiOnboardingStatus('approved');
-    recordKalshiOnboardingRead('failed');
+    recordKalshiOnboardingStatus(OWNER, 'approved');
+    recordKalshiOnboardingRead(OWNER, 'failed');
 
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
@@ -89,27 +97,32 @@ describe('usePredictAccountReadiness', () => {
   it('re-renders when the onboarding read records a new state', () => {
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
-    act(() => recordKalshiOnboardingStatus('active'));
+    act(() => recordKalshiOnboardingStatus(OWNER, 'active'));
 
     expect(result.current).toEqual({ readiness: 'ready', check: 'settled' });
   });
 
   it('returns ready for another venue even when the Kalshi read failed', () => {
-    recordKalshiOnboardingRead('failed');
+    recordKalshiOnboardingRead(OWNER, 'failed');
 
     const { result } = renderReadiness('polymarket' as PredictVenueId);
 
     expect(result.current).toEqual({ readiness: 'ready', check: 'settled' });
   });
 
-  it('stops checking when the completed read disagrees with approved KYC', () => {
-    recordKalshiOnboardingStatus('kyc_review');
+  it('settles while a completed read still lags an approved KYC decision', () => {
+    recordKalshiOnboardingStatus(OWNER, 'kyc_review');
 
     const { result } = renderReadiness('kalshi' as PredictVenueId);
 
-    expect(result.current).toEqual({
-      readiness: 'unknown',
-      check: 'unavailable',
-    });
+    expect(result.current).toEqual({ readiness: 'unknown', check: 'settled' });
+  });
+
+  it("does not take another wallet's active status after a wallet reset", () => {
+    recordKalshiOnboardingStatus('keyring-before-reset', 'active');
+
+    const { result } = renderReadiness('kalshi' as PredictVenueId);
+
+    expect(result.current).toEqual({ readiness: 'unknown', check: 'checking' });
   });
 });

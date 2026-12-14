@@ -637,7 +637,7 @@ const PredictHomeView = ({
         balanceState === 'ready' && summaryQuery.data
           ? Number(summaryQuery.data.availableBalance)
           : undefined,
-      balance_state: balanceState,
+      ...(balanceState === undefined ? {} : { balance_state: balanceState }),
     };
   });
 

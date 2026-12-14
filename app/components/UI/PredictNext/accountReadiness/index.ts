@@ -2,10 +2,13 @@ export {
   getKalshiAccountReadiness,
   getKalshiOnboardingStateFromKyc,
   getKalshiOnboardingStatusSnapshot,
+  getRecordedKalshiOnboardingStatus,
   recordKalshiOnboardingRead,
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
+  selectKalshiOnboardingStatusOwner,
   selectPredictAccountReadiness,
+  type KalshiOnboardingStatusOwner,
   type KalshiOnboardingStatusReadPhase,
 } from './accountReadiness';
 export {

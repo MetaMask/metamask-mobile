@@ -10,11 +10,11 @@ import {
 const SETTLED_SUMMARY = { isPending: false, hasData: true, error: null };
 
 describe('getHomeBalanceState', () => {
-  it.each<[HomePortfolioMode, HomeBalanceState]>([
+  it.each<[HomePortfolioMode, HomeBalanceState | undefined]>([
     ['checking', 'loading'],
-    ['check_failed', 'not_ready'],
-    ['setup', 'not_ready'],
-    ['ineligible', 'not_ready'],
+    ['check_failed', undefined],
+    ['setup', undefined],
+    ['ineligible', undefined],
   ])('reports a %s portfolio as %s', (portfolioMode, balanceState) => {
     expect(
       getHomeBalanceState({

@@ -9,8 +9,13 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { findTrackedEvent } from '../../../../../../tests/component-view/helpers/analytics';
 import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
-import { renderPredictNext } from '../../../../../../tests/component-view/renderers/predictNext';
+import {
+  PREDICT_KALSHI_KEYRING_ID,
+  renderPredictNext,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import Engine from '../../../../../core/Engine';
+import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { recordKalshiOnboardingStatus } from '../../accountReadiness';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
@@ -47,6 +52,20 @@ const expectHomeViewed = async (
       )?.properties,
     ).toEqual(expect.objectContaining({ balance_state: balanceState })),
   );
+
+/** A Home Viewed with no `balance_state`: an account that is not set up
+ * has no balance to report. */
+const expectHomeViewedWithoutBalanceState = async (
+  trackEvent: jest.SpyInstance,
+): Promise<void> =>
+  waitFor(() => {
+    const properties = findTrackedEvent(
+      trackEvent,
+      MetaMetricsEvents.PREDICT_HOME_VIEWED.category,
+    )?.properties;
+    expect(properties).toBeDefined();
+    expect(properties).not.toHaveProperty('balance_state');
+  });
 
 const expectNoPortfolioReads = (): void => {
   expect(readActions(READ_SUMMARY)).toHaveLength(0);
@@ -129,7 +148,7 @@ describe('Predict Home account readiness', () => {
 
       const view = renderPredictNext(false, { kalshiAccount });
 
-      await expectHomeViewed(trackEvent, 'not_ready');
+      await expectHomeViewedWithoutBalanceState(trackEvent);
       expect(view.getByTestId(Ids.GET_STARTED_BANNER)).toBeOnTheScreen();
       expectNoBalanceOrActions(view);
       expect(view.queryByTestId(Ids.BALANCE_GEO_BLOCKED)).not.toBeOnTheScreen();
@@ -159,7 +178,7 @@ describe('Predict Home account readiness', () => {
       kalshiAccount: { step: 'terms', status: null },
     });
 
-    await expectHomeViewed(trackEvent, 'not_ready');
+    await expectHomeViewedWithoutBalanceState(trackEvent);
     expect(view.getByTestId(Ids.GET_STARTED_BANNER)).toBeOnTheScreen();
     expectNoBalanceOrActions(view);
     expectNoPortfolioReads();
@@ -178,12 +197,51 @@ describe('Predict Home account readiness', () => {
     expect(view.queryByTestId(Ids.ACTIONS)).not.toBeOnTheScreen();
     expectNoPortfolioReads();
 
-    act(() => recordKalshiOnboardingStatus('active'));
+    act(() =>
+      recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'active'),
+    );
 
     await view.findByTestId(Ids.BALANCE_AMOUNT);
     expect(view.getByTestId(Ids.ACTIONS)).toBeOnTheScreen();
     expect(readActions(READ_SUMMARY)).toHaveLength(1);
     expect(readActions(READ_POSITIONS)).toHaveLength(1);
+  });
+
+  it('shows only the banner while a completed read still lags an approved KYC decision', async () => {
+    const view = renderPredictNext(false, {
+      kalshiAccount: { step: 'decision', status: 'pending' },
+    });
+    await view.findByTestId(Ids.GET_STARTED_BANNER);
+    act(() =>
+      recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'kyc_review'),
+    );
+
+    const engine = Engine as unknown as { state: Record<string, unknown> };
+    const originalState = engine.state;
+    try {
+      act(() => {
+        engine.state = {
+          ...originalState,
+          VendorOnboardingController: {
+            vendors: {
+              kalshi: { step: { id: 'decision' }, status: 'approved' },
+            },
+          },
+        };
+        view.store.dispatch(
+          updateBgState({ key: 'VendorOnboardingController' }),
+        );
+      });
+    } finally {
+      engine.state = originalState;
+    }
+
+    expect(await view.findByText('Identity verified')).toBeOnTheScreen();
+    expect(
+      view.queryByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE),
+    ).not.toBeOnTheScreen();
+    expectNoBalanceOrActions(view);
+    expectNoPortfolioReads();
   });
 
   it('retries the account status read after a failure instead of retrying the balance', async () => {
@@ -195,7 +253,7 @@ describe('Predict Home account readiness', () => {
       kalshiAccount: APPROVED_WITH_READ,
     });
     await view.findByTestId(Ids.ACCOUNT_STATUS_RETRY);
-    await expectHomeViewed(trackEvent, 'not_ready');
+    await expectHomeViewedWithoutBalanceState(trackEvent);
     expect(readActions(READ_DEVICE_AUTH)).toHaveLength(1);
     expectNoBalanceOrActions(view);
 
@@ -212,7 +270,7 @@ describe('Predict Home account readiness', () => {
     const view = renderPredictNext(false, { kalshiAccount: APPROVED });
 
     await view.findByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE);
-    await expectHomeViewed(trackEvent, 'not_ready');
+    await expectHomeViewedWithoutBalanceState(trackEvent);
     expect(view.queryByTestId(Ids.ACCOUNT_STATUS_RETRY)).not.toBeOnTheScreen();
     expect(readActions(READ_DEVICE_AUTH)).toHaveLength(0);
     expectNoBalanceOrActions(view);

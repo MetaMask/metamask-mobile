@@ -42,6 +42,7 @@ import { PredictRoot } from '../../../app/components/UI/PredictNext';
 import {
   recordKalshiOnboardingStatus,
   resetKalshiOnboardingStatusForTesting,
+  selectKalshiOnboardingStatusOwner,
 } from '../../../app/components/UI/PredictNext/accountReadiness';
 import type { KalshiOnboardingState } from '../../../app/components/UI/PredictNext/contracts/v1/onboarding';
 import type { PredictConfig } from '../../../app/components/UI/PredictNext/config/predictConfig';
@@ -274,6 +275,8 @@ const readyKalshiAccount: HomeKalshiAccount = {
   onboardingStatus: 'active',
 };
 
+export const PREDICT_KALSHI_KEYRING_ID = 'predict-kalshi-keyring';
+
 const homeKalshiAccountOverrides = (
   account: HomeKalshiAccount,
 ): DeepPartial<RootState> => ({
@@ -284,11 +287,18 @@ const homeKalshiAccountOverrides = (
           kalshi: { step: { id: account.step }, status: account.status },
         },
       },
+      KeyringController: {
+        keyrings: [
+          {
+            type: 'HD Key Tree',
+            accounts: [],
+            metadata: { id: PREDICT_KALSHI_KEYRING_ID },
+          },
+        ],
+        ...(account.canReadStatus ? { isUnlocked: true } : {}),
+      },
       ...(account.canReadStatus
-        ? {
-            AuthenticationController: { isSignedIn: true },
-            KeyringController: { isUnlocked: true },
-          }
+        ? { AuthenticationController: { isSignedIn: true } }
         : {}),
     },
   },
@@ -298,14 +308,25 @@ const homeKalshiAccountOverrides = (
 // different tests just like the component-view Redux and query stores.
 beforeEach(resetKalshiOnboardingStatusForTesting);
 
+/** The Redux overrides of a trade-ready Kalshi account, for a renderer
+ * that builds its own state. Pair with {@link recordKalshiOnboardingFor}. */
+export const readyKalshiAccountOverrides = (): DeepPartial<RootState> =>
+  homeKalshiAccountOverrides(readyKalshiAccount);
+
 /**
- * A trade-ready Kalshi account for a renderer that builds its own state:
- * records the onboarding read and returns the Redux overrides to merge in.
+ * Records Predict's onboarding read for the wallet `state` holds, as Home's
+ * read would: under its primary keyring. Defaults to a trade-ready account.
  */
-export const seedReadyKalshiAccount = (): DeepPartial<RootState> => {
-  recordKalshiOnboardingStatus(readyKalshiAccount.onboardingStatus);
-  return homeKalshiAccountOverrides(readyKalshiAccount);
-};
+export const recordKalshiOnboardingFor = (
+  state: DeepPartial<RootState>,
+  onboardingStatus:
+    | KalshiOnboardingState
+    | undefined = readyKalshiAccount.onboardingStatus,
+): void =>
+  recordKalshiOnboardingStatus(
+    selectKalshiOnboardingStatusOwner(state as RootState),
+    onboardingStatus,
+  );
 
 export const renderPredictNext = (
   privacyMode = false,
@@ -326,7 +347,6 @@ export const renderPredictNext = (
     kalshiAccount?: HomeKalshiAccount;
   } = {},
 ): ReturnType<typeof renderScreenWithRoutes> => {
-  recordKalshiOnboardingStatus(kalshiAccount.onboardingStatus);
   const fixture = initialStatePredictNext(privacyMode)
     .withRemoteFeatureFlags(remoteFeatureFlags)
     .withOverrides(homeKalshiAccountOverrides(kalshiAccount));
@@ -357,6 +377,9 @@ export const renderPredictNext = (
     {
       state: (() => {
         const state = withGeolocation(fixture, geolocation).build();
+        if (kalshiAccount.onboardingStatus !== undefined) {
+          recordKalshiOnboardingFor(state, kalshiAccount.onboardingStatus);
+        }
         const flagState =
           state.engine?.backgroundState?.RemoteFeatureFlagController;
         if (flagsLoaded && flagState) {
@@ -635,9 +658,6 @@ export const renderPredictRoot = ({
   entryParams,
   state,
 }: RenderPredictRootOptions) => {
-  if (!state && readyKalshi) {
-    recordKalshiOnboardingStatus(readyKalshiAccount.onboardingStatus);
-  }
   const providerValues = {
     state:
       state ??
@@ -660,6 +680,9 @@ export const renderPredictRoot = ({
         )
         .build(),
   };
+  if (!state && readyKalshi) {
+    recordKalshiOnboardingFor(providerValues.state);
+  }
   if (!entryParams) {
     return renderComponentViewScreen(
       PredictRoot,

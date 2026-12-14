@@ -10,7 +10,9 @@ import type { PredictVenueId } from '../types';
 import {
   getKalshiAccountReadiness,
   getKalshiOnboardingStateFromKyc,
+  getKalshiOnboardingStatusFor,
   getKalshiOnboardingStatusSnapshot,
+  selectKalshiOnboardingStatusOwner,
   subscribeToKalshiOnboardingStatus,
   type KalshiOnboardingStatusReadPhase,
 } from './accountReadiness';
@@ -35,16 +37,18 @@ export interface KalshiOnboardingStateView {
 
 /**
  * The Kalshi onboarding state from the KYC step in Redux and Predict's own
- * onboarding read. Re-renders when either changes: the read is kept outside
- * Redux, so a selector alone would miss it.
+ * onboarding read for the current wallet. Re-renders when either changes:
+ * the read is kept outside Redux, so a selector alone would miss it.
  */
 export const useKalshiOnboardingState = (): KalshiOnboardingStateView => {
   const kyc = useSelector(selectKalshiKyc);
-  const recorded = useSyncExternalStore(
+  const owner = useSelector(selectKalshiOnboardingStatusOwner);
+  const snapshot = useSyncExternalStore(
     subscribeToKalshiOnboardingStatus,
     getKalshiOnboardingStatusSnapshot,
     getKalshiOnboardingStatusSnapshot,
   );
+  const recorded = getKalshiOnboardingStatusFor(snapshot, owner);
   return {
     step: kyc?.step,
     status: kyc?.status,
@@ -86,9 +90,10 @@ const toCheck = (
 ): PredictAccountReadinessCheck => {
   switch (read) {
     case 'idle':
-      // A completed read can disagree with an approved KYC decision. It
-      // cannot unlock the portfolio, but it is no longer in flight.
-      return hasRecordedStatus ? 'unavailable' : 'checking';
+      // A completed read can lag an approved KYC decision (it answered
+      // `kyc_review`). Nothing failed: the banner speaks for the account
+      // until the next read catches up.
+      return hasRecordedStatus ? 'settled' : 'checking';
     case 'reading':
       return 'checking';
     case 'failed':

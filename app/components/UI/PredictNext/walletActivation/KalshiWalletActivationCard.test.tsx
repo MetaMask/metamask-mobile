@@ -16,6 +16,9 @@ import type {
 } from './useKalshiActivationStatus';
 
 const mockRefresh = jest.fn();
+const mockConfirmActive = jest.fn();
+let mockActivationStep = 'wallet';
+let mockOnActivated: () => void = () => undefined;
 const mockSheet = jest.fn();
 const mockClient = { activate: jest.fn(), getStatus: jest.fn() };
 let mockDestination:
@@ -35,7 +38,9 @@ jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
-      PredictPortfolioService: { invalidateQueries: jest.fn() },
+      PredictPortfolioService: {
+        invalidateQueries: jest.fn().mockResolvedValue(undefined),
+      },
     },
   },
 }));
@@ -73,11 +78,14 @@ jest.mock('./useKalshiPayoutDestinationMode', () => ({
   useKalshiPayoutDestinationMode: () => mockDestination,
 }));
 jest.mock('./useKalshiWalletActivation', () => ({
-  useKalshiWalletActivation: () => ({
-    state: { step: 'wallet', busy: false, retryable: false },
-    activate: jest.fn(),
-    retry: jest.fn(),
-  }),
+  useKalshiWalletActivation: ({ onActivated }: { onActivated: () => void }) => {
+    mockOnActivated = onActivated;
+    return {
+      state: { step: mockActivationStep, busy: false, retryable: false },
+      activate: jest.fn(),
+      retry: jest.fn(),
+    };
+  },
 }));
 jest.mock('./KalshiWalletActivationSheet', () => ({
   KalshiWalletActivationSheet: (props: unknown) => {
@@ -97,6 +105,7 @@ const statusRead = (
 ): KalshiActivationStatusRead => ({
   status,
   refresh: mockRefresh,
+  confirmActive: mockConfirmActive,
 });
 
 const renderCard = (
@@ -118,7 +127,31 @@ describe('KalshiWalletActivationCard', () => {
       mode: { kind: 'demo', address: DEMO_PAYOUT_WALLET, network: 'base' },
     };
     mockRefresh.mockClear();
+    mockConfirmActive.mockClear();
     mockSheet.mockClear();
+    mockActivationStep = 'wallet';
+  });
+
+  it('applies the confirmed activation when the done sheet closes, without another read', () => {
+    mockActivationStep = 'done';
+    renderCard();
+    const sheetProps = mockSheet.mock.calls[0][0] as { onDismiss: () => void };
+
+    act(() => sheetProps.onDismiss());
+
+    expect(mockConfirmActive).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it('applies a confirmed activation at once when the sheet is already closed', () => {
+    renderCard();
+    const sheetProps = mockSheet.mock.calls[0][0] as { onDismiss: () => void };
+    act(() => sheetProps.onDismiss());
+
+    act(() => mockOnActivated());
+
+    expect(mockConfirmActive).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).not.toHaveBeenCalled();
   });
 
   it('does not render for another venue', () => {

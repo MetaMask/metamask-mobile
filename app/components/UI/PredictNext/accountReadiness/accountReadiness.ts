@@ -1,6 +1,7 @@
 import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
+import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
@@ -46,13 +47,22 @@ export type KalshiOnboardingStatusReadPhase =
   | 'failed'
   | 'unavailable';
 
+/**
+ * Whose onboarding the read is about: the primary keyring's id. KYC follows
+ * the wallet's primary Secret Recovery Phrase, so switching accounts keeps
+ * it, and a wallet reset or a different phrase starts over.
+ */
+export type KalshiOnboardingStatusOwner = string | undefined;
+
 export interface KalshiOnboardingStatusSnapshot {
+  owner: KalshiOnboardingStatusOwner;
   /** The state the last successful read answered, kept across reads. */
   state: KalshiOnboardingState | undefined;
   read: KalshiOnboardingStatusReadPhase;
 }
 
 const NO_STATUS_READ: KalshiOnboardingStatusSnapshot = {
+  owner: undefined,
   state: undefined,
   read: 'idle',
 };
@@ -62,6 +72,7 @@ const onboardingStatusListeners = new Set<() => void>();
 
 const setOnboardingStatus = (next: KalshiOnboardingStatusSnapshot): void => {
   if (
+    next.owner === onboardingStatus.owner &&
     next.state === onboardingStatus.state &&
     next.read === onboardingStatus.read
   ) {
@@ -73,25 +84,60 @@ const setOnboardingStatus = (next: KalshiOnboardingStatusSnapshot): void => {
 
 /**
  * Records the Kalshi onboarding state Predict last read from its own API
- * (the wallet activation status read on Home). It tells an approved KYC
- * decision apart: `approved` (wallet not activated) or `active`.
+ * (the wallet activation status read on Home) for `owner`. It tells an
+ * approved KYC decision apart: `approved` (wallet not activated) or `active`.
  */
 export const recordKalshiOnboardingStatus = (
+  owner: KalshiOnboardingStatusOwner,
   state: KalshiOnboardingState | undefined,
-): void => setOnboardingStatus({ state, read: 'idle' });
+): void => {
+  if (owner !== undefined) {
+    setOnboardingStatus({ owner, state, read: 'idle' });
+  }
+};
 
-/** Records where the onboarding read is, keeping the last state it read. */
+/**
+ * Records where `owner`'s onboarding read is, keeping the last state it read
+ * for the same owner. A new owner starts with no state.
+ */
 export const recordKalshiOnboardingRead = (
+  owner: KalshiOnboardingStatusOwner,
   read: KalshiOnboardingStatusReadPhase,
-): void => setOnboardingStatus({ state: onboardingStatus.state, read });
+): void =>
+  setOnboardingStatus({
+    owner,
+    state:
+      owner === onboardingStatus.owner ? onboardingStatus.state : undefined,
+    read,
+  });
 
-export const getRecordedKalshiOnboardingStatus = ():
-  | KalshiOnboardingState
-  | undefined => onboardingStatus.state;
-
-/** The recorded state and read phase, stable until either changes. */
+/** The recorded state and read phase, stable until any of them changes. */
 export const getKalshiOnboardingStatusSnapshot =
   (): KalshiOnboardingStatusSnapshot => onboardingStatus;
+
+/**
+ * `snapshot` as `owner` may see it: another owner's read, such as the wallet
+ * before a reset, counts as no read at all.
+ */
+export const getKalshiOnboardingStatusFor = (
+  snapshot: KalshiOnboardingStatusSnapshot,
+  owner: KalshiOnboardingStatusOwner,
+): KalshiOnboardingStatusSnapshot =>
+  snapshot.owner === owner ? snapshot : { ...NO_STATUS_READ, owner };
+
+/** The state `owner`'s last successful onboarding read answered. */
+export const getRecordedKalshiOnboardingStatus = (
+  owner: KalshiOnboardingStatusOwner,
+): KalshiOnboardingState | undefined =>
+  getKalshiOnboardingStatusFor(onboardingStatus, owner).state;
+
+/** The primary keyring's id: whose onboarding the read is about. */
+export const selectKalshiOnboardingStatusOwner = (
+  state: RootState,
+): KalshiOnboardingStatusOwner =>
+  state.engine.backgroundState.KeyringController?.keyrings
+    ? selectPrimaryHDKeyring(state)?.metadata?.id
+    : undefined;
 
 export const subscribeToKalshiOnboardingStatus = (
   listener: () => void,
@@ -152,7 +198,7 @@ export const selectKalshiOnboardingState = (
   return getKalshiOnboardingStateFromKyc(
     vendor?.step,
     vendor?.status,
-    onboardingStatus.state,
+    getRecordedKalshiOnboardingStatus(selectKalshiOnboardingStatusOwner(state)),
   );
 };
 

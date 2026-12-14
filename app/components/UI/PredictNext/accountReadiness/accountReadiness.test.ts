@@ -100,6 +100,8 @@ describe('getKalshiOnboardingStateFromKyc', () => {
   });
 });
 
+const OWNER = 'primary-keyring';
+
 describe('recorded Kalshi onboarding status', () => {
   afterEach(() => resetKalshiOnboardingStatusForTesting());
 
@@ -107,41 +109,73 @@ describe('recorded Kalshi onboarding status', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeToKalshiOnboardingStatus(listener);
 
-    recordKalshiOnboardingStatus('approved');
-    recordKalshiOnboardingStatus('approved');
+    recordKalshiOnboardingStatus(OWNER, 'approved');
+    recordKalshiOnboardingStatus(OWNER, 'approved');
 
-    expect(getRecordedKalshiOnboardingStatus()).toBe('approved');
+    expect(getRecordedKalshiOnboardingStatus(OWNER)).toBe('approved');
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
-    recordKalshiOnboardingStatus('active');
+    recordKalshiOnboardingStatus(OWNER, 'active');
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the recorded state and publishes a stable snapshot for each read phase', () => {
-    recordKalshiOnboardingStatus('active');
+    recordKalshiOnboardingStatus(OWNER, 'active');
     const settled = getKalshiOnboardingStatusSnapshot();
     const listener = jest.fn();
     const unsubscribe = subscribeToKalshiOnboardingStatus(listener);
 
-    recordKalshiOnboardingRead('reading');
+    recordKalshiOnboardingRead(OWNER, 'reading');
     const reading = getKalshiOnboardingStatusSnapshot();
-    recordKalshiOnboardingRead('reading');
+    recordKalshiOnboardingRead(OWNER, 'reading');
 
-    expect(settled).toEqual({ state: 'active', read: 'idle' });
-    expect(reading).toEqual({ state: 'active', read: 'reading' });
+    expect(settled).toEqual({ owner: OWNER, state: 'active', read: 'idle' });
+    expect(reading).toEqual({
+      owner: OWNER,
+      state: 'active',
+      read: 'reading',
+    });
     expect(getKalshiOnboardingStatusSnapshot()).toBe(reading);
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
 
   it('resets the read phase after recording another successful read', () => {
-    recordKalshiOnboardingRead('failed');
+    recordKalshiOnboardingRead(OWNER, 'failed');
 
-    recordKalshiOnboardingStatus('approved');
+    recordKalshiOnboardingStatus(OWNER, 'approved');
 
     expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: OWNER,
       state: 'approved',
       read: 'idle',
+    });
+  });
+
+  it("does not show one wallet's recorded state to another", () => {
+    recordKalshiOnboardingStatus(OWNER, 'active');
+
+    expect(getRecordedKalshiOnboardingStatus('keyring-after-reset')).toBe(
+      undefined,
+    );
+    expect(getRecordedKalshiOnboardingStatus(OWNER)).toBe('active');
+  });
+
+  it('does not store an answer without a primary keyring', () => {
+    recordKalshiOnboardingStatus(undefined, 'active');
+
+    expect(getRecordedKalshiOnboardingStatus(undefined)).toBeUndefined();
+  });
+
+  it("drops the previous wallet's state when another wallet starts a read", () => {
+    recordKalshiOnboardingStatus(OWNER, 'active');
+
+    recordKalshiOnboardingRead('keyring-after-reset', 'reading');
+
+    expect(getKalshiOnboardingStatusSnapshot()).toEqual({
+      owner: 'keyring-after-reset',
+      state: undefined,
+      read: 'reading',
     });
   });
 });
@@ -158,6 +192,11 @@ describe('selectPredictAccountReadiness', () => {
       engine: {
         backgroundState: {
           VendorOnboardingController: { vendors: kalshi ? { kalshi } : {} },
+          KeyringController: {
+            keyrings: [
+              { type: 'HD Key Tree', accounts: [], metadata: { id: OWNER } },
+            ],
+          },
           AccountsController: {
             internalAccounts: {
               selectedAccount,
@@ -192,7 +231,7 @@ describe('selectPredictAccountReadiness', () => {
   ] as const)(
     'reads an approved Kalshi KYC with onboarding status %s as %s',
     (onboardingStatus, readiness) => {
-      recordKalshiOnboardingStatus(onboardingStatus);
+      recordKalshiOnboardingStatus(OWNER, onboardingStatus);
 
       expect(
         selectPredictAccountReadiness(
@@ -205,6 +244,18 @@ describe('selectPredictAccountReadiness', () => {
       resetKalshiOnboardingStatusForTesting();
     },
   );
+
+  it("ignores an onboarding status recorded for another wallet's keyring", () => {
+    recordKalshiOnboardingStatus('keyring-before-reset', 'active');
+
+    expect(
+      selectPredictAccountReadiness(
+        stateWith({ kalshi: { step: { id: 'decision' }, status: 'approved' } }),
+        'kalshi',
+      ),
+    ).toBe('unknown');
+    resetKalshiOnboardingStatusForTesting();
+  });
 
   it('is unknown for Kalshi before kyc-api has answered', () => {
     expect(selectPredictAccountReadiness(stateWith({}), 'kalshi')).toBe(

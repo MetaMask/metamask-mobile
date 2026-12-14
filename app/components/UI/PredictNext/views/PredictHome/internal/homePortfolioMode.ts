@@ -40,17 +40,14 @@ export const getHomePortfolioMode = ({
   }
 };
 
-export type HomeBalanceState =
-  | 'ready'
-  | 'loading'
-  | 'error'
-  | 'geo_blocked'
-  | 'not_ready';
+/** The values Predict Home Viewed's `balance_state` schema accepts. */
+export type HomeBalanceState = 'ready' | 'loading' | 'error' | 'geo_blocked';
 
 /**
  * Predict Home Viewed's `balance_state`: what the balance slot showed. It
- * follows the same decisions as the slot, so an account that is not set up
- * reports `not_ready`, not the error its unread balance would give.
+ * follows the same decisions as the slot. An account that is not set up has
+ * no balance to report, so it is `undefined` rather than the error its unread
+ * balance would give; the schema has no value for it yet.
  */
 export const getHomeBalanceState = ({
   isBlocked,
@@ -60,7 +57,7 @@ export const getHomeBalanceState = ({
   isBlocked: boolean;
   portfolioMode: HomePortfolioMode;
   summary: { isPending: boolean; hasData: boolean; error: unknown };
-}): HomeBalanceState => {
+}): HomeBalanceState | undefined => {
   if (isBlocked) {
     return 'geo_blocked';
   }
@@ -68,7 +65,7 @@ export const getHomeBalanceState = ({
     return 'loading';
   }
   if (portfolioMode !== 'ready') {
-    return 'not_ready';
+    return undefined;
   }
   if (summary.isPending) {
     return 'loading';
