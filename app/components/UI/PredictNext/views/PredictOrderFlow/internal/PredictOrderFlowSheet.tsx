@@ -1197,12 +1197,14 @@ export const PredictOrderFlowSheet = ({
           {intent.eventImageUrl ? (
             <Box
               className="size-10 p-1"
-              testID={PredictOrderFlowTestIds.EVENT_IMAGE}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
             >
               <Image
                 source={{ uri: intent.eventImageUrl }}
                 style={tw.style('h-full w-full')}
                 resizeMode="contain"
+                accessible={false}
               />
             </Box>
           ) : (
