@@ -93,7 +93,7 @@ describe('classifyNonEvmDappTransactionError', () => {
     });
   });
 
-  it('falls back to snap_rpc for an invalid tagged phase', () => {
+  it('falls back to snap_rpc for tagged phase not_a_phase', () => {
     expect(
       classifyNonEvmDappTransactionError({
         code: -32000,
@@ -193,7 +193,7 @@ describe('wrapHandleNonEvmRequestForOrigin', () => {
     });
   });
 
-  it('does not emit on success', async () => {
+  it('does not emit when signTransaction resolves with a signature', async () => {
     const result = { signature: '0x1' };
     const wrapped = wrapHandleNonEvmRequestForOrigin({
       origin: ORIGIN,
