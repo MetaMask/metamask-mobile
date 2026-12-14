@@ -5,8 +5,9 @@ import type { WatchlistTokenWithBalance } from '../../Assets/watchlist/utils/add
 import { formatPriceWithSubscriptNotation } from '../../../../util/number/subscriptNotation';
 import I18n from '../../../../../locales/i18n';
 import { formatWithThreshold } from '../../../../util/assets';
-import type { BridgeToken } from '../types';
+import { SecurityDataType, type BridgeToken } from '../types';
 import { getTokenIconUrl } from './index';
+import { adaptTokenSecurityData } from './tokenSecurityUtils';
 import { convertApiTokenToBridgeToken } from './tokenUtils';
 
 const WATCHLIST_FIAT_THRESHOLD = 0.01;
@@ -59,6 +60,7 @@ export const mapWatchlistTokenToBridgeToken = (
   token: WatchlistTokenWithBalance,
   options?: { defaultCurrency?: string },
 ): BridgeToken & { assetId: CaipAssetType } => {
+  const securityData = adaptTokenSecurityData(token.securityData);
   const bridgeToken = convertApiTokenToBridgeToken({
     assetId: token.assetId,
     name: token.name,
@@ -66,6 +68,11 @@ export const mapWatchlistTokenToBridgeToken = (
     decimals: token.decimals,
     iconUrl: token.iconUrl,
     rwaData: token.rwaData,
+    securityData,
+    // Left undefined without security data so merged search can still fill it.
+    isVerified: securityData
+      ? securityData.type === SecurityDataType.Verified
+      : undefined,
   });
 
   const fiatCurrency = token.fiatCurrency ?? options?.defaultCurrency;

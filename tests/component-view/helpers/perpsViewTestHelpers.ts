@@ -12,6 +12,7 @@ import Engine from '../../../app/core/Engine';
 import ReduxService from '../../../app/core/redux/ReduxService';
 import { updateBgState } from '../../../app/core/redux/slices/engine';
 import type { ReduxStore } from '../../../app/core/redux/types';
+import { selectPerpsLighterProviderEnabledFlag } from '../../../app/components/UI/Perps/selectors/featureFlags';
 
 /**
  * Shared helpers for Perps component/view tests.
@@ -23,14 +24,21 @@ import type { ReduxStore } from '../../../app/core/redux/types';
  * value after each test. The `perpsTwoExchangeState` presets also enable the
  * remote flag. When no remote flag is configured, the selector falls back to
  * the build flag.
+ *
+ * `selectPerpsLighterProviderEnabledFlag` reads the env var inside a memoized
+ * selector keyed only on the remote flags, so its cache is cleared on both
+ * sides. Otherwise a later test that shares the same remote-flags reference
+ * reads the stale value, depending on random test order.
  */
 export const withLighterBuildEnabled = (): void => {
   let previous: string | undefined;
   beforeEach(() => {
     previous = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
     process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED = 'true';
+    selectPerpsLighterProviderEnabledFlag.clearCache();
   });
   afterEach(() => {
+    selectPerpsLighterProviderEnabledFlag.clearCache();
     if (previous === undefined) {
       delete process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
     } else {

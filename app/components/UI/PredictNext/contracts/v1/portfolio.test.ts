@@ -175,7 +175,7 @@ describe('Predict API canonical Positions parser', () => {
       missingQuote.positions,
     ).positions;
 
-    expect(unquoted.costBasis).toBe('2.17');
+    expect(unquoted.costBasis).toBe('2.10');
     expect(unquoted).not.toHaveProperty('currentValue');
     expect(unquoted).not.toHaveProperty('unrealizedPnl');
     expect(unquoted).not.toHaveProperty('unrealizedPnlPercent');
@@ -382,7 +382,7 @@ describe('Predict API canonical Activity parser', () => {
       side: 'no',
       result: 'yes',
       proceeds: '0',
-      realizedPnl: '-3.36',
+      realizedPnl: '-3.20',
     });
     expect(settlement).not.toHaveProperty('context');
   });

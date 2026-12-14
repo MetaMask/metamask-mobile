@@ -46,7 +46,11 @@ const renderNavigation = (TrackedTab: React.ComponentType) => {
             </Tab.Navigator>
           )}
         </Stack.Screen>
-        <Stack.Screen name="Pushed" component={PushedScreen} />
+        <Stack.Screen
+          name="Pushed"
+          component={PushedScreen}
+          options={{ presentation: 'transparentModal' }}
+        />
       </Stack.Navigator>
     </NavigationContainer>,
   );
@@ -98,7 +102,7 @@ describe('withUnmountOnTabBlur', () => {
     expect(mockMount).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the wrapped tab mounted while a parent navigator pushes a screen over the tabs', async () => {
+  it('keeps the selected tab mounted while a parent presents a transparent sheet', async () => {
     const navigationRef = renderNavigation(
       withUnmountOnTabBlur(TrackedTabScreen),
     );

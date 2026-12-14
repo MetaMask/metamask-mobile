@@ -6,7 +6,6 @@ import PredictDetailsPage from '../../page-objects/Predict/PredictDetailsPage.js
 import PredictHome from '../../page-objects/Predict/PredictHome.js';
 import PredictPositions from '../../page-objects/Predict/PredictPositions.js';
 import Assertions from '../../framework/Assertions.js';
-import WalletView from '../../page-objects/wallet/WalletView.js';
 import {
   remoteFeatureFlagPredictEnabled,
   remoteFeatureFlagHomepageSectionsV1Enabled,
@@ -30,12 +29,15 @@ import {
 } from './helpers/predict-helpers.js';
 import { resolveE2EWaitTimeoutMs } from '../../framework/Constants.js';
 import ToastModal from '../../page-objects/wallet/ToastModal.js';
-import { waitForWalletHomePlaywright } from '../../flows/wallet.flow.js';
-import { openPredictHomeFromWallet } from '../../flows/predict.flow.js';
+import {
+  openPredictPositionsFromWallet,
+  returnToWalletHomeFromPredictHome,
+} from '../../flows/predict.flow.js';
 /*
 Test Scenario: Cash out on open position - Spurs vs. Pelicans
-  Verifies the cash out flow for a predictions position (homepage sections v1 — no wallet tabs):
-  1. From wallet homepage Predictions section, open Spurs vs. Pelicans position details
+  Verifies the cash out flow for a predictions position:
+  1. From Trade → Predict Home → Positions, open Spurs vs. Pelicans details
+     (homepage scrollAndTapPredictionsPosition is flaky on Android — MMQA-2676)
   2. Cash out the position with updated mocks
   3. Verify balance and cash out in Activities tab
   */
@@ -84,10 +86,12 @@ appiumTest.describe(SmokePredictions('Predictions'), () => {
         },
         async ({ mockServer }) => {
           await loginForPredictTests();
-          await WalletView.scrollAndTapPredictionsPosition(
-            positionDetails.name,
-            SPURS_PELICANS_POSITION_ID,
-          );
+          // Trade → Predict Home → Positions (L44) — avoid homepage
+          // scrollAndTapPredictionsPosition (Android MMQA-2676 flake).
+          await openPredictPositionsFromWallet({
+            homeDescription: 'Predict home should be visible before cash out',
+          });
+          await PredictPositions.tapOpenPositionByName(positionDetails.name);
           await Assertions.expectElementToBeVisible(
             PredictDetailsPage.container,
             {
@@ -126,15 +130,12 @@ appiumTest.describe(SmokePredictions('Predictions'), () => {
           // Top toast covers the market-details back control until it auto-dismisses.
           await ToastModal.waitForToastToDismiss();
           await PredictDetailsPage.tapBackButton();
-          // Wait for wallet home before scrolling — Android scrollIntoView
-          // fails with getElementRect(elementId=undefined) if wallet-scroll-view
-          // is not yet in the hierarchy after market-details pop.
-          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
-          await openPredictHomeFromWallet({
-            description: 'Predict home should be visible after cash out',
+          // Entry was Positions → details, so back returns to Positions — verify
+          // balance there (no homepage re-entry / wallet-home settle mid-flow).
+          await PredictPositions.waitForScreenToDisplay({
+            description:
+              'Predict Positions should be visible after cash-out back',
           });
-          await PredictHome.tapPositions();
-          await PredictPositions.waitForScreenToDisplay();
           await PredictPositions.expectAvailableBalance(
             positionDetails.newBalance,
           );
@@ -144,8 +145,7 @@ appiumTest.describe(SmokePredictions('Predictions'), () => {
               'Predict home should be visible after verifying balance',
           });
 
-          await PredictHome.tapBackButton();
-          await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+          await returnToWalletHomeFromPredictHome();
           await TabBarComponent.tapActivity();
         },
       );

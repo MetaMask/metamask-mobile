@@ -96,7 +96,7 @@ appiumTest.describe(
             await PayWithModal.tapMoneyAccount();
 
             await TransactionPayConfirmation.verifyPayWithSymbol(
-              'Money account',
+              'MetaMask Money',
             );
 
             await TransactionPayConfirmation.verifyTransactionFeeVisible();

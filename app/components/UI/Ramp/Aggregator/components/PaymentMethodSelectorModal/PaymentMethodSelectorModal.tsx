@@ -1,7 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { Payment } from '@consensys/on-ramp-sdk';
+import { Payment } from '@metamask/money-mvmt-sdk';
 
 import Text, {
   TextVariant,

@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AccessibilityInfo } from 'react-native';
 import {
   type RouteProp,
@@ -24,6 +30,7 @@ import HeaderStandardGlass from '../../../../../component-library/components-tem
 import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { usePredictAnalytics } from '../../analytics';
 import {
@@ -33,7 +40,15 @@ import {
 } from '../../analytics/fundingEvents';
 import { readKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
 import { PredictError, PredictErrorCode } from '../../errors';
-import type { DepositOutcome } from '../../funding';
+import {
+  DEFAULT_DEPOSIT_AMOUNT_POLICY,
+  type DepositOutcome,
+  type DepositRefusal,
+} from '../../funding';
+import {
+  DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS,
+  findDepositNetworkClientId,
+} from '../../funding/deposit/depositEngine';
 import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
@@ -45,6 +60,7 @@ import {
   PredictAmountDisplay,
   PredictKeypad,
 } from '../../components/PredictAmountEntry';
+import { depositRefusalNotice } from './internal/depositRefusalNotice';
 import { DepositInProgressSheet } from './internal/DepositInProgressSheet';
 import { DepositPayWithRow } from './internal/DepositPayWithRow';
 import { DepositProcessing } from './internal/DepositProcessing';
@@ -57,34 +73,36 @@ import {
   toDepositAmount,
 } from './internal/depositAmount';
 import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
+import { formatUsd } from '../../utils/formatUsd';
 import { useDepositFlow } from './internal/useDepositFlow';
 import { useUsdcBalance, type UsdcBalance } from './internal/useUsdcBalance';
 import { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
 import { useReportBlockedAction } from '../../analytics/useVenueEvents';
 
-/** How often a new deposit is read again while the venue prepares its
- * address. */
-const ADDRESS_POLL_INTERVAL_MS = 2_000;
-
 /**
  * The legacy deposit's stages: amount entry with the keypad open, then the
- * review with Add funds, then the processing hand-off.
+ * review with Add funds, then the processing hand-off, which follows the
+ * submitted deposit to its status.
  */
 type DepositStage =
   | { kind: 'amount' }
   | { kind: 'review' }
-  | { kind: 'processing'; amount: PredictAmount };
+  | { kind: 'processing'; deposit: PredictDepositOperation };
 
-type DepositNotice = 'plan_mismatch' | 'rejected' | 'failed' | 'mismatch';
+type DepositNotice = DepositRefusal | 'rejected' | 'failed' | 'mismatch';
 
 interface InProgressSheetState {
   deposit: PredictDepositOperation | null;
   isCancelling: boolean;
   cancelFailed: boolean;
+  refusal?: DepositRefusal;
 }
 
 const NOTICE_COPY: Record<DepositNotice, string> = {
   plan_mismatch: 'predict_next.deposit.plan_mismatch',
+  signature_unverified: 'predict_next.deposit.signature_unverified',
+  address_expired: 'predict_next.deposit.address_expired',
+  verification_unavailable: 'predict_next.deposit.verification_unavailable',
   rejected: 'predict_next.deposit.rejected',
   failed: 'predict_next.deposit.failed',
   mismatch: 'predict_next.deposit.transfer_mismatch',
@@ -92,8 +110,6 @@ const NOTICE_COPY: Record<DepositNotice, string> = {
 
 const noticeFor = (outcome: DepositOutcome): DepositNotice | undefined => {
   switch (outcome.kind) {
-    case 'plan_mismatch':
-      return 'plan_mismatch';
     case 'rejected':
       return 'rejected';
     case 'failed':
@@ -107,8 +123,12 @@ const noticeFor = (outcome: DepositOutcome): DepositNotice | undefined => {
 
 /** Whether the amount is known to be more than the wallet holds. An unknown
  * balance never blocks: the wallet's confirmation still checks it. */
-const exceedsBalance = (input: string, balance: UsdcBalance): boolean => {
-  const baseUnits = depositInputBaseUnits(input);
+const exceedsBalance = (
+  input: string,
+  balance: UsdcBalance,
+  amountDecimals: number,
+): boolean => {
+  const baseUnits = depositInputBaseUnits(input, amountDecimals);
   return (
     balance.status === 'ready' &&
     baseUnits !== undefined &&
@@ -157,24 +177,54 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const route =
     useRoute<RouteProp<PredictNextStackParamList, 'PredictNextDeposit'>>();
-  const { venueId, sourceSurface = 'home_add_funds' } = route.params;
+  const {
+    venueId,
+    sourceSurface = 'home_add_funds',
+    payFallback,
+  } = route.params;
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectPredictBrandRefreshEnabled) === true;
   const fundingWallet = useSelector(selectEvmAddress) as PredictHex | undefined;
   const environmentResolution = useDepositEnvironment(venueId);
-  const environment =
-    environmentResolution.status === 'ready'
-      ? environmentResolution.environment
-      : undefined;
   const isEnvironmentReady = environmentResolution.status === 'ready';
+  const catalogPolicy = isEnvironmentReady
+    ? environmentResolution.amountPolicy
+    : undefined;
+  // The signing request always uses integer cents, even if the catalog
+  // advertises finer precision, so the keypad stops at two decimals.
+  const amountDecimals = Math.min(
+    (catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY).amountDecimals,
+    2,
+  );
+  const amountPolicy = useMemo(
+    () => ({
+      ...(catalogPolicy ?? DEFAULT_DEPOSIT_AMOUNT_POLICY),
+      amountDecimals,
+    }),
+    [catalogPolicy, amountDecimals],
+  );
+  const environment = isEnvironmentReady
+    ? environmentResolution.environment
+    : undefined;
   const isSimulated = environment?.transferMode === 'simulated';
-  const isOffline = useNetworkTier() === 'NONE';
+  const setupMessage = !fundingWallet
+    ? 'predict_next.deposit.wallet_required'
+    : environment?.transferMode === 'wallet' &&
+        !findDepositNetworkClientId(environment.network.chainId)
+      ? 'predict_next.deposit.base_required'
+      : payFallback && environment?.transferMode === 'wallet'
+        ? 'predict_next.deposit.reopen_pay'
+        : undefined;
+  const networkTier = useNetworkTier();
+  const [hardwareTier] = useState(getHardwareTier);
+  const isOffline = networkTier === 'NONE';
   const balance = useUsdcBalance({
     network: environment?.network,
     address: fundingWallet,
     enabled:
       environmentResolution.status !== 'unavailable' &&
       !isSimulated &&
+      !setupMessage &&
       !isOffline,
   });
 
@@ -182,6 +232,13 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const [stage, setStage] = useState<DepositStage>({ kind: 'amount' });
   const [notice, setNotice] = useState<DepositNotice>();
   const [sheet, setSheet] = useState<InProgressSheetState>();
+  const refusedOperation = useRef<
+    | {
+        operationId: string;
+        refusal: DepositRefusal;
+      }
+    | undefined
+  >(undefined);
   /** Reading the step at a refusal is a network round trip after the runner
    * has finished, so the funding buttons stay disabled for its duration. */
   const [isCheckingStepUp, setIsCheckingStepUp] = useState(false);
@@ -224,7 +281,10 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     venueId,
     environment,
     fundingWallet,
-    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
+    addressPollIntervalMs:
+      hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR'
+        ? DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS * 2
+        : DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS,
     onTransferSent: () => {
       const run = runRef.current;
       if (run) {
@@ -255,24 +315,45 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     wasReviewRef.current = isReview;
   }, [reviewAmount, trackDepositSteps]);
 
-  const isComplete = isCompleteDepositAmount(input);
-  const isBelowMinimum = isComplete && !meetsDepositMinimum(input);
+  const isComplete = isCompleteDepositAmount(input, amountDecimals);
+  const meetsMinimum = meetsDepositMinimum(input, amountPolicy);
+  const isBelowMinimum = isComplete && !meetsMinimum;
   const isShort =
-    isEnvironmentReady && !isSimulated && exceedsBalance(input, balance);
-  const canContinue =
     isEnvironmentReady &&
-    Boolean(fundingWallet) &&
-    meetsDepositMinimum(input) &&
-    !isShort;
+    !isSimulated &&
+    exceedsBalance(input, balance, amountDecimals);
+  const canContinue =
+    isEnvironmentReady && !setupMessage && meetsMinimum && !isShort;
 
-  const editAmount = useCallback((next: string) => {
-    setInput(sanitizeUsdInput(next));
-    setNotice(undefined);
-  }, []);
+  const editAmount = useCallback(
+    (next: string) => {
+      setInput(sanitizeUsdInput(next, amountDecimals));
+      setNotice(undefined);
+    },
+    [amountDecimals],
+  );
 
   const handleOutcome = useCallback(
     async (outcome: DepositOutcome | undefined) => {
       if (!outcome) {
+        return;
+      }
+      const refused = depositRefusalNotice(outcome);
+      if (refused) {
+        if (refused.unpaidDeposit) {
+          refusedOperation.current = {
+            operationId: refused.unpaidDeposit.operationId,
+            refusal: refused.refusal,
+          };
+          setSheet({
+            deposit: refused.unpaidDeposit,
+            isCancelling: false,
+            cancelFailed: true,
+            refusal: refused.refusal,
+          });
+        } else {
+          setNotice(refused.refusal);
+        }
         return;
       }
       if (outcome.kind === 'failed' && outcome.stage === 'prepare') {
@@ -300,14 +381,20 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         }
       }
       if (outcome.kind === 'submitted') {
-        setStage({ kind: 'processing', amount: outcome.deposit.amount });
+        setStage({ kind: 'processing', deposit: outcome.deposit });
         return;
       }
       if (outcome.kind === 'in_progress') {
+        const previous = refusedOperation.current;
+        const refusal =
+          previous?.operationId === outcome.deposit?.operationId
+            ? previous?.refusal
+            : undefined;
         setSheet({
           deposit: outcome.deposit,
           isCancelling: false,
-          cancelFailed: false,
+          cancelFailed: refusal !== undefined,
+          refusal,
         });
         return;
       }
@@ -323,6 +410,13 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   );
 
   const addFunds = useCallback(async () => {
+    if (
+      !canContinue ||
+      (environment?.transferMode === 'wallet' &&
+        !findDepositNetworkClientId(environment.network.chainId))
+    ) {
+      return;
+    }
     setNotice(undefined);
     const amount = toDepositAmount(input);
     const tracker = analytics.capture();
@@ -343,7 +437,16 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       trackDepositSteps(depositOutcomeSteps(outcome), amount, tracker);
     }
     await handleOutcome(outcome);
-  }, [analytics, flow, handleOutcome, input, reportBlocked, trackDepositSteps]);
+  }, [
+    analytics,
+    canContinue,
+    environment,
+    flow,
+    handleOutcome,
+    input,
+    reportBlocked,
+    trackDepositSteps,
+  ]);
 
   const continueOpenDeposit = useCallback(
     async (deposit: PredictDepositOperation) => {
@@ -390,6 +493,10 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         deposit.amount,
         tracker,
       );
+      if (cancelled && sheet?.refusal) {
+        refusedOperation.current = undefined;
+        setNotice(sheet.refusal);
+      }
       setSheet((current) => {
         if (!current || cancelled) {
           return undefined;
@@ -397,7 +504,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         return { ...current, isCancelling: false, cancelFailed: true };
       });
     },
-    [analytics, flow, trackDepositSteps],
+    [analytics, flow, sheet?.refusal, trackDepositSteps],
   );
 
   const closeSheet = useCallback(() => setSheet(undefined), []);
@@ -410,12 +517,23 @@ export const PredictDepositScreen = (): React.JSX.Element => {
       environmentResolution.reason === 'error'
         ? strings('predict_next.deposit.unavailable_error')
         : strings('predict_next.deposit.unavailable');
+  } else if (isEnvironmentReady && setupMessage) {
+    alertText = strings(setupMessage);
   } else if (isShort && environment) {
     alertText = strings('predict_next.deposit.not_enough_usdc', {
       network: environment.network.networkName,
     });
   } else if (isBelowMinimum) {
-    alertText = strings('predict_next.deposit.minimum');
+    alertText = catalogPolicy
+      ? strings('predict_next.deposit.pay_errors.minimum', {
+          amount: formatUsd(
+            catalogPolicy.minimumAmount,
+            // The catalog's own precision: rounding could show a minimum
+            // the keypad still refuses.
+            Math.max(2, catalogPolicy.amountDecimals),
+          ),
+        })
+      : strings('predict_next.deposit.minimum');
   }
   const noticeText = notice ? strings(NOTICE_COPY[notice]) : undefined;
 
@@ -484,7 +602,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     : false;
   const canContinueSheet =
     !isCheckingStepUp &&
-    (isEnvironmentReady ||
+    ((isEnvironmentReady && !setupMessage) ||
       (Boolean(fundingWallet) && sheetHasSubmittedTransfer));
 
   return (
@@ -502,7 +620,12 @@ export const PredictDepositScreen = (): React.JSX.Element => {
         backButtonProps={{ testID: PredictDepositScreenTestIds.BACK }}
       />
       {stage.kind === 'processing' ? (
-        <DepositProcessing amount={stage.amount} onDone={close} />
+        <DepositProcessing
+          key={stage.deposit.operationId}
+          venueId={venueId}
+          deposit={stage.deposit}
+          onDone={close}
+        />
       ) : (
         <Box className="flex-1 justify-between">
           <Box className="flex-1 items-center justify-center gap-3.5">
@@ -556,7 +679,12 @@ export const PredictDepositScreen = (): React.JSX.Element => {
                 variant={ButtonVariant.Primary}
                 size={ButtonSize.Lg}
                 isFullWidth
-                isDisabled={!canContinue || flow.isWorking || isCheckingStepUp}
+                isDisabled={
+                  !canContinue ||
+                  flow.isWorking ||
+                  isCheckingStepUp ||
+                  Boolean(sheet?.refusal)
+                }
                 isLoading={flow.isWorking || isCheckingStepUp}
                 onPress={addFunds}
                 testID={PredictDepositScreenTestIds.ADD_FUNDS}
@@ -572,10 +700,11 @@ export const PredictDepositScreen = (): React.JSX.Element => {
           deposit={sheet.deposit}
           hasSubmittedTransfer={sheetHasSubmittedTransfer}
           environmentResolution={environmentResolution}
-          canContinue={canContinueSheet}
+          canContinue={canContinueSheet && !sheet.refusal}
           canCancel={Boolean(fundingWallet)}
           isCancelling={sheet.isCancelling}
           cancelFailed={sheet.cancelFailed}
+          refusal={sheet.refusal}
           onContinue={continueOpenDeposit}
           onCancel={cancelOpenDeposit}
           onClose={closeSheet}

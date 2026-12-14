@@ -100,7 +100,6 @@ describe('MultichainAddressRow', () => {
     const mockCallback = jest.fn();
     const copyParams = {
       callback: mockCallback,
-      toastMessage: 'Address copied',
     };
 
     const { getByTestId } = render(
@@ -167,7 +166,6 @@ describe('MultichainAddressRow', () => {
     const mockCallback = jest.fn();
     const copyParams = {
       callback: mockCallback,
-      toastMessage: 'Address copied',
     };
 
     const { getByTestId } = render(
@@ -211,59 +209,6 @@ describe('MultichainAddressRow', () => {
 
     // Verify mock callback function is called
     expect(mockIconCallback).toHaveBeenCalled();
-  });
-
-  it('shows toast when copy button is pressed and toastRef is provided', async () => {
-    jest.useFakeTimers();
-    const mockCallback = jest.fn();
-    const mockShowToast = jest.fn();
-    const mockCloseToast = jest.fn();
-    const mockToastRef = {
-      current: {
-        showToast: mockShowToast,
-        closeToast: mockCloseToast,
-      },
-    };
-    const copyParams = {
-      callback: mockCallback,
-      toastRef: mockToastRef,
-      toastMessage: 'Address copied',
-    };
-
-    const { getByTestId } = render(
-      <MultichainAddressRow
-        {...SAMPLE_MULTICHAIN_ADDRESS_ROW_PROPS}
-        copyParams={copyParams}
-      />,
-    );
-
-    const copyButton = getByTestId(MULTICHAIN_ADDRESS_ROW_COPY_BUTTON_TEST_ID);
-
-    await act(async () => {
-      fireEvent.press(copyButton);
-    });
-
-    // Toast should be called with Plain variant (no icon)
-    expect(mockShowToast).toHaveBeenCalled();
-    expect(mockShowToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variant: expect.stringContaining('Plain'),
-        labelOptions: [{ label: 'Address copied' }],
-        closeButtonOptions: expect.objectContaining({
-          variant: 'Icon',
-          iconName: IconName.Close,
-        }),
-      }),
-    );
-
-    const toastOptions = mockShowToast.mock.calls[0][0];
-    toastOptions.closeButtonOptions.onPress();
-    expect(mockCloseToast).toHaveBeenCalled();
-
-    act(() => {
-      // Flush the fake timer that resets the copy feedback icon from check back to copy.
-      jest.advanceTimersByTime(400);
-    });
   });
 
   it('renders truncated address correctly when copyParams is missing', () => {

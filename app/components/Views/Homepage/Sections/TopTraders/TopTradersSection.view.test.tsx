@@ -49,8 +49,6 @@ import {
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: asserts the shared homepage section title id
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
-import { LEADERBOARD_LANDING_FEED_AB_KEY } from '../../../SocialLeaderboard/SocialV0View/abTestConfig';
-// eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
 import { SOCIAL_V1_AB_KEY } from '../../../SocialLeaderboard/SocialV1View/abTestConfig';
 /* eslint-disable import-x/no-restricted-paths -- test-only: exercises the post-consent V1 navigation path */
 import {
@@ -305,56 +303,33 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Entry points: header / View more → Follow Trading home (A/B arms)
+  // Entry points: header / View more → Follow Trading home
   // -------------------------------------------------------------------------
 
-  it('opens the legacy leaderboard tab from the header with the homepage source when both experiments are in control', async () => {
-    renderHomeTopTradersSection([
-      {
-        name: Routes.SOCIAL.V0,
-        Component: createRouteParamsProbe(Routes.SOCIAL.V0),
-      },
-      { name: Routes.SOCIAL.V1 },
-    ]);
-    await findAlphaCard();
-
-    fireEvent.press(screen.getByTestId(SECTION_TITLE_ID));
-
-    expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
-      source: 'home_carousel',
-      landingTab: 'leaderboard',
-    });
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('lands on the Feed tab with the All audience from the View more card under the landing-feed treatment', async () => {
-    renderHomeTopTradersSection(
-      [
+  it.each([SECTION_TITLE_ID, VIEW_MORE_CARD_ID])(
+    'opens the legacy leaderboard from %s with the homepage source when Social V1 is not assigned',
+    async (entryPointId) => {
+      renderHomeTopTradersSection([
         {
           name: Routes.SOCIAL.V0,
           Component: createRouteParamsProbe(Routes.SOCIAL.V0),
         },
-      ],
-      {
-        overrides: abTestOverrides({
-          [LEADERBOARD_LANDING_FEED_AB_KEY]: 'treatment',
-        }),
-      },
-    );
-    await findAlphaCard();
+        { name: Routes.SOCIAL.V1 },
+      ]);
+      await findAlphaCard();
 
-    fireEvent.press(screen.getByTestId(VIEW_MORE_CARD_ID));
+      fireEvent.press(screen.getByTestId(entryPointId));
 
-    expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
-      source: 'home_carousel',
-      landingTab: 'feed',
-      landingFeedAudience: 'all',
-    });
-  });
+      expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
+        source: 'home_carousel',
+      });
+      expect(
+        screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
-  it('switches to the Social tab without a landing tab when the Social V1 treatment is assigned', async () => {
+  it('switches to the Social tab when the Social V1 treatment is assigned', async () => {
     await acceptSocialTerms();
     renderHomeTopTradersSection(
       [
@@ -372,8 +347,6 @@ describeForPlatforms('Homepage TopTradersSection', () => {
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
                   [SOCIAL_V1_AB_KEY]: 'treatment',
-                  // Even with a feed landing assigned, V1 owns its own landing.
-                  [LEADERBOARD_LANDING_FEED_AB_KEY]: 'treatment',
                 },
               },
               ProfileController: {
