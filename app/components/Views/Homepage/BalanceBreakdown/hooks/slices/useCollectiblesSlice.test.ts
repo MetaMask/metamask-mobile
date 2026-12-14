@@ -65,7 +65,7 @@ describe('useCollectiblesSlice', () => {
       isPending: false,
       isError: false,
       refetch: jest.fn(),
-    } as ReturnType<typeof useCollectiblesWalletCardsBalance>);
+    } as unknown as ReturnType<typeof useCollectiblesWalletCardsBalance>);
     mockSyncCollectiblesPortfolioDailySamples.mockResolvedValue({
       baselineUsd: 90,
     });
@@ -115,7 +115,7 @@ describe('useCollectiblesSlice', () => {
       isPending: false,
       isError: true,
       refetch: jest.fn(),
-    } as ReturnType<typeof useCollectiblesWalletCardsBalance>);
+    } as unknown as ReturnType<typeof useCollectiblesWalletCardsBalance>);
 
     const { result } = renderHook(() => useCollectiblesSlice(toUserCurrency));
 

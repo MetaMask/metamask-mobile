@@ -1,12 +1,18 @@
 import { useCallback } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import {
+  useNavigation,
+  type NavigationProp,
+} from '@react-navigation/native';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useMoneyHomeNavigation } from '../../../../UI/Money/hooks/useMoneyHomeNavigation';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { usePredictEntryActions } from '../../../../UI/PredictNext';
 import { usePerpsNavigationHandlers } from '../../Sections/Perpetuals/hooks/usePerpsNavigationHandlers';
-import { collectiblesRoutes } from '../../../../UI/Collectibles/routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '../../../../UI/Collectibles/routeNames';
 import type { SliceKey } from '../../BalanceBreakdown/types';
 import { useHomepageScrollContext } from '../../context/HomepageScrollContext';
 import { HOMEPAGE_BALANCE_BREAKDOWN_ENTRY_POINT } from '../../abTestConfig';
@@ -33,6 +39,8 @@ export function useHomepageBalanceBreakdownNavigation({
   transactionActiveAbTests,
 }: UseHomepageBalanceBreakdownNavigationArgs = {}) {
   const navigation = useNavigation();
+  const collectiblesNavigation =
+    navigation as NavigationProp<CollectiblesParamList>;
   const { entryPoint, appSessionId, visitId } = useHomepageScrollContext();
   const { navigateToMoneyHome } = useMoneyHomeNavigation();
   const { navigateToPerpsHome } = usePerpsNavigationHandlers({
@@ -101,7 +109,7 @@ export function useHomepageBalanceBreakdownNavigation({
           });
           break;
         case 'collectibles':
-          navigation.navigate(collectiblesRoutes.root, {
+          collectiblesNavigation.navigate(collectiblesRoutes.root, {
             screen: collectiblesRoutes.home,
             params: { tab: 'collection' },
           });

@@ -44,9 +44,13 @@ export async function syncCollectiblesPortfolioDailySamples(
   valueUsd: number,
   now = Date.now(),
 ): Promise<{ baselineUsd?: number }> {
-  const existing = parseStoredSamples(await StorageWrapper.getItem(storageKey(address)));
+  const existing = parseStoredSamples(
+    await StorageWrapper.getItem(storageKey(address)),
+  );
   const baselineUsd = pickCollectiblesBaselineUsd(existing, now);
-  const pruned = existing.filter((sample) => now - sample.capturedAt < retentionMs);
+  const pruned = existing.filter(
+    (sample) => now - sample.capturedAt < retentionMs,
+  );
   const last = pruned[pruned.length - 1];
   const shouldAppend =
     !last ||

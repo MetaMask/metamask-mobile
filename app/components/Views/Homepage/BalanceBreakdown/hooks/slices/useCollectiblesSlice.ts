@@ -8,28 +8,28 @@ import { useIsScreenFocused } from '../../../../../../hooks/useIsScreenFocused';
 import type { BalanceSlice, FiatConverter, SliceStatus } from '../../types';
 import { syncCollectiblesPortfolioDailySamples } from '../../utils/collectiblesPortfolioDailyBaseline';
 
-export function useCollectiblesSlice(toUserCurrency: FiatConverter): BalanceSlice {
+export function useCollectiblesSlice(
+  toUserCurrency: FiatConverter,
+): BalanceSlice {
   const isEnabled = useSelector(selectCollectiblesEnabled);
   const account = usePackPartnerAccount();
   const address = account?.address ?? '';
   const hasAccount = Boolean(address);
   const isFocused = useIsScreenFocused();
-  const [dailyBaselineFiat, setDailyBaselineFiat] = useState<number | undefined>();
+  const [dailyBaselineFiat, setDailyBaselineFiat] = useState<
+    number | undefined
+  >();
 
-  const {
-    data,
-    isError,
-    isPending,
-    refetch,
-  } = useCollectiblesWalletCardsBalance(address, {
-    enabled: isEnabled && hasAccount,
-  });
+  const { data, isError, isPending, refetch } =
+    useCollectiblesWalletCardsBalance(address, {
+      enabled: isEnabled && hasAccount,
+    });
 
   useEffect(() => {
     if (!isFocused || !hasAccount || !isEnabled) {
       return;
     }
-    void refetch();
+    refetch().catch(() => undefined);
   }, [hasAccount, isEnabled, isFocused, refetch]);
 
   const { status, valueFiat, valueUsd } = useMemo((): {
@@ -51,9 +51,7 @@ export function useCollectiblesSlice(toUserCurrency: FiatConverter): BalanceSlic
     }
     const insuredBaseUnits = data?.totalInsuredValue;
     const usd =
-      insuredBaseUnits == null
-        ? 0
-        : usdFromBaseUnits(insuredBaseUnits);
+      insuredBaseUnits == null ? 0 : usdFromBaseUnits(insuredBaseUnits);
     const converted = toUserCurrency(usd);
     if (converted === undefined || !Number.isFinite(converted)) {
       return { status: 'error', valueFiat: 0 };
@@ -67,22 +65,20 @@ export function useCollectiblesSlice(toUserCurrency: FiatConverter): BalanceSlic
       return;
     }
     let cancelled = false;
-    void (async () => {
-      const { baselineUsd } = await syncCollectiblesPortfolioDailySamples(
-        address,
-        valueUsd,
-      );
-      if (cancelled) {
-        return;
-      }
-      const baselineFiat =
-        baselineUsd !== undefined ? toUserCurrency(baselineUsd) : undefined;
-      setDailyBaselineFiat(
-        baselineFiat !== undefined && Number.isFinite(baselineFiat)
-          ? baselineFiat
-          : undefined,
-      );
-    })();
+    syncCollectiblesPortfolioDailySamples(address, valueUsd)
+      .then(({ baselineUsd }) => {
+        if (cancelled) {
+          return;
+        }
+        const baselineFiat =
+          baselineUsd !== undefined ? toUserCurrency(baselineUsd) : undefined;
+        setDailyBaselineFiat(
+          baselineFiat !== undefined && Number.isFinite(baselineFiat)
+            ? baselineFiat
+            : undefined,
+        );
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
