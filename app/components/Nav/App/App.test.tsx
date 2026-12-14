@@ -11,6 +11,8 @@ import {
   EXISTING_USER,
 } from '../../../constants/storage';
 import {
+  CommonActions,
+  createNavigationContainerRef,
   NavigationContainer,
   NavigationState,
   PartialState,
@@ -30,6 +32,7 @@ import { AvatarAccountType } from '../../../component-library/components/Avatars
 import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOnboardingController';
 import { TraceName } from '../../../util/trace';
 import { isNetworkUiRedesignEnabled } from '../../../util/networks/isNetworkUiRedesignEnabled';
+import { AddressListViewedSource } from '../../../util/analytics/addressListViewedTracking';
 import Logger from '../../../util/Logger';
 
 const mockQueueColdHomepageReadyTrace = jest.fn();
@@ -552,9 +555,10 @@ describe('App', () => {
     ) => {
       const mockStore = configureMockStore();
       const store = mockStore(mockLoggedInState);
+      const navigationRef = createNavigationContainerRef();
 
       const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer initialState={routeState}>
+        <NavigationContainer initialState={routeState} ref={navigationRef}>
           <Provider store={store}>
             <ThemeContext.Provider value={mockTheme}>
               {children}
@@ -563,8 +567,71 @@ describe('App', () => {
         </NavigationContainer>
       );
 
-      return render(<App />, { wrapper: Providers });
+      return { ...render(<App />, { wrapper: Providers }), navigationRef };
     };
+
+    describe.each([
+      { parent: 'AppFlow', fromGroupDetails: false },
+      { parent: 'MultichainAccountGroupDetails', fromGroupDetails: true },
+    ])('$parent list screens', ({ fromGroupDetails }) => {
+      it.each([
+        {
+          name: Routes.MULTICHAIN_ACCOUNTS.ADDRESS_LIST,
+          testID: 'mock-address-list',
+          params: {
+            groupId: mockAccountGroupId,
+            title: 'Addresses',
+            source: AddressListViewedSource.ACCOUNT_DETAILS,
+            onLoad: jest.fn(),
+          },
+        },
+        {
+          name: Routes.MULTICHAIN_ACCOUNTS.PRIVATE_KEY_LIST,
+          testID: 'mock-pk-list',
+          params: { groupId: mockAccountGroupId, title: 'Private keys' },
+        },
+      ])(
+        'opens $name directly and returns to its caller',
+        async ({ name, testID, params }) => {
+          const { getByTestId, navigationRef } = renderAppWithRouteState({
+            routes: [
+              fromGroupDetails
+                ? {
+                    name: Routes.MULTICHAIN_ACCOUNTS.ACCOUNT_GROUP_DETAILS,
+                    params: { accountGroup: mockAccountGroup },
+                  }
+                : { name: Routes.FOX_LOADER },
+            ],
+          });
+          const callerKey = navigationRef.getCurrentRoute()?.key;
+          expect(callerKey).toBeDefined();
+
+          await act(async () => {
+            navigationRef.dispatch(CommonActions.navigate(name, params));
+          });
+
+          expect(getByTestId(testID)).toBeOnTheScreen();
+          const root = navigationRef.getRootState();
+          const rootRoute = root.routes[root.index];
+          const owner = fromGroupDetails ? rootRoute.state : root;
+          if (fromGroupDetails) {
+            expect(rootRoute.name).toBe(
+              Routes.MULTICHAIN_ACCOUNTS.ACCOUNT_GROUP_DETAILS,
+            );
+          }
+          const route = owner?.routes[owner.index ?? 0];
+          expect(route).toMatchObject({ name, params });
+          expect(route?.state).toBeUndefined();
+          expect(navigationRef.getCurrentRoute()?.key).toBe(route?.key);
+
+          await act(async () => {
+            navigationRef.goBack();
+          });
+
+          expect(navigationRef.getCurrentRoute()?.key).toBe(callerKey);
+        },
+      );
+    });
 
     it('renders the multichain account details screen when navigated to', async () => {
       const routeState = {
@@ -2153,48 +2220,6 @@ describe('App', () => {
               node.props.stackAnimation === 'slide_from_bottom',
           ),
         ).not.toHaveLength(0);
-      });
-    });
-
-    it('renders the MultichainAddressList screen', async () => {
-      const routeState = {
-        index: 0,
-        routes: [
-          {
-            name: Routes.MULTICHAIN_ACCOUNTS.ADDRESS_LIST,
-            state: {
-              index: 0,
-              routes: [{ name: Routes.MULTICHAIN_ACCOUNTS.ADDRESS_LIST }],
-            },
-          },
-        ],
-      };
-
-      const { getByTestId } = renderAppAtRoute(routeState);
-
-      await waitFor(() => {
-        expect(getByTestId('mock-address-list')).toBeOnTheScreen();
-      });
-    });
-
-    it('renders the MultichainPrivateKeyList screen', async () => {
-      const routeState = {
-        index: 0,
-        routes: [
-          {
-            name: Routes.MULTICHAIN_ACCOUNTS.PRIVATE_KEY_LIST,
-            state: {
-              index: 0,
-              routes: [{ name: Routes.MULTICHAIN_ACCOUNTS.PRIVATE_KEY_LIST }],
-            },
-          },
-        ],
-      };
-
-      const { getByTestId } = renderAppAtRoute(routeState);
-
-      await waitFor(() => {
-        expect(getByTestId('mock-pk-list')).toBeOnTheScreen();
       });
     });
   });
