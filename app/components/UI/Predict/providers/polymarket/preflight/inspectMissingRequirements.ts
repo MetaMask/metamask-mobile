@@ -1,3 +1,4 @@
+import { ethers } from 'ethers';
 import { getAllowance, getIsApprovedForAll } from '../utils';
 import type { V2AllowanceRequirement } from './v2AllowanceRequirements';
 
@@ -21,7 +22,9 @@ export async function inspectMissingRequirements({
           spender: requirement.spender,
         });
 
-        return allowance > 0n ? undefined : requirement;
+        return allowance === ethers.constants.MaxUint256.toBigInt()
+          ? undefined
+          : requirement;
       }
 
       const approved = await readIsApprovedForAll({
