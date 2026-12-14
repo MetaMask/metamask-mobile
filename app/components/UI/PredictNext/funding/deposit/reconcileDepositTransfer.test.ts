@@ -24,6 +24,7 @@ import {
   clearAllSessionDepositTransfers,
   clearSessionDepositTransfer,
   clearSessionDepositTransfersForOperation,
+  findLocalDepositTransfer,
   findMatchingDepositTransaction,
   findMatchingUnapprovedDepositTransactions,
   getSessionDepositTransfer,
@@ -778,6 +779,176 @@ describe('session deposit transfer store', () => {
       operationId: 'op-1',
     });
     expect(getSessionDepositTransfer(key)).toBeUndefined();
+  });
+});
+
+describe('findLocalDepositTransfer', () => {
+  afterEach(() => {
+    clearAllSessionDepositTransfers();
+  });
+
+  it('returns undefined when neither a matching wallet transaction nor an in-session transfer exists', () => {
+    const result = findLocalDepositTransfer({
+      transactions: [],
+      venueId: VENUE_ID,
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toBeUndefined();
+  });
+
+  it('prefers a committed wallet transaction over an in-session transfer', () => {
+    const walletTx = makeTx({
+      status: TransactionStatus.submitted,
+      hash: HASH_1,
+      requestId: depositTransferRequestId(OPERATION_ID),
+    });
+    recordSessionDepositTransfer(
+      { venueId: VENUE_ID, operationId: OPERATION_ID, from: FROM, plan: PLAN },
+      { txHash: HASH_2, chainId: 8453, to: USDC, data: DATA },
+    );
+
+    const result = findLocalDepositTransfer({
+      transactions: [walletTx],
+      venueId: VENUE_ID,
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'submitted',
+      transfer: { txHash: HASH_1, chainId: 8453, to: USDC, data: DATA },
+    });
+  });
+
+  it('prefers a committed pending wallet transaction over an in-session transfer', () => {
+    const signedTx = makeTx({
+      id: 'tx-signed',
+      status: TransactionStatus.signed,
+      hash: undefined,
+      requestId: depositTransferRequestId(OPERATION_ID),
+    });
+    recordSessionDepositTransfer(
+      { venueId: VENUE_ID, operationId: OPERATION_ID, from: FROM, plan: PLAN },
+      { txHash: HASH_2, chainId: 8453, to: USDC, data: DATA },
+    );
+
+    const result = findLocalDepositTransfer({
+      transactions: [signedTx],
+      venueId: VENUE_ID,
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'pending',
+      transactionMeta: signedTx,
+    });
+  });
+
+  it('prefers a non-failed in-session transfer over an unapproved wallet transaction', () => {
+    const unapprovedTx = makeTx({
+      id: 'tx-unapproved',
+      status: TransactionStatus.unapproved,
+      hash: undefined,
+      requestId: depositTransferRequestId(OPERATION_ID),
+    });
+    const transfer = { txHash: HASH_1, chainId: 8453, to: USDC, data: DATA };
+    recordSessionDepositTransfer(
+      { venueId: VENUE_ID, operationId: OPERATION_ID, from: FROM, plan: PLAN },
+      transfer,
+    );
+
+    const result = findLocalDepositTransfer({
+      transactions: [unapprovedTx],
+      venueId: VENUE_ID,
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toStrictEqual({ kind: 'submitted', transfer });
+  });
+
+  it('falls back to an unapproved wallet transaction when the in-session transfer hash is known failed', () => {
+    const unapprovedTx = makeTx({
+      id: 'tx-unapproved',
+      status: TransactionStatus.unapproved,
+      hash: undefined,
+      requestId: depositTransferRequestId(OPERATION_ID),
+    });
+    const failedTx = makeTx({
+      id: 'tx-failed',
+      status: TransactionStatus.failed,
+      hash: HASH_1,
+    });
+    recordSessionDepositTransfer(
+      { venueId: VENUE_ID, operationId: OPERATION_ID, from: FROM, plan: PLAN },
+      { txHash: HASH_1, chainId: 8453, to: USDC, data: DATA },
+    );
+
+    const result = findLocalDepositTransfer({
+      transactions: [unapprovedTx, failedTx],
+      venueId: VENUE_ID,
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toStrictEqual({
+      kind: 'pending',
+      transactionMeta: unapprovedTx,
+    });
+  });
+
+  it('falls back to a non-failed in-session transfer when no wallet transaction matches', () => {
+    const transfer = { txHash: HASH_1, chainId: 8453, to: USDC, data: DATA };
+    recordSessionDepositTransfer(
+      { venueId: VENUE_ID, operationId: OPERATION_ID, from: FROM, plan: PLAN },
+      transfer,
+    );
+
+    const result = findLocalDepositTransfer({
+      transactions: [],
+      venueId: VENUE_ID,
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toStrictEqual({ kind: 'submitted', transfer });
+  });
+
+  it('ignores an in-session transfer whose hash is known failed in the wallet', () => {
+    recordSessionDepositTransfer(
+      { venueId: VENUE_ID, operationId: OPERATION_ID, from: FROM, plan: PLAN },
+      { txHash: HASH_1, chainId: 8453, to: USDC, data: DATA },
+    );
+    const failedTx = makeTx({
+      status: TransactionStatus.failed,
+      hash: HASH_1,
+    });
+
+    const result = findLocalDepositTransfer({
+      transactions: [failedTx],
+      venueId: VENUE_ID,
+      from: FROM,
+      plan: PLAN,
+      createdAt: CREATED_AT,
+      operationId: OPERATION_ID,
+    });
+
+    expect(result).toBeUndefined();
   });
 });
 

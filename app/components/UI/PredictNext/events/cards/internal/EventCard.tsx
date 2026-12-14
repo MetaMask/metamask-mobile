@@ -159,10 +159,15 @@ const Action = ({ children }: { children: React.ReactNode }) => (
 interface FooterProps {
   children: React.ReactNode;
   testID?: string;
+  className?: string;
 }
 
-const Footer = ({ children, testID }: FooterProps) => (
-  <Box className="flex-row items-center justify-between" testID={testID}>
+const Footer = ({
+  children,
+  testID,
+  className = 'flex-row items-center justify-between',
+}: FooterProps) => (
+  <Box className={className} testID={testID}>
     {children}
   </Box>
 );
@@ -195,14 +200,56 @@ const Volume = ({ value, testID }: { value?: string; testID?: string }) => {
   return volume === undefined ? null : (
     <Text
       variant={TextVariant.BodyXs}
-      fontWeight={FontWeight.Medium}
+      fontWeight={FontWeight.Regular}
       color={TextColor.TextAlternative}
       testID={testID}
     >
-      ${volume} Vol
+      {strings('predict_next.event.card_volume_label', { volume })}
     </Text>
   );
 };
+
+interface VolumeFooterProps {
+  /** The Event's volume. The row renders nothing without one. */
+  volume?: string;
+  /** Opens the Event, like the rest of the card. */
+  onPress: () => void;
+  /**
+   * Extra classes for the row, such as side padding on a card whose Root has
+   * none. Padding here stays inside the touch target.
+   */
+  className?: string;
+  testID?: string;
+  volumeTestID?: string;
+}
+
+/**
+ * The bottom row shared by every card format: the volume pinned to the right,
+ * as "$4.2M vol.". The row is a touch target that opens the Event, and it
+ * renders nothing for an Event with no volume. A card with no horizontal
+ * padding of its own pads this row in its caller.
+ */
+const VolumeFooter = ({
+  volume,
+  onPress,
+  className,
+  testID,
+  volumeTestID,
+}: VolumeFooterProps) =>
+  formatVolume(volume) === undefined ? null : (
+    <NativePressable
+      onPress={onPress}
+      accessible={false}
+      focusable={false}
+      testID={testID}
+    >
+      <Footer
+        className={`flex-row items-center justify-end${className ? ` ${className}` : ''}`}
+      >
+        <Volume value={volume} testID={volumeTestID} />
+      </Footer>
+    </NativePressable>
+  );
 
 const MoreMarkets = ({
   count,
@@ -457,6 +504,7 @@ export const EventCard = {
   FooterLeading,
   MetadataTag,
   Volume,
+  VolumeFooter,
   MoreMarkets,
   OutcomeRow,
   HeaderRow,

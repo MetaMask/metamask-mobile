@@ -6,13 +6,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Image,
-  Linking,
-  Pressable,
-} from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
   BottomSheet,
@@ -58,6 +53,7 @@ import type {
 } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatUsd } from '../../../utils/formatUsd';
+import { openPredictLink } from '../../../utils/openPredictLink';
 import { formatContractCount } from '../../../utils/formatShares';
 import { sanitizeContractsInput } from '../../../utils/sanitizeContractsInput';
 import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
@@ -876,14 +872,14 @@ export const PredictOrderFlowSheet = ({
     }
     setAmount((current) => sanitizeUsdInput(current.slice(0, -1)));
   }, [intent.action, isAmountEditable, leaveCommit, orderAnalytics]);
-  /** Sets a quick-amount chip's fraction of the balance, in whole cents. */
+  /** Sets the entered amount to a dollar quick-amount chip's value. */
   const handleSetAmount = useCallback(
-    (next: BigNumber, preset: '25' | '50' | '75') => {
+    (next: BigNumber, preset: '10' | '25' | '50') => {
       if (!isAmountEditable) {
         return;
       }
       leaveCommit();
-      orderAnalytics.amountEntered(`preset_${preset}`);
+      orderAnalytics.amountEntered(`preset_usd_${preset}`);
       setAmount(sanitizeUsdInput(toAmountInput(next)));
     },
     [isAmountEditable, leaveCommit, orderAnalytics],
@@ -927,11 +923,9 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     orderAnalytics.interacted('venue_terms_opened');
-    Linking.openURL(termsUrl).catch((error: Error) => {
-      // Opening the terms page must never break the Order flow; the link is
-      // informational, so a failure is only logged.
-      Logger.error(error, 'PredictNext: failed to open the terms URL');
-    });
+    // Opening the terms page must never break the Order flow; the helper
+    // logs a failure, so nothing is left to handle here.
+    openPredictLink(termsUrl).catch(() => undefined);
   }, [orderAnalytics, termsUrl]);
 
   /** Closes the sheet, reporting how. A close that unmounts the sheet
@@ -1196,13 +1190,15 @@ export const PredictOrderFlowSheet = ({
           {/* The event mark is unboxed, as the Kalshi x Predict design
            * does with team logos. */}
           {intent.eventImageUrl ? (
-            <Image
-              source={{ uri: intent.eventImageUrl }}
-              style={tw.style('h-10 w-10')}
-              resizeMode="contain"
+            <ExpoImage
+              source={intent.eventImageUrl}
+              recyclingKey={intent.eventImageUrl}
+              contentFit="cover"
+              style={tw.style('h-10 w-10 rounded-lg')}
+              accessible={false}
             />
           ) : (
-            <Box className="size-10 rounded-full bg-muted" />
+            <Box className="size-10 rounded-lg bg-muted" />
           )}
           <Box className="min-w-0 flex-1">
             <Text

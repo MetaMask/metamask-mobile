@@ -28,14 +28,26 @@ jest.mock('../../../../../selectors/multichainAccounts/accounts', () => ({
 // Mock PerpsTokenLogo
 jest.mock('../PerpsTokenLogo', () => ({
   __esModule: true,
-  default: ({ size, testID }: { size: number; testID?: string }) => {
-    const { View } = jest.requireActual('react-native');
+  default: ({
+    size,
+    testID,
+    providerId,
+  }: {
+    size: number;
+    testID?: string;
+    providerId?: string;
+  }) => {
+    const { View, Text } = jest.requireActual('react-native');
 
     return (
       <View
         testID={testID || 'perps-token-logo'}
         style={{ width: size, height: size }}
-      />
+      >
+        {providerId && (
+          <Text testID="perps-token-logo-provider">{providerId}</Text>
+        )}
+      </View>
     );
   },
 }));
@@ -237,6 +249,34 @@ describe('PerpsTransactionItem', () => {
     // PerpsTokenLogo should be rendered with BTC as symbol
     expect(getByTestId('perps-token-logo')).toBeTruthy();
     expect(mockRenderRightContent).toHaveBeenCalledWith(btcTransaction);
+  });
+
+  it('should pass the venue to PerpsTokenLogo when the transaction has one', () => {
+    const { getByTestId } = render(
+      <PerpsTransactionItem
+        item={{ ...mockTransaction, providerId: 'lighter' }}
+        styles={mockStyles}
+        onPress={mockOnPress}
+        renderRightContent={mockRenderRightContent}
+      />,
+    );
+
+    expect(getByTestId('perps-token-logo-provider').props.children).toBe(
+      'lighter',
+    );
+  });
+
+  it('should not pass a venue to PerpsTokenLogo when the transaction has none', () => {
+    const { queryByTestId } = render(
+      <PerpsTransactionItem
+        item={mockTransaction}
+        styles={mockStyles}
+        onPress={mockOnPress}
+        renderRightContent={mockRenderRightContent}
+      />,
+    );
+
+    expect(queryByTestId('perps-token-logo-provider')).toBeNull();
   });
 
   it('should handle different transaction types', () => {
