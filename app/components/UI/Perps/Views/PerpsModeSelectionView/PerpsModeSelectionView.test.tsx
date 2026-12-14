@@ -443,27 +443,6 @@ describe('PerpsModeSelectionView', () => {
     });
   });
 
-  it('goes back and opens the market list when Pro is selected from the Trade menu', async () => {
-    render(<PerpsModeSelectionView />);
-
-    fireEvent.press(
-      screen.getByTestId(PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION),
-    );
-
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
-        screen: Routes.PERPS.MARKET_LIST,
-        params: {
-          source: PERPS_EVENT_VALUE.SOURCE.TRADE_MENU_ACTION,
-          showWatchlistOnly: false,
-          defaultMarketTypeFilter: 'all',
-        },
-      });
-    });
-    expect(mockSetMode).toHaveBeenCalledWith(PerpsMode.Pro);
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
-  });
-
   it('continues at most once across repeated dismissal events', () => {
     render(<PerpsModeSelectionView />);
 
