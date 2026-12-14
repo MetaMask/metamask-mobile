@@ -55,6 +55,14 @@ export const MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY =
 export const MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY =
   'moneyMovementNeobankEur' as const;
 
+/** LaunchDarkly key: `money-movement-neobank-offramp-usd`. */
+export const MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY =
+  'moneyMovementNeobankOfframpUsd' as const;
+
+/** LaunchDarkly key: `money-movement-neobank-offramp-brl`. */
+export const MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY =
+  'moneyMovementNeobankOfframpBrl' as const;
+
 interface MoneyMovementNeobankFlag extends VersionGatedFeatureFlag {
   chooseCurrency?: unknown;
   regionOverride?: unknown;
@@ -236,6 +244,28 @@ export const selectNeobankMarkets = createSelector(
       readNeobankMarket(
         remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY],
         'EUR',
+      ),
+    ].filter((market): market is VbaMarket => market !== undefined),
+);
+
+/**
+ * Open bank withdrawal (off-ramp) markets, one flag per payout currency, read
+ * the same way as `selectNeobankMarkets`. Kept apart from the deposit flags so
+ * each market can open withdrawals on its own date.
+ *
+ * @returns The open withdrawal markets, BRL first.
+ */
+export const selectNeobankOfframpMarkets = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): VbaMarket[] =>
+    [
+      readNeobankMarket(
+        remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY],
+        'BRL',
+      ),
+      readNeobankMarket(
+        remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY],
+        'USD',
       ),
     ].filter((market): market is VbaMarket => market !== undefined),
 );
