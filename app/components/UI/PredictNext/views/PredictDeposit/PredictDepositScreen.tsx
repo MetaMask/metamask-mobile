@@ -40,7 +40,15 @@ import {
 } from '../../analytics/fundingEvents';
 import { readKalshiStepUpRequired } from '../../../KYC/Kalshi/kalshiBannerState';
 import { PredictError, PredictErrorCode } from '../../errors';
-import type { DepositOutcome, DepositRefusal } from '../../funding';
+import {
+  DEFAULT_DEPOSIT_AMOUNT_POLICY,
+  type DepositOutcome,
+  type DepositRefusal,
+} from '../../funding';
+import {
+  DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS,
+  findDepositNetworkClientId,
+} from '../../funding/deposit/depositEngine';
 import { openKalshiStepUp } from '../../navigation/openKalshiStepUp';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import type {
@@ -66,19 +74,10 @@ import {
 } from './internal/depositAmount';
 import { sanitizeUsdInput } from '../../utils/sanitizeUsdInput';
 import { formatUsd } from '../../utils/formatUsd';
-import { DEFAULT_DEPOSIT_AMOUNT_POLICY } from '../../funding/deposit/checkDepositPlan';
 import { useDepositFlow } from './internal/useDepositFlow';
-import {
-  findNetworkClientId,
-  useUsdcBalance,
-  type UsdcBalance,
-} from './internal/useUsdcBalance';
+import { useUsdcBalance, type UsdcBalance } from './internal/useUsdcBalance';
 import { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
 import { useReportBlockedAction } from '../../analytics/useVenueEvents';
-
-/** How often a new deposit is read again while the venue prepares its
- * address. */
-const ADDRESS_POLL_INTERVAL_MS = 2_000;
 
 /**
  * The legacy deposit's stages: amount entry with the keypad open, then the
@@ -211,7 +210,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
   const setupMessage = !fundingWallet
     ? 'predict_next.deposit.wallet_required'
     : environment?.transferMode === 'wallet' &&
-        !findNetworkClientId(environment.network.chainId)
+        !findDepositNetworkClientId(environment.network.chainId)
       ? 'predict_next.deposit.base_required'
       : payFallback && environment?.transferMode === 'wallet'
         ? 'predict_next.deposit.reopen_pay'
@@ -284,8 +283,8 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     fundingWallet,
     addressPollIntervalMs:
       hardwareTier === 'LOW' && networkTier === 'SLOW_CELLULAR'
-        ? ADDRESS_POLL_INTERVAL_MS * 2
-        : ADDRESS_POLL_INTERVAL_MS,
+        ? DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS * 2
+        : DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS,
     onTransferSent: () => {
       const run = runRef.current;
       if (run) {
@@ -414,7 +413,7 @@ export const PredictDepositScreen = (): React.JSX.Element => {
     if (
       !canContinue ||
       (environment?.transferMode === 'wallet' &&
-        !findNetworkClientId(environment.network.chainId))
+        !findDepositNetworkClientId(environment.network.chainId))
     ) {
       return;
     }
