@@ -631,6 +631,39 @@ describe('PullToRefresh', () => {
     expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(0);
   });
 
+  it('announces the committed outcome when a fast refresh never renders as busy', async () => {
+    mockUseNetworkTier.mockReturnValue('NONE');
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    function RefreshView() {
+      const [updatedAnnouncement, setUpdatedAnnouncement] =
+        React.useState<string>();
+      return (
+        <PullToRefreshScrollView
+          refreshing={false}
+          onRefresh={async () => {
+            setUpdatedAnnouncement('Refresh failed');
+          }}
+          updatedAnnouncement={updatedAnnouncement}
+          scrollViewProps={{ testID: 'pull-refresh-scroll-view' }}
+        >
+          <View />
+        </PullToRefreshScrollView>
+      );
+    }
+    const { getByTestId } = render(<RefreshView />);
+
+    await act(async () => {
+      getByTestId(
+        'pull-refresh-scroll-view',
+      ).props.refreshControl.props.onRefresh();
+    });
+
+    expect(announce.mock.calls).toEqual([
+      [strings('common.refreshing')],
+      ['Refresh failed'],
+    ]);
+  });
+
   it('does not accept a second pull while the first handler is still pending after the prop falls', async () => {
     jest.useFakeTimers();
     let settleRefresh!: () => void;
