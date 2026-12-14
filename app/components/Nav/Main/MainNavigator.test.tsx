@@ -1895,7 +1895,11 @@ describe('MainNavigator', () => {
 
       expect(screen).toMatchObject({
         component: Browser,
-        options: { ...slideFromRightNativeOptions, headerShown: false },
+        options: {
+          ...slideFromRightNativeOptions,
+          headerShown: false,
+          fullScreenGestureEnabled: false,
+        },
       });
     });
 
