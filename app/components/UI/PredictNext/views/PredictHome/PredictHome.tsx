@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { type LayoutChangeEvent } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useSelector } from 'react-redux';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -13,6 +14,7 @@ import {
 import Reanimated from 'react-native-reanimated';
 import { useHeaderGlassInset } from '../../../../../component-library/components-temp/HeaderGlass';
 import HeaderStandardAnimatedGlass from '../../../../../component-library/components-temp/HeaderStandardAnimatedGlass';
+import { selectPredictBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/predictBrandRefresh';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
@@ -558,6 +560,7 @@ const PredictHomeView = ({
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
   const { scrollY, titleSectionHeightSv, setTitleSectionHeight, onScroll } =
     useHeaderStandardAnimated();
+  const isBrandRefresh = useSelector(selectPredictBrandRefreshEnabled) === true;
   // Glass is blur. Offline is local-only UI on every hardware tier, so Home
   // keeps the plain header; LOW hardware already gets an opaque capsule fill
   // from the glass material. An unknown network keeps the glass.
@@ -705,7 +708,7 @@ const PredictHomeView = ({
     summaryQuery.refetch().catch(() => undefined);
   }, [summaryQuery, trackFeedInteraction]);
   const withdrawResolution = usePredictWithdrawAvailable();
-  const headerVariant = isGlassHeader ? 'glass' : 'standard';
+  const portfolioVariant = isBrandRefresh && !isOffline ? 'glass' : 'standard';
   const openPositionCount =
     openPositions.status === 'ready' ? openPositions.count : undefined;
   const onAddFundsPress = canDeposit ? openDeposit : undefined;
@@ -731,7 +734,7 @@ const PredictHomeView = ({
         titleSectionHeight={titleSectionHeightSv}
         endAccessory={
           <HomeHeaderActions
-            variant={headerVariant}
+            variant={isGlassHeader ? 'glass' : 'standard'}
             onSearch={
               isVenueSearchSupported(capabilities) ? openSearch : undefined
             }
@@ -794,7 +797,7 @@ const PredictHomeView = ({
               />
               {portfolioMode === 'ready' ? (
                 <PortfolioActions
-                  variant={headerVariant}
+                  variant={portfolioVariant}
                   onPositionsPress={openPortfolio}
                   openPositionCount={openPositionCount}
                   onAddFundsPress={onAddFundsPress}
