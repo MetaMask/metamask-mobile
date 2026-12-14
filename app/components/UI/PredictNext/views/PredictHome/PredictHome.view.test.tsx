@@ -2760,14 +2760,12 @@ describe('PredictHome', () => {
           'chiefs',
         );
 
-        await waitFor(
-          () =>
-            expect(messengerCall).toHaveBeenCalledWith(
-              'PredictMarketDataService:searchEvents',
-              venueId,
-              expect.objectContaining({ q: 'chiefs' }),
-            ),
-          { timeout: 5000 },
+        await waitFor(() =>
+          expect(messengerCall).toHaveBeenCalledWith(
+            'PredictMarketDataService:searchEvents',
+            venueId,
+            expect.objectContaining({ q: 'chiefs' }),
+          ),
         );
       });
     });
