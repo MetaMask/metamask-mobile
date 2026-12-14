@@ -15,7 +15,6 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigation';
 import { RAMPS_BUY_CUF_SURFACE } from '../../../../../UI/Ramp/constants/rampsBuyCufTags';
 import { PERPS_DEPOSIT_TYPES } from '../../../constants/confirmations';
-import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
 
 export function getBuyMessage(
@@ -33,30 +32,20 @@ export function getBuyMessage(
 }
 
 export function CustomAmountBuy() {
-  const tokens = useAccountTokens({ includeNoBalance: true });
   const requiredTokens = useTransactionPayRequiredTokens();
 
   const primaryRequiredToken = requiredTokens.find(
     (token) => token.address !== getNativeTokenAddress(token.chainId),
   );
 
-  const asset = tokens.find(
-    (token) =>
-      token.address?.toLowerCase() ===
-        primaryRequiredToken?.address.toLowerCase() &&
-      token.chainId === primaryRequiredToken?.chainId,
-  );
-
-  const tokenAddress = asset?.assetId ?? primaryRequiredToken?.address;
-  const assetId =
-    primaryRequiredToken && tokenAddress
-      ? toCaipAssetType(
-          'eip155',
-          Number(primaryRequiredToken.chainId).toString(),
-          'erc20',
-          tokenAddress,
-        )
-      : undefined;
+  const assetId = primaryRequiredToken
+    ? toCaipAssetType(
+        'eip155',
+        Number(primaryRequiredToken.chainId).toString(),
+        'erc20',
+        primaryRequiredToken.address,
+      )
+    : undefined;
 
   const { goToBuy } = useRampNavigation();
 

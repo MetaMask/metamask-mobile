@@ -7,19 +7,17 @@ import { simpleSendTransactionControllerMock } from '../../../__mocks__/controll
 import { transactionApprovalControllerMock } from '../../../__mocks__/controllers/approval-controller-mock';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
 import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigation';
-import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
 import { strings } from '../../../../../../../locales/i18n';
 import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
-import { AssetType } from '../../../types/token';
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
+import { getNativeTokenAddress } from '@metamask/assets-controllers';
 import { Hex } from '@metamask/utils';
 
 jest.mock('../../../../../UI/Ramp/hooks/useRampNavigation');
-jest.mock('../../../hooks/send/useAccountTokens');
 jest.mock('../../../hooks/pay/useTransactionPayData');
 
 const mockGoToBuy = jest.fn();
@@ -40,7 +38,6 @@ function render() {
 
 describe('CustomAmountBuy', () => {
   const useRampNavigationMock = jest.mocked(useRampNavigation);
-  const useAccountTokensMock = jest.mocked(useAccountTokens);
   const useTransactionPayRequiredTokensMock = jest.mocked(
     useTransactionPayRequiredTokens,
   );
@@ -52,7 +49,6 @@ describe('CustomAmountBuy', () => {
       goToBuy: mockGoToBuy,
     } as never);
 
-    useAccountTokensMock.mockReturnValue([]);
     useTransactionPayRequiredTokensMock.mockReturnValue([]);
   });
 
@@ -72,37 +68,12 @@ describe('CustomAmountBuy', () => {
     ).toBeOnTheScreen();
   });
 
-  it('calls goToBuy when the buy button is pressed', () => {
-    useAccountTokensMock.mockReturnValue([
-      {
-        address: TOKEN_ADDRESS_MOCK,
-        assetId: TOKEN_ADDRESS_MOCK,
-        chainId: CHAIN_ID_MOCK,
-      } as AssetType,
-    ]);
-
+  it('calls goToBuy with the required token assetId when the buy button is pressed', () => {
     useTransactionPayRequiredTokensMock.mockReturnValue([
       {
-        address: TOKEN_ADDRESS_MOCK,
+        address: getNativeTokenAddress(CHAIN_ID_MOCK),
         chainId: CHAIN_ID_MOCK,
       },
-    ] as TransactionPayRequiredToken[]);
-
-    const { getByText } = render();
-
-    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
-
-    expect(mockGoToBuy).toHaveBeenCalledTimes(1);
-    expect(mockGoToBuy).toHaveBeenCalledWith(
-      {
-        assetId: 'eip155:1/erc20:0x123',
-      },
-      { surface: 'confirmation' },
-    );
-  });
-
-  it('passes the required token address when the account has no token balance entry yet', () => {
-    useTransactionPayRequiredTokensMock.mockReturnValue([
       {
         address: TOKEN_ADDRESS_MOCK,
         chainId: CHAIN_ID_MOCK,
@@ -123,6 +94,24 @@ describe('CustomAmountBuy', () => {
   });
 
   it('opens token selection when no non-native required token is available', () => {
+    useTransactionPayRequiredTokensMock.mockReturnValue([
+      {
+        address: getNativeTokenAddress(CHAIN_ID_MOCK),
+        chainId: CHAIN_ID_MOCK,
+      },
+    ] as TransactionPayRequiredToken[]);
+
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    expect(mockGoToBuy).toHaveBeenCalledTimes(1);
+    expect(mockGoToBuy).toHaveBeenCalledWith(undefined, {
+      surface: 'confirmation',
+    });
+  });
+
+  it('opens token selection when required tokens are empty', () => {
     const { getByText } = render();
 
     fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
