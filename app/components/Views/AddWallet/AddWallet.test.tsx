@@ -199,17 +199,16 @@ describe('AddWallet', () => {
 
     fireEvent.press(screen.getByTestId(AddWalletTestIds.CREATE_WALLET_BUTTON));
 
-    expect(mockCreateEventBuilder).toHaveBeenCalledWith(
+    expect(mockCreateEventBuilder).not.toHaveBeenCalledWith(
       MetaMetricsEvents.WALLET_CREATED,
     );
 
     await waitFor(() => {
       expect(mockCreateNewSecretRecoveryPhrase).toHaveBeenCalledTimes(1);
-      // AddWallet is replaced by the backup flow so the backup screens don't
-      // stack on top of this entry screen.
+      // AddWallet is replaced by the backup flow without passing plaintext
+      // seedPhrase in route params (ManualBackupStep1 exports by keyringId).
       expect(mockedDispatch).toHaveBeenCalledWith(
-        StackActions.replace('ManualBackupStep1', {
-          seedPhrase: ['alpha', 'bravo', 'charlie'],
+        StackActions.replace(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
           keyringId: 'keyring:2',
           isNewWallet: true,
         }),

@@ -139,9 +139,15 @@ const Settings: React.FC = () => {
   const selectedSrpBackupStatus = selectedKeyringId
     ? srpBackupState?.[selectedKeyringId]
     : undefined;
-  const isSelectedSrpBackedUp = selectedSrpBackupStatus ?? seedphraseBackedUp;
+  // Surface any unbacked-up SRP (prioritize the selected secondary SRP if it's
+  // unbacked-up, otherwise fall back to any other tracked unbacked-up SRP).
   const unbackedUpKeyringId =
-    selectedSrpBackupStatus === false ? selectedKeyringId : undefined;
+    selectedSrpBackupStatus === false
+      ? selectedKeyringId
+      : Object.entries(srpBackupState ?? {}).find(
+          ([, backedUp]) => !backedUp,
+        )?.[0];
+  const isSelectedSrpBackedUp = seedphraseBackedUp && !unbackedUpKeyringId;
 
   const isDataCollectionForMarketingEnabled = useSelector(
     (state: RootState) => state.security.dataCollectionForMarketing,
@@ -409,7 +415,7 @@ const Settings: React.FC = () => {
           <ProtectYourWallet
             srpBackedup={isSelectedSrpBackedUp}
             unbackedUpKeyringId={unbackedUpKeyringId}
-            hintText={hintText}
+            hintText={selectedSrpBackupStatus === undefined ? hintText : ''}
             toggleHint={toggleHint}
           />
           <ChangePassword />

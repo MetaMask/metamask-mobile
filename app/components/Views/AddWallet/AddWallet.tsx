@@ -73,14 +73,13 @@ const AddWallet = () => {
     isCreatingWalletRef.current = true;
     setIsCreatingWallet(true);
     try {
-      const { words, entropySource } = await createNewSecretRecoveryPhrase();
+      const { entropySource } = await createNewSecretRecoveryPhrase();
       // Replace AddWallet with the backup flow (mirrors the hardware-wallet row
       // below) so the backup screens don't stack on top of this entry screen.
       // Swiping back or completing the flow then returns to the wallet instead
       // of this screen, and avoids the double transition of pushing onto it.
       navigation.dispatch(
-        StackActions.replace('ManualBackupStep1', {
-          seedPhrase: words,
+        StackActions.replace(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
           keyringId: entropySource,
           isNewWallet: true,
         }),
@@ -132,7 +131,6 @@ const AddWallet = () => {
         title: strings('accounts.import_account'),
       },
       {
-        analyticsEvent: MetaMetricsEvents.WALLET_CREATED,
         description: strings(
           'multichain_accounts.add_wallet_create_description',
         ),

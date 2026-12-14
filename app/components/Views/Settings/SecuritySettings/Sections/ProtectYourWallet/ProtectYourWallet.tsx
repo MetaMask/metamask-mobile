@@ -71,7 +71,7 @@ const ProtectYourWallet = ({
 
   const goToBackup = (): void => {
     if (unbackedUpKeyringId) {
-      navigation.navigate('ManualBackupStep1', {
+      navigation.navigate(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
         isNewWallet: true,
         settingsBackup: true,
         keyringId: unbackedUpKeyringId,
