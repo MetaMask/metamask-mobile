@@ -178,6 +178,7 @@ const createBuyOrderIntent = (
   outcomeLabel: orderOutcomeLabel(market, outcome),
   eventTitle: event.title,
   eventImageUrl: event.imageUrl,
+  coin: event.window?.coin,
   ...(event.category === undefined ? {} : { category: event.category }),
   askPrice: outcome.askPrice,
   fractionalTradingEnabled: market.fractionalTradingEnabled,
