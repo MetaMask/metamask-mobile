@@ -10,13 +10,10 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Image,
-  type ImageRequireSource,
   Pressable,
 } from 'react-native';
 import { v4 as uuidv4 } from 'uuid';
 import {
-  AvatarToken,
-  AvatarTokenSize,
   BottomSheet,
   Box,
   Button,
@@ -40,7 +37,6 @@ import {
 } from '../../../components/PredictAmountEntry';
 import { PredictFlowSheetHost } from '../../../components/PredictFlowSheetHost';
 import { strings } from '../../../../../../../locales/i18n';
-import bitcoinLogo from '../../../../../../images/bitcoin-logo.png';
 import Logger from '../../../../../../util/Logger';
 import { useBalance } from '../../../hooks/useBalance';
 import { useVenueStatus } from '../../../hooks/useVenueStatus';
@@ -113,7 +109,6 @@ export type PredictOrderFlowIntent =
       outcomeLabel: string;
       eventTitle: string;
       eventImageUrl?: string;
-      coin?: string;
       /** The Event's Category, which location rules may block. */
       category?: string;
       askPrice?: PredictDecimal;
@@ -1196,16 +1191,12 @@ export const PredictOrderFlowSheet = ({
         testID={PredictOrderFlowTestIds.SHEET}
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
-          {intent.action === 'buy' && intent.coin?.toUpperCase() === 'BTC' ? (
-            <AvatarToken
-              name="BTC"
-              src={bitcoinLogo as ImageRequireSource}
-              size={AvatarTokenSize.Lg}
-            />
-          ) : intent.eventImageUrl ? (
+          {/* The event mark is unboxed, as the Kalshi x Predict design
+           * does with team logos. */}
+          {intent.eventImageUrl ? (
             <Image
               source={{ uri: intent.eventImageUrl }}
-              style={tw.style('h-10 w-10')}
+              style={tw.style('h-10 w-10 rounded-lg')}
               resizeMode="contain"
             />
           ) : (
