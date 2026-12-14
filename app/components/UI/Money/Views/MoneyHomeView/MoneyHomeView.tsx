@@ -107,7 +107,7 @@ import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
 import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import { MONEY_BALANCE_POLL_DEADLINE } from '../../utils/moneyPolling';
 import useMoneyVaultState from '../../hooks/useMoneyVaultState';
-import { MoneyVaultStatus } from '../../utils/moneyVaultState';
+import { MoneyVaultKind, MoneyVaultStatus } from '../../utils/moneyVaultState';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
 import { moneyFormatUsd, DUST_THRESHOLD } from '../../utils/moneyFormatFiat';
 import { convertSelectedFiatToUsd } from '../../utils/moneyActivityFiat';
@@ -125,6 +125,7 @@ import {
 } from '../../../../../selectors/cardController';
 import {
   selectIsMoneyEarningsHistoryEnabledFlag,
+  selectMoneyEarningsTabVisibilityConfig,
   selectMoneyEarningSectionEnabledFlag,
   selectMoneyEnableHistoricalVaultShareValuationsFlag,
 } from '../../selectors/featureFlags';
@@ -143,6 +144,7 @@ import type { MoneyHomeParams } from '../../types/navigation';
 import { ConfirmationLaunchSource } from '../../../../Views/confirmations/components/confirm/confirm-component';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import usePrefetchMoneyHistoricalEarnings from '../../hooks/usePrefetchMoneyHistoricalEarnings';
 import {
   CardActions,
   CardEntryPoint,
@@ -235,9 +237,10 @@ const MoneyHomeView = () => {
   const isTabSelected = React.useContext(TabSelectionContext);
   const isTabScreen = isTabSelected !== undefined;
   const networkTier = useNetworkTier();
-  const pollingEnabled =
-    networkTier !== 'NONE' &&
-    (isTabScreen ? isTabSelected && isFocused : isPushed || isFocused);
+  const isHomeActive = isTabScreen
+    ? isTabSelected && isFocused
+    : isPushed || isFocused;
+  const pollingEnabled = networkTier !== 'NONE' && isHomeActive;
   const { titleSectionHeightSv, setTitleSectionHeight } =
     useHeaderStandardAnimated();
   const insets = useSafeAreaInsets();
@@ -277,6 +280,7 @@ const MoneyHomeView = () => {
   });
   const {
     status: vaultStatus,
+    currentVault,
     apyPercent,
     apyDecimal,
     isLoading: isVaultApyLoading,
@@ -412,6 +416,9 @@ const MoneyHomeView = () => {
   );
   const isEarningsHistoryEnabled = useSelector(
     selectIsMoneyEarningsHistoryEnabledFlag,
+  );
+  const earningsTabVisibility = useSelector(
+    selectMoneyEarningsTabVisibilityConfig,
   );
   const isMoneyAccountVisible = useSelector(selectIsMoneyAccountVisible);
   const {
@@ -712,6 +719,19 @@ const MoneyHomeView = () => {
   });
 
   const moneyHomeCard = devOverride?.card ?? runtimeHomeCard;
+  const isHistoricalEarningsTabVisible =
+    earningsTabVisibility[
+      currentVault === MoneyVaultKind.Premium ? 'premium' : 'standard'
+    ].earnings;
+
+  usePrefetchMoneyHistoricalEarnings({
+    enabled:
+      isHomeActive &&
+      isMoneyEarningSectionEnabled &&
+      isEarningsHistoryEnabled &&
+      renderedLayout.showEarnings &&
+      isHistoricalEarningsTabVisible,
+  });
 
   const balanceReady = !isBalanceLoading;
   // Only ready once the preview is no longer settling, so the time-to-content
