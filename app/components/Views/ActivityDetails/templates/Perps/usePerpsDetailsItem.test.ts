@@ -4,7 +4,6 @@ import type { CaipAccountId, CaipChainId } from '@metamask/utils';
 import { mapPerpsTransaction } from '#app/util/activity-adapters';
 import { selectSelectedAccountCaipId } from '../../../../../selectors/activity';
 import { selectPerpsEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
-import { selectPerpsNetwork } from '../../../../UI/Perps/selectors/perpsController';
 import { usePerpsActivityQuery } from './usePerpsActivityQuery';
 import { usePerpsDetailsItem } from './usePerpsDetailsItem';
 import type { PerpsTransaction } from './ActivityDetailsPerps.utils';
@@ -27,10 +26,6 @@ jest.mock('@metamask/perps-controller/constants/hyperLiquidConfig', () => ({
 
 jest.mock('../../../../../selectors/activity', () => ({
   selectSelectedAccountCaipId: jest.fn(),
-}));
-
-jest.mock('../../../../UI/Perps/selectors/perpsController', () => ({
-  selectPerpsNetwork: jest.fn(),
 }));
 
 jest.mock('./usePerpsActivityQuery', () => ({
@@ -64,24 +59,16 @@ const deposit = {
 interface MockSelectorOptions {
   accountId?: CaipAccountId | undefined;
   isPerpsEnabled?: boolean;
-  perpsNetwork?: 'mainnet' | 'testnet';
 }
 
 function mockSelectors(options: MockSelectorOptions = {}) {
-  const {
-    accountId,
-    isPerpsEnabled = true,
-    perpsNetwork = 'mainnet',
-  } = options;
+  const { accountId, isPerpsEnabled = true } = options;
   const selectedAccount =
     'accountId' in options ? accountId : selectedAccountId;
   selectSelectedAccountCaipIdMock.mockReturnValue(selectedAccount);
   useSelectorMock.mockImplementation((selector: unknown) => {
     if (selector === selectPerpsEnabledFlag) {
       return isPerpsEnabled;
-    }
-    if (selector === selectPerpsNetwork) {
-      return perpsNetwork;
     }
     return (selector as (state: unknown) => unknown)({});
   });
@@ -248,16 +235,13 @@ describe('usePerpsDetailsItem', () => {
     expect(result.current.isLoading).toBe(true);
   });
 
-  it('builds the account id on eip155:421614 when Perps is on testnet for a Sepolia row', () => {
+  it('builds the account id on the testnet chain for a testnet row', () => {
     const testnetAccountId: CaipAccountId =
       'eip155:421614:0x1234567890123456789012345678901234567890';
-    mockSelectors({
-      accountId: testnetAccountId,
-      perpsNetwork: 'testnet',
-    });
+    mockSelectors({ accountId: testnetAccountId });
 
     renderHook(() =>
-      usePerpsDetailsItem('deposit-1', 'eip155:11155111', 'perpsAddFunds'),
+      usePerpsDetailsItem('deposit-1', 'eip155:421614', 'perpsAddFunds'),
     );
 
     expect(selectSelectedAccountCaipIdMock).toHaveBeenCalledWith(
