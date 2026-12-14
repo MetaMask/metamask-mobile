@@ -6,12 +6,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Image,
-  Pressable,
-} from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
   BottomSheet,
@@ -112,9 +108,6 @@ export type PredictOrderFlowIntent =
       /** The Event's Category, which location rules may block. */
       category?: string;
       askPrice?: PredictDecimal;
-      /** The Market's `fractionalTradingEnabled`: the buy may sign
-       * hundredths of a contract. */
-      fractionalTradingEnabled?: boolean;
     }
   | {
       action: 'sell';
@@ -467,8 +460,6 @@ export const PredictOrderFlowSheet = ({
               side: intent.side,
               action: 'buy',
               amount: amount as PredictAmount,
-              fractionalTradingEnabled:
-                intent.fractionalTradingEnabled === true,
               idempotencyKey,
             }
           : {
@@ -1192,15 +1183,24 @@ export const PredictOrderFlowSheet = ({
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           {/* The event mark is unboxed, as the Kalshi x Predict design
-           * does with team logos. */}
+           * does with team logos. Inner padding keeps edge-to-edge
+           * artwork off the frame. */}
           {intent.eventImageUrl ? (
-            <Image
-              source={{ uri: intent.eventImageUrl }}
-              style={tw.style('h-10 w-10')}
-              resizeMode="contain"
-            />
+            <Box
+              className="size-10 p-1"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <ExpoImage
+                source={intent.eventImageUrl}
+                recyclingKey={intent.eventImageUrl}
+                contentFit="cover"
+                style={tw.style('h-full w-full rounded-lg')}
+                accessible={false}
+              />
+            </Box>
           ) : (
-            <Box className="size-10 rounded-full bg-muted" />
+            <Box className="size-10 rounded-lg bg-muted" />
           )}
           <Box className="min-w-0 flex-1">
             <Text

@@ -1,6 +1,14 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import CampaignOptInCta, { CAMPAIGN_CTA_TEST_IDS } from './CampaignOptInCta';
+import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
+import { AnalyticsEventBuilder } from '../../../../../util/analytics/AnalyticsEventBuilder';
+import { createMockUseAnalyticsHook } from '../../../../../util/test/analyticsMock';
+
+jest.mock('../../../../hooks/useAnalytics/useAnalytics');
+
+const mockTrackEvent = jest.fn();
 
 const mockNavigate = jest.fn();
 const mockOpenComposer = jest.fn();
@@ -142,6 +150,13 @@ const optedIn = {
 describe('CampaignOptInCta', () => {
   beforeEach(() => {
     jest.useFakeTimers();
+    mockTrackEvent.mockClear();
+    jest.mocked(useAnalytics).mockReturnValue(
+      createMockUseAnalyticsHook({
+        trackEvent: mockTrackEvent,
+        createEventBuilder: AnalyticsEventBuilder.createEventBuilder,
+      }),
+    );
     jest.setSystemTime(new Date('2025-08-15T12:00:00.000Z'));
     jest.clearAllMocks();
     mockIsGeoRestricted = false;
@@ -433,6 +448,93 @@ describe('CampaignOptInCta', () => {
         buildCampaign(),
         undefined,
         true,
+      );
+    });
+  });
+
+  describe('analytics tracking', () => {
+    it('tracks campaign_join when Join Campaign is pressed without onJoinPress', () => {
+      const { getByTestId } = render(
+        <CampaignOptInCta
+          campaign={buildCampaign()}
+          participantStatus={notOptedIn}
+        />,
+      );
+
+      fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED.category,
+          properties: {
+            button_type: 'campaign_join',
+            campaign_id: 'campaign-1',
+          },
+        }),
+      );
+    });
+
+    it('skips default campaign_join tracking when onJoinPress is provided', () => {
+      const onJoinPress = jest.fn();
+      const { getByTestId } = render(
+        <CampaignOptInCta
+          campaign={buildCampaign()}
+          participantStatus={notOptedIn}
+          onJoinPress={onJoinPress}
+        />,
+      );
+
+      fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+
+      expect(onJoinPress).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).not.toHaveBeenCalled();
+    });
+
+    it('tracks campaign_create_username when Social onboarding is triggered', () => {
+      mockIsSocialV1Enabled = true;
+      mockProfile = undefined;
+      const { getByTestId } = render(
+        <CampaignOptInCta
+          campaign={buildCampaign({ socialProfileRequired: true })}
+          participantStatus={notOptedIn}
+        />,
+      );
+
+      fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED.category,
+          properties: {
+            button_type: 'campaign_create_username',
+            campaign_id: 'campaign-1',
+          },
+        }),
+      );
+    });
+
+    it('tracks campaign_geo_locked when geo-locked CTA is pressed', () => {
+      mockIsGeoRestricted = true;
+      const { getByTestId } = render(
+        <CampaignOptInCta
+          campaign={buildCampaign()}
+          participantStatus={notOptedIn}
+        />,
+      );
+
+      fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+
+      expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+      expect(mockTrackEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: MetaMetricsEvents.REWARDS_PAGE_BUTTON_CLICKED.category,
+          properties: {
+            button_type: 'campaign_geo_locked',
+            campaign_id: 'campaign-1',
+          },
+        }),
       );
     });
   });
