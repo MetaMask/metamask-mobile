@@ -2950,7 +2950,7 @@ describe('PerpsMarketDetailsView', () => {
         return undefined;
       });
       usePerpsMarketData.mockReturnValue({
-        marketData: { szDecimals: 2, maxLeverage: 50 },
+        marketData: { name: 'BTC', szDecimals: 2, maxLeverage: 50 },
         isLoading: false,
         error: null,
         refetch: jest.fn(),
@@ -2980,7 +2980,7 @@ describe('PerpsMarketDetailsView', () => {
         positionOpenedTimestamp: undefined,
       });
 
-      const { getByTestId } = renderWithProvider(
+      const { getByTestId, rerender } = renderWithProvider(
         <PerpsConnectionProvider>
           <PerpsMarketDetailsView />
         </PerpsConnectionProvider>,
@@ -2991,6 +2991,23 @@ describe('PerpsMarketDetailsView', () => {
 
       expect(getByTestId('mock-perps-advanced-chart').props.szDecimals).toBe(2);
       expect(getByTestId('perps-position-card').props.szDecimals).toBe(2);
+
+      // The hook still returns the previous market while the next one loads.
+      usePerpsMarketData.mockReturnValue({
+        marketData: { name: 'ETH', szDecimals: 4, maxLeverage: 50 },
+        isLoading: false,
+        error: null,
+        refetch: jest.fn(),
+      });
+      rerender(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>,
+      );
+
+      expect(
+        getByTestId('mock-perps-advanced-chart').props.szDecimals,
+      ).toBeUndefined();
     });
 
     it('logs and tracks advanced chart errors from market details', async () => {

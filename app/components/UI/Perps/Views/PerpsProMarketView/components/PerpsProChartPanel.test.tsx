@@ -289,7 +289,7 @@ describe('PerpsProChartPanel', () => {
       existingPosition: null,
     });
     mockUsePerpsMarketData.mockReturnValue({
-      marketData: { szDecimals: 2 },
+      marketData: { name: 'BTC', szDecimals: 2 },
     });
     mockUsePriceDeviation.mockReturnValue({
       isDeviatedAboveThreshold: false,
@@ -660,6 +660,19 @@ describe('PerpsProChartPanel', () => {
     expect(
       screen.queryByTestId('mock-perps-fullscreen-chart'),
     ).not.toBeOnTheScreen();
+  });
+
+  it('passes szDecimals to the Advanced Chart only for the current symbol', () => {
+    renderChartPanel();
+    expect(getLastAdvancedChartProps().szDecimals).toBe(2);
+
+    mockPerpsAdvancedChart.mockClear();
+    mockUsePerpsMarketData.mockReturnValue({
+      marketData: { name: 'ETH', szDecimals: 4 },
+    });
+    renderChartPanel();
+
+    expect(getLastAdvancedChartProps().szDecimals).toBeUndefined();
   });
 
   it('remounts the inline Advanced Chart with the fullscreen viewport on close', () => {
