@@ -822,64 +822,6 @@ const ImportSRPView = () => (
   </NativeStack.Navigator>
 );
 
-const ConnectQRHardwareFlow = ({
-  route,
-}: {
-  route: { params?: { hideMarketingContent?: boolean } };
-}) => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-    >
-      <NativeStack.Screen
-        name="ConnectQRHardware"
-        component={ConnectQRHardware}
-        initialParams={route?.params}
-        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-const LedgerConnectFlow = () => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-      initialRouteName={Routes.HW.LEDGER_CONNECT}
-    >
-      <NativeStack.Screen
-        name={Routes.HW.LEDGER_CONNECT}
-        component={LedgerSelectAccount}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
-const ConnectHardwareWalletFlow = () => {
-  const { colors } = useTheme();
-  return (
-    <NativeStack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background.default },
-      }}
-    >
-      <NativeStack.Screen
-        name={Routes.HW.SELECT_DEVICE}
-        component={SelectHardwareWallet}
-      />
-    </NativeStack.Navigator>
-  );
-};
-
 const MultichainAccountDetails = () => {
   const route = useRoute();
 
@@ -1202,7 +1144,10 @@ const AppFlow = () => {
         />
         <NativeStack.Screen
           name={Routes.HW.CONNECT}
-          component={ConnectHardwareWalletFlow}
+          component={SelectHardwareWallet}
+          options={{
+            contentStyle: { backgroundColor: colors.background.default },
+          }}
         />
         <NativeStack.Screen
           name={Routes.MULTICHAIN_ACCOUNTS.ACCOUNT_GROUP_DETAILS}
@@ -1232,12 +1177,20 @@ const AppFlow = () => {
         options={{ presentation: 'modal' }}
       />
       <NativeStack.Screen
-        name="ConnectQRHardwareFlow"
-        component={ConnectQRHardwareFlow}
+        name={Routes.HW.CONNECT_QR_DEVICE}
+        component={ConnectQRHardware}
+        options={{
+          presentation: 'modal',
+          animation: 'slide_from_bottom',
+          contentStyle: { backgroundColor: colors.background.default },
+        }}
       />
       <NativeStack.Screen
         name={Routes.HW.CONNECT_LEDGER}
-        component={LedgerConnectFlow}
+        component={LedgerSelectAccount}
+        options={{
+          contentStyle: { backgroundColor: colors.background.default },
+        }}
       />
       {/*
         AppFlow owns the scanner. Onboarding, import, and the logged-in shell
