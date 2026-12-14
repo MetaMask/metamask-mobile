@@ -54,7 +54,7 @@ interface PredictTransactionsViewProps {
    */
   claimPendingPositions?: PredictPosition[];
   onClaimPendingPositionsRefresh?: () => Promise<unknown> | void;
-  emptyState?: React.ReactNode;
+  emptyState?: React.ReactElement | null;
   transactions?: unknown[];
   tabLabel?: string;
   isVisible?: boolean;
