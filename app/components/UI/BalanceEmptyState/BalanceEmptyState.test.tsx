@@ -67,10 +67,11 @@ describe('BalanceEmptyState', () => {
     expect(getByTestId('balance-empty-state')).toBeDefined();
   });
 
-  it('passes a twClassName to the Box component', () => {
-    const { getByTestId } = renderComponent({ twClassName: 'mt-4' });
+  it('passes a className to the Box component', () => {
+    const { getByTestId } = renderComponent({ className: 'mt-4' });
     expect(getByTestId('balance-empty-state')).toHaveStyle({
       marginTop: 16, // mt-4
+      borderRadius: 16, // rounded-2xl from the wrapper
     });
   });
 

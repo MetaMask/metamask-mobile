@@ -7,16 +7,21 @@ import type {
   LighterWasmCall,
 } from '@metamask/perps-controller';
 
+const lighterDir = path.join(__dirname, '../app/components/UI/Perps/Lighter');
 const html = fs.readFileSync(
-  path.join(
-    __dirname,
-    '../app/components/UI/Perps/Lighter/wasm-wrapper.standalone.html',
-  ),
+  path.join(lighterDir, 'wasm-wrapper.standalone.html'),
   'utf8',
 );
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gu)].map(
   (match) => match[1],
 );
+// lighter-go v1.0.16 web signer and go1.26.8's lib/wasm/wasm_exec.js.
+// See wasm-provenance.md.
+const SIGNER_WASM_SHA256 =
+  'a079dffac5af1752e301f62a369c62a2bb76c5afe10205277fb8b3fdb6977c64';
+const GO_RUNTIME_SHA256 =
+  '0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14';
+const WASM_BASE64_PREFIX = 'const wasmBase64 = "';
 const operations = [
   '_createClient',
   '_signChangePubKey',
@@ -27,6 +32,8 @@ const operations = [
   '_signUpdateLeverage',
   '_signUpdateMargin',
   '_signWithdraw',
+  '_getTransferTransaction',
+  '_signTransfer',
   '_createAuthToken',
 ];
 
@@ -38,20 +45,28 @@ function installOperations(context: vm.Context) {
 
 // Slice instead of a unicode regex replace: one script is a 10MB wasm
 // payload, and `String.replace(/.../u, ...)` overflows the call stack in CI.
-function withStubbedWasm(script: string): string {
-  const prefix = 'const wasmBase64 = "';
-  const start = script.indexOf(prefix);
+function wasmBase64Range(script: string): [number, number] | null {
+  const start = script.indexOf(WASM_BASE64_PREFIX);
   if (start === -1) {
-    return script;
+    return null;
   }
 
-  const valueStart = start + prefix.length;
+  const valueStart = start + WASM_BASE64_PREFIX.length;
   const end = script.indexOf('";', valueStart);
-  if (end === -1) {
+  return end === -1 ? null : [valueStart, end];
+}
+
+function withStubbedWasm(script: string): string {
+  const range = wasmBase64Range(script);
+  if (!range) {
     return script;
   }
 
-  return `${script.slice(0, valueStart)}AA==${script.slice(end)}`;
+  return `${script.slice(0, range[0])}AA==${script.slice(range[1])}`;
+}
+
+function sha256Hex(value: string | Buffer): string {
+  return createHash('sha256').update(value).digest('hex');
 }
 
 function createPage(
@@ -151,6 +166,36 @@ describe('Lighter WASM page', () => {
       ...hashes,
       "'wasm-unsafe-eval'",
     ]);
+  });
+
+  it('embeds the pinned lighter-go signer and the unmodified Go runtime', () => {
+    const range = wasmBase64Range(scripts[2]);
+    const wasm = Buffer.from(
+      range ? scripts[2].slice(range[0], range[1]) : '',
+      'base64',
+    );
+
+    expect(sha256Hex(scripts[1])).toBe(GO_RUNTIME_SHA256);
+    expect(sha256Hex(wasm)).toBe(SIGNER_WASM_SHA256);
+  });
+
+  it('records the embedded artifact pins in the provenance document', () => {
+    const provenance = fs.readFileSync(
+      path.join(lighterDir, 'wasm-provenance.md'),
+      'utf8',
+    );
+
+    for (const pin of [
+      'v1.0.16',
+      'b1223ce99731ece71137cfaa21c210a8f38e31f0',
+      'eb6db2175f28767a900229ef40a05ee406d83542',
+      'a915f1f5b8b87ffb51e55c65d9911f5d34a5ef87ac8a6ec12bd3aa63861ebc00',
+      'go1.26.8',
+      SIGNER_WASM_SHA256,
+      GO_RUNTIME_SHA256,
+    ]) {
+      expect(provenance).toContain(`\`${pin}\``);
+    }
   });
 
   it.each([
@@ -299,6 +344,210 @@ describe('Lighter WASM page', () => {
       type: 'executeResult',
       executeId: 'cancel',
       result: { txInfo: 'signed' },
+    });
+  });
+
+  describe('private key redaction', () => {
+    const seed = 'ab'.repeat(32);
+    const clientResult = {
+      success: true,
+      pk: 'cd'.repeat(40),
+      pubKeySuccess: true,
+      body: 'Register Lighter Account',
+    };
+
+    // Install the signer operations, then override the ones under test.
+    const createPageWith = (override: (context: vm.Context) => void) =>
+      createPage(async (context) => {
+        installOperations(context);
+        override(context);
+        return await new Promise<void>(() => undefined);
+      });
+
+    it('removes the private key from the created client', async () => {
+      const page = createPageWith((context) => {
+        context._createClient = jest.fn(() => () => ({
+          ...clientResult,
+          prv: 'private',
+        }));
+      });
+      await page.load();
+
+      await page.send({
+        type: 'execute',
+        function: '_createClient',
+        params: [seed, 300, 64, 0, 2],
+        executeId: 'client',
+      });
+
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeResult',
+        executeId: 'client',
+        result: clientResult,
+      });
+    });
+
+    it('refuses a result whose private key cannot be removed', async () => {
+      const page = createPageWith((context) => {
+        context._createClient = jest.fn(() => () =>
+          Object.defineProperty({ ...clientResult }, 'prv', {
+            value: 'venue-key-material',
+            enumerable: true,
+            configurable: false,
+          }),
+        );
+      });
+      await page.load();
+
+      await page.send({
+        type: 'execute',
+        function: '_createClient',
+        params: [seed, 300, 64, 0, 2],
+        executeId: 'kept-key',
+      });
+
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeError',
+        executeId: 'kept-key',
+        message: 'Lighter signer result kept its private key',
+      });
+      expect(JSON.stringify(page.messages)).not.toContain('venue-key-material');
+    });
+
+    it.each([
+      ['_createClientByPrv', [seed, 300, 64, 0, 2]],
+      ['_createECDSAClient', [seed, 300, 64, 0, 1796860800000, 2]],
+      ['_createECDSAClientByPrv', [seed, 300, 64, 0, 1796860800000, 2]],
+      ['_signChangeECDSAPubKey', [64, `0x${'cd'.repeat(65)}`, 0, 2]],
+      ['_signRevokeECDSAPubKey', [64, 0, 2]],
+      ['_getChangeECDSAPubKeyTransaction', [64, 0, 2]],
+      ['_getRevokeECDSAPubKeyTransaction', [64, 0, 2]],
+    ])('refuses the %s export', async (name, params) => {
+      const page = createPageWith((context) => {
+        context[name] = jest.fn(() => () => ({ ...clientResult, prv: 'key' }));
+      });
+      await page.load();
+
+      await page.send({
+        type: 'execute',
+        function: name,
+        params,
+        executeId: 'other-signer',
+      });
+
+      expect(page.context[name]).not.toHaveBeenCalled();
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeError',
+        executeId: 'other-signer',
+        message: 'Unsupported signer operation',
+      });
+    });
+  });
+
+  describe('transfers', () => {
+    const memo = Array.from({ length: 32 }, () => 171);
+    const transfer = [723071, 3, 0, 0, 1000000, 3000000, memo];
+    const signature = `0x${'cd'.repeat(65)}`;
+
+    it('dispatches the transfer plaintext and signing operations', async () => {
+      const page = createPage();
+      await page.load();
+
+      await page.send({
+        type: 'execute',
+        function: '_getTransferTransaction',
+        params: [64, 7, 2, ...transfer],
+        executeId: 'prepare',
+      });
+      await page.send({
+        type: 'execute',
+        function: '_signTransfer',
+        params: [64, signature, 7, 2, ...transfer],
+        executeId: 'sign',
+      });
+
+      expect(page.context._getTransferTransaction).toHaveBeenCalledWith(
+        64,
+        7,
+        2,
+        ...transfer,
+      );
+      expect(page.context._signTransfer).toHaveBeenCalledWith(
+        64,
+        signature,
+        7,
+        2,
+        ...transfer,
+      );
+      expect(page.messages.slice(-2)).toEqual([
+        {
+          type: 'executeResult',
+          executeId: 'prepare',
+          result: { txInfo: 'signed' },
+        },
+        {
+          type: 'executeResult',
+          executeId: 'sign',
+          result: { txInfo: 'signed' },
+        },
+      ]);
+    });
+
+    it.each([
+      ['a short memo', [723071, 3, 0, 0, 1, 1, memo.slice(1)]],
+      ['a memo byte above 255', [723071, 3, 0, 0, 1, 1, [...memo.slice(1), 256]]],
+      ['a string amount', [723071, 3, 0, 0, '1', 1, memo]],
+      ['a negative fee', [723071, 3, 0, 0, 1, -1, memo]],
+      ['a missing memo', [723071, 3, 0, 0, 1, 1]],
+    ])('rejects %s before invoking the signer', async (_name, params) => {
+      const page = createPage();
+      await page.load();
+
+      await page.send({
+        type: 'execute',
+        function: '_getTransferTransaction',
+        params: [64, 7, 2, ...params],
+        executeId: 'bad-transfer',
+      });
+
+      expect(page.context._getTransferTransaction).not.toHaveBeenCalled();
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeError',
+        executeId: 'bad-transfer',
+        message: 'Invalid signer parameters',
+      });
+    });
+
+    it('rejects a transfer signature that is not a 65 byte hex string', async () => {
+      const page = createPage();
+      await page.load();
+
+      await page.send({
+        type: 'execute',
+        function: '_signTransfer',
+        params: [64, '0xabcd', 7, 2, ...transfer],
+        executeId: 'bad-signature',
+      });
+
+      expect(page.context._signTransfer).not.toHaveBeenCalled();
+      expect(page.messages.at(-1)?.type).toBe('executeError');
+    });
+
+    it('refuses readiness when the transfer signer export is missing', async () => {
+      const page = createPage(async (context) => {
+        installOperations(context);
+        delete context._signTransfer;
+        return await new Promise<void>(() => undefined);
+      });
+
+      await page.load();
+
+      expect(page.messages).toEqual([
+        {
+          type: 'initError',
+          message: 'Lighter signer runtime did not initialize its operations',
+        },
+      ]);
     });
   });
 

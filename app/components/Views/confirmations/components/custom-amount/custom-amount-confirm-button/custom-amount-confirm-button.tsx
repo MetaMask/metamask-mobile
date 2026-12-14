@@ -25,12 +25,21 @@ import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountS
 import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
+import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
+import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
+import { CONVERT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
 export function CustomAmountConfirmButton({
+  beforeConfirm,
   isDisabled,
   onContinue,
   stage,
 }: Readonly<{
+  /**
+   * Runs on press, before the confirmation submits. Resolve `false` to stop
+   * the submit. Without it, the press submits at once.
+   */
+  beforeConfirm?: () => Promise<boolean>;
   isDisabled: boolean;
   onContinue?: () => void;
   stage: CustomAmountStage;
@@ -49,6 +58,13 @@ export function CustomAmountConfirmButton({
   } = usePredictWithdrawGasFeeToken();
 
   const handleConfirm = useCallback(async () => {
+    // Without `beforeConfirm` nothing is awaited before the submitting flag is
+    // set. With it, the flag waits for the check, so a dismissal during the
+    // check still rejects the transaction.
+    if (beforeConfirm && !(await beforeConfirm())) {
+      return;
+    }
+
     setIsConfirmationSubmitting(true);
 
     // The cached check can be stale by now. Check again so a withdraw pUSD
@@ -67,6 +83,7 @@ export function CustomAmountConfirmButton({
       throw error;
     }
   }, [
+    beforeConfirm,
     onConfirm,
     onContinue,
     recheckPredictWithdrawGasFeeToken,
@@ -104,36 +121,44 @@ function useButtonLabel() {
   const transaction = useTransactionMetadataRequest();
   const { payWithOption } = useParams<ConfirmationParams>({});
   const { payToken } = useTransactionPayToken();
+  const selectedFiatPaymentMethod =
+    useTransactionPaySelectedFiatPaymentMethod();
+  const isMoneyAccountOverride = useIsMoneyAccountPaymentOverride();
 
   if (hasTransactionType(transaction, [TransactionType.moneyAccountWithdraw])) {
-    return strings('confirm.deposit_edit_amount_money_account_send');
-  }
-
-  if (hasTransactionType(transaction, [TransactionType.moneyAccountDeposit])) {
-    if (payToken?.symbol) {
-      return strings('confirm.deposit_edit_amount_convert_token', {
-        symbol: payToken.symbol,
-      });
-    }
-  }
-
-  if (
-    hasTransactionType(transaction, [
-      TransactionType.predictWithdraw,
-      TransactionType.perpsWithdraw,
-    ])
-  ) {
-    return strings('confirm.deposit_edit_amount_predict_withdraw');
+    return strings('confirm.deposit_edit_amount_money_account_move');
   }
 
   if (
     payWithOption === PayWithOption.MoneyAccount &&
     hasTransactionType(transaction, [
       TransactionType.perpsDeposit,
+      TransactionType.perpsLighterDeposit,
       TransactionType.predictDeposit,
     ])
   ) {
-    return strings('confirm.deposit_edit_amount_money_account_send');
+    return strings('confirm.deposit_edit_amount_money_account_move');
+  }
+
+  if (
+    hasTransactionType(transaction, CONVERT_DEPOSIT_TYPES) &&
+    !selectedFiatPaymentMethod &&
+    !isMoneyAccountOverride &&
+    payToken?.symbol
+  ) {
+    return strings('confirm.deposit_edit_amount_convert_token', {
+      symbol: payToken.symbol,
+    });
+  }
+
+  if (
+    hasTransactionType(transaction, [
+      TransactionType.predictWithdraw,
+      TransactionType.perpsWithdraw,
+      TransactionType.perpsLighterWithdraw,
+    ])
+  ) {
+    return strings('confirm.deposit_edit_amount_predict_withdraw');
   }
 
   return strings('confirm.deposit_edit_amount_done');

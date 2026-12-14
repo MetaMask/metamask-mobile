@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AppConstants from '../../../core/AppConstants';
 import renderWithProvider from '../../../util/test/renderWithProvider';
@@ -22,6 +23,7 @@ import {
   RequestSourceFlow,
 } from '@metamask/phishing-controller';
 import BackgroundBridge from '../../../core/BackgroundBridge/BackgroundBridge';
+import SharedDeeplinkManager from '../../../core/DeeplinkManager/DeeplinkManager';
 
 const mockInjectJavaScript = jest.fn();
 const mockStopLoading = jest.fn();
@@ -244,6 +246,24 @@ describe('BrowserTab', () => {
       );
     });
 
+    it('goes back when close button is pressed and opened from rewards', async () => {
+      renderWithProvider(<BrowserTab {...mockProps} fromRewards />, {
+        state: mockInitialState,
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('browser-webview')).toBeVisible(),
+      );
+
+      fireEvent.press(screen.getByTestId('browser-tab-close-button'));
+
+      expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+      expect(mockNavigation.navigate).not.toHaveBeenCalledWith(
+        Routes.TRENDING_VIEW,
+        expect.anything(),
+      );
+    });
+
     it('goes back when close button is pressed and opened from market insights', async () => {
       renderWithProvider(<BrowserTab {...mockProps} fromMarketInsights />, {
         state: mockInitialState,
@@ -414,6 +434,85 @@ describe('BrowserTab', () => {
       ).toBe(false);
     });
 
+    it('loads a sub-frame blob URL without an external-application alert', async () => {
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+
+      renderWithProvider(<BrowserTab {...mockProps} />, {
+        state: mockInitialState,
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('browser-webview')).toBeVisible(),
+      );
+
+      const webView = screen.getByTestId('browser-webview');
+
+      expect(
+        webView.props.onShouldStartLoadWithRequest({
+          url: 'blob:https://www.tradingview.com/8f3c0a2e-1b2c-4d5e-9f00-abcdef123456',
+          isTopFrame: false,
+        }),
+      ).toBe(true);
+      expect(alertSpy).not.toHaveBeenCalled();
+      expect(
+        webView.props.injectedJavaScriptBeforeContentLoadedForMainFrameOnly,
+      ).toBe(false);
+      expect(webView.props.injectedJavaScriptBeforeContentLoaded).toContain(
+        '__mmBlobIframeShim',
+      );
+      // iOS stops reading the injected script at the first NUL character.
+      expect(webView.props.injectedJavaScriptBeforeContentLoaded).not.toContain(
+        '\u0000',
+      );
+
+      alertSpy.mockRestore();
+    });
+
+    it('stops a top-level blob URL from loading', async () => {
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+
+      renderWithProvider(<BrowserTab {...mockProps} />, {
+        state: mockInitialState,
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('browser-webview')).toBeVisible(),
+      );
+
+      const webView = screen.getByTestId('browser-webview');
+
+      expect(
+        webView.props.onShouldStartLoadWithRequest({
+          url: 'blob:https://phishing.example/8f3c0a2e-1b2c-4d5e-9f00-abcdef123456',
+          isTopFrame: true,
+        }),
+      ).toBe(false);
+
+      alertSpy.mockRestore();
+    });
+
+    it('stops a blob URL that does not report its frame', async () => {
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+
+      renderWithProvider(<BrowserTab {...mockProps} />, {
+        state: mockInitialState,
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId('browser-webview')).toBeVisible(),
+      );
+
+      const webView = screen.getByTestId('browser-webview');
+
+      expect(
+        webView.props.onShouldStartLoadWithRequest({
+          url: 'blob:https://phishing.example/8f3c0a2e-1b2c-4d5e-9f00-abcdef123456',
+        }),
+      ).toBe(false);
+
+      alertSpy.mockRestore();
+    });
+
     it('allow https resorce to load on webview', async () => {
       renderWithProvider(<BrowserTab {...mockProps} />, {
         state: mockInitialState,
@@ -452,6 +551,93 @@ describe('BrowserTab', () => {
           url: 'https://example.com:83/page',
         }),
       ).toBe(false);
+    });
+
+    describe('internal deeplinks', () => {
+      const ethereumUrl = 'ethereum:0x0000000000000000000000000000000000000000';
+
+      const renderResolvedPage = async () => {
+        const parse = jest.fn().mockResolvedValue(undefined);
+        jest.spyOn(SharedDeeplinkManager, 'getInstance').mockReturnValue({
+          parse,
+        } as unknown as ReturnType<typeof SharedDeeplinkManager.getInstance>);
+
+        renderWithProvider(<BrowserTab {...mockProps} />, {
+          state: mockInitialState,
+        });
+
+        await waitFor(() =>
+          expect(screen.getByTestId('browser-webview')).toBeVisible(),
+        );
+
+        await act(async () => {
+          screen.getByTestId('browser-webview').props.onLoadEnd({
+            nativeEvent: {
+              url: 'https://metamask.io/page',
+              title: 'MetaMask',
+              canGoBack: false,
+              canGoForward: false,
+            },
+          });
+        });
+
+        return {
+          parse,
+          onShouldStartLoadWithRequest:
+            screen.getByTestId('browser-webview').props
+              .onShouldStartLoadWithRequest,
+        };
+      };
+
+      it('attributes a top-frame ethereum link to the page origin', async () => {
+        const { parse, onShouldStartLoadWithRequest } =
+          await renderResolvedPage();
+
+        expect(
+          onShouldStartLoadWithRequest({ url: ethereumUrl, isTopFrame: true }),
+        ).toBe(false);
+        expect(parse).toHaveBeenCalledWith(
+          ethereumUrl,
+          expect.objectContaining({ origin: 'https://metamask.io' }),
+        );
+      });
+
+      it.each([
+        { name: 'from an iframe', isTopFrame: false },
+        { name: 'without frame information', isTopFrame: undefined },
+      ])(
+        'attributes an ethereum link $name to the in-app browser placeholder',
+        async ({ isTopFrame }) => {
+          const { parse, onShouldStartLoadWithRequest } =
+            await renderResolvedPage();
+
+          expect(
+            onShouldStartLoadWithRequest({ url: ethereumUrl, isTopFrame }),
+          ).toBe(false);
+          expect(parse).toHaveBeenCalledWith(
+            ethereumUrl,
+            expect.objectContaining({
+              origin: AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER,
+            }),
+          );
+        },
+      );
+
+      it('keeps the in-app browser origin for links that are not transactions', async () => {
+        const { parse, onShouldStartLoadWithRequest } =
+          await renderResolvedPage();
+        const buyUrl = 'https://link.metamask.io/buy';
+
+        expect(
+          onShouldStartLoadWithRequest({ url: buyUrl, isTopFrame: true }),
+        ).toBe(false);
+        expect(parse).toHaveBeenCalledWith(
+          buyUrl,
+          expect.objectContaining({
+            origin: AppConstants.DEEPLINKS.ORIGIN_IN_APP_BROWSER,
+          }),
+        );
+      });
     });
 
     it('shows alert for non-whitelisted protocol javascript:', async () => {

@@ -102,6 +102,11 @@ export interface WalletHomeOnboardingStepsProps {
   /** Fund step: opens buy / on-ramp and advances after the completed flow returns. */
   onFundPrimaryPress?: (onLaunchFailure: () => void) => void;
   /**
+   * Fund step: opens the receiving address list. Navigation only — never advances the step.
+   * The Receive button renders next to Add funds only when this is set.
+   */
+  onReceivePress?: () => void;
+  /**
    * True when aggregated balance is settled and positive (on-ramp complete, incoming transfer, etc.).
    * Enables passive fund-step advance when funds arrive without leaving the wallet.
    */
@@ -126,6 +131,7 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
   onTradePrimaryPress,
   onNotificationsPrimaryPress,
   onFundPrimaryPress,
+  onReceivePress,
   canAdvanceFundStepAfterBalance = false,
 }) => {
   const tw = useTailwind();
@@ -275,9 +281,19 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
       return;
     }
     if (suspendRiveForCurtain) {
-      checklistRiveRef.current?.pause();
+      checklistRiveRef.current?.pause().catch((error: unknown) => {
+        Logger.error(
+          error as Error,
+          'WalletHomeOnboardingSteps: failed to pause checklist Rive for curtain',
+        );
+      });
     } else if (prevSuspendRiveForCurtainRef.current) {
-      checklistRiveRef.current?.play();
+      checklistRiveRef.current?.play().catch((error: unknown) => {
+        Logger.error(
+          error as Error,
+          'WalletHomeOnboardingSteps: failed to resume checklist Rive after curtain',
+        );
+      });
     }
     prevSuspendRiveForCurtainRef.current = suspendRiveForCurtain;
   }, [suspendRiveForCurtain, checklistRiveRef]);
@@ -354,7 +370,12 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
         // fallback — so always fire the trigger and let the catch below absorb a miss.
         // TODO(#33825): Re-export v07 with Main on every artboard.
         rive.triggerInput(WALLET_HOME_ONBOARDING_CHECKLIST_RIVE_MAIN_TRIGGER);
-        rive.play();
+        rive.play().catch((playError: unknown) => {
+          Logger.error(
+            playError as Error,
+            'WalletHomeOnboardingSteps: failed to play checklist Rive at main after deferred nav',
+          );
+        });
       } catch (error) {
         Logger.error(
           error as Error,
@@ -756,6 +777,13 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
 
   const primaryTestID = `${testID}-${WalletHomeOnboardingStepsSelectors.PRIMARY_BUTTON}`;
   const stepHero = WALLET_HOME_ONBOARDING_STEP_HERO[currentStep.kind];
+  /**
+   * Receive takes the secondary slot next to Add funds on the fund step. It follows the
+   * same disabled states as Add funds (balance shell, transitions), so the layout does not
+   * shift once the balance resolves.
+   */
+  const fundStepReceivePress =
+    currentStep.kind === 'fund' ? onReceivePress : undefined;
 
   const heroContainerClassName =
     'relative h-52 w-full rounded-2xl overflow-hidden';
@@ -763,7 +791,7 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
   const renderChecklistStepBody = () => (
     <>
       <Box
-        twClassName={heroContainerClassName}
+        className={heroContainerClassName}
         alignItems={BoxAlignItems.Stretch}
         justifyContent={BoxJustifyContent.Center}
         accessibilityRole="image"
@@ -787,7 +815,7 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
           flexDirection={BoxFlexDirection.Column}
           alignItems={BoxAlignItems.Center}
           justifyContent={BoxJustifyContent.Center}
-          twClassName="relative z-10 flex-1 w-full min-h-0 self-stretch"
+          className="relative z-10 min-h-0 w-full flex-1 self-stretch"
         >
           {!isBalanceShellVisible && !hasTestOverrides && checklistRiveFile ? (
             <RiveView
@@ -814,12 +842,12 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
         flexDirection={BoxFlexDirection.Column}
         gap={2}
         alignItems={BoxAlignItems.Start}
-        twClassName="w-full"
+        className="w-full"
       >
         <Text
           variant={TextVariant.HeadingLg}
           color={TextColor.TextDefault}
-          twClassName="w-full text-left"
+          className="w-full text-left"
         >
           {walletHomeOnboardingTitleForStep(currentStep.kind)}
         </Text>
@@ -827,14 +855,15 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
           fontWeight={FontWeight.Medium}
-          twClassName="w-full text-left"
+          className="w-full text-left"
         >
           {walletHomeOnboardingSubtitleForStep(currentStep.kind)}
         </Text>
       </Box>
 
-      <Box flexDirection={BoxFlexDirection.Column} gap={3} twClassName="w-full">
-        {currentStep.buttonLayout === 'full_width_primary' ? (
+      <Box flexDirection={BoxFlexDirection.Column} gap={3} className="w-full">
+        {currentStep.buttonLayout === 'full_width_primary' &&
+        !fundStepReceivePress ? (
           <Button
             size={ButtonSize.Lg}
             onPress={handlePrimaryPress}
@@ -853,36 +882,57 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
             gap={3}
-            twClassName="w-full"
+            className="w-full"
           >
-            <ButtonGlass
-              isGlass={isGlass}
-              size={ButtonSize.Lg}
-              onPress={() => goNextOrComplete()}
-              twClassName="min-w-0 flex-1"
-              containerStyle={tw.style('min-w-0 flex-1')}
-              isDisabled={
-                isStepTransitioning ||
-                isBalanceShellVisible ||
-                isAwaitingDeferredNavResumeHold
-              }
-              testID={WalletHomeOnboardingStepsSelectors.SKIP_BUTTON}
+            {/*
+              Equal slots own the 50/50 split. The glass wrapper and the plain button differ
+              in padding and node type, so sizing the buttons directly made the row unequal
+              in glass mode and reflow when glass resolved after the first frame.
+            */}
+            <View
+              style={tw.style('flex-1 min-w-0')}
+              testID={`${testID}-${WalletHomeOnboardingStepsSelectors.SECONDARY_BUTTON_SLOT}`}
             >
-              {strings('wallet.home_onboarding_steps.skip')}
-            </ButtonGlass>
-            <Button
-              size={ButtonSize.Lg}
-              onPress={handlePrimaryPress}
-              twClassName="min-w-0 flex-1"
-              isDisabled={
-                isStepTransitioning ||
-                isBalanceShellVisible ||
-                isAwaitingDeferredNavResumeHold
-              }
-              testID={primaryTestID}
+              <ButtonGlass
+                isGlass={isGlass}
+                size={ButtonSize.Lg}
+                onPress={fundStepReceivePress ?? (() => goNextOrComplete())}
+                isFullWidth
+                containerStyle={tw.style('w-full')}
+                isDisabled={
+                  isStepTransitioning ||
+                  isBalanceShellVisible ||
+                  isAwaitingDeferredNavResumeHold
+                }
+                testID={
+                  fundStepReceivePress
+                    ? WalletHomeOnboardingStepsSelectors.RECEIVE_BUTTON
+                    : WalletHomeOnboardingStepsSelectors.SKIP_BUTTON
+                }
+              >
+                {fundStepReceivePress
+                  ? strings('asset_overview.receive_button')
+                  : strings('wallet.home_onboarding_steps.skip')}
+              </ButtonGlass>
+            </View>
+            <View
+              style={tw.style('flex-1 min-w-0')}
+              testID={`${testID}-${WalletHomeOnboardingStepsSelectors.PRIMARY_BUTTON_SLOT}`}
             >
-              {walletHomeOnboardingPrimaryLabelForStep(currentStep.kind)}
-            </Button>
+              <Button
+                size={ButtonSize.Lg}
+                onPress={handlePrimaryPress}
+                isFullWidth
+                isDisabled={
+                  isStepTransitioning ||
+                  isBalanceShellVisible ||
+                  isAwaitingDeferredNavResumeHold
+                }
+                testID={primaryTestID}
+              >
+                {walletHomeOnboardingPrimaryLabelForStep(currentStep.kind)}
+              </Button>
+            </View>
           </Box>
         )}
       </Box>
@@ -898,13 +948,9 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
         flexDirection={BoxFlexDirection.Column}
         gap={4}
         testID={testID}
-        twClassName="rounded-2xl"
+        className="rounded-2xl"
       >
-        <Box
-          flexDirection={BoxFlexDirection.Column}
-          gap={4}
-          twClassName="w-full"
-        >
+        <Box flexDirection={BoxFlexDirection.Column} gap={4} className="w-full">
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
@@ -937,7 +983,7 @@ const WalletHomeOnboardingSteps: React.FC<WalletHomeOnboardingStepsProps> = ({
           like it skipped outro).
           overflow-hidden clips horizontal slide transitions without clipping the top stepper.
         */}
-        <Box twClassName="w-full overflow-hidden rounded-2xl">
+        <Box className="w-full overflow-hidden rounded-2xl">
           <Animated.View
             style={[
               tw.style('w-full flex flex-col gap-4'),

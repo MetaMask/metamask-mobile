@@ -77,9 +77,7 @@ const waitForAndroidTestDappHeadingViaCdp = async (
 
     // Native URL bar re-entry recovers when the WebView stays on the connection
     // refused interstitial and CDP assign did not replace the document.
-    await BrowserView.navigateToURL(pageUrl, {
-      skipUrlEditorDismissal: true,
-    });
+    await BrowserView.navigateToURL(pageUrl);
     ChromeCdpHelpers.resetMetaMaskWebViewCache();
     await sleep(1_000);
 

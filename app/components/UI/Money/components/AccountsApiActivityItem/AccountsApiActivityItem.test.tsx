@@ -148,7 +148,7 @@ describe('AccountsApiActivityItem', () => {
     const props = lastRowProps();
     expect(props.display.fiatAmount).toBe('-$6.57');
     expect(props.display.showPrimaryAmount).toBe(false);
-    expect(props.display.primaryAmount).toBe('-6.57 mUSD');
+    expect(props.display.primaryAmount).toBe('-$6.57');
   });
 
   it('feeds a cashback credit (incoming amount) into the row view', () => {

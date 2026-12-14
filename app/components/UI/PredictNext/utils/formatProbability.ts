@@ -8,15 +8,3 @@ export const roundProbabilityToWhole = (
     .shiftedBy(2)
     .integerValue(BigNumber.ROUND_HALF_UP)
     .toFixed();
-
-export const formatProbabilityChange = (
-  initial: PredictDecimal,
-  latest: PredictDecimal,
-): string => {
-  const change = new BigNumber(latest)
-    .minus(initial)
-    .shiftedBy(2)
-    .integerValue(BigNumber.ROUND_HALF_UP);
-
-  return `${change.isGreaterThanOrEqualTo(0) ? '+' : ''}${change.toFixed()} pts`;
-};

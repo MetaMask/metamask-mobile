@@ -1,0 +1,74 @@
+import React from 'react';
+import { TabView, type SceneRendererProps } from 'react-native-tab-view';
+import { strings } from '../../../../../locales/i18n';
+import TabViewBar, {
+  TAB_VIEW_INITIAL_LAYOUT,
+  type TabViewRoute,
+} from '../../../../component-library/components-temp/Tabs/TabViewBar/TabViewBar';
+import ErrorBoundary from '../../../Views/ErrorBoundary';
+import { PopularView } from './PopularView';
+import { PackListingsView } from './PackListingsView';
+import { CollectionView } from './CollectionView';
+import { MarketplaceView } from './MarketplaceView';
+import { collectiblesTabs, type CollectiblesTab } from '../routeNames';
+import { collectiblesTestIds } from '../Collectibles.testIds';
+
+interface Props {
+  tab?: CollectiblesTab;
+  onTabChange: (tab: CollectiblesTab) => void;
+}
+
+const routes: TabViewRoute[] = collectiblesTabs.map((tab) => ({
+  key: tab,
+  title: strings(`collectibles.tabs.${tab}`),
+}));
+
+interface SceneProps {
+  jumpTo: (tab: CollectiblesTab) => void;
+}
+
+const scenes: Record<
+  CollectiblesTab,
+  (props: SceneProps) => React.JSX.Element
+> = {
+  popular: PopularView,
+  packs: PackListingsView,
+  collection: CollectionView,
+  marketplace: MarketplaceView,
+};
+
+function renderScene({
+  route,
+  jumpTo,
+}: SceneRendererProps & { route: TabViewRoute }) {
+  const Scene = scenes[route.key as CollectiblesTab];
+
+  return (
+    <ErrorBoundary view={`Collectibles-${route.key}`}>
+      <Scene jumpTo={jumpTo} />
+    </ErrorBoundary>
+  );
+}
+
+function renderTabBar(
+  props: SceneRendererProps & {
+    navigationState: { index: number; routes: TabViewRoute[] };
+  },
+) {
+  return <TabViewBar {...props} testID={collectiblesTestIds.tabBar} />;
+}
+
+export function HomeView({ tab, onTabChange }: Props) {
+  const index = Math.max(collectiblesTabs.indexOf(tab ?? 'popular'), 0);
+
+  return (
+    <TabView
+      navigationState={{ index, routes }}
+      onIndexChange={(i) => onTabChange(collectiblesTabs[i])}
+      renderScene={renderScene}
+      renderTabBar={renderTabBar}
+      initialLayout={TAB_VIEW_INITIAL_LAYOUT}
+      lazy
+    />
+  );
+}

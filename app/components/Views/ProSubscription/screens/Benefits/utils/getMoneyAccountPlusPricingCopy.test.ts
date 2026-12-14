@@ -3,7 +3,6 @@ import I18n, { strings } from '../../../../../../../locales/i18n';
 import type { PlanId } from '../Benefits.constants';
 import { formatSubscriptionFiat } from '../../../../../../util/subscription/formatSubscriptionFiat';
 import {
-  getBenefitsPriceLine,
   getPlanSelectorCardCopy,
   resolveSelectedPlanId,
 } from './getMoneyAccountPlusPricingCopy';
@@ -105,57 +104,6 @@ describe('getMoneyAccountPlusPricingCopy', () => {
     });
   });
 
-  describe('getBenefitsPriceLine', () => {
-    it('returns undefined when pricing is not ready', () => {
-      const result = getBenefitsPriceLine({ status: 'unavailable' });
-
-      expect(result).toBeUndefined();
-    });
-
-    it('interpolates monthly and annual prices when both exist', () => {
-      const result = getBenefitsPriceLine(READY_BOTH);
-
-      expect(result).toBe(
-        strings('pro_subscription.description', {
-          monthlyPrice: formatSubscriptionFiat(4.99, 'usd'),
-          annualPrice: formatSubscriptionFiat(49.99, 'usd'),
-        }),
-      );
-    });
-
-    it('uses the monthly-only description when annual is missing', () => {
-      const result = getBenefitsPriceLine({
-        status: 'ready',
-        monthly: READY_BOTH.monthly,
-      });
-
-      expect(result).toBe(
-        strings('pro_subscription.description_monthly', {
-          monthlyPrice: formatSubscriptionFiat(4.99, 'usd'),
-        }),
-      );
-    });
-
-    it('uses the annual-only description when monthly is missing', () => {
-      const result = getBenefitsPriceLine({
-        status: 'ready',
-        annual: READY_BOTH.annual,
-      });
-
-      expect(result).toBe(
-        strings('pro_subscription.description_annual', {
-          annualPrice: formatSubscriptionFiat(49.99, 'usd'),
-        }),
-      );
-    });
-
-    it('returns undefined when pricing is ready without any plan', () => {
-      const result = getBenefitsPriceLine({ status: 'ready' });
-
-      expect(result).toBeUndefined();
-    });
-  });
-
   describe('getPlanSelectorCardCopy', () => {
     it('returns undefined when the interval is missing', () => {
       const result = getPlanSelectorCardCopy('annual', {
@@ -186,7 +134,9 @@ describe('getMoneyAccountPlusPricingCopy', () => {
         subPrice: strings('pro_subscription.plans.annual.sub_price', {
           price: formatSubscriptionFiat(49.99 / 12, 'usd'),
         }),
-        savingsBadge: strings('pro_subscription.plans.annual.badge'),
+        savingsBadge: strings('pro_subscription.plans.annual.badge', {
+          amount: formatSubscriptionFiat(9.89, 'usd'),
+        }),
       });
     });
 
@@ -201,7 +151,7 @@ describe('getMoneyAccountPlusPricingCopy', () => {
       expect(result?.savingsBadge).toBeUndefined();
     });
 
-    it('includes a trial label when the user is eligible and trialPeriodDays is greater than zero', () => {
+    it('includes trial days when the user is eligible and trialPeriodDays is greater than zero', () => {
       const result = getPlanSelectorCardCopy(
         'monthly',
         {
@@ -214,12 +164,10 @@ describe('getMoneyAccountPlusPricingCopy', () => {
         true,
       );
 
-      expect(result?.trialLabel).toBe(
-        strings('pro_subscription.plans.trial', { days: '7' }),
-      );
+      expect(result?.trialDays).toBe(7);
     });
 
-    it('includes a trial label on annual when the user is eligible and trialPeriodDays is greater than zero', () => {
+    it('includes trial days on annual when the user is eligible and trialPeriodDays is greater than zero', () => {
       const result = getPlanSelectorCardCopy(
         'annual',
         {
@@ -232,12 +180,10 @@ describe('getMoneyAccountPlusPricingCopy', () => {
         true,
       );
 
-      expect(result?.trialLabel).toBe(
-        strings('pro_subscription.plans.trial', { days: '7' }),
-      );
+      expect(result?.trialDays).toBe(7);
     });
 
-    it('omits the trial label when the user is not eligible for a trial', () => {
+    it('omits trial days when the user is not eligible for a trial', () => {
       const result = getPlanSelectorCardCopy('monthly', {
         status: 'ready',
         monthly: createPlan({
@@ -246,10 +192,10 @@ describe('getMoneyAccountPlusPricingCopy', () => {
         }),
       });
 
-      expect(result?.trialLabel).toBeUndefined();
+      expect(result?.trialDays).toBeUndefined();
     });
 
-    it('omits the trial label when there is no trial period', () => {
+    it('omits trial days when there is no trial period', () => {
       const result = getPlanSelectorCardCopy('monthly', {
         status: 'ready',
         monthly: createPlan({
@@ -258,7 +204,7 @@ describe('getMoneyAccountPlusPricingCopy', () => {
         }),
       });
 
-      expect(result?.trialLabel).toBeUndefined();
+      expect(result?.trialDays).toBeUndefined();
     });
 
     it('throws when priced against a plan the UI does not define', () => {

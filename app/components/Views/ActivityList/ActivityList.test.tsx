@@ -118,10 +118,17 @@ jest.mock('react-native-reanimated', () => {
   Reanimated.default.createAnimatedComponent = (
     Component: React.ComponentType,
   ) => Component;
-  return Reanimated;
+  return {
+    ...Reanimated,
+    useReducedMotion: () => false,
+  };
 });
 
 const mockScrollToOffset = jest.fn();
+
+// Counts FlashList mounts so a filter change can be asserted to re-render the
+// list rather than remount it (a `key` on the list tears down every cell).
+const mockFlashListMount = jest.fn();
 
 jest.mock('@shopify/flash-list', () => {
   const ReactActual = jest.requireActual('react');
@@ -157,6 +164,9 @@ jest.mock('@shopify/flash-list', () => {
         },
         ref: React.Ref<{ scrollToOffset: jest.Mock }>,
       ) => {
+        ReactActual.useEffect(() => {
+          mockFlashListMount();
+        }, []);
         ReactActual.useImperativeHandle(ref, () => ({
           scrollToOffset: mockScrollToOffset,
         }));
@@ -1125,6 +1135,7 @@ describe('ActivityList', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:1',
       txIdentifier: '0xconfirmed',
+      activityKind: 'send',
     });
   });
 
@@ -1174,6 +1185,7 @@ describe('ActivityList', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:59144',
       txIdentifier: '0xramp',
+      activityKind: 'buy',
     });
   });
 
@@ -1274,6 +1286,39 @@ describe('ActivityList', () => {
       offset: 0,
       animated: false,
     });
+  });
+
+  it('resets the list on a filter change without remounting it', () => {
+    const { rerender } = render(
+      <ActivityList
+        header={<></>}
+        typeFilter={ActivityTypeFilter.Transactions}
+      />,
+    );
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+
+    // The reset goes through the list ref. It must not remount the list: a
+    // remount resets the offset the same way but rebuilds every mounted cell.
+    expect(mockScrollToOffset).toHaveBeenCalledWith({
+      offset: 0,
+      animated: false,
+    });
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not treat a new networkFilter array with the same content as a filter change', () => {
+    const { rerender } = render(
+      <ActivityList header={<></>} networkFilter={['eip155:1']} />,
+    );
+
+    rerender(<ActivityList header={<></>} networkFilter={['eip155:1']} />);
+
+    // Parents rebuild this array on each render; only its content is the filter.
+    expect(mockScrollToOffset).not.toHaveBeenCalled();
   });
 
   it('resets scrollY to 0 when the type filter changes so the pinned filter bar unpins', () => {
@@ -1801,6 +1846,9 @@ describe('ActivityList', () => {
     expect(params).toEqual({
       chainId: 'eip155:42161',
       txIdentifier: 'perps-fill-2',
+      // The real kinds are the `PERPS_ORDER_KINDS` values, not this fixture's
+      // label, so assert shape without pinning the fixture type.
+      activityKind: 'perpsOpenLong',
     });
     expect(mockNavigate).not.toHaveBeenCalledWith(
       'PerpsPositionTransaction',
@@ -1836,6 +1884,7 @@ describe('ActivityList', () => {
     expect(params).toEqual({
       chainId: 'eip155:137',
       txIdentifier: 'predict-1',
+      activityKind: 'predictionPlaced',
     });
   });
 
@@ -1905,10 +1954,13 @@ describe('ActivityList', () => {
 
     fireEvent.press(screen.getByTestId('row-solanaCross'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
-      chainId: 'solana:mainnet',
-      txIdentifier: 'solanaCross',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ACTIVITY_DETAILS,
+      expect.objectContaining({
+        chainId: 'solana:mainnet',
+        txIdentifier: 'solanaCross',
+      }),
+    );
   });
 
   it('routes non-EVM same-chain swaps with bridge history to ActivityDetails', () => {
@@ -1923,10 +1975,13 @@ describe('ActivityList', () => {
 
     fireEvent.press(screen.getByTestId('row-solanaBridge'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
-      chainId: 'solana:mainnet',
-      txIdentifier: 'solanaBridge',
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.ACTIVITY_DETAILS,
+      expect.objectContaining({
+        chainId: 'solana:mainnet',
+        txIdentifier: 'solanaBridge',
+      }),
+    );
   });
 
   it('presents in-flight non-EVM cross-chain bridges as pending bridge rows', () => {

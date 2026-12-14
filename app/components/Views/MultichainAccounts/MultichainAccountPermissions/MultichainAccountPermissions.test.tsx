@@ -319,9 +319,7 @@ const mockInitialStateWithTestComPermissions = (): DeepPartial<RootState> => {
             },
           },
         },
-      } as (typeof base)['engine'] extends { backgroundState: infer BG }
-        ? BG
-        : never,
+      },
     },
   };
 };

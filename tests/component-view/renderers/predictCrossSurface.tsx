@@ -10,6 +10,10 @@ import { initialStateActivity } from '../presets/activity';
 import { initialStateTrending } from '../presets/trending';
 import { deepMerge } from '../stateFixture';
 import {
+  readyKalshiAccountOverrides,
+  recordKalshiOnboardingFor,
+} from './predictNext';
+import {
   PredictHomeSection,
   PredictRoot,
   usePredictEntryActions,
@@ -133,10 +137,13 @@ export const renderPredictCrossSurface = ({
         },
       } as DeepPartial<RootState>)
       .build(),
+    // Predict Home shows its portfolio actions only to a ready account.
+    readyKalshiAccountOverrides(),
   ].reduce(
     (merged, next) => deepMerge(merged, next as Record<string, unknown>),
     {} as Record<string, unknown>,
   ) as DeepPartial<RootState>;
+  recordKalshiOnboardingFor(state);
 
   return renderScreenWithRoutes(
     CrossSurfaceScreen,

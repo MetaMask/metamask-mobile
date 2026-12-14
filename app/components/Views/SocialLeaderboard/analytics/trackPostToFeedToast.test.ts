@@ -19,10 +19,11 @@ describe('trackPostToFeedToast', () => {
     mockTrackEvent.mockClear();
     mockIsSocialV1Enabled.mockReturnValue(true);
   });
-  it('tracks the toast tap with the share id and composer entry', () => {
+  it('tracks the toast tap with the share id, composer entry, and trade type', () => {
     trackPostToFeedToast({
       composerEntry: 'post_trade_spot',
       source: 'trader_feed',
+      tradeType: 'spot',
       shareId: 'share:0xhash',
       transactionHash: '0xhash',
     });
@@ -32,6 +33,7 @@ describe('trackPostToFeedToast', () => {
         interaction_type: 'tap',
         screen_name: 'post_to_feed_toast',
         composer_entry: 'post_trade_spot',
+        trade_type: 'spot',
         share_id: 'share:0xhash',
         source: 'trader_feed',
         transaction_hash: '0xhash',
@@ -46,6 +48,7 @@ describe('trackPostToFeedToast', () => {
     expect(() =>
       trackPostToFeedToast({
         composerEntry: 'post_trade_spot',
+        tradeType: 'spot',
         shareId: 'share:0xhash',
       }),
     ).not.toThrow();
@@ -55,6 +58,7 @@ describe('trackPostToFeedToast', () => {
     mockIsSocialV1Enabled.mockReturnValue(false);
     trackPostToFeedToast({
       composerEntry: 'post_trade_perps',
+      tradeType: 'perps',
       shareId: 'share:42',
       orderId: '42',
     });

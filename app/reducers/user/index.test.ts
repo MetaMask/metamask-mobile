@@ -4,13 +4,15 @@ import {
   type SetTokenOverviewChartTypeAction,
   type SetTokenOverviewChartIntervalAction,
   type SetTokenIndicatorsAction,
-  type SetMoneyOnboardingSeenAction,
   type SetMoneySplashSeenAction,
+  type SetVbaSplashSeenAction,
   type SetMoneyEarnBannerDismissedAction,
   type ClearMoneyEarnBannerDismissedTokensAction,
   type SetOnboardingStepperStepAction,
   type SetBridgeLimitTabSeenAction,
   type SetBridgeRecurringTabSeenAction,
+  type SrpBackedUpAction,
+  type SrpNotBackedUpAction,
 } from '../../actions/user/types';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
@@ -19,10 +21,6 @@ describe('user reducer', () => {
   describe('initial state', () => {
     it('has ChartType.Line as default tokenOverviewChartType', () => {
       expect(userInitialState.tokenOverviewChartType).toBe(ChartType.Line);
-    });
-
-    it('has moneyOnboardingSeen as false', () => {
-      expect(userInitialState.moneyOnboardingSeen).toBe(false);
     });
 
     it('has moneySplashSeen as false', () => {
@@ -54,49 +52,90 @@ describe('user reducer', () => {
         DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
       );
     });
+
+    it('has srpBackupState as empty object', () => {
+      expect(userInitialState.srpBackupState).toEqual({});
+    });
   });
 
-  describe('SET_MONEY_ONBOARDING_SEEN', () => {
-    it('sets moneyOnboardingSeen to true', () => {
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
-        payload: { seen: true },
+  describe('SRP_NOT_BACKED_UP', () => {
+    it('marks a generated SRP as not backed up keyed by keyring id', () => {
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
       };
 
       const newState = userReducer(userInitialState, action);
 
-      expect(newState.moneyOnboardingSeen).toBe(true);
+      expect(newState.srpBackupState).toEqual({ 'keyring:2': false });
     });
 
-    it('sets moneyOnboardingSeen back to false', () => {
+    it('merges without overwriting other SRP entries', () => {
       const currentState = {
         ...userInitialState,
-        moneyOnboardingSeen: true,
+        srpBackupState: { 'keyring:1': true },
       };
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
-        payload: { seen: false },
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
       };
 
       const newState = userReducer(currentState, action);
 
-      expect(newState.moneyOnboardingSeen).toBe(false);
+      expect(newState.srpBackupState).toEqual({
+        'keyring:1': true,
+        'keyring:2': false,
+      });
     });
 
-    it('does not modify other state properties', () => {
+    it('does not change the global seedphraseBackedUp flag', () => {
       const currentState = {
         ...userInitialState,
-        userLoggedIn: true,
+        seedphraseBackedUp: true,
       };
-      const action: SetMoneyOnboardingSeenAction = {
-        type: UserActionType.SET_MONEY_ONBOARDING_SEEN,
-        payload: { seen: true },
+      const action: SrpNotBackedUpAction = {
+        type: UserActionType.SRP_NOT_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
       };
 
       const newState = userReducer(currentState, action);
 
-      expect(newState.moneyOnboardingSeen).toBe(true);
-      expect(newState.userLoggedIn).toBe(true);
+      expect(newState.seedphraseBackedUp).toBe(true);
+    });
+  });
+
+  describe('SRP_BACKED_UP', () => {
+    it('marks a generated SRP as backed up keyed by keyring id', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:2': false },
+      };
+      const action: SrpBackedUpAction = {
+        type: UserActionType.SRP_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({ 'keyring:2': true });
+    });
+
+    it('merges without overwriting other SRP entries', () => {
+      const currentState = {
+        ...userInitialState,
+        srpBackupState: { 'keyring:1': false },
+      };
+      const action: SrpBackedUpAction = {
+        type: UserActionType.SRP_BACKED_UP,
+        payload: { keyringId: 'keyring:2' },
+      };
+
+      const newState = userReducer(currentState, action);
+
+      expect(newState.srpBackupState).toEqual({
+        'keyring:1': false,
+        'keyring:2': true,
+      });
     });
   });
 
@@ -125,6 +164,38 @@ describe('user reducer', () => {
       const newState = userReducer(currentState, action);
 
       expect(newState.moneySplashSeen).toBe(false);
+    });
+  });
+
+  describe('SET_VBA_SPLASH_SEEN', () => {
+    it('starts as false', () => {
+      expect(userInitialState.vbaSplashSeen).toBe(false);
+    });
+
+    it('sets vbaSplashSeen to true without touching moneySplashSeen', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
+        payload: { seen: true },
+      };
+
+      const newState = userReducer(userInitialState, action);
+
+      expect(newState.vbaSplashSeen).toBe(true);
+      expect(newState.moneySplashSeen).toBe(false);
+    });
+
+    it('sets vbaSplashSeen back to false', () => {
+      const action: SetVbaSplashSeenAction = {
+        type: UserActionType.SET_VBA_SPLASH_SEEN,
+        payload: { seen: false },
+      };
+
+      const newState = userReducer(
+        { ...userInitialState, vbaSplashSeen: true },
+        action,
+      );
+
+      expect(newState.vbaSplashSeen).toBe(false);
     });
   });
 

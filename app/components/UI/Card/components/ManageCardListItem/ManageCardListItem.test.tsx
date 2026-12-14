@@ -139,4 +139,23 @@ describe('ManageCardListItem Component', () => {
 
     expect(() => fireEvent.press(item)).not.toThrow();
   });
+
+  it('renders the avatar and forwards accessibility props', () => {
+    const { getByTestId } = renderWithProvider(() => (
+      <ManageCardListItem
+        title="Avatar title"
+        description="Avatar description"
+        avatar={<View testID="row-avatar" />}
+        accessibilityLabel="Spoken label"
+        accessibilityHint="Spoken hint"
+        onPress={mockOnPress}
+        testID="a11y-item"
+      />
+    ));
+
+    expect(getByTestId('row-avatar')).toBeOnTheScreen();
+    const row = getByTestId('a11y-item');
+    expect(row.props.accessibilityLabel).toBe('Spoken label');
+    expect(row.props.accessibilityHint).toBe('Spoken hint');
+  });
 });

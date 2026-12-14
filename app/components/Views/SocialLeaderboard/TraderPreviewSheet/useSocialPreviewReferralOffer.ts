@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSelector, useStore } from 'react-redux';
 import type { RootState } from '../../../../reducers';
 import {
-  canAcceptMoneyReferralInvite,
+  moneyReferralInviteRefusal,
   selectMoneyReferralAllowedForGeo,
   selectPendingMoneyReferralCode,
   selectReferralMeEntry,
@@ -27,6 +27,7 @@ export type SocialPreviewReferralSkipReason =
   | 'read_failed'
   | 'read_discarded'
   | 'already_referred'
+  | 'kol_referrer'
   | 'region_excluded';
 
 const logSkippedReferral = (
@@ -53,11 +54,9 @@ export interface SocialPreviewReferralOffer {
 
 /**
  * Whether the trader preview should offer the link's Money referral code.
- * Uses the same checks as the standalone invite: basic functionality, the
- * Rewards Money flag, a fresh referral me showing the user can still be
- * referred, and an allowed region. Only a read that succeeded counts: one
- * slower than the invite's load budget, one that fails, or one that leaves an
- * errored entry offers nothing.
+ * The preview requires a fresh referral-me read to confirm eligibility and an
+ * allowed region. Unlike the standalone invite, it has no fallback screen, so
+ * slow, failed, or errored reads offer nothing.
  */
 export const useSocialPreviewReferralOffer = (): SocialPreviewReferralOffer => {
   const store = useStore<RootState>();
@@ -115,11 +114,14 @@ export const useSocialPreviewReferralOffer = (): SocialPreviewReferralOffer => {
         // payload, which may predate the user being referred.
         const referralMe = entry && !entry.error ? entry.data : null;
         let skipReason: SocialPreviewReferralSkipReason | null = null;
+        const refusal = referralMe
+          ? moneyReferralInviteRefusal(referralMe)
+          : null;
         if (!referralMe) {
           skipReason =
             result.status === 'settled' ? 'read_failed' : 'read_discarded';
-        } else if (!canAcceptMoneyReferralInvite(referralMe)) {
-          skipReason = 'already_referred';
+        } else if (refusal) {
+          skipReason = refusal;
         } else if (!selectMoneyReferralAllowedForGeo(state, result.profileId)) {
           skipReason = 'region_excluded';
         }

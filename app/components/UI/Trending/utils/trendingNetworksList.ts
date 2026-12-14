@@ -143,6 +143,15 @@ export const TRENDING_NETWORKS_LIST: ProcessedNetwork[] = [
     }),
   },
   {
+    id: NetworkToCaipChainId.ARC,
+    name: 'Arc',
+    caipChainId: NetworkToCaipChainId.ARC,
+    isSelected: false,
+    imageSource: getNetworkImageSource({
+      chainId: NetworkToCaipChainId.ARC,
+    }),
+  },
+  {
     id: BtcScope.Mainnet,
     name: 'Bitcoin',
     caipChainId: BtcScope.Mainnet,
@@ -161,11 +170,6 @@ export const RWA_NETWORKS_LIST: ProcessedNetwork[] =
       NetworkToCaipChainId.BNB,
       NetworkToCaipChainId.ROBINHOOD,
     ].includes(n.caipChainId as NetworkToCaipChainId),
-  );
-
-export const RWA_NETWORKS_LIST_WITHOUT_ROBINHOOD: ProcessedNetwork[] =
-  RWA_NETWORKS_LIST.filter(
-    (n) => n.caipChainId !== NetworkToCaipChainId.ROBINHOOD,
   );
 
 export const RWA_CHAIN_IDS: CaipChainId[] = RWA_NETWORKS_LIST.map(

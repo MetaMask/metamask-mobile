@@ -30,6 +30,8 @@ jest.mock('../../../../../core/Engine', () => ({
   },
 }));
 jest.mock('../../../../hooks/useFormatters', () => ({
+  getAppLocale: jest.requireActual('../../../../hooks/useFormatters')
+    .getAppLocale,
   useFormatters: () => ({
     formatCurrency: (amount: number, currency: string) =>
       `${currency} ${amount.toFixed(2)}`,

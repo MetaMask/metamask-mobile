@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
+import {
+  isPolymarketEdgeBlocked,
+  isPolymarketEdgeBlockedError,
+} from '../providers/polymarket/edgeBlock';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { ensureError } from '../utils/predictErrorHandler';
@@ -29,7 +34,14 @@ export interface UsePredictPricesResult {
 export const usePredictPrices = (
   options: UsePredictPricesOptions,
 ): UsePredictPricesResult => {
-  const { queries = [], enabled = true, pollingInterval } = options;
+  const {
+    queries = [],
+    enabled: isRequested = true,
+    pollingInterval,
+  } = options;
+  // Subscribing restarts polling automatically once a 15-minute edge block lapses.
+  const isEdgeBlocked = usePredictEdgeBlocked();
+  const enabled = isRequested && !isEdgeBlocked;
 
   const [prices, setPrices] = useState<GetPriceResponse>({
     providerId: '',
@@ -41,6 +53,10 @@ export const usePredictPrices = (
   const isMountedRef = useRef(true);
   const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const fetchGenerationRef = useRef(0);
+  const isFetchInFlightRef = useRef(false);
+  // Read through a ref so toggling polling (e.g. when a live socket connects)
+  // does not rebuild `fetchPrices` and fire an extra request.
+  const pollingIntervalRef = useRef(pollingInterval);
 
   useEffect(
     () => () => {
@@ -71,7 +87,9 @@ export const usePredictPrices = (
   const fetchPrices = useCallback(async () => {
     const generation = ++fetchGenerationRef.current;
 
-    if (!enabled) {
+    // After an edge block every further /prices request would fail the same
+    // way, so polling stops until the block expires.
+    if (!enabled || isPolymarketEdgeBlocked()) {
       return;
     }
 
@@ -88,6 +106,8 @@ export const usePredictPrices = (
       setIsFetching(true);
       setError(null);
     }
+
+    isFetchInFlightRef.current = true;
 
     try {
       if (!Engine || !Engine.context) {
@@ -113,21 +133,26 @@ export const usePredictPrices = (
 
       DevLogger.log('usePredictPrices: Error fetching prices', err);
 
-      Logger.error(ensureError(err), {
-        tags: {
-          feature: PREDICT_CONSTANTS.FEATURE_NAME,
-          component: 'usePredictPrices',
-        },
-        context: {
-          name: 'usePredictPrices',
-          data: {
-            method: 'loadPrices',
-            action: 'prices_load',
-            operation: 'data_fetching',
-            queriesCount: queries.length,
+      // An edge block is the region's answer, not a bug: no Sentry error.
+      const isEdgeBlockedError = isPolymarketEdgeBlockedError(err);
+
+      if (!isEdgeBlockedError) {
+        Logger.error(ensureError(err), {
+          tags: {
+            feature: PREDICT_CONSTANTS.FEATURE_NAME,
+            component: 'usePredictPrices',
           },
-        },
-      });
+          context: {
+            name: 'usePredictPrices',
+            data: {
+              method: 'loadPrices',
+              action: 'prices_load',
+              operation: 'data_fetching',
+              queriesCount: queries.length,
+            },
+          },
+        });
+      }
 
       if (isMountedRef.current && generation === fetchGenerationRef.current) {
         setError(errorMessage);
@@ -137,24 +162,53 @@ export const usePredictPrices = (
         isMountedRef.current && generation === fetchGenerationRef.current;
 
       if (isCurrentFetch) {
+        isFetchInFlightRef.current = false;
         setIsFetching(false);
-        if (pollingInterval && enabled) {
+        const currentPollingInterval = pollingIntervalRef.current;
+        if (currentPollingInterval && enabled && !isPolymarketEdgeBlocked()) {
           pollingTimeoutRef.current = setTimeout(() => {
-            fetchPrices();
-          }, pollingInterval);
+            pollingTimeoutRef.current = null;
+            void fetchPrices();
+          }, currentPollingInterval);
         }
       }
     }
     // eslint-disable-next-line react-compiler/react-compiler
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, queriesKey, pollingInterval]);
+  }, [enabled, queriesKey]);
 
   useEffect(() => {
     if (pollingTimeoutRef.current) {
       clearTimeout(pollingTimeoutRef.current);
+      pollingTimeoutRef.current = null;
     }
-    fetchPrices();
+    isFetchInFlightRef.current = false;
+    void fetchPrices();
   }, [fetchPrices]);
+
+  // Polling turning off only cancels the next tick. Polling turning on fetches
+  // now unless a request is already in flight, whose completion schedules the
+  // next tick.
+  useEffect(() => {
+    const previousPollingInterval = pollingIntervalRef.current;
+    pollingIntervalRef.current = pollingInterval;
+
+    if (previousPollingInterval === pollingInterval) {
+      return;
+    }
+
+    if (pollingTimeoutRef.current) {
+      clearTimeout(pollingTimeoutRef.current);
+      pollingTimeoutRef.current = null;
+    }
+
+    if (pollingInterval && enabled && !isFetchInFlightRef.current) {
+      void fetchPrices();
+    }
+    // Only a change of interval should run this; `fetchPrices` changing is
+    // handled by the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pollingInterval]);
 
   return {
     prices,

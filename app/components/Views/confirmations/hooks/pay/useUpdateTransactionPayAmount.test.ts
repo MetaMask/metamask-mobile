@@ -13,11 +13,18 @@ import {
   transactionIdMock,
 } from '../../__mocks__/controllers/transaction-controller-mock';
 import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
-import { otherControllersMock } from '../../__mocks__/controllers/other-controllers-mock';
+import {
+  otherControllersMock,
+  tokenAddress2Mock,
+} from '../../__mocks__/controllers/other-controllers-mock';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
+import { memoizedGetTokenStandardAndDetails } from '../../utils/token';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
 import { useTransactionPayRequiredTokens } from './useTransactionPayData';
+import { useTransactionPayToken } from './useTransactionPayToken';
+import { LIGHTER_USDC_ASSET_ID } from '../../temp-lighter/perps-lighter-transactions';
+import { HYPERLIQUID_USDC_ASSET_ID } from '../../utils/perps-balance-asset';
 import Engine from '../../../../../core/Engine';
 
 jest.mock('@metamask/transaction-controller', () => ({
@@ -29,7 +36,20 @@ jest.mock('@metamask/transaction-controller', () => ({
     dropped: 'dropped',
     failed: 'failed',
   },
-  TransactionType: {},
+  TransactionType: {
+    perpsDeposit: 'perpsDeposit',
+    perpsLighterWithdraw: 'perpsLighterWithdraw',
+  },
+  hasTransactionType: (
+    meta: { type?: string; nestedTransactions?: { type?: string }[] },
+    types: string[],
+  ) =>
+    types.includes(meta?.type as string) ||
+    Boolean(
+      meta?.nestedTransactions?.some((nested) =>
+        types.includes(nested.type as string),
+      ),
+    ),
   updateEIP7702BatchData: jest.fn(),
 }));
 jest.mock('../../../../../core/Engine', () => ({
@@ -40,9 +60,21 @@ jest.mock('../../../../../core/Engine', () => ({
   },
 }));
 jest.mock('../../external/types/transaction-pay-amount');
+jest.mock('../../utils/token', () => ({
+  ...jest.requireActual('../../utils/token'),
+  memoizedGetTokenStandardAndDetails: jest.fn(),
+}));
 jest.mock('../transactions/useTransactionAccountOverride');
 jest.mock('../transactions/useUpdateTokenAmount');
 jest.mock('./useTransactionPayData');
+jest.mock('./useTransactionPayToken');
+
+function mockPayTokenAssetId(assetId: string | undefined) {
+  jest.mocked(useTransactionPayToken).mockReturnValue({
+    payToken: assetId ? { assetId } : undefined,
+    setPayToken: jest.fn(),
+  } as unknown as ReturnType<typeof useTransactionPayToken>);
+}
 
 const AMOUNT_MOCK = '1.23';
 const TOKEN_ADDRESS_MOCK = '0xToken' as Hex;
@@ -110,11 +142,15 @@ describe('useUpdateTransactionPayAmount', () => {
   const useTransactionPayRequiredTokensMock = jest.mocked(
     useTransactionPayRequiredTokens,
   );
+  const memoizedGetTokenStandardAndDetailsMock = jest.mocked(
+    memoizedGetTokenStandardAndDetails,
+  );
 
   beforeEach(() => {
     jest.resetAllMocks();
 
     getTransactionPayAmountCallsMock.mockResolvedValue(CALLS_MOCK);
+    memoizedGetTokenStandardAndDetailsMock.mockResolvedValue({});
     updateEIP7702BatchDataMock.mockReturnValue({
       nestedTransactions: [],
       transactionData: BATCH_DATA_MOCK,
@@ -127,6 +163,7 @@ describe('useUpdateTransactionPayAmount', () => {
     useTransactionPayRequiredTokensMock.mockReturnValue([
       { decimals: 6 } as TransactionPayRequiredToken,
     ]);
+    mockPayTokenAssetId(undefined);
   });
 
   describe('updateTransactionPayAmount', () => {
@@ -140,6 +177,107 @@ describe('useUpdateTransactionPayAmount', () => {
 
       expect(updateTokenAmountMock).toHaveBeenCalledWith(AMOUNT_MOCK);
       expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+    });
+
+    describe('for a Lighter withdraw', () => {
+      const lighterWithdrawMeta = {
+        type: 'perpsLighterWithdraw',
+        requiredAssets: [requiredAssetMock],
+      } as unknown as Partial<TransactionMeta>;
+
+      it('subtracts the Lighter withdraw fee from the token amount update', async () => {
+        getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+
+        const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('10.5');
+        });
+
+        expect(updateTokenAmountMock).toHaveBeenCalledWith('9.5');
+      });
+
+      it('subtracts the Lighter withdraw fee from the committed required asset', async () => {
+        const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('3.23');
+        });
+
+        expect(getTransactionPayAmountCallsMock).toHaveBeenCalledWith(
+          expect.anything(),
+          '2.23',
+          undefined,
+        );
+
+        const meta = applyMetadataCallback({
+          txParams: { from: '0xabc' },
+          requiredAssets: [requiredAssetMock],
+        });
+
+        // 2.23 at 6 decimals -> 2230000 -> 0x2206f0
+        expect(meta.requiredAssets?.[0].amount).toBe('0x2206f0');
+      });
+
+      it.each(['0', '0.5', '1', ''])(
+        'does not go below zero for an amount of "%s"',
+        async (amount) => {
+          getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+
+          const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
+          await act(async () => {
+            await result.current.updateTransactionPayAmount(amount);
+          });
+
+          expect(updateTokenAmountMock).toHaveBeenCalledWith('0');
+        },
+      );
+    });
+
+    describe('for a Perps deposit', () => {
+      const perpsDepositMeta = {
+        type: 'perpsDeposit',
+      } as unknown as Partial<TransactionMeta>;
+
+      it('subtracts the Lighter fee when paid from the Lighter balance', async () => {
+        getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+        mockPayTokenAssetId(LIGHTER_USDC_ASSET_ID);
+
+        const { result } = runHook({ transactionMeta: perpsDepositMeta });
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('10.5');
+        });
+
+        expect(updateTokenAmountMock).toHaveBeenCalledWith('9.5');
+      });
+
+      it.each([HYPERLIQUID_USDC_ASSET_ID, 'eip155:1/erc20:0xabc', undefined])(
+        'does not subtract a fee when paid from %s',
+        async (assetId) => {
+          getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+          mockPayTokenAssetId(assetId);
+
+          const { result } = runHook({ transactionMeta: perpsDepositMeta });
+          await act(async () => {
+            await result.current.updateTransactionPayAmount('10.5');
+          });
+
+          expect(updateTokenAmountMock).toHaveBeenCalledWith('10.5');
+        },
+      );
+    });
+
+    it('does not subtract a fee for other transaction types', async () => {
+      getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+
+      const { result } = runHook({
+        transactionMeta: {
+          type: 'perpsWithdraw',
+        } as unknown as Partial<TransactionMeta>,
+      });
+      await act(async () => {
+        await result.current.updateTransactionPayAmount('10.5');
+      });
+
+      expect(updateTokenAmountMock).toHaveBeenCalledWith('10.5');
     });
 
     it('passes the account override to the external module', async () => {
@@ -226,6 +364,81 @@ describe('useUpdateTransactionPayAmount', () => {
 
       // 1.0000005 floored to 6 decimals -> 1000000 -> 0xf4240
       expect(meta.requiredAssets?.[0].amount).toBe('0xf4240');
+    });
+
+    it('resolves decimals from AssetsController metadata when required tokens are empty', async () => {
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+      const asset = { ...requiredAssetMock, address: tokenAddress2Mock as Hex };
+
+      const { result } = runHook({
+        transactionMeta: { requiredAssets: [asset] },
+      });
+      await act(async () => {
+        await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+      });
+
+      const meta = applyMetadataCallback({
+        txParams: { from: '0xabc' },
+        requiredAssets: [asset],
+      });
+
+      expect(memoizedGetTokenStandardAndDetailsMock).not.toHaveBeenCalled();
+      expect(meta.requiredAssets).toStrictEqual([
+        { ...asset, amount: '0x12c4b0' },
+      ]);
+    });
+
+    it('fetches decimals from contract details when token metadata is absent from AssetsController and updates requiredAssets on retype', async () => {
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+      memoizedGetTokenStandardAndDetailsMock.mockResolvedValue({
+        decimals: '6',
+      } as never);
+      const prefilledAsset = {
+        ...requiredAssetMock,
+        amount: '0x989680' as const,
+      };
+
+      const { result } = runHook({
+        transactionMeta: { requiredAssets: [prefilledAsset] },
+      });
+      await act(async () => {
+        await result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+      });
+
+      const meta = applyMetadataCallback({
+        txParams: { from: '0xabc' },
+        requiredAssets: [prefilledAsset],
+      });
+
+      expect(memoizedGetTokenStandardAndDetailsMock).toHaveBeenCalledWith({
+        networkClientId: 'adb18d66-c112-449b-9f0c-c3664f6414bf',
+        tokenAddress: TOKEN_ADDRESS_MOCK,
+      });
+      expect(meta.requiredAssets).toStrictEqual([
+        { ...prefilledAsset, amount: '0x12c4b0' },
+      ]);
+    });
+
+    it('discards an update superseded while fetching decimals', async () => {
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+      memoizedGetTokenStandardAndDetailsMock.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return { decimals: '6' } as never;
+      });
+
+      const { result } = runHook({
+        transactionMeta: { requiredAssets: [requiredAssetMock] },
+      });
+
+      let staleResult;
+      await act(async () => {
+        const stale = result.current.updateTransactionPayAmount(AMOUNT_MOCK);
+        await result.current.updateTransactionPayAmount('9.99');
+        staleResult = await stale;
+      });
+
+      expect(staleResult).toBe(false);
+      expect(updateTransactionMetadataMock).toHaveBeenCalledTimes(1);
     });
 
     it('leaves required assets untouched when decimals are unknown', async () => {

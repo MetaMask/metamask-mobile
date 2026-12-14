@@ -43,6 +43,25 @@ const mockPlayErrorNotification = jest.fn().mockResolvedValue(undefined);
 const mockSocialFeedProps = jest.fn();
 
 jest.mock('../terms/socialTermsAcceptance');
+
+let mockHasSocialV1Access = false;
+jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
+  ...jest.requireActual('../../../../selectors/featureFlagController/socialV1'),
+  selectHasSocialV1Access: () => mockHasSocialV1Access,
+}));
+
+const mockFollowSetupOptions = jest.fn();
+jest.mock('../hooks/useFollowWithNotificationSetup', () => {
+  const actual = jest.requireActual('../hooks/useFollowWithNotificationSetup');
+  return {
+    ...actual,
+    useFollowWithNotificationSetup: (options: unknown) => {
+      mockFollowSetupOptions(options);
+      return actual.useFollowWithNotificationSetup(options);
+    },
+  };
+});
+
 jest.mock('../../../../util/haptics', () => ({
   ...jest.requireActual('../../../../util/haptics'),
   playImpact: (...args: unknown[]) => mockPlayImpact(...args),
@@ -403,6 +422,7 @@ let mockPositionsResult: UseTraderPositionsResult = {
   openError: null,
   closedError: null,
   refetch: mockRefetchPositions,
+  refetchOpen: mockRefetchPositions,
 };
 
 jest.mock('./hooks', () => ({
@@ -485,6 +505,7 @@ describe('TraderProfileView', () => {
       openError: null,
       closedError: null,
       refetch: mockRefetchPositions,
+      refetchOpen: mockRefetchPositions,
     };
     mockPostsResult = {
       posts: [],
@@ -500,6 +521,7 @@ describe('TraderProfileView', () => {
     mockRefreshPosts.mockResolvedValue(undefined);
     mockRefetchPositions.mockResolvedValue(undefined);
     mockToggleFollow.mockResolvedValue(undefined);
+    mockHasSocialV1Access = false;
     mockNotificationPreferences = {
       ...DEFAULT_SOCIAL_AI_PREFERENCES,
       mutedTraderProfileIds: [
@@ -663,6 +685,28 @@ describe('TraderProfileView', () => {
     mockProfileResult.isFollowing = true;
     renderWithProvider(<TraderProfileView />);
     expect(screen.getByText('Following')).toBeOnTheScreen();
+  });
+
+  it('asks for the Social terms and a social profile before following in Social V1', () => {
+    mockHasSocialV1Access = true;
+
+    renderWithProvider(<TraderProfileView />);
+
+    expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+      requireSocialTerms: true,
+      requireSocialProfile: true,
+      screenName: 'trader_profile',
+    });
+  });
+
+  it('follows without the Social gates outside Social V1', () => {
+    renderWithProvider(<TraderProfileView />);
+
+    expect(mockFollowSetupOptions).toHaveBeenLastCalledWith({
+      requireSocialTerms: false,
+      requireSocialProfile: false,
+      screenName: 'trader_profile',
+    });
   });
 
   it('calls toggleFollow when the follow button is pressed', async () => {
@@ -1234,43 +1278,48 @@ describe('TraderProfileView', () => {
   });
 
   describe('sort button', () => {
-    it('renders with default Value label on the Open tab', () => {
+    it('renders with default Recent label on the Open tab', () => {
       renderWithProvider(<TraderProfileView />);
       openPositionsTab();
 
       expect(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       ).toBeOnTheScreen();
-      expect(screen.getByText('Value')).toBeOnTheScreen();
+      expect(screen.getByText('Recent')).toBeOnTheScreen();
     });
 
-    it('cycles Open tab sort Value -> P&L % -> Recent -> Value on consecutive taps', () => {
+    it('cycles Open tab sort Recent -> Value -> P&L % -> Recent on consecutive taps', () => {
       renderWithProvider(<TraderProfileView />);
       openPositionsTab();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
+      expect(screen.getByText('Value')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      );
       expect(screen.getByText('P&L %')).toBeOnTheScreen();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
       expect(screen.getByText('Recent')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
-      );
-      expect(screen.getByText('Value')).toBeOnTheScreen();
     });
 
-    it('defaults Closed tab sort to Top Trades and cycles Top Trades -> P&L % -> Recent -> Top Trades', () => {
+    it('defaults Closed tab sort to Recent and cycles Recent -> Top Trades -> P&L % -> Recent', () => {
       mockPositionsResult.closedPositions = fixtureClosedPositions;
       renderWithProvider(<TraderProfileView />);
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
       );
 
+      expect(screen.getByText('Recent')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      );
       expect(screen.getByText('Top Trades')).toBeOnTheScreen();
 
       fireEvent.press(
@@ -1282,11 +1331,6 @@ describe('TraderProfileView', () => {
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
       expect(screen.getByText('Recent')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
-      );
-      expect(screen.getByText('Top Trades')).toBeOnTheScreen();
     });
 
     it('preserves independent sort state when switching between tabs', () => {
@@ -1298,27 +1342,27 @@ describe('TraderProfileView', () => {
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
       );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
+      expect(screen.getByText('Value')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
+      );
+      expect(screen.getByText('Recent')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
+      );
+      expect(screen.getByText('Top Trades')).toBeOnTheScreen();
+
+      fireEvent.press(
+        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_OPEN),
+      );
+      expect(screen.getByText('Value')).toBeOnTheScreen();
 
       fireEvent.press(
         screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
       );
       expect(screen.getByText('Top Trades')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.SORT_BUTTON),
-      );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_OPEN),
-      );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
-
-      fireEvent.press(
-        screen.getByTestId(TraderProfileViewSelectorsIDs.TAB_CLOSED),
-      );
-      expect(screen.getByText('P&L %')).toBeOnTheScreen();
       expect(mockPlaySelection).toHaveBeenCalledTimes(5);
     });
 

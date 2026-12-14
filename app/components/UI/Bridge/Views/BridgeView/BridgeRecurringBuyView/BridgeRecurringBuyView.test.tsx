@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import {
+  AdvancedOrderMetricsEventName,
   FeatureId,
   MetaMetricsSwapsEventSource,
   MetricsSwapType,
@@ -25,14 +26,21 @@ import { useRecurringOrders } from '../../../hooks/useRecurringOrders';
 import { useRecurringOrdersListTrace } from '../../../hooks/useRecurringOrdersListTrace';
 import { useSentinelFeeTokenValidation } from '../../../hooks/useSentinelFeeTokenValidation';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
-import { useRecurringOrderMinAmount } from '../../../hooks/useRecurringOrderMinAmount';
 import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { useHasSufficientGas } from '../../../hooks/useHasSufficientGas';
+import useIsInsufficientBalance from '../../../hooks/useInsufficientBalance';
+import { useInsufficientNativeReserveError } from '../../../hooks/useInsufficientNativeReserveError';
+import { useIsNetworkFeeUnavailable } from '../../../hooks/useIsNetworkFeeUnavailable';
+import type { UseOrderMinAmountResult } from '../../../hooks/useOrderMinAmount';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
 import {
   RECURRING_ORDERS_CONSTRAINED_REFETCH_INTERVAL,
   RECURRING_ORDERS_REFETCH_INTERVAL,
 } from '../../../constants/recurringOrders';
+import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
+import { BridgeTabKey } from '../BridgeView.constants';
+import { useBridgeQuoteEvents } from '../../../hooks/useBridgeQuoteEvents';
 import { useRecurringBuySwapInputs } from './useRecurringBuySwapInputs';
 import { useRecurringBuyKeypad } from './useRecurringBuyKeypad';
 import BridgeRecurringBuyView from './index';
@@ -40,6 +48,7 @@ import BridgeRecurringBuyView from './index';
 const mockNavigate = jest.fn();
 const mockUseIsFocused = jest.fn();
 const mockCloseKeypad = jest.fn();
+const mockSourceInputBlur = jest.fn();
 const mockScheduleFieldsBlur = jest.fn();
 let mockPreviewOrderHandler: (() => void) | undefined;
 
@@ -67,6 +76,27 @@ jest.mock('../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext', () => ({
   useBridgeQuoteDataContext: jest.fn(),
 }));
 
+jest.mock('../../../hooks/useBridgeQuoteEvents', () => ({
+  useBridgeQuoteEvents: jest.fn(),
+}));
+
+jest.mock('../../../hooks/useHasSufficientGas', () => ({
+  useHasSufficientGas: jest.fn(),
+}));
+
+jest.mock('../../../hooks/useInsufficientBalance', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
+jest.mock('../../../hooks/useInsufficientNativeReserveError', () => ({
+  useInsufficientNativeReserveError: jest.fn(),
+}));
+
+jest.mock('../../../hooks/useIsNetworkFeeUnavailable', () => ({
+  useIsNetworkFeeUnavailable: jest.fn(),
+}));
+
 jest.mock('../../../hooks/useRecurringOrders', () => ({
   useRecurringOrders: jest.fn(),
 }));
@@ -77,10 +107,6 @@ jest.mock('../../../hooks/useRecurringOrdersListTrace', () => ({
 
 jest.mock('../../../hooks/useSentinelFeeTokenValidation', () => ({
   useSentinelFeeTokenValidation: jest.fn(),
-}));
-
-jest.mock('../../../hooks/useRecurringOrderMinAmount', () => ({
-  useRecurringOrderMinAmount: jest.fn(),
 }));
 
 jest.mock('./useRecurringBuySwapInputs', () => ({
@@ -119,9 +145,29 @@ jest.mock('./BridgeRecurringBuyFooterView', () => ({
   },
 }));
 
-jest.mock('../../../components/SwapsInputs', () => ({
-  SwapsInputs: () => null,
-}));
+jest.mock('../../../components/SwapsInputs', () => {
+  const ReactModule = jest.requireActual<typeof React>('react');
+
+  return {
+    SwapsInputs: ({
+      inputRef,
+    }: {
+      inputRef: React.Ref<{
+        blur: () => void;
+        focus: () => void;
+        isFocused: () => boolean;
+      }>;
+    }) => {
+      ReactModule.useImperativeHandle(inputRef, () => ({
+        blur: mockSourceInputBlur,
+        focus: jest.fn(),
+        isFocused: jest.fn(() => false),
+      }));
+
+      return null;
+    },
+  };
+});
 
 jest.mock('../../../components/SwapsKeypad', () => ({
   SwapsKeypad: ({ onClose }: { onClose?: () => void }) => {
@@ -163,21 +209,12 @@ jest.mock('../../../components/RecurringScheduleFields', () => {
   return {
     __esModule: true,
     default: ReactModule.forwardRef(
-      (
-        { onDismissKeypad }: { onDismissKeypad: () => void },
-        ref: React.Ref<{ blur: () => void }>,
-      ) => {
-        const { Pressable } =
-          jest.requireActual<typeof import('react-native')>('react-native');
-
+      (_props: unknown, ref: React.Ref<{ blur: () => void }>) => {
         ReactModule.useImperativeHandle(ref, () => ({
           blur: mockScheduleFieldsBlur,
         }));
 
-        return ReactModule.createElement(Pressable, {
-          testID: 'dismiss-schedule-keypad',
-          onPress: onDismissKeypad,
-        });
+        return null;
       },
     ),
   };
@@ -222,6 +259,33 @@ const mockActiveQuote = {
   estimatedProcessingTimeInSeconds: 90,
 };
 
+function createMockRecurringBuySwapInputs(
+  recurringOrderMinAmount: UseOrderMinAmountResult = {
+    formattedMinAmountInSelectedCurrency: '$100.00',
+    hasError: false,
+    isBelowMinAmount: false,
+    minAmountUsd: 100,
+  },
+) {
+  return {
+    destToken,
+    destTokenAmount: '10',
+    enabledChainIds: [],
+    handleDestTokenPress: jest.fn(),
+    handleFlipTokensPress: jest.fn(),
+    handleSourceMaxPress: jest.fn(),
+    handleSourcePresetAmountSelect: jest.fn(),
+    handleSourceTokenPress: jest.fn(),
+    isDestAmountLoading: false,
+    isFlipDisabled: false,
+    isQuoteSponsored: false,
+    recurringOrderMinAmount,
+    sourceAmountInput: { value: '1' },
+    sourceToken,
+    sourceAmount: '1',
+  };
+}
+
 const expectAdvancedOrderProperties = (
   event: { category: string },
   properties: {
@@ -254,8 +318,13 @@ describe('BridgeRecurringBuyView', () => {
     mockUseIsFocused.mockReturnValue(true);
     jest.mocked(getHardwareTier).mockReturnValue('HIGH');
     jest.mocked(useNetworkTier).mockReturnValue('WIFI');
+    jest.mocked(useHasSufficientGas).mockReturnValue(true);
+    jest.mocked(useIsInsufficientBalance).mockReturnValue(false);
+    jest.mocked(useInsufficientNativeReserveError).mockReturnValue(undefined);
+    jest.mocked(useIsNetworkFeeUnavailable).mockReturnValue(false);
     jest.mocked(useBridgeSession).mockReturnValue({
       latestSourceBalance: { displayBalance: '1.0' },
+      renderedTab: BridgeTabKey.Recurring,
       recurringOrdersTab: 'open',
       setRecurringOrdersTab: jest.fn(),
     } as never);
@@ -276,28 +345,9 @@ describe('BridgeRecurringBuyView', () => {
       isValid: true,
       retry: jest.fn(),
     });
-    jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
-      formattedMinAmountInSelectedCurrency: '$100.00',
-      hasError: false,
-      isBelowMinAmount: false,
-      minAmountUsd: 100,
-    });
-    jest.mocked(useRecurringBuySwapInputs).mockReturnValue({
-      destToken,
-      destTokenAmount: '10',
-      enabledChainIds: [],
-      handleDestTokenPress: jest.fn(),
-      handleFlipTokensPress: jest.fn(),
-      handleSourceMaxPress: jest.fn(),
-      handleSourcePresetAmountSelect: jest.fn(),
-      handleSourceTokenPress: jest.fn(),
-      isDestAmountLoading: false,
-      isFlipDisabled: false,
-      isQuoteSponsored: false,
-      sourceAmountInput: { value: '1' },
-      sourceToken,
-      sourceAmount: '1',
-    } as never);
+    jest
+      .mocked(useRecurringBuySwapInputs)
+      .mockReturnValue(createMockRecurringBuySwapInputs() as never);
     jest.mocked(useRecurringBuyKeypad).mockReturnValue({
       close: mockCloseKeypad,
       focusAmount: jest.fn(),
@@ -308,6 +358,24 @@ describe('BridgeRecurringBuyView', () => {
       keypadProps: { value: '1', currency: 'ETH', decimals: 18 },
       keypadRef: { current: null },
     } as never);
+  });
+
+  it('tracks successful quote fetches as Advanced recurring-order events', () => {
+    renderWithProvider(
+      <BridgeRecurringBuyView
+        location={MetaMetricsSwapsEventSource.BottomNavBar}
+      />,
+      {
+        state: createBridgeTestState(),
+      },
+    );
+
+    expect(useBridgeQuoteEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        eventName: AdvancedOrderMetricsEventName.QuotesReceived,
+      }),
+    );
   });
 
   it('tracks ADVANCED_ORDER_SUBMITTED with an order_type key when previewing an order', () => {
@@ -381,7 +449,7 @@ describe('BridgeRecurringBuyView', () => {
     });
   });
 
-  it('blurs the schedule fields and closes the keypad when tapping outside', () => {
+  it('blurs all fields and closes the keypad when tapping outside', () => {
     const { getByTestId } = renderWithProvider(
       <BridgeRecurringBuyView
         location={MetaMetricsSwapsEventSource.BottomNavBar}
@@ -389,13 +457,17 @@ describe('BridgeRecurringBuyView', () => {
       { state: createBridgeTestState() },
     );
 
-    fireEvent.press(getByTestId('dismiss-schedule-keypad'));
+    fireEvent(
+      getByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_DISMISS_AREA),
+      'responderRelease',
+    );
 
+    expect(mockSourceInputBlur).toHaveBeenCalledTimes(1);
     expect(mockScheduleFieldsBlur).toHaveBeenCalledTimes(1);
     expect(mockCloseKeypad).toHaveBeenCalledTimes(1);
   });
 
-  it('blurs the schedule fields when the keypad is minimized', () => {
+  it('blurs all fields when the keypad is minimized', () => {
     const { getByTestId } = renderWithProvider(
       <BridgeRecurringBuyView
         location={MetaMetricsSwapsEventSource.BottomNavBar}
@@ -405,6 +477,7 @@ describe('BridgeRecurringBuyView', () => {
 
     fireEvent.press(getByTestId('close-keypad'));
 
+    expect(mockSourceInputBlur).toHaveBeenCalledTimes(1);
     expect(mockScheduleFieldsBlur).toHaveBeenCalledTimes(1);
     expect(mockCloseKeypad).not.toHaveBeenCalled();
   });
@@ -486,12 +559,14 @@ describe('BridgeRecurringBuyView', () => {
   });
 
   it('does not preview an order below the recurring minimum', () => {
-    jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
-      formattedMinAmountInSelectedCurrency: '€90.00',
-      hasError: false,
-      isBelowMinAmount: true,
-      minAmountUsd: 100,
-    });
+    jest.mocked(useRecurringBuySwapInputs).mockReturnValue(
+      createMockRecurringBuySwapInputs({
+        formattedMinAmountInSelectedCurrency: '€90.00',
+        hasError: false,
+        isBelowMinAmount: true,
+        minAmountUsd: 100,
+      }) as never,
+    );
     const { getByTestId } = renderWithProvider(
       <BridgeRecurringBuyView
         location={MetaMetricsSwapsEventSource.BottomNavBar}
@@ -514,12 +589,14 @@ describe('BridgeRecurringBuyView', () => {
   });
 
   it('fails closed when the minimum cannot be validated', () => {
-    jest.mocked(useRecurringOrderMinAmount).mockReturnValue({
-      formattedMinAmountInSelectedCurrency: undefined,
-      hasError: true,
-      isBelowMinAmount: false,
-      minAmountUsd: 100,
-    });
+    jest.mocked(useRecurringBuySwapInputs).mockReturnValue(
+      createMockRecurringBuySwapInputs({
+        formattedMinAmountInSelectedCurrency: undefined,
+        hasError: true,
+        isBelowMinAmount: false,
+        minAmountUsd: 100,
+      }) as never,
+    );
     const { getByTestId } = renderWithProvider(
       <BridgeRecurringBuyView
         location={MetaMetricsSwapsEventSource.BottomNavBar}

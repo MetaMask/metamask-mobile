@@ -1,4 +1,9 @@
-import { getActiveSpan, startSpan, type Span } from '@sentry/core';
+import {
+  getActiveSpan,
+  startNewTrace,
+  startSpan,
+  type Span,
+} from '@sentry/core';
 import NetInfo from '@react-native-community/netinfo';
 import NavigationService from '../../core/NavigationService';
 import {
@@ -6,12 +11,14 @@ import {
   OUTGOING_REQUEST_ROUTE_ATTRIBUTE,
   annotateOutgoingRequestSpan,
   installStandaloneOutgoingFetchSpan,
+  isNetInfoReachabilityUrl,
   registerOutgoingRequestAnnotation,
   resetOutgoingRequestAnnotationForTesting,
 } from './outgoingRequestContext';
 
 jest.mock('@sentry/core', () => ({
   getActiveSpan: jest.fn(),
+  startNewTrace: jest.fn((callback: () => unknown) => callback()),
   startSpan: jest.fn((_options: unknown, callback: (span: Span) => unknown) =>
     callback({ setAttribute: jest.fn() } as unknown as Span),
   ),
@@ -29,7 +36,7 @@ let mockNetInfoLoad: 'available' | 'missing' | 'throws' = 'available';
 jest.mock('@react-native-community/netinfo', () => {
   const netInfo = {
     addEventListener: jest.fn(() => jest.fn()),
-    fetch: jest.fn(() => Promise.resolve({ type: 'unknown' })),
+    fetch: jest.fn(async () => ({ type: 'unknown' })),
   };
   return {
     __esModule: true,
@@ -46,6 +53,7 @@ const mockedGetCurrentRoute = jest.mocked(NavigationService.getCurrentRoute);
 const mockedAddEventListener = jest.mocked(NetInfo.addEventListener);
 const mockedGetActiveSpan = jest.mocked(getActiveSpan);
 const mockedStartSpan = jest.mocked(startSpan);
+const mockedStartNewTrace = jest.mocked(startNewTrace);
 
 function createSpan(): Span & { setAttribute: jest.Mock } {
   return {
@@ -91,42 +99,53 @@ describe('registerOutgoingRequestAnnotation', () => {
     mockedAddEventListener.mockClear();
   });
 
-  it('writes the focused route and connection type when a request span starts', () => {
-    const span = createSpan();
-    let onRequest: ((requestSpan: Span) => void) | undefined;
-    const client = {
-      on: jest.fn(
-        (
-          _hook: 'beforeOutgoingRequestSpan',
-          callback: (requestSpan: Span) => void,
-        ) => {
-          onRequest = callback;
-          return jest.fn();
-        },
-      ),
-    };
+  it.each([
+    ['WalletTabHome', 'WalletView'],
+    ['BrowserTabHome', 'BrowserView'],
+    ['SettingsView', 'SettingsView'],
+  ])(
+    'writes %s as %s and captures the connection type',
+    (routeName, expected) => {
+      mockedGetCurrentRoute.mockReturnValue({
+        key: 'focused-route',
+        name: routeName,
+      });
+      const span = createSpan();
+      let onRequest: ((requestSpan: Span) => void) | undefined;
+      const client = {
+        on: jest.fn(
+          (
+            _hook: 'beforeOutgoingRequestSpan',
+            callback: (requestSpan: Span) => void,
+          ) => {
+            onRequest = callback;
+            return jest.fn();
+          },
+        ),
+      };
 
-    registerOutgoingRequestAnnotation(client);
-    const listener = mockedAddEventListener.mock.calls[0][0] as (state: {
-      type: string;
-    }) => void;
-    listener({ type: 'cellular' });
+      registerOutgoingRequestAnnotation(client);
+      const listener = mockedAddEventListener.mock.calls[0][0] as (state: {
+        type: string;
+      }) => void;
+      listener({ type: 'cellular' });
 
-    onRequest?.(span);
+      onRequest?.(span);
 
-    expect(client.on).toHaveBeenCalledWith(
-      'beforeOutgoingRequestSpan',
-      expect.any(Function),
-    );
-    expect(span.setAttribute).toHaveBeenCalledWith(
-      OUTGOING_REQUEST_ROUTE_ATTRIBUTE,
-      'WalletView',
-    );
-    expect(span.setAttribute).toHaveBeenCalledWith(
-      OUTGOING_REQUEST_CONNECTION_ATTRIBUTE,
-      'cellular',
-    );
-  });
+      expect(client.on).toHaveBeenCalledWith(
+        'beforeOutgoingRequestSpan',
+        expect.any(Function),
+      );
+      expect(span.setAttribute).toHaveBeenCalledWith(
+        OUTGOING_REQUEST_ROUTE_ATTRIBUTE,
+        expected,
+      );
+      expect(span.setAttribute).toHaveBeenCalledWith(
+        OUTGOING_REQUEST_CONNECTION_ATTRIBUTE,
+        'cellular',
+      );
+    },
+  );
 
   it('leaves connection type unset when NetInfo is still unknown', () => {
     const span = createSpan();
@@ -169,6 +188,19 @@ describe('registerOutgoingRequestAnnotation', () => {
   });
 });
 
+describe('isNetInfoReachabilityUrl', () => {
+  it.each([
+    ['https://clients3.google.com/generate_204', true],
+    ['https://clients3.google.com/generate_204?x=1', true],
+    ['https://clients3.google.com/other', false],
+    ['https://example.com/clients3.google.com/generate_204', false],
+    ['https://example.com/price', false],
+    ['not a url', false],
+  ])('returns the expected result for %s', (url, expected) => {
+    expect(isNetInfoReachabilityUrl(url)).toBe(expected);
+  });
+});
+
 describe('installStandaloneOutgoingFetchSpan', () => {
   const originalFetch = global.fetch;
 
@@ -176,6 +208,7 @@ describe('installStandaloneOutgoingFetchSpan', () => {
     resetOutgoingRequestAnnotationForTesting();
     mockedGetActiveSpan.mockReset();
     mockedStartSpan.mockClear();
+    mockedStartNewTrace.mockClear();
     mockedGetCurrentRoute.mockReturnValue({
       key: 'WalletView-key',
       name: 'WalletView',
@@ -204,7 +237,26 @@ describe('installStandaloneOutgoingFetchSpan', () => {
     expect(mockedStartSpan).not.toHaveBeenCalled();
   });
 
-  it('opens a root span for a fetch that has no active span', () => {
+  it('does not open a root span for the NetInfo reachability ping', () => {
+    const response = Promise.resolve(new Response(null));
+    const innerFetch = jest.fn(() => response);
+    global.fetch = innerFetch as typeof fetch;
+    mockedGetActiveSpan.mockReturnValue(undefined);
+
+    installStandaloneOutgoingFetchSpan();
+    const result = global.fetch('https://clients3.google.com/generate_204', {
+      method: 'HEAD',
+    });
+
+    expect(result).toBe(response);
+    expect(innerFetch).toHaveBeenCalledWith(
+      'https://clients3.google.com/generate_204',
+      { method: 'HEAD' },
+    );
+    expect(mockedStartSpan).not.toHaveBeenCalled();
+  });
+
+  it('opens a root span for a fetch that has no active span', async () => {
     const response = Promise.resolve(new Response(null));
     const innerFetch = jest.fn(() => response);
     global.fetch = innerFetch as typeof fetch;
@@ -213,11 +265,12 @@ describe('installStandaloneOutgoingFetchSpan', () => {
     mockedStartSpan.mockImplementation((_options, callback) => callback(span));
 
     installStandaloneOutgoingFetchSpan();
-    const result = global.fetch('https://example.com/price', {
+    const result = await global.fetch('https://example.com/price', {
       method: 'post',
     });
 
-    expect(result).toBe(response);
+    expect(result).toBe(await response);
+    expect(mockedStartNewTrace).toHaveBeenCalledTimes(1);
     expect(mockedStartSpan).toHaveBeenCalledWith(
       {
         name: 'POST https://example.com/price',
@@ -228,6 +281,10 @@ describe('installStandaloneOutgoingFetchSpan', () => {
     expect(span.setAttribute).toHaveBeenCalledWith(
       OUTGOING_REQUEST_ROUTE_ATTRIBUTE,
       'WalletView',
+    );
+    expect(span.setAttribute).toHaveBeenCalledWith(
+      'http.response.status_code',
+      200,
     );
     expect(innerFetch).toHaveBeenCalledWith('https://example.com/price', {
       method: 'post',
