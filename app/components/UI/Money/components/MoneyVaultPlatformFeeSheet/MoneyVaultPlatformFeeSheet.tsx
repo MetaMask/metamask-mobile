@@ -5,7 +5,6 @@ import {
   BottomSheet,
   BottomSheetFooter,
   Box,
-  ButtonSize,
   Text,
   TextColor,
   TextVariant,
@@ -15,11 +14,7 @@ import type { AppNavigationProp } from '../../../../../core/NavigationService/ty
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { strings } from '../../../../../../locales/i18n';
-import {
-  BOTTOM_SHEET_NAMES,
-  MONEY_BUTTON_INTENTS,
-  MONEY_BUTTON_TYPES,
-} from '../../constants/moneyEvents';
+import { BOTTOM_SHEET_NAMES } from '../../constants/moneyEvents';
 import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { MoneyVaultPlatformFeeSheetTestIds } from './MoneyVaultPlatformFeeSheet.testIds';
