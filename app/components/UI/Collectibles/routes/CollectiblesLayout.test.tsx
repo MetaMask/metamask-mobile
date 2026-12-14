@@ -70,6 +70,17 @@ jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
   }),
 }));
 
+jest.mock('#app/components/UI/Collectibles/hooks/useBuyPacks', () => ({
+  useBuyPacks: () =>
+    jest.requireActual('@tanstack/react-query').useMutation({
+      mutationFn: async () => ({
+        cardId: jest.requireActual(
+          '#app/components/UI/Collectibles/mocks/revealedCard',
+        ).mockRevealedCard.cardId,
+      }),
+    }),
+}));
+
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
   PayWithSheet: () => null,
 }));

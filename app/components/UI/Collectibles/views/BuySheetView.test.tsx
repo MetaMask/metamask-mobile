@@ -386,7 +386,7 @@ describe('BuySheetView', () => {
     );
     expect(
       screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+        name: strings('collectibles.buy_sheet.try_again'),
       }),
     ).toBeEnabled();
   });
