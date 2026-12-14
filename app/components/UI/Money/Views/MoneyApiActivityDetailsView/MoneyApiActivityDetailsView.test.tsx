@@ -521,15 +521,10 @@ describe('MoneyApiActivityDetailsView', () => {
         card.hash,
         'https://monadscan.com',
       );
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          params: {
-            url: 'https://monadscan.com/tx/0x2b45',
-            title: 'monadscan.com',
-          },
-        }),
-      );
+      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
+        url: 'https://monadscan.com/tx/0x2b45',
+        title: 'monadscan.com',
+      });
     });
 
     it('renders merchant name, category, and location from enrichment', () => {
@@ -666,15 +661,10 @@ describe('MoneyApiActivityDetailsView', () => {
         '0xfundinghash',
         'https://monadscan.com',
       );
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          params: {
-            url: 'https://monadscan.com/tx/0x2b45',
-            title: 'monadscan.com',
-          },
-        }),
-      );
+      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
+        url: 'https://monadscan.com/tx/0x2b45',
+        title: 'monadscan.com',
+      });
     });
 
     it('hides the explorer button when the block-explorer flag is off', () => {
@@ -800,15 +790,10 @@ describe('MoneyApiActivityDetailsView', () => {
         cashback.hash,
         'https://monadscan.com',
       );
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          params: {
-            url: 'https://monadscan.com/tx/0x2b45',
-            title: 'monadscan.com',
-          },
-        }),
-      );
+      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
+        url: 'https://monadscan.com/tx/0x2b45',
+        title: 'monadscan.com',
+      });
     });
   });
 
