@@ -68,7 +68,6 @@ export function formatTokenAmount(amount: number | string): string {
 }
 
 /**
- * @deprecated Use `formatCurrency` from `useFormatters()` in components or `getFormatters()` in utils (`app/components/hooks/useFormatters`). See TMCU-386.
  * Formats a fiat amount in the app language with the shared formatters.
  * @param amount - The amount to format (number or string)
  * @param currency - The currency code (e.g., 'USD', 'EUR')

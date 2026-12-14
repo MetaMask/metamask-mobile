@@ -7,7 +7,6 @@ import {
 export const INTL_CURRENCY_CODE = /^[A-Z]{3}$/u;
 
 /**
- * @deprecated Use `formatCurrency` from `useFormatters()` in components or `getFormatters()` in utils (`app/components/hooks/useFormatters`). See TMCU-386.
  * Formats a subscription amount as localized fiat using the app locale.
  *
  * @param amount - Amount in major currency units.
