@@ -32,6 +32,7 @@ export interface ScenarioContext {
   waitForVisibleTestId(
     testIds: readonly string[],
     timeoutMs: number,
+    timeoutMessage?: string,
   ): Promise<string>;
   getVisibleText(testId: string, allowFailure?: boolean): string | null;
   getExactScreenText(testId: string): string | null;

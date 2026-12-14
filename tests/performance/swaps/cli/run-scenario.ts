@@ -2,7 +2,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { LoginViewSelectors } from '../../../../app/components/Views/Login/LoginView.testIds';
 import { SwapsPerformanceArtifact } from '../analysis/artifact';
 import { formatArtifactMarkdown } from '../analysis/markdown-report';
 import { summarizeCapture } from '../analysis/summarize';
@@ -122,28 +121,6 @@ function extractMmErrorCode(output: unknown): string | null {
     : null;
 }
 
-/**
- * Sends a secret to mm without allowing the command output or its arguments to
- * reach an error, terminal log, or performance artifact.
- */
-function typeSecretWithMm(testId: string, secret: string): void {
-  const result = spawnSync(
-    'yarn',
-    ['mm', 'type', '--testid', testId, secret, '--timeout', '10000'],
-    {
-      cwd: process.cwd(),
-      encoding: 'utf8',
-      timeout: COMMAND_TIMEOUT_MS,
-    },
-  );
-
-  if (result.status !== 0 || result.error !== undefined) {
-    throw new Error(
-      'mm failed while entering the wallet password. Unlock MetaMask manually and rerun from Wallet.',
-    );
-  }
-}
-
 function evaluateRuntime(expression: string): unknown {
   const output = runMm([
     'cdp',
@@ -255,14 +232,16 @@ function createScenarioContext(): ScenarioContext {
     getExactScreenText: (testId) =>
       extractInteractionText(runMm(['describe-screen']), testId),
     findVisibleTestId: findVisible,
-    waitForVisibleTestId: async (testIds, timeoutMs) => {
+    waitForVisibleTestId: async (testIds, timeoutMs, timeoutMessage) => {
       const deadline = Date.now() + timeoutMs;
       do {
         const found = findVisible(testIds);
         if (found) return found;
         await delay(SCREEN_POLL_INTERVAL_MS);
       } while (Date.now() < deadline);
-      throw new Error(`No visible element for: ${testIds.join(', ')}`);
+      throw new Error(
+        timeoutMessage ?? `No visible element for: ${testIds.join(', ')}`,
+      );
     },
     delay,
     now: Date.now,
@@ -317,7 +296,7 @@ export async function runSwapsPerformanceScenario(
       throw new Error(
         `No active mm session is available. First run ${formatMmSessionSetupCommand(
           metroPort,
-        )}, then unlock MetaMask and leave it on Wallet before rerunning ${scenario.metadata.id}.`,
+        )} and leave MetaMask unlocked on Wallet before rerunning ${scenario.metadata.id}.`,
       );
     }
     sessionAvailable = true;
@@ -325,35 +304,12 @@ export async function runSwapsPerformanceScenario(
       'reusing the active mm session without launching or refreshing the app',
     );
 
-    const initialScreen = parseCommandOutput(sessionProbe.stdout);
-    const walletLocked = findVisibleTestId(initialScreen, [
-      LoginViewSelectors.PASSWORD_INPUT,
-    ]);
-    if (walletLocked) {
-      const walletPassword = process.env.SWAPS_PERF_WALLET_PASSWORD;
-      if (!walletPassword) {
-        throw new Error(
-          "MetaMask is locked. Run export SWAPS_PERF_WALLET_PASSWORD='<wallet-password>', then rerun the scenario.",
-        );
-      }
-
-      log('unlocking MetaMask before performance measurement');
-      typeSecretWithMm(LoginViewSelectors.PASSWORD_INPUT, walletPassword);
-      runMm([
-        'click',
-        '--testid',
-        LoginViewSelectors.LOGIN_BUTTON_ID,
-        '--timeout',
-        '10000',
-      ]);
-    }
+    log('waiting for the unlocked Wallet before performance measurement');
     await scenarioContext.waitForVisibleTestId(
       scenario.startingTestIds,
-      walletLocked ? MM_COMMAND_TIMEOUT_MS : 10_000,
+      MM_COMMAND_TIMEOUT_MS,
+      'Wallet did not become ready. Unlock MetaMask manually or configure DEV_AUTO_UNLOCK_PASSWORD in .js.env and restart Metro before relaunching the dev app. Start the run on Wallet.',
     );
-    if (walletLocked) {
-      log('wallet unlocked; starting the measured scenario');
-    }
 
     preconditions = { walletUnlocked: true };
 

@@ -2,7 +2,7 @@
 
 Measures the work performed while opening Swaps, selecting Ethereum USDC, entering `1` ETH, and waiting for the first positive quote.
 
-The scenario requires a wallet that is either on Login or unlocked on the Wallet view, with Ethereum Mainnet selected before locking or running. It also requires an active `mm` and Hermes session and the temporary Swaps performance instrumentation prepared before Metro starts. When starting on Login, set `SWAPS_PERF_WALLET_PASSWORD` using the instructions in the main Swaps performance README.
+The scenario requires an unlocked Wallet on Ethereum Mainnet, an active `mm` and Hermes session, and the temporary Swaps performance instrumentation prepared before Metro starts. Unlock manually or configure Mobile's built-in dev auto-unlock using the [setup instructions](../../README.md#prerequisites).
 
 After opening Swaps, the scenario requires the source amount to be empty or zero. A positive prepopulated amount fails the run as stale state. After collecting the quote and stopping diagnostics, the scenario navigates back to Wallet so the Bridge unmount cleanup resets its inputs before the app is terminated.
 
