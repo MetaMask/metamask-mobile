@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useMemo } from 'react';
-import { Platform, StyleSheet, View, RefreshControl } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -200,14 +200,8 @@ const SitesFullView: React.FC = () => {
                     )
                 : undefined
             }
-            refreshControl={
-              <RefreshControl
-                colors={[theme.colors.primary.default]}
-                tintColor={theme.colors.icon.default}
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-              />
-            }
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
             ListFooterComponent={renderFooter}
           />
         </View>

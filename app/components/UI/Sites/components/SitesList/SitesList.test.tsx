@@ -14,14 +14,12 @@ jest.mock('@shopify/flash-list', () => {
       renderItem,
       keyExtractor,
       testID,
-      refreshControl,
       ListFooterComponent,
     }: {
       data: SiteData[];
       renderItem: ({ item }: { item: SiteData }) => React.ReactElement;
       keyExtractor: (item: SiteData) => string;
       testID: string;
-      refreshControl?: React.ReactElement;
       ListFooterComponent?: React.ReactElement | null;
       showsVerticalScrollIndicator?: boolean;
     }) => (
@@ -34,7 +32,6 @@ jest.mock('@shopify/flash-list', () => {
             </View>
           );
         })}
-        {refreshControl}
         {ListFooterComponent}
       </View>
     ),

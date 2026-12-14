@@ -52,18 +52,13 @@ jest.mock('@metamask/design-system-twrnc-preset', () => {
 
 jest.mock('../../UI/Sites/components/SitesList/SitesList', () => {
   const ReactNative = jest.requireActual('react-native');
-  return jest.fn(({ sites, refreshControl, ListFooterComponent }) => (
+  return jest.fn(({ sites, ListFooterComponent }) => (
     <ReactNative.View testID="sites-list">
       {sites.map((site: SiteData) => (
         <ReactNative.View key={site.id} testID={`site-item-${site.id}`}>
           <ReactNative.Text>{site.name}</ReactNative.Text>
         </ReactNative.View>
       ))}
-      {refreshControl && (
-        <ReactNative.View testID="refresh-control">
-          {refreshControl}
-        </ReactNative.View>
-      )}
       {ListFooterComponent}
     </ReactNative.View>
   ));
@@ -200,16 +195,22 @@ describe('SitesFullView', () => {
       expect(skeletons.length).toBe(15);
     });
 
-    it('renders RefreshControl', () => {
+    it('wires pull to refresh on the sites list', () => {
       mockUseSitesData.mockReturnValue({
         sites: mockSites,
         isLoading: false,
         refetch: mockRefetch,
       });
 
-      const { getByTestId } = renderWithProvider(<SitesFullView />);
+      renderWithProvider(<SitesFullView />);
 
-      expect(getByTestId('refresh-control')).toBeOnTheScreen();
+      const SitesListMock = jest.requireMock(
+        '../../UI/Sites/components/SitesList/SitesList',
+      );
+      const sitesListProps = SitesListMock.mock.calls[0][0];
+
+      expect(sitesListProps.refreshing).toBe(false);
+      expect(sitesListProps.onRefresh).toEqual(expect.any(Function));
     });
   });
 
@@ -388,15 +389,13 @@ describe('SitesFullView', () => {
         '../../UI/Sites/components/SitesList/SitesList',
       );
 
-      // Get the refreshControl prop passed to SitesList
       const sitesListProps = SitesListMock.mock.calls[0][0];
-      const refreshControl = sitesListProps.refreshControl;
 
-      expect(refreshControl).toBeDefined();
+      expect(sitesListProps.onRefresh).toEqual(expect.any(Function));
 
       // Simulate refresh by calling onRefresh directly
       await act(async () => {
-        refreshControl.props.onRefresh();
+        sitesListProps.onRefresh();
       });
 
       await waitFor(() => {
