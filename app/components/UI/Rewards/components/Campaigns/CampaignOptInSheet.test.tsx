@@ -5,6 +5,8 @@ import {
   type CampaignDto,
   CampaignType,
 } from '../../../../../core/Engine/controllers/rewards-controller/types';
+import { CampaignOptInError } from '../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
+import { strings } from '../../../../../../locales/i18n';
 import { useOptInToCampaign } from '../../hooks/useOptInToCampaign';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import {
@@ -376,6 +378,31 @@ describe('CampaignOptInSheet', () => {
 
     expect(await findByTestId('campaign-opt-in-error-banner')).toBeDefined();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('explains the refusal when custom onOptIn throws a coded opt-in error', async () => {
+    const onOptIn = jest
+      .fn()
+      .mockRejectedValue(
+        new CampaignOptInError(400, 'SOCIAL_PROFILE_ALREADY_JOINED'),
+      );
+    const { getByTestId, findByText } = render(
+      <CampaignOptInSheet
+        campaign={createTestCampaign()}
+        onOptIn={onOptIn}
+        onClose={jest.fn()}
+      />,
+    );
+
+    fireEvent.press(getByTestId('campaign-opt-in-cta'));
+
+    expect(
+      await findByText(
+        strings(
+          'rewards.campaign_details.opt_in_error_social_profile_already_joined',
+        ),
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('closes and toasts when custom onOptIn succeeds', async () => {
