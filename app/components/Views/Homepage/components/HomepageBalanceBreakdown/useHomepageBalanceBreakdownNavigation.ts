@@ -36,8 +36,6 @@ export function useHomepageBalanceBreakdownNavigation({
   transactionActiveAbTests,
 }: UseHomepageBalanceBreakdownNavigationArgs = {}) {
   const navigation = useNavigation();
-  const collectiblesNavigation =
-    navigation as NavigationProp<CollectiblesParamList>;
   const { entryPoint, appSessionId, visitId } = useHomepageScrollContext();
   const { navigateToMoneyHome } = useMoneyHomeNavigation();
   const { navigateToPerpsHome } = usePerpsNavigationHandlers({
@@ -106,15 +104,17 @@ export function useHomepageBalanceBreakdownNavigation({
           });
           break;
         case 'collectibles':
-          collectiblesNavigation.navigate(collectiblesRoutes.root, {
-            screen: collectiblesRoutes.home,
-            params: { tab: 'collection' },
-          });
+          (navigation as NavigationProp<CollectiblesParamList>).navigate(
+            collectiblesRoutes.root,
+            {
+              screen: collectiblesRoutes.home,
+              params: { tab: 'collection' },
+            },
+          );
           break;
       }
     },
     [
-      collectiblesNavigation,
       navigateToPerpsHome,
       navigateToMoneyHome,
       navigation,
