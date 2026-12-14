@@ -902,6 +902,8 @@ describe('usePerpsTransactionHistory', () => {
 
     it('handles provider fetch errors', async () => {
       mockProvider.getOrderFills.mockRejectedValue(new Error('Fetch error'));
+      mockProvider.getOrders.mockRejectedValue(new Error('Fetch error'));
+      mockProvider.getFunding.mockRejectedValue(new Error('Fetch error'));
       // WebSocket fills are empty for this test
       mockUsePerpsLiveFills.mockReturnValue({
         retry: jest.fn(),
@@ -926,8 +928,32 @@ describe('usePerpsTransactionHistory', () => {
       );
     });
 
+    it('keeps results from healthy legs silently when getOrders fails (aggregated mode)', async () => {
+      mockProvider.getOrders.mockRejectedValue(new Error('ORDERS_FAILED'));
+      mockUsePerpsLiveFills.mockReturnValue({
+        retry: jest.fn(),
+        fills: [],
+        isInitialLoading: false,
+      });
+      mockTransformFillsToTransactions.mockReturnValue([]);
+
+      const { result } = renderHook(() => usePerpsTransactionHistory());
+
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(result.current.error).toBeNull();
+      // Fills were still fetched and handed to the transform despite the failure
+      expect(mockMergeOrderFills).toHaveBeenCalled();
+      expect(mockProvider.getOrderFills).toHaveBeenCalled();
+      expect(mockProvider.getFunding).toHaveBeenCalled();
+    });
+
     it('handles non-Error exceptions', async () => {
       mockProvider.getOrderFills.mockRejectedValue('String error');
+      mockProvider.getOrders.mockRejectedValue('String error');
+      mockProvider.getFunding.mockRejectedValue('String error');
       // WebSocket fills are empty for this test
       mockUsePerpsLiveFills.mockReturnValue({
         retry: jest.fn(),
