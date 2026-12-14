@@ -34,10 +34,7 @@ import {
   findEvmAccount,
 } from '@metamask/perps-controller';
 import { store } from '../../../../store';
-import {
-  selectHip3ConfigVersion,
-  selectPerpsTerminalBackendEnabledFlag,
-} from '../selectors/featureFlags';
+import { selectHip3ConfigVersion } from '../selectors/featureFlags';
 import {
   selectPerpsNetwork,
   selectPerpsProvider,
@@ -846,17 +843,6 @@ abstract class StreamChannel<T> {
     // End any first-data trace still open, so clearing the cache before first
     // data doesn't leave a span running until the 5-minute auto-clean.
     this.endOpenFirstDataTrace();
-    // This ensures no timers are orphaned during the disconnect/reconnect cycle
-    this.subscribers.forEach((subscriber) => {
-      // Clear any pending updates and timers
-      if (subscriber.timer) {
-        clearTimeout(subscriber.timer);
-        subscriber.timer = undefined;
-      }
-      subscriber.pendingUpdate = undefined;
-      subscriber.hasReceivedFirstFreshUpdate = false;
-    });
-
     // Disconnect the old WebSocket subscription to stop receiving old account data
     if (this.wsSubscription) {
       this.disconnect();
@@ -872,16 +858,37 @@ abstract class StreamChannel<T> {
     this.cache.clear();
     this.#lifecycle?.onClear?.();
 
-    // Notify subscribers with cleared data to trigger loading state
-    // Using getClearedData() ensures type safety while maintaining loading semantics
-    this.subscribers.forEach((subscriber) => {
-      // Send cleared data to indicate "no data yet" (loading state)
+    this.notifyClearedSubscribers();
+  }
+
+  protected notifyClearedSubscribers(): void {
+    this.deliveryRevision += 1;
+    this.lastDeliveredAt = null;
+    for (const subscriber of this.subscribers.values()) {
+      if (subscriber.timer) {
+        clearTimeout(subscriber.timer);
+        subscriber.timer = undefined;
+      }
+      subscriber.pendingUpdate = undefined;
+      subscriber.hasReceivedFirstFreshUpdate = false;
       subscriber.callback(this.getClearedData());
       subscriber.onDelivery?.('cleared');
-    });
+    }
+  }
 
-    // If we have active subscribers, they'll trigger reconnect in their next render
-    // The connect() call will create a new WebSocket with the new account
+  /**
+   * Guards an onReset callback: checks that the subscription context is still
+   * current, clears cached data via `clear()`, and notifies subscribers.
+   * Channels that need extra cleanup (e.g. setting a field to null) pass it in
+   * the `clear` callback.
+   */
+  protected resetForNewContext(
+    context: { generation: number; address: string | null },
+    clear: () => void,
+  ): void {
+    if (!this.isSubscriptionContextCurrent(context)) return;
+    clear();
+    this.notifyClearedSubscribers();
   }
 
   protected abstract getClearedData(): T;
@@ -1233,7 +1240,7 @@ class PriceStreamChannel extends StreamChannel<Record<string, PriceUpdate>> {
     // We need the symbols to register subscribers, but we can return immediately
     controller
       .getMarkets({
-        useTerminalApi: selectPerpsTerminalBackendEnabledFlag(store.getState()),
+        useTerminalApi: true,
       })
       .then((markets) => {
         // If this promise is from a stale cycle, don't set up subscription
@@ -1406,6 +1413,11 @@ class OrderStreamChannel extends StreamChannel<Order[] | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrders({
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          this.cache.set('orders', this.getClearedData());
+        });
+      },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
           this.notifyError(error, sourceProviderId);
@@ -1653,6 +1665,11 @@ class PositionStreamChannel extends StreamChannel<Position[] | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToPositions({
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          this.cache.set('positions', this.getClearedData());
+        });
+      },
       callback: (positions: Position[]) => {
         if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
           return;
@@ -1858,6 +1875,12 @@ class FillStreamChannel extends StreamChannel<OrderFill[]> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToOrderFills({
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          // A reset invalidates history; only a replacement update can confirm it is empty.
+          this.cache.delete('fills');
+        });
+      },
       onError: (error: Error, sourceProviderId?: PerpsProviderType) => {
         if (this.isSubscriptionContextCurrent(subscriptionContext))
           this.notifyError(error, sourceProviderId);
@@ -2005,6 +2028,13 @@ class AccountStreamChannel extends StreamChannel<AccountState | null> {
     const subscriptionContext = this.getSubscriptionContext();
 
     this.wsSubscription = Engine.context.PerpsController.subscribeToAccount({
+      onReset: () => {
+        this.resetForNewContext(subscriptionContext, () => {
+          // Keep the subscription, but never replay the old venue or preload.
+          this.cache.set('account', null);
+          this.aggregateMetadata = null;
+        });
+      },
       callback: (
         account: AccountState | null,
         aggregate?: AccountAggregateMetadata,
@@ -2793,7 +2823,6 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
   private getCurrentSourceKey(): string {
     const controller = Engine.context.PerpsController;
     const state = store.getState();
-    const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(state);
     const hip3ConfigVersion = selectHip3ConfigVersion(state);
     const activeProvider =
       controller.state.activeProvider ?? PROVIDER_CONFIG.DefaultProvider;
@@ -2801,12 +2830,9 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       activeProvider,
       controller.state.isTestnet,
     );
-    let source = 'direct';
-    if (this.isGlobalSnapshotActive()) {
-      source = 'global-snapshot';
-    } else if (terminalEnabled) {
-      source = 'terminal';
-    }
+    const source = this.isGlobalSnapshotActive()
+      ? 'global-snapshot'
+      : 'terminal';
     return `${providerNetworkKey}:${hip3ConfigVersion}:${source}`;
   }
 
@@ -2828,10 +2854,10 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       controller.state?.activeProvider || PROVIDER_CONFIG.DefaultProvider;
     const currentSourceKey = this.getCurrentSourceKey();
 
-    // Invalidate cache if provider, network, OR terminal flag changed
+    // Invalidate cache if provider, network, OR source changed
     if (this.cachedSourceKey && this.cachedSourceKey !== currentSourceKey) {
       DevLogger.log(
-        'PerpsStreamManager: Provider/network/flag changed, invalidating cache',
+        'PerpsStreamManager: Provider/network/source changed, invalidating cache',
         {
           from: this.cachedSourceKey,
           to: currentSourceKey,
@@ -2888,24 +2914,20 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       try {
         const controller = Engine.context.PerpsController;
 
-        // Read terminal flag once at the start of this fetch cycle.
-        const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(
-          store.getState(),
-        );
         const hasGlobalSnapshot = this.isGlobalSnapshotActive();
         const sourceKey = this.getCurrentSourceKey();
 
         // One-time read of controller-level preloaded cache (REST snapshot).
         // This avoids an HTTP round-trip when the controller already has fresh data.
-        // Include terminal flag in the key so a flag flip forces a fresh fetch.
+        // The key includes the data source so a source change forces a fresh fetch.
         const controllerNetworkKey = sourceKey;
 
         const cachedForProvider =
           controller.getCachedMarketDataForActiveProvider?.();
-        const controllerCacheSourceMatches = hasGlobalSnapshot
-          ? Array.isArray(cachedForProvider) &&
-            this.isCompleteGlobalSnapshot(cachedForProvider)
-          : !terminalEnabled;
+        const controllerCacheSourceMatches =
+          hasGlobalSnapshot &&
+          Array.isArray(cachedForProvider) &&
+          this.isCompleteGlobalSnapshot(cachedForProvider);
         if (
           !skipControllerCache &&
           controllerCacheSourceMatches &&
@@ -2938,25 +2960,25 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
           'PerpsStreamManager: Fetching fresh market data from API',
         );
 
-        // Snapshot provider + network + flag BEFORE the async call to avoid race conditions.
-        // If the user switches providers, toggles testnet, or the terminal flag flips while
+        // Snapshot provider + network + source BEFORE the async call to avoid race conditions.
+        // If the user switches providers, toggles testnet, or the data source changes while
         // getMarketDataWithPrices() is in-flight, we must not cache data under the new key.
         const preFetchNetworkKey = sourceKey;
 
         const data = await controller.getMarketDataWithPrices({
-          useTerminalApi: terminalEnabled,
+          useTerminalApi: true,
           ...(hasGlobalSnapshot ? { standalone: true } : {}),
         });
         const fetchTime = Date.now() - fetchStartTime;
 
-        // If provider, network, or terminal flag changed during fetch, discard stale data
+        // If provider, network, or source changed during fetch, discard stale data
         const postFetchNetworkKey = this.getCurrentSourceKey();
         if (
           preFetchNetworkKey !== postFetchNetworkKey ||
           fetchGeneration !== this.fetchGeneration
         ) {
           DevLogger.log(
-            'PerpsStreamManager: Provider/network/flag changed during fetch, discarding data',
+            'PerpsStreamManager: Provider/network/source changed during fetch, discarding data',
             {
               fetchedFor: preFetchNetworkKey,
               current: postFetchNetworkKey,
@@ -3057,16 +3079,12 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
       return cached;
     }
 
-    // Only a source-marked atomic snapshot is safe under the v2 or legacy
-    // Terminal modes. Direct/unknown data must wait for a source-correct fetch.
-    const terminalEnabled = selectPerpsTerminalBackendEnabledFlag(
-      store.getState(),
-    );
+    // Only a source-marked atomic snapshot is safe under the Terminal source.
+    // Direct/unknown data must wait for a source-correct fetch.
     const controller = Engine.context.PerpsController;
     const fromController =
       controller.getCachedMarketDataForActiveProvider?.() ?? null;
     if (
-      (this.isGlobalSnapshotActive() || terminalEnabled) &&
       fromController !== null &&
       !this.isCompleteGlobalSnapshot(fromController)
     ) {
