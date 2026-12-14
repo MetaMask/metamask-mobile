@@ -559,6 +559,48 @@ describe('SocialFeedVirtualized', () => {
       );
     };
 
+    it('restores the anchor when previous pages are prepended at the top', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        mockUseSocialFeed.mockReturnValue(
+          feedState({ posts: anchorPosts.slice(6) }),
+        );
+        const { rerender } = renderFeed();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(true));
+
+        act(() => {
+          getList().props.onViewableItemsChanged({
+            viewableItems: [
+              {
+                item: { kind: 'post', post: anchorPosts[8] },
+                isViewable: true,
+                index: 2,
+              } as ViewToken<SocialFeedListItem>,
+            ],
+          });
+        });
+
+        mockUseSocialFeed.mockReturnValue(feedState({ posts: anchorPosts }));
+        rerender(
+          <SocialFeedVirtualized
+            {...query}
+            location="social_live"
+            scrollMode="virtualized"
+            scrollTestID="feed-scroll"
+          />,
+        );
+
+        expect(scrollToIndex).toHaveBeenCalledWith(
+          expect.objectContaining({
+            index: 8,
+            animated: false,
+          }),
+        );
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
     it('leaves the scroll position alone when no post is in view', async () => {
       const scrollToIndex = scrollToIndexSpy();
       try {

@@ -24,6 +24,8 @@ import {
   mergeRealtimeRows,
   pinRealtimeRows,
   rememberEvictedRevision,
+  rememberWindowEvictedRevisions,
+  SOCIAL_FEED_WINDOW_EVICTED_SIZE,
   shouldDeferPendingNewRow,
   toRealtimeEventPost,
   toSocialFeedRow,
@@ -365,6 +367,28 @@ describe('socialFeedRealtime', () => {
       SOCIAL_FEED_REALTIME_BUFFER_SIZE,
     );
     expect(ledger.size).toBe(SOCIAL_FEED_REALTIME_BUFFER_SIZE);
+  });
+
+  it('keeps the newest window-evicted posts when a full page is dropped', () => {
+    const ledger = new Map<string, number>();
+    const dropped = Array.from(
+      { length: SOCIAL_FEED_WINDOW_EVICTED_SIZE + 5 },
+      (_, index) => ({
+        feedItemId: `pos-${index}`,
+        revision: index + 1,
+      }),
+    );
+
+    rememberWindowEvictedRevisions(ledger, dropped);
+
+    // Newest-first input is remembered oldest-first, so FIFO keeps pos-0..29.
+    expect(ledger.size).toBe(SOCIAL_FEED_WINDOW_EVICTED_SIZE);
+    expect(ledger.get('pos-0')).toBe(1);
+    expect(ledger.get('pos-29')).toBe(30);
+    expect(ledger.has('pos-30')).toBe(false);
+    expect(ledger.has(`pos-${SOCIAL_FEED_WINDOW_EVICTED_SIZE + 4}`)).toBe(
+      false,
+    );
   });
 
   it('maps an event to the post it would render as', () => {

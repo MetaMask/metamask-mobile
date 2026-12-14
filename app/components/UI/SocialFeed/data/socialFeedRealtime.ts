@@ -7,15 +7,23 @@ import type { SocialV1FeedPost, TraderFeedRow } from '../types';
 import { getFeedItemId } from '../utils/feedItemId';
 import { mapFeedItem } from '../utils/mapFeedItem';
 import { toSocialFeedPosts } from '../utils/toSocialFeedPosts';
+import { FEED_PAGE_LIMIT } from './socialFeedQueries';
 
 /**
  * Most posts the realtime layer holds at once: socket-only rows in the list,
- * held-back new posts, and remembered evictions. Also the pill's "N+" cap.
+ * held-back new posts, and remembered socket-only evictions. Also the pill's
+ * "N+" cap.
  *
  * Must stay below `FEED_PAGE_LIMIT`: a catch-up refresh reloads only the
  * first page, which has to cover every socket-only post that was dropped.
  */
 export const SOCIAL_FEED_REALTIME_BUFFER_SIZE = 20;
+
+/**
+ * Cap for posts dropped from the loaded server window (e.g. by `maxPages`).
+ * One feed page, so a full page of newest live posts is not forgotten.
+ */
+export const SOCIAL_FEED_WINDOW_EVICTED_SIZE = FEED_PAGE_LIMIT;
 
 /** Held-back events applied per drain tick while the list sits at the top. */
 export const SOCIAL_FEED_REVEAL_BATCH_SIZE = 2;
@@ -58,22 +66,47 @@ export interface PendingRealtimeEvent {
 }
 
 /**
- * Records the highest revision of a socket-only post dropped from the list,
- * so a later revision does not bring it back as a new row. Holds at most
- * {@link SOCIAL_FEED_REALTIME_BUFFER_SIZE} posts, dropping the oldest.
+ * Records the highest revision of a post dropped from the list or the loaded
+ * server window, so a later revision does not bring it back as a new row.
+ * Holds at most `maxSize` posts, dropping the oldest insertion.
+ *
+ * @param maxSize - Ledger cap. Socket-only drops use
+ * {@link SOCIAL_FEED_REALTIME_BUFFER_SIZE}; window drops use
+ * {@link SOCIAL_FEED_WINDOW_EVICTED_SIZE}.
  */
 export const rememberEvictedRevision = (
   ledger: Map<string, number>,
   feedItemId: string,
   revision: number,
+  maxSize: number = SOCIAL_FEED_REALTIME_BUFFER_SIZE,
 ): void => {
   ledger.set(feedItemId, Math.max(ledger.get(feedItemId) ?? 0, revision));
-  while (ledger.size > SOCIAL_FEED_REALTIME_BUFFER_SIZE) {
+  while (ledger.size > maxSize) {
     const oldest = ledger.keys().next().value;
     if (oldest === undefined) {
       break;
     }
     ledger.delete(oldest);
+  }
+};
+
+/**
+ * Records server rows dropped from the loaded window (e.g. by `maxPages`).
+ * `dropped` must be newest-first (the order of `serverRowsById`); entries are
+ * remembered oldest-first so FIFO truncation keeps the newest live posts.
+ */
+export const rememberWindowEvictedRevisions = (
+  ledger: Map<string, number>,
+  dropped: readonly { feedItemId: string; revision: number }[],
+): void => {
+  for (let index = dropped.length - 1; index >= 0; index--) {
+    const entry = dropped[index];
+    rememberEvictedRevision(
+      ledger,
+      entry.feedItemId,
+      entry.revision,
+      SOCIAL_FEED_WINDOW_EVICTED_SIZE,
+    );
   }
 };
 

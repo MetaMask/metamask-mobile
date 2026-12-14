@@ -36,6 +36,7 @@ import {
   mergeRealtimeRows,
   pinRealtimeRows,
   rememberEvictedRevision,
+  rememberWindowEvictedRevisions,
   toRealtimeEventPost,
   type PendingRealtimeEvent,
   type SocialFeedRow,
@@ -476,16 +477,21 @@ export const useSocialFeedRealtime = (
     const store = storeRef.current;
     // Remember rows dropped from the loaded server window (e.g. by `maxPages`)
     // so later realtime updates for them are ignored instead of being queued as
-    // brand-new posts behind the pill.
+    // brand-new posts behind the pill. Newest-first maps are reversed inside
+    // `rememberWindowEvictedRevisions` so the ledger keeps the newest live posts.
+    const droppedFromWindow: { feedItemId: string; revision: number }[] = [];
     previousServerRowsByIdRef.current.forEach((row, feedItemId) => {
       if (!serverRowsById.has(feedItemId)) {
-        rememberEvictedRevision(
-          store.evicted,
+        droppedFromWindow.push({
           feedItemId,
-          store.revisedRows.get(feedItemId)?.revision ?? row.core.revision ?? 0,
-        );
+          revision:
+            store.revisedRows.get(feedItemId)?.revision ??
+            row.core.revision ??
+            0,
+        });
       }
     });
+    rememberWindowEvictedRevisions(store.evicted, droppedFromWindow);
     previousServerRowsByIdRef.current = serverRowsById;
 
     serverRowsById.forEach((_row, feedItemId) =>
