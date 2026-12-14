@@ -1,5 +1,12 @@
 import React from 'react';
-import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import PerpsMarketDetailsView from './';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
@@ -2645,19 +2652,32 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      // Get the ScrollView component
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
-
       // Trigger the refresh
       await act(async () => {
-        await fireEvent(refreshControl, 'refresh');
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       // Note: Candle data now uses WebSocket streaming (usePerpsLiveCandles)
       // so no manual refresh is needed - data updates automatically
+    });
+
+    it('keeps the chart mounted when the user pulls to refresh', async () => {
+      renderWithProvider(
+        <PerpsConnectionProvider>
+          <PerpsMarketDetailsView />
+        </PerpsConnectionProvider>,
+        {
+          state: initialState,
+        },
+      );
+      const mountsBefore = mockTradingViewMount.mock.calls.length;
+      expect(mountsBefore).toBeGreaterThan(0);
+
+      await act(async () => {
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
+      });
+
+      expect(mockTradingViewMount.mock.calls.length).toBe(mountsBefore);
     });
 
     it('resets the TradingView chart when RefreshControl is pulled and advanced charts are disabled', async () => {
@@ -2669,13 +2689,9 @@ describe('PerpsMarketDetailsView', () => {
           state: initialState,
         },
       );
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
 
       await act(async () => {
-        await refreshControl.props.onRefresh();
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       expect(mockTradingViewResetToDefault).toHaveBeenCalled();
@@ -2708,10 +2724,6 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
       expect(mockPerpsAdvancedChartMount).toHaveBeenCalledTimes(1);
 
       const { usePerpsEventTracking: mockUsePerpsEventTrackingFn } =
@@ -2730,7 +2742,7 @@ describe('PerpsMarketDetailsView', () => {
         ).length;
 
       await act(async () => {
-        await refreshControl.props.onRefresh();
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       expect(mockPerpsAdvancedChartUnmount).toHaveBeenCalledTimes(1);
@@ -3124,12 +3136,8 @@ describe('PerpsMarketDetailsView', () => {
         }),
       );
 
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
       await act(async () => {
-        await refreshControl.props.onRefresh();
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       expect(mockUsePerpsEventTrackingFn).toHaveBeenCalledWith(
@@ -3367,13 +3375,9 @@ describe('PerpsMarketDetailsView', () => {
       );
 
       // Act
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
 
       await act(async () => {
-        await fireEvent(refreshControl, 'refresh');
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       // Assert - Candle data uses WebSocket streaming, no manual refresh needed
@@ -3418,13 +3422,8 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
-
       await act(async () => {
-        await fireEvent(refreshControl, 'refresh');
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       // Assert - All data now updates via WebSocket, no manual refresh needed
@@ -3456,13 +3455,9 @@ describe('PerpsMarketDetailsView', () => {
       );
 
       // Act
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
 
       await act(async () => {
-        await fireEvent(refreshControl, 'refresh');
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       // Assert - Candle data now uses WebSocket streaming (no manual refresh)
@@ -3480,18 +3475,14 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      // Get the ScrollView component
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
-
       // Initially not refreshing
-      expect(refreshControl.props.refreshing).toBe(false);
+      expect(screen.UNSAFE_getByType(PullToRefresh).props.refreshing).toBe(
+        false,
+      );
 
       // Trigger the refresh
       await act(async () => {
-        await fireEvent(refreshControl, 'refresh');
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       // Note: Candle data now uses WebSocket streaming (no manual refresh needed)
@@ -3520,20 +3511,16 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      // Get the ScrollView component
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
-
       // Trigger the refresh - should complete without errors
       await act(async () => {
-        await fireEvent(refreshControl, 'refresh');
+        await screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
       });
 
       // Refresh control should exist and be functional
-      expect(refreshControl).toBeDefined();
-      expect(refreshControl.props.refreshing).toBe(false);
+      expect(screen.UNSAFE_getByType(PullToRefresh)).toBeTruthy();
+      expect(screen.UNSAFE_getByType(PullToRefresh).props.refreshing).toBe(
+        false,
+      );
     });
   });
 
