@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import { TouchableOpacity } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -103,7 +103,7 @@ interface PopularTokenRowProps {
   token: PopularToken;
 }
 
-// Narrow symbol so a USD price reads `$`, like the balance above it.
+// The user's own currency uses its narrow symbol (`$` for USD and CAD), per TMCU-386.
 const formatPrice = (price: number, currency: string): string =>
   getFormatters().formatCurrency(price, currency.toUpperCase(), {
     currencyDisplay: 'narrowSymbol',
@@ -167,17 +167,10 @@ const PopularTokenRow: React.FC<PopularTokenRowProps> = ({ token }) => {
     goToBuy({ assetId: token.assetId }, { buyFlowOrigin: 'homeTokenList' });
   }, [trackBuyButtonClicked, goToBuy, token.assetId, token.symbol]);
 
-  const priceDisplay = useMemo(() => {
-    if (token.price === undefined) {
-      return '—';
-    }
-    return formatPrice(token.price, currentCurrency);
-  }, [token.price, currentCurrency]);
-
-  const percentageChange = useMemo(
-    () => formatPercentageChange(token.priceChange1d),
-    [token.priceChange1d],
-  );
+  // Not memoized: the app language can change while the row stays mounted.
+  const priceDisplay =
+    token.price === undefined ? '—' : formatPrice(token.price, currentCurrency);
+  const percentageChange = formatPercentageChange(token.priceChange1d);
 
   return (
     <TouchableOpacity

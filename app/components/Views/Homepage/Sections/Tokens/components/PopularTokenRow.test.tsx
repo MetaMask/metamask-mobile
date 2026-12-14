@@ -157,6 +157,25 @@ describe('PopularTokenRow', () => {
       expect(screen.getByText(/^\+5,25\s%$/)).toBeOnTheScreen();
     });
 
+    it('reformats the price and change when the app language changes', () => {
+      const originalLocale = I18n.locale;
+      const token = createMockToken({ price: 1234.56, priceChange1d: 5.25 });
+      const { rerender } = renderWithProvider(
+        <PopularTokenRow token={token} />,
+      );
+      expect(screen.getByText(/^\$1,234\.56/)).toBeOnTheScreen();
+
+      try {
+        I18n.locale = 'es';
+        rerender(<PopularTokenRow token={token} />);
+
+        expect(screen.getByText(/^1234,56\s\$/)).toBeOnTheScreen();
+        expect(screen.getByText(/^\+5,25\s%$/)).toBeOnTheScreen();
+      } finally {
+        I18n.locale = originalLocale;
+      }
+    });
+
     it('renders Buy button', () => {
       const token = createMockToken();
 
