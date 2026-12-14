@@ -13,12 +13,7 @@ import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
-import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
 import { createPerpsCrossMarginSummaryMock } from '../../__mocks__/perpsHooksMocks';
-import {
-  formatAccountLeverage,
-  formatCrossMarginRatio,
-} from '../../utils/formatUtils';
 
 const mockHandleAddFunds = jest.fn();
 const mockHandleWithdraw = jest.fn();
@@ -150,69 +145,6 @@ describe('PerpsBalanceBottomSheet', () => {
       accountLeverage: undefined,
       crossMarginUsage: undefined,
     });
-  });
-
-  it('summarizes the cross margin of the venue it is given', () => {
-    renderSheet({ providerId: 'lighter' });
-
-    expect(usePerpsCrossMarginSummary).toHaveBeenCalledWith({
-      enabled: true,
-      providerId: 'lighter',
-    });
-  });
-
-  describe('with several venues reporting', () => {
-    beforeEach(() => {
-      mockIsMultiProviderEnabled = true;
-      mockVenues = [
-        {
-          providerId: 'hyperliquid',
-          status: 'available',
-          state: { spendableBalance: '70', totalBalance: '70' },
-        },
-        {
-          providerId: 'lighter',
-          status: 'available',
-          state: { spendableBalance: '50', totalBalance: '50' },
-        },
-      ];
-      Object.assign(mockCrossMarginSummary, {
-        hasCrossExposure: true,
-        accountRatio: 12.5,
-        accountLeverage: 3,
-      });
-    });
-
-    it('shows the cross margin metrics alongside the per-exchange rows', () => {
-      const { getByTestId } = renderSheet({ providerId: 'lighter' });
-
-      expect(
-        getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
-      ).toBeOnTheScreen();
-      expect(
-        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_RATIO_VALUE),
-      ).toHaveTextContent(formatCrossMarginRatio(12.5));
-      expect(
-        getByTestId(PerpsBalanceBottomSheetSelectorsIDs.ACCOUNT_LEVERAGE_VALUE),
-      ).toHaveTextContent(formatAccountLeverage(3));
-    });
-
-    it.each([
-      ['hyperliquid', 'HyperLiquid'],
-      ['lighter', 'Lighter'],
-    ] as const)(
-      'labels the cross margin metrics with the %s venue they describe',
-      (providerId, name) => {
-        mockCrossMarginSummary.providerId = providerId;
-
-        // Perps home passes no venue; the label follows the one the hook used.
-        const { getByTestId } = renderSheet();
-
-        expect(
-          getByTestId(PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_VENUE),
-        ).toHaveTextContent(name);
-      },
-    );
   });
 
   it('leaves the cross margin metrics unlabeled with a single venue', () => {

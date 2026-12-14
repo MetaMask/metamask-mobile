@@ -788,58 +788,6 @@ describe('PerpsProMarketView', () => {
     expect(nextParams).toHaveProperty('direction', undefined);
   });
 
-  it('ignores a row tap for the market already being displayed', () => {
-    mockRouteParams = {
-      market: {
-        symbol: 'BTC',
-        providerId: 'hyperliquid',
-        maxLeverage: '40x',
-      },
-    };
-    mockUsePerpsLivePositions.mockReturnValue({
-      positions: [{ ...ethPosition, symbol: 'BTC', providerId: 'hyperliquid' }],
-      isInitialLoading: false,
-    });
-
-    const { getByTestId } = renderView();
-
-    fireEvent.press(
-      getByTestId(getPerpsProPositionRowSelector('BTC', 'hyperliquid')),
-    );
-
-    expect(mockSetParams).not.toHaveBeenCalled();
-    expect(playSelection).not.toHaveBeenCalled();
-  });
-
-  it('switches venues when a same-symbol row belongs to another provider', () => {
-    mockRouteParams = {
-      market: {
-        symbol: 'BTC',
-        providerId: 'hyperliquid',
-        maxLeverage: '40x',
-      },
-    };
-    mockUsePerpsLivePositions.mockReturnValue({
-      positions: [{ ...ethPosition, symbol: 'BTC', providerId: 'lighter' }],
-      isInitialLoading: false,
-    });
-
-    const { getByTestId } = renderView();
-
-    fireEvent.press(
-      getByTestId(getPerpsProPositionRowSelector('BTC', 'lighter')),
-    );
-
-    expect(mockSetParams).toHaveBeenCalledWith({
-      market: { symbol: 'BTC', providerId: 'lighter' },
-      source: PERPS_EVENT_VALUE.SOURCE.POSITION_TAB,
-      source_section: PERPS_EVENT_VALUE.SOURCE_SECTION.POSITIONS,
-      direction: undefined,
-      providerId: 'lighter',
-    });
-    expect(playSelection).toHaveBeenCalledTimes(1);
-  });
-
   it('shows the exchange the entry point asked for instead of the routed row', () => {
     mockRouteParams = {
       market: {

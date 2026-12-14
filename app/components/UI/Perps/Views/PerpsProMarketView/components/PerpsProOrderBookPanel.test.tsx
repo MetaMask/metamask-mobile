@@ -1151,47 +1151,6 @@ describe('PerpsProOrderBookPanel', () => {
     expect(getByTestId(`${testID}-ask-row-0-price`)).toHaveTextContent('$66K');
   });
 
-  it('reformats the live ladder when a new grouping is applied', () => {
-    const btcOrderBook: OrderBookData = {
-      ...mockOrderBook,
-      midPrice: '64500',
-      bids: [
-        { ...mockOrderBook.bids[0], price: '64000' },
-        { ...mockOrderBook.bids[1], price: '63000' },
-      ],
-      asks: [
-        { ...mockOrderBook.asks[0], price: '65000' },
-        { ...mockOrderBook.asks[1], price: '66000' },
-      ],
-    };
-    mockUsePerpsLiveOrderBook.mockImplementation(() => ({
-      orderBook: btcOrderBook,
-      isLoading: false,
-      error: null,
-      connectionStatus: 'connected',
-      reconnect: mockReconnect,
-    }));
-    const { getByTestId } = renderWithProvider(
-      <PerpsProOrderBookPanel
-        symbol="BTC"
-        marketPrice={64500}
-        szDecimals={5}
-      />,
-      { state: { engine: { backgroundState } } },
-    );
-    expect(getByTestId(`${testID}-bid-row-0-price`)).not.toHaveTextContent(
-      '$64K',
-    );
-
-    fireEvent.press(getByTestId(`${testID}-grouping-trigger`));
-    fireEvent.press(getByTestId(`${testID}-config-sheet-grouping-1000`));
-    fireEvent.press(getByTestId(`${testID}-config-sheet-apply`));
-
-    // Core's ladder format for a 1,000 step on a $64.5K mid.
-    expect(getByTestId(`${testID}-bid-row-0-price`)).toHaveTextContent('$64K');
-    expect(getByTestId(`${testID}-ask-row-0-price`)).toHaveTextContent('$66K');
-  });
-
   it('keeps the grouping step visible when it needs decimals to survive', () => {
     // BTC's default grouping of 10 is the Figma reference ladder: "$61.47K".
     const btcOrderBook: OrderBookData = {

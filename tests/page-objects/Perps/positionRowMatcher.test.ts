@@ -1,56 +1,92 @@
 import { getPerpsProPositionRowSelector } from '../../../app/components/UI/Perps/Perps.testIds';
 import { getPerpsProPositionRowMatcher } from './positionRowMatcher';
 
+const symbolPattern = (symbol: string, suffix?: string): RegExp => {
+  const matcher = getPerpsProPositionRowMatcher(symbol, undefined, suffix);
+  if (!(matcher instanceof RegExp)) {
+    throw new Error('Expected a pattern for a lookup without a venue');
+  }
+  return matcher;
+};
+
 describe('getPerpsProPositionRowMatcher', () => {
-  const untagged = getPerpsProPositionRowSelector('BTC');
-  const tagged = getPerpsProPositionRowSelector('BTC', 'lighter');
-
   it('returns the exact venue-qualified ID when a venue is given', () => {
-    expect(getPerpsProPositionRowMatcher('BTC', 'lighter')).toBe(tagged);
+    const expected = getPerpsProPositionRowSelector('BTC', 'lighter');
+
+    const matcher = getPerpsProPositionRowMatcher('BTC', 'lighter');
+
+    expect(matcher).toBe(expected);
   });
 
-  it('matches the untagged row and a venue-tagged row by symbol alone', () => {
-    const matcher = getPerpsProPositionRowMatcher('BTC');
+  it('matches the untagged row by symbol alone', () => {
+    const rowId = getPerpsProPositionRowSelector('BTC');
 
-    expect(matcher).toBeInstanceOf(RegExp);
-    expect((matcher as RegExp).test(untagged)).toBe(true);
-    expect((matcher as RegExp).test(tagged)).toBe(true);
-    expect(
-      (matcher as RegExp).test(
-        getPerpsProPositionRowSelector('BTC', 'hyperliquid'),
-      ),
-    ).toBe(true);
+    const matches = symbolPattern('BTC').test(rowId);
+
+    expect(matches).toBe(true);
   });
 
-  it('does not match another symbol sharing the prefix', () => {
-    const matcher = getPerpsProPositionRowMatcher('BTC') as RegExp;
+  it('matches a Lighter-tagged row by symbol alone', () => {
+    const rowId = getPerpsProPositionRowSelector('BTC', 'lighter');
 
-    expect(matcher.test(getPerpsProPositionRowSelector('BTCX'))).toBe(false);
-    expect(matcher.test(getPerpsProPositionRowSelector('ETH', 'lighter'))).toBe(
-      false,
-    );
+    const matches = symbolPattern('BTC').test(rowId);
+
+    expect(matches).toBe(true);
   });
 
-  it('escapes symbols with regex characters such as HIP-3 names', () => {
-    const matcher = getPerpsProPositionRowMatcher('xyz:TSLA') as RegExp;
+  it('matches a Hyperliquid-tagged row by symbol alone', () => {
+    const rowId = getPerpsProPositionRowSelector('BTC', 'hyperliquid');
 
-    expect(matcher.test(getPerpsProPositionRowSelector('xyz:TSLA'))).toBe(true);
-    expect(
-      matcher.test(getPerpsProPositionRowSelector('xyz:TSLA', 'hyperliquid')),
-    ).toBe(true);
+    const matches = symbolPattern('BTC').test(rowId);
+
+    expect(matches).toBe(true);
   });
 
-  it('appends a child suffix to both forms', () => {
-    expect(getPerpsProPositionRowMatcher('BTC', 'lighter', 'close')).toBe(
-      `${tagged}-close`,
-    );
-    const matcher = getPerpsProPositionRowMatcher(
-      'BTC',
-      undefined,
-      'close',
-    ) as RegExp;
-    expect(matcher.test(`${untagged}-close`)).toBe(true);
-    expect(matcher.test(`${tagged}-close`)).toBe(true);
-    expect(matcher.test(untagged)).toBe(false);
+  it('does not match a symbol that extends the requested one', () => {
+    const rowId = getPerpsProPositionRowSelector('BTCX');
+
+    const matches = symbolPattern('BTC').test(rowId);
+
+    expect(matches).toBe(false);
+  });
+
+  it('does not match a different symbol on a tagged venue', () => {
+    const rowId = getPerpsProPositionRowSelector('ETH', 'lighter');
+
+    const matches = symbolPattern('BTC').test(rowId);
+
+    expect(matches).toBe(false);
+  });
+
+  it('matches a HIP-3 symbol whose name holds regex characters', () => {
+    const rowId = getPerpsProPositionRowSelector('xyz:TSLA', 'hyperliquid');
+
+    const matches = symbolPattern('xyz:TSLA').test(rowId);
+
+    expect(matches).toBe(true);
+  });
+
+  it('appends a child suffix to the venue-qualified ID', () => {
+    const expected = `${getPerpsProPositionRowSelector('BTC', 'lighter')}-close`;
+
+    const matcher = getPerpsProPositionRowMatcher('BTC', 'lighter', 'close');
+
+    expect(matcher).toBe(expected);
+  });
+
+  it('matches a tagged row child by symbol and suffix', () => {
+    const childId = `${getPerpsProPositionRowSelector('BTC', 'lighter')}-close`;
+
+    const matches = symbolPattern('BTC', 'close').test(childId);
+
+    expect(matches).toBe(true);
+  });
+
+  it('does not match the row itself when a child suffix is requested', () => {
+    const rowId = getPerpsProPositionRowSelector('BTC');
+
+    const matches = symbolPattern('BTC', 'close').test(rowId);
+
+    expect(matches).toBe(false);
   });
 });
