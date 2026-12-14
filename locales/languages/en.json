@@ -4278,6 +4278,7 @@
       "label": "Trade on",
       "subtitle": "Select an exchange for this order. To set a default for all orders, go to settings.",
       "accessibility_label": "Trade on {{venue}}",
+      "at_dex": "at {{dex}}",
       "max_leverage": "max",
       "default_tag": "Default"
     }
@@ -4777,6 +4778,9 @@
       "continue": "Continue",
       "add_funds": "Add funds",
       "plan_mismatch": "This deposit couldn't be verified, so nothing was sent. Try again.",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "Transfer cancelled. No funds were moved.",
       "failed": "Something went wrong. Your account wasn't funded.",
       "transfer_mismatch": "The transfer doesn't match this deposit. Contact support.",
@@ -4794,6 +4798,7 @@
         "continue": "Continue",
         "cancel": "Cancel deposit",
         "close": "Got it",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "This deposit couldn't be cancelled. Try again."
       },
       "status": {
@@ -4819,7 +4824,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {
@@ -14991,7 +14998,7 @@
       "free_trial": "Free trial",
       "overdue": "Overdue",
       "deactivated": "Inactive",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "unavailable": "Unavailable"
     },
     "membership_value": "Membership value",
@@ -15168,7 +15175,7 @@
         "action": "Add funds"
       },
       "cancelled": {
-        "title": "Your membership is cancelled",
+        "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
         "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Renew membership"
@@ -15204,6 +15211,7 @@
       "paying_with": "Paying with",
       "money_account": "MetaMask Money",
       "renews_on": "Renews on",
+      "billed_on": "Billed on",
       "ends_on": "Ends on",
       "ended_on": "Ended on",
       "saved_per_year": "Saved {{amount}} a year",
