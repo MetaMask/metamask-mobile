@@ -55,7 +55,11 @@ import { LimitOrderState } from '../../api/limitOrders/getLimitOrders/types';
 import { TokenAmountValue } from '../../components/LimitOrderConfirmationModal/TokenAmountValue';
 import { getUsdTriggerPrice } from '../../components/OpenLimitOrderDetailsModal/utils';
 import { useLimitOrder } from '../../hooks/useLimitOrder';
-import { useTokenFiatRate } from '../../hooks/useTokenFiatRate';
+import {
+  useTokenFiatRate,
+  useTokenUsdRate,
+} from '../../hooks/useTokenFiatRate';
+import { isCryptoDisplayCurrency } from '../../../../../util/isCryptoDisplayCurrency';
 import { getUsdToFiatConversionRate } from '../../../Money/utils/moneyActivityFiat';
 import {
   selectCurrencyRates,
@@ -93,23 +97,28 @@ function LimitOrderFeesAndTotal({
 }) {
   const { formatCurrencyWithMinThreshold } = useFormatters();
   const currentCurrency = useSelector(selectCurrentCurrency) || 'USD';
+  // A crypto display currency would round to `<BTC 0.01`, so it keeps USD.
+  const isCryptoCurrency = isCryptoDisplayCurrency(currentCurrency);
+  const displayCurrency = isCryptoCurrency ? 'usd' : currentCurrency;
   const currencyRates = useSelector(selectCurrencyRates);
   const sourceTokenFiatRate = useTokenFiatRate(sourceToken);
+  const sourceTokenUsdRate = useTokenUsdRate(sourceToken);
   const networkFee = getLimitOrderActivityNetworkFee(transaction);
   const totalFiat = getLimitOrderActivityFiatValue(
     transaction.src.amount,
     transaction.src.asset.decimals,
-    sourceTokenFiatRate,
+    isCryptoCurrency ? sourceTokenUsdRate : sourceTokenFiatRate,
   );
   const total =
     totalFiat === undefined
       ? undefined
-      : formatCurrencyWithMinThreshold(totalFiat, currentCurrency);
-  // The API only reports the fee in USD, so convert it to the user's currency.
+      : formatCurrencyWithMinThreshold(totalFiat, displayCurrency);
+  // The API only reports the fee in USD. Convert it, or keep USD without a rate.
   const usdToFiatRate =
-    currentCurrency.toLowerCase() === 'usd'
+    displayCurrency.toLowerCase() === 'usd'
       ? 1
       : getUsdToFiatConversionRate(currencyRates);
+  const feeCurrency = usdToFiatRate === undefined ? 'usd' : displayCurrency;
 
   if (!networkFee && !total) {
     return null;
@@ -135,8 +144,8 @@ function LimitOrderFeesAndTotal({
                 }}
                 value={
                   formatCurrencyWithMinThreshold(
-                    Number(networkFee.usd) * (usdToFiatRate ?? NaN),
-                    currentCurrency,
+                    Number(networkFee.usd) * (usdToFiatRate ?? 1),
+                    feeCurrency,
                   ) ||
                   formatLimitOrderAmount(
                     networkFee.amount,

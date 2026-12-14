@@ -149,6 +149,46 @@ const EUR_DISPLAY_CURRENCY = {
   },
 } as unknown as DeepPartial<RootState>;
 
+/** BTC display currency: 1 ETH is worth BTC 0.05 and USD 2160. */
+const BTC_DISPLAY_CURRENCY = {
+  engine: {
+    backgroundState: {
+      AssetsController: {
+        selectedCurrency: 'btc',
+        assetsPrice: {
+          'eip155:1/slip44:60': {
+            assetPriceType: 'fungible',
+            id: 'eth',
+            price: 0.05,
+            usdPrice: 2160,
+            lastUpdated: 1700000000000,
+          },
+        },
+      },
+    },
+  },
+} as unknown as DeepPartial<RootState>;
+
+/** EUR display currency with no USD price, so USD cannot be converted. */
+const EUR_WITHOUT_USD_RATE = {
+  engine: {
+    backgroundState: {
+      AssetsController: {
+        selectedCurrency: 'eur',
+        assetsPrice: {
+          'eip155:1/slip44:60': {
+            assetPriceType: 'fungible',
+            id: 'eth',
+            price: 2000,
+            usdPrice: 0,
+            lastUpdated: 1700000000000,
+          },
+        },
+      },
+    },
+  },
+} as unknown as DeepPartial<RootState>;
+
 async function openActivityPage(
   order: LimitOrder,
   transactions: CreatedLimitOrderTransaction[] = [],
@@ -309,6 +349,43 @@ describeForPlatforms('SwapsLimitOrderActivityPage', () => {
     expect(getByTestId(TOTAL_ROW)).toHaveTextContent('€200.00', {
       exact: false,
     });
+  });
+
+  it('keeps the network fee and total in USD for a crypto display currency', async () => {
+    const { findByTestId } = await openActivityPage(
+      MOCK_LIMIT_FILLED_ORDER,
+      [
+        {
+          ...FILL_TRANSACTION,
+          feeData: { txFee: { ...FILL_NETWORK_FEE, usd: '1.23' } },
+        },
+      ],
+      { deterministicFiat: true, overrides: BTC_DISPLAY_CURRENCY },
+    );
+
+    const networkFeeRow = await findByTestId(NETWORK_FEE_ROW);
+    const totalRow = await findByTestId(TOTAL_ROW);
+
+    expect(within(networkFeeRow).getByText('$1.23')).toBeOnTheScreen();
+    // 0.1 ETH at USD 2160.
+    expect(totalRow).toHaveTextContent('$216.00', { exact: false });
+  });
+
+  it('shows the network fee in USD when there is no rate to convert it', async () => {
+    const { findByTestId } = await openActivityPage(
+      MOCK_LIMIT_FILLED_ORDER,
+      [
+        {
+          ...FILL_TRANSACTION,
+          feeData: { txFee: { ...FILL_NETWORK_FEE, usd: '1.23' } },
+        },
+      ],
+      { deterministicFiat: true, overrides: EUR_WITHOUT_USD_RATE },
+    );
+
+    const networkFeeRow = await findByTestId(NETWORK_FEE_ROW);
+
+    expect(within(networkFeeRow).getByText('$1.23')).toBeOnTheScreen();
   });
 
   it('condenses the leading zeros of tiny amounts and a tiny trigger price', async () => {
