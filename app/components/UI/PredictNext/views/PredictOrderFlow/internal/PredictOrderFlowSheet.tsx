@@ -10,7 +10,6 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Image,
-  Linking,
   Pressable,
 } from 'react-native';
 import { v4 as uuidv4 } from 'uuid';
@@ -58,6 +57,7 @@ import type {
 } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatUsd } from '../../../utils/formatUsd';
+import { openPredictLink } from '../../../utils/openPredictLink';
 import { formatContractCount } from '../../../utils/formatShares';
 import { sanitizeContractsInput } from '../../../utils/sanitizeContractsInput';
 import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
@@ -927,11 +927,9 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     orderAnalytics.interacted('venue_terms_opened');
-    Linking.openURL(termsUrl).catch((error: Error) => {
-      // Opening the terms page must never break the Order flow; the link is
-      // informational, so a failure is only logged.
-      Logger.error(error, 'PredictNext: failed to open the terms URL');
-    });
+    // Opening the terms page must never break the Order flow; the helper
+    // logs a failure, so nothing is left to handle here.
+    openPredictLink(termsUrl).catch(() => undefined);
   }, [orderAnalytics, termsUrl]);
 
   /** Closes the sheet, reporting how. A close that unmounts the sheet
