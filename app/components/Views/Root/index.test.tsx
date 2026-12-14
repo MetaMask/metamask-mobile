@@ -13,6 +13,7 @@ import SecureKeychain from '../../../core/SecureKeychain';
 import EntryScriptWeb3 from '../../../core/EntryScriptWeb3';
 import EngineService from '../../../core/EngineService';
 import NavigationService from '../../../core/NavigationService';
+import { resetStartupStageSpansForTesting } from '../../../core/Performance/startupStageSpans';
 import rootReducer, { type RootState } from '../../../reducers';
 import { selectAppServicesReady } from '../../../reducers/user/selectors';
 import { startAppServices } from '../../../store/sagas';
@@ -117,6 +118,7 @@ describe('Root', () => {
   });
 
   it('readies navigation before starting services and mounts App after services are ready', async () => {
+    jest.useFakeTimers();
     mockIsTestEnvironment = false;
     NavigationService.resetForTesting();
     const store = mockStartupStore;
@@ -159,6 +161,8 @@ describe('Root', () => {
       dispatch.mockRestore();
       authenticate.mockRestore();
       NavigationService.resetForTesting();
+      resetStartupStageSpansForTesting();
+      jest.useRealTimers();
     }
   });
 
