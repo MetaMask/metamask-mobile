@@ -151,6 +151,7 @@ export const defaultPerpsMarketStatsMock: UsePerpsMarketStatsReturn = {
 
 export const defaultPerpsCrossMarginSummaryMock: UsePerpsCrossMarginSummaryReturn =
   {
+    providerId: 'hyperliquid',
     isCrossMarginEnabled: false,
     hasCrossExposure: false,
     accountRatio: undefined,

@@ -209,6 +209,28 @@ export const CROSS_MARGIN_RATIO_DANGER_THRESHOLD = 0.75;
 /** Throttle for the cross margin summary's account and position streams. */
 export const CROSS_MARGIN_SUMMARY_THROTTLE_MS = 1000;
 
+/**
+ * Top-of-book throttle for the Pro order form. Best bid/ask classifies a limit
+ * order as maker or taker, which sets the fee estimate and the fee MAX reserves,
+ * and drives the far-price and Scale warnings. Every update re-renders the
+ * whole form, so one per second is enough: a limit the book crosses moves to
+ * the taker fee and reservation on the next update, and the venue prices the
+ * order it receives.
+ */
+export const PRO_ORDER_FORM_TOP_OF_BOOK_THROTTLE_MS = 1000;
+
+/**
+ * Order book throttle for the Pro book panel. Lighter streams every book
+ * change, so a short throttle re-renders the ladder many times per second.
+ */
+export const PRO_ORDER_BOOK_THROTTLE_MS = 250;
+
+/** Pro order book throttle on a 2G or 3G connection. */
+export const PRO_ORDER_BOOK_SLOW_NETWORK_THROTTLE_MS = 500;
+
+/** Pro order book throttle on a 2G or 3G connection with low-end hardware. */
+export const PRO_ORDER_BOOK_SLOW_NETWORK_LOW_HARDWARE_THROTTLE_MS = 1000;
+
 /** Cross margin summary throttle on a 2G or 3G connection. */
 export const CROSS_MARGIN_SUMMARY_SLOW_NETWORK_THROTTLE_MS = 3000;
 
