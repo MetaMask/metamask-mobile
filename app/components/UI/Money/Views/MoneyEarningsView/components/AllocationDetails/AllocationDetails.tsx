@@ -229,6 +229,7 @@ const AllocationDetails = ({
                 <Box className="min-w-0 flex-1 items-start">
                   <Pressable
                     onPress={onLabelPress}
+                    accessibilityRole="button"
                     testID={AllocationDetailsTestIds.LABEL(key)}
                     style={({ pressed }) => pressed && tw.style('opacity-50')}
                   >

@@ -5,6 +5,7 @@ import {
   BottomSheet,
   BottomSheetFooter,
   Box,
+  ButtonSize,
   Text,
   TextColor,
   TextVariant,
@@ -72,6 +73,7 @@ const MoneyVaultPlatformFeeSheet = () => {
             'money.earnings.allocation_details.fee_tooltip_got_it',
           ),
           onPress: handleGotItPress,
+          size: ButtonSize.Lg,
           testID: MoneyVaultPlatformFeeSheetTestIds.GOT_IT_BUTTON,
         }}
       />
