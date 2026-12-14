@@ -1007,5 +1007,19 @@
       }
     },
     "version": "v1.10.1"
+  },
+  "previewBuilds": {
+    "@metamask/chain-agnostic-permission": {
+      "type": "non-breaking",
+      "previewVersion": "3.1.0-preview-f5d08d8"
+    },
+    "@metamask/multichain-api-middleware": {
+      "type": "non-breaking",
+      "previewVersion": "5.2.0-preview-f5d08d8"
+    },
+    "@metamask/wallet": {
+      "type": "non-breaking",
+      "previewVersion": "25.0.0-preview-f5d08d8"
+    }
   }
 }
