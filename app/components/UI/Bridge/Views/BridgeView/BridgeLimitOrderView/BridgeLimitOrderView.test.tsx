@@ -1588,22 +1588,10 @@ describe('BridgeLimitOrderView', () => {
       );
       const { UNSAFE_getByType } = renderLimitOrderView();
 
-      // eslint-disable-next-line no-console
-      console.log(
-        'DBG-BEFORE',
-        JSON.stringify(UNSAFE_getByType(RefreshControl).props.enabled),
-        typeof UNSAFE_getByType(RefreshControl).props.onRefresh,
-      );
       await act(async () => {
         fireEvent(UNSAFE_getByType(RefreshControl), 'refresh');
       });
-      // eslint-disable-next-line no-console
-      console.log(
-        'DBG-AFTER',
-        JSON.stringify(UNSAFE_getByType(RefreshControl).props.enabled),
-        JSON.stringify(UNSAFE_getByType(RefreshControl).props.refreshing),
-        typeof UNSAFE_getByType(RefreshControl).props.onRefresh,
-      );
+
       expect(UNSAFE_getByType(RefreshControl).props.refreshing).toBe(true);
 
       await act(async () => {
