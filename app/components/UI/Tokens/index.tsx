@@ -8,7 +8,6 @@ import React, {
   useRef,
 } from 'react';
 import type { TabRefreshHandle } from '../../Views/Wallet/types';
-import { ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -95,9 +94,11 @@ type TokensEmptyContentProps = Pick<
   | 'hasMusdBalanceOnAnyChain'
   | 'listHeaderComponent'
   | 'listFooterComponent'
-  | 'refreshing'
-  | 'onRefresh'
-> & { bottomInset: number };
+> & {
+  bottomInset: number;
+  refreshing: boolean;
+  onRefresh: () => void;
+};
 
 const TokensEmptyContent = ({
   isFullView,
@@ -128,43 +129,23 @@ const TokensEmptyContent = ({
     </Box>
   );
 
-  if (listHeaderComponent || listFooterComponent || onRefresh) {
-    if (!onRefresh) {
-      return (
-        <ScrollView
-          style={tw`flex-1`}
-          contentContainerStyle={
-            isFullView ? { paddingBottom: bottomInset } : undefined
-          }
-          showsVerticalScrollIndicator={false}
-        >
-          {listHeaderComponent}
-          {emptyState}
-          {listFooterComponent}
-        </ScrollView>
-      );
-    }
-
-    return (
-      <PullToRefreshScrollView
-        refreshing={refreshing ?? false}
-        onRefresh={onRefresh}
-        scrollViewProps={{
-          style: tw`flex-1`,
-          contentContainerStyle: isFullView
-            ? { paddingBottom: bottomInset }
-            : undefined,
-          showsVerticalScrollIndicator: false,
-        }}
-      >
-        {listHeaderComponent}
-        {emptyState}
-        {listFooterComponent}
-      </PullToRefreshScrollView>
-    );
-  }
-
-  return emptyState;
+  return (
+    <PullToRefreshScrollView
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      scrollViewProps={{
+        style: tw`flex-1`,
+        contentContainerStyle: isFullView
+          ? { paddingBottom: bottomInset }
+          : undefined,
+        showsVerticalScrollIndicator: false,
+      }}
+    >
+      {listHeaderComponent}
+      {emptyState}
+      {listFooterComponent}
+    </PullToRefreshScrollView>
+  );
 };
 
 const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
@@ -306,7 +287,7 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
     ]);
 
     useImperativeHandle(ref, () => ({
-      refresh: onRefresh,
+      refresh: async () => onRefresh(),
     }));
 
     const handleScamWarningModal = useCallback(

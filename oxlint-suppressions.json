@@ -4988,7 +4988,7 @@
   },
   "app/components/UI/Money/Views/MoneyAccountStatusView/MoneyAccountStatusView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Money/Views/MoneyAccountStatusView/MoneyAccountStatusView.view.test.tsx": {
@@ -13434,7 +13434,7 @@
   },
   "app/components/UI/Tokens/index.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
@@ -14429,7 +14429,7 @@
   },
   "app/components/Views/CashTokensFullView/CashTokensFullView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
