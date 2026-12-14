@@ -6699,16 +6699,6 @@
       "count": 1
     }
   },
-  "app/components/UI/Perps/components/PerpsRecentActivityList/PerpsRecentActivityList.test.tsx": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 3
-    }
-  },
-  "app/components/UI/Perps/components/PerpsRecentActivityList/PerpsRecentActivityList.tsx": {
-    "typescript/unbound-method": {
-      "count": 2
-    }
-  },
   "app/components/UI/Perps/components/PerpsRowSkeleton/PerpsRowSkeleton.test.tsx": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -7110,11 +7100,6 @@
       "count": 1
     },
     "typescript/restrict-template-expressions": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/hooks/usePerpsHomeData.ts": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },

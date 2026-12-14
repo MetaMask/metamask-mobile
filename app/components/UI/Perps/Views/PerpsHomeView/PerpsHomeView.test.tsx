@@ -117,10 +117,6 @@ jest.mock(
   () => 'PerpsWatchlistMarkets',
 );
 jest.mock(
-  '../../components/PerpsRecentActivityList/PerpsRecentActivityList',
-  () => 'PerpsRecentActivityList',
-);
-jest.mock(
   '../../components/PerpsTopMoversSection',
   () => 'PerpsTopMoversSection',
 );
@@ -133,6 +129,7 @@ jest.mock(
 const mockNavigateBack = jest.fn();
 const mockNavigateToWallet = jest.fn();
 const mockNavigateToMarketList = jest.fn();
+const mockNavigateToActivity = jest.fn();
 const mockNavigateToMarketDetails = jest.fn();
 const mockHandleAddFunds = jest.fn();
 const mockHandleWithdraw = jest.fn();
@@ -146,6 +143,7 @@ jest.mock('../../hooks', () => ({
     navigateTo: jest.fn(),
     navigateToMarketDetails: mockNavigateToMarketDetails,
     navigateToMarketList: mockNavigateToMarketList,
+    navigateToActivity: mockNavigateToActivity,
     navigateToWallet: mockNavigateToWallet,
     navigateBack: mockNavigateBack,
     goBack: jest.fn(),
@@ -530,10 +528,6 @@ jest.mock(
   '../../components/PerpsWatchlistMarkets/PerpsWatchlistMarkets',
   () => 'PerpsWatchlistMarkets',
 );
-jest.mock(
-  '../../components/PerpsRecentActivityList/PerpsRecentActivityList',
-  () => 'PerpsRecentActivityList',
-);
 jest.mock('../../../../UI/WhatsHappening', () => {
   const { View } = jest.requireActual('react-native');
   return function MockWhatsHappeningSection() {
@@ -656,7 +650,6 @@ describe('PerpsHomeView', () => {
     forexMarkets: [],
     recentlyAddedMarkets: [],
     hasMarkets: false,
-    recentActivity: [],
     sortBy: 'name',
     categoryMarketCounts: {},
     isLoading: {
@@ -869,6 +862,18 @@ describe('PerpsHomeView', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.SETTINGS,
       });
+    });
+
+    it('opens the activity screen when the activity button is pressed', () => {
+      // Arrange
+      mockNavigateToActivity.mockClear();
+      const { getByTestId } = render(<PerpsHomeView />);
+
+      // Act
+      fireEvent.press(getByTestId(PerpsHomeViewSelectorsIDs.ACTIVITY_BUTTON));
+
+      // Assert
+      expect(mockNavigateToActivity).toHaveBeenCalledTimes(1);
     });
 
     it('hides the More section when multi-provider is enabled', () => {
@@ -1177,29 +1182,9 @@ describe('PerpsHomeView', () => {
   });
 
   it('renders main sections', () => {
-    mockUsePerpsHomeData.mockReturnValue({
-      ...mockDefaultData,
-      isLoading: { ...mockDefaultData.isLoading, activity: true },
-    });
-
     const { UNSAFE_getByType } = render(<PerpsHomeView />);
 
     expect(UNSAFE_getByType('PerpsMarketBalanceActions' as never)).toBeTruthy();
-    expect(UNSAFE_getByType('PerpsRecentActivityList' as never)).toBeTruthy();
-  });
-
-  it('renders the Activity preview aggregated without an Aggregated toggle', () => {
-    mockUsePerpsHomeData.mockReturnValue({
-      ...mockDefaultData,
-      recentActivity: [{ id: '1' }],
-    });
-
-    const { UNSAFE_getByType } = render(<PerpsHomeView />);
-
-    const activityList = UNSAFE_getByType('PerpsRecentActivityList' as never);
-    expect(activityList.props).not.toHaveProperty('onAggregateFillsChange');
-    expect(activityList.props).not.toHaveProperty('aggregateFills');
-    expect(mockUsePerpsHomeData).toHaveBeenCalledWith({});
   });
 
   it('shows watchlist section when watchlist markets exist', () => {
@@ -1585,7 +1570,6 @@ describe('PerpsHomeView', () => {
         ...mockDefaultData,
         perpsMarkets: [{ symbol: 'BTC' }],
         stocksMarkets: [{ symbol: 'AAPL' }],
-        recentActivity: [{ id: '1' }],
       });
 
       render(<PerpsHomeView />);
@@ -1594,12 +1578,7 @@ describe('PerpsHomeView', () => {
         mockUsePerpsEventTracking.mock.calls,
       );
       expect(properties?.sections_displayed).toEqual(
-        expect.arrayContaining([
-          'balance',
-          'explore_crypto',
-          'explore_stocks',
-          'recent_activity',
-        ]),
+        expect.arrayContaining(['balance', 'explore_crypto', 'explore_stocks']),
       );
     });
 
@@ -1764,22 +1743,6 @@ describe('PerpsHomeView', () => {
         mockUsePerpsEventTracking.mock.calls,
       );
       expect(properties?.sections_displayed).toContain('orders');
-    });
-
-    it('includes recent_activity while activity is loading even when the array is empty', () => {
-      mockUseSelector.mockReturnValue(false);
-      mockUsePerpsHomeData.mockReturnValue({
-        ...mockDefaultData,
-        recentActivity: [],
-        isLoading: { ...mockDefaultData.isLoading, activity: true },
-      });
-
-      render(<PerpsHomeView />);
-
-      const properties = getBaseEventProperties(
-        mockUsePerpsEventTracking.mock.calls,
-      );
-      expect(properties?.sections_displayed).toContain('recent_activity');
     });
 
     it('excludes products and top_movers when their feature flags are disabled', () => {

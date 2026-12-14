@@ -100,9 +100,9 @@ Code: `app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetails
 
 Lite landing screen with positions, open orders, watchlist and recent activity.
 
-| Components                                                                                                                                                                                          | Hooks                                                                                                                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PerpsMarketBalanceActions`, `PerpsCard`, `PerpsWatchlistMarkets`, `PerpsMarketTypeSection`, `PerpsRecentActivityList`; embedded `PerpsCloseAllPositionsView` and `PerpsCancelAllOrdersView` sheets | `usePerpsHomeData`, `usePerpsHomeActions`, `usePerpsNavigation`, `usePerpsHeaderEntryNavigation`, `usePerpsMeasurement`, `usePerpsEventTracking` |
+| Components                                                                                                                                                               | Hooks                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PerpsMarketBalanceActions`, `PerpsCard`, `PerpsWatchlistMarkets`, `PerpsMarketTypeSection`; embedded `PerpsCloseAllPositionsView` and `PerpsCancelAllOrdersView` sheets | `usePerpsHomeData`, `usePerpsHomeActions`, `usePerpsNavigation`, `usePerpsHeaderEntryNavigation`, `usePerpsMeasurement`, `usePerpsEventTracking` |
 
 - Enters from the Lite entry points above.
 - Leaves to `MARKET_DETAILS` (tap a market) and `MARKET_LIST`.
