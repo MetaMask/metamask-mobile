@@ -355,6 +355,21 @@ describe('EventCardUpDown', () => {
       );
     });
 
+    it('outlines Up in green and Down in red on transparent backgrounds', () => {
+      renderCard(LIVE_EVENT, { onOrder: jest.fn() });
+
+      expect(screen.getByTestId(TestIds.up(ID))).toHaveStyle({
+        borderWidth: 1,
+        borderColor: mockTheme.colors.success.muted,
+        backgroundColor: 'transparent',
+      });
+      expect(screen.getByTestId(TestIds.down(ID))).toHaveStyle({
+        borderWidth: 1,
+        borderColor: mockTheme.colors.error.muted,
+        backgroundColor: 'transparent',
+      });
+    });
+
     it('keeps the label on one line and reaches a 48pt touch target', () => {
       renderCard(LIVE_EVENT, { onOrder: jest.fn() });
 

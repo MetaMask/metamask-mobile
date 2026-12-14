@@ -81,11 +81,25 @@ const render = (status?: KycStepStatus | null, reasons: string[] = []) =>
     },
   });
 
-const copy = (
-  key: string,
-  field: 'title' | 'description' | 'action',
-  params?: Record<string, string | number>,
-) => strings(`predict_next.get_started_banner.${key}.${field}`, params);
+const copy = (key: string, field: 'title' | 'description' | 'action') =>
+  strings(`predict_next.get_started_banner.${key}.${field}`);
+
+type RenderedNode =
+  | ReturnType<ReturnType<typeof renderWithProvider>['toJSON']>
+  | string;
+
+const visibleText = (node: RenderedNode): string[] => {
+  if (node === null) {
+    return [];
+  }
+  if (typeof node === 'string') {
+    return [node];
+  }
+  if (Array.isArray(node)) {
+    return node.flatMap(visibleText);
+  }
+  return (node.children ?? []).flatMap(visibleText);
+};
 
 describe('GetStartedBanner', () => {
   beforeEach(() => {
@@ -137,13 +151,14 @@ describe('GetStartedBanner', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('does not guard the support link of the can-not-verify card', () => {
+  it('opens nothing from the can-not-verify card, not even a support link', () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const screen = render('rejected');
 
     fireEvent.press(screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER));
 
     expect(mockGuard).not.toHaveBeenCalled();
+    expect(openURL).not.toHaveBeenCalled();
     openURL.mockRestore();
   });
 
@@ -159,24 +174,30 @@ describe('GetStartedBanner', () => {
   });
 
   it.each([
-    [['edd_required'], 'retry_edd'],
-    [['document_required'], 'retry_document_required'],
-    [['selfie_required'], 'retry_selfie_required'],
     [
-      ['document_required', 'selfie_required'],
-      'retry_document_or_selfie_required',
+      ['edd_required', 'selfie_required'],
+      'retry_step_up',
+      { skipRetryScreen: true },
     ],
-    [['poa_required'], 'retry_poa_required'],
-    [['document_resubmit'], 'retry_document_resubmit'],
-    [['selfie_resubmit'], 'retry_selfie_resubmit'],
-    [['poa_resubmit'], 'retry_poa_resubmit'],
-    [['invalid_phone'], 'retry_invalid_phone'],
-    [['invalid_address'], 'retry_invalid_address'],
-    [['other'], 'retry_other'],
-    [[], 'retry_other'],
+    [
+      ['edd_required', 'document_resubmit'],
+      'retry_step_up',
+      { skipRetryScreen: true },
+    ],
+    [['document_required'], 'retry_identity', { skipRetryScreen: true }],
+    [
+      ['document_resubmit', 'selfie_resubmit'],
+      'retry_identity',
+      { skipRetryScreen: true },
+    ],
+    [['selfie_required'], 'retry_selfie', { skipRetryScreen: true }],
+    [['invalid_address'], 'retry_details', { skipRetryScreen: true }],
+    [['document_resubmit', 'invalid_address'], 'retry_list', undefined],
+    [['other'], 'retry_generic', { skipRetryScreen: true }],
+    [[], 'retry_generic', { skipRetryScreen: true }],
   ] as const)(
-    'shows the granular retry banner for reasons %s',
-    (reasons, copyKey) => {
+    'shows the retry banner for reasons %s and continues the onboarding',
+    (reasons, copyKey, params) => {
       const screen = render('retry', [...reasons]);
 
       expect(screen.getByText(copy(copyKey, 'title'))).toBeOnTheScreen();
@@ -185,19 +206,67 @@ describe('GetStartedBanner', () => {
       expect(
         screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
       ).toBeNull();
+
+      fireEvent.press(
+        screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+      );
+      expect(mockNavigate.mock.calls).toEqual([
+        params
+          ? [PredictNextRoutes.KALSHI_ONBOARDING, params]
+          : [PredictNextRoutes.KALSHI_ONBOARDING],
+      ]);
     },
   );
 
-  it('shows the multi-item retry banner with the reason count', () => {
-    const screen = render('retry', ['document_resubmit', 'selfie_resubmit']);
+  it('shows the step-up and retry banners in English', () => {
+    const banners = [
+      ['edd_required', 'selfie_required'],
+      ['document_required'],
+      ['selfie_required'],
+      ['invalid_address'],
+      [],
+      ['document_resubmit', 'invalid_address'],
+    ].map((reasons) => {
+      const screen = render('retry', reasons);
+      const text = visibleText(screen.toJSON());
+      screen.unmount();
+      return text;
+    });
 
-    expect(screen.getByText(copy('retry_multiple', 'title'))).toBeOnTheScreen();
-    expect(
-      screen.getByText(copy('retry_multiple', 'description', { count: 2 })),
-    ).toBeOnTheScreen();
-    expect(
-      screen.getByText(copy('retry_multiple', 'action')),
-    ).toBeOnTheScreen();
+    expect(banners).toMatchInlineSnapshot(`
+[
+  [
+    "Kalshi needs to confirm it’s still you",
+    "Confirm your identity to keep trading. It takes a few minutes.",
+    "Continue",
+  ],
+  [
+    "One more step to verify",
+    "Take a photo of your ID and a selfie to finish verifying.",
+    "Continue",
+  ],
+  [
+    "One more step to verify",
+    "Take a quick selfie to finish verifying.",
+    "Continue",
+  ],
+  [
+    "Check your details",
+    "Kalshi couldn’t verify some of your details. Check them and enter them again.",
+    "Continue",
+  ],
+  [
+    "Let’s finish verifying",
+    "We need you to redo part of the check.",
+    "Continue",
+  ],
+  [
+    "Let’s fix a few things",
+    "Kalshi needs a few things before you can finish verifying.",
+    "Continue",
+  ],
+]
+`);
   });
 
   it('shows the review as pending and static', () => {
@@ -224,7 +293,7 @@ describe('GetStartedBanner', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, 'none', 'retry', 'pending'] as const)(
+  it.each([undefined, 'none', 'retry', 'pending', 'rejected'] as const)(
     'never offers a close button (status %s)',
     (status) => {
       const screen = render(status);
@@ -238,15 +307,43 @@ describe('GetStartedBanner', () => {
     },
   );
 
-  it('offers a close button on the can-not-verify card and hides it when closed', () => {
+  it('offers no close button on the can-not-verify card', () => {
     const screen = render('rejected');
 
-    fireEvent.press(
-      screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+    expect(
+      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+    ).toBeNull();
+    expect(screen.getAllByText(/./).map((node) => node.props.children))
+      .toMatchInlineSnapshot(`
+      [
+        "We can’t verify you",
+        "You can’t use this feature right now.",
+      ]
+    `);
+  });
+
+  it('shows the can-not-verify card despite a stored dismissal of it', () => {
+    const screen = renderWithProvider(
+      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+      {
+        state: {
+          banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors: { kalshi: { status: 'rejected', reasons: [] } },
+              },
+            },
+          },
+        },
+      },
     );
 
     expect(
-      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+      screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+    ).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
     ).toBeNull();
   });
 
@@ -270,6 +367,44 @@ describe('GetStartedBanner', () => {
     expect(
       screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
     ).toBeNull();
+  });
+
+  it('keeps the closed verified card closed after the user leaves Home and comes back', () => {
+    const firstVisit = render('approved');
+    fireEvent.press(
+      firstVisit.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
+    );
+    const persistedState = firstVisit.store.getState();
+    firstVisit.unmount();
+
+    const secondVisit = renderWithProvider(
+      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+      { state: persistedState },
+    );
+
+    expect(secondVisit.toJSON()).toBeNull();
+  });
+
+  it('shows a different state after an earlier one was closed', () => {
+    const screen = renderWithProvider(
+      <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+      {
+        state: {
+          banners: { dismissedBanners: ['predict-kalshi-kyc-cantVerify'] },
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors: {
+                  kalshi: { status: 'approved', reasons: [] },
+                },
+              },
+            },
+          },
+        },
+      },
+    );
+
+    expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
   });
 
   it('logs, and still shows, when kyc-api cannot be reached', async () => {
@@ -324,7 +459,8 @@ describe('GetStartedBanner', () => {
       [undefined, undefined, [], 'get_started'],
       ['kalshi_phone_link', 'none', [], 'need_more_info'],
       ['sumsub', 'retry', ['document_resubmit'], 'need_more_info'],
-      ['sumsub', 'retry', ['edd_required', 'poa_required'], 'step_up'],
+      ['sumsub', 'retry', ['edd_required', 'selfie_required'], 'step_up'],
+      ['mfa', 'retry', ['edd_required', 'document_required'], 'step_up'],
       ['decision', 'pending', [], 'verifying'],
       ['decision', 'rejected', [], 'cant_verify'],
       ['decision', 'approved', [], 'verified'],
@@ -366,11 +502,11 @@ describe('GetStartedBanner', () => {
           kalshi: {
             step: { id: 'sumsub' },
             status: 'retry',
-            reasons: ['edd_required', 'poa_required'],
+            reasons: ['edd_required', 'selfie_resubmit'],
           },
         },
       };
-      renderWithStep('sumsub', 'retry', ['document_resubmit']);
+      renderWithStep('sumsub', 'retry', ['selfie_resubmit']);
 
       await waitFor(() => expect(refreshStep).toHaveBeenCalled());
       await act(async () => undefined);
@@ -384,11 +520,11 @@ describe('GetStartedBanner', () => {
           kalshi: {
             step: { id: 'sumsub' },
             status: 'retry',
-            reasons: ['poa_required', 'edd_required'],
+            reasons: ['selfie_required', 'edd_required'],
           },
         },
       };
-      renderWithStep('sumsub', 'retry', ['edd_required', 'poa_required']);
+      renderWithStep('sumsub', 'retry', ['edd_required', 'selfie_required']);
 
       await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
       expect(setupEvent('prompted')).toMatchObject({
@@ -429,9 +565,9 @@ describe('GetStartedBanner', () => {
     });
 
     it('reports the tap that opens the onboarding, step-up included', () => {
-      const screen = renderWithStep('sumsub', 'retry', [
+      const screen = renderWithStep('mfa', 'retry', [
         'edd_required',
-        'poa_required',
+        'selfie_required',
       ]);
 
       fireEvent.press(
@@ -456,11 +592,8 @@ describe('GetStartedBanner', () => {
       expect(setupEvent('started')).toBeUndefined();
     });
 
-    it.each([
-      ['rejected', 'cant_verify'],
-      ['approved', 'verified'],
-    ] as const)('reports the %s card closed', (status, bannerState) => {
-      const screen = renderWithStep('decision', status);
+    it('reports the verified card closed', () => {
+      const screen = renderWithStep('decision', 'approved');
 
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
@@ -468,7 +601,7 @@ describe('GetStartedBanner', () => {
 
       expect(setupEvent('dismissed')).toEqual({
         status: 'dismissed',
-        banner_state: bannerState,
+        banner_state: 'verified',
         trigger_action: 'get_started_banner',
         kyc_flow_id: expect.any(String),
       });
@@ -546,7 +679,7 @@ describe('GetStartedBanner', () => {
     });
 
     it('never sends KYC reasons or identity details', async () => {
-      const screen = renderWithStep('decision', 'rejected');
+      const screen = renderWithStep('decision', 'approved');
       await waitFor(() => expect(setupEvent('prompted')).toBeDefined());
       fireEvent.press(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
