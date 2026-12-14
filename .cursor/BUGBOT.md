@@ -113,7 +113,7 @@ Screen behavior driven by Redux (visibility, presses, navigation, disabled contr
 empty states) belongs in `ComponentName.view.test.tsx`. Flag a new shallow
 `ComponentName.test.tsx` case that mocks hooks, selectors, or children to re-assert a
 journey the view test covers or should cover, and suggest moving it. Unit tests stay
-for pure functions, selectors, reducers, and utils.
+for pure functions, selectors, reducers, utils, and hooks (`renderHook`).
 
 ### Finding format
 
