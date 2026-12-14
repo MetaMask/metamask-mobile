@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import VbaOnboardingLoading, {
   VbaOnboardingLoadingSelectorsIDs,
@@ -215,11 +215,7 @@ describe('VbaOnboardingLoading', () => {
     expect(mockNavigateToDestination).not.toHaveBeenCalled();
 
     shouldFail = false;
-    await act(async () => {
-      fireEvent.press(
-        getByTestId(VbaOnboardingStubSelectorsIDs.CONTINUE_BUTTON),
-      );
-    });
+    fireEvent.press(getByTestId(VbaOnboardingStubSelectorsIDs.CONTINUE_BUTTON));
 
     expect(mockStartVbaCufJourney).toHaveBeenCalledWith('add_money_sheet');
     await waitFor(() => {
