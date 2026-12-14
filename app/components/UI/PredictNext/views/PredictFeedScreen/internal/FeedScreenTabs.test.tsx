@@ -18,7 +18,9 @@ describe('FeedScreenTabs', () => {
       />,
     );
 
-    expect(screen.queryByTestId(PredictFeedScreenTestIds.TABS)).toBeNull();
+    expect(
+      screen.queryByTestId(PredictFeedScreenTestIds.TABS),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows both choices when there are two tabs', () => {
@@ -30,7 +32,11 @@ describe('FeedScreenTabs', () => {
       />,
     );
 
-    expect(screen.getByText('All')).toBeOnTheScreen();
-    expect(screen.getByText('Live')).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PredictFeedScreenTestIds.tab('all')),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByTestId(PredictFeedScreenTestIds.tab('live')),
+    ).toBeOnTheScreen();
   });
 });
