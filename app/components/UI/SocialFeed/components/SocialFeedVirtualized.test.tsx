@@ -502,6 +502,142 @@ describe('SocialFeedVirtualized', () => {
     }
   });
 
+  describe('anchor restore when pages are evicted', () => {
+    const anchorPosts = Array.from({ length: 12 }, (_, index) =>
+      post(`post-${index}`),
+    );
+    const scrollToIndexSpy = () =>
+      jest
+        .spyOn(FlatList.prototype, 'scrollToIndex')
+        .mockImplementation(() => Promise.resolve() as unknown as void);
+
+    const scrollAway = () => {
+      mockUseSocialFeed.mockReturnValue(feedState({ posts: anchorPosts }));
+      const view = renderFeed();
+      const nearTopWorklet = (
+        useAnimatedScrollHandler as jest.Mock
+      ).mock.calls.at(-1)?.[0]?.onScroll as (
+        event: { contentOffset: { y: number } },
+        context: { nearTop?: boolean },
+      ) => void;
+      act(() => {
+        nearTopWorklet({ contentOffset: { y: 560 } }, {});
+      });
+      return view.rerender;
+    };
+
+    const viewPost = (index: number | null): void => {
+      act(() => {
+        getList().props.onViewableItemsChanged({
+          viewableItems:
+            index === null
+              ? []
+              : [
+                  {
+                    item: { kind: 'post', post: anchorPosts[index] },
+                    isViewable: true,
+                    index,
+                  } as ViewToken<SocialFeedListItem>,
+                ],
+        });
+      });
+    };
+
+    const evictFirstPages = (
+      rerender: ReturnType<typeof renderFeed>['rerender'],
+    ): void => {
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: anchorPosts.slice(6) }),
+      );
+      rerender(
+        <SocialFeedVirtualized
+          {...query}
+          location="social_live"
+          scrollMode="virtualized"
+          scrollTestID="feed-scroll"
+        />,
+      );
+    };
+
+    it('leaves the scroll position alone when no post is in view', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(null);
+
+        evictFirstPages(rerender);
+
+        expect(scrollToIndex).not.toHaveBeenCalled();
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('restores the anchor without a viewport offset when the list exposes no layout', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(8);
+
+        evictFirstPages(rerender);
+
+        expect(scrollToIndex).toHaveBeenCalledWith({
+          index: 2,
+          animated: false,
+        });
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('leaves the list alone when the anchor shifts by no more than one batch', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(8);
+
+        mockUseSocialFeed.mockReturnValue(
+          feedState({ posts: anchorPosts.slice(1) }),
+        );
+        rerender(
+          <SocialFeedVirtualized
+            {...query}
+            location="social_live"
+            scrollMode="virtualized"
+            scrollTestID="feed-scroll"
+          />,
+        );
+
+        expect(scrollToIndex).not.toHaveBeenCalled();
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('swallows a rejected anchor restore', async () => {
+      const scrollToIndex = jest
+        .spyOn(FlatList.prototype, 'scrollToIndex')
+        .mockImplementation(
+          () =>
+            Promise.reject(new Error('not laid out yet')) as unknown as void,
+        );
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(8);
+
+        evictFirstPages(rerender);
+
+        await waitFor(() => expect(scrollToIndex).toHaveBeenCalledTimes(1));
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+  });
+
   it('wires onStartReached to loadPrevious only when newer pages were evicted', () => {
     const loadPrevious = jest.fn();
     mockUseSocialFeed.mockReturnValue(
