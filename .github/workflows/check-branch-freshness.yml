@@ -53,6 +53,7 @@ jobs:
           BRANCH_FRESHNESS_MODE: ${{ github.event_name }}
           BRANCH_FRESHNESS_MAX_AGE_HOURS: ${{ vars.BRANCH_FRESHNESS_MAX_AGE_HOURS || '72' }}
           BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP: ${{ vars.BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP || '60' }}
+          BRANCH_FRESHNESS_RATE_LIMIT_RESERVE: ${{ vars.BRANCH_FRESHNESS_RATE_LIMIT_RESERVE || '250' }}
           BRANCH_FRESHNESS_BASE_BRANCH: main
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}

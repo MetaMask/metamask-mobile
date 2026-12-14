@@ -6,8 +6,10 @@ import {
   RateLimitError,
   STATUS_CONTEXT,
   buildStatusDescription,
+  createGitHubClient,
   evaluateBranchFreshness,
   formatDuration,
+  main,
   parsePositiveNumber,
   runPullRequestMode,
   runSweepMode,
@@ -32,6 +34,20 @@ function createMockClient(
     createCommitStatus: jest.fn(),
     ...overrides,
   } as jest.Mocked<GitHubClient>;
+}
+
+function fakeResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (name: string) => headers[name] ?? null },
+    text: async () => JSON.stringify(body),
+    json: async () => body,
+  };
 }
 
 describe('branch-freshness', () => {
@@ -259,9 +275,41 @@ describe('branch-freshness', () => {
       expect(warnSpy).toHaveBeenCalled();
       warnSpy.mockRestore();
     });
+
+    it('does not treat a rate-limit 403 as a fork PR', async () => {
+      const client = createMockClient({
+        compareHeadToBase: jest.fn().mockResolvedValue({ ahead_by: 0 }),
+        createCommitStatus: jest
+          .fn()
+          .mockRejectedValue(
+            new RateLimitError(
+              'GitHub API rate limit hit on POST /statuses (HTTP 403).',
+            ),
+          ),
+      });
+
+      await expect(
+        runPullRequestMode({
+          client,
+          prNumber: 9,
+          headSha: 'sha',
+          baseRef: 'main',
+          options: BASE_OPTIONS,
+        }),
+      ).rejects.toBeInstanceOf(RateLimitError);
+    });
   });
 
   describe('runSweepMode', () => {
+    beforeEach(() => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      jest.spyOn(console, 'log').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
     const stalePr = {
       number: 77,
       draft: false,
@@ -308,8 +356,7 @@ describe('branch-freshness', () => {
       );
     });
 
-    it('stops early when hitting a RateLimitError', async () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    it('stops the sweep when a compare call is rate limited', async () => {
       const client = createMockClient({
         listOpenPullRequests: jest.fn().mockResolvedValue([
           stalePr,
@@ -325,19 +372,20 @@ describe('branch-freshness', () => {
       expect(summary.rateLimited).toBe(true);
       expect(summary.errors).toBe(0);
       expect(client.compareHeadToBase).toHaveBeenCalledTimes(1);
+    });
 
-      const listingClient = createMockClient({
+    it('returns early when listing PRs is rate limited', async () => {
+      const client = createMockClient({
         listOpenPullRequests: jest
           .fn()
           .mockRejectedValue(new RateLimitError('rate limit hit on list')),
       });
-      const listSummary = await runSweepMode({
-        client: listingClient,
-        options: BASE_OPTIONS,
-      });
-      expect(listSummary.rateLimited).toBe(true);
-      expect(listSummary.checked).toBe(0);
-      warnSpy.mockRestore();
+
+      const summary = await runSweepMode({ client, options: BASE_OPTIONS });
+
+      expect(summary.rateLimited).toBe(true);
+      expect(summary.checked).toBe(0);
+      expect(client.compareHeadToBase).not.toHaveBeenCalled();
     });
 
     it('caps status updates per sweep at maxUpdates', async () => {
@@ -362,6 +410,159 @@ describe('branch-freshness', () => {
       expect(summary.updatedStatuses).toBe(1);
       expect(summary.cappedUpdates).toBe(true);
       expect(client.createCommitStatus).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('createGitHubClient', () => {
+    const fetchMock = jest.fn();
+    const originalFetch = global.fetch;
+    const clientFor = (minRateLimitReserve?: number) =>
+      createGitHubClient({
+        token: 'token',
+        owner: 'MetaMask',
+        repo: 'metamask-mobile',
+        minRateLimitReserve,
+      });
+
+    beforeEach(() => {
+      fetchMock.mockReset();
+      global.fetch = fetchMock as unknown as typeof fetch;
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+    });
+
+    it('finds the context on a later status page', async () => {
+      const firstPage = Array.from({ length: 100 }, (_, i) => ({
+        context: `other-${i}`,
+        state: 'success',
+      }));
+      fetchMock
+        .mockResolvedValueOnce(fakeResponse({ statuses: firstPage }))
+        .mockResolvedValueOnce(
+          fakeResponse({
+            statuses: [{ context: STATUS_CONTEXT, state: 'failure' }],
+          }),
+        );
+
+      const status = await clientFor().getLatestCommitStatus(
+        'abc',
+        STATUS_CONTEXT,
+      );
+
+      expect(status).toEqual({ context: STATUS_CONTEXT, state: 'failure' });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('turns a 429 response into a RateLimitError', async () => {
+      fetchMock.mockResolvedValueOnce(fakeResponse({ message: 'slow' }, 429));
+
+      await expect(
+        clientFor().compareHeadToBase('abc', 'main'),
+      ).rejects.toBeInstanceOf(RateLimitError);
+    });
+
+    it('reports the rate-limit usage from the last response', async () => {
+      fetchMock.mockResolvedValueOnce(
+        fakeResponse({ ahead_by: 0 }, 200, {
+          'x-ratelimit-limit': '1000',
+          'x-ratelimit-remaining': '640',
+          'x-ratelimit-used': '360',
+        }),
+      );
+      const client = clientFor();
+
+      await client.compareHeadToBase('abc', 'main');
+
+      expect(client.rateLimitUsage?.()).toEqual({
+        limit: 1000,
+        remaining: 640,
+        used: 360,
+      });
+    });
+  });
+
+  describe('main', () => {
+    const fetchMock = jest.fn();
+    const originalFetch = global.fetch;
+    const baseEnv = {
+      GITHUB_TOKEN: 'token',
+      GITHUB_REPOSITORY: 'MetaMask/metamask-mobile',
+    };
+
+    beforeEach(() => {
+      fetchMock.mockReset();
+      global.fetch = fetchMock as unknown as typeof fetch;
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      jest.spyOn(console, 'log').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+      jest.restoreAllMocks();
+    });
+
+    it('posts success for merge queue heads', async () => {
+      fetchMock.mockResolvedValueOnce(fakeResponse({}, 201));
+
+      const code = await main({
+        ...baseEnv,
+        BRANCH_FRESHNESS_MODE: 'merge_group',
+        MERGE_GROUP_HEAD_SHA: 'mq-sha',
+      });
+
+      expect(code).toBe(0);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toContain('/statuses/mq-sha');
+      expect(JSON.parse(init.body)).toMatchObject({
+        state: 'success',
+        description: 'Staleness check passed (merge queue)',
+      });
+    });
+
+    it('does not throw in pull_request mode when the rate-limit budget is low', async () => {
+      fetchMock
+        .mockResolvedValueOnce(
+          fakeResponse({ ahead_by: 0 }, 200, {
+            'x-ratelimit-remaining': '100',
+          }),
+        )
+        .mockResolvedValueOnce(
+          fakeResponse({}, 201, { 'x-ratelimit-remaining': '99' }),
+        );
+
+      const code = await main({
+        ...baseEnv,
+        BRANCH_FRESHNESS_MODE: 'pull_request',
+        PR_NUMBER: '1',
+        PR_HEAD_SHA: 'head-sha',
+        PR_BASE_REF: 'main',
+      });
+
+      expect(code).toBe(0);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops a scheduled sweep at the rate-limit reserve', async () => {
+      fetchMock.mockResolvedValueOnce(
+        fakeResponse([], 200, { 'x-ratelimit-remaining': '200' }),
+      );
+
+      const code = await main({ ...baseEnv, BRANCH_FRESHNESS_MODE: 'schedule' });
+
+      expect(code).toBe(0);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Stopping early'),
+      );
+    });
+
+    it('returns 1 for an unsupported mode without calling the API', async () => {
+      const code = await main({ ...baseEnv, BRANCH_FRESHNESS_MODE: 'bogus' });
+
+      expect(code).toBe(1);
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 });

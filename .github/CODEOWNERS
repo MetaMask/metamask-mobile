@@ -510,6 +510,9 @@ tests/websocket/                                                @MetaMask/qa
 .github/workflows/run-performance-e2e-manual.yml                @MetaMask/qa
 .github/workflows/run-system-tests.yml                          @MetaMask/qa
 .github/scripts/qa-automation/**                                @MetaMask/qa
+.github/scripts/branch-freshness.ts                         @MetaMask/qa
+.github/scripts/branch-freshness.test.ts                    @MetaMask/qa
+.github/workflows/check-branch-freshness.yml                @MetaMask/qa
 
 # CI co-owned files
 .github/workflows/get-requirements.yml      @MetaMask/mobile-platform @MetaMask/qa
@@ -558,11 +561,6 @@ app/util/activity-adapters/adapters/perps/                  @MetaMask/perps @Met
 app/util/networks                                           @MetaMask/networks
 app/components/UI/NetworkMultiSelectorList                  @MetaMask/networks
 app/enablement/assets/                                      @MetaMask/networks
-
-# Branch freshness check (MMQA-2665)
-.github/scripts/branch-freshness.ts                         @MetaMask/qa @MetaMask/mobile-platform
-.github/scripts/branch-freshness.test.ts                    @MetaMask/qa @MetaMask/mobile-platform
-.github/workflows/check-branch-freshness.yml                @MetaMask/qa @MetaMask/devops @MetaMask/mobile-platform
 
 # Snapshots – no code owners assigned
 # This allows anyone with write access to approve changes to any *.snap files.

@@ -56,7 +56,14 @@ export interface SweepSummary {
   cappedUpdates: boolean;
 }
 
+export interface RateLimitUsage {
+  limit: number;
+  remaining: number;
+  used: number;
+}
+
 export interface GitHubClient {
+  rateLimitUsage?(): RateLimitUsage | null;
   compareHeadToBase(
     headSha: string,
     baseBranch: string,
@@ -158,6 +165,7 @@ export function buildStatusDescription(
 function isHttpForbiddenError(error: unknown): boolean {
   return (
     error instanceof Error &&
+    !(error instanceof RateLimitError) &&
     (error.message.includes('HTTP 403') ||
       error.message.includes('Resource not accessible by integration'))
   );
@@ -176,6 +184,7 @@ export function createGitHubClient(params: {
   );
   const minRateLimitReserve = params.minRateLimitReserve ?? 0;
   const repoPath = `/repos/${encodeURIComponent(params.owner)}/${encodeURIComponent(params.repo)}`;
+  let lastRateLimit: RateLimitUsage | null = null;
 
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(`${baseUrl}${path}`, {
@@ -208,22 +217,35 @@ export function createGitHubClient(params: {
       );
     }
 
-    if (minRateLimitReserve > 0) {
-      const remaining = Number.parseInt(
-        response.headers.get('x-ratelimit-remaining') ?? '',
-        10,
+    const remaining = Number.parseInt(
+      response.headers.get('x-ratelimit-remaining') ?? '',
+      10,
+    );
+    if (Number.isFinite(remaining)) {
+      lastRateLimit = {
+        limit: Number.parseInt(response.headers.get('x-ratelimit-limit') ?? '', 10),
+        remaining,
+        used: Number.parseInt(response.headers.get('x-ratelimit-used') ?? '', 10),
+      };
+    }
+    if (
+      minRateLimitReserve > 0 &&
+      Number.isFinite(remaining) &&
+      remaining < minRateLimitReserve
+    ) {
+      throw new RateLimitError(
+        `Stopping early: GitHub API rate limit remaining (${remaining}) dropped below safety reserve (${minRateLimitReserve}).`,
       );
-      if (Number.isFinite(remaining) && remaining < minRateLimitReserve) {
-        throw new RateLimitError(
-          `Stopping early: GitHub API rate limit remaining (${remaining}) dropped below safety reserve (${minRateLimitReserve}).`,
-        );
-      }
     }
 
     return (await response.json()) as T;
   }
 
   return {
+    rateLimitUsage() {
+      return lastRateLimit;
+    },
+
     compareHeadToBase(headSha, baseBranch) {
       return request<CompareResponse>(
         `${repoPath}/compare/${encodeURIComponent(headSha)}...${encodeURIComponent(baseBranch)}?per_page=1`,
@@ -356,7 +378,9 @@ export async function runSweepMode(params: {
     if (error instanceof RateLimitError) {
       summary.rateLimited = true;
       console.warn(error.message);
-      console.log(`Sweep complete: ${JSON.stringify(summary)}`);
+      console.log(
+        `Sweep complete: ${JSON.stringify({ ...summary, rateLimit: client.rateLimitUsage?.() ?? null })}`,
+      );
       return summary;
     }
     throw error;
@@ -409,7 +433,9 @@ export async function runSweepMode(params: {
     }
   }
 
-  console.log(`Sweep complete: ${JSON.stringify(summary)}`);
+  console.log(
+    `Sweep complete: ${JSON.stringify({ ...summary, rateLimit: client.rateLimitUsage?.() ?? null })}`,
+  );
   return summary;
 }
 
@@ -450,7 +476,12 @@ export async function main(
     owner,
     repo,
     apiBaseUrl: env.GITHUB_API_URL,
-    minRateLimitReserve: isSweepMode ? MIN_RATE_LIMIT_RESERVE : 0,
+    minRateLimitReserve: isSweepMode
+      ? parsePositiveNumber(
+          env.BRANCH_FRESHNESS_RATE_LIMIT_RESERVE,
+          MIN_RATE_LIMIT_RESERVE,
+        )
+      : 0,
   });
 
   if (isSweepMode) {
