@@ -1,0 +1,61 @@
+name: Check branch freshness
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+    branches:
+      - main
+  merge_group:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'sweep' ||
+      (github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.number || github.run_id)
+    }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  check-branch-freshness:
+    name: Sync branch freshness status
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.action != 'edited' ||
+      github.event.changes.base != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Checkout branch freshness script
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            .nvmrc
+            .github/scripts/branch-freshness.ts
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Evaluate branch freshness
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_FRESHNESS_MODE: ${{ github.event_name }}
+          BRANCH_FRESHNESS_MAX_AGE_HOURS: ${{ vars.BRANCH_FRESHNESS_MAX_AGE_HOURS || '72' }}
+          BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP: ${{ vars.BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP || '60' }}
+          BRANCH_FRESHNESS_BASE_BRANCH: main
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: node .github/scripts/branch-freshness.ts
