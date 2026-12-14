@@ -130,7 +130,10 @@ interface SocialFeedPostFooterProps {
   /** The chip row. The picker opens from its leading edge. */
   reactionRowRef: React.RefObject<View | null>;
   emojiColor: string;
-  /** Set when the post can be shared here. Shows Share beside the copies count. */
+  /**
+   * Set when the post can be shared here. Shows Share in the reactions row, or
+   * as the leading footer item on a trade-only card (copy count on the right).
+   */
   onShare?: () => void;
   isSharing?: boolean;
   /** Opens the sheet that explains the copy count. */
@@ -158,12 +161,39 @@ const SocialFeedPostFooter = ({
     return null;
   }
 
+  // Share uses the same bordered circle as the add-reaction pill. It sits in
+  // the reaction row beside that pill. On a trade-only card (no reaction row)
+  // it is the leading item, with the copy count pushed to the right.
+  const shareControl = onShare ? (
+    isSharing ? (
+      <ShareButtonSpinner
+        testID={`${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-${postId}`}
+      />
+    ) : (
+      <ButtonBase
+        size={ButtonBaseSize.Sm}
+        className={`${REACTION_PILL_TW_CLASS} w-8 border-muted px-0`}
+        accessibilityLabel={strings(
+          'social_leaderboard.entry_options.share_post',
+        )}
+        onPress={onShare}
+        testID={`${SocialFeedPostShellSelectorsIDs.SHARE}-${postId}`}
+      >
+        <Icon
+          name={IconName.Share}
+          size={IconSize.Sm}
+          color={IconColor.IconAlternative}
+        />
+      </ButtonBase>
+    )
+  ) : null;
+
   return (
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       justifyContent={
-        canReact ? BoxJustifyContent.Between : BoxJustifyContent.End
+        canReact || onShare ? BoxJustifyContent.Between : BoxJustifyContent.End
       }
       gap={3}
     >
@@ -205,38 +235,19 @@ const SocialFeedPostFooter = ({
               name="emoji-add"
             />
           </ButtonBase>
+          {shareControl}
         </Box>
       ) : null}
 
-      {onShare || copyCount !== undefined ? (
+      {canReact ? null : shareControl}
+
+      {copyCount !== undefined ? (
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
           gap={3}
+          testID={`${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-${postId}`}
         >
-          {/* While the share prepares (preview card, link) and the OS sheet
-          is requested, the spinner stands in for the Share button. */}
-          {onShare && isSharing ? (
-            <ShareButtonSpinner
-              testID={`${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-${postId}`}
-            />
-          ) : onShare ? (
-            <ButtonBase
-              size={ButtonBaseSize.Sm}
-              className="w-8 bg-transparent px-0"
-              accessibilityLabel={strings(
-                'social_leaderboard.entry_options.share_post',
-              )}
-              onPress={onShare}
-              testID={`${SocialFeedPostShellSelectorsIDs.SHARE}-${postId}`}
-            >
-              <Icon
-                name={IconName.Share}
-                size={IconSize.Sm}
-                color={IconColor.IconAlternative}
-              />
-            </ButtonBase>
-          ) : null}
           {/* Tapping explains the count; it does not list who copied.
           Absent on social-api builds that predate it, where it would
           otherwise read as a false zero. */}

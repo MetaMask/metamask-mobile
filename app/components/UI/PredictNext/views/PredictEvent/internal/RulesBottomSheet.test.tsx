@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import InAppBrowser from 'react-native-inappbrowser-reborn';
 import type {
   PredictEntityId,
   PredictHttpsUrl,
@@ -24,6 +25,14 @@ jest.mock('react-native/Libraries/Linking/Linking', () => ({
   openURL: jest.fn(() => Promise.resolve()),
 }));
 
+jest.mock('react-native-inappbrowser-reborn', () => ({
+  __esModule: true,
+  default: {
+    isAvailable: jest.fn(),
+    open: jest.fn(),
+  },
+}));
+
 const market: Pick<PredictMarket, 'id' | 'question' | 'rules'> = {
   id: 'market-1' as PredictEntityId,
   question: 'Will the team win?',
@@ -37,6 +46,8 @@ const renderRulesSheet = (
 describe('RulesBottomSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+    jest.mocked(InAppBrowser.open).mockResolvedValue({ type: 'cancel' });
   });
 
   it('renders Event-only rules', () => {
@@ -94,7 +105,7 @@ describe('RulesBottomSheet', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('opens the selected settlement source URL', () => {
+  it('opens the selected settlement source in the in-app browser', async () => {
     const settlementSources: PredictSettlementSource[] = [
       {
         name: 'ESPN',
@@ -117,17 +128,24 @@ describe('RulesBottomSheet', () => {
 
     fireEvent.press(screen.getByTestId(RulesBottomSheetTestIds.SOURCE_LINK(1)));
 
-    expect(Linking.openURL).toHaveBeenCalledWith('https://www.reuters.com/');
+    await waitFor(() =>
+      expect(InAppBrowser.open).toHaveBeenCalledWith(
+        'https://www.reuters.com/',
+      ),
+    );
+    expect(Linking.openURL).not.toHaveBeenCalled();
     expect(
       screen.getByTestId(RulesBottomSheetTestIds.SOURCES),
     ).toHaveTextContent('Outcome verified from ESPN, Reuters and League.');
   });
 
-  it('ignores settlement source URL failures', async () => {
+  it('falls back to Linking when the in-app browser cannot open a source', async () => {
     const openURL = Linking.openURL as jest.MockedFunction<
       typeof Linking.openURL
     >;
-    openURL.mockRejectedValueOnce(new Error('browser unavailable'));
+    jest
+      .mocked(InAppBrowser.open)
+      .mockRejectedValueOnce(new Error('browser unavailable'));
 
     renderRulesSheet({
       eventRules: 'Event rule.',

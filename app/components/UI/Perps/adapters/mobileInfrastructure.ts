@@ -62,24 +62,6 @@ import {
 } from '../utils/perpsLoadingSession';
 
 /**
- * Resolves the Terminal market-data URL based on build environment.
- *
- * Mapping:
- * - dev / test / e2e → DEV (takes priority over beta build type)
- * - beta build type (non-dev envs) → UAT
- * - production / rc → PRD
- * - all other environments (local, undefined, etc.) → UAT
- */
-export function getTerminalApiUrl(): string {
-  return buildTerminalMarketDataUrl(
-    resolveTerminalApiHost(
-      process.env.METAMASK_ENVIRONMENT,
-      process.env.METAMASK_BUILD_TYPE,
-    ),
-  );
-}
-
-/**
  * Type conversion helper - isolated cast for platform bridge.
  * PerpsTraceName values are string literals that match TraceName enum values.
  */

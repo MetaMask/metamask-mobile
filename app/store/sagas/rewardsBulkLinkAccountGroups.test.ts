@@ -1,6 +1,5 @@
 import { expectSaga } from 'redux-saga-test-plan';
 import { select } from 'redux-saga/effects';
-import { InteractionManager } from 'react-native';
 import { AccountGroupId, AccountGroupType } from '@metamask/account-api';
 import { InternalAccount } from '@metamask/keyring-internal-api';
 import Engine from '../../core/Engine';
@@ -20,6 +19,7 @@ import {
   cancelBulkLink,
   watchBulkLink,
   rewardsBulkLinkSaga,
+  BULK_LINK_UI_YIELD_TIMEOUT_MS,
 } from './rewardsBulkLinkAccountGroups';
 import { selectAccountGroups } from '../../selectors/multichainAccounts/accountTreeController';
 import { selectInternalAccountsByGroupId } from '../../selectors/multichainAccounts/accounts';
@@ -38,11 +38,17 @@ jest.mock('../../util/Logger', () => ({
   error: jest.fn(),
 }));
 
-jest.mock('react-native', () => ({
-  InteractionManager: {
-    runAfterInteractions: jest.fn((callback) => callback()),
-  },
-}));
+interface IdleCallbackHost {
+  requestIdleCallback?: (
+    callback: () => void,
+    options?: { timeout?: number },
+  ) => number;
+  cancelIdleCallback?: (handle: number) => void;
+}
+
+const idleHost = globalThis as IdleCallbackHost;
+const originalRequestIdleCallback = idleHost.requestIdleCallback;
+const originalCancelIdleCallback = idleHost.cancelIdleCallback;
 
 // Mock selectors
 jest.mock('../../selectors/multichainAccounts/accountTreeController', () => ({
@@ -83,9 +89,13 @@ describe('rewardsBulkLinkAccountGroups', () => {
   const mockSelectBulkLinkState = selectBulkLinkState as jest.MockedFunction<
     typeof selectBulkLinkState
   >;
-  const mockInteractionManager = InteractionManager as jest.Mocked<
-    typeof InteractionManager
-  >;
+  const mockRequestIdleCallback = jest.fn(
+    (callback: () => void, _options?: { timeout?: number }) => {
+      callback();
+      return 1;
+    },
+  );
+  const mockCancelIdleCallback = jest.fn();
 
   // Test data
   const mockAccount1: InternalAccount = {
@@ -160,18 +170,24 @@ describe('rewardsBulkLinkAccountGroups', () => {
     mockLogger.error.mockClear();
     mockControllerMessenger.call.mockClear();
     mockSelectBulkLinkState.mockReturnValue(DEFAULT_BULK_LINK_STATE);
-    mockInteractionManager.runAfterInteractions.mockImplementation(
-      (callback) => {
-        if (callback && typeof callback === 'function') {
-          callback();
-        }
-        return {
-          then: jest.fn().mockResolvedValue(undefined),
-          done: jest.fn(),
-          cancel: jest.fn(),
-        };
-      },
-    );
+    mockRequestIdleCallback.mockImplementation((callback: () => void) => {
+      callback();
+      return 1;
+    });
+    idleHost.requestIdleCallback = (callback, options) =>
+      mockRequestIdleCallback(callback, options);
+    idleHost.cancelIdleCallback = (handle) => {
+      mockCancelIdleCallback(handle);
+    };
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  afterAll(() => {
+    idleHost.requestIdleCallback = originalRequestIdleCallback;
+    idleHost.cancelIdleCallback = originalCancelIdleCallback;
   });
 
   describe('Action Creators', () => {
@@ -847,9 +863,254 @@ describe('rewardsBulkLinkAccountGroups', () => {
         .put(bulkLinkCompleted())
         .silentRun();
 
-      // Verify InteractionManager.runAfterInteractions was called
-      // Should be called once before processing (line 365) and once every 2 accounts
-      expect(mockInteractionManager.runAfterInteractions).toHaveBeenCalled();
+      expect(mockRequestIdleCallback).toHaveBeenCalledTimes(2);
+      expect(mockRequestIdleCallback).toHaveBeenCalledWith(
+        expect.any(Function),
+        {
+          timeout: BULK_LINK_UI_YIELD_TIMEOUT_MS,
+        },
+      );
+    });
+
+    it('stops before the next account when cancelled during the yield', async () => {
+      const mockAccountGroups: AccountGroupObject[] = [mockAccountGroup1];
+      const mockGetAccountsByGroupId = jest
+        .fn()
+        .mockReturnValue([mockAccount1, mockAccount2]);
+      let pendingIdle: (() => void) | undefined;
+      mockRequestIdleCallback.mockImplementation((callback: () => void) => {
+        pendingIdle = callback;
+        return 11;
+      });
+
+      mockSelectAccountGroups.mockReturnValue(mockAccountGroups);
+      mockSelectInternalAccountsByGroupId.mockReturnValue(
+        mockGetAccountsByGroupId,
+      );
+      mockControllerMessenger.call.mockImplementation((...args: unknown[]) => {
+        const method = args[0] as string;
+        if (method === 'RewardsController:getCandidateSubscriptionId') {
+          return MOCK_SUBSCRIPTION_ID;
+        }
+        if (method === 'RewardsController:isOptInSupported') {
+          return true;
+        }
+        if (method === 'RewardsController:getOptInStatus') {
+          return {
+            ois: [false, false],
+            sids: [null, null],
+          };
+        }
+        if (method === 'RewardsController:linkAccountToSubscriptionCandidate') {
+          return true;
+        }
+        return null;
+      });
+
+      await expectSaga(watchBulkLink)
+        .provide([
+          [select(selectAccountGroups), mockAccountGroups],
+          [select(selectInternalAccountsByGroupId), mockGetAccountsByGroupId],
+          [select(selectBulkLinkState), DEFAULT_BULK_LINK_STATE],
+        ])
+        .dispatch({ type: BULK_LINK_START })
+        .dispatch({ type: BULK_LINK_CANCEL })
+        .put(
+          bulkLinkStarted({
+            totalAccounts: 2,
+            subscriptionId: MOCK_SUBSCRIPTION_ID,
+          }),
+        )
+        .put(bulkLinkCancelled())
+        .silentRun();
+
+      pendingIdle?.();
+
+      expect(mockCancelIdleCallback).toHaveBeenCalledWith(11);
+      expect(mockControllerMessenger.call).not.toHaveBeenCalledWith(
+        'RewardsController:linkAccountToSubscriptionCandidate',
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    async function flushSagaTurns(): Promise<void> {
+      for (let turn = 0; turn < 30; turn += 1) {
+        await Promise.resolve();
+      }
+    }
+
+    function linkedAccountCalls() {
+      return mockControllerMessenger.call.mock.calls.filter(
+        (args) =>
+          args[0] === 'RewardsController:linkAccountToSubscriptionCandidate',
+      );
+    }
+
+    function arrangeSingleAccountLink() {
+      const mockAccountGroups: AccountGroupObject[] = [mockAccountGroup1];
+      const mockGetAccountsByGroupId = jest
+        .fn()
+        .mockReturnValue([mockAccount1]);
+      mockSelectAccountGroups.mockReturnValue(mockAccountGroups);
+      mockSelectInternalAccountsByGroupId.mockReturnValue(
+        mockGetAccountsByGroupId,
+      );
+      mockControllerMessenger.call.mockImplementation((...args: unknown[]) => {
+        const method = args[0] as string;
+        if (method === 'RewardsController:getCandidateSubscriptionId') {
+          return MOCK_SUBSCRIPTION_ID;
+        }
+        if (method === 'RewardsController:isOptInSupported') {
+          return true;
+        }
+        if (method === 'RewardsController:getOptInStatus') {
+          return {
+            ois: [false],
+            sids: [null],
+          };
+        }
+        if (method === 'RewardsController:linkAccountToSubscriptionCandidate') {
+          return true;
+        }
+        return null;
+      });
+      return { mockAccountGroups, mockGetAccountsByGroupId };
+    }
+
+    it('links after the explicit bound when the idle callback is withheld', async () => {
+      jest.useFakeTimers();
+      mockRequestIdleCallback.mockImplementation(() => 11);
+      const { mockAccountGroups, mockGetAccountsByGroupId } =
+        arrangeSingleAccountLink();
+
+      try {
+        const done = expectSaga(watchBulkLink)
+          .provide([
+            [select(selectAccountGroups), mockAccountGroups],
+            [select(selectInternalAccountsByGroupId), mockGetAccountsByGroupId],
+            [select(selectBulkLinkState), DEFAULT_BULK_LINK_STATE],
+          ])
+          .dispatch({ type: BULK_LINK_START })
+          .put(
+            bulkLinkStarted({
+              totalAccounts: 1,
+              subscriptionId: MOCK_SUBSCRIPTION_ID,
+            }),
+          )
+          .put(bulkLinkAccountResult({ success: true }))
+          .put(bulkLinkCompleted())
+          .silentRun(1_000);
+
+        await flushSagaTurns();
+        expect(linkedAccountCalls()).toHaveLength(0);
+        expect(mockRequestIdleCallback).toHaveBeenCalledWith(
+          expect.any(Function),
+          { timeout: BULK_LINK_UI_YIELD_TIMEOUT_MS },
+        );
+
+        await jest.advanceTimersByTimeAsync(BULK_LINK_UI_YIELD_TIMEOUT_MS - 1);
+        expect(linkedAccountCalls()).toHaveLength(0);
+
+        await jest.advanceTimersByTimeAsync(1_000);
+        await done;
+
+        expect(mockControllerMessenger.call).toHaveBeenCalledWith(
+          'RewardsController:linkAccountToSubscriptionCandidate',
+          mockAccount1,
+          true,
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('cancels the explicit bound before it resumes linking', async () => {
+      jest.useFakeTimers();
+      mockRequestIdleCallback.mockImplementation(() => 21);
+      const { mockAccountGroups, mockGetAccountsByGroupId } =
+        arrangeSingleAccountLink();
+
+      try {
+        const expectation = expectSaga(watchBulkLink)
+          .provide([
+            [select(selectAccountGroups), mockAccountGroups],
+            [select(selectInternalAccountsByGroupId), mockGetAccountsByGroupId],
+            [select(selectBulkLinkState), DEFAULT_BULK_LINK_STATE],
+          ])
+          .dispatch({ type: BULK_LINK_START })
+          .put(
+            bulkLinkStarted({
+              totalAccounts: 1,
+              subscriptionId: MOCK_SUBSCRIPTION_ID,
+            }),
+          )
+          .put(bulkLinkCancelled());
+        const done = expectation.silentRun(1_000);
+
+        await flushSagaTurns();
+        await jest.advanceTimersByTimeAsync(BULK_LINK_UI_YIELD_TIMEOUT_MS - 1);
+        expect(linkedAccountCalls()).toHaveLength(0);
+
+        expectation.dispatch({ type: BULK_LINK_CANCEL });
+        await flushSagaTurns();
+        await jest.advanceTimersByTimeAsync(1_000);
+        await done;
+
+        expect(mockCancelIdleCallback).toHaveBeenCalledWith(21);
+        expect(linkedAccountCalls()).toHaveLength(0);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('links accounts after a macrotask when idle callbacks are absent', async () => {
+      delete idleHost.requestIdleCallback;
+      delete idleHost.cancelIdleCallback;
+      const mockAccountGroups: AccountGroupObject[] = [mockAccountGroup1];
+      const mockGetAccountsByGroupId = jest
+        .fn()
+        .mockReturnValue([mockAccount1]);
+      mockSelectAccountGroups.mockReturnValue(mockAccountGroups);
+      mockSelectInternalAccountsByGroupId.mockReturnValue(
+        mockGetAccountsByGroupId,
+      );
+      mockControllerMessenger.call.mockImplementation((...args: unknown[]) => {
+        const method = args[0] as string;
+        if (method === 'RewardsController:getCandidateSubscriptionId') {
+          return MOCK_SUBSCRIPTION_ID;
+        }
+        if (method === 'RewardsController:isOptInSupported') {
+          return true;
+        }
+        if (method === 'RewardsController:getOptInStatus') {
+          return {
+            ois: [false],
+            sids: [null],
+          };
+        }
+        if (method === 'RewardsController:linkAccountToSubscriptionCandidate') {
+          return true;
+        }
+        return null;
+      });
+
+      await expectSaga(watchBulkLink)
+        .provide([
+          [select(selectAccountGroups), mockAccountGroups],
+          [select(selectInternalAccountsByGroupId), mockGetAccountsByGroupId],
+          [select(selectBulkLinkState), DEFAULT_BULK_LINK_STATE],
+        ])
+        .dispatch({ type: BULK_LINK_START })
+        .put(bulkLinkAccountResult({ success: true }))
+        .put(bulkLinkCompleted())
+        .silentRun();
+
+      expect(mockControllerMessenger.call).toHaveBeenCalledWith(
+        'RewardsController:linkAccountToSubscriptionCandidate',
+        mockAccount1,
+        true,
+      );
     });
 
     it('filters out groups with no accounts', async () => {
