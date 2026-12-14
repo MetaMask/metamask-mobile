@@ -69,8 +69,7 @@ function render(component: React.ReactElement) {
     [
       'CollectiblesApiDataService:getCard',
       collectiblesApiScope,
-      mockRevealedCard.cardId,
-      true,
+      { cardId: mockRevealedCard.cardId, includeOffer: true },
     ],
     mockRevealedCard,
   );

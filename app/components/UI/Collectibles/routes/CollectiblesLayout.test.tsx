@@ -143,8 +143,7 @@ function openFromEntry(button = 'open', mutationCache?: MutationCache) {
     [
       'CollectiblesApiDataService:getCard',
       collectiblesApiScope,
-      mockRevealedCard.cardId,
-      true,
+      { cardId: mockRevealedCard.cardId, includeOffer: true },
     ],
     mockRevealedCard,
   );
