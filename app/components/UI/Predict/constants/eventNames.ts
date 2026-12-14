@@ -7,11 +7,9 @@
  * Event property keys - ensures consistent property naming
  */
 export const PredictEventProperties = {
-  // Venue identity, shared with the new Predict
+  // Venue identity
   VENUE: 'venue',
   PREDICT_IMPLEMENTATION: 'predict_implementation',
-  EVENT_ID: 'event_id',
-  EVENT_TITLE: 'event_title',
 
   // Common properties
   TIMESTAMP: 'timestamp',
@@ -139,11 +137,9 @@ export const PredictEventProperties = {
 export const PredictEventValues = {
   VENUE: {
     POLYMARKET: 'polymarket',
-    KALSHI: 'kalshi',
   },
   PREDICT_IMPLEMENTATION: {
     LEGACY: 'legacy',
-    NEXT: 'next',
   },
   ENTRY_POINT: {
     CAROUSEL: 'carousel',
