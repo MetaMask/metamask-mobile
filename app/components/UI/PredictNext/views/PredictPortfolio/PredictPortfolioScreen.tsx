@@ -29,7 +29,7 @@ import type {
   PredictPortfolioTab,
 } from '../../navigation/types';
 import { PortfolioActivityPanel } from './internal/PortfolioActivityPanel';
-import { DepositStatusLine } from '../../components/DepositStatusLine';
+import { DepositStatusLine } from '../PredictDeposit';
 import { PortfolioPositionsPanel } from './internal/PortfolioPositionsPanel';
 import { PortfolioSummaryCard } from './internal/PortfolioSummaryCard';
 import { PortfolioRecoveryPanel } from './internal/PortfolioRecoveryPanel';

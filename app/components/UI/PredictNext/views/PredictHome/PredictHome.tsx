@@ -38,7 +38,10 @@ import {
 import { PredictNextRoutes } from '../../navigation/routes';
 import type { PredictNextStackParamList } from '../../navigation/types';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
-import { usePredictDepositLauncher } from '../PredictDeposit';
+import {
+  DepositStatusLine,
+  usePredictDepositLauncher,
+} from '../PredictDeposit';
 import type {
   PredictEvent,
   PredictHomeSection,
@@ -47,7 +50,6 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
-import { DepositStatusLine } from '../../components/DepositStatusLine';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
 import { KalshiWalletActivationCard } from '../../walletActivation';
 import { useVenueActionGuard } from '../../venueRestrictions';
