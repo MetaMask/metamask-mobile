@@ -4,7 +4,7 @@
 import React from 'react';
 import type { ReactTestInstance } from 'react-test-renderer';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react-native';
-import { InteractionManager, RefreshControl } from 'react-native';
+import { InteractionManager } from 'react-native';
 import {
   NavigationProp,
   ParamListBase,
@@ -1112,17 +1112,31 @@ describe('PredictMarketDetails', () => {
   });
 
   describe('Pull to Refresh', () => {
-    it('attaches a themed RefreshControl to the scroll view', () => {
-      setupPredictMarketDetailsTest();
+    it('clears the refreshing state when a refetch throws', async () => {
+      const refetchMarket = jest.fn(() => {
+        throw new Error('refetch failed');
+      });
+      setupPredictMarketDetailsTest(
+        {},
+        {},
+        { market: { refetch: refetchMarket } },
+      );
 
-      const refreshControl = screen.UNSAFE_getByType(RefreshControl);
+      const getScrollView = () =>
+        screen.getByTestId(
+          PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+        );
+      const getRefreshControl = () => getScrollView().props.refreshControl;
+      expect(getRefreshControl().props.enabled).toBe(true);
 
-      expect(refreshControl).toBeTruthy();
-      expect(refreshControl.props.tintColor).toBeTruthy();
-      expect(refreshControl.props.colors).toEqual([
-        refreshControl.props.tintColor,
-      ]);
-      expect(refreshControl.props.refreshing).toBe(false);
+      act(() => {
+        getRefreshControl().props.onRefresh();
+      });
+
+      await waitFor(() => {
+        expect(refetchMarket).toHaveBeenCalledTimes(1);
+        expect(getRefreshControl().props.refreshing).toBe(false);
+      });
     });
   });
 
