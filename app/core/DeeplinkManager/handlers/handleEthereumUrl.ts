@@ -137,6 +137,17 @@ async function handleEthereumUrl({
     return;
   }
 
+  // A link without a chain can run on the selected network, which may change
+  // during the async steps below, so every step must use the chain read here.
+  if (!ethUrl.chain_id) {
+    ethUrl = {
+      ...ethUrl,
+      chain_id: hexToBigInt(getDeeplinkChainId(ethUrl)).toString(
+        10,
+      ) as `${number}`,
+    };
+  }
+
   if (isInAppBrowserOrigin(origin)) {
     // Permitted accounts are empty while locked, so a connected site would be
     // reported as not connected.

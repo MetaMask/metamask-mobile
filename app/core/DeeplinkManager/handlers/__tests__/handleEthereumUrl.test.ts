@@ -1,4 +1,6 @@
 import { getNativeTokenAddress } from '@metamask/assets-controllers';
+import { toHex } from '@metamask/controller-utils';
+import type { Hex } from '@metamask/utils';
 import { parse, type ParseOutput } from 'eth-url-parser';
 import { Alert } from 'react-native';
 import { ETH_ACTIONS } from '../../../../constants/deeplinks';
@@ -222,6 +224,34 @@ describe('handleEthereumUrl', () => {
       origin: 'test_origin',
     });
     expectSelectedNetworkUnchanged();
+  });
+
+  it('keeps an approval without a chain on the network selected when the link was opened', async () => {
+    const selectedChainIds: Hex[] = ['0xe708', '0x2105'];
+    mockGetDeeplinkChainId.mockImplementation(({ chain_id }) =>
+      chain_id ? toHex(chain_id) : (selectedChainIds.shift() as Hex),
+    );
+    mockGetPermittedAccounts.mockReturnValue([MOCK_SELECTED_ADDRESS]);
+    mockParse.mockReturnValue(
+      parsedUrl({
+        function_name: ETH_ACTIONS.APPROVE,
+        parameters: { address: 'spender.eth', uint256: '1' },
+      }),
+    );
+
+    await handleEthereumUrl({
+      url: 'ethereum:approve',
+      origin: 'https://dapp.example',
+    });
+
+    expect(mockGetPermittedAccounts).toHaveBeenCalledWith(
+      'https://dapp.example',
+      { scope: 'eip155:59144' },
+    );
+    expect(mockGetAddress).toHaveBeenCalledWith('spender.eth', '0xe708');
+    expect(mockAddTransactionForDeeplink).toHaveBeenCalledWith(
+      expect.objectContaining({ chain_id: '59144' }),
+    );
   });
 
   it('shows network not found alert before resolving the spender when the approval chain is not in the wallet', async () => {
