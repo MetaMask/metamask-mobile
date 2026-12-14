@@ -213,7 +213,7 @@ describe('createSnapCaller', () => {
     });
   });
 
-  it('falls back to the channel id origin when the session carries no self-reported URL', async () => {
+  it('reports the unknown sentinel when the session carries no self-reported URL', async () => {
     const error = { code: -32000, message: 'boom' };
     mockedCall.mockRejectedValue(error);
     const callSnap = createSnapCaller<TestSpec>();
@@ -231,7 +231,33 @@ describe('createSnapCaller', () => {
 
     expect(mockTrackEvent).toHaveBeenCalledTimes(1);
     expect(mockTrackEvent.mock.calls[0][0].properties).toMatchObject({
-      origin: 'channel-id-1',
+      origin: 'unknown',
+    });
+  });
+
+  it('reports only the origin of a self-reported URL that carries a path, query, or fragment', async () => {
+    const error = { code: -32000, message: 'boom' };
+    mockedCall.mockRejectedValue(error);
+    const callSnap = createSnapCaller<TestSpec>();
+
+    await expect(
+      callSnap({
+        origin: 'channel-id-1',
+        originMetadata: {
+          transport: 'WalletConnect',
+          selfReportedOrigin:
+            'https://dapp.example/swap?referrer=x&token=secret#section',
+        },
+        connectedAddresses: ['tron:728126428:TAddr'],
+        scope: 'tron:728126428',
+        requestId: 42,
+        request: { method: 'signTransaction', params: { foo: 'bar' } },
+      }),
+    ).rejects.toBe(error);
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    expect(mockTrackEvent.mock.calls[0][0].properties).toMatchObject({
+      origin: 'https://dapp.example',
     });
   });
 });

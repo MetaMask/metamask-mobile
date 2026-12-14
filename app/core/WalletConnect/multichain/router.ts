@@ -44,10 +44,12 @@ export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
     };
 
     return wrapHandleNonEvmRequestForOrigin({
-      // The metrics event reports the dapp's self-reported session URL when
-      // the session carries one, falling back to the per-session channel id.
-      // The Snap keeps receiving the unspoofable channel id as its origin.
-      origin: originMetadata.selfReportedOrigin || origin,
+      // The metrics event reports the dapp's self-reported session URL
+      // normalized to its origin, falling back to the 'unknown' sentinel; the
+      // raw channel id never enters analytics (see `wc-analytics.ts` for the
+      // same pairing-topic rule). The Snap keeps receiving the unspoofable
+      // channel id as its origin.
+      origin: resolveSessionMetricsOrigin(originMetadata.selfReportedOrigin),
       handleRequest: async ({ scope: requestScope, request: requestJsonRpc }) =>
         Engine.controllerMessenger.call(
           'MultichainRoutingService:handleRequest',
@@ -61,4 +63,38 @@ export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
         ),
     })({ connectedAddresses, scope, request: jsonRpcRequest });
   };
+}
+
+/**
+ * Recorded on `Dapp Transaction Failed` when a WalletConnect session carries
+ * no usable self-reported dapp URL, matching the missing-dimension sentinel
+ * the non-EVM `Send Failed` event uses.
+ */
+const UnknownSessionOrigin = 'unknown';
+
+/**
+ * Normalize a WalletConnect session's self-reported dapp URL into the origin
+ * recorded on `Dapp Transaction Failed`.
+ *
+ * Only `scheme://host[:port]` is kept: the URL is dapp self-reported, so its
+ * path, query, and fragment never reach analytics. A missing, unparsable, or
+ * non-http(s) value falls back to {@link UnknownSessionOrigin} rather than the
+ * session's channel id, whose raw value must not enter analytics.
+ *
+ * @param selfReportedOrigin - The dapp URL self-reported in the session's peer
+ * metadata, if any.
+ * @returns The URL origin, or the non-identifying sentinel.
+ */
+function resolveSessionMetricsOrigin(selfReportedOrigin: string): string {
+  try {
+    if (selfReportedOrigin) {
+      const url = new URL(selfReportedOrigin);
+      if (url.protocol === 'https:' || url.protocol === 'http:') {
+        return url.origin;
+      }
+    }
+  } catch {
+    // Unparsable URL: report the sentinel below.
+  }
+  return UnknownSessionOrigin;
 }
