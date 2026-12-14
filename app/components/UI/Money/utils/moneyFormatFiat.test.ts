@@ -282,14 +282,13 @@ describe('moneyFormatFiat', () => {
   });
 
   describe('floorToCents', () => {
-    it('truncates toward zero to two decimal places', () => {
-      expect(floorToCents(new BigNumber('4.989989')).toNumber()).toBe(4.98);
-      expect(floorToCents(new BigNumber('-4.989989')).toNumber()).toBe(-4.98);
-    });
-
-    it('keeps values that already have two or fewer decimals', () => {
-      expect(floorToCents(new BigNumber('4.5')).toNumber()).toBe(4.5);
-      expect(floorToCents(new BigNumber('4.99')).toNumber()).toBe(4.99);
+    it.each([
+      ['4.989989', 4.98],
+      ['-4.989989', -4.98],
+      ['4.5', 4.5],
+      ['4.99', 4.99],
+    ])('floors %s to %s', (input, expected) => {
+      expect(floorToCents(new BigNumber(input)).toNumber()).toBe(expected);
     });
   });
 });

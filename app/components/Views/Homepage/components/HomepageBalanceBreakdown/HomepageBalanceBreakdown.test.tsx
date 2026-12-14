@@ -702,6 +702,38 @@ describe('HomepageBalanceBreakdown', () => {
     ).toContain('<USD 0.00');
   });
 
+  it('floors the Money row display to cents', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        money: makeSlice('money', { valueFiat: 4.989989 }),
+      },
+    });
+
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    expect(
+      getByTestId(HomepageBalanceBreakdownTestIds.VALUE('money')),
+    ).toHaveTextContent('USD 4.98');
+  });
+
+  it('keeps a sub-cent Money balance below the cent label, not zero', () => {
+    jest.mocked(useBalanceBreakdown).mockReturnValue({
+      ...breakdown,
+      slices: {
+        ...breakdown.slices,
+        money: makeSlice('money', { valueFiat: 0.005 }),
+      },
+    });
+
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    expect(
+      getByTestId(HomepageBalanceBreakdownTestIds.VALUE('money')),
+    ).toHaveTextContent('<USD 0.00');
+  });
+
   it('renders the Money APY loading slot', () => {
     jest.mocked(useBalanceBreakdown).mockReturnValue({
       ...breakdown,
