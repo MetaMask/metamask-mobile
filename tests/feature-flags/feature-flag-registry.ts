@@ -4376,7 +4376,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       },
       premium: {
         earnings: false,
-        apy: false,
+        apy: true,
         allocation: false,
       },
     },
