@@ -10187,9 +10187,6 @@
     }
   },
   "app/components/UI/Ramp/Views/NativeFlow/BankDetails.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/no-misused-promises": {
       "count": 2
     },

@@ -160,7 +160,7 @@ const V2BankDetails = () => {
     }
     hasAttemptedInitialCreatedRefreshRef.current = true;
     if (order?.status === RampsOrderStatus.Created && shouldUpdate) {
-      handleOnRefresh();
+      void handleOnRefresh();
     }
   }, [order?.status, shouldUpdate, handleOnRefresh]);
 
