@@ -1507,77 +1507,43 @@ describe('EXPECTED_USER_STORAGE_404_IGNORE_SPANS', () => {
   const OTHER_HOST =
     'https://other-storage.example.com/api/v1/preferences/assets-watchlist';
 
+  const isIgnored = ({
+    op,
+    name,
+    status,
+  }: {
+    op: string;
+    name: string;
+    status: number;
+  }): boolean =>
+    shouldIgnoreSpan(
+      {
+        description: name,
+        op,
+        attributes: { 'http.response.status_code': status },
+      },
+      EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
+    );
+
   it.each([
-    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 404, ignored: true },
-    {
-      op: 'http.client',
-      name: `GET ${CUSTOM_TOKENS}`,
-      status: 404,
-      ignored: true,
-    },
-    {
-      op: 'http.client',
-      name: `GET ${WATCHLIST}`,
-      status: 200,
-      ignored: false,
-    },
-    {
-      op: 'http.client',
-      name: `GET ${WATCHLIST}`,
-      status: 500,
-      ignored: false,
-    },
-    {
-      op: 'http.client',
-      name: `PUT ${WATCHLIST}`,
-      status: 404,
-      ignored: false,
-    },
-    {
-      op: 'http.client',
-      name: `GET ${OTHER_HOST}`,
-      status: 404,
-      ignored: false,
-    },
-    {
-      op: 'http.request',
-      name: `GET ${WATCHLIST}`,
-      status: 404,
-      ignored: true,
-    },
-    {
-      op: 'http.request',
-      name: `GET ${WATCHLIST}`,
-      status: 200,
-      ignored: false,
-    },
-    {
-      op: 'http.request',
-      name: `GET ${WATCHLIST}`,
-      status: 500,
-      ignored: false,
-    },
-    {
-      op: 'http.request',
-      name: `GET ${OTHER_HOST}`,
-      status: 404,
-      ignored: false,
-    },
-  ])(
-    '$op $name $status → ignored: $ignored',
-    ({ op, name, status, ignored }) => {
-      expect(
-        shouldIgnoreSpan(
-          {
-            description: name,
-            op,
-            attributes: { 'http.response.status_code': status },
-          },
-          EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
-        ),
-      ).toBe(ignored);
-    },
-  );
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${CUSTOM_TOKENS}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 404 },
+  ])('ignores $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(true);
+  });
+
+  it.each([
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.client', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.client', name: `PUT ${WATCHLIST}`, status: 404 },
+    { op: 'http.client', name: `GET ${OTHER_HOST}`, status: 404 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 200 },
+    { op: 'http.request', name: `GET ${WATCHLIST}`, status: 500 },
+    { op: 'http.request', name: `GET ${OTHER_HOST}`, status: 404 },
+  ])('keeps $op $name $status', (span) => {
+    expect(isIgnored(span)).toBe(false);
+  });
 });
 
 describe('setupSentry', () => {
