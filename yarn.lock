@@ -9111,18 +9111,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/account-api@npm:^2.2.0":
-  version: 2.2.0
-  resolution: "@metamask/account-api@npm:2.2.0"
-  dependencies:
-    "@metamask/keyring-api": "npm:^24.3.0"
-    "@metamask/keyring-utils": "npm:^5.0.0"
-    uuid: "npm:^9.0.1"
-  checksum: 10/3fbc4fd55c6b9aadb53bb7a8cdd9f2f9850b3f7a9e4024bb5e00c706dad20529fedf5a98f7e8365d431f5e1664203d0db1d148fa405b3b24523d02bfc84f981a
-  languageName: node
-  linkType: hard
-
-"@metamask/account-api@npm:^2.2.1, @metamask/account-api@npm:^2.2.2":
+"@metamask/account-api@npm:^2.2.0, @metamask/account-api@npm:^2.2.1, @metamask/account-api@npm:^2.2.2":
   version: 2.2.2
   resolution: "@metamask/account-api@npm:2.2.2"
   dependencies:
@@ -9186,19 +9175,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/address-book-controller@npm:^8.0.0":
-  version: 8.0.0
-  resolution: "@metamask/address-book-controller@npm:8.0.0"
-  dependencies:
-    "@metamask/base-controller": "npm:^10.0.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/utils": "npm:^11.12.0"
-  checksum: 10/fff4b6e358e6c0f92297d9599d684d557f32b24b241a09ee73504d28381b450044639388b413b63e929d584989857239243d238816e9228fa85709156a89e48f
-  languageName: node
-  linkType: hard
-
-"@metamask/address-book-controller@npm:^8.1.0":
+"@metamask/address-book-controller@npm:^8.0.0, @metamask/address-book-controller@npm:^8.1.0":
   version: 8.1.0
   resolution: "@metamask/address-book-controller@npm:8.1.0"
   dependencies:
@@ -12236,17 +12213,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/storage-service@npm:^2.0.0":
-  version: 2.0.0
-  resolution: "@metamask/storage-service@npm:2.0.0"
-  dependencies:
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/utils": "npm:^11.12.0"
-  checksum: 10/d59320e5d40e249d4e4789f3bcd3817e8cff2ddceb5f673a274a613313c9cc42280885358e519006067f37c011e754ce522d7e7ffbfd318f1c282d3f072f5be1
-  languageName: node
-  linkType: hard
-
-"@metamask/storage-service@npm:^2.1.0":
+"@metamask/storage-service@npm:^2.0.0, @metamask/storage-service@npm:^2.1.0":
   version: 2.1.0
   resolution: "@metamask/storage-service@npm:2.1.0"
   dependencies:
@@ -12574,21 +12541,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/watch-only-keyring@npm:^0.1.1":
-  version: 0.1.1
-  resolution: "@metamask/watch-only-keyring@npm:0.1.1"
-  dependencies:
-    "@metamask/keyring-api": "npm:^24.2.0"
-    "@metamask/keyring-sdk": "npm:^4.0.0"
-    "@metamask/keyring-utils": "npm:^5.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^11.11.0"
-    async-mutex: "npm:^0.5.0"
-  checksum: 10/b637b939f394ec2121cd208f70379b48125e2663a361656c5412e4f47ad9b236dd59ceac58a8f37e53771b7552a5065cae296d7b8011c446047d73ad5658414c
-  languageName: node
-  linkType: hard
-
-"@metamask/watch-only-keyring@npm:^0.1.2":
+"@metamask/watch-only-keyring@npm:^0.1.1, @metamask/watch-only-keyring@npm:^0.1.2":
   version: 0.1.2
   resolution: "@metamask/watch-only-keyring@npm:0.1.2"
   dependencies:
