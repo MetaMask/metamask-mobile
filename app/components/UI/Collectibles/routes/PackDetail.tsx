@@ -49,6 +49,7 @@ import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
 import { featuredPackTypesRequest } from '../Collectibles.constants';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import type { HomePack } from '../types/packs';
+import { ErrorState } from '../components/ErrorState';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
@@ -223,7 +224,8 @@ export function PackDetail() {
       >
     >();
 
-  const { data: packs, isLoading } = useHomePacks();
+  const { data: packs, isLoading, refetch } = useHomePacks();
+  const hasPack = packs?.some(({ code }) => code === params.packType);
 
   return (
     <SafeAreaView
@@ -247,16 +249,22 @@ export function PackDetail() {
       />
 
       <ScrollView contentContainerStyle={style('pb-6')}>
-        {packs?.length ? (
+        {packs && hasPack ? (
           <PackDetailContent packs={packs} initialPackType={params.packType} />
         ) : null}
 
         {!packs?.length && isLoading && <PackDetailSkeleton />}
 
-        {!packs?.length && !isLoading && (
+        {!packs && !isLoading && <ErrorState onRetry={refetch} />}
+
+        {packs && !hasPack && (
           <TabEmptyState
             className="mt-16 px-4"
-            description={strings('collectibles.home.empty')}
+            description={strings(
+              packs.length
+                ? 'collectibles.pack_detail.unavailable'
+                : 'collectibles.home.empty',
+            )}
             testID={collectiblesTestIds.packDetailEmpty}
           />
         )}

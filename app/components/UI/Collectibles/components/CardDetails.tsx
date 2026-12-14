@@ -28,6 +28,7 @@ import { Image } from '../../primitives/Image';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { CardRarityGlow } from './CardRarityGlow';
+import { ArtworkFallback } from './ArtworkFallback';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 
@@ -67,6 +68,8 @@ function SlabFace({
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>(
     'loading',
   );
+  const hasFailed = status === 'failed' || (!uri && !isBack);
+
   return (
     <View
       className="flex-1"
@@ -74,7 +77,13 @@ function SlabFace({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {status !== 'loaded' && (
+      {hasFailed && (
+        <ArtworkFallback
+          className="size-full rounded-xl"
+          testID={collectiblesTestIds.slabFallback}
+        />
+      )}
+      {!hasFailed && status !== 'loaded' && (
         <Skeleton
           className="size-full rounded-xl"
           testID={

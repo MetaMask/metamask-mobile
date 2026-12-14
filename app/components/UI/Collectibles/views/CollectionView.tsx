@@ -39,7 +39,12 @@ const keyExtractor = (card: CollectiblesCard) => card.cardId;
 function getEmptyMessage(
   cards: CollectiblesCard[] | undefined,
   isError: boolean,
+  needsSolanaAccount?: boolean,
 ) {
+  if (needsSolanaAccount) {
+    return strings('collectibles.collection.no_solana_account');
+  }
+
   if (cards?.length) {
     return strings('collectibles.collection.no_results');
   }
@@ -59,6 +64,8 @@ export function CollectionView({ jumpTo }: Props) {
     categories = [],
     isPending,
     isError,
+    needsSolanaAccount,
+    refetch,
   } = useCollectionCards();
 
   const now = useCurrentTime(minuteMs);
@@ -81,7 +88,7 @@ export function CollectionView({ jumpTo }: Props) {
   const value = cards
     ? formatCurrency(getCollectionValue(cards), 'USD')
     : strings('collectibles.collection.no_value');
-  const emptyMessage = getEmptyMessage(cards, isError);
+  const emptyMessage = getEmptyMessage(cards, isError, needsSolanaAccount);
   const filterButton = (
     <ButtonIcon
       iconName={IconName.Customize}
@@ -99,6 +106,12 @@ export function CollectionView({ jumpTo }: Props) {
   );
 
   function renderEmpty() {
+    if (needsSolanaAccount) {
+      return (
+        <TabEmptyState description={emptyMessage} className="px-6 py-10" />
+      );
+    }
+
     if (cards?.length) {
       return (
         <TabEmptyState
@@ -113,6 +126,10 @@ export function CollectionView({ jumpTo }: Props) {
       return (
         <TabEmptyState
           description={emptyMessage}
+          actionButtonText={strings('collectibles.retry')}
+          onAction={() => {
+            refetch().catch(() => undefined);
+          }}
           className="px-6 py-10"
           testID={collectiblesTestIds.collectionError}
         />

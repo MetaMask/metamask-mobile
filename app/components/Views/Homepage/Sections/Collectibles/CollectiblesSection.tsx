@@ -36,6 +36,7 @@ import {
   CollectiblesCarouselSkeleton,
 } from '../../../../UI/Collectibles/components/CollectiblesCarousel';
 import { collectiblesTestIds } from '../../../../UI/Collectibles/Collectibles.testIds';
+import { ErrorState } from '../../../../UI/Collectibles/components/ErrorState';
 
 interface Props {
   ref?: Ref<SectionRefreshHandle>;
@@ -161,6 +162,8 @@ export function CollectiblesSection({
         <CollectiblesCarousel packs={packs} renderItem={renderPack} />
       ) : isLoading ? (
         <CollectiblesCarouselSkeleton />
+      ) : !packs ? (
+        <ErrorState onRetry={refetch} />
       ) : (
         <CollectiblesCarouselEmpty />
       )}

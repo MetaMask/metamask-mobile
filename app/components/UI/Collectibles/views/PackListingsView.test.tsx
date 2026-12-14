@@ -108,7 +108,7 @@ describe('PackListingsView', () => {
   });
 
   it('opens the buy sheet from a pack price button', async () => {
-    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
+    mockUsePackType.mockReturnValue({ data: undefined, isLoading: true });
     renderWithProvider(<PackListingsView />);
 
     fireEvent.press(

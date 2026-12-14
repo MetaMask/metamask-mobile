@@ -59,6 +59,7 @@ describe('useCollectionCards', () => {
       categories: [],
       isPending: false,
       isError: false,
+      needsSolanaAccount: false,
     });
   });
 
@@ -90,6 +91,7 @@ describe('useCollectionCards', () => {
       categories: [],
       isPending: false,
       isError: false,
+      needsSolanaAccount: true,
     });
   });
 
@@ -107,6 +109,7 @@ describe('useCollectionCards', () => {
       categories: [],
       isPending: false,
       isError: true,
+      needsSolanaAccount: false,
     });
   });
 });

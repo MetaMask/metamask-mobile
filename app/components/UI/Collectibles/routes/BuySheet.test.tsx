@@ -7,9 +7,9 @@ import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixt
 import { BuySheet } from './BuySheet';
 
 const [{ pack: mockPack }] = devnetFixture.catalogue.items;
-let mockPackTypeResult: { data?: typeof mockPack; isPending: boolean } = {
+let mockPackTypeResult: { data?: typeof mockPack; isLoading: boolean } = {
   data: mockPack,
-  isPending: false,
+  isLoading: false,
 };
 
 jest.mock(
@@ -41,11 +41,11 @@ jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
 
 describe('BuySheet', () => {
   beforeEach(() => {
-    mockPackTypeResult = { data: mockPack, isPending: false };
+    mockPackTypeResult = { data: mockPack, isLoading: false };
   });
 
   it('shows a skeleton while the pack is loading', () => {
-    mockPackTypeResult = { data: undefined, isPending: true };
+    mockPackTypeResult = { data: undefined, isLoading: true };
 
     render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
 
@@ -60,7 +60,7 @@ describe('BuySheet', () => {
   });
 
   it('shows an unavailable message when the pack is not in the catalogue', () => {
-    mockPackTypeResult = { data: undefined, isPending: false };
+    mockPackTypeResult = { data: undefined, isLoading: false };
 
     render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
 
@@ -73,10 +73,10 @@ describe('BuySheet', () => {
   });
 
   it('keeps the sheet open and shows the buy form once the pack loads', () => {
-    mockPackTypeResult = { data: undefined, isPending: true };
+    mockPackTypeResult = { data: undefined, isLoading: true };
 
     render(<BuySheet ref={createRef()} packType={mockPack.packType} />);
-    mockPackTypeResult = { data: mockPack, isPending: false };
+    mockPackTypeResult = { data: mockPack, isLoading: false };
     screen.rerender(
       <BuySheet ref={createRef()} packType={mockPack.packType} />,
     );

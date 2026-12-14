@@ -34,6 +34,7 @@ import {
   IconColor,
   IconName,
   IconSize,
+  Skeleton,
   Text,
   TextColor,
   TextVariant,
@@ -59,6 +60,7 @@ import {
   homeCarouselPacksLimit,
 } from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
+import { ErrorState } from './ErrorState';
 import { ArtworkFallback } from './ArtworkFallback';
 
 export const slotRatio = 0.62;
@@ -400,11 +402,33 @@ function PackCarouselContent({ packs }: Props) {
   );
 }
 
+function PackCarouselSkeleton() {
+  return (
+    <View className="items-center gap-4 px-4">
+      <Skeleton className="h-[420px] w-[250px] rounded-xl" />
+      <Skeleton className="h-7 w-2/3" />
+      <Skeleton className="h-12 w-full rounded-full" />
+    </View>
+  );
+}
+
 export function PackCarousel() {
-  const { data: packs } = useHomePacks({
+  const {
+    data: packs,
+    isLoading,
+    refetch,
+  } = useHomePacks({
     availableOnly: true,
     limit: homeCarouselPacksLimit,
   });
+
+  if (isLoading) {
+    return <PackCarouselSkeleton />;
+  }
+
+  if (!packs) {
+    return <ErrorState onRetry={refetch} />;
+  }
 
   if (!packs?.length) {
     return null;

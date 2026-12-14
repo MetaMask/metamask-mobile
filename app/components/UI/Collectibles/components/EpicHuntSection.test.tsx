@@ -47,7 +47,7 @@ const gaugeButtonName = strings('collectibles.epic_hunt.gauge_label', {
 describe('EpicHuntSection', () => {
   beforeEach(() => {
     mockResult = { data: [pack], isLoading: false };
-    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
+    mockUsePackType.mockReturnValue({ data: undefined, isLoading: true });
   });
 
   it('shows skeleton tiles while loading', () => {

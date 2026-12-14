@@ -156,7 +156,11 @@ export function CollectibleCard() {
               color={IconColor.IconAlternative}
             />
             <Text variant={TextVariant.BodyMd} className="text-center">
-              {strings('collectibles.revealed_card.load_error')}
+              {strings(
+                isEnabled
+                  ? 'collectibles.revealed_card.load_error'
+                  : 'collectibles.revealed_card.offline',
+              )}
             </Text>
             <Text
               variant={TextVariant.BodySm}

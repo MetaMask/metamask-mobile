@@ -6106,6 +6106,7 @@
   },
   "collectibles": {
     "title": "Collectibles",
+    "retry": "Try again",
     "trade_menu": {
       "description": "Explore packs and cards"
     },
@@ -6178,14 +6179,16 @@
       "price_details_packs_detail": "{{count}} pack at {{price}} each",
       "price_details_bridge_fee": "Bridge fee",
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
-      "price_details_bridge_fee_free": "Free"
+      "price_details_bridge_fee_free": "Free",
+      "balance_unavailable": "We couldn't load your balance right now."
     },
     "pack_detail": {
       "stats": "Pack stats",
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "unavailable": "This pack isn't available right now."
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6205,7 +6208,8 @@
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "offline": "You're offline. Reconnect to load your card."
     },
     "sold_card": {
       "sold": "Sold",
@@ -6228,7 +6232,8 @@
       "open_price": "Open · {{price}}",
       "open_pack_price": "Open {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
-      "empty": "No packs available right now"
+      "empty": "No packs available right now",
+      "load_error": "We couldn't load packs. Check your connection and try again."
     },
     "carousel": {
       "powered_by": "Powered by",
@@ -6265,7 +6270,8 @@
       "empty": "No cards in your collection yet",
       "browse_packs": "Browse packs",
       "no_results": "No cards found",
-      "error": "Couldn't load your cards. Try again later."
+      "error": "Couldn't load your cards. Try again later.",
+      "no_solana_account": "Add a Solana account to start collecting."
     }
   },
   "collectible": {

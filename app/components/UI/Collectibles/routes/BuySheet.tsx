@@ -19,7 +19,7 @@ interface ContentProps {
 }
 
 function BuySheetContent({ packType, onClose }: ContentProps) {
-  const { data: pack, isPending } = usePackType(packType);
+  const { data: pack, isLoading } = usePackType(packType);
 
   if (pack) {
     return <BuySheetView pack={pack} onDismiss={onClose} />;
@@ -31,7 +31,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
         onClose={onClose}
         closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
       />
-      {isPending ? (
+      {isLoading ? (
         <View
           className="gap-4 px-4"
           testID={collectiblesTestIds.buySheetSkeleton}
