@@ -924,7 +924,12 @@ jobs:
             exit 1
           fi
 
-          if [ "$CONFIGURATION" = "Debug" ]; then
+          # Pick the entitlements file that matches the build variant. codesign replaces
+          # the whole entitlements set, so the MetaMask-Internal app must not get the
+          # main app's file.
+          if [[ "$BUILD_NAME" == *-internal ]]; then
+            ENTITLEMENTS="ios/MetaMask/MetaMaskInternal.entitlements"
+          elif [ "$CONFIGURATION" = "Debug" ]; then
             ENTITLEMENTS="ios/MetaMask/MetaMaskDebug.entitlements"
           else
             ENTITLEMENTS="ios/MetaMask/MetaMask.entitlements"
