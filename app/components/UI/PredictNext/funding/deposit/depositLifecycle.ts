@@ -1,4 +1,22 @@
-import type { PredictDepositOperation, PredictFundingPlan } from '../../types';
+import type {
+  PredictDepositOperation,
+  PredictDepositStatus,
+  PredictFundingPlan,
+} from '../../types';
+
+export const isOpenDepositStatus = (status: PredictDepositStatus): boolean =>
+  status === 'awaiting_transfer' ||
+  status === 'processing' ||
+  status === 'under_review';
+
+export const isOpenDeposit = (
+  deposit: PredictDepositOperation | null,
+): boolean => deposit !== null && isOpenDepositStatus(deposit.status);
+
+export const isOneTimeDepositNotice = (
+  deposit: PredictDepositOperation | null,
+): deposit is PredictDepositOperation =>
+  deposit?.status === 'failed' || deposit?.status === 'cancelled';
 
 /** Only transfer fields belong on the wallet plan. The operation keeps its signature. */
 export function getDepositPlan({

@@ -11,7 +11,10 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { describeReportedFailure } from './perf-comment-details.mjs';
+import {
+  describeReportedFailure,
+  isQualityGateRetryAbort,
+} from './perf-comment-details.mjs';
 
 /**
  * @param {object} summary
@@ -25,10 +28,14 @@ export function buildSlackMessage(summary, options = {}) {
     summary.failedTestsStats?.failedTestsByTeam ?? {},
   ).flatMap((team) => team.tests ?? []);
 
-  // Keep the last failing attempt if duplicate rows exist for the same test + platform + device.
+  // Keep the last failing attempt if duplicate rows exist for the same test + platform + device,
+  // unless the later row only failed because the quality-gate retry-abort guard fired.
   const failedByKey = new Map();
   for (const test of rawFailed) {
     const key = `${test.testName}\0${test.platform ?? ''}\0${test.device ?? ''}`;
+    if (failedByKey.has(key) && isQualityGateRetryAbort(test)) {
+      continue;
+    }
     failedByKey.set(key, test);
   }
   const failed = [...failedByKey.values()].sort((left, right) =>

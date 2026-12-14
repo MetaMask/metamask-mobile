@@ -260,11 +260,13 @@ export const renderPredictNext = (
   {
     venueId = DEFAULT_VENUE_ID,
     remoteFeatureFlags = {},
+    flagsLoaded = false,
     queryClient,
     geolocation,
   }: {
     venueId?: PredictVenueId;
     remoteFeatureFlags?: Record<string, unknown>;
+    flagsLoaded?: boolean;
     /** A caller-owned client, for tests that warm or refetch the cache. */
     queryClient?: QueryClient;
     geolocation?: PredictNextGeolocation;
@@ -294,12 +296,20 @@ export const renderPredictNext = (
       { name: Routes.TRENDING_VIEW },
     ],
     {
-      state: withGeolocation(
-        initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
-          remoteFeatureFlags,
-        ),
-        geolocation,
-      ).build(),
+      state: (() => {
+        const state = withGeolocation(
+          initialStatePredictNext(privacyMode).withRemoteFeatureFlags(
+            remoteFeatureFlags,
+          ),
+          geolocation,
+        ).build();
+        const flagState =
+          state.engine?.backgroundState?.RemoteFeatureFlagController;
+        if (flagsLoaded && flagState) {
+          flagState.cacheTimestamp = Date.now();
+        }
+        return state;
+      })(),
     },
     undefined,
     queryClient,
@@ -471,9 +481,11 @@ export const renderPredictDepositScreen = (
   {
     queryClient,
     withoutWallet,
+    remoteFeatureFlags,
   }: {
     queryClient?: QueryClient;
     withoutWallet?: boolean;
+    remoteFeatureFlags?: Record<string, unknown>;
   } = {},
 ) => {
   const HomeProbe = () => {
@@ -484,7 +496,17 @@ export const renderPredictDepositScreen = (
     }, [navigation]);
     return <Text testID={getRouteProbeTestId(PredictNextRoutes.HOME)} />;
   };
-  const state = initialStatePredictNext().build();
+  const preset = initialStatePredictNext();
+  const state = remoteFeatureFlags
+    ? preset.withRemoteFeatureFlags(remoteFeatureFlags).build()
+    : preset.build();
+  if (
+    remoteFeatureFlags &&
+    state.engine?.backgroundState?.RemoteFeatureFlagController
+  ) {
+    state.engine.backgroundState.RemoteFeatureFlagController.cacheTimestamp =
+      Date.now();
+  }
   return renderScreenWithRoutes(
     HomeProbe,
     { name: PredictNextRoutes.HOME },

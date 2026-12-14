@@ -352,4 +352,49 @@ describe('getRenewalRowLabelKey', () => {
       'pro_hub.membership.renews_on',
     );
   });
+
+  it('says Billed on for an active free trial', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      currentPeriodEnd: '2026-12-16T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.billed_on',
+    );
+  });
+
+  it('says Ends on for a free trial with a pending cancellation', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: '2026-12-16T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.ends_on',
+    );
+  });
+
+  it('says Ended on for a free trial whose period has already ended', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      currentPeriodEnd: '2026-06-01T00:00:00.000Z',
+    });
+
+    expect(getRenewalRowLabelKey(subscription, now)).toBe(
+      'pro_hub.membership.ended_on',
+    );
+  });
+
+  it('keeps the charge day for a free trial in getMembershipDetails', () => {
+    const subscription = createSubscription({
+      status: SUBSCRIPTION_STATUSES.trialing,
+      currentPeriodEnd: '2026-12-16T00:00:00.000Z',
+    });
+
+    const result = getMembershipDetails(subscription, readyPricing, now);
+
+    expect(result.renewsOn).toBe('Dec 16, 2026');
+  });
 });

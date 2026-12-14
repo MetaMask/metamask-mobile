@@ -9,6 +9,7 @@
 #   - env: sets environment variables directly (servers, build config, etc.)
 #   - signing: (optional) AWS role + secret for code signing (omit for dev/simulator builds)
 #   - script_name: (optional) yarn script base name override (defaults to the build key name)
+#   - distribution (top level): which app each environment's builds upload to
 #
 # Secrets are not listed here. Each workflow step that bundles the app maps the GitHub
 # Secrets it needs in its own `env:` (build.yml, eas-update-platform.yml,
@@ -167,6 +168,33 @@ _signing_flask_uat: &signing_flask_uat
   aws_role: 'arn:aws:iam::363762752069:role/metamask-mobile-uat-signer'
   aws_secret: 'metamask-mobile-flask-uat-signer'
   android_keystore_path: 'flask-uat.keystore'
+
+# =============================================================================
+# App distribution
+# =============================================================================
+# Which app each environment's builds are uploaded to:
+#   main:     MetaMask (io.metamask.MetaMask / io.metamask)
+#   internal: MetaMask Internal (io.metamask.MetaMask-Internal / io.metamask.internal),
+#             installs next to MetaMask; built from main-<environment>-internal
+# When an environment lists both, CI builds both apps in parallel with the same build
+# number (nightly-build.yml, runway-rc-builds.yml, build-and-upload-to-testflight.yml).
+# CI reads this map at the branch being built (resolve-app-distribution.yml), so branches
+# cut before a change keep their own distribution. A manual build-and-upload-to-testflight.yml
+# run can override it with its `app` input. Production ships to main only and is not listed.
+#
+# Rollout (MCRM-168):
+#   Setup:   rc, exp, dev, beta: [main]. Internal stays off until its App Store Connect app,
+#            iOS signing profile (GitHub Environment secret or AWS, see _signing_internal_rc)
+#            and Firebase apps exist.
+#   Phase 0: rc, exp, dev, beta: [main, internal]
+#   Phase 1: rc: [main]; exp, dev, beta: [internal]
+#   Phase 2: rc, exp, dev, beta: [internal]; main ships production only
+# validate-build-config.js rejects a list without main until CI can skip main uploads (Phase 1).
+distribution:
+  rc: [main]
+  exp: [main]
+  dev: [main]
+  beta: [main]
 
 # =============================================================================
 # Build Configurations

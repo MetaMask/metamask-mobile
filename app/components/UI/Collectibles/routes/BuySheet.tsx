@@ -41,7 +41,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
       />
       {isPending ? (
         <View
-          className="gap-4 px-4 pb-4"
+          className="gap-4 px-4"
           testID={collectiblesTestIds.buySheetSkeleton}
         >
           <Skeleton className="h-12 w-1/2 self-center rounded-xl" />
@@ -51,7 +51,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          className="px-4 pb-4 text-center"
+          className="px-4 text-center"
         >
           {strings('collectibles.buy_sheet.pack_unavailable')}
         </Text>

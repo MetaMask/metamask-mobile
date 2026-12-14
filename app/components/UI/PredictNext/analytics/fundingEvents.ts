@@ -1,5 +1,5 @@
+import { signatureRefusal } from '../funding/deposit/depositRefusal';
 import type { DepositOutcome } from '../funding';
-import type { DepositPlanMismatchReason } from '../funding/deposit/checkDepositPlan';
 import type { PredictDepositEnvironment } from '../config/depositEnvironment';
 import { PredictErrorCode, type PredictError } from '../errors';
 import type {
@@ -141,10 +141,24 @@ export const depositFailureReason = (
   return DEPOSIT_FAILURE_REASONS[error.code] ?? 'unknown';
 };
 
-const planMismatchReason = (
-  reason: DepositPlanMismatchReason,
-): PredictDepositFailureReason =>
-  reason === 'expiry' ? 'plan_expired' : 'plan_mismatch';
+const planFailureReason = (
+  outcome: Extract<
+    DepositOutcome,
+    { kind: 'plan_mismatch' | 'signature_unverified' }
+  >,
+): PredictDepositFailureReason => {
+  if (outcome.reason === 'expiry' || outcome.reason === 'expired') {
+    return 'plan_expired';
+  }
+  // Predict Deposit has a closed Segment enum. Keep verifier details local.
+  if (
+    outcome.kind === 'signature_unverified' &&
+    signatureRefusal(outcome.reason) === 'verification_unavailable'
+  ) {
+    return 'unknown';
+  }
+  return 'plan_mismatch';
+};
 
 /**
  * The steps one run of the deposit workflow ends with. `transfer_sent` is not
@@ -174,10 +188,11 @@ export const depositOutcomeSteps = (
     case 'already_resolved':
       return [];
     case 'plan_mismatch':
+    case 'signature_unverified':
       return [
         {
           status: 'client_failed',
-          failure_reason: planMismatchReason(outcome.reason),
+          failure_reason: planFailureReason(outcome),
           failure_stage: 'prepare',
         },
       ];
