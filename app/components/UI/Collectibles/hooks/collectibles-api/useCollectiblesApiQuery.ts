@@ -1,4 +1,5 @@
-import type { UseQueryResult } from '@tanstack/react-query';
+import type { QueryKey } from '@metamask/base-data-service';
+import type { UseQueryOptions, UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
@@ -32,7 +33,12 @@ export function useCollectiblesApiQuery<Key extends Method>(
     placeholderData,
   }: CollectiblesQueryOptions & {
     refetchInterval?: number | false;
-    placeholderData?: CollectiblesApiResult<Key>;
+    placeholderData?: UseQueryOptions<
+      CollectiblesApiResult<Key>,
+      Error,
+      CollectiblesApiResult<Key>,
+      QueryKey
+    >['placeholderData'];
   } = {},
 ): UseQueryResult<CollectiblesApiResult<Key>> {
   const online = useNetworkTier() !== 'NONE';
