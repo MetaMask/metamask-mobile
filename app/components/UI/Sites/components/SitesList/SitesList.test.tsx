@@ -1,40 +1,56 @@
 import React from 'react';
-import { render, fireEvent } from '@testing-library/react-native';
+import { act, render, fireEvent } from '@testing-library/react-native';
 import SitesList from './SitesList';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import { useNavigation } from '@react-navigation/native';
 import type { SiteData } from '../SiteRowItem/SiteRowItem';
 import Routes from '../../../../../constants/navigation/Routes';
+
+// Records the props FlashList receives so the pull-to-refresh wiring can be
+// asserted without rendering a virtualized list.
+const mockFlashListProps: { current: Record<string, unknown> } = {
+  current: {},
+};
 
 // Mock FlashList to render items in tests
 jest.mock('@shopify/flash-list', () => {
   const { View } = jest.requireActual('react-native');
   return {
-    FlashList: ({
-      data,
-      renderItem,
-      keyExtractor,
-      testID,
-      ListFooterComponent,
-    }: {
+    FlashList: (props: {
       data: SiteData[];
       renderItem: ({ item }: { item: SiteData }) => React.ReactElement;
       keyExtractor: (item: SiteData) => string;
       testID: string;
+      refreshControl?: React.ReactElement;
+      renderScrollComponent?: unknown;
       ListFooterComponent?: React.ReactElement | null;
       showsVerticalScrollIndicator?: boolean;
-    }) => (
-      <View testID={testID}>
-        {data.map((item: SiteData) => {
-          const key = keyExtractor(item);
-          return (
-            <View key={key} testID={`site-list-item-${key}`}>
-              {renderItem({ item })}
-            </View>
-          );
-        })}
-        {ListFooterComponent}
-      </View>
-    ),
+    }) => {
+      mockFlashListProps.current = props;
+      const {
+        data,
+        renderItem,
+        keyExtractor,
+        testID,
+        refreshControl,
+        ListFooterComponent,
+      } = props;
+
+      return (
+        <View testID={testID}>
+          {data.map((item: SiteData) => {
+            const key = keyExtractor(item);
+            return (
+              <View key={key} testID={`site-list-item-${key}`}>
+                {renderItem({ item })}
+              </View>
+            );
+          })}
+          {refreshControl}
+          {ListFooterComponent}
+        </View>
+      );
+    },
   };
 });
 
@@ -82,6 +98,7 @@ describe('SitesList', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFlashListProps.current = {};
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
   });
 
@@ -134,6 +151,38 @@ describe('SitesList', () => {
       const { getByTestId } = render(<SitesList sites={sites} />);
 
       expect(getByTestId('has-onpress-1').props.children).toBe('true');
+    });
+  });
+
+  describe('pull to refresh', () => {
+    it('wires onRefresh into the pull-to-refresh primitive', () => {
+      const onRefresh = jest.fn();
+
+      const { UNSAFE_getByType } = render(
+        <SitesList
+          sites={[createSite('1')]}
+          refreshing={false}
+          onRefresh={onRefresh}
+        />,
+      );
+
+      expect(mockFlashListProps.current.renderScrollComponent).toEqual(
+        expect.any(Function),
+      );
+      expect(mockFlashListProps.current.refreshControl).toBeTruthy();
+
+      act(() => {
+        UNSAFE_getByType(PullToRefresh).props.onRefresh();
+      });
+
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders the plain list when onRefresh is omitted', () => {
+      render(<SitesList sites={[createSite('1')]} />);
+
+      expect(mockFlashListProps.current.refreshControl).toBeUndefined();
+      expect(mockFlashListProps.current.renderScrollComponent).toBeUndefined();
     });
   });
 
