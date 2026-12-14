@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import InfoRow from '../../UI/info-row';
 import { strings } from '../../../../../../../locales/i18n';
 import { Pressable, View } from 'react-native';
+import { type Hex } from '@metamask/utils';
 import { BigNumber } from 'bignumber.js';
 import { hasTransactionType } from '@metamask/transaction-controller';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -14,7 +15,6 @@ import {
   useTransactionPayRequiredTokens,
   useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
-import { useDirectRouteNetworkFee } from '../../../hooks/pay/useDirectRouteNetworkFee';
 import { isNoOpQuote } from '../../../../../../selectors/transactionPayController';
 import { selectUSDConversionRateByChainId } from '../../../../../../selectors/currencyRateController';
 import { type RootState } from '../../../../../../reducers';
@@ -70,6 +70,16 @@ export function TotalRow() {
   return <TotalFeesRow />;
 }
 
+function useNativeUsdRate(chainId: Hex | undefined): number | null | undefined {
+  return useSelector((state: RootState) =>
+    chainId &&
+    state.engine?.backgroundState?.AssetsController &&
+    state.engine?.backgroundState?.NetworkController
+      ? selectUSDConversionRateByChainId(state, chainId)
+      : undefined,
+  );
+}
+
 /**
  * Displays the total cost for deposit/payment transactions.
  */
@@ -80,12 +90,7 @@ function TotalFeesRow() {
   const requiredTokens = useTransactionPayRequiredTokens();
   const fiatPayment = useTransactionPayFiatPayment();
   const transactionMeta = useTransactionMetadataRequest();
-  const {
-    fallbackNetworkFeeUsd,
-    isEstimatingGas,
-    isNetworkFeeUnknown,
-    nativeUsdRate,
-  } = useDirectRouteNetworkFee();
+  const nativeUsdRate = useNativeUsdRate(transactionMeta?.chainId);
   const { isHeadlessBuyInProgress } = useConfirmationContext();
 
   const isFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
@@ -98,25 +103,14 @@ function TotalFeesRow() {
     });
 
   const totalUsd = useMemo(() => {
-    if (hasMissingTokenRate || isNetworkFeeUnknown || !totals?.total) {
+    if (hasMissingTokenRate || !totals?.total) {
       return strings('confirm.unknown');
     }
 
-    const total =
-      fallbackNetworkFeeUsd !== undefined
-        ? new BigNumber(totals.total.usd).plus(fallbackNetworkFeeUsd)
-        : new BigNumber(totals.total.usd);
+    return formatFiat(new BigNumber(totals.total.usd));
+  }, [formatFiat, hasMissingTokenRate, totals]);
 
-    return formatFiat(total);
-  }, [
-    fallbackNetworkFeeUsd,
-    formatFiat,
-    hasMissingTokenRate,
-    isNetworkFeeUnknown,
-    totals,
-  ]);
-
-  if (isLoading || isEstimatingGas) {
+  if (isLoading) {
     return <InfoRowSkeleton testId="total-row-skeleton" />;
   }
 
@@ -169,14 +163,7 @@ function ReceiveRow({
   const requiredTokens = useTransactionPayRequiredTokens();
   const rawQuotes = useTransactionPayQuotesRaw();
   const transactionMeta = useTransactionMetadataRequest();
-  const chainId = transactionMeta?.chainId;
-  const nativeUsdRate = useSelector((state: RootState) =>
-    chainId &&
-    state.engine?.backgroundState?.AssetsController &&
-    state.engine?.backgroundState?.NetworkController
-      ? selectUSDConversionRateByChainId(state, chainId)
-      : undefined,
-  );
+  const nativeUsdRate = useNativeUsdRate(transactionMeta?.chainId);
 
   const isNoOpRoute = (rawQuotes ?? []).some(isNoOpQuote);
   const requiredAmountUsd = (requiredTokens ?? []).find(

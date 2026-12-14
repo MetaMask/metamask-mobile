@@ -64,9 +64,6 @@ function createTotalsMock(
 
 function render(
   options: {
-    gas?: string | undefined;
-    maxFeePerGas?: string;
-    nativeUsdRate?: number | undefined;
     requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
     type?: TransactionType;
   } = {},
@@ -87,44 +84,12 @@ function render(
     },
   );
 
-  const tx = state.engine.backgroundState.TransactionController
-    .transactions[0] as {
-    gasLimitNoBuffer?: string;
-    requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
-    txParams: { gas?: string; maxFeePerGas?: string };
-  };
-
-  if ('gas' in options) {
-    tx.txParams.gas = options.gas;
-    tx.gasLimitNoBuffer = options.gas;
-  }
-
-  if (options.maxFeePerGas !== undefined) {
-    tx.txParams.maxFeePerGas = options.maxFeePerGas;
-  }
-
   if (options.requiredAssets) {
-    tx.requiredAssets = options.requiredAssets;
-  }
-
-  if ('nativeUsdRate' in options) {
-    const assetsPrice = (
-      state.engine.backgroundState as {
-        AssetsController: {
-          assetsPrice: Record<
-            string,
-            { price?: number; usdPrice?: number } | undefined
-          >;
-        };
+    (
+      state.engine.backgroundState.TransactionController.transactions[0] as {
+        requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
       }
-    ).AssetsController.assetsPrice;
-
-    if (options.nativeUsdRate === undefined) {
-      delete assetsPrice['eip155:1/slip44:60'];
-    } else if (assetsPrice['eip155:1/slip44:60']) {
-      assetsPrice['eip155:1/slip44:60'].price = options.nativeUsdRate;
-      assetsPrice['eip155:1/slip44:60'].usdPrice = options.nativeUsdRate;
-    }
+    ).requiredAssets = options.requiredAssets;
   }
 
   return renderWithProvider(<TotalRow />, { state });
@@ -596,25 +561,9 @@ describe('TotalRow', () => {
     });
   });
 
-  describe('missing fiat rate and direct route network fee', () => {
+  describe('missing fiat rate and unavailable total', () => {
     const USDC_MAINNET_ADDRESS =
       '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' as Hex;
-
-    it('includes computed network fee in total when there are no executable quotes and targetNetwork fee is zero', () => {
-      useTransactionPayTotalsMock.mockReturnValue(
-        createTotalsMock({
-          total: { fiat: '10', usd: '10' },
-        }),
-      );
-
-      const { getByText } = render({
-        gas: '0x61a8', // 25,000
-        maxFeePerGas: '0x2540be400', // 10 Gwei
-        nativeUsdRate: 2000,
-      });
-
-      expect(getByText('$10.50')).toBeOnTheScreen();
-    });
 
     it('renders Unknown instead of $0 when a non-zero required asset has no fiat rate', () => {
       useTransactionPayTotalsMock.mockReturnValue(
@@ -696,21 +645,12 @@ describe('TotalRow', () => {
       expect(queryByText('$0')).toBeNull();
     });
 
-    it('renders Unknown when there are no executable quotes and native fiat rate is missing', () => {
-      useTransactionPayTotalsMock.mockReturnValue(
-        createTotalsMock({
-          total: { fiat: '10', usd: '10' },
-        }),
-      );
+    it('renders Unknown when totals are unavailable and not loading', () => {
+      useTransactionPayTotalsMock.mockReturnValue(undefined);
 
-      const { getByText, queryByText } = render({
-        gas: '0x61a8',
-        maxFeePerGas: '0x2540be400',
-        nativeUsdRate: undefined,
-      });
+      const { getByText } = render();
 
       expect(getByText('Unknown')).toBeOnTheScreen();
-      expect(queryByText('$10')).toBeNull();
     });
   });
 });

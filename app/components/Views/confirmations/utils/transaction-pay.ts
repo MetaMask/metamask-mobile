@@ -493,7 +493,7 @@ export function hasUnpricedRequiredAsset({
   }
 
   const chainIdLower = transactionMeta.chainId?.toLowerCase();
-  const hasPricedToken = (address: string) =>
+  const hasPricedToken = (address: string): boolean =>
     (requiredTokens ?? []).some(
       (token) =>
         token.address?.toLowerCase() === address.toLowerCase() &&
@@ -531,11 +531,7 @@ export function hasUnpricedRequiredAsset({
       : undefined;
     return (
       (!nativeAddress || !hasPricedToken(nativeAddress)) &&
-      !(
-        nativeUsdRate !== undefined &&
-        nativeUsdRate !== null &&
-        nativeUsdRate > 0
-      )
+      !(nativeUsdRate && nativeUsdRate > 0)
     );
   }
 
