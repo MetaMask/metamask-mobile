@@ -6,6 +6,7 @@ import {
   CampaignType,
 } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import { CampaignOptInError } from '../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
+import { strings } from '../../../../../../locales/i18n';
 import { useOptInToCampaign } from '../../hooks/useOptInToCampaign';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import {
@@ -431,9 +432,11 @@ describe('CampaignOptInSheet', () => {
 
     expect(
       await findByText(
-        'rewards.campaign_details.opt_in_error_social_profile_already_joined',
+        strings(
+          'rewards.campaign_details.opt_in_error_social_profile_already_joined',
+        ),
       ),
-    ).toBeDefined();
+    ).toBeOnTheScreen();
   });
 
   it('closes and toasts when custom onOptIn succeeds', async () => {
