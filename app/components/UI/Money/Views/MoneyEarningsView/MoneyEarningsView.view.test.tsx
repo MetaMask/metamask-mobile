@@ -526,6 +526,33 @@ describe('MoneyEarningsView', () => {
       );
     });
 
+    it('tracks button clicked when retrying earnings history', async () => {
+      setupMoneyEarningsApiMock({ status: 500 });
+      const { findByTestId, getByText } = renderMoneyEarningsView();
+
+      await findByTestId(MoneyEarningsViewTestIds.ERROR);
+      trackEventSpy.mockClear();
+
+      setupMoneyEarningsApiMock();
+      fireEvent.press(getByText(strings('money.earnings.retry')));
+
+      await waitFor(() =>
+        expect(trackEventSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+            properties: expect.objectContaining({
+              screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+              component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_EARNINGS,
+              button_type: MONEY_BUTTON_TYPES.TEXT,
+              button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+              label_en: strings('money.earnings.retry', { locale: 'en' }),
+              label_localized: strings('money.earnings.retry'),
+            }),
+          }),
+        ),
+      );
+    });
+
     it('tracks chart interaction surface clicked only once on earnings chart', async () => {
       const { findByTestId, getByTestId } = renderMoneyEarningsView();
 
@@ -640,6 +667,34 @@ describe('MoneyEarningsView', () => {
         );
       });
 
+      it('tracks button clicked when retrying APY history', async () => {
+        const { findByTestId, getByTestId } = renderApyWithFailedLoad();
+
+        await findByTestId(MoneyEarningsViewTestIds.APY_ERROR);
+        trackEventSpy.mockClear();
+
+        setupMoneyAllocationApiMock();
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.APY_RETRY));
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+              properties: expect.objectContaining({
+                screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+                component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_APY,
+                button_type: MONEY_BUTTON_TYPES.TEXT,
+                button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+                label_en: strings('money.earnings.apy_retry', {
+                  locale: 'en',
+                }),
+                label_localized: strings('money.earnings.apy_retry'),
+              }),
+            }),
+          ),
+        );
+      });
+
       it('tracks chart interaction surface clicked only once on APY chart scrub', async () => {
         const { findByTestId, getByTestId } = renderMoneyEarningsView({
           initialParams: { activeTab: 'apy' },
@@ -734,6 +789,39 @@ describe('MoneyEarningsView', () => {
               surface_type: MONEY_SURFACE_TYPES.COMPONENT,
             }),
           }),
+        );
+      });
+
+      it('tracks button clicked when retrying allocation composition', async () => {
+        setupMoneyAllocationApiMock({ compositionStatus: 500 });
+        const { findByTestId, getByTestId, getByText } =
+          renderMoneyEarningsView();
+
+        await findByTestId(MoneyEarningsViewTestIds.EARNINGS_PANEL);
+        fireEvent.press(getByTestId(MoneyEarningsViewTestIds.TAB_ALLOCATION));
+        await findByTestId(MoneyEarningsViewTestIds.ALLOCATION_ERROR);
+        trackEventSpy.mockClear();
+
+        setupMoneyAllocationApiMock();
+        fireEvent.press(getByText(strings('money.earnings.allocation_retry')));
+
+        await waitFor(() =>
+          expect(trackEventSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+              name: MetaMetricsEvents.MONEY_BUTTON_CLICKED.category,
+              properties: expect.objectContaining({
+                screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+                component_name:
+                  COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+                button_type: MONEY_BUTTON_TYPES.TEXT,
+                button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
+                label_en: strings('money.earnings.allocation_retry', {
+                  locale: 'en',
+                }),
+                label_localized: strings('money.earnings.allocation_retry'),
+              }),
+            }),
+          ),
         );
       });
 
