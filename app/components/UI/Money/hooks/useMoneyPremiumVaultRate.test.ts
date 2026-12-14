@@ -421,6 +421,7 @@ describe('useMoneyPremiumVaultRate', () => {
       (fallback) => {
         setSelectors({
           remoteApyConfig: {
+            ...PREMIUM_CONTROLS,
             premiumVaultApyFallback: fallback,
             premiumVaultApyOverride: undefined,
           },
