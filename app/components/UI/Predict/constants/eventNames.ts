@@ -141,6 +141,7 @@ export const PredictEventValues = {
   PREDICT_IMPLEMENTATION: {
     LEGACY: 'legacy',
   },
+  // Frozen until PRED-1356. Add new entry points to PredictNext only.
   ENTRY_POINT: {
     CAROUSEL: 'carousel',
     PREDICT_FEED: 'predict_feed',

@@ -1,3 +1,4 @@
+/** Analytics keys and values for callers outside Predict, including entry point attribution. */
 export { PredictEventProperties, PredictEventValues } from './eventVocabulary';
 
 /**
