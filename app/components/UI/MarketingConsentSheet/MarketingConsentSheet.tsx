@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import {
   BottomSheet,
   BottomSheetFooter,
@@ -61,6 +62,9 @@ const MarketingConsentSheet = ({
     } catch {
       setIsSubmitting(false);
       setHasError(true);
+      AccessibilityInfo.announceForAccessibility(
+        strings('marketing_consent_sheet.error'),
+      );
       return;
     }
     setIsSubmitting(false);
@@ -87,6 +91,8 @@ const MarketingConsentSheet = ({
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.ErrorDefault}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
             testID={`${testID}-error`}
           >
             {strings('marketing_consent_sheet.error')}

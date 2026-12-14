@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { AccessibilityInfo, Text } from 'react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import MarketingConsentSheet from './MarketingConsentSheet';
 import { strings } from '../../../../locales/i18n';
@@ -44,13 +44,22 @@ describe('MarketingConsentSheet', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('stays open with an error when saving fails', async () => {
+  it('stays open with an announced error when saving fails', async () => {
+    const announce = jest.spyOn(
+      AccessibilityInfo,
+      'announceForAccessibility',
+    );
     const onConfirm = jest.fn().mockRejectedValue(new Error('AUS error'));
     const { getByTestId, findByTestId, onDismiss } = renderSheet(onConfirm);
 
     fireEvent.press(getByTestId(`${TEST_ID}-confirm`));
 
-    expect(await findByTestId(`${TEST_ID}-error`)).toBeOnTheScreen();
+    const error = await findByTestId(`${TEST_ID}-error`);
+    expect(error).toBeOnTheScreen();
+    expect(error.props.accessibilityRole).toBe('alert');
+    expect(announce).toHaveBeenCalledWith(
+      strings('marketing_consent_sheet.error'),
+    );
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
