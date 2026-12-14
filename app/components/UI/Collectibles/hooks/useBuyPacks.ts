@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
@@ -10,20 +11,30 @@ import type { PackPartnerPackRef } from '../providers/pack-partner/types/packPar
 
 export function useBuyPacks(pack: PackPartnerPackRef) {
   const account = usePackPartnerAccount();
+  const memoRef = useRef<string | undefined>(undefined);
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (quantity: number) => {
       if (!account || quantity !== 1) {
         throw createPackPartnerError({ code: 'CONFIGURATION_ERROR' });
       }
 
       const { CollectiblesController } = Engine.context;
-      const memo = await CollectiblesController.generatePack({ account, pack });
-      const card = await CollectiblesController.completePack({ account, memo });
+      memoRef.current ??= await CollectiblesController.generatePack({
+        account,
+        pack,
+      });
+      const card = await CollectiblesController.completePack({
+        account,
+        memo: memoRef.current,
+      });
 
       if (!card) {
         throw createPackPartnerError({ code: 'PACK_FAILED' });
       }
+
+      memoRef.current = undefined;
 
       return { cardId: card.cardId };
     },

@@ -379,6 +379,7 @@ describe('BuySheetView', () => {
 
   it('shows an error and keeps the sheet usable when the purchase fails', () => {
     mockBuyState = { isPending: false, isError: true };
+    mockPayWithOptions = [{ ...usdcSolana, tokenFiatAmount: pack.priceUsd }];
     render(<BuySheetView pack={packTypeItem.pack} onDismiss={jest.fn()} />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(

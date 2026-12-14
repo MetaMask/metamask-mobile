@@ -125,7 +125,8 @@ export function BuySheetView({ pack, onDismiss }: Props) {
   const needsAddFunds = isShort && isUsdcSolana;
   const isAddingFunds = flow.status === 'addingFunds';
   const isBusy = isAddingFunds || flow.status === 'buying' || isBuying;
-  const canSubmit = funds.status === 'sufficient' || needsAddFunds;
+  const canSubmit =
+    (funds.status === 'sufficient' && isUsdcSolana) || needsAddFunds;
 
   const handlePress = () => {
     if (needsAddFunds) {
@@ -417,7 +418,7 @@ export function BuySheetView({ pack, onDismiss }: Props) {
           isDisabled={isBusy || !canSubmit}
           onPress={handlePress}
         >
-          {isBuyFailed
+          {isBuyFailed && !isShort
             ? strings('collectibles.buy_sheet.try_again')
             : getButtonLabel(quantity, isShort, isUsdcSolana)}
         </Button>
