@@ -486,6 +486,54 @@ describe('MoneyAccountSweepstakesCampaignCTA', () => {
     });
   });
 
+  it('returns false, so the sheet keeps the generic banner, when the refusal code is unknown', async () => {
+    mockEnsureOptedIn.mockResolvedValue({
+      success: false,
+      reason: 'refused',
+      refusal: { status: 400, code: 'SOMETHING_NEW' },
+    });
+
+    const { getByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign()}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+    let optInResult: boolean | undefined;
+    await act(async () => {
+      optInResult = await latestOptInSheetProps?.onOptIn?.();
+    });
+
+    expect(optInResult).toBe(false);
+  });
+
+  it('returns false, so the sheet keeps the generic banner, when the refusal has no code', async () => {
+    mockEnsureOptedIn.mockResolvedValue({
+      success: false,
+      reason: 'refused',
+      refusal: { status: 400 },
+    });
+
+    const { getByTestId } = render(
+      <MoneyAccountSweepstakesCampaignCTA
+        campaign={buildCampaign()}
+        seriesStatus="active"
+        localizedText={localizedText}
+      />,
+    );
+
+    fireEvent.press(getByTestId(CAMPAIGN_CTA_TEST_IDS.CTA_BUTTON));
+    let optInResult: boolean | undefined;
+    await act(async () => {
+      optInResult = await latestOptInSheetProps?.onOptIn?.();
+    });
+
+    expect(optInResult).toBe(false);
+  });
+
   it('does not navigate when opt-in fails before sheet close', async () => {
     mockEnsureOptedIn.mockResolvedValue({ success: false });
 

@@ -19,6 +19,17 @@ const OPT_IN_ERROR_MESSAGE_KEYS: Record<string, string> = {
 };
 
 /**
+ * Whether the refusal code has its own message. Only the codes listed above
+ * qualify; an unknown or missing code does not.
+ *
+ * @param code - The refusal code from the API response body, if any.
+ * @returns True when `code` has a specific message.
+ */
+export const hasCampaignOptInRefusalMessage = (code?: string): boolean =>
+  code !== undefined &&
+  Object.prototype.hasOwnProperty.call(OPT_IN_ERROR_MESSAGE_KEYS, code);
+
+/**
  * Message to show when a campaign opt-in fails.
  *
  * A refusal whose code is known gets its own explanation. Anything else keeps
@@ -29,11 +40,11 @@ const OPT_IN_ERROR_MESSAGE_KEYS: Record<string, string> = {
  * @returns The text to show the user.
  */
 export const getCampaignOptInErrorMessage = (error: unknown): string => {
-  if (error instanceof CampaignOptInError && error.code) {
-    const key = OPT_IN_ERROR_MESSAGE_KEYS[error.code];
-    if (key) {
-      return strings(key);
-    }
+  if (
+    error instanceof CampaignOptInError &&
+    hasCampaignOptInRefusalMessage(error.code)
+  ) {
+    return strings(OPT_IN_ERROR_MESSAGE_KEYS[error.code as string]);
   }
   return error instanceof Error
     ? error.message

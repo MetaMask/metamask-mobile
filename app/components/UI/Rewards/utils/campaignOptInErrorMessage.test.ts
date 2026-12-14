@@ -1,4 +1,7 @@
-import { getCampaignOptInErrorMessage } from './campaignOptInErrorMessage';
+import {
+  getCampaignOptInErrorMessage,
+  hasCampaignOptInRefusalMessage,
+} from './campaignOptInErrorMessage';
 import { CampaignOptInError } from '../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
 
 jest.mock('../../../../../locales/i18n', () => ({
@@ -49,6 +52,14 @@ describe('getCampaignOptInErrorMessage', () => {
     );
   });
 
+  it('does not treat an inherited object key as a known code', () => {
+    const error = new CampaignOptInError(400, 'constructor');
+
+    expect(getCampaignOptInErrorMessage(error)).toBe(
+      'Opt-in to campaign failed: 400',
+    );
+  });
+
   it('keeps the message of an error that is not a refusal', () => {
     expect(getCampaignOptInErrorMessage(new Error('Network error'))).toBe(
       'Network error',
@@ -59,5 +70,15 @@ describe('getCampaignOptInErrorMessage', () => {
     expect(getCampaignOptInErrorMessage('boom')).toBe(
       'rewards.campaign_details.opt_in_error',
     );
+  });
+});
+
+describe('hasCampaignOptInRefusalMessage', () => {
+  it('is true only for a code with its own message', () => {
+    expect(hasCampaignOptInRefusalMessage('SOCIAL_PROFILE_REQUIRED')).toBe(
+      true,
+    );
+    expect(hasCampaignOptInRefusalMessage('SOMETHING_NEW')).toBe(false);
+    expect(hasCampaignOptInRefusalMessage(undefined)).toBe(false);
   });
 });

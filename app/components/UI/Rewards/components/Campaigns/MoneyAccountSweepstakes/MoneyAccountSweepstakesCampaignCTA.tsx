@@ -28,6 +28,7 @@ import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlag
 import { useOpenSocialPostComposer } from '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import CampaignOptInSheet from '../CampaignOptInSheet';
 import { CampaignOptInError } from '../../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
+import { hasCampaignOptInRefusalMessage } from '../../../utils/campaignOptInErrorMessage';
 import {
   CAMPAIGN_CTA_TEST_IDS,
   shouldOpenSocialTabBeforeCampaignOptIn,
@@ -139,10 +140,16 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
       setIsOptInSheetOpen(false);
       return false;
     }
-    if (result.reason === 'refused' && result.refusal) {
-      // The sheet explains a refusal from its code instead of the generic
-      // error banner.
-      throw new CampaignOptInError(result.refusal.status, result.refusal.code);
+    const refusal = result.refusal;
+    if (
+      result.reason === 'refused' &&
+      refusal &&
+      hasCampaignOptInRefusalMessage(refusal.code)
+    ) {
+      // The sheet explains a refusal with its own message. An unknown or
+      // missing code returns false instead, so the sheet keeps the generic
+      // banner.
+      throw new CampaignOptInError(refusal.status, refusal.code);
     }
     return result.success;
   }, [ensureOptedIn, showBindingConflictToast]);
