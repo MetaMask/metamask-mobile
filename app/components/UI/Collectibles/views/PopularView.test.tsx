@@ -13,9 +13,12 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
   useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
-jest.mock('#app/components/UI/Collectibles/hooks/useGreatestHits', () => ({
-  useGreatestHits: () => ({ data: [], isLoading: true }),
-}));
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useOpenedPacks',
+  () => ({
+    useOpenedPacks: () => ({ data: undefined, isLoading: true }),
+  }),
+);
 
 describe('PopularView', () => {
   it('omits the carousel while packs load and shows Epic Hunt without empty headings', () => {

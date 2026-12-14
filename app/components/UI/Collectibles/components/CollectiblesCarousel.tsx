@@ -19,7 +19,7 @@ import { PackTileSkeleton } from './PackTileSkeleton';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 // Keep in sync with the `w-4` separator below.
-const tileGap = 16;
+export const tileGap = 16;
 const skeletonKeys = ['s1', 's2', 's3'];
 
 function keyExtractor(pack: HomePack) {

@@ -40,8 +40,8 @@ export const epicHuntPackTypesRequest = {
 export const greatestHitsOpenedPacksRequest = {
   sort: 'insuredValue',
   order: 'desc',
-  window: '7d',
-  limit: 50,
+  window: '30d',
+  limit: 10,
 } satisfies OpenedPacksRequest;
 
 export const collectorCryptUrl = 'https://collectorcrypt.com/';

@@ -1,16 +1,22 @@
 import React from 'react';
-import { useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import { greatestHitsOpenedPacksRequest } from '../Collectibles.constants';
 import type { CollectiblesInventoryCard } from '../types/collectibles';
-import { useGreatestHits } from '../hooks/useGreatestHits';
+import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
+import { openingsFrom } from '../utils/packOpenings';
 import { View } from '../../primitives/View';
-import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
+import {
+  CollectiblesCarouselSkeleton,
+  TileGap,
+  tileGap,
+} from './CollectiblesCarousel';
 import { CardTile } from './CardTile';
 import { LandingSection } from './LandingSection';
+import { packTileWidth } from './PackTile';
 
 function keyExtractor(card: CollectiblesInventoryCard) {
   return card.cardId;
@@ -19,10 +25,8 @@ function keyExtractor(card: CollectiblesInventoryCard) {
 export function GreatestHitsSection() {
   const tw = useTailwind();
 
-  const { width } = useWindowDimensions();
-  const cardWidth = width * 0.52;
-
-  const { data: cards, isLoading } = useGreatestHits();
+  const { data, isLoading } = useOpenedPacks(greatestHitsOpenedPacksRequest);
+  const cards = openingsFrom(data).map(({ card }) => card);
 
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
 
@@ -31,7 +35,7 @@ export function GreatestHitsSection() {
   }
 
   const renderItem = ({ item }: { item: CollectiblesInventoryCard }) => (
-    <View style={{ width: cardWidth }}>
+    <View style={{ width: packTileWidth }}>
       <CardTile
         card={item}
         onPress={() =>
@@ -53,7 +57,7 @@ export function GreatestHitsSection() {
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={TileGap}
-          snapToInterval={cardWidth + 16}
+          snapToInterval={packTileWidth + tileGap}
           decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={tw.style('px-4 pt-2')}
