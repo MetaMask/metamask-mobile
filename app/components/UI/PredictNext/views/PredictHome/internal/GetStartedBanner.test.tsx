@@ -316,8 +316,8 @@ describe('GetStartedBanner', () => {
     expect(screen.getAllByText(/./).map((node) => node.props.children))
       .toMatchInlineSnapshot(`
       [
-        "We can’t verify you",
-        "You can’t use this feature right now.",
+        "Kalshi couldn’t verify your identity",
+        "You can’t trade prediction markets right now. Contact Kalshi support for help.",
       ]
     `);
   });
