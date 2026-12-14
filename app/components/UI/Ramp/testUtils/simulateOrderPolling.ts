@@ -10,18 +10,13 @@ export const SECOND_MS = 1000;
 export const DAY_MS = 24 * 60 * 60 * SECOND_MS;
 
 /**
- * TRAM-3417: the stored-order fields the client fix adds (Tech Lead decisions,
- * Nov 1): `providerRemoved` marks an UNKNOWN + PROVIDER_REMOVED order as final,
- * `statusDescription` keeps the API's text, and `fetchErrorCount` counts
- * consecutive failed fetches (cleared on any reply; `errorCount` keeps today's
- * behaviour). `FiatOrder` on main has none of them, so this narrow extension
- * adds only those three fields.
+ * TRAM-3417: alias kept so the polling suite reads clearly. The removed-provider
+ * fields (`providerRemoved`, `statusDescription`, `fetchErrorCount`) live on
+ * `FiatOrder` itself (app/reducers/fiatOrders/types.ts), added by the client fix
+ * (Tech Lead decisions, Nov 1); both order processors read them straight off
+ * `FiatOrder`.
  */
-export type ProviderRemovedFiatOrder = FiatOrder & {
-  providerRemoved?: boolean;
-  statusDescription?: string;
-  fetchErrorCount?: number;
-};
+export type ProviderRemovedFiatOrder = FiatOrder;
 
 /**
  * Runs one `processOrder` call (for example a forced refresh when the user
