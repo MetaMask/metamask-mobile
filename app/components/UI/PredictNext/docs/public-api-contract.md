@@ -109,7 +109,7 @@ A Kalshi deposit paid through MetaMask Pay (PRED-1622) runs on the shared custom
 
 The PredictNext deposit keypad uses the catalog's optional `funding.deposit` USD minimum and request precision. Invalid or missing hints fall back to $1 and two decimals. MetaMask Pay keeps its standard USD keypad and percentage shortcuts. On Continue, PredictNext validates the amount against the catalog before reading, creating or replacing a deposit. It rejects unsupported fractions rather than rounding them. The Kalshi signing request still requires integer cents and a 100-cent minimum; USDC settles at six decimals.
 
-The parser retains the original Kalshi signature on the wallet-transfer step alongside lifecycle hints. PRED-1669's verifier fails closed when a required signature or trusted subject is missing or invalid. PRED-1670 owns wiring the verifier into both transfer paths.
+The parser retains the original Kalshi signature on the wallet-transfer step alongside lifecycle hints. In PredictNext, `runDeposit` and `payDepositTransfer` both call `checkDepositPlan` to verify the [Kalshi signature](./adr/0006-kalshi-deposit-response-keys.md) and claims. If the signature or trusted subject is missing or invalid, verification fails and the transfer stops. PredictNext writes the Pay transfer only from the verified Funding Plan. Shared execution hooks, including `PredictController:publish`, do not perform this check.
 
 Pay amount alerts should read `usePredictDepositMinimumUsd(transactionMeta)` rather than a fixed floor. Compare the unrounded amount and display the full minimum (up to six decimal places); rounding `$2.125` to `$2.13` would show a different threshold from Continue.
 
