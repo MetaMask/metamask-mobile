@@ -2871,6 +2871,8 @@ describe('PredictOrderFlow', () => {
             actualSpend: '3.54',
             averageFillPrice: '0.4855',
             fee: '0.15',
+            chargedFee: '0.15',
+            actualDebit: '3.69',
             payoutExposure: '7.29',
           }),
         }),
@@ -2890,6 +2892,16 @@ describe('PredictOrderFlow', () => {
         screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
       ).toHaveTextContent('7.29');
     });
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
+    ).toHaveTextContent('$7.29', { exact: true });
+    expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
+      '$0.15',
+      { exact: true },
+    );
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+    ).toHaveTextContent('$3.69', { exact: true });
     expect(commitCalls()[0]?.body).toMatchObject({ count: '12.50' });
   }, 30000);
 
