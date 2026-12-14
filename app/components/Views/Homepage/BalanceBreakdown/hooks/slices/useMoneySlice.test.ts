@@ -21,9 +21,9 @@ const mockUseMoneyAccountInfo = jest.mocked(useMoneyAccountInfo);
 const READY_INPUT = {
   isMoneyAccountVisible: true,
   hasMoneyAccount: true,
-  isBalanceLoading: false,
   isBalanceFetchError: false,
   hasTokenTotal: true,
+  hasCachedTotal: false,
 };
 
 describe('getMoneySliceStatus', () => {
@@ -38,12 +38,38 @@ describe('getMoneySliceStatus', () => {
 
   it('distinguishes loading, error, and a canonical ready value', () => {
     expect(
-      getMoneySliceStatus({ ...READY_INPUT, isBalanceLoading: true }),
+      getMoneySliceStatus({
+        ...READY_INPUT,
+        hasTokenTotal: false,
+        hasCachedTotal: false,
+      }),
     ).toBe('loading');
     expect(
-      getMoneySliceStatus({ ...READY_INPUT, isBalanceFetchError: true }),
+      getMoneySliceStatus({
+        ...READY_INPUT,
+        hasTokenTotal: false,
+        isBalanceFetchError: true,
+      }),
     ).toBe('error');
     expect(getMoneySliceStatus(READY_INPUT)).toBe('ready');
+  });
+
+  it('treats a cached balance as ready', () => {
+    expect(
+      getMoneySliceStatus({
+        ...READY_INPUT,
+        hasTokenTotal: false,
+        hasCachedTotal: true,
+      }),
+    ).toBe('ready');
+    expect(
+      getMoneySliceStatus({
+        ...READY_INPUT,
+        hasTokenTotal: false,
+        hasCachedTotal: true,
+        isBalanceFetchError: true,
+      }),
+    ).toBe('ready');
   });
 });
 
@@ -59,9 +85,11 @@ describe('useMoneySlice', () => {
       tokenTotal: new BigNumber(100),
       isBalanceLoading: false,
       isBalanceFetchError: false,
+      lastKnownTotalFiat: undefined,
     } as ReturnType<typeof useMoneyAccountBalance>);
     mockUseMoneyVaultApy.mockReturnValue({
       apyPercent: 4.1,
+      apySource: 'live',
       vaultApyQuery: { isLoading: false },
     } as ReturnType<typeof useMoneyVaultApy>);
   });
@@ -73,9 +101,11 @@ describe('useMoneySlice', () => {
       key: 'money',
       isVisible: true,
       valueFiat: 200,
+      valueSource: 'live',
       status: 'ready',
       apyPercent: 4.1,
       apyLoading: false,
+      apySource: 'live',
     });
   });
 
@@ -86,10 +116,85 @@ describe('useMoneySlice', () => {
       key: 'money',
       isVisible: true,
       valueFiat: 0,
+      valueSource: 'live',
       status: 'error',
       apyPercent: 4.1,
       apyLoading: false,
+      apySource: 'live',
     });
+  });
+
+  it('reserves the row while the first balance is unknown', () => {
+    mockUseSelector.mockReturnValue(false);
+    mockUseMoneyAccountBalance.mockReturnValue({
+      tokenTotal: undefined,
+      isBalanceLoading: true,
+      isBalanceFetchError: false,
+      lastKnownTotalFiat: undefined,
+    } as ReturnType<typeof useMoneyAccountBalance>);
+
+    const { result } = renderHook(() => useMoneySlice((amount) => amount));
+
+    expect(result.current).toEqual(
+      expect.objectContaining({
+        isVisible: true,
+        status: 'loading',
+        valueFiat: 0,
+        valueSource: 'none',
+      }),
+    );
+  });
+
+  it('hides a geo-ineligible row when the balance fetch failed without a cache', () => {
+    mockUseSelector.mockReturnValue(false);
+    mockUseMoneyAccountBalance.mockReturnValue({
+      tokenTotal: undefined,
+      isBalanceFetchError: true,
+      lastKnownTotalFiat: undefined,
+    } as ReturnType<typeof useMoneyAccountBalance>);
+
+    const { result } = renderHook(() => useMoneySlice((amount) => amount));
+
+    expect(result.current).toEqual(
+      expect.objectContaining({
+        isVisible: false,
+        status: 'ineligible',
+      }),
+    );
+  });
+
+  it('shows the cached balance while the live fetch is loading', () => {
+    mockUseMoneyAccountBalance.mockReturnValue({
+      tokenTotal: undefined,
+      isBalanceLoading: true,
+      isBalanceFetchError: false,
+      lastKnownTotalFiat: 50,
+    } as ReturnType<typeof useMoneyAccountBalance>);
+
+    const { result } = renderHook(() => useMoneySlice((amount) => amount * 2));
+
+    expect(result.current).toEqual(
+      expect.objectContaining({
+        isVisible: true,
+        status: 'ready',
+        valueFiat: 100,
+        valueSource: 'cached',
+      }),
+    );
+  });
+
+  it('clears the APY skeleton when an override already provides a value', () => {
+    mockUseMoneyVaultApy.mockReturnValue({
+      apyPercent: 4.1,
+      apySource: 'override',
+      vaultApyQuery: { isLoading: true },
+    } as ReturnType<typeof useMoneyVaultApy>);
+
+    const { result } = renderHook(() => useMoneySlice((amount) => amount));
+
+    expect(result.current.apyLoading).toBe(false);
+    expect(result.current.apyPercent).toBe(4.1);
+    expect(result.current.apySource).toBe('override');
   });
 
   it('exposes APY loading independently of balance readiness', () => {
@@ -160,9 +265,11 @@ describe('useMoneySlice', () => {
       key: 'money',
       isVisible: false,
       valueFiat: 0,
+      valueSource: 'live',
       status: 'ineligible',
       apyPercent: undefined,
       apyLoading: false,
+      apySource: undefined,
     });
   });
 
@@ -181,9 +288,11 @@ describe('useMoneySlice', () => {
       key: 'money',
       isVisible: true,
       valueFiat: 100,
+      valueSource: 'live',
       status: 'ready',
       apyPercent: 4.1,
       apyLoading: false,
+      apySource: 'live',
     });
   });
 });

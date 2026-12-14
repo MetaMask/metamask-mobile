@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -31,6 +32,12 @@ import {
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import { useMoneyAccountDepositPrefillEnabled } from '../../../Views/confirmations/hooks/transactions/useMoneyAccountDepositPrefillEnabled';
 import { ensureError } from '../../../../util/errorUtils';
+import {
+  endTrace,
+  trace,
+  TraceName,
+  TraceOperation,
+} from '../../../../util/trace';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
 import { isFiatOrderDeclineError } from '../../../../util/errorHandling/isFiatOrderDeclineError';
 import useMoneyToasts from './useMoneyToasts';
@@ -97,6 +104,60 @@ function hasBatchTransaction(batchId: Hex): boolean {
   return Engine.context.TransactionController.state.transactions.some(
     (transaction) => transaction.batchId === batchId,
   );
+}
+
+// Setup ends when the confirmation is ready to render, not when the user
+// confirms or rejects the batch.
+function endSetupTraceWhenApprovalAppears({
+  batchId,
+  traceId,
+  name,
+  onEnded,
+}: {
+  batchId: Hex;
+  traceId: string;
+  name: TraceName;
+  onEnded: () => void;
+}): () => void {
+  let isSubscribed = true;
+  const endIfApprovalRequested = (): void => {
+    if (!isSubscribed) {
+      return;
+    }
+    const transaction =
+      Engine.context.TransactionController.state.transactions.find(
+        (candidate) => candidate.batchId === batchId,
+      );
+    if (
+      !transaction ||
+      !Engine.context.ApprovalController.hasRequest({ id: transaction.id })
+    ) {
+      return;
+    }
+    isSubscribed = false;
+    Engine.controllerMessenger.unsubscribe(
+      'ApprovalController:stateChange',
+      endIfApprovalRequested,
+    );
+    endTrace({ name, id: traceId, data: { success: true, outcome: 'ready' } });
+    onEnded();
+  };
+
+  Engine.controllerMessenger.subscribe(
+    'ApprovalController:stateChange',
+    endIfApprovalRequested,
+  );
+  endIfApprovalRequested();
+  return () => {
+    if (!isSubscribed) {
+      return;
+    }
+    isSubscribed = false;
+    Engine.controllerMessenger.unsubscribe(
+      'ApprovalController:stateChange',
+      endIfApprovalRequested,
+    );
+  };
 }
 
 // Once the deposit has been abandoned the batch can still reach approval, which
@@ -245,6 +306,13 @@ export function useMoneyAccountDeposit() {
         bottomSheetHeightPercentage: options?.bottomSheetHeightPercentage,
       };
 
+      const setupTraceId = uuidv4();
+      trace({
+        name: TraceName.MoneyDepositConfirmationSetup,
+        op: TraceOperation.MoneyConfirmationSetup,
+        id: setupTraceId,
+      });
+
       // Navigate early for better UX; recover on failure below.
       navigateToConfirmation({
         ...confirmationParams,
@@ -326,6 +394,16 @@ export function useMoneyAccountDeposit() {
       };
       const setup = setUpDeposit();
 
+      let setupTraceEnded = false;
+      const stopWatchingSetup = endSetupTraceWhenApprovalAppears({
+        batchId,
+        traceId: setupTraceId,
+        name: TraceName.MoneyDepositConfirmationSetup,
+        onEnded: () => {
+          setupTraceEnded = true;
+        },
+      });
+
       let rejectOnTimeout: (error: Error) => void = () => undefined;
       const timedOut = new Promise<never>((_resolve, reject) => {
         rejectOnTimeout = reject;
@@ -348,16 +426,40 @@ export function useMoneyAccountDeposit() {
         await Promise.race([setup, timedOut]);
       } catch (error) {
         if (error === abandonError) {
+          if (!setupTraceEnded) {
+            endTrace({
+              name: TraceName.MoneyDepositConfirmationSetup,
+              id: setupTraceId,
+              data: { success: false, outcome: 'timeout' },
+            });
+            setupTraceEnded = true;
+          }
           throw error;
         }
         const errorObj = ensureError(error, `${LOG_TAG} Deposit setup failed`);
+        const isRejected = isUserRejectedError(error, errorObj.message);
+        if (!setupTraceEnded) {
+          endTrace({
+            name: TraceName.MoneyDepositConfirmationSetup,
+            id: setupTraceId,
+            data: isRejected
+              ? { success: false, outcome: 'cancelled' }
+              : {
+                  success: false,
+                  outcome: 'error',
+                  error_name: errorObj.name,
+                },
+          });
+          setupTraceEnded = true;
+        }
         clearMoneyAccountDepositIntent(batchId);
-        if (!isUserRejectedError(error, errorObj.message)) {
+        if (!isRejected) {
           rollBackConfirmation(errorObj);
         }
         // Rethrow so the caller can log the failed initiation.
         throw error;
       } finally {
+        stopWatchingSetup();
         clearTimeout(confirmationLoadWatchdog);
       }
     },
@@ -389,6 +491,9 @@ export function useMoneyAccountWithdrawal() {
 
   const initiateWithdrawal = useCallback(async () => {
     assertMoneyAccountAccessible();
+    let setupTraceId: string | undefined;
+    let stopWatchingSetup: (() => void) | undefined;
+    let setupTraceEnded = false;
 
     try {
       if (!vaultConfig) {
@@ -416,6 +521,22 @@ export function useMoneyAccountWithdrawal() {
       const networkClientId = resolveNetworkClientId(chainIdHex);
       const isGasFeeSponsored = isMonadMainnetChainId(chainIdHex);
 
+      setupTraceId = uuidv4();
+      const batchId = createMoneyAccountBatchId();
+      trace({
+        name: TraceName.MoneyWithdrawConfirmationSetup,
+        op: TraceOperation.MoneyConfirmationSetup,
+        id: setupTraceId,
+      });
+      stopWatchingSetup = endSetupTraceWhenApprovalAppears({
+        batchId,
+        traceId: setupTraceId,
+        name: TraceName.MoneyWithdrawConfirmationSetup,
+        onEnded: () => {
+          setupTraceEnded = true;
+        },
+      });
+
       navigateToConfirmation({
         loader: ConfirmationLoader.AdvancedCustomAmount,
         stack: Routes.MONEY.CONFIRMATIONS_ROOT,
@@ -437,6 +558,7 @@ export function useMoneyAccountWithdrawal() {
       });
 
       await addTransactionBatch({
+        batchId,
         disableHook: true,
         disableSequential: true,
         disableUpgrade: true,
@@ -453,7 +575,22 @@ export function useMoneyAccountWithdrawal() {
         error,
         `${LOG_TAG} Withdrawal transaction failed`,
       );
-      if (!isUserRejectedError(error, errorObj.message)) {
+      const isRejected = isUserRejectedError(error, errorObj.message);
+      if (setupTraceId !== undefined && !setupTraceEnded) {
+        endTrace({
+          name: TraceName.MoneyWithdrawConfirmationSetup,
+          id: setupTraceId,
+          data: isRejected
+            ? { success: false, outcome: 'cancelled' }
+            : {
+                success: false,
+                outcome: 'error',
+                error_name: errorObj.name,
+              },
+        });
+        setupTraceEnded = true;
+      }
+      if (!isRejected) {
         if (isMoneyConfirmationActive()) {
           navigation.goBack();
         }
@@ -463,6 +600,8 @@ export function useMoneyAccountWithdrawal() {
       }
       // Rethrow so the caller can log the failure.
       throw error;
+    } finally {
+      stopWatchingSetup?.();
     }
   }, [
     MoneyToastOptions.withdraw,

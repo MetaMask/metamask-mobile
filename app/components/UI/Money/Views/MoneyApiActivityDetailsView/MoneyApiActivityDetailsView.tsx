@@ -116,6 +116,7 @@ export function MoneyApiActivityDetailsView(): React.JSX.Element | null {
   const routeActivity = params?.activity;
   const { activity: liveActivities } = useMoneyAccountApiActivity({
     enabled: Boolean(routeActivity),
+    surface: 'api_activity_details',
   });
   // The route snapshot can predate a valuation that resolves while this screen is open.
   const activity =

@@ -11,6 +11,7 @@ import {
   type AccountsApiActivity,
   type MicrodepositActivity,
   type MoneyActivityItem,
+  type MoneyActivitySurface,
   type NeobankBankTransferActivity,
 } from '../types/moneyActivity';
 import { MoneyActivityFilter } from '../constants/moneyActivity';
@@ -101,6 +102,7 @@ export interface UseMoneyActivityItemsOptions {
     /** Defaults to {@link AUTO_FILL_MAX_PAGES}. */
     maxPages?: number;
   };
+  surface?: MoneyActivitySurface;
 }
 
 /**
@@ -263,6 +265,7 @@ export function buildMoneyActivityBuckets(
  */
 export function useMoneyActivityItems({
   fill,
+  surface = 'unknown',
 }: UseMoneyActivityItemsOptions = {}): UseMoneyActivityItemsResult {
   const { allTransactions, deposits, transfers, moneyAddress } =
     useMoneyAccountTransactions();
@@ -280,6 +283,7 @@ export function useMoneyActivityItems({
     refetch: refetchApiActivity,
   } = useMoneyAccountApiActivity({
     refetchIntervalMs: cashbackClaim ? 30_000 : false,
+    surface,
   });
   const pendingActivityEnabled = useSelector(
     selectMoneyVbaPendingActivityEnabled,

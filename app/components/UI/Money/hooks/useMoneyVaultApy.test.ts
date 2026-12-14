@@ -180,6 +180,7 @@ describe('useMoneyVaultApy', () => {
     expect(result.current.apyPercentFormatted).toBe('5%');
     expect(result.current.baseApyDecimal).toBe(0.05);
     expect(result.current.baseApyPercent).toBe(5);
+    expect(result.current.apySource).toBe('live');
     expect(mockUseMoneyPremiumVaultRate).toHaveBeenCalledWith({
       enabled: false,
     });
@@ -315,6 +316,7 @@ describe('useMoneyVaultApy', () => {
 
     expect(result.current.apyDecimal).toBe(0.04);
     expect(result.current.apyPercent).toBe(4);
+    expect(result.current.apySource).toBe('fallback');
   });
 
   it('uses the fallback when the query errors', () => {
@@ -339,6 +341,7 @@ describe('useMoneyVaultApy', () => {
 
     expect(result.current.apyDecimal).toBe(0.08);
     expect(result.current.apyPercent).toBe(8);
+    expect(result.current.apySource).toBe('override');
   });
 
   it('preserves a configured zero override', () => {
@@ -423,6 +426,7 @@ describe('useMoneyVaultApy', () => {
     expect(result.current.apyPercentFormatted).toBe('8%');
     expect(result.current.baseApyDecimal).toBe(0.05);
     expect(result.current.baseApyPercent).toBe(5);
+    expect(result.current.apySource).toBe('premium');
     expect(result.current.vaultApyQuery.isLoading).toBe(false);
   });
 

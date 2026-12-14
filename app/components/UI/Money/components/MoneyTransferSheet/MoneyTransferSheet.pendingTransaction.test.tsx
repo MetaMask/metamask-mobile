@@ -132,12 +132,19 @@ jest.mock('../../../../../core/Engine', () => ({
     NetworkController: {
       findNetworkClientIdByChainId: jest.fn(() => 'network-client-1'),
     },
-    ApprovalController: { rejectRequest: jest.fn() },
+    ApprovalController: {
+      rejectRequest: jest.fn(),
+      hasRequest: jest.fn(() => false),
+    },
     TransactionController: {
       get state() {
         return mockEngineState.TransactionController;
       },
     },
+  },
+  controllerMessenger: {
+    subscribe: jest.fn(),
+    unsubscribe: jest.fn(),
   },
 
   get state() {

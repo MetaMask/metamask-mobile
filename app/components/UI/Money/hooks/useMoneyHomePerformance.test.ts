@@ -19,6 +19,7 @@ jest.mock('../../../../util/trace', () => ({
   },
   TraceOperation: {
     MoneyHomePerformance: 'money.home.performance',
+    HomepageMoneyRowPerformance: 'homepage.money_row.performance',
   },
 }));
 
@@ -184,35 +185,86 @@ describe('useMoneyHomePerformance', () => {
     );
   });
 
-  it('ends an in-flight segment when it becomes disabled', () => {
+  it('keeps a started segment reporting when it becomes disabled', () => {
     const { rerender, unmount } = renderHook(
-      ({ enabled }) =>
+      ({ enabled, ready }) =>
         useMoneyHomePerformance({
           segments: [
             {
               name: EARNINGS,
               enabled,
-              ready: false,
+              ready,
               contentState: 'empty',
             },
           ],
         }),
-      { initialProps: { enabled: true } },
+      { initialProps: { enabled: true, ready: false } },
     );
 
-    rerender({ enabled: false });
+    rerender({ enabled: false, ready: false });
+    expect(mockEndTrace).not.toHaveBeenCalled();
 
+    rerender({ enabled: false, ready: true });
     expect(mockEndTrace).toHaveBeenCalledTimes(1);
     expect(mockEndTrace).toHaveBeenCalledWith(
       expect.objectContaining({
         name: EARNINGS,
-        data: { success: false, reason: 'disabled' },
+        data: expect.objectContaining({ success: true }),
       }),
     );
 
     mockEndTrace.mockClear();
     unmount();
     expect(mockEndTrace).not.toHaveBeenCalled();
+  });
+
+  it('merges segment data into the ended span', () => {
+    renderHook(() =>
+      useMoneyHomePerformance({
+        segments: segments(true, true, {
+          balance: { data: { button_count: 3, details_present: false } },
+        }),
+      }),
+    );
+
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: BALANCE,
+        data: expect.objectContaining({
+          button_count: 3,
+          details_present: false,
+          success: true,
+        }),
+      }),
+    );
+  });
+
+  it('uses the caller op and reports an error content state', () => {
+    renderHook(() =>
+      useMoneyHomePerformance({
+        op: TraceOperation.HomepageMoneyRowPerformance,
+        segments: [
+          {
+            name: BALANCE,
+            ready: true,
+            contentState: 'error',
+          },
+        ],
+      }),
+    );
+
+    expect(mockTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: BALANCE,
+        op: TraceOperation.HomepageMoneyRowPerformance,
+      }),
+    );
+    expect(mockEndTrace).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: BALANCE,
+        data: expect.objectContaining({ content_state: 'error' }),
+      }),
+    );
   });
 
   it('ends each segment independently as its ready flag flips', () => {

@@ -26,6 +26,7 @@ interface MoneyActionButtonRowProps {
   details?: ActionButtonConfig;
   /** Brand refresh Liquid Glass tiles; resolved by the screen. */
   isGlass?: boolean;
+  onLayout?: () => void;
 }
 
 const styles = StyleSheet.create({
@@ -46,11 +47,13 @@ const MoneyActionButtonRow = ({
   card,
   details,
   isGlass = false,
+  onLayout,
 }: MoneyActionButtonRowProps) => (
   <Box
     flexDirection={BoxFlexDirection.Row}
     className="gap-2 px-4 pb-2 pt-8"
     testID={MoneyActionButtonRowTestIds.CONTAINER}
+    onLayout={onLayout}
   >
     <Box style={styles.slot}>
       <MainActionButtonGlass

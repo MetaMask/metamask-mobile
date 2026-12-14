@@ -364,6 +364,17 @@ export enum TraceName {
   MoneyHomeHistoricalActivityTimeToContent = 'Money Home Historical Activity Time To Content',
   MoneyHomeEarningsTimeToContent = 'Money Home Earnings Time To Content',
   MoneyHomeApyTimeToContent = 'Money Home APY Time To Content',
+  MoneyHomeNavigationTimeToContent = 'Money Home Navigation Time To Content',
+  MoneyHomeActionRowReady = 'Money Home Action Row Ready',
+  MoneyVbaEligibilityResolve = 'Money VBA Eligibility Resolve',
+  // Money confirmation setup
+  MoneyDepositConfirmationSetup = 'Money Deposit Confirmation Setup',
+  MoneyWithdrawConfirmationSetup = 'Money Withdraw Confirmation Setup',
+  MoneyAddMoneySheetOptionsReady = 'Money Add Money Sheet Options Ready',
+  // Homepage Money row
+  HomepageMoneyRowTimeToContent = 'Homepage Money Row Time To Content',
+  HomepageMoneyRowBalanceTimeToContent = 'Homepage Money Row Balance Time To Content',
+  HomepageMoneyRowApyTimeToContent = 'Homepage Money Row APY Time To Content',
   // Money Home Data Fetches
   MoneyActivityFetch = 'Money Activity Fetch',
   MoneyActivityVaultShareValuationsFetch = 'Money Activity Vault Share Valuations Fetch',
@@ -463,6 +474,8 @@ export enum TraceOperation {
   MoneyHomePerformance = 'money.home.performance',
   MoneyAccountDataFetch = 'money.account.data_fetch',
   MoneyMfaSetup = 'money.mfa.setup',
+  MoneyConfirmationSetup = 'money.confirmation_setup',
+  HomepageMoneyRowPerformance = 'homepage.money_row.performance',
   // Rewards
   RewardsPerformance = 'rewards.performance',
   // Notifications & Braze Performance

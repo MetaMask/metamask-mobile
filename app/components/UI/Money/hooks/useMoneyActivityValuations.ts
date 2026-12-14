@@ -18,6 +18,7 @@ import { MINUTE } from '../../../../constants/time';
 import type {
   AccountsApiActivity,
   AccountsApiDisplayAmount,
+  MoneyActivitySurface,
 } from '../types/moneyActivity';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import {
@@ -56,6 +57,7 @@ interface UseMoneyActivityValuationsOptions {
   moneyAddress: string;
   vaultShareTokens: readonly VaultShareToken[];
   enabled: boolean;
+  surface?: MoneyActivitySurface;
 }
 
 export interface UseMoneyActivityValuationsResult {
@@ -332,6 +334,7 @@ export function useMoneyActivityValuations({
   moneyAddress,
   vaultShareTokens,
   enabled,
+  surface = 'unknown',
 }: UseMoneyActivityValuationsOptions): UseMoneyActivityValuationsResult {
   const networkTier = useNetworkTier();
   const canFetch = networkTier !== 'NONE';
@@ -404,7 +407,10 @@ export function useMoneyActivityValuations({
             {
               name: TraceName.MoneyActivityVaultShareValuationsFetch,
               op: TraceOperation.MoneyAccountDataFetch,
-              tags: { page_indices: group.pageIndices.join(',') },
+              tags: {
+                page_indices: group.pageIndices.join(','),
+                surface,
+              },
             },
             async (context) => {
               const entries = readCachedVaultShareValuations();

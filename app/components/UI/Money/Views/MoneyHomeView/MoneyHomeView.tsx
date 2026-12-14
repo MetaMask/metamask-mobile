@@ -158,6 +158,7 @@ import {
   useMoneyHomePerformance,
   type MoneyHomeSegment,
 } from '../../hooks/useMoneyHomePerformance';
+import { useMoneyHomeNavigationTrace } from '../../hooks/useMoneyHomeNavigationTrace';
 import {
   COMPONENT_NAMES,
   MONEY_TOOLTIP_NAMES,
@@ -254,6 +255,7 @@ const MoneyHomeView = () => {
 
   // Pull-to-refresh state
   const [refreshing, setRefreshing] = useState(false);
+  const [actionRowLaidOut, setActionRowLaidOut] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -342,6 +344,7 @@ const MoneyHomeView = () => {
       count: MONEY_HOME_ACTIVITY_PREVIEW_COUNT,
       ...(historicalValuationsEnabled ? { maxPages: 1 } : {}),
     },
+    surface: 'money_home',
   });
   const activityItems = buckets[MoneyActivityFilter.All];
 
@@ -614,6 +617,7 @@ const MoneyHomeView = () => {
     !!totalFiatRaw &&
     new BigNumber(totalFiatRaw).abs().gte(DUST_THRESHOLD);
   const isFunded = hasSpendableBalance || activityItems.length > 0;
+  const moneyHomeNavigationTrace = useMoneyHomeNavigationTrace(isFunded);
 
   // Providers without a verification status never resolve card state, so card
   // home data settling is what makes the card mode final for them.
@@ -791,6 +795,27 @@ const MoneyHomeView = () => {
       ready: !isEarningsLoading,
       failed: earningsFailed,
       contentState: hasEarningsContent ? 'filled' : 'empty',
+    },
+    {
+      name: TraceName.MoneyHomeActionRowReady,
+      ready: actionRowLaidOut,
+      contentState: 'filled',
+      data: {
+        button_count: actionButtonRowCount,
+        details_pending: isVbaEligibilityLoading,
+        details_present: showVbaDetailsButton,
+      },
+    },
+    {
+      name: TraceName.MoneyVbaEligibilityResolve,
+      enabled: isVbaEligibilityLoading,
+      backdateToMount: true,
+      ready: !isVbaEligibilityLoading,
+      contentState: 'filled',
+      data: {
+        is_eligible: isVbaEligible,
+        market: vbaMarket?.currency ?? 'none',
+      },
     },
   ];
   useMoneyHomePerformance({ segments: moneyHomePerformanceSegments });
@@ -1533,6 +1558,7 @@ const MoneyHomeView = () => {
       style={[styles.safeArea, { paddingTop: topInset }]}
       className="flex-1 bg-default"
       testID={MoneyHomeViewTestIds.CONTAINER}
+      onLayout={moneyHomeNavigationTrace.onLayout}
     >
       {/* Mounted before the content so assistive tech reads the header first. */}
       {!isNativeHeader && (
@@ -1610,6 +1636,7 @@ const MoneyHomeView = () => {
         </Box>
         <MoneyActionButtonRow
           isGlass={isGlass}
+          onLayout={() => setActionRowLaidOut(true)}
           add={{
             onPress: () =>
               handleAddPress({

@@ -8,6 +8,8 @@ export interface PersistedMoneyBalance {
   address: string;
   /** Formatted fiat balance, e.g. "$2,384.34". */
   value: string;
+  /** Exact balance in USD, when written with this field. */
+  rawValue?: string;
   /** Currency code the value was formatted in, e.g. "USD". */
   currency: string;
   /** Epoch milliseconds when the balance was last successfully fetched. */

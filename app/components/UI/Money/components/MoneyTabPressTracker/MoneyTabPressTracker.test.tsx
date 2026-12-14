@@ -9,6 +9,7 @@ import {
 } from '../../constants/moneyEvents';
 import MoneyTabPressTracker from './MoneyTabPressTracker';
 import { selectMoneyEntryContext } from '../../selectors/entry';
+import Routes from '../../../../../constants/navigation/Routes';
 
 jest.mock('../../../../../core/AppConstants', () => ({
   __esModule: true,
@@ -29,6 +30,16 @@ jest.mock('../../../../../constants/urls', () => ({
 
 const mockTrackButtonClicked = jest.fn();
 const mockUseSelector = jest.fn();
+const mockGetCurrentRoute = jest.fn(() => ({ name: 'Wallet' }));
+
+jest.mock('../../../../../core/NavigationService/NavigationService', () => ({
+  __esModule: true,
+  default: {
+    navigation: {
+      getCurrentRoute: () => mockGetCurrentRoute(),
+    },
+  },
+}));
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: unknown) => mockUseSelector(selector),
@@ -42,9 +53,17 @@ jest.mock('../../hooks/useMoneyAnalytics', () => ({
   useMoneyAnalytics: jest.fn(),
 }));
 
+jest.mock('../../navigation/moneyHomeNavigationTrace', () => ({
+  startMoneyHomeNavigationTrace: jest.fn(),
+}));
+
+const { startMoneyHomeNavigationTrace: mockStartMoneyHomeNavigationTrace } =
+  jest.requireMock('../../navigation/moneyHomeNavigationTrace');
+
 describe('MoneyTabPressTracker', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetCurrentRoute.mockReturnValue({ name: 'Wallet' });
     (useMoneyAnalytics as jest.Mock).mockReturnValue({
       trackButtonClicked: mockTrackButtonClicked,
     });
@@ -103,6 +122,20 @@ describe('MoneyTabPressTracker', () => {
         label_key: 'bottom_nav.money',
         redirect_target: SCREEN_NAMES.MONEY_HOME,
       });
+      expect(mockStartMoneyHomeNavigationTrace).toHaveBeenCalledWith('tab');
+    });
+
+    it('does not start the trace when Money Home is already focused', () => {
+      mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME });
+      const onRegister = jest.fn();
+      render(<MoneyTabPressTracker onRegister={onRegister} />);
+
+      const registeredFn = onRegister.mock.calls[0][0] as () => void;
+      act(() => {
+        registeredFn();
+      });
+
+      expect(mockStartMoneyHomeNavigationTrace).not.toHaveBeenCalled();
     });
   });
 
@@ -134,6 +167,7 @@ describe('MoneyTabPressTracker', () => {
         label_key: 'bottom_nav.money',
         redirect_target: SCREEN_NAMES.MONEY_SPLASH,
       });
+      expect(mockStartMoneyHomeNavigationTrace).not.toHaveBeenCalled();
     });
   });
 });
