@@ -27,6 +27,7 @@ export function CardTile({ card, buybackLabel, onPress }: Props) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();
+  const [aspectRatio, setAspectRatio] = useState<number>();
 
   const imageUrl = card.thumbnailUrl ?? card.imageUrl;
   const name = card.name ?? strings('collectibles.revealed_card.unnamed');
@@ -52,12 +53,18 @@ export function CardTile({ card, buybackLabel, onPress }: Props) {
     >
       <View className="overflow-hidden rounded-xl border border-muted bg-default">
         {card.rarity ? <CardRarityGlow rarity={card.rarity} /> : null}
-        <View className="p-2">
+        <View className="p-3">
           {imageUrl && failedImageUrl !== imageUrl ? (
             <Image
               source={{ uri: imageUrl }}
               contentFit="contain"
-              className="h-56 w-full rounded-lg"
+              className={
+                aspectRatio ? 'w-full rounded-lg' : 'h-56 w-full rounded-lg'
+              }
+              style={{ aspectRatio }}
+              onLoad={({ source }) =>
+                setAspectRatio(source.width / source.height)
+              }
               onError={() => setFailedImageUrl(imageUrl)}
               testID={collectiblesTestIds.collectionTileArt(card.cardId)}
             />
@@ -103,11 +110,7 @@ export function CardTile({ card, buybackLabel, onPress }: Props) {
             {subtitle}
           </Text>
         ) : null}
-        <Text
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Bold}
-          numberOfLines={1}
-        >
+        <Text variant={TextVariant.BodyXs} numberOfLines={1}>
           {valueLine}
         </Text>
       </View>

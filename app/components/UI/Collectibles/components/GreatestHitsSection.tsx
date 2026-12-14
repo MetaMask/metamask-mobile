@@ -9,11 +9,7 @@ import type { CollectiblesInventoryCard } from '../types/collectibles';
 import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
 import { openingsFrom } from '../utils/packOpenings';
 import { View } from '../../primitives/View';
-import {
-  CollectiblesCarouselSkeleton,
-  TileGap,
-  tileGap,
-} from './CollectiblesCarousel';
+import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
 import { CardTile } from './CardTile';
 import { LandingSection } from './LandingSection';
 import { packTileWidth } from './PackTile';
@@ -57,8 +53,6 @@ export function GreatestHitsSection() {
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={TileGap}
-          snapToInterval={packTileWidth + tileGap}
-          decelerationRate="fast"
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={tw.style('px-4 pt-2')}
         />

@@ -110,6 +110,8 @@ export function CollectibleCard() {
       <HeaderStandardGlass
         onLayout={onHeaderLayout}
         includesTopInset
+        onBack={() => navigation.goBack()}
+        backButtonProps={{ accessibilityLabel: strings('navigation.back') }}
         title={isSold ? <SoldBalancePill /> : undefined}
         onClose={isSold ? () => navigation.goBack() : undefined}
         closeButtonProps={

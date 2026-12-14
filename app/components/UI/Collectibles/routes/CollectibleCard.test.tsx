@@ -119,6 +119,14 @@ describe('CollectibleCard', () => {
     }
   });
 
+  it('goes back from the header back button', () => {
+    render(<CollectibleCard />);
+
+    fireEvent.press(screen.getByLabelText(strings('navigation.back')));
+
+    expect(mockGoBack).toHaveBeenCalled();
+  });
+
   it('shares the card name from the header share button', async () => {
     const shareSpy = jest
       .spyOn(Share, 'share')
