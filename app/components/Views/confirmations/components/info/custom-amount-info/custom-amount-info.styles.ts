@@ -27,8 +27,8 @@ const styleSheet = (params: { theme: Theme }) => {
     },
 
     // Reserves space in normal flow so alerts (e.g. "Insufficient funds")
-    // never overlap the account selector in bottomBlock, while minHeight
-    // keeps the amount steady when swapping one-line captions.
+    // never overlap the account selector in bottomBlock. minHeight keeps the
+    // amount steady for one-line captions; taller alerts grow in-flow.
     amountCaption: {
       marginTop: 14,
       minHeight: 24,

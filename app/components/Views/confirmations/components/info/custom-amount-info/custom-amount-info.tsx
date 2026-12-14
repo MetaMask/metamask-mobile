@@ -637,9 +637,8 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
             !hasAlert &&
             !hidePayTokenAmount &&
             disablePay !== true && (
-              // The one-line caption is absolutely positioned under the amount.
-              // This banner is taller, so it stays in the bottom block and
-              // does not cover From or Pay with.
+              // The caption under the amount only reserves one line. This
+              // banner is taller, so it stays in the bottom block.
               <MembershipInfo amountFiat={amountFiat} />
             )}
           {stage === CustomAmountStage.AmountInput &&

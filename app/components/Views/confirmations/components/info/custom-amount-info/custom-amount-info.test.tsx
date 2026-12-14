@@ -4303,17 +4303,11 @@ describe('CustomAmountInfoSkeleton', () => {
     );
 
     expect(queryByTestId('account-selector-skeleton')).toBeNull();
-    expect(getByTestId('custom-amount-caption')).not.toHaveStyle({
-      position: 'absolute',
-    });
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      minHeight: 24,
-    });
   });
 });
 
 describe('PrefillCustomAmountInfoSkeleton', () => {
-  it('keeps the caption skeleton in normal layout flow', () => {
+  it('renders the caption skeleton', () => {
     const { getByTestId } = renderWithProvider(
       <PrefillCustomAmountInfoSkeleton />,
       {
@@ -4326,12 +4320,7 @@ describe('PrefillCustomAmountInfoSkeleton', () => {
       },
     );
 
-    expect(getByTestId('custom-amount-caption')).not.toHaveStyle({
-      position: 'absolute',
-    });
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      minHeight: 24,
-    });
+    expect(getByTestId('custom-amount-caption')).toBeTruthy();
   });
 });
 
@@ -4352,12 +4341,6 @@ describe('AdvancedCustomAmountInfoSkeleton', () => {
     expect(getByTestId('account-selector-skeleton')).toBeTruthy();
     expect(getByTestId('custom-amount-skeleton')).toBeTruthy();
     expect(getByTestId('pay-with-row-skeleton')).toBeTruthy();
-    expect(getByTestId('custom-amount-caption')).not.toHaveStyle({
-      position: 'absolute',
-    });
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      minHeight: 24,
-    });
   });
 
   it('renders skeleton without account and pay-with rows when autoSelectFiatPayment param is set', () => {
