@@ -246,12 +246,17 @@ describe('VendorMfaStep', () => {
     `);
   });
 
-  it('shows an authenticator app challenge already in metadata without sending again and verifies the code', async () => {
+  it('shows an authenticator app challenge already in metadata without sending again', async () => {
     const screen = render(AUTHENTICATOR_APP);
     await settle();
 
     expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
     expect(screen.queryByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON)).toBeNull();
+  });
+
+  it('verifies an authenticator app code', async () => {
+    const screen = render(AUTHENTICATOR_APP);
+    await settle();
 
     typeCode(screen, '654321');
 
