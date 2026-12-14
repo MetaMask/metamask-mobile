@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dimensions, Linking } from 'react-native';
+import { Dimensions, Linking, StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -13,7 +13,7 @@ import type {
   PredictMarket,
   PredictSettlementSource,
 } from '../../../types';
-import RulesBottomSheet, { RULES_MAX_HEIGHT_RATIO } from './RulesBottomSheet';
+import RulesBottomSheet from './RulesBottomSheet';
 import { RulesBottomSheetTestIds } from './RulesBottomSheet.testIds';
 
 jest.mock('react-redux', () => ({
@@ -179,7 +179,16 @@ describe('RulesBottomSheet', () => {
     renderRulesSheet({ eventRules: 'Very long event rule.' });
 
     expect(screen.getByTestId(RulesBottomSheetTestIds.CONTENT)).toHaveStyle({
-      maxHeight: height * RULES_MAX_HEIGHT_RATIO,
+      maxHeight: height * 0.6,
     });
+  });
+
+  it('does not set a fixed height on the rules content', () => {
+    renderRulesSheet({ eventRules: 'Short rule.' });
+
+    const style = StyleSheet.flatten(
+      screen.getByTestId(RulesBottomSheetTestIds.CONTENT).props.style,
+    );
+    expect(style).not.toHaveProperty('height');
   });
 });

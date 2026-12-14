@@ -16,7 +16,7 @@ import { EventInfoSheet } from './EventInfoSheet';
 import { RulesBottomSheetTestIds } from './RulesBottomSheet.testIds';
 
 /** Cap the scrollable rules at this share of the window height. */
-export const RULES_MAX_HEIGHT_RATIO = 0.6;
+const RULES_MAX_HEIGHT_RATIO = 0.6;
 
 export interface RulesBottomSheetProps {
   isVisible: boolean;
