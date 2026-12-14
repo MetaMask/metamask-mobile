@@ -2,7 +2,7 @@
  * Marketing-consent integration-test harness.
  *
  * Runs the real client marketing-consent wiring mobile main uses today. There
- * is no core `MarketingConsentController` package mobile can consume yet: the
+ * is no core `MarketingConsentSyncService` package mobile can consume yet: the
  * consent state machine lives in `@metamask/analytics-controller`
  * (`optInToMarketing` / `optOutOfMarketing` / `resetMarketingConsentDecision`),
  * the remote write lives in `OAuthService`, and the app couples them through
@@ -48,7 +48,7 @@
  *     consent flows)
  * ─────────────────────────────────────────────────────────────────────────
  *
- * NOT WIRED (pending the core MarketingConsentController / AUS migration):
+ * NOT WIRED (pending the core MarketingConsentSyncService / AUS migration):
  *   - There is no remote "user storage" consent record in mobile main yet —
  *     the only remote consent surface is the auth-server marketing opt-in
  *     endpoint exercised here.
