@@ -19,8 +19,7 @@ import type { OpenedPack } from '../services/clients/CollectiblesApi.types';
 import { CardTile } from './CardTile';
 import { TileGap } from './CollectiblesCarousel';
 import { LandingSection } from './LandingSection';
-
-const cardTileWidth = 156;
+import { packTileWidth } from './PackTile';
 
 /** Use the card footprint for loading, empty and initial-error states. */
 const JustOpenedSkeleton = (): React.JSX.Element => (
@@ -29,7 +28,7 @@ const JustOpenedSkeleton = (): React.JSX.Element => (
     testID={collectiblesTestIds.justOpenedSkeleton}
   >
     {[0, 1, 2].map((key) => (
-      <Box key={key} style={{ width: cardTileWidth }} className="gap-2">
+      <Box key={key} style={{ width: packTileWidth }} className="gap-2">
         <Box className="rounded-xl border border-muted p-3">
           <Skeleton
             className="w-full rounded-lg"
@@ -87,7 +86,7 @@ const JustOpenedFeed = (): React.JSX.Element => {
   };
   const renderItem = ({ item }: { item: OpenedPack }): React.JSX.Element => (
     <Box
-      style={{ width: cardTileWidth }}
+      style={{ width: packTileWidth }}
       testID={collectiblesTestIds.openingTile(item.packId)}
     >
       {/* GAC-124 owns the back-of-slab arrival flip. Keep a static tile until its handoff. */}
@@ -115,7 +114,7 @@ const JustOpenedFeed = (): React.JSX.Element => {
           keyExtractor={({ packId }) => packId}
           ItemSeparatorComponent={TileGap}
           maintainVisibleContentPosition={{ disabled: true }}
-          drawDistance={hardware === 'LOW' ? cardTileWidth : undefined}
+          drawDistance={hardware === 'LOW' ? packTileWidth : undefined}
           directionalLockEnabled
           showsHorizontalScrollIndicator={false}
           contentContainerClassName="px-4 pt-2"
