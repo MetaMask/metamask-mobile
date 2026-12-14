@@ -15,9 +15,9 @@ const card = {
 };
 
 jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/useOpenedPacks',
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPacks',
   () => ({
-    useOpenedPacks: () => ({
+    useCollectiblesPacks: () => ({
       data: [{ card }, { card }],
       isLoading: false,
     }),

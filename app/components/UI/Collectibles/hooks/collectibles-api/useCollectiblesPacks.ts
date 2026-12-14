@@ -6,8 +6,8 @@ import type {
   CollectiblesQueryOptions,
 } from './collectiblesApiQuery.types';
 
-/** Read `getPacks` unchanged. Callers choose API filters and presentation. */
-export function useOpenedPacks(
+/** Read `GET /packs` unchanged. Keep this hook generic; screens choose filters and ordering. */
+export function useCollectiblesPacks(
   request: CollectiblesApiRequest<'getPacks'>,
   options: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
 ): UseQueryResult<CollectiblesApiResult<'getPacks'>> {

@@ -25,8 +25,11 @@ Use `useCollectiblesPackTypeStats({ packType, window: '24h' })` for period-speci
 activity, or pass `from` and `to` for an explicit interval. Stats stay fresh for
 two seconds. The opening count and
 volume use that period. The last-Epic indicators describe the current streak.
-Use `useOpenedPacks` for public openings or greatest hits, and the wallet
-and card hooks for ownership, balance and statistics. Keep supported endpoint
+Use `useCollectiblesPacks` for `GET /packs`, including public openings and greatest
+hits. Keep its name aligned with the API resource and `getPacks`; screens choose
+filters and ordering, while presentation hooks own queueing and pause/resume.
+The current API returns indexed openings; the generic hook adds no filtering.
+Use the wallet and card hooks for ownership, balance and statistics. Keep supported endpoint
 hooks even when their replacement screen is not connected yet.
 
 `useCollectiblesPackTypeEpicIntervals({ packType, limit }, { enabled })` reads
