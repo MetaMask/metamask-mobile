@@ -8,6 +8,7 @@ import { getEventLiveWindow } from '../../../../events/window';
 import type { PredictEvent } from '../../../../types';
 import { UpDownEventBody } from './UpDownEventBody';
 import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
+import { PullToRefresh } from '../../../../../../../component-library/components-temp/PullToRefresh';
 import {
   WINDOW_RESULT_MAX_ATTEMPTS,
   WINDOW_RESULT_REFRESH_MS,
@@ -116,9 +117,8 @@ describe('UpDownEventBody reads after the close', () => {
       'This is taking longer than usual. Pull down to check again.',
     );
 
-    const scrollView = screen.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
     await act(async () => {
-      scrollView.props.refreshControl.props.onRefresh();
+      screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
     });
     expect(
       screen.queryByTestId(UpDownEventBodyTestIds.RESULT_HINT),
