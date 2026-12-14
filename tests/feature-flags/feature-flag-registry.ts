@@ -4364,6 +4364,25 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
+  earnMoneyEarningsTabVisibility: {
+    name: 'earnMoneyEarningsTabVisibility',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: {
+      standard: {
+        earnings: true,
+        apy: true,
+        allocation: true,
+      },
+      premium: {
+        earnings: false,
+        apy: false,
+        allocation: false,
+      },
+    },
+    status: FeatureFlagStatus.Active,
+  },
+
   earnMoneyDepositBrazeCampaignEnabled: {
     name: 'earnMoneyDepositBrazeCampaignEnabled',
     type: FeatureFlagType.Remote,
