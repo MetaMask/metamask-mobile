@@ -490,6 +490,18 @@ describe('PerpsMarketTradesList', () => {
   });
 
   describe('Hook Integration', () => {
+    it('scopes the fills to the venue of the market', () => {
+      mockUsePerpsMarketFills.mockReturnValue(createMockFillsReturn());
+
+      render(<PerpsMarketTradesList symbol="BTC" providerId="lighter" />);
+
+      expect(mockUsePerpsMarketFills).toHaveBeenCalledWith({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        throttleMs: 0,
+      });
+    });
+
     it('calls usePerpsMarketFills with correct params', () => {
       mockUsePerpsMarketFills.mockReturnValue(createMockFillsReturn());
 
