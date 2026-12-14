@@ -132,7 +132,7 @@ describe('EventCardStandard', () => {
   });
 
   describe('binary Event', () => {
-    it('shows the title, the close date and volume line, and Yes and No rows with percentage odds', () => {
+    it('shows the title, the close date line and volume footer, and Yes and No rows with percentage odds', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')])}
@@ -146,7 +146,10 @@ describe('EventCardStandard', () => {
       });
       expect(
         screen.getByTestId('predict-next-event-subtitle-event-1'),
-      ).toHaveTextContent('Closes Jul 2028 · $4.2M');
+      ).toHaveTextContent('Closes Jul 2028', { exact: true });
+      expect(
+        screen.getByTestId('predict-next-event-volume-event-1'),
+      ).toHaveTextContent('$4.2M vol.', { exact: true });
       expect(
         screen.getByTestId('predict-next-event-subtitle-event-1'),
       ).toHaveStyle({
@@ -344,7 +347,7 @@ describe('EventCardStandard', () => {
       });
     });
 
-    it('has no image beside the title, no footer and no multiplier', () => {
+    it('has no image beside the title, no category tag and no multiplier', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')])}
@@ -355,11 +358,7 @@ describe('EventCardStandard', () => {
       expect(
         screen.queryByTestId('predict-next-event-image-event-1'),
       ).not.toBeOnTheScreen();
-      expect(
-        screen.queryByTestId('predict-next-event-footer-kalshi-event-1'),
-      ).not.toBeOnTheScreen();
       expect(screen.queryByText('Politics')).not.toBeOnTheScreen();
-      expect(screen.queryByText(/Vol$/)).not.toBeOnTheScreen();
       expect(screen.queryByText(/x$/)).not.toBeOnTheScreen();
     });
   });
@@ -523,7 +522,7 @@ describe('EventCardStandard', () => {
   });
 
   describe('subtitle', () => {
-    it('shows only the volume when the close date is missing', () => {
+    it('omits the line when the close date is missing, and keeps the volume in the footer', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')], { closesAt: undefined })}
@@ -532,24 +531,59 @@ describe('EventCardStandard', () => {
       );
 
       expect(
-        screen.getByTestId('predict-next-event-subtitle-event-1'),
-      ).toHaveTextContent('$4.2M');
+        screen.queryByTestId('predict-next-event-subtitle-event-1'),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId('predict-next-event-volume-event-1'),
+      ).toHaveTextContent('$4.2M vol.', { exact: true });
+    });
+  });
+
+  describe('volume footer', () => {
+    it('shows the volume on a multi-market Event too', () => {
+      render(
+        <EventCardStandard event={event(threeMarkets())} onPress={jest.fn()} />,
+      );
+
+      expect(
+        screen.getByTestId('predict-next-event-volume-event-1'),
+      ).toHaveTextContent('$4.2M vol.', { exact: true });
     });
 
-    it('omits the line when close date and volume are both missing', () => {
+    it('omits the footer when the Event has no volume', () => {
       render(
         <EventCardStandard
-          event={event([market('market-1')], {
-            closesAt: undefined,
-            volume: undefined,
-          })}
+          event={event([market('market-1')], { volume: undefined })}
           onPress={jest.fn()}
         />,
       );
 
       expect(
-        screen.queryByTestId('predict-next-event-subtitle-event-1'),
+        screen.queryByTestId(EventCardTestIds.volumeFooter('event-1')),
       ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId('predict-next-event-volume-event-1'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('opens the Event from the footer without ordering', async () => {
+      const onPress = jest.fn();
+      const onOrder = jest.fn();
+
+      render(
+        <EventCardStandard
+          event={event([market('market-1')])}
+          onPress={onPress}
+          onOrder={onOrder}
+        />,
+      );
+
+      await userEvent
+        .setup()
+        .press(screen.getByTestId(EventCardTestIds.volumeFooter('event-1')));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onOrder).not.toHaveBeenCalled();
     });
   });
 
@@ -995,12 +1029,47 @@ describe('EventCardStandard trending', () => {
       ).toHaveTextContent('Grammys · Tonight');
     });
 
-    it('falls back to the close date and volume without a subtitle', () => {
+    it('falls back to the close date without a subtitle', () => {
       renderCard({ event: albumOfTheYear({ subtitle: undefined }) });
 
       expect(
         screen.getByTestId(`predict-next-event-subtitle-${EVENT_ID}`),
-      ).toHaveTextContent('Closes Feb 2027 · $2.1M');
+      ).toHaveTextContent('Closes Feb 2027', { exact: true });
+    });
+  });
+
+  describe('volume footer', () => {
+    it('shows the volume at the bottom of the card, not in the subtitle', () => {
+      renderCard();
+
+      expect(
+        screen.getByTestId(`predict-next-event-subtitle-${EVENT_ID}`),
+      ).not.toHaveTextContent('$2.1M');
+      expect(
+        screen.getByTestId(`predict-next-event-volume-${EVENT_ID}`),
+      ).toHaveTextContent('$2.1M vol.', { exact: true });
+    });
+
+    it('omits the footer when the Event has no volume', () => {
+      renderCard({ event: albumOfTheYear({ volume: undefined }) });
+
+      expect(
+        screen.queryByTestId(EventCardTestIds.volumeFooter(EVENT_ID)),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('opens the Event from the footer without ordering', async () => {
+      const onPress = jest.fn();
+      const onOrder = jest.fn();
+
+      renderCard({ onPress, onOrder });
+
+      await userEvent
+        .setup()
+        .press(screen.getByTestId(EventCardTestIds.volumeFooter(EVENT_ID)));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onOrder).not.toHaveBeenCalled();
     });
   });
 

@@ -13,6 +13,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import { useTransactionPayToken } from './useTransactionPayToken';
 import {
   useIsTransactionPayQuoteLoading,
@@ -314,13 +315,7 @@ export function useTransactionPayMetrics() {
   if (
     payToken &&
     (hasTransactionType(transactionMeta, [TransactionType.perpsDeposit]) ||
-      hasTransactionType(transactionMeta, [TransactionType.predictDeposit]) ||
-      hasTransactionType(transactionMeta, [
-        TransactionType.predictDepositAndOrder,
-      ]) ||
-      hasTransactionType(transactionMeta, [
-        TransactionType.predictKalshiDeposit,
-      ]) ||
+      hasTransactionType(transactionMeta, PREDICT_DEPOSIT_TYPES) ||
       hasTransactionType(transactionMeta, [
         TransactionType.moneyAccountDeposit,
       ]))
@@ -396,15 +391,7 @@ const ENTRY_POINT_MAP: [TransactionType[], MmPayEntryPoint][] = [
     ],
     'perps',
   ],
-  [
-    [
-      TransactionType.predictDeposit,
-      TransactionType.predictDepositAndOrder,
-      TransactionType.predictKalshiDeposit,
-      TransactionType.predictWithdraw,
-    ],
-    'predict',
-  ],
+  [[...PREDICT_DEPOSIT_TYPES, TransactionType.predictWithdraw], 'predict'],
   [
     [TransactionType.moneyAccountDeposit, TransactionType.moneyAccountWithdraw],
     'money_account',

@@ -236,7 +236,7 @@ describe('Collectibles data service integration', () => {
         external_id: 'pokemon_50',
         price: '50000000',
         priceAmount: '50000000',
-        odds: { common: 0.8, epic: 0.01 },
+        odds: { common: 0.79, epic: 0.02 },
         tierRanges: { common: { start: '30000000', end: '60000000' } },
       },
       stats: { openedCount: 3, volumeUsd: '0' },
