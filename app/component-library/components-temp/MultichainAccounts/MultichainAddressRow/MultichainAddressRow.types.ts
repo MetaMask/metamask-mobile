@@ -63,4 +63,10 @@ export interface MultichainAddressRowProps {
    * Optional test ID for testing purposes
    */
   testID?: string;
+
+  /**
+   * Optional Tailwind classes for the row container. Spread onto the root
+   * `Box` after the default `gap-4 p-4`, so it replaces those defaults.
+   */
+  className?: string;
 }

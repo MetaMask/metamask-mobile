@@ -30,6 +30,7 @@ import {
 import { moneyFormatUsd } from '../utils/moneyFormatFiat';
 import { TELLER_ABI } from '../utils/moneyAccountTransactions';
 import {
+  isBridgeActivity,
   isMembershipTopUpTx,
   isMoneyAccountTx,
   isMoneyDepositTx,
@@ -231,6 +232,10 @@ export const useMoneyTransactionStatus = () => {
     ) => {
       const isSend = isPerpsPredictMoneyDeposit(transactionMeta);
       const isRescue = isMusdRescueSendTx(transactionMeta);
+      const isBridge = isBridgeActivity(transactionMeta);
+      if (isBridge) {
+        return;
+      }
       if (!isMoneyAccountTx(transactionMeta) && !isSend && !isRescue) return;
       // The rescue pending toast is shown immediately by the review screen at
       // submission start; the monitor must not duplicate it on `approved`.
@@ -284,6 +289,9 @@ export const useMoneyTransactionStatus = () => {
         !isMembershipTopUp
       )
         return;
+      if (isBridgeActivity(transactionMeta)) {
+        return;
+      }
       cancelPendingInProgress(transactionMeta.id);
       // Declining 2-step verification is not a failure.
       if (isUserRejectedError(transactionMeta.error, '')) return;
@@ -332,6 +340,9 @@ export const useMoneyTransactionStatus = () => {
         !isRescue
       )
         return;
+      if (isBridgeActivity(transactionMeta)) {
+        return;
+      }
       // The in-progress toast has no timeout and is normally dismissed by the
       // final toast replacing it. It has actually been displayed only if its
       // key was reserved and its deferral timer already fired.
@@ -404,8 +415,7 @@ export const useMoneyTransactionStatus = () => {
           TransactionType.moneyAccountDeposit,
         );
         const amountBaseUnit = decodeTellerDepositAmount(
-          depositNested?.data ??
-            (transactionMeta.txParams?.data as string | undefined),
+          depositNested?.data ?? transactionMeta.txParams?.data,
         );
         const amountFiat =
           amountBaseUnit !== undefined

@@ -10592,7 +10592,6 @@
     "your_balance": "내 잔액",
     "apy_label": "{{percentage}}% APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "프리미엄",
     "apy_upgrading_pill": "프리미엄 APY로 업그레이드 중",
     "apy_downgrading_pill": "기본 APY로 전환 중",
     "balance_unavailable": "잔액을 확인할 수 없음",

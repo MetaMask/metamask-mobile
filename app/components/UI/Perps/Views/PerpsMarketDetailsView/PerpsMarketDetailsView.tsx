@@ -116,6 +116,7 @@ import type { SocialFeedPageHandle } from '../../../SocialFeed/types';
 import { useSocialFeedPostNavigation } from '../../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation';
 import PerpsPostToFeedButton from '../../components/PerpsPostToFeedButton';
 import { usePerpsSocialEnabled } from '../../hooks/usePerpsSocialEnabled';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import { usePerpsTradeVenue } from '../../hooks/usePerpsTradeVenue';
 import PerpsTradeOnRow from '../../components/PerpsTradeOnSheet/PerpsTradeOnRow';
 import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSheet';
@@ -150,7 +151,6 @@ import {
   usePerpsMarketAboutTracking,
 } from '../../hooks';
 import { usePerpsMarketHeaderActions } from '../../hooks/usePerpsMarketHeaderActions';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../hooks/usePerpsScreenVsBottomSheetAbTest';
 import type { ConfirmationLoader } from '../../../../Views/confirmations/components/confirm/confirm-component';
 import { useConfirmNavigation } from '../../../../Views/confirmations/hooks/useConfirmNavigation';
 import { useDefaultPayWithTokenWhenNoPerpsBalance } from '../../hooks/useDefaultPayWithTokenWhenNoPerpsBalance';
@@ -247,7 +247,6 @@ import {
   withPendingTransactionActiveAbTests,
 } from '../../../../../util/transactions/transaction-active-ab-test-attribution-registry';
 import type { NavigationAnalyticsRouteParams } from '../../../../../util/analytics/navigationAnalyticsAttribution';
-import PerpsSelectAdjustMarginActionView from '../PerpsSelectAdjustMarginActionView';
 import PerpsSelectModifyActionView from '../PerpsSelectModifyActionView';
 import { createStyles } from './PerpsMarketDetailsView.styles';
 import type { PerpsMarketDetailsViewProps } from './PerpsMarketDetailsView.types';
@@ -358,20 +357,15 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     navigateToAdjustMargin,
     navigateToClosePosition,
   } = usePerpsNavigation();
-  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
 
   // Use position management hook for bottom sheet state and handlers
   const {
     showModifyActionSheet,
-    showAdjustMarginActionSheet,
     showReversePositionSheet,
     modifyActionSheetRef,
-    adjustMarginActionSheetRef,
     reversePositionSheetRef,
     openModifySheet,
-    openAdjustMarginSheet,
     closeModifySheet,
-    closeAdjustMarginSheet,
     closeReversePositionSheet,
     handleReversePosition,
   } = usePositionManagement();
@@ -459,6 +453,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // (its symbol and providerId), or the row as routed.
   const market = selectedVenueMarket ?? rowMarket;
 
+  // With multi-provider on, the HIP-3 DEX shows in the "Trade on" row; with it
+  // off there is no such row, so the Stats header keeps the DEX tag.
+  const { isMultiProviderEnabled } = usePerpsProvider();
+  const dexName = market?.marketSource || undefined;
+
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
   );
@@ -540,10 +539,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
   const { gate, isBlocked } = useComplianceGate(selectedAddress ?? '');
 
-  // Limit the approval prewarm to the bottom-sheet treatment that needs the
-  // tap-to-sheet performance improvement. Control keeps its existing flow.
+  // Prewarm the approval so the tap-to-sheet open is fast.
   usePerpsPrewarmDepositOrder({
-    enabled: isEligible && !isBlocked && useBottomSheet,
+    enabled: isEligible && !isBlocked,
     marketProviderId: market?.providerId,
     transactionActiveAbTests,
   });
@@ -1385,7 +1383,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           chartLibrary,
           defaultSzDecimals: marketData?.szDecimals,
           defaultMaxLeverage: marketData?.maxLeverage,
-          ...(useBottomSheet ? { useBottomSheet: true } : {}),
           ...(transactionActiveAbTests?.length
             ? { transactionActiveAbTests }
             : {}),
@@ -1408,7 +1405,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       market?.providerId,
       marketData,
       chartLibrary,
-      useBottomSheet,
     ],
   );
 
@@ -1462,7 +1458,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         position: existingPosition,
         initialTakeProfitPrice: existingPosition.takeProfitPrice,
         initialStopLossPrice: existingPosition.stopLossPrice,
-        ...(useBottomSheet ? { useBottomSheet: true } : {}),
         onConfirm: async (
           positionFromRoute?: Position,
           takeProfitPrice?: string,
@@ -1492,7 +1487,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     handleUpdateTPSL,
     isEligible,
     track,
-    useBottomSheet,
   ]);
 
   const handleMarginPress = useCallback(() => {
@@ -1511,26 +1505,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         return;
       }
 
-      // The bottom sheet treatment carries its own add/remove toggle, so the
-      // separate action-choice sheet is redundant there.
-      if (useBottomSheet) {
-        navigateToAdjustMargin(existingPosition, 'add', {
-          useBottomSheet: true,
-        });
-        return;
-      }
-
-      openAdjustMarginSheet();
+      // The adjust margin sheet carries its own add/remove toggle.
+      navigateToAdjustMargin(existingPosition, 'add');
     });
-  }, [
-    gate,
-    existingPosition,
-    openAdjustMarginSheet,
-    isEligible,
-    track,
-    navigateToAdjustMargin,
-    useBottomSheet,
-  ]);
+  }, [gate, existingPosition, isEligible, track, navigateToAdjustMargin]);
 
   const handleSharePress = useCallback(() => {
     if (!existingPosition) return;
@@ -1637,9 +1615,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         return;
       }
 
-      navigateToAdjustMargin(existingPosition, 'add', {
-        useBottomSheet,
-      });
+      navigateToAdjustMargin(existingPosition, 'add');
 
       // Track the interaction - use ADD_MARGIN interaction type for banner clicks
       track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
@@ -1650,14 +1626,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           PERPS_EVENT_VALUE.SOURCE.STOP_LOSS_PROMPT_BANNER,
       });
     });
-  }, [
-    gate,
-    existingPosition,
-    track,
-    isEligible,
-    navigateToAdjustMargin,
-    useBottomSheet,
-  ]);
+  }, [gate, existingPosition, track, isEligible, navigateToAdjustMargin]);
 
   // Handler for "Set Stop Loss" from stop loss prompt banner
   const handleSetStopLossFromBanner = useCallback(() => {
@@ -1993,7 +1962,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             onTooltipPress={handleTooltipPress}
             nextFundingTime={market?.nextFundingTime}
             fundingIntervalHours={market?.fundingIntervalHours}
-            dexName={market?.marketSource || undefined}
+            dexName={isMultiProviderEnabled ? undefined : dexName}
             onOrderBookPress={
               isOrderBookEnabled ? handleOrderBookPress : undefined
             }
@@ -2045,6 +2014,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       market,
       rowMarket,
       marketStats,
+      dexName,
+      isMultiProviderEnabled,
       handleTooltipPress,
       isOrderBookEnabled,
       handleOrderBookPress,
@@ -2202,7 +2173,9 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   const hasTradeActions = hasLongShortButtons && !isTradingHalted;
   // The venue picker stays reachable when trade actions are hidden.
-  const hasActionsFooter = hasTradeActions || isSelectorVisible;
+  const showTradeOnRow =
+    isSelectorVisible || (isMultiProviderEnabled && !!dexName);
+  const hasActionsFooter = hasTradeActions || showTradeOnRow;
   const isFeedScroller = isPerpsSocialEnabled && feedAssetIds !== null;
   // One FlashList scrolls every tab. The disclaimer stays inside Overview
   // and Top traders, which unmount on Feed. A list footer would be recycled
@@ -2591,10 +2564,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
               )}
             </>
           )}
-          {isSelectorVisible ? (
+          {showTradeOnRow ? (
             <PerpsTradeOnRow
               providerId={tradeVenueId}
-              onPress={handleTradeOnRowPress}
+              dexName={dexName}
+              onPress={isSelectorVisible ? handleTradeOnRowPress : undefined}
               testID={PerpsTradeOnSelectorsIDs.ROW}
             />
           ) : null}
@@ -2717,17 +2691,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           onClose={closeModifySheet}
           onReversePosition={handleReversePosition}
           testID={PerpsMarketDetailsViewSelectorsIDs.MODIFY_ACTION_SHEET}
-          useBottomSheet={useBottomSheet}
-        />
-      )}
-
-      {/* Adjust Margin Action Bottom Sheet - Rendered conditionally using PerpsHomeView pattern */}
-      {showAdjustMarginActionSheet && (
-        <PerpsSelectAdjustMarginActionView
-          sheetRef={adjustMarginActionSheetRef}
-          position={existingPosition ?? undefined}
-          onClose={closeAdjustMarginSheet}
-          useBottomSheet={useBottomSheet}
         />
       )}
 

@@ -109,6 +109,15 @@ describe('handleSocialTraderUrl', () => {
     );
   });
 
+  it('ignores a URL fragment after the traderId', () => {
+    handleSocialTraderUrl({ actionPath: '?traderId=trader-1#preview' });
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.SOCIAL.PROFILE,
+      expect.objectContaining({ traderId: 'trader-1' }),
+    );
+  });
+
   it('falls back to Social home when traderId is missing', () => {
     handleSocialTraderUrl({ actionPath: '' });
 

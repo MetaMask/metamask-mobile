@@ -36,11 +36,9 @@ import {
 } from '../utils/orderUtils';
 import PerpsCancelAllOrdersView from '../Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
 import PerpsCloseAllPositionsView from '../Views/PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
-import PerpsSelectAdjustMarginActionView from '../Views/PerpsSelectAdjustMarginActionView/PerpsSelectAdjustMarginActionView';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 import { usePerpsNavigation } from './usePerpsNavigation';
 import { usePerpsProOrderEdit } from './usePerpsProOrderEdit';
-import { usePerpsScreenVsBottomSheetAbTest } from './usePerpsScreenVsBottomSheetAbTest';
 import { usePerpsSharePosition } from './usePerpsSharePosition';
 import { PERPS_SHARE_POSITION_SOURCE } from '../Views/PerpsSharePositionView/PerpsSharePositionView.constants';
 import { usePerpsTPSLUpdate } from './usePerpsTPSLUpdate';
@@ -110,15 +108,12 @@ export const usePerpsProPositionsPanelActions =
     const { showToast, PerpsToastOptions } = usePerpsToasts();
     const { guard: guardWatchOnly } = useWatchOnlyGuard();
     const { playImpact } = useHaptics();
-    const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
 
     const [showCloseAllSheet, setShowCloseAllSheet] = useState(false);
     const [showCancelAllSheet, setShowCancelAllSheet] = useState(false);
     const [reversePosition, setReversePosition] = useState<Position | null>(
       null,
     );
-    const [adjustMarginPosition, setAdjustMarginPosition] =
-      useState<Position | null>(null);
     const [isGeoBlockVisible, setIsGeoBlockVisible] = useState(false);
     const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(
       null,
@@ -127,7 +122,6 @@ export const usePerpsProPositionsPanelActions =
     const closeAllSheetRef = useRef<BottomSheetRef>(null);
     const cancelAllSheetRef = useRef<BottomSheetRef>(null);
     const reversePositionSheetRef = useRef<BottomSheetRef>(null);
-    const adjustMarginSheetRef = useRef<BottomSheetRef>(null);
 
     const closeGeoBlockModal = useCallback(() => {
       setIsGeoBlockVisible(false);
@@ -205,10 +199,6 @@ export const usePerpsProPositionsPanelActions =
       setReversePosition(null);
     }, []);
 
-    const handleAdjustMarginSheetClose = useCallback(() => {
-      setAdjustMarginPosition(null);
-    }, []);
-
     useEffect(() => {
       if (showCloseAllSheet) {
         closeAllSheetRef.current?.onOpenBottomSheet();
@@ -226,12 +216,6 @@ export const usePerpsProPositionsPanelActions =
         reversePositionSheetRef.current?.onOpenBottomSheet();
       }
     }, [reversePosition]);
-
-    useEffect(() => {
-      if (adjustMarginPosition) {
-        adjustMarginSheetRef.current?.onOpenBottomSheet();
-      }
-    }, [adjustMarginPosition]);
 
     const handleClosePosition = useCallback(
       (position: Position) => {
@@ -295,7 +279,6 @@ export const usePerpsProPositionsPanelActions =
               initialStopLossPrice: position.stopLossPrice,
               leverage: position.leverage.value,
               enableHaptics: true,
-              ...(useBottomSheet ? { useBottomSheet: true } : {}),
               onConfirm: async (
                 positionFromRoute?: Position,
                 takeProfitPrice?: string,
@@ -314,13 +297,7 @@ export const usePerpsProPositionsPanelActions =
           },
         );
       },
-      [
-        handleUpdateTPSL,
-        navigation,
-        playImpact,
-        runGatedEligibleAction,
-        useBottomSheet,
-      ],
+      [handleUpdateTPSL, navigation, playImpact, runGatedEligibleAction],
     );
 
     const isPositionMarginEditable = useCallback(
@@ -339,17 +316,7 @@ export const usePerpsProPositionsPanelActions =
           () => {
             playImpact(ImpactMoment.PageNavigation).catch(() => undefined);
 
-            // The bottom sheet treatment carries its own add/remove toggle, so
-            // the separate action-choice sheet is redundant there.
-            if (useBottomSheet) {
-              navigateToAdjustMargin(position, 'add', {
-                enableHaptics: true,
-                useBottomSheet: true,
-              });
-              return;
-            }
-
-            setAdjustMarginPosition(position);
+            navigateToAdjustMargin(position, 'add', { enableHaptics: true });
           },
         );
       },
@@ -358,7 +325,6 @@ export const usePerpsProPositionsPanelActions =
         playImpact,
         runGatedEligibleAction,
         navigateToAdjustMargin,
-        useBottomSheet,
       ],
     );
 
@@ -509,18 +475,6 @@ export const usePerpsProPositionsPanelActions =
             </PerpsProModalPortal>
           )}
 
-          {adjustMarginPosition && (
-            <PerpsProModalPortal onRequestClose={handleAdjustMarginSheetClose}>
-              <PerpsSelectAdjustMarginActionView
-                sheetRef={adjustMarginSheetRef}
-                position={adjustMarginPosition}
-                onClose={handleAdjustMarginSheetClose}
-                enableHaptics
-                useBottomSheet={useBottomSheet}
-              />
-            </PerpsProModalPortal>
-          )}
-
           {renderOrderEditSheets()}
 
           {isGeoBlockVisible && (
@@ -536,9 +490,7 @@ export const usePerpsProPositionsPanelActions =
         </>
       ),
       [
-        adjustMarginPosition,
         closeGeoBlockModal,
-        handleAdjustMarginSheetClose,
         handleCancelAllSheetClose,
         handleCloseAllSheetClose,
         handleReverseSheetClose,
@@ -547,7 +499,6 @@ export const usePerpsProPositionsPanelActions =
         reversePosition,
         showCancelAllSheet,
         showCloseAllSheet,
-        useBottomSheet,
       ],
     );
 

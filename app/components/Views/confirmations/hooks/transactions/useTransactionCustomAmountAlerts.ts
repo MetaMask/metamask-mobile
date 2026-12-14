@@ -10,11 +10,9 @@ const PENDING_AMOUNT_ALERTS: AlertKeys[] = [
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.FiatBuyAmountLimit,
-  AlertKeys.DepositLimit,
 ];
 
 const KEYBOARD_ALERTS: AlertKeys[] = [
-  AlertKeys.DepositLimit,
   AlertKeys.FiatBuyAmountLimit,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.LighterAccountLookupFailed,
@@ -32,7 +30,6 @@ const ON_CHANGE_ALERTS = [
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.InsufficientPayTokenBalance,
   AlertKeys.FiatBuyAmountLimit,
-  AlertKeys.DepositLimit,
 ];
 
 const PRIORITY_ALERT_KEYS: AlertKeys[] = [
@@ -86,7 +83,7 @@ export function useTransactionCustomAmountAlerts({
 
   const firstAlert = useMemo(() => {
     // An alert evaluated from the pending amount can also be registered as a
-    // confirmation alert (deposit and fiat buy limits are both), which would
+    // confirmation alert (the fiat buy limit is), which would
     // otherwise surface the same key twice. Keep the pending copy, which is
     // derived from the amount currently on the keypad.
     const seenKeys = new Set<string>();

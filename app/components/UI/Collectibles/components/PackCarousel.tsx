@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { useLinkProps, useNavigation } from '@react-navigation/native';
+import {
+  useNavigation,
+  useRoute,
+  type NavigationProp,
+  type NavigationState,
+  type RouteProp,
+} from '@react-navigation/native';
+import type { NativeStackNavigationEventMap } from '@react-navigation/native-stack';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -37,8 +44,14 @@ import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
 import { useHomePacks } from '../hooks/useHomePacks';
 import type { HomePack } from '../types/packs';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+  type CollectiblesStackParamList,
+} from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from './Sheet';
 import {
   collectorCryptUrl,
   homeCarouselPacksLimit,
@@ -159,7 +172,21 @@ interface Props {
 
 function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
-  const navigation = useNavigation();
+  const navigation =
+    useNavigation<
+      NavigationProp<
+        CollectiblesParamList,
+        typeof collectiblesRoutes.home,
+        undefined,
+        NavigationState,
+        object,
+        NativeStackNavigationEventMap
+      >
+    >();
+  const { params } =
+    useRoute<
+      RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.home>
+    >();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
@@ -176,10 +203,19 @@ function PackCarouselContent({ packs }: Props) {
   const selectIndex = (nextIndex: number) =>
     setSelectedCode(packs[nextIndex].code);
 
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packType: pack.code },
-  });
+  const buySheetRef = useRef<SheetRef>(null);
+  const shouldOpenBuySheet = params?.openBuySheet;
+
+  useEffect(() => {
+    if (!shouldOpenBuySheet) {
+      return;
+    }
+    return navigation.addListener('transitionEnd', () => {
+      navigation.setParams({ openBuySheet: undefined });
+      buySheetRef.current?.present();
+    });
+  }, [navigation, shouldOpenBuySheet]);
+
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
   const handleCollectorCryptPress = useCallback(() => {
@@ -220,7 +256,13 @@ function PackCarouselContent({ packs }: Props) {
   }: CarouselRenderItemInfo<HomePack>) => (
     <PackCarouselItem
       pack={item}
-      onPress={() => focusPack(itemIndex)}
+      onPress={() =>
+        itemIndex === index
+          ? navigation.navigate(collectiblesRoutes.packDetail, {
+              packType: item.code,
+            })
+          : focusPack(itemIndex)
+      }
       isFocused={itemIndex === index}
       isLowHardware={isLowHardware}
       shouldRenderArtwork={
@@ -270,14 +312,13 @@ function PackCarouselContent({ packs }: Props) {
       </View>
       <View className="px-4 pt-6">
         <Button
-          {...buySheetLink}
+          onPress={() => buySheetRef.current?.present()}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
         >
           {strings('collectibles.packs.open_price', {
             price: formatCurrency(pack.priceUsd, 'USD', {
-              minimumFractionDigits: 0,
               maximumFractionDigits: 0,
             }),
           })}
@@ -308,6 +349,8 @@ function PackCarouselContent({ packs }: Props) {
           />
         </Pressable>
       </View>
+
+      <BuySheet ref={buySheetRef} packType={pack.code} />
     </View>
   );
 }

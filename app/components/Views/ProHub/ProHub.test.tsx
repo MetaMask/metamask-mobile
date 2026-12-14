@@ -43,8 +43,10 @@ import {
 } from './hooks/useMoneyAccountPlusBenefits';
 import { useMoneyAccountSinceInceptionInterest } from '../../UI/Money/hooks/useMoneyAccountInterest';
 import useMoneyAccountBalance from '../../UI/Money/hooks/useMoneyAccountBalance';
+import { useMoneyDepositTokens } from '../../UI/Money/hooks/useMoneyDepositTokens';
 import useMoneyPremiumAccountInterest from '../../UI/Money/hooks/useMoneyPremiumAccountInterest';
 import useMoneyPremiumVaultRate from '../../UI/Money/hooks/useMoneyPremiumVaultRate';
+import type { MoneyDepositAsset } from '../../UI/Money/selectors/depositTokens';
 
 const mockCheckMoneyAccountBalance = jest.fn();
 
@@ -144,6 +146,11 @@ jest.mock('../../UI/Money/hooks/useMoneyPremiumVaultRate', () => ({
   default: jest.fn(),
 }));
 
+const mockUseMoneyDepositTokens = jest.mocked(useMoneyDepositTokens);
+jest.mock('../../UI/Money/hooks/useMoneyDepositTokens', () => ({
+  useMoneyDepositTokens: jest.fn(),
+}));
+
 const mockUseMembershipBannerModel = jest.mocked(useMembershipBannerModel);
 jest.mock('./hooks/useMembershipBannerModel', () => ({
   useMembershipBannerModel: jest.fn(),
@@ -199,14 +206,19 @@ const createState = ({
   status = SUBSCRIPTION_STATUSES.active,
   trialPeriodDays,
   subscriptions,
+  privacyMode = false,
 }: {
   status?: Subscription['status'];
   trialPeriodDays?: number;
   subscriptions?: Subscription[];
+  privacyMode?: boolean;
 } = {}): RootState =>
   ({
     engine: {
       backgroundState: {
+        PreferencesController: {
+          privacyMode,
+        },
         SubscriptionController: {
           subscriptions: subscriptions ?? [
             createPlusSubscription(status, trialPeriodDays),
@@ -226,11 +238,13 @@ const renderProHub = ({
   status,
   trialPeriodDays,
   subscriptions,
+  privacyMode = false,
 }: {
   isTrialing?: boolean;
   status?: Subscription['status'];
   trialPeriodDays?: number;
   subscriptions?: Subscription[];
+  privacyMode?: boolean;
 } = {}) =>
   render(
     <Provider
@@ -243,6 +257,7 @@ const renderProHub = ({
               : SUBSCRIPTION_STATUSES.active),
           trialPeriodDays,
           subscriptions,
+          privacyMode,
         }),
       )}
     >
@@ -301,6 +316,7 @@ describe('ProHub', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
     mockUseMoneyPremiumAccountInterest.mockReturnValue({
       sinceInceptionQuery: {
@@ -327,6 +343,16 @@ describe('ProHub', () => {
       totalFiatFormatted: '$948.86',
       tokenTotal: new BigNumber('948.86'),
     } as ReturnType<typeof useMoneyAccountBalance>);
+    mockUseMoneyDepositTokens.mockReturnValue({
+      tokens: [
+        {
+          address: '0x1',
+          chainId: '0x1',
+          fiat: { balance: 15435.48, currency: 'usd' },
+        } as unknown as MoneyDepositAsset,
+      ],
+      isNoFeeToken: jest.fn(() => false),
+    });
   });
 
   // ── Access guard ───────────────────────────────────────────────────────────
@@ -613,17 +639,70 @@ describe('ProHub', () => {
       expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
     });
 
-    describe('in a dev build', () => {
+    describe('remaining assets and earnings', () => {
       beforeEach(() => {
-        setDevBuild(true);
+        setDevBuild(false);
       });
 
-      it('shows how much to add so the membership pays for itself', () => {
+      it.each([
+        { positions: [], amount: '+$1,232' },
+        {
+          positions: [{ current_value_usd: '400', current_apy: '0.0203' }],
+          amount: '+$1,032',
+        },
+        { positions: undefined, amount: '+$626.68/y' },
+      ])(
+        'uses vault earnings and the unrounded APY: $amount',
+        ({ positions, amount }) => {
+          mockUseMoneyPremiumVaultRate.mockReturnValue({
+            rate: '0.0406',
+            ratePercent: 4.1,
+            ratePercentFormatted: '4.1%',
+            vaultRateQuery: { data: positions && { positions } },
+          } as ReturnType<typeof useMoneyPremiumVaultRate>);
+          mockUseMoneyAccountBalance.mockReturnValue({
+            totalFiatFormatted: '$500.00',
+            tokenTotal: new BigNumber(500),
+          } as ReturnType<typeof useMoneyAccountBalance>);
+          mockUseMembershipBannerModel.mockReturnValue({
+            model: ACTIVE_MEMBERSHIP_BANNER,
+            subscription: {
+              ...createPlusSubscription(SUBSCRIPTION_STATUSES.active),
+              products: [
+                {
+                  name: PRODUCT_TYPES.MONEY_ACCOUNT_PLUS,
+                  currency: 'usd',
+                  unitAmount: 5000,
+                  unitDecimals: 2,
+                },
+              ],
+            },
+          });
+
+          const { getByTestId } = renderProHub();
+
+          expect(
+            getByTestId(`${ProHubTestIds.MONEY_UPSELL}-amount`),
+          ).toHaveTextContent(amount);
+          expect(
+            getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+          ).toHaveTextContent('$500.00');
+          expect(
+            getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+          ).toHaveTextContent(
+            strings('pro_hub.member_pricing.available_currency', {
+              amount: '$15,435.48',
+            }),
+          );
+        },
+      );
+
+      it('shows yearly earnings when the subscription price is unavailable', () => {
         const { getByTestId } = renderProHub();
 
-        // 4.1% APY: break-even is $1,511. Balance is $948.86.
+        // 4.1% of $15,435.48 = $632.85/y.
         expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
-          'Your membership could pay for itself if you add +$562.14 to MetaMask Money',
+          'You could earn +$632.85/y if you add your idle assets',
         );
       });
 
@@ -637,16 +716,38 @@ describe('ProHub', () => {
         });
       });
 
-      it('shows the funds available outside the Money account', () => {
-        const { getByTestId } = renderProHub();
+      it('shows the add funds message without an available line when there are no deposit tokens and Money is empty', () => {
+        mockUseMoneyDepositTokens.mockReturnValue({
+          tokens: [],
+          isNoFeeToken: jest.fn(() => false),
+        });
+        mockUseMoneyAccountBalance.mockReturnValue({
+          totalFiatFormatted: '$0.00',
+          tokenTotal: new BigNumber('0'),
+        } as ReturnType<typeof useMoneyAccountBalance>);
 
-        expect(
-          getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-        ).toHaveTextContent(
-          strings('pro_hub.member_pricing.available_currency', {
-            amount: '$15,435.48',
-          }),
+        const { getByTestId, queryByTestId } = renderProHub();
+
+        expect(getByTestId(ProHubTestIds.MONEY_UPSELL)).toHaveTextContent(
+          strings('pro_hub.money_upsell.add_funds'),
         );
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
+      });
+
+      it('hides the message and available line when there are no deposit tokens and Money is funded', () => {
+        mockUseMoneyDepositTokens.mockReturnValue({
+          tokens: [],
+          isNoFeeToken: jest.fn(() => false),
+        });
+
+        const { queryByTestId } = renderProHub();
+
+        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
+        expect(
+          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+        ).toBeNull();
       });
     });
 
@@ -674,26 +775,6 @@ describe('ProHub', () => {
       const { queryByTestId } = renderProHub();
 
       expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
-    });
-
-    describe('in a production build', () => {
-      beforeEach(() => {
-        setDevBuild(false);
-      });
-
-      it('hides the mock money message', () => {
-        const { queryByTestId } = renderProHub();
-
-        expect(queryByTestId(ProHubTestIds.MONEY_UPSELL)).toBeNull();
-      });
-
-      it('hides the mock funds available line', () => {
-        const { queryByTestId } = renderProHub();
-
-        expect(
-          queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
-        ).toBeNull();
-      });
     });
 
     it('hides the money message and available balance while the balance loads', () => {
@@ -1314,5 +1395,25 @@ describe('ProHub', () => {
 
       expect(mockNavigate).toHaveBeenCalledWith(route);
     });
+  });
+
+  it('masks the hero, Money card balance, earned label, available amount, and upsell amount in privacy mode', () => {
+    const { getByTestId } = renderProHub({ privacyMode: true });
+
+    expect(getByTestId(ProHubTestIds.HERO_VALUE)).not.toHaveTextContent(
+      '+$12.50',
+    );
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
+    ).not.toHaveTextContent('+$12.50');
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-used`),
+    ).not.toHaveTextContent('$');
+    expect(
+      getByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-available`),
+    ).not.toHaveTextContent('$15,435.48 available');
+    expect(
+      getByTestId(`${ProHubTestIds.MONEY_UPSELL}-amount`),
+    ).not.toHaveTextContent(/\$/);
   });
 });

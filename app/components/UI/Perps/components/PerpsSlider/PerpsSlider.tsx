@@ -55,7 +55,7 @@ interface PerpsSliderProps {
    * `'compact'` visually shrinks the whole slider (thumb/track/dots) to
    * match Figma's small variant and removes the horizontal track inset, for
    * dense layouts (e.g. footer sliders). The design system `Slider` has no
-   * size prop and only exposes one root `style`/`twClassName` covering its
+   * size prop and only exposes one root `style`/`className` covering its
    * whole subtree, so this wraps it in a single `View` that declares a
    * `width` of `100% / COMPACT_SCALE` (so the `Slider` — which stretches to
    * fill its parent — still spans the full row after shrinking) and `height`
