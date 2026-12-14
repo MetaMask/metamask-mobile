@@ -268,11 +268,8 @@ const AddCustomToken = ({
 
   const navigateToSecurityTips = useCallback(() => {
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: AppConstants.URLS.SECURITY,
-        title: strings('add_asset.banners.custom_security_tips'),
-      },
+      url: AppConstants.URLS.SECURITY,
+      title: strings('add_asset.banners.custom_security_tips'),
     });
   }, [navigation]);
 
@@ -569,11 +566,8 @@ const AddCustomToken = ({
                   }
                   onPress={() => {
                     navigation.navigate('Webview', {
-                      screen: 'SimpleWebview',
-                      params: {
-                        url: explorerUrl ?? undefined,
-                        title: explorerTitle ?? undefined,
-                      },
+                      url: explorerUrl ?? undefined,
+                      title: explorerTitle ?? undefined,
                     });
                   }}
                 >

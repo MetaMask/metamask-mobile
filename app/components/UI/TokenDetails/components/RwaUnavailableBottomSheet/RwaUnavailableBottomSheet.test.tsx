@@ -174,10 +174,7 @@ describe('RwaUnavailableBottomSheet', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       'Webview',
       expect.objectContaining({
-        screen: 'SimpleWebview',
-        params: expect.objectContaining({
-          url: 'https://docs.ondo.finance/ondo-global-markets/eligibility',
-        }),
+        url: 'https://docs.ondo.finance/ondo-global-markets/eligibility',
       }),
     );
   });

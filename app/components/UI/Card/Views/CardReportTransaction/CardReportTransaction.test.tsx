@@ -206,11 +206,10 @@ describe('CardReportTransaction', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     const [route, navParams] = mockNavigate.mock.calls[0] as [
       string,
-      { screen: string; params: { url: string } },
+      { url: string },
     ];
     expect(route).toBe(Routes.WEBVIEW.MAIN);
-    expect(navParams.screen).toBe(Routes.WEBVIEW.SIMPLE);
-    const parsed = new URL(navParams.params.url);
+    const parsed = new URL(navParams.url);
     expect(parsed.origin + parsed.pathname).toBe(
       'https://help.example.com/report',
     );
@@ -235,8 +234,7 @@ describe('CardReportTransaction', () => {
       'tx-123',
     );
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: expectedUrl },
+      url: expectedUrl,
     });
   });
 
@@ -250,13 +248,10 @@ describe('CardReportTransaction', () => {
     fireEvent.press(getByTestId('card-report-transaction-file-button'));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: buildReportTransactionUrl(
-          DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
-          'tx-123',
-        ),
-      },
+      url: buildReportTransactionUrl(
+        DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
+        'tx-123',
+      ),
     });
     expect(mockShowToast).not.toHaveBeenCalled();
   });
@@ -271,13 +266,10 @@ describe('CardReportTransaction', () => {
     fireEvent.press(getByTestId('card-report-transaction-file-button'));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: buildReportTransactionUrl(
-          DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
-          'tx-123',
-        ),
-      },
+      url: buildReportTransactionUrl(
+        DEFAULT_IMMERSVE_REPORT_TRANSACTION_URL,
+        'tx-123',
+      ),
     });
   });
 

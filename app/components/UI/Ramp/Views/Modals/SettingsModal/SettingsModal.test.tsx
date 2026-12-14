@@ -236,10 +236,9 @@ describe('SettingsModal', () => {
         fireEvent.press(getByText('Contact support'));
       });
 
-      expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({ screen: 'SimpleWebview' }),
-      );
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
+        url: MOCK_SUPPORT_URL,
+      });
     });
 
     it('hides contact support when provider has no support URL', () => {

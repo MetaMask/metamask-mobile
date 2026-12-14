@@ -87,10 +87,7 @@ export function RampStatusWithProviderLink({
     if (!providerOrderLink) {
       return;
     }
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: providerOrderLink },
-    });
+    navigation.navigate(Routes.WEBVIEW.MAIN, { url: providerOrderLink });
   }, [navigation, providerOrderLink]);
 
   const showProviderLink = Boolean(providerOrderLink);

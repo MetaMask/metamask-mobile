@@ -163,11 +163,8 @@ describe('AccessRestrictedContext', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: METAMASK_SUPPORT_URL,
-        title: 'Contact support',
-      },
+      url: METAMASK_SUPPORT_URL,
+      title: 'Contact support',
     });
   });
 });

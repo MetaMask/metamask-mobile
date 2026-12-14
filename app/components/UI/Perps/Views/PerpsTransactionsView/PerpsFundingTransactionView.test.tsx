@@ -164,10 +164,7 @@ describe('PerpsFundingTransactionView', () => {
 
     // Assert
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://example.com/explorer',
-      },
+      url: 'https://example.com/explorer',
     });
   });
 

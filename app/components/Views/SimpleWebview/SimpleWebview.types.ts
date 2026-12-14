@@ -6,6 +6,6 @@ import type { SimpleWebviewParams } from '../Webview/Webview.types';
 export type { SimpleWebviewParams };
 
 const createWebviewNavDetails = (params?: SimpleWebviewParams) =>
-  [Routes.WEBVIEW.MAIN, { screen: Routes.WEBVIEW.SIMPLE, params }] as const;
+  [Routes.WEBVIEW.MAIN, params] as const;
 
 export default createWebviewNavDetails;

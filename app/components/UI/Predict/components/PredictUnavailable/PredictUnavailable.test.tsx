@@ -229,10 +229,7 @@ describe('PredictUnavailable', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         'Webview',
         expect.objectContaining({
-          screen: 'SimpleWebview',
-          params: expect.objectContaining({
-            url: 'https://polymarket.com/tos',
-          }),
+          url: 'https://polymarket.com/tos',
         }),
       );
     });

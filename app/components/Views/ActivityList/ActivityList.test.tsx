@@ -795,11 +795,8 @@ describe('ActivityList', () => {
 
     fireEvent.press(screen.getByTestId('evm-footer'));
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: {
-        title: 'Configured Explorer',
-        url: 'https://configured.explorer/address/0xevm',
-      },
-      screen: 'SimpleWebview',
+      title: 'Configured Explorer',
+      url: 'https://configured.explorer/address/0xevm',
     });
     expect(jest.mocked(trackBlockExplorerLinkClicked)).toHaveBeenCalledWith(
       expect.any(Function),
@@ -1914,8 +1911,7 @@ describe('ActivityList', () => {
     expect(screen.getByTestId('row-solanaBridge')).toBeOnTheScreen();
     fireEvent.press(screen.getByTestId('non-evm-footer'));
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: { url: 'https://solana.explorer/address/sol' },
-      screen: 'SimpleWebview',
+      url: 'https://solana.explorer/address/sol',
     });
   });
 

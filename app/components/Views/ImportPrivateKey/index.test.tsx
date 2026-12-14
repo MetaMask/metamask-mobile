@@ -117,11 +117,8 @@ describe('ImportPrivateKey', () => {
     fireEvent.press(learnMoreText);
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: IMPORT_WALLET_PRIVATE_KEY_URL,
-        title: strings('drawer.metamask_support'),
-      },
+      url: IMPORT_WALLET_PRIVATE_KEY_URL,
+      title: strings('drawer.metamask_support'),
     });
   });
 
@@ -138,11 +135,8 @@ describe('ImportPrivateKey', () => {
     fireEvent.press(learnMoreText);
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: IMPORT_WALLET_GUIDE_URL,
-        title: strings('drawer.metamask_support'),
-      },
+      url: IMPORT_WALLET_GUIDE_URL,
+      title: strings('drawer.metamask_support'),
     });
   });
 

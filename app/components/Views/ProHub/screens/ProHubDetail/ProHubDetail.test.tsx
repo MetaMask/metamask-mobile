@@ -380,11 +380,8 @@ describe('ProHubDetail screens', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: METAMASK_SUPPORT_URL,
-          title: strings('pro_hub.also_included.transaction_protection.title'),
-        },
+        url: METAMASK_SUPPORT_URL,
+        title: strings('pro_hub.also_included.transaction_protection.title'),
       });
     });
   });
@@ -947,11 +944,8 @@ describe('ProHubDetail screens', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: METAMASK_SUPPORT_URL,
-          title: strings('pro_hub.details.terms_apply'),
-        },
+        url: METAMASK_SUPPORT_URL,
+        title: strings('pro_hub.details.terms_apply'),
       });
     });
 

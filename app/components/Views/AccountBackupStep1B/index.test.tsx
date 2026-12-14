@@ -203,11 +203,8 @@ describe('AccountBackupStep1B', () => {
       });
 
       expect(mockNav.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: LEARN_MORE_URL,
-          title: strings('drawer.metamask_support'),
-        },
+        url: LEARN_MORE_URL,
+        title: strings('drawer.metamask_support'),
       });
     });
   });

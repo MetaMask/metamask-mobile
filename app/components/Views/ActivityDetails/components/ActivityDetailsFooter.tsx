@@ -18,10 +18,7 @@ function useOpenWebview() {
   const navigation = useNavigation<AppNavigationProp>();
   return useCallback(
     ({ title, url }: { title?: string; url: string }) => {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url, title },
-      });
+      navigation.navigate(Routes.WEBVIEW.MAIN, { url, title });
     },
     [navigation],
   );

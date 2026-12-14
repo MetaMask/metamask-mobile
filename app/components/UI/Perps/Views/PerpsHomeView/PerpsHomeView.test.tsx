@@ -1343,11 +1343,8 @@ describe('PerpsHomeView', () => {
 
       // Assert - Should navigate to in-app browser (same pattern as Contact Support)
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: 'https://survey.alchemer.com/s3/8649911/MetaMask-Perps-Trading-Feedback',
-          title: 'perps.feedback.title',
-        },
+        url: 'https://survey.alchemer.com/s3/8649911/MetaMask-Perps-Trading-Feedback',
+        title: 'perps.feedback.title',
       });
     });
   });
@@ -1380,11 +1377,8 @@ describe('PerpsHomeView', () => {
       open(SUPPORT_CONFIG.Url);
 
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: SUPPORT_CONFIG.Url,
-          title: 'perps.support.title',
-        },
+        url: SUPPORT_CONFIG.Url,
+        title: 'perps.support.title',
       });
     });
   });

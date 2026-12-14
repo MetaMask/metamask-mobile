@@ -223,11 +223,8 @@ describe('ConnectQRInstruction', () => {
       });
       expect(mockBuild).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: KEYSTONE_SUPPORT_VIDEO,
-          title: 'connect_qr_hardware.description2',
-        },
+        url: KEYSTONE_SUPPORT_VIDEO,
+        title: 'connect_qr_hardware.description2',
       });
     });
 
@@ -255,11 +252,8 @@ describe('ConnectQRInstruction', () => {
       });
       expect(mockBuild).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: KEYSTONE_LEARN_MORE,
-          title: 'connect_qr_hardware.keystone',
-        },
+        url: KEYSTONE_LEARN_MORE,
+        title: 'connect_qr_hardware.keystone',
       });
     });
 
@@ -286,11 +280,8 @@ describe('ConnectQRInstruction', () => {
       });
       expect(mockBuild).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: KEYSTONE_SUPPORT,
-          title: 'connect_qr_hardware.description4',
-        },
+        url: KEYSTONE_SUPPORT,
+        title: 'connect_qr_hardware.description4',
       });
     });
   });
@@ -320,11 +311,8 @@ describe('ConnectQRInstruction', () => {
       });
       expect(mockBuild).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: NGRAVE_LEARN_MORE,
-          title: 'connect_qr_hardware.ngravezero',
-        },
+        url: NGRAVE_LEARN_MORE,
+        title: 'connect_qr_hardware.ngravezero',
       });
     });
 
@@ -351,11 +339,8 @@ describe('ConnectQRInstruction', () => {
       });
       expect(mockBuild).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: NGRAVE_BUY,
-          title: 'connect_qr_hardware.ngravezero',
-        },
+        url: NGRAVE_BUY,
+        title: 'connect_qr_hardware.ngravezero',
       });
     });
   });

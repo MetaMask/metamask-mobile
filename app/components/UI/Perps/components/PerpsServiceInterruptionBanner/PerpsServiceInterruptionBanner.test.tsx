@@ -123,11 +123,8 @@ describe('PerpsServiceInterruptionBanner', () => {
 
     expect(SERVICE_INTERRUPTION_CONFIG.FaqUrl).toBe(PERPS_TROUBLESHOOT_URL);
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: PERPS_TROUBLESHOOT_URL,
-        title: strings(SERVICE_INTERRUPTION_CONFIG.FaqTitleKey),
-      },
+      url: PERPS_TROUBLESHOOT_URL,
+      title: strings(SERVICE_INTERRUPTION_CONFIG.FaqTitleKey),
     });
     expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
   });
@@ -155,11 +152,8 @@ describe('PerpsServiceInterruptionBanner', () => {
     open(METAMASK_SUPPORT_URL);
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: METAMASK_SUPPORT_URL,
-        title: strings(SUPPORT_CONFIG.TitleKey),
-      },
+      url: METAMASK_SUPPORT_URL,
+      title: strings(SUPPORT_CONFIG.TitleKey),
     });
   });
 

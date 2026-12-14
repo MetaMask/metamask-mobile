@@ -53,10 +53,7 @@ describe('ReviewModal', () => {
     open('https://support.metamask.com/?customer_service_token=jwt-token');
 
     expect(mockNavigate).toHaveBeenLastCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://support.metamask.com/?customer_service_token=jwt-token',
-      },
+      url: 'https://support.metamask.com/?customer_service_token=jwt-token',
     });
   });
 });

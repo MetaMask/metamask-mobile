@@ -89,11 +89,8 @@ describe('SocialAccountDisabledBanner', () => {
     const openWebview = mockOpenSupportWithConsent.mock.calls[0][0];
     openWebview('https://support.metamask.com/?x=1');
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: 'https://support.metamask.com/?x=1',
-        title: expect.any(String),
-      },
+      url: 'https://support.metamask.com/?x=1',
+      title: expect.any(String),
     });
   });
 
@@ -108,7 +105,7 @@ describe('SocialAccountDisabledBanner', () => {
     expect(mockNavigate).toHaveBeenCalledWith(
       Routes.WEBVIEW.MAIN,
       expect.objectContaining({
-        params: expect.objectContaining({ url: 'https://beta.support' }),
+        url: 'https://beta.support',
       }),
     );
   });

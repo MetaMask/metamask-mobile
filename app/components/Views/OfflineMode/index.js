@@ -84,8 +84,7 @@ export const OfflineMode = ({ navigation, route, infuraBlocked }) => {
 
   const learnMore = () => {
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: { url: AppConstants.URLS.CONNECTIVITY_ISSUES },
+      url: AppConstants.URLS.CONNECTIVITY_ISSUES,
     });
   };
 

@@ -119,11 +119,8 @@ describe('ProtectYourWalletModal', () => {
 
       await waitFor(() => {
         expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
-            url: LEARN_MORE_URL,
-            title: strings('protect_wallet_modal.title'),
-          },
+          url: LEARN_MORE_URL,
+          title: strings('protect_wallet_modal.title'),
         });
       });
     });

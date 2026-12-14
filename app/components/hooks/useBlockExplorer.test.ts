@@ -50,10 +50,7 @@ describe('useBlockExplorer', () => {
     const address = '0x1234567890abcdef';
     toBlockExplorer(address);
     expect(useNavigation().navigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: `https://goerli.lineascan.build/address/${address}`,
-      },
+      url: `https://goerli.lineascan.build/address/${address}`,
     });
   });
 
@@ -63,10 +60,7 @@ describe('useBlockExplorer', () => {
     const address = '0x1234567890abcdef';
     toBlockExplorer(address);
     expect(useNavigation().navigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: `https://goerli.lineascan.build/address/${address}`,
-      },
+      url: `https://goerli.lineascan.build/address/${address}`,
     });
   });
 
@@ -331,10 +325,7 @@ describe('useBlockExplorer', () => {
       expect(useNavigation().navigate).toHaveBeenCalledWith(
         Routes.WEBVIEW.MAIN,
         {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
-            url: 'https://polygonscan.com/address/0x1234567890abcdef',
-          },
+          url: 'https://polygonscan.com/address/0x1234567890abcdef',
         },
       );
     });

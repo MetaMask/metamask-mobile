@@ -383,11 +383,8 @@ describe('AccountActions', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://etherscan.io/address/0xC4966c0D659D99699BFD7EB54D8fafEE40e4a756#asset-multichain',
-        title: 'Etherscan (Multichain)',
-      },
+      url: 'https://etherscan.io/address/0xC4966c0D659D99699BFD7EB54D8fafEE40e4a756#asset-multichain',
+      title: 'Etherscan (Multichain)',
     });
     expect(jest.mocked(trackBlockExplorerLinkClicked)).toHaveBeenCalledWith(
       expect.any(Function),
@@ -434,11 +431,8 @@ describe('AccountActions', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://etherscan.io/address/0xC4966c0D659D99699BFD7EB54D8fafEE40e4a756#asset-multichain',
-        title: 'Etherscan (Multichain)',
-      },
+      url: 'https://etherscan.io/address/0xC4966c0D659D99699BFD7EB54D8fafEE40e4a756#asset-multichain',
+      title: 'Etherscan (Multichain)',
     });
   });
 
@@ -461,11 +455,8 @@ describe('AccountActions', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://mempool.space/address/bc1qwl8399fz829uqvqly9tcatgrgtwp3udnhxfq4k',
-        title: 'mempool.space',
-      },
+      url: 'https://mempool.space/address/bc1qwl8399fz829uqvqly9tcatgrgtwp3udnhxfq4k',
+      title: 'mempool.space',
     });
   });
 
@@ -488,11 +479,8 @@ describe('AccountActions', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://solscan.io/account/7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV',
-        title: 'solscan.io',
-      },
+      url: 'https://solscan.io/account/7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV',
+      title: 'solscan.io',
     });
   });
 

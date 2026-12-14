@@ -424,23 +424,17 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
 
   const learnMore = useCallback(() => {
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: isSeedlessOnboardingLoginFlow
-          ? PASSWORD_GUIDE_URL
-          : RESET_PASSWORD_GUIDE_URL,
-        title: 'support.metamask.io',
-      },
+      url: isSeedlessOnboardingLoginFlow
+        ? PASSWORD_GUIDE_URL
+        : RESET_PASSWORD_GUIDE_URL,
+      title: 'support.metamask.io',
     });
   }, [navigation, isSeedlessOnboardingLoginFlow]);
 
   const learnMoreSocialLogin = useCallback(() => {
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: RESET_PASSWORD_SOCIAL_LOGIN_URL,
-        title: 'support.metamask.io',
-      },
+      url: RESET_PASSWORD_SOCIAL_LOGIN_URL,
+      title: 'support.metamask.io',
     });
   }, [navigation]);
 

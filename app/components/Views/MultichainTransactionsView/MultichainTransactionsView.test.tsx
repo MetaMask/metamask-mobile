@@ -637,8 +637,7 @@ describe('MultichainTransactionsView', () => {
       }),
     );
     expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: { url: 'https://solscan.io/account/testaddress' },
+      url: 'https://solscan.io/account/testaddress',
     });
   });
 

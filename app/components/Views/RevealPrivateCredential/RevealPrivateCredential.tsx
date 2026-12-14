@@ -197,10 +197,7 @@ const RevealPrivateCredential = ({
   const handleLearnMoreClick = useCallback(() => {
     if (hasNavigation) {
       navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: SRP_GUIDE_URL,
-        },
+        url: SRP_GUIDE_URL,
       });
     } else {
       Linking.openURL(SRP_GUIDE_URL);

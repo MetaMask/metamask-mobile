@@ -56,8 +56,7 @@ const FiatOnTestnetsFriction = () => {
             accessible
             onPress={() =>
               navigation.navigate(Routes.WEBVIEW.MAIN, {
-                screen: Routes.WEBVIEW.SIMPLE,
-                params: { url: AppConstants.URLS.TESTNET_ETH_SCAMS },
+                url: AppConstants.URLS.TESTNET_ETH_SCAMS,
               })
             }
           >

@@ -41,11 +41,8 @@ describe('ActivityDetailsPerpsStepTimeline', () => {
     fireEvent.press(getByTestId(getActivityDetailsStepTestId(0)));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: 'https://arbiscan.io/tx/0xdeposit',
-        title: 'Arbiscan',
-      },
+      url: 'https://arbiscan.io/tx/0xdeposit',
+      title: 'Arbiscan',
     });
   });
 

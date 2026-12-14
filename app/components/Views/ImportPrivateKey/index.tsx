@@ -84,11 +84,8 @@ const ImportPrivateKey = () => {
 
   const learnMore = () =>
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: isSRP ? IMPORT_WALLET_PRIVATE_KEY_URL : IMPORT_WALLET_GUIDE_URL,
-        title: strings('drawer.metamask_support'),
-      },
+      url: isSRP ? IMPORT_WALLET_PRIVATE_KEY_URL : IMPORT_WALLET_GUIDE_URL,
+      title: strings('drawer.metamask_support'),
     });
 
   const dismiss = () => {

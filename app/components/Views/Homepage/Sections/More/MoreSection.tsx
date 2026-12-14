@@ -58,11 +58,8 @@ const MoreSection = () => {
     openSupportWithConsent(
       (url) => {
         navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
-            url,
-            title: strings('app_settings.contact_support'),
-          },
+          url,
+          title: strings('app_settings.contact_support'),
         });
       },
       METAMASK_SUPPORT_URL,

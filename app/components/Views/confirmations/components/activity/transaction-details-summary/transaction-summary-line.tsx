@@ -65,8 +65,8 @@ export function TransactionSummaryLine({
     });
 
     navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: explorerTxUrl, title: explorerName },
+      url: explorerTxUrl,
+      title: explorerName,
     });
   }, [
     createEventBuilder,

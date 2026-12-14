@@ -963,12 +963,6 @@ const HomeTabs = () => {
   );
 };
 
-const Webview = () => (
-  <NativeStack.Navigator screenOptions={{ headerShown: false }}>
-    <NativeStack.Screen name="SimpleWebview" component={SimpleWebview} />
-  </NativeStack.Navigator>
-);
-
 const NotificationsModeView = () => (
   <NativeStack.Navigator screenOptions={{ headerShown: false }}>
     <NativeStack.Screen
@@ -1260,7 +1254,10 @@ const MainNavigator = () => {
           component={RWATokensFullView}
         />
       </NativeStack.Group>
-      <NativeStack.Screen name="Webview" component={Webview} />
+      <NativeStack.Screen
+        name={Routes.WEBVIEW.MAIN}
+        component={SimpleWebview}
+      />
       <NativeStack.Screen
         name="Send"
         component={Send}

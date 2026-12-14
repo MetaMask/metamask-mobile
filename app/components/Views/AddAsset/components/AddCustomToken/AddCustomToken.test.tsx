@@ -389,8 +389,8 @@ describe('AddCustomToken', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: { url: 'https://etherscan.io', title: 'Etherscan' },
+        url: 'https://etherscan.io',
+        title: 'Etherscan',
       });
     });
 
@@ -410,8 +410,8 @@ describe('AddCustomToken', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: { url: undefined, title: undefined },
+        url: undefined,
+        title: undefined,
       });
     });
   });

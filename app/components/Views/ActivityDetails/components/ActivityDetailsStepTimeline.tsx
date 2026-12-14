@@ -79,8 +79,8 @@ function useOpenExplorer(link: ActivityExplorerLink | undefined) {
     }
 
     navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: link.url, title: link.title },
+      url: link.url,
+      title: link.title,
     });
   }, [link, navigation]);
 }

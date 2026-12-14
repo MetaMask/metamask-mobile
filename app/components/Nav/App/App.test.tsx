@@ -2110,10 +2110,7 @@ describe('App', () => {
         routes: [
           {
             name: Routes.WEBVIEW.MAIN,
-            state: {
-              index: 0,
-              routes: [{ name: Routes.WEBVIEW.SIMPLE }],
-            },
+            params: { url: 'https://example.com' },
           },
         ],
       };

@@ -221,11 +221,8 @@ const AccountsMenu = () => {
   const goToBrowserUrl = useCallback(
     (url: string, title: string) => {
       navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url,
-          title,
-        },
+        url,
+        title,
       });
     },
     [navigation],

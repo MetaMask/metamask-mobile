@@ -67,11 +67,8 @@ const ConnectQRInstruction = (props: IConnectQRInstructionProps) => {
     }
 
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url,
-        title: strings(title),
-      },
+      url,
+      title: strings(title),
     });
   };
   return (

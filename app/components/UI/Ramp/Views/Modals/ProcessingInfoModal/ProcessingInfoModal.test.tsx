@@ -160,11 +160,8 @@ describe('ProcessingInfoModal', () => {
 
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: 'https://transak.com/support',
-          title: 'Transak',
-        },
+        url: 'https://transak.com/support',
+        title: 'Transak',
       });
     });
     expect(mockOnCloseBottomSheet).not.toHaveBeenCalled();

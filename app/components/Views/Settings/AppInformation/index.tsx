@@ -77,13 +77,10 @@ const AppInformation = ({ navigation, preinstalledSnaps }: Props) => {
     options?: { hideShareButton?: boolean; useGlassHeader?: boolean },
   ) => {
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url,
-        title,
-        ...(options?.hideShareButton && { hideShareButton: true }),
-        ...(options?.useGlassHeader && { useGlassHeader: true }),
-      },
+      url,
+      title,
+      ...(options?.hideShareButton && { hideShareButton: true }),
+      ...(options?.useGlassHeader && { useGlassHeader: true }),
     });
   };
 

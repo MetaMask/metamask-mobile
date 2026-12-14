@@ -1683,6 +1683,7 @@ describe('setupSentry', () => {
   it.each([
     ['WalletTabHome', 'WalletView', 'navigation'],
     ['BrowserTabHome', 'BrowserView', 'navigation'],
+    ['Webview', 'SimpleWebview', 'navigation'],
     ['SettingsView', 'SettingsView', 'navigation'],
     ['WalletTabHome', 'WalletTabHome', 'task'],
   ])('exports %s as %s for %s transactions', async (route, expected, op) => {

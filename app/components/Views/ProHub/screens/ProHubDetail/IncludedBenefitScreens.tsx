@@ -140,8 +140,8 @@ export const TransactionProtection = () => {
   const openHelpCenter = useCallback(
     (title: string) => {
       navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url: METAMASK_SUPPORT_URL, title },
+        url: METAMASK_SUPPORT_URL,
+        title,
       });
     },
     [navigation],

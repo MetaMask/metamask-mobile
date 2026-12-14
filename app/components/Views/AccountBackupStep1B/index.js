@@ -117,11 +117,8 @@ const AccountBackupStep1B = (props) => {
   const learnMore = () => {
     setWhySecureWalletModal(false);
     props.navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: LEARN_MORE_URL,
-        title: strings('drawer.metamask_support'),
-      },
+      url: LEARN_MORE_URL,
+      title: strings('drawer.metamask_support'),
     });
   };
 

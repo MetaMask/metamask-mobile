@@ -115,11 +115,8 @@ describe('TransactionSummaryLine', () => {
         .build(),
     );
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: 'https://explorer.example',
-        title: 'Explorer',
-      },
+      url: 'https://explorer.example',
+      title: 'Explorer',
     });
   });
 });

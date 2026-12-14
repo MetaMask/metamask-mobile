@@ -140,11 +140,8 @@ describe('PredictDetails', () => {
 
     fireEvent.press(getByText('View on Polymarket'));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        title: 'Polymarket',
-        url: 'https://polymarket.com/event/broncos-afc-west',
-      },
+      title: 'Polymarket',
+      url: 'https://polymarket.com/event/broncos-afc-west',
     });
   });
 

@@ -1011,11 +1011,8 @@ describe('AccountsMenu', () => {
         fireEvent.press(requestFeatureButton);
 
         expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
-            url: 'https://community.metamask.io/c/feature-requests-ideas/',
-            title: 'app_settings.request_feature',
-          },
+          url: 'https://community.metamask.io/c/feature-requests-ideas/',
+          title: 'app_settings.request_feature',
         });
       });
     });
@@ -1035,11 +1032,8 @@ describe('AccountsMenu', () => {
         fireEvent.press(supportButton);
 
         expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
-            url: 'https://intercom.help/internal-beta-testing/en/',
-            title: 'app_settings.contact_support',
-          },
+          url: 'https://intercom.help/internal-beta-testing/en/',
+          title: 'app_settings.contact_support',
         });
         expect(mockCreateEventBuilder).toHaveBeenCalledWith('Get Help');
         expect(mockTrackEvent).toHaveBeenCalled();
@@ -1091,11 +1085,8 @@ describe('AccountsMenu', () => {
           opener('https://support.metamask.io/enriched');
 
           expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-            screen: 'SimpleWebview',
-            params: {
-              url: 'https://support.metamask.io/enriched',
-              title: 'app_settings.contact_support',
-            },
+            url: 'https://support.metamask.io/enriched',
+            title: 'app_settings.contact_support',
           });
         });
       });
@@ -1210,11 +1201,8 @@ describe('AccountsMenu', () => {
       expect(mockCreateEventBuilder).toHaveBeenCalledWith('Send Feedback');
       expect(mockTrackEvent).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: 'https://community.metamask.io/c/feature-requests-ideas/',
-          title: 'app_settings.request_feature',
-        },
+        url: 'https://community.metamask.io/c/feature-requests-ideas/',
+        title: 'app_settings.request_feature',
       });
     });
 
@@ -1231,11 +1219,8 @@ describe('AccountsMenu', () => {
       expect(mockCreateEventBuilder).toHaveBeenCalledWith('Get Help');
       expect(mockTrackEvent).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: 'https://intercom.help/internal-beta-testing/en/',
-          title: 'app_settings.contact_support',
-        },
+        url: 'https://intercom.help/internal-beta-testing/en/',
+        title: 'app_settings.contact_support',
       });
     });
   });

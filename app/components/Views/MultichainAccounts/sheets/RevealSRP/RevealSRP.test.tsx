@@ -116,10 +116,7 @@ describe('RevealSRP', () => {
     );
     fireEvent.press(learnMoreButton);
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: SRP_GUIDE_URL,
-      },
+      url: SRP_GUIDE_URL,
     });
   });
 

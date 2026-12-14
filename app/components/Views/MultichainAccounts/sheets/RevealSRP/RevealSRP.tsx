@@ -71,10 +71,7 @@ export const RevealSRP = () => {
 
   const handleLearnMoreClick = useCallback(() => {
     navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: SRP_GUIDE_URL,
-      },
+      url: SRP_GUIDE_URL,
     });
   }, [navigate]);
 

@@ -323,8 +323,8 @@ describe('ActivitySection', () => {
     expect(getByText(strings('asset_overview.disclaimer'))).toBeOnTheScreen();
     fireEvent.press(getByTestId('transactions-footer-view-explorer'));
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: { url: 'https://etherscan.io/address/0x123', title: 'Etherscan' },
+      url: 'https://etherscan.io/address/0x123',
+      title: 'Etherscan',
     });
   });
 

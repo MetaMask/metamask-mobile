@@ -90,11 +90,8 @@ describe('SmartAccountModal', () => {
     fireEvent.press(learnMoreButton);
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: AppConstants.URLS.SMART_ACCOUNTS,
-        title: 'Smart Accounts',
-      },
+      url: AppConstants.URLS.SMART_ACCOUNTS,
+      title: 'Smart Accounts',
     });
   });
 

@@ -442,10 +442,7 @@ describe('PerpsPositionTransactionView', () => {
     fireEvent.press(blockExplorerButton);
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://app.hyperliquid.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
+      url: 'https://app.hyperliquid.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
     });
   });
 
@@ -460,10 +457,7 @@ describe('PerpsPositionTransactionView', () => {
     fireEvent.press(blockExplorerButton);
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: 'https://app.hyperliquid-testnet.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
+      url: 'https://app.hyperliquid-testnet.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
     });
   });
 

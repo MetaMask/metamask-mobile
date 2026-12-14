@@ -153,7 +153,7 @@ describe('OrderContent', () => {
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith(
         'Webview',
-        expect.objectContaining({ screen: 'SimpleWebview' }),
+        expect.objectContaining({ url: 'https://transak.com/order/abc' }),
       ),
     );
   });

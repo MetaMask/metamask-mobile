@@ -343,10 +343,7 @@ const SmartTransactionStatus = ({
 
   const onViewTransaction = () => {
     navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: txUrl,
-      },
+      url: txUrl,
     });
     // Close SmartTransactionStatus
     onConfirm();

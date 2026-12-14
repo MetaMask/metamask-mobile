@@ -483,11 +483,8 @@ describe('MoreTokenActionsMenu', () => {
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-          screen: 'SimpleWebview',
-          params: {
-            url: 'https://etherscan.io/token/0x123',
-            title: 'Etherscan',
-          },
+          url: 'https://etherscan.io/token/0x123',
+          title: 'Etherscan',
         });
       });
 

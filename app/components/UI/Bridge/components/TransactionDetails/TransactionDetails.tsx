@@ -280,7 +280,9 @@ export const BridgeTransactionDetails = (
         url: swapSrcExplorerData.explorerTxUrl,
       });
       navigation.navigate(
-        ...createWebviewNavDetails({ url: swapSrcExplorerData.explorerTxUrl }),
+        ...createWebviewNavDetails({
+          url: swapSrcExplorerData.explorerTxUrl,
+        }),
       );
     } else if (isBridge) {
       navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {

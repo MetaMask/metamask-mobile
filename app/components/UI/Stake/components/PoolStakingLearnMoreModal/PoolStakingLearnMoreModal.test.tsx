@@ -109,10 +109,7 @@ describe('PoolStakingLearnMoreModal', () => {
       fireEvent.press(getByText(strings('stake.learn_more')));
 
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: POOLED_STAKING_FAQ_URL,
-        },
+        url: POOLED_STAKING_FAQ_URL,
       });
     });
 

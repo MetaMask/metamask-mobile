@@ -81,11 +81,8 @@ describe('useCardIntercomSupport', () => {
     openWebview('https://support.metamask.com/?provider_name=immersve');
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: 'https://support.metamask.com/?provider_name=immersve',
-        title: 'card.card_home.contact_support',
-      },
+      url: 'https://support.metamask.com/?provider_name=immersve',
+      title: 'card.card_home.contact_support',
     });
   });
 
@@ -100,11 +97,8 @@ describe('useCardIntercomSupport', () => {
 
     expect(mockOpenSupportWithConsent).not.toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: 'https://intercom.help/internal-beta-testing/en/?card=1',
-        title: 'card.card_home.contact_support',
-      },
+      url: 'https://intercom.help/internal-beta-testing/en/?card=1',
+      title: 'card.card_home.contact_support',
     });
   });
 });

@@ -95,13 +95,10 @@ export function useOpenMembershipInvoices(): UseOpenMembershipInvoicesResult {
 
       try {
         navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
-            url,
-            title: strings('pro_hub.membership.invoices'),
-            hideShareButton: true,
-            useGlassHeader: true,
-          },
+          url,
+          title: strings('pro_hub.membership.invoices'),
+          hideShareButton: true,
+          useGlassHeader: true,
         });
       } catch (error) {
         Logger.error(

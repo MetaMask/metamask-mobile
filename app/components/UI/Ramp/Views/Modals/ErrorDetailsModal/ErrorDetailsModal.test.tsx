@@ -154,11 +154,8 @@ describe('ErrorDetailsModal', () => {
 
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: 'https://support.transak.com',
-          title: 'Transak',
-        },
+        url: 'https://support.transak.com',
+        title: 'Transak',
       });
     });
     expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);

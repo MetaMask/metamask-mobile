@@ -239,10 +239,7 @@ describe('MultichainTransactionDetailsSheet', () => {
     const { getByText } = renderSheet();
     fireEvent.press(getByText(`short:${mockTransaction.id}`));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: `https://explorer.example.com/tx/${mockTransaction.id}?chain=${mockTransaction.chain}`,
-      },
+      url: `https://explorer.example.com/tx/${mockTransaction.id}?chain=${mockTransaction.chain}`,
     });
   });
 
@@ -252,10 +249,7 @@ describe('MultichainTransactionDetailsSheet', () => {
     const { getByText } = renderSheet();
     fireEvent.press(getByText(`short:${fromAddress}`));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: `https://explorer.example.com/address/${fromAddress}?chain=${mockTransaction.chain}`,
-      },
+      url: `https://explorer.example.com/address/${fromAddress}?chain=${mockTransaction.chain}`,
     });
   });
 
@@ -265,10 +259,7 @@ describe('MultichainTransactionDetailsSheet', () => {
     const { getByText } = renderSheet();
     fireEvent.press(getByText(`short:${toAddress}`));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: `https://explorer.example.com/address/${toAddress}?chain=${mockTransaction.chain}`,
-      },
+      url: `https://explorer.example.com/address/${toAddress}?chain=${mockTransaction.chain}`,
     });
   });
 
@@ -277,10 +268,7 @@ describe('MultichainTransactionDetailsSheet', () => {
     const { getByText } = renderSheet();
     fireEvent.press(getByText('View details'));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: `https://explorer.example.com/tx/${mockTransaction.id}?chain=${mockTransaction.chain}`,
-      },
+      url: `https://explorer.example.com/tx/${mockTransaction.id}?chain=${mockTransaction.chain}`,
     });
     expect(jest.mocked(trackBlockExplorerLinkClicked)).toHaveBeenCalledWith(
       expect.any(Function),

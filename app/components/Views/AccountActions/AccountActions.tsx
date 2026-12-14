@@ -104,11 +104,8 @@ const AccountActions = () => {
 
   const goToBrowserUrl = (url: string, title: string) => {
     navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url,
-        title,
-      },
+      url,
+      title,
     });
   };
 

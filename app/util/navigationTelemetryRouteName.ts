@@ -6,6 +6,8 @@ export function toNavigationTelemetryRouteName(name: string): string {
       return Routes.WALLET_VIEW;
     case Routes.BROWSER.HOME:
       return Routes.BROWSER_VIEW;
+    case Routes.WEBVIEW.MAIN:
+      return Routes.WEBVIEW.SIMPLE;
     default:
       return name;
   }

@@ -186,10 +186,7 @@ describe('TronStakingLearnMoreModal', () => {
       fireEvent.press(getByText('Learn more'));
 
       expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: TRON_STAKING_FAQ_URL,
-        },
+        url: TRON_STAKING_FAQ_URL,
       });
     });
 

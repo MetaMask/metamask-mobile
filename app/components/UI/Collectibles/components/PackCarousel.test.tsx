@@ -163,11 +163,8 @@ describe('PackCarousel', () => {
     );
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: collectorCryptUrl,
-        title: strings('collectibles.carousel.provider'),
-      },
+      url: collectorCryptUrl,
+      title: strings('collectibles.carousel.provider'),
     });
   });
 });

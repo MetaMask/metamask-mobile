@@ -318,10 +318,7 @@ const MultichainTransactionsView = ({
           text: `${strings('transactions.view_full_history_on')} ${getBlockExplorerName(url)}`,
           url,
         });
-        nav.navigate('Webview', {
-          screen: 'SimpleWebview',
-          params: { url },
-        });
+        nav.navigate('Webview', { url });
       }}
     />
   );

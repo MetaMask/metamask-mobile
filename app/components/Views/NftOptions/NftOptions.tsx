@@ -55,10 +55,7 @@ const NftOptions = () => {
   const goToBrowserUrl = (url: string) => {
     modalRef.current?.dismissModal(() => {
       navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url,
-        },
+        url,
       });
     });
   };

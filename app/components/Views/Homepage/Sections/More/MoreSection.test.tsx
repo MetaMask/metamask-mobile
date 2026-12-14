@@ -136,11 +136,8 @@ describe('MoreSection', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
-        url: expect.stringContaining(METAMASK_SUPPORT_URL),
-        title: 'Contact support',
-      },
+      url: expect.stringContaining(METAMASK_SUPPORT_URL),
+      title: 'Contact support',
     });
     expect(mockTrackEvent).toHaveBeenCalledWith(
       expect.objectContaining({

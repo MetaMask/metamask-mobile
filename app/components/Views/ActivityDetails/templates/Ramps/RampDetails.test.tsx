@@ -161,8 +161,7 @@ describe('RampDetails', () => {
     ).toBeOnTheScreen();
     fireEvent.press(getByTestId('ramp-provider-order-link'));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: 'https://mercuryo.io/order/abc' },
+      url: 'https://mercuryo.io/order/abc',
     });
 
     fireEvent.press(getByTestId('ramp-order-id-copy'));
@@ -236,8 +235,8 @@ describe('RampDetails', () => {
     fireEvent.press(getByText('View on block explorer'));
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: 'https://etherscan.io/tx/0xhash', title: 'etherscan.io' },
+      url: 'https://etherscan.io/tx/0xhash',
+      title: 'etherscan.io',
     });
   });
 
@@ -290,8 +289,7 @@ describe('RampDetails', () => {
 
     fireEvent.press(getByTestId('ramp-provider-order-link'));
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: 'https://example.com' },
+      url: 'https://example.com',
     });
 
     fireEvent.press(getByTestId('ramp-order-id-copy'));

@@ -31,13 +31,10 @@ describe('TermsAndConditions', () => {
     );
 
     expect(navigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: AppConstants.URLS.TERMS_AND_CONDITIONS,
-        title: strings('terms_and_conditions.title'),
-        hideShareButton: true,
-        useGlassHeader: true,
-      },
+      url: AppConstants.URLS.TERMS_AND_CONDITIONS,
+      title: strings('terms_and_conditions.title'),
+      hideShareButton: true,
+      useGlassHeader: true,
     });
   });
 });

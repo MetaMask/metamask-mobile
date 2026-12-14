@@ -767,11 +767,8 @@ describe('ResetPassword', () => {
       });
 
       expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: PASSWORD_GUIDE_URL,
-          title: 'support.metamask.io',
-        },
+        url: PASSWORD_GUIDE_URL,
+        title: 'support.metamask.io',
       });
     });
 
@@ -786,11 +783,8 @@ describe('ResetPassword', () => {
       });
 
       expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: RESET_PASSWORD_GUIDE_URL,
-          title: 'support.metamask.io',
-        },
+        url: RESET_PASSWORD_GUIDE_URL,
+        title: 'support.metamask.io',
       });
     });
 
@@ -816,11 +810,8 @@ describe('ResetPassword', () => {
       });
 
       expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
-          url: RESET_PASSWORD_SOCIAL_LOGIN_URL,
-          title: 'support.metamask.io',
-        },
+        url: RESET_PASSWORD_SOCIAL_LOGIN_URL,
+        title: 'support.metamask.io',
       });
     });
   });

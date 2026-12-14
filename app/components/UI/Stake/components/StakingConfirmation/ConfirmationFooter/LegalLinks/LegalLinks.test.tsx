@@ -36,8 +36,7 @@ describe('FooterLegalLinks', () => {
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: { url: AppConstants.URLS.TERMS_AND_CONDITIONS },
-      screen: 'SimpleWebview',
+      url: AppConstants.URLS.TERMS_AND_CONDITIONS,
     });
   });
 
@@ -48,8 +47,7 @@ describe('FooterLegalLinks', () => {
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      params: { url: AppConstants.URLS.STAKING_RISK_DISCLOSURE },
-      screen: 'SimpleWebview',
+      url: AppConstants.URLS.STAKING_RISK_DISCLOSURE,
     });
   });
 });

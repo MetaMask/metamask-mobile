@@ -118,20 +118,14 @@ const NftDetails = () => {
         ? collectible?.collection?.floorAsk?.source?.url
         : undefined;
 
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: { url },
-    });
+    navigation.navigate('Webview', { url });
   };
 
   const viewLastSalePriceSource = () => {
     const source = collectible?.lastSale?.orderSource;
     if (source) {
       const url = prefixUrlWithProtocol(source);
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url },
-      });
+      navigation.navigate('Webview', { url });
     }
   };
 
@@ -172,10 +166,7 @@ const NftDetails = () => {
         text,
         url,
       });
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url },
-      });
+      navigation.navigate('Webview', { url });
     },
     [createEventBuilder, navigation, trackEvent],
   );
@@ -618,8 +609,7 @@ const NftDetails = () => {
                         <TouchableOpacity
                           onPress={() => {
                             navigation.navigate('Webview', {
-                              screen: 'SimpleWebview',
-                              params: { url: getTopBidSourceDomain() },
+                              url: getTopBidSourceDomain(),
                             });
                           }}
                         >

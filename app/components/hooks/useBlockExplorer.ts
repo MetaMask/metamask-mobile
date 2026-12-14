@@ -216,10 +216,7 @@ const useBlockExplorer = (chainId?: string) => {
       }
 
       navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: accountLink,
-        },
+        url: accountLink,
       });
     },
     [navigation, getBlockExplorerUrl],

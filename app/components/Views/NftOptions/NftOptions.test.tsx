@@ -156,10 +156,7 @@ describe('NftOptions', () => {
 
     expect(mockDismissModal).toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: `https://opensea.io/assets/ethereum/${mockCollectible.address}/${mockCollectible.tokenId}`,
-      },
+      url: `https://opensea.io/assets/ethereum/${mockCollectible.address}/${mockCollectible.tokenId}`,
     });
   });
 
@@ -170,10 +167,7 @@ describe('NftOptions', () => {
     fireEvent.press(getByText('View on OpenSea'));
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: `https://testnets.opensea.io/assets/sepolia/${mockCollectible.address}/${mockCollectible.tokenId}`,
-      },
+      url: `https://testnets.opensea.io/assets/sepolia/${mockCollectible.address}/${mockCollectible.tokenId}`,
     });
   });
 
@@ -184,10 +178,7 @@ describe('NftOptions', () => {
     fireEvent.press(getByText('View on OpenSea'));
 
     expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
-        url: `https://opensea.io/assets/matic/${mockCollectible.address}/${mockCollectible.tokenId}`,
-      },
+      url: `https://opensea.io/assets/matic/${mockCollectible.address}/${mockCollectible.tokenId}`,
     });
   });
 

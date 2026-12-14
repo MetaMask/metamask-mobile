@@ -520,13 +520,10 @@ describe('Membership', () => {
         expect(mockGetBillingPortalUrl).toHaveBeenCalledTimes(1),
       );
       expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          url: BILLING_PORTAL_URL,
-          title: strings('pro_hub.membership.invoices'),
-          hideShareButton: true,
-          useGlassHeader: true,
-        },
+        url: BILLING_PORTAL_URL,
+        title: strings('pro_hub.membership.invoices'),
+        hideShareButton: true,
+        useGlassHeader: true,
       });
       expect(queryByTestId(MembershipTestIds.INVOICES_ERROR)).toBeNull();
     });
@@ -626,7 +623,7 @@ describe('Membership', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.WEBVIEW.MAIN,
           expect.objectContaining({
-            params: expect.objectContaining({ url: BILLING_PORTAL_URL }),
+            url: BILLING_PORTAL_URL,
           }),
         ),
       );

@@ -47,11 +47,8 @@ describe('ActivityDetailsFooter components', () => {
       fireEvent.press(getByText('View on Polymarket'));
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
-          title: 'Polymarket',
-          url: 'https://polymarket.com/event/test-market',
-        },
+        title: 'Polymarket',
+        url: 'https://polymarket.com/event/test-market',
       });
     });
   });
@@ -69,8 +66,8 @@ describe('ActivityDetailsFooter components', () => {
 
       fireEvent.press(getByTestId(BLOCK_EXPLORER_BUTTON));
       expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url: 'https://etherscan.io/tx/0x1', title: 'Etherscan' },
+        url: 'https://etherscan.io/tx/0x1',
+        title: 'Etherscan',
       });
     });
 
@@ -160,7 +157,7 @@ describe('ActivityDetailsFooter components', () => {
       fireEvent.press(getByTestId(`${BLOCK_EXPLORER_BUTTON}-dest`));
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.WEBVIEW.MAIN,
-        expect.objectContaining({ screen: Routes.WEBVIEW.SIMPLE }),
+        expect.objectContaining({ url: 'u-eip155:8453' }),
       );
     });
 

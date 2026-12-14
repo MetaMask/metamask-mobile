@@ -649,10 +649,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         url,
       });
 
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url, title },
-      });
+      navigation.navigate('Webview', { url, title });
     }, [
       navigation,
       blockExplorerUrl,
@@ -700,10 +697,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         text: getBlockExplorerTrackingText(nonEvmExplorerUrl),
         url: nonEvmExplorerUrl,
       });
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url: nonEvmExplorerUrl },
-      });
+      navigation.navigate('Webview', { url: nonEvmExplorerUrl });
     }, [navigation, nonEvmExplorerUrl, trackEvent, createEventBuilder]);
 
     const perpsRelevantForFilter =
