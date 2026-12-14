@@ -5,17 +5,19 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
   FontWeight,
+  HeaderStandard,
   Text,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../locales/i18n';
-import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import ExtensionHandoffAnimation from './ExtensionHandoffAnimation';
 
+const BACK_HIT_SLOP = { top: 12, bottom: 12, left: 12, right: 12 } as const;
+
 const styles = StyleSheet.create({
-  content: {
-    transform: [{ translateY: -32 }],
+  header: {
+    zIndex: 2,
   },
 });
 
@@ -23,6 +25,11 @@ interface DeviceAddedProps {
   onCancel: () => void;
 }
 
+/**
+ * Waiting-for-extension handoff. Shown from QRTabSwitcher (primary) and
+ * AddDeviceToWallet when the scanner route is closed. Back must cancel the
+ * pairing session via `onCancel` on a single tap.
+ */
 const DeviceAdded = memo(
   ({ onCancel }: DeviceAddedProps): React.ReactElement => {
     const tw = useTailwind();
@@ -32,22 +39,18 @@ const DeviceAdded = memo(
         edges={['bottom', 'left', 'right']}
         style={tw.style('flex-1 bg-default')}
       >
-        <HeaderStandardGlass
-          isFloating={false}
-          // Waiting screen remounts across SYNC_READY / Phase B updates; the iOS 26
-          // native bar's setOptions path nests updates and can hit max depth here.
-          isNativeHeaderEnabled={false}
+        <HeaderStandard
           includesTopInset
+          style={styles.header}
           onBack={onCancel}
           backButtonProps={{
             accessibilityLabel: strings('navigation.back'),
+            testID: 'device-added-back-button',
+            hitSlop: BACK_HIT_SLOP,
             onPress: onCancel,
           }}
         />
-        <Box
-          className="flex-1 items-center justify-center gap-3 px-4"
-          style={styles.content}
-        >
+        <Box className="flex-1 items-center justify-center gap-3 px-4">
           <ExtensionHandoffAnimation />
           <Text
             variant={TextVariant.HeadingLg}

@@ -45,7 +45,7 @@ export function useQrScannerCameraPermission({
     }
 
     if (!permissionCheckCompleted) {
-      refreshCameraPermission();
+      refreshCameraPermission().catch(() => undefined);
     }
   }, [hasPermission, permissionCheckCompleted, refreshCameraPermission]);
 
@@ -63,7 +63,7 @@ export function useQrScannerCameraPermission({
         // Re-check on resume even if the scanner briefly lost focus while the
         // user was in Settings.
         if (hasReturnedToForeground && !hasPermission) {
-          refreshCameraPermission({ force: true });
+          refreshCameraPermission({ force: true }).catch(() => undefined);
         }
       },
     );

@@ -106,13 +106,17 @@ const AddDeviceToWallet = () => {
   const shouldKeepQrSyncState = shouldNavigateToImport || needsProvisioning;
 
   const handleBack = useCallback(() => {
-    // Cancel clears local state immediately and notifies the extension when a
-    // peer is attached. Always goBack afterward — cancelSession clears
-    // device-linked presentation first, so popping no longer remounts waiting.
+    // Cancel notifies the extension and clears local state immediately so
+    // Waiting leaves device-linked presentation. Do not goBack while
+    // device-linked — that only pops and can remount Waiting; cancel alone
+    // returns this screen to instructions.
     if (presentation === 'device-linked' || isSessionActive) {
       Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
         () => undefined,
       );
+      if (presentation === 'device-linked') {
+        return;
+      }
     }
     navigation.goBack();
   }, [isSessionActive, messenger, navigation, presentation]);
