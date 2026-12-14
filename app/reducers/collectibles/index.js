@@ -37,7 +37,7 @@ const initialState = {
   isNftFetchingProgress: false,
 };
 
-const collectiblesReducer = (state = initialState, action) => {
+const collectiblesFavoritesReducer = (state = initialState, action) => {
   switch (action.type) {
     case showNftFetchingLoader: {
       return {
@@ -65,4 +65,4 @@ export const hideNftFetchingLoadingIndicator = () => ({
   type: hideNftFetchingLoader,
 });
 
-export default collectiblesReducer;
+export default collectiblesFavoritesReducer;
