@@ -8,7 +8,7 @@ import React, {
   useRef,
 } from 'react';
 import type { TabRefreshHandle } from '../../Views/Wallet/types';
-import { ScrollView, type RefreshControlProps } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useAnalytics } from '../../../components/hooks/useAnalytics/useAnalytics';
 import { MetaMetricsEvents } from '../../../core/Analytics';
@@ -28,6 +28,7 @@ import {
 import BaseControlBar from '../shared/BaseControlBar/BaseControlBar';
 import { ScamWarningModal } from './TokenList/ScamWarningModal/ScamWarningModal';
 import TokenListSkeleton from './TokenList/TokenListSkeleton/TokenListSkeleton';
+import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
 import {
   selectAssetsBySelectedAccountGroup,
   selectSortedAssetsBySelectedAccountGroup,
@@ -68,12 +69,13 @@ interface TokensProps {
   listHeaderComponent?: React.ReactElement;
   listFooterComponent?: React.ReactElement;
   /**
-   * Optional external RefreshControl. When provided, overrides the internal
-   * refresh wiring so callers (e.g. the Money Hub) can compose their own
-   * refreshers. Applied to both the FlashList-backed list and the empty-state
+   * Optional external refresh state. When provided, it overrides the internal
+   * token refresh wiring so callers (e.g. the Money Hub) can compose their own
+   * refresher. Applied to both the FlashList-backed list and the empty-state
    * ScrollView.
    */
-  refreshControl?: React.ReactElement<RefreshControlProps>;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   /**
    * When true, suppress the internal TokenListSkeleton. Useful when the parent
    * already handles its own loading state (e.g. CashTokensFullView).
@@ -93,7 +95,8 @@ type TokensEmptyContentProps = Pick<
   | 'hasMusdBalanceOnAnyChain'
   | 'listHeaderComponent'
   | 'listFooterComponent'
-  | 'refreshControl'
+  | 'refreshing'
+  | 'onRefresh'
 > & { bottomInset: number };
 
 const TokensEmptyContent = ({
@@ -102,7 +105,8 @@ const TokensEmptyContent = ({
   hasMusdBalanceOnAnyChain,
   listHeaderComponent,
   listFooterComponent,
-  refreshControl,
+  refreshing,
+  onRefresh,
   bottomInset,
 }: TokensEmptyContentProps) => {
   const tw = useTailwind();
@@ -124,20 +128,39 @@ const TokensEmptyContent = ({
     </Box>
   );
 
-  if (listHeaderComponent || listFooterComponent || refreshControl) {
+  if (listHeaderComponent || listFooterComponent || onRefresh) {
+    if (!onRefresh) {
+      return (
+        <ScrollView
+          style={tw`flex-1`}
+          contentContainerStyle={
+            isFullView ? { paddingBottom: bottomInset } : undefined
+          }
+          showsVerticalScrollIndicator={false}
+        >
+          {listHeaderComponent}
+          {emptyState}
+          {listFooterComponent}
+        </ScrollView>
+      );
+    }
+
     return (
-      <ScrollView
-        style={tw`flex-1`}
-        contentContainerStyle={
-          isFullView ? { paddingBottom: bottomInset } : undefined
-        }
-        showsVerticalScrollIndicator={false}
-        refreshControl={refreshControl}
+      <PullToRefreshScrollView
+        refreshing={refreshing ?? false}
+        onRefresh={onRefresh}
+        scrollViewProps={{
+          style: tw`flex-1`,
+          contentContainerStyle: isFullView
+            ? { paddingBottom: bottomInset }
+            : undefined,
+          showsVerticalScrollIndicator: false,
+        }}
       >
         {listHeaderComponent}
         {emptyState}
         {listFooterComponent}
-      </ScrollView>
+      </PullToRefreshScrollView>
     );
   }
 
@@ -152,7 +175,8 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
       hasMusdBalanceOnAnyChain: hasMusdBalanceOnAnyChainProp,
       listHeaderComponent,
       listFooterComponent,
-      refreshControl,
+      refreshing: externalRefreshing,
+      onRefresh: externalOnRefresh,
       hideLoadingSkeleton = false,
       hideSecondaryPriceRow = false,
     },
@@ -162,7 +186,7 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
     const { trackEvent, createEventBuilder } = useAnalytics();
     const tw = useTailwind();
 
-    const [refreshing, setRefreshing] = useState(false);
+    const [internalRefreshing, setInternalRefreshing] = useState(false);
     const { refresh: refreshTokensForGroup } = useRefreshTokens();
 
     const shouldExcludeMusdFromMainList = useSelector(
@@ -247,12 +271,15 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
       setShowScamWarningModal,
     } = useRemoveToken();
 
-    const onRefresh = useCallback(async () => {
-      setRefreshing(true);
+    const internalOnRefresh = useCallback(async () => {
+      setInternalRefreshing(true);
       await refreshTokensForGroup().finally(() => {
-        setRefreshing(false);
+        setInternalRefreshing(false);
       });
     }, [refreshTokensForGroup]);
+
+    const refreshing = externalRefreshing ?? internalRefreshing;
+    const onRefresh = externalOnRefresh ?? internalOnRefresh;
 
     // One event per settled, non-empty query (never per keystroke).
     const lastTrackedQueryRef = useRef('');
@@ -352,7 +379,6 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
             isFullView={isFullView}
             listHeaderComponent={listHeaderComponent}
             listFooterComponent={listFooterComponent}
-            refreshControl={refreshControl}
             hideSecondaryPriceRow={hideSecondaryPriceRow}
           />
         );
@@ -365,7 +391,8 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
           hasMusdBalanceOnAnyChain={hasMusdBalanceOnAnyChainProp}
           listHeaderComponent={listHeaderComponent}
           listFooterComponent={listFooterComponent}
-          refreshControl={refreshControl}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
           bottomInset={bottomInset}
         />
       );
@@ -386,7 +413,6 @@ const Tokens = forwardRef<TabRefreshHandle, TokensProps>(
       maxItems,
       listHeaderComponent,
       listFooterComponent,
-      refreshControl,
       hideSecondaryPriceRow,
       bottomInset,
     ]);
