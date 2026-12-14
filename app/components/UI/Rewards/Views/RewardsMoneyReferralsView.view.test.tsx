@@ -14,8 +14,7 @@ import {
 } from '../../../../../tests/component-view/presets/rewardsMoney';
 import { selectReferralEarningsLedger } from '../../../../reducers/rewardsMoney/selectors';
 import { TRADING_ACTIVITY_LIST_SKELETON_TEST_IDS } from '../components/Money/TradingActivityListSkeleton.testIds';
-import { REWARDS_MONEY_REFERRALS_VIEW_TEST_IDS } from './RewardsMoneyReferralsView';
-
+import { EARNINGS_HISTORY_TEST_IDS } from '../components/Money/EarningsHistoryRows.testIds';
 const REFERRAL_EARNING_ROW = referralEarningRow(1);
 
 describe('RewardsMoneyReferralsView (component-view)', () => {
@@ -27,7 +26,9 @@ describe('RewardsMoneyReferralsView (component-view)', () => {
     });
 
     expect(
-      getByTestId(REWARDS_MONEY_REFERRALS_VIEW_TEST_IDS.LIST),
+      getByTestId(
+        `${EARNINGS_HISTORY_TEST_IDS.ROW}-${REFERRAL_EARNING_ROW.id}`,
+      ),
     ).toBeOnTheScreen();
     expect(
       queryByTestId(TRADING_ACTIVITY_LIST_SKELETON_TEST_IDS.CONTAINER),
