@@ -14,7 +14,7 @@ import {
   clearAllSessionDepositTransfers,
   isOpenDepositStatus,
   matchDepositTransferForResume,
-} from '../funding';
+} from '../funding/deposit';
 import {
   portfolioQueries,
   portfolioQueryFamilies,

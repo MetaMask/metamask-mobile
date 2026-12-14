@@ -822,10 +822,16 @@ export interface FindLocalDepositTransferParams
   venueId: PredictVenueId;
 }
 
+const isUnapprovedPendingMatch = (
+  match: MatchedDepositTransaction | undefined,
+): boolean =>
+  match?.kind === 'pending' &&
+  match.transactionMeta.status === TransactionStatus.unapproved;
+
 /**
- * Finds an existing wallet or in-session transfer for a deposit. Active wallet
- * transactions take precedence over the in-memory session record, and a
- * session hash the wallet already knows failed is ignored.
+ * Finds an existing wallet or in-session transfer for a deposit. Committed
+ * wallet transactions take precedence over the in-memory session record; a
+ * non-failed session hash takes precedence over an `unapproved` wallet match.
  */
 export const findLocalDepositTransfer = ({
   transactions,
@@ -842,7 +848,7 @@ export const findLocalDepositTransfer = ({
     createdAt,
     operationId,
   });
-  if (matched) {
+  if (matched && !isUnapprovedPendingMatch(matched)) {
     return matched;
   }
   const sessionTransfer = getSessionDepositTransfer({
@@ -857,7 +863,7 @@ export const findLocalDepositTransfer = ({
   ) {
     return { kind: 'submitted', transfer: sessionTransfer };
   }
-  return undefined;
+  return matched;
 };
 
 /** Removes the recorded transfer once reported to the backend. */

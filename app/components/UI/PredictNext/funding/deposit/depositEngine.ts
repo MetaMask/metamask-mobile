@@ -1,7 +1,7 @@
 /**
  * Engine runtime adapter for Predict deposit workflows. Kept out of
- * `funding/index.ts` so `Engine -> PredictFundingService -> funding` never
- * cycles back into `core/Engine`.
+ * `funding/deposit/index.ts` and `funding/index.ts` so neither entry point adds
+ * a direct edge back to `core/Engine`.
  */
 import { toHex } from '@metamask/controller-utils';
 import type { TransactionMeta } from '@metamask/transaction-controller';

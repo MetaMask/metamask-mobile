@@ -12,7 +12,11 @@ import {
   readDepositTransactions,
   readDepositWalletAddresses,
 } from './depositEngine';
-import { depositTestFeatureFlags } from './depositSignature.testUtils';
+import {
+  DEPOSIT_TEST_AUDIENCE,
+  DEPOSIT_TEST_KEY,
+  depositTestFeatureFlags,
+} from './depositSignature.testUtils';
 
 jest.mock('../../../../../core/Engine', () => ({
   context: {
@@ -34,6 +38,7 @@ const TEST_STATE = {
   engine: {
     backgroundState: {
       RemoteFeatureFlagController: {
+        cacheTimestamp: 1,
         remoteFeatureFlags: depositTestFeatureFlags,
       },
     },
@@ -150,7 +155,11 @@ describe('depositEngine', () => {
 
       expect(deps.addressPoll).toStrictEqual(DEFAULT_DEPOSIT_ADDRESS_POLL);
       expect(deps.getTransactions()).toStrictEqual([tx]);
-      expect(deps.getSigningKeySet()).toBeDefined();
+      expect(deps.getSigningKeySet()).toStrictEqual({
+        status: 'ready',
+        aud: DEPOSIT_TEST_AUDIENCE,
+        keys: [DEPOSIT_TEST_KEY],
+      });
       await expect(deps.getExpectedSubject()).resolves.toBe('user-123');
       expect(Engine.controllerMessenger.call).toHaveBeenCalledWith(
         'AuthenticationController:getSessionProfile',

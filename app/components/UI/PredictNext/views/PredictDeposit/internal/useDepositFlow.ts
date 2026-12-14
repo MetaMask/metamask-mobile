@@ -32,7 +32,6 @@ import {
 } from '../../../funding';
 import {
   createEngineDepositDeps,
-  createEngineDepositFunding,
   findDepositNetworkClientId,
   logDepositError,
   readDepositTransactions,
@@ -145,7 +144,14 @@ export const useDepositFlow = ({
         });
   }, [environment, navigateToConfirmation]);
 
-  const funding = useMemo(() => createEngineDepositFunding(venueId), [venueId]);
+  const engineDeps = useMemo(
+    () =>
+      createEngineDepositDeps(venueId, {
+        getState: () => store.getState(),
+        addressPollIntervalMs,
+      }),
+    [addressPollIntervalMs, store, venueId],
+  );
 
   const buildDeps = useCallback(
     (
@@ -153,10 +159,7 @@ export const useDepositFlow = ({
       resolvedEnvironment: PredictDepositEnvironment | undefined,
       resolvedExecutor: DepositTransferExecutor | undefined,
     ): DepositWorkflowDeps => ({
-      ...createEngineDepositDeps(venueId, {
-        getState: () => store.getState(),
-        addressPollIntervalMs,
-      }),
+      ...engineDeps,
       executor: resolvedExecutor,
       network: resolvedEnvironment?.network,
       from,
@@ -225,7 +228,7 @@ export const useDepositFlow = ({
         });
       },
     }),
-    [addressPollIntervalMs, navigateToConfirmation, store, venueId],
+    [engineDeps, navigateToConfirmation, store, venueId],
   );
 
   /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report, or a MetaMask Pay route that went out and may still pay it. */
@@ -332,9 +335,9 @@ export const useDepositFlow = ({
     async (deposit: PredictDepositOperation): Promise<boolean> => {
       const cancelled = await cancelQuietly(
         {
-          funding,
-          logError: logDepositError,
-          getTransactions: readDepositTransactions,
+          funding: engineDeps.funding,
+          logError: engineDeps.logError,
+          getTransactions: engineDeps.getTransactions,
         },
         deposit,
       );
@@ -361,7 +364,7 @@ export const useDepositFlow = ({
       }
       return true;
     },
-    [funding, fundingWallet, venueId],
+    [engineDeps, fundingWallet, venueId],
   );
 
   return {
