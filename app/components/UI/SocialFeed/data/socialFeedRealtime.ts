@@ -25,6 +25,14 @@ export const SOCIAL_FEED_REALTIME_BUFFER_SIZE = 20;
  */
 export const SOCIAL_FEED_WINDOW_EVICTED_SIZE = FEED_PAGE_LIMIT;
 
+/**
+ * Cap for the shared eviction ledger. Socket-only drops and window drops share
+ * one map, so every write must use this cap. A smaller cap on a later write
+ * would delete the newest window-evicted posts the ledger exists to remember.
+ */
+export const SOCIAL_FEED_EVICTED_LEDGER_SIZE =
+  SOCIAL_FEED_WINDOW_EVICTED_SIZE + SOCIAL_FEED_REALTIME_BUFFER_SIZE;
+
 /** Held-back events applied per drain tick while the list sits at the top. */
 export const SOCIAL_FEED_REVEAL_BATCH_SIZE = 2;
 
@@ -70,15 +78,15 @@ export interface PendingRealtimeEvent {
  * server window, so a later revision does not bring it back as a new row.
  * Holds at most `maxSize` posts, dropping the oldest insertion.
  *
- * @param maxSize - Ledger cap. Socket-only drops use
- * {@link SOCIAL_FEED_REALTIME_BUFFER_SIZE}; window drops use
- * {@link SOCIAL_FEED_WINDOW_EVICTED_SIZE}.
+ * @param maxSize - Ledger cap. The shared eviction ledger uses
+ * {@link SOCIAL_FEED_EVICTED_LEDGER_SIZE} so a later socket write cannot
+ * shrink a window eviction back down.
  */
 export const rememberEvictedRevision = (
   ledger: Map<string, number>,
   feedItemId: string,
   revision: number,
-  maxSize: number = SOCIAL_FEED_REALTIME_BUFFER_SIZE,
+  maxSize: number = SOCIAL_FEED_EVICTED_LEDGER_SIZE,
 ): void => {
   ledger.set(feedItemId, Math.max(ledger.get(feedItemId) ?? 0, revision));
   while (ledger.size > maxSize) {
@@ -105,7 +113,7 @@ export const rememberWindowEvictedRevisions = (
       ledger,
       entry.feedItemId,
       entry.revision,
-      SOCIAL_FEED_WINDOW_EVICTED_SIZE,
+      SOCIAL_FEED_EVICTED_LEDGER_SIZE,
     );
   }
 };

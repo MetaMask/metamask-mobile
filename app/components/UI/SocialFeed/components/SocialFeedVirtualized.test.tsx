@@ -432,7 +432,9 @@ describe('SocialFeedVirtualized', () => {
     const initialPosts = Array.from({ length: 12 }, (_, index) =>
       post(`post-${index}`),
     );
-    mockUseSocialFeed.mockReturnValue(feedState({ posts: initialPosts }));
+    mockUseSocialFeed.mockReturnValue(
+      feedState({ posts: initialPosts, hasPreviousPage: true }),
+    );
 
     const scrollToIndex = jest
       .spyOn(FlatList.prototype, 'scrollToIndex')
@@ -479,7 +481,9 @@ describe('SocialFeedVirtualized', () => {
       });
 
       const evictedPosts = initialPosts.slice(6);
-      mockUseSocialFeed.mockReturnValue(feedState({ posts: evictedPosts }));
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: evictedPosts, hasPreviousPage: true }),
+      );
       rerender(
         <SocialFeedVirtualized
           {...query}
@@ -512,7 +516,9 @@ describe('SocialFeedVirtualized', () => {
         .mockImplementation(() => Promise.resolve() as unknown as void);
 
     const scrollAway = () => {
-      mockUseSocialFeed.mockReturnValue(feedState({ posts: anchorPosts }));
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: anchorPosts, hasPreviousPage: true }),
+      );
       const view = renderFeed();
       const nearTopWorklet = (
         useAnimatedScrollHandler as jest.Mock
@@ -547,7 +553,7 @@ describe('SocialFeedVirtualized', () => {
       rerender: ReturnType<typeof renderFeed>['rerender'],
     ): void => {
       mockUseSocialFeed.mockReturnValue(
-        feedState({ posts: anchorPosts.slice(6) }),
+        feedState({ posts: anchorPosts.slice(6), hasPreviousPage: true }),
       );
       rerender(
         <SocialFeedVirtualized
@@ -563,7 +569,7 @@ describe('SocialFeedVirtualized', () => {
       const scrollToIndex = scrollToIndexSpy();
       try {
         mockUseSocialFeed.mockReturnValue(
-          feedState({ posts: anchorPosts.slice(6) }),
+          feedState({ posts: anchorPosts.slice(6), hasPreviousPage: true }),
         );
         const { rerender } = renderFeed();
         await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(true));
@@ -596,6 +602,43 @@ describe('SocialFeedVirtualized', () => {
             animated: false,
           }),
         );
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('does not scroll past new posts when the first page refreshes at the top', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        mockUseSocialFeed.mockReturnValue(
+          feedState({ posts: anchorPosts.slice(6) }),
+        );
+        const { rerender } = renderFeed();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(true));
+
+        act(() => {
+          getList().props.onViewableItemsChanged({
+            viewableItems: [
+              {
+                item: { kind: 'post', post: anchorPosts[6] },
+                isViewable: true,
+                index: 0,
+              } as ViewToken<SocialFeedListItem>,
+            ],
+          });
+        });
+
+        mockUseSocialFeed.mockReturnValue(feedState({ posts: anchorPosts }));
+        rerender(
+          <SocialFeedVirtualized
+            {...query}
+            location="social_live"
+            scrollMode="virtualized"
+            scrollTestID="feed-scroll"
+          />,
+        );
+
+        expect(scrollToIndex).not.toHaveBeenCalled();
       } finally {
         scrollToIndex.mockRestore();
       }
@@ -642,7 +685,7 @@ describe('SocialFeedVirtualized', () => {
         viewPost(8);
 
         mockUseSocialFeed.mockReturnValue(
-          feedState({ posts: anchorPosts.slice(1) }),
+          feedState({ posts: anchorPosts.slice(1), hasPreviousPage: true }),
         );
         rerender(
           <SocialFeedVirtualized

@@ -431,15 +431,21 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
   );
 
   // When `maxPages` evicts or `loadPrevious` prepends a page, keep the reader
-  // on the same post without toggling FlashList's MVCP prop. Do not gate on
-  // `nearTop`: `onStartReached` loads previous pages while the list is at the
-  // top, and that prepend is the path that needs restore. Small realtime
-  // inserts stay under {@link SOCIAL_FEED_REVEAL_BATCH_SIZE} and are ignored.
+  // on the same post without toggling FlashList's MVCP prop. `hasPreviousPage`
+  // is true only while a newer page was dropped, so a refresh or a realtime
+  // reveal at the top (where no page was dropped) does not scroll the reader
+  // past the new posts. A prepend clears the flag in the same render as the
+  // new rows, so the previous flag is what shows the restore is still due.
+  // Small realtime inserts stay under {@link SOCIAL_FEED_REVEAL_BATCH_SIZE}
+  // and are ignored.
   const previousListItemsRef = useRef<SocialFeedListItem[]>(listItems);
+  const hadPreviousPageRef = useRef(hasPreviousPage);
   useLayoutEffect(() => {
     const previousItems = previousListItemsRef.current;
     previousListItemsRef.current = listItems;
-    if (maxPages === undefined) {
+    const wasWindowedBelowTop = hadPreviousPageRef.current;
+    hadPreviousPageRef.current = hasPreviousPage;
+    if (maxPages === undefined || !wasWindowedBelowTop) {
       return;
     }
     const anchorKey = firstVisiblePostKeyRef.current;
@@ -473,7 +479,7 @@ const SocialFeedVirtualized: React.FC<SocialFeedVirtualizedProps> = ({
         })
         .catch(() => undefined);
     }
-  }, [listItems, maxPages]);
+  }, [hasPreviousPage, listItems, maxPages]);
 
   const firstContentState: SocialContentState | null =
     visiblePosts.length > 0

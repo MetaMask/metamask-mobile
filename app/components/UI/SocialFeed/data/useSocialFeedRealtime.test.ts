@@ -438,10 +438,9 @@ describe('useSocialFeedRealtime', () => {
     expect(result.current?.posts).toEqual([]);
   });
 
-  it('ignores updates to the newest posts when more than the socket buffer leave the window', () => {
-    // Newest-first window drops used to share the socket ledger cap of 20 and
-    // FIFO-delete the newest ids. A page is larger than that, so live updates
-    // to the newest dropped posts were queued as new behind the pill.
+  it('keeps ignoring window-evicted posts after a later update hits the shared ledger', () => {
+    // A later socket write used to re-cap the shared ledger at the socket
+    // buffer size and forget the newest window-evicted posts.
     const rows = Array.from(
       { length: SOCIAL_FEED_REALTIME_BUFFER_SIZE + 5 },
       (_, index) => buildRow({ positionId: `pos-${index}`, revision: 1 }),
@@ -452,6 +451,12 @@ describe('useSocialFeedRealtime', () => {
       rerender({ rows: NO_ROWS, nearTop: false });
     });
     emit(buildEvent('pos-0', { revision: 2, data: { pnlValueUsd: 99 } }));
+    emit(
+      buildEvent(`pos-${SOCIAL_FEED_REALTIME_BUFFER_SIZE + 4}`, {
+        revision: 2,
+        data: { pnlValueUsd: 99 },
+      }),
+    );
 
     expect(result.current?.realtime.pendingNewCount).toBe(0);
     expect(result.current?.posts).toEqual([]);
