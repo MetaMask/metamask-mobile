@@ -338,7 +338,10 @@ const PerpsProOrderFormPanel = ({
   }, [onMarginModeSheetClosed]);
 
   const { accountRatio: crossMarginRatio, tone: crossMarginTone } =
-    usePerpsCrossMarginSummary({ enabled: isCrossMarginAvailableForMarket });
+    usePerpsCrossMarginSummary({
+      enabled: isCrossMarginAvailableForMarket,
+      providerId: market.providerId,
+    });
   const privacyMode = useSelector(selectPrivacyMode);
   const crossMarginAlert = getCrossMarginRatioAlert(crossMarginTone);
   const marginModeTag = useMemo(
