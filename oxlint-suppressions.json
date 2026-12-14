@@ -9270,7 +9270,7 @@
       "count": 2
     },
     "typescript/promise-function-async": {
-      "count": 10
+      "count": 9
     }
   },
   "app/components/UI/PredictNext/services/PredictOrderService.integration.test.ts": {
