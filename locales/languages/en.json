@@ -4334,7 +4334,7 @@
     "wallet_activation": {
       "card": {
         "title": "Set up withdrawals",
-        "description": "Add a wallet to receive your Kalshi payouts.",
+        "description": "Your account is now verified. Select your withdrawal wallet to complete setup and start trading.",
         "action": "Set up"
       },
       "sheet": {

@@ -101,13 +101,15 @@ describe('KalshiWalletActivationCard', () => {
     mockActivationStep = 'wallet';
   });
 
-  it('asks the user to set up withdrawals with one pressable card', () => {
+  it('prompts the verified user to select a withdrawal wallet on one pressable card', () => {
     const view = renderCard();
 
     expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
     expect(view.getByText('Set up withdrawals')).toBeOnTheScreen();
     expect(
-      view.getByText('Add a wallet to receive your Kalshi payouts.'),
+      view.getByText(
+        'Your account is now verified. Select your withdrawal wallet to complete setup and start trading.',
+      ),
     ).toBeOnTheScreen();
     expect(view.getByText('Set up')).toBeOnTheScreen();
   });
