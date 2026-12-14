@@ -2,6 +2,7 @@ import type { CaipAccountId, CaipChainId, Json } from '@metamask/utils';
 import type { OriginMetadata } from '@metamask/snaps-sdk';
 import Engine from '../../Engine';
 import { wrapHandleNonEvmRequestForOrigin } from '../../Analytics/dapp-transaction-failed-metrics';
+import { getWalletConnectSessionId } from '../wc-analytics';
 import type { RpcMethod, RpcResponse, RpcSpec } from './types';
 
 /**
@@ -45,11 +46,14 @@ export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
 
     return wrapHandleNonEvmRequestForOrigin({
       // The metrics event reports the dapp's self-reported session URL
-      // normalized to its origin, falling back to the 'unknown' sentinel; the
-      // raw channel id never enters analytics (see `wc-analytics.ts` for the
-      // same pairing-topic rule). The Snap keeps receiving the unspoofable
-      // channel id as its origin.
-      origin: resolveSessionMetricsOrigin(originMetadata.selfReportedOrigin),
+      // normalized to its origin, falling back to the session's hashed
+      // remote_session_id; the raw channel id never enters analytics (see
+      // `wc-analytics.ts`). The Snap keeps receiving the unspoofable channel
+      // id as its origin.
+      origin: resolveSessionMetricsOrigin(
+        originMetadata.selfReportedOrigin,
+        origin,
+      ),
       handleRequest: async ({ scope: requestScope, request: requestJsonRpc }) =>
         Engine.controllerMessenger.call(
           'MultichainRoutingService:handleRequest',
@@ -66,26 +70,25 @@ export function createSnapCaller<Spec extends RpcSpec<Spec>>() {
 }
 
 /**
- * Recorded on `Dapp Transaction Failed` when a WalletConnect session carries
- * no usable self-reported dapp URL, matching the missing-dimension sentinel
- * the non-EVM `Send Failed` event uses.
- */
-const UnknownSessionOrigin = 'unknown';
-
-/**
  * Normalize a WalletConnect session's self-reported dapp URL into the origin
  * recorded on `Dapp Transaction Failed`.
  *
  * Only `scheme://host[:port]` is kept: the URL is dapp self-reported, so its
  * path, query, and fragment never reach analytics. A missing, unparsable, or
- * non-http(s) value falls back to {@link UnknownSessionOrigin} rather than the
- * session's channel id, whose raw value must not enter analytics.
+ * non-http(s) value falls back to the session's hashed `remote_session_id`
+ * (`getWalletConnectSessionId`), the same non-identifying stand-in every
+ * other WalletConnect analytics event uses, so the raw pairing topic / channel
+ * id never enters analytics.
  *
  * @param selfReportedOrigin - The dapp URL self-reported in the session's peer
  * metadata, if any.
- * @returns The URL origin, or the non-identifying sentinel.
+ * @param origin - The unspoofable channel id the session requests with.
+ * @returns The URL origin, or the session's hashed id.
  */
-function resolveSessionMetricsOrigin(selfReportedOrigin: string): string {
+function resolveSessionMetricsOrigin(
+  selfReportedOrigin: string,
+  origin: string,
+): string {
   try {
     if (selfReportedOrigin) {
       const url = new URL(selfReportedOrigin);
@@ -94,7 +97,7 @@ function resolveSessionMetricsOrigin(selfReportedOrigin: string): string {
       }
     }
   } catch {
-    // Unparsable URL: report the sentinel below.
+    // Unparsable URL: fall back to the hashed session id below.
   }
-  return UnknownSessionOrigin;
+  return getWalletConnectSessionId(origin);
 }

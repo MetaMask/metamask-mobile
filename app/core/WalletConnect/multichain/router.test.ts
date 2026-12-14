@@ -15,6 +15,7 @@ jest.mock('../../../util/analytics/analytics', () => ({
 
 import Engine from '../../Engine';
 import { analytics } from '../../../util/analytics/analytics';
+import { getWalletConnectSessionId } from '../wc-analytics';
 import { createSnapCaller } from './router';
 
 const mockedCall = Engine.controllerMessenger.call as jest.Mock;
@@ -213,7 +214,7 @@ describe('createSnapCaller', () => {
     });
   });
 
-  it('reports the unknown sentinel when the session carries no self-reported URL', async () => {
+  it('reports the hashed session id when the session carries no self-reported URL', async () => {
     const error = { code: -32000, message: 'boom' };
     mockedCall.mockRejectedValue(error);
     const callSnap = createSnapCaller<TestSpec>();
@@ -231,7 +232,32 @@ describe('createSnapCaller', () => {
 
     expect(mockTrackEvent).toHaveBeenCalledTimes(1);
     expect(mockTrackEvent.mock.calls[0][0].properties).toMatchObject({
-      origin: 'unknown',
+      origin: getWalletConnectSessionId('channel-id-1'),
+    });
+  });
+
+  it('reports the hashed session id for a non-http self-reported URL', async () => {
+    const error = { code: -32000, message: 'boom' };
+    mockedCall.mockRejectedValue(error);
+    const callSnap = createSnapCaller<TestSpec>();
+
+    await expect(
+      callSnap({
+        origin: 'channel-id-1',
+        originMetadata: {
+          transport: 'WalletConnect',
+          selfReportedOrigin: 'ftp://files.example.com/pub',
+        },
+        connectedAddresses: ['tron:728126428:TAddr'],
+        scope: 'tron:728126428',
+        requestId: 42,
+        request: { method: 'signTransaction', params: { foo: 'bar' } },
+      }),
+    ).rejects.toBe(error);
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+    expect(mockTrackEvent.mock.calls[0][0].properties).toMatchObject({
+      origin: getWalletConnectSessionId('channel-id-1'),
     });
   });
 
