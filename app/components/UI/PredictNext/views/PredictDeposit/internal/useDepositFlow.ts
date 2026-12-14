@@ -4,27 +4,23 @@ import { providerErrors } from '@metamask/rpc-errors';
 import { TransactionStatus } from '@metamask/transaction-controller';
 import { v4 as uuidv4 } from 'uuid';
 import Engine from '../../../../../../core/Engine';
-import Logger from '../../../../../../util/Logger';
-import { ensureError } from '../../../../../../util/errorUtils';
 import { isUserRejectedError } from '../../../../../../util/errorHandling/isUserRejectedError';
 import { DevLogger } from '../../../../../../core/SDKConnect/utils/DevLogger';
 import type { RootState } from '../../../../../../reducers';
-import { selectInternalAccounts } from '../../../../../../selectors/accountsController';
 import { useConfirmNavigation } from '../../../../../Views/confirmations/hooks/useConfirmNavigation';
 import type { PredictDepositEnvironment } from '../../../config/depositEnvironment';
 import { PredictError, PredictErrorCode } from '../../../errors';
 import {
+  cancelQuietly,
   canReuseClientOperationId,
   clearSessionDepositTransfer,
   clearSessionDepositTransfersForOperation,
   continueDeposit,
   createSimulatedTransferExecutor,
   createWalletTransferExecutor,
-  createDepositPlanVerification,
-  findMatchingDepositTransaction,
+  findLocalDepositTransfer,
   findMatchingUnapprovedDepositTransactions,
-  getSessionDepositTransfer,
-  isKnownFailedDepositHash,
+  getDepositPlan,
   recordSessionDepositTransfer,
   startDeposit,
   waitForPendingDepositTransaction,
@@ -34,19 +30,20 @@ import {
   type DepositWorkflowDeps,
   type ExistingDepositTransfer,
 } from '../../../funding';
-import { cancelQuietly } from '../../../funding/deposit/runDeposit';
-import { getDepositPlan } from '../../../funding/deposit/depositLifecycle';
+import {
+  createEngineDepositDeps,
+  createEngineDepositFunding,
+  findDepositNetworkClientId,
+  logDepositError,
+  readDepositTransactions,
+  readDepositWalletAddresses,
+} from '../../../funding/deposit/depositEngine';
 import type {
   PredictAmount,
   PredictDepositOperation,
   PredictHex,
   PredictVenueId,
 } from '../../../types';
-import { findNetworkClientId } from './useUsdcBalance';
-
-/** Reads of a new deposit while the venue prepares its address: about ten
- * seconds at the default interval. */
-const ADDRESS_POLL_ATTEMPTS = 5;
 
 interface UseDepositFlowOptions {
   venueId: PredictVenueId;
@@ -60,10 +57,6 @@ interface UseDepositFlowOptions {
    * answers. */
   onTransferSent?: () => void;
 }
-
-const logError = (error: unknown, message: string): void => {
-  Logger.error(ensureError(error, 'PredictNext.deposit'), message);
-};
 
 const rejectUnapprovedTransaction = (txId: string): void => {
   const { ApprovalController } = Engine.context;
@@ -82,7 +75,7 @@ const rejectUnapprovedTransaction = (txId: string): void => {
       providerErrors.userRejectedRequest(),
     );
   } catch (error) {
-    logError(
+    logDepositError(
       error,
       'PredictNext: failed to reject an unapproved deposit transaction',
     );
@@ -131,14 +124,14 @@ export const useDepositFlow = ({
     return environment.transferMode === 'wallet'
       ? createWalletTransferExecutor({
           findNetworkClientId: (chainId) =>
-            findNetworkClientId(Number.parseInt(chainId, 16)),
+            findDepositNetworkClientId(Number.parseInt(chainId, 16)),
           addTransaction: (params, options) =>
             Engine.context.TransactionController.addTransaction(
               params,
               options,
             ),
           getTransaction: (id) =>
-            Engine.context.TransactionController.state.transactions.find(
+            readDepositTransactions().find(
               (transaction) => transaction.id === id,
             ),
           // The bottom-sheet confirmation goes back to this screen when
@@ -152,72 +145,23 @@ export const useDepositFlow = ({
         });
   }, [environment, navigateToConfirmation]);
 
-  const funding = useMemo<DepositWorkflowDeps['funding']>(
-    () => ({
-      prepareDeposit: (params) =>
-        Engine.controllerMessenger.call(
-          'PredictFundingService:prepareDeposit',
-          venueId,
-          params,
-          { kind: 'user-approved' },
-        ),
-      getDeposit: (operationId) =>
-        Engine.controllerMessenger.call(
-          'PredictFundingService:getDeposit',
-          venueId,
-          operationId,
-        ),
-      listOpenDeposits: () =>
-        Engine.controllerMessenger.call(
-          'PredictFundingService:listOpenDeposits',
-          venueId,
-        ),
-      reportDepositTransfer: (operationId, params) =>
-        Engine.controllerMessenger.call(
-          'PredictFundingService:reportDepositTransfer',
-          venueId,
-          operationId,
-          params,
-        ),
-      cancelDeposit: (operationId) =>
-        Engine.controllerMessenger.call(
-          'PredictFundingService:cancelDeposit',
-          venueId,
-          operationId,
-        ),
-    }),
-    [venueId],
-  );
+  const funding = useMemo(() => createEngineDepositFunding(venueId), [venueId]);
+
   const buildDeps = useCallback(
     (
       from: PredictHex,
       resolvedEnvironment: PredictDepositEnvironment | undefined,
       resolvedExecutor: DepositTransferExecutor | undefined,
     ): DepositWorkflowDeps => ({
-      funding,
+      ...createEngineDepositDeps(venueId, {
+        getState: () => store.getState(),
+        addressPollIntervalMs,
+      }),
       executor: resolvedExecutor,
       network: resolvedEnvironment?.network,
       from,
-      walletAddresses: selectInternalAccounts(store.getState()).map(
-        (account) => account.address,
-      ),
-      ...createDepositPlanVerification(
-        () => store.getState(),
-        async () =>
-          Engine.controllerMessenger.call(
-            'AuthenticationController:getSessionProfile',
-          ),
-      ),
-      now: Date.now,
-      wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      addressPoll: {
-        intervalMs: addressPollIntervalMs,
-        attempts: ADDRESS_POLL_ATTEMPTS,
-      },
+      walletAddresses: readDepositWalletAddresses(store.getState()),
       isUserRejection: (error) => isUserRejectedError(error, ''),
-      logError,
-      getTransactions: () =>
-        Engine.context.TransactionController.state.transactions ?? [],
       newClientOperationId: (amount) => {
         const id = uuidv4();
         clientOperationRef.current = { amount, id };
@@ -229,18 +173,14 @@ export const useDepositFlow = ({
         plan,
         createdAt,
       }): ExistingDepositTransfer | undefined => {
-        const transactions =
-          Engine.context.TransactionController.state.transactions ?? [];
-        const matched = findMatchingDepositTransaction({
-          transactions,
+        const matched = findLocalDepositTransfer({
+          transactions: readDepositTransactions(),
+          venueId,
           from: sender,
           plan,
           createdAt,
           operationId,
         });
-        if (matched?.kind === 'submitted' || matched?.kind === 'dispatched') {
-          return matched;
-        }
         if (matched?.kind === 'pending') {
           return {
             kind: 'pending',
@@ -255,7 +195,7 @@ export const useDepositFlow = ({
                 presentConfirmation: () =>
                   navigateToConfirmation({ forceBottomSheet: true }),
                 getTransaction: (id) =>
-                  Engine.context.TransactionController.state.transactions.find(
+                  readDepositTransactions().find(
                     (transaction) => transaction.id === id,
                   ),
                 messenger:
@@ -267,19 +207,7 @@ export const useDepositFlow = ({
                 : undefined,
           };
         }
-        const sessionTransfer = getSessionDepositTransfer({
-          venueId,
-          operationId,
-          from: sender,
-          plan,
-        });
-        if (
-          sessionTransfer &&
-          !isKnownFailedDepositHash(transactions, sessionTransfer.txHash)
-        ) {
-          return { kind: 'submitted', transfer: sessionTransfer };
-        }
-        return undefined;
+        return matched;
       },
       onTransferSubmitted: ({ operationId, from: sender, plan, transfer }) => {
         recordSessionDepositTransfer(
@@ -297,7 +225,7 @@ export const useDepositFlow = ({
         });
       },
     }),
-    [addressPollIntervalMs, funding, navigateToConfirmation, store, venueId],
+    [addressPollIntervalMs, navigateToConfirmation, store, venueId],
   );
 
   /** Whether an open deposit already has a submitted or committed transfer waiting to finish and report, or a MetaMask Pay route that went out and may still pay it. */
@@ -314,32 +242,19 @@ export const useDepositFlow = ({
       if (!plan) {
         return false;
       }
-      const transactions =
-        Engine.context.TransactionController.state.transactions ?? [];
-      const matched = findMatchingDepositTransaction({
-        transactions,
+      const matched = findLocalDepositTransfer({
+        transactions: readDepositTransactions(),
+        venueId,
         from: fundingWallet,
         plan,
         createdAt: deposit.createdAt,
         operationId: deposit.operationId,
       });
-      if (
+      return (
         matched?.kind === 'submitted' ||
         matched?.kind === 'dispatched' ||
         (matched?.kind === 'pending' &&
           matched.transactionMeta.status !== TransactionStatus.unapproved)
-      ) {
-        return true;
-      }
-      const sessionTransfer = getSessionDepositTransfer({
-        venueId,
-        operationId: deposit.operationId,
-        from: fundingWallet,
-        plan,
-      });
-      return Boolean(
-        sessionTransfer &&
-          !isKnownFailedDepositHash(transactions, sessionTransfer.txHash),
       );
     },
     [fundingWallet, venueId],
@@ -364,7 +279,7 @@ export const useDepositFlow = ({
         outcome = await work(buildDeps(fundingWallet, environment, executor));
       } catch (error) {
         // The workflow answers every expected failure; this is a bug guard.
-        logError(error, 'PredictNext: the deposit workflow threw');
+        logDepositError(error, 'PredictNext: the deposit workflow threw');
         outcome = {
           kind: 'failed',
           stage: 'prepare',
@@ -418,9 +333,8 @@ export const useDepositFlow = ({
       const cancelled = await cancelQuietly(
         {
           funding,
-          logError,
-          getTransactions: () =>
-            Engine.context.TransactionController.state.transactions ?? [],
+          logError: logDepositError,
+          getTransactions: readDepositTransactions,
         },
         deposit,
       );
@@ -436,10 +350,8 @@ export const useDepositFlow = ({
         from: fundingWallet,
         operationId: deposit.operationId,
       });
-      const transactions =
-        Engine.context.TransactionController.state.transactions ?? [];
       for (const tx of findMatchingUnapprovedDepositTransactions({
-        transactions,
+        transactions: readDepositTransactions(),
         from: fundingWallet,
         operationId: deposit.operationId,
         createdAt: deposit.createdAt,

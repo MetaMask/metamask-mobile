@@ -20,6 +20,16 @@ export {
   type DepositTransferExecutor,
 } from './deposit/depositTransferExecutor';
 export {
+  getDepositPlan,
+  isCancellableDeposit,
+  isOneTimeDepositNotice,
+  isOpenDeposit,
+  isOpenDepositStatus,
+  isPendingDepositAddress,
+  isResumableDepositPlan,
+} from './deposit/depositLifecycle';
+export {
+  cancelQuietly,
   canReuseClientOperationId,
   continueDeposit,
   payDeposit,
@@ -31,10 +41,8 @@ export {
   clearAllSessionDepositTransfers,
   clearSessionDepositTransfer,
   clearSessionDepositTransfersForOperation,
-  findMatchingDepositTransaction,
+  findLocalDepositTransfer,
   findMatchingUnapprovedDepositTransactions,
-  getSessionDepositTransfer,
-  isKnownFailedDepositHash,
   matchDepositTransferForResume,
   recordSessionDepositTransfer,
   waitForPendingDepositTransaction,
@@ -45,14 +53,14 @@ export {
 } from './deposit/reconcileDepositTransfer';
 export {
   checkDepositPlan,
+  DEFAULT_DEPOSIT_AMOUNT_POLICY,
   MINIMUM_DEPOSIT_USD,
 } from './deposit/checkDepositPlan';
 export {
   signatureRefusal,
   type DepositRefusal,
 } from './deposit/depositRefusal';
-export { createDepositPlanVerification } from './deposit/depositPlanVerification';
-export { toUsdcBaseUnits } from './deposit/usdcTransfer';
+export { meetsUsdMinimum, toUsdcBaseUnits } from './deposit/usdcTransfer';
 export {
   verifyKalshiDepositSignature,
   type KalshiDepositSignatureVerification,

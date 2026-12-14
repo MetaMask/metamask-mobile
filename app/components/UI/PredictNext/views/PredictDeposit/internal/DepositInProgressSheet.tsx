@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { AccessibilityInfo, Modal, StyleSheet, View } from 'react-native';
-import Clipboard from '@react-native-clipboard/clipboard';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   BottomSheet,
@@ -22,14 +21,18 @@ import {
 } from '@metamask/design-system-react-native';
 import ModalSafeAreaProvider from '../../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { strings } from '../../../../../../../locales/i18n';
-import type { DepositRefusal } from '../../../funding';
-import { depositRefusalMessage } from './depositRefusalNotice';
-import type { PredictDepositOperation } from '../../../types';
 import {
   isCancellableDeposit,
   isPendingDepositAddress,
   isResumableDepositPlan,
-} from '../../../funding/deposit/depositLifecycle';
+  type DepositRefusal,
+} from '../../../funding';
+import { depositRefusalMessage } from './depositRefusalNotice';
+import type { PredictDepositOperation } from '../../../types';
+import {
+  copySupportReference,
+  getSupportReference,
+} from '../../../utils/depositSupportReference';
 import { formatUsd } from '../../../utils/formatUsd';
 import { PredictDepositScreenTestIds } from '../PredictDepositScreen.testIds';
 import type { DepositEnvironmentResolution } from './DepositEnvironment';
@@ -50,18 +53,6 @@ const styles = StyleSheet.create({
     writingDirection: 'ltr',
   },
 });
-
-const getSupportReference = (deposit: PredictDepositOperation): string =>
-  deposit.next?.kind === 'review'
-    ? deposit.next.supportReference
-    : deposit.operationId;
-
-const copySupportReference = (reference: string): void => {
-  Clipboard.setString(reference);
-  AccessibilityInfo.announceForAccessibility(
-    strings('predict_next.deposit.status.reference_copied'),
-  );
-};
 
 const describeDeposit = (
   deposit: PredictDepositOperation | null,

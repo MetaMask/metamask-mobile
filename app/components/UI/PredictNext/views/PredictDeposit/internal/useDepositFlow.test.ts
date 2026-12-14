@@ -40,6 +40,9 @@ jest.mock('../../../../../../core/Engine', () => ({
     ApprovalController: {
       rejectRequest: jest.fn(),
     },
+    NetworkController: {
+      findNetworkClientIdByChainId: jest.fn(() => 'base-mainnet'),
+    },
   },
   controllerMessenger: {
     call: jest.fn(),
@@ -56,10 +59,6 @@ jest.mock(
     }),
   }),
 );
-
-jest.mock('./useUsdcBalance', () => ({
-  findNetworkClientId: jest.fn(() => 'base-mainnet'),
-}));
 
 const VENUE_ID = 'kalshi' as PredictVenueId;
 const FUNDING_WALLET: PredictHex = '0x0000000000000000000000000000000000000001';

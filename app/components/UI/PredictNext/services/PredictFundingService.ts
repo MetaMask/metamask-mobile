@@ -9,9 +9,10 @@ import { TraceName, TraceOperation } from '../../../../util/trace';
 import { PredictError, PredictErrorCode } from '../errors';
 import { isUnsentCommitFailure } from '../errors/commitOutcome';
 import type { VenueFundingAdapter } from '../adapters/types';
-import { cancelQuietly } from '../funding/deposit/runDeposit';
 import {
+  cancelQuietly,
   clearAllSessionDepositTransfers,
+  isOpenDepositStatus,
   matchDepositTransferForResume,
 } from '../funding';
 import {
@@ -105,11 +106,6 @@ const RESOLVED_DEPOSIT_STATUSES: readonly PredictDepositStatus[] = [
 
 const isResolved = (status: PredictDepositStatus): boolean =>
   RESOLVED_DEPOSIT_STATUSES.includes(status);
-
-const isOpenDepositStatus = (status: PredictDepositStatus): boolean =>
-  status === 'awaiting_transfer' ||
-  status === 'processing' ||
-  status === 'under_review';
 
 const isSignalAborted = (signal?: AbortSignal): boolean =>
   signal?.aborted === true;

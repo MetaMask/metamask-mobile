@@ -817,6 +817,49 @@ export const getSessionDepositTransfer = (
 ): SubmittedDepositTransfer | undefined =>
   sessionDepositTransfers.get(sessionTransferKey(key))?.transfer;
 
+export interface FindLocalDepositTransferParams
+  extends FindMatchingDepositTransactionParams {
+  venueId: PredictVenueId;
+}
+
+/**
+ * Finds an existing wallet or in-session transfer for a deposit. Active wallet
+ * transactions take precedence over the in-memory session record, and a
+ * session hash the wallet already knows failed is ignored.
+ */
+export const findLocalDepositTransfer = ({
+  transactions,
+  venueId,
+  from,
+  plan,
+  createdAt,
+  operationId,
+}: FindLocalDepositTransferParams): MatchedDepositTransaction | undefined => {
+  const matched = findMatchingDepositTransaction({
+    transactions,
+    from,
+    plan,
+    createdAt,
+    operationId,
+  });
+  if (matched) {
+    return matched;
+  }
+  const sessionTransfer = getSessionDepositTransfer({
+    venueId,
+    operationId,
+    from,
+    plan,
+  });
+  if (
+    sessionTransfer &&
+    !isKnownFailedDepositHash(transactions, sessionTransfer.txHash)
+  ) {
+    return { kind: 'submitted', transfer: sessionTransfer };
+  }
+  return undefined;
+};
+
 /** Removes the recorded transfer once reported to the backend. */
 export const clearSessionDepositTransfer = (
   key: SessionDepositTransferKey,
