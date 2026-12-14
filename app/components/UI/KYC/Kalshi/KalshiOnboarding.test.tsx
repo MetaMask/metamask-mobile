@@ -7,10 +7,12 @@ import KalshiOnboarding from './KalshiOnboarding';
 import { KalshiOnboardingTestIds } from './KalshiOnboarding.testIds';
 
 const mockGoBack = jest.fn();
+let mockRouteParams: { skipRetryScreen?: boolean } | undefined;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ goBack: mockGoBack }),
+  useRoute: () => ({ params: mockRouteParams }),
 }));
 
 jest.mock('../../../../util/Logger', () => ({
@@ -40,10 +42,17 @@ function mockPage(name: string) {
     default: (props: Record<string, unknown>) =>
       createElement(
         Text,
-        { onPress: props.onBack ?? props.onAction ?? props.onExit },
+        {
+          onPress:
+            props.onBack ?? props.onPrimary ?? props.onAction ?? props.onExit,
+        },
         [
           name,
           props.status,
+          Array.isArray(props.reasons) && props.reasons.length > 0
+            ? props.reasons.join(',')
+            : undefined,
+          props.skipRetryScreen === true ? 'skip' : undefined,
           props.mfaCompleted === undefined
             ? undefined
             : JSON.stringify(props.mfaCompleted),
@@ -65,7 +74,7 @@ jest.mock('./steps/VendorMfaStep/VendorMfaStep', () => mockPage('vendorMfa'));
 jest.mock('./steps/SumSubStep/SumSubStep', () => mockPage('sumsub'));
 jest.mock('./steps/WaitingStep/WaitingStep', () => mockPage('waiting'));
 jest.mock('./steps/ErrorStep/ErrorStep', () => mockPage('error'));
-jest.mock('../Views/Status/KycRejectedV2', () => mockPage('rejected'));
+jest.mock('./components/KalshiStatusScreen', () => mockPage('rejected'));
 jest.mock('../Views/Status/IdentityVerifiedV2', () => mockPage('verified'));
 
 const refreshStep = Engine.context.VendorOnboardingController
@@ -75,6 +84,7 @@ const render = (
   step?: KycStep,
   status: KycStepStatus = 'none',
   mfaCompleted = false,
+  reasons: string[] = [],
 ) =>
   renderWithProvider(<KalshiOnboarding />, {
     state: {
@@ -82,7 +92,9 @@ const render = (
         backgroundState: {
           VendorOnboardingController: {
             vendors: step
-              ? { kalshi: { step: { id: step }, status, mfaCompleted } }
+              ? {
+                  kalshi: { step: { id: step }, status, mfaCompleted, reasons },
+                }
               : {},
           },
         },
@@ -93,6 +105,7 @@ const render = (
 describe('KalshiOnboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockRouteParams = undefined;
     refreshStep.mockResolvedValue({ id: 'terms' });
   });
 
@@ -124,6 +137,7 @@ describe('KalshiOnboarding', () => {
     ['sumsub', 'none', 'sumsub:none'],
     ['sumsub', 'retry', 'sumsub:retry'],
     ['decision', 'pending', 'waiting'],
+    ['decision', 'retry', 'sumsub:retry'],
     ['decision', 'rejected', 'rejected'],
     ['decision', 'approved', 'verified'],
     ['error', 'none', 'error'],
@@ -131,6 +145,55 @@ describe('KalshiOnboarding', () => {
     const screen = render(step, status);
 
     expect(screen.getByText(page)).toBeOnTheScreen();
+  });
+
+  it('passes retry reasons to SumSubStep', () => {
+    const screen = render('sumsub', 'retry', false, ['document_required']);
+
+    expect(
+      screen.getByText('sumsub:retry:document_required'),
+    ).toBeOnTheScreen();
+  });
+
+  describe('when the banner skips the retry screen', () => {
+    beforeEach(() => {
+      mockRouteParams = { skipRetryScreen: true };
+    });
+
+    it.each([
+      ['sumsub', ['document_required'], 'sumsub:retry:document_required:skip'],
+      [
+        'sumsub',
+        ['edd_required', 'selfie_required'],
+        'sumsub:retry:edd_required,selfie_required:skip',
+      ],
+      ['sumsub', [], 'sumsub:retry:skip'],
+      ['decision', ['invalid_address'], 'sumsub:retry:invalid_address:skip'],
+    ] as const)(
+      'tells SumSubStep to launch on the %s step for reasons %s',
+      (step, reasons, page) => {
+        const screen = render(step, 'retry', undefined, [...reasons]);
+
+        expect(screen.getByText(page)).toBeOnTheScreen();
+      },
+    );
+
+    it('keeps the retry screen when the reasons need more than one thing', () => {
+      const screen = render('sumsub', 'retry', undefined, [
+        'document_resubmit',
+        'invalid_address',
+      ]);
+
+      expect(
+        screen.getByText('sumsub:retry:document_resubmit,invalid_address'),
+      ).toBeOnTheScreen();
+    });
+
+    it('still confirms with MFA first on a step-up', () => {
+      const screen = render('mfa', 'retry', false, ['edd_required']);
+
+      expect(screen.getByText('confirm:false')).toBeOnTheScreen();
+    });
   });
 
   it("hands the vendor MFA page its step's metadata", () => {

@@ -3,6 +3,7 @@ import { ACTIVITY_SCREEN_EVENTS } from '../../core/Analytics/events/activity/eve
 import { CONFIRMATION_EVENTS } from '../../core/Analytics/events/confirmations/events';
 import { EVENT_NAME } from '../../core/Analytics/MetaMetrics.events';
 import NavigationService from '../../core/NavigationService';
+import { toNavigationTelemetryRouteName } from '../navigationTelemetryRouteName';
 
 export const NavigationAnalyticsAttribution = {
   HomepageBalanceBreakdown: 'homescreen_balance_breakdown',
@@ -81,8 +82,7 @@ const SCREEN_VIEW_EVENT_NAMES: ReadonlySet<string> = new Set([
 /**
  * Focused route recorded from navigation container state.
  *
- * `name` is the value attached as `previous_screen`. `key` separates two
- * mounts of the same route.
+ * `key` separates two mounts of the same route.
  */
 export interface FocusedRouteIdentity {
   /** Registered route name. */
@@ -160,7 +160,7 @@ export const recordFocusedRoute = (
     return;
   }
   earlierRouteName = previousRouteName;
-  previousRouteName = recordedRoute.name;
+  previousRouteName = toNavigationTelemetryRouteName(recordedRoute.name);
   recordedRoute = nextRoute;
 };
 
@@ -180,7 +180,9 @@ export const resolvePreviousScreenName = (
     return undefined;
   }
   if (!isSameFocusedRoute(recordedRoute, activeRoute)) {
-    return options?.departure ? previousRouteName : recordedRoute.name;
+    return options?.departure
+      ? previousRouteName
+      : toNavigationTelemetryRouteName(recordedRoute.name);
   }
   if (options?.departure) {
     return earlierRouteName;

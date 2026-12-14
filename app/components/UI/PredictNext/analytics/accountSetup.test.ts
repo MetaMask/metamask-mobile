@@ -34,24 +34,39 @@ describe('getPredictKycResult', () => {
 });
 
 describe('PREDICT_BANNER_STATE', () => {
-  it.each<[KycStep | null, KycStepStatus | null, string]>([
-    [null, null, 'get_started'],
-    ['kalshi_email_link', 'none', 'need_more_info'],
-    ['sumsub', 'retry', 'step_up'],
-    ['decision', 'pending', 'verifying'],
-    ['decision', 'rejected', 'cant_verify'],
-    ['decision', 'approved', 'verified'],
-  ])('names the card for step %s status %s %s', (step, status, name) => {
-    expect(
-      PREDICT_BANNER_STATE[getKalshiBannerState(step && { id: step }, status)],
-    ).toBe(name);
-  });
+  it.each<[KycStepStatus | null, string[] | undefined, string]>([
+    [null, undefined, 'get_started'],
+    ['none', undefined, 'need_more_info'],
+    ['retry', ['document_resubmit'], 'need_more_info'],
+    ['retry', ['document_resubmit', 'invalid_address'], 'need_more_info'],
+    ['retry', [], 'need_more_info'],
+    ['retry', ['edd_required', 'selfie_required'], 'step_up'],
+    ['retry', ['edd_required', 'document_required'], 'step_up'],
+    ['retry', ['edd_required', 'selfie_resubmit'], 'step_up'],
+    ['retry', ['edd_required', 'document_resubmit'], 'step_up'],
+    ['retry', ['edd_required'], 'step_up'],
+    ['pending', undefined, 'verifying'],
+    ['rejected', undefined, 'cant_verify'],
+    ['approved', undefined, 'verified'],
+  ])(
+    'names the card for status %s reasons %s as %s',
+    (status, reasons, name) => {
+      expect(PREDICT_BANNER_STATE[getKalshiBannerState(status, reasons)]).toBe(
+        name,
+      );
+    },
+  );
 
   it('covers every card state', () => {
     const states: KalshiBannerState[] = [
       'getStarted',
       'needMoreInfo',
-      'stepUp',
+      'retryStepUp',
+      'retryIdentity',
+      'retrySelfie',
+      'retryDetails',
+      'retryGeneric',
+      'retryList',
       'verifying',
       'cantVerify',
       'verified',

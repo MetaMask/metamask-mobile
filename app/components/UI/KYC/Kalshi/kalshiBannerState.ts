@@ -1,51 +1,67 @@
 import { useCallback } from 'react';
 import { useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
-import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
+import type { KycStepStatus } from '@metamask/kyc-controller';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import type { RootState } from '../../../../reducers';
 import { KALSHI_KYC_VENDOR } from '../vendors/kalshi';
+import { planKalshiRetry, type KalshiRetryScreen } from './kalshiRetryPlan';
 
 /**
- * What the Kalshi banner shows, one entry per status it can be in.
+ * What the Kalshi banner shows: one entry per status, and for `retry` one per
+ * retry screen, plus the step-up.
  */
 export type KalshiBannerState =
   | 'getStarted'
   | 'needMoreInfo'
-  | 'stepUp'
+  | 'retryStepUp'
+  | 'retryIdentity'
+  | 'retrySelfie'
+  | 'retryDetails'
+  | 'retryGeneric'
+  | 'retryList'
   | 'verifying'
   | 'cantVerify'
   | 'verified';
 
+const RETRY_BANNER_STATE: Record<KalshiRetryScreen, KalshiBannerState> = {
+  identity: 'retryIdentity',
+  selfie: 'retrySelfie',
+  details: 'retryDetails',
+  generic: 'retryGeneric',
+  list: 'retryList',
+};
+
 /**
- * Maps the status kyc-api reports to the banner to show.
+ * Maps the status (and retry reasons) kyc-api reports to the banner to show.
+ * The step does not matter here: only the status and reasons decide.
  *
- * - `retry` on any step but `decision`: Kalshi asks for another
- * identity check
  * - No status yet (`null` or unset): no session has been started, so the
  * entry banner.
  * - `none`: a session has started and the user has not finished it, so resume.
- * - `retry`: Kalshi asks for another identity check.
+ * - `retry`: Kalshi asks for another identity check. A step-up (an approved
+ * user re-checked) has its own banner, since the tap first confirms it's the
+ * user; any other retry names the retry screen (see `planKalshiRetry`).
  * - `pending`: the review is under way.
  * - `approved`: verified.
- * - `rejected`: Kalshi can't verify the user.
+ * - `rejected`: Kalshi can't verify the user (final, never names the reason).
  *
- * @param step - The vendor step from the onboarding controller.
  * @param status - The status from the onboarding controller.
+ * @param reasons - Retry or failure reasons from the onboarding controller.
  * @returns The banner state.
  */
 export const getKalshiBannerState = (
-  step: KycStepObject | null | undefined,
   status: KycStepStatus | null | undefined,
+  reasons?: readonly string[] | null,
 ): KalshiBannerState => {
-  if (step != null && status === 'retry' && step.id !== 'decision') {
-    return 'stepUp';
-  }
   switch (status) {
     case 'none':
-    case 'retry':
       return 'needMoreInfo';
+    case 'retry': {
+      const plan = planKalshiRetry(reasons);
+      return plan.isStepUp ? 'retryStepUp' : RETRY_BANNER_STATE[plan.screen];
+    }
     case 'pending':
       return 'verifying';
     case 'approved':
@@ -62,8 +78,17 @@ const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
     state.engine.backgroundState.VendorOnboardingController?.vendors?.[
       KALSHI_KYC_VENDOR.id
     ];
-  return getKalshiBannerState(vendor?.step, vendor?.status);
+  return getKalshiBannerState(vendor?.status, vendor?.reasons);
 };
+
+/**
+ * Whether the vendor status and reasons represent a step-up: a `retry` whose
+ * reasons include `edd_required`.
+ */
+export const isKalshiStepUp = (
+  status: KycStepStatus | null | undefined,
+  reasons?: readonly string[] | null,
+): boolean => status === 'retry' && planKalshiRetry(reasons).isStepUp;
 
 /**
  * Asks kyc-api where Kalshi is right now and reports whether the answer is a
@@ -74,7 +99,7 @@ const selectKalshiBannerState = (state: RootState): KalshiBannerState => {
  * A failed read answers `false`. A refusal is not an identity refusal unless
  * kyc-api says so, and the caller falls back to its own error.
  *
- * @returns `true` when the freshly read step is `stepUp`.
+ * @returns `true` when the freshly read vendor status and reasons represent a step-up.
  */
 export const readKalshiStepUpRequired = async (): Promise<boolean> => {
   const controller = Engine.context.VendorOnboardingController;
@@ -87,7 +112,7 @@ export const readKalshiStepUpRequired = async (): Promise<boolean> => {
     return false;
   }
   const vendor = controller.state.vendors?.[KALSHI_KYC_VENDOR.id];
-  return getKalshiBannerState(vendor?.step, vendor?.status) === 'stepUp';
+  return isKalshiStepUp(vendor?.status, vendor?.reasons);
 };
 
 /**
@@ -98,7 +123,7 @@ export const readKalshiStepUpRequired = async (): Promise<boolean> => {
  * @returns The banner state.
  */
 export const useKalshiBannerState = (): KalshiBannerState => {
-  const bannerState = useSelector(selectKalshiBannerState);
+  const banner = useSelector(selectKalshiBannerState);
 
   useFocusEffect(
     useCallback(() => {
@@ -112,5 +137,5 @@ export const useKalshiBannerState = (): KalshiBannerState => {
     }, []),
   );
 
-  return bannerState;
+  return banner;
 };

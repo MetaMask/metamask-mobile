@@ -20,8 +20,7 @@ import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
 import { parseApy, toApyPercent } from '../utils/apy';
 import {
   getMoneyVaultState,
-  hasPositiveUsd,
-  matchesVault,
+  getVaultPresence,
   type MoneyVaultKind,
   MoneyVaultStatus,
 } from '../utils/moneyVaultState';
@@ -79,8 +78,8 @@ export interface UseMoneyVaultStateResult {
  * hardware, 30s otherwise while migrating, and 5 minutes when settled.
  *
  * Loading stays true until every rate that status displays has settled.
- * Standard and upgrading users, and a split downgrade, wait on the base vault
- * APY. Premium-only states do not. A settled query that returns no rate is
+ * Standard and upgrading users wait on the base vault APY. Premium and
+ * downgrading users do not. A settled query that returns no rate is
  * not loading, so Money home can record that miss.
  *
  * @param pollingEnabled - Whether to run interval refetches without changing query eligibility.
@@ -130,15 +129,15 @@ const useMoneyVaultState = (
   }) as UseQueryResult<PositionResponse>;
 
   const positions = positionsQuery.data?.positions;
-  const hasPremiumPosition =
-    positions?.some(
-      (position) =>
-        matchesVault(position, premiumVaultAddress, 'premium') &&
-        hasPositiveUsd(position.current_value_usd),
-    ) ?? false;
+  const { inBase, inPremium } = getVaultPresence({
+    positions,
+    baseVaultAddress,
+    premiumVaultAddress,
+  });
+  const needsPremiumRate = isEntitled || (inPremium && !inBase);
 
   const { rate, vaultRateQuery } = useMoneyPremiumVaultRate({
-    enabled: isEntitled || hasPremiumPosition,
+    enabled: needsPremiumRate,
     vaultAddress: premiumVaultAddress,
     // positionsQuery above is the only timer for this shared query key.
     refetchInterval: false,
@@ -190,7 +189,7 @@ const useMoneyVaultState = (
   const isLoading =
     positionsQuery.isLoading ||
     (usesBaseApy && isBaseApyLoading) ||
-    ((isEntitled || hasPremiumPosition) &&
+    (needsPremiumRate &&
       vaultRateQuery.isLoading &&
       premiumApyDecimal === undefined);
 

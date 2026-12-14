@@ -307,15 +307,13 @@ export const placeLimitOrderAtPreset = async (
 ): Promise<void> => {
   await navigateToPerpsOrderEntry(symbol, direction);
   await waitForOrderScreenVisible();
-  await PerpsOrderView.openOrderTypeSelector();
-  await PerpsOrderView.selectLimitOrderType();
+  await PerpsOrderView.toggleOrderTypeToLimit();
+  await PerpsOrderView.openLimitPriceEditor();
 
   if (typeof preset === 'number') {
     await PerpsOrderView.setLimitPricePresetPercent(preset);
-  } else if (preset === 'Mid') {
-    await PerpsOrderView.setLimitPricePreset(preset);
   } else {
-    await PerpsOrderView.setLimitPricePresetNamed(preset);
+    await PerpsOrderView.setLimitPricePreset(preset);
   }
 
   await PerpsOrderView.confirmLimitPrice();
@@ -380,13 +378,14 @@ export const navigateToPerpsProEntry = async (
 export const openPositionInPro = async (
   symbol: string,
   direction: PerpsPositionDirection,
+  providerId?: string,
 ): Promise<void> => {
   await PerpsProMarketView.selectDirection(direction);
   await PerpsProMarketView.enterSize('500');
   await PerpsProMarketView.waitForFeesReady();
   await PerpsProMarketView.tapPlaceOrderButton();
   await dismissPerpsNotificationTooltipIfPresent();
-  await PerpsProMarketView.waitForPositionRow(symbol);
+  await PerpsProMarketView.waitForPositionRow(symbol, undefined, providerId);
 };
 
 /**

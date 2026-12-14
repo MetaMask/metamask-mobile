@@ -243,7 +243,6 @@ const AssetOverviewContent: React.FC<AssetOverviewContentProps> = ({
   } = usePerpsActions({
     symbol: token.symbol,
     token,
-    fromTokenDetails: true,
     transactionActiveAbTests: token.transactionActiveAbTests,
   });
 

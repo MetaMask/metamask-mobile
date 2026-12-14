@@ -1,18 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import {
-  useLinkProps,
   useNavigation,
+  useRoute,
   type NavigationProp,
+  type NavigationState,
+  type RouteProp,
 } from '@react-navigation/native';
+import type { NativeStackNavigationEventMap } from '@react-navigation/native-stack';
 import Animated, {
   Easing,
   cancelAnimation,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import {
   Carousel,
   type CarouselAnimation,
@@ -41,8 +46,14 @@ import { View } from '../../primitives/View';
 import { Pressable } from '../../primitives/Pressable';
 import { useHomePacks } from '../hooks/useHomePacks';
 import type { HomePack } from '../types/packs';
-import { collectiblesRoutes, type CollectiblesParamList } from '../routeNames';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+  type CollectiblesStackParamList,
+} from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { BuySheet } from '../routes/BuySheet';
+import type { SheetRef } from './Sheet';
 import {
   collectorCryptUrl,
   homeCarouselPacksLimit,
@@ -129,8 +140,28 @@ export function configurePanGesture(gesture: CarouselPanGesture) {
 export const carouselKeyFrom = (packs: Pick<HomePack, 'code'>[]) =>
   packs.map(({ code }) => code).join();
 
-export const packIndexFromProgress = (progress: number, count: number) =>
-  ((Math.round(progress) % count) + count) % count;
+function packIndexFromProgress(progress: number, count: number) {
+  'worklet';
+  return ((Math.round(progress) % count) + count) % count;
+}
+
+export function useCarouselIndex(
+  count: number,
+  onIndexChange: (index: number) => void,
+) {
+  const progress = useSharedValue(0);
+
+  useAnimatedReaction(
+    () => packIndexFromProgress(progress.value, count),
+    (index, previous) => {
+      if (previous !== null && index !== previous) {
+        scheduleOnRN(onIndexChange, index);
+      }
+    },
+  );
+
+  return progress;
+}
 
 export function packWheelItemStyle(
   relativeProgress: number,
@@ -163,7 +194,21 @@ interface Props {
 
 function PackCarouselContent({ packs }: Props) {
   const tw = useTailwind();
-  const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
+  const navigation =
+    useNavigation<
+      NavigationProp<
+        CollectiblesParamList,
+        typeof collectiblesRoutes.home,
+        undefined,
+        NavigationState,
+        object,
+        NativeStackNavigationEventMap
+      >
+    >();
+  const { params } =
+    useRoute<
+      RouteProp<CollectiblesStackParamList, typeof collectiblesRoutes.home>
+    >();
   const { width } = useWindowDimensions();
   const { formatCurrency } = useFormatters();
   const [hardwareTier] = useState(() => getHardwareTier());
@@ -180,10 +225,31 @@ function PackCarouselContent({ packs }: Props) {
   const selectIndex = (nextIndex: number) =>
     setSelectedCode(packs[nextIndex].code);
 
-  const buySheetLink = useLinkProps<CollectiblesParamList>({
-    screen: collectiblesRoutes.buySheet,
-    params: { packType: pack.code },
-  });
+  const progress = useCarouselIndex(packs.length, selectIndex);
+
+  const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
+  const shouldOpenBuySheet = params?.openBuySheet;
+
+  function openCarouselPack() {
+    setBuyPackType(undefined);
+    buySheetRef.current?.present();
+  }
+
+  useEffect(() => {
+    if (!shouldOpenBuySheet) {
+      return;
+    }
+
+    return navigation.addListener('transitionEnd', () => {
+      navigation.setParams({ openBuySheet: undefined });
+      setBuyPackType(
+        shouldOpenBuySheet === true ? undefined : shouldOpenBuySheet,
+      );
+      buySheetRef.current?.present();
+    });
+  }, [navigation, shouldOpenBuySheet]);
+
   const slot = width * slotRatio;
   const centerOffset = (width - slot) / 2;
   const handleCollectorCryptPress = useCallback(() => {
@@ -254,9 +320,7 @@ function PackCarouselContent({ packs }: Props) {
         itemAnimation={animateItem}
         animation={springAnimation}
         onSnapToItem={selectIndex}
-        onProgressChange={(progress) =>
-          selectIndex(packIndexFromProgress(progress, packs.length))
-        }
+        progress={progress}
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
         testID={collectiblesTestIds.packCarouselCarousel}
@@ -280,7 +344,7 @@ function PackCarouselContent({ packs }: Props) {
       </View>
       <View className="px-4 pt-6">
         <Button
-          {...buySheetLink}
+          onPress={openCarouselPack}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
@@ -317,6 +381,8 @@ function PackCarouselContent({ packs }: Props) {
           />
         </Pressable>
       </View>
+
+      <BuySheet ref={buySheetRef} packType={buyPackType ?? pack.code} />
     </View>
   );
 }

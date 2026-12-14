@@ -246,8 +246,8 @@ const SectionHelpText: React.FC<{
 
 export interface PerpsTPSLViewProps {
   /**
-   * `screen` is the experiment control and must stay byte-for-byte the
-   * experience that shipped.
+   * `sheet` is the only variant the router renders. `screen` is the former
+   * full-screen presentation and no longer has a route-level caller.
    */
   variant?: 'screen' | 'sheet';
 }

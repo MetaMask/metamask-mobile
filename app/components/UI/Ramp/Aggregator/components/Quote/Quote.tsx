@@ -9,8 +9,11 @@ import Animated, {
   withTiming,
   WithTimingConfig,
 } from 'react-native-reanimated';
-import { QuoteResponse, SellQuoteResponse } from '@consensys/on-ramp-sdk';
-import { ProviderEnvironmentTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import {
+  QuoteResponse,
+  SellQuoteResponse,
+  ProviderEnvironmentTypeEnum,
+} from '@metamask/money-mvmt-sdk';
 import Box from '../Box';
 import Title from '../../../../../Base/Title';
 import {

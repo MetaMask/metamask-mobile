@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import {
   Box,
   BoxAlignItems,
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
+import { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import KalshiEmailCode, {
   KALSHI_RESEND_COOLDOWN_MS,
@@ -26,6 +28,7 @@ import {
   refreshKalshiStep,
 } from '../../kalshiFlow';
 import {
+  describeKalshiError,
   getKalshiLinkOutcome,
   isAal2TokenRequiredError,
   isStepStale,
@@ -43,6 +46,40 @@ interface SendOptions {
   /** Whether MetaMask may be asked to confirm if no session exists. */
   canAskMetaMask?: boolean;
 }
+
+/** Wraps a failure from `startSession` so it gets its own alert. */
+class StartSessionError extends Error {
+  readonly cause: unknown;
+
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : 'Failed to start session');
+    this.name = 'StartSessionError';
+    this.cause = cause;
+  }
+}
+
+const showStartSessionErrorAlert = (
+  error: unknown,
+  onRetry: () => void,
+): void => {
+  Alert.alert(
+    strings('kyc.kalshi_session_start_failed.title'),
+    describeKalshiError(error) ??
+      strings('kyc.kalshi_session_start_failed.description'),
+    [
+      {
+        text: strings('kyc.kalshi_session_start_failed.cancel'),
+        style: 'cancel',
+      },
+      {
+        text: strings('kyc.kalshi_session_start_failed.try_again'),
+        style: 'default',
+        isPreferred: true,
+        onPress: onRetry,
+      },
+    ],
+  );
+};
 
 /**
  * The Kalshi email step. The first code goes to the verified MetaMask email
@@ -116,11 +153,13 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       await action();
       return true;
     } catch (caught) {
-      if (getMfaErrorCode(caught) === 'flow_cancelled') {
+      const underlying =
+        caught instanceof StartSessionError ? caught.cause : caught;
+      if (getMfaErrorCode(underlying) === 'flow_cancelled') {
         return false;
       }
-      logKalshiError(caught);
-      if (isStepStale(caught)) {
+      logKalshiError(underlying);
+      if (isStepStale(underlying)) {
         await refreshKalshiStep();
         return false;
       }
@@ -143,12 +182,19 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     email: string,
     aal2Token?: string,
   ): Promise<void> => {
-    await runKalshiSignedAction(async () =>
-      VendorOnboardingController.startSession({
-        vendor: KALSHI_VENDOR,
-        ...(aal2Token && { aal2Token }),
-      }),
-    );
+    try {
+      await runKalshiSignedAction(async () =>
+        VendorOnboardingController.startSession({
+          vendor: KALSHI_VENDOR,
+          ...(aal2Token && { aal2Token }),
+        }),
+      );
+    } catch (caught) {
+      if (isAal2TokenRequiredError(caught)) {
+        throw caught;
+      }
+      throw new StartSessionError(caught);
+    }
     const resumed = !aal2Token;
     if (!resumed) {
       const verifiedEmail = await VendorOnboardingController.getPartnerEmail({
@@ -259,7 +305,19 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
     if (!email) {
       return false;
     }
-    return sendCodeWithRetryDialog(async () => sendEmailCode(email, options));
+    return sendCodeWithRetryDialog(async () => {
+      try {
+        return await sendEmailCode(email, options);
+      } catch (caught) {
+        if (caught instanceof StartSessionError) {
+          showStartSessionErrorAlert(caught.cause, () => {
+            void sendCodeToCodeEmail(options);
+          });
+          return false;
+        }
+        throw caught;
+      }
+    });
   };
 
   // Send the first code on open, at most once (the ref guards re-runs).
@@ -286,17 +344,27 @@ const EmailLinkStep = ({ mfaSession, onBack }: EmailLinkStepProps) => {
       await sendEmailCode(email);
       return undefined;
     } catch (caught) {
+      if (caught instanceof StartSessionError) {
+        showStartSessionErrorAlert(caught.cause, () => {
+          void sendCodeToOtherEmail(email);
+        });
+        return undefined;
+      }
       return errorMessage(caught);
     }
   };
 
   /**
-   * Checks the code.
+   * Checks the code. The MetaMask code never reaches Kalshi: the user is told
+   * they typed it instead.
    *
    * @param code - The code typed under the boxes.
    * @returns The message to show under the boxes if Kalshi refused it.
    */
   const verifyEmailCode = async (code: string): Promise<string | undefined> => {
+    if (code === mfaSession.getMetaMaskCode()) {
+      return strings('kyc.kalshi_email_code.metamask_code_entered');
+    }
     try {
       await runQuietly(async () =>
         runKalshiSignedAction(async () =>

@@ -127,6 +127,9 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
                   ? KALSHI_RESEND_COOLDOWN_MS
                   : retryAfterSeconds * 1000),
             );
+            // A refusal to send again this soon leaves the restart page for
+            // the page that waits out the cooldown.
+            setOutcome(undefined);
             // Only the relay's own code means Kalshi has a code out. A 429
             // without it, which `isVendorRateLimited` also matches, doesn't.
             if (
@@ -149,6 +152,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
         }
         setResendAvailableAt(Date.now() + KALSHI_RESEND_COOLDOWN_MS);
         setCodesSent((count) => count + 1);
+        setOutcome(undefined);
         if (!hasChallenge && !getStepMetadata(step, 'kalshi_mfa_challenge')) {
           void refreshKalshiStep();
         }
@@ -212,19 +216,22 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   );
 
   // The first code goes out on its own once per visit. A failed read sends
-  // nothing and leaves Send code.
+  // nothing and leaves Send code. Leaving the page during the read sends
+  // nothing either.
   useEffect(() => {
     if (hasChallenge || autoSentRef.current) {
-      return;
+      return undefined;
     }
     autoSentRef.current = true;
+    const visit = new AbortController();
     const sendOnOpen = async () => {
       const step = await readStepWhileBusy();
-      if (step) {
+      if (step && !visit.signal.aborted) {
         await sendUnlessSent(step);
       }
     };
     void sendOnOpen();
+    return () => visit.abort();
   }, [hasChallenge, readStepWhileBusy, sendUnlessSent]);
 
   /** Send code reads the step first, and still sends when the read fails. */
@@ -234,10 +241,10 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
 
   /**
    * Starts the link again after Kalshi's binding changed: a new code, unless
-   * kyc-api has moved the session to another step.
+   * kyc-api has moved the session to another step. The restart page stays,
+   * busy, until the code is out, so a send that fails leaves Start again.
    */
   const startLinkAgain = async () => {
-    setOutcome(undefined);
     setResendAvailableAt(undefined);
     const step = await readStepWhileBusy();
     if (step && step.id !== 'kalshi_mfa_challenge') {

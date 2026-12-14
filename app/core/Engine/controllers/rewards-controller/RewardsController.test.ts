@@ -90,6 +90,7 @@ jest.mock('./services/rewards-data-service', () => {
     AuthorizationFailedError: actual.AuthorizationFailedError,
     AccountAlreadyRegisteredError: actual.AccountAlreadyRegisteredError,
     SeasonNotFoundError: actual.SeasonNotFoundError,
+    CampaignOptInError: actual.CampaignOptInError,
   };
 });
 // Mock base58 decode from ethers
@@ -125,6 +126,7 @@ import {
   InvalidTimestampError,
   AccountAlreadyRegisteredError,
   SeasonNotFoundError,
+  CampaignOptInError,
   RewardsDataService,
 } from './services/rewards-data-service';
 import { captureException } from '@sentry/react-native';
@@ -21728,6 +21730,67 @@ describe('RewardsController', () => {
         campaignId: campaignA,
         subscriptionId: mockSubscriptionId,
       });
+      jest.useRealTimers();
+    });
+
+    it('does not retry a 400 refusal and returns why it was refused', async () => {
+      jest.useFakeTimers();
+      const ctrl = new RewardsController({
+        messenger: batchMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      batchMessenger.call
+        .mockRejectedValueOnce(
+          new CampaignOptInError(400, 'SOCIAL_PROFILE_ALREADY_JOINED'),
+        )
+        .mockResolvedValueOnce(mockStatus);
+
+      const resultPromise = ctrl.optInToCampaigns(
+        [campaignA, campaignB],
+        mockSubscriptionId,
+      );
+      await jest.runAllTimersAsync();
+      const result = await resultPromise;
+
+      expect(result).toEqual({
+        [campaignA]: {
+          optedIn: false,
+          participantCount: 0,
+          refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+        },
+        [campaignB]: mockStatus,
+      });
+      // A once (not retried), B once
+      expect(batchMessenger.call).toHaveBeenCalledTimes(2);
+      expect(
+        ctrl.state.campaignParticipantStatus[
+          `${mockSubscriptionId}:${campaignA}`
+        ],
+      ).toEqual(expect.not.objectContaining({ refusal: expect.anything() }));
+      jest.useRealTimers();
+    });
+
+    it('still retries a non-400 opt-in error and returns no refusal', async () => {
+      jest.useFakeTimers();
+      const ctrl = new RewardsController({
+        messenger: batchMessenger,
+        state: getRewardsControllerDefaultState(),
+      });
+      batchMessenger.call.mockRejectedValue(
+        new CampaignOptInError(503, 'SOCIAL_PROFILE_UNAVAILABLE'),
+      );
+
+      const resultPromise = ctrl.optInToCampaigns(
+        [campaignA],
+        mockSubscriptionId,
+      );
+      await jest.runAllTimersAsync();
+      const result = await resultPromise;
+
+      expect(result).toEqual({
+        [campaignA]: { optedIn: false, participantCount: 0 },
+      });
+      expect(batchMessenger.call).toHaveBeenCalledTimes(3);
       jest.useRealTimers();
     });
 

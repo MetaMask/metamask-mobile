@@ -53,6 +53,11 @@ export interface CodeStepOverridesProps {
   errorMessage?: string;
   /** A full-width secondary button under the resend button. */
   secondaryAction?: { label: string; onPress: () => void };
+  /**
+   * Stops iOS and Android from offering a code from a message, for a screen
+   * whose code could be confused with another one just received.
+   */
+  disableAutofill?: boolean;
 }
 
 /**
@@ -219,6 +224,18 @@ const CodeStep = ({
   };
   const canResend = !isCoolingDown && !busy;
 
+  const autofillProps = overrides?.disableAutofill
+    ? ({
+        textContentType: 'none',
+        autoComplete: 'off',
+        importantForAutofill: 'no',
+      } as const)
+    : ({
+        textContentType: 'oneTimeCode',
+        // Lets Android offer the code from a message, as iOS does.
+        autoComplete: 'one-time-code',
+      } as const);
+
   const getDescription = () => {
     if (overrides?.description) {
       return overrides.description;
@@ -319,9 +336,7 @@ const CodeStep = ({
             // Cells space themselves: a `gap` here also spaced the hidden input.
             rootStyle={tw.style('w-full')}
             keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            // Lets Android offer the code from a message, as iOS does above.
-            autoComplete="one-time-code"
+            {...autofillProps}
             testID={MfaFlowSelectorsIDs.CODE_INPUT}
             renderCell={({ index, symbol, isFocused }) => (
               <Box
