@@ -21,6 +21,7 @@ import type {
   PredictTeam,
   PredictVenueId,
 } from '../../../types';
+import { getTeamAbbreviation } from '../../../events/game';
 import { getAskPricePercent } from '../../../events/shared/formatting';
 import {
   appendLiveEndpoint,
@@ -341,11 +342,6 @@ interface PredictGameMarketHistoryProps {
   away: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
 }
 
-const getCompactTeamLabel = (team: PredictTeam) => {
-  const words = team.name.trim().split(/\s+/);
-  return words.at(-1) ?? team.abbreviation ?? team.name;
-};
-
 export const PredictGameMarketHistory = ({
   venueId,
   home,
@@ -368,8 +364,8 @@ export const PredictGameMarketHistory = ({
   const hasCompleteData = Boolean(homeHistory.data && awayHistory.data);
   const homePoints = homeHistory.data?.points;
   const awayPoints = awayHistory.data?.points;
-  const homeLabel = getCompactTeamLabel(home.team);
-  const awayLabel = getCompactTeamLabel(away.team);
+  const homeLabel = getTeamAbbreviation(home.team);
+  const awayLabel = getTeamAbbreviation(away.team);
   const homeColor = home.team.primaryColor ?? colors.success.default;
   const awayColor = away.team.primaryColor ?? colors.info.default;
   // Each line plots the last-traded probability of the Outcome that

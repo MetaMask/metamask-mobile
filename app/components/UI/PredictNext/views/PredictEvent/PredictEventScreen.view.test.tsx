@@ -966,9 +966,7 @@ describe('PredictEventScreen', () => {
     ).toEqual(processColor(homeTeamColor));
     // The API serves complementary series per market; each line ends at its
     // own market's latest point.
-    expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 42%/),
-    ).toBeOnTheScreen();
+    expect(view.getByLabelText(/CAR 42%, ARI 42%/)).toBeOnTheScreen();
     expect(messengerCall.mock.calls).toEqual(
       expect.arrayContaining([
         expect.arrayContaining([
@@ -1009,13 +1007,11 @@ describe('PredictEventScreen', () => {
       nativeEvent: { layout: { width: 343, height: 250 } },
     });
 
-    expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
-    ).toBeOnTheScreen();
+    expect(view.getByLabelText(/CAR 42%, ARI 58%/)).toBeOnTheScreen();
   });
 
   it('plots both Team lines when Game Selections share one Market', async () => {
-    const { event, homeMarket } = createGameEventWithTeamMarkets();
+    const { homeMarket } = createGameEventWithTeamMarkets();
     const sharedMarket = {
       ...homeMarket,
       id: 'moneyline' as PredictEntityId,
@@ -1033,7 +1029,12 @@ describe('PredictEventScreen', () => {
         },
       ] as typeof homeMarket.outcomes,
     };
-    resolveEvent({ ...event, markets: [sharedMarket] });
+    resolveEvent({
+      ...createGameEvent({
+        awayTeam: { name: 'Fresno St.', abbreviation: 'FRES' },
+      }),
+      markets: [sharedMarket],
+    });
     const view = renderPredictEventScreen(routeParams);
     const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
 
@@ -1051,9 +1052,7 @@ describe('PredictEventScreen', () => {
         `${PredictMarketHistoryTestIds.CHART}-line-${sharedMarket.outcomes[1].id}`,
       ),
     ).toBeOnTheScreen();
-    expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
-    ).toBeOnTheScreen();
+    expect(view.getByLabelText(/CAR 42%, FRES 58%/)).toBeOnTheScreen();
   });
 
   it('omits a Team chart line whose history has fewer than two points', async () => {
