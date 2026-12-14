@@ -27,7 +27,7 @@ List surfaces never see Market ids: which Markets an Event needs for `card` is t
 
 `PredictLiveDataService:watchEvents` / `unwatchEvents` are ref-counted per Event id and market scope. The first watcher of an Event
 
-1. resolves the Event through `PredictMarketDataService:getEvent` (the cached REST read, so a card that was just rendered from a Feed does not hit the network again within `MARKET_DATA_EVENT_STALE_TIME`);
+1. resolves the Event through `PredictMarketDataService:getEvent`. For a `card`-only watch it passes `{ allowListSnapshot: true }`, so a card already returned by a Feed or Search read within `MARKET_DATA_EVENT_STALE_TIME` resolves from that snapshot with zero per-Event detail requests (without caching the Feed snapshot as a full detail Event, because Game detail reads compose sibling Markets). When an `all` watcher or a `visible` watcher naming a non-card Market joins later, the manager upgrades through the full cached `getEvent` read;
 2. subscribes the Markets its scope needs on the `market` topic, in the Event's own `markets` order: every `markets[].id` for `all`, `getEventCardLiveMarketIds` (winner lines of a Game card, the first three Markets of a standard card) for `card`, or the listed ids that are Markets of the Event for `visible` (unknown ids are dropped, duplicates collapse, the list's own order is ignored);
 3. when [live-game gating](#live-game-gating) applies, subscribes the Event id on the `game` topic.
 

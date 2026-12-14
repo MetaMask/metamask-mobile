@@ -77,8 +77,19 @@ export const predictLiveDataServiceInit: MessengerClientInitFunction<
   const controller = new PredictLiveDataService({
     messenger: controllerMessenger,
     venueId: KALSHI_VENUE_ID,
-    resolveEvent: (venueId, eventId) =>
-      initMessenger.call('PredictMarketDataService:getEvent', venueId, eventId),
+    resolveEvent: (venueId, eventId, options) =>
+      options
+        ? initMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+            options,
+          )
+        : initMessenger.call(
+            'PredictMarketDataService:getEvent',
+            venueId,
+            eventId,
+          ),
     createClient: ({
       onGameUpdate,
       onQuoteUpdate,
