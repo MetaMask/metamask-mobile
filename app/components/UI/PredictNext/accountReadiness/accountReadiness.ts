@@ -1,10 +1,11 @@
 import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
 import type { RootState } from '../../../../reducers';
 import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
+import { selectPrimaryHDKeyring } from '../../../../selectors/keyringController';
 import { KALSHI_KYC_VENDOR } from '../../KYC/vendors/kalshi';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
 import type { PredictConfiguredVenue } from '../implementation/types';
-import type { PredictAccountReadiness } from './sharedProperties';
+import type { PredictAccountReadiness } from '../analytics/sharedProperties';
 
 /**
  * The one mapping from a Kalshi onboarding state to `account_readiness`.
@@ -34,27 +35,109 @@ export const getKalshiAccountReadiness = (
   }
 };
 
-let onboardingStatusRead: KalshiOnboardingState | undefined;
-const onboardingStatusListeners = new Set<() => void>();
+/**
+ * Where Predict's own onboarding read is. `idle` before the first read and
+ * between reads, `reading` while one is in flight, `failed` when the last
+ * one failed, `unavailable` while it cannot run (no auth profile, signed out
+ * or locked).
+ */
+export type KalshiOnboardingStatusReadPhase =
+  | 'idle'
+  | 'reading'
+  | 'failed'
+  | 'unavailable';
 
 /**
- * Records the Kalshi onboarding state Predict last read from its own API
- * (the wallet activation status read on Home). It tells an approved KYC
- * decision apart: `approved` (wallet not activated) or `active`.
+ * Whose onboarding the read is about: the primary keyring's id. KYC follows
+ * the wallet's primary Secret Recovery Phrase, so switching accounts keeps
+ * it, and a wallet reset or a different phrase starts over.
  */
-export const recordKalshiOnboardingStatus = (
-  state: KalshiOnboardingState | undefined,
-): void => {
-  if (state === onboardingStatusRead) {
+export type KalshiOnboardingStatusOwner = string | undefined;
+
+export interface KalshiOnboardingStatusSnapshot {
+  owner: KalshiOnboardingStatusOwner;
+  /** The state the last successful read answered, kept across reads. */
+  state: KalshiOnboardingState | undefined;
+  read: KalshiOnboardingStatusReadPhase;
+}
+
+const NO_STATUS_READ: KalshiOnboardingStatusSnapshot = {
+  owner: undefined,
+  state: undefined,
+  read: 'idle',
+};
+
+let onboardingStatus = NO_STATUS_READ;
+const onboardingStatusListeners = new Set<() => void>();
+
+const setOnboardingStatus = (next: KalshiOnboardingStatusSnapshot): void => {
+  if (
+    next.owner === onboardingStatus.owner &&
+    next.state === onboardingStatus.state &&
+    next.read === onboardingStatus.read
+  ) {
     return;
   }
-  onboardingStatusRead = state;
+  onboardingStatus = next;
   onboardingStatusListeners.forEach((listener) => listener());
 };
 
-export const getRecordedKalshiOnboardingStatus = ():
-  | KalshiOnboardingState
-  | undefined => onboardingStatusRead;
+/**
+ * Records the Kalshi onboarding state Predict last read from its own API
+ * (the wallet activation status read on Home) for `owner`. It tells an
+ * approved KYC decision apart: `approved` (wallet not activated) or `active`.
+ */
+export const recordKalshiOnboardingStatus = (
+  owner: KalshiOnboardingStatusOwner,
+  state: KalshiOnboardingState | undefined,
+): void => {
+  if (owner !== undefined) {
+    setOnboardingStatus({ owner, state, read: 'idle' });
+  }
+};
+
+/**
+ * Records where `owner`'s onboarding read is, keeping the last state it read
+ * for the same owner. A new owner starts with no state.
+ */
+export const recordKalshiOnboardingRead = (
+  owner: KalshiOnboardingStatusOwner,
+  read: KalshiOnboardingStatusReadPhase,
+): void =>
+  setOnboardingStatus({
+    owner,
+    state:
+      owner === onboardingStatus.owner ? onboardingStatus.state : undefined,
+    read,
+  });
+
+/** The recorded state and read phase, stable until any of them changes. */
+export const getKalshiOnboardingStatusSnapshot =
+  (): KalshiOnboardingStatusSnapshot => onboardingStatus;
+
+/**
+ * `snapshot` as `owner` may see it: another owner's read, such as the wallet
+ * before a reset, counts as no read at all.
+ */
+export const getKalshiOnboardingStatusFor = (
+  snapshot: KalshiOnboardingStatusSnapshot,
+  owner: KalshiOnboardingStatusOwner,
+): KalshiOnboardingStatusSnapshot =>
+  snapshot.owner === owner ? snapshot : { ...NO_STATUS_READ, owner };
+
+/** The state `owner`'s last successful onboarding read answered. */
+export const getRecordedKalshiOnboardingStatus = (
+  owner: KalshiOnboardingStatusOwner,
+): KalshiOnboardingState | undefined =>
+  getKalshiOnboardingStatusFor(onboardingStatus, owner).state;
+
+/** The primary keyring's id: whose onboarding the read is about. */
+export const selectKalshiOnboardingStatusOwner = (
+  state: RootState,
+): KalshiOnboardingStatusOwner =>
+  state.engine.backgroundState.KeyringController?.keyrings
+    ? selectPrimaryHDKeyring(state)?.metadata?.id
+    : undefined;
 
 export const subscribeToKalshiOnboardingStatus = (
   listener: () => void,
@@ -76,7 +159,7 @@ export const subscribeToKalshiOnboardingStatus = (
 export const getKalshiOnboardingStateFromKyc = (
   step: KycStepObject | null | undefined,
   status: KycStepStatus | null | undefined,
-  onboardingStatus: KalshiOnboardingState | undefined = undefined,
+  recordedState?: KalshiOnboardingState,
 ): KalshiOnboardingState | undefined => {
   switch (step?.id) {
     case 'terms':
@@ -90,8 +173,8 @@ export const getKalshiOnboardingStateFromKyc = (
       return 'kyc_pending';
     case 'decision':
       if (status === 'approved') {
-        return onboardingStatus === 'approved' || onboardingStatus === 'active'
-          ? onboardingStatus
+        return recordedState === 'approved' || recordedState === 'active'
+          ? recordedState
           : undefined;
       }
       return status === 'rejected' ? 'unsupported' : 'kyc_review';
@@ -115,7 +198,7 @@ export const selectKalshiOnboardingState = (
   return getKalshiOnboardingStateFromKyc(
     vendor?.step,
     vendor?.status,
-    onboardingStatusRead,
+    getRecordedKalshiOnboardingStatus(selectKalshiOnboardingStatusOwner(state)),
   );
 };
 
@@ -135,6 +218,6 @@ export const selectPredictAccountReadiness = (
 
 /** Forgets the recorded onboarding read. For tests. */
 export const resetKalshiOnboardingStatusForTesting = (): void => {
-  onboardingStatusRead = undefined;
+  onboardingStatus = NO_STATUS_READ;
   onboardingStatusListeners.clear();
 };
