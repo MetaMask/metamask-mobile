@@ -124,6 +124,7 @@ describe('useMoneyHistoricalEarnings', () => {
       queryKey: [
         MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
         MOCK_ADDRESS.toLowerCase(),
+        { chainId: MOCK_CHAIN_ID },
       ],
       refetchType: 'all',
     });

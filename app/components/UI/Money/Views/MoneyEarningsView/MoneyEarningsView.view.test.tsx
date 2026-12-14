@@ -1378,7 +1378,7 @@ describe('MoneyEarningsView', () => {
             MoneyVaultCompositionMarketRowTestIds.APY(component.component_key),
           ),
         ).toHaveTextContent(
-          component.component_key === 'direct_idle_usdc' ? '—' : '6.2%',
+          component.component_key === 'direct_idle_usdc' ? '—' : '5.2%',
         );
       });
 
@@ -1390,6 +1390,27 @@ describe('MoneyEarningsView', () => {
       ).toHaveTextContent(
         strings('money.earnings.allocation_details.average_apy_value', {
           value: 5.2,
+        }),
+      );
+      expect(
+        getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
+      ).toHaveTextContent(
+        strings('money.earnings.allocation_details.incentives_rate_value', {
+          value: 1,
+        }),
+      );
+      expect(
+        getByTestId(AllocationDetailsTestIds.VALUE('platform-fee')),
+      ).toHaveTextContent(
+        strings('money.earnings.allocation_details.platform_fee_value', {
+          value: 1,
+        }),
+      );
+      expect(
+        getByTestId(AllocationDetailsTestIds.VALUE('performance-fee')),
+      ).toHaveTextContent(
+        strings('money.earnings.allocation_details.performance_fee_value', {
+          value: 9.1,
         }),
       );
       expect(

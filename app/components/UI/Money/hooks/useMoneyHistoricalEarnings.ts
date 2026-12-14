@@ -17,8 +17,8 @@ export interface UseMoneyHistoricalEarningsOptions {
 
 /**
  * Query state without `refetch`, which callers must not use directly because it
- * bypasses only the UI cache and still serves stale service-side data. Use the
- * co-returned `refresh` instead.
+ * bypasses only the UI cache and still serves service-side cached data. Use
+ * the co-returned `refresh` instead.
  */
 export type UseMoneyHistoricalEarningsResult = Omit<
   UseQueryResult<InterestHistoryResponse>,
@@ -60,7 +60,7 @@ export const useMoneyHistoricalEarnings = ({
   }) as UseQueryResult<InterestHistoryResponse>;
 
   const refresh = useCallback(async (): Promise<void> => {
-    if (!normalizedAddress) {
+    if (!normalizedAddress || chainId === undefined) {
       return;
     }
 
@@ -68,13 +68,14 @@ export const useMoneyHistoricalEarnings = ({
       queryKey: [
         MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
         normalizedAddress,
+        { chainId },
       ],
       refetchType: 'all',
     });
-  }, [normalizedAddress, queryClient]);
+  }, [chainId, normalizedAddress, queryClient]);
 
-  // Strip `refetch` — it only bypasses the UI cache; the service-side
-  // 30 s stale window still serves cached data. Use `refresh` instead.
+  // Strip `refetch` — it only bypasses the UI cache; the service-side cache
+  // still serves cached data. Use `refresh` instead.
   const { refetch: _refetch, ...queryState } = queryResult;
 
   return { ...queryState, refresh };

@@ -5,18 +5,13 @@ import type {
   ApyHistoryPeriod,
   ApyHistoryResponse,
   ApyHistoryUnavailablePeriod,
+  VaultCompositionResponse,
 } from '@metamask/money-account-api-data-service';
 import { strings } from '../../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
-import { useHistoricalVaultApys } from '../../../../hooks/useHistoricalVaultApys';
+import { moneyVaultCompositionResponse } from '../../../../__fixtures__/moneyVaultComposition';
 import AllocationDetails from './AllocationDetails';
 import { AllocationDetailsTestIds } from './AllocationDetails.testIds';
-
-jest.mock('../../../../hooks/useHistoricalVaultApys', () => ({
-  useHistoricalVaultApys: jest.fn(),
-}));
-
-const mockUseHistoricalVaultApys = jest.mocked(useHistoricalVaultApys);
 
 const createAvailablePeriod = (
   averageApy: string,
@@ -77,32 +72,23 @@ const createResponse = (
   };
 };
 
-const setHistoricalApy = (
-  averageApy: string | null,
-  status: 'available' | 'unavailable' = 'available',
-): void => {
-  mockUseHistoricalVaultApys.mockReturnValue({
-    data: createResponse(averageApy, status),
-  } as ReturnType<typeof useHistoricalVaultApys>);
-};
+const renderAllocationDetails = (
+  props: React.ComponentProps<typeof AllocationDetails> = {},
+): ReturnType<typeof renderWithProvider> =>
+  renderWithProvider(
+    <AllocationDetails
+      composition={moneyVaultCompositionResponse}
+      historicalApyData={createResponse('0.05234')}
+      {...props}
+    />,
+  );
 
 describe('AllocationDetails', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    mockUseHistoricalVaultApys.mockReturnValue({
-      data: undefined,
-    } as ReturnType<typeof useHistoricalVaultApys>);
-  });
-
   it('renders a loading placeholder for the 30-day average APY', () => {
-    mockUseHistoricalVaultApys.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-    } as ReturnType<typeof useHistoricalVaultApys>);
-
-    const { getByTestId, getByText, queryByText } = renderWithProvider(
-      <AllocationDetails />,
-    );
+    const { getByTestId, getByText, queryByText } = renderAllocationDetails({
+      historicalApyData: undefined,
+      isApyLoading: true,
+    });
 
     expect(
       getByTestId(AllocationDetailsTestIds.VALUE('average-apy')),
@@ -116,14 +102,11 @@ describe('AllocationDetails', () => {
   });
 
   it('disables the loading skeleton animation when animations are disabled', () => {
-    mockUseHistoricalVaultApys.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-    } as ReturnType<typeof useHistoricalVaultApys>);
-
-    const { UNSAFE_getAllByType: getAllByType } = renderWithProvider(
-      <AllocationDetails animationsEnabled={false} />,
-    );
+    const { UNSAFE_getAllByType: getAllByType } = renderAllocationDetails({
+      animationsEnabled: false,
+      historicalApyData: undefined,
+      isApyLoading: true,
+    });
 
     expect(getAllByType(Skeleton).map(({ props }) => props.autoPlay)).toEqual([
       false,
@@ -131,9 +114,7 @@ describe('AllocationDetails', () => {
   });
 
   it('renders detail rows in the specified order', () => {
-    const { getAllByTestId, getByTestId } = renderWithProvider(
-      <AllocationDetails />,
-    );
+    const { getAllByTestId, getByTestId } = renderAllocationDetails();
 
     expect(
       getAllByTestId(/money-allocation-details-label-/).map(
@@ -143,6 +124,9 @@ describe('AllocationDetails', () => {
       AllocationDetailsTestIds.LABEL('vault'),
       AllocationDetailsTestIds.LABEL('base-asset'),
       AllocationDetailsTestIds.LABEL('average-apy'),
+      AllocationDetailsTestIds.LABEL('incentives-rate'),
+      AllocationDetailsTestIds.LABEL('platform-fee'),
+      AllocationDetailsTestIds.LABEL('performance-fee'),
       AllocationDetailsTestIds.LABEL('lockup-period'),
       AllocationDetailsTestIds.LABEL('managed-by'),
       AllocationDetailsTestIds.LABEL('monitored-by'),
@@ -167,6 +151,15 @@ describe('AllocationDetails', () => {
       strings('money.earnings.allocation_details.base_asset_value'),
     );
     expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
+    ).toHaveTextContent('1%');
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('platform-fee')),
+    ).toHaveTextContent('1%');
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('performance-fee')),
+    ).toHaveTextContent('9.1%');
+    expect(
       getByTestId(AllocationDetailsTestIds.LABEL('average-apy')),
     ).toHaveTextContent(
       strings('money.earnings.allocation_details.average_apy'),
@@ -189,10 +182,8 @@ describe('AllocationDetails', () => {
   });
 
   it('renders a positive 30-day average APY with success color', () => {
-    setHistoricalApy('0.05234');
-
     const { getByTestId, UNSAFE_getAllByProps: getAllByProps } =
-      renderWithProvider(<AllocationDetails />);
+      renderAllocationDetails();
     const apyValue = getByTestId(AllocationDetailsTestIds.VALUE('average-apy'));
 
     expect(apyValue).toHaveTextContent(
@@ -208,10 +199,8 @@ describe('AllocationDetails', () => {
   });
 
   it('renders zero APY as a dash with default color', () => {
-    setHistoricalApy('0');
-
     const { getByTestId, UNSAFE_getAllByProps: getAllByProps } =
-      renderWithProvider(<AllocationDetails />);
+      renderAllocationDetails({ historicalApyData: createResponse('0') });
     const apyValue = getByTestId(AllocationDetailsTestIds.VALUE('average-apy'));
 
     expect(apyValue).toHaveTextContent(
@@ -225,10 +214,10 @@ describe('AllocationDetails', () => {
   });
 
   it('renders unavailable APY with default color', () => {
-    setHistoricalApy(null, 'unavailable');
-
     const { getByTestId, UNSAFE_getAllByProps: getAllByProps } =
-      renderWithProvider(<AllocationDetails />);
+      renderAllocationDetails({
+        historicalApyData: createResponse(null, 'unavailable'),
+      });
     const apyValue = getByTestId(AllocationDetailsTestIds.VALUE('average-apy'));
 
     expect(apyValue).toHaveTextContent(strings('money.earnings.unavailable'));
@@ -237,5 +226,110 @@ describe('AllocationDetails', () => {
         testID: AllocationDetailsTestIds.VALUE('average-apy'),
       }).find((node) => node.props.color !== undefined)?.props.color,
     ).toBe(TextColor.TextDefault);
+  });
+
+  it('formats a signed incentives rate as a percentage', () => {
+    const composition: VaultCompositionResponse = {
+      ...moneyVaultCompositionResponse,
+      yield_breakdown: {
+        status: 'available',
+        unavailable_reason: null,
+        window_start: '2026-11-19T00:00:00Z',
+        window_end: '2026-11-26T00:00:00Z',
+        headline_net_rate: '0.0412',
+        organic_net_rate: '0.0312',
+        incentives_residual_rate: '-0.01234',
+        organic_snapshots_in_window: 7,
+      },
+    };
+
+    const { getByTestId } = renderAllocationDetails({ composition });
+
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
+    ).toHaveTextContent('-1.2%');
+  });
+
+  it('shows unavailable when incentives data is unavailable', () => {
+    const composition: VaultCompositionResponse = {
+      ...moneyVaultCompositionResponse,
+      yield_breakdown: {
+        status: 'unavailable',
+        unavailable_reason: 'insufficient_snapshots',
+        window_start: null,
+        window_end: null,
+        headline_net_rate: null,
+        organic_net_rate: null,
+        incentives_residual_rate: null,
+        organic_snapshots_in_window: 3,
+      },
+    };
+
+    const { getByTestId } = renderAllocationDetails({ composition });
+
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
+    ).toHaveTextContent(strings('money.earnings.unavailable'));
+  });
+
+  it('converts platform and performance fees to user-facing percentages', () => {
+    const composition: VaultCompositionResponse = {
+      ...moneyVaultCompositionResponse,
+      fees: {
+        platform_fee_bps: 50,
+        performance_fee_bps: 1111,
+      },
+    };
+
+    const { getByTestId } = renderAllocationDetails({ composition });
+
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('platform-fee')),
+    ).toHaveTextContent('0.5%');
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('performance-fee')),
+    ).toHaveTextContent('10%');
+  });
+
+  it('renders zero incentives and fees as zero percent', () => {
+    const composition: VaultCompositionResponse = {
+      ...moneyVaultCompositionResponse,
+      fees: {
+        platform_fee_bps: 0,
+        performance_fee_bps: 0,
+      },
+      yield_breakdown: {
+        status: 'available',
+        unavailable_reason: null,
+        window_start: '2026-11-19T00:00:00Z',
+        window_end: '2026-11-26T00:00:00Z',
+        headline_net_rate: '0.0412',
+        organic_net_rate: '0.0312',
+        incentives_residual_rate: '0',
+        organic_snapshots_in_window: 7,
+      },
+    };
+
+    const { getByTestId } = renderAllocationDetails({ composition });
+
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
+    ).toHaveTextContent('0%');
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('platform-fee')),
+    ).toHaveTextContent('0%');
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('performance-fee')),
+    ).toHaveTextContent('0%');
+  });
+
+  it('renders composition rate skeletons while composition data loads', () => {
+    const { getByTestId, UNSAFE_getAllByType: getAllByType } =
+      renderAllocationDetails({ isCompositionLoading: true });
+
+    expect(
+      getByTestId(AllocationDetailsTestIds.VALUE('incentives-rate')),
+    ).toBeOnTheScreen();
+    expect(getAllByType(Skeleton)).toHaveLength(3);
   });
 });

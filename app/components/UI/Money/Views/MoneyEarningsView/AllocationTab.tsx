@@ -13,6 +13,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import { useHistoricalVaultApys } from '../../hooks/useHistoricalVaultApys';
 import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyVaultComposition } from '../../hooks/useMoneyVaultComposition';
 import { COMPONENT_NAMES, SCREEN_NAMES } from '../../constants/moneyEvents';
@@ -52,6 +53,8 @@ const AllocationTab = ({
     isError,
     refetch,
   } = useMoneyVaultComposition();
+  const { data: historicalApyData, isLoading: isApyLoading } =
+    useHistoricalVaultApys();
 
   const scrollViewRef = useRef<ScrollView>(null);
   const hasTrackedChartInteraction = useRef(false);
@@ -158,7 +161,13 @@ const AllocationTab = ({
           className="m-0 -mx-4"
         />
         <Box className="w-full">
-          <AllocationDetails animationsEnabled={animationsEnabled} />
+          <AllocationDetails
+            animationsEnabled={animationsEnabled}
+            composition={data}
+            historicalApyData={historicalApyData}
+            isApyLoading={isApyLoading}
+            isCompositionLoading={isCompositionLoading}
+          />
         </Box>
         <SectionDivider
           testID={MoneyEarningsViewTestIds.ALLOCATION_RISKS_DIVIDER}
