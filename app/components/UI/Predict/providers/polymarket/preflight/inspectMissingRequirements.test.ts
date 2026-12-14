@@ -50,7 +50,7 @@ describe('inspectMissingRequirements', () => {
     expect(missing).toEqual([requirements[0]]);
   });
 
-  it('returns the erc20 requirement when the allowance is one below the maximum', async () => {
+  it('treats a partial ERC-20 allowance as missing', async () => {
     const missing = await inspectMissingRequirements({
       address: '0x1111111111111111111111111111111111111111',
       requirements: [requirements[0]],

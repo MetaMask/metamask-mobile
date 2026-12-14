@@ -1,6 +1,8 @@
-import { ethers } from 'ethers';
 import { getAllowance, getIsApprovedForAll } from '../utils';
-import type { V2AllowanceRequirement } from './v2AllowanceRequirements';
+import {
+  REQUIRED_ERC20_ALLOWANCE,
+  type V2AllowanceRequirement,
+} from './v2AllowanceRequirements';
 
 export async function inspectMissingRequirements({
   address,
@@ -22,9 +24,7 @@ export async function inspectMissingRequirements({
           spender: requirement.spender,
         });
 
-        return allowance === ethers.constants.MaxUint256.toBigInt()
-          ? undefined
-          : requirement;
+        return allowance === REQUIRED_ERC20_ALLOWANCE ? undefined : requirement;
       }
 
       const approved = await readIsApprovedForAll({
