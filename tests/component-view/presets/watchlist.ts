@@ -108,7 +108,7 @@ export const initialStateWatchlist = (
         },
       },
       collectibles: {
-        favorites: {},
+        isNftFetchingProgress: false,
       },
     } as unknown as DeepPartial<RootState>);
 
