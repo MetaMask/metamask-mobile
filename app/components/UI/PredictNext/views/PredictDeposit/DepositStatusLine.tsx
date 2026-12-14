@@ -16,7 +16,8 @@ import {
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { selectEvmAddress } from '../../../../../selectors/accountsController';
-import type { DepositRefusal } from '../../funding';
+import { isOneTimeDepositNotice, type DepositRefusal } from '../../funding';
+import { DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS } from '../../funding/deposit/depositEngine';
 import { useDepositStatus } from '../../hooks/useDepositStatus';
 import type {
   PredictDepositOperation,
@@ -27,15 +28,13 @@ import {
   copySupportReference,
   getSupportReference,
 } from '../../utils/depositSupportReference';
+import { DepositInProgressSheet } from './internal/DepositInProgressSheet';
 import {
-  DepositInProgressSheet,
   depositRefusalMessage,
   depositRefusalNotice,
-  useDepositEnvironment,
-  useDepositFlow,
-} from '../../views/PredictDeposit';
-
-const ADDRESS_POLL_INTERVAL_MS = 2_000;
+} from './internal/depositRefusalNotice';
+import { useDepositEnvironment } from './internal/DepositEnvironment';
+import { useDepositFlow } from './internal/useDepositFlow';
 
 // A BodySm line is 22pt tall; 11pt above and below makes a 44pt target.
 const STATUS_LINE_HIT_SLOP = { top: 11, bottom: 11 };
@@ -92,13 +91,10 @@ const statusCopy = (
   }
 };
 
-const isOneTimeNotice = (deposit: PredictDepositOperation): boolean =>
-  deposit.status === 'failed' || deposit.status === 'cancelled';
-
 const isAnnouncedStatus = (deposit: PredictDepositOperation): boolean =>
   deposit.status === 'processing' ||
   deposit.status === 'under_review' ||
-  isOneTimeNotice(deposit);
+  isOneTimeDepositNotice(deposit);
 
 /**
  * The status line swaps its text in place, and iOS VoiceOver ignores
@@ -127,7 +123,7 @@ const useDepositStatusAnnouncement = (
     ) {
       return;
     }
-    if (previousKey === undefined && !isOneTimeNotice(deposit)) {
+    if (previousKey === undefined && !isOneTimeDepositNotice(deposit)) {
       return;
     }
     AccessibilityInfo.announceForAccessibility(label);
@@ -169,7 +165,7 @@ const DepositStatusSheetHost = ({
     venueId,
     environment,
     fundingWallet,
-    addressPollIntervalMs: ADDRESS_POLL_INTERVAL_MS,
+    addressPollIntervalMs: DEFAULT_DEPOSIT_ADDRESS_POLL_INTERVAL_MS,
   });
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(
