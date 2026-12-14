@@ -22,7 +22,6 @@ interface PerpsSelectModifyActionViewProps {
   onClose?: () => void;
   onReversePosition?: (position: Position) => void;
   testID?: string;
-  useBottomSheet?: boolean;
 }
 
 const PerpsSelectModifyActionView: React.FC<
@@ -33,7 +32,6 @@ const PerpsSelectModifyActionView: React.FC<
   onClose: onExternalClose,
   onReversePosition,
   testID,
-  useBottomSheet: useBottomSheetProp,
 }) => {
   const route =
     useRoute<RouteProp<PerpsNavigationParamList, 'PerpsSelectModifyAction'>>();
@@ -41,8 +39,6 @@ const PerpsSelectModifyActionView: React.FC<
 
   // Support both props and route params
   const position = positionProp || route.params?.position;
-  const useBottomSheet =
-    useBottomSheetProp ?? route.params?.useBottomSheet ?? false;
   const isRoute = !externalSheetRef;
   // Inline, `route` is the host screen, whose own `source` must not leak in.
   const routeParams = isRoute ? route.params : undefined;
@@ -122,7 +118,6 @@ const PerpsSelectModifyActionView: React.FC<
               existingPosition: position, // Pass position to maintain leverage consistency
               hideTPSL: true, // Hide TP/SL when adding to existing position
               source,
-              ...(useBottomSheet ? { useBottomSheet: true } : {}),
               ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
             });
           }
@@ -156,7 +151,6 @@ const PerpsSelectModifyActionView: React.FC<
               amount: positionSize.toString(),
               leverage: positionLeverage,
               source,
-              ...(useBottomSheet ? { useBottomSheet: true } : {}),
               ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
             });
           }
@@ -182,7 +176,6 @@ const PerpsSelectModifyActionView: React.FC<
       settleOrder,
       trackEvent,
       createEventBuilder,
-      useBottomSheet,
       source,
     ],
   );

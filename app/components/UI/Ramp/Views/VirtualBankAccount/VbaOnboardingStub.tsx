@@ -114,6 +114,10 @@ const VbaOnboardingStub = ({ variant, onContinue }: VbaOnboardingStubProps) => {
           size={ButtonSize.Lg}
           isFullWidth
           isLoading={isContinuing}
+          // The loading state toggles whether Fabric flattens this row. If that
+          // lands in the same commit that removes the screen, Android crashes
+          // ("addViewAt: ... View already has a parent").
+          contentWrapperProps={{ collapsable: false }}
           isDisabled={isContinuing}
           onPress={handleContinue}
           testID={VbaOnboardingStubSelectorsIDs.CONTINUE_BUTTON}

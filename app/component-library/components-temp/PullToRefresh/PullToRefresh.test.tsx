@@ -18,7 +18,11 @@ import {
   type NavigationProp,
   type ParamListBase,
 } from '@react-navigation/native';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import {
+  useAnimatedScrollHandler,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { strings } from '../../../../locales/i18n';
 import PullToRefresh, {
   PULL_REFRESH_THRESHOLD,
@@ -181,6 +185,28 @@ const renderPullToRefreshScrollView = (
       <View testID="pull-refresh-content" />
     </PullToRefreshScrollView>,
   );
+
+const AnimatedScrollHarness = ({
+  onRefresh,
+}: {
+  onRefresh: () => Promise<void>;
+}): React.JSX.Element => {
+  const scrollDistance = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => {
+    scrollDistance.value = event.contentOffset.y;
+  });
+
+  return (
+    <PullToRefreshScrollView
+      refreshing={false}
+      onRefresh={onRefresh}
+      scrollY={scrollDistance}
+      scrollViewProps={{ testID: 'pull-refresh-scroll-view', onScroll }}
+    >
+      <View testID="pull-refresh-content" />
+    </PullToRefreshScrollView>
+  );
+};
 
 describe('PullToRefresh', () => {
   beforeEach(() => {
@@ -791,62 +817,77 @@ describe('PullToRefresh', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
-  it('activates seamlessly when a single drag scrolls to the top and keeps pulling', async () => {
-    const onRefresh = jest.fn().mockResolvedValue(undefined);
-    const { getByTestId } = renderPullToRefreshScrollView({ onRefresh });
-    const scrollView = getByTestId('pull-refresh-scroll-view');
-    const stateManager = createStateManager();
+  it.each(['internal', 'animated'] as const)(
+    'continues a single drag into refresh with %s scroll tracking',
+    async (scrollTracking) => {
+      const onRefresh = jest.fn().mockResolvedValue(undefined);
+      const { getByTestId } =
+        scrollTracking === 'animated'
+          ? render(<AnimatedScrollHarness onRefresh={onRefresh} />)
+          : renderPullToRefreshScrollView({ onRefresh });
+      const scrollView = getByTestId('pull-refresh-scroll-view');
+      const stateManager = createStateManager();
 
-    // Start scrolled partway down the page
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 200 } },
-    });
-    await act(async () => {
-      mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
-      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(150), stateManager);
-      await Promise.resolve();
-    });
-    expect(stateManager.activate).not.toHaveBeenCalled();
-    expect(stateManager.fail).not.toHaveBeenCalled();
-
-    // Scroll view reaches top during the same drag
-    fireEvent.scroll(scrollView, {
-      nativeEvent: { contentOffset: { y: 0 } },
-    });
-    await act(async () => {
-      mockGestureCallbacks.onTouchesMove?.(createTouchEvent(220), stateManager);
-      await Promise.resolve();
-    });
-    expect(stateManager.activate).toHaveBeenCalledTimes(1);
-
-    // Pre-top travel (220px) is subtracted so progress stays at 0 rather than jumping to 100
-    await act(async () => {
-      mockGestureCallbacks.onUpdate?.({ translationY: 220 });
-      await Promise.resolve();
-    });
-    expect(__getRivePropertySetter('isPulling')).toHaveBeenLastCalledWith(true);
-    expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(0);
-
-    // Pulling halfway past the activation point yields 50% progress
-    await act(async () => {
-      mockGestureCallbacks.onUpdate?.({
-        translationY: 220 + PULL_REFRESH_THRESHOLD / 2,
+      // Start scrolled partway down the page.
+      fireEvent.scroll(scrollView, {
+        nativeEvent: { contentOffset: { y: 200 } },
       });
-      await Promise.resolve();
-    });
-    expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
-      50,
-    );
-
-    // Releasing past PULL_REFRESH_THRESHOLD from the activation point commits refresh
-    await act(async () => {
-      mockGestureCallbacks.onEnd?.({
-        translationY: 220 + PULL_REFRESH_THRESHOLD,
+      await act(async () => {
+        mockGestureCallbacks.onTouchesDown?.(createTouchEvent(0), stateManager);
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(150),
+          stateManager,
+        );
+        await Promise.resolve();
       });
-      await Promise.resolve();
-    });
-    expect(onRefresh).toHaveBeenCalledTimes(1);
-  });
+      expect(stateManager.activate).not.toHaveBeenCalled();
+      expect(stateManager.fail).not.toHaveBeenCalled();
+
+      // Scroll view reaches top during the same drag.
+      fireEvent.scroll(scrollView, {
+        nativeEvent: { contentOffset: { y: 0 } },
+      });
+      await act(async () => {
+        mockGestureCallbacks.onTouchesMove?.(
+          createTouchEvent(220),
+          stateManager,
+        );
+        await Promise.resolve();
+      });
+      expect(stateManager.activate).toHaveBeenCalledTimes(1);
+
+      // Pre-top travel is subtracted so progress starts at 0.
+      await act(async () => {
+        mockGestureCallbacks.onUpdate?.({ translationY: 220 });
+        await Promise.resolve();
+      });
+      expect(__getRivePropertySetter('isPulling')).toHaveBeenLastCalledWith(
+        true,
+      );
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
+        0,
+      );
+
+      // Pulling halfway past the activation point yields 50% progress.
+      await act(async () => {
+        mockGestureCallbacks.onUpdate?.({
+          translationY: 220 + PULL_REFRESH_THRESHOLD / 2,
+        });
+        await Promise.resolve();
+      });
+      expect(__getRivePropertySetter('pullProgress')).toHaveBeenLastCalledWith(
+        50,
+      );
+
+      await act(async () => {
+        mockGestureCallbacks.onEnd?.({
+          translationY: 220 + PULL_REFRESH_THRESHOLD,
+        });
+        await Promise.resolve();
+      });
+      expect(onRefresh).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('activates immediately once a drag from below reaches the top without an extra dead-zone', async () => {
     const onRefresh = jest.fn().mockResolvedValue(undefined);

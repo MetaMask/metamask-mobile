@@ -16,6 +16,7 @@ import {
 import { store } from '../../../../store';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import type { MoneyAccountDepositIntent } from '../hooks/useMoneyAccount';
+import { resolveLocalBridgeHistoryItem } from '../../../../util/bridge/money-operations';
 
 /**
  * Returns the first nested transaction matching a given TransactionType,
@@ -176,11 +177,8 @@ const effectiveServiceType = (
     ...PERPS_PREDICT_DEPOSIT_TYPES,
     ...PERPS_PREDICT_WITHDRAW_TYPES,
   ];
-  if (
-    transactionMeta.type &&
-    serviceTypes.includes(transactionMeta.type as TransactionType)
-  ) {
-    return transactionMeta.type as TransactionType;
+  if (transactionMeta.type && serviceTypes.includes(transactionMeta.type)) {
+    return transactionMeta.type;
   }
   return transactionMeta.nestedTransactions?.find(
     (nested) => nested.type && serviceTypes.includes(nested.type),
@@ -196,7 +194,7 @@ const effectiveServiceType = (
 const isMusdMoneyPayToken = (transactionMeta: TransactionMeta): boolean =>
   isMusdOnMoneyAccountChain(
     transactionMeta.metamaskPay?.tokenAddress,
-    transactionMeta.metamaskPay?.chainId as Hex | undefined,
+    transactionMeta.metamaskPay?.chainId,
   );
 
 /**
@@ -272,9 +270,12 @@ export const getMMPayChainIds = (
   transactionMeta: TransactionMeta,
 ): { sourceChainId: Hex | undefined; destinationChainId: Hex | undefined } => {
   const local = transactionMeta.chainId;
-  const pay = transactionMeta.metamaskPay?.chainId as Hex | undefined;
+  const pay = transactionMeta.metamaskPay?.chainId;
 
   return transactionMeta.metamaskPay?.isPostQuote
     ? { sourceChainId: local, destinationChainId: pay }
     : { sourceChainId: pay ?? local, destinationChainId: local };
 };
+
+export const isBridgeActivity = (transactionMeta: TransactionMeta): boolean =>
+  Boolean(resolveLocalBridgeHistoryItem(transactionMeta));

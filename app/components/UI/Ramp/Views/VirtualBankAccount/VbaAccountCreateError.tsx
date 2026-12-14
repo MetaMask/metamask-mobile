@@ -161,6 +161,10 @@ const VbaAccountCreateError = ({
           size={ButtonSize.Lg}
           isFullWidth
           isLoading={pendingAction === 'primary'}
+          // The loading state toggles whether Fabric flattens this row. If that
+          // lands in the same commit that removes the screen, Android crashes
+          // ("addViewAt: ... View already has a parent").
+          contentWrapperProps={{ collapsable: false }}
           isDisabled={pendingAction !== null}
           onPress={() => runAction('primary', onPrimary)}
           testID={VbaAccountCreateErrorSelectorsIDs.PRIMARY_BUTTON}
@@ -172,6 +176,9 @@ const VbaAccountCreateError = ({
           size={ButtonSize.Lg}
           isFullWidth
           isLoading={pendingAction === 'secondary'}
+          // See the primary button: avoids the Android "addViewAt: ... View
+          // already has a parent" crash when navigating away while loading.
+          contentWrapperProps={{ collapsable: false }}
           isDisabled={pendingAction !== null}
           onPress={() => runAction('secondary', onSecondary)}
           testID={VbaAccountCreateErrorSelectorsIDs.SECONDARY_BUTTON}

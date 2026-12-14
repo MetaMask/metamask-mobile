@@ -19,7 +19,7 @@ import {
 } from '../../../Views/confirmations/components/confirm/confirm-component';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectEvmAddress } from '../../../../selectors/accountsController';
+import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
   buildMoneyAccountDepositBatch,
   buildMoneyAccountWithdrawBatch,
@@ -247,7 +247,9 @@ function setupSelectors(options: SelectorOptions = {}) {
   mockUseSelector.mockImplementation((selector) => {
     if (selector === selectMoneyAccountVaultConfig) return vaultConfig;
     if (selector === selectPrimaryMoneyAccount) return primaryMoneyAccount;
-    if (selector === selectEvmAddress) return recipient;
+    if (selector === selectSelectedAccountGroupEvmInternalAccount) {
+      return recipient ? { address: recipient } : null;
+    }
     // Invoke inline selectors so module-level mocks resolve correctly.
     if (typeof selector === 'function') return selector(undefined);
     return undefined;
@@ -1274,6 +1276,7 @@ describe('useMoneyAccountWithdrawal', () => {
 
   it('throws when vault config is missing', async () => {
     setupSelectors({ vaultConfig: undefined });
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -1285,6 +1288,8 @@ describe('useMoneyAccountWithdrawal', () => {
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
   it.each([
@@ -1315,11 +1320,13 @@ describe('useMoneyAccountWithdrawal', () => {
       expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
       expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
       expect(mockAddTransactionBatch).not.toHaveBeenCalled();
+      expect(mockShowToast).not.toHaveBeenCalled();
     },
   );
 
   it('throws when the primary money account is missing', async () => {
     setupSelectors({ primaryMoneyAccount: undefined });
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -1333,11 +1340,12 @@ describe('useMoneyAccountWithdrawal', () => {
     expect(mockAddTransactionBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
     expect(mockGoBack).not.toHaveBeenCalled();
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
   it('throws when recipient EVM address is missing', async () => {
     setupSelectors({ recipient: undefined });
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -1349,10 +1357,13 @@ describe('useMoneyAccountWithdrawal', () => {
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
   it('throws when provider is unavailable', async () => {
     mockGetProviderByChainId.mockReturnValue(undefined as never);
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -1363,6 +1374,9 @@ describe('useMoneyAccountWithdrawal', () => {
     ).rejects.toThrow('No provider available');
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
+    expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 
   it('builds withdraw batch, navigates, and submits transaction batch', async () => {
@@ -1549,6 +1563,7 @@ describe('useMoneyAccountWithdrawal', () => {
     mockFindNetworkClientIdByChainId.mockReturnValue(
       undefined as unknown as string,
     );
+    mockGetCurrentRoute.mockReturnValue({ name: Routes.MONEY.HOME } as never);
 
     const { result } = renderHook(() => useMoneyAccountWithdrawal());
 
@@ -1560,5 +1575,7 @@ describe('useMoneyAccountWithdrawal', () => {
 
     expect(mockBuildWithdrawBatch).not.toHaveBeenCalled();
     expect(getNavigateToConfirmation()).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
+    expect(mockShowToast).toHaveBeenCalledWith(MOCK_WITHDRAW_FAILED_TOAST);
   });
 });

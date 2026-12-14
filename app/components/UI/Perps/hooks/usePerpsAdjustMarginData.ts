@@ -168,7 +168,9 @@ export function usePerpsAdjustMarginData(
     hasValidPositionData,
   } = useMemo(() => {
     const signedPositionSize = parseFiniteNumber(position?.size);
-    const currentMarginValue = parseFiniteNumber(position?.marginUsed);
+    const currentMarginValue = parseFiniteNumber(
+      position?.allocatedMargin ?? position?.marginUsed,
+    );
     const positionValueValue = parseFiniteNumber(position?.positionValue);
     const entryPriceValue = parseFiniteNumber(position?.entryPrice);
     const leverageValue = parseFiniteNumber(position?.leverage?.value);
