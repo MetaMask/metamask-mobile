@@ -19,6 +19,10 @@ const CANCELED_ERROR_CODES: ReadonlySet<QrSyncErrorCode> = new Set([
   'SYNC_REJECTED',
 ]);
 
+const EXPIRED_ERROR_CODES: ReadonlySet<QrSyncErrorCode> = new Set([
+  'SESSION_EXPIRED',
+]);
+
 interface SyncFailureProps {
   onBack: () => void;
   onTryAgain: () => void;
@@ -37,13 +41,19 @@ const SyncFailure = ({
   const error = useSelector(selectQrSyncError);
   const isCanceled =
     error?.code !== undefined && CANCELED_ERROR_CODES.has(error.code);
+  const isExpired =
+    error?.code !== undefined && EXPIRED_ERROR_CODES.has(error.code);
 
-  const title = isCanceled
-    ? strings('app_settings.add_device.extension_cancelled_title')
-    : strings('app_settings.add_device.connection_lost_title');
-  const description = isCanceled
-    ? strings('app_settings.add_device.extension_cancelled_description')
-    : strings('app_settings.add_device.connection_lost_description');
+  const title = isExpired
+    ? strings('app_settings.add_device.verification_code_expired_title')
+    : isCanceled
+      ? strings('app_settings.add_device.extension_cancelled_title')
+      : strings('app_settings.add_device.connection_lost_title');
+  const description = isExpired
+    ? strings('app_settings.add_device.verification_code_expired')
+    : isCanceled
+      ? strings('app_settings.add_device.extension_cancelled_description')
+      : strings('app_settings.add_device.connection_lost_description');
 
   const handleTryAgain = useCallback(() => {
     onTryAgain();
@@ -81,9 +91,11 @@ const SyncFailure = ({
       <FooterGlass
         className="py-2"
         primaryButtonProps={{
-          children: strings(
-            'app_settings.add_device.extension_cancelled_button',
-          ),
+          children: isExpired
+            ? strings(
+                'app_settings.add_device.verification_code_expired_button',
+              )
+            : strings('app_settings.add_device.extension_cancelled_button'),
           onPress: handleTryAgain,
           testID: AddDeviceToWalletTestIds.SYNC_FAILURE_TRY_AGAIN,
         }}

@@ -182,6 +182,9 @@ export class QrSyncController extends BaseController<
    */
   private sessionId: string | null = null;
 
+  /** Clears when OTP is verified, cancelled, or the session ends. */
+  private otpExpiryTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
   constructor({
     messenger,
     state,
@@ -250,6 +253,16 @@ export class QrSyncController extends BaseController<
       await client.connect({ sessionRequest });
       await this.sendSyncOffer();
     } catch (error) {
+      // OTP timeout disconnects the channel and rejects `connect()`. Prefer the
+      // OTP-expired failure already recorded (or still in DISPLAYING_OTP) over
+      // overwriting it with a generic CHANNEL_INIT_FAILED / connection-lost UI.
+      if (this.state.phase === QrSyncPhases.FAILED) {
+        return;
+      }
+      if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+        this.terminateWithOtpExpired();
+        return;
+      }
       this.terminateWithError(this.toQrSyncError(error, 'CHANNEL_INIT_FAILED'));
     }
   }
@@ -498,6 +511,12 @@ export class QrSyncController extends BaseController<
       return;
     }
 
+    // Extension tears down the channel when the verification code times out.
+    if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+      this.terminateWithOtpExpired();
+      return;
+    }
+
     this.terminateWithError({
       code: 'CHANNEL_DISCONNECTED',
       message: 'QR sync connection was lost.',
@@ -572,6 +591,10 @@ export class QrSyncController extends BaseController<
 
   private readonly handleClientError = (error: Error): void => {
     this.setConnectionStatus('errored');
+    if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+      this.terminateWithOtpExpired();
+      return;
+    }
     this.handleSessionServiceEvent({
       type: QrSyncActionTypes.SYNC_ERROR,
       data: this.toClientSyncError(error),
@@ -589,6 +612,7 @@ export class QrSyncController extends BaseController<
             state.error = null;
           },
         });
+        this.scheduleOtpExpiry(event.data.deadline);
         break;
       case QrSyncActionTypes.SYNC_READY:
         this.transitionTo(QrSyncPhases.REVIEWING_IMPORT, {
@@ -616,6 +640,10 @@ export class QrSyncController extends BaseController<
         this.destroySession().catch(() => undefined);
         break;
       case QrSyncActionTypes.SYNC_ERROR:
+        if (this.state.phase === QrSyncPhases.DISPLAYING_OTP) {
+          this.terminateWithOtpExpired();
+          break;
+        }
         this.terminateWithError(event.data);
         break;
       default:
@@ -633,6 +661,7 @@ export class QrSyncController extends BaseController<
       },
     });
 
+    this.clearOtpExpiryTimeout();
     this.transitionTo(QrSyncPhases.AWAITING_SYNC_READY, {
       patch: (state) => {
         state.otp = null;
@@ -696,6 +725,7 @@ export class QrSyncController extends BaseController<
   }
 
   private markSessionFailed(error: QrSyncError): void {
+    this.clearOtpExpiryTimeout();
     reportQrSyncFailure(new Error(error.message), {
       surface: QrSyncSurfaces.SESSION,
       operation: QrSyncOperations.TERMINATE_WITH_ERROR,
@@ -794,6 +824,8 @@ export class QrSyncController extends BaseController<
   }
 
   private async destroySession(): Promise<void> {
+    this.clearOtpExpiryTimeout();
+
     if (!this.client) {
       return;
     }
@@ -841,7 +873,38 @@ export class QrSyncController extends BaseController<
     });
   }
 
+  private terminateWithOtpExpired(): void {
+    this.terminateWithError({
+      code: 'SESSION_EXPIRED',
+      message: 'QR sync verification code has expired.',
+    });
+  }
+
+  private scheduleOtpExpiry(deadline: number): void {
+    this.clearOtpExpiryTimeout();
+
+    const delayMs = Math.max(0, deadline - Date.now());
+    this.otpExpiryTimeoutId = setTimeout(() => {
+      this.otpExpiryTimeoutId = null;
+      if (this.state.phase !== QrSyncPhases.DISPLAYING_OTP) {
+        return;
+      }
+
+      this.terminateWithOtpExpired();
+    }, delayMs);
+  }
+
+  private clearOtpExpiryTimeout(): void {
+    if (this.otpExpiryTimeoutId === null) {
+      return;
+    }
+
+    clearTimeout(this.otpExpiryTimeoutId);
+    this.otpExpiryTimeoutId = null;
+  }
+
   private clearControllerState(): void {
+    this.clearOtpExpiryTimeout();
     this.update(() => ({
       ...defaultQrSyncControllerState,
     }));

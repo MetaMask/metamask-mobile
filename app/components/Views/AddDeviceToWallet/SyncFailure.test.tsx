@@ -66,6 +66,24 @@ describe('SyncFailure', () => {
     ).toBeOnTheScreen();
   });
 
+  it('renders code-expired copy for SESSION_EXPIRED', () => {
+    const { getByText } = renderSyncFailure('SESSION_EXPIRED');
+
+    expect(
+      getByText(
+        strings('app_settings.add_device.verification_code_expired_title'),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('app_settings.add_device.verification_code_expired')),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(
+        strings('app_settings.add_device.verification_code_expired_button'),
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('calls onTryAgain when Try again is pressed', () => {
     const { getByTestId } = renderSyncFailure('CHANNEL_DISCONNECTED');
 
