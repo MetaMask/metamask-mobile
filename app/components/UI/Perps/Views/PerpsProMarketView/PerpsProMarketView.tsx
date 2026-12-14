@@ -773,7 +773,6 @@ const PerpsProMarketView = ({
             symbol={market.symbol}
             providerId={market.providerId}
             selectedCandlePeriod={selectedCandlePeriod}
-            configuredChartLibrary={configuredChartLibrary}
             effectiveChartLibrary={effectiveChartLibrary}
             marketContextKey={marketContextKey}
             chartContextKey={chartContextKey}

@@ -220,7 +220,6 @@ const renderChartPanel = (overrides: Partial<PerpsProChartPanelProps> = {}) =>
     <PerpsProChartPanel
       symbol="BTC"
       selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-      configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
       effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
       marketContextKey="testnet|hyperliquid|1"
       chartContextKey="chart-key"
@@ -268,7 +267,6 @@ describe('PerpsProChartPanel', () => {
   it('forwards fresh Lightweight delivery revisions', () => {
     const onFreshDelivery = jest.fn();
     const props = {
-      configuredChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
       effectiveChartLibrary: PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT,
       onFreshDelivery,
     };
@@ -430,7 +428,6 @@ describe('PerpsProChartPanel', () => {
       <PerpsProChartPanel
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
         chartContextKey="chart-key"
@@ -626,7 +623,6 @@ describe('PerpsProChartPanel', () => {
       <PerpsProChartPanel
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
         chartContextKey="chart-key"
@@ -682,7 +678,6 @@ describe('PerpsProChartPanel', () => {
         symbol="BTC"
         providerId="lighter"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
         chartContextKey="chart-key"
@@ -710,7 +705,6 @@ describe('PerpsProChartPanel', () => {
       <PerpsProChartPanel
         symbol="BTC"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
         chartContextKey="chart-key"
@@ -742,7 +736,6 @@ describe('PerpsProChartPanel', () => {
         symbol="BTC"
         providerId="lighter"
         selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-        configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
         marketContextKey="testnet|hyperliquid|1"
         chartContextKey="BTC|lighter"
@@ -964,7 +957,6 @@ describe('PerpsProChartPanel', () => {
         <PerpsProChartPanel
           symbol="BTC"
           selectedCandlePeriod={CandlePeriod.FifteenMinutes}
-          configuredChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
           effectiveChartLibrary={PERPS_EVENT_VALUE.CHART_LIBRARY.ADVANCED}
           marketContextKey="testnet|hyperliquid|1"
           chartContextKey="chart-key"

@@ -79,7 +79,6 @@ const PRO_CHART_BUTTON = {
 interface PerpsProChartPanelProps {
   symbol: string;
   selectedCandlePeriod: CandlePeriod;
-  configuredChartLibrary: string;
   effectiveChartLibrary: string;
   marketContextKey: string;
   /**
@@ -123,7 +122,6 @@ const PerpsProChartPanel = ({
   symbol,
   providerId,
   selectedCandlePeriod,
-  configuredChartLibrary,
   effectiveChartLibrary,
   marketContextKey,
   chartContextKey,
