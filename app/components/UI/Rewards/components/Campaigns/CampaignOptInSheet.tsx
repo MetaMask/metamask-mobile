@@ -20,6 +20,7 @@ import { useOptInToCampaign } from '../../hooks/useOptInToCampaign';
 import useRewardsToast from '../../hooks/useRewardsToast';
 import { strings } from '../../../../../../locales/i18n';
 import RewardsErrorBanner from '../RewardsErrorBanner';
+import { getCampaignOptInErrorMessage } from '../../utils/campaignOptInErrorMessage';
 import ContentfulRichText, {
   isDocument,
 } from '../ContentfulRichText/ContentfulRichText';
@@ -98,11 +99,7 @@ const CampaignOptInSheet: React.FC<CampaignOptInSheetProps> = ({
         } catch (error) {
           const reason =
             error instanceof Error ? error.message : 'unknown_error';
-          setCustomOptInError(
-            error instanceof Error
-              ? error.message
-              : strings('rewards.campaign_details.opt_in_error'),
-          );
+          setCustomOptInError(getCampaignOptInErrorMessage(error));
           trackOptInFailed(reason);
           return;
         } finally {
