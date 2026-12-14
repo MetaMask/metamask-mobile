@@ -11,14 +11,19 @@ import {
   useIsTransactionPayLoading,
   useTransactionPayFiatPayment,
   useTransactionPayIsMaxAmount,
+  useTransactionPayQuotes,
   useTransactionPayQuotesRaw,
   useTransactionPayRequiredTokens,
+  useTransactionPaySourceAmounts,
   useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
 import { isNoOpQuote } from '../../../../../../selectors/transactionPayController';
 import { selectUSDConversionRateByChainId } from '../../../../../../selectors/currencyRateController';
 import { type RootState } from '../../../../../../reducers';
-import { hasUnpricedRequiredAsset } from '../../../utils/transaction-pay';
+import {
+  hasUnpricedRequiredAsset,
+  isNetworkFeeUnavailable,
+} from '../../../utils/transaction-pay';
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { useTransactionPayWithdraw } from '../../../hooks/pay/useTransactionPayWithdraw';
 import { isTransactionPayWithdraw } from '../../../utils/transaction';
@@ -87,6 +92,9 @@ function TotalFeesRow() {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const isLoading = useIsTransactionPayLoading();
   const totals = useTransactionPayTotals();
+  const quotes = useTransactionPayQuotes();
+  const sourceAmounts = useTransactionPaySourceAmounts();
+  const paidByMetaMask = useIsPaidByMetaMask();
   const requiredTokens = useTransactionPayRequiredTokens();
   const fiatPayment = useTransactionPayFiatPayment();
   const transactionMeta = useTransactionMetadataRequest();
@@ -101,14 +109,22 @@ function TotalFeesRow() {
       requiredTokens,
       transactionMeta,
     });
+  const isFeeUnavailable = isNetworkFeeUnavailable({
+    hasQuotes: Boolean(quotes?.length),
+    hasSourceAmounts: Boolean(sourceAmounts?.length),
+    isFiatPayment,
+    paidByMetaMask,
+    totals,
+    transactionMeta,
+  });
 
   const totalUsd = useMemo(() => {
-    if (hasMissingTokenRate || !totals?.total) {
+    if (hasMissingTokenRate || isFeeUnavailable || !totals?.total) {
       return strings('confirm.unknown');
     }
 
     return formatFiat(new BigNumber(totals.total.usd));
-  }, [formatFiat, hasMissingTokenRate, totals]);
+  }, [formatFiat, hasMissingTokenRate, isFeeUnavailable, totals]);
 
   if (isLoading) {
     return <InfoRowSkeleton testId="total-row-skeleton" />;

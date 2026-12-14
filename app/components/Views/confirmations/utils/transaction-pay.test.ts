@@ -9,12 +9,14 @@ import {
   formatAmountForDisplay,
   getAvailableTokens,
   getBlockedTokensForTransactionType,
+  getNetworkFeeUsdBN,
   getRequiredBalance,
   getTokenAddress,
   getTokenTransferData,
   hasNonZeroRequiredAsset,
   hasUnpricedRequiredAsset,
   isMatchingPayToken,
+  isNetworkFeeUnavailable,
   isTokenBlocked,
   payBalanceUsd,
   replaceAccountInNestedTransactions,
@@ -29,8 +31,9 @@ import { NATIVE_TOKEN_ADDRESS } from '../constants/tokens';
 import { EthAccountType, SolAccountType } from '@metamask/keyring-api';
 import { AssetType, TokenStandard } from '../types/token';
 import {
-  TransactionPayRequiredToken,
   PaymentOverride,
+  TransactionPayRequiredToken,
+  TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { Hex } from '@metamask/utils';
 import type {
@@ -1347,21 +1350,21 @@ describe('Transaction Pay Utils', () => {
     });
   });
 
-  describe('hasNonZeroRequiredAsset', () => {
-    function buildTransactionMetaMock(
-      overrides: Partial<TransactionMeta> = {},
-    ): TransactionMeta {
-      return {
-        chainId: CHAIN_ID_MOCK,
-        id: 'tx-1',
-        networkClientId: 'mainnet',
-        status: TransactionStatus.unapproved,
-        time: 0,
-        txParams: { from: '0x1234' },
-        ...overrides,
-      };
-    }
+  function buildTransactionMetaMock(
+    overrides: Partial<TransactionMeta> = {},
+  ): TransactionMeta {
+    return {
+      chainId: CHAIN_ID_MOCK,
+      id: 'tx-1',
+      networkClientId: 'mainnet',
+      status: TransactionStatus.unapproved,
+      time: 0,
+      txParams: { from: '0x1234' },
+      ...overrides,
+    };
+  }
 
+  describe('hasNonZeroRequiredAsset', () => {
     it('returns false when transactionMeta is undefined', () => {
       expect(hasNonZeroRequiredAsset(undefined)).toBe(false);
     });
@@ -1416,20 +1419,6 @@ describe('Transaction Pay Utils', () => {
   });
 
   describe('hasUnpricedRequiredAsset', () => {
-    function buildTransactionMetaMock(
-      overrides: Partial<TransactionMeta> = {},
-    ): TransactionMeta {
-      return {
-        chainId: CHAIN_ID_MOCK,
-        id: 'tx-1',
-        networkClientId: 'mainnet',
-        status: TransactionStatus.unapproved,
-        time: 0,
-        txParams: { from: '0x1234' },
-        ...overrides,
-      };
-    }
-
     function buildRequiredTokenMock(
       overrides: Partial<TransactionPayRequiredToken> = {},
     ): TransactionPayRequiredToken {
@@ -1544,6 +1533,115 @@ describe('Transaction Pay Utils', () => {
           transactionMeta: txMeta,
         }),
       ).toBe(false);
+    });
+  });
+
+  describe('network fee helpers', () => {
+    function buildTotalsMock(
+      overrides: {
+        sourceNetworkUsd?: string;
+        targetNetworkUsd?: string;
+      } = {},
+    ): TransactionPayTotals {
+      return {
+        estimatedDuration: 30,
+        fees: {
+          metaMask: { fiat: '0', usd: '0' },
+          provider: { fiat: '0', usd: '0' },
+          sourceNetwork: {
+            estimate: {
+              fiat: '0',
+              human: '0',
+              raw: '0',
+              usd: overrides.sourceNetworkUsd as string,
+            },
+            max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+          },
+          targetNetwork: {
+            fiat: '0',
+            usd: overrides.targetNetworkUsd as string,
+          },
+        },
+        sourceAmount: { fiat: '0', human: '0', raw: '0', usd: '0' },
+        targetAmount: { fiat: '0', usd: '0' },
+        total: { fiat: '0', usd: '0' },
+      };
+    }
+
+    function setupUnavailable(
+      overrides: Partial<Parameters<typeof isNetworkFeeUnavailable>[0]> = {},
+    ): boolean {
+      return isNetworkFeeUnavailable({
+        hasQuotes: false,
+        hasSourceAmounts: false,
+        isFiatPayment: false,
+        paidByMetaMask: false,
+        totals: buildTotalsMock({
+          sourceNetworkUsd: '0',
+          targetNetworkUsd: '0',
+        }),
+        transactionMeta: buildTransactionMetaMock(),
+        ...overrides,
+      });
+    }
+
+    it('getNetworkFeeUsdBN sums source and target network fees and returns undefined when either is missing', () => {
+      expect(
+        getNetworkFeeUsdBN(
+          buildTotalsMock({
+            sourceNetworkUsd: '0.20',
+            targetNetworkUsd: '0.03',
+          }),
+        )?.toNumber(),
+      ).toBeCloseTo(0.23);
+
+      expect(getNetworkFeeUsdBN(undefined)).toBeUndefined();
+      expect(
+        getNetworkFeeUsdBN(buildTotalsMock({ targetNetworkUsd: '0' })),
+      ).toBeUndefined();
+      expect(
+        getNetworkFeeUsdBN(buildTotalsMock({ sourceNetworkUsd: '0' })),
+      ).toBeUndefined();
+    });
+
+    it('isNetworkFeeUnavailable returns true on a direct route when network fee is zero or missing', () => {
+      expect(setupUnavailable()).toBe(true);
+      expect(setupUnavailable({ totals: undefined })).toBe(true);
+    });
+
+    it('isNetworkFeeUnavailable returns false on a direct route when network fee is positive', () => {
+      expect(
+        setupUnavailable({
+          totals: buildTotalsMock({
+            sourceNetworkUsd: '0.20',
+            targetNetworkUsd: '0',
+          }),
+        }),
+      ).toBe(false);
+    });
+
+    it('isNetworkFeeUnavailable returns false for quoted, fiat, paidByMetaMask, or unsourced sponsored flows', () => {
+      expect(setupUnavailable({ hasQuotes: true })).toBe(false);
+      expect(setupUnavailable({ isFiatPayment: true })).toBe(false);
+      expect(setupUnavailable({ paidByMetaMask: true })).toBe(false);
+      expect(
+        setupUnavailable({
+          transactionMeta: buildTransactionMetaMock({
+            isGasFeeSponsored: true,
+          }),
+        }),
+      ).toBe(false);
+    });
+
+    it('isNetworkFeeUnavailable returns true when gas is sponsored with source amounts and fee is zero on a direct route', () => {
+      expect(
+        setupUnavailable({
+          hasSourceAmounts: true,
+          transactionMeta: buildTransactionMetaMock({
+            isGasFeeSponsored: true,
+          }),
+        }),
+      ).toBe(true);
     });
   });
 });

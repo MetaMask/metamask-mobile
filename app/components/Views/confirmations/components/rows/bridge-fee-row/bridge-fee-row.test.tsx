@@ -739,6 +739,23 @@ describe('BridgeFeeRow', () => {
       expect(queryByText('$0')).not.toBeOnTheScreen();
     });
 
+    it('renders Unknown when there are no executable quotes and network fee is zero despite other fees', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionTotalsMock.mockReturnValue({
+        fees: {
+          metaMask: { fiat: '0', usd: '0' },
+          provider: { usd: '1.00' },
+          sourceNetwork: { estimate: { usd: '0' } },
+          targetNetwork: { usd: '0' },
+        },
+      } as TransactionPayTotals);
+
+      const { getByText, queryByText } = render();
+
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByText('$1')).not.toBeOnTheScreen();
+    });
+
     it('renders Unknown when sourceNetwork estimate is missing', () => {
       useTransactionTotalsMock.mockReturnValue({
         fees: {

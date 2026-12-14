@@ -537,3 +537,57 @@ export function hasUnpricedRequiredAsset({
 
   return false;
 }
+
+/**
+ * Combined source and target network fee in USD, or `undefined` if either is
+ * missing.
+ */
+export function getNetworkFeeUsdBN(
+  totals: TransactionPayTotals | undefined,
+): BigNumber | undefined {
+  const sourceNetworkUsd = totals?.fees?.sourceNetwork?.estimate?.usd;
+  const targetNetworkUsd = totals?.fees?.targetNetwork?.usd;
+
+  if (sourceNetworkUsd == null || targetNetworkUsd == null) {
+    return undefined;
+  }
+
+  return new BigNumber(sourceNetworkUsd).plus(targetNetworkUsd);
+}
+
+/**
+ * Whether the network fee is unavailable and should display as unknown rather
+ * than `$0` or a fee-excluding total.
+ */
+export function isNetworkFeeUnavailable({
+  hasQuotes,
+  hasSourceAmounts,
+  isFiatPayment,
+  paidByMetaMask,
+  totals,
+  transactionMeta,
+}: {
+  hasQuotes: boolean;
+  hasSourceAmounts: boolean;
+  isFiatPayment: boolean;
+  paidByMetaMask: boolean;
+  totals: TransactionPayTotals | undefined;
+  transactionMeta: TransactionMeta | undefined;
+}): boolean {
+  if (
+    transactionMeta?.isGasFeeSponsored &&
+    !hasSourceAmounts &&
+    !isFiatPayment
+  ) {
+    return false;
+  }
+
+  const networkFeeUsdBN = getNetworkFeeUsdBN(totals);
+  if (!networkFeeUsdBN) {
+    return true;
+  }
+
+  return (
+    !hasQuotes && !isFiatPayment && !paidByMetaMask && networkFeeUsdBN.lte(0)
+  );
+}

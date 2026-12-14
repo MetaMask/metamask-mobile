@@ -9,9 +9,12 @@ import { simpleSendTransactionControllerMock } from '../../../__mocks__/controll
 import { transactionApprovalControllerMock } from '../../../__mocks__/controllers/approval-controller-mock';
 import {
   useIsTransactionPayLoading,
+  useTransactionPayFiatPayment,
   useTransactionPayIsMaxAmount,
+  useTransactionPayQuotes,
   useTransactionPayQuotesRaw,
   useTransactionPayRequiredTokens,
+  useTransactionPaySourceAmounts,
   useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
@@ -64,6 +67,7 @@ function createTotalsMock(
 
 function render(
   options: {
+    isGasFeeSponsored?: boolean;
     requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
     type?: TransactionType;
   } = {},
@@ -84,12 +88,18 @@ function render(
     },
   );
 
+  const tx = state.engine.backgroundState.TransactionController
+    .transactions[0] as {
+    isGasFeeSponsored?: boolean;
+    requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
+  };
+
+  if (options.isGasFeeSponsored !== undefined) {
+    tx.isGasFeeSponsored = options.isGasFeeSponsored;
+  }
+
   if (options.requiredAssets) {
-    (
-      state.engine.backgroundState.TransactionController.transactions[0] as {
-        requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
-      }
-    ).requiredAssets = options.requiredAssets;
+    tx.requiredAssets = options.requiredAssets;
   }
 
   return renderWithProvider(<TotalRow />, { state });
@@ -105,20 +115,29 @@ describe('TotalRow', () => {
   );
   const useIsPaidByMetaMaskMock = jest.mocked(useIsPaidByMetaMask);
   const useTransactionPayWithdrawMock = jest.mocked(useTransactionPayWithdraw);
+  const useTransactionPayQuotesMock = jest.mocked(useTransactionPayQuotes);
   const useTransactionPayQuotesRawMock = jest.mocked(
     useTransactionPayQuotesRaw,
   );
   const useTransactionPayRequiredTokensMock = jest.mocked(
     useTransactionPayRequiredTokens,
   );
+  const useTransactionPaySourceAmountsMock = jest.mocked(
+    useTransactionPaySourceAmounts,
+  );
+  const useTransactionPayFiatPaymentMock = jest.mocked(
+    useTransactionPayFiatPayment,
+  );
 
   beforeEach(() => {
     jest.clearAllMocks();
 
-    useTransactionPayTotalsMock.mockReturnValue({
-      total: { usd: '123.456' },
-      targetAmount: { usd: '99.38', fiat: '99.38' },
-    } as unknown as TransactionPayTotals);
+    useTransactionPayTotalsMock.mockReturnValue(createTotalsMock());
+    useTransactionPayQuotesMock.mockReturnValue([{}] as unknown as ReturnType<
+      typeof useTransactionPayQuotes
+    >);
+    useTransactionPaySourceAmountsMock.mockReturnValue([]);
+    useTransactionPayFiatPaymentMock.mockReturnValue(undefined);
 
     useIsTransactionPayLoadingMock.mockReturnValue(false);
     useIsPaidByMetaMaskMock.mockReturnValue(false);
@@ -140,11 +159,9 @@ describe('TotalRow', () => {
     });
 
     it('renders the total amount for predictDepositAndOrder output-based quotes', () => {
-      useTransactionPayTotalsMock.mockReturnValue({
-        isInputBased: false,
-        total: { usd: '123.456' },
-        targetAmount: { usd: '99.38', fiat: '99.38' },
-      } as unknown as TransactionPayTotals);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({ isInputBased: false }),
+      );
 
       const { getByTestId, getByText } = render({
         type: TransactionType.predictDepositAndOrder,
@@ -651,6 +668,113 @@ describe('TotalRow', () => {
       const { getByText } = render();
 
       expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+    });
+
+    it('renders Unknown instead of the asset total on a direct route when network fees are zero', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          total: { fiat: '10', usd: '10' },
+        }),
+      );
+
+      const { getByText, queryByText } = render();
+
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByText('$10')).not.toBeOnTheScreen();
+    });
+
+    it('renders Unknown when network fee fields are missing on totals', () => {
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          fees: {
+            metaMask: { fiat: '0', usd: '0' },
+            provider: { fiat: '0', usd: '0' },
+            sourceNetwork: {
+              estimate: {},
+              max: {},
+            },
+            targetNetwork: { fiat: '0', usd: '0' },
+          } as unknown as TransactionPayTotals['fees'],
+          total: { fiat: '10', usd: '10' },
+        }),
+      );
+
+      const { getByText, queryByText } = render();
+
+      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByText('$10')).not.toBeOnTheScreen();
+    });
+
+    it('renders the total on a direct route when a non-zero network fee is present', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          fees: {
+            metaMask: { fiat: '0', usd: '0' },
+            provider: { fiat: '0', usd: '0' },
+            sourceNetwork: {
+              estimate: { fiat: '0', human: '0', raw: '0', usd: '0' },
+              max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+            },
+            targetNetwork: { fiat: '0.50', usd: '0.50' },
+          },
+          total: { fiat: '10.50', usd: '10.50' },
+        }),
+      );
+
+      const { getByText } = render();
+
+      expect(getByText('$10.50')).toBeOnTheScreen();
+    });
+
+    it('renders the total for fiat payment on a direct route with zero network fee', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionPayFiatPaymentMock.mockReturnValue({
+        selectedPaymentMethodId: 'pm-123',
+      });
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          total: { fiat: '10', usd: '10' },
+        }),
+      );
+
+      const { getByText } = render();
+
+      expect(getByText('$10')).toBeOnTheScreen();
+    });
+
+    it('renders the total when gas fee is sponsored without source amounts and network fee is zero', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          total: { fiat: '10', usd: '10' },
+        }),
+      );
+
+      const { getByText } = render({ isGasFeeSponsored: true });
+
+      expect(getByText('$10')).toBeOnTheScreen();
+    });
+
+    it('renders the total when paid by MetaMask on a withdraw flow with zero network fee', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionPayWithdrawMock.mockReturnValue({
+        isWithdraw: true,
+        canSelectWithdrawToken: false,
+      });
+      useIsPaidByMetaMaskMock.mockReturnValue(true);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          total: { fiat: '10', usd: '10' },
+        }),
+      );
+
+      const { getByText } = render({
+        type: TransactionType.moneyAccountWithdraw,
+      });
+
+      expect(getByText('$10')).toBeOnTheScreen();
     });
   });
 });

@@ -43,6 +43,10 @@ import Icon, {
 } from '../../../../../../component-library/components/Icons/Icon';
 import { resolveTransactionType } from '../../../utils/transaction';
 import {
+  getNetworkFeeUsdBN,
+  isNetworkFeeUnavailable,
+} from '../../../utils/transaction-pay';
+import {
   Text,
   TextVariant,
   TextColor,
@@ -150,8 +154,19 @@ function TransactionFeeRow({
       return formatFiat(new BigNumber(0));
     }
 
-    const networkFeeUsdBN = getNetworkFeeUsdBN({ totals });
-    if (!totals?.fees || !networkFeeUsdBN) {
+    const networkFeeUsdBN = getNetworkFeeUsdBN(totals);
+    if (
+      !totals?.fees ||
+      !networkFeeUsdBN ||
+      isNetworkFeeUnavailable({
+        hasQuotes,
+        hasSourceAmounts,
+        isFiatPayment,
+        paidByMetaMask,
+        totals,
+        transactionMeta,
+      })
+    ) {
       return strings('confirm.unknown');
     }
 
@@ -159,16 +174,9 @@ function TransactionFeeRow({
     const provider = totals.fees.provider.usd;
     const lighter = getLighterFee(totals.fees)?.usd ?? 0;
 
-    const totalFee = networkFeeUsdBN
-      .plus(metaMask)
-      .plus(lighter)
-      .plus(provider);
-
-    if (!hasQuotes && !isFiatPayment && !paidByMetaMask && totalFee.lte(0)) {
-      return strings('confirm.unknown');
-    }
-
-    return formatFiat(totalFee);
+    return formatFiat(
+      networkFeeUsdBN.plus(metaMask).plus(lighter).plus(provider),
+    );
   }, [
     formatFiat,
     hasQuotes,
@@ -176,7 +184,7 @@ function TransactionFeeRow({
     isFiatPayment,
     paidByMetaMask,
     totals,
-    transactionMeta?.isGasFeeSponsored,
+    transactionMeta,
   ]);
 
   if (isLoading) return <InfoRowSkeleton testId="bridge-fee-row-skeleton" />;
@@ -279,19 +287,6 @@ function PaidByLabel() {
       </Text>
     </Box>
   );
-}
-
-function getNetworkFeeUsdBN({
-  totals,
-}: {
-  totals?: TransactionPayTotals;
-}): BigNumber | undefined {
-  const sourceNetworkUsd = totals?.fees?.sourceNetwork?.estimate?.usd;
-  const targetNetworkUsd = totals?.fees?.targetNetwork?.usd;
-
-  if (sourceNetworkUsd == null || targetNetworkUsd == null) return undefined;
-
-  return new BigNumber(sourceNetworkUsd).plus(targetNetworkUsd);
 }
 
 const TOOLTIP_MESSAGE_KEY: Partial<Record<TransactionType, string>> = {
@@ -403,10 +398,7 @@ function FeesTooltip({
     transactionMeta,
   });
 
-  const networkFeeUsdBN = useMemo(
-    () => getNetworkFeeUsdBN({ totals }),
-    [totals],
-  );
+  const networkFeeUsdBN = useMemo(() => getNetworkFeeUsdBN(totals), [totals]);
 
   const networkFeeUsd = useMemo(
     () =>
