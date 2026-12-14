@@ -52,14 +52,23 @@ export const moneyFormatUsd = (value: BigNumber): string =>
   formatMoney(value, 'en-US', 'USD');
 
 /**
- * Formats a US-dollar balance by flooring to cents so a balance is never
- * rounded up past a price or threshold (e.g. `4.989989` becomes `$4.98`).
+ * Truncates a balance to cents, toward zero, so it is never rounded up past a
+ * price or threshold (e.g. `4.989989` becomes `4.98`).
+ *
+ * @param value - The balance to truncate.
+ * @returns The balance with at most two decimal places.
+ */
+export const floorToCents = (value: BigNumber): BigNumber =>
+  value.decimalPlaces(2, BigNumber.ROUND_DOWN);
+
+/**
+ * Formats a US-dollar balance floored to cents, for every balance display.
  *
  * @param value - The dollar balance to format.
  * @returns The formatted dollar balance, floored to cents.
  */
 export const moneyFormatUsdBalance = (value: BigNumber): string =>
-  moneyFormatUsd(value.decimalPlaces(2, BigNumber.ROUND_DOWN));
+  moneyFormatUsd(floorToCents(value));
 
 interface FormatSignedUsdOptions {
   preserveSubCent?: boolean;

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import BigNumber from 'bignumber.js';
 import useMoneyAccountBalance from '../../../../../UI/Money/hooks/useMoneyAccountBalance';
+import { floorToCents } from '../../../../../UI/Money/utils/moneyFormatFiat';
 import useMoneyVaultApy from '../../../../../UI/Money/hooks/useMoneyVaultApy';
 import useMoneyAccountInfo from '../../../../../UI/Money/hooks/useMoneyAccountInfo';
 import { selectIsMoneyAccountVisible } from '../../../../../UI/Money/selectors/visibility';
@@ -63,10 +65,15 @@ export function useMoneySlice(toUserCurrency: FiatConverter): BalanceSlice {
     hasTokenTotal: tokenTotal !== undefined,
   });
 
-  const convertedValue =
+  // Floor after conversion so the homepage never shows more than the balance.
+  const converted =
     moneyStatus === 'ready'
       ? toUserCurrency(tokenTotal?.toNumber() ?? 0)
       : undefined;
+  const convertedValue =
+    converted === undefined
+      ? undefined
+      : floorToCents(new BigNumber(converted)).toNumber();
   const status =
     moneyStatus === 'ready' && convertedValue === undefined
       ? 'error'

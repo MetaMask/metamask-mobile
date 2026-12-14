@@ -1,6 +1,9 @@
 import { renderHook } from '@testing-library/react-native';
 import BigNumber from 'bignumber.js';
-import { moneyFormatFiat } from '../../Money/utils/moneyFormatFiat';
+import {
+  floorToCents,
+  moneyFormatFiat,
+} from '../../Money/utils/moneyFormatFiat';
 import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
 import {
   selectCurrencyRates,
@@ -67,7 +70,7 @@ describe('useBridgeMoneyAccountBalance', () => {
       new BigNumber(4).multipliedBy(usdToFiatRate).toString(),
     );
     expect(result.current.totalFiatFormatted).toBe(
-      moneyFormatFiat(totalFiat, 'eur'),
+      moneyFormatFiat(floorToCents(totalFiat), 'eur'),
     );
     expect(result.current.tokenTotal?.toString()).toBe('10');
   });

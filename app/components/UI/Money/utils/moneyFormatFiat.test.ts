@@ -5,6 +5,7 @@ import { AssetType } from '../../../Views/confirmations/types/token';
 import { MONEY_DEFAULT_FIAT_CURRENCY } from '../constants/fiat';
 import {
   formatSignedUsd,
+  floorToCents,
   formatSignedUsdWithThreshold,
   moneyFormatFiat,
   moneyFormatUsd,
@@ -277,6 +278,18 @@ describe('moneyFormatFiat', () => {
         style: 'currency',
         currency: 'USD',
       });
+    });
+  });
+
+  describe('floorToCents', () => {
+    it('truncates toward zero to two decimal places', () => {
+      expect(floorToCents(new BigNumber('4.989989')).toNumber()).toBe(4.98);
+      expect(floorToCents(new BigNumber('-4.989989')).toNumber()).toBe(-4.98);
+    });
+
+    it('keeps values that already have two or fewer decimals', () => {
+      expect(floorToCents(new BigNumber('4.5')).toNumber()).toBe(4.5);
+      expect(floorToCents(new BigNumber('4.99')).toNumber()).toBe(4.99);
     });
   });
 });
