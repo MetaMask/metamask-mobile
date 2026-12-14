@@ -6,4 +6,8 @@ export const EventCardTestIds = {
   outcomeContent: (quoteTestId: string) => `${quoteTestId}-content`,
   trendingHeaderContent: (eventId: string) =>
     `predict-next-event-header-${eventId}-content`,
+  /** The bottom volume row of a standard or trending card. */
+  volumeFooter: (eventId: string) => `predict-next-event-${eventId}-footer`,
+  /** The volume text of a standard or trending card. */
+  volume: (eventId: string) => `predict-next-event-volume-${eventId}`,
 } as const;

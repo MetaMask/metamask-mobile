@@ -200,9 +200,19 @@ describe('useMoneyAccountSweepstakesOptIn', () => {
   });
 
   async function runEnsureOptedIn(
-    ensureOptedIn: () => Promise<{ success: boolean; reason?: string }>,
+    ensureOptedIn: () => Promise<{
+      success: boolean;
+      reason?: string;
+      refusal?: { status: number; code?: string };
+    }>,
   ) {
-    let optInResult: { success: boolean; reason?: string } | undefined;
+    let optInResult:
+      | {
+          success: boolean;
+          reason?: string;
+          refusal?: { status: number; code?: string };
+        }
+      | undefined;
     await act(async () => {
       optInResult = await ensureOptedIn();
       jest.runAllTimers();
@@ -341,6 +351,76 @@ describe('useMoneyAccountSweepstakesOptIn', () => {
       type: 'setPendingMasSeriesOptIn',
       payload: { needsRetry: true, subscriptionId: 'sub-1' },
     });
+  });
+
+  it('returns the refusal when the API refused the active campaign', async () => {
+    mockCall.mockResolvedValue({
+      'week-active': {
+        optedIn: false,
+        participantCount: 0,
+        refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+      },
+      'week-upcoming': {
+        optedIn: false,
+        participantCount: 0,
+        refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+      },
+    });
+
+    const { result } = renderHook(() => useMoneyAccountSweepstakesOptIn());
+
+    const optInResult = await runEnsureOptedIn(result.current.ensureOptedIn);
+
+    expect(optInResult).toEqual({
+      success: false,
+      reason: 'refused',
+      refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+    });
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'setPendingMasSeriesOptIn',
+      payload: { needsRetry: true, subscriptionId: 'sub-1' },
+    });
+  });
+
+  it('keeps the refusal out of the stored participant status', async () => {
+    mockCall.mockResolvedValue({
+      'week-active': {
+        optedIn: false,
+        participantCount: 0,
+        refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+      },
+      'week-upcoming': { optedIn: true, participantCount: 1 },
+    });
+
+    const { result } = renderHook(() => useMoneyAccountSweepstakesOptIn());
+
+    await runEnsureOptedIn(result.current.ensureOptedIn);
+
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'setCampaignParticipantStatus',
+      payload: {
+        subscriptionId: 'sub-1',
+        campaignId: 'week-active',
+        status: { optedIn: false, participantCount: 0 },
+      },
+    });
+  });
+
+  it('does not report a refusal that only concerns an upcoming week', async () => {
+    mockCall.mockResolvedValue({
+      'week-active': { optedIn: true, participantCount: 1 },
+      'week-upcoming': {
+        optedIn: false,
+        participantCount: 0,
+        refusal: { status: 400, code: 'SOCIAL_PROFILE_ALREADY_JOINED' },
+      },
+    });
+
+    const { result } = renderHook(() => useMoneyAccountSweepstakesOptIn());
+
+    const optInResult = await runEnsureOptedIn(result.current.ensureOptedIn);
+
+    expect(optInResult).toEqual({ success: true });
   });
 
   it('returns success false when the batch call throws and active is not yet opted in', async () => {
