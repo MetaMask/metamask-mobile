@@ -144,6 +144,23 @@ describe('VendorMfaStep', () => {
     `);
   });
 
+  it('sends nothing when the page is left during the read before the first send', async () => {
+    let resolveRead: (step: { id: string }) => void = () => undefined;
+    flow.refreshStep.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }),
+    );
+
+    const screen = render();
+    screen.unmount();
+    await act(async () => {
+      resolveRead({ id: 'kalshi_mfa_challenge' });
+    });
+
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
+  });
+
   it('sends nothing when the step read has moved past the vendor code', async () => {
     flow.refreshStep.mockResolvedValue({ id: 'kalshi_phone_link' });
 
@@ -225,7 +242,7 @@ describe('VendorMfaStep', () => {
         ],
         "passkey": [
           "This sign-in method isn’t supported yet",
-          "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to email codes, then come back to link your account.",
+          "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
           "Back",
         ],
       }
@@ -329,6 +346,60 @@ describe('VendorMfaStep', () => {
     expect(await screen.findByText(/ending in 0126/u)).toBeOnTheScreen();
   });
 
+  it('keeps the restart page busy while the new code is sent', async () => {
+    flow.sendVendorMfaOtp.mockRejectedValueOnce(
+      new KycApiError(409, 'conflict', 'vendor_account_conflict'),
+    );
+    const screen = render();
+    await settle();
+    let resolveSend: (step: { id: string }) => void = () => undefined;
+    flow.sendVendorMfaOtp.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSend = resolve;
+      }),
+    );
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Start again'));
+    });
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY)).toBeDisabled();
+    expect(visibleText(screen)).toContain('Start linking again');
+
+    await act(async () => {
+      resolveSend({ id: 'kalshi_mfa_challenge' });
+    });
+
+    expect(screen.queryByText('Start linking again')).toBeNull();
+    expect(
+      screen.getByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+    ).toBeOnTheScreen();
+  });
+
+  it('stays on the restart page when the new code cannot be sent', async () => {
+    flow.sendVendorMfaOtp
+      .mockRejectedValueOnce(
+        new KycApiError(409, 'conflict', 'vendor_account_conflict'),
+      )
+      .mockRejectedValueOnce(new Error('network down'));
+    const screen = render();
+    await settle();
+
+    await act(async () => {
+      fireEvent.press(screen.getByText('Start again'));
+    });
+
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Start linking again",
+        "This Kalshi account changed while you were linking it. Start again to link it.",
+        "Start again",
+      ]
+    `);
+  });
+
   it('offers to start the link again when Kalshi’s binding changed at the code check', async () => {
     flow.verifyVendorMfaOtp.mockRejectedValue(
       new KycApiError(409, 'conflict', 'vendor_account_conflict'),
@@ -340,6 +411,26 @@ describe('VendorMfaStep', () => {
 
     expect(await screen.findByText('Start again')).toBeOnTheScreen();
     expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+  });
+
+  it('returns to the code page when Start again is refused as too soon after the last code', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValue(
+      new KycApiError(409, 'conflict', 'vendor_account_conflict'),
+    );
+    flow.sendVendorMfaOtp.mockRejectedValue(
+      new KycApiError(429, 'vendor_rate_limited', 'vendor_rate_limited'),
+    );
+    const screen = render(SMS);
+    await settle();
+    typeCode(screen, '123456');
+    fireEvent.press(await screen.findByText('Start again'));
+    await settle();
+
+    expect(screen.queryByText('Start again')).toBeNull();
+    expect(
+      screen.getByTestId(MfaFlowSelectorsIDs.CODE_INPUT),
+    ).toBeOnTheScreen();
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 
   it('sends a Kalshi account that never finished signing up to Continue on Kalshi when the code cannot be sent', async () => {

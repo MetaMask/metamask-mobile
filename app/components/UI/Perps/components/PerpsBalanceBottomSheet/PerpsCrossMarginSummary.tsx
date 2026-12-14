@@ -45,6 +45,8 @@ export type PerpsCrossMarginSummaryTooltipKey = Extract<
 interface PerpsCrossMarginSummaryProps extends PerpsAccountSummary {
   /** Risk tone of the account ratio, from `usePerpsCrossMarginSummary`. */
   accountRatioTone?: CrossMarginRatioTone;
+  /** Exchange the metrics belong to, shown when the sheet lists several. */
+  venueName?: string;
   privacyMode: boolean;
   onInfoPress: (key: PerpsCrossMarginSummaryTooltipKey) => void;
 }
@@ -159,6 +161,7 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
   accountLeverage,
   crossMarginUsage,
   accountRatioTone,
+  venueName,
   privacyMode,
   onInfoPress,
 }) => (
@@ -167,6 +170,15 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
     gap={3}
     testID={PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY}
   >
+    {venueName ? (
+      <Text
+        variant={TextVariant.BodySm}
+        fontWeight={FontWeight.Medium}
+        testID={PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_VENUE}
+      >
+        {venueName}
+      </Text>
+    ) : null}
     <SummaryRow
       tooltipKey="account_ratio"
       value={

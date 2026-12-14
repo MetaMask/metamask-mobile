@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
-import KycRejectedV2 from '../Views/Status/KycRejectedV2';
 import KycIdentityVerifiedV2 from '../Views/Status/IdentityVerifiedV2';
+import KalshiStatusScreen from './components/KalshiStatusScreen';
 import KalshiStepLayout from './components/KalshiStepLayout';
 import { createKalshiMfaSession } from './hooks/useKalshiMfa';
 import { refreshKalshiStep, selectKalshiFlow } from './kalshiFlow';
 import { clearKalshiEmailCodeSent } from './kalshiEmailCodeSent';
+import { getKalshiRejectedScreenContent } from './kalshiStatusScreenContent';
 import { deriveKalshiScreen } from './kalshiScreen';
 import { getStepMetadata } from '../utils/stepMetadata';
 import EmailLinkStep from './steps/EmailLinkStep/EmailLinkStep';
@@ -69,11 +70,23 @@ const KalshiOnboarding = () => {
     case 'phone':
       return <PhoneLinkStep onBack={exit} />;
     case 'sumsub':
-      return <SumSubStep onBack={exit} status={flow?.status} />;
+      return (
+        <SumSubStep
+          onBack={exit}
+          status={flow?.status}
+          reasons={flow?.reasons}
+        />
+      );
     case 'waiting':
       return <WaitingStep onBack={exit} />;
     case 'rejected':
-      return <KycRejectedV2 action="contactSupport" onAction={exit} />;
+      return (
+        <KalshiStatusScreen
+          content={getKalshiRejectedScreenContent()}
+          onPrimary={exit}
+          onBack={exit}
+        />
+      );
     case 'done':
       return <KycIdentityVerifiedV2 onExit={exit} onContinue={exit} />;
     case 'error':

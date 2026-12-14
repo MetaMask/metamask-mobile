@@ -10592,7 +10592,6 @@
     "your_balance": "残高",
     "apy_label": "年換算利率 (APY) {{percentage}}%",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "プレミアム",
     "apy_upgrading_pill": "プレミアムAPYにアップグレード",
     "apy_downgrading_pill": "標準APYへの移行",
     "balance_unavailable": "残高が利用できません",

@@ -11,6 +11,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
+import { mockTheme } from '../../../../../util/theme';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import {
   PredictOutcome,
@@ -435,6 +436,31 @@ describe('PredictSellPreview', () => {
       });
 
       expect(screen.getByText('-$10 (-20%)')).toBeOnTheScreen();
+    });
+
+    it('colours a break-even cash-out as non-negative', () => {
+      mockPreview = {
+        marketId: 'market-1',
+        outcomeId: 'outcome-456',
+        outcomeTokenId: 'outcome-token-789',
+        timestamp: Date.now(),
+        side: 'SELL',
+        sharePrice: 0.5,
+        maxAmountSpent: 100,
+        minAmountReceived: 50,
+        slippage: 0.005,
+        tickSize: 0.01,
+        minOrderSize: 1,
+        negRisk: false,
+      };
+
+      renderWithProvider(<PredictSellPreview />, {
+        state: initialState,
+      });
+
+      expect(screen.getByText('$0 (0%)')).toHaveStyle({
+        color: mockTheme.colors.success.default,
+      });
     });
 
     it('shows zero cents when preview sharePrice is zero', () => {

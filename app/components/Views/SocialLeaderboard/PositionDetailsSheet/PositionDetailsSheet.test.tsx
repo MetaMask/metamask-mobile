@@ -2044,7 +2044,6 @@ describe('PositionDetailsSheet', () => {
           Routes.PERPS.SELECT_MODIFY_ACTION,
           {
             position: viewerLong,
-            useBottomSheet: true,
             source: 'trader_feed',
             stayOnCurrentScreen: true,
           },

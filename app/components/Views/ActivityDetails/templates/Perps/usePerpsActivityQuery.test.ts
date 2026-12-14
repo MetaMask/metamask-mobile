@@ -4,6 +4,12 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import { usePerpsActivityQuery } from './usePerpsActivityQuery';
 import Engine from '../../../../../core/Engine';
+import Logger from '../../../../../util/Logger';
+
+jest.mock('../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn(), log: jest.fn() },
+}));
 
 jest.mock('../../../../../core/Engine', () => ({
   context: {
@@ -110,6 +116,41 @@ describe('usePerpsActivityQuery', () => {
     expect(result.current.transactions).toHaveLength(2);
     expect(new Set(result.current.transactions.map((tx) => tx.id)).size).toBe(
       2,
+    );
+  });
+
+  it('keeps healthy legs and reports the failed leg when getOrders rejects', async () => {
+    controller.getOrders.mockRejectedValue(new Error('venue down'));
+    controller.getOrderFills.mockResolvedValue([
+      {
+        orderId: 'order-1',
+        symbol: 'ETH',
+        side: 'B',
+        size: '1',
+        price: '3000',
+        pnl: '0',
+        direction: 'Open Long',
+        fee: '0.1',
+        feeToken: 'USDC',
+        timestamp: 1700000000000,
+        providerId: 'lighter',
+      },
+    ]);
+
+    const { result } = renderHook(
+      () => usePerpsActivityQuery('eip155:42161:0xabc', true),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    expect(result.current.transactions).toHaveLength(1);
+    expect(result.current.transactions[0].providerId).toBe('lighter');
+    expect(Logger.error).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ message: 'Perps activity orders failed' }),
     );
   });
 });
