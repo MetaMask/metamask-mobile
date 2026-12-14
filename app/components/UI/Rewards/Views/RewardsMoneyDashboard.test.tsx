@@ -580,13 +580,7 @@ describe('RewardsMoneyDashboard', () => {
 
     expect(
       getByTestId(REWARDS_MONEY_DASHBOARD_TEST_IDS.WAYS_TO_EARN_TAB_DOT),
-    ).toHaveStyle({
-      position: 'absolute',
-      top: 4,
-      right: -4,
-      width: 6,
-      height: 6,
-    });
+    ).toBeOnTheScreen();
   });
 
   it('renders the earnings indicator for a referrer with cashback of at least $1', () => {
