@@ -831,37 +831,57 @@ describe('usePerpsMarketStats', () => {
     consoleError.mockRestore();
   });
 
-  it('keeps the error while the channel still reports one, and clears it on recovery', () => {
-    const loggerError = jest.spyOn(Logger, 'error').mockImplementation();
-    mockSubscribeToPrices.mockImplementation(() => jest.fn());
-    mockedUsePerpsLiveCandles.mockReturnValue({
-      candleData: mockCandleData,
-      isLoading: false,
-      isLoadingMore: false,
-      hasHistoricalData: true,
-      error: null,
-      fetchMoreHistory: jest.fn(),
-    });
-    const { result } = renderHook(() => usePerpsMarketStats('BTC', 'lighter'));
-    const { callback, onError } = mockSubscribeToPrices.mock.calls[0][0];
+  describe('when the channel delivers a row before its stream recovers', () => {
     const tick = [{ symbol: 'BTC', price: '45000', providerId: 'lighter' }];
-    const streamError = new Error('focused price stream dropped');
 
     // A row cached by another price stream arrives while this one is down.
-    act(() => {
-      mockFocusedPriceError = streamError;
-      onError(streamError);
-      callback(tick);
-    });
-    expect(result.current.hasError).toBe(true);
+    const renderWithHeldError = () => {
+      mockSubscribeToPrices.mockImplementation(() => jest.fn());
+      mockedUsePerpsLiveCandles.mockReturnValue({
+        candleData: mockCandleData,
+        isLoading: false,
+        isLoadingMore: false,
+        hasHistoricalData: true,
+        error: null,
+        fetchMoreHistory: jest.fn(),
+      });
+      const { result } = renderHook(() =>
+        usePerpsMarketStats('BTC', 'lighter'),
+      );
+      const { callback, onError } = mockSubscribeToPrices.mock.calls[0][0];
+      const streamError = new Error('focused price stream dropped');
+      act(() => {
+        mockFocusedPriceError = streamError;
+        onError(streamError);
+        callback(tick);
+      });
+      return { result, callback };
+    };
 
-    act(() => {
-      mockFocusedPriceError = null;
-      callback(tick);
+    beforeEach(() => {
+      jest.spyOn(Logger, 'error').mockImplementation();
     });
 
-    expect(result.current.hasError).toBe(false);
-    loggerError.mockRestore();
+    afterEach(() => {
+      jest.mocked(Logger.error).mockRestore();
+    });
+
+    it('keeps the error', () => {
+      const { result } = renderWithHeldError();
+
+      expect(result.current.hasError).toBe(true);
+    });
+
+    it('clears the error on the first tick after recovery', () => {
+      const { result, callback } = renderWithHeldError();
+
+      act(() => {
+        mockFocusedPriceError = null;
+        callback(tick);
+      });
+
+      expect(result.current.hasError).toBe(false);
+    });
   });
 
   it('exposes a terminal candle subscription error', () => {
