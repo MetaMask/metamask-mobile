@@ -11,8 +11,8 @@ import {
 import { formatSubscriptNotation } from '../../../../../util/number/subscriptNotation';
 import { getFormatters } from '../../../../hooks/useFormatters';
 
-/** Most digits an abbreviated label shows (`$1.2345M`). */
-const MAX_SIGNIFICANT_DIGITS = 5;
+/** Most digits an abbreviated label shows (`$123.4567M`), enough for a flat chart. */
+const MAX_SIGNIFICANT_DIGITS = 7;
 
 /**
  * A price tick in the sheet header's price style (`formatTradeUnitPrice`).

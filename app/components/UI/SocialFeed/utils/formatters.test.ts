@@ -236,6 +236,10 @@ describe('formatTokenAmount', () => {
     expect(formatTokenAmount(0.00003)).toBe('0.00003');
   });
 
+  it('keeps the sign on a negative dust amount', () => {
+    expect(formatTokenAmount(-0.0000001)).toBe('-<0.00001');
+  });
+
   it('returns dust threshold string for very small positive values', () => {
     expect(formatTokenAmount(0.0000001)).toBe('<0.00001');
   });

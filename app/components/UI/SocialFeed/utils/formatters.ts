@@ -236,8 +236,9 @@ export function formatTokenAmount(value: number): string {
       maximumFractionDigits: 2,
     });
   }
-  if (value > 0 && value < TOKEN_DUST_THRESHOLD) {
-    return `<${formatNumber(TOKEN_DUST_THRESHOLD, TOKEN_AMOUNT_OPTIONS)}`;
+  if (absValue < TOKEN_DUST_THRESHOLD) {
+    const dust = `<${formatNumber(TOKEN_DUST_THRESHOLD, TOKEN_AMOUNT_OPTIONS)}`;
+    return value < 0 ? `-${dust}` : dust;
   }
   return formatNumber(value, TOKEN_AMOUNT_OPTIONS);
 }

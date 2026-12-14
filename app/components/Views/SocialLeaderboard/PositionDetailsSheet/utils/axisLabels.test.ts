@@ -58,6 +58,22 @@ describe('formatSheetAxisMarketCap', () => {
     expect(labels).toEqual(['$1.35B', '$1.4B', '$1.45B']);
   });
 
+  it('keeps ticks distinct on a nearly flat chart', () => {
+    const labels = labelsFor(
+      123_455_000,
+      123_459_000,
+      formatSheetAxisMarketCap,
+    );
+
+    expect(labels).toEqual([
+      '$123.455M',
+      '$123.456M',
+      '$123.457M',
+      '$123.458M',
+      '$123.459M',
+    ]);
+  });
+
   it('falls back to the header format under one thousand', () => {
     const ticks = generatePriceTicks(500, 700);
 
