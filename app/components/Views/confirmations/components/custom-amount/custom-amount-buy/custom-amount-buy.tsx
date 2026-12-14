@@ -12,6 +12,7 @@ import {
   ButtonVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
+import Logger from '../../../../../../util/Logger';
 import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigation';
 import { RAMPS_BUY_CUF_SURFACE } from '../../../../../UI/Ramp/constants/rampsBuyCufTags';
 import { PERPS_DEPOSIT_TYPES } from '../../../constants/confirmations';
@@ -50,9 +51,16 @@ export function CustomAmountBuy() {
   const { goToBuy } = useRampNavigation();
 
   const handleBuyPress = useCallback(() => {
-    goToBuy(assetId ? { assetId } : undefined, {
-      surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION,
-    });
+    Promise.resolve(
+      goToBuy(assetId ? { assetId } : undefined, {
+        surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION,
+      }),
+    ).catch((error) =>
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        'CustomAmountBuy: failed to open buy',
+      ),
+    );
   }, [assetId, goToBuy]);
 
   return (

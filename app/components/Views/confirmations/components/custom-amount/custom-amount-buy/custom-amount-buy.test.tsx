@@ -9,6 +9,7 @@ import { otherControllersMock } from '../../../__mocks__/controllers/other-contr
 import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigation';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
 import { strings } from '../../../../../../../locales/i18n';
+import Logger from '../../../../../../util/Logger';
 import {
   TransactionMeta,
   TransactionType,
@@ -120,6 +121,43 @@ describe('CustomAmountBuy', () => {
     expect(mockGoToBuy).toHaveBeenCalledWith(undefined, {
       surface: 'confirmation',
     });
+  });
+
+  it('logs an error when goToBuy rejects', async () => {
+    const error = new Error('navigation failed');
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockResolvedValue(undefined);
+    mockGoToBuy.mockRejectedValueOnce(error);
+
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    await Promise.resolve();
+
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      error,
+      'CustomAmountBuy: failed to open buy',
+    );
+  });
+
+  it('wraps non-Error rejections when logging goToBuy failures', async () => {
+    const loggerErrorSpy = jest
+      .spyOn(Logger, 'error')
+      .mockResolvedValue(undefined);
+    mockGoToBuy.mockRejectedValueOnce('navigation failed');
+
+    const { getByText } = render();
+
+    fireEvent.press(getByText(strings('confirm.custom_amount.buy_button')));
+
+    await Promise.resolve();
+
+    expect(loggerErrorSpy).toHaveBeenCalledWith(
+      new Error('navigation failed'),
+      'CustomAmountBuy: failed to open buy',
+    );
   });
 });
 

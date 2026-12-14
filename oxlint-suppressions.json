@@ -17879,11 +17879,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/components/custom-amount/custom-amount-buy/custom-amount-buy.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/components/custom-amount/custom-amount-confirm-button/custom-amount-confirm-button.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
