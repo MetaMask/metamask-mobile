@@ -5,7 +5,7 @@ import {
 import { AlertKeys } from '../../constants/alerts';
 import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';
 import { Severity } from '../../types/alerts';
-import { strings } from '../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../locales/i18n';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useConfirmationContext } from '../../context/confirmation-context';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
@@ -13,6 +13,8 @@ import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
 
 jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../../context/confirmation-context');
+
+const ORIGINAL_LOCALE = I18n.locale;
 
 function runHook({
   pendingAmount,
@@ -41,6 +43,10 @@ describe('useLighterDepositMinimumAlert', () => {
     } as unknown as TransactionMeta);
   });
 
+  afterEach(() => {
+    I18n.locale = ORIGINAL_LOCALE;
+  });
+
   it('returns the fiat buy amount limit alert when the amount is below 1 USDC', () => {
     const { result } = runHook({ pendingAmount: '0.5' });
 
@@ -53,6 +59,20 @@ describe('useLighterDepositMinimumAlert', () => {
         severity: Severity.Danger,
         isBlocking: true,
       },
+    ]);
+  });
+
+  it('puts the "$" before the minimum amount in a non-English locale', () => {
+    I18n.locale = 'de-DE';
+
+    const { result } = runHook({ pendingAmount: '0.5' });
+
+    expect(result.current).toEqual([
+      expect.objectContaining({
+        message: strings('fiat_on_ramp.min_deposit_limit', {
+          amount: '$1,00',
+        }),
+      }),
     ]);
   });
 

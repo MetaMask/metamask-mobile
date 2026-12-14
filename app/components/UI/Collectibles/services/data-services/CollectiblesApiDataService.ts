@@ -18,6 +18,7 @@ import {
   partialMatchKey,
   onlineManager,
   QueryCache,
+  type QueryFunctionContext,
   type InvalidateOptions,
   type InvalidateQueryFilters,
 } from '@tanstack/query-core';
@@ -73,6 +74,8 @@ const ownedCardsStorageKey = (
  * so a brief API outage never blocks a screen for long.
  */
 const CIRCUIT_BREAK_DURATION = 30_000;
+
+const DEFAULT_READ_FRESHNESS_MS = 10_000;
 
 /** Bound on the remembered read keys that invalidation refreshes. */
 const MAX_READ_KEYS = 128;
@@ -132,6 +135,7 @@ type Method =
   | 'getPack'
   | 'getWalletStats'
   | 'getWalletLeaderboard'
+  | 'getPackType'
   | 'getPackTypeStats'
   | 'getPacks'
   | 'getWalletPacks'
@@ -271,6 +275,10 @@ export class CollectiblesApiDataService extends BaseDataService<
       this.getPackTypes.bind(this),
     );
     messenger.registerActionHandler(
+      'CollectiblesApiDataService:getPackType',
+      this.getPackType.bind(this),
+    );
+    messenger.registerActionHandler(
       'CollectiblesApiDataService:getPackTypeStats',
       this.getPackTypeStats.bind(this),
     );
@@ -337,6 +345,19 @@ export class CollectiblesApiDataService extends BaseDataService<
       scope,
       request,
       async () => this.#client.getWalletLeaderboard(request),
+    );
+  }
+
+  async getPackType(
+    scope: string,
+    request: Request<'getPackType'>,
+  ): Promise<Result<'getPackType'>> {
+    return this.#fetchApiRead(
+      'getPackType',
+      scope,
+      request,
+      async () => this.#client.getPackType(request),
+      { staleTime: 5 * 60_000 },
     );
   }
 
@@ -420,7 +441,29 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackTypes',
       scope,
       request,
-      async () => this.#client.getPackTypes(request),
+      async ({ client, signal }) => {
+        const requestedAt = Date.now();
+        const catalogue = await this.#client.getPackTypes(request);
+        if (signal.aborted) return catalogue;
+        for (const { pack } of catalogue.items) {
+          const key = collectiblesQueryKeys.api('getPackType', scope, {
+            packType: pack.packType,
+          });
+          const detail = client.getQueryState(key);
+          // A delayed list must not overwrite a newer or invalidated detail read.
+          if (
+            detail &&
+            (detail.fetchStatus !== 'idle' ||
+              detail.isInvalidated ||
+              detail.dataUpdatedAt >= requestedAt ||
+              detail.errorUpdatedAt >= requestedAt)
+          ) {
+            continue;
+          }
+          client.setQueryData(key, pack, { updatedAt: requestedAt });
+        }
+        return catalogue;
+      },
       { staleTime: 0, gcTime: 0 },
     );
   }
@@ -429,17 +472,19 @@ export class CollectiblesApiDataService extends BaseDataService<
     method: Key,
     scope: string,
     request: Request<Key>,
-    readEndpoint: () => Promise<Result<Key>>,
+    readEndpoint: (context: QueryFunctionContext) => Promise<Result<Key>>,
     options: { staleTime?: number; gcTime?: number } = {},
   ): Promise<Result<Key>> {
     const queryKey = collectiblesQueryKeys.api(method, scope, request);
     this.#rememberRead(queryKey);
     return this.fetchQuery<Json & Result<Key>>({
       queryKey,
-      staleTime: 10_000,
+      staleTime: DEFAULT_READ_FRESHNESS_MS,
       ...options,
-      queryFn: async ({ signal }) =>
-        this.#read(method, signal, readEndpoint) as Promise<Json & Result<Key>>,
+      queryFn: async (context) =>
+        this.#read(method, context.signal, async () =>
+          readEndpoint(context),
+        ) as Promise<Json & Result<Key>>,
     });
   }
 
@@ -932,6 +977,8 @@ export class CollectiblesApiDataService extends BaseDataService<
           argument ?? '',
           queryKey[3] as boolean | undefined,
         );
+      case `${NAME}:getPackType`:
+        return this.getPackType(apiScope, request as Request<'getPackType'>);
       case `${NAME}:getPackTypeStats`:
         return this.getPackTypeStats(
           apiScope,

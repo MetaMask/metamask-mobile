@@ -15,7 +15,7 @@ export interface PlanSelectorCardCopy {
   price: string;
   subPrice?: string;
   savingsBadge?: string;
-  trialLabel?: string;
+  trialDays?: number;
 }
 
 const getPlanOption = (planId: PlanId): PlanOption => {
@@ -112,9 +112,7 @@ export const getPlanSelectorCardCopy = (
     planPricing.trialPeriodDays !== undefined &&
     planPricing.trialPeriodDays > 0
   ) {
-    copy.trialLabel = strings('pro_subscription.plans.trial', {
-      days: String(planPricing.trialPeriodDays),
-    });
+    copy.trialDays = planPricing.trialPeriodDays;
   }
 
   return copy;

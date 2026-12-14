@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import CodeStep from '../../../Views/Mfa/MfaFlowHost/steps/CodeStep';
 import { strings } from '../../../../../locales/i18n';
 import type {
@@ -9,14 +9,11 @@ import type {
 } from '../../../../util/identity/mfa/engine/types';
 import KalshiOtpLayout from './KalshiOtpLayout';
 
-const REASON: MfaReason = {
-  operation: 'ukyc.kalshi.verifyPhone',
-  presentation: 'card',
-};
-
 interface KalshiPhoneCodeProps {
-  /** The number the code went to, as the user entered it. */
-  phoneNumber: string;
+  /** Where the code went, under the title. */
+  description: string;
+  /** The MFA operation the code entry reports. */
+  operation?: MfaReason['operation'];
   /**
    * How many codes have gone to this number. Past one, the resent notice
    * shows, and the boxes clear, so the new code is typed fresh.
@@ -33,9 +30,14 @@ interface KalshiPhoneCodeProps {
   onBack: () => void;
 }
 
-/** Kalshi's phone code screen: MFA's code entry under the Kalshi logo. */
+/**
+ * Kalshi's texted or emailed code screen after the email: MFA's code entry
+ * under the Kalshi logo. The new-account phone code and an existing account's
+ * second code both use it.
+ */
 const KalshiPhoneCode = ({
-  phoneNumber,
+  description,
+  operation = 'ukyc.kalshi.verifyPhone',
   codesSent,
   resendAvailableAt,
   isSending,
@@ -43,6 +45,10 @@ const KalshiPhoneCode = ({
   onResend,
   onBack,
 }: KalshiPhoneCodeProps) => {
+  const reason = useMemo<MfaReason>(
+    () => ({ operation, presentation: 'card' }),
+    [operation],
+  );
   const [isVerifying, setIsVerifying] = useState(false);
   const [refusedMessage, setRefusedMessage] = useState<string>();
 
@@ -90,13 +96,11 @@ const KalshiPhoneCode = ({
         key={codesSent}
         step={step}
         state={state}
-        reason={REASON}
+        reason={reason}
         onAction={onAction}
         overrides={{
           title: strings('kyc.kalshi_phone_code.title'),
-          description: strings('kyc.kalshi_phone_code.description', {
-            phoneNumber,
-          }),
+          description,
           errorMessage: refusedMessage,
         }}
       />

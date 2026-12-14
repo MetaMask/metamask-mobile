@@ -69,20 +69,24 @@ export const useTokenWatchlistQuery = (
       if (suggestedTokens) {
         return getTokens(suggestedTokens);
       }
-      const blob = await readFromTokenWatchList();
-      if (!blob.assets.length) {
+      // Starred IDs come from the blob cache. fetchQuery returns cached data
+      // straight away (staleTime: Infinity); if the cache is empty it does one
+      // GET, saves it in the blob cache, and shares any GET already in flight.
+      const { assets } = await queryClient.fetchQuery({
+        queryKey: tokenWatchlistQueryKeys.blob,
+        queryFn: async () => readFromTokenWatchList(),
+        staleTime: Infinity,
+      });
+      if (!assets.length) {
         return [];
       }
-      const tokens = await getTokens(blob.assets);
+      const tokens = await getTokens(assets);
 
-      // Reconcile against the latest optimistic blob (preferred) or storage.
-      // A slow getTokens started by add can otherwise finish after remove and
-      // resurrect a token the user already unwatched.
-      const cachedBlob = queryClient.getQueryData<WatchlistBlob>(
-        tokenWatchlistQueryKeys.blob,
-      );
+      // Re-check against the blob cache: a remove during a slow getTokens must
+      // not bring back a token the user already unstarred.
       const latestAssets =
-        cachedBlob?.assets ?? (await readFromTokenWatchList()).assets;
+        queryClient.getQueryData<WatchlistBlob>(tokenWatchlistQueryKeys.blob)
+          ?.assets ?? assets;
       if (!latestAssets.length) {
         return [];
       }

@@ -11,6 +11,7 @@ import {
   type SortOptionId,
   type MarketTypeFilter,
   type PerpsProviderType,
+  type PERPS_EVENT_VALUE,
 } from '@metamask/perps-controller';
 import type {
   PriceAlertRouteParams,
@@ -25,6 +26,21 @@ import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
 import type { PerpsTooltipViewRouteParams } from '../Views/PerpsTooltipView/PerpsTooltipView';
 import type { ConfirmationLaunchSource } from '../../../Views/confirmations/components/confirm/confirm-component';
 
+/**
+ * Social entries into Perps. Not in `PERPS_EVENT_VALUE.SOURCE` yet; drop this
+ * once the perps-controller version in use ships them.
+ */
+type PerpsSocialEventSource =
+  | 'social_trending'
+  | 'social_following'
+  | 'social_live_trades'
+  | 'trader_feed';
+
+/** `source` values accepted by the Perps interaction and close events. */
+export type PerpsEventSource =
+  | (typeof PERPS_EVENT_VALUE.SOURCE)[keyof typeof PERPS_EVENT_VALUE.SOURCE]
+  | PerpsSocialEventSource;
+
 // ParamListBase requires `type`; `interface` cannot satisfy it.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type PerpsModalsNavigationParamList = {
@@ -33,6 +49,8 @@ export type PerpsModalsNavigationParamList = {
    * The modal stack is transparent, so the sheet opens over the calling page.
    */
   PerpsOrderRedirect: PerpsStackParamList['PerpsOrderRedirect'];
+  /** Venue-balance order opened in place by the redirect (Lighter). */
+  PerpsBalanceOrder: PerpsStackParamList['PerpsBalanceOrder'];
   Confirmations: PerpsStackParamList['Confirmations'];
   PerpsQuoteExpiredModal: undefined;
   PerpsGTMModal: undefined;
@@ -47,18 +65,14 @@ export type PerpsModalsNavigationParamList = {
     /** Button that opened the share sheet. Sent as the share events' `source`. */
     source?: PerpsSharePositionSource;
   };
-  PerpsSelectModifyAction: {
-    position: Position;
-    useBottomSheet?: boolean;
-  };
-  PerpsSelectAdjustMarginAction: {
-    position: Position;
-  };
+  PerpsSelectModifyAction: PerpsStackParamList['PerpsSelectModifyAction'];
   PerpsSelectOrderType: {
     currentOrderType: OrderType;
     asset: string;
     direction: 'long' | 'short';
   };
+  /** Close entry from outside the Perps stack (e.g. Social position sheet). */
+  PerpsClosePosition: PerpsStackParamList['PerpsClosePosition'];
 };
 
 // ParamListBase requires `type`; `interface` cannot satisfy it.
@@ -89,7 +103,6 @@ export type PerpsOrderRouteParams = {
   orderType?: OrderType;
   existingPosition?: Position; // Pass existing position for leverage consistency when adding to position
   hideTPSL?: boolean; // Hide TP/SL row when modifying existing position
-  fromTokenDetails?: boolean;
   /** When false, confirmation screen uses header: () => null; when true/undefined uses headerLeft/title options */
   showPerpsHeader?: boolean;
   /**
@@ -104,7 +117,10 @@ export type PerpsOrderRouteParams = {
   /** Analytics: chart library active when the order flow started */
   chartLibrary?: string;
   transactionActiveAbTests?: TransactionActiveAbTestEntry[];
-  /** Resolved bottom-sheet assignment forwarded to confirmation routing. */
+  /**
+   * Marks the Trade sheet confirmation, as opposed to the full-page Perps
+   * deposit confirmations that share the Confirmations route.
+   */
   useBottomSheet?: boolean;
   /**
    * Read by the shared `Confirm` screen: while the Trade sheet variant has no
@@ -244,7 +260,7 @@ export type PerpsStackParamList = {
 
   PerpsClosePosition: {
     position: Position;
-    source?: string;
+    source?: PerpsEventSource;
     buttonClicked?: string;
     buttonLocation?: string;
     enableHaptics?: boolean;
@@ -254,18 +270,15 @@ export type PerpsStackParamList = {
     position: Position;
     mode: 'add' | 'remove';
     enableHaptics?: boolean;
-    /** Resolved bottom-sheet assignment for the amount-entry experience. */
-    useBottomSheet?: boolean;
   };
 
   // Action selection routes
   PerpsSelectModifyAction: {
     position: Position;
-    useBottomSheet?: boolean;
-  };
-
-  PerpsSelectAdjustMarginAction: {
-    position: Position;
+    /** Analytics `source` for the chosen action. Defaults to the position screen. */
+    source?: PerpsEventSource;
+    /** After an add or flip order is submitted, dismiss back to the presenting screen. */
+    stayOnCurrentScreen?: boolean;
   };
 
   PerpsSelectOrderType: {
@@ -330,17 +343,6 @@ export type PerpsStackParamList = {
      * Defaults off so Lite entry points stay silent.
      */
     enableHaptics?: boolean;
-    /**
-     * Screen-vs-bottom-sheet treatment, resolved by the caller. Only the
-     * position-edit entry points pass it; the order flow keeps the full screen
-     * either way and must not read the experiment.
-     *
-     * The navigator needs the arm before the screen mounts, so it cannot be
-     * resolved inside the view: screen `options` is a plain function and the
-     * sheet must skip the stack animation that would otherwise slide its
-     * backdrop in.
-     */
-    useBottomSheet?: boolean;
     /**
      * Claims the recovery owner's current reviewed action before dismissal.
      * When supplied, must return true to submit. The owner must still fence
@@ -410,20 +412,12 @@ export type PerpsStackParamList = {
     direction: 'long' | 'short';
     asset: string;
     leverage?: number;
-    /** When true, the order was initiated from the token details screen */
-    fromTokenDetails?: boolean;
     /**
      * Analytics source for the order. Token details omit this and the redirect
      * defaults to the asset-detail screen. The Social feed passes `trader_feed`.
      */
     source?: string;
     transactionActiveAbTests?: TransactionActiveAbTestEntry[];
-    /**
-     * Forces the trade bottom sheet and renders the redirect transparent.
-     * Meant for the `PerpsModals` entry, where the page beneath should stay
-     * visible. Omitted entries keep the screen-vs-sheet experiment assignment.
-     */
-    useBottomSheet?: boolean;
     /**
      * After submit, stay on the presenting screen (e.g. Social feed) instead
      * of opening market details.

@@ -14,9 +14,20 @@ import { TestMuAIEnricher } from './providers/testmu/TestMuAIEnricher';
 import { HtmlReportGenerator } from './generators/HtmlReportGenerator';
 import { CsvReportGenerator } from './generators/CsvReportGenerator';
 import { JsonReportGenerator } from './generators/JsonReportGenerator';
-import { publishPerformanceScenarioToSentry } from './providers/sentry/PerformanceSentryPublisher';
+import {
+  publishApiCallsSummaryToSentry,
+  publishPerformanceScenarioToSentry,
+} from './providers/sentry/PerformanceSentryPublisher';
+import {
+  getTestWindow,
+  networkLogOverlapMs,
+  networkLogOverlapsSteps,
+  summarizeApiCallsByStep,
+} from './utils/attributeApiCallsToSteps';
+import { PHASE_TIMINGS_ATTACHMENT_NAME } from '../framework/telemetry/PhaseTimer';
 import type {
   MetricsEntry,
+  NetworkWindow,
   SessionData,
   FailedTestsByTeam,
   TeamInfo,
@@ -42,12 +53,68 @@ interface PlaywrightTestCase {
 interface PlaywrightTestResult {
   status: string;
   duration: number;
+  startTime?: Date;
   attachments: { name: string; body?: Buffer }[];
   annotations?: { type: string; description?: string }[];
   retry?: number;
+  workerIndex?: number;
   error?: { message?: string };
   errors?: { message?: string }[];
 }
+
+/** Real attempt window (runner clock) used to sanity-check HAR alignment. */
+const getTestWindowFields = (
+  result: PlaywrightTestResult,
+): Pick<MetricsEntry, 'testStartedAt' | 'testEndedAt'> => {
+  const startedAt = result.startTime?.getTime();
+  return startedAt !== undefined && Number.isFinite(startedAt)
+    ? { testStartedAt: startedAt, testEndedAt: startedAt + result.duration }
+    : {};
+};
+
+/** Session of this attempt: the session-data attachment, else the annotation. */
+const getAttemptSessionId = (
+  result: PlaywrightTestResult,
+): string | undefined => {
+  const body = result.attachments
+    .find((att) => att.name === 'session-data')
+    ?.body?.toString();
+  try {
+    const fromAttachment = body ? JSON.parse(body).sessionId : undefined;
+    if (typeof fromAttachment === 'string' && fromAttachment) {
+      return fromAttachment;
+    }
+  } catch {
+    // Unparseable attachment: fall back to the annotation below.
+  }
+  return result.annotations?.find((a) => a.type === 'sessionId')?.description;
+};
+
+/** Harness phase windows from `appium-phase-timings`, as `phase:<name>`. */
+const getPhaseWindows = (result: PlaywrightTestResult): NetworkWindow[] => {
+  const body = result.attachments
+    .find((att) => att.name === PHASE_TIMINGS_ATTACHMENT_NAME)
+    ?.body?.toString();
+  if (!body) {
+    return [];
+  }
+  try {
+    const { windows } = JSON.parse(body) as {
+      windows?: { phase?: string; startedAt?: number; endedAt?: number }[];
+    };
+    return (windows ?? []).flatMap(({ phase, startedAt, endedAt }) =>
+      phase &&
+      typeof startedAt === 'number' &&
+      typeof endedAt === 'number' &&
+      Number.isFinite(startedAt) &&
+      Number.isFinite(endedAt)
+        ? [{ name: `phase:${phase}`, startedAt, endedAt }]
+        : [],
+    );
+  } catch {
+    return [];
+  }
+};
 
 const isTestFailureStatus = (status: string): boolean =>
   status === 'failed' || status === 'timedOut' || status === 'interrupted';
@@ -87,6 +154,23 @@ const hasSessionId = (result: PlaywrightTestResult): boolean => {
 };
 
 /**
+ * Status matching what the fixture sends: timedOut is a distinct Sentry
+ * status and must not be collapsed to 'failed'.
+ */
+const getSentryTestStatus = (
+  metric: MetricsEntry,
+): 'passed' | 'timedOut' | 'failed' => {
+  if (!metric.testFailed) {
+    return 'passed';
+  }
+  return metric.failureReason === 'timedOut' ? 'timedOut' : 'failed';
+};
+
+/** Anchors a Sentry transaction to the actual test end time, not report time. */
+const getSentryTestEndTimestamp = (metric: MetricsEntry): number | undefined =>
+  metric.timestamp ? new Date(metric.timestamp).getTime() / 1000 : undefined;
+
+/**
  * Main Playwright reporter for performance test runs.
  * Replaces the old custom-reporter.js with clean separation of concerns.
  */
@@ -119,13 +203,10 @@ class PerformanceReporter {
     const testId = `${test.title}-${projectName}`;
 
     if (this.processedTests.has(testId)) {
-      // If this retry passed, replace the failed attempt's data with this one
       if (result.status === 'passed') {
         this.replaceWithPassingRetry(test, result, projectName);
       } else {
-        logger.warn(
-          `Test already processed, skipping: ${test.title} (${projectName})`,
-        );
+        this.replaceWithFailedRetry(test, result, projectName);
       }
       return;
     }
@@ -326,7 +407,18 @@ class PerformanceReporter {
           tags: testTags,
           ...metrics,
           projectName,
+          retry: result.retry ?? 0,
+          workerIndex: result.workerIndex ?? 0,
+          ...getTestWindowFields(result),
         };
+        const phaseWindows = getPhaseWindows(result);
+        if (phaseWindows.length > 0) {
+          metricsEntry.phaseWindows = phaseWindows;
+        }
+        const attemptSessionId = getAttemptSessionId(result);
+        if (attemptSessionId) {
+          metricsEntry.sessionId = attemptSessionId;
+        }
 
         // Mark actual failures
         if (isTestFailureStatus(result.status)) {
@@ -486,6 +578,8 @@ class PerformanceReporter {
         testFilePath,
         tags: testTags,
         projectName,
+        retry: result.retry ?? 0,
+        workerIndex: result.workerIndex ?? 0,
         total: result.duration / 1000,
         device: deviceInfo,
         steps: [],
@@ -586,6 +680,9 @@ class PerformanceReporter {
       // Publish profiling data (FPS, CPU, memory) to Sentry for enriched metrics
       await this.publishProfilingDataToSentry(metricsWithSession);
 
+      // Publish per-scenario request counts (only available after enrichment)
+      await this.publishApiCallsSummaryToSentry(metricsWithSession);
+
       const reportData: ReportData = {
         metrics: metricsWithSession,
         sessions: this.sessions,
@@ -643,18 +740,8 @@ class PerformanceReporter {
       // (an enricher sets profilingSummary to { error: '...' } on failure)
       if (!metric.profilingSummary || metric.profilingSummary.error) continue;
 
-      // Derive status that matches what the fixture sends: timedOut is a
-      // distinct Sentry status and must not be collapsed to 'failed'.
-      const testStatus = !metric.testFailed
-        ? 'passed'
-        : metric.failureReason === 'timedOut'
-          ? 'timedOut'
-          : 'failed';
-
-      // Anchor Sentry transaction to the actual test end time, not report time.
-      const testEndTimestamp = metric.timestamp
-        ? new Date(metric.timestamp).getTime() / 1000
-        : undefined;
+      const testStatus = getSentryTestStatus(metric);
+      const testEndTimestamp = getSentryTestEndTimestamp(metric);
 
       try {
         const sent = await publishPerformanceScenarioToSentry({
@@ -694,11 +781,112 @@ class PerformanceReporter {
     }
   }
 
+  private async publishApiCallsSummaryToSentry(
+    metrics: MetricsEntry[],
+  ): Promise<void> {
+    for (const metric of metrics) {
+      const summary = summarizeApiCallsByStep(metric);
+      if (!summary) continue;
+
+      if (
+        summary.status === 'captured' &&
+        (summary.stepAttribution?.status === 'skewed' ||
+          summary.stepAttribution?.status === 'no_overlap')
+      ) {
+        logger.warn(
+          `API step attribution is ${summary.stepAttribution.status} for "${metric.testName}": ${summary.stepAttribution.reason}. HAR (TestMu) and test-runner clocks may differ.`,
+        );
+      }
+
+      try {
+        const sent = await publishApiCallsSummaryToSentry({
+          summary,
+          metrics: {
+            device: metric.device,
+            team: metric.team ?? null,
+            total: metric.total ?? 0,
+          },
+          testTitle: metric.testName,
+          projectName: metric.projectName ?? 'unknown',
+          testFilePath: metric.testFilePath,
+          tags: metric.tags ?? [],
+          status: getSentryTestStatus(metric),
+          retry: metric.retry ?? 0,
+          workerIndex: metric.workerIndex ?? 0,
+          videoRecordingUrl: metric.videoURL ?? null,
+          testEndTimestamp: getSentryTestEndTimestamp(metric),
+        });
+
+        if (sent) {
+          logger.info(
+            `API calls summary for "${metric.testName}" sent to Sentry`,
+          );
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(
+          `Failed to publish API calls summary to Sentry for "${metric.testName}": ${message}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Retried tests leave one session per attempt. Prefer the session of the
+   * attempt that produced the metrics; otherwise, among the test's sessions,
+   * match overlap against `steps` and `networkWindows` (not broad phase
+   * windows). When several overlap, pick the one with the most overlap with
+   * the test window, else fall back to the latest session.
+   */
+  private findSessionForMetric(metric: MetricsEntry): SessionData | undefined {
+    const byId = metric.sessionId
+      ? this.sessions.find((session) => session.sessionId === metric.sessionId)
+      : undefined;
+    if (byId) {
+      return byId;
+    }
+    const sameTest = this.sessions.filter(
+      (session) => session.testTitle === metric.testName,
+    );
+    if (sameTest.length <= 1) {
+      return sameTest[0];
+    }
+    const specificWindows = [
+      ...(metric.steps ?? []),
+      ...(metric.networkWindows ?? []),
+    ];
+    const overlapping = sameTest.filter((session) =>
+      networkLogOverlapsSteps(session.networkLogsEntries, specificWindows),
+    );
+    if (overlapping.length === 0) {
+      return sameTest[sameTest.length - 1];
+    }
+    if (overlapping.length === 1) {
+      return overlapping[0];
+    }
+    const testWindow = getTestWindow(metric);
+    if (!testWindow) {
+      return overlapping[overlapping.length - 1];
+    }
+    let best = overlapping[0];
+    let bestOverlap = networkLogOverlapMs(best.networkLogsEntries, testWindow);
+    for (let i = 1; i < overlapping.length; i++) {
+      const candidate = overlapping[i];
+      const overlap = networkLogOverlapMs(
+        candidate.networkLogsEntries,
+        testWindow,
+      );
+      if (overlap >= bestOverlap) {
+        best = candidate;
+        bestOverlap = overlap;
+      }
+    }
+    return best;
+  }
+
   private mergeSessionDataIntoMetrics(): MetricsEntry[] {
     return this.metrics.map((metric) => {
-      const matchingSession = this.sessions.find(
-        (session) => session.testTitle === metric.testName,
-      );
+      const matchingSession = this.findSessionForMetric(metric);
       const apiCalls =
         matchingSession?.networkLogsEntries != null
           ? matchingSession.networkLogsEntries
@@ -740,11 +928,21 @@ class PerformanceReporter {
     const isSameTest = (m: { testName: string; projectName?: string }) =>
       m.testName === test.title && m.projectName === projectName;
     const previous = this.metrics.find(isSameTest);
+    const previousSession = previous?.sessionId
+      ? this.sessions.find((s) => s.sessionId === previous.sessionId)
+      : undefined;
     const retryInfo: RetryInfo = {
       attempts: (result.retry ?? 1) + 1,
-      firstFailureReason: previous?.failureReason ?? null,
-      firstFailureMessage: previous?.failureMessage ?? null,
-      firstFailureDurationSec: previous?.total ?? null,
+      firstFailureReason:
+        previous?.retryInfo?.firstFailureReason ??
+        previous?.failureReason ??
+        null,
+      firstFailureMessage:
+        previous?.retryInfo?.firstFailureMessage ??
+        previous?.failureMessage ??
+        null,
+      firstFailureDurationSec:
+        previous?.retryInfo?.firstFailureDurationSec ?? previous?.total ?? null,
     };
 
     this.metrics = this.metrics.filter((m) => !isSameTest(m));
@@ -778,11 +976,95 @@ class PerformanceReporter {
       current.failureReason = current.testFailed ? current.failureReason : null;
       current.retryInfo = retryInfo;
     } else if (previous) {
-      // The passing attempt produced no metrics; keep the old entry as passed.
+      // The passing attempt produced no metrics; keep the old entry as passed,
+      // along with its matching session so HAR attribution stays aligned.
       this.metrics.push({
         ...previous,
         testFailed: false,
         failureReason: null,
+        retryInfo,
+      });
+      if (
+        previousSession &&
+        !this.sessions.some((s) => s.sessionId === previousSession.sessionId)
+      ) {
+        this.sessions.push(previousSession);
+      }
+    }
+  }
+
+  /**
+   * A retry also failed after a failed earlier attempt. Replace the earlier
+   * attempt's failure with the latest attempt's failure so reports and Slack
+   * surface the last failing attempt's reason, while keeping the first failure
+   * in `retryInfo`.
+   */
+  private replaceWithFailedRetry(
+    test: PlaywrightTestCase,
+    result: PlaywrightTestResult,
+    projectName: string,
+  ): void {
+    logger.info(
+      `Test failed on retry, replacing earlier failed attempt: ${test.title} (${projectName})`,
+    );
+
+    const isSameTest = (m: { testName: string; projectName?: string }) =>
+      m.testName === test.title && m.projectName === projectName;
+    const previous = this.metrics.find(isSameTest);
+    const retryInfo: RetryInfo = {
+      attempts: (result.retry ?? 1) + 1,
+      firstFailureReason:
+        previous?.retryInfo?.firstFailureReason ??
+        previous?.failureReason ??
+        null,
+      firstFailureMessage:
+        previous?.retryInfo?.firstFailureMessage ??
+        previous?.failureMessage ??
+        null,
+      firstFailureDurationSec:
+        previous?.retryInfo?.firstFailureDurationSec ?? previous?.total ?? null,
+    };
+
+    this.metrics = this.metrics.filter((m) => !isSameTest(m));
+    this.sessions = this.sessions.filter(
+      (s) =>
+        !(
+          s.testTitle === test.title &&
+          (s.projectName === projectName || !s.projectName)
+        ),
+    );
+
+    const teamId = (
+      getTeamInfoFromTags(Array.isArray(test.tags) ? test.tags : []) as TeamInfo
+    ).teamId;
+    if (this.failedTestsByTeam[teamId]) {
+      this.failedTestsByTeam[teamId].tests = this.failedTestsByTeam[
+        teamId
+      ].tests.filter(
+        (t) => !(t.testName === test.title && t.projectName === projectName),
+      );
+      if (this.failedTestsByTeam[teamId].tests.length === 0) {
+        delete this.failedTestsByTeam[teamId];
+      }
+    }
+
+    this.processAttempt(test, result, projectName);
+
+    const current = this.metrics.find(isSameTest);
+    if (current) {
+      current.retryInfo = retryInfo;
+    } else if (previous) {
+      // The failing retry produced no metrics entry (e.g. corrupt attachment or
+      // non-failure non-passed status); preserve the test entry with the latest
+      // failure metadata and retryInfo.
+      this.metrics.push({
+        ...previous,
+        testFailed: true,
+        failureReason: hasSessionId(result)
+          ? result.status
+          : SESSION_CREATION_FAILED,
+        failureMessage: summarizeFailureMessage(result),
+        qualityGates: undefined,
         retryInfo,
       });
     }

@@ -283,7 +283,7 @@ describe('MfaRecoveryService', () => {
       ).resolves.toStrictEqual(PASSKEY);
     });
 
-    it('returns undefined when Cubist has no passkey with the credential ID', async () => {
+    it('returns undefined when the escrow has no passkey with the credential ID', async () => {
       const { service } = createService({
         controller: createController({ identifiers: [SIWE, PASSKEY] }),
       });
@@ -300,7 +300,7 @@ describe('MfaRecoveryService', () => {
       value: 'other-credential',
     };
 
-    it("returns Auth's passkeys that Cubist does not have", async () => {
+    it("returns Auth's passkeys that the escrow does not have", async () => {
       const { service } = createService({
         controller: createController({
           identifiers: [SIWE, PASSKEY],
@@ -313,7 +313,7 @@ describe('MfaRecoveryService', () => {
       ).resolves.toStrictEqual([OTHER_AUTH_PASSKEY]);
     });
 
-    it('returns nothing when Cubist has every Auth passkey', async () => {
+    it('returns nothing when the escrow has every Auth passkey', async () => {
       const { service } = createService({
         controller: createController({
           identifiers: [SIWE, PASSKEY],
@@ -1703,7 +1703,7 @@ describe('MfaRecoveryService', () => {
       expect(controller.readSecrets[0]).toStrictEqual(new Uint8Array(32));
     });
 
-    it('adds missing trusted passkeys to Cubist when retrying setup at epoch > 0', async () => {
+    it('adds missing trusted passkeys to the escrow when retrying setup at epoch > 0', async () => {
       const controller = createController({
         epoch: 2,
         identifiers: [SIWE, SOCIAL],
@@ -1895,7 +1895,7 @@ describe('MfaRecoveryService', () => {
       expect(controller.resume).toHaveBeenCalledWith(SIWE);
     });
 
-    it('adds another passkey when Cubist already has one', async () => {
+    it('adds another passkey when the escrow already has one', async () => {
       const controller = createController({ identifiers: [SIWE, PASSKEY] });
       const { service } = createService({ controller });
       const otherPasskey = { ...AUTH_PASSKEY, value: 'other-credential' };

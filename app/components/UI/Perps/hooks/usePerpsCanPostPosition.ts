@@ -160,6 +160,19 @@ export const getUnindexedPositionRefresh = ({
   return DEFAULT_UNINDEXED_POSITION_REFRESH;
 };
 
+/**
+ * Filter that matches every `SocialService` cache entry of a trader's open
+ * positions, whatever the chain, limit, or page. The service keys its entries
+ * as `[action, addressOrId, chain, sort, limit, page]`, so this prefix reaches
+ * them. The UI query keys have a different shape and never match them.
+ */
+export const getSocialOpenPositionsCacheFilter = (
+  addressOrId: string,
+): { queryKey: [string, string]; refetchType: 'none' } => ({
+  queryKey: ['SocialService:fetchOpenPositions', addressOrId],
+  refetchType: 'none',
+});
+
 export interface UsePerpsCanPostPositionResult {
   accountAddress?: string;
   canPost: (position: Position, accountAddress?: string) => boolean;
@@ -266,31 +279,51 @@ export const usePerpsCanPostPosition = (
   );
 
   useEffect(() => {
-    if (!shouldRefreshIndex || !refresh) {
+    if (!shouldRefreshIndex || !refresh || !linkedAddress) {
       return undefined;
     }
     let attempts = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
-    const pull = () => {
+    const reloadOpenPositions = async (): Promise<void> => {
+      // SocialService caches positions under its own key for a minute, so a
+      // UI refetch alone keeps returning the list from before the fill. A
+      // failed invalidation still reloads: it only returns the cached list.
+      try {
+        await Engine.context.SocialService.invalidateQueries(
+          getSocialOpenPositionsCacheFilter(linkedAddress),
+        );
+      } catch {
+        // Best effort. The next interval tries again.
+      }
+      await refetchOpenRef.current();
+    };
+    const pull = (): void => {
       if (cancelled) {
         return;
       }
       attempts += 1;
-      void Promise.resolve(refetchOpenRef.current()).catch(() => undefined);
+      reloadOpenPositions().catch(() => undefined);
       if (attempts >= refresh.maxAttempts) {
         return;
       }
       timer = setTimeout(pull, refresh.intervalMs);
     };
     pull();
-    return () => {
+    return (): void => {
       cancelled = true;
       if (timer !== undefined) {
         clearTimeout(timer);
       }
     };
-  }, [refresh, shouldRefreshIndex, watchDirection, watchProvider, watchSymbol]);
+  }, [
+    linkedAddress,
+    refresh,
+    shouldRefreshIndex,
+    watchDirection,
+    watchProvider,
+    watchSymbol,
+  ]);
 
   const canPost = useCallback(
     (position: Position, shareAccount = accountAddress) =>

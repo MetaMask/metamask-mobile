@@ -50,6 +50,7 @@ export const GO_BACK_TYPES = [
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictClaim,
   TransactionType.predictDeposit,
+  TransactionType.predictKalshiDeposit,
   TransactionType.predictWithdraw,
 ];
 

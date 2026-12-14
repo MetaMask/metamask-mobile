@@ -3477,10 +3477,10 @@ describe('PerpsStreamManager', () => {
       expect(new PerpsStreamManager().marketData.getSnapshot()).toBeNull();
     });
 
-    it('starts a standalone global-snapshot fetch before connection readiness', async () => {
+    it('starts a standalone global-snapshot fetch while the connection health check is pending', async () => {
       mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
-        isInitialized: false,
+        isInitialized: true,
         isConnected: false,
         isConnecting: true,
         isDisconnecting: false,
@@ -3502,6 +3502,71 @@ describe('PerpsStreamManager', () => {
         });
         expect(callback).toHaveBeenCalledWith(mockMarketData);
       });
+      unsubscribe();
+    });
+
+    it('does not cache Hyperliquid-only data fetched before the aggregated provider exists', async () => {
+      const hyperliquidRows = mockMarketData.map((market) => ({
+        ...market,
+        providerId: 'hyperliquid' as const,
+      }));
+      const lighterRows = [
+        {
+          ...mockMarketData[0],
+          symbol: 'LIT',
+          name: 'Lighter token',
+          providerId: 'lighter' as const,
+        },
+      ];
+      // The controller has not built its providers yet.
+      let providersBuilt = false;
+      mockSelectPerpsTerminalBackendEnabledFlag.mockReturnValue(false);
+      mockPerpsConnectionManager.getConnectionState.mockImplementation(() => ({
+        isInitialized: providersBuilt,
+        isConnected: false,
+        isConnecting: true,
+        isDisconnecting: false,
+        isInGracePeriod: false,
+        error: null,
+      }));
+      mockPerpsConnectionManager.isCurrentlyConnecting.mockReturnValue(true);
+      let finishConnecting: () => void = () => undefined;
+      mockPerpsConnectionManager.waitForConnection.mockReturnValue(
+        new Promise<void>((resolve) => {
+          finishConnecting = resolve;
+        }),
+      );
+      // Mirrors the controller: with no aggregated provider yet, a standalone
+      // read falls back to a Hyperliquid-only provider.
+      mockGetMarketDataWithPrices.mockImplementation(async () =>
+        providersBuilt ? [...hyperliquidRows, ...lighterRows] : hyperliquidRows,
+      );
+      const callback = jest.fn();
+      const streamManager = new PerpsStreamManager(
+        'http://127.0.0.1:9332/v4/perpetuals',
+      );
+
+      const unsubscribe = streamManager.marketData.subscribe({
+        callback,
+        throttleMs: 0,
+      });
+      // Let any (buggy) early fetch resolve before the providers exist.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(mockGetMarketDataWithPrices).not.toHaveBeenCalled();
+
+      providersBuilt = true;
+      finishConnecting();
+
+      await waitFor(() => {
+        expect(mockGetMarketDataWithPrices).toHaveBeenCalledTimes(1);
+        expect(callback).toHaveBeenLastCalledWith([
+          ...hyperliquidRows,
+          ...lighterRows,
+        ]);
+      });
+      expect(callback).not.toHaveBeenCalledWith(hyperliquidRows);
       unsubscribe();
     });
 
@@ -3529,7 +3594,7 @@ describe('PerpsStreamManager', () => {
         isTestnet: false,
       } as typeof mockEngine.context.PerpsController.state;
       mockPerpsConnectionManager.getConnectionState.mockReturnValue({
-        isInitialized: false,
+        isInitialized: true,
       } as never);
       mockPerpsConnectionManager.isCurrentlyConnecting.mockReturnValue(true);
       const streamManager = new PerpsStreamManager(
@@ -7093,6 +7158,99 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
     });
   });
 
+  describe('provider reset for positions, orders and fills', () => {
+    const throttleMs = 1000;
+    const initialData = {
+      order: { orderId: 'old-order' },
+      position: { symbol: 'BTC', size: '1' },
+      fill: { orderId: 'old-fill', timestamp: 1 },
+    };
+    const nextData = {
+      order: { orderId: 'next-order' },
+      position: { symbol: 'BTC', size: '2' },
+      fill: { orderId: 'next-fill', timestamp: 2 },
+    };
+
+    function setupUserStreams(): {
+      onOrders: jest.Mock;
+      onPositions: jest.Mock;
+      onFills: jest.Mock;
+      publish: (data: typeof initialData) => void;
+      reset: () => void;
+    } {
+      const subscribeToFills = jest.fn().mockReturnValue(jest.fn());
+      mockEngine.context.PerpsController.subscribeToOrderFills =
+        subscribeToFills;
+      const onOrders = jest.fn();
+      const onPositions = jest.fn();
+      const onFills = jest.fn();
+      testStreamManager.orders.subscribe({ callback: onOrders, throttleMs });
+      testStreamManager.positions.subscribe({
+        callback: onPositions,
+        throttleMs,
+      });
+      testStreamManager.fills.subscribe({ callback: onFills, throttleMs });
+      const [orders] = mockSubscribeToOrders.mock.calls[0];
+      const [positions] = mockSubscribeToPositions.mock.calls[0];
+      const [fills] = subscribeToFills.mock.calls[0];
+
+      const publish = ({ order, position, fill }: typeof initialData): void => {
+        orders.callback([order]);
+        positions.callback([position]);
+        fills.callback([fill], true);
+      };
+      const reset = (): void => {
+        orders.onReset?.();
+        positions.onReset?.();
+        fills.onReset?.();
+      };
+      publish(initialData);
+
+      return { onOrders, onPositions, onFills, publish, reset };
+    }
+
+    it('clears cached data and notifies subscribers immediately on reset', () => {
+      const { onOrders, onPositions, onFills, reset } = setupUserStreams();
+
+      reset();
+
+      expect(onOrders).toHaveBeenLastCalledWith(null);
+      expect(onPositions).toHaveBeenLastCalledWith(null);
+      expect(onFills).toHaveBeenLastCalledWith([]);
+      expect(testStreamManager.orders.getSnapshot()).toBeNull();
+      expect(testStreamManager.positions.getSnapshot()).toBeNull();
+      expect(testStreamManager.fills.getSnapshot()).toBeNull();
+    });
+
+    it('drops queued throttled deliveries after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      publish(nextData);
+      reset();
+      onOrders.mockClear();
+      onPositions.mockClear();
+      onFills.mockClear();
+
+      jest.advanceTimersByTime(throttleMs);
+
+      expect(onOrders).not.toHaveBeenCalled();
+      expect(onPositions).not.toHaveBeenCalled();
+      expect(onFills).not.toHaveBeenCalled();
+    });
+
+    it('delivers replacement data to existing subscribers after reset', () => {
+      const { onOrders, onPositions, onFills, publish, reset } =
+        setupUserStreams();
+      reset();
+
+      publish(nextData);
+
+      expect(onOrders).toHaveBeenLastCalledWith([nextData.order]);
+      expect(onPositions).toHaveBeenLastCalledWith([nextData.position]);
+      expect(onFills).toHaveBeenLastCalledWith([nextData.fill]);
+    });
+  });
+
   describe('AccountStreamChannel per-venue view', () => {
     it('captures the aggregate metadata second argument', () => {
       const accountCallback = jest.fn();
@@ -7120,6 +7278,27 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
       expect(testStreamManager.account.getAggregateMetadata()).toEqual(
         aggregate,
       );
+    });
+
+    it('clears account data immediately on provider reset, including throttled deliveries', () => {
+      const callback = jest.fn();
+      testStreamManager.account.subscribe({ callback, throttleMs: 1000 });
+      const [source] = mockSubscribeToAccount.mock.calls[0];
+      const account = { totalBalance: '100', unrealizedPnl: '0' };
+      const metadata = {
+        status: 'complete',
+        availableProviders: ['hyperliquid'],
+        pendingProviders: [],
+        unavailableProviders: [],
+      };
+      source.callback(account, metadata);
+      source.callback({ ...account, totalBalance: '99' }, metadata);
+      source.onReset?.();
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getAggregateMetadata()).toBeNull();
+      jest.advanceTimersByTime(1000);
+      expect(callback).toHaveBeenLastCalledWith(null);
+      expect(testStreamManager.account.getSnapshot()).toBeNull();
     });
 
     it('exposes per-venue states from providerStates', () => {

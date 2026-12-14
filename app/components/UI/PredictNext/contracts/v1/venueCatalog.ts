@@ -4,6 +4,7 @@ import {
   enums,
   is,
   literal,
+  number,
   object,
   optional,
   record,
@@ -57,7 +58,38 @@ const venueCatalogSchema = type({
   screens: optional(unknown()),
   home: optional(unknown()),
   restrictions: optional(unknown()),
+  funding: optional(unknown()),
 });
+
+const depositPolicySchema = type({
+  minimumAmount: string(),
+  amountCurrency: literal('USD'),
+  amountDecimals: refine(
+    number(),
+    'DepositRequestScale',
+    (value) => Number.isInteger(value) && value >= 0 && value <= 6,
+  ),
+});
+
+const fundingSchema = type({ deposit: depositPolicySchema });
+
+const parseFunding = (value: unknown): PredictVenueCatalog['funding'] => {
+  if (!is(value, fundingSchema)) {
+    return undefined;
+  }
+  const { minimumAmount, amountCurrency, amountDecimals } = value.deposit;
+  if (
+    !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,6})?$/u.test(minimumAmount) ||
+    !/[1-9]/u.test(minimumAmount)
+  ) {
+    return undefined;
+  }
+  const [, fraction = ''] = minimumAmount.split('.');
+  if (/[1-9]/u.test(fraction.slice(amountDecimals))) {
+    return undefined;
+  }
+  return { deposit: { minimumAmount, amountCurrency, amountDecimals } };
+};
 
 const feedScreenTabSchema = type({
   id: kebabCase,
@@ -632,6 +664,9 @@ export const parsePredictVenueCatalog = (
   ] as PredictVenueAction[];
 
   const feeds = parseFeeds(value.feeds, expectedVenueId);
+  const funding = actions.includes('deposit')
+    ? parseFunding(value.funding)
+    : undefined;
 
   return {
     venueId: expectedVenueId,
@@ -639,6 +674,7 @@ export const parsePredictVenueCatalog = (
       ? { environment: value.environment }
       : {}),
     actions,
+    ...(funding ? { funding } : {}),
     feeds,
     categories: parseCategories(value.categories, feeds, expectedVenueId),
     searchSupported: value.searchSupported,

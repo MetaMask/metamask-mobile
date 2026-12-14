@@ -7,6 +7,7 @@ import { ProHubTestIds } from '../../ProHub.testIds';
 import MembershipStatusPill from './MembershipStatusPill';
 import {
   getMembershipBannerModel,
+  MembershipStatusKind,
   type MembershipBannerModel,
 } from '../MembershipBanner/MembershipBanner.utils';
 
@@ -51,7 +52,7 @@ const createModel = (
   } as unknown as Parameters<typeof getMembershipBannerModel>[0]);
 
 describe('MembershipStatusPill', () => {
-  it('shows the status label', () => {
+  it('shows Active with a green dot for an active membership', () => {
     const model = createModel(SUBSCRIPTION_STATUSES.active);
 
     const { getByTestId } = render(
@@ -61,10 +62,66 @@ describe('MembershipStatusPill', () => {
     expect(
       getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
     ).toHaveTextContent(strings('pro_hub.membership_status.active'));
-    expect(getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT)).toBeOnTheScreen();
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.success.default);
   });
 
-  it('shows an overdue status label for a past due plan', () => {
+  it('shows Active with a green dot for a free trial membership', () => {
+    const model: MembershipBannerModel = {
+      statusKind: MembershipStatusKind.FreeTrial,
+      statusKey: 'pro_hub.membership_status.free_trial',
+    };
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.active'));
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.success.default);
+  });
+
+  it('shows Active with a green dot for a period-end cancellation that can still be resumed', () => {
+    const model = getMembershipBannerModel({
+      id: 'sub-plus',
+      status: SUBSCRIPTION_STATUSES.active,
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: '2999-01-01T00:00:00.000Z',
+      products: [],
+    } as unknown as Parameters<typeof getMembershipBannerModel>[0]);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.active'));
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.success.default);
+  });
+
+  it('shows Deactivated with a red dot for an ended cancellation', () => {
+    const model = createModel(SUBSCRIPTION_STATUSES.canceled);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.deactivated'));
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.error.default);
+  });
+
+  it('shows Deactivated with a red dot for a past due plan', () => {
     const model = createModel(SUBSCRIPTION_STATUSES.pastDue);
 
     const { getByTestId } = render(
@@ -73,7 +130,25 @@ describe('MembershipStatusPill', () => {
 
     expect(
       getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.overdue'));
+    ).toHaveTextContent(strings('pro_hub.membership_status.deactivated'));
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.error.default);
+  });
+
+  it('shows Deactivated with a red dot when the status is unavailable', () => {
+    const model = getMembershipBannerModel(undefined);
+
+    const { getByTestId } = render(
+      <MembershipStatusPill model={model} isGlass={false} />,
+    );
+
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
+    ).toHaveTextContent(strings('pro_hub.membership_status.deactivated'));
+    expect(
+      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
+    ).toBe(mockTheme.colors.error.default);
   });
 
   it('renders inside the glass capsule when the header is glass', () => {
@@ -86,32 +161,5 @@ describe('MembershipStatusPill', () => {
     expect(getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL)).toContainElement(
       getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
     );
-  });
-
-  it('uses a green dot for a healthy status', () => {
-    const model = createModel(SUBSCRIPTION_STATUSES.active);
-
-    const { getByTestId } = render(
-      <MembershipStatusPill model={model} isGlass={false} />,
-    );
-
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
-    ).toBe(mockTheme.colors.success.default);
-  });
-
-  it('uses a neutral dot when the status is unavailable', () => {
-    const model = getMembershipBannerModel(undefined);
-
-    const { getByTestId } = render(
-      <MembershipStatusPill model={model} isGlass={false} />,
-    );
-
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-    ).toHaveTextContent(strings('pro_hub.membership_status.unavailable'));
-    expect(
-      getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_DOT).props.accessibilityHint,
-    ).toBe(mockTheme.colors.icon.muted);
   });
 });

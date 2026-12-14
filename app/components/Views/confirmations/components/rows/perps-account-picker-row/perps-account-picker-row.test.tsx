@@ -39,9 +39,6 @@ jest.mock('../../../../../../util/Logger', () => ({
   __esModule: true,
   default: { error: jest.fn() },
 }));
-jest.mock('../../../../../UI/Perps/utils/formatUtils', () => ({
-  formatPerpsBalance: (val: string) => `$${val}`,
-}));
 jest.mock('../../../../../../../locales/i18n', () => ({
   strings: (key: string) => key,
 }));

@@ -135,20 +135,6 @@ jest.mock('../../../../../selectors/notifications', () => ({
   selectIsMetamaskNotificationsEnabled: () => mockIsMasterNotificationsEnabled,
 }));
 
-// TSA-1042 landing A/B test. Defaults to control (leaderboard landing); the
-// treatment cases override the resolved variant per test.
-const mockUseABTest = jest.fn(
-  (_flagKey: string, variants: Record<string, unknown>) => ({
-    variant: variants.control,
-    variantName: 'control',
-    isActive: false,
-  }),
-);
-jest.mock('../../../../../hooks/useABTest', () => ({
-  useABTest: (...args: [string, Record<string, unknown>]) =>
-    mockUseABTest(...args),
-}));
-
 const mockNavigateToSocialLeaderboard = jest.fn();
 jest.mock(
   '../../../SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation',
@@ -263,11 +249,6 @@ describe('TopTradersSection', () => {
     mockHasSocialV1Access.mockReturnValue(false);
     mockEnsureSocialTermsAccepted.mockReturnValue(true);
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
-    mockUseABTest.mockImplementation((_flagKey, variants) => ({
-      variant: variants.control,
-      variantName: 'control',
-      isActive: false,
-    }));
     mockSelectSocialLeaderboardEnabled.mockImplementation(() => true);
     mockSelectSocialLeaderboardPerpsEnabled.mockImplementation(() => true);
     mockIsMasterNotificationsEnabled = true;
@@ -649,74 +630,24 @@ describe('TopTradersSection', () => {
     ).toBeOnTheScreen();
   });
 
-  it('opens the Social Leaderboard (routing through the onboarding gate) when the section header is pressed', () => {
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
+  it.each([
+    ['section header', () => screen.getByText('Top traders')],
+    ['view-more card', () => screen.getByTestId('top-traders-view-more-card')],
+  ])(
+    'opens the Social Leaderboard (routing through the onboarding gate) when the %s is pressed',
+    (_entryPoint, getEntryPoint) => {
+      renderWithProvider(<TopTradersSection {...defaultProps} />);
 
-    fireEvent.press(screen.getByText('Top traders'));
+      fireEvent.press(getEntryPoint());
 
-    expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
-      expect.any(Function),
-      {
-        source: 'home_carousel',
-        landingTab: 'leaderboard',
-        landingFeedAudience: undefined,
-      },
-    );
-  });
-
-  it('lands the section header on the Feed tab with the All audience for the treatment variant', () => {
-    mockUseABTest.mockImplementation((_flagKey, variants) => ({
-      variant: variants.treatment,
-      variantName: 'treatment',
-      isActive: true,
-    }));
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    fireEvent.press(screen.getByText('Top traders'));
-
-    expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
-      expect.any(Function),
-      {
-        source: 'home_carousel',
-        landingTab: 'feed',
-        landingFeedAudience: 'all',
-      },
-    );
-  });
-
-  it('lands the view-more card on the Feed tab with the All audience for the treatment variant', () => {
-    mockUseABTest.mockImplementation((_flagKey, variants) => ({
-      variant: variants.treatment,
-      variantName: 'treatment',
-      isActive: true,
-    }));
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    fireEvent.press(screen.getByTestId('top-traders-view-more-card'));
-
-    expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
-      expect.any(Function),
-      {
-        source: 'home_carousel',
-        landingTab: 'feed',
-        landingFeedAudience: 'all',
-      },
-    );
-  });
-
-  it('opens Social Bundle V1 without TSA-1042 landing params with Social V1 access', () => {
-    mockHasSocialV1Access.mockReturnValue(true);
-    renderWithProvider(<TopTradersSection {...defaultProps} />);
-
-    fireEvent.press(screen.getByText('Top traders'));
-
-    expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
-      expect.any(Function),
-      {
-        source: 'home_carousel',
-      },
-    );
-  });
+      expect(mockNavigateToSocialLeaderboard).toHaveBeenCalledWith(
+        expect.any(Function),
+        {
+          source: 'home_carousel',
+        },
+      );
+    },
+  );
 
   it('navigates to the trader profile with correct params when a card is tapped', () => {
     renderWithProvider(<TopTradersSection {...defaultProps} />);

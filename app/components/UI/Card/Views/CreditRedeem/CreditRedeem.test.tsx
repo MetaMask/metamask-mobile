@@ -58,9 +58,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.credit_screen.expected_to_receive': 'Expected to receive',
       'card.credit_screen.to': 'To',
       'card.credit_screen.withdraw': 'Move funds',
-      'card.credit_screen.withdraw_to_money_account': 'Move to Money account',
+      'card.credit_screen.withdraw_to_money_account': 'Move to MetaMask Money',
       'card.credit_screen.withdraw_unavailable': 'Redemption unavailable',
-      'card.card_spending_limit.money_account_label': 'Money account',
+      'card.card_spending_limit.money_account_label': 'MetaMask Money',
       'card.credit_screen.funding_required.title': 'Set up Linea funding',
       'card.credit_screen.funding_required.description':
         'You need at least one approved funding source on Linea before redeeming credit.',
@@ -241,7 +241,7 @@ describe('CreditRedeem', () => {
 
     expect(
       screen.getByTestId(CreditRedeemSelectors.WITHDRAW_BUTTON),
-    ).toHaveTextContent('Move to Money account');
+    ).toHaveTextContent('Move to MetaMask Money');
   });
 
   it('shows "Move funds" when redeeming to a wallet (no Money account)', () => {
@@ -357,7 +357,7 @@ describe('CreditRedeem', () => {
 
       render();
 
-      expect(screen.getByText('Money account')).toBeOnTheScreen();
+      expect(screen.getByText('MetaMask Money')).toBeOnTheScreen();
       expect(
         screen.getByTestId(CreditRedeemSelectors.TO_ROW),
       ).toBeOnTheScreen();

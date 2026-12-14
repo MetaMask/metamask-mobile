@@ -1,7 +1,9 @@
 import { ExperienceEnhancerBottomSheetSelectorsIDs } from '../../../app/components/Views/ExperienceEnhancerModal/ExperienceEnhancerModal.testIds';
 import { ExistingUserSheetSelectorsIDs } from '../../../app/components/Views/Notifications/PushNotificationOnboarding/ExistingUserSheet/ExistingUserSheet.testIds';
 import { NewUserSheetSelectorsIDs } from '../../../app/components/Views/Notifications/PushNotificationOnboarding/NewUserSheet/NewUserSheet.testIds';
+import { OnboardingNotificationPermissionTestIds } from '../../../app/components/Views/OnboardingNotificationPermission/OnboardingNotificationPermission.testIds';
 import { PerpsGTMModalSelectorsIDs } from '../../../app/components/UI/Perps/Perps.testIds';
+import { WalletHomeOnboardingStepsSelectors } from '../../../app/components/UI/WalletHomeOnboardingSteps/WalletHomeOnboardingSteps.testIds';
 import { WhatsNewModalSelectorsIDs } from '../../../app/components/UI/WhatsNewModal/WhatsNewModal.testIds';
 import { ProtectWalletModalSelectorsIDs } from '../../../app/components/UI/ProtectYourWalletModal/ProtectWalletModal.testIds';
 
@@ -94,6 +96,19 @@ export const INTERRUPTING_SCREEN_REGISTRY: readonly InterruptingScreenDefinition
       name: 'protect-your-wallet-modal',
       detect: [testID(ProtectWalletModalSelectorsIDs.CONTAINER)],
       dismiss: [testID(ProtectWalletModalSelectorsIDs.REMIND_ME_LATER_BUTTON)],
+    },
+    {
+      name: 'onboarding-notification-permission',
+      detect: [
+        testID(OnboardingNotificationPermissionTestIds.SCREEN),
+        testID(OnboardingNotificationPermissionTestIds.SKIP_BUTTON),
+      ],
+      dismiss: [testID(OnboardingNotificationPermissionTestIds.SKIP_BUTTON)],
+    },
+    {
+      name: 'wallet-home-onboarding-steps',
+      detect: [testID(WalletHomeOnboardingStepsSelectors.SKIP_BUTTON)],
+      dismiss: [testID(WalletHomeOnboardingStepsSelectors.SKIP_BUTTON)],
     },
   ];
 

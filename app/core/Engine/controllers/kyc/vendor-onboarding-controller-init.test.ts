@@ -82,7 +82,7 @@ describe('vendorOnboardingControllerInit', () => {
     const persisted: Partial<VendorOnboardingControllerState> = {
       vendors: {
         kalshi: {
-          step: 'mfa',
+          step: { id: 'mfa' },
           status: 'none',
           reasons: [],
           mfaCompleted: false,

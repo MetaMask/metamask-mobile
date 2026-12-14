@@ -18,7 +18,6 @@ import Logger from '../../Logger';
 export function usePushPermissionNotificationSetup({
   onboarding = false,
 }: { onboarding?: boolean } = {}) {
-  // Ask the OS for push permission while the pre-prompt is still in focus.
   const requestPushPermission = useCallback(async () => {
     try {
       assertIsFeatureEnabled();
@@ -34,12 +33,8 @@ export function usePushPermissionNotificationSetup({
     }
   }, [onboarding]);
 
-  // Finish MetaMask notification setup after the pre-prompt resolves. The OS
-  // permission result determines whether push registration should be attempted.
-  // Returns the in-flight promise so callers that navigate away immediately can
-  // `await` it first (errors are handled internally, so it never rejects).
   const enableNotificationsInBackground = useCallback(
-    (nativePermissionEnabled: boolean) => {
+    (nativePermissionEnabled: boolean, marketingConsent: boolean) => {
       const registerPushNotifications = nativePermissionEnabled;
 
       const enableNotifications = async () => {
@@ -73,17 +68,16 @@ export function usePushPermissionNotificationSetup({
             await enableNotificationsHelper({
               registerPushNotifications,
             });
-            await setMarketingNotificationPreferencesEnabled(true);
+            if (marketingConsent) {
+              await setMarketingNotificationPreferencesEnabled(true);
+            }
           } else {
             await enableNotificationsHelper({
-              hasMarketingConsent: true,
-              productAnnouncementEnabled: true,
+              hasMarketingConsent: marketingConsent,
+              productAnnouncementEnabled: marketingConsent,
               registerPushNotifications,
             });
           }
-
-          await updateNotificationSubscriptionExpiration();
-          return true;
         } catch (backgroundSetupError) {
           Logger.error(
             backgroundSetupError as Error,
@@ -91,6 +85,17 @@ export function usePushPermissionNotificationSetup({
           );
           return false;
         }
+
+        try {
+          await updateNotificationSubscriptionExpiration();
+        } catch (expirationError) {
+          Logger.error(
+            expirationError as Error,
+            'Failed to persist notification subscription expiration',
+          );
+        }
+
+        return true;
       };
 
       return enableNotifications();
