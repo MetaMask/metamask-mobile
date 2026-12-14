@@ -49,7 +49,7 @@ import {
 import { useMoneyAccountDepositAtomic } from '../../../../UI/Money/hooks/useMoneyAccountDepositAtomic';
 import {
   MONEY_ACCOUNT_DEPOSIT_TYPES,
-  NON_EVM_TARGET_TRANSACTION_TYPE,
+  TEST_NON_EVM_TRANSACTION_TYPE,
   NO_PAY_MAX_BALANCE_TYPES,
 } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
@@ -188,7 +188,7 @@ export function useTransactionCustomAmount({
     isExactOutputAtPar ||
     // Non-EVM target deposits require Solana USDC, which has no price on the
     // placeholder EVM chain, so treat it as par as well.
-    hasTransactionType(transactionMeta, [NON_EVM_TARGET_TRANSACTION_TYPE]);
+    hasTransactionType(transactionMeta, [TEST_NON_EVM_TRANSACTION_TYPE]);
   const { balanceUsd } = useTransactionPayBalance({ currency });
   const { payToken } = useTransactionPayToken();
   const payTokenKey = payToken?.assetId.toLowerCase() ?? '';

@@ -1,54 +1,46 @@
+import { address, getProgramDerivedAddress } from '@solana/addresses';
 import { base58 } from 'ethers/lib/utils';
-import { INFURA_PROJECT_ID } from '../../../../../../constants/network';
 
-const SOLANA_RPC_URL = `https://solana-mainnet.infura.io/v3/${INFURA_PROJECT_ID}`;
+const ASSOCIATED_TOKEN_PROGRAM_ADDRESS =
+  'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
+
+const TOKEN_PROGRAM_ADDRESS = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 
 const SIGNATURE_LENGTH = 64;
 const TRANSFER_CHECKED_INSTRUCTION = 12;
 
-interface TokenAccount {
-  address: string;
-  programId: string;
-}
-
 /**
  * Build an unsigned legacy Solana transaction that transfers a token from the
- * owner's token account back to itself, as a stand-in for a purchase that
- * spends the token.
+ * owner's associated token account back to itself.
  *
  * Built by hand to avoid a Solana SDK dependency. All counts are below 128, so
  * every compact-u16 length fits in a single byte.
  *
  * @param options - Transfer options.
  * @param options.amount - Raw token amount.
+ * @param options.blockhash - Recent blockhash.
  * @param options.decimals - Token decimals.
- * @param options.mint - Token mint address.
+ * @param options.mint - Token mint address, owned by the Token program.
  * @param options.owner - Owner and fee payer address.
  * @returns The base64 encoded unsigned transaction.
  */
 export async function buildSolanaTokenSelfTransfer({
   amount,
+  blockhash,
   decimals,
   mint,
   owner,
 }: {
   amount: number;
+  blockhash: string;
   decimals: number;
   mint: string;
   owner: string;
 }): Promise<string> {
-  const [tokenAccount, blockhash] = await Promise.all([
-    getTokenAccount(owner, mint),
-    getLatestBlockhash(),
-  ]);
+  const tokenAccount = await getAssociatedTokenAddress(owner, mint);
 
   // Signer and writable first, then writable, then read-only.
-  const accountKeys = [
-    owner,
-    tokenAccount.address,
-    mint,
-    tokenAccount.programId,
-  ];
+  const accountKeys = [owner, tokenAccount, mint, TOKEN_PROGRAM_ADDRESS];
 
   // Source, mint, destination, owner.
   const instructionAccounts = [1, 2, 1, 0];
@@ -84,56 +76,18 @@ export async function buildSolanaTokenSelfTransfer({
   return Buffer.from(transaction).toString('base64');
 }
 
-async function getTokenAccount(
+async function getAssociatedTokenAddress(
   owner: string,
   mint: string,
-): Promise<TokenAccount> {
-  const result = await solanaRpc<{
-    value: { account: { owner: string }; pubkey: string }[];
-  }>('getTokenAccountsByOwner', [
-    owner,
-    { mint },
-    { commitment: 'confirmed', encoding: 'jsonParsed' },
-  ]);
-
-  const [tokenAccount] = result.value;
-
-  if (!tokenAccount) {
-    throw new Error(`No token account for mint ${mint}`);
-  }
-
-  return {
-    address: tokenAccount.pubkey,
-    programId: tokenAccount.account.owner,
-  };
-}
-
-async function getLatestBlockhash(): Promise<string> {
-  const result = await solanaRpc<{ value: { blockhash: string } }>(
-    'getLatestBlockhash',
-    [{ commitment: 'confirmed' }],
-  );
-
-  return result.value.blockhash;
-}
-
-async function solanaRpc<Result>(
-  method: string,
-  params: unknown[],
-): Promise<Result> {
-  const response = await fetch(SOLANA_RPC_URL, {
-    body: JSON.stringify({ id: 1, jsonrpc: '2.0', method, params }),
-    headers: { 'Content-Type': 'application/json' },
-    method: 'POST',
+): Promise<string> {
+  const [tokenAccount] = await getProgramDerivedAddress({
+    programAddress: address(ASSOCIATED_TOKEN_PROGRAM_ADDRESS),
+    seeds: [owner, TOKEN_PROGRAM_ADDRESS, mint].map((key) =>
+      base58.decode(key),
+    ),
   });
 
-  const { error, result } = await response.json();
-
-  if (error) {
-    throw new Error(`Solana RPC ${method} failed: ${error.message}`);
-  }
-
-  return result;
+  return tokenAccount;
 }
 
 function encodeU64(value: number): number[] {

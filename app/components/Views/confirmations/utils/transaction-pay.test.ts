@@ -30,7 +30,7 @@ import {
   TransactionPayRequiredToken,
   PaymentOverride,
 } from '@metamask/transaction-pay-controller';
-import { Hex } from '@metamask/utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 import type {
   BlockedTokensListConfig,
   BlockedTokensConfig,
@@ -198,7 +198,9 @@ describe('Transaction Pay Utils', () => {
         false,
       ],
     ])('returns whether %s is an EVM token', (_name, assetId, expected) => {
-      expect(isEvmRequiredToken({ assetId })).toBe(expected);
+      expect(
+        isEvmRequiredToken({ assetId: assetId as CaipAssetType | undefined }),
+      ).toBe(expected);
     });
   });
 

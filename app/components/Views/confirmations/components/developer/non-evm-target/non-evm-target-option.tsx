@@ -11,10 +11,7 @@ import { selectDefaultEndpointByChainId } from '../../../../../../selectors/netw
 import Logger from '../../../../../../util/Logger';
 import { useConfirmNavigation } from '../../../hooks/useConfirmNavigation';
 import { DeveloperButton } from '../developer-button';
-import {
-  enableNonEvmTargetServerStrategy,
-  startNonEvmTarget,
-} from './non-evm-target';
+import { startNonEvmTarget } from './non-evm-target';
 
 export function NonEvmTargetOption() {
   const evmAddress = useSelector(selectSelectedInternalAccountAddress);
@@ -37,8 +34,6 @@ export function NonEvmTargetOption() {
     }
 
     try {
-      enableNonEvmTargetServerStrategy(process.env.MM_PAY_SERVER_BASE_URL);
-
       await startNonEvmTarget({
         evmAddress: evmAddress as Hex,
         networkClientId,

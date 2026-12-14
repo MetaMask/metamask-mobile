@@ -3,7 +3,7 @@ import { InternalAccount } from '@metamask/keyring-internal-api';
 import { SnapId } from '@metamask/snaps-sdk';
 import { HandlerType } from '@metamask/snaps-utils';
 import { SolScope } from '@metamask/keyring-api';
-import { CaipAssetType, Hex, Json } from '@metamask/utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 import {
   TransactionMeta,
   TransactionStatus,
@@ -11,7 +11,7 @@ import {
 import { BigNumber } from 'bignumber.js';
 
 import Engine from '../../../../../../core/Engine';
-import { NON_EVM_TARGET_TRANSACTION_TYPE } from '../../../constants/confirmations';
+import { TEST_NON_EVM_TRANSACTION_TYPE } from '../../../constants/confirmations';
 import Logger from '../../../../../../util/Logger';
 import { addTransaction } from '../../../../../../util/transaction-controller';
 import { handleSnapRequest } from '../../../../../../core/Snaps/utils';
@@ -20,13 +20,12 @@ import { buildSolanaTokenSelfTransfer } from './solana-token-transfer';
 const SOLANA_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const SOLANA_USDC_DECIMALS = 6;
 
-// Arbitrum USDC stands in for Solana USDC on the placeholder transaction chain.
-const ARBITRUM_USDC_ADDRESS = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831';
+// Arbitrum USDC, as a required asset needs an EVM address on the chain of the
+// transaction even when it declares a non-EVM asset ID.
+const DUMMY_EVM_TOKEN_ADDRESS = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831';
 
 const SOLANA_USDC_ASSET_ID =
   `${SolScope.Mainnet}/token:${SOLANA_USDC_MINT}` as CaipAssetType;
-
-const PAY_SERVER_FLAG = 'confirmations_pay_server';
 
 const FINAL_STATUSES = [
   TransactionStatus.confirmed,
@@ -37,7 +36,8 @@ const FINAL_STATUSES = [
 
 /**
  * Create a placeholder transaction that MetaMask Pay funds by delivering
- * Solana USDC to the Solana account, then purchase once confirmed.
+ * Solana USDC to the Solana account, then submit a Solana second leg once
+ * confirmed.
  *
  * The required amount starts at zero and is set by the amount the user enters
  * in the confirmation.
@@ -74,51 +74,24 @@ export async function startNonEvmTarget({
       origin: ORIGIN_METAMASK,
       requiredAssets: [
         {
-          address: ARBITRUM_USDC_ADDRESS,
+          // Only a stand-in, as MetaMask Pay targets the asset ID.
+          address: DUMMY_EVM_TOKEN_ADDRESS,
           amount: '0x0',
           assetId: SOLANA_USDC_ASSET_ID,
           standard: 'erc20',
         },
       ],
       skipInitialGasEstimate: true,
-      type: NON_EVM_TARGET_TRANSACTION_TYPE,
+      type: TEST_NON_EVM_TRANSACTION_TYPE,
     },
   );
 
-  purchaseOnConfirmation(transactionMeta.id, solanaAccount);
+  submitSolanaSecondLegOnConfirmation(transactionMeta.id, solanaAccount);
 
   return { transactionId: transactionMeta.id };
 }
 
-/**
- * Enable the MetaMask Pay server strategy using a local feature flag override,
- * optionally pointing at another intents API.
- *
- * The server strategy is always used for a non-EVM required asset, so no
- * routing or transaction type allowlist override is needed.
- *
- * @param serverBaseUrl - Optional intents API base URL, such as a local server.
- */
-export function enableNonEvmTargetServerStrategy(serverBaseUrl?: string) {
-  overrideFlag(PAY_SERVER_FLAG, (flags) => ({
-    ...flags,
-    ...(serverBaseUrl ? { baseUrl: serverBaseUrl } : {}),
-    enabled: true,
-  }));
-}
-
-function overrideFlag<Flag extends Record<string, unknown>>(
-  name: string,
-  update: (flag: Flag) => Flag,
-) {
-  const { RemoteFeatureFlagController } = Engine.context;
-  const flag = (RemoteFeatureFlagController.state.remoteFeatureFlags[name] ??
-    {}) as Flag;
-
-  RemoteFeatureFlagController.setFlagOverride(name, update(flag) as Json);
-}
-
-function purchaseOnConfirmation(
+function submitSolanaSecondLegOnConfirmation(
   transactionId: string,
   solanaAccount: InternalAccount,
 ) {
@@ -142,8 +115,8 @@ function purchaseOnConfirmation(
     const amount = transactionMeta.requiredAssets?.[0]?.amount;
 
     if (transactionMeta.status === TransactionStatus.confirmed && amount) {
-      purchaseNonEvmTarget(solanaAccount, amount).catch((error) =>
-        Logger.error(error as Error, 'Non-EVM target purchase failed'),
+      submitSolanaSecondLeg(solanaAccount, amount).catch((error) =>
+        Logger.error(error as Error, 'Solana second leg failed'),
       );
     }
   };
@@ -155,26 +128,29 @@ function purchaseOnConfirmation(
 }
 
 /**
- * Stand-in for a purchase with the funded asset: a transfer of the funded USDC,
- * signed and sent by the Solana snap without a second confirmation, since the
- * user already approved it in the deposit confirmation.
+ * Example second leg spending the funded asset: a self-transfer of the funded
+ * USDC, signed and sent by the Solana snap without another confirmation, since
+ * the user already approved it in the deposit confirmation.
  *
  * @param solanaAccount - Solana account that received the USDC.
  * @param amount - Raw USDC amount the user entered, as hex.
  */
-async function purchaseNonEvmTarget(
+async function submitSolanaSecondLeg(
   solanaAccount: InternalAccount,
   amount: Hex,
 ) {
+  const snapId = solanaAccount.metadata?.snap?.id as SnapId;
+
   const transaction = await buildSolanaTokenSelfTransfer({
     amount: new BigNumber(amount).toNumber(),
+    blockhash: await getLatestBlockhash(snapId),
     decimals: SOLANA_USDC_DECIMALS,
     mint: SOLANA_USDC_MINT,
     owner: solanaAccount.address,
   });
 
   const result = await handleSnapRequest(Engine.controllerMessenger, {
-    snapId: solanaAccount.metadata?.snap?.id as SnapId,
+    snapId,
     origin: ORIGIN_METAMASK,
     handler: HandlerType.OnClientRequest,
     request: {
@@ -189,5 +165,24 @@ async function purchaseNonEvmTarget(
     },
   });
 
-  Logger.log('Non-EVM target purchase submitted', result);
+  Logger.log('Solana second leg submitted', result);
+}
+
+async function getLatestBlockhash(snapId: SnapId): Promise<string> {
+  return (await handleSnapRequest(Engine.controllerMessenger, {
+    snapId,
+    origin: ORIGIN_METAMASK,
+    handler: HandlerType.OnProtocolRequest,
+    request: {
+      method: '',
+      params: {
+        request: {
+          id: Date.now(),
+          jsonrpc: '2.0',
+          method: 'getLatestBlockhash',
+        },
+        scope: SolScope.Mainnet,
+      },
+    },
+  })) as string;
 }

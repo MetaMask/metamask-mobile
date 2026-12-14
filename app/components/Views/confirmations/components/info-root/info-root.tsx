@@ -37,7 +37,7 @@ import { useTransactionPayAutoFiatSubmission } from '../../hooks/pay/useTransact
 import PerpsOrderView from '../../../../UI/Perps/Views/PerpsOrderView';
 import {
   MONEY_ACCOUNT_DEPOSIT_TYPES,
-  NON_EVM_TARGET_TRANSACTION_TYPE,
+  TEST_NON_EVM_TRANSACTION_TYPE,
 } from '../../constants/confirmations';
 
 interface ConfirmationInfoComponentRequest {
@@ -138,7 +138,7 @@ const Info = ({ route }: InfoProps) => {
 
   if (
     transactionMetadata &&
-    hasTransactionType(transactionMetadata, [NON_EVM_TARGET_TRANSACTION_TYPE])
+    hasTransactionType(transactionMetadata, [TEST_NON_EVM_TRANSACTION_TYPE])
   ) {
     return <NonEvmTargetInfo />;
   }

@@ -12,7 +12,7 @@ import {
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
 import {
   MONEY_ACCOUNT_DEPOSIT_TYPES,
-  NON_EVM_TARGET_TRANSACTION_TYPE,
+  TEST_NON_EVM_TRANSACTION_TYPE,
 } from '../../constants/confirmations';
 import { getLighterUsdcDepositAmountCalls } from '../../temp-lighter/lighter-usdc-deposit';
 
@@ -85,7 +85,7 @@ export async function getTransactionPayAmountCalls(
 
   // Non-EVM target deposits only have a placeholder call, so the required asset amount
   // is the only thing to update.
-  if (hasTransactionType(transactionMeta, [NON_EVM_TARGET_TRANSACTION_TYPE])) {
+  if (hasTransactionType(transactionMeta, [TEST_NON_EVM_TRANSACTION_TYPE])) {
     return [];
   }
 
