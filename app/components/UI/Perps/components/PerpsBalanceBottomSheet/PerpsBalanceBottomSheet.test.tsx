@@ -445,10 +445,31 @@ describe('PerpsBalanceBottomSheet', () => {
       ).toHaveTextContent('$1,234.56');
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-      ).toHaveTextContent('+$50.25 (+5.5%)');
+      ).toHaveTextContent('+$50.25 (5.5%)');
       expect(
         queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.AVAILABLE_VALUE),
       ).not.toBeOnTheScreen();
+    });
+
+    it('has no close button on the per-exchange sheet', () => {
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { queryByTestId } = renderSheet();
+
+      expect(
+        queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.CLOSE_BUTTON),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('shows a negative P&L percentage with a minus and no plus', () => {
+      mockVenues = [
+        hyperliquidFunded({ unrealizedPnl: '-5.25', returnOnEquity: '-5.5' }),
+        lighterEmpty(),
+      ];
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.pnl('hyperliquid')),
+      ).toHaveTextContent('-$5.25 (-5.5%)');
     });
 
     it('shows each exchange with its own available and unrealized P&L', () => {
@@ -460,7 +481,7 @@ describe('PerpsBalanceBottomSheet', () => {
       ).toHaveTextContent('$70.00');
       expect(
         getByTestId(getPerpsBalanceVenueSelector.pnl('hyperliquid')),
-      ).toHaveTextContent('+$5.25 (+5.5%)');
+      ).toHaveTextContent('+$5.25 (5.5%)');
       expect(
         getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
       ).toHaveTextContent('$0.00');

@@ -3,7 +3,6 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  BoxJustifyContent,
   FontWeight,
   SensitiveText,
   SensitiveTextLength,
@@ -53,6 +52,10 @@ const formatVenueAmount = (value: string): string =>
     maximumDecimals: 2,
     stripTrailingZeros: false,
   });
+
+/** P&L percentages read "(3.1%)": one decimal, a minus when negative, no plus. */
+export const formatVenuePercentage = (value: number): string =>
+  formatPercentage(value, { decimals: 1, sign: 'auto' });
 
 const getPnlColor = (
   unrealizedPnl: number,
@@ -145,12 +148,13 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
           name={name}
           isDefault={isDefault}
         />
-        <Box className="w-full gap-2">
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Between}
-          >
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Start}
+          gap={6}
+          className="w-full"
+        >
+          <Box>
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
@@ -168,11 +172,7 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
               {formatVenueAmount(state.spendableBalance)}
             </SensitiveText>
           </Box>
-          <Box
-            flexDirection={BoxFlexDirection.Row}
-            alignItems={BoxAlignItems.Center}
-            justifyContent={BoxJustifyContent.Between}
-          >
+          <Box>
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
@@ -188,7 +188,7 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
               testID={getPerpsBalanceVenueSelector.pnl(providerId)}
             >
               {isFunded
-                ? `${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`
+                ? `${formatPnl(unrealizedPnl)} (${formatVenuePercentage(roe)})`
                 : VENUE_NO_VALUE}
             </SensitiveText>
           </Box>

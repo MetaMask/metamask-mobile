@@ -49,6 +49,7 @@ import PerpsCrossMarginSummary, {
   type PerpsCrossMarginSummaryTooltipKey,
 } from './PerpsCrossMarginSummary';
 import PerpsVenueBalanceCard, {
+  formatVenuePercentage,
   isFundedPerpsVenue,
   VENUE_NO_VALUE,
 } from './PerpsVenueBalanceCard';
@@ -203,60 +204,79 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
           />
         ) : (
           <>
-            <Box className="w-full pb-3 pt-2">
-              <Box
-                flexDirection={BoxFlexDirection.Row}
-                alignItems={BoxAlignItems.Start}
-                gap={3}
-                className="w-full px-4"
-              >
-                <TitleHub
-                  className="flex-1 py-2"
-                  title={
-                    showVenueBreakdown
-                      ? strings('perps.balance_bottom_sheet.title')
-                      : strings('perps.title')
-                  }
-                  amount={
+            {showVenueBreakdown ? (
+              <Box className="w-full gap-4 px-4 pb-4 pt-2">
+                <Box alignItems={BoxAlignItems.Center}>
+                  <Text variant={TextVariant.HeadingSm}>
+                    {strings('perps.balance_bottom_sheet.title')}
+                  </Text>
+                </Box>
+                <Box>
+                  <SensitiveText
+                    variant={TextVariant.AmountDisplayLg}
+                    fontFamily={FontFamily.Hero}
+                    color={TextColor.TextDefault}
+                    isHidden={privacyMode}
+                    length={SensitiveTextLength.Medium}
+                    testID={PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE}
+                  >
+                    {isPartialTotal
+                      ? VENUE_NO_VALUE
+                      : formatPerpsBalance(totalBalance)}
+                  </SensitiveText>
+                  <Box
+                    flexDirection={BoxFlexDirection.Row}
+                    alignItems={BoxAlignItems.Center}
+                    gap={2}
+                  >
                     <SensitiveText
-                      variant={TextVariant.AmountDisplayLg}
-                      fontFamily={FontFamily.Hero}
-                      color={TextColor.TextDefault}
+                      variant={TextVariant.BodySm}
+                      fontWeight={FontWeight.Medium}
+                      color={isPartialTotal ? TextColor.TextDefault : pnlColor}
                       isHidden={privacyMode}
-                      length={SensitiveTextLength.Medium}
-                      testID={PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE}
+                      length={SensitiveTextLength.Short}
+                      testID={PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE}
                     >
                       {isPartialTotal
                         ? VENUE_NO_VALUE
-                        : formatPerpsBalance(totalBalance)}
+                        : `${formatPnl(unrealizedPnl)} (${formatVenuePercentage(roe)})`}
                     </SensitiveText>
-                  }
-                  amountWrapperProps={{ className: 'w-full' }}
-                  bottomLabel={
-                    showVenueBreakdown ? (
-                      <Box>
-                        <Text
-                          variant={TextVariant.BodySm}
-                          color={TextColor.TextAlternative}
-                        >
-                          {strings('perps.unrealized_pnl')}
-                        </Text>
-                        <SensitiveText
-                          variant={TextVariant.BodySm}
-                          fontWeight={FontWeight.Medium}
-                          color={
-                            isPartialTotal ? TextColor.TextDefault : pnlColor
-                          }
-                          isHidden={privacyMode}
-                          length={SensitiveTextLength.Short}
-                          testID={PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE}
-                        >
-                          {isPartialTotal
-                            ? VENUE_NO_VALUE
-                            : `${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`}
-                        </SensitiveText>
-                      </Box>
-                    ) : (
+                    <Text
+                      variant={TextVariant.BodySm}
+                      color={TextColor.TextAlternative}
+                    >
+                      {strings('perps.unrealized_pnl')}
+                    </Text>
+                  </Box>
+                </Box>
+              </Box>
+            ) : (
+              <Box className="w-full pb-3 pt-2">
+                <Box
+                  flexDirection={BoxFlexDirection.Row}
+                  alignItems={BoxAlignItems.Start}
+                  gap={3}
+                  className="w-full px-4"
+                >
+                  <TitleHub
+                    className="flex-1 py-2"
+                    title={strings('perps.title')}
+                    amount={
+                      <SensitiveText
+                        variant={TextVariant.AmountDisplayLg}
+                        fontFamily={FontFamily.Hero}
+                        color={TextColor.TextDefault}
+                        isHidden={privacyMode}
+                        length={SensitiveTextLength.Medium}
+                        testID={
+                          PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE
+                        }
+                      >
+                        {formatPerpsBalance(totalBalance)}
+                      </SensitiveText>
+                    }
+                    amountWrapperProps={{ className: 'w-full' }}
+                    bottomLabel={
                       <Box
                         flexDirection={BoxFlexDirection.Row}
                         alignItems={BoxAlignItems.Center}
@@ -304,24 +324,24 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                           </SensitiveText>
                         </Box>
                       </Box>
-                    )
-                  }
-                  bottomLabelWrapperProps={{ className: 'w-full' }}
-                />
-
-                <Box alignItems={BoxAlignItems.Center}>
-                  <ButtonIcon
-                    size={ButtonIconSize.Md}
-                    iconName={IconName.Close}
-                    onPress={handleClose}
-                    accessibilityLabel={strings(
-                      'perps.balance_bottom_sheet.close_button',
-                    )}
-                    testID={PerpsBalanceBottomSheetSelectorsIDs.CLOSE_BUTTON}
+                    }
+                    bottomLabelWrapperProps={{ className: 'w-full' }}
                   />
+
+                  <Box alignItems={BoxAlignItems.Center}>
+                    <ButtonIcon
+                      size={ButtonIconSize.Md}
+                      iconName={IconName.Close}
+                      onPress={handleClose}
+                      accessibilityLabel={strings(
+                        'perps.balance_bottom_sheet.close_button',
+                      )}
+                      testID={PerpsBalanceBottomSheetSelectorsIDs.CLOSE_BUTTON}
+                    />
+                  </Box>
                 </Box>
               </Box>
-            </Box>
+            )}
 
             {showVenueBreakdown ? (
               <Box className="w-full gap-2 px-4 pb-4">
