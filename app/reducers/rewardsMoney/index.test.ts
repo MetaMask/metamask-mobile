@@ -353,6 +353,7 @@ describe('rewardsMoneyReducer', () => {
             },
           ],
         },
+        referralEarningsLedger: {},
         earningsHistory: {
           [PROFILE_A]: [
             {
@@ -450,8 +451,11 @@ describe('rewardsMoneyReducer', () => {
               entry_count: 1,
               transaction_hash: null,
               chain_id: null,
-              day: '2026-09-01',
-              token: null,
+              ledger_timestamp: '2026-09-01T00:00:00.000Z',
+              claim_status: 'unclaimed',
+              claimable_at: '2026-09-02T00:00:00.000Z',
+              swaps_source: null,
+              perps_source: null,
               predict_source: null,
             },
           ],
@@ -461,7 +465,7 @@ describe('rewardsMoneyReducer', () => {
       const state = rewardsMoneyReducer(initialState, {
         type: 'persist/REHYDRATE',
         payload: { rewardsMoney: persisted },
-      } as Action);
+      });
 
       expect(state.referralEarningsLedger[PROFILE_A]).toEqual(
         persisted.referralEarningsLedger[PROFILE_A],
@@ -825,8 +829,11 @@ describe('rewardsMoneyReducer', () => {
           entry_count: 1,
           transaction_hash: null,
           chain_id: null,
-          day: '2026-09-01',
-          token: null,
+          ledger_timestamp: '2026-09-01T00:00:00.000Z',
+          claim_status: 'unclaimed',
+          claimable_at: '2026-09-02T00:00:00.000Z',
+          swaps_source: null,
+          perps_source: null,
           predict_source: null,
         },
       ];
