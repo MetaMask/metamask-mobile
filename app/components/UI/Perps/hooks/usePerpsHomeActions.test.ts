@@ -7,6 +7,13 @@ import {
 } from '../../../Views/confirmations/components/confirm/confirm-component';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
 import { usePerpsHomeActions } from './usePerpsHomeActions';
+import { usePerpsLighterAvailable } from './usePerpsLighterAvailable';
+import {
+  selectPerpsDefaultProvider,
+  selectPerpsEligibility,
+  selectPerpsProvider,
+} from '../selectors/perpsController';
+import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
 import { usePerpsTrading } from './usePerpsTrading';
 import { useConfirmNavigation } from '../../../Views/confirmations/hooks/useConfirmNavigation';
 import Routes from '../../../../constants/navigation/Routes';
@@ -46,6 +53,12 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../selectors/perpsController', () => ({
   selectPerpsEligibility: jest.fn(),
+  selectPerpsProvider: jest.fn(),
+  selectPerpsDefaultProvider: jest.fn(),
+}));
+
+jest.mock('./usePerpsLighterAvailable', () => ({
+  usePerpsLighterAvailable: jest.fn(() => true),
 }));
 
 jest.mock('./usePerpsTrading', () => ({
@@ -131,7 +144,9 @@ describe('usePerpsHomeActions', () => {
       action(),
     );
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
+    (useSelector as jest.Mock).mockReset();
     (useSelector as jest.Mock).mockReturnValue(true);
+    (usePerpsLighterAvailable as jest.Mock).mockReturnValue(true);
     (usePerpsTrading as jest.Mock).mockReturnValue({
       depositWithConfirmation: mockDepositWithConfirmation,
     });
@@ -228,8 +243,10 @@ describe('usePerpsHomeActions', () => {
           await jest.runAllTimersAsync();
         });
 
+        // Lighter has no deposit route, so the transaction is created on
+        // Hyperliquid and the confirmation switches it to the Lighter one.
         expect(mockDepositWithConfirmation).toHaveBeenCalledWith(undefined, {
-          providerId: 'lighter',
+          providerId: 'hyperliquid',
         });
       } finally {
         jest.useRealTimers();
@@ -703,6 +720,40 @@ describe('usePerpsHomeActions', () => {
           [PERPS_EVENT_PROPERTY.IS_GEO_BLOCKED]: false,
         }),
       );
+    });
+  });
+
+  describe('default exchange', () => {
+    const mockSelectors = ({
+      activeProvider,
+      defaultProvider,
+    }: {
+      activeProvider: string;
+      defaultProvider?: string;
+    }) => {
+      (useSelector as jest.Mock).mockImplementation((selector: unknown) => {
+        if (selector === selectPerpsProvider) return activeProvider;
+        if (selector === selectPerpsDefaultProvider) return defaultProvider;
+        if (selector === selectPerpsEligibility) return true;
+        if (selector === selectSelectedInternalAccountAddress) {
+          return '0x1234567890abcdef1234567890abcdef12345678';
+        }
+        return { enabled: true };
+      });
+    };
+
+    it('prefers the venue named by the row over the default exchange', async () => {
+      mockSelectors({
+        activeProvider: 'aggregated',
+        defaultProvider: 'lighter',
+      });
+      const { result } = renderHook(() => usePerpsHomeActions());
+
+      await act(async () => {
+        await result.current.handleWithdrawFromProvider('hyperliquid');
+      });
+
+      expect(mockWithdrawWithConfirmation).toHaveBeenCalledWith('hyperliquid');
     });
   });
 

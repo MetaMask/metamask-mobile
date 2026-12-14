@@ -1062,12 +1062,6 @@ const BASE_PERPS_FLAGS = [
       enabled: true,
     },
   },
-  {
-    perpsTerminalBackendEnabled: {
-      enabled: true,
-      minimumVersion: '8.3.0',
-    },
-  },
 ];
 
 const BASE_PREDICT_FLAGS = [

@@ -2095,7 +2095,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           canShare: canShareCopyTrade(),
           copyTradeOrigin,
           orderType: orderForm.type,
-          activeProvider: activePerpsProvider,
+          activeProvider: orderVenueId ?? activePerpsProvider,
           asset: orderForm.asset,
           direction: orderForm.direction,
           leverage: orderForm.leverage,
@@ -2107,7 +2107,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
           !isPerpsProModeActive &&
           canPromptPerpsPostTrade({
             orderType: orderForm.type,
-            activeProvider: activePerpsProvider,
+            activeProvider: orderVenueId ?? activePerpsProvider,
           })
             ? resolvePostTradePrompt('perps')
             : undefined;

@@ -298,6 +298,7 @@ export const PerpsHomeViewSelectorsIDs = {
   FEEDBACK_BUTTON: 'perps-home-feedback-button',
   BACK_BUTTON: 'back-button',
   BACK_HOME_BUTTON: 'perps-home-back-button',
+  ACTIVITY_BUTTON: 'perps-home-activity-button',
   SEARCH_TOGGLE: 'perps-home-search-toggle',
   SEARCH_INPUT: 'perps-home-search',
   HOME_HEADING: 'perps-home-heading',
@@ -313,8 +314,6 @@ export const PerpsHomeViewSelectorsIDs = {
   ORDER_CARD: 'perps-home-order-card',
   ORDERS_ERROR: 'perps-orders-error',
   ORDERS_RETRY: 'perps-orders-retry',
-  ACTIVITY_ERROR: 'perps-activity-error',
-  ACTIVITY_RETRY: 'perps-activity-retry',
   SERVICE_INTERRUPTION_BANNER: 'perps-service-interruption-banner',
   COMPETITION_BANNER: 'perps-home-competition-banner',
   PRODUCTS_SECTION: 'perps-products',
@@ -1067,6 +1066,8 @@ export const PerpsTutorialSelectorsIDs = {
   CONTINUE_BUTTON: 'perps-tutorial-continue-button',
   SKIP_BUTTON: 'perps-tutorial-skip-button',
   LEARN_MORE_BUTTON: 'perps-tutorial-learn-more-button',
+  SELECT_DEFAULT_EXCHANGE: 'perps-tutorial-select-default-exchange',
+  NOT_NOW: 'perps-tutorial-not-now',
   CAROUSEL: 'perps-tutorial-carousel',
   CHARACTER_IMAGE: 'perps-tutorial-character-image',
   TUTORIAL_CARD: 'perps-tutorial-card',
@@ -1549,10 +1550,6 @@ export const PerpsMarketTradesListSelectorsIDs = {
   ROW: (index: number) => `perps-market-trades-row-${index}`,
 } as const;
 
-export const PerpsRecentActivityListSelectorsIDs = {
-  LIST: 'perps-recent-activity-list',
-  ROW: (index: number) => `perps-recent-activity-row-${index}`,
-} as const;
 export const PerpsRecoveryPanelTestIds = {
   PANEL: 'perps-recovery-panel',
 } as const;
@@ -1566,4 +1563,24 @@ export const PerpsTradeOnSelectorsIDs = {
   ROW: 'perps-trade-on-row',
   SHEET: 'perps-trade-on-sheet',
   SHEET_OPTION: 'perps-trade-on-sheet-option',
+} as const;
+
+export const PerpsSettingsViewSelectorsIDs = {
+  CONTAINER: 'perps-settings',
+  BACK: 'perps-settings-back',
+  DEFAULT_EXCHANGE: 'perps-settings-default-exchange',
+  DEFAULT_EXCHANGE_CHEVRON: 'perps-settings-default-exchange-chevron',
+  SUPPORT_BUTTON: 'perps-settings-support-button',
+  FEEDBACK_BUTTON: 'perps-settings-feedback-button',
+  LEARN_MORE_BUTTON: 'perps-settings-learn-more-button',
+} as const;
+
+export const PerpsDefaultExchangeSheetSelectorsIDs = {
+  SHEET: 'perps-default-exchange-sheet',
+  CLOSE: 'perps-default-exchange-close',
+  TABLE: 'perps-default-exchange-table',
+  COLUMN: 'perps-default-exchange-column',
+  RADIO: 'perps-default-exchange-radio',
+  STAT: 'perps-default-exchange-stat',
+  SAVE: 'perps-default-exchange-save',
 } as const;
