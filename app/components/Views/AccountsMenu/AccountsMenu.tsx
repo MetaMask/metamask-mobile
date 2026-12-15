@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView, Alert, Pressable } from 'react-native';
+import { ScrollView, Alert, Image, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
@@ -64,8 +64,8 @@ import { selectSelectedInternalAccountAddress } from '../../../selectors/account
 import { isHardwareAccount } from '../../../util/address';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
-import OrangeMenuBannerBackground from '../../../images/orange-menu-banner-background.svg';
-import OrangeOrbIcon from '../../../images/orange-orb-icon.svg';
+import orangeMenuBannerBackground from '../../../images/orange-menu-banner-background.png';
+import orangeOrbIcon from '../../../images/orange-orb-icon.png';
 import OrangeWordmark from '../../../images/orange-wordmark.svg';
 
 const AccountsMenu = () => {
@@ -503,11 +503,10 @@ const AccountsMenu = () => {
               testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
               style={tw`relative h-20 w-full items-center justify-center overflow-hidden`}
             >
-              <OrangeMenuBannerBackground
-                width="100%"
-                height="100%"
-                preserveAspectRatio="none"
-                style={tw`absolute inset-0`}
+              <Image
+                source={orangeMenuBannerBackground}
+                resizeMode="stretch"
+                style={tw`absolute inset-0 size-full`}
               />
               <Box className="items-center justify-center gap-1.5 px-4">
                 <OrangeWordmark width={171} height={14} />
@@ -538,7 +537,13 @@ const AccountsMenu = () => {
 
         {showOrangeEntry && isMember ? (
           <ActionListItem
-            startAccessory={<OrangeOrbIcon width={24} height={24} />}
+            startAccessory={
+              <Image
+                source={orangeOrbIcon}
+                resizeMode="contain"
+                style={tw`size-6`}
+              />
+            }
             label={orangeLabel}
             endAccessory={orangeRowEndAccessory}
             onPress={onPressOrange}
