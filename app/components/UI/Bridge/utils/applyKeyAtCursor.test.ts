@@ -58,6 +58,64 @@ describe('applyKeyAtCursor', () => {
     });
   });
 
+  it.each([
+    {
+      currentValue: '1234567890',
+      cursorPosition: 1,
+      decimals: 6,
+    },
+    { currentValue: '1234', cursorPosition: 1, decimals: 2 },
+    { currentValue: '100', cursorPosition: 0, decimals: 2 },
+  ])(
+    'rejects decimal insertion in $currentValue at $cursorPosition when the fraction would exceed $decimals decimals',
+    ({ currentValue, cursorPosition, decimals }) => {
+      expect(
+        applyKeyAtCursor({
+          currentValue,
+          pressedKey: Keys.Period,
+          cursorPosition,
+          decimals,
+        }),
+      ).toEqual({
+        value: currentValue,
+        cursorPosition,
+      });
+    },
+  );
+
+  it.each([
+    {
+      currentValue: '1234567890',
+      cursorPosition: 4,
+      decimals: 6,
+      expected: { value: '1234.567890', cursorPosition: 5 },
+    },
+    {
+      currentValue: '1234',
+      cursorPosition: 2,
+      decimals: 2,
+      expected: { value: '12.34', cursorPosition: 3 },
+    },
+    {
+      currentValue: '10',
+      cursorPosition: 0,
+      decimals: 2,
+      expected: { value: '0.10', cursorPosition: 2 },
+    },
+  ])(
+    'inserts decimal in $currentValue at $cursorPosition when the fraction fits $decimals decimals',
+    ({ currentValue, cursorPosition, decimals, expected }) => {
+      expect(
+        applyKeyAtCursor({
+          currentValue,
+          pressedKey: Keys.Period,
+          cursorPosition,
+          decimals,
+        }),
+      ).toEqual(expected);
+    },
+  );
+
   it('normalizes leading decimal insertion', () => {
     expect(
       applyKeyAtCursor({

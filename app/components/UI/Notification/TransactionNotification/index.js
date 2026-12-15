@@ -74,16 +74,19 @@ function TransactionNotification(props) {
 
     // The redesigned details only resolve the selected account's local activity;
     // anything else falls back to the confirmations details screen.
+    const localActivityItem = selectLocalActivityItemsByIdentifier(
+      store.getState(),
+    ).get(transactionId.toLowerCase());
     const canOpenActivityDetails =
-      isStrictHexString(transaction?.chainId) &&
-      selectLocalActivityItemsByIdentifier(store.getState()).has(
-        transactionId.toLowerCase(),
-      );
+      isStrictHexString(transaction?.chainId) && Boolean(localActivityItem);
 
     navigateToTransactionDetails(navigation, {
       transactionId,
       ...(canOpenActivityDetails
-        ? { chainId: toEvmCaipChainId(transaction.chainId) }
+        ? {
+            activityKind: localActivityItem.type,
+            chainId: toEvmCaipChainId(transaction.chainId),
+          }
         : {}),
     });
   }, [

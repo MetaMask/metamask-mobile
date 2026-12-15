@@ -33,37 +33,24 @@ describe('selectIsSocialV1Treatment', () => {
 });
 
 describe('selectHasSocialV1Access', () => {
-  it.each([
-    [true, false, true],
-    [false, true, true],
-    [true, true, true],
-    [false, false, false],
-  ])(
-    'with treatment %s and early access %s, returns %s',
-    (isTreatment, hasEarlyAccess, expected) => {
-      expect(
-        selectHasSocialV1Access.resultFunc(isTreatment, hasEarlyAccess),
-      ).toBe(expected);
-    },
-  );
+  it('is the treatment bucket alone', () => {
+    expect(selectHasSocialV1Access).toBe(selectIsSocialV1Treatment);
+  });
 });
 
 describe('selectIsSocialV1Enabled', () => {
   it.each([
-    [true, true, false, true],
-    [true, false, false, false],
-    [false, true, false, false],
-    [false, false, true, true],
-    [true, false, true, true],
-    [false, false, false, false],
+    [true, true, true],
+    [true, false, false],
+    [false, true, false],
+    [false, false, false],
   ])(
-    'with leaderboard %s, treatment %s and early access %s, returns %s',
-    (isSocialLeaderboardEnabled, isTreatment, hasEarlyAccess, expected) => {
+    'with leaderboard %s and treatment %s, returns %s',
+    (isSocialLeaderboardEnabled, isTreatment, expected) => {
       expect(
         selectIsSocialV1Enabled.resultFunc(
           isSocialLeaderboardEnabled,
           isTreatment,
-          hasEarlyAccess,
         ),
       ).toBe(expected);
     },

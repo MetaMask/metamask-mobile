@@ -15,6 +15,11 @@ interface KalshiPhoneCodeProps {
   /** The MFA operation the code entry reports. */
   operation?: MfaReason['operation'];
   /**
+   * The OTP method for `CodeStep`. `'totp'` hides the resend button and resent
+   * notice because authenticator app codes are generated on the user's device.
+   */
+  method?: Extract<MfaFlowStep, { name: 'otp' }>['method'];
+  /**
    * How many codes have gone to this number. Past one, the resent notice
    * shows, and the boxes clear, so the new code is typed fresh.
    */
@@ -26,18 +31,19 @@ interface KalshiPhoneCodeProps {
   /** Checks the code. Resolves a message to show if Kalshi refuses it. */
   onSubmit: (code: string) => Promise<string | undefined>;
   /** Sends a new code. The caller shows any failure and counts the send. */
-  onResend: () => Promise<void>;
+  onResend?: () => Promise<void>;
   onBack: () => void;
 }
 
 /**
- * Kalshi's texted or emailed code screen after the email: MFA's code entry
- * under the Kalshi logo. The new-account phone code and an existing account's
- * second code both use it.
+ * Kalshi's texted, emailed, or authenticator app code screen after the email:
+ * MFA's code entry under the Kalshi logo. The new-account phone code and an
+ * existing account's second code both use it.
  */
 const KalshiPhoneCode = ({
   description,
   operation = 'ukyc.kalshi.verifyPhone',
+  method = 'email_otp',
   codesSent,
   resendAvailableAt,
   isSending,
@@ -69,15 +75,16 @@ const KalshiPhoneCode = ({
     }
     if (action.type === 'resend') {
       setRefusedMessage(undefined);
-      void latest.current.onResend();
+      void latest.current.onResend?.();
     }
   }, []);
 
   const step: Extract<MfaFlowStep, { name: 'otp' }> = {
     name: 'otp',
     purpose: 'verify',
-    method: 'email_otp',
-    // The code went out before this screen opened.
+    method,
+    // The code went out before this screen opened, or lives on the user's
+    // authenticator app.
     codeSent: true,
   };
   const state: MfaFlowState = {
@@ -85,7 +92,7 @@ const KalshiPhoneCode = ({
     busy: isVerifying || isSending,
     resendAvailableAt,
     error: refusedMessage ? 'invalid_code' : undefined,
-    codeResent: codesSent > 1,
+    codeResent: method !== 'totp' && codesSent > 1,
     progress: { current: 1, total: 1 },
   };
 

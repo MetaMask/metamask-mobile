@@ -39,14 +39,23 @@ interface VendorMfaStepProps {
   onBack: () => void;
 }
 
+const SUPPORTED_VENDOR_MFA_METHODS = new Set([
+  'sms',
+  'email',
+  'authenticator-app',
+]);
+
 /**
- * Where the code went, as the code screen says it. The full number never
+ * Where the code comes from, as the code screen says it. The full number never
  * shows, only the last four digits Kalshi returns.
  *
  * @param challenge - The method and hint Kalshi returned.
  * @returns The description under the title.
  */
 const describeChallenge = ({ method, hint }: KycMfaChallengeStepMetadata) => {
+  if (method === 'authenticator-app') {
+    return strings('kyc.kalshi_vendor_mfa_code.description_authenticator_app');
+  }
   if (hint && method === 'sms') {
     return strings('kyc.kalshi_vendor_mfa_code.description_sms', {
       lastFour: hint,
@@ -62,20 +71,21 @@ const describeChallenge = ({ method, hint }: KycMfaChallengeStepMetadata) => {
 
 /**
  * The second code for an email that already has a Kalshi account. Kalshi
- * picks where the code goes, so there is no number to enter.
+ * picks the method, so there is no number to enter.
  *
  * Opening the step without a challenge in its metadata reads the step, then
- * sends the code once if kyc-api has no challenge either. The send saves the
+ * sends the challenge once if kyc-api has none either. The send saves the
  * step with its metadata, so the challenge comes back through `metadata`. A
- * challenge already there (a reopen, another device) shows its hint without
+ * challenge already there (a reopen, another device) shows its screen without
  * sending again. A send that went out without a challenge (kyc-api could not
  * be read after it) shows the code boxes without a hint, and the step is read
  * again for it.
- * Sign-in methods Kalshi sends nothing for, such as an authenticator app, and
- * accounts Kalshi won't link stop here with a message. An account that never
- * finished signing up with Kalshi goes to Continue on Kalshi. When Kalshi's
- * binding changed during the link, the user can start it again. Back leaves
- * the flow.
+ * Text, email, and authenticator app codes are verified here; authenticator
+ * apps generate codes locally so no resend button is shown. Unsupported
+ * sign-in methods, such as passkeys, and accounts Kalshi won't link stop here
+ * with a message. An account that never finished signing up with Kalshi goes
+ * to Continue on Kalshi. When Kalshi's binding changed during the link, the
+ * user can start it again. Back leaves the flow.
  */
 const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   const [resendAvailableAt, setResendAvailableAt] = useState<number>();
@@ -90,6 +100,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   const autoSentRef = useRef(false);
 
   const hasChallenge = challenge !== undefined;
+  const isAuthenticatorApp = challenge?.method === 'authenticator-app';
 
   /**
    * Asks Kalshi for a code, with the retry dialog if it fails. Each attempt
@@ -127,6 +138,9 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
                   ? KALSHI_RESEND_COOLDOWN_MS
                   : retryAfterSeconds * 1000),
             );
+            // A refusal to send again this soon leaves the restart page for
+            // the page that waits out the cooldown.
+            setOutcome(undefined);
             // Only the relay's own code means Kalshi has a code out. A 429
             // without it, which `isVendorRateLimited` also matches, doesn't.
             if (
@@ -149,6 +163,7 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
         }
         setResendAvailableAt(Date.now() + KALSHI_RESEND_COOLDOWN_MS);
         setCodesSent((count) => count + 1);
+        setOutcome(undefined);
         if (!hasChallenge && !getStepMetadata(step, 'kalshi_mfa_challenge')) {
           void refreshKalshiStep();
         }
@@ -212,19 +227,22 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
   );
 
   // The first code goes out on its own once per visit. A failed read sends
-  // nothing and leaves Send code.
+  // nothing and leaves Send code. Leaving the page during the read sends
+  // nothing either.
   useEffect(() => {
     if (hasChallenge || autoSentRef.current) {
-      return;
+      return undefined;
     }
     autoSentRef.current = true;
+    const visit = new AbortController();
     const sendOnOpen = async () => {
       const step = await readStepWhileBusy();
-      if (step) {
+      if (step && !visit.signal.aborted) {
         await sendUnlessSent(step);
       }
     };
     void sendOnOpen();
+    return () => visit.abort();
   }, [hasChallenge, readStepWhileBusy, sendUnlessSent]);
 
   /** Send code reads the step first, and still sends when the read fails. */
@@ -234,10 +252,10 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
 
   /**
    * Starts the link again after Kalshi's binding changed: a new code, unless
-   * kyc-api has moved the session to another step.
+   * kyc-api has moved the session to another step. The restart page stays,
+   * busy, until the code is out, so a send that fails leaves Start again.
    */
   const startLinkAgain = async () => {
-    setOutcome(undefined);
     setResendAvailableAt(undefined);
     const step = await readStepWhileBusy();
     if (step && step.id !== 'kalshi_mfa_challenge') {
@@ -283,6 +301,15 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
         setOutcome(linkOutcome);
         return undefined;
       }
+      const errorCode = getKycKalshiErrorCode(caught);
+      if (
+        isAuthenticatorApp &&
+        (errorCode === 'otp_incorrect' || errorCode === 'otp_expired')
+      ) {
+        return strings(
+          'kyc.kalshi_vendor_mfa_code.authenticator_app_code_incorrect',
+        );
+      }
       return errorMessage(caught);
     }
   };
@@ -319,16 +346,12 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
     );
   }
 
-  if (challenge && challenge.method !== 'sms' && challenge.method !== 'email') {
+  if (challenge && !SUPPORTED_VENDOR_MFA_METHODS.has(challenge.method)) {
     return (
       <KalshiStepLayout
         onBack={onBack}
         title={strings('kyc.kalshi_vendor_mfa_unsupported.title')}
-        body={strings(
-          challenge.method === 'authenticator-app'
-            ? 'kyc.kalshi_vendor_mfa_unsupported.authenticator_app'
-            : 'kyc.kalshi_vendor_mfa_unsupported.other',
-        )}
+        body={strings('kyc.kalshi_vendor_mfa_unsupported.other')}
         primary={{
           label: strings('kyc.kalshi_onboarding.back'),
           onPress: onBack,
@@ -345,13 +368,18 @@ const VendorMfaStep = ({ metadata: challenge, onBack }: VendorMfaStepProps) => {
           : strings('kyc.kalshi_vendor_mfa_code.description_no_hint')
       }
       operation="ukyc.kalshi.verifyVendorMfa"
+      method={isAuthenticatorApp ? 'totp' : 'email_otp'}
       codesSent={codesSent}
       resendAvailableAt={resendAvailableAt}
       isSending={isSending}
       onSubmit={verifyCode}
-      onResend={async () => {
-        await sendCode();
-      }}
+      onResend={
+        isAuthenticatorApp
+          ? undefined
+          : async () => {
+              await sendCode();
+            }
+      }
       onBack={onBack}
     />
   );

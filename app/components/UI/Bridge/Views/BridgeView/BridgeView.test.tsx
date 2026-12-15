@@ -3490,6 +3490,111 @@ describe('BridgeView', () => {
       expect(mockGoBack).not.toHaveBeenCalled();
     });
 
+    describe('quote requests from drag previews', () => {
+      // Fake timers also replace the frozen global Date.now mock, which would
+      // otherwise keep lodash debounce from ever firing.
+      beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00.000Z') });
+        jest
+          .mocked(selectSourceWalletAddress)
+          .mockReturnValue('0x1234567890123456789012345678901234567890');
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+        jest.mocked(selectSourceWalletAddress).mockReset();
+      });
+
+      const renderOnLimitTabWithValidInputs = async () => {
+        mockRoute.params = {
+          sourcePage: 'test',
+          initialTab: BridgeTabKey.Limit,
+        } as BridgeRouteParams;
+        const testState = merge(
+          {},
+          createBridgeTestState({
+            bridgeReducerOverrides: { sourceAmount: '1.0' },
+          }),
+          {
+            engine: {
+              backgroundState: {
+                RemoteFeatureFlagController: {
+                  remoteFeatureFlags: {
+                    swapsLimitOrder: { enabled: true },
+                    swapsRecurringBuy: { enabled: true },
+                  },
+                },
+              },
+            },
+          },
+        ) as DeepPartial<RootState>;
+        const rendered = renderScreen(
+          BridgeView,
+          { name: Routes.BRIDGE.ROOT },
+          { state: testState },
+        );
+        mockRoute.params.initialTab = undefined;
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+        expect(
+          rendered.getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
+        ).toBeOnTheScreen();
+        return rendered;
+      };
+
+      it('does not request quotes while a drag from the Limit tab previews its neighbours', async () => {
+        const { getByTestId, queryByTestId } =
+          await renderOnLimitTabWithValidInputs();
+        const updateBridgeQuoteRequestParams = jest.mocked(
+          Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+        );
+        updateBridgeQuoteRequestParams.mockClear();
+
+        await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+          pageScrollState: 'dragging',
+        });
+        expect(
+          getByTestId(BridgeViewSelectorsIDs.BRIDGE_VIEW_SCROLL),
+        ).toBeOnTheScreen();
+        expect(
+          getByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_CONTAINER),
+        ).toBeOnTheScreen();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT * 2);
+        });
+
+        await settlePager(getByTestId);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT * 2);
+        });
+
+        expect(
+          queryByTestId(BridgeViewSelectorsIDs.BRIDGE_VIEW_SCROLL),
+        ).toBeNull();
+        expect(updateBridgeQuoteRequestParams).not.toHaveBeenCalled();
+      });
+
+      it('requests Market quotes once a drag from the Limit tab settles on Market', async () => {
+        const { getByTestId } = await renderOnLimitTabWithValidInputs();
+        const updateBridgeQuoteRequestParams = jest.mocked(
+          Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+        );
+        updateBridgeQuoteRequestParams.mockClear();
+
+        await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+          pageScrollState: 'dragging',
+        });
+        await firePagerEvent(getByTestId, 'pageSelected', { position: 0 });
+        await settlePager(getByTestId);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('keeps the pager scrollable on the Market tab and leaves right swipes to the native back gesture on iOS', async () => {
       const { getByTestId } = renderScreen(
         BridgeView,

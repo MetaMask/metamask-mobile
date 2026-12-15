@@ -81,7 +81,7 @@
   },
   "app/components/UI/AssetOverview/Price/Price.styles.tsx": {
     "@metamask/design-tokens/spacing-grid": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/AssetOverview/PriceChart/PriceChart.styles.tsx": {
@@ -177,11 +177,6 @@
   "app/components/UI/CollectibleDetectionModal/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 1
-    }
-  },
-  "app/components/UI/CollectibleOverview/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 3
     }
   },
   "app/components/UI/ConnectHeader/index.tsx": {
@@ -324,11 +319,6 @@
       "count": 2
     }
   },
-  "app/components/UI/Perps/Views/PerpsAdjustMarginView/PerpsAdjustMarginView.tsx": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/Views/PerpsHeroCardView/PerpsHeroCardView.styles.ts": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
@@ -420,11 +410,6 @@
     }
   },
   "app/components/UI/Perps/Views/PerpsRedirect.view.test.tsx": {
-    "component-view/no-clear-all-mocks-without-reset": {
-      "count": 1
-    }
-  },
-  "app/components/UI/Perps/Views/PerpsSelectAdjustMarginActionView/PerpsSelectAdjustMarginActionView.view.test.tsx": {
     "component-view/no-clear-all-mocks-without-reset": {
       "count": 1
     }

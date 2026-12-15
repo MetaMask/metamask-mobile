@@ -21,8 +21,9 @@ interface KalshiPhoneEntryProps {
 }
 
 /**
- * The Kalshi phone step: the shared phone number entry (country picker,
- * formatting, validation) under the Kalshi logo, with Kalshi's copy.
+ * The Kalshi phone step: the shared phone number entry (formatting,
+ * validation) under the Kalshi logo, with Kalshi's copy, locked to US (+1)
+ * numbers.
  */
 const KalshiPhoneEntry = ({
   onSubmit,
@@ -47,6 +48,9 @@ const KalshiPhoneEntry = ({
         isSubmitting={isSubmitting}
         error={error}
         testIdPrefix={TEST_ID_PREFIX}
+        // Kalshi accepts US numbers only.
+        defaultCountry="US"
+        isCountryLocked
       />
     </KalshiOtpLayout>
   );
