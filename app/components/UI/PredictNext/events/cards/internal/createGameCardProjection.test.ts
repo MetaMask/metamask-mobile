@@ -248,6 +248,32 @@ describe('createGameCardProjection', () => {
     expect(result.hiddenMarketCount).toBe(1);
   });
 
+  it('keeps sub-cent and near-one quotes open and omits the empty-book 1', () => {
+    const event = createEvent([
+      createMarket('away', 'away', '0.003'),
+      createMarket('draw', 'draw', '1'),
+      createMarket('home', 'home', '0.999'),
+    ]);
+
+    const result = createGameCardProjection(event, game);
+
+    expect(result.teams.away).toMatchObject({
+      formattedPrice: '<1¢',
+      percentLabel: '<1%',
+      canOrder: true,
+    });
+    expect(result.teams.home).toMatchObject({
+      formattedPrice: '>99¢',
+      percentLabel: '>99%',
+      canOrder: true,
+    });
+    expect(result.draw).toMatchObject({
+      formattedPrice: undefined,
+      percentLabel: undefined,
+      canOrder: false,
+    });
+  });
+
   it('marks an inactive Market quote as non-orderable', () => {
     const event = createEvent([
       createMarket('away', 'away', '0.47', 'inactive'),

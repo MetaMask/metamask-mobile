@@ -2302,6 +2302,71 @@ describe('EventMarketList', () => {
       ).toHaveTextContent('Buy 43¢');
     });
 
+    it('keeps a sub-cent ask open in the chance and Buy', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const subCent: PredictEvent = {
+        ...event,
+        markets: [
+          {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '0.003' as PredictDecimal },
+              market.outcomes[1],
+            ],
+          },
+          ...event.markets.slice(1),
+        ],
+      };
+      const position = makePredictNextPosition({ marketId: market.id });
+      const { view } = await renderPositions(subCent, [position]);
+      const card = cardOf(view, position);
+
+      expect(
+        card.getByTestId(
+          EventMarketListTestIds.positionChance(position.marketId, 'yes'),
+        ),
+      ).toHaveTextContent('<1% to win');
+      expect(
+        card.getByTestId(
+          EventMarketListTestIds.positionBuy(position.marketId, 'yes'),
+        ),
+      ).toHaveTextContent('Buy <1¢');
+    });
+
+    it('shows the empty-book Ask Price of 1 as unavailable on the Position card', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const emptyBook: PredictEvent = {
+        ...event,
+        markets: [
+          {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '1' as PredictDecimal },
+              market.outcomes[1],
+            ],
+          },
+          ...event.markets.slice(1),
+        ],
+      };
+      const position = makePredictNextPosition({ marketId: market.id });
+      const { view } = await renderPositions(emptyBook, [position]);
+      const card = cardOf(view, position);
+      const buy = card.getByTestId(
+        EventMarketListTestIds.positionBuy(position.marketId, 'yes'),
+      );
+
+      expect(
+        card.queryByTestId(
+          EventMarketListTestIds.positionChance(position.marketId, 'yes'),
+        ),
+      ).not.toBeOnTheScreen();
+      expect(buy).toHaveTextContent('Buy –');
+      expect(buy.props.accessibilityLabel).toBe('Buy, price unavailable');
+      expect(buy).toBeDisabled();
+    });
+
     it('shows a losing No Position in red and buys its No side', async () => {
       const event = makePredictNextCompositeGameEvent();
       const [market] = event.markets;

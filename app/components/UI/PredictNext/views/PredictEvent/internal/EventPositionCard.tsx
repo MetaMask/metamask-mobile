@@ -16,6 +16,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import { getTeamAbbreviation } from '../../../events/game';
 import {
   formatAskPrice,
+  formatPercentValue,
   getAskPricePercent,
 } from '../../../events/shared/formatting';
 import { isOutcomeTradeable } from '../../../events/shared/tradeable';
@@ -102,11 +103,10 @@ export const getPositionChanceText = (
   heldOutcome?: PredictOutcome,
 ): string | undefined => {
   const chance = getAskPricePercent(heldOutcome?.askPrice);
-  return chance === undefined
+  const percent = formatPercentValue(chance);
+  return percent === undefined
     ? undefined
-    : strings('predict_next.event.position.chance_to_win', {
-        percent: Math.round(chance),
-      });
+    : strings('predict_next.event.position.chance_to_win', { percent });
 };
 
 /** "12 shares at 64¢" for screen readers, or `undefined` in privacy mode. */
