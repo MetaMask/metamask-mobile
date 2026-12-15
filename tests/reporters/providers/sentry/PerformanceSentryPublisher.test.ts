@@ -1240,7 +1240,7 @@ describe('PerformanceSentryPublisher', () => {
           ...stepSummary,
           steps: [
             {
-              step: 'type amount → quote shown',
+              step: 'Type amount → Quote shown',
               source: 'network_only',
               phase: 'during',
               total: 2,
@@ -1277,7 +1277,7 @@ describe('PerformanceSentryPublisher', () => {
               [span.data['api.step'], span.data['api.step.source']] as const,
           ),
         ).toEqual([
-          ['type amount → quote shown', 'network_only'],
+          ['Type amount → Quote shown', 'network_only'],
           ['phase:login_wallet_home', 'phase'],
         ]);
         const endpointSpan = payload.spans.find(
@@ -1286,7 +1286,7 @@ describe('PerformanceSentryPublisher', () => {
         );
         expect(endpointSpan.data['api.step.source']).toBe('network_only');
         expect(endpointSpan.data['api.step_endpoint']).toBe(
-          'type amount → quote shown | GET api.example.com/getQuoteStream',
+          'Type amount → Quote shown | GET api.example.com/getQuoteStream',
         );
       });
 

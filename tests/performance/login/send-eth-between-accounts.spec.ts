@@ -23,7 +23,7 @@ test.describe(`${Performance} ${System}`, () => {
       await enableHermesAppProfiling();
 
       const openSendTimer = new TimerHelper(
-        'Open Send flow and select ETH',
+        'Send tap → ETH selected',
         undefined,
         currentDeviceDetails.platform,
       );
@@ -33,7 +33,7 @@ test.describe(`${Performance} ${System}`, () => {
       });
 
       const reviewSendTimer = new TimerHelper(
-        'Enter amount, recipient, and open Send review',
+        'Amount and recipient → Send review',
         undefined,
         currentDeviceDetails.platform,
       );
@@ -45,7 +45,7 @@ test.describe(`${Performance} ${System}`, () => {
       });
 
       const confirmSendTimer = new TimerHelper(
-        'Confirm ETH send and wait for transaction confirmation',
+        'Confirm tap → Transaction confirmed',
         undefined,
         currentDeviceDetails.platform,
       );
