@@ -6205,7 +6205,7 @@
   },
   "app/components/UI/Perps/Views/PerpsTPSLView/PerpsTPSLView.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 11
