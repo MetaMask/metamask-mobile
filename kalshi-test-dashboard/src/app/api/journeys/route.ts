@@ -21,6 +21,8 @@ interface DbJourneyRow {
   feature: string;
   category: string;
   group_name: string;
+  skill: string | null;
+  display_order: number;
   scenario: string;
   expected: string;
   prompt_template: string;
@@ -33,9 +35,19 @@ export async function GET(request: Request) {
 
   const [journeyRows, runRows] = await Promise.all([
     sql<DbJourneyRow>(
-      `select id, title, feature, category, group_name, scenario, expected, prompt_template, created_at
+      `select id, title, feature, category, group_name, skill, display_order,
+              scenario, expected, prompt_template, created_at
        from journeys
-       order by created_at asc, id asc`,
+       order by
+         case skill
+           when 'kalshi-kyc-visual-testing' then 1
+           when 'kalshi-kyc-linking-visual-testing' then 2
+           else 3
+         end asc,
+         coalesce(skill, 'zzz') asc,
+         display_order asc,
+         created_at asc,
+         id asc`,
     ),
     sql<DbRunRow>(
       `select id, journey_id, status, summary, platform, theme, environment,
@@ -82,6 +94,7 @@ export async function GET(request: Request) {
       feature: row.feature,
       category: row.category,
       groupName: row.group_name,
+      skill: row.skill ?? null,
       scenario: row.scenario,
       expected: row.expected,
       promptTemplate: row.prompt_template,
@@ -148,10 +161,20 @@ export async function POST(request: Request) {
   }
 
   const inserted = await sql<DbJourneyRow>(
-    `insert into journeys (id, title, feature, category, group_name, scenario, expected, prompt_template)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)
-     returning id, title, feature, category, group_name, scenario, expected, prompt_template, created_at`,
-    [j.id, j.title, j.feature, j.category, j.groupName, j.scenario, j.expected, j.promptTemplate],
+    `insert into journeys (id, title, feature, category, group_name, skill, scenario, expected, prompt_template)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     returning id, title, feature, category, group_name, skill, display_order, scenario, expected, prompt_template, created_at`,
+    [
+      j.id,
+      j.title,
+      j.feature,
+      j.category,
+      j.groupName,
+      j.skill,
+      j.scenario,
+      j.expected,
+      j.promptTemplate,
+    ],
   );
 
   const row = inserted[0];
@@ -161,6 +184,7 @@ export async function POST(request: Request) {
     feature: row.feature,
     category: row.category,
     groupName: row.group_name,
+    skill: row.skill ?? null,
     scenario: row.scenario,
     expected: row.expected,
     promptTemplate: row.prompt_template,

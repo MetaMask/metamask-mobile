@@ -57,6 +57,7 @@ export interface JourneyItem {
   feature: string;
   category: string;
   groupName: string;
+  skill: string | null;
   scenario: string;
   expected: string;
   promptTemplate: string;

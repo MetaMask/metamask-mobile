@@ -14,6 +14,7 @@ export function AddJourneyModal({ open, onClose, onCreated }: AddJourneyModalPro
   const [id, setId] = useState("");
   const [title, setTitle] = useState("");
   const [feature, setFeature] = useState("Kalshi");
+  const [skill, setSkill] = useState("kalshi-kyc-visual-testing");
   const [category, setCategory] = useState("Happy paths");
   const [groupName, setGroupName] = useState("New Kalshi user");
   const [scenario, setScenario] = useState("");
@@ -36,6 +37,7 @@ export function AddJourneyModal({ open, onClose, onCreated }: AddJourneyModalPro
           id: id.trim(),
           title: title.trim(),
           feature: feature.trim(),
+          ...(skill.trim() ? { skill: skill.trim() } : {}),
           category: category.trim(),
           groupName: groupName.trim(),
           scenario: scenario.trim(),
@@ -120,6 +122,24 @@ export function AddJourneyModal({ open, onClose, onCreated }: AddJourneyModalPro
                   placeholder="Kalshi"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
                 />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Skill (group name)
+                </label>
+                <input
+                  type="text"
+                  list="existing-skills"
+                  value={skill}
+                  onChange={(e) => setSkill(e.target.value)}
+                  placeholder="kalshi-kyc-visual-testing"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+                />
+                <datalist id="existing-skills">
+                  <option value="kalshi-kyc-visual-testing" />
+                  <option value="kalshi-kyc-linking-visual-testing" />
+                </datalist>
               </div>
 
               <div className="sm:col-span-2">

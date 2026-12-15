@@ -40,7 +40,7 @@ export function DashboardClient() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [featureFilter, setFeatureFilter] = useState("all");
-  const [groupFilter, setGroupFilter] = useState("all");
+  const [skillFilter, setSkillFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [platformFilter, setPlatformFilter] = useState("all");
 
@@ -84,8 +84,8 @@ export function DashboardClient() {
     () => Array.from(new Set(journeys.map((j) => j.feature))).sort(),
     [journeys],
   );
-  const groupOptions = useMemo(
-    () => Array.from(new Set(journeys.map((j) => j.groupName))).sort(),
+  const skillOptions = useMemo(
+    () => Array.from(new Set(journeys.map((j) => j.skill ?? "Unassigned"))),
     [journeys],
   );
   const platformOptions = useMemo(() => {
@@ -100,7 +100,7 @@ export function DashboardClient() {
     const q = searchQuery.trim().toLowerCase();
     return journeys.filter((j) => {
       if (featureFilter !== "all" && j.feature !== featureFilter) return false;
-      if (groupFilter !== "all" && j.groupName !== groupFilter) return false;
+      if (skillFilter !== "all" && (j.skill ?? "Unassigned") !== skillFilter) return false;
       if (statusFilter !== "all" && j.latestStatus !== statusFilter) return false;
       if (platformFilter !== "all") {
         const hasPlatform =
@@ -109,24 +109,33 @@ export function DashboardClient() {
         if (!hasPlatform) return false;
       }
       if (q) {
-        const hay = `${j.id} ${j.title} ${j.feature} ${j.category} ${j.groupName} ${
+        const hay = `${j.id} ${j.title} ${j.feature} ${j.skill ?? ""} ${j.category} ${j.groupName} ${
           j.latestRun?.summary ?? ""
         }`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [journeys, searchQuery, featureFilter, groupFilter, statusFilter, platformFilter]);
+  }, [journeys, searchQuery, featureFilter, skillFilter, statusFilter, platformFilter]);
 
   const groupedJourneys = useMemo(() => {
-    const groups = new Map<string, { category: string; groupName: string; items: JourneyItem[] }>();
+    const groups = new Map<
+      string,
+      { skill: string; subtitle: string; items: JourneyItem[]; passedCount: number }
+    >();
     for (const j of filteredJourneys) {
-      const key = `${j.category}:::${j.groupName}`;
-      const existing = groups.get(key);
+      const skillKey = j.skill ?? "Unassigned";
+      const existing = groups.get(skillKey);
       if (existing) {
         existing.items.push(j);
+        if (j.latestStatus === "passed") existing.passedCount += 1;
       } else {
-        groups.set(key, { category: j.category, groupName: j.groupName, items: [j] });
+        groups.set(skillKey, {
+          skill: skillKey,
+          subtitle: j.groupName,
+          items: [j],
+          passedCount: j.latestStatus === "passed" ? 1 : 0,
+        });
       }
     }
     return Array.from(groups.values());
@@ -135,7 +144,7 @@ export function DashboardClient() {
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
     featureFilter !== "all" ||
-    groupFilter !== "all" ||
+    skillFilter !== "all" ||
     statusFilter !== "all" ||
     platformFilter !== "all";
 
@@ -296,11 +305,11 @@ export function DashboardClient() {
             options={featureOptions}
           />
           <FilterSelect
-            ariaLabel="Filter by group"
-            value={groupFilter}
-            onChange={setGroupFilter}
-            allLabel="All Groups"
-            options={groupOptions}
+            ariaLabel="Filter by skill"
+            value={skillFilter}
+            onChange={setSkillFilter}
+            allLabel="All Skills"
+            options={skillOptions}
           />
           <select
             aria-label="Filter by status"
@@ -328,7 +337,7 @@ export function DashboardClient() {
               onClick={() => {
                 setSearchQuery("");
                 setFeatureFilter("all");
-                setGroupFilter("all");
+                setSkillFilter("all");
                 setStatusFilter("all");
                 setPlatformFilter("all");
               }}
@@ -380,18 +389,24 @@ export function DashboardClient() {
           <div className="space-y-5">
             {groupedJourneys.map((group) => (
               <section
-                key={`${group.category}-${group.groupName}`}
+                key={group.skill}
                 className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs"
               >
-                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 sm:px-5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-800">{group.category}</span>
-                    <span className="text-slate-300">/</span>
-                    <span className="text-xs font-medium text-slate-600">{group.groupName}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 sm:px-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
+                      {group.skill}
+                    </span>
+                    <span className="text-xs font-medium text-slate-500">{group.subtitle}</span>
                   </div>
-                  <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">
-                    {group.items.length} {group.items.length === 1 ? "journey" : "journeys"}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/20">
+                      {group.passedCount}/{group.items.length} passed
+                    </span>
+                    <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">
+                      {group.items.length} {group.items.length === 1 ? "story" : "stories"}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="divide-y divide-slate-100">

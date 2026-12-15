@@ -191,6 +191,7 @@ export function JourneyDetailDrawer({
                 {journey.id}
               </span>
               <span className="text-xs font-medium text-slate-500">
+                {journey.skill ? `${journey.skill} · ` : ""}
                 {journey.feature} · {journey.category} · {journey.groupName}
               </span>
             </div>

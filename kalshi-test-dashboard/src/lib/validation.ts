@@ -118,6 +118,7 @@ export interface ValidatedJourneyInput {
   feature: string;
   category: string;
   groupName: string;
+  skill: string | null;
   scenario: string;
   expected: string;
   promptTemplate: string;
@@ -145,6 +146,8 @@ export function validateJourneyInput(
   const groupName = asTrimmedString(body.groupName ?? body.group_name, 120);
   if (!groupName) return { ok: false, error: "groupName is required" };
 
+  const skill = asOptionalString(body.skill ?? body.skillName ?? body.skill_name, 120);
+
   const scenario = asTrimmedString(body.scenario, 8000);
   if (!scenario) return { ok: false, error: "scenario is required" };
 
@@ -154,11 +157,11 @@ export function validateJourneyInput(
   const rawPrompt = asOptionalString(body.promptTemplate ?? body.prompt_template, 4000);
   const promptTemplate =
     rawPrompt ??
-    `Run visual test journey ${id} (${feature}: ${title}) on iOS light mode and report the run JSON (status, summary, step checkpoints, network requests, and error logs) to the Kalshi Visual Test Dashboard.`;
+    `Run ${skill ?? `visual test journey ${id}`} (${feature}: ${title}) on iOS light mode and report the ${id} run JSON to the Kalshi Visual Test Dashboard.`;
 
   return {
     ok: true,
-    value: { id, title, feature, category, groupName, scenario, expected, promptTemplate },
+    value: { id, title, feature, category, groupName, skill, scenario, expected, promptTemplate },
   };
 }
 
