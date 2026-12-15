@@ -8,6 +8,7 @@ import {
   IconName,
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
+import ButtonIconGlass from '../../../../../../component-library/components-temp/ButtonIconGlass';
 import CapsuleGlass, {
   CAPSULE_ITEM_HIT_SLOP,
 } from '../../../../../../component-library/components-temp/CapsuleGlass';
@@ -57,24 +58,35 @@ export const HomeHeaderActions = ({
     );
   }
 
-  if (!isVenueSelectorShown && !onSearch) {
-    return null;
+  if (!onSearch) {
+    return isVenueSelectorShown ? (
+      <PredictVenueSelectorButton
+        variant="glass"
+        capsuleTestID={PredictHomeTestIds.HEADER_ACTIONS}
+      />
+    ) : null;
+  }
+
+  if (!isVenueSelectorShown) {
+    return (
+      <ButtonIconGlass
+        isCapsule
+        capsuleTestID={PredictHomeTestIds.HEADER_ACTIONS}
+        {...searchButtonProps(onSearch)}
+      />
+    );
   }
 
   return (
     <CapsuleGlass
-      className={
-        isVenueSelectorShown && onSearch ? 'gap-1 px-2' : 'w-10 justify-center'
-      }
+      className="gap-1 px-2"
       testID={PredictHomeTestIds.HEADER_ACTIONS}
     >
       <PredictVenueSelectorButton variant="glass-group" />
-      {onSearch ? (
-        <ButtonIcon
-          {...searchButtonProps(onSearch)}
-          hitSlop={CAPSULE_ITEM_HIT_SLOP}
-        />
-      ) : null}
+      <ButtonIcon
+        {...searchButtonProps(onSearch)}
+        hitSlop={CAPSULE_ITEM_HIT_SLOP}
+      />
     </CapsuleGlass>
   );
 };

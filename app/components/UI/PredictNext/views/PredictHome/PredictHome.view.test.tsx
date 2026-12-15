@@ -386,6 +386,28 @@ describe('PredictHome', () => {
       netInfoMock.__resetMockNetInfo();
     });
 
+    it.each([
+      { enabled: true, offline: false, variant: 'glass' },
+      { enabled: false, offline: false, variant: 'standard' },
+      { enabled: true, offline: true, variant: 'standard' },
+    ])(
+      'keeps portfolio tiles $variant with brand refresh enabled=$enabled and offline=$offline',
+      async ({ enabled, offline, variant }) => {
+        if (offline) {
+          netInfoMock.__resetMockNetInfo();
+        }
+        const actions = jest.spyOn(PortfolioActionsModule, 'PortfolioActions');
+        const view = renderPredictNext(false, {
+          remoteFeatureFlags: {
+            predictBrandRefresh: { enabled, minimumVersion: '0.0.0' },
+          },
+        });
+        await view.findByTestId(PredictHomeTestIds.POSITIONS);
+
+        expect(actions.mock.calls.at(-1)?.[0].variant).toBe(variant);
+      },
+    );
+
     it('floats the header over the content when the Predict brand refresh is on', async () => {
       const view = renderPredictNext(false, {
         remoteFeatureFlags: BRAND_REFRESH,
@@ -422,6 +444,9 @@ describe('PredictHome', () => {
         PredictVenueSelectorTestIds.BUTTON,
         PredictHomeTestIds.SEARCH,
       ]);
+      for (const button of headerActions(view).getAllByRole('button')) {
+        expect(button).toHaveProp('hitSlop', { top: 4, bottom: 4 });
+      }
       expect(
         headerActions(view).getByLabelText(
           strings('predict_next.venue_selector.button_label'),
@@ -484,6 +509,9 @@ describe('PredictHome', () => {
           .getAllByRole('button')
           .map((button) => button.props.testID),
       ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
+      expect(
+        headerActions(view).getByTestId(PredictVenueSelectorTestIds.BUTTON),
+      ).toHaveProp('hitSlop', 4);
       expect(view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS)).toHaveStyle({
         width: 40,
         height: 40,
@@ -536,6 +564,9 @@ describe('PredictHome', () => {
       await view.findByTestId(PredictHomeTestIds.SEARCH);
 
       expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
+      expect(
+        headerActions(view).getByTestId(PredictHomeTestIds.SEARCH),
+      ).toHaveProp('hitSlop', 4);
       expect(view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS)).toHaveStyle({
         width: 40,
         height: 40,
