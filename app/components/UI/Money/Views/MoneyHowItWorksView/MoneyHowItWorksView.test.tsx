@@ -256,7 +256,9 @@ describe('MoneyHowItWorksView', () => {
     expect(getByTestId(MoneyHowItWorksViewTestIds.CONTAINER)).toBeOnTheScreen();
     expect(
       getByText(
-        strings('money.how_it_works_page.description_1', { percentage: '-' }),
+        strings('money.how_it_works_page.description_1_v2', {
+          percentage: '-',
+        }),
       ),
     ).toBeOnTheScreen();
   });

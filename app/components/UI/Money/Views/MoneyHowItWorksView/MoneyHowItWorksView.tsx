@@ -139,7 +139,7 @@ const MoneyHowItWorksView = () => {
             color={TextColor.TextAlternative}
             testID={MoneyHowItWorksViewTestIds.DESCRIPTION_1}
           >
-            {strings('money.how_it_works_page.description_1', {
+            {strings('money.how_it_works_page.description_1_v2', {
               percentage: apyPercent ?? '-',
             })}
           </Text>

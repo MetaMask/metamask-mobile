@@ -109,13 +109,13 @@ export const MoneyDepositApySheet = ({
               title={strings(
                 'confirm.money_deposit.apy_info_sheet.why_it_changes_title',
               )}
-              body={strings('money.apy_tooltip.why_it_changes_body')}
+              body={strings('money.apy_tooltip.why_it_changes_body_v2')}
             />
             <ApySection
               title={strings(
                 'confirm.money_deposit.apy_info_sheet.where_it_comes_from_title',
               )}
-              body={strings('money.apy_tooltip.where_it_comes_from_body')}
+              body={strings('money.apy_tooltip.where_it_comes_from_body_v2')}
             />
           </Box>
         </ScrollView>

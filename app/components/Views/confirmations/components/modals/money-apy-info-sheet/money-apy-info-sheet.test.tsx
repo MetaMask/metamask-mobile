@@ -42,10 +42,10 @@ describe('MoneyDepositApySheet', () => {
     ).toBeOnTheScreen();
     expect(getByText('Why it changes')).toBeOnTheScreen();
     expect(
-      getByText(strings('money.apy_tooltip.why_it_changes_body')),
+      getByText(strings('money.apy_tooltip.why_it_changes_body_v2')),
     ).toBeOnTheScreen();
     expect(
-      getByText(strings('money.apy_tooltip.where_it_comes_from_body')),
+      getByText(strings('money.apy_tooltip.where_it_comes_from_body_v2')),
     ).toBeOnTheScreen();
   });
 

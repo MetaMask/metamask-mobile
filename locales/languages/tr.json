@@ -10737,7 +10737,6 @@
       "lifetime": "Toplam",
       "projected_in_1_year": "1 yıllık tahmin",
       "projection_disclaimer": "Güncel bakiyeye ve APY'ye göre hesaplanır",
-      "payouts_disclaimer": "Faiz ödemeleri günlük olarak birikir ve MetaMask USD olarak ödenir",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, kullanılamıyor",
       "add_funds": "Bakiye ekleyin",
@@ -11020,9 +11019,7 @@
       "how_it_works_title": "Nasıl çalışır?",
       "how_it_works_body": "Kazançlar gerçek zamanlı ve bileşik olarak bakiyenize eklenir, böylece kazançlarınızdan da kazanç sağlarsınız.",
       "why_it_changes_title": "Neden değişir",
-      "why_it_changes_body": "APY değişkendir ve garanti edilmez. Borçlanma talebine göre yükselir veya düşer.",
       "where_it_comes_from_title": "Nereden gelir",
-      "where_it_comes_from_body": "Fonlarınız, köklü piyasalarda borç verme işlemi yapan bir DeFi kasasına aktarılır. Kasayı Veda yönetir, risk denetimini ise Steakhouse Financial üstlenir.",
       "paragraph_3": "MetaMask Card'ınızı bağladığınızda satın alma işlemleri bu bakiyeden düşer.",
       "paragraph_4": "Money account, Monad tarafından desteklenmektedir.",
       "learn_more": "Daha fazla bilgi edin"
@@ -11139,7 +11136,6 @@
     "how_it_works_page": {
       "header_title": "Bakiye",
       "section_title": "Nasıl çalışır?",
-      "description_1": "Money account hesabınıza mUSD ekleyin ve otomatik olarak %{{percentage}} orana varan APY (değişkendir) kazanın. Fonlar, Steakhouse Financial risk izlemesi ile Veda tarafından yönetilen bir DeFi kasasına gider. Oran, blokzinciri protokollerinde fon dağıtan üçüncü taraf DeFi platformları tarafından oluşturulur. Stake yok, hak talebinde bulunma yok, kilitleme yok.",
       "description_2": "Para bakiyeniz, bakiyenizi harcıyor. MetaMask Card'ınızı bağlayarak dünya çapında 150 milyondan fazla satıcıda harcama yapabilirsiniz. Kullandığınız ana kadar para kazanmaya devam eder.",
       "description_3": "Money account, Monad tarafından desteklenmektedir.",
       "faq_title": "SSS",
@@ -11161,7 +11157,6 @@
       "faq_a5": "%{{percentage}} APY'ye varan kazanç sağlar. Oran değişkendir ve piyasa koşulları ile dalgalanır. Geçerli oran her zaman Money account hesabının içinde görülebilir.",
       "faq_a5_no_apy": "Oran değişkendir ve piyasa koşulları ile dalgalanır. Geçerli oran her zaman Money account hesabının içinde görülebilir.",
       "faq_q6": "Getiri nereden gelir?",
-      "faq_a6": "Fon eklediğinizde varlıklarınız, gerçek ekonomik faaliyetlerden getiri elde eden Aave ve Morpho gibi köklü DeFi protokollerine aktarılır. Bu getiriler daha sonra size APY olarak yansıtılır. \n\nSteakhouse Financial adlı üçüncü taraf bir hizmet sağlayıcı, fonların protokollerde nasıl dağıtıldığını izler. Üçüncü taraf bir altyapı sağlayıcısı olan Veda ise fonlarınızı tutan kasa akıllı sözleşmelerini devreye alır ve bunların işletimini üstlenir.\n\nKazançlar, MetaMask veya mUSD ihraççısı tarafından ödenen bir faiz değildir. Üçüncü taraf DeFi protokollerindeki pozisyonlardan elde edilen zincir üstü getirilerdir.",
       "faq_q7": "Money account hesabıma hangi tokenları ekleyebilirim?",
       "faq_a7": "Aşağıdaki stabil kriptoları ve aTokenları dönüştürme ücreti olmadan Money account hesabınıza ekleyebilirsiniz:\n\n{{tokenBullets}}\n\nTüm diğer EVM tokenları Money account hesabına eklenebilir ancak standart ücretler uygulanabilir. Ayrıca banka kartı, kredi kartı, banka hesabı, PayPal, Apple Pay veya Google Pay kullanarak Money account hesabına fon yatırabilirsiniz.\n\nNot: Likiditeyi sağlamak adına, token başına $100.000 başlangıç limiti bulunmaktadır.",
       "faq_q8": "MetaMask Money account hesabından istediğim zaman para çekebilir miyim?",
@@ -11725,9 +11720,7 @@
         "how_it_works_title": "Nasıl çalışır?",
         "how_it_works_body": "Kazançlar gerçek zamanlı ve bileşik olarak bakiyenize eklenir, böylece kazançlarınızdan da kazanç sağlarsınız.",
         "why_it_changes_title": "Neden değişir",
-        "why_it_changes_body": "APY değişkendir ve garanti edilmez. Borçlanma talebine göre yükselir veya düşer.",
-        "where_it_comes_from_title": "Nereden gelir",
-        "where_it_comes_from_body": "Fonlarınız, köklü piyasalarda borç verme işlemi yapan bir DeFi kasasına aktarılır. Kasayı Veda yönetir, risk denetimini ise Steakhouse Financial üstlenir."
+        "where_it_comes_from_title": "Nereden gelir"
       },
       "musd_info_sheet": {
         "title": "{{amount}} MetaMask USD alacaksınız",
