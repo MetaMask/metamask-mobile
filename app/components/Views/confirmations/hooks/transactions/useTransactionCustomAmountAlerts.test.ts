@@ -266,6 +266,7 @@ describe('useTransactionCustomAmountAlerts', () => {
     // The pending copy wins, and the confirmation duplicate is dropped.
     expect(result.current.alertMessage).toBe(PENDING_MESSAGE);
   });
+
   it('surfaces Lighter lookup alerts ahead of NoPayTokenQuotes on review and while keyboard is visible', () => {
     useAlertsMock.mockReturnValue({
       alerts: [

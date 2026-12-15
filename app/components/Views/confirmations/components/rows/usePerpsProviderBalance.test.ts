@@ -3,7 +3,7 @@ import {
   type ExchangeAccountStatusState,
 } from '@metamask/perps-controller';
 
-import I18n, { strings } from '../../../../../../locales/i18n';
+import I18n from '../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { usePerpsProviderBalance } from './usePerpsProviderBalance';
@@ -66,12 +66,12 @@ describe('usePerpsProviderBalance', () => {
     });
 
     expect(result.current).toStrictEqual({
-      hyperliquid: '$50,38',
-      lighter: '$12,34',
+      hyperliquid: { formatted: '$50,38', status: 'loaded' },
+      lighter: { formatted: '$12,34', status: 'loaded' },
     });
   });
 
-  it('shows a loading placeholder instead of zero while the controller balance loads', () => {
+  it('returns loading status instead of zero while the controller balance loads', () => {
     const { result } = runHook(
       {},
       {
@@ -81,10 +81,13 @@ describe('usePerpsProviderBalance', () => {
       },
     );
 
-    expect(result.current.lighter).toBe('--');
+    expect(result.current.lighter).toStrictEqual({
+      formatted: undefined,
+      status: 'loading',
+    });
   });
 
-  it('shows Unavailable instead of zero when Lighter status is error', () => {
+  it('returns unavailable status instead of zero when Lighter status is error', () => {
     const { result } = runHook(
       {},
       {
@@ -98,10 +101,34 @@ describe('usePerpsProviderBalance', () => {
       },
     );
 
-    expect(result.current.lighter).toBe(strings('transactions.unavailable'));
+    expect(result.current.lighter).toStrictEqual({
+      formatted: undefined,
+      status: 'unavailable',
+    });
   });
 
-  it('shows Unavailable when PerpsController initialization failed', () => {
+  it('returns unavailable status when Lighter status is ready without a balance', () => {
+    const { result } = runHook(
+      {},
+      {
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: '0xabc',
+            registered: false,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+      },
+    );
+
+    expect(result.current.lighter).toStrictEqual({
+      formatted: undefined,
+      status: 'unavailable',
+    });
+  });
+
+  it('returns unavailable status when PerpsController initialization failed', () => {
     const { result } = runHook(
       {},
       {
@@ -109,6 +136,9 @@ describe('usePerpsProviderBalance', () => {
       },
     );
 
-    expect(result.current.lighter).toBe(strings('transactions.unavailable'));
+    expect(result.current.lighter).toStrictEqual({
+      formatted: undefined,
+      status: 'unavailable',
+    });
   });
 });

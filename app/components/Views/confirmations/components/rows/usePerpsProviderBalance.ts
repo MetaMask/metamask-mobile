@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
-import { InitializationState } from '@metamask/perps-controller';
+import {
+  InitializationState,
+  type ExchangeAccountStatusState,
+} from '@metamask/perps-controller';
 
-import { strings } from '../../../../../../locales/i18n';
 import { usePerpsLiveAccount } from '../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
 import {
   selectPerpsBalances,
@@ -12,12 +14,47 @@ import {
 } from '../../../../UI/Perps/selectors/perpsController';
 import { parseCurrencyString } from '../../../../UI/Perps/utils/formatUtils';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
+import type {
+  PerpsBalanceStatus,
+  PerpsFormattedBalance,
+} from '../../utils/perps-balance-display';
+
+export type { PerpsBalanceStatus, PerpsFormattedBalance };
 
 export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
   new BigNumber(parseCurrencyString(balance ?? '')).decimalPlaces(
     2,
     BigNumber.ROUND_DOWN,
   );
+
+export function resolveLighterFormattedBalance({
+  formatFiat,
+  initializationState,
+  lighterStatus,
+  totalBalance,
+}: {
+  formatFiat: (amount: BigNumber) => string;
+  initializationState: InitializationState;
+  lighterStatus: ExchangeAccountStatusState['status'] | undefined;
+  totalBalance: string | undefined;
+}): PerpsFormattedBalance {
+  if (totalBalance !== undefined) {
+    return {
+      formatted: formatFiat(toPerpsFiatAmount(totalBalance)),
+      status: 'loaded',
+    };
+  }
+
+  if (
+    lighterStatus === 'error' ||
+    lighterStatus === 'ready' ||
+    initializationState === InitializationState.Failed
+  ) {
+    return { formatted: undefined, status: 'unavailable' };
+  }
+
+  return { formatted: undefined, status: 'loading' };
+}
 
 /**
  * Hyperliquid uses the live perps account balance. Lighter uses the per-venue
@@ -26,8 +63,8 @@ export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
  * formatter so they match the other amounts on the screen.
  */
 export function usePerpsProviderBalance(): {
-  hyperliquid: string;
-  lighter: string;
+  hyperliquid: PerpsFormattedBalance;
+  lighter: PerpsFormattedBalance;
 } {
   const { account } = usePerpsLiveAccount();
   const perpsBalances = useSelector(selectPerpsBalances);
@@ -38,29 +75,25 @@ export function usePerpsProviderBalance(): {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
   const lighterStatus = exchangeAccountStatuses.lighter?.status;
-  const hyperliquid = useMemo(
-    () => formatFiat(toPerpsFiatAmount(account?.totalBalance)),
+
+  const hyperliquid = useMemo<PerpsFormattedBalance>(
+    () => ({
+      formatted: formatFiat(toPerpsFiatAmount(account?.totalBalance)),
+      status: 'loaded',
+    }),
     [account?.totalBalance, formatFiat],
   );
-  const lighter = useMemo(() => {
-    if (controllerLighterBalance !== undefined) {
-      return formatFiat(toPerpsFiatAmount(controllerLighterBalance));
-    }
 
-    if (
-      lighterStatus === 'error' ||
-      initializationState === InitializationState.Failed
-    ) {
-      return strings('transactions.unavailable');
-    }
-
-    return '--';
-  }, [
-    controllerLighterBalance,
-    formatFiat,
-    initializationState,
-    lighterStatus,
-  ]);
+  const lighter = useMemo<PerpsFormattedBalance>(
+    () =>
+      resolveLighterFormattedBalance({
+        formatFiat,
+        initializationState,
+        lighterStatus,
+        totalBalance: controllerLighterBalance,
+      }),
+    [controllerLighterBalance, formatFiat, initializationState, lighterStatus],
+  );
 
   return { hyperliquid, lighter };
 }

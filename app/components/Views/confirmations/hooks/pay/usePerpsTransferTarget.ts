@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { InitializationState } from '@metamask/perps-controller';
 import { TransactionType } from '@metamask/transaction-controller';
 
-import { strings } from '../../../../../../locales/i18n';
 import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/selectors/featureFlags';
 import {
   selectPerpsAccountState,
@@ -13,7 +11,11 @@ import {
 } from '../../../../UI/Perps/selectors/perpsController';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
-import { toPerpsFiatAmount } from '../../components/rows/usePerpsProviderBalance';
+import {
+  resolveLighterFormattedBalance,
+  toPerpsFiatAmount,
+} from '../../components/rows/usePerpsProviderBalance';
+import type { PerpsFormattedBalance } from '../../utils/perps-balance-display';
 import {
   getPerpsWithdrawType,
   type PerpsProviderSelection,
@@ -71,12 +73,11 @@ export function usePerpsTransferSource(): PerpsProviderSelection | undefined {
  * works where `PerpsStreamProvider` is not mounted.
  *
  * @param provider - Provider to read, or undefined to read nothing.
- * @returns Formatted balance, `'Unavailable'` if Lighter is unavailable, or
- * undefined when `provider` is undefined or the Lighter read is loading/failed.
+ * @returns Structured balance status and formatted amount when loaded.
  */
 export function usePerpsTransferBalance(
   provider: PerpsProviderSelection | undefined,
-): string | undefined {
+): PerpsFormattedBalance {
   const accountState = useSelector(selectPerpsAccountState);
   const perpsBalances = useSelector(selectPerpsBalances);
   const exchangeAccountStatuses = useSelector(
@@ -89,25 +90,22 @@ export function usePerpsTransferBalance(
 
   return useMemo(() => {
     if (provider === 'hyperliquid') {
-      return formatFiat(toPerpsFiatAmount(accountState?.totalBalance));
+      return {
+        formatted: formatFiat(toPerpsFiatAmount(accountState?.totalBalance)),
+        status: 'loaded',
+      };
     }
 
     if (provider === 'lighter') {
-      if (controllerLighterBalance !== undefined) {
-        return formatFiat(toPerpsFiatAmount(controllerLighterBalance));
-      }
-
-      if (
-        lighterStatus === 'error' ||
-        initializationState === InitializationState.Failed
-      ) {
-        return strings('transactions.unavailable');
-      }
-
-      return undefined;
+      return resolveLighterFormattedBalance({
+        formatFiat,
+        initializationState,
+        lighterStatus,
+        totalBalance: controllerLighterBalance,
+      });
     }
 
-    return undefined;
+    return { formatted: undefined, status: 'loading' };
   }, [
     accountState?.totalBalance,
     controllerLighterBalance,
