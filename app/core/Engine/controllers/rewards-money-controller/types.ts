@@ -593,8 +593,7 @@ export type EarningsSummaryDto = {
 };
 
 /** `GET /earnings/card/summary` — flat card cashback summary. */
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-export type CardEarningsSummaryDto = {
+export interface CardEarningsSummaryDto {
   /** Total card cashback in mUSD base units, including `voided`. */
   lifetime_total: string;
   claimable: string;
@@ -606,7 +605,7 @@ export type CardEarningsSummaryDto = {
   minimum_musd_base_units: string;
   blocking_reason: ClaimBlockingReason | null;
   pairing_pending: boolean;
-};
+}
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type LedgerSwapsSourceView = {

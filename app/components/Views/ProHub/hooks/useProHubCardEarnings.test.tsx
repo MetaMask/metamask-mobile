@@ -110,6 +110,17 @@ describe('useProHubCardEarnings', () => {
     });
   });
 
+  it('returns the placeholder when lifetime_total cannot be formatted', async () => {
+    mockMessengerCall.mockResolvedValue(createSummary(''));
+    const { wrapper } = createTestHarness(queryClient);
+
+    const { result } = renderHook(() => useProHubCardEarnings(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current).toEqual({ amount: '—', isLoading: false });
+    });
+  });
+
   it('does not fetch when signed out', () => {
     mockSelectIsSignedIn.mockReturnValue(false);
     const { wrapper } = createTestHarness(queryClient);
