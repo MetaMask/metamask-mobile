@@ -455,6 +455,9 @@ describe('RewardsMoneyController', () => {
       await expect(controller.getCommissions()).rejects.toThrow(
         'Rewards Money is disabled',
       );
+      await expect(controller.getCardEarningsSummary()).rejects.toThrow(
+        'Rewards Money is disabled',
+      );
       expect(mockMessenger.call).not.toHaveBeenCalledWith(
         expect.stringMatching(/^RewardsMoneyDataService:/),
       );
@@ -1847,6 +1850,31 @@ describe('RewardsMoneyController', () => {
         refusal,
       );
       await expect(controller.getPerpsRebateQuote()).rejects.toBe(refusal);
+    });
+  });
+
+  describe('getCardEarningsSummary', () => {
+    it('returns the card earnings summary from the data service', async () => {
+      const cardSummary = {
+        lifetime_total: '12500000',
+        claimable: '5000000',
+        held: '0',
+        blocked: '0',
+        voided: '0',
+        pending: '0',
+        claimed: '7500000',
+        minimum_musd_base_units: '10000',
+        blocking_reason: null,
+        pairing_pending: false,
+      };
+      mockMessenger.call.mockResolvedValue(cardSummary);
+
+      const result = await controller.getCardEarningsSummary();
+
+      expect(result).toEqual(cardSummary);
+      expect(mockMessenger.call).toHaveBeenCalledWith(
+        'RewardsMoneyDataService:getCardEarningsSummary',
+      );
     });
   });
 });
