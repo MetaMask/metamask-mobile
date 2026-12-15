@@ -13,10 +13,7 @@ import {
   renderHookWithQueryClient,
   type DataHookResult,
 } from '../../testUtils/renderPackPartnerHook';
-import {
-  useCollectiblesOpenings,
-  type CollectiblesOpeningsOptions,
-} from './useCollectiblesOpenings';
+import { useJustOpened, type JustOpenedOptions } from './useJustOpened';
 
 // Fake timers belong here: CV tests cover content/navigation, not polling clocks.
 const initialAppState = Object.getOwnPropertyDescriptor(
@@ -44,11 +41,11 @@ const advance = async (ms: number): Promise<void> => {
 };
 const renderFeed = (
   filters: RecentOpeningsRequest = {},
-  options: CollectiblesOpeningsOptions = {},
-): DataHookResult<ReturnType<typeof useCollectiblesOpenings>> & {
+  options: JustOpenedOptions = {},
+): DataHookResult<ReturnType<typeof useJustOpened>> & {
   props: {
     filters: RecentOpeningsRequest;
-    options: CollectiblesOpeningsOptions;
+    options: JustOpenedOptions;
   };
 } => {
   const props = { filters, options };
@@ -58,14 +55,14 @@ const renderFeed = (
     { defaultOptions: { queries: { gcTime: Infinity, retry: false } } },
   );
   const hook = renderHookWithQueryClient(
-    () => useCollectiblesOpenings(props.filters, props.options),
+    () => useJustOpened(props.filters, props.options),
     { queryClient },
   );
   return { ...hook, props };
 };
 const loaded = async (
   filters?: RecentOpeningsRequest,
-  options?: CollectiblesOpeningsOptions,
+  options?: JustOpenedOptions,
 ): Promise<ReturnType<typeof renderFeed>> => {
   const hook = renderFeed(filters, options);
   // Flush query notifications without advancing the polling clock.
@@ -74,7 +71,7 @@ const loaded = async (
   return hook;
 };
 
-describe('useCollectiblesOpenings polling contract', () => {
+describe('useJustOpened polling contract', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     read.mockReset().mockResolvedValue(wins(2, 1));
@@ -464,7 +461,7 @@ describe('useCollectiblesOpenings polling contract', () => {
     first.unmount();
     read.mockResolvedValue(wins(9, 8));
 
-    const second = renderHookWithQueryClient(() => useCollectiblesOpenings(), {
+    const second = renderHookWithQueryClient(() => useJustOpened(), {
       queryClient: first.queryClient,
     });
     expect(second.result.current.data).toBeUndefined();
@@ -480,7 +477,7 @@ describe('useCollectiblesOpenings polling contract', () => {
     first.unmount();
     read.mockRejectedValue(new Error('Network unavailable'));
 
-    const second = renderHookWithQueryClient(() => useCollectiblesOpenings(), {
+    const second = renderHookWithQueryClient(() => useJustOpened(), {
       queryClient: first.queryClient,
     });
     await advance(0);

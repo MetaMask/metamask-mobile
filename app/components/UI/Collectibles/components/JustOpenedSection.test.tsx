@@ -4,14 +4,14 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { createOpening } from '../testUtils/packPartnerFixtures';
-import { useCollectiblesOpenings } from '../hooks/presentation/useCollectiblesOpenings';
+import { useJustOpened } from '../hooks/presentation/useJustOpened';
 import { JustOpenedSection } from './JustOpenedSection';
 
-jest.mock('../hooks/presentation/useCollectiblesOpenings');
+jest.mock('../hooks/presentation/useJustOpened');
 
 // Narrow wiring contract: queue/timing uses the real hook's fake-clock tests;
 // content and navigation use the real hooks in JustOpenedSection.view.test.tsx.
-const useOpeningsMock = jest.mocked(useCollectiblesOpenings);
+const useOpeningsMock = jest.mocked(useJustOpened);
 const pause = jest.fn();
 const resume = jest.fn();
 const scroll = (
@@ -21,6 +21,7 @@ const scroll = (
 });
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   useOpeningsMock.mockReturnValue({
     data: [createOpening()],
@@ -36,8 +37,17 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
+
+async function renderFeed(): Promise<void> {
+  renderWithProvider(<JustOpenedSection />);
+  // Flush FlashList's initial animation frame and the screen reader lookup.
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(0);
+  });
+}
 
 it('keeps insertion paused until the screen reader is disabled', async () => {
   jest
@@ -69,8 +79,8 @@ it('keeps insertion paused until the screen reader is disabled', async () => {
   );
 });
 
-it('pauses insertion while inspecting cards and resumes only at the start', () => {
-  renderWithProvider(<JustOpenedSection />);
+it('pauses insertion while inspecting cards and resumes only at the start', async () => {
+  await renderFeed();
   const list = (): ReturnType<typeof screen.getByTestId> =>
     screen.getByTestId(collectiblesTestIds.justOpenedList);
 
@@ -90,8 +100,8 @@ it('pauses insertion while inspecting cards and resumes only at the start', () =
   expect(resume).toHaveBeenCalledTimes(1);
 });
 
-it('resumes insertion after a touch is cancelled at the start', () => {
-  renderWithProvider(<JustOpenedSection />);
+it('resumes insertion after a touch is cancelled at the start', async () => {
+  await renderFeed();
 
   fireEvent(
     screen.getByTestId(collectiblesTestIds.justOpenedList),

@@ -6,57 +6,22 @@ import {
 } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Box, Skeleton } from '@metamask/design-system-react-native';
-import { typography } from '@metamask/design-tokens';
+import { Box } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { FlashList } from '../../primitives/FlashList';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { slabAspectRatio } from '../Collectibles.constants';
-import { useCollectiblesOpenings } from '../hooks/presentation/useCollectiblesOpenings';
+import { useJustOpened } from '../hooks/presentation/useJustOpened';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
 } from '../routeNames';
 import type { OpenedPack } from '../services/clients/CollectiblesApi.types';
 import { CardTile } from './CardTile';
-import { TileGap } from './CollectiblesCarousel';
+import { CollectiblesCarouselSkeleton, TileGap } from './CollectiblesCarousel';
 import { LandingSection } from './LandingSection';
 import { packTileWidth } from './PackTile';
-
-/** Use the card footprint for loading, empty and initial-error states. */
-const JustOpenedSkeleton = (): React.JSX.Element => (
-  <Box
-    className="flex-row gap-4 overflow-hidden px-4 pt-2"
-    testID={collectiblesTestIds.justOpenedSkeleton}
-  >
-    {[0, 1, 2].map((key) => (
-      <Box key={key} style={{ width: packTileWidth }} className="gap-2">
-        <Box className="rounded-xl border border-muted p-3">
-          <Skeleton
-            className="w-full rounded-lg"
-            style={{ aspectRatio: slabAspectRatio }}
-          />
-        </Box>
-        <Box className="gap-0.5">
-          <Skeleton
-            className="w-full"
-            style={{ height: typography.sBodySM.lineHeight }}
-          />
-          <Skeleton
-            className="w-3/4"
-            style={{ height: typography.sBodyXS.lineHeight }}
-          />
-          <Skeleton
-            className="w-1/2"
-            style={{ height: typography.sBodyXS.lineHeight }}
-          />
-        </Box>
-      </Box>
-    ))}
-  </Box>
-);
 
 /** Present the existing bounded queue; scrolling pauses insertion, never polling. */
 const JustOpenedFeed = (): React.JSX.Element => {
@@ -87,7 +52,7 @@ const JustOpenedFeed = (): React.JSX.Element => {
 
   // Unknown tiers retain the one-second default.
   const slowPollIntervalMs = hardware === 'LOW' ? 10_000 : 5_000;
-  const { data, pause, resume } = useCollectiblesOpenings(
+  const { data, pause, resume } = useJustOpened(
     {},
     {
       pollIntervalMs: network === 'SLOW_CELLULAR' ? slowPollIntervalMs : 1_000,
@@ -157,7 +122,7 @@ const JustOpenedFeed = (): React.JSX.Element => {
           scrollEventThrottle={16}
         />
       ) : (
-        <JustOpenedSkeleton />
+        <CollectiblesCarouselSkeleton />
       )}
     </LandingSection>
   );
@@ -169,6 +134,7 @@ export const JustOpenedSection = ({
 }: Readonly<{
   isActive?: boolean;
 }>): React.JSX.Element | null => {
+  // All Collectibles tabs share one route, so isActive stops polling when Popular is hidden.
   const focused = useIsFocused();
   return isActive && focused ? <JustOpenedFeed /> : null;
 };

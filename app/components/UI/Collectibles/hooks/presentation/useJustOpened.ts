@@ -11,7 +11,7 @@ import type {
   RecentOpeningsRequest,
 } from '../../services/clients/CollectiblesApi.types';
 
-export interface CollectiblesOpeningsOptions {
+export interface JustOpenedOptions {
   /** Only enable while the screen/section is visible. */
   enabled?: boolean;
   /** Freeze the display while continuing to poll and queue new openings. */
@@ -24,7 +24,7 @@ export interface CollectiblesOpeningsOptions {
   insertIntervalMs?: number;
 }
 
-export const COLLECTIBLES_OPENINGS_DEFAULTS = {
+const justOpenedDefaults = {
   listLimit: 20,
   pollIntervalMs: 1_000,
   insertIntervalMs: 1_000,
@@ -125,7 +125,7 @@ const reduceFeed = (state: FeedState, action: FeedAction): FeedState => {
   };
 };
 
-interface CollectiblesOpeningsResult {
+interface JustOpenedResult {
   data: OpenedPack[] | undefined;
   isPending: boolean;
   isRefetching: boolean;
@@ -141,9 +141,9 @@ interface CollectiblesOpeningsResult {
  * Public openings: REST polling and bounded presentation queue, owned by the
  * visible screen. Visits are short and already need an initial HTTP snapshot;
  * polling avoids a socket/auth lifecycle and an extra realtime dependency.
- * TanStack Query deduplicates reads; the DataService owns server data. This hook
- * owns ONLY presentation: show the first non-empty snapshot, then prepend one queued win
- * per insert interval. Both the list and queue retain at most `listLimit` wins.
+ * TanStack Query deduplicates reads, and the DataService owns server data. The
+ * feed shows the first non-empty snapshot, then prepends one queued opening per
+ * insert interval. The list and queue each retain at most `listLimit` openings.
  * A burst larger than the queue retains only its newest wins (not an indexer).
  *
  * `pause`/`resume` suspend insertions, never polling: wire them to scrolling away
@@ -156,16 +156,16 @@ interface CollectiblesOpeningsResult {
  * @param options - Visibility, list bound and independent polling/insertion delays.
  * @returns Bounded openings, query state and pause/resume/refresh actions.
  */
-export const useCollectiblesOpenings = (
+export const useJustOpened = (
   filters: RecentOpeningsRequest = {},
-  options: CollectiblesOpeningsOptions = {},
-): CollectiblesOpeningsResult => {
+  options: JustOpenedOptions = {},
+): JustOpenedResult => {
   const {
     enabled = true,
     pauseInsertion = false,
-    listLimit = COLLECTIBLES_OPENINGS_DEFAULTS.listLimit,
-    pollIntervalMs = COLLECTIBLES_OPENINGS_DEFAULTS.pollIntervalMs,
-    insertIntervalMs = COLLECTIBLES_OPENINGS_DEFAULTS.insertIntervalMs,
+    listLimit = justOpenedDefaults.listLimit,
+    pollIntervalMs = justOpenedDefaults.pollIntervalMs,
+    insertIntervalMs = justOpenedDefaults.insertIntervalMs,
   } = options;
   for (const value of [listLimit, pollIntervalMs, insertIntervalMs]) {
     if (!Number.isSafeInteger(value) || value <= 0) {

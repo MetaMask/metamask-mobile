@@ -69,24 +69,25 @@ the transport and Devnet support are resolved.
 
 ## Recent openings presentation
 
-`presentation/useCollectiblesOpenings` wraps `useCollectiblesPacks` with a bounded
+`presentation/useJustOpened` wraps `useCollectiblesPacks` with a bounded
 queue for Just opened (GAC-83). It requests newest-first openings across all packs
 and rarities by default, including Turbo commons. Filters pass through to the API.
 The first non-empty snapshot displays immediately, even while insertion is
 paused. Subsequent arrivals insert at most one per second. The displayed list
-and queue each retain the newest 20 events, keyed
-by pack ID (the same NFT can appear in separate openings).
+and queue each retain the newest 20 events, keyed by pack ID (the same NFT can
+appear in separate openings).
 
 Polling avoids a socket lifecycle for short screen visits. `pause` and `resume`
 control insertion only: scrolling away from the start keeps polling and queues
 arrivals. The Just opened row also pauses insertions while a screen reader is
-active to keep focus on the same card. `refresh` requests a snapshot immediately. Consumers can override
-`listLimit`, `pollIntervalMs` and `insertIntervalMs` independently.
+active to keep focus on the same card. `refresh` requests a snapshot immediately.
+Consumers can override `listLimit`, `pollIntervalMs` and `insertIntervalMs` independently.
 Disabled, locked, background and offline states stop reads and insertions.
 
 `JustOpenedSection` sits above Greatest Hits and reuses `CardTile`. Leaving the
 Popular tab or navigating away unmounts its feed; returning loads a fresh snapshot.
-Just opened sets its own 156-point width for cards and skeletons.
+Just opened and Greatest Hits both use `CollectiblesCarouselSkeleton` while
+loading and render `CardTile` at `packTileWidth` once loaded.
 Slow cellular links poll every five seconds (ten on LOW hardware); other/unknown
 tiers retain the one-second default. LOW hardware also uses a shorter draw distance.
 The `/packs` card snapshot currently supplies the name, value and grade, but not

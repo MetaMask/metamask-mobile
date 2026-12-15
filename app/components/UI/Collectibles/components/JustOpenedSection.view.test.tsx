@@ -86,9 +86,7 @@ describeForPlatforms('JustOpenedSection', () => {
         { limit: 20, sort: 'openedAt', order: 'desc' },
       ),
     );
-    expect(
-      screen.getByTestId(collectiblesTestIds.justOpenedSkeleton),
-    ).toBeOnTheScreen();
+    expect(screen.getByTestId(collectiblesTestIds.skeleton)).toBeOnTheScreen();
 
     await act(async () =>
       response.resolve({ items: [displayedOpening], nextCursor: null }),
@@ -100,7 +98,7 @@ describeForPlatforms('JustOpenedSection', () => {
     );
     expect(tile.getByText('$25.00 · GEM-MT 10')).toBeOnTheScreen();
     expect(
-      screen.queryByTestId(collectiblesTestIds.justOpenedSkeleton),
+      screen.queryByTestId(collectiblesTestIds.skeleton),
     ).not.toBeOnTheScreen();
 
     fireEvent.press(
@@ -169,7 +167,7 @@ describeForPlatforms('JustOpenedSection', () => {
         );
 
         expect(
-          screen.getByTestId(collectiblesTestIds.justOpenedSkeleton),
+          screen.getByTestId(collectiblesTestIds.skeleton),
         ).toBeOnTheScreen();
         expect(
           screen.queryByTestId(collectiblesTestIds.justOpenedList),
