@@ -464,6 +464,13 @@ export function earningRow(index: number): LedgerEarningEntryDto {
   };
 }
 
+export function referralEarningRow(index: number): LedgerEarningEntryDto {
+  return {
+    ...earningRow(index),
+    earning_origin_type: 'REFERRAL_REV_SHARE',
+  };
+}
+
 export const EARNINGS_HISTORY_ROW: LedgerEntryDto = earningRow(0);
 
 export const CASHBACK_LEDGER_FIXTURE: LedgerEarningEntryDto[] = Array.from(
@@ -689,6 +696,8 @@ export interface RewardsMoneyViewStateOptions {
    * is still running.
    */
   claimWaitUntil?: number;
+  /** Cached `GET /earnings/ledger` referral earnings first page. */
+  referralEarningsLedger?: LedgerEarningEntryDto[];
 }
 
 /**
@@ -717,6 +726,7 @@ export function rewardsMoneyViewState({
   vipSubscription = false,
   socialV1 = true,
   supportPreferenceSaved = false,
+  referralEarningsLedger,
 }: RewardsMoneyViewStateOptions = {}) {
   const profileId = REWARDS_MONEY_PROFILE_ID;
   const referralMe = seedReferralMe
@@ -806,6 +816,13 @@ export function rewardsMoneyViewState({
         pendingReferralCode,
         answeredReferralCode,
         isReferralLinkPending,
+        ...(referralEarningsLedger === undefined
+          ? {}
+          : {
+              referralEarningsLedger: {
+                [profileId]: referralEarningsLedger,
+              },
+            }),
         ...(claimWaitUntil === undefined
           ? {}
           : {
