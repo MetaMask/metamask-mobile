@@ -1,5 +1,5 @@
 /* oxlint-disable typescript/explicit-function-return-type */
-import React from 'react';
+import React, { type RefObject } from 'react';
 import { ScrollView } from 'react-native';
 import { useSelector } from 'react-redux';
 import {
@@ -20,6 +20,7 @@ interface Props {
   selectedAssetId?: CaipAssetType;
   onSelect: (token: WalletPayToken) => void;
   allowedMethods?: readonly CaipAssetType[];
+  scrollableRef?: RefObject<ScrollView | null>;
 }
 
 export function TokenPickerList({
@@ -27,6 +28,7 @@ export function TokenPickerList({
   selectedAssetId,
   onSelect,
   allowedMethods,
+  scrollableRef,
 }: Props) {
   const options = useSelector(
     (state: RootState) => tokens ?? selectWalletPayTokens(state),
@@ -37,7 +39,7 @@ export function TokenPickerList({
     : options;
 
   return (
-    <ScrollView>
+    <ScrollView ref={scrollableRef}>
       {displayTokens.map((token) => (
         <ListItemSelect
           key={token.id}
