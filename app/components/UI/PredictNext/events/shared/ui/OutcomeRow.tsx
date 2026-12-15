@@ -148,6 +148,8 @@ const QUOTE_TONE_STYLES: Record<
 const Quote = ({
   price,
   tone,
+  isDisabled,
+  className,
   onPress,
   accessibilityLabel,
   testID,
@@ -156,6 +158,8 @@ const Quote = ({
   price?: string;
   /** Pill colour: `'success'` (green) or `'error'` (red). Defaults to `'success'` when pressable and neutral when read-only. */
   tone?: QuoteTone;
+  isDisabled?: boolean;
+  className?: string;
   onPress?: () => void;
   accessibilityLabel?: string;
   testID?: string;
@@ -216,7 +220,10 @@ const Quote = ({
       onPress={onPress}
       hitSlop={QUOTE_BUTTON_HIT_SLOP}
       accessibilityLabel={accessibilityLabel}
-      className={buttonClassName}
+      isDisabled={isDisabled}
+      className={
+        className ? `${buttonClassName} ${className}` : buttonClassName
+      }
     >
       <Text
         variant={TextVariant.BodyMd}

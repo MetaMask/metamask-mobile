@@ -8985,6 +8985,41 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@lodev09/react-native-true-sheet@npm:4.2.0":
+  version: 4.2.0
+  resolution: "@lodev09/react-native-true-sheet@npm:4.2.0"
+  peerDependencies:
+    "@radix-ui/react-dialog": ">=1"
+    "@radix-ui/react-presence": ">=1"
+    "@react-navigation/native": ">=7.3.0"
+    expo-router: ">=57.0.0"
+    react: "*"
+    react-dom: "*"
+    react-native: ">=0.82.0"
+    react-native-reanimated: ">=4.1.0"
+    react-native-worklets: ">=0.5.0"
+    standard-navigation: ">=0.0.9"
+  peerDependenciesMeta:
+    "@radix-ui/react-dialog":
+      optional: true
+    "@radix-ui/react-presence":
+      optional: true
+    "@react-navigation/native":
+      optional: true
+    expo-router:
+      optional: true
+    react-dom:
+      optional: true
+    react-native-reanimated:
+      optional: true
+    react-native-worklets:
+      optional: true
+    standard-navigation:
+      optional: true
+  checksum: 10/731b8eed9f4dbef0cccdfc1a7644377f628df0ec2a26d5cb3d51bdb8f9ee15a60d860103c0f6f183318f10ec3b0e77d5e37c9ec894e167cb1fd916ceab851b4e
+  languageName: node
+  linkType: hard
+
 "@mantine/core@npm:^7.8.0":
   version: 7.8.0
   resolution: "@mantine/core@npm:7.8.0"
@@ -9642,19 +9677,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/client-utils@npm:^3.5.0":
-  version: 3.5.0
-  resolution: "@metamask/client-utils@npm:3.5.0"
+"@metamask/client-utils@npm:^3.6.0":
+  version: 3.6.0
+  resolution: "@metamask/client-utils@npm:3.6.0"
   dependencies:
     "@metamask/contract-metadata": "npm:^2.5.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
     "@metamask/core-backend": "npm:^15.0.0"
-    "@metamask/keyring-api": "npm:^24.3.0"
+    "@metamask/keyring-api": "npm:^24.4.0"
     "@metamask/slip44": "npm:^4.5.0"
-    "@metamask/transaction-controller": "npm:^74.6.0"
+    "@metamask/transaction-controller": "npm:^74.9.0"
     "@metamask/utils": "npm:^12.1.0"
-    eth-chainlist: "npm:^0.0.888"
-  checksum: 10/be44a9c4cb3873ed2ae3c1d834e880ad202dd054f5245945d094a4cc93d39e3d8dce7ebd25e340a9bb895d1102b547271a87ec5fb3d48a958db20915806b415d
+    eth-chainlist: "npm:^0.0.892"
+  checksum: 10/bd3902134943340bab75b4cfd859bcda68dbc1bacea2fb7fcc87cbc52e57807d39516e05b2fac0ca2e9df2005fdec748b21d7149decd93f16006675a54e6698d
   languageName: node
   linkType: hard
 
@@ -9831,11 +9866,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/design-system-react-native@npm:^0.61.0":
-  version: 0.61.0
-  resolution: "@metamask/design-system-react-native@npm:0.61.0"
+"@metamask/design-system-react-native@npm:^0.63.0":
+  version: 0.63.0
+  resolution: "@metamask/design-system-react-native@npm:0.63.0"
   dependencies:
-    "@metamask/design-system-shared": "npm:^0.48.0"
+    "@metamask/design-system-shared": "npm:^0.49.0"
     react-native-jazzicon: "npm:^0.1.2"
   peerDependencies:
     "@metamask/design-system-twrnc-preset": ^0.14.0
@@ -9848,19 +9883,20 @@ __metadata:
     react-native-gesture-handler: ">=2.25.0"
     react-native-reanimated: ">=4.2.0"
     react-native-safe-area-context: ">=5.0.0"
+    react-native-screens: ">=4.11.0"
     react-native-worklets: ">=0.7.4"
-  checksum: 10/fe493fe6ed9c0e8a098d7baca14c91c6771de683ac61071ae4c95c0ec52d7b92e1d93e8252d8b595c0e0c02d8b3bc24b7cac84c4e2affca07a9ee298a419a166
+  checksum: 10/9dd6c72b64ee1d6f9c26335221cde5a4526a9f1d8589cd3a970a72e2d1e49894548de3f145f6cd8fb69ca8f4513bf1124f5b0545ff3e6a7f0fd39daff1b76d11
   languageName: node
   linkType: hard
 
-"@metamask/design-system-shared@npm:^0.48.0":
-  version: 0.48.0
-  resolution: "@metamask/design-system-shared@npm:0.48.0"
+"@metamask/design-system-shared@npm:^0.49.0":
+  version: 0.49.0
+  resolution: "@metamask/design-system-shared@npm:0.49.0"
   dependencies:
     "@metamask/utils": "npm:^11.12.1"
   peerDependencies:
     react: ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10/ba2a71d7c33232ab6610df9a71bb860d3a359f137ccc787929208ec5da0f27e1bfcf22ead90eb2470a956334206dc1b4e45681a299396e1085fd05e32723190e
+  checksum: 10/56c8b9ea7de692591583c931c93f7a88375087a6b489f80485ac3c5d6c6d221b2e51e6329c07130bf5afbe460e6db2b62fd94a1aa16adb902d5a80880c8760e8
   languageName: node
   linkType: hard
 
@@ -11304,7 +11340,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@npm:28.0.0, @metamask/perps-controller@npm:^28.0.0":
+"@metamask/perps-controller@npm:^28.0.0":
   version: 28.0.0
   resolution: "@metamask/perps-controller@npm:28.0.0"
   dependencies:
@@ -11322,9 +11358,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch":
-  version: 28.0.0
-  resolution: "@metamask/perps-controller@patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch::version=28.0.0&hash=a40712"
+"@metamask/perps-controller@npm:^29.1.1":
+  version: 29.1.1
+  resolution: "@metamask/perps-controller@npm:29.1.1"
   dependencies:
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/base-controller": "npm:^10.1.0"
@@ -11336,7 +11372,7 @@ __metadata:
     bignumber.js: "npm:^9.1.2"
     reselect: "npm:^5.3.0"
     uuid: "npm:^14.0.3"
-  checksum: 10/391202ce61959f86b1866a3720ad96b386de6285e28ad156c333f7b2cb2d7c4d725f7369afb47c5eb0c25164d3c8dcbf58b6faef43168eeff600a984ff1b6890
+  checksum: 10/7ca3ded0d5244573185f8ae6134fbc9859179c606af4ec3b4da886c485318c47c94f837389572475468b7a9bbef417e9f595a2be4ed3c3fea727177baca32abb
   languageName: node
   linkType: hard
 
@@ -11528,24 +11564,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/ramps-controller@npm:31.0.0":
-  version: 31.0.0
-  resolution: "@metamask/ramps-controller@npm:31.0.0"
-  dependencies:
-    "@metamask/base-controller": "npm:^10.1.0"
-    "@metamask/base-data-service": "npm:^2.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.2"
-    "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
-    "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
-    bignumber.js: "npm:^9.1.2"
-    fast-deep-equal: "npm:^3.1.3"
-  checksum: 10/5de10eb662f82ca924a81a2cc4db717e5bc7968cac38c5a1ec98b21c91dcb80ee0af94915d5ba0d2c9887d9adea0fc5364b9d8ddc1989b74b94a39712b36f617
-  languageName: node
-  linkType: hard
-
 "@metamask/ramps-controller@npm:^31.0.1, @metamask/ramps-controller@npm:^31.1.0":
   version: 31.1.0
   resolution: "@metamask/ramps-controller@npm:31.1.0"
@@ -11564,21 +11582,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch":
-  version: 31.0.0
-  resolution: "@metamask/ramps-controller@patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch::version=31.0.0&hash=22e7b9"
+"@metamask/ramps-controller@npm:^32.0.0":
+  version: 32.0.0
+  resolution: "@metamask/ramps-controller@npm:32.0.0"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
-    "@metamask/controller-utils": "npm:^13.0.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
     "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/profile-sync-controller": "npm:^36.1.2"
+    "@metamask/profile-sync-controller": "npm:^36.3.1"
     "@metamask/remote-feature-flag-controller": "npm:^7.0.0"
     "@metamask/superstruct": "npm:^3.4.1"
-    "@metamask/utils": "npm:^12.0.2"
+    "@metamask/utils": "npm:^12.1.0"
     bignumber.js: "npm:^9.1.2"
     fast-deep-equal: "npm:^3.1.3"
-  checksum: 10/8b2013af103b457ea5b24718f648f3bde839ed393b838caa9356961e15bcd6da2fd27456acca91d84d07d25aba1350ed12f87b67af4a409c6b44cc59c1e16bb0
+  checksum: 10/c26625c3ece07d6b9709caa26e805e2ccb70b66f95efdd38281d1296e0eb4c1ba1a5d7365ac90b8a9dd991e84966ef341dbc035ddb224c19d58f05654342576b
   languageName: node
   linkType: hard
 
@@ -12137,9 +12155,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/social-controllers@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "@metamask/social-controllers@npm:5.0.0"
+"@metamask/social-controllers@npm:^5.0.1":
+  version: 5.0.1
+  resolution: "@metamask/social-controllers@npm:5.0.1"
   dependencies:
     "@metamask/base-controller": "npm:^10.1.0"
     "@metamask/base-data-service": "npm:^2.1.0"
@@ -12148,7 +12166,7 @@ __metadata:
     "@metamask/messenger": "npm:^3.0.0"
     "@metamask/profile-sync-controller": "npm:^36.3.1"
     "@metamask/utils": "npm:^12.1.0"
-  checksum: 10/25f974a8d5b73fe1a91ed4f3b592651c0834f7254b8083a4d402f00e1d084e4ed16860dd02607d567e983fa952489b37ac6e75770ff556287527853bdf35644c
+  checksum: 10/a96f0346b7f1927a47536697cdda1a225c43ff9c4cf3fcadf74b20d1d46393a89f98b4a67dc428813868e3246289569196133cc241499910c6c1ee4576520972
   languageName: node
   linkType: hard
 
@@ -30187,10 +30205,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eth-chainlist@npm:^0.0.888":
-  version: 0.0.888
-  resolution: "eth-chainlist@npm:0.0.888"
-  checksum: 10/a6526cb6098cbd55d3c9b7786129f1ca1590352fb801eaf2df6a75cfd40636c29b86308b0e56236fff64b766ec68d32409bf2ca49658a0ced347323ac1505e7d
+"eth-chainlist@npm:^0.0.892":
+  version: 0.0.892
+  resolution: "eth-chainlist@npm:0.0.892"
+  checksum: 10/f81c5ff7e91110cd8386471bd216f620cffd5851fc1f975fb4043066142ff0611422a39d7169c91361e75f73ce613d32338b46e472a3643213a97027c0e4ec60
   languageName: node
   linkType: hard
 
@@ -37653,6 +37671,7 @@ __metadata:
     "@ledgerhq/device-transport-kit-react-native-ble": "npm:^1.3.0"
     "@ledgerhq/hw-app-eth": "npm:^6.42.0"
     "@ledgerhq/react-native-hw-transport-ble": "npm:^6.37.0"
+    "@lodev09/react-native-true-sheet": "npm:4.2.0"
     "@margelo/hermes-profile-transformer": "npm:^0.0.10"
     "@metamask/abi-utils": "npm:^3.0.0"
     "@metamask/account-api": "npm:^2.0.0"
@@ -37680,7 +37699,7 @@ __metadata:
     "@metamask/claims-controller": "npm:^1.1.0"
     "@metamask/client-controller": "npm:^2.0.0"
     "@metamask/client-mcp-core": "npm:^0.17.0"
-    "@metamask/client-utils": "npm:^3.5.0"
+    "@metamask/client-utils": "npm:^3.6.0"
     "@metamask/compliance-controller": "npm:3.0.0"
     "@metamask/config-registry-controller": "npm:^6.0.0"
     "@metamask/connectivity-controller": "npm:^1.0.0"
@@ -37689,7 +37708,7 @@ __metadata:
     "@metamask/cryptography": "npm:^1.1.2"
     "@metamask/delegation-controller": "npm:^4.0.0"
     "@metamask/delegation-deployments": "npm:^2.1.0"
-    "@metamask/design-system-react-native": "npm:^0.61.0"
+    "@metamask/design-system-react-native": "npm:^0.63.0"
     "@metamask/design-system-twrnc-preset": "npm:^0.14.0"
     "@metamask/design-tokens": "npm:^13.0.0"
     "@metamask/device-mcp": "npm:^0.11.0"
@@ -37758,7 +37777,7 @@ __metadata:
     "@metamask/notification-services-controller": "npm:^29.0.3"
     "@metamask/object-multiplex": "npm:^2.1.0"
     "@metamask/permission-controller": "npm:^16.0.0"
-    "@metamask/perps-controller": "patch:@metamask/perps-controller@npm%3A28.0.0#~/.yarn/patches/@metamask-perps-controller-npm-28.0.0-8ad695a026.patch"
+    "@metamask/perps-controller": "npm:^29.1.1"
     "@metamask/phishing-controller": "npm:^18.3.1"
     "@metamask/platform-api-docs": "npm:^0.2.1"
     "@metamask/post-message-stream": "npm:^10.0.0"
@@ -37768,7 +37787,7 @@ __metadata:
     "@metamask/profile-metrics-controller": "npm:^7.0.0"
     "@metamask/profile-sync-controller": "npm:^36.2.0"
     "@metamask/providers": "npm:^18.3.1"
-    "@metamask/ramps-controller": "patch:@metamask/ramps-controller@npm%3A31.0.0#~/.yarn/patches/@metamask-ramps-controller-npm-31.0.0-f6724f4eac.patch"
+    "@metamask/ramps-controller": "npm:^32.0.0"
     "@metamask/react-data-query": "npm:^2.0.0"
     "@metamask/react-native-acm": "patch:@metamask/react-native-acm@npm%3A1.2.0#~/.yarn/patches/@metamask-react-native-acm-npm-1.2.0-944bf863eb.patch"
     "@metamask/react-native-actionsheet": "npm:2.4.2"
@@ -37795,7 +37814,7 @@ __metadata:
     "@metamask/snaps-rpc-methods": "npm:^20.0.0"
     "@metamask/snaps-sdk": "npm:^13.0.1"
     "@metamask/snaps-utils": "npm:^12.6.6"
-    "@metamask/social-controllers": "npm:^5.0.0"
+    "@metamask/social-controllers": "npm:^5.0.1"
     "@metamask/solana-wallet-snap": "npm:^7.3.0"
     "@metamask/solana-wallet-standard": "npm:^0.6.0"
     "@metamask/stake-sdk": "npm:^3.4.0"
@@ -44428,14 +44447,14 @@ __metadata:
 
 "react-native-screens@patch:react-native-screens@npm%3A4.27.0#~/.yarn/patches/react-native-screens-npm-4.27.0-78335f53c6.patch":
   version: 4.27.0
-  resolution: "react-native-screens@patch:react-native-screens@npm%3A4.27.0#~/.yarn/patches/react-native-screens-npm-4.27.0-78335f53c6.patch::version=4.27.0&hash=c493ac"
+  resolution: "react-native-screens@patch:react-native-screens@npm%3A4.27.0#~/.yarn/patches/react-native-screens-npm-4.27.0-78335f53c6.patch::version=4.27.0&hash=d7b5ec"
   dependencies:
     react-freeze: "npm:^1.0.0"
     warn-once: "npm:^0.1.0"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10/a5da80eb9dda78f4c8b8a574363d2f2e70d5e525b4562ed9375f91609414c896b9abfd91b06e20b1c0444b0054f1efe1700d64ca44148d29fbfaeb1a2146a7ab
+  checksum: 10/8e8729f366b712e53eb591083ca6f81a6f30e004fbb45eefc1b3a66c21c0ce8b064ba20d1b68e586de00b523fb1e1d8464142fc67ef4cf320ddde2405fc54e43
   languageName: node
   linkType: hard
 

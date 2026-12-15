@@ -117,10 +117,6 @@ jest.mock(
   () => 'PerpsWatchlistMarkets',
 );
 jest.mock(
-  '../../components/PerpsRecentActivityList/PerpsRecentActivityList',
-  () => 'PerpsRecentActivityList',
-);
-jest.mock(
   '../../components/PerpsTopMoversSection',
   () => 'PerpsTopMoversSection',
 );
@@ -530,10 +526,6 @@ jest.mock(
   '../../components/PerpsWatchlistMarkets/PerpsWatchlistMarkets',
   () => 'PerpsWatchlistMarkets',
 );
-jest.mock(
-  '../../components/PerpsRecentActivityList/PerpsRecentActivityList',
-  () => 'PerpsRecentActivityList',
-);
 jest.mock('../../../../UI/WhatsHappening', () => {
   const { View } = jest.requireActual('react-native');
   return function MockWhatsHappeningSection() {
@@ -656,7 +648,6 @@ describe('PerpsHomeView', () => {
     forexMarkets: [],
     recentlyAddedMarkets: [],
     hasMarkets: false,
-    recentActivity: [],
     sortBy: 'name',
     categoryMarketCounts: {},
     isLoading: {
@@ -1177,29 +1168,9 @@ describe('PerpsHomeView', () => {
   });
 
   it('renders main sections', () => {
-    mockUsePerpsHomeData.mockReturnValue({
-      ...mockDefaultData,
-      isLoading: { ...mockDefaultData.isLoading, activity: true },
-    });
-
     const { UNSAFE_getByType } = render(<PerpsHomeView />);
 
     expect(UNSAFE_getByType('PerpsMarketBalanceActions' as never)).toBeTruthy();
-    expect(UNSAFE_getByType('PerpsRecentActivityList' as never)).toBeTruthy();
-  });
-
-  it('renders the Activity preview aggregated without an Aggregated toggle', () => {
-    mockUsePerpsHomeData.mockReturnValue({
-      ...mockDefaultData,
-      recentActivity: [{ id: '1' }],
-    });
-
-    const { UNSAFE_getByType } = render(<PerpsHomeView />);
-
-    const activityList = UNSAFE_getByType('PerpsRecentActivityList' as never);
-    expect(activityList.props).not.toHaveProperty('onAggregateFillsChange');
-    expect(activityList.props).not.toHaveProperty('aggregateFills');
-    expect(mockUsePerpsHomeData).toHaveBeenCalledWith({});
   });
 
   it('shows watchlist section when watchlist markets exist', () => {
@@ -1585,7 +1556,6 @@ describe('PerpsHomeView', () => {
         ...mockDefaultData,
         perpsMarkets: [{ symbol: 'BTC' }],
         stocksMarkets: [{ symbol: 'AAPL' }],
-        recentActivity: [{ id: '1' }],
       });
 
       render(<PerpsHomeView />);
@@ -1594,12 +1564,7 @@ describe('PerpsHomeView', () => {
         mockUsePerpsEventTracking.mock.calls,
       );
       expect(properties?.sections_displayed).toEqual(
-        expect.arrayContaining([
-          'balance',
-          'explore_crypto',
-          'explore_stocks',
-          'recent_activity',
-        ]),
+        expect.arrayContaining(['balance', 'explore_crypto', 'explore_stocks']),
       );
     });
 
@@ -1764,22 +1729,6 @@ describe('PerpsHomeView', () => {
         mockUsePerpsEventTracking.mock.calls,
       );
       expect(properties?.sections_displayed).toContain('orders');
-    });
-
-    it('includes recent_activity while activity is loading even when the array is empty', () => {
-      mockUseSelector.mockReturnValue(false);
-      mockUsePerpsHomeData.mockReturnValue({
-        ...mockDefaultData,
-        recentActivity: [],
-        isLoading: { ...mockDefaultData.isLoading, activity: true },
-      });
-
-      render(<PerpsHomeView />);
-
-      const properties = getBaseEventProperties(
-        mockUsePerpsEventTracking.mock.calls,
-      );
-      expect(properties?.sections_displayed).toContain('recent_activity');
     });
 
     it('excludes products and top_movers when their feature flags are disabled', () => {
