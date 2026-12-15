@@ -83,17 +83,6 @@ const expectAdvancedOrderProperties = (
  * assert callback composition.
  */
 
-jest.mock(
-  '../../../../../../multichain-accounts/controllers/account-tree-controller',
-  () => ({
-    accountTreeControllerInit: jest.fn(() => ({
-      controller: {
-        state: { accountTree: { wallets: {} } },
-      },
-    })),
-  }),
-);
-
 let mockInitialLimitOrdersTab = 'openOrders';
 
 jest.mock('../../../hooks/useBridgeSession', () => {

@@ -82,6 +82,20 @@ describe('getMembershipDetails', () => {
     });
   });
 
+  it('shows the unavailable placeholder when card details are missing', () => {
+    const subscription = createSubscription({
+      paymentMethod: { type: PAYMENT_TYPES.byCard },
+    });
+
+    const result = getMembershipDetails(
+      subscription,
+      readyPricing,
+      beforePeriodEnd,
+    );
+
+    expect(result.payingWith).toBe(MEMBERSHIP_UNAVAILABLE_VALUE);
+  });
+
   it('maps a monthly crypto subscription without annual savings', () => {
     const subscription = createSubscription({
       products: [

@@ -27,17 +27,6 @@ import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
  * overrides. CV remounts Market on tab switch and cannot hold a seeded
  * BridgeController quote through those matrices.
  */
-jest.mock(
-  '../../../../../../multichain-accounts/controllers/account-tree-controller',
-  () => ({
-    accountTreeControllerInit: jest.fn(() => ({
-      controller: {
-        state: { accountTree: { wallets: {} } },
-      },
-    })),
-  }),
-);
-
 jest.mock('../../../../shared/RebateBanner', () => {
   const MockReact = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');

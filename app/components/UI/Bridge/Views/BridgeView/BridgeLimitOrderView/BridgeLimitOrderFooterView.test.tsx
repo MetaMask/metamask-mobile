@@ -15,17 +15,6 @@ const pricedDestToken = createMockToken({
   symbol: 'TOKEN1',
 });
 
-jest.mock(
-  '../../../../../../multichain-accounts/controllers/account-tree-controller',
-  () => ({
-    accountTreeControllerInit: jest.fn(() => ({
-      controller: {
-        state: { accountTree: { wallets: {} } },
-      },
-    })),
-  }),
-);
-
 /**
  * Builds Redux state that satisfies the footer's only render condition: a
  * source token with decimals and a source amount that is not a bare decimal

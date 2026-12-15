@@ -99,7 +99,6 @@ import { getGlobalChainId } from '../../util/networks/global-network';
 import { logEngineCreation } from './utils/logger';
 import { registerLegacyAssetControllerStateCompat } from './legacy-asset-state-compat';
 import { initMessengerClients } from './utils';
-import { accountTreeControllerInit } from '../../multichain-accounts/controllers/account-tree-controller';
 import { bridgeControllerInit } from './controllers/bridge-controller/bridge-controller-init';
 import { bridgeStatusControllerInit } from './controllers/bridge-status-controller/bridge-status-controller-init';
 import { multichainNetworkControllerInit } from './controllers/multichain-network-controller/multichain-network-controller-init';
@@ -318,7 +317,6 @@ export class Engine {
       wallet: this.#wallet,
       initFunctions: {
         PreferencesController: preferencesControllerInit,
-        AccountTreeController: accountTreeControllerInit,
         AppMetadataController: appMetadataControllerInit,
         AssetsContractController: assetsContractControllerInit,
         GatorPermissionsController: GatorPermissionsControllerInit,
@@ -421,7 +419,9 @@ export class Engine {
       'RemoteFeatureFlagController',
     );
     const accountsController = this.#wallet.getInstance('AccountsController');
-    const accountTreeController = messengerClientsByName.AccountTreeController;
+    const accountTreeController = this.#wallet.getInstance(
+      'AccountTreeController',
+    );
     const approvalController = this.#wallet.getInstance('ApprovalController');
     const assetsContractController =
       messengerClientsByName.AssetsContractController;

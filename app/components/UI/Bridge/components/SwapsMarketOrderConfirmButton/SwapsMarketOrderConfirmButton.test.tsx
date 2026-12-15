@@ -42,17 +42,6 @@ import {
   __resetStockMarketHoursClockForTest,
 } from '../../hooks/useStockMarketHours';
 // Mock the account-tree-controller file that imports the problematic module
-jest.mock(
-  '../../../../../multichain-accounts/controllers/account-tree-controller',
-  () => ({
-    accountTreeControllerInit: jest.fn(() => ({
-      controller: {
-        state: { accountTree: { wallets: {} } },
-      },
-    })),
-  }),
-);
-
 // TODO remove this mock once we have a real implementation
 jest.mock('../../../../../selectors/confirmTransaction');
 

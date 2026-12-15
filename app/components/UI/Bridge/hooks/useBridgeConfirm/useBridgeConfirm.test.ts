@@ -88,15 +88,6 @@ jest.mock('../../../../../core/Engine', () => ({
   },
 }));
 
-jest.mock(
-  '../../../../../multichain-accounts/controllers/account-tree-controller',
-  () => ({
-    accountTreeControllerInit: jest.fn(() => ({
-      controller: { state: { accountTree: { wallets: {} } } },
-    })),
-  }),
-);
-
 jest.mock('../../../../../selectors/confirmTransaction');
 
 const mockResolvePostTradePrompt = jest.fn();

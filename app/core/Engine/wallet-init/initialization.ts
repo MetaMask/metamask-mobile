@@ -32,6 +32,8 @@ import { getAnalyticsControllerInitMessenger } from './messengers/analytics-cont
 import { setupAnalyticsControllerListeners } from './listeners/analytics-controller';
 import { getGeolocationApiServiceInstanceOptions } from './instance-options/geolocation-api-service';
 import { fetchInitialGeolocation } from './listeners/geolocation-controller';
+import { getAccountTreeControllerInstanceOptions } from './instance-options/account-tree-controller';
+import { getAccountTreeControllerInitMessenger } from '../../../multichain-accounts/messengers/account-tree-controller-messenger';
 
 /**
  * Construct the `@metamask/wallet` `Wallet` for mobile. Each controller's
@@ -90,6 +92,9 @@ export function initializeWallet({
     messenger: messenger as NonNullable<WalletOptions['messenger']>,
     state,
     instanceOptions: {
+      accountTreeController: getAccountTreeControllerInstanceOptions(
+        getAccountTreeControllerInitMessenger(messenger),
+      ),
       analyticsController: getAnalyticsControllerInstanceOptions(analyticsId),
       approvalController: getApprovalControllerInstanceOptions(),
       connectivityController: getConnectivityControllerInstanceOptions(),

@@ -21,17 +21,6 @@ import {
   RECURRING_INTERVAL_UNITS,
 } from '../../../utils/recurringSchedule';
 
-jest.mock(
-  '../../../../../../multichain-accounts/controllers/account-tree-controller',
-  () => ({
-    accountTreeControllerInit: jest.fn(() => ({
-      controller: {
-        state: { accountTree: { wallets: {} } },
-      },
-    })),
-  }),
-);
-
 jest.mock('../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext', () => ({
   useBridgeQuoteDataContext: jest
     .fn()
