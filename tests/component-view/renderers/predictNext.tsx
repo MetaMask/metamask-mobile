@@ -17,7 +17,10 @@ import {
   BOTH_VENUES_PREDICT_CONFIG,
   predictVenueState,
 } from '../fixtures/predictNext';
-import type { DeepPartial } from '../../../app/util/test/renderWithProvider';
+import type {
+  DeepPartial,
+  ProviderValues,
+} from '../../../app/util/test/renderWithProvider';
 import type { RootState } from '../../../app/reducers';
 import Engine from '../../../app/core/Engine';
 import type { TransactionMeta } from '@metamask/transaction-controller';
@@ -422,10 +425,12 @@ export const renderPredictEventScreen = (
     remoteFeatureFlags = {},
     privacyMode = false,
     queryClient,
+    theme,
   }: {
     remoteFeatureFlags?: Record<string, unknown>;
     privacyMode?: boolean;
     queryClient?: QueryClient;
+    theme?: ProviderValues['theme'];
   } = {},
 ) => {
   const showToast = jest.mocked(toast);
@@ -439,6 +444,7 @@ export const renderPredictEventScreen = (
       state: initialStatePredictNext(privacyMode)
         .withRemoteFeatureFlags(remoteFeatureFlags)
         .build(),
+      theme,
     },
     { ...initialParams },
     queryClient,
