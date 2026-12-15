@@ -942,29 +942,37 @@ describe('PerpsClosePositionBottomSheet', () => {
       ).toBeNull();
     });
 
-    it('clears limit price warnings from the footer when toggling back to Market', () => {
-      const utils = selectLimitAndEnterPrice('2900');
-      fireEvent.press(utils.getByText(strings('perps.deposit.done_button')));
-
-      expect(
-        utils.getByText(
-          strings('perps.order.limit_price_modal.limit_price_below'),
+    it.each([
+      {
+        label: 'direction warning',
+        price: '2900',
+        expectedMessage: strings(
+          'perps.order.limit_price_modal.limit_price_below',
         ),
-      ).toBeOnTheScreen();
+      },
+      {
+        label: 'band-miss error',
+        price: '6',
+        expectedMessage: getLimitPriceTooFarMessage(),
+      },
+    ])(
+      'clears limit price $label from the footer when toggling back to Market',
+      ({ price, expectedMessage }) => {
+        const utils = selectLimitAndEnterPrice(price);
+        fireEvent.press(utils.getByText(strings('perps.deposit.done_button')));
 
-      toggleOrderType(utils);
+        expect(utils.getByText(expectedMessage)).toBeOnTheScreen();
 
-      expect(
-        utils.queryByText(
-          strings('perps.order.limit_price_modal.limit_price_below'),
-        ),
-      ).toBeNull();
-      expect(
-        utils.getByTestId(
-          PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER,
-        ),
-      ).toBeOnTheScreen();
-    });
+        toggleOrderType(utils);
+
+        expect(utils.queryByText(expectedMessage)).toBeNull();
+        expect(
+          utils.getByTestId(
+            PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER,
+          ),
+        ).toBeOnTheScreen();
+      },
+    );
   });
 
   describe('fee disclaimer', () => {
