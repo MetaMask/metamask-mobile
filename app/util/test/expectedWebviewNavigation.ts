@@ -1,5 +1,5 @@
-import Routes from '../../../constants/navigation/Routes';
-import type { SimpleWebviewParams } from './SimpleWebview.types';
+import Routes from '../../constants/navigation/Routes';
+import type { SimpleWebviewParams } from '../../components/Views/Webview/Webview.types';
 
 export function expectedWebviewNavigation(
   params?: SimpleWebviewParams,

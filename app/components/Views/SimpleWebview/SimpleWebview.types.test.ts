@@ -1,6 +1,6 @@
 import Routes from '../../../constants/navigation/Routes';
 import createWebviewNavDetails from './SimpleWebview.types';
-import { expectedWebviewNavigation } from './webviewNavigation.testUtils';
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 
 describe('Webview navigation contract', () => {
   it.each([
