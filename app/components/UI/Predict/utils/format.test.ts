@@ -1684,6 +1684,33 @@ describe('format utils', () => {
       ).toEqual({ amount: '-$10.50', percent: '-3.25%' });
     });
 
+    it('leaves a percent that rounds to zero unsigned next to a cent loss', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: -0.01,
+          percentUpnl: -0.002,
+        }),
+      ).toEqual({ amount: '-$0.01', percent: '0%' });
+    });
+
+    it('leaves an amount that rounds to zero unsigned next to a percent loss', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: -0.004,
+          percentUpnl: -40,
+        }),
+      ).toEqual({ amount: '$0.00', percent: '-40%' });
+    });
+
+    it('keeps + on both zeros when nothing shows a loss', () => {
+      expect(
+        formatPredictUnrealizedPnLStringParts({
+          cashUpnl: 0.004,
+          percentUpnl: 0.001,
+        }),
+      ).toEqual({ amount: '+$0.00', percent: '+0%' });
+    });
+
     it('never leaves a lone + when the percent is infinite', () => {
       expect(
         formatPredictUnrealizedPnLStringParts({
