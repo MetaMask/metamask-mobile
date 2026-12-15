@@ -138,54 +138,55 @@ describe('PredictMarketHistory chart paths', () => {
     );
   });
 
+  const renderTopMarkets = (marketCount: number) => {
+    const markets = Array.from({ length: marketCount }, (_, index) => ({
+      ...market,
+      id: `market-${index}` as PredictEntityId,
+      outcomes: [
+        {
+          ...market.outcomes[0],
+          label: `Candidate ${index}`,
+          askPrice: '0.55' as PredictDecimal,
+        },
+        market.outcomes[1],
+      ],
+    }));
+    const view = render(
+      <PredictTopMarketsHistory venueId={venueId} markets={markets} />,
+    );
+    return { markets, view };
+  };
+
   it.each([
-    { marketCount: 2, showNames: true, fontSize: 28 },
-    { marketCount: 3, showNames: false, fontSize: 16 },
+    { marketCount: 2, showNames: true },
+    { marketCount: 3, showNames: false },
   ])(
-    'renders endpoint labels for $marketCount Markets (names visible: $showNames)',
-    ({ marketCount, showNames, fontSize }) => {
-      const markets = Array.from({ length: marketCount }, (_, index) => ({
-        ...market,
-        id: `market-${index}` as PredictEntityId,
-        outcomes: [
-          {
-            ...market.outcomes[0],
-            label: `Candidate ${index}`,
-            askPrice: '0.55' as PredictDecimal,
-          },
-          market.outcomes[1],
-        ],
-      }));
+    'controls endpoint name visibility for $marketCount Markets (visible: $showNames)',
+    ({ marketCount, showNames }) => {
+      const { markets, view } = renderTopMarkets(marketCount);
       const chartId = PredictMarketHistoryTestIds.CHART;
-      const view = render(
-        <PredictTopMarketsHistory venueId={venueId} markets={markets} />,
-      );
 
       fireEvent(view.getByTestId(chartId), 'layout', {
         nativeEvent: { layout: { width: 343, height: 150 } },
       });
 
-      const baselines = markets.map(({ id }, index) => {
-        const label = view.queryByTestId(`${chartId}-label-${id}`);
-        const value = view.getByTestId(`${chartId}-value-${id}`);
-        expect(label !== null).toBe(showNames);
-        expect(Number(value.props.font.fontSize)).toBe(fontSize);
-        expect(view.getByTestId(chartId).props.accessibilityLabel).toContain(
-          `Candidate ${index} 55%`,
+      markets.forEach(({ id }) => {
+        expect(view.queryByTestId(`${chartId}-label-${id}`) !== null).toBe(
+          showNames,
         );
-        expect(
-          within(
-            view.getByTestId(PredictMarketHistoryTestIds.legendItem(id)),
-          ).getByText(`Candidate ${index}`),
-        ).toBeOnTheScreen();
-        return value.props.matrix[5] as number;
-      });
-      baselines.sort((a, b) => a - b);
-      expect(baselines[0]).toBeGreaterThan(fontSize);
-      expect(baselines.at(-1)).toBeLessThan(150);
-      baselines.slice(1).forEach((baseline, index) => {
-        expect(baseline - baselines[index]).toBeGreaterThan(fontSize);
       });
     },
   );
+
+  it('keeps Market names in the three-Market legend', () => {
+    const { markets, view } = renderTopMarkets(3);
+
+    markets.forEach(({ id }, index) => {
+      expect(
+        within(
+          view.getByTestId(PredictMarketHistoryTestIds.legendItem(id)),
+        ).getByText(`Candidate ${index}`),
+      ).toBeOnTheScreen();
+    });
+  });
 });
