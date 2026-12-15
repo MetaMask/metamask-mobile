@@ -422,7 +422,7 @@ function BuildQuote() {
   );
   const amountFontSize = getFontSizeForInputLength(amountDisplayString.length);
   const amountLineHeight = amountFontSize + 10;
-  const { styles } = useStyles(styleSheet, { amountFontSize });
+  const { styles } = useStyles(styleSheet, {});
 
   /*
    * Tracks RAMPS_SCREEN_VIEWED
@@ -900,7 +900,6 @@ function BuildQuote() {
                 containerStyle={styles.amountRow}
                 cursor={{
                   animated: amountAnimationEnabled,
-                  style: styles.cursor,
                   testID: BUILD_QUOTE_TEST_IDS.AMOUNT_CURSOR,
                 }}
                 fontFamily={FontFamily.Hero}
