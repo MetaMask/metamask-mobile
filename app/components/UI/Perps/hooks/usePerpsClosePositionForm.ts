@@ -1056,6 +1056,9 @@ export function usePerpsClosePositionForm(
     ).trimEnd();
     const mustCloseFullBelowMinimumError = strings(
       'perps.close_position.must_close_full_below_minimum',
+      {
+        minimum: minimumOrderAmount.toString(),
+      },
     );
     const limitPriceTooFarError = strings(
       'perps.order.limit_price_modal.limit_price_too_far',
@@ -1067,7 +1070,7 @@ export function usePerpsClosePositionForm(
         err.startsWith(mustCloseFullBelowMinimumError) ||
         err.startsWith(limitPriceTooFarError),
     );
-  }, [validationResult.errors]);
+  }, [validationResult.errors, minimumOrderAmount]);
 
   const summaryPnl = closeEstimate.realizedPnl;
   // While the flag is off, a cross position keeps the isolated presentation,
