@@ -1,13 +1,12 @@
 "use client";
 
 import {
+  AlertTriangle,
   BookOpen,
   Check,
   CheckCircle2,
   CircleDashed,
-  Clock,
   Copy,
-  Layers,
   Plus,
   RefreshCw,
   Search,
@@ -22,7 +21,13 @@ import { AddJourneyModal } from "./AddJourneyModal";
 import { JourneyDetailDrawer } from "./JourneyDetailDrawer";
 import { PayloadReferenceModal } from "./PayloadReferenceModal";
 import { RecordRunModal } from "./RecordRunModal";
-import { HistoryDots, StatusPill } from "./StatusPill";
+import { StatusPill } from "./StatusPill";
+
+const SKILL_DISPLAY_NAMES: Record<string, string> = {
+  "kalshi-kyc-visual-testing": "New User Sign-Up",
+  "kalshi-kyc-linking-visual-testing": "Link Existing Kalshi Account",
+  "kalshi-kyc-step-up-visual-testing": "Level 2 Identity Check",
+};
 
 export function DashboardClient() {
   const [journeys, setJourneys] = useState<JourneyItem[]>([]);
@@ -34,15 +39,12 @@ export function DashboardClient() {
     notRun: 0,
     lastTestedAt: null,
   });
-  const [viewer, setViewer] = useState<JourneysResponse["viewer"] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [featureFilter, setFeatureFilter] = useState("all");
   const [skillFilter, setSkillFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [platformFilter, setPlatformFilter] = useState("all");
 
   const [copiedSkill, setCopiedSkill] = useState<string | null>(null);
   const [selectedJourneyId, setSelectedJourneyId] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function DashboardClient() {
     try {
       const res = await fetch("/api/journeys", { cache: "no-store" });
       if (res.status === 401) {
-        setError("Authentication required. Sign in to view the Visual Test Dashboard.");
+        setError("Sign in required to view the Visual Test Dashboard.");
         return;
       }
       if (!res.ok) {
@@ -68,9 +70,8 @@ export function DashboardClient() {
       const data = (await res.json()) as JourneysResponse;
       setJourneys(data.journeys);
       setSummary(data.summary);
-      setViewer(data.viewer);
     } catch {
-      setError("Could not load journeys. Check server status and retry.");
+      setError("Could not load test results. Please retry.");
     } finally {
       setLoading(false);
     }
@@ -80,48 +81,34 @@ export function DashboardClient() {
     void loadDashboard();
   }, [loadDashboard]);
 
-  const featureOptions = useMemo(
-    () => Array.from(new Set(journeys.map((j) => j.feature))).sort(),
-    [journeys],
-  );
   const skillOptions = useMemo(
-    () => Array.from(new Set(journeys.map((j) => j.skill ?? "Unassigned"))),
+    () =>
+      Array.from(new Set(journeys.map((j) => j.skill ?? "Unassigned"))).map((slug) => ({
+        slug,
+        label: SKILL_DISPLAY_NAMES[slug] ?? slug,
+      })),
     [journeys],
   );
-  const platformOptions = useMemo(() => {
-    const set = new Set<string>(["ios", "android", "web"]);
-    for (const j of journeys) {
-      if (j.latestRun?.platform) set.add(j.latestRun.platform);
-    }
-    return Array.from(set).sort();
-  }, [journeys]);
 
   const filteredJourneys = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return journeys.filter((j) => {
-      if (featureFilter !== "all" && j.feature !== featureFilter) return false;
       if (skillFilter !== "all" && (j.skill ?? "Unassigned") !== skillFilter) return false;
       if (statusFilter !== "all" && j.latestStatus !== statusFilter) return false;
-      if (platformFilter !== "all") {
-        const hasPlatform =
-          j.latestRun?.platform === platformFilter ||
-          j.recentRuns.some((r) => r.platform === platformFilter);
-        if (!hasPlatform) return false;
-      }
       if (q) {
-        const hay = `${j.id} ${j.title} ${j.feature} ${j.skill ?? ""} ${j.category} ${j.groupName} ${
+        const hay = `${j.id} ${j.title} ${j.expected} ${j.skill ?? ""} ${j.groupName} ${
           j.latestRun?.summary ?? ""
         }`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [journeys, searchQuery, featureFilter, skillFilter, statusFilter, platformFilter]);
+  }, [journeys, searchQuery, skillFilter, statusFilter]);
 
   const groupedJourneys = useMemo(() => {
     const groups = new Map<
       string,
-      { skill: string; subtitle: string; items: JourneyItem[]; passedCount: number }
+      { skill: string; title: string; items: JourneyItem[]; passedCount: number }
     >();
     for (const j of filteredJourneys) {
       const skillKey = j.skill ?? "Unassigned";
@@ -132,7 +119,7 @@ export function DashboardClient() {
       } else {
         groups.set(skillKey, {
           skill: skillKey,
-          subtitle: j.groupName,
+          title: SKILL_DISPLAY_NAMES[skillKey] ?? j.groupName ?? skillKey,
           items: [j],
           passedCount: j.latestStatus === "passed" ? 1 : 0,
         });
@@ -140,18 +127,6 @@ export function DashboardClient() {
     }
     return Array.from(groups.values());
   }, [filteredJourneys]);
-
-  const hasActiveFilters =
-    searchQuery.trim() !== "" ||
-    featureFilter !== "all" ||
-    skillFilter !== "all" ||
-    statusFilter !== "all" ||
-    platformFilter !== "all";
-
-  const selectedJourney = useMemo(
-    () => journeys.find((j) => j.id === selectedJourneyId) ?? null,
-    [journeys, selectedJourneyId],
-  );
 
   const allStoryIdsBySkill = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -163,6 +138,14 @@ export function DashboardClient() {
     }
     return map;
   }, [journeys]);
+
+  const hasActiveFilters =
+    searchQuery.trim() !== "" || skillFilter !== "all" || statusFilter !== "all";
+
+  const selectedJourney = useMemo(
+    () => journeys.find((j) => j.id === selectedJourneyId) ?? null,
+    [journeys, selectedJourneyId],
+  );
 
   const handleCopySkillPrompt = async (skill: string) => {
     const storyIds = allStoryIdsBySkill.get(skill) ?? [];
@@ -190,174 +173,143 @@ export function DashboardClient() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs">
-              <Layers className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-semibold tracking-tight text-slate-900 sm:text-base">
-                  MetaMask Mobile Visual Test Dashboard
-                </h1>
-                <span className="hidden sm:inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                  Kalshi &amp; Journeys
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">
-                User journey runs, checkpoints, network traces, and error logs
-              </p>
-            </div>
+    <div className="min-h-screen bg-slate-50/80 text-slate-900">
+      {/* Clean Top Bar */}
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+          <div>
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">
+              Kalshi Visual Test Results
+            </h1>
+            <p className="text-xs text-slate-500">
+              MetaMask Mobile ·{" "}
+              {summary.lastTestedAt
+                ? `Last updated ${formatRelativeTime(summary.lastTestedAt)} (${formatShortDateTime(summary.lastTestedAt)})`
+                : `${summary.total} core user journeys`}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {viewer && (
-              <span
-                className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600"
-                title={viewer.simulated ? "Local development simulated viewer" : "Signed-in viewer"}
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                {viewer.name}
-                {viewer.simulated && <span className="text-slate-400">(dev)</span>}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => setPayloadRefOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              Agent Payload
-            </button>
-            <button
-              type="button"
-              onClick={() => setAddJourneyOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Journey
-            </button>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 setRecordDefaultJourneyId(journeys[0]?.id ?? null);
                 setRecordModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 shadow-xs transition-colors"
             >
               <Upload className="h-3.5 w-3.5" />
               Record Run
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddJourneyOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+              title="Add a new story"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Add Story</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPayloadRefOpen(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+              title="API payload reference"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">API</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
-        {/* Summary Bar */}
+      <main className="mx-auto max-w-5xl px-5 py-7 sm:px-8 space-y-6">
+        {/* Clean 4-Card Summary Bar */}
         <section
-          aria-label="Test summary metrics"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+          aria-label="Test summary"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
         >
-          <StatCard
-            label="Total Journeys"
-            value={String(summary.total)}
-            icon={<Layers className="h-4 w-4 text-slate-500" />}
-          />
-          <StatCard
+          <SummaryCard
             label="Passed"
-            value={String(summary.passed)}
-            accent="text-emerald-700"
+            value={summary.passed}
+            total={summary.total}
+            active={statusFilter === "passed"}
+            onClick={() => setStatusFilter((s) => (s === "passed" ? "all" : "passed"))}
+            colorClass="text-emerald-700"
+            ringClass="ring-emerald-500"
             icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
           />
-          <StatCard
+          <SummaryCard
             label="Failed"
-            value={String(summary.failed)}
-            sublabel={summary.blocked > 0 ? `+ ${summary.blocked} blocked` : undefined}
-            accent={summary.failed > 0 ? "text-rose-700" : "text-slate-900"}
+            value={summary.failed}
+            total={summary.total}
+            active={statusFilter === "failed"}
+            onClick={() => setStatusFilter((s) => (s === "failed" ? "all" : "failed"))}
+            colorClass={summary.failed > 0 ? "text-rose-700" : "text-slate-900"}
+            ringClass="ring-rose-500"
             icon={<XCircle className="h-4 w-4 text-rose-500" />}
           />
-          <StatCard
-            label="Not Run"
-            value={String(summary.notRun)}
-            accent="text-slate-600"
-            icon={<CircleDashed className="h-4 w-4 text-slate-400" />}
+          <SummaryCard
+            label="Blocked"
+            value={summary.blocked}
+            total={summary.total}
+            active={statusFilter === "blocked"}
+            onClick={() => setStatusFilter((s) => (s === "blocked" ? "all" : "blocked"))}
+            colorClass={summary.blocked > 0 ? "text-amber-800" : "text-slate-900"}
+            ringClass="ring-amber-500"
+            icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
           />
-          <StatCard
-            label="Last Tested"
-            value={summary.lastTestedAt ? formatRelativeTime(summary.lastTestedAt) : "Never"}
-            sublabel={summary.lastTestedAt ? formatShortDateTime(summary.lastTestedAt) : "No runs yet"}
-            icon={<Clock className="h-4 w-4 text-slate-500" />}
-            className="col-span-2 sm:col-span-1"
+          <SummaryCard
+            label="Not Run"
+            value={summary.notRun}
+            total={summary.total}
+            active={statusFilter === "not_run"}
+            onClick={() => setStatusFilter((s) => (s === "not_run" ? "all" : "not_run"))}
+            colorClass="text-slate-600"
+            ringClass="ring-slate-400"
+            icon={<CircleDashed className="h-4 w-4 text-slate-400" />}
           />
         </section>
 
-        {/* Filters */}
-        <section
-          aria-label="Journey filters"
-          className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs"
-        >
-          <div className="relative flex-1 min-w-[220px]">
+        {/* Minimal Filter Row */}
+        <section aria-label="Filters" className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by ID, title, or summary…"
-              className="w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-8.5 pr-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+              placeholder="Search stories or results…"
+              className="w-full rounded-lg border border-slate-200 bg-white pl-8.5 pr-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
             />
           </div>
 
-          <FilterSelect
-            ariaLabel="Filter by feature"
-            value={featureFilter}
-            onChange={setFeatureFilter}
-            allLabel="All Features"
-            options={featureOptions}
-          />
-          <FilterSelect
-            ariaLabel="Filter by skill"
-            value={skillFilter}
-            onChange={setSkillFilter}
-            allLabel="All Skills"
-            options={skillOptions}
-          />
           <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
+            aria-label="Filter by skill"
+            value={skillFilter}
+            onChange={(e) => setSkillFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
           >
-            <option value="all">All Statuses</option>
-            <option value="passed">Passed</option>
-            <option value="failed">Failed</option>
-            <option value="blocked">Blocked</option>
-            <option value="not_run">Not Run</option>
+            <option value="all">All Test Suites</option>
+            {skillOptions.map((opt) => (
+              <option key={opt.slug} value={opt.slug}>
+                {opt.label}
+              </option>
+            ))}
           </select>
-          <FilterSelect
-            ariaLabel="Filter by platform"
-            value={platformFilter}
-            onChange={setPlatformFilter}
-            allLabel="All Platforms"
-            options={platformOptions}
-          />
 
           {hasActiveFilters && (
             <button
               type="button"
               onClick={() => {
                 setSearchQuery("");
-                setFeatureFilter("all");
                 setSkillFilter("all");
                 setStatusFilter("all");
-                setPlatformFilter("all");
               }}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"
             >
               <X className="h-3.5 w-3.5" />
-              Clear
+              Reset
             </button>
           )}
 
@@ -365,14 +317,12 @@ export function DashboardClient() {
             type="button"
             onClick={() => void loadDashboard()}
             title="Refresh"
-            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
           </button>
         </section>
 
-        {/* Error banner */}
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between gap-4">
             <span>{error}</span>
@@ -386,43 +336,39 @@ export function DashboardClient() {
           </div>
         )}
 
-        {/* Journey Groups */}
+        {/* Skill Groups */}
         {loading && journeys.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Loading visual test journeys…
+          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            Loading test results…
           </div>
         ) : groupedJourneys.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-            <p className="text-sm font-medium text-slate-800">No journeys match your filters</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Adjust your filters or add a new journey to the catalog.
-            </p>
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <p className="text-sm font-medium text-slate-800">No stories match this filter</p>
+            <p className="mt-1 text-xs text-slate-500">Clear your filters to see all journeys.</p>
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-6">
             {groupedJourneys.map((group) => (
               <section
                 key={group.skill}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs"
+                className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5 sm:px-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
-                      {group.skill}
-                    </span>
-                    <span className="text-xs font-medium text-slate-500">{group.subtitle}</span>
+                {/* Plain-English Skill Group Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-3.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-2.5">
+                      <h2 className="text-sm font-semibold text-slate-900">{group.title}</h2>
+                      <span className="font-mono text-[11px] text-slate-400">{group.skill}</span>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/20">
-                      {group.passedCount}/{group.items.length} passed
-                    </span>
-                    <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">
-                      {group.items.length} {group.items.length === 1 ? "story" : "stories"}
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
+                      {group.passedCount} of {group.items.length} passed
                     </span>
                     <button
                       type="button"
                       onClick={() => void handleCopySkillPrompt(group.skill)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors"
                     >
                       {copiedSkill === group.skill ? (
                         <>
@@ -431,7 +377,7 @@ export function DashboardClient() {
                         </>
                       ) : (
                         <>
-                          <Copy className="h-3.5 w-3.5 text-slate-500" />
+                          <Copy className="h-3.5 w-3.5 text-slate-400" />
                           Copy Agent Prompt
                         </>
                       )}
@@ -439,73 +385,80 @@ export function DashboardClient() {
                   </div>
                 </div>
 
+                {/* Spacious Story Rows */}
                 <div className="divide-y divide-slate-100">
-                  {group.items.map((journey) => (
-                    <div
-                      key={journey.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        setSelectedJourneyId(journey.id);
-                        setSelectedRunId(journey.latestRun?.id ?? null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
+                  {group.items.map((journey) => {
+                    const isFailed = journey.latestStatus === "failed";
+                    const isBlocked = journey.latestStatus === "blocked";
+                    const borderAccent = isFailed
+                      ? "border-l-4 border-l-rose-500"
+                      : isBlocked
+                        ? "border-l-4 border-l-amber-400"
+                        : journey.latestStatus === "passed"
+                          ? "border-l-4 border-l-emerald-500"
+                          : "border-l-4 border-l-transparent";
+
+                    return (
+                      <div
+                        key={journey.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
                           setSelectedJourneyId(journey.id);
                           setSelectedRunId(journey.latestRun?.id ?? null);
-                        }
-                      }}
-                      className="group flex flex-col gap-3 px-4 py-3.5 hover:bg-slate-50/80 transition-colors cursor-pointer sm:px-5 lg:flex-row lg:items-center lg:gap-4"
-                    >
-                      {/* ID + Title + Summary */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-semibold text-white">
-                            {journey.id}
-                          </span>
-                          <span className="text-sm font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">
-                            {journey.title}
-                          </span>
-                          <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
-                            {journey.feature}
-                          </span>
-                        </div>
-                        <p className="mt-1 truncate text-xs text-slate-500">
-                          {journey.latestRun
-                            ? journey.latestRun.summary
-                            : "No test runs recorded yet — click to inspect scenario or copy prompt."}
-                        </p>
-                      </div>
-
-                      {/* Metadata columns */}
-                      <div className="flex flex-wrap items-center gap-3 sm:gap-5 lg:shrink-0">
-                        <div className="w-24">
-                          <StatusPill status={journey.latestStatus} />
-                        </div>
-
-                        <div className="w-32 text-xs tabular-nums">
-                          {journey.latestRun ? (
-                            <div>
-                              <div className="font-medium text-slate-700">
-                                {formatShortDateTime(journey.latestRun.ranAt)}
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                {formatRelativeTime(journey.latestRun.ranAt)} ·{" "}
-                                {journey.latestRun.platform}
-                              </div>
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedJourneyId(journey.id);
+                            setSelectedRunId(journey.latestRun?.id ?? null);
+                          }
+                        }}
+                        className={`group px-5 py-4 hover:bg-slate-50/70 transition-colors cursor-pointer ${borderAccent}`}
+                      >
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <h3 className="text-[15px] font-semibold text-slate-900 group-hover:text-blue-700 transition-colors">
+                                {journey.title}
+                              </h3>
+                              <span className="font-mono text-xs text-slate-400">{journey.id}</span>
                             </div>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </div>
 
-                        <div className="w-24">
-                          <HistoryDots runs={journey.recentRuns} />
+                            {journey.latestRun ? (
+                              <p
+                                className={`mt-2 text-sm leading-relaxed line-clamp-3 ${
+                                  isFailed
+                                    ? "rounded-lg bg-rose-50/80 border border-rose-200/70 px-3 py-2 text-rose-900"
+                                    : isBlocked
+                                      ? "rounded-lg bg-amber-50/80 border border-amber-200/70 px-3 py-2 text-amber-950"
+                                      : "text-slate-600"
+                                }`}
+                              >
+                                {journey.latestRun.summary}
+                              </p>
+                            ) : (
+                              <p className="mt-1.5 text-sm text-slate-500 leading-relaxed line-clamp-2">
+                                {journey.expected}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex flex-col items-end gap-1.5 shrink-0 pt-0.5">
+                            <StatusPill status={journey.latestStatus} />
+                            {journey.latestRun && (
+                              <span
+                                className="text-[11px] text-slate-400 tabular-nums"
+                                title={formatShortDateTime(journey.latestRun.ranAt)}
+                              >
+                                {formatRelativeTime(journey.latestRun.ranAt)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             ))}
@@ -513,7 +466,6 @@ export function DashboardClient() {
         )}
       </main>
 
-      {/* Detail Drawer */}
       <JourneyDetailDrawer
         journey={selectedJourney}
         initialRunId={selectedRunId}
@@ -527,7 +479,6 @@ export function DashboardClient() {
         }}
       />
 
-      {/* Modals */}
       <RecordRunModal
         open={recordModalOpen}
         journeys={journeys}
@@ -550,63 +501,43 @@ export function DashboardClient() {
   );
 }
 
-function StatCard({
+function SummaryCard({
   label,
   value,
-  sublabel,
-  accent = "text-slate-900",
+  total,
+  active,
+  onClick,
+  colorClass,
+  ringClass,
   icon,
-  className = "",
 }: {
   label: string;
-  value: string;
-  sublabel?: string;
-  accent?: string;
+  value: number;
+  total: number;
+  active: boolean;
+  onClick: () => void;
+  colorClass: string;
+  ringClass: string;
   icon: React.ReactNode;
-  className?: string;
 }) {
   return (
-    <div
-      className={`rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs ${className}`}
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left rounded-2xl border bg-white px-4 py-3.5 shadow-2xs transition-all hover:border-slate-300 ${
+        active ? `border-transparent ring-2 ${ringClass}` : "border-slate-200/90"
+      }`}
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-slate-500">{label}</span>
         {icon}
       </div>
-      <div className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${accent}`}>
-        {value}
+      <div className="mt-1.5 flex items-baseline gap-1.5">
+        <span className={`text-2xl font-semibold tracking-tight tabular-nums ${colorClass}`}>
+          {value}
+        </span>
+        <span className="text-xs text-slate-400 tabular-nums">/ {total}</span>
       </div>
-      {sublabel && <div className="mt-0.5 text-[11px] text-slate-400">{sublabel}</div>}
-    </div>
-  );
-}
-
-function FilterSelect({
-  ariaLabel,
-  value,
-  onChange,
-  allLabel,
-  options,
-}: {
-  ariaLabel: string;
-  value: string;
-  onChange: (value: string) => void;
-  allLabel: string;
-  options: string[];
-}) {
-  return (
-    <select
-      aria-label={ariaLabel}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
-    >
-      <option value="all">{allLabel}</option>
-      {options.map((opt) => (
-        <option key={opt} value={opt}>
-          {opt}
-        </option>
-      ))}
-    </select>
+    </button>
   );
 }

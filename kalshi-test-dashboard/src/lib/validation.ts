@@ -339,30 +339,77 @@ export function validateRunInput(
     });
   }
 
-  // Optional story-level screenshots array
+  // Optional story-level screenshots array — preserve even when steps is non-empty
   if (Array.isArray(body.screenshots) && body.screenshots.length > 0) {
+    const existingUrls = new Set(
+      steps.map((s) => s.screenshotUrl).filter((u): u is string => Boolean(u)),
+    );
+    const existingNotes = steps.map((s) => s.note ?? "").join("\n");
     const storyUrls: string[] = [];
     const storyArtifacts: string[] = [];
+
     for (const entry of body.screenshots.slice(0, 50)) {
       if (typeof entry !== "string") continue;
       const trimmed = entry.trim();
       if (!trimmed || UNSAFE_SCHEME_PATTERN.test(trimmed)) continue;
       if (isSafeHttpUrl(trimmed)) {
-        storyUrls.push(trimmed);
+        if (!existingUrls.has(trimmed)) {
+          storyUrls.push(trimmed);
+          existingUrls.add(trimmed);
+        }
       } else {
-        storyArtifacts.push(entry.trim().slice(0, 300));
+        const artifact = entry.trim().slice(0, 300);
+        if (!existingNotes.includes(artifact)) {
+          storyArtifacts.push(artifact);
+        }
       }
     }
-    if (steps.length === 0 && (storyUrls.length > 0 || storyArtifacts.length > 0)) {
-      steps.push({
-        index: 1,
-        name: "Captured screenshots",
-        status,
-        ...(storyUrls[0] ? { screenshotUrl: storyUrls[0] } : {}),
-        ...(storyArtifacts.length > 0
-          ? { note: `Artifacts: ${storyArtifacts.join(", ")}`.slice(0, 2000) }
-          : {}),
-      });
+
+    if (storyUrls.length > 0 || storyArtifacts.length > 0) {
+      if (steps.length === 0) {
+        steps.push({
+          index: 1,
+          name: "Captured screenshots",
+          status,
+          ...(storyUrls[0] ? { screenshotUrl: storyUrls[0] } : {}),
+          ...(storyArtifacts.length > 0
+            ? { note: `Artifacts: ${storyArtifacts.join(", ")}`.slice(0, 2000) }
+            : {}),
+        });
+        for (let idx = 1; idx < storyUrls.length && steps.length < 100; idx++) {
+          steps.push({
+            index: steps.length + 1,
+            name: `Screenshot ${idx + 1}`,
+            status,
+            screenshotUrl: storyUrls[idx],
+          });
+        }
+      } else {
+        let urlCursor = 0;
+        for (const step of steps) {
+          if (!step.screenshotUrl && urlCursor < storyUrls.length) {
+            step.screenshotUrl = storyUrls[urlCursor];
+            urlCursor += 1;
+          }
+        }
+        while (urlCursor < storyUrls.length && steps.length < 100) {
+          steps.push({
+            index: steps.length + 1,
+            name: `Screenshot ${urlCursor + 1}`,
+            status,
+            screenshotUrl: storyUrls[urlCursor],
+          });
+          urlCursor += 1;
+        }
+        if (storyArtifacts.length > 0 && steps.length < 100) {
+          steps.push({
+            index: steps.length + 1,
+            name: "Captured screenshots",
+            status,
+            note: `Artifacts: ${storyArtifacts.join(", ")}`.slice(0, 2000),
+          });
+        }
+      }
     }
   }
 
