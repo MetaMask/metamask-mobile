@@ -8,7 +8,10 @@ import {
   type AccountState,
   type PredictPosition,
 } from '../types';
-import { isActionableClaimablePosition } from '../utils/positions';
+import {
+  getOpenPositionsPnl,
+  isActionableClaimablePosition,
+} from '../utils/positions';
 import { usePredictAccountState } from './usePredictAccountState';
 import { usePredictBalance } from './usePredictBalance';
 import { usePredictClaim } from './usePredictClaim';
@@ -67,25 +70,6 @@ interface UsePredictPortfolioOptions {
   enabled?: boolean;
   livePriceUpdates?: boolean;
 }
-
-const getPositionsPnl = (positions: PredictPosition[]) => {
-  const totals = positions.reduce(
-    (acc, position) => ({
-      currentValue: acc.currentValue + position.currentValue,
-      initialValue: acc.initialValue + position.initialValue,
-    }),
-    { currentValue: 0, initialValue: 0 },
-  );
-  const amount = totals.currentValue - totals.initialValue;
-
-  return {
-    amount,
-    percent:
-      totals.initialValue > 0
-        ? (amount / totals.initialValue) * 100
-        : undefined,
-  };
-};
 
 export function usePredictPortfolio({
   enabled = true,
@@ -160,7 +144,7 @@ export function usePredictPortfolio({
   });
   const refetchAccountState = accountStateQuery.refetch;
   const totalUnrealizedPnl = useMemo(
-    () => getPositionsPnl(openPositions),
+    () => getOpenPositionsPnl(openPositions),
     [openPositions],
   );
 

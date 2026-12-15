@@ -96,20 +96,12 @@ const BANNER_STATE_CONFIG: Record<
     isPressable: true,
     isDismissible: false,
   },
-  retryEdd: retryBannerConfig('retry_edd'),
-  retryDocumentRequired: retryBannerConfig('retry_document_required'),
-  retrySelfieRequired: retryBannerConfig('retry_selfie_required'),
-  retryDocumentOrSelfieRequired: retryBannerConfig(
-    'retry_document_or_selfie_required',
-  ),
-  retryPoaRequired: retryBannerConfig('retry_poa_required'),
-  retryDocumentResubmit: retryBannerConfig('retry_document_resubmit'),
-  retrySelfieResubmit: retryBannerConfig('retry_selfie_resubmit'),
-  retryPoaResubmit: retryBannerConfig('retry_poa_resubmit'),
-  retryInvalidPhone: retryBannerConfig('retry_invalid_phone'),
-  retryInvalidAddress: retryBannerConfig('retry_invalid_address'),
-  retryOther: retryBannerConfig('retry_other'),
-  retryMultiple: retryBannerConfig('retry_multiple'),
+  retryStepUp: retryBannerConfig('retry_step_up'),
+  retryIdentity: retryBannerConfig('retry_identity'),
+  retrySelfie: retryBannerConfig('retry_selfie'),
+  retryDetails: retryBannerConfig('retry_details'),
+  retryGeneric: retryBannerConfig('retry_generic'),
+  retryList: retryBannerConfig('retry_list'),
   verifying: {
     art: IDENTITY_ART,
     copyKey: 'verifying',
@@ -135,11 +127,23 @@ const BANNER_STATE_CONFIG: Record<
 };
 
 /**
+ * The retry banners that already say what to redo, so the tap goes straight to
+ * SumSub. The list banner only counts the groups, so its tap keeps the retry
+ * screen that names them.
+ */
+const SKIP_RETRY_SCREEN_STATES: ReadonlySet<KalshiBannerState> = new Set([
+  'retryStepUp',
+  'retryIdentity',
+  'retrySelfie',
+  'retryDetails',
+  'retryGeneric',
+]);
+/**
  * Home's banner for the user's Kalshi account. It follows the vendor status
  * and retry reasons kyc-api reports: it invites the user in, resumes the flow,
- * shows granular retry prompts, shows when the review is pending, that Kalshi
- * can't verify them, or that their identity is verified. Only the verified
- * card can be closed.
+ * says what a retry or step-up needs, shows when the review is pending, that
+ * Kalshi can't verify them, or that their identity is verified. Only the
+ * verified card can be closed.
  *
  * While the payout wallet is not activated, the verified state renders the
  * activation card instead: one persistent card that opens setup, rather than
@@ -158,7 +162,7 @@ export const GetStartedBanner = ({
   /** Home's onboarding status read, which the activation card follows. */
   activationStatus: KalshiActivationStatusRead;
 }) => {
-  const { state: bannerState, reasonCount } = useKalshiBannerState();
+  const bannerState = useKalshiBannerState();
   const setup = useKalshiActivationSetup();
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
@@ -194,15 +198,17 @@ export const GetStartedBanner = ({
   }
 
   const copyPath = `predict_next.get_started_banner.${config.copyKey}`;
-  const description =
-    bannerState === 'retryMultiple'
-      ? strings(`${copyPath}.description`, { count: reasonCount ?? 0 })
-      : strings(`${copyPath}.description`);
   // `started` rides the guarded action, so a user the Venue blocks never sends
   // it: that path shows the unavailable sheet and sends `Predict Blocked`
   // instead, and no onboarding follows to report a `returned`.
   const openOnboarding = () => {
     analytics.trackStarted();
+    if (SKIP_RETRY_SCREEN_STATES.has(bannerState)) {
+      navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING, {
+        skipRetryScreen: true,
+      });
+      return;
+    }
     navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
   };
   const handlePress = () => setupGuard.guard('setup', openOnboarding);
@@ -213,7 +219,7 @@ export const GetStartedBanner = ({
       dismissTestID={PredictHomeTestIds.GET_STARTED_BANNER_DISMISS}
       art={config.art}
       title={strings(`${copyPath}.title`)}
-      description={description}
+      description={strings(`${copyPath}.description`)}
       actionLabel={config.hasAction ? strings(`${copyPath}.action`) : undefined}
       onPress={config.isPressable ? handlePress : undefined}
       onDismiss={

@@ -84,7 +84,10 @@ import { HomeGamesError } from './internal/HomeGamesError';
 import { HomeHeaderActions } from './internal/HomeHeaderActions';
 import { HomeSectionsStatus } from './internal/HomeSectionsStatus';
 import { HomeSportsSection } from './internal/HomeSportsSection';
-import { HomeTrendingSection } from './internal/HomeTrendingSection';
+import {
+  HomeTrendingSection,
+  LIVE_NOW_TITLE,
+} from './internal/HomeTrendingSection';
 import { PortfolioActions } from './internal/PortfolioActions';
 import { useOpenPositionCount } from './internal/useOpenPositionCount';
 import { useVisibleSections } from './internal/useVisibleSections';
@@ -478,18 +481,22 @@ const HomeLiveSectionsComponent = ({
   );
   // Collect only the blocks that actually render so SectionDivider sits
   // between PortfolioActions and the first visible block, and strictly
-  // between adjacent visible blocks (except directly below Categories) —
-  // never doubled or trailing.
+  // between adjacent visible blocks. The stack gap alone separates Live now
+  // from Categories and Categories from the next block.
   const visibleItems: {
     key: string;
-    kind: HomeSectionView<HomeFeedRead>['kind'] | 'games-error';
+    kind: HomeSectionView<HomeFeedRead>['kind'] | 'live-now' | 'games-error';
     node: React.ReactNode;
   }[] = [];
   liveSections.forEach((section, index) => {
     if (isSectionVisible(section)) {
       const node = renderSection(section);
       if (node !== null) {
-        visibleItems.push({ key: section.key, kind: section.kind, node });
+        const kind =
+          section.kind === 'trending' && section.title === LIVE_NOW_TITLE
+            ? 'live-now'
+            : section.kind;
+        visibleItems.push({ key: section.key, kind, node });
       }
     }
     if (index === gamesErrorAfter && failedGamesReads.length > 0) {
@@ -517,7 +524,12 @@ const HomeLiveSectionsComponent = ({
       />
       {visibleItems.map((item, index) => (
         <React.Fragment key={item.key}>
-          {index > 0 && visibleItems[index - 1].kind !== 'categories' ? (
+          {index > 0 &&
+          visibleItems[index - 1].kind !== 'categories' &&
+          !(
+            visibleItems[index - 1].kind === 'live-now' &&
+            item.kind === 'categories'
+          ) ? (
             <SectionDivider
               marginVertical={0}
               className="-mx-4"
@@ -551,7 +563,7 @@ const PredictHomeView = ({
   // keeps the plain header; LOW hardware already gets an opaque capsule fill
   // from the glass material. An unknown network keeps the glass.
   const isOffline = useNetworkTier() === 'NONE';
-  const isGlassHeader = isBrandRefresh && !isOffline;
+  const isGlassHeader = !isOffline;
   const { top: topInset } = useSafeAreaInsets();
   const { inset: headerInset, onLayout: handleHeaderLayout } =
     useHeaderGlassInset(isGlassHeader, topInset);
@@ -694,7 +706,7 @@ const PredictHomeView = ({
     summaryQuery.refetch().catch(() => undefined);
   }, [summaryQuery, trackFeedInteraction]);
   const withdrawResolution = usePredictWithdrawAvailable();
-  const headerVariant = isGlassHeader ? 'glass' : 'standard';
+  const portfolioVariant = isBrandRefresh && !isOffline ? 'glass' : 'standard';
   const openPositionCount =
     openPositions.status === 'ready' ? openPositions.count : undefined;
   const onAddFundsPress = canDeposit ? openDeposit : undefined;
@@ -720,7 +732,7 @@ const PredictHomeView = ({
         titleSectionHeight={titleSectionHeightSv}
         endAccessory={
           <HomeHeaderActions
-            variant={headerVariant}
+            variant={isGlassHeader ? 'glass' : 'standard'}
             onSearch={
               isVenueSearchSupported(capabilities) ? openSearch : undefined
             }
@@ -785,7 +797,7 @@ const PredictHomeView = ({
               ) : null}
               {portfolioMode === 'ready' ? (
                 <PortfolioActions
-                  variant={headerVariant}
+                  variant={portfolioVariant}
                   onPositionsPress={openPortfolio}
                   openPositionCount={openPositionCount}
                   onAddFundsPress={onAddFundsPress}

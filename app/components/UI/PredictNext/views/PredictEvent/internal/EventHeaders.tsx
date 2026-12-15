@@ -215,7 +215,7 @@ export const StandardEventHeader = ({
       }
       title={event.title}
       titleProps={{
-        variant: TextVariant.HeadingMd,
+        variant: TextVariant.HeadingSm,
         testID: PredictEventScreenTestIds.TITLE,
         accessibilityRole: 'header',
       }}
@@ -302,12 +302,10 @@ const GameScore = ({
 /**
  * The short status indicator between the scores: LIVE, SCHEDULED, FINAL. Its
  * one line is all it is given, so a long word shrinks to fit the narrowest
- * supported width and ellipsizes past that instead of spilling over a score;
- * the period and clock are {@link GameStatusDetail}, on their own line under
- * the row.
+ * supported width and ellipsizes past that instead of spilling over a score.
  */
 const GameStatus = ({ label, isLive }: { label: string; isLive: boolean }) => (
-  <Box className="min-w-0 flex-1 flex-row items-center justify-center gap-1">
+  <Box className="flex-row items-center justify-center gap-1">
     {isLive ? (
       <Box
         testID={PredictEventScreenTestIds.LIVE_DOT}
@@ -329,9 +327,7 @@ const GameStatus = ({ label, isLive }: { label: string; isLive: boolean }) => (
 );
 
 /**
- * The period and clock, or a scheduled Game's start, under the row. It gets
- * the header's whole width, so "End of 4th Quarter · 0:00" stays on one line
- * instead of wrapping between the two scores.
+ * Let the start time wrap rather than truncate it at larger text sizes.
  */
 const GameStatusDetail = ({ metadata }: { metadata: string }) =>
   metadata ? (
@@ -354,6 +350,11 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
 
   const presentation = createGamePresentation(event, game);
   const order = getGameTeamOrder(game);
+  // Live updates can omit scores. Keep the full row for the period and clock.
+  const detailInColumn = game.status === 'scheduled' && !game.score;
+  const detail = (
+    <GameStatusDetail metadata={presentation.status.detail.metadata} />
+  );
   const teamProps = (selection: GameSelection): GameTeamProps => {
     const { team, abbreviation } = presentation.teams[selection];
     return {
@@ -367,21 +368,26 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
 
   // With the screen's 16px padding, the 56px Team columns put each 40px
   // helmet 40px from the screen edge. An 8px gap keeps the two Teams, their
-  // scores and the status inside the narrowest supported width; the period
-  // and clock take the line below rather than the space between the scores.
+  // scores and the status inside the narrowest supported width.
   return (
     <Box testID={PredictEventScreenTestIds.GAME_HEADER} className="gap-1 p-4">
       <Box className="flex-row items-center justify-between gap-2">
         <GameTeam {...teamProps(order[0])} />
         <GameScore score={game.score?.[order[0]]} selection={order[0]} />
-        <GameStatus
-          label={presentation.status.detail.label}
-          isLive={game.status === 'in_progress'}
-        />
+        <Box
+          testID={PredictEventScreenTestIds.GAME_STATUS_COLUMN}
+          className="min-w-0 flex-1 gap-1"
+        >
+          <GameStatus
+            label={presentation.status.detail.label}
+            isLive={game.status === 'in_progress'}
+          />
+          {detailInColumn ? detail : null}
+        </Box>
         <GameScore score={game.score?.[order[1]]} selection={order[1]} />
         <GameTeam {...teamProps(order[1])} />
       </Box>
-      <GameStatusDetail metadata={presentation.status.detail.metadata} />
+      {detailInColumn ? null : detail}
     </Box>
   );
 };

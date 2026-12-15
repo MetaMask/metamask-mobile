@@ -8,6 +8,7 @@ import {
   type SortOptionId,
 } from '@metamask/perps-controller';
 import { isEquityAsset } from '../../../../UI/Perps/utils/marketHours';
+import { isCryptoMarket } from '../../../../UI/Perps/utils/marketCategoryMapping';
 import { usePerpsMarkets } from '../../../../UI/Perps/hooks';
 import type { PerpsMarketDataWithVolumeNumber } from '../../../../UI/Perps/hooks/usePerpsMarkets';
 import { PerpsConnectionContext } from '../../../../UI/Perps/providers/PerpsConnectionProvider';
@@ -98,7 +99,7 @@ const filterByVariant = (
 ): PerpsMarketData[] => {
   switch (variant) {
     case 'crypto':
-      return markets.filter((m) => !m.isHip3);
+      return markets.filter(isCryptoMarket);
     case 'rwa':
       return markets.filter(
         (m) =>

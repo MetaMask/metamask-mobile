@@ -414,6 +414,9 @@ describe('PredictEventScreen', () => {
     const title = within(header).getByTestId(PredictEventScreenTestIds.TITLE);
 
     expect(title).toHaveTextContent(longTitle);
+    expect(title).toHaveStyle({
+      fontSize: lightTheme.typography.sHeadingSM.fontSize,
+    });
     expect(title.props.numberOfLines).toBeUndefined();
     expect(title.props.ellipsizeMode).toBeUndefined();
     const headerStyle = StyleSheet.flatten(header.props.style);
@@ -1940,8 +1943,11 @@ describe('PredictEventScreen', () => {
       PredictEventScreenTestIds.GAME_HEADER,
     );
 
+    const column = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS_COLUMN,
+    );
     expect(
-      within(header).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
+      within(column).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
     ).toHaveTextContent('SCHEDULED');
     expect(
       within(header).queryByTestId(
@@ -1958,9 +1964,36 @@ describe('PredictEventScreen', () => {
       ),
     ).toHaveTextContent('CAR');
     expect(
-      within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      within(column).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
     ).toBeOnTheScreen();
   });
+
+  it.each([
+    { scenario: 'with scores', score: { away: '17', home: '21' } },
+    { scenario: 'without scores', score: undefined },
+  ])(
+    'keeps the live period and clock outside the status column $scenario',
+    async ({ score }) => {
+      resolveEvent(
+        createGameEvent({ score, period: 'End of 4th Quarter', clock: '0:00' }),
+      );
+      const view = renderPredictEventScreen(routeParams);
+
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.GAME_HEADER,
+      );
+      const column = within(header).getByTestId(
+        PredictEventScreenTestIds.GAME_STATUS_COLUMN,
+      );
+
+      expect(
+        within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).toHaveTextContent('End of 4th Quarter · 0:00');
+      expect(
+        within(column).queryByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('shows the abbreviation when a Team has no logo', async () => {
     resolveEvent(createGameEvent());
