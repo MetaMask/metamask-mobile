@@ -509,12 +509,12 @@ describe('PredictHome', () => {
           .getAllByRole('button')
           .map((button) => button.props.testID),
       ).toEqual([PredictVenueSelectorTestIds.BUTTON]);
-      expect(
-        headerActions(view).getByTestId(PredictVenueSelectorTestIds.BUTTON),
-      ).toHaveProp('hitSlop', 4);
-      expect(view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS)).toHaveStyle({
-        width: 40,
-        height: 40,
+      await waitFor(() => {
+        const capsule = view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+        expect(capsule).toHaveStyle({ width: 40, height: 40 });
+        expect(
+          within(capsule).getByTestId(PredictVenueSelectorTestIds.BUTTON),
+        ).toHaveProp('hitSlop', 4);
       });
       expect(
         view.queryByTestId(PredictHomeTestIds.SEARCH),
@@ -564,12 +564,12 @@ describe('PredictHome', () => {
       await view.findByTestId(PredictHomeTestIds.SEARCH);
 
       expect(view.getByTestId(FLOATING_HEADER_FADE_TEST_ID)).toBeOnTheScreen();
-      expect(
-        headerActions(view).getByTestId(PredictHomeTestIds.SEARCH),
-      ).toHaveProp('hitSlop', 4);
-      expect(view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS)).toHaveStyle({
-        width: 40,
-        height: 40,
+      await waitFor(() => {
+        const capsule = view.getByTestId(PredictHomeTestIds.HEADER_ACTIONS);
+        expect(capsule).toHaveStyle({ width: 40, height: 40 });
+        expect(
+          within(capsule).getByTestId(PredictHomeTestIds.SEARCH),
+        ).toHaveProp('hitSlop', 4);
       });
     });
 
