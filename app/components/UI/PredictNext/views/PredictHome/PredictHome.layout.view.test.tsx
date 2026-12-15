@@ -556,6 +556,21 @@ describe('PredictHome layout from the Venue catalog', () => {
       ]);
     });
 
+    it('keeps only the gap between Live now and the category chips', async () => {
+      configureHome([{ ...TRENDING, title: 'Live now' }, CATEGORIES, POLITICS]);
+      const view = renderPredictNext();
+
+      await view.findByTestId(PredictHomeTestIds.event('kalshi', 'politics-1'));
+
+      expect(layoutOrder(view)).toEqual([
+        PredictHomeTestIds.ACTIONS,
+        PredictHomeTestIds.DIVIDER,
+        PredictHomeTestIds.HOME_TRENDING,
+        PredictHomeTestIds.CATEGORIES,
+        PredictHomeTestIds.section('politics'),
+      ]);
+    });
+
     it('omits the Sports divider and the divider directly below Categories when only the Sports row is empty', async () => {
       configurePredictNextFeeds({ nfl: [], ncaa: ncaaEvents });
       const view = renderPredictNext();

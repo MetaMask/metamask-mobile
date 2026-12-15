@@ -33,7 +33,6 @@ const renderSyncedPrice = (
     usePerpsSyncedChartPrice({
       symbol: 'BTC',
       interval: CandlePeriod.FifteenMinutes,
-      isAdvancedChartEnabled: true,
       ...overrides,
     }),
   );
@@ -83,16 +82,6 @@ describe('usePerpsSyncedChartPrice', () => {
     expect(result.current.syncedChartCurrentPrice).toBe(51000);
   });
 
-  it('keeps the candle close when Advanced Chart is disabled', () => {
-    const { result } = renderSyncedPrice({ isAdvancedChartEnabled: false });
-
-    act(() => {
-      result.current.setAdvancedChartCurrentPrice(51000);
-    });
-
-    expect(result.current.syncedChartCurrentPrice).toBe(50500);
-  });
-
   it('returns 0 when candle history has not loaded', () => {
     mockUsePerpsLiveCandles.mockReturnValue({
       candleData: null,
@@ -114,7 +103,6 @@ describe('usePerpsSyncedChartPrice', () => {
         usePerpsSyncedChartPrice({
           symbol,
           interval: CandlePeriod.FifteenMinutes,
-          isAdvancedChartEnabled: true,
         }),
       { initialProps: { symbol: 'BTC' } },
     );
@@ -144,7 +132,6 @@ describe('usePerpsSyncedChartPrice', () => {
         usePerpsSyncedChartPrice({
           symbol: 'BTC',
           interval: CandlePeriod.FifteenMinutes,
-          isAdvancedChartEnabled: true,
           providerId,
         }),
       { initialProps },
@@ -173,7 +160,6 @@ describe('usePerpsSyncedChartPrice', () => {
         usePerpsSyncedChartPrice({
           symbol: 'BTC',
           interval: CandlePeriod.FifteenMinutes,
-          isAdvancedChartEnabled: true,
           marketContextKey: contextKey,
           isMarketContextReady: isReady,
         }),

@@ -85,9 +85,9 @@ const clientOperationId = refine(
   (value) => UUID_V4.test(value),
 );
 
-/** What the routes send: decimal USD with exactly two decimals ("25.50"). */
+/** Server USD amounts have at least cents, and can settle up to six places. */
 const usdAmount = refine(string(), 'PredictUsdAmount', (value) =>
-  /^(?:0|[1-9]\d*)\.\d{2}$/u.test(value),
+  /^(?:0|[1-9]\d*)\.\d{2,6}$/u.test(value),
 );
 
 const address = refine(string(), 'PredictAddress', (value) =>
@@ -121,7 +121,10 @@ const STEP_SCHEMAS = {
     depositAddress: address,
     planExpiresAt: timestamp,
   }),
-  wait: object({ kind: literal('wait') }),
+  wait: object({
+    kind: literal('wait'),
+    reason: optional(size(string(), 1, 128)),
+  }),
   done: object({ kind: literal('done') }),
   review: object({
     kind: literal('review'),
@@ -142,6 +145,8 @@ const depositSchema = object({
   planExpiresAt: nullable(timestamp),
   txHash: nullable(transactionHash),
   createdAt: timestamp,
+  actions: optional(object({ cancellable: boolean(), resumable: boolean() })),
+  serverTime: optional(timestamp),
   // Checked by kind below.
   next: nullable(unknown()),
 });
@@ -221,6 +226,13 @@ const parseDeposit = (value: unknown): PredictDepositOperation => {
     planExpiresAt: deposit.planExpiresAt as PredictTimestamp | null,
     txHash: deposit.txHash as PredictHex | null,
     createdAt: deposit.createdAt as PredictTimestamp,
+    ...(deposit.actions !== undefined ? { actions: deposit.actions } : {}),
+    ...(deposit.serverTime !== undefined
+      ? {
+          serverTime: deposit.serverTime as PredictTimestamp,
+          receivedAt: Date.now(),
+        }
+      : {}),
     next: step,
   };
 };

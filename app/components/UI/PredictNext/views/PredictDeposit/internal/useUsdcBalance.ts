@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { toHex } from '@metamask/controller-utils';
 import Engine from '../../../../../../core/Engine';
 import type { PredictDepositNetwork } from '../../../config/depositEnvironment';
+import { findDepositNetworkClientId } from '../../../funding/deposit/depositEngine';
 
 export type UsdcBalance =
   | { status: 'loading' }
@@ -10,24 +10,11 @@ export type UsdcBalance =
   /** Unknown: offline, no network client for the chain, or a failed read. */
   | { status: 'unavailable' };
 
-/** The wallet's network client for a chain, or nothing when it has none. */
-export const findNetworkClientId = (chainId: number): string | undefined => {
-  try {
-    return (
-      Engine.context.NetworkController.findNetworkClientIdByChainId(
-        toHex(chainId),
-      ) || undefined
-    );
-  } catch {
-    return undefined;
-  }
-};
-
 const readUsdcBalance = async (
   network: PredictDepositNetwork,
   address: string,
 ): Promise<bigint> => {
-  const networkClientId = findNetworkClientId(network.chainId);
+  const networkClientId = findDepositNetworkClientId(network.chainId);
   if (!networkClientId) {
     throw new Error('No network client for the deposit chain');
   }
