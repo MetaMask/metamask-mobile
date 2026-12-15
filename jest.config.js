@@ -47,6 +47,7 @@ const isReassureRun = process.env.REASSURE === 'true';
 const DEPENDENCIES_TO_TRANSPILE = [
   '@lodev09/react-native-true-sheet',
   '@metamask/mfa-recovery-controller',
+  '@metamask/eth-json-rpc-filters',
   '@react-native',
   'react-native',
   'redux-persist-filesystem',
