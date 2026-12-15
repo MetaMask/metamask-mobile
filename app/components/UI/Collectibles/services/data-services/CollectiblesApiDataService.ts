@@ -41,6 +41,7 @@ import {
   packCategoriesQuery,
   packQuery,
   packTypeCardsQuery,
+  packTypeEpicIntervalsQuery,
   packTypeQuery,
   packTypeStatsQuery,
   packTypesQuery,
@@ -156,6 +157,7 @@ type Method =
   | 'getWalletLeaderboard'
   | 'getPackType'
   | 'getPackTypeStats'
+  | 'getPackTypeEpicIntervals'
   | 'getPacks'
   | 'getWalletPacks'
   | 'getWalletsPokedex'
@@ -302,6 +304,10 @@ export class CollectiblesApiDataService extends BaseDataService<
       this.getPackTypeStats.bind(this),
     );
     messenger.registerActionHandler(
+      'CollectiblesApiDataService:getPackTypeEpicIntervals',
+      this.getPackTypeEpicIntervals.bind(this),
+    );
+    messenger.registerActionHandler(
       'CollectiblesApiDataService:getPacks',
       this.getPacks.bind(this),
     );
@@ -394,6 +400,19 @@ export class CollectiblesApiDataService extends BaseDataService<
       'getPackTypeStats',
       packTypeStatsQuery(request).queryKey,
       async () => this.#client.getPackTypeStats(request),
+      { staleTime: 2_000 },
+    );
+  }
+
+  /** Read the persisted API aggregate; share stats freshness without persisting it locally. */
+  async getPackTypeEpicIntervals(
+    scope: string,
+    request: Request<'getPackTypeEpicIntervals'>,
+  ): Promise<Result<'getPackTypeEpicIntervals'>> {
+    return this.#fetchApiRead(
+      'getPackTypeEpicIntervals',
+      packTypeEpicIntervalsQuery(request).queryKey,
+      async () => this.#client.getPackTypeEpicIntervals(request),
       { staleTime: 2_000 },
     );
   }
@@ -687,7 +706,8 @@ export class CollectiblesApiDataService extends BaseDataService<
       const existing = this.#queryCache.find(filters);
       if (existing?.state.data !== undefined) return;
 
-      const cards = result.collection;
+      const { collection } = result;
+      const cards = { ...collection, categories: collection.categories ?? [] };
       if (existing) {
         // A concurrent online refresh may already be in flight.
         existing.setData(cards, { updatedAt: result.updatedAt, manual: true });
@@ -966,6 +986,11 @@ export class CollectiblesApiDataService extends BaseDataService<
         return this.getPackTypeStats(
           apiScope,
           request as Request<'getPackTypeStats'>,
+        );
+      case `${NAME}:getPackTypeEpicIntervals`:
+        return this.getPackTypeEpicIntervals(
+          apiScope,
+          request as Request<'getPackTypeEpicIntervals'>,
         );
       case `${NAME}:getPacks`:
         return this.getPacks(apiScope, request as Request<'getPacks'>);

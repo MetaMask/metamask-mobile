@@ -86,6 +86,15 @@ export function packTypeStatsQuery(request: Request<'getPackTypeStats'>) {
   return apiQuery<Result<'getPackTypeStats'>>('getPackTypeStats', request);
 }
 
+export function packTypeEpicIntervalsQuery(
+  request: Request<'getPackTypeEpicIntervals'>,
+) {
+  return apiQuery<Result<'getPackTypeEpicIntervals'>>(
+    'getPackTypeEpicIntervals',
+    request,
+  );
+}
+
 export function packCategoriesQuery() {
   return apiQuery<Result<'getPackCategories'>>('getPackCategories');
 }

@@ -59,28 +59,17 @@ describe('useCollectionCards', () => {
     });
   });
 
-  it('returns the wallet categories in catalogue order', () => {
+  it('preserves the wallet category menu returned by the API', () => {
+    const categories = [...walletCards.categories].reverse();
     mockUseWalletCards.mockReturnValue({
-      data: {
-        items: [],
-        nextCursor: null,
-        totalInsuredValue: '0',
-        asOf: '2026-12-10T00:00:00.000Z',
-        categories: [
-          { id: 'basketball', name: 'Basketball', sortOrder: 9 },
-          { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
-        ],
-      },
+      data: { ...walletCards, categories },
       isPending: false,
       isError: false,
     });
 
     const { result } = renderHook(() => useCollectionCards());
 
-    expect(result.current.categories).toEqual([
-      { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
-      { id: 'basketball', name: 'Basketball', sortOrder: 9 },
-    ]);
+    expect(result.current.categories).toEqual(categories);
   });
 
   it('returns an empty list and disables the query when no Solana account is selected', () => {

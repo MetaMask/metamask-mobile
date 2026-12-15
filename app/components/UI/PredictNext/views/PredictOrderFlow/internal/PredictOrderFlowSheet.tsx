@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable } from 'react-native';
+import { useSelector } from 'react-redux';
 import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -33,6 +34,7 @@ import {
 } from '../../../components/PredictAmountEntry';
 import { PredictFlowSheetHost } from '../../../components/PredictFlowSheetHost';
 import { strings } from '../../../../../../../locales/i18n';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
 import Logger from '../../../../../../util/Logger';
 import { useBalance } from '../../../hooks/useBalance';
 import { useVenueStatus } from '../../../hooks/useVenueStatus';
@@ -333,6 +335,8 @@ export const PredictOrderFlowSheet = ({
     [intent.action, reportBlocked],
   );
 
+  const isSignedIn = useSelector(selectIsSignedIn);
+  const showOrderControls = intent.action === 'sell' || isSignedIn;
   const balanceQuery = useBalance(intent.venueId);
   const availableBalance = balanceQuery.data?.available;
   const venueStatusQuery = useVenueStatus(intent.venueId);
@@ -418,7 +422,8 @@ export const PredictOrderFlowSheet = ({
 
   const isQuotable =
     intent.action === 'buy'
-      ? /^\d{1,9}(\.\d{1,2})?$/u.test(amount) &&
+      ? showOrderControls &&
+        /^\d{1,9}(\.\d{1,2})?$/u.test(amount) &&
         Number(amount) >= MINIMUM_AMOUNT
       : /^\d{1,9}(\.\d{1,2})?$/u.test(contracts) &&
         contractCount.isGreaterThanOrEqualTo(minimumContracts) &&
@@ -437,6 +442,7 @@ export const PredictOrderFlowSheet = ({
     // The venue's expiry applied to the Preview being replaced.
     setVenueExpired(false);
     if (!isQuotable) {
+      setIsBreakdownVisible(false);
       setIsQuoting(false);
       setPreview(null);
       setQuoteError(null);
@@ -540,7 +546,7 @@ export const PredictOrderFlowSheet = ({
   const [signedDisplay, setSignedDisplay] = useState<PredictOrderReview>();
   useEffect(() => {
     setSignedDisplay(undefined);
-    if (!preview) {
+    if (!showOrderControls || !preview) {
       return undefined;
     }
     let current = true;
@@ -563,7 +569,7 @@ export const PredictOrderFlowSheet = ({
     return () => {
       current = false;
     };
-  }, [intent.venueId, orderAnalytics, preview, service]);
+  }, [intent.venueId, orderAnalytics, preview, service, showOrderControls]);
 
   // The signed figures for the Preview on screen, never a previous quote's.
   const currentReview =
@@ -1104,6 +1110,9 @@ export const PredictOrderFlowSheet = ({
         </Box>
       );
     }
+    if (!showOrderControls) {
+      return null;
+    }
     if (canRefresh) {
       return (
         <Button
@@ -1183,15 +1192,22 @@ export const PredictOrderFlowSheet = ({
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           {/* The event mark is unboxed, as the Kalshi x Predict design
-           * does with team logos. */}
+           * does with team logos. Inner padding keeps edge-to-edge
+           * artwork off the frame. */}
           {intent.eventImageUrl ? (
-            <ExpoImage
-              source={intent.eventImageUrl}
-              recyclingKey={intent.eventImageUrl}
-              contentFit="cover"
-              style={tw.style('h-10 w-10 rounded-lg')}
-              accessible={false}
-            />
+            <Box
+              className="size-10 p-1"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <ExpoImage
+                source={intent.eventImageUrl}
+                recyclingKey={intent.eventImageUrl}
+                contentFit="cover"
+                style={tw.style('h-full w-full rounded-lg')}
+                accessible={false}
+              />
+            </Box>
           ) : (
             <Box className="size-10 rounded-lg bg-muted" />
           )}
@@ -1277,6 +1293,13 @@ export const PredictOrderFlowSheet = ({
                 />
                 {isQuoting ? (
                   <Skeleton width={140} height={24} />
+                ) : !showOrderControls ? (
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.TextAlternative}
+                  >
+                    {strings('predict_next.order_preview.sign_in_for_quote')}
+                  </Text>
                 ) : (
                   // The only entry point to the details sheet: live
                   // once a quote exists, inert while quoting or without
@@ -1350,26 +1373,28 @@ export const PredictOrderFlowSheet = ({
                   isDisabled={!isAmountEditable}
                 />
               )}
-              <Box className="py-3">
-                {intent.action === 'sell' ? (
-                  // The Cash out tap approves proceeds that assume a full
-                  // fill, so the caveat stays beside it, never behind a tap.
-                  <Text
-                    variant={TextVariant.BodyXs}
-                    color={TextColor.TextAlternative}
-                    className="text-center"
-                    testID={PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER}
-                  >
-                    {strings(
-                      'predict_next.order_preview.partial_fill_proceeds_description',
-                    )}
-                  </Text>
-                ) : (
-                  <OrderSummaryRows balance={balanceLabel} />
-                )}
-              </Box>
+              {showOrderControls && (
+                <Box className="py-3">
+                  {intent.action === 'sell' ? (
+                    // The Cash out tap approves proceeds that assume a full
+                    // fill, so the caveat stays beside it, never behind a tap.
+                    <Text
+                      variant={TextVariant.BodyXs}
+                      color={TextColor.TextAlternative}
+                      className="text-center"
+                      testID={PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER}
+                    >
+                      {strings(
+                        'predict_next.order_preview.partial_fill_proceeds_description',
+                      )}
+                    </Text>
+                  ) : (
+                    <OrderSummaryRows balance={balanceLabel} />
+                  )}
+                </Box>
+              )}
               <Box className="gap-2">
-                {commitError ? (
+                {commitError && (showOrderControls || hasCommitted) ? (
                   <Text
                     variant={TextVariant.BodySm}
                     color={TextColor.ErrorDefault}
@@ -1382,28 +1407,30 @@ export const PredictOrderFlowSheet = ({
                 ) : null}
                 {statusMessage}
                 {renderCta()}
-                <Box className="flex-row flex-wrap justify-center gap-1">
-                  <Text
-                    variant={TextVariant.BodyXs}
-                    color={TextColor.TextAlternative}
-                  >
-                    {venueDisplayName
-                      ? strings('predict_next.order_preview.venue_terms', {
-                          venue: venueDisplayName,
-                        })
-                      : strings('predict_next.order_preview.terms')}
-                  </Text>
-                  {termsUrl ? (
+                {showOrderControls && (
+                  <Box className="flex-row flex-wrap justify-center gap-1">
                     <Text
                       variant={TextVariant.BodyXs}
-                      color={TextColor.InfoDefault}
-                      onPress={handleTermsPress}
-                      suppressHighlighting
+                      color={TextColor.TextAlternative}
                     >
-                      {strings('predict_next.order_preview.learn_more')}
+                      {venueDisplayName
+                        ? strings('predict_next.order_preview.venue_terms', {
+                            venue: venueDisplayName,
+                          })
+                        : strings('predict_next.order_preview.terms')}
                     </Text>
-                  ) : null}
-                </Box>
+                    {termsUrl ? (
+                      <Text
+                        variant={TextVariant.BodyXs}
+                        color={TextColor.InfoDefault}
+                        onPress={handleTermsPress}
+                        suppressHighlighting
+                      >
+                        {strings('predict_next.order_preview.learn_more')}
+                      </Text>
+                    ) : null}
+                  </Box>
+                )}
               </Box>
             </>
           )}
