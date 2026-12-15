@@ -162,15 +162,6 @@ export function buildStatusDescription(
   );
 }
 
-function isHttpForbiddenError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    !(error instanceof RateLimitError) &&
-    (error.message.includes('HTTP 403') ||
-      error.message.includes('Resource not accessible by integration'))
-  );
-}
-
 export function createGitHubClient(params: {
   token: string;
   owner: string;
@@ -308,47 +299,6 @@ export function createGitHubClient(params: {
   };
 }
 
-export async function runPullRequestMode(params: {
-  client: GitHubClient;
-  prNumber: number;
-  headSha: string;
-  baseRef: string;
-  options: FreshnessOptions;
-  targetUrl?: string;
-}): Promise<FreshnessEvaluation> {
-  const { client, prNumber, headSha, baseRef, options, targetUrl } = params;
-
-  if (baseRef !== options.baseBranch) {
-    console.log(
-      `PR targets '${baseRef}', not '${options.baseBranch}'; skipping freshness check.`,
-    );
-    return { isStale: false, commitsBehind: 0, ageHours: 0 };
-  }
-
-  const compare = await client.compareHeadToBase(headSha, options.baseBranch);
-  const evaluation = evaluateBranchFreshness(compare, options);
-  const description = buildStatusDescription(evaluation, options);
-
-  try {
-    await client.createCommitStatus({
-      sha: headSha,
-      state: evaluation.isStale ? 'failure' : 'success',
-      description,
-      targetUrl,
-    });
-  } catch (error) {
-    if (!isHttpForbiddenError(error)) {
-      throw error;
-    }
-    console.warn(
-      `Could not set ${STATUS_CONTEXT} on PR #${prNumber} (likely a fork PR); the sweep will evaluate it.`,
-    );
-  }
-
-  console.log(`PR #${prNumber}: ${description}`);
-  return evaluation;
-}
-
 export async function runSweepMode(params: {
   client: GitHubClient;
   options: FreshnessOptions;
@@ -463,8 +413,10 @@ export async function main(
   }
 
   const mode = env.BRANCH_FRESHNESS_MODE || env.GITHUB_EVENT_NAME || '';
-  const isSweepMode =
-    mode === 'schedule' || mode === 'sweep';
+  if (mode !== 'schedule' && mode !== 'sweep') {
+    console.error(`::error::Unsupported BRANCH_FRESHNESS_MODE '${mode}'.`);
+    return 1;
+  }
   const options: FreshnessOptions = {
     maxAgeHours: parsePositiveNumber(
       env.BRANCH_FRESHNESS_MAX_AGE_HOURS,
@@ -481,50 +433,23 @@ export async function main(
     owner,
     repo,
     apiBaseUrl: env.GITHUB_API_URL,
-    minRateLimitReserve: isSweepMode
-      ? parsePositiveNumber(
-          env.BRANCH_FRESHNESS_RATE_LIMIT_RESERVE,
-          MIN_RATE_LIMIT_RESERVE,
-        )
-      : 0,
+    minRateLimitReserve: parsePositiveNumber(
+      env.BRANCH_FRESHNESS_RATE_LIMIT_RESERVE,
+      MIN_RATE_LIMIT_RESERVE,
+    ),
   });
 
-  if (isSweepMode) {
-    const maxUpdates = Math.max(
-      1,
-      Math.floor(
-        parsePositiveNumber(
-          env.BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP,
-          DEFAULT_MAX_UPDATES_PER_SWEEP,
-        ),
+  const maxUpdates = Math.max(
+    1,
+    Math.floor(
+      parsePositiveNumber(
+        env.BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP,
+        DEFAULT_MAX_UPDATES_PER_SWEEP,
       ),
-    );
-    await runSweepMode({ client, options, targetUrl, maxUpdates });
-    return 0;
-  }
-
-  if (mode === 'pull_request') {
-    const prNumber = Number.parseInt(env.PR_NUMBER ?? '', 10);
-    const headSha = env.PR_HEAD_SHA ?? '';
-    if (!Number.isSafeInteger(prNumber) || prNumber <= 0 || !headSha) {
-      console.error(
-        '::error::PR_NUMBER and PR_HEAD_SHA are required for pull_request mode.',
-      );
-      return 1;
-    }
-    await runPullRequestMode({
-      client,
-      prNumber,
-      headSha,
-      baseRef: env.PR_BASE_REF ?? '',
-      options,
-      targetUrl,
-    });
-    return 0;
-  }
-
-  console.error(`::error::Unsupported BRANCH_FRESHNESS_MODE '${mode}'.`);
-  return 1;
+    ),
+  );
+  await runSweepMode({ client, options, targetUrl, maxUpdates });
+  return 0;
 }
 
 if (

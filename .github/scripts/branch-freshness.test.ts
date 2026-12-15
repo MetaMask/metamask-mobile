@@ -11,7 +11,6 @@ import {
   formatDuration,
   main,
   parsePositiveNumber,
-  runPullRequestMode,
   runSweepMode,
   truncateStatusDescription,
 } from './branch-freshness';
@@ -184,119 +183,6 @@ describe('branch-freshness', () => {
     ])('formats status description for %s', (_label, compare, expected) => {
       const evaluation = evaluateBranchFreshness(compare, BASE_OPTIONS);
       expect(buildStatusDescription(evaluation, BASE_OPTIONS)).toBe(expected);
-    });
-  });
-
-  describe('runPullRequestMode', () => {
-    it('posts success status when PR is fresh', async () => {
-      const client = createMockClient({
-        compareHeadToBase: jest.fn().mockResolvedValue({ ahead_by: 0 }),
-      });
-
-      const evaluation = await runPullRequestMode({
-        client,
-        prNumber: 123,
-        headSha: 'abc123',
-        baseRef: 'main',
-        options: BASE_OPTIONS,
-      });
-
-      expect(evaluation.isStale).toBe(false);
-      expect(client.createCommitStatus).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sha: 'abc123',
-          state: 'success',
-          description: 'Staleness check passed — up to date with main',
-        }),
-      );
-    });
-
-    it('posts failure status when PR is stale', async () => {
-      const client = createMockClient({
-        compareHeadToBase: jest.fn().mockResolvedValue({
-          ahead_by: 12,
-          commits: [{ commit: { committer: { date: '2026-12-09T00:00:00Z' } } }],
-        }),
-      });
-
-      const evaluation = await runPullRequestMode({
-        client,
-        prNumber: 123,
-        headSha: 'abc123',
-        baseRef: 'main',
-        options: BASE_OPTIONS,
-      });
-
-      expect(evaluation.isStale).toBe(true);
-      expect(client.createCommitStatus).toHaveBeenCalledWith(
-        expect.objectContaining({
-          sha: 'abc123',
-          state: 'failure',
-          description: 'PR stale (5d 12h behind main; max 3d) — update branch',
-        }),
-      );
-    });
-
-    it('skips PRs targeting non-main branches', async () => {
-      const client = createMockClient();
-      const evaluation = await runPullRequestMode({
-        client,
-        prNumber: 123,
-        headSha: 'abc123',
-        baseRef: 'release/8.0.0',
-        options: BASE_OPTIONS,
-      });
-
-      expect(evaluation.isStale).toBe(false);
-      expect(client.compareHeadToBase).not.toHaveBeenCalled();
-    });
-
-    it('handles fork 403 errors gracefully', async () => {
-      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const client = createMockClient({
-        compareHeadToBase: jest.fn().mockResolvedValue({ ahead_by: 0 }),
-        createCommitStatus: jest
-          .fn()
-          .mockRejectedValue(
-            new Error('GitHub API POST /statuses failed with HTTP 403'),
-          ),
-      });
-
-      await expect(
-        runPullRequestMode({
-          client,
-          prNumber: 456,
-          headSha: 'forksha',
-          baseRef: 'main',
-          options: BASE_OPTIONS,
-        }),
-      ).resolves.toMatchObject({ isStale: false });
-
-      expect(warnSpy).toHaveBeenCalled();
-      warnSpy.mockRestore();
-    });
-
-    it('does not treat a rate-limit 403 as a fork PR', async () => {
-      const client = createMockClient({
-        compareHeadToBase: jest.fn().mockResolvedValue({ ahead_by: 0 }),
-        createCommitStatus: jest
-          .fn()
-          .mockRejectedValue(
-            new RateLimitError(
-              'GitHub API rate limit hit on POST /statuses (HTTP 403).',
-            ),
-          ),
-      });
-
-      await expect(
-        runPullRequestMode({
-          client,
-          prNumber: 9,
-          headSha: 'sha',
-          baseRef: 'main',
-          options: BASE_OPTIONS,
-        }),
-      ).rejects.toBeInstanceOf(RateLimitError);
     });
   });
 
@@ -519,29 +405,6 @@ describe('branch-freshness', () => {
     afterEach(() => {
       global.fetch = originalFetch;
       jest.restoreAllMocks();
-    });
-
-    it('does not throw in pull_request mode when the rate-limit budget is low', async () => {
-      fetchMock
-        .mockResolvedValueOnce(
-          fakeResponse({ ahead_by: 0 }, 200, {
-            'x-ratelimit-remaining': '100',
-          }),
-        )
-        .mockResolvedValueOnce(
-          fakeResponse({}, 201, { 'x-ratelimit-remaining': '99' }),
-        );
-
-      const code = await main({
-        ...baseEnv,
-        BRANCH_FRESHNESS_MODE: 'pull_request',
-        PR_NUMBER: '1',
-        PR_HEAD_SHA: 'head-sha',
-        PR_BASE_REF: 'main',
-      });
-
-      expect(code).toBe(0);
-      expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('stops a scheduled sweep at the rate-limit reserve', async () => {

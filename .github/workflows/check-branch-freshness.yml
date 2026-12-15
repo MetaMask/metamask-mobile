@@ -9,17 +9,34 @@ on:
   schedule:
     - cron: '0 */2 * * *'
 
-concurrency:
-  group: >-
-    ${{ github.workflow }}-${{
-      github.event_name == 'schedule' && 'sweep' ||
-      (github.event_name == 'pull_request' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.number || github.run_id)
-    }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions: {}
 
 jobs:
+  pull-request-freshness:
+    name: Pass branch freshness for pull request
+    if: >-
+      github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' || github.event.changes.base != null)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post branch freshness success status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api --method POST
+          "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
+          -f state=success
+          -f context="ci/branch-freshness"
+          -f description="Staleness check passed (pending sweep)"
+          -f target_url="${TARGET_URL}"
+
   merge-group-freshness:
     name: Pass branch freshness for merge queue
     if: github.event_name == 'merge_group'
@@ -31,7 +48,7 @@ jobs:
       - name: Post branch freshness success status
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: ${{ github.event.merge_group.head_sha || github.sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
           gh api --method POST
@@ -41,19 +58,14 @@ jobs:
           -f description="Staleness check passed (merge queue)"
           -f target_url="${TARGET_URL}"
 
-  check-branch-freshness:
-    name: Sync branch freshness status
-    if: >-
-      github.event_name != 'merge_group' && (
-        github.event_name != 'pull_request' || (
-          !github.event.pull_request.draft && (
-            github.event.action != 'edited' ||
-            github.event.changes.base != null
-          )
-        )
-      )
+  sweep-branch-freshness:
+    name: Sweep branch freshness status
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: branch-freshness-sweep
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: read
@@ -75,12 +87,9 @@ jobs:
       - name: Evaluate branch freshness
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH_FRESHNESS_MODE: ${{ github.event_name }}
+          BRANCH_FRESHNESS_MODE: schedule
           BRANCH_FRESHNESS_MAX_AGE_HOURS: ${{ vars.BRANCH_FRESHNESS_MAX_AGE_HOURS || '72' }}
           BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP: ${{ vars.BRANCH_FRESHNESS_MAX_UPDATES_PER_SWEEP || '60' }}
           BRANCH_FRESHNESS_RATE_LIMIT_RESERVE: ${{ vars.BRANCH_FRESHNESS_RATE_LIMIT_RESERVE || '250' }}
           BRANCH_FRESHNESS_BASE_BRANCH: main
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: node .github/scripts/branch-freshness.ts
