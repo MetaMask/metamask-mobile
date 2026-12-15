@@ -18,11 +18,11 @@ import type {
   PredictMarket,
   PredictOutcome,
 } from '../../../types';
-import { formatVolume } from '../../shared/formatting';
 import {
   OutcomeRow as SharedOutcomeRow,
   TeamLogo as SharedTeamLogo,
 } from '../../shared/ui';
+import { EventCard } from './EventCard';
 import {
   createGameCardProjection,
   type GameCardProjection,
@@ -411,27 +411,14 @@ const OutcomeRows = ({
 
 const VolumeFooter = () => {
   const { event, actions } = useGameCard();
-  const volume = formatVolume(event.volume);
-
-  if (volume === undefined) {
-    return null;
-  }
 
   return (
-    <NativePressable
+    <EventCard.VolumeFooter
+      volume={event.volume}
       onPress={actions.openEvent}
-      accessible={false}
       testID={`predict-next-game-${event.id}-footer`}
-    >
-      <Text
-        variant={TextVariant.BodyXs}
-        fontWeight={FontWeight.Regular}
-        color={TextColor.TextAlternative}
-        testID={`predict-next-event-volume-${event.id}`}
-      >
-        {strings('predict_next.event.card_volume_label', { volume })}
-      </Text>
-    </NativePressable>
+      volumeTestID={`predict-next-event-volume-${event.id}`}
+    />
   );
 };
 

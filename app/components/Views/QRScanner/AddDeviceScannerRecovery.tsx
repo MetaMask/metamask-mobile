@@ -46,6 +46,13 @@ const getRecoveryCopy = (
           'app_settings.add_device.scanner.connection_failed_description',
         ),
       };
+    case AddDeviceScannerUiState.CameraError:
+      return {
+        title: strings('app_settings.add_device.scanner.camera_error_title'),
+        description: strings(
+          'app_settings.add_device.scanner.camera_error_description',
+        ),
+      };
     case AddDeviceScannerUiState.InvalidQr:
     default:
       return getInvalidQrRecoveryCopy();

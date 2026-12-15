@@ -22,11 +22,16 @@ import {
 import { useMoneyAccountSweepstakesSeries } from './useMoneyAccountSweepstakesSeries';
 import { useMoneyAccountSweepstakesBinding } from './useMoneyAccountSweepstakesBinding';
 import { getCampaignStatus } from '../components/Campaigns/CampaignTile.utils';
-import type { CampaignDto } from '../../../../core/Engine/controllers/rewards-controller/types';
+import type {
+  CampaignDto,
+  CampaignOptInRefusal,
+} from '../../../../core/Engine/controllers/rewards-controller/types';
 
 export interface MoneyAccountSweepstakesOptInResult {
   success: boolean;
-  reason?: 'binding-conflict';
+  reason?: 'binding-conflict' | 'refused';
+  /** Why the API refused the active campaign's opt-in, when `reason` is `refused`. */
+  refusal?: CampaignOptInRefusal;
 }
 
 export interface UseMoneyAccountSweepstakesOptInResult {
@@ -241,23 +246,34 @@ export function useMoneyAccountSweepstakesOptIn(): UseMoneyAccountSweepstakesOpt
           ...optedInByCampaignId,
         };
         for (const campaign of targets) {
-          const status = results[campaign.id];
-          if (status) {
+          const result = results[campaign.id];
+          if (result) {
+            // Only the participant status goes to the store; a refusal is not
+            // serialisable state.
             dispatch(
               setCampaignParticipantStatus({
                 subscriptionId,
                 campaignId: campaign.id,
-                status,
+                status: {
+                  optedIn: result.optedIn,
+                  participantCount: result.participantCount,
+                },
               }),
             );
-            resolvedOptedIn[campaign.id] = status.optedIn === true;
+            resolvedOptedIn[campaign.id] = result.optedIn === true;
           } else {
             resolvedOptedIn[campaign.id] = false;
           }
         }
 
         updatePendingFlag(resolvedOptedIn);
-        return { success: isActiveOptedIn(resolvedOptedIn) };
+        const success = isActiveOptedIn(resolvedOptedIn);
+        const activeId = series.activeCampaign?.id;
+        const refusal = activeId ? results[activeId]?.refusal : undefined;
+        if (!success && refusal) {
+          return { success, reason: 'refused', refusal };
+        }
+        return { success };
       } catch {
         updatePendingFlag(optedInByCampaignId);
         return { success: isActiveOptedIn(optedInByCampaignId) };
@@ -266,6 +282,7 @@ export function useMoneyAccountSweepstakesOptIn(): UseMoneyAccountSweepstakesOpt
       }
     }, [
       series.campaigns,
+      series.activeCampaign,
       optedInByCampaignId,
       subscriptionId,
       profileUsername,

@@ -164,7 +164,6 @@ jobs:
       signing_aws_role: ${{ steps.config.outputs.signing_aws_role }}
       signing_aws_secret: ${{ steps.config.outputs.signing_aws_secret }}
       signing_android_keystore_path: ${{ steps.config.outputs.signing_android_keystore_path }}
-      signing_ios_from_environment: ${{ steps.config.outputs.signing_ios_from_environment }}
       script_name: ${{ steps.config.outputs.script_name }}
       build_runner_provider: ${{ steps.build-runner-provider.outputs.runner_provider }}
       checkout_ref_for_setup: ${{ inputs.source_branch }}
@@ -239,7 +238,6 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_role=' + (signing ? signing.aws_role || '' : '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_secret=' + (signing ? signing.aws_secret || '' : '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_android_keystore_path=' + (signing && signing.android_keystore_path ? signing.android_keystore_path : '') + '\n');
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_ios_from_environment=' + (signing && signing.ios_signing_from_environment === true) + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'script_name=' + (build.script_name || process.env.BUILD_NAME) + '\n');
           "
 
@@ -610,11 +608,6 @@ jobs:
           platform: ${{ matrix.platform }}
           aws-secret-name: ${{ needs.prepare.outputs.signing_aws_secret }}
           android-keystore-path: ${{ needs.prepare.outputs.signing_android_keystore_path }}
-          # Only *-internal builds may set the flag (validate-build-config.js), so main builds never read these.
-          ios-signing-from-environment: ${{ needs.prepare.outputs.signing_ios_from_environment }}
-          ios-signing-keystore: ${{ needs.prepare.outputs.signing_ios_from_environment == 'true' && secrets.IOS_SIGNING_KEYSTORE || '' }}
-          ios-signing-keystore-password: ${{ needs.prepare.outputs.signing_ios_from_environment == 'true' && secrets.IOS_SIGNING_KEYSTORE_PASSWORD || '' }}
-          ios-signing-profile: ${{ needs.prepare.outputs.signing_ios_from_environment == 'true' && secrets.IOS_SIGNING_PROFILE || '' }}
 
       # iOS: Configure Node path for Xcode build scripts (React Native Codegen)
       - name: Configure Node path for Xcode
