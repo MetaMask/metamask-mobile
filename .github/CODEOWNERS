@@ -53,6 +53,7 @@ app/components/Nav/ControllersGate                          @MetaMask/mobile-pla
 app/components/Nav/Main/index.js                            @MetaMask/mobile-platform
 app/components/Views/Root                                   @MetaMask/mobile-platform
 app/core/NavigationService                                  @MetaMask/mobile-platform
+/app/platform/                                              @MetaMask/mobile-platform
 app/core/Engine/messengers/                                 @MetaMask/mobile-platform
 app/core/Engine/utils/                                      @MetaMask/mobile-platform
 app/core/Engine/constants/                                  @MetaMask/mobile-platform

@@ -3356,12 +3356,8 @@
       "take_profit_short": "Take profit",
       "stop_loss_long": "Stop loss",
       "stop_loss_short": "Stop loss",
-      "trigger_price_placeholder": "Trigger price",
       "profit_percent_placeholder": "Profit",
       "loss_percent_placeholder": "Loss",
-      "profit_roe_placeholder": "% Profit",
-      "loss_roe_placeholder": "% Loss",
-      "gain_roe_placeholder": "% Gain",
       "toggle_take_profit_sign": "Toggle take profit return sign",
       "toggle_stop_loss_sign": "Toggle stop loss return sign",
       "usd_label": "$",
@@ -3375,8 +3371,6 @@
       "above": "above",
       "below": "below",
       "done": "Done",
-      "cancel": "Cancel",
-      "set": "Set",
       "clear": "Clear",
       "expected_profit": "Expected profit: {{amount}}",
       "expected_loss": "Expected loss: {{amount}}"
@@ -4180,7 +4174,7 @@
         "no_transactions": "No {{type}} transactions yet. Your trading history will appear here"
       }
     },
-    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Powered by {{source}}. Price chart powered by",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "Order Book",
       "bids": "Bids",
@@ -7100,7 +7094,9 @@
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
       "import_failed_button": "Close",
       "verification_code_expires_in": "Expires in {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "1 account imported",
         "accounts_title": "{{count}} accounts imported",
