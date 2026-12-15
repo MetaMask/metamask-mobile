@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { useCollectiblesPacks } from '../collectibles-api/useCollectiblesPacks';
 import { useCollectiblesQueryOptions } from '../collectibles-api/useCollectiblesQueryOptions';
 import { hashKey } from '@tanstack/react-query';
-import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { openingsFrom } from '../../utils/packOpenings';
 import { openedPacksQuery } from '../../services/data-services/collectiblesQueryKeys';
 import type {

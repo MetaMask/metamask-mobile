@@ -1,6 +1,6 @@
 import { useQuery } from '@metamask/react-data-query';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useNetworkTier } from '#app/hooks/useNetworkTier';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import type {
   CollectiblesApiClient,
   OpenedPacksRequest,
