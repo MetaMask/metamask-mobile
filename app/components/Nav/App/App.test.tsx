@@ -541,7 +541,7 @@ describe('App', () => {
 
       jest
         .mocked(Engine.context.TransactionController.isAtomicBatchSupported)
-        .mockReturnValue(true);
+        .mockReturnValue(true as never);
     });
 
     afterEach(() => {
