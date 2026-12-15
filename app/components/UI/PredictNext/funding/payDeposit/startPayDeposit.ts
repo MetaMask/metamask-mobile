@@ -18,6 +18,7 @@ import {
 } from '../../notifications/payDepositToasts';
 import type {
   PredictAmount,
+  PredictDepositAmountPolicy,
   PredictDepositOperation,
   PredictFundingPlan,
   PredictHex,
@@ -29,18 +30,19 @@ import {
 } from '../deposit/depositTransferExecutor';
 import {
   clearSessionDepositTransfer,
-  hasDispatchedPayRoute,
   isValidTxHash,
   recordSessionDepositTransfer,
 } from '../deposit/reconcileDepositTransfer';
 import { cancelQuietly, payDeposit, paysPlan } from '../deposit/runDeposit';
+import { getDepositPlan } from '../deposit/depositLifecycle';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
-  createEngineDepositFunding,
+  findDepositNetworkClientId,
+  logDepositError,
+} from '../deposit/depositEngine';
+import {
   createPayDepositSharedDeps,
-  findPayDepositNetworkClientId,
   findPayDepositTransaction,
-  logPayDepositError,
 } from './payDepositEngine';
 import {
   addPayDepositSession,
@@ -64,6 +66,7 @@ export interface StartPayDepositOptions {
   /** The Funding Wallet, which the placeholder transfer sends nothing. */
   from: PredictHex;
   network: PredictDepositNetwork;
+  amountPolicy?: PredictDepositAmountPolicy;
   /** Resolves with the open confirmation, or nothing if navigation was cancelled. */
   presentConfirmation: (
     earlierSessionIds: readonly string[],
@@ -84,48 +87,22 @@ let starting = false;
 /** Cancels the deposit the screen prepared, if any: the user closed the
  * screen, rejected, or the transfer failed before its route went out. A
  * route that went out may still pay the deposit, so it stays open for the
- * resume path and the Predict API. */
+ * resume path and the Predict API. A deposit the session adopted from a
+ * conflict is not the screen's to cancel: it stays open to resume. */
 const settleUnpaid = async (
   session: PayDepositSession | undefined,
-  transactionId: string,
   error: unknown,
 ): Promise<void> => {
   if (!isUserRejectedError(error, '')) {
-    logPayDepositError(error, 'PredictNext: the deposit transfer failed');
+    logDepositError(error, 'PredictNext: the deposit transfer failed');
   }
-  if (!session?.deposit) {
-    return;
-  }
-  const { transactions } = Engine.context.TransactionController.state;
-  const transaction = findPayDepositTransaction(transactionId);
-  if (transaction && hasDispatchedPayRoute(transaction, transactions)) {
+  if (!session?.deposit || session.ownsDeposit !== true) {
     return;
   }
   await cancelQuietly(
-    {
-      funding: createEngineDepositFunding(session.venueId),
-      logError: logPayDepositError,
-    },
+    createPayDepositSharedDeps(session.venueId),
     session.deposit,
   );
-};
-
-/** The deposit's Funding Plan when the transfer carries the deposit's request
- * ID and its call data pays the plan. */
-const planPaidBy = (
-  deposit: PredictDepositOperation,
-  transaction: TransactionMeta,
-  transfer: SubmittedDepositTransfer,
-): PredictFundingPlan | undefined => {
-  const { next } = deposit;
-  if (
-    next?.kind !== 'wallet_transfer' ||
-    transaction.requestId !== depositTransferRequestId(deposit.operationId)
-  ) {
-    return undefined;
-  }
-  const { kind: _kind, ...plan } = next;
-  return paysPlan(transfer, plan) ? plan : undefined;
 };
 
 /** Reports the transfer through the deposit workflow, which checks its call
@@ -142,6 +119,7 @@ const reportTransfer = async (
   await payDeposit(
     {
       ...createPayDepositSharedDeps(venueId),
+      walletAddresses: [], // Reporting a submitted transfer does not re-authorize it.
       network: session.network,
       from: session.from,
       isUserRejection: (error) => isUserRejectedError(error, ''),
@@ -169,7 +147,7 @@ const reportTransfer = async (
  * A transfer the wallet no longer holds leaves the deposit open: it may pay
  * it. Without a checked plan in the session, the transfer is reported only
  * when it carries the deposit's request ID and its call data pays the
- * deposit's plan; otherwise the deposit is cancelled.
+ * deposit's plan. An unmatched submission leaves the deposit open.
  */
 const reportPaid = async (
   session: PayDepositSession | undefined,
@@ -179,7 +157,7 @@ const reportPaid = async (
 ): Promise<void> => {
   const deposit = session?.deposit;
   if (!session || !deposit) {
-    logPayDepositError(
+    logDepositError(
       new Error('A deposit transfer was submitted with no deposit'),
       'PredictNext: the deposit transfer failed',
     );
@@ -193,7 +171,7 @@ const reportPaid = async (
         chainId: toHex(session.network.chainId),
       });
     }
-    logPayDepositError(
+    logDepositError(
       new Error('The submitted deposit transfer is not in the wallet'),
       'PredictNext: kept the deposit open for the resume path',
     );
@@ -205,13 +183,10 @@ const reportPaid = async (
     to: submitted.txParams.to,
     data: submitted.txParams.data,
   };
-  const plan = session.plan ?? planPaidBy(deposit, submitted, transfer);
-  if (!plan) {
-    await settleUnpaid(
-      session,
-      transactionId,
-      new Error('A submitted deposit transfer pays no Funding Plan'),
-    );
+  const tagged =
+    submitted.requestId === depositTransferRequestId(deposit.operationId);
+  const plan = session.plan ?? (tagged ? getDepositPlan(deposit) : undefined);
+  if (!plan || !paysPlan(transfer, plan)) {
     return;
   }
   await reportTransfer(session, deposit, plan, transfer, submission);
@@ -246,13 +221,13 @@ const rejectTransaction = async (transactionId: string): Promise<void> => {
           providerErrors.userRejectedRequest(),
         );
       } catch (error) {
-        logPayDepositError(error, 'PredictNext: failed to reject a deposit');
+        logDepositError(error, 'PredictNext: failed to reject a deposit');
       }
       return;
     }
     await waitForNextTask();
   }
-  logPayDepositError(
+  logDepositError(
     new Error('The deposit transfer has no approval request'),
     'PredictNext: failed to reject a deposit',
   );
@@ -291,7 +266,7 @@ const addPlaceholderTransfer = async (
       },
     );
   } catch (error) {
-    logPayDepositError(error, 'PredictNext: failed to add a deposit transfer');
+    logDepositError(error, 'PredictNext: failed to add a deposit transfer');
     return undefined;
   }
 };
@@ -319,7 +294,7 @@ const openPayDeposit = async (
   );
   // The confirmation may be waiting for these approvals to clear.
   const rejecting = rejectEarlierTransfers(earlier).catch((error) => {
-    logPayDepositError(error, 'PredictNext: failed to reject earlier deposits');
+    logDepositError(error, 'PredictNext: failed to reject earlier deposits');
   });
   const confirmation = await presenting;
   if (!confirmation) {
@@ -351,7 +326,7 @@ const openPayDeposit = async (
       },
     );
   } catch (error) {
-    logPayDepositError(error, 'PredictNext: failed to set exact output');
+    logDepositError(error, 'PredictNext: failed to set exact output');
     result.catch(() => undefined);
     await rejectTransaction(transactionMeta.id);
     confirmation.dismiss();
@@ -359,6 +334,7 @@ const openPayDeposit = async (
   }
   const { venueId, from, network } = options;
   addPayDepositSession({
+    ...(options.amountPolicy ? { amountPolicy: options.amountPolicy } : {}),
     transactionId: transactionMeta.id,
     venueId,
     from,
@@ -424,7 +400,7 @@ const runPayDeposit = async (
         }
         return;
       }
-      await settleUnpaid(session, transactionId, error);
+      await settleUnpaid(session, error);
       if (outcome === 'failed') {
         notifyPayDepositFailed(options.from, () =>
           options.retry(isConfirmationOpen),
@@ -461,15 +437,13 @@ export const startPayDeposit = (options: StartPayDepositOptions): boolean => {
     return true;
   }
   const venue = findPayDepositVenue(options.venueId);
-  const networkClientId = findPayDepositNetworkClientId(
-    options.network.chainId,
-  );
+  const networkClientId = findDepositNetworkClientId(options.network.chainId);
   if (!venue || !networkClientId) {
     return false;
   }
   starting = true;
   runPayDeposit(options, venue, networkClientId).catch((error) => {
-    logPayDepositError(error, 'PredictNext: the deposit flow threw');
+    logDepositError(error, 'PredictNext: the deposit flow threw');
   });
   return true;
 };

@@ -3,6 +3,7 @@ jest.mock('../utils', () => ({
   encodeErc1155Approve: jest.fn(({ spender }) => `setApproval:${spender}`),
 }));
 
+import { ethers } from 'ethers';
 import { compileRequirementTransactions } from './compileRequirementTransactions';
 import { getPositionsAllowanceRequirements } from './positionsAllowanceRequirements';
 import { inspectMissingRequirements } from './inspectMissingRequirements';
@@ -72,7 +73,9 @@ describe('positions allowance requirements', () => {
   });
 
   it('inspects missing positions requirements with on-chain reads', async () => {
-    const readAllowance = jest.fn().mockResolvedValue(1n);
+    const readAllowance = jest
+      .fn()
+      .mockResolvedValue(ethers.constants.MaxUint256.toBigInt());
     const readIsApprovedForAll = jest.fn().mockResolvedValue(false);
     const requirements = getPositionsAllowanceRequirements();
 

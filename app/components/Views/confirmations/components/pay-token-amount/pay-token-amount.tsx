@@ -14,6 +14,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import {
   Text,
   TextVariant,
@@ -83,9 +84,7 @@ export function PayTokenAmount({ amountHuman, disabled }: PayTokenAmountProps) {
     TransactionType.perpsLighterDeposit,
     TransactionType.perpsDepositAndOrder,
     TransactionType.perpsLighterDepositAndOrder,
-    TransactionType.predictDeposit,
-    TransactionType.predictDepositAndOrder,
-    TransactionType.predictKalshiDeposit,
+    ...PREDICT_DEPOSIT_TYPES,
   ]);
 
   if (isCustomAmountDeposit) {

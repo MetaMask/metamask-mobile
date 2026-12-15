@@ -61,6 +61,17 @@ const CHANNELS_REQUIRING_GET_LAST_DELIVERED_AT = [
   'positions',
 ] as const;
 
+/**
+ * Channels whose hooks read `getError()` like production `StreamChannel`.
+ * `usePerpsMarketStats` calls it on the first focused price tick; missing it
+ * throws and takes down the market details screen in E2E.
+ */
+const CHANNELS_REQUIRING_GET_ERROR = [
+  'fills',
+  'focusedPrice',
+  'orders',
+] as const;
+
 describe('createE2EMockStreamManager', () => {
   let mockConsoleLog: jest.SpyInstance;
 
@@ -113,6 +124,18 @@ describe('createE2EMockStreamManager', () => {
 
       expect(typeof getLastDeliveredAt).toBe('function');
       expect(() => (getLastDeliveredAt as () => number | null)()).not.toThrow();
+    },
+  );
+
+  it.each(CHANNELS_REQUIRING_GET_ERROR)(
+    'channel %s reports no stream error through getError',
+    (channel) => {
+      const manager = createE2EMockStreamManager() as Record<
+        string,
+        { getError: () => Error | null }
+      >;
+
+      expect(manager[channel].getError()).toBeNull();
     },
   );
 

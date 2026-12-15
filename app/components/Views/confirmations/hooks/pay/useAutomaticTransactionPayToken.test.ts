@@ -282,7 +282,12 @@ describe('useAutomaticTransactionPayToken', () => {
     expect(setPayTokenMock).not.toHaveBeenCalled();
   });
 
-  it('selects target token if hardware wallet', () => {
+  it('selects the first EVM target token if hardware wallet', () => {
+    useTransactionPayRequiredTokensMock.mockReturnValue([
+      { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
+      { address: TOKEN_ADDRESS_1_MOCK, chainId: CHAIN_ID_1_MOCK },
+    ] as never);
+
     useTransactionPayAvailableTokensMock.mockReturnValue({
       availableTokens: [
         {

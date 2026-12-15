@@ -19,6 +19,11 @@ export interface UsePerpsTopOfBookOptions {
    * follows the active/default venue.
    */
   providerId?: PerpsProviderType;
+  /**
+   * Deliver at most one update per interval (trailing). Screens that only
+   * classify maker/taker or warn on far prices do not need every tick.
+   */
+  throttleMs?: number;
 }
 
 /**
@@ -53,7 +58,7 @@ export interface UsePerpsTopOfBookOptions {
 export function usePerpsTopOfBook(
   options: UsePerpsTopOfBookOptions,
 ): TopOfBookData | undefined {
-  const { symbol, providerId } = options;
+  const { symbol, providerId, throttleMs } = options;
   const stream = usePerpsStream();
   const [topOfBook, setTopOfBook] = useState<TopOfBookData | undefined>(
     undefined,
@@ -69,14 +74,23 @@ export function usePerpsTopOfBook(
       symbol,
       providerId,
       callback: (newTopOfBook) => {
-        setTopOfBook(newTopOfBook);
+        setTopOfBook((previous) =>
+          previous?.bestBid === newTopOfBook?.bestBid &&
+          previous?.bestAsk === newTopOfBook?.bestAsk &&
+          previous?.spread === newTopOfBook?.spread &&
+          previous !== undefined &&
+          newTopOfBook !== undefined
+            ? previous
+            : newTopOfBook,
+        );
       },
+      throttleMs,
     });
 
     return () => {
       unsubscribe();
     };
-  }, [stream, symbol, providerId]);
+  }, [stream, symbol, providerId, throttleMs]);
 
   return topOfBook;
 }

@@ -2,12 +2,13 @@ import '../../../../../tests/component-view/mocks';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { describeForPlatforms } from '../../../../../tests/component-view/platform';
-import { renderScreenWithRoutes } from '../../../../../tests/component-view/render';
+import {
+  renderScreenWithRoutes,
+  SupportConsentRootModalFlow,
+} from '../../../../../tests/component-view/render';
 import { initialStateIdentity } from '../../../../../tests/component-view/presets/identity';
 import AppInformation from './index';
-import SupportConsentSheet from '../../../UI/SupportConsentSheet';
 import { AboutMetaMaskSelectorsIDs } from './AboutMetaMask.testIds';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
@@ -21,21 +22,6 @@ import Routes from '../../../../constants/navigation/Routes';
  *
  * Run: yarn jest -c jest.config.view.js AppInformation.view.test.tsx --runInBand
  */
-
-// Mirrors the real RootModalFlow nesting (see app/components/Nav/App/App.tsx)
-// so navigation.navigate(ROOT_MODAL_FLOW, { screen: SUPPORT_CONSENT_SHEET, params })
-// resolves params the same way it does in production.
-function RootModalFlowStack() {
-  const NestedStack = createNativeStackNavigator();
-  return (
-    <NestedStack.Navigator>
-      <NestedStack.Screen
-        name={Routes.MODAL.SUPPORT_CONSENT_SHEET}
-        component={SupportConsentSheet}
-      />
-    </NestedStack.Navigator>
-  );
-}
 
 beforeAll(() => {
   jest.spyOn(InteractionManager, 'runAfterInteractions').mockImplementation(
@@ -65,7 +51,7 @@ function renderAppInformation() {
     [
       {
         name: Routes.MODAL.ROOT_MODAL_FLOW,
-        Component: RootModalFlowStack,
+        Component: SupportConsentRootModalFlow,
       },
       { name: Routes.WEBVIEW.MAIN },
     ],

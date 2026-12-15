@@ -69,7 +69,7 @@ export function SwipeToConfirmButton({ label, testID, onConfirm }: Props) {
           if (nativeEvent.actionName === 'activate') onConfirm();
         }}
         onLayout={({ nativeEvent }) => setTrackWidth(nativeEvent.layout.width)}
-        className="min-h-12 justify-center overflow-hidden rounded-full bg-white px-12 py-2"
+        className="min-h-12 justify-center overflow-hidden rounded-full bg-muted px-12 py-2"
         testID={testID}
       >
         <Animated.View
@@ -81,7 +81,7 @@ export function SwipeToConfirmButton({ label, testID, onConfirm }: Props) {
         />
         <Text
           variant={TextVariant.ButtonLabelMd}
-          className="text-center text-black"
+          className="text-center text-default"
         >
           {label}
         </Text>
@@ -90,7 +90,7 @@ export function SwipeToConfirmButton({ label, testID, onConfirm }: Props) {
           pointerEvents="none"
           style={[
             style(
-              'absolute items-center justify-center rounded-full bg-black',
+              'absolute items-center justify-center rounded-full bg-icon-default',
               {
                 left: inset,
                 height: thumbSize,
@@ -103,7 +103,7 @@ export function SwipeToConfirmButton({ label, testID, onConfirm }: Props) {
           <Icon
             name={IconName.ArrowRight}
             size={IconSize.Md}
-            className="text-white"
+            className="text-primary-inverse"
           />
         </Animated.View>
       </View>
