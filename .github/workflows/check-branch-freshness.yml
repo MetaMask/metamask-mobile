@@ -11,18 +11,21 @@ on:
 
 permissions: {}
 
-# The pull request and merge queue jobs below are pass-throughs: they post
-# success on the head SHA without comparing against main, so they never run
-# the freshness script. Only the scheduled sweep evaluates freshness, so a PR
-# that goes stale between sweeps can stay green until the next one.
+# The pass-through job below posts success on the head SHA for pull requests
+# and merge queue entries without comparing against main, so it never runs the
+# freshness script. Only the scheduled sweep evaluates freshness, so a PR that
+# goes stale between sweeps can stay green until the next one.
 jobs:
-  pull-request-freshness:
-    name: Pass branch freshness for pull request
+  pass-branch-freshness:
+    name: Pass branch freshness
     if: >-
-      github.event_name == 'pull_request' &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'edited' || github.event.changes.base != null)
+      github.event_name == 'merge_group' ||
+      (
+        github.event_name == 'pull_request' &&
+        !github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        (github.event.action != 'edited' || github.event.changes.base != null)
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -31,35 +34,15 @@ jobs:
       - name: Post branch freshness success status
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
+          DESCRIPTION: ${{ github.event_name == 'merge_group' && 'Staleness check passed (merge queue)' || 'Staleness check passed (pending sweep)' }}
           TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
           gh api --method POST
           "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
           -f state=success
           -f context="ci/branch-freshness"
-          -f description="Staleness check passed (pending sweep)"
-          -f target_url="${TARGET_URL}"
-
-  merge-group-freshness:
-    name: Pass branch freshness for merge queue
-    if: github.event_name == 'merge_group'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      statuses: write
-    steps:
-      - name: Post branch freshness success status
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: >-
-          gh api --method POST
-          "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
-          -f state=success
-          -f context="ci/branch-freshness"
-          -f description="Staleness check passed (merge queue)"
+          -f description="${DESCRIPTION}"
           -f target_url="${TARGET_URL}"
 
   sweep-branch-freshness:
