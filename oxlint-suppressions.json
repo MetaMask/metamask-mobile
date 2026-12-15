@@ -12476,7 +12476,7 @@
   },
   "app/components/UI/Sites/hooks/useSiteData/useSitesData.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/SocialFeed/SocialFeedSurface.test.tsx": {
