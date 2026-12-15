@@ -9,7 +9,6 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { Share } from 'react-native';
 import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
@@ -119,14 +118,23 @@ const renderEvent = (
   );
 
 /**
- * Pull-to-refresh is driven through the primitive's `onRefresh` prop: the
- * native `RefreshControl` it renders forwards `onRefresh` only while the Rive
- * indicator is inactive, so driving the control is RAM-tier dependent.
+ * Triggers pull-to-refresh on the ScrollView: via `accessibilityAction`
+ * (`activate`) when the custom Rive gesture is active, or via the native
+ * `RefreshControl` fallback otherwise.
  */
-const pullToRefresh = (view: ReturnType<typeof renderEvent>) =>
-  view.UNSAFE_getByType(PullToRefreshScrollView).props.onRefresh as
-    | (() => void)
-    | (() => Promise<void>);
+const pullToRefresh = async (view: ReturnType<typeof renderEvent>) => {
+  const scrollView = view.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW);
+  const nativeOnRefresh = scrollView.props.refreshControl?.props?.onRefresh as
+    | (() => void | Promise<void>)
+    | undefined;
+  if (nativeOnRefresh) {
+    await nativeOnRefresh();
+    return;
+  }
+  fireEvent(scrollView, 'accessibilityAction', {
+    nativeEvent: { actionName: 'activate' },
+  });
+};
 
 const upContext = (event: PredictEvent, marketLabels?: string[]) => ({
   eventId: event.id,
@@ -764,7 +772,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
       currentEvent = settledEvent;
       await act(async () => {
-        await pullToRefresh(view)();
+        await pullToRefresh(view);
       });
 
       expect(messengerCall).toHaveBeenCalledWith(
@@ -814,7 +822,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ];
 
       await act(async () => {
-        await pullToRefresh(view)();
+        await pullToRefresh(view);
       });
 
       expect(
@@ -886,7 +894,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         result: 'no',
       });
       await act(async () => {
-        await pullToRefresh(view)();
+        await pullToRefresh(view);
       });
 
       expect(
@@ -912,14 +920,17 @@ describe('PredictEventScreen for an Up/Down window', () => {
           settledPrice: '60461.27',
         },
       };
-      await act(async () => {
-        await pullToRefresh(view)();
-      });
-
-      await waitFor(() =>
-        expect(
-          view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
-        ).toHaveTextContent('$60,461.27'),
+      // PullToRefresh locks new custom pulls during its ~1.25s outro animation,
+      // so retry the accessibility activate action until the lock clears.
+      const PULL_TO_REFRESH_OUTRO_WAIT_MS = 3000;
+      await waitFor(
+        async () => {
+          await pullToRefresh(view);
+          expect(
+            view.getByTestId(UpDownEventBodyTestIds.CURRENT_PRICE_VALUE),
+          ).toHaveTextContent('$60,461.27');
+        },
+        { timeout: PULL_TO_REFRESH_OUTRO_WAIT_MS },
       );
     });
 

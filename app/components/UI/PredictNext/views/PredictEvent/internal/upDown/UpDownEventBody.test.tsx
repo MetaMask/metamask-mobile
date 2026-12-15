@@ -1,5 +1,11 @@
 import React from 'react';
-import { act, cleanup, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import cryptoUpDownDeterminedEvent from '../../../../contracts/v1/fixtures/crypto-up-down-determined-event.json';
 import cryptoUpDownSettledEvent from '../../../../contracts/v1/fixtures/crypto-up-down-settled-event.json';
@@ -8,7 +14,6 @@ import { getEventLiveWindow } from '../../../../events/window';
 import type { PredictEvent } from '../../../../types';
 import { UpDownEventBody } from './UpDownEventBody';
 import { UpDownEventBodyTestIds } from './UpDownEventBody.testIds';
-import { PullToRefresh } from '../../../../../../../component-library/components-temp/PullToRefresh';
 import {
   WINDOW_RESULT_MAX_ATTEMPTS,
   WINDOW_RESULT_REFRESH_MS,
@@ -118,7 +123,11 @@ describe('UpDownEventBody reads after the close', () => {
     );
 
     await act(async () => {
-      screen.UNSAFE_getByType(PullToRefresh).props.onRefresh();
+      fireEvent(
+        screen.getByTestId(UpDownEventBodyTestIds.SCROLL_VIEW),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'activate' } },
+      );
     });
     expect(
       screen.queryByTestId(UpDownEventBodyTestIds.RESULT_HINT),
