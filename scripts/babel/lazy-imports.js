@@ -5,12 +5,11 @@
 /* eslint-disable import-x/no-commonjs */
 
 // Directory path segments that must be imported eagerly from any test file:
-// the test harness itself, its mocks, and the app-wide singletons
-// (Engine, store, i18n) whose import-time wiring tests rely on.
+// the test harness itself and the app-wide singletons (Engine, store, i18n)
+// whose import-time wiring tests rely on.
 const eagerPathSegments = [
   'util/test',
   'component-view',
-  '__mocks__',
   'locales/i18n',
   'core/Engine',
   'store',
@@ -71,7 +70,6 @@ const containsPath = (filename, path) =>
  */
 const lazyImports = (specifier) =>
   !(
-    specifier.includes('@testing-library/') ||
     eagerPathSegments.some((path) => hasPathSegment(specifier, path)) ||
     eagerModuleNames.some((name) => specifier.includes(name))
   );
