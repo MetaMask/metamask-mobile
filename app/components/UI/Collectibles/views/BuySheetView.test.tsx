@@ -31,6 +31,11 @@ jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: mockBuyPacks, ...mockBuyState }),
 }));
 
+jest.mock('#app/core/redux/slices/bridge', () => ({
+  ...jest.requireActual('#app/core/redux/slices/bridge'),
+  selectSelectedSourceChainIds: () => ['0x1'],
+}));
+
 jest.mock('#app/hooks/usePayTokens', () => ({
   usePayTokens: () => mockPayWithOptions,
 }));

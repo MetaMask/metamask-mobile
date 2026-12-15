@@ -72,6 +72,11 @@ jest.mock(
   }),
 );
 
+jest.mock('#app/core/redux/slices/bridge', () => ({
+  ...jest.requireActual('#app/core/redux/slices/bridge'),
+  selectSelectedSourceChainIds: () => ['0x1'],
+}));
+
 jest.mock('#app/hooks/usePayTokens', () => ({
   usePayTokens: () => [
     {
