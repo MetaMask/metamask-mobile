@@ -952,6 +952,58 @@ describe('usePerpsMarketListView', () => {
       expect(result.current.marketCounts.crypto).toBe(3);
       expect(result.current.marketCounts.memecoin).toBe(2);
     });
+
+    describe('Lighter markets (isHip3 unset, marketType set)', () => {
+      const lighterMarket = (
+        symbol: string,
+        marketType: PerpsMarketData['marketType'],
+        tags?: string[],
+      ): PerpsMarketData => ({
+        ...createMockMarket(symbol, '$1B'),
+        isHip3: undefined,
+        marketType,
+        tags,
+      });
+
+      const lighterMarkets = [
+        lighterMarket('BTC', 'crypto'),
+        lighterMarket('PEPE', 'crypto', ['memecoin']),
+        lighterMarket('XAU', 'commodity'),
+        lighterMarket('NVDA', 'stock'),
+        lighterMarket('TSLA', 'stock'),
+        lighterMarket('SPY', 'etf'),
+      ];
+
+      beforeEach(() => {
+        mockUsePerpsMarkets.mockReturnValue({
+          markets: lighterMarkets as unknown as ReturnType<
+            typeof usePerpsMarkets
+          >['markets'],
+          isLoading: false,
+          isRefreshing: false,
+          error: null,
+          refresh: jest.fn(),
+        });
+        mockUsePerpsSearch.mockReturnValue({
+          searchQuery: '',
+          setSearchQuery: jest.fn(),
+          filteredMarkets: lighterMarkets,
+          clearSearch: jest.fn(),
+        });
+      });
+
+      it('counts only crypto-typed Lighter markets under crypto and the rest under their own category', () => {
+        const { result } = renderHook(() => usePerpsMarketListView());
+
+        expect(result.current.marketCounts).toMatchObject({
+          crypto: 2,
+          memecoin: 1,
+          commodity: 1,
+          stock: 2,
+          etf: 1,
+        });
+      });
+    });
   });
 
   describe('Recently Viewed Markets', () => {

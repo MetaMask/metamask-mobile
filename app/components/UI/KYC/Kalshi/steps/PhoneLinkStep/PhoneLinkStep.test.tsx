@@ -124,41 +124,27 @@ describe('PhoneLinkStep', () => {
     expect(flow.sendPhoneOtp).not.toHaveBeenCalled();
   });
 
-  it('sends a pasted international number with its own dial code, dropping the dial-out zero', async () => {
+  it('sends a pasted +1 number as a US number', async () => {
+    const screen = render();
+
+    typePhone(screen, '+1 (888) 888-8888');
+    await sendCode(screen);
+
+    expect(flow.sendPhoneOtp).toHaveBeenCalledWith({
+      vendor: 'kalshi',
+      phoneNumber: '+18888888888',
+    });
+  });
+
+  it('does not send a pasted non-US number', () => {
     const screen = render();
 
     typePhone(screen, '+44 07400 123456');
-    await sendCode(screen);
 
-    expect(flow.sendPhoneOtp).toHaveBeenCalledWith({
-      vendor: 'kalshi',
-      phoneNumber: '+447400123456',
-    });
     expect(
-      await screen.findByText(/We sent it to \+44 7400 123456/u),
-    ).toBeOnTheScreen();
-  });
-
-  it('opens the country sheet and sends the picked country’s dial code', async () => {
-    const screen = render();
-
-    fireEvent.press(
-      screen.getByTestId(KalshiPhoneEntrySelectorsIDs.COUNTRY_BUTTON),
-    );
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search by country'),
-      'fran',
-    );
-    fireEvent.press(
-      screen.getByTestId(KalshiPhoneEntrySelectorsIDs.COUNTRY_OPTION('FR')),
-    );
-    typePhone(screen, '612345678');
-    await sendCode(screen);
-
-    expect(flow.sendPhoneOtp).toHaveBeenCalledWith({
-      vendor: 'kalshi',
-      phoneNumber: '+33612345678',
-    });
+      screen.getByTestId(KalshiPhoneEntrySelectorsIDs.SUBMIT_BUTTON),
+    ).toBeDisabled();
+    expect(flow.sendPhoneOtp).not.toHaveBeenCalled();
   });
 
   it('verifies the code', async () => {
