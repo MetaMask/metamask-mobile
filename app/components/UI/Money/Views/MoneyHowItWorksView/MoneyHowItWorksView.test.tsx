@@ -245,7 +245,7 @@ describe('MoneyHowItWorksView', () => {
     expect(queryByText('Sounds good')).toBeNull();
   });
 
-  it('renders the dash placeholder in description_1 when APY is unavailable', () => {
+  it('renders the dash placeholder in description_1_v2 when APY is unavailable', () => {
     (useMoneyVaultApy as jest.Mock).mockReturnValue({
       apyPercent: undefined,
     });
