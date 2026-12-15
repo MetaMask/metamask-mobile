@@ -748,12 +748,15 @@ describe('PredictEventScreen', () => {
 
     publishQuote('0.77', '2026-08-17T22:00:00.000Z');
 
+    // Second quote lands inside useEventsWithLiveData's real LIVE_UPDATE_THROTTLE_MS
+    // (250ms) throttle cooldown; allow headroom above the 1s default under CI load.
+    const liveQuoteThrottleWait = { timeout: 5000 };
     await waitFor(() => {
       expect(
         view.getByTestId(PredictMarketHistoryTestIds.CHART).props
           .accessibilityLabel,
       ).toContain('Yes 77%');
-    });
+    }, liveQuoteThrottleWait);
     // The second quote extends the line instead of moving its last point.
     expect(yesLinePath().length).toBeGreaterThan(afterFirstQuote.length);
     // The No line complements the yes-side last traded price.
