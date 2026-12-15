@@ -966,6 +966,7 @@
       "inFlightClaims": {},
       "isReferralLinkPending": false,
       "pendingReferralCode": null,
+      "referralEarningsLedger": {},
       "referralFunnel": {},
       "referralMe": {}
     },
@@ -1014,10 +1015,6 @@
       },
       "primaryCurrency": "ETH",
       "searchEngine": "Google"
-    },
-    "socialEarlyAccess": {
-      "hasAccess": false,
-      "profileId": null
     },
     "swaps": {
       "0x1": {

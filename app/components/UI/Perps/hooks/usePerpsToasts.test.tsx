@@ -249,6 +249,7 @@ describe('usePerpsToasts', () => {
         });
 
         expect(mockNavigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
+          activityKind: 'perpsAddFunds',
           chainId: 'eip155:42161',
           txIdentifier: mockTransactionId,
         });

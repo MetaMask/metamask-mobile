@@ -276,6 +276,15 @@ describe('MetaMask Internal app', () => {
       expect(missing).toEqual([]);
     });
 
+    it('keeps Android launcher icons out of src/internal/res', () => {
+      // Gradle adds one icons/<name>/res to the internal flavor; mipmaps in res would duplicate them.
+      const internalRes = path.join(ROOT, 'android/app/src/internal/res');
+
+      expect(
+        fs.readdirSync(internalRes).filter((dir) => dir.startsWith('mipmap')),
+      ).toEqual([]);
+    });
+
     it('has an environment icon for every internal build on both platforms', () => {
       const missing = internalEnvironments()
         .flatMap((environment) => [

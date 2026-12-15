@@ -812,6 +812,50 @@ describe('RewardsMoneyController', () => {
       ).toHaveLength(1);
     });
 
+    it('shares one in-flight first-page ledger read per scope', async () => {
+      let resolveLedger: (value: typeof mockLedgerPage) => void = () =>
+        undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getEarningsLedger') {
+          return new Promise<typeof mockLedgerPage>((resolve) => {
+            resolveLedger = resolve;
+          });
+        }
+        return undefined;
+      });
+
+      const first = controller.getEarningsLedger({ includeClaims: false });
+      const second = controller.getEarningsLedger({ includeClaims: false });
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(1);
+
+      resolveLedger(mockLedgerPage);
+      await jest.advanceTimersByTimeAsync(0);
+
+      await expect(first).resolves.toEqual(mockLedgerPage);
+      await expect(second).resolves.toEqual(mockLedgerPage);
+      const key = profileCacheKey(PROFILE_A, ledgerScopeKey(undefined, false));
+      expect(controller.state.earningsLedgerFirstPage[key]?.payload).toEqual(
+        mockLedgerPage,
+      );
+    });
+
+    it('refetches the first-page ledger on forceFresh inside the TTL', async () => {
+      withProfileAndData(
+        'RewardsMoneyDataService:getEarningsLedger',
+        mockLedgerPage,
+      );
+
+      await controller.getEarningsLedger();
+      await controller.getEarningsLedger({ forceFresh: true });
+
+      expect(dataServiceCalls(mockMessenger.call)).toHaveLength(2);
+    });
+
     it('does not persist claim history cursor pages', async () => {
       withProfileAndData(
         'RewardsMoneyDataService:getClaimHistory',
