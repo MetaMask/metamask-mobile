@@ -34,7 +34,6 @@ const eagerModuleNames = ['api-notifications', 'notification-config-cache'];
 const eagerOverridePaths = [
   'app/components/Nav/Main',
   'app/core/WalletConnect',
-  'app/util/support',
   'app/components/UI/Ramp/Aggregator/hooks',
   'app/lib/ppom/ppom-util',
   'app/core/RPCMethods/networkChecker.util',
