@@ -174,7 +174,7 @@ const MoneyHowItWorksView = () => {
         <MoneyFaqList
           apyPercent={apyPercent}
           tokenBullets={tokenBullets}
-          onCardFeesPress={handleCardFeesPress}
+          linkActions={{ 'card-fees': handleCardFeesPress }}
           itemTestId={MoneyHowItWorksViewTestIds.FAQ_ITEM}
           linkTestId={MoneyHowItWorksViewTestIds.FAQ_LINK}
         />

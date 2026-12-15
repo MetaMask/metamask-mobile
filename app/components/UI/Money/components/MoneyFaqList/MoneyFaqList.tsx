@@ -25,90 +25,195 @@ import { strings } from '../../../../../../locales/i18n';
 
 type FaqQuestionKey = `faq_q${number}`;
 type FaqAnswerKey = `faq_a${number}`;
+type FaqAnswerTranslationKey = FaqAnswerKey | `${FaqAnswerKey}_${string}`;
 
 /**
- * One rendered block of a multi-part FAQ answer. Plain answers stay strings;
- * answers that need structure (intro, list) render as sections.
+ * Configuration for one rendered part of a multi-part FAQ answer.
  */
-type FaqAnswerSection =
-  | { kind: 'paragraph'; text: string }
-  | { kind: 'list'; items: string[] };
+type FaqAnswerPartConfig =
+  | { partType: 'paragraph'; translationKey: FaqAnswerTranslationKey }
+  | {
+      partType: 'list';
+      translationKeys: readonly FaqAnswerTranslationKey[];
+    };
+
+type FaqAnswerConfig =
+  | {
+      format: 'single-text';
+      answerKey: FaqAnswerKey;
+      noApyAnswerKey?: `${FaqAnswerKey}_no_apy`;
+    }
+  | {
+      format: 'multi-part';
+      parts: readonly FaqAnswerPartConfig[];
+    };
+
+type FaqLinkAction = 'card-fees';
+type FaqLinkActions = Record<FaqLinkAction, () => void>;
+
+interface FaqLinkConfig {
+  translationKey: FaqAnswerTranslationKey;
+  action: FaqLinkAction;
+}
 
 interface FaqItemConfig {
   questionKey: FaqQuestionKey;
-  answerKey?: FaqAnswerKey;
-  noApyAnswerKey?: `${FaqAnswerKey}_no_apy`;
-  hasCardFeesLink?: boolean;
-  hasYieldBreakdownAnswer?: boolean;
+  answer: FaqAnswerConfig;
+  link?: FaqLinkConfig;
 }
 
 const FAQ_ITEMS: readonly FaqItemConfig[] = [
   {
     questionKey: 'faq_q1',
-    answerKey: 'faq_a1',
-    noApyAnswerKey: 'faq_a1_no_apy',
+    answer: {
+      format: 'single-text',
+      answerKey: 'faq_a1',
+      noApyAnswerKey: 'faq_a1_no_apy',
+    },
   },
-  { questionKey: 'faq_q2', answerKey: 'faq_a2' },
-  { questionKey: 'faq_q3', answerKey: 'faq_a3' },
-  { questionKey: 'faq_q11', answerKey: 'faq_a11' },
-  { questionKey: 'faq_q12', answerKey: 'faq_a12' },
+  {
+    questionKey: 'faq_q2',
+    answer: { format: 'single-text', answerKey: 'faq_a2' },
+  },
+  {
+    questionKey: 'faq_q3',
+    answer: { format: 'single-text', answerKey: 'faq_a3' },
+  },
+  {
+    questionKey: 'faq_q11',
+    answer: { format: 'single-text', answerKey: 'faq_a11' },
+  },
+  {
+    questionKey: 'faq_q12',
+    answer: { format: 'single-text', answerKey: 'faq_a12' },
+  },
   {
     questionKey: 'faq_q4',
-    answerKey: 'faq_a4',
-    hasCardFeesLink: true,
+    answer: { format: 'single-text', answerKey: 'faq_a4' },
+    link: { translationKey: 'faq_a4_link', action: 'card-fees' },
   },
   {
     questionKey: 'faq_q5',
-    answerKey: 'faq_a5',
-    noApyAnswerKey: 'faq_a5_no_apy',
+    answer: {
+      format: 'single-text',
+      answerKey: 'faq_a5',
+      noApyAnswerKey: 'faq_a5_no_apy',
+    },
   },
-  { questionKey: 'faq_q6', hasYieldBreakdownAnswer: true },
-  { questionKey: 'faq_q7', answerKey: 'faq_a7' },
-  { questionKey: 'faq_q8', answerKey: 'faq_a8' },
-  { questionKey: 'faq_q9', answerKey: 'faq_a9' },
-  { questionKey: 'faq_q10', answerKey: 'faq_a10' },
+  {
+    questionKey: 'faq_q6',
+    answer: {
+      format: 'multi-part',
+      parts: [
+        {
+          partType: 'paragraph',
+          translationKey: 'faq_a6_intro',
+        },
+        {
+          partType: 'list',
+          translationKeys: ['faq_a6_yield_item', 'faq_a6_incentives_item'],
+        },
+        {
+          partType: 'paragraph',
+          translationKey: 'faq_a6_incentives_change_body',
+        },
+        {
+          partType: 'paragraph',
+          translationKey: 'faq_a6_providers_body',
+        },
+      ],
+    },
+  },
+  {
+    questionKey: 'faq_q7',
+    answer: { format: 'single-text', answerKey: 'faq_a7' },
+  },
+  {
+    questionKey: 'faq_q8',
+    answer: { format: 'single-text', answerKey: 'faq_a8' },
+  },
+  {
+    questionKey: 'faq_q9',
+    answer: { format: 'single-text', answerKey: 'faq_a9' },
+  },
+  {
+    questionKey: 'faq_q10',
+    answer: { format: 'single-text', answerKey: 'faq_a10' },
+  },
 ];
 
 const ANIMATION_DURATION = 200;
 
 const HOW_IT_WORKS_PAGE_KEY = 'money.how_it_works_page';
 
-/** Sectioned answer for "Where does the yield come from?" (faq_q6). */
-const getYieldBreakdownAnswerSections = (): FaqAnswerSection[] => [
-  {
-    kind: 'paragraph',
-    text: strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_intro`),
-  },
-  {
-    kind: 'list',
-    items: [
-      strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_yield_item`),
-      strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_incentives_item`),
-    ],
-  },
-  {
-    kind: 'paragraph',
-    text: strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_incentives_change_body`),
-  },
-  {
-    kind: 'paragraph',
-    text: strings(`${HOW_IT_WORKS_PAGE_KEY}.faq_a6_providers_body`),
-  },
-];
+type FaqAnswerPart =
+  | { partType: 'paragraph'; text: string }
+  | { partType: 'list'; items: string[] };
+
+type FaqItemAnswerProps =
+  | { answer: string; answerParts?: never }
+  | { answerParts: FaqAnswerPart[]; answer?: never };
+
+const getFaqAnswerTranslation = (
+  translationKey: FaqAnswerTranslationKey,
+  params?: { percentage?: number; tokenBullets?: string },
+) =>
+  strings(`${HOW_IT_WORKS_PAGE_KEY}.${translationKey}`, {
+    ...params,
+  });
+
+const getFaqAnswerParts = (
+  parts: readonly FaqAnswerPartConfig[],
+): FaqAnswerPart[] =>
+  parts.map((part) =>
+    part.partType === 'list'
+      ? {
+          partType: 'list',
+          items: part.translationKeys.map((translationKey) =>
+            getFaqAnswerTranslation(translationKey),
+          ),
+        }
+      : {
+          partType: 'paragraph',
+          text: getFaqAnswerTranslation(part.translationKey),
+        },
+  );
+
+const getFaqAnswerProps = (
+  answerConfig: FaqAnswerConfig,
+  apyPercent: number | undefined,
+  tokenBullets: string,
+): FaqItemAnswerProps => {
+  if (answerConfig.format === 'multi-part') {
+    return { answerParts: getFaqAnswerParts(answerConfig.parts) };
+  }
+
+  const answerKey =
+    apyPercent === undefined && answerConfig.noApyAnswerKey
+      ? answerConfig.noApyAnswerKey
+      : answerConfig.answerKey;
+
+  return {
+    answer: getFaqAnswerTranslation(answerKey, {
+      percentage: apyPercent,
+      tokenBullets,
+    }),
+  };
+};
 
 const FaqDivider = () => <Box className="h-px bg-border-muted" />;
 
-const FaqAnswerSections = ({
-  sections,
+const FaqAnswerParts = ({
+  parts,
 }: {
-  sections: FaqAnswerSection[];
+  parts: FaqAnswerPart[];
 }): React.JSX.Element => (
   <Box className="gap-3">
-    {sections.map((section, index) => {
-      if (section.kind === 'list') {
+    {parts.map((part, index) => {
+      if (part.partType === 'list') {
         return (
           <Box key={`list-${index}`} className="gap-1">
-            {section.items.map((item) => (
+            {part.items.map((item) => (
               <Text
                 key={item}
                 variant={TextVariant.BodyMd}
@@ -126,7 +231,7 @@ const FaqAnswerSections = ({
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
         >
-          {section.text}
+          {part.text}
         </Text>
       );
     })}
@@ -136,16 +241,16 @@ const FaqAnswerSections = ({
 const FaqItem = ({
   question,
   answer,
-  answerSections,
+  answerParts,
+  isLast,
   link,
   testID,
 }: {
   question: string;
-  answer?: string;
-  answerSections?: FaqAnswerSection[];
+  isLast: boolean;
   link?: { label: string; testID: string; onPress: () => void };
   testID: string;
-}) => {
+} & FaqItemAnswerProps) => {
   const [expanded, setExpanded] = useState(false);
   const rotation = useSharedValue(0);
 
@@ -165,7 +270,7 @@ const FaqItem = ({
 
   return (
     <Pressable onPress={handlePress} testID={testID}>
-      <Box className="px-4 py-5">
+      <Box className={isLast ? 'px-4 pt-5' : 'px-4 py-5'}>
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -187,8 +292,8 @@ const FaqItem = ({
         </Box>
         {expanded && (
           <Box className="mt-3">
-            {answerSections ? (
-              <FaqAnswerSections sections={answerSections} />
+            {answerParts ? (
+              <FaqAnswerParts parts={answerParts} />
             ) : (
               <Text
                 variant={TextVariant.BodyMd}
@@ -212,7 +317,7 @@ const FaqItem = ({
 interface MoneyFaqListProps {
   apyPercent?: number;
   tokenBullets: string;
-  onCardFeesPress: () => void;
+  linkActions: FaqLinkActions;
   itemTestId: (itemNumber: number) => string;
   linkTestId: string;
 }
@@ -220,20 +325,18 @@ interface MoneyFaqListProps {
 export const MoneyFaqList = ({
   apyPercent,
   tokenBullets,
-  onCardFeesPress,
+  linkActions,
   itemTestId,
   linkTestId,
 }: MoneyFaqListProps) => (
   <>
     {FAQ_ITEMS.map((item, index) => {
       const itemNumber = index + 1;
-      const answerKey =
-        apyPercent === undefined && item.noApyAnswerKey
-          ? item.noApyAnswerKey
-          : item.answerKey;
-      const answerSections = item.hasYieldBreakdownAnswer
-        ? getYieldBreakdownAnswerSections()
-        : undefined;
+      const answerProps = getFaqAnswerProps(
+        item.answer,
+        apyPercent,
+        tokenBullets,
+      );
       return (
         <React.Fragment key={item.questionKey}>
           {index > 0 && <FaqDivider />}
@@ -241,21 +344,14 @@ export const MoneyFaqList = ({
             question={strings(`money.how_it_works_page.${item.questionKey}`, {
               percentage: apyPercent,
             })}
-            answer={
-              answerSections
-                ? undefined
-                : strings(`money.how_it_works_page.${answerKey}`, {
-                    percentage: apyPercent,
-                    tokenBullets,
-                  })
-            }
-            answerSections={answerSections}
+            {...answerProps}
+            isLast={index === FAQ_ITEMS.length - 1}
             link={
-              item.hasCardFeesLink
+              item.link
                 ? {
-                    label: strings('money.how_it_works_page.faq_a4_link'),
+                    label: getFaqAnswerTranslation(item.link.translationKey),
                     testID: linkTestId,
-                    onPress: onCardFeesPress,
+                    onPress: linkActions[item.link.action],
                   }
                 : undefined
             }
