@@ -46,6 +46,7 @@ export type {
   RewardsMoneyControllerValidateReferralCodeAction,
   RewardsMoneyControllerRegisterRefereeAction,
   RewardsMoneyControllerGetEarningsSummaryAction,
+  RewardsMoneyControllerGetCardEarningsSummaryAction,
   RewardsMoneyControllerGetEarningsLedgerAction,
   RewardsMoneyControllerGetClaimHistoryAction,
   RewardsMoneyControllerGetClaimByIdAction,
