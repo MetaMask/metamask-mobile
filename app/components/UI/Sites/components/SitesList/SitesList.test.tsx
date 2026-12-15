@@ -23,9 +23,10 @@ jest.mock('@shopify/flash-list', () => {
       testID: string;
       refreshControl?: React.ReactElement;
       renderScrollComponent?: unknown;
+      // eslint-disable-next-line @typescript-eslint/naming-convention
       ListFooterComponent?: React.ReactElement | null;
       showsVerticalScrollIndicator?: boolean;
-    }) => {
+    }): React.ReactElement => {
       mockFlashListProps.current = props;
       const {
         data,
@@ -60,7 +61,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 jest.mock('../SiteRowItem/SiteRowItem', () => {
-  const { View, Text, TouchableOpacity } = jest.requireActual('react-native');
+  const { Text, TouchableOpacity } = jest.requireActual('react-native');
   return {
     __esModule: true,
     default: ({
@@ -70,7 +71,7 @@ jest.mock('../SiteRowItem/SiteRowItem', () => {
       site: SiteData;
       onPress?: () => void;
       onRemoveFavorite?: () => void;
-    }) => (
+    }): React.ReactElement => (
       <TouchableOpacity testID={`site-wrapper-${site.id}`} onPress={onPress}>
         <Text testID={`site-id-${site.id}`}>{site.id}</Text>
         <Text testID={`site-name-${site.id}`}>{site.name}</Text>
@@ -158,7 +159,7 @@ describe('SitesList', () => {
     it('wires onRefresh into the pull-to-refresh primitive', () => {
       const onRefresh = jest.fn();
 
-      const { UNSAFE_getByType } = render(
+      const { UNSAFE_getByType: unsafeGetByType } = render(
         <SitesList
           sites={[createSite('1')]}
           refreshing={false}
@@ -172,7 +173,7 @@ describe('SitesList', () => {
       expect(mockFlashListProps.current.refreshControl).toBeTruthy();
 
       act(() => {
-        UNSAFE_getByType(PullToRefresh).props.onRefresh();
+        unsafeGetByType(PullToRefresh).props.onRefresh();
       });
 
       expect(onRefresh).toHaveBeenCalledTimes(1);

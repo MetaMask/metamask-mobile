@@ -10,6 +10,7 @@ export interface SitesListProps {
   sites: SiteData[];
   refreshing?: boolean;
   onRefresh?: () => void;
+  // eslint-disable-next-line @typescript-eslint/naming-convention
   ListFooterComponent?: React.ReactElement | null;
   onRemoveFavorite?: (site: SiteData) => void;
 }
@@ -25,7 +26,7 @@ const SitesList: React.FC<SitesListProps> = ({
 
   const renderSiteItem = useCallback(
     ({ item }: { item: SiteData }) => {
-      const handlePress = () => {
+      const handlePress = (): void => {
         navigation.navigate(Routes.BROWSER.HOME, {
           newTabUrl: item.url,
           timestamp: Date.now(),
@@ -38,7 +39,7 @@ const SitesList: React.FC<SitesListProps> = ({
           site={item}
           onPress={handlePress}
           onRemoveFavorite={
-            onRemoveFavorite ? () => onRemoveFavorite(item) : undefined
+            onRemoveFavorite ? (): void => onRemoveFavorite(item) : undefined
           }
         />
       );

@@ -22,18 +22,18 @@ jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
     ...actualNav,
-    useNavigation: () => ({
+    useNavigation: (): { navigate: jest.Mock; goBack: jest.Mock } => ({
       navigate: mockNavigate,
       goBack: mockGoBack,
     }),
-    useRoute: () => ({ params: {} }),
+    useRoute: (): { params: Record<string, unknown> } => ({ params: {} }),
   };
 });
 
 jest.mock('../../../util/theme', () => {
   const { mockTheme } = jest.requireActual('../../../util/theme');
   return {
-    useAppThemeFromContext: () => mockTheme,
+    useAppThemeFromContext: (): unknown => mockTheme,
   };
 });
 
@@ -45,8 +45,8 @@ jest.mock('@metamask/design-system-twrnc-preset', () => {
 
   return {
     Theme,
-    useTailwind: () => tw,
-    useTheme: () => Theme.Light,
+    useTailwind: (): typeof tw => tw,
+    useTheme: (): typeof Theme.Light => Theme.Light,
   };
 });
 
@@ -120,7 +120,7 @@ describe('SitesFullView', () => {
     },
   ];
 
-  const setupMockWithSearchFilter = () => {
+  const setupMockWithSearchFilter = (): void => {
     mockUseSitesData.mockImplementation((searchQuery: string) => {
       let filteredSites = mockSites;
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useMemo } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -30,7 +30,13 @@ import { selectExploreBrandRefreshEnabled } from '../../../selectors/featureFlag
 
 type SitesFullViewParams = { mode?: 'favorites' } | undefined;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (
+  theme: Theme,
+): {
+  safeArea: ViewStyle;
+  headerContainer: ViewStyle;
+  listContainer: ViewStyle;
+} =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
@@ -108,7 +114,7 @@ const SitesFullView: React.FC = () => {
     }
   }, [refetchSites]);
 
-  const renderSkeleton = () => (
+  const renderSkeleton = (): React.ReactElement => (
     <>
       {[...Array(15)].map((_, index) => (
         <SiteSkeleton key={`skeleton-${index}`} />
