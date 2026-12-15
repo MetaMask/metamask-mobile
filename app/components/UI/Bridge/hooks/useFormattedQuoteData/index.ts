@@ -11,10 +11,10 @@ import {
   exceedsPriceImpactErrorThreshold,
   parsePriceImpact,
 } from '../../utils/getPriceImpactViewData';
-import { getIntlNumberFormatter } from '../../../../../util/intl';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import { useFormattedNetworkFee } from '../useFormattedNetworkFee';
+import { formatSlippage } from '../../utils/formatSlippage';
 import { usePriceImpactFiat } from '../usePriceImpactFiat';
-import I18n from '../../../../../../locales/i18n';
 
 /**
  * Hook for formatting quote-related data
@@ -61,7 +61,7 @@ export const useFormattedQuoteData = ({
       ? undefined
       : Number(destTokenAmount) / Number(quoteParams.srcAmount);
 
-  const locale = I18n.locale;
+  const { formatNumber, formatPercentWithMinThreshold } = useFormatters();
 
   const formattedQuoteData = useMemo(() => {
     if (!activeQuote) return undefined;
@@ -72,18 +72,20 @@ export const useFormattedQuoteData = ({
     let priceImpactPercentage;
 
     if (priceImpact) {
-      priceImpactPercentage = `${(Number(priceImpact) * 100).toFixed(2)}%`;
+      priceImpactPercentage = formatPercentWithMinThreshold(
+        Number(priceImpact),
+      );
     }
 
     // Formats quote rate to show an appropriate number of decimal places
     // For numbers greater than 1, we show 2 decimal places. Example: 1.23456 -> 1.23
     // For numbers less than 1, we show 3 significant digits. Example: 0.00012345 -> 0.000123
-    const quoteRateFormatter = getIntlNumberFormatter(locale, {
-      ...(quoteRate && quoteRate > 1
+    const formattedQuoteRate = formatNumber(
+      quoteRate ?? 0,
+      quoteRate && quoteRate > 1
         ? { minimumFractionDigits: 1, maximumFractionDigits: 2 }
-        : { minimumSignificantDigits: 2, maximumSignificantDigits: 3 }),
-    });
-    const formattedQuoteRate = quoteRateFormatter.format(quoteRate ?? 0);
+        : { minimumSignificantDigits: 2, maximumSignificantDigits: 3 },
+    );
     const rate = quoteRate
       ? `1 ${quoteParams.srcToken?.symbol} = ${formattedQuoteRate} ${quoteParams.destToken?.symbol}`
       : '--';
@@ -101,7 +103,7 @@ export const useFormattedQuoteData = ({
       rate,
       priceImpact: priceImpactPercentage,
       priceImpactFiat,
-      slippage: slippage ? `${slippage}%` : 'Auto',
+      slippage: slippage ? formatSlippage(slippage) : 'Auto',
     };
   }, [
     activeQuote,
@@ -109,7 +111,8 @@ export const useFormattedQuoteData = ({
     quoteParams.srcToken?.symbol,
     quoteParams.destToken?.symbol,
     slippage,
-    locale,
+    formatNumber,
+    formatPercentWithMinThreshold,
     networkFee,
     priceImpactFiat,
   ]);

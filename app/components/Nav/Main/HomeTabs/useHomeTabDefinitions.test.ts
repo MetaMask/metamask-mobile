@@ -1,5 +1,9 @@
 import type { NativeBottomTabNavigationProp } from '@react-navigation/bottom-tabs/unstable';
-import type { ParamListBase } from '@react-navigation/native';
+import {
+  CommonActions,
+  TabRouter,
+  type ParamListBase,
+} from '@react-navigation/native';
 import { act } from '@testing-library/react-native';
 
 import Routes from '../../../../constants/navigation/Routes';
@@ -233,38 +237,55 @@ describe('useHomeTabDefinitions', () => {
       expect(mockNavigation.navigate).toHaveBeenCalledWith(Routes.WALLET.HOME);
     });
 
-    it('selects bare Home after native tabs replay retained params', async () => {
-      const { result } = renderDefinitions();
-      const home = result.current.tabs[0];
-      const navigation = {
-        navigate: jest.fn(),
-      } as unknown as NativeBottomTabNavigationProp<ParamListBase>;
-      const retainedParams = {
-        state: {
-          index: 1,
-          routes: [
-            { name: Routes.WALLET_VIEW },
-            { name: Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL },
-          ],
-        },
-      };
+    it.each([true, false])(
+      'selects Wallet after native replay with cleanup: %s',
+      async (withCleanup) => {
+        const { result } = renderDefinitions();
+        const home = result.current.tabs[0];
+        const retainedParams = { openNetworkSelector: true };
+        const router = TabRouter({ initialRouteName: Routes.TRENDING_VIEW });
+        const options = {
+          routeNames: [Routes.TRENDING_VIEW, home.name],
+          routeParamList: {},
+          routeGetIdList: {},
+        };
+        let state = router.getInitialState(options);
+        const navigate = jest.fn((name: string, params?: object) => {
+          const nextState = router.getStateForAction(
+            state,
+            CommonActions.navigate(name, params, {}),
+            options,
+          );
+          if (nextState?.stale === false) {
+            state = nextState;
+          }
+        });
+        const navigation = {
+          navigate,
+        } as unknown as NativeBottomTabNavigationProp<ParamListBase>;
 
-      await act(async () => {
-        result.current.getNativeTabListeners(home)({ navigation }).tabPress?.();
-        navigation.navigate(Routes.WALLET.HOME, retainedParams);
-        await flushMicrotasks();
-      });
+        await act(async () => {
+          if (withCleanup) {
+            result.current
+              .getNativeTabListeners(home)({ navigation })
+              .tabPress?.();
+          }
+          navigate(home.name, retainedParams);
+          await flushMicrotasks();
+        });
 
-      expect(navigation.navigate).toHaveBeenNthCalledWith(
-        1,
-        Routes.WALLET.HOME,
-        retainedParams,
-      );
-      expect(navigation.navigate).toHaveBeenNthCalledWith(
-        2,
-        Routes.WALLET.HOME,
-      );
-    });
+        expect(navigate.mock.calls).toEqual(
+          withCleanup
+            ? [[home.name, retainedParams], [home.name]]
+            : [[home.name, retainedParams]],
+        );
+        const selectedRoute = state.routes[state.index];
+        expect(selectedRoute.name).toBe(Routes.WALLET.HOME);
+        expect(selectedRoute.params).toEqual(
+          withCleanup ? undefined : retainedParams,
+        );
+      },
+    );
 
     it('opens Activity with the bottom nav entry point', () => {
       const { result } = renderDefinitions();

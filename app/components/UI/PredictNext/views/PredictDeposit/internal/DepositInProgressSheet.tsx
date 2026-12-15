@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { AccessibilityInfo, Modal, StyleSheet, View } from 'react-native';
-import Clipboard from '@react-native-clipboard/clipboard';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   BottomSheet,
@@ -22,7 +21,18 @@ import {
 } from '@metamask/design-system-react-native';
 import ModalSafeAreaProvider from '../../../../../../component-library/components-temp/ModalSafeAreaProvider';
 import { strings } from '../../../../../../../locales/i18n';
+import {
+  isCancellableDeposit,
+  isPendingDepositAddress,
+  isResumableDepositPlan,
+  type DepositRefusal,
+} from '../../../funding';
+import { depositRefusalMessage } from './depositRefusalNotice';
 import type { PredictDepositOperation } from '../../../types';
+import {
+  copySupportReference,
+  getSupportReference,
+} from '../../../utils/depositSupportReference';
 import { formatUsd } from '../../../utils/formatUsd';
 import { PredictDepositScreenTestIds } from '../PredictDepositScreen.testIds';
 import type { DepositEnvironmentResolution } from './DepositEnvironment';
@@ -43,18 +53,6 @@ const styles = StyleSheet.create({
     writingDirection: 'ltr',
   },
 });
-
-const getSupportReference = (deposit: PredictDepositOperation): string =>
-  deposit.next?.kind === 'review'
-    ? deposit.next.supportReference
-    : deposit.operationId;
-
-const copySupportReference = (reference: string): void => {
-  Clipboard.setString(reference);
-  AccessibilityInfo.announceForAccessibility(
-    strings('predict_next.deposit.status.reference_copied'),
-  );
-};
 
 const describeDeposit = (
   deposit: PredictDepositOperation | null,
@@ -103,6 +101,7 @@ interface DepositInProgressSheetProps {
   isVisible?: boolean;
   isCancelling: boolean;
   cancelFailed: boolean;
+  refusal?: DepositRefusal;
   onContinue: (deposit: PredictDepositOperation) => void;
   onCancel: (deposit: PredictDepositOperation) => void;
   onClose: () => void;
@@ -124,20 +123,38 @@ export const DepositInProgressSheet = ({
   isVisible = true,
   isCancelling,
   cancelFailed,
+  refusal,
   onContinue,
   onCancel,
   onClose,
 }: DepositInProgressSheetProps): React.JSX.Element => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const close = useCallback(() => sheetRef.current?.onCloseBottomSheet(), []);
+  const cancellable = deposit !== null && isCancellableDeposit(deposit);
   const payable =
-    deposit?.status === 'awaiting_transfer' &&
-    deposit.next?.kind === 'wallet_transfer'
+    deposit &&
+    (hasSubmittedTransfer ||
+      isResumableDepositPlan(deposit) ||
+      isPendingDepositAddress(deposit) ||
+      (cancellable &&
+        deposit.next?.kind === 'wait' &&
+        deposit.next.reason === 'plan_closed'))
       ? deposit
       : null;
   const needsEnvironmentToContinue = payable !== null && !hasSubmittedTransfer;
   const reviewReference =
     deposit?.status === 'under_review' ? getSupportReference(deposit) : null;
+  let refusalText: string | undefined;
+  if (
+    refusal &&
+    !hasSubmittedTransfer &&
+    deposit?.status === 'awaiting_transfer'
+  ) {
+    refusalText =
+      refusal === 'address_expired'
+        ? strings('predict_next.deposit.in_progress.offer_expired')
+        : depositRefusalMessage(refusal);
+  }
   const cancelFailedText = cancelFailed
     ? strings('predict_next.deposit.in_progress.cancel_failed')
     : undefined;
@@ -156,9 +173,11 @@ export const DepositInProgressSheet = ({
   // appears after Cancel.
   useEffect(() => {
     if (cancelFailedText) {
-      AccessibilityInfo.announceForAccessibility(cancelFailedText);
+      AccessibilityInfo.announceForAccessibility(
+        [refusalText, cancelFailedText].filter(Boolean).join(' '),
+      );
     }
-  }, [cancelFailedText]);
+  }, [cancelFailedText, refusalText]);
 
   useEffect(() => {
     if (isVisible && unavailableText) {
@@ -231,7 +250,8 @@ export const DepositInProgressSheet = ({
                     variant={TextVariant.BodyMd}
                     color={TextColor.TextAlternative}
                   >
-                    {describeDeposit(deposit, hasSubmittedTransfer)}
+                    {refusalText ??
+                      describeDeposit(deposit, hasSubmittedTransfer)}
                   </Text>
                 )}
                 {cancelFailedText ? (
@@ -291,7 +311,9 @@ export const DepositInProgressSheet = ({
                         {strings('predict_next.deposit.retry')}
                       </Button>
                     ) : null}
-                    {hasSubmittedTransfer || !canCancel ? null : (
+                    {hasSubmittedTransfer ||
+                    !canCancel ||
+                    !cancellable ? null : (
                       <Button
                         variant={ButtonVariant.Secondary}
                         size={ButtonSize.Lg}

@@ -26,7 +26,6 @@ const PROFILE_ID = 'profile-1';
 const mockNavigate = jest.fn();
 const mockGetCurrentRoute = jest.fn();
 const mockFetchReferralMe = jest.fn();
-const mockCancelInteractions = jest.fn();
 const mockDetectAppInstallation = jest.fn();
 
 jest.mock(
@@ -51,13 +50,6 @@ jest.mock('../../hooks/useReferralMe', () => ({
     profileId: undefined,
     fetchReferralMe: mockFetchReferralMe,
   }),
-}));
-
-jest.mock('../../utils/runAfterInteractions', () => ({
-  runAfterInteractions: (task: () => void) => {
-    task();
-    return { cancel: mockCancelInteractions };
-  },
 }));
 
 const buildReferralMe = (
@@ -480,11 +472,17 @@ describe('PendingMoneyReferralInvite', () => {
     });
   });
 
-  it('cancels the pending read on unmount', () => {
+  it('does not open the invite after unmount', async () => {
+    jest.useFakeTimers();
+    mockFetchReferralMe.mockReturnValue(new Promise(() => undefined));
     const { unmount } = renderInvite();
 
     unmount();
+    await act(async () => {
+      jest.advanceTimersByTime(MONEY_REFERRAL_INVITE_LOAD_BUDGET_MS);
+    });
 
-    expect(mockCancelInteractions).toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    jest.useRealTimers();
   });
 });
