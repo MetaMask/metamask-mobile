@@ -10,6 +10,7 @@ export const PredictEventScreenTestIds = {
   STANDARD_HEADER: 'predict-next-event-standard-header',
   IMAGE: 'predict-next-event-image',
   GAME_HEADER: 'predict-next-event-game-header',
+  GAME_STATUS_COLUMN: 'predict-next-event-game-status-column',
   GAME_STATUS: 'predict-next-event-game-status',
   GAME_METADATA: 'predict-next-event-game-metadata',
   LIVE_DOT: 'predict-next-event-game-live-dot',

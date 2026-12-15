@@ -176,7 +176,10 @@ export async function processAggregatorOrder(
     return {
       ...order,
       lastTimeFetched: now,
-      errorCount: Math.min((order.errorCount ?? 0) + 1, MAX_ERROR_COUNT),
+      errorCount: Math.max(
+        order.errorCount ?? 0,
+        Math.min((order.errorCount ?? 0) + 1, MAX_ERROR_COUNT),
+      ),
       fetchErrorCount: Math.min(
         ((order as FiatOrder).fetchErrorCount ?? 0) + 1,
         MAX_ERROR_COUNT,
