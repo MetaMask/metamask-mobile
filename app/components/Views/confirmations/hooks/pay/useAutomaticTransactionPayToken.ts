@@ -23,7 +23,10 @@ import {
   getPostQuoteTransactionType,
   isTransactionPayWithdraw,
 } from '../../utils/transaction';
-import { isEvmRequiredToken } from '../../utils/transaction-pay';
+import {
+  isEvmRequiredToken,
+  isSolanaPayAsset,
+} from '../../utils/transaction-pay';
 import { useSelector } from 'react-redux';
 import {
   selectMetaMaskPayTokensFlags,
@@ -35,7 +38,6 @@ import {
   isSubsidizedSource,
   RelayFixedSpreadConfig,
 } from '../../utils/relayFixedSpread';
-import { isSolanaPayAsset } from '../../utils/transaction-pay';
 import { useIsFiatPaymentAvailable } from './useIsFiatPaymentAvailable';
 import { useMMPayFiatConfig } from './useMMPayFiatConfig';
 import { RootState } from '../../../../../reducers';
