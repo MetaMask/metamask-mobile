@@ -592,6 +592,16 @@ export class PredictController extends BaseController<
   private provider: PolymarketProvider;
   private eligibilityRefreshPromise: Promise<PredictEligibility> | null = null;
 
+  /**
+   * In-flight `getPrices` calls keyed by sorted outcome token ids. Concurrent
+   * callers share one provider request and its trace; the entry is removed
+   * when the request settles so later refreshes always hit the provider.
+   */
+  private readonly inFlightPriceRequests = new Map<
+    string,
+    Promise<GetPriceResponse>
+  >();
+
   private pendingOrderPreviews: {
     [transactionId: string]: PendingOrderPreview;
   } = {};
@@ -1424,7 +1434,19 @@ export class PredictController extends BaseController<
   }
 
   async getPrices(params: GetPriceParams): Promise<GetPriceResponse> {
-    return withTrace(
+    const requestKey = JSON.stringify(
+      params.queries
+        .map((query) => query.outcomeTokenId)
+        .sort((a, b) => a.localeCompare(b)),
+    );
+    const inFlightRequest = this.inFlightPriceRequests.get(requestKey);
+
+    if (inFlightRequest) {
+      const response = await inFlightRequest;
+      return this.mapPriceResponseToQueries(response, params.queries);
+    }
+
+    const request = withTrace(
       this.traceable,
       {
         method: 'getPrices',
@@ -1450,6 +1472,51 @@ export class PredictController extends BaseController<
       },
       async () => this.provider.getPrices({ queries: params.queries }),
     );
+
+    this.inFlightPriceRequests.set(requestKey, request);
+
+    const clearInFlightRequest = (): void => {
+      if (this.inFlightPriceRequests.get(requestKey) === request) {
+        this.inFlightPriceRequests.delete(requestKey);
+      }
+    };
+    // Handle rejection here too so the cleanup chain never surfaces as an
+    // unhandled rejection; callers still receive the shared rejection.
+    request
+      .then(clearInFlightRequest, clearInFlightRequest)
+      .catch(() => undefined);
+
+    const response = await request;
+    return this.mapPriceResponseToQueries(response, params.queries);
+  }
+
+  private mapPriceResponseToQueries(
+    response: GetPriceResponse,
+    queries: GetPriceParams['queries'],
+  ): GetPriceResponse {
+    if (!Array.isArray(response.results) || response.results.length === 0) {
+      return response;
+    }
+
+    const resultByTokenId = new Map(
+      response.results.map((result) => [result.outcomeTokenId, result]),
+    );
+    const results: GetPriceResponse['results'] = [];
+
+    for (const query of queries) {
+      const result = resultByTokenId.get(query.outcomeTokenId);
+      if (!result) {
+        continue;
+      }
+      results.push({
+        marketId: query.marketId,
+        outcomeId: query.outcomeId,
+        outcomeTokenId: query.outcomeTokenId,
+        entry: { ...result.entry },
+      });
+    }
+
+    return { ...response, results };
   }
 
   async getPositions(params: GetPositionsParams): Promise<PredictPosition[]> {
