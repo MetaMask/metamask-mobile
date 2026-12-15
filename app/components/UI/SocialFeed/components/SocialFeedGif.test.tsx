@@ -62,7 +62,7 @@ describe('SocialFeedGif', () => {
   it('shows a skeleton while the GIF is loading', () => {
     render(<SocialFeedGif uri="https://static.klipy.com/d.gif" testID="gif" />);
 
-    expect(screen.getByTestId('gif-skeleton')).toBeTruthy();
+    expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
   });
 
   it('hides the skeleton once the GIF loads', () => {
@@ -72,7 +72,7 @@ describe('SocialFeedGif', () => {
       nativeEvent: { source: { width: 400, height: 300 } },
     });
 
-    expect(screen.queryByTestId('gif-skeleton')).toBeNull();
+    expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
   });
 
   it('hides the skeleton when the GIF fails to load', () => {
@@ -80,7 +80,7 @@ describe('SocialFeedGif', () => {
 
     fireEvent(screen.getByTestId('gif'), 'error');
 
-    expect(screen.queryByTestId('gif-skeleton')).toBeNull();
+    expect(screen.queryByTestId('gif-skeleton')).not.toBeOnTheScreen();
   });
 
   it('shows the skeleton again when the URI changes', () => {
@@ -95,7 +95,7 @@ describe('SocialFeedGif', () => {
       <SocialFeedGif uri="https://static.klipy.com/f2.gif" testID="gif" />,
     );
 
-    expect(screen.getByTestId('gif-skeleton')).toBeTruthy();
+    expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
   });
 
   it('shows the skeleton again when the GIF is hidden and then visible', () => {
@@ -108,6 +108,6 @@ describe('SocialFeedGif', () => {
     rerender(<SocialFeedGif uri={uri} testID="gif" visible={false} />);
     rerender(<SocialFeedGif uri={uri} testID="gif" visible />);
 
-    expect(screen.getByTestId('gif-skeleton')).toBeTruthy();
+    expect(screen.getByTestId('gif-skeleton')).toBeOnTheScreen();
   });
 });
