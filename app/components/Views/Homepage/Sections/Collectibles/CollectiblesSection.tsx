@@ -12,7 +12,7 @@ import {
 } from '@metamask/design-system-react-native';
 import { View } from '../../../../UI/primitives/View';
 import { Pressable } from '../../../../UI/primitives/Pressable';
-import { CapsuleGlass } from '../../../../UI/primitives/CapsuleGlass';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { strings } from '../../../../../../locales/i18n';
 import type { SectionRefreshHandle } from '../../types';
 import useHomeViewedEvent, {

@@ -184,7 +184,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
         {strings('perps.settings.default_exchange')}
       </BottomSheetHeaderGlass>
       <ScrollView>
-        <Box twClassName="gap-4 px-4 pb-3">
+        <Box className="gap-4 px-4 pb-3">
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
@@ -194,18 +194,18 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
           </Text>
           <Box
             flexDirection={BoxFlexDirection.Row}
-            twClassName="overflow-hidden rounded-2xl bg-section"
+            className="overflow-hidden rounded-2xl bg-section"
             testID={PerpsDefaultExchangeSheetSelectorsIDs.TABLE}
           >
-            <Box twClassName="w-[104px] gap-2 border-r border-muted py-4">
-              <Box twClassName="h-[22px]" />
+            <Box className="w-[104px] gap-2 border-r border-muted py-4">
+              <Box className="h-[22px]" />
               <SectionDivider marginVertical={1} />
-              <Box twClassName="gap-4 px-3 py-2">
+              <Box className="gap-4 px-3 py-2">
                 {STAT_ROWS.map((row) => (
                   <Box
                     key={row.key}
                     justifyContent={BoxJustifyContent.Center}
-                    twClassName={row.heightClassName}
+                    className={row.heightClassName}
                   >
                     <Text
                       variant={TextVariant.BodyXs}
@@ -222,7 +222,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
               <SectionDivider marginVertical={1} />
               <Box
                 justifyContent={BoxJustifyContent.Center}
-                twClassName="h-5 px-3"
+                className="h-5 px-3"
               >
                 <Text
                   variant={TextVariant.BodyXs}
@@ -249,7 +249,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                 >
                   <Box
                     alignItems={BoxAlignItems.Center}
-                    twClassName={`flex-1 gap-2 py-4 ${isSelected ? 'bg-muted' : ''}`}
+                    className={`flex-1 gap-2 py-4 ${isSelected ? 'bg-muted' : ''}`}
                   >
                     <Box
                       flexDirection={BoxFlexDirection.Row}
@@ -270,12 +270,12 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                       </Text>
                     </Box>
                     <SectionDivider marginVertical={1} />
-                    <Box twClassName="w-full gap-4 px-3 py-2">
+                    <Box className="w-full gap-4 px-3 py-2">
                       {STAT_ROWS.map((row) => (
                         <Box
                           key={row.key}
                           justifyContent={BoxJustifyContent.Center}
-                          twClassName={row.heightClassName}
+                          className={row.heightClassName}
                         >
                           <Text
                             variant={TextVariant.BodyXs}
@@ -295,7 +295,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
                     <Box
                       alignItems={BoxAlignItems.Center}
                       justifyContent={BoxJustifyContent.Center}
-                      twClassName="h-5"
+                      className="h-5"
                       accessibilityElementsHidden
                       importantForAccessibility="no-hide-descendants"
                     >
@@ -313,7 +313,7 @@ const PerpsDefaultExchangeSheet: React.FC<PerpsDefaultExchangeSheetProps> = ({
         </Box>
       </ScrollView>
       {saveOnSelect ? null : (
-        <Box twClassName="px-4 pb-6 pt-2">
+        <Box className="px-4 pb-6 pt-2">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

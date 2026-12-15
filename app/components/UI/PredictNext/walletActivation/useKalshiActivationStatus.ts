@@ -3,7 +3,13 @@ import { AppState } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 
 import type { NetworkTier } from '../../../../util/deviceCapability/types';
-import { recordKalshiOnboardingStatus } from '../analytics/accountReadiness';
+import {
+  getKalshiOnboardingStatusSnapshot,
+  getRecordedKalshiOnboardingStatus,
+  recordKalshiOnboardingRead,
+  recordKalshiOnboardingStatus,
+  type KalshiOnboardingStatusOwner,
+} from '../accountReadiness';
 import type {
   KalshiOnboardingState,
   KalshiOnboardingStatus,
@@ -89,6 +95,8 @@ export const MAX_ACTIVATION_POLL_DURATION_MS = 10 * 60_000;
 interface UseKalshiActivationStatusOptions {
   client?: KalshiActivationApi;
   enabled: boolean;
+  /** Whose onboarding is read: the primary keyring's id. */
+  owner: KalshiOnboardingStatusOwner;
   /** Lets the status be read again on the decision pace while it is not
    * settled yet (`other`, `error`), Home is focused, the app is active and
    * there is a connection. `approved`, `active` and `unavailable` end it. */
@@ -105,6 +113,16 @@ type RefreshActivationStatus = (
   source?: KalshiActivationReadSource,
 ) => Promise<KalshiActivationStatus | undefined>;
 
+export interface KalshiActivationStatusRead extends StatusRead {
+  refresh: RefreshActivationStatus;
+  /** Applies an activation confirmed by the flow without another read. */
+  confirmActive: () => void;
+}
+
+interface OwnedStatus extends StatusRead {
+  owner: KalshiOnboardingStatusOwner;
+}
+
 interface PollVisit {
   startedAt?: number;
   reads: number;
@@ -113,6 +131,22 @@ interface PollVisit {
 }
 
 const IDLE: StatusRead = { status: 'idle', source: null };
+const lastActionableStatus = (
+  owner: KalshiOnboardingStatusOwner,
+): 'approved' | 'active' | undefined => {
+  const state = getRecordedKalshiOnboardingStatus(owner);
+  return state === 'approved' || state === 'active' ? state : undefined;
+};
+
+const initialRead = (
+  owner: KalshiOnboardingStatusOwner,
+  enabled: boolean,
+): OwnedStatus => ({
+  ...IDLE,
+  owner,
+  status: (enabled ? lastActionableStatus(owner) : undefined) ?? 'idle',
+});
+
 const newPollVisit = (): PollVisit => ({
   reads: 0,
   failures: 0,
@@ -123,16 +157,22 @@ const newPollVisit = (): PollVisit => ({
  * Reads the Kalshi onboarding status whenever Home gains focus and, while
  * `pollEnabled`, again on a backoff while Home stays focused. `approved`
  * means the wallet can be registered; `active` means it already is.
+ * Home owns this read and records each answer and phase for Account Readiness
+ * under `owner`. A transient failure keeps the last actionable answer.
  */
 export const useKalshiActivationStatus = ({
   client,
   enabled,
+  owner,
   pollEnabled = false,
   networkTier = null,
-}: UseKalshiActivationStatusOptions): StatusRead & {
-  refresh: RefreshActivationStatus;
-} => {
-  const [read, setRead] = useState<StatusRead>(IDLE);
+}: UseKalshiActivationStatusOptions): KalshiActivationStatusRead => {
+  const canRead = enabled && client !== undefined && owner !== undefined;
+  const [ownedRead, setRead] = useState(() => initialRead(owner, canRead));
+  const read =
+    canRead && ownedRead.owner === owner
+      ? ownedRead
+      : initialRead(owner, canRead);
   const request = useRef(0);
   const inFlight = useRef<{
     id: number;
@@ -149,8 +189,9 @@ export const useKalshiActivationStatus = ({
       source: KalshiActivationReadSource = 'focus',
     ): Promise<KalshiActivationStatus | undefined> => {
       const id = request.current;
-      if (!enabled || !client) {
-        setRead(IDLE);
+      if (!canRead) {
+        recordKalshiOnboardingRead(owner, 'unavailable');
+        setRead(initialRead(owner, false));
         return undefined;
       }
       while (inFlight.current) {
@@ -169,11 +210,16 @@ export const useKalshiActivationStatus = ({
       // `approved` to `loading` unmounts the card (and the activation hook),
       // cancelling an in-flight activation and losing its pinned idempotency
       // key; dropping `other` would restart the poll on every read.
-      setRead((current) =>
-        current.status === 'idle'
-          ? { status: 'loading', source: current.source }
-          : current,
-      );
+      recordKalshiOnboardingRead(owner, 'reading');
+      setRead((previous) => {
+        const current =
+          previous.owner === owner ? previous : initialRead(owner, true);
+        const status =
+          current.status === 'idle'
+            ? (lastActionableStatus(owner) ?? 'loading')
+            : current.status;
+        return { ...current, status };
+      });
 
       const budget = visit.current;
       const controller = new AbortController();
@@ -183,30 +229,43 @@ export const useKalshiActivationStatus = ({
           ? ACTIVATION_STATUS_READ_TIMEOUT_MS * 2
           : ACTIVATION_STATUS_READ_TIMEOUT_MS;
       const result = (async (): Promise<KalshiActivationStatus | undefined> => {
-        let status: KalshiActivationStatus;
+        let response: KalshiOnboardingStatus;
         try {
-          const response = await readStatusWithDeadline(
+          response = await readStatusWithDeadline(
             client,
             controller,
             timeoutMs,
           );
-          if (request.current !== id) {
-            return undefined;
-          }
-          // Lets account readiness tell an approved KYC decision apart.
-          recordKalshiOnboardingStatus(response.state);
-          status = toActivationStatus(response.state);
         } catch {
           if (request.current !== id) {
             return undefined;
           }
-          status = 'error';
+          recordKalshiOnboardingRead(owner, 'failed');
+          const previousAnswer = lastActionableStatus(owner);
+          if (source === 'poll') {
+            budget.reads += 1;
+            budget.failures += 1;
+          }
+          setRead((current) => ({
+            owner,
+            status: previousAnswer ?? 'error',
+            source:
+              previousAnswer && current.owner === owner
+                ? current.source
+                : source,
+          }));
+          return 'error';
         }
+        if (request.current !== id) {
+          return undefined;
+        }
+        recordKalshiOnboardingStatus(owner, response.state);
+        const status = toActivationStatus(response.state);
         if (source === 'poll') {
           budget.reads += 1;
-          budget.failures = status === 'error' ? budget.failures + 1 : 0;
+          budget.failures = 0;
         }
-        setRead({ status, source });
+        setRead({ owner, status, source });
         return status;
       })();
       inFlight.current = { id, result };
@@ -219,27 +278,36 @@ export const useKalshiActivationStatus = ({
         }
       }
     },
-    [client, enabled],
+    [canRead, client, owner],
   );
 
-  useFocusEffect(
-    useCallback(
-      () => (): void => {
-        visit.current = newPollVisit();
-      },
-      [],
-    ),
-  );
+  const confirmActive = useCallback(() => {
+    if (!canRead) return;
+    request.current += 1;
+    abortRead.current?.abort();
+    recordKalshiOnboardingStatus(owner, 'active');
+    setRead({ owner, status: 'active', source: null });
+  }, [canRead, owner]);
+
   useFocusEffect(
     useCallback(() => {
       refresh().catch(() => undefined);
       return (): void => {
+        visit.current = newPollVisit();
         request.current += 1;
         // Leaving Home drops the read, so the next focus starts a fresh one
         // instead of waiting on a request that may never answer.
         abortRead.current?.abort();
+        const snapshot = getKalshiOnboardingStatusSnapshot();
+        if (
+          canRead &&
+          snapshot.owner === owner &&
+          snapshot.read === 'reading'
+        ) {
+          recordKalshiOnboardingRead(owner, 'idle');
+        }
       };
-    }, [refresh]),
+    }, [canRead, owner, refresh]),
   );
 
   const isFocused = useIsFocused();
@@ -261,7 +329,7 @@ export const useKalshiActivationStatus = ({
       // still need the onboarding status and the app can reach the API.
       budget.immediate = true;
     }
-    if (!pollEnabled || !enabled || !client || !needsStatus) {
+    if (!pollEnabled || !canRead || !needsStatus) {
       return undefined;
     }
 
@@ -333,15 +401,7 @@ export const useKalshiActivationStatus = ({
       clearTimeout(timer);
       subscription.remove();
     };
-  }, [
-    client,
-    enabled,
-    isFocused,
-    needsStatus,
-    networkTier,
-    pollEnabled,
-    refresh,
-  ]);
+  }, [canRead, isFocused, needsStatus, networkTier, pollEnabled, refresh]);
 
-  return { status: read.status, source: read.source, refresh };
+  return { status: read.status, source: read.source, refresh, confirmActive };
 };

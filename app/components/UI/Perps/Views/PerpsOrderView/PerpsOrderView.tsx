@@ -143,7 +143,6 @@ import { PERPS_CUF_TAG, PERPS_CUF_VARIANT } from '../../constants/perpsCufTags';
 import { usePerpsOICap } from '../../hooks/usePerpsOICap';
 import { usePerpsSavePendingConfig } from '../../hooks/usePerpsSavePendingConfig';
 import {
-  selectPerpsAdvancedChartEnabledFlag,
   selectPerpsCrossMarginEnabledFlag,
   selectPerpsServiceInterruptionBannerEnabledFlag,
   selectPerpsTradeWithAnyTokenEnabledFlag,
@@ -168,7 +167,7 @@ import {
 import { willFlipPosition } from '../../utils/orderUtils';
 import { getStandardOrderManagementToastKey as getOrderManagementToastKey } from '../../utils/orderToasts';
 import { derivePerpsTradeAction } from '../../utils/deriveTradeAction';
-import { getPerpsChartLibrary } from '../../utils/chartAnalytics';
+import { PERPS_CONFIGURED_CHART_LIBRARY } from '../../utils/chartAnalytics';
 import { getPerpsOrderTpSlWarnings } from '../../utils/tpslValidation';
 import {
   deriveOrderSizing,
@@ -355,15 +354,12 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       : undefined);
   const sourceSection = route.params?.source_section;
   const shareAnalyticsSource = getSocialEventSource(source);
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
   const selectedCandlePeriod = useSelector(
     selectPerpsChartPreferredCandlePeriod,
   );
   const stream = usePerpsStream();
   const chartLibrary =
-    route.params?.chartLibrary ?? getPerpsChartLibrary(isAdvancedChartEnabled);
+    route.params?.chartLibrary ?? PERPS_CONFIGURED_CHART_LIBRARY;
   const stayOnCurrentScreen = route.params?.stayOnCurrentScreen ?? false;
   const copyTradeOrigin = route.params?.copyTradeOrigin;
   const activePerpsProvider = useSelector(selectPerpsProvider);
@@ -2465,6 +2461,7 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     refreshKey: getCrossLiquidationRefreshKey({
       account,
       positionSize: currentMarketPosition?.size,
+      providerId: liquidationProviderId,
     }),
     hasValidAmount,
     isolatedPrice: liquidationPrice,
