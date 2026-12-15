@@ -23,7 +23,7 @@ const SKELETON_HEIGHT = 268;
 const CARD_GAP = 12;
 
 /** The English title the server serves for Live now. */
-const LIVE_NOW_TITLE = 'Live now';
+export const LIVE_NOW_TITLE = 'Live now';
 
 /**
  * The carousel's header: "Trending" without a server title, the app's Live

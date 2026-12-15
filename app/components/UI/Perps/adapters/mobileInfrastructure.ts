@@ -56,28 +56,11 @@ import {
   getTerminalGlobalSnapshotUrl,
   resolveTerminalApiHost,
 } from '../constants/terminalApi';
+import { LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   getActivePerpsLoadingSessionTraceData,
   recordPerpsControllerConstructedAt,
 } from '../utils/perpsLoadingSession';
-
-/**
- * Resolves the Terminal market-data URL based on build environment.
- *
- * Mapping:
- * - dev / test / e2e → DEV (takes priority over beta build type)
- * - beta build type (non-dev envs) → UAT
- * - production / rc → PRD
- * - all other environments (local, undefined, etc.) → UAT
- */
-export function getTerminalApiUrl(): string {
-  return buildTerminalMarketDataUrl(
-    resolveTerminalApiHost(
-      process.env.METAMASK_ENVIRONMENT,
-      process.env.METAMASK_BUILD_TYPE,
-    ),
-  );
-}
 
 /**
  * Type conversion helper - isolated cast for platform bridge.
@@ -271,6 +254,25 @@ export function createMobileClientConfig(): PerpsControllerConfig {
           ? parseLighterIndex(
               process.env.MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET,
               'MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET',
+              Number.MAX_SAFE_INTEGER,
+            )
+          : undefined,
+        // MetaMask's fee collector (integrator attribution, 10 bps on
+        // MetaMask-tier accounts). Mainnet uses the wallet core records for
+        // this client (LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile); testnet
+        // has no known collector, so it stays unset unless an override
+        // supplies one — without an index the provider charges no fee.
+        integratorAccountIndexMainnet: lighterProviderEnabled
+          ? (parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET',
+              Number.MAX_SAFE_INTEGER,
+            ) ?? LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile)
+          : undefined,
+        integratorAccountIndexTestnet: lighterProviderEnabled
+          ? parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET',
               Number.MAX_SAFE_INTEGER,
             )
           : undefined,

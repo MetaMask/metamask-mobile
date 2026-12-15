@@ -14,12 +14,6 @@ jest.mock('../../../../actions/settings', () => ({
   toggleBasicFunctionality: jest.fn(() => jest.fn()),
 }));
 
-const { InteractionManager } = jest.requireActual('react-native');
-
-InteractionManager.runAfterInteractions = jest.fn(async (callback) =>
-  callback(),
-);
-
 const mockEnableBackupAndSync = jest.fn();
 const mockTrackEnableBackupAndSyncEvent = jest.fn();
 
@@ -122,5 +116,8 @@ describe('ConfirmTurnOnBackupAndSyncModal', () => {
     await waitFor(() => {
       expect(mockGoBack).toHaveBeenCalled();
     });
+    expect(mockEnableBackupAndSync).not.toHaveBeenCalled();
+    expect(mockTrackEnableBackupAndSyncEvent).not.toHaveBeenCalled();
+    expect(toggleBasicFunctionality).not.toHaveBeenCalled();
   });
 });

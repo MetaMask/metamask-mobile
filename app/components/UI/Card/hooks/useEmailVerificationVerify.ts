@@ -8,31 +8,6 @@ import {
 } from '../types';
 
 /**
- * Profile id sent as `userExternalId`. The canonical id is the one card-api
- * stores; the session profile id is the alias left when no canonical is cached.
- *
- * @returns The profile ID string or undefined if not signed in
- */
-const getProfileId = async (): Promise<string | undefined> => {
-  try {
-    const { AuthenticationController } = Engine.context;
-    const isSignedIn = AuthenticationController.isSignedIn();
-    if (!isSignedIn) {
-      return undefined;
-    }
-    const sessionProfile = await AuthenticationController.getSessionProfile();
-    const profileId =
-      sessionProfile?.canonicalProfileId || sessionProfile?.profileId;
-    if (profileId) {
-      return profileId;
-    }
-  } catch {
-    // Return undefined if any error occurs
-  }
-  return undefined;
-};
-
-/**
  * Hook for verifying email verification
  * Manages isSuccess, isLoading, and isError states
  */
@@ -79,7 +54,8 @@ const useEmailVerificationVerify = (): {
         setIsSuccess(false);
         setError(null);
 
-        const userExternalId = await getProfileId();
+        const userExternalId =
+          await Engine.context.CardController.getBaanxRegistrationReference();
 
         const emailVerificationVerifyResponse =
           await sdk.emailVerificationVerify({

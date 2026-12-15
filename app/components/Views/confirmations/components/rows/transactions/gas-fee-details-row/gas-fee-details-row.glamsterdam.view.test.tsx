@@ -63,6 +63,31 @@ async function waitForEditableGasFee(
   });
 }
 
+type GasViewQueries = Pick<
+  ReturnType<typeof renderConfirmationGasView>,
+  'getByText' | 'getByTestId' | 'queryByTestId'
+>;
+
+/**
+ * Presses the fee row until the gas fee modal shows `modalOptionTestId`.
+ * EstimationInfo runs its own balance-change lookup, so the fee text can turn
+ * back into a skeleton right after it first appears; a single
+ * find-then-press would miss it.
+ */
+async function openGasFeeModal(
+  { getByText, getByTestId, queryByTestId }: GasViewQueries,
+  expectedFee: string,
+  modalOptionTestId: string,
+): Promise<void> {
+  await waitForEditableGasFee(getByText, expectedFee);
+  await waitFor(() => {
+    if (!queryByTestId(modalOptionTestId)) {
+      fireEvent.press(getByText(expectedFee));
+    }
+    expect(getByTestId(modalOptionTestId)).toBeOnTheScreen();
+  });
+}
+
 describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
   let getNetworkConfigSpy: jest.SpyInstance;
   let updateGasFeesSpy: jest.SpyInstance;
@@ -153,13 +178,11 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
         ).not.toBeOnTheScreen();
       });
 
-      await waitForEditableGasFee(getByText, '$0.50');
-      fireEvent.press(getByText('$0.50'));
-      await waitFor(() => {
-        expect(
-          getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED),
-        ).toBeOnTheScreen();
-      });
+      await openGasFeeModal(
+        { getByText, getByTestId, queryByTestId },
+        '$0.50',
+        GasModalSelectorsIDs.GAS_OPTION_ADVANCED,
+      );
 
       fireEvent.press(getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED));
       await waitFor(() => {
@@ -219,22 +242,18 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
     });
 
     it('enforces the 12,000 gas floor in AdvancedGasPriceModal for legacy transactions', async () => {
-      const { getByTestId, getByText, queryByText } = renderConfirmationGasView(
-        {
+      const { getByTestId, getByText, queryByTestId, queryByText } =
+        renderConfirmationGasView({
           gas: GAS_LEGACY_SIMPLE_SEND_HEX,
           envelopeType: TransactionEnvelopeType.legacy,
           screenName: 'GlamsterdamLegacyGasModal',
-        },
+        });
+
+      await openGasFeeModal(
+        { getByText, getByTestId, queryByTestId },
+        '$0.84',
+        GasModalSelectorsIDs.GAS_OPTION_ADVANCED,
       );
-
-      await waitForEditableGasFee(getByText, '$0.84');
-
-      fireEvent.press(getByText('$0.84'));
-      await waitFor(() => {
-        expect(
-          getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED),
-        ).toBeOnTheScreen();
-      });
 
       fireEvent.press(getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED));
       await waitFor(() => {
@@ -290,10 +309,11 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
 
   describe('EIP-8037 state-gas pricing on simple send', () => {
     it('updates estimated network fee from EIP-2780 self-transfer (12,000) to EIP-8037 new account (204,600) and applies High speed', async () => {
-      const { getByTestId, getByText, store } = renderConfirmationGasView({
-        gas: GAS_EIP_2780_SELF_TRANSFER_HEX,
-        screenName: 'GlamsterdamSimpleSendScaling',
-      });
+      const { getByTestId, getByText, queryByTestId, store } =
+        renderConfirmationGasView({
+          gas: GAS_EIP_2780_SELF_TRANSFER_HEX,
+          screenName: 'GlamsterdamSimpleSendScaling',
+        });
 
       await waitForEditableGasFee(getByText, '$0.50');
 
@@ -302,14 +322,11 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
         gasLimitNoBuffer: GAS_AMSTERDAM_NEW_ACCOUNT_HEX,
       });
 
-      await waitForEditableGasFee(getByText, '$8.59');
-
-      fireEvent.press(getByText('$8.59'));
-      await waitFor(() => {
-        expect(
-          getByTestId(GasModalSelectorsIDs.GAS_OPTION_HIGH),
-        ).toBeOnTheScreen();
-      });
+      await openGasFeeModal(
+        { getByText, getByTestId, queryByTestId },
+        '$8.59',
+        GasModalSelectorsIDs.GAS_OPTION_HIGH,
+      );
 
       fireEvent.press(getByTestId(GasModalSelectorsIDs.GAS_OPTION_HIGH));
 
@@ -363,25 +380,23 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
 
   describe('EIP-8037 high-gas contract deployment', () => {
     it('renders ~7x Amsterdam contract deployment fee (1,500,000 gas) and defers chain-specific upper limits (16,777,217) to the node', async () => {
-      const { getByTestId, getByText } = renderConfirmationGasView({
-        type: TransactionType.deployContract,
-        gas: GAS_AMSTERDAM_CONTRACT_DEPLOY_HEX,
-        extraTxParams: {
-          to: undefined,
-          data: '0x6080604052',
-          value: '0x0',
-        },
-        screenName: 'GlamsterdamContractDeployment',
-      });
+      const { getByTestId, getByText, queryByTestId } =
+        renderConfirmationGasView({
+          type: TransactionType.deployContract,
+          gas: GAS_AMSTERDAM_CONTRACT_DEPLOY_HEX,
+          extraTxParams: {
+            to: undefined,
+            data: '0x6080604052',
+            value: '0x0',
+          },
+          screenName: 'GlamsterdamContractDeployment',
+        });
 
-      await waitForEditableGasFee(getByText, '$63');
-
-      fireEvent.press(getByText('$63'));
-      await waitFor(() => {
-        expect(
-          getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED),
-        ).toBeOnTheScreen();
-      });
+      await openGasFeeModal(
+        { getByText, getByTestId, queryByTestId },
+        '$63',
+        GasModalSelectorsIDs.GAS_OPTION_ADVANCED,
+      );
 
       fireEvent.press(getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED));
       await waitFor(() => {
@@ -406,29 +421,27 @@ describeForPlatforms('Glamsterdam gas fee confirmation UI (MMQA-2656)', () => {
 
   describe('EIP-7702 and EIP-5792 batch transactions on Amsterdam', () => {
     it('renders Amsterdam 7702 upgrade fee (58,061 gas) and allows saving custom headroom (75,000)', async () => {
-      const { getByTestId, getByText } = renderConfirmationGasView({
-        type: TransactionType.batch,
-        gas: GAS_AMSTERDAM_7702_UPGRADE_HEX,
-        envelopeType: TransactionEnvelopeType.setCode,
-        extraTxParams: {
-          to: CONFIRMATION_GAS_FIXTURE.SENDER_ADDRESS,
-          value: '0x0',
-          data: '0x',
-          authorizationList: [
-            { address: '0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B' },
-          ],
-        },
-        screenName: 'Glamsterdam7702Upgrade',
-      });
+      const { getByTestId, getByText, queryByTestId } =
+        renderConfirmationGasView({
+          type: TransactionType.batch,
+          gas: GAS_AMSTERDAM_7702_UPGRADE_HEX,
+          envelopeType: TransactionEnvelopeType.setCode,
+          extraTxParams: {
+            to: CONFIRMATION_GAS_FIXTURE.SENDER_ADDRESS,
+            value: '0x0',
+            data: '0x',
+            authorizationList: [
+              { address: '0x63c0c19a282a1B52b07dD5a65b58948A07DAE32B' },
+            ],
+          },
+          screenName: 'Glamsterdam7702Upgrade',
+        });
 
-      await waitForEditableGasFee(getByText, '$2.44');
-
-      fireEvent.press(getByText('$2.44'));
-      await waitFor(() => {
-        expect(
-          getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED),
-        ).toBeOnTheScreen();
-      });
+      await openGasFeeModal(
+        { getByText, getByTestId, queryByTestId },
+        '$2.44',
+        GasModalSelectorsIDs.GAS_OPTION_ADVANCED,
+      );
 
       fireEvent.press(getByTestId(GasModalSelectorsIDs.GAS_OPTION_ADVANCED));
       await waitFor(() => {

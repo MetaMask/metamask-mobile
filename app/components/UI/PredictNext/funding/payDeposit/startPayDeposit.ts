@@ -37,10 +37,12 @@ import { cancelQuietly, payDeposit, paysPlan } from '../deposit/runDeposit';
 import { getDepositPlan } from '../deposit/depositLifecycle';
 import { encodeUsdcTransfer } from '../deposit/usdcTransfer';
 import {
+  findDepositNetworkClientId,
+  logDepositError,
+} from '../deposit/depositEngine';
+import {
   createPayDepositSharedDeps,
-  findPayDepositNetworkClientId,
   findPayDepositTransaction,
-  logPayDepositError,
 } from './payDepositEngine';
 import {
   addPayDepositSession,
@@ -92,7 +94,7 @@ const settleUnpaid = async (
   error: unknown,
 ): Promise<void> => {
   if (!isUserRejectedError(error, '')) {
-    logPayDepositError(error, 'PredictNext: the deposit transfer failed');
+    logDepositError(error, 'PredictNext: the deposit transfer failed');
   }
   if (!session?.deposit || session.ownsDeposit !== true) {
     return;
@@ -155,7 +157,7 @@ const reportPaid = async (
 ): Promise<void> => {
   const deposit = session?.deposit;
   if (!session || !deposit) {
-    logPayDepositError(
+    logDepositError(
       new Error('A deposit transfer was submitted with no deposit'),
       'PredictNext: the deposit transfer failed',
     );
@@ -169,7 +171,7 @@ const reportPaid = async (
         chainId: toHex(session.network.chainId),
       });
     }
-    logPayDepositError(
+    logDepositError(
       new Error('The submitted deposit transfer is not in the wallet'),
       'PredictNext: kept the deposit open for the resume path',
     );
@@ -219,13 +221,13 @@ const rejectTransaction = async (transactionId: string): Promise<void> => {
           providerErrors.userRejectedRequest(),
         );
       } catch (error) {
-        logPayDepositError(error, 'PredictNext: failed to reject a deposit');
+        logDepositError(error, 'PredictNext: failed to reject a deposit');
       }
       return;
     }
     await waitForNextTask();
   }
-  logPayDepositError(
+  logDepositError(
     new Error('The deposit transfer has no approval request'),
     'PredictNext: failed to reject a deposit',
   );
@@ -264,7 +266,7 @@ const addPlaceholderTransfer = async (
       },
     );
   } catch (error) {
-    logPayDepositError(error, 'PredictNext: failed to add a deposit transfer');
+    logDepositError(error, 'PredictNext: failed to add a deposit transfer');
     return undefined;
   }
 };
@@ -292,7 +294,7 @@ const openPayDeposit = async (
   );
   // The confirmation may be waiting for these approvals to clear.
   const rejecting = rejectEarlierTransfers(earlier).catch((error) => {
-    logPayDepositError(error, 'PredictNext: failed to reject earlier deposits');
+    logDepositError(error, 'PredictNext: failed to reject earlier deposits');
   });
   const confirmation = await presenting;
   if (!confirmation) {
@@ -324,7 +326,7 @@ const openPayDeposit = async (
       },
     );
   } catch (error) {
-    logPayDepositError(error, 'PredictNext: failed to set exact output');
+    logDepositError(error, 'PredictNext: failed to set exact output');
     result.catch(() => undefined);
     await rejectTransaction(transactionMeta.id);
     confirmation.dismiss();
@@ -435,15 +437,13 @@ export const startPayDeposit = (options: StartPayDepositOptions): boolean => {
     return true;
   }
   const venue = findPayDepositVenue(options.venueId);
-  const networkClientId = findPayDepositNetworkClientId(
-    options.network.chainId,
-  );
+  const networkClientId = findDepositNetworkClientId(options.network.chainId);
   if (!venue || !networkClientId) {
     return false;
   }
   starting = true;
   runPayDeposit(options, venue, networkClientId).catch((error) => {
-    logPayDepositError(error, 'PredictNext: the deposit flow threw');
+    logDepositError(error, 'PredictNext: the deposit flow threw');
   });
   return true;
 };

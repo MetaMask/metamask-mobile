@@ -19,6 +19,7 @@ const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: mockNavigate }),
+  useRoute: () => ({ params: undefined }),
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
@@ -106,17 +107,17 @@ describe('PackCarousel', () => {
     ).toBeOnTheScreen();
   });
 
-  it('does not render an artwork fallback for a pack without art', () => {
+  it('renders an artwork fallback for a pack without art', () => {
     const pack = { ...mockHomePacks[0], imageUrl: undefined };
     mockQuery = { data: [pack] };
 
     renderWithProvider(<PackCarousel />);
 
     expect(
-      screen.queryByTestId(
+      screen.getByTestId(
         collectiblesTestIds.packCarouselPackArtFallback(pack.code),
       ),
-    ).toBeNull();
+    ).toBeOnTheScreen();
   });
 
   it('keeps the selected pack when a refetch reorders the packs', () => {

@@ -1,5 +1,4 @@
 import { strings } from '../../../../../../locales/i18n';
-import type { UnrealizedPnL } from '../../types';
 import { formatPredictUnrealizedPnLStringParts } from '../../utils/format';
 import type { PredictHomepageUnrealizedPnlRowState } from '../predictionsSectionTypes';
 
@@ -7,7 +6,7 @@ export function getPredictHomepageUnrealizedPnlRowState(input: {
   hasPositions: boolean;
   privacyMode: boolean;
   isPnlLoading: boolean;
-  pnl: UnrealizedPnL | null | undefined;
+  pnl: { amount: number; percent?: number } | null | undefined;
 }): PredictHomepageUnrealizedPnlRowState {
   const { hasPositions, privacyMode, isPnlLoading, pnl } = input;
 
@@ -21,19 +20,32 @@ export function getPredictHomepageUnrealizedPnlRowState(input: {
     return { show: false, isLoading: false, tone: 'neutral' };
   }
 
-  const cashUpnl = pnl.cashUpnl ?? 0;
-  const valueText = strings(
-    'predict.unrealized_pnl_value',
-    formatPredictUnrealizedPnLStringParts({
-      cashUpnl,
-      percentUpnl: pnl.percentUpnl ?? 0,
-    }),
-  );
+  // Snap to the displayed precision first (as getPredictPositionDisplay does
+  // for rows), so a sub-cent loss never shows as a red "-$0.00".
+  const cashUpnl = Math.round(pnl.amount * 100) / 100 || 0;
+  const percentUpnl =
+    pnl.percent === undefined ? 0 : Number(pnl.percent.toFixed(2)) || 0;
+  const parts = formatPredictUnrealizedPnLStringParts({
+    cashUpnl,
+    percentUpnl,
+  });
+  // No cost basis means no meaningful percent: show the amount only, like the
+  // Predict portfolio headers.
+  const valueText =
+    pnl.percent === undefined
+      ? parts.amount
+      : strings('predict.unrealized_pnl_value', parts);
 
   return {
     show: true,
     isLoading: false,
     valueText,
-    tone: cashUpnl > 0 ? 'positive' : cashUpnl < 0 ? 'negative' : 'neutral',
+    // A loss in either displayed number reads as a loss.
+    tone:
+      cashUpnl < 0 || percentUpnl < 0
+        ? 'negative'
+        : cashUpnl > 0
+          ? 'positive'
+          : 'neutral',
   };
 }
