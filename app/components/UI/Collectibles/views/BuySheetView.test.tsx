@@ -12,6 +12,8 @@ import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView
 import { usdcSolana } from '#app/components/UI/PayWith/constants';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 
+const { formatCurrency: mockFormatCurrency } = getFormatters();
+
 const mockPayWithToken = {
   symbol: 'USDC',
   name: 'USD Coin',
@@ -32,7 +34,27 @@ jest.mock('../hooks/useBuyPacks', () => ({
 }));
 
 jest.mock('#app/hooks/usePayTokens', () => ({
-  usePayTokens: () => mockPayWithOptions,
+  usePayTokens: () =>
+    mockPayWithOptions.map((token) => ({
+      ...token,
+      balanceFiat:
+        token.balanceFiat ??
+        (token.tokenFiatAmount === undefined
+          ? undefined
+          : mockFormatCurrency(token.tokenFiatAmount, 'USD')),
+    })),
+}));
+
+jest.mock('../hooks/useBuyFlow', () => ({
+  ...jest.requireActual('../hooks/useBuyFlow'),
+  usePackPayBalanceUsd: (token?: BridgeToken) =>
+    token
+      ? mockPayWithOptions.find(
+          (option) =>
+            option.address === token.address &&
+            option.chainId === token.chainId,
+        )?.tokenFiatAmount
+      : 0,
 }));
 
 const mockOpenQuickBuy = jest.fn();
@@ -53,7 +75,7 @@ jest.mock('#app/components/UI/PayWith/PayWithModal', () => ({
 
 const pack = catalogPackFrom(createPackTypeItem({ price: '25000000' }));
 const { instantBuybackPercent } = devnetFixture.catalogue.items[0].pack;
-const { formatCurrency } = getFormatters();
+const formatCurrency = mockFormatCurrency;
 describe('BuySheetView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -340,6 +362,36 @@ describe('BuySheetView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       strings('collectibles.buy_sheet.switch_to_usdc_solana'),
     );
+    expect(
+      screen.getByRole('button', {
+        name: strings('collectibles.buy_sheet.insufficient_funds'),
+      }),
+    ).toBeDisabled();
+  });
+
+  it('shows the wallet currency while comparing funds against the USD pack total', () => {
+    const balanceFiat = formatCurrency(pack.priceUsd + 1, 'CAD');
+    mockPayWithOptions = [
+      { ...mockPayWithToken, balanceFiat, tokenFiatAmount: pack.priceUsd - 1 },
+    ];
+
+    render(
+      <BuySheetView
+        name={pack.name}
+        priceUsd={pack.priceUsd}
+        buybackPercent={instantBuybackPercent}
+        onDismiss={jest.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        strings('collectibles.buy_sheet.pay_with_balance', {
+          symbol: mockPayWithToken.symbol,
+          balance: balanceFiat,
+        }),
+      ),
+    ).toBeOnTheScreen();
     expect(
       screen.getByRole('button', {
         name: strings('collectibles.buy_sheet.insufficient_funds'),

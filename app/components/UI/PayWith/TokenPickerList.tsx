@@ -19,7 +19,7 @@ export interface PayWithOption
     | 'image'
     | 'name'
     | 'symbol'
-    | 'tokenFiatAmount'
+    | 'balanceFiat'
   > {
   /** Stable within the supplied options and used to report the selection. */
   id: string;
@@ -31,16 +31,14 @@ interface Props {
   options: readonly PayWithOption[];
   selectedOptionId: string | null;
   onSelect: (id: string) => void;
-  currency?: string;
 }
 
 export function TokenPickerList({
   options,
   selectedOptionId,
   onSelect,
-  currency = 'USD',
 }: Props) {
-  const { formatCurrency, formatToken } = useFormatters();
+  const { formatToken } = useFormatters();
 
   return (
     <ScrollView>
@@ -53,11 +51,7 @@ export function TokenPickerList({
           avatar={<QuickBuyTokenIcon token={token} size={AvatarTokenSize.Md} />}
           title={token.name}
           description={token.disabledMessage ?? token.symbol}
-          value={
-            token.tokenFiatAmount != null
-              ? formatCurrency(token.tokenFiatAmount, currency)
-              : undefined
-          }
+          value={token.balanceFiat}
           subvalue={
             token.balance != null
               ? formatToken(parseFloat(token.balance), token.symbol)

@@ -32,6 +32,11 @@ jest.mock('#app/hooks/usePayTokens', () => ({
   ],
 }));
 
+jest.mock('../hooks/useBuyFlow', () => ({
+  ...jest.requireActual('../hooks/useBuyFlow'),
+  usePackPayBalanceUsd: () => 10000,
+}));
+
 jest.mock('#app/components/UI/PayWith/PayWithModal', () => ({
   PayWithModal: () => null,
 }));

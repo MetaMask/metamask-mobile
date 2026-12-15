@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
@@ -31,7 +32,6 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import type { BridgeToken } from '../../Bridge/types';
 import { QuantityStepper } from '../../QuantityStepper/QuantityStepper';
 import type { QuickBuySheetSource } from '../../QuickBuy/analytics';
 import { getTokenKey } from '../../QuickBuy/tokenKey';
@@ -41,18 +41,11 @@ import { PayWithModal } from '../../PayWith/PayWithModal';
 import type { SheetRef } from '../components/Sheet';
 import { usdcSolana, usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
-import { useBuyFlow } from '../hooks/useBuyFlow';
+import { useBuyFlow, usePackPayBalanceUsd } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
 import { usePayTokens } from '../../../../hooks/usePayTokens';
-
-function selectDefaultPayToken(options: BridgeToken[]) {
-  return (
-    options.find((t) => t.address === usdcSolanaAssetId) ??
-    options[0] ??
-    usdcSolana
-  );
-}
+import { getSelectedCurrency } from '../../../../selectors/assets/assets-controller';
 
 const quantityOptions = [1, 5, 10, 20];
 
@@ -85,6 +78,7 @@ export function BuySheetView({
   const navigation = useNavigation();
   const { style } = useTailwind();
   const { formatCurrency, formatNumber } = useFormatters();
+  const displayCurrency = useSelector(getSelectedCurrency);
   const [quantity, setQuantity] = useState(quantityOptions.at(0) ?? 1);
   const { value: isAutoBuyback, setValue: setAutoBuyback } = useBoolean();
   const { value: isSkipReveals, setValue: setSkipReveals } = useBoolean(true);
@@ -100,9 +94,12 @@ export function BuySheetView({
   );
   const { openQuickBuy, quickBuySheet, isQuickBuyOpen } = useQuickBuySheet();
 
-  const payToken =
+  const heldPayToken =
     payWithOptions.find((t) => getTokenKey(t) === chosenTokenKey) ??
-    selectDefaultPayToken(payWithOptions);
+    payWithOptions.find((t) => t.address === usdcSolanaAssetId) ??
+    payWithOptions[0];
+  const payToken = heldPayToken ?? usdcSolana;
+  const balanceUsd = usePackPayBalanceUsd(heldPayToken);
 
   const totalUsd = priceUsd * quantity;
   const total = formatCurrency(totalUsd, 'USD', { maximumFractionDigits: 0 });
@@ -113,7 +110,7 @@ export function BuySheetView({
     isError: isBuyFailed,
   } = useBuyPacks();
 
-  const { flow, funds } = useBuyFlow(payToken, totalUsd);
+  const { flow, funds } = useBuyFlow(balanceUsd, totalUsd);
   const isUsdcSolana = payToken.address === usdcSolanaAssetId;
   const isShort = funds.status === 'short';
   const needsAddFunds = isShort && isUsdcSolana;
@@ -291,9 +288,8 @@ export function BuySheetView({
               value={strings('collectibles.buy_sheet.pay_with_balance', {
                 symbol: payToken.symbol,
                 balance:
-                  payToken.tokenFiatAmount === undefined
-                    ? '-'
-                    : formatCurrency(payToken.tokenFiatAmount, 'USD'),
+                  payToken.balanceFiat ??
+                  (heldPayToken ? '-' : formatCurrency(0, displayCurrency)),
               })}
               valueEndAccessory={
                 <Icon
