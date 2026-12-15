@@ -1,7 +1,7 @@
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
-import { getKalshiOnboardingStateFromKyc } from './accountReadiness';
+import { getKalshiOnboardingStateFromKyc } from '../accountReadiness';
 import {
   getKalshiReadinessReason,
   readLastPredictAccountReadiness,

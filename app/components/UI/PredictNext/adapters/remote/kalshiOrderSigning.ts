@@ -73,7 +73,7 @@ export const loadFeeCeilingCentsPerContract = async (): Promise<
 };
 
 /** The smallest count the profile lets the phone sign, from the shape of
- * `create_order.count`: `"1"` while the profile says whole contracts only,
+ * `create_order.count`: `"1"` while the profile requires at least one contract,
  * `"0.01"` once a fractional Position below one contract can be sold.
  * Undefined when no validated profile is available, so nothing is sized
  * against a guess. */
@@ -111,18 +111,15 @@ const isSignableCount = (contracts: number): boolean =>
   contracts <= Number.MAX_SAFE_INTEGER &&
   (new BigNumber(contracts).decimalPlaces() ?? Infinity) <= 2;
 
-/** The contracts a buy may sign: hundredths on a fractional Market, whole
- * contracts otherwise. The profile requires the worst case, every contract
- * at the signed limit plus the fee ceiling, to fit the typed spend. The
- * quote sizes `estimatedContracts` from the average price, which is lower
- * than the limit, so the quoted count alone can exceed that bound. Never
- * more than the quote offered. */
+/** The contracts a buy may sign, in hundredths. The profile requires the
+ * worst case, every contract at the signed limit plus the fee ceiling, to
+ * fit the typed spend. The quoted count uses the average price, which can
+ * be lower than the limit. Never sign more than the quote offered. */
 const affordableBuyContracts = (
   amountCents: number,
   outcomePrice: number,
   feeCeilingCentsPerContract: number,
   quotedContracts: number,
-  isFractional: boolean,
 ): BigNumber => {
   // One cent is 100 ten-thousandths of a dollar.
   const perContract = outcomePrice + feeCeilingCentsPerContract * 100;
@@ -134,10 +131,7 @@ const affordableBuyContracts = (
   const affordableHundredths = new BigNumber(amountCents)
     .times(10_000)
     .dividedToIntegerBy(perContract);
-  return BigNumber.min(
-    quotedContracts,
-    affordableHundredths.shiftedBy(-2),
-  ).decimalPlaces(isFractional ? 2 : 0, BigNumber.ROUND_FLOOR);
+  return BigNumber.min(quotedContracts, affordableHundredths.shiftedBy(-2));
 };
 
 /** Converts only the quote and input snapshot held by Kalshi's adapter.
@@ -189,7 +183,6 @@ export const kalshiOrderSigningInput = (
       outcomePrice,
       feeCeilingCentsPerContract,
       quotedContracts,
-      params.fractionalTradingEnabled === true,
     );
     if (contracts.isLessThan(MINIMUM_BUY_CONTRACTS)) {
       return undefined;
