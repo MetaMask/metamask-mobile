@@ -28,6 +28,15 @@ describe('buildPredictApiHeaders', () => {
     expect(headers[PREDICT_API_ANALYTICS_ENABLED_HEADER]).toBe('false');
   });
 
+  it.each([undefined, null, 'true', 1])(
+    'sends false for unknown analytics reading %j',
+    (value) => {
+      const headers = makeHeaders(() => value as unknown as boolean);
+
+      expect(headers[PREDICT_API_ANALYTICS_ENABLED_HEADER]).toBe('false');
+    },
+  );
+
   it('sends false when reading the analytics setting throws', () => {
     const headers = makeHeaders(() => {
       throw new Error('analytics state unavailable');

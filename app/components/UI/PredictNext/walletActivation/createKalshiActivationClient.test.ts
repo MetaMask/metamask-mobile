@@ -97,13 +97,17 @@ describe('createKalshiActivationClient', () => {
   });
 
   it('passes a request-time analytics getter to the client', () => {
-    jest.mocked(analytics.isEnabled).mockReset().mockReturnValueOnce(true);
+    jest.mocked(analytics.isEnabled).mockReset().mockReturnValue(false);
 
     createKalshiActivationClient();
     const options = MockClient.mock
       .calls[0][0] as KalshiOnboardingClientOptions;
 
+    expect(analytics.isEnabled).not.toHaveBeenCalled();
+    jest.mocked(analytics.isEnabled).mockReturnValue(true);
     expect(options.getAnalyticsEnabled()).toBe(true);
-    expect(analytics.isEnabled).toHaveBeenCalledTimes(1);
+    jest.mocked(analytics.isEnabled).mockReturnValue(false);
+    expect(options.getAnalyticsEnabled()).toBe(false);
+    expect(analytics.isEnabled).toHaveBeenCalledTimes(2);
   });
 });
