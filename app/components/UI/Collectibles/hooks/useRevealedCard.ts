@@ -7,7 +7,7 @@ import { collectiblesQueryKeys } from '../services/data-services/collectiblesQue
 
 export function useRevealedCard(params?: CardParams) {
   const isOffline = useNetworkTier() === 'NONE';
-  const cardId = params && 'cardId' in params ? params.cardId : '';
+  const cardId = params?.cardId ?? '';
 
   return useQuery({
     queryKey: [

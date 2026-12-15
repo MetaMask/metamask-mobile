@@ -1,10 +1,9 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { RefreshControl, ScrollView } from 'react-native';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { strings } from '../../../../../../locales/i18n';
 import Routes from '../../../../../constants/navigation/Routes';
-import { useTheme } from '../../../../../util/theme';
 import { TraceName } from '../../../../../util/trace';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { PredictNavigationParamList } from '../../types/navigation';
@@ -83,7 +82,6 @@ const getTabContentState = ({
 const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { openBuySheet, isBuySheetOpen } = usePredictPreviewSheet();
-  const { colors } = useTheme();
   const { claim, isClaimPending } = usePredictClaim();
   const route =
     useRoute<RouteProp<PredictNavigationParamList, 'PredictMarketDetails'>>();
@@ -91,6 +89,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   const [activeTab, setActiveTab] = useState<number | null>(null);
   const [userSelectedTab, setUserSelectedTab] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [isResolvedExpanded, setIsResolvedExpanded] = useState<boolean>(false);
   // Hold the tab content (outcome rows) out of the opening transition.
   const isDeferredReady = useScreenTransitionComplete();
@@ -339,20 +338,34 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
   };
 
   const handleRefresh = useCallback(async () => {
+    setRefreshFailed(false);
     setIsRefreshing(true);
-    await Promise.allSettled([
-      ...(shouldResolveMarketFromSeries ? [refetchCurrentSeriesMarket()] : []),
-      refetchMarket(),
-      refetchPriceHistory(),
-      refetchActivePositions(),
-      refetchClaimablePositions(),
-    ]);
-    setIsRefreshing(false);
+    try {
+      const [marketResult, seriesResult] = await Promise.allSettled([
+        (async () => (resolvedMarketId ? refetchMarket() : undefined))(),
+        (async () =>
+          shouldResolveMarketFromSeries
+            ? refetchCurrentSeriesMarket()
+            : undefined)(),
+        refetchPriceHistory(),
+        refetchActivePositions(),
+        refetchClaimablePositions({ cancelRefetch: false }),
+      ]);
+      setRefreshFailed(
+        marketResult.status === 'rejected' ||
+          marketResult.value?.isError === true ||
+          seriesResult.status === 'rejected' ||
+          seriesResult.value?.isError === true,
+      );
+    } finally {
+      setIsRefreshing(false);
+    }
   }, [
     refetchActivePositions,
     refetchCurrentSeriesMarket,
     refetchMarket,
     refetchPriceHistory,
+    resolvedMarketId,
     refetchClaimablePositions,
     shouldResolveMarketFromSeries,
   ]);
@@ -470,6 +483,9 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
 
   const isMarketUnavailable = isMarketUnresolved;
   const resolvedMarketError = marketError ?? currentSeriesMarketError;
+  const updatedAnnouncement = refreshFailed
+    ? strings('predict.error.description_short')
+    : undefined;
 
   if (resolvedMarketError && !market) {
     return (
@@ -497,6 +513,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
         onBack={handleBackPress}
         onRefresh={handleRefresh}
         refreshing={isRefreshing}
+        updatedAnnouncement={updatedAnnouncement}
         onBetPress={handleBuyPress}
         onClaimPress={handleClaimPress}
         isClaimablePositionsLoading={isClaimablePositionsLoading}
@@ -513,6 +530,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
         onBack={handleBackPress}
         onRefresh={handleRefresh}
         refreshing={isRefreshing}
+        updatedAnnouncement={updatedAnnouncement}
         onBetPress={handleBuyPress}
         onClaimPress={handleClaimPress}
         claimableAmount={actionableClaimablePositions.reduce(
@@ -547,19 +565,16 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
         onBackPress={handleBackPress}
       />
 
-      <ScrollView
-        testID={PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW}
-        stickyHeaderIndices={stickyHeaderIndices}
-        showsVerticalScrollIndicator={false}
-        style={tw.style('flex-1')}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary.default}
-            colors={[colors.primary.default]}
-          />
-        }
+      <PullToRefreshScrollView
+        refreshing={isRefreshing}
+        onRefresh={handleRefresh}
+        updatedAnnouncement={updatedAnnouncement}
+        scrollViewProps={{
+          testID: PredictMarketDetailsSelectorsIDs.SCROLLABLE_TAB_VIEW,
+          stickyHeaderIndices,
+          showsVerticalScrollIndicator: false,
+          style: tw.style('flex-1'),
+        }}
       >
         {/* Header content - scrollable */}
         <Box className="gap-4 px-3">
@@ -640,7 +655,7 @@ const PredictMarketDetails: React.FC<PredictMarketDetailsProps> = () => {
             <PredictDetailsContentSkeleton />
           </Box>
         )}
-      </ScrollView>
+      </PullToRefreshScrollView>
 
       {!isMarketUnavailable && (
         <PredictMarketDetailsActions

@@ -64,6 +64,7 @@ import { Transaction } from '@metamask/keyring-api';
 import { getMultichainTxFees } from '../../../../hooks/useMultichainTransactionDisplay/useMultichainTransactionDisplay';
 import { useMultichainBlockExplorerTxUrl } from '../../hooks/useMultichainBlockExplorerTxUrl';
 import { toDateFormat } from '../../../../../util/date';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import TagColored, {
   TagColor,
 } from '../../../../../component-library/components-temp/TagColored';
@@ -128,6 +129,7 @@ export const BridgeTransactionDetails = (
   const dispatch = useDispatch();
   const tw = useTailwind();
   const { trackEvent, createEventBuilder } = useAnalytics();
+  const { formatCurrency } = useFormatters();
 
   const evmTxMeta = props.route.params.evmTxMeta;
   const multiChainTx = props.route.params.multiChainTx;
@@ -320,7 +322,7 @@ export const BridgeTransactionDetails = (
       : undefined;
   const totalAmountText =
     totalAmountUsd !== undefined && Number.isFinite(totalAmountUsd)
-      ? `$${totalAmountUsd.toFixed(2)}`
+      ? formatCurrency(totalAmountUsd, 'USD')
       : undefined;
 
   const activityStatus: Status = isBridge
