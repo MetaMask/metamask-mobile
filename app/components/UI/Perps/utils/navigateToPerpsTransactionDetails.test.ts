@@ -53,13 +53,11 @@ describe('navigateToPerpsTransactionDetails', () => {
 
     navigateToPerpsTransactionDetails(navigation, tradeTransaction, false);
 
-    expect(navigation.navigate).toHaveBeenCalledWith(
-      Routes.ACTIVITY_DETAILS,
-      expect.objectContaining({
-        chainId: 'eip155:42161',
-        txIdentifier: 'order-1',
-      }),
-    );
+    expect(navigation.navigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
+      activityKind: 'perpsCloseShort',
+      chainId: 'eip155:42161',
+      txIdentifier: 'order-1',
+    });
   });
 
   it('tags testnet deposits with Arbitrum Sepolia', () => {
@@ -67,13 +65,27 @@ describe('navigateToPerpsTransactionDetails', () => {
 
     navigateToPerpsTransactionDetails(navigation, depositTransaction, true);
 
-    expect(navigation.navigate).toHaveBeenCalledWith(
-      Routes.ACTIVITY_DETAILS,
-      expect.objectContaining({
-        chainId: 'eip155:421614',
-        txIdentifier: '0xdeadbeef',
-      }),
+    expect(navigation.navigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
+      activityKind: 'perpsAddFunds',
+      chainId: 'eip155:421614',
+      txIdentifier: '0xdeadbeef',
+    });
+  });
+
+  it('forwards chainId and activityKind for a Lighter deposit on Ethereum', () => {
+    const navigation = createNavigation();
+
+    navigateToPerpsTransactionDetails(
+      navigation,
+      { ...depositTransaction, chainId: 'eip155:1' },
+      false,
     );
+
+    expect(navigation.navigate).toHaveBeenCalledWith(Routes.ACTIVITY_DETAILS, {
+      activityKind: 'perpsAddFunds',
+      chainId: 'eip155:1',
+      txIdentifier: '0xdeadbeef',
+    });
   });
 
   it('falls back to the legacy position screen when a trade cannot be mapped', () => {
