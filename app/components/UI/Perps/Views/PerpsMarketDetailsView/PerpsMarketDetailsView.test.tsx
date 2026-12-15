@@ -25,7 +25,6 @@ import {
 } from '../../../../../util/haptics';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
-  selectPerpsAdvancedChartEnabledFlag,
   selectPerpsPriceAlertsEnabledFlag,
   selectPerpsProModeEnabledFlag,
   selectPerpsRelatedMarketsEnabledFlag,
@@ -49,10 +48,6 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 const mockPerpsAdvancedChartMount = jest.fn();
 const mockPerpsAdvancedChartUnmount = jest.fn();
 const mockPerpsAdvancedChartRender = jest.fn();
-const mockTradingViewResetToDefault = jest.fn();
-const mockTradingViewRender = jest.fn();
-const mockTradingViewMount = jest.fn();
-const mockTradingViewUnmount = jest.fn();
 let mockMarketContextKey = 'testnet|hyperliquid|1';
 let mockMarketContextReady = true;
 let mockConnectionInitialized = true;
@@ -123,28 +118,6 @@ jest.mock('../../components/PerpsAdvancedChart/PerpsAdvancedChart', () => {
       }, []);
       return <View testID="mock-perps-advanced-chart" {...(props as object)} />;
     },
-  };
-});
-
-jest.mock('../../components/TradingViewChart', () => {
-  const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-
-  return {
-    __esModule: true,
-    default: ReactActual.forwardRef((props: object, ref: unknown) => {
-      mockTradingViewRender(props);
-      ReactActual.useEffect(() => {
-        mockTradingViewMount();
-        return mockTradingViewUnmount;
-      }, []);
-      ReactActual.useImperativeHandle(ref, () => ({
-        resetToDefault: mockTradingViewResetToDefault,
-        zoomToLatestCandle: jest.fn(),
-      }));
-
-      return <View {...props} />;
-    }),
   };
 });
 
@@ -1102,9 +1075,6 @@ describe('PerpsMarketDetailsView', () => {
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
         return false;
       }
-      if (selector === selectPerpsAdvancedChartEnabledFlag) {
-        return false;
-      }
       if (selector === selectPerpsPriceAlertsEnabledFlag) {
         return false;
       }
@@ -1314,7 +1284,6 @@ describe('PerpsMarketDetailsView', () => {
     ).selectPerpsEligibility;
     useSelector.mockImplementation((selector: unknown) => {
       if (selector === mockSelectPerpsEligibility) return true;
-      if (selector === selectPerpsAdvancedChartEnabledFlag) return true;
       if (selector === selectPerpsRelatedMarketsEnabledFlag) return false;
       return undefined;
     });
@@ -1402,9 +1371,6 @@ describe('PerpsMarketDetailsView', () => {
         return true;
       }
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
-        return false;
-      }
-      if (selector === selectPerpsAdvancedChartEnabledFlag) {
         return false;
       }
       if (selector === mockSelectPerpsChartPreferredCandlePeriod) {
@@ -1736,7 +1702,6 @@ describe('PerpsMarketDetailsView', () => {
     ).selectPerpsEligibility;
     useSelector.mockImplementation((selector: unknown) => {
       if (selector === mockSelectPerpsEligibility) return true;
-      if (selector === selectPerpsAdvancedChartEnabledFlag) return true;
       return undefined;
     });
 
@@ -1763,9 +1728,6 @@ describe('PerpsMarketDetailsView', () => {
       }
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
         return true;
-      }
-      if (selector === selectPerpsAdvancedChartEnabledFlag) {
-        return false;
       }
       return undefined;
     });
@@ -1832,9 +1794,6 @@ describe('PerpsMarketDetailsView', () => {
       }
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
         return true;
-      }
-      if (selector === selectPerpsAdvancedChartEnabledFlag) {
-        return false;
       }
       return undefined;
     });
@@ -1906,9 +1865,6 @@ describe('PerpsMarketDetailsView', () => {
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
         return true;
       }
-      if (selector === selectPerpsAdvancedChartEnabledFlag) {
-        return false;
-      }
       return undefined;
     });
     mockRouteParams.market = {
@@ -1973,9 +1929,6 @@ describe('PerpsMarketDetailsView', () => {
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
         return true;
       }
-      if (selector === selectPerpsAdvancedChartEnabledFlag) {
-        return false;
-      }
       return undefined;
     });
     const aaplMarket: PerpsMarketData = {
@@ -2029,9 +1982,6 @@ describe('PerpsMarketDetailsView', () => {
       }
       if (selector === selectPerpsRelatedMarketsEnabledFlag) {
         return true;
-      }
-      if (selector === selectPerpsAdvancedChartEnabledFlag) {
-        return false;
       }
       return undefined;
     });
@@ -2500,138 +2450,6 @@ describe('PerpsMarketDetailsView', () => {
         }),
       );
     });
-
-    it('renders and resolves an empty Lightweight chart', () => {
-      mockUsePerpsLiveCandles.mockImplementation(
-        (params: { symbol: string; interval: CandlePeriod }) => ({
-          candleData: {
-            symbol: params.symbol,
-            interval: params.interval,
-            candles: [],
-          },
-          isLoading: false,
-          hasHistoricalData: false,
-          error: null,
-          fetchMoreHistory: jest.fn(),
-        }),
-      );
-
-      const view = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        { state: initialState },
-      );
-
-      expect(
-        view.getByTestId(
-          `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-        ),
-      ).toBeOnTheScreen();
-      expect(mockUsePerpsMarketDetailSession).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          sections: expect.objectContaining({ chart: 'empty' }),
-        }),
-      );
-    });
-
-    it('remounts the Lightweight chart when the exchange changes on the same symbol', () => {
-      mockRouteParams.market = {
-        symbol: 'BTC',
-        name: 'Bitcoin',
-        price: '$45,000.00',
-        change24h: '+$1,125.00',
-        change24hPercent: '+2.50%',
-        volume: '$1.23B',
-        maxLeverage: '40x',
-        providerId: 'hyperliquid',
-      };
-      const renderView = () => (
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>
-      );
-      const { rerender } = renderWithProvider(renderView(), {
-        state: initialState,
-      });
-      const mountsBefore = mockTradingViewMount.mock.calls.length;
-      const unmountsBefore = mockTradingViewUnmount.mock.calls.length;
-      expect(mountsBefore).toBeGreaterThan(0);
-
-      mockRouteParams.market = {
-        ...mockRouteParams.market,
-        providerId: 'lighter',
-      };
-      rerender(renderView());
-
-      // A fresh instance has no memory of the previous exchange's candles, so
-      // it cannot mistake the new history for a live tick on the old one.
-      expect(mockTradingViewUnmount.mock.calls.length).toBe(unmountsBefore + 1);
-      expect(mockTradingViewMount.mock.calls.length).toBe(mountsBefore + 1);
-    });
-
-    it('hides prior candles and OHLC while the new context reconnects', () => {
-      const view = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        { state: initialState },
-      );
-      const tradingViewProps = mockTradingViewRender.mock.calls.at(-1)?.[0] as
-        | { onOhlcDataChange?: (data: OhlcData) => void }
-        | undefined;
-
-      act(() => {
-        tradingViewProps?.onOhlcDataChange?.({
-          open: '1',
-          high: '2',
-          low: '0.5',
-          close: '1.5',
-          volume: '10',
-          time: 1,
-        });
-      });
-      expect(
-        view.getByTestId(
-          `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-ohlcv-bar`,
-        ),
-      ).toBeOnTheScreen();
-      fireEvent.press(
-        view.getByTestId(
-          PerpsMarketDetailsViewSelectorsIDs.FULLSCREEN_CHART_BUTTON,
-        ),
-      );
-      expect(
-        view.getByTestId('perps-chart-fullscreen-close-button'),
-      ).toBeOnTheScreen();
-
-      mockMarketContextKey = 'mainnet|hyperliquid|1';
-      mockMarketContextReady = false;
-      view.rerender(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-      );
-
-      expect(
-        view.queryByTestId(
-          `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-        ),
-      ).not.toBeOnTheScreen();
-      expect(
-        view.queryByTestId(
-          `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-ohlcv-bar`,
-        ),
-      ).not.toBeOnTheScreen();
-      expect(
-        view.getByTestId(
-          `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-chart-skeleton`,
-        ),
-      ).toBeOnTheScreen();
-      expect(
-        view.queryByTestId('perps-chart-fullscreen-close-button'),
-      ).not.toBeOnTheScreen();
-    });
   });
 
   describe('Pull-to-refresh functionality', () => {
@@ -2660,27 +2478,6 @@ describe('PerpsMarketDetailsView', () => {
       // so no manual refresh is needed - data updates automatically
     });
 
-    it('resets the TradingView chart when RefreshControl is pulled and advanced charts are disabled', async () => {
-      const { getByTestId } = renderWithProvider(
-        <PerpsConnectionProvider>
-          <PerpsMarketDetailsView />
-        </PerpsConnectionProvider>,
-        {
-          state: initialState,
-        },
-      );
-      const scrollView = getByTestId(
-        PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
-      );
-      const refreshControl = scrollView.props.refreshControl;
-
-      await act(async () => {
-        await refreshControl.props.onRefresh();
-      });
-
-      expect(mockTradingViewResetToDefault).toHaveBeenCalled();
-    });
-
     it('remounts the advanced chart when RefreshControl is pulled and advanced charts are enabled', async () => {
       const { useSelector } = jest.requireMock('react-redux');
       const mockSelectPerpsEligibility = jest.requireMock(
@@ -2688,9 +2485,6 @@ describe('PerpsMarketDetailsView', () => {
       ).selectPerpsEligibility;
       useSelector.mockImplementation((selector: unknown) => {
         if (selector === mockSelectPerpsEligibility) {
-          return true;
-        }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
           return true;
         }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
@@ -2772,9 +2566,6 @@ describe('PerpsMarketDetailsView', () => {
         if (selector === mockSelectPerpsEligibility) {
           return true;
         }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
-          return true;
-        }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
           return false;
         }
@@ -2823,9 +2614,6 @@ describe('PerpsMarketDetailsView', () => {
 
       useSelector.mockImplementation((selector: unknown) => {
         if (selector === mockSelectPerpsEligibility) {
-          return true;
-        }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
           return true;
         }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
@@ -2898,9 +2686,6 @@ describe('PerpsMarketDetailsView', () => {
         if (selector === mockSelectPerpsEligibility) {
           return true;
         }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
-          return true;
-        }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
           return false;
         }
@@ -2939,9 +2724,6 @@ describe('PerpsMarketDetailsView', () => {
 
       useSelector.mockImplementation((selector: unknown) => {
         if (selector === mockSelectPerpsEligibility) {
-          return true;
-        }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
           return true;
         }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
@@ -3046,9 +2828,6 @@ describe('PerpsMarketDetailsView', () => {
       ).selectPerpsEligibility;
       useSelector.mockImplementation((selector: unknown) => {
         if (selector === mockSelectPerpsEligibility) {
-          return true;
-        }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
           return true;
         }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
@@ -3268,9 +3047,6 @@ describe('PerpsMarketDetailsView', () => {
         if (selector === mockSelectPerpsEligibility) {
           return true;
         }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
-          return true;
-        }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
           return false;
         }
@@ -3346,9 +3122,6 @@ describe('PerpsMarketDetailsView', () => {
       ).selectPerpsEligibility;
       useSelector.mockImplementation((selector: unknown) => {
         if (selector === mockSelectPerpsEligibility) {
-          return true;
-        }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
           return true;
         }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
@@ -4800,7 +4573,7 @@ describe('PerpsMarketDetailsView', () => {
     });
 
     it('renders fullscreen chart when modal is open', async () => {
-      const { getByTestId } = renderWithProvider(
+      const { getByTestId, getAllByTestId } = renderWithProvider(
         <PerpsConnectionProvider>
           <PerpsMarketDetailsView />
         </PerpsConnectionProvider>,
@@ -4820,7 +4593,7 @@ describe('PerpsMarketDetailsView', () => {
         expect(
           getByTestId('perps-chart-fullscreen-close-button'),
         ).toBeOnTheScreen();
-        expect(getByTestId('fullscreen-chart')).toBeOnTheScreen();
+        expect(getAllByTestId('mock-perps-advanced-chart')).toHaveLength(2);
       });
     });
 
@@ -4831,9 +4604,6 @@ describe('PerpsMarketDetailsView', () => {
       ).selectPerpsEligibility;
       useSelector.mockImplementation((selector: unknown) => {
         if (selector === mockSelectPerpsEligibility) {
-          return true;
-        }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
           return true;
         }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
@@ -5161,9 +4931,7 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const chart = getByTestId(
-        `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-      );
+      const chart = getByTestId('mock-perps-advanced-chart');
 
       expect(chart).toBeOnTheScreen();
     });
@@ -5245,9 +5013,7 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const chart = getByTestId(
-        `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-      );
+      const chart = getByTestId('mock-perps-advanced-chart');
 
       expect(chart).toBeOnTheScreen();
     });
@@ -5327,9 +5093,7 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const chart = getByTestId(
-        `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-      );
+      const chart = getByTestId('mock-perps-advanced-chart');
 
       expect(chart).toBeOnTheScreen();
     });
@@ -5392,9 +5156,7 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const chart = getByTestId(
-        `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-      );
+      const chart = getByTestId('mock-perps-advanced-chart');
 
       expect(chart).toBeOnTheScreen();
     });
@@ -5457,9 +5219,7 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const chart = getByTestId(
-        `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-      );
+      const chart = getByTestId('mock-perps-advanced-chart');
 
       expect(chart).toBeOnTheScreen();
     });
@@ -5878,9 +5638,7 @@ describe('PerpsMarketDetailsView', () => {
         },
       );
 
-      const chart = getByTestId(
-        `${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`,
-      );
+      const chart = getByTestId('mock-perps-advanced-chart');
 
       expect(chart).toBeOnTheScreen();
     });
@@ -6492,7 +6250,7 @@ describe('PerpsMarketDetailsView', () => {
       expect(mockUsePerpsEventTrackingFn).toHaveBeenCalledWith(
         expect.objectContaining({
           eventName: MetaMetricsEvents.PERPS_SCREEN_VIEWED,
-          resetKey: `BTC:${PERPS_CHART_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT}`,
+          resetKey: `BTC:${PERPS_CHART_EVENT_VALUE.CHART_LIBRARY.ADVANCED}`,
           properties: expect.objectContaining({
             market_insights_displayed: true,
           }),

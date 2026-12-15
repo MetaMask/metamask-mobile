@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { InteractionManager, UIManager } from 'react-native';
+import { UIManager } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import { Authentication } from '../../../core';
@@ -14,6 +14,7 @@ import CookieManager from '@react-native-cookies/cookies';
 import { RootState } from '../../../reducers';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import trackOnboarding from '../../../util/metrics/TrackOnboarding/trackOnboarding';
+import { runWhenSheetCloses } from '../../../util/navigation/runWhenSheetCloses';
 import { useAnalytics } from '../../hooks/useAnalytics/useAnalytics';
 import {
   AvatarIcon,
@@ -110,14 +111,15 @@ const DeleteWalletModal: React.FC = () => {
       await Authentication.deleteWallet();
       // Track analytics for successful deletion
       track(MetaMetricsEvents.RESET_WALLET_CONFIRMED, {});
-      InteractionManager.runAfterInteractions(() => {
-        navigateOnboardingRoot();
-      });
+      runWhenSheetCloses(
+        modalRef.current?.onCloseBottomSheet,
+        navigateOnboardingRoot,
+      );
     } catch (error) {
       console.error('Error during wallet deletion:', error);
+      setIsDeletingWallet(false);
       triggerClose();
     }
-    setIsDeletingWallet(false);
   };
 
   const showForgotPassword = !isResetWallet && !isResetWalletFromParams;

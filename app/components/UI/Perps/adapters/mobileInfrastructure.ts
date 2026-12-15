@@ -56,6 +56,7 @@ import {
   getTerminalGlobalSnapshotUrl,
   resolveTerminalApiHost,
 } from '../constants/terminalApi';
+import { LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES } from '@metamask/perps-controller/constants/lighterConfig';
 import {
   getActivePerpsLoadingSessionTraceData,
   recordPerpsControllerConstructedAt,
@@ -253,6 +254,25 @@ export function createMobileClientConfig(): PerpsControllerConfig {
           ? parseLighterIndex(
               process.env.MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET,
               'MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET',
+              Number.MAX_SAFE_INTEGER,
+            )
+          : undefined,
+        // MetaMask's fee collector (integrator attribution, 10 bps on
+        // MetaMask-tier accounts). Mainnet uses the wallet core records for
+        // this client (LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile); testnet
+        // has no known collector, so it stays unset unless an override
+        // supplies one — without an index the provider charges no fee.
+        integratorAccountIndexMainnet: lighterProviderEnabled
+          ? (parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET',
+              Number.MAX_SAFE_INTEGER,
+            ) ?? LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile)
+          : undefined,
+        integratorAccountIndexTestnet: lighterProviderEnabled
+          ? parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET',
               Number.MAX_SAFE_INTEGER,
             )
           : undefined,

@@ -63,13 +63,10 @@ describe('usePacksCatalog', () => {
     expect(result.current.packs[0].priceUsd).toBe(25);
   });
 
-  it('orders the category chips by the API sort order', () => {
+  it('keeps the category menu in the order returned by the API', () => {
     const { result } = renderHook(() => usePacksCatalog());
 
-    expect(result.current.categories).toEqual([
-      { id: 'pokemon', name: 'Pokémon' },
-      { id: 'others', name: 'Others' },
-    ]);
+    expect(result.current.categories).toEqual(catalogue.categories);
   });
 
   it('shows packs without chips when the catalogue has no categories', () => {

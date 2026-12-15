@@ -250,22 +250,39 @@ describe('Predict Home account readiness', () => {
   });
 
   it('retries the account status read after a failure instead of retrying the balance', async () => {
-    const trackEvent = jest.spyOn(analytics, 'trackEvent');
-    mockDeviceAuthRead(async () => {
-      throw new Error('Device auth failed');
-    });
+    const error = new Error('Device auth failed');
+    let failRetry: (error: Error) => void = () => undefined;
+    const readStatus = jest
+      .fn(
+        async () =>
+          new Promise<never>((_, reject) => {
+            failRetry = reject;
+          }),
+      )
+      .mockRejectedValueOnce(error);
+    mockDeviceAuthRead(readStatus);
     const view = renderPredictNext(false, {
       kalshiAccount: APPROVED_WITH_READ,
     });
-    await view.findByTestId(Ids.ACCOUNT_STATUS_RETRY);
-    await expectHomeViewedWithoutBalanceState(trackEvent);
+
+    await waitFor(() => {
+      expect(
+        view.getByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE),
+      ).toBeOnTheScreen();
+      expect(view.getByTestId(Ids.ACCOUNT_STATUS_RETRY)).toBeOnTheScreen();
+    });
     expect(readActions(READ_DEVICE_AUTH)).toHaveLength(1);
     expectNoBalanceOrActions(view);
 
     fireEvent.press(view.getByTestId(Ids.ACCOUNT_STATUS_RETRY));
 
+    // Keep the retry in flight until Home shows that it is checking again.
+    await view.findByTestId(Ids.BALANCE_LOADING);
     await waitFor(() => expect(readActions(READ_DEVICE_AUTH)).toHaveLength(2));
-    await view.findByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE);
+    failRetry(error);
+
+    await view.findByTestId(Ids.ACCOUNT_STATUS_RETRY);
+    expectNoBalanceOrActions(view);
     expectNoPortfolioReads();
   });
 

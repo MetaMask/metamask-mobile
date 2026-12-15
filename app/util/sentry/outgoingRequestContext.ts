@@ -154,7 +154,10 @@ export function installStandaloneOutgoingFetchSpan(): void {
               routeName: readRouteName(),
               connectionType,
             });
-            return wrappedFetch(input, init);
+            return wrappedFetch(input, init).then((response) => {
+              span.setAttribute('http.response.status_code', response.status);
+              return response;
+            });
           },
         ),
       })).response;

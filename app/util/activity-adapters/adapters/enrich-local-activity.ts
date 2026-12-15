@@ -7,6 +7,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { KnownCaipNamespace, toCaipChainId, type Hex } from '@metamask/utils';
+import { PREDICT_DEPOSIT_TYPES } from '../../../constants/predict-transactions';
 import { getClaimPayoutFromReceipt } from '../../../components/UI/Earn/utils/musd';
 import {
   isMusdOnMoneyAccountChain,
@@ -125,7 +126,7 @@ function hasTransactionType(
   candidate:
     | { type?: TransactionType; originalType?: TransactionType }
     | undefined,
-  types: TransactionType[],
+  types: readonly TransactionType[],
 ): boolean {
   return Boolean(
     candidate &&
@@ -439,38 +440,29 @@ function enrichLocalActivityKind(
     };
   }
 
-  const isTopLevelKalshiDeposit = hasTransactionType(initialTransaction, [
-    TransactionType.predictKalshiDeposit,
-  ]);
-  const isPredictDepositCall = (call: { type?: TransactionType }): boolean =>
-    call.type === TransactionType.predictDeposit ||
-    call.type === TransactionType.predictDepositAndOrder ||
-    call.type === TransactionType.predictKalshiDeposit;
+  const depositCall = nested.find((call) =>
+    hasTransactionType(call, PREDICT_DEPOSIT_TYPES),
+  );
   const hasPredictDeposit =
-    isTopLevelKalshiDeposit || nested.some(isPredictDepositCall);
-  const hasPredictWithdraw = nested.some(
+    depositCall !== undefined ||
+    hasTransactionType(initialTransaction, PREDICT_DEPOSIT_TYPES);
+  const withdrawCall = nested.find(
     (call) => call.type === TransactionType.predictWithdraw,
   );
-  if (hasPredictDeposit || hasPredictWithdraw) {
-    const fundsCall = nested.find((call) =>
-      hasPredictDeposit
-        ? isPredictDepositCall(call)
-        : call.type === TransactionType.predictWithdraw,
-    );
+  if (hasPredictDeposit || withdrawCall) {
     const isErc20Transfer = (call: { data?: string }): boolean =>
       Boolean(
         decodeErc20Transfer(call.data, TransactionType.tokenMethodTransfer),
       );
-    // A batched or delegated Kalshi deposit carries the USDC transfer as a
-    // nested call, so the parent calldata is only the last resort. Its `to`
-    // is the funds token only when that calldata is a transfer itself.
-    const parentTransfer =
-      isTopLevelKalshiDeposit && isErc20Transfer(initialTransaction.txParams)
-        ? initialTransaction.txParams
-        : undefined;
-    const fundsTx = isTopLevelKalshiDeposit
-      ? (fundsCall ?? nested.find(isErc20Transfer) ?? parentTransfer)
-      : fundsCall;
+    // Prefer the typed deposit in a batch. A delegated transfer can be
+    // untyped, and a parent router address is not the token contract.
+    const fundsTx = hasPredictDeposit
+      ? (depositCall ??
+        nested.find(isErc20Transfer) ??
+        (isErc20Transfer(initialTransaction.txParams)
+          ? initialTransaction.txParams
+          : undefined))
+      : withdrawCall;
 
     return {
       ...activity,

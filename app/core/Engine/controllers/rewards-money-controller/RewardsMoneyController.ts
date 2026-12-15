@@ -9,6 +9,7 @@ import {
 import {
   CLAIM_BY_ID_CACHE_MAX_ENTRIES,
   REWARDS_MONEY_CONTROLLER_NAME,
+  type CardEarningsSummaryDto,
   type ClaimDto,
   type ClaimHistoryPageDto,
   type ClaimRouteSlug,
@@ -239,6 +240,7 @@ const MESSENGER_EXPOSED_METHODS = [
   'validateReferralCode',
   'registerReferee',
   'getEarningsSummary',
+  'getCardEarningsSummary',
   'getEarningsLedger',
   'getClaimHistory',
   'getCommissions',
@@ -684,6 +686,16 @@ export class RewardsMoneyController extends BaseController<
       writeCache: (cacheKey, payload) =>
         this.#writeEarningsSummary(cacheKey, payload),
     });
+  }
+
+  async getCardEarningsSummary(): Promise<CardEarningsSummaryDto> {
+    if (this.#isDisabled()) {
+      throw new Error('Rewards Money is disabled');
+    }
+
+    return await this.messenger.call(
+      'RewardsMoneyDataService:getCardEarningsSummary',
+    );
   }
 
   async getEarningsLedger(
