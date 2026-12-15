@@ -21,29 +21,6 @@ import { selectHasKalshiKycData } from '../../../../UI/KYC/Kalshi/selectHasKalsh
 import { resetKalshiKycState } from '../../../../UI/KYC/Kalshi/resetKalshiKycState';
 import { SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON } from '../SecuritySettings.constants';
 
-type IdentityDataAudience = 'bank' | 'kalshi' | 'both';
-
-const COPY_KEYS: Record<
-  IdentityDataAudience,
-  { description: string; confirm: string; success: string }
-> = {
-  bank: {
-    description: 'identity_verification.delete_section_description',
-    confirm: 'identity_verification.delete_confirm_message',
-    success: 'identity_verification.delete_success_message',
-  },
-  kalshi: {
-    description: 'identity_verification.delete_section_description_kalshi',
-    confirm: 'identity_verification.delete_confirm_message_kalshi',
-    success: 'identity_verification.delete_success_message_kalshi',
-  },
-  both: {
-    description: 'identity_verification.delete_section_description_both',
-    confirm: 'identity_verification.delete_confirm_message_both',
-    success: 'identity_verification.delete_success_message_both',
-  },
-};
-
 /**
  * Security settings section that deletes the encrypted identity data MetaMask
  * stores for every service the customer verified with: the neobank account
@@ -51,19 +28,13 @@ const COPY_KEYS: Record<
  *
  * Hidden until there is something to delete: a neobank customer needs an open
  * market and a started verification, a Kalshi customer needs to be past the
- * Kalshi terms. The copy follows whichever of the two apply.
+ * Kalshi terms.
  */
 const DeleteIdentityData = () => {
   const neobankMarkets = useSelector(selectNeobankMarkets);
   const kycSessionStatus = useSelector(selectKycSessionStatus);
   const hasKalshiKycData = useSelector(selectHasKalshiKycData);
   const hasBankData = neobankMarkets.length > 0 && Boolean(kycSessionStatus);
-  const audience: IdentityDataAudience = !hasKalshiKycData
-    ? 'bank'
-    : hasBankData
-      ? 'both'
-      : 'kalshi';
-  const copyKeys = COPY_KEYS[audience];
   const [isDeleting, setIsDeleting] = useState(false);
   const { verifyOrEnroll } = useMfa();
 
@@ -91,7 +62,7 @@ const DeleteIdentityData = () => {
       }
       Alert.alert(
         strings('identity_verification.delete_success_title'),
-        strings(copyKeys.success),
+        strings('identity_verification.delete_success_message'),
       );
     } catch (error) {
       if (getMfaErrorCode(error) === 'flow_cancelled') {
@@ -109,12 +80,12 @@ const DeleteIdentityData = () => {
     } finally {
       setIsDeleting(false);
     }
-  }, [verifyOrEnroll, copyKeys.success]);
+  }, [verifyOrEnroll]);
 
   const handleDeletePress = useCallback(() => {
     Alert.alert(
       strings('identity_verification.delete_confirm_title'),
-      strings(copyKeys.confirm),
+      strings('identity_verification.delete_confirm_message'),
       [
         { text: strings('navigation.cancel'), style: 'cancel' },
         {
@@ -124,7 +95,7 @@ const DeleteIdentityData = () => {
         },
       ],
     );
-  }, [deleteIdentityData, copyKeys.confirm]);
+  }, [deleteIdentityData]);
 
   if (!hasBankData && !hasKalshiKycData) {
     return null;
@@ -141,7 +112,7 @@ const DeleteIdentityData = () => {
         color={TextColor.TextAlternative}
         className="mt-2"
       >
-        {strings(copyKeys.description)}
+        {strings('identity_verification.delete_section_description')}
       </Text>
       <Box className="mt-4">
         <ButtonSemantic

@@ -311,25 +311,7 @@ describeForPlatforms('DeleteIdentityData view', () => {
       openDeleteConfirmation(getByTestId);
 
       expect(alertTexts()).toEqual([
-        [
-          'Delete identity data?',
-          'This also resets your Kalshi verification in MetaMask. This cannot be undone.',
-        ],
-      ]);
-    });
-
-    it('shows the combined copy to a customer with a bank account and Kalshi', () => {
-      const { getByTestId } = renderVbaDeleteIdentityData({
-        overrides: kalshiApprovedOverrides,
-      });
-
-      openDeleteConfirmation(getByTestId);
-
-      expect(alertTexts()).toEqual([
-        [
-          'Delete identity data?',
-          'This deletes your identity data for your bank account and prediction markets, and resets your Kalshi verification in MetaMask. This cannot be undone.',
-        ],
+        ['Delete identity data?', 'This cannot be undone.'],
       ]);
     });
 
@@ -357,7 +339,7 @@ describeForPlatforms('DeleteIdentityData view', () => {
       expect(mockResetVendor).toHaveBeenCalledWith({ vendor: 'kalshi' });
       expect(alertTexts()[1]).toEqual([
         'Identity data deleted',
-        'Your encrypted identity verification data has been deleted. You will need to verify again to use prediction markets.',
+        'Your encrypted identity verification data has been deleted.',
       ]);
       await waitFor(() => {
         expect(

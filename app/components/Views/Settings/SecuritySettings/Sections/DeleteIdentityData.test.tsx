@@ -109,40 +109,26 @@ describe('DeleteIdentityData', () => {
   });
 
   it.each([
-    [
-      'a neobank customer',
-      'bank',
-      'identity_verification.delete_section_description',
-    ],
-    [
-      'a Kalshi customer',
-      'kalshi',
-      'identity_verification.delete_section_description_kalshi',
-    ],
+    ['a neobank customer', 'bank'],
+    ['a Kalshi customer', 'kalshi'],
     [
       'a Kalshi customer while neobank markets are open',
       'kalshiWithMarketsOpen',
-      'identity_verification.delete_section_description_kalshi',
     ],
-    [
-      'a neobank and Kalshi customer',
-      'both',
-      'identity_verification.delete_section_description_both',
-    ],
-  ] as const)(
-    'renders the section for %s',
-    (_name, customer, descriptionKey) => {
-      const { getByText, getByTestId } = arrange(customer);
+    ['a neobank and Kalshi customer', 'both'],
+  ] as const)('renders the section for %s', (_name, customer) => {
+    const { getByText, getByTestId } = arrange(customer);
 
-      expect(
-        getByText(strings('identity_verification.delete_section_title')),
-      ).toBeOnTheScreen();
-      expect(getByText(strings(descriptionKey))).toBeOnTheScreen();
-      expect(
-        getByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
-      ).toBeOnTheScreen();
-    },
-  );
+    expect(
+      getByText(strings('identity_verification.delete_section_title')),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('identity_verification.delete_section_description')),
+    ).toBeOnTheScreen();
+    expect(
+      getByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
+    ).toBeOnTheScreen();
+  });
 
   it.each([
     ['a customer with neither', 'none'],
@@ -219,59 +205,28 @@ describe('DeleteIdentityData', () => {
       return alertSpy.mock.calls.map(([title, message]) => [title, message]);
     };
 
-    it('confirms and reports success for a neobank customer', async () => {
-      const alerts = await confirmDeletion('bank');
+    it.each([
+      ['a neobank customer', 'bank'],
+      ['a Kalshi customer', 'kalshi'],
+      ['a neobank and Kalshi customer', 'both'],
+    ] as const)(
+      'confirms, deletes and resets Kalshi state for %s',
+      async (_name, customer) => {
+        const alerts = await confirmDeletion(customer);
 
-      expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
-        aal2Token: AAL2_TOKEN,
-      });
-      expect(mockResetKalshiKycState).toHaveBeenCalledTimes(1);
-      expect(alerts).toEqual([
-        ['Delete identity data?', 'This cannot be undone.'],
-        [
-          'Identity data deleted',
-          'Your encrypted identity verification data has been deleted.',
-        ],
-      ]);
-    });
-
-    it('confirms and reports success for a Kalshi customer', async () => {
-      const alerts = await confirmDeletion('kalshi');
-
-      expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
-        aal2Token: AAL2_TOKEN,
-      });
-      expect(mockResetKalshiKycState).toHaveBeenCalledTimes(1);
-      expect(alerts).toEqual([
-        [
-          'Delete identity data?',
-          'This also resets your Kalshi verification in MetaMask. This cannot be undone.',
-        ],
-        [
-          'Identity data deleted',
-          'Your encrypted identity verification data has been deleted. You will need to verify again to use prediction markets.',
-        ],
-      ]);
-    });
-
-    it('confirms and reports success for a neobank and Kalshi customer', async () => {
-      const alerts = await confirmDeletion('both');
-
-      expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
-        aal2Token: AAL2_TOKEN,
-      });
-      expect(mockResetKalshiKycState).toHaveBeenCalledTimes(1);
-      expect(alerts).toEqual([
-        [
-          'Delete identity data?',
-          'This deletes your identity data for your bank account and prediction markets, and resets your Kalshi verification in MetaMask. This cannot be undone.',
-        ],
-        [
-          'Identity data deleted',
-          'Your encrypted identity verification data has been deleted. You may need to verify again to use your bank account or prediction markets.',
-        ],
-      ]);
-    });
+        expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
+          aal2Token: AAL2_TOKEN,
+        });
+        expect(mockResetKalshiKycState).toHaveBeenCalledTimes(1);
+        expect(alerts).toEqual([
+          ['Delete identity data?', 'This cannot be undone.'],
+          [
+            'Identity data deleted',
+            'Your encrypted identity verification data has been deleted.',
+          ],
+        ]);
+      },
+    );
 
     it('does not reset Kalshi state when deletion fails', async () => {
       mockDeleteEncryptedStorage.mockRejectedValue(
