@@ -1,9 +1,8 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 
-import AccountListFooter, {
-  abandonCreateMultichainAccountTrace,
-} from './AccountListFooter';
+import Footer from './AccountListFooter';
+import { useCreateMultichainAccount } from './useCreateMultichainAccount';
 import Engine from '../../../../../core/Engine';
 import { useSelector } from 'react-redux';
 import { useWalletInfo } from '../../../../../components/Views/MultichainAccounts/WalletDetails/hooks/useWalletInfo';
@@ -67,6 +66,27 @@ const mockUseAccountWalletOperationsLoadingStates =
     typeof useAccountWalletOperationsLoadingStates
   >;
 
+const AccountListFooter = ({
+  visible = true,
+  walletId,
+  onAccountCreated,
+}: Pick<
+  React.ComponentProps<typeof Footer>,
+  'walletId' | 'onAccountCreated'
+> & {
+  visible?: boolean;
+}) => {
+  const { createAccount, creatingWallets } = useCreateMultichainAccount();
+  return visible ? (
+    <Footer
+      walletId={walletId}
+      onAccountCreated={onAccountCreated}
+      createAccount={createAccount}
+      isLoading={creatingWallets.has(walletId)}
+    />
+  ) : null;
+};
+
 describe('AccountListFooter', () => {
   const mockWalletId = 'keyring:test-wallet-id' as const;
   const mockKeyringId = 'test-keyring-id';
@@ -89,9 +109,6 @@ describe('AccountListFooter', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    // Reset module-level create-trace ownership between tests.
-    abandonCreateMultichainAccountTrace();
-    (endTrace as jest.Mock).mockClear();
 
     (mockEngine as unknown as { context: unknown }).context = {
       MultichainAccountService: mockMultichainAccountService,
@@ -169,7 +186,7 @@ describe('AccountListFooter', () => {
         createAccountPromise,
       );
 
-      const { getByText, unmount } = render(
+      const { getByText, rerender } = render(
         <AccountListFooter
           walletId={mockWalletId}
           onAccountCreated={jest.fn()}
@@ -184,8 +201,13 @@ describe('AccountListFooter', () => {
       });
       const createTraceId = (trace as jest.Mock).mock.calls[0][0].id;
 
-      // Simulate FlashList clipping the footer cell while creation is in flight.
-      unmount();
+      rerender(
+        <AccountListFooter
+          visible={false}
+          walletId={mockWalletId}
+          onAccountCreated={jest.fn()}
+        />,
+      );
 
       expect(endTrace).not.toHaveBeenCalled();
 
@@ -222,14 +244,11 @@ describe('AccountListFooter', () => {
       fireEvent.press(firstRender.getByText('Add account'));
       const firstTraceId = (trace as jest.Mock).mock.calls[0][0].id;
 
-      // Screen loses focus: ends the first span and clears ownership.
-      abandonCreateMultichainAccountTrace();
+      firstRender.unmount();
       expect(endTrace).toHaveBeenCalledWith({
         name: TraceName.CreateMultichainAccount,
         id: firstTraceId,
       });
-
-      firstRender.unmount();
 
       const secondRender = render(
         <AccountListFooter
@@ -245,19 +264,12 @@ describe('AccountListFooter', () => {
       (endTrace as jest.Mock).mockClear();
 
       // Stale first create finishes after a newer create has started.
-      resolveFirstCreate?.();
-
-      await waitFor(() => {
-        expect(endTrace).toHaveBeenCalledWith({
-          name: TraceName.CreateMultichainAccount,
-          id: firstTraceId,
-        });
+      await act(async () => {
+        resolveFirstCreate?.();
+        await firstCreatePromise;
       });
 
-      expect(endTrace).not.toHaveBeenCalledWith({
-        name: TraceName.CreateMultichainAccount,
-        id: secondTraceId,
-      });
+      expect(endTrace).not.toHaveBeenCalled();
 
       resolveSecondCreate?.();
 
@@ -532,7 +544,33 @@ describe('AccountListFooter', () => {
       expect(frames).toHaveLength(1);
     });
 
-    it('drops a pending create when the footer unmounts before the frame', () => {
+    it('creates once for the original wallet when its footer disappears before the frame', async () => {
+      const frames = holdFrames();
+      const onAccountCreated = jest.fn();
+      const props = { walletId: mockWalletId, onAccountCreated };
+      mockMultichainAccountService.createNextMultichainAccountGroup.mockResolvedValueOnce(
+        { id: 'created-group' },
+      );
+      const { getByText, rerender } = render(<AccountListFooter {...props} />);
+
+      fireEvent.press(getByText('Add account'));
+      rerender(<AccountListFooter {...props} visible={false} />);
+      rerender(<AccountListFooter {...props} />);
+      expect(getByText('Adding account...')).toBeDisabled();
+      rerender(<AccountListFooter {...props} visible={false} />);
+      await act(async () => {
+        frames[0]?.(0);
+      });
+
+      const create =
+        mockMultichainAccountService.createNextMultichainAccountGroup;
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(create).toHaveBeenCalledWith({ entropySource: mockKeyringId });
+      expect(onAccountCreated).toHaveBeenCalledWith('created-group');
+      expect(endTrace).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels a pending create when the parent unmounts before the frame', () => {
       const frames = holdFrames();
       const { getByText, unmount } = render(
         <AccountListFooter

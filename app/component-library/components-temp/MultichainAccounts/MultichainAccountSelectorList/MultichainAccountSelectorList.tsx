@@ -24,7 +24,7 @@ import { selectInternalAccountsById } from '../../../../selectors/accountsContro
 import AccountListHeader from './AccountListHeader';
 import AccountListCell from './AccountListCell';
 import AccountListFooter, {
-  abandonCreateMultichainAccountTrace,
+  useCreateMultichainAccount,
 } from './AccountListFooter';
 
 import {
@@ -116,19 +116,9 @@ const MultichainAccountSelectorList = ({
     [selectedAccountGroups],
   );
 
-  // Abandon in-flight CreateMultichainAccount spans when the hosting screen
-  // loses focus. Kept here (not in AccountListFooter) because the footer is a
-  // FlashList cell with removeClippedSubviews and can unmount while creation
-  // continues. Clears span ownership so a stale footer finally cannot end a
-  // newer create's pending span.
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        abandonCreateMultichainAccountTrace();
-      },
-      [],
-    ),
-  );
+  const { createAccount, creatingWallets, finishTraces } =
+    useCreateMultichainAccount();
+  useFocusEffect(useCallback(() => finishTraces, [finishTraces]));
 
   const avatarAccountType = useSelector(selectAvatarAccountType);
 
@@ -419,6 +409,8 @@ const MultichainAccountSelectorList = ({
             return (
               <AccountListFooter
                 walletId={item.data.walletId}
+                createAccount={createAccount}
+                isLoading={creatingWallets.has(item.data.walletId)}
                 onAccountCreated={handleAccountCreated}
               />
             );
@@ -430,6 +422,8 @@ const MultichainAccountSelectorList = ({
       },
       [
         selectedIdSet,
+        createAccount,
+        creatingWallets,
         handleSelectAccount,
         handleAccountCreated,
         handleSelectExternalAccount,
