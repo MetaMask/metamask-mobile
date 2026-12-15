@@ -33,8 +33,8 @@ import { selectUseTransactionSimulations } from '../../../../selectors/preferenc
 import { SecurityPrivacyViewSelectorsIDs } from './SecurityPrivacyView.testIds';
 import createStyles from './SecuritySettings.styles';
 import { SecuritySettingsParams } from './SecuritySettings.types';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
-import { useScreenTransitionComplete } from '../../../hooks/useScreenTransitionComplete';
+import { useNavigation } from '@react-navigation/native';
+import { useDeferredSectionScroll } from '../../../hooks/useDeferredSectionScroll';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { useParams } from '../../../../util/navigation/navUtils';
 import { CLEAR_BROWSER_HISTORY_SECTION } from './SecuritySettings.constants';
@@ -169,71 +169,16 @@ const Settings: React.FC = () => {
     isNotificationEnabled,
   ]);
 
-  const isTransitionComplete = useScreenTransitionComplete();
-  const isFocused = useIsFocused();
-  const scrollAttemptRef = useRef(0);
-  const needsScrollRef = useRef(false);
-
-  const measureAndScroll = useCallback(() => {
-    const attempt = scrollAttemptRef.current;
-    if (!needsScrollRef.current) {
-      return;
-    }
-
-    const scrollHost = scrollViewRef.current?.getNativeScrollRef();
-    if (!scrollHost) {
-      return;
-    }
-
-    const sectionRef =
-      params?.scrollToSection === 'data-collection'
-        ? dataCollectionSectionRef
-        : metaMetricsSectionRef;
-
-    sectionRef.current?.measureLayout(
-      scrollHost,
-      (_x, y) => {
-        if (!needsScrollRef.current || attempt !== scrollAttemptRef.current) {
-          return;
-        }
-        needsScrollRef.current = false;
-        scrollViewRef.current?.scrollTo({
-          y,
-          animated: true,
-        });
-      },
-      () => undefined,
-    );
-  }, [params?.scrollToSection]);
-
-  // The push transition and the section layout both have to settle. Blur
-  // invalidates an in-flight measurement so a late callback cannot scroll.
-  useEffect(() => {
-    if (!isFocused || !isTransitionComplete || !params?.scrollToSection) {
-      return undefined;
-    }
-
-    scrollAttemptRef.current += 1;
-    needsScrollRef.current = true;
-    measureAndScroll();
-
-    return () => {
-      needsScrollRef.current = false;
-      scrollAttemptRef.current += 1;
-    };
-  }, [
-    isFocused,
-    isTransitionComplete,
-    measureAndScroll,
-    params?.scrollToSection,
-  ]);
-
-  const handleTargetSectionLayout = useCallback(() => {
-    if (!needsScrollRef.current) {
-      return;
-    }
-    measureAndScroll();
-  }, [measureAndScroll]);
+  const targetSectionRef =
+    params?.scrollToSection === 'data-collection'
+      ? dataCollectionSectionRef
+      : metaMetricsSectionRef;
+  const { onSectionLayout: handleTargetSectionLayout } =
+    useDeferredSectionScroll({
+      scrollViewRef,
+      sectionRef: targetSectionRef,
+      enabled: Boolean(params?.scrollToSection),
+    });
 
   const toggleHint = () => {
     setShowHint(!showHint);

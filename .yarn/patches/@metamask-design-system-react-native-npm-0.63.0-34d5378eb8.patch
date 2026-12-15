@@ -1,0 +1,60 @@
+diff --git a/dist/components/BottomSheetDialog/BottomSheetDialog.cjs b/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
+index dcfcb29b34c9369d93d98e721c25b46cef0a3c3a..ceaa1755e6809a01a1053884e02a34f4ceb97379 100644
+--- a/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
++++ b/dist/components/BottomSheetDialog/BottomSheetDialog.cjs
+@@ -71,7 +71,11 @@ exports.BottomSheetDialog = (0, react_1.forwardRef)(({ children, isFullscreen =
+         onClose?.();
+     }, [onClose]);
+     const onCloseDialog = (0, react_1.useCallback)((callback) => {
+-        currentYOffset.value = (0, react_native_reanimated_1.withTiming)(bottomOfDialogYValue.value, { duration: BottomSheetDialog_constants_1.DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION }, () => {
++        currentYOffset.value = (0, react_native_reanimated_1.withTiming)(bottomOfDialogYValue.value, { duration: BottomSheetDialog_constants_1.DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION }, (finished) => {
++            // The close callback runs after the animation finishes.
++            if (finished === false) {
++                return;
++            }
+             (0, react_native_worklets_1.scheduleOnRN)(onCloseCB);
+             if (callback) {
+                 (0, react_native_worklets_1.scheduleOnRN)(callback);
+@@ -170,7 +174,11 @@ exports.BottomSheetDialog = (0, react_1.forwardRef)(({ children, isFullscreen =
+         // Animate the Y position to the top of the dialog, then call onOpenCB
+         currentYOffset.value = (0, react_native_reanimated_1.withTiming)(topOfDialogYValue.value, {
+             duration: BottomSheetDialog_constants_1.DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION,
+-        }, () => {
++        }, (finished) => {
++            // The open callback runs after the animation finishes.
++            if (finished === false) {
++                return;
++            }
+             (0, react_native_worklets_1.scheduleOnRN)(onOpenCB);
+             if (callback) {
+                 (0, react_native_worklets_1.scheduleOnRN)(callback);
+diff --git a/dist/components/BottomSheetDialog/BottomSheetDialog.mjs b/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
+index 1e10f8cc99d6c76dadf8063be445221d595b54df..43fb9e422d9acff2b3f93526e0f9ac831ff5033c 100644
+--- a/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
++++ b/dist/components/BottomSheetDialog/BottomSheetDialog.mjs
+@@ -40,7 +40,11 @@ export const BottomSheetDialog = forwardRef(({ children, isFullscreen = false, i
+         onClose?.();
+     }, [onClose]);
+     const onCloseDialog = useCallback((callback) => {
+-        currentYOffset.value = withTiming(bottomOfDialogYValue.value, { duration: DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION }, () => {
++        currentYOffset.value = withTiming(bottomOfDialogYValue.value, { duration: DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION }, (finished) => {
++            // The close callback runs after the animation finishes.
++            if (finished === false) {
++                return;
++            }
+             scheduleOnRN(onCloseCB);
+             if (callback) {
+                 scheduleOnRN(callback);
+@@ -139,7 +143,11 @@ export const BottomSheetDialog = forwardRef(({ children, isFullscreen = false, i
+         // Animate the Y position to the top of the dialog, then call onOpenCB
+         currentYOffset.value = withTiming(topOfDialogYValue.value, {
+             duration: DEFAULT_BOTTOMSHEETDIALOG_DISPLAY_DURATION,
+-        }, () => {
++        }, (finished) => {
++            // The open callback runs after the animation finishes.
++            if (finished === false) {
++                return;
++            }
+             scheduleOnRN(onOpenCB);
+             if (callback) {
+                 scheduleOnRN(callback);

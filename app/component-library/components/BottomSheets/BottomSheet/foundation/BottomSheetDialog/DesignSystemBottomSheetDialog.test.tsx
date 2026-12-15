@@ -93,6 +93,30 @@ describe('design-system BottomSheetDialog open animation', () => {
     expect(afterOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('does not call onOpen when the open animation is cancelled', async () => {
+    const onOpen = jest.fn();
+    const afterOpen = jest.fn();
+    const ref = createRef<BottomSheetDialogRef>();
+    render(
+      <BottomSheetDialog ref={ref} onOpen={onOpen}>
+        <Text>Open child</Text>
+      </BottomSheetDialog>,
+    );
+
+    timingCallbacks.length = 0;
+    act(() => {
+      ref.current?.onOpenDialog(afterOpen);
+    });
+
+    act(() => {
+      timingCallbacks[0]?.(false);
+    });
+    await flushOpenCallback();
+
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(afterOpen).not.toHaveBeenCalled();
+  });
+
   it('calls onClose when the sheet closes and does not open again', async () => {
     const onOpen = jest.fn();
     const onClose = jest.fn();
