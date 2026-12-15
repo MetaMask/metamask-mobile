@@ -32,8 +32,8 @@ jest.mock('../hooks/useCollectiblesPayTokens', () => ({
   ],
 }));
 
-jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
-  PayWithSheet: () => null,
+jest.mock('#app/components/UI/PayWith/PayWithModal', () => ({
+  PayWithModal: () => null,
 }));
 
 describe('BuySheet', () => {

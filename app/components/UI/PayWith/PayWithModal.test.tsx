@@ -1,12 +1,12 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
-import type { BridgeToken } from '#app/components/UI/Bridge/types';
 import type { SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
-import { strings } from '../../../../locales/i18n';
-import { PayWithSheet } from './PayWithSheet';
+import { PayWithModal } from './PayWithModal';
+import type { PayWithOption } from './TokenPickerList';
 
-const mockToken: BridgeToken = {
+const mockToken = {
+  id: 'usdc',
   symbol: 'USDC',
   name: 'USD Coin',
   address: '0xusdc',
@@ -14,17 +14,20 @@ const mockToken: BridgeToken = {
   decimals: 6,
   balance: '100',
   tokenFiatAmount: 100,
-};
+} satisfies PayWithOption;
 
 jest.mock('#app/components/UI/Collectibles/components/Sheet', () => ({
   Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 jest.mock('#app/components/UI/PayWith/TokenPickerList', () => ({
-  TokenPickerList: ({ onSelect }: { onSelect: (t: BridgeToken) => void }) => {
+  TokenPickerList: ({ onSelect }: { onSelect: (id: string) => void }) => {
     const { TouchableOpacity, Text } = jest.requireActual('react-native');
     return (
-      <TouchableOpacity testID="pick-token" onPress={() => onSelect(mockToken)}>
+      <TouchableOpacity
+        testID="pick-token"
+        onPress={() => onSelect(mockToken.id)}
+      >
         <Text>USDC</Text>
       </TouchableOpacity>
     );
@@ -35,20 +38,19 @@ const createRef = () => ({
   current: { present: jest.fn(), dismiss: jest.fn() } as SheetRef,
 });
 
-describe('PayWithSheet', () => {
+describe('PayWithModal', () => {
   it('renders the sheet title', () => {
     render(
-      <PayWithSheet
+      <PayWithModal
         ref={createRef()}
-        tokens={[mockToken]}
-        selectedToken={null}
+        title="Select a payment token"
+        options={[mockToken]}
+        selectedOptionId={null}
         onSelect={jest.fn()}
       />,
     );
 
-    expect(
-      screen.getByText(strings('collectibles.buy_sheet.pay_with')),
-    ).toBeOnTheScreen();
+    expect(screen.getByText('Select a payment token')).toBeOnTheScreen();
   });
 
   it('calls onSelect and dismisses the sheet when a token is chosen', () => {
@@ -56,17 +58,18 @@ describe('PayWithSheet', () => {
     const onSelect = jest.fn();
 
     render(
-      <PayWithSheet
+      <PayWithModal
         ref={ref}
-        tokens={[mockToken]}
-        selectedToken={null}
+        title="Select a payment token"
+        options={[mockToken]}
+        selectedOptionId={null}
         onSelect={onSelect}
       />,
     );
 
     fireEvent.press(screen.getByTestId('pick-token'));
 
-    expect(onSelect).toHaveBeenCalledWith(mockToken);
+    expect(onSelect).toHaveBeenCalledWith(mockToken.id);
     expect(ref.current.dismiss).toHaveBeenCalled();
   });
 });

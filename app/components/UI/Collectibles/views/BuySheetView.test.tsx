@@ -47,8 +47,8 @@ jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
   }),
 }));
 
-jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
-  PayWithSheet: () => null,
+jest.mock('#app/components/UI/PayWith/PayWithModal', () => ({
+  PayWithModal: () => null,
 }));
 
 const pack = catalogPackFrom(createPackTypeItem({ price: '25000000' }));

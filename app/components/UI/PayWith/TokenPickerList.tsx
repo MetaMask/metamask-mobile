@@ -9,38 +9,53 @@ import type { BridgeToken } from '../Bridge/types';
 import QuickBuyTokenIcon from '../QuickBuy/components/QuickBuyTokenIcon';
 import { useFormatters } from '../../hooks/useFormatters';
 
+export interface PayWithOption
+  extends Pick<
+    BridgeToken,
+    | 'address'
+    | 'balance'
+    | 'chainId'
+    | 'decimals'
+    | 'image'
+    | 'name'
+    | 'symbol'
+    | 'tokenFiatAmount'
+  > {
+  /** Stable within the supplied options and used to report the selection. */
+  id: string;
+  disabled?: boolean;
+  disabledMessage?: string;
+}
+
 interface Props {
-  tokens: readonly BridgeToken[];
-  selectedToken: BridgeToken | null;
-  onSelect: (token: BridgeToken) => void;
-  // EVM: contract address; non-EVM: CAIP-19 asset ID (stored in BridgeToken.address)
-  allowedMethods?: string[];
+  options: readonly PayWithOption[];
+  selectedOptionId: string | null;
+  onSelect: (id: string) => void;
+  currency?: string;
 }
 
 export function TokenPickerList({
-  tokens,
-  selectedToken,
+  options,
+  selectedOptionId,
   onSelect,
-  allowedMethods,
+  currency = 'USD',
 }: Props) {
   const { formatCurrency, formatToken } = useFormatters();
-  const displayTokens = allowedMethods
-    ? tokens.filter((t) => allowedMethods.includes(t.address))
-    : tokens;
 
   return (
     <ScrollView>
-      {displayTokens.map((token) => (
+      {options.map((token) => (
         <ListItemSelect
-          key={`${token.chainId}-${token.address ?? token.symbol}`}
-          isSelected={isSameToken(token, selectedToken)}
+          key={token.id}
+          disabled={token.disabled}
+          isSelected={token.id === selectedOptionId}
           variant={ContentVariant.TwoLines}
           avatar={<QuickBuyTokenIcon token={token} size={AvatarTokenSize.Md} />}
           title={token.name}
-          description={token.symbol}
+          description={token.disabledMessage ?? token.symbol}
           value={
             token.tokenFiatAmount != null
-              ? formatCurrency(token.tokenFiatAmount, 'USD')
+              ? formatCurrency(token.tokenFiatAmount, currency)
               : undefined
           }
           subvalue={
@@ -48,16 +63,9 @@ export function TokenPickerList({
               ? formatToken(parseFloat(token.balance), token.symbol)
               : undefined
           }
-          onPress={() => onSelect(token)}
+          onPress={() => onSelect(token.id)}
         />
       ))}
     </ScrollView>
-  );
-}
-
-function isSameToken(a: BridgeToken, b: BridgeToken | null): boolean {
-  if (!b) return false;
-  return (
-    a.chainId === b.chainId && a.symbol === b.symbol && a.address === b.address
   );
 }

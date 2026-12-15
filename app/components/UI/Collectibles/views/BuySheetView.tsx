@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
@@ -37,7 +37,7 @@ import type { QuickBuySheetSource } from '../../QuickBuy/analytics';
 import { getTokenKey } from '../../QuickBuy/tokenKey';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
-import { PayWithSheet } from '../../PayWith/PayWithSheet';
+import { PayWithModal } from '../../PayWith/PayWithModal';
 import { type SheetRef } from '../components/Sheet';
 import { usdcSolana, usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
@@ -91,9 +91,13 @@ export function BuySheetView({
   const [chosenTokenKey, setChosenTokenKey] = useState<string>();
 
   const payWithRef = useRef<SheetRef>(null);
-  const openPayWithSheet = () => payWithRef.current?.present();
+  const openPayWithModal = () => payWithRef.current?.present();
 
   const payWithOptions = useCollectiblesPayTokens();
+  const pickerOptions = useMemo(
+    () => payWithOptions.map((token) => ({ ...token, id: getTokenKey(token) })),
+    [payWithOptions],
+  );
   const { openQuickBuy, quickBuySheet, isQuickBuyOpen } = useQuickBuySheet();
 
   const payToken =
@@ -274,7 +278,7 @@ export function BuySheetView({
             }
           />
           <Pressable
-            onPress={openPayWithSheet}
+            onPress={openPayWithModal}
             testID={collectiblesTestIds.payWithRow}
             accessibilityRole="button"
             accessibilityHint={strings('collectibles.buy_sheet.pay_with_hint')}
@@ -411,11 +415,12 @@ export function BuySheetView({
         </Button>
       </View>
 
-      <PayWithSheet
+      <PayWithModal
         ref={payWithRef}
-        tokens={payWithOptions}
-        selectedToken={payToken}
-        onSelect={(token) => setChosenTokenKey(getTokenKey(token))}
+        title={strings('collectibles.buy_sheet.pay_with')}
+        options={pickerOptions}
+        selectedOptionId={getTokenKey(payToken)}
+        onSelect={setChosenTokenKey}
       />
 
       <TrueSheetOverlay>
