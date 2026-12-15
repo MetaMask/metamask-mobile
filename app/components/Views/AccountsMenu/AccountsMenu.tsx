@@ -517,7 +517,11 @@ const AccountsMenu = () => {
                 style={tw`absolute inset-0 size-full`}
               />
               <Box className="items-center justify-center gap-1.5 px-4">
-                <OrangeWordmark width={171} height={14} />
+                <OrangeWordmark
+                  name="orange-wordmark"
+                  width={171}
+                  height={14}
+                />
                 <Text
                   variant={TextVariant.BodyXs}
                   fontWeight={FontWeight.Medium}
@@ -548,9 +552,9 @@ const AccountsMenu = () => {
             startAccessory={
               <Image
                 source={orangeOrbIcon}
-                resizeMode="contain"
+                resizeMode="cover"
                 fadeDuration={0}
-                style={tw`size-6`}
+                style={tw`size-6 rounded-full`}
               />
             }
             label={orangeLabel}
