@@ -1,10 +1,5 @@
-import React, { useCallback, useRef } from 'react';
-import {
-  useNavigation,
-  useRoute,
-  type RouteProp,
-} from '@react-navigation/native';
-import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
+import React, { useCallback, useRef, useState } from 'react';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 
 import {
   PERPS_EVENT_PROPERTY,
@@ -16,6 +11,7 @@ import PerpsModifyActionSheet, {
   type ModifyAction,
 } from '../../components/PerpsModifyActionSheet';
 import { usePerpsNavigation } from '../../hooks/usePerpsNavigation';
+import { usePerpsModifyRouteLifecycle } from './usePerpsModifyRouteLifecycle';
 import { type BottomSheetRef } from '@metamask/design-system-react-native';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
@@ -26,7 +22,6 @@ interface PerpsSelectModifyActionViewProps {
   onClose?: () => void;
   onReversePosition?: (position: Position) => void;
   testID?: string;
-  useBottomSheet?: boolean;
 }
 
 const PerpsSelectModifyActionView: React.FC<
@@ -37,32 +32,38 @@ const PerpsSelectModifyActionView: React.FC<
   onClose: onExternalClose,
   onReversePosition,
   testID,
-  useBottomSheet: useBottomSheetProp,
 }) => {
-  const navigation = useNavigation<AppNavigationProp>();
   const route =
     useRoute<RouteProp<PerpsNavigationParamList, 'PerpsSelectModifyAction'>>();
   const { trackEvent, createEventBuilder } = useAnalytics();
 
   // Support both props and route params
   const position = positionProp || route.params?.position;
-  const useBottomSheet =
-    useBottomSheetProp ?? route.params?.useBottomSheet ?? false;
+  const isRoute = !externalSheetRef;
+  // Inline, `route` is the host screen, whose own `source` must not leak in.
+  const routeParams = isRoute ? route.params : undefined;
+  const source =
+    routeParams?.source ?? PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN;
+  const stayOnCurrentScreen = routeParams?.stayOnCurrentScreen ?? false;
   const internalSheetRef = useRef<BottomSheetRef>(null);
   const sheetRef = externalSheetRef || internalSheetRef;
   const { navigateToOrder, navigateToClosePosition } = usePerpsNavigation();
+  const { isPreparing, startAction, dismiss, settleOrder } =
+    usePerpsModifyRouteLifecycle({ enabled: isRoute, sheetRef });
+  const [selectedAction, setSelectedAction] = useState<ModifyAction>();
 
   const handleClose = useCallback(() => {
-    if (externalSheetRef) {
-      onExternalClose?.();
-    } else {
-      navigation.goBack();
+    if (isRoute) {
+      dismiss();
+      return;
     }
-  }, [navigation, externalSheetRef, onExternalClose]);
+    onExternalClose?.();
+  }, [isRoute, onExternalClose, dismiss]);
 
   const handleActionSelect = useCallback(
     (action: ModifyAction) => {
-      if (!position) return;
+      if (!position || !startAction()) return;
+      setSelectedAction(action);
 
       // Track UI interaction based on action type
       const getInteractionType = () => {
@@ -85,8 +86,7 @@ const PerpsSelectModifyActionView: React.FC<
             .addProperties({
               [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]: interactionType,
               [PERPS_EVENT_PROPERTY.ASSET]: position.symbol,
-              [PERPS_EVENT_PROPERTY.SOURCE]:
-                PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
+              [PERPS_EVENT_PROPERTY.SOURCE]: source,
               [PERPS_EVENT_PROPERTY.DIRECTION]:
                 parseFloat(position.size) > 0
                   ? PERPS_EVENT_VALUE.DIRECTION.LONG
@@ -96,13 +96,20 @@ const PerpsSelectModifyActionView: React.FC<
         );
       }
 
+      const openOrder = (
+        params: PerpsNavigationParamList['PerpsOrder'],
+      ): void =>
+        isRoute
+          ? navigateToOrder(params, { onSettled: settleOrder })
+          : navigateToOrder(params);
+
       // Navigate BEFORE closing (prevents navigation loss from component unmounting)
       switch (action) {
         case 'add_to_position':
           // Open trade screen in same direction with existing position context
           {
             const direction = parseFloat(position.size) > 0 ? 'long' : 'short';
-            navigateToOrder({
+            openOrder({
               direction,
               asset: position.symbol,
               ...(position.providerId
@@ -110,22 +117,18 @@ const PerpsSelectModifyActionView: React.FC<
                 : {}),
               existingPosition: position, // Pass position to maintain leverage consistency
               hideTPSL: true, // Hide TP/SL when adding to existing position
-              source: PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
-              ...(useBottomSheet ? { useBottomSheet: true } : {}),
+              source,
+              ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
             });
           }
           break;
 
         case 'reduce_position':
           // Open close position screen — this entry is the reduce-exposure CTA.
-          navigateToClosePosition(
-            position,
-            PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
-            {
-              buttonClicked: PERPS_EVENT_VALUE.BUTTON_CLICKED.REDUCE_EXPOSURE,
-              buttonLocation: PERPS_EVENT_VALUE.BUTTON_LOCATION.SCREEN,
-            },
-          );
+          navigateToClosePosition(position, source, {
+            buttonClicked: PERPS_EVENT_VALUE.BUTTON_CLICKED.REDUCE_EXPOSURE,
+            buttonLocation: PERPS_EVENT_VALUE.BUTTON_LOCATION.SCREEN,
+          });
           break;
 
         case 'flip_position':
@@ -139,7 +142,7 @@ const PerpsSelectModifyActionView: React.FC<
             const positionSize = Math.abs(parseFloat(position.size));
             const positionLeverage = position.leverage?.value;
 
-            navigateToOrder({
+            openOrder({
               direction: oppositeDirection,
               asset: position.symbol,
               ...(position.providerId
@@ -147,26 +150,33 @@ const PerpsSelectModifyActionView: React.FC<
                 : {}),
               amount: positionSize.toString(),
               leverage: positionLeverage,
-              source: PERPS_EVENT_VALUE.SOURCE.POSITION_SCREEN,
-              ...(useBottomSheet ? { useBottomSheet: true } : {}),
+              source,
+              ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
             });
           }
           break;
       }
 
-      // Close bottom sheet AFTER navigation is triggered
-      sheetRef.current?.onCloseBottomSheet(handleClose);
+      // Route mode hides and leaves through usePerpsModifyRouteLifecycle.
+      if (!isRoute) {
+        // Close bottom sheet AFTER navigation is triggered
+        sheetRef.current?.onCloseBottomSheet(handleClose);
+      }
     },
     [
+      isRoute,
+      stayOnCurrentScreen,
       position,
       navigateToOrder,
       navigateToClosePosition,
       onReversePosition,
       sheetRef,
       handleClose,
+      startAction,
+      settleOrder,
       trackEvent,
       createEventBuilder,
-      useBottomSheet,
+      source,
     ],
   );
 
@@ -175,6 +185,7 @@ const PerpsSelectModifyActionView: React.FC<
       onClose={handleClose}
       position={position}
       onActionSelect={handleActionSelect}
+      pendingAction={isPreparing ? selectedAction : undefined}
       sheetRef={sheetRef}
       testID={testID}
     />

@@ -13,6 +13,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { isQualityGateRetryAbort } from './perf-comment-details.mjs';
 
 /**
  * Get build variant and display type from environment.
@@ -414,6 +415,9 @@ function processTestReport(testReport) {
     cleanedReport.testFailed = true;
     cleanedReport.failureReason = testReport.failureReason;
     cleanedReport.failureMessage = testReport.failureMessage ?? null;
+    if (testReport.qualityGateRetryAborted) {
+      cleanedReport.qualityGateRetryAborted = true;
+    }
     // Include quality gates violations for failed tests
     if (testReport.qualityGates && !testReport.qualityGates.passed) {
       cleanedReport.qualityGatesViolations = testReport.qualityGates.violations || null;
@@ -579,6 +583,7 @@ function createSummary(groupedResults) {
         
         // Track test executions by unique key (testName + platform + device)
         const uniqueKey = `${test.testName}|${platform}|${device}`;
+        const isRetryAbort = isQualityGateRetryAbort(test);
         
         if (!testExecutions[uniqueKey]) {
           testExecutions[uniqueKey] = {
@@ -597,23 +602,32 @@ function createSummary(groupedResults) {
               failureMessage: test.failureMessage ?? null,
               qualityGates: test.qualityGates || null,
               qualityGatesViolations: test.qualityGatesViolations || null,
+              ...(isRetryAbort ? { qualityGateRetryAborted: true } : {}),
             }
           };
         }
         
         // Track if this test has ever passed or failed
         if (test.testFailed) {
+          const alreadyFailed = testExecutions[uniqueKey].hasFailed;
           testExecutions[uniqueKey].hasFailed = true;
+          // Keep the earlier failed attempt when a retry only failed because
+          // the quality-gate guard aborted retries.
+          if (alreadyFailed && isRetryAbort) {
+            return;
+          }
           // Update failure reason and recording info with the latest execution
           testExecutions[uniqueKey].testInfo.failureReason = test.failureReason;
           testExecutions[uniqueKey].testInfo.failureMessage = test.failureMessage ?? null;
+          testExecutions[uniqueKey].testInfo.qualityGateRetryAborted = isRetryAbort;
           if (test.sessionId) testExecutions[uniqueKey].testInfo.sessionId = test.sessionId;
           if (test.videoURL) testExecutions[uniqueKey].testInfo.videoURL = test.videoURL;
-          // Update quality gates info if available
-          if (test.qualityGates) {
-            testExecutions[uniqueKey].testInfo.qualityGates = test.qualityGates;
-            testExecutions[uniqueKey].testInfo.qualityGatesViolations = test.qualityGatesViolations;
-          }
+          // Update quality gates info to match the latest failed attempt so stale
+          // violations from an earlier attempt do not mask the last attempt's failure.
+          testExecutions[uniqueKey].testInfo.qualityGates =
+            test.qualityGates || null;
+          testExecutions[uniqueKey].testInfo.qualityGatesViolations =
+            test.qualityGatesViolations || null;
         } else {
           testExecutions[uniqueKey].hasPassed = true;
         }
@@ -693,6 +707,9 @@ function createSummary(groupedResults) {
               : (testInfo.failureMessage ?? null),
           qualityGates: testInfo.qualityGates,
           qualityGatesViolations: testInfo.qualityGatesViolations,
+          ...(testInfo.qualityGateRetryAborted
+            ? { qualityGateRetryAborted: true }
+            : {}),
         });
       }
     }
@@ -1885,6 +1902,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 }
 export {
   aggregateReports,
+  createSummary,
   findJsonFiles,
   findAppProfilingFiles,
   findHermesCpuProfileFiles,

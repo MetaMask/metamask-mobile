@@ -1,23 +1,13 @@
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import {
   CardProviderIds,
   CardRedeemWithdrawalInProgressError,
 } from '../../../../../core/Engine/controllers/card-controller/provider-types';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
-import { IconName as ToastIconName } from '../../../../../component-library/components/Icons/Icon';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
   selectCardActiveProviderId,
@@ -25,7 +15,6 @@ import {
 } from '../../../../../selectors/cardController';
 import { getMemoizedInternalAccountByAddress } from '../../../../../selectors/accountsController';
 import type { RootState } from '../../../../../reducers';
-import { useTheme } from '../../../../../util/theme';
 import { formatWithThreshold } from '../../../../../util/assets';
 import { formatAddress } from '../../../../../util/address';
 import {
@@ -90,8 +79,6 @@ const CardCashbackPanelView = ({
   onUnclaimable,
 }: CardCashbackPanelViewProps) => {
   const navigation = useNavigation<AppNavigationProp>();
-  const theme = useTheme();
-  const { toastRef } = useContext(ToastContext);
   const cardHomeDataStatus = useSelector(selectCardHomeDataStatus);
   const { startLinkFlow, canLink: canLinkMoneyAccount } =
     useMoneyAccountCardLinkage();
@@ -200,18 +187,14 @@ const CardCashbackPanelView = ({
   // (which runs alongside the rain) stays visible.
   const pendingToastRef = useRef<string | null>(null);
 
-  const showPayoutToast = useCallback(
-    (label: string) => {
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [{ label }],
-        iconName: ToastIconName.Confirmation,
-        iconColor: theme.colors.success.default,
-        hasNoTimeout: false,
-      });
-    },
-    [theme, toastRef],
-  );
+  const showPayoutToast = useCallback((label: string) => {
+    toast({
+      title: label,
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
+    });
+  }, []);
 
   const celebrate = useCallback(
     (amount?: string, walletName?: string) => {
@@ -266,12 +249,11 @@ const CardCashbackPanelView = ({
       !(withdrawError instanceof CardRedeemWithdrawalInProgressError);
     if (monitoringStatus === 'failed' || !!monitoringError || submitFailed) {
       pendingClaimRef.current = null;
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [{ label: failureLabel }],
-        iconName: ToastIconName.Danger,
-        iconColor: theme.colors.error.default,
+      toast({
+        title: failureLabel,
+        severity: ToastSeverity.Danger,
         hasNoTimeout: false,
+        showCloseButton: false,
       });
       resetWithdraw();
     }
@@ -282,8 +264,6 @@ const CardCashbackPanelView = ({
     monitoringError,
     monitoringStatus,
     resetWithdraw,
-    theme,
-    toastRef,
     withdrawError,
   ]);
 

@@ -20,6 +20,8 @@ const VENDOR_ONBOARDING_CONTROLLER_DELEGATED_ACTIONS = [
   'KycService:verifyEmailOtp',
   'KycService:sendPhoneOtp',
   'KycService:verifyPhoneOtp',
+  'KycService:sendVendorMfaOtp',
+  'KycService:verifyVendorMfaOtp',
   'KycService:getGeoCountry',
   'KycService:getSessionStatusForVendor',
   'KycService:createUkycSession',

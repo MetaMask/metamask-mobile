@@ -29,27 +29,56 @@ describe('getPredictKycResult', () => {
       [null, null, undefined],
     ],
   )('step %s status %s is %s', (step, status, result) => {
-    expect(getPredictKycResult(step, status)).toBe(result);
+    expect(getPredictKycResult(step && { id: step }, status)).toBe(result);
   });
 });
 
 describe('PREDICT_BANNER_STATE', () => {
-  it.each<[KycStep | null, KycStepStatus | null, string]>([
-    [null, null, 'get_started'],
-    ['kalshi_email_link', 'none', 'need_more_info'],
-    ['sumsub', 'retry', 'step_up'],
-    ['decision', 'pending', 'verifying'],
-    ['decision', 'rejected', 'cant_verify'],
-    ['decision', 'approved', 'verified'],
-  ])('names the card for step %s status %s %s', (step, status, name) => {
-    expect(PREDICT_BANNER_STATE[getKalshiBannerState(step, status)]).toBe(name);
-  });
+  it.each<[KycStep | null, KycStepStatus | null, string[] | undefined, string]>(
+    [
+      [null, null, undefined, 'get_started'],
+      [null, 'none', undefined, 'get_started'],
+      ['mfa', 'none', undefined, 'get_started'],
+      ['terms', 'none', undefined, 'get_started'],
+      ['kalshi_phone_link', 'none', undefined, 'need_more_info'],
+      ['sumsub', 'retry', ['document_resubmit'], 'need_more_info'],
+      [
+        'sumsub',
+        'retry',
+        ['document_resubmit', 'invalid_address'],
+        'need_more_info',
+      ],
+      ['sumsub', 'retry', [], 'need_more_info'],
+      ['sumsub', 'retry', ['edd_required', 'selfie_required'], 'step_up'],
+      ['sumsub', 'retry', ['edd_required', 'document_required'], 'step_up'],
+      ['sumsub', 'retry', ['edd_required', 'selfie_resubmit'], 'step_up'],
+      ['sumsub', 'retry', ['edd_required', 'document_resubmit'], 'step_up'],
+      ['sumsub', 'retry', ['edd_required'], 'step_up'],
+      ['decision', 'pending', undefined, 'verifying'],
+      ['decision', 'rejected', undefined, 'cant_verify'],
+      ['decision', 'approved', undefined, 'verified'],
+    ],
+  )(
+    'names the card at step %s for status %s reasons %s as %s',
+    (step, status, reasons, name) => {
+      expect(
+        PREDICT_BANNER_STATE[
+          getKalshiBannerState(status, reasons, step && { id: step })
+        ],
+      ).toBe(name);
+    },
+  );
 
   it('covers every card state', () => {
     const states: KalshiBannerState[] = [
       'getStarted',
       'needMoreInfo',
-      'stepUp',
+      'retryStepUp',
+      'retryIdentity',
+      'retrySelfie',
+      'retryDetails',
+      'retryGeneric',
+      'retryList',
       'verifying',
       'cantVerify',
       'verified',

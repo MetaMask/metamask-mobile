@@ -50,6 +50,7 @@ const indexedEthLong = {
 } as SocialPosition;
 
 const mockRefetchOpen = jest.fn().mockResolvedValue(undefined);
+const mockInvalidateSocialQueries = jest.fn().mockResolvedValue(undefined);
 
 const mockTraderPositionsState: {
   openPositions: SocialPosition[];
@@ -68,6 +69,10 @@ jest.mock('../../../../core/Engine', () => ({
     },
     ProfileController: {
       fetchAndUpdateProfile: jest.fn(),
+    },
+    SocialService: {
+      invalidateQueries: (...args: unknown[]) =>
+        mockInvalidateSocialQueries(...args),
     },
   },
 }));
@@ -360,95 +365,144 @@ describe('usePerpsCanPostPosition', () => {
       jest.useRealTimers();
     });
 
-    it('reloads immediately when the watched position is not indexed', () => {
+    const advanceAndFlush = async (ms = 0): Promise<void> => {
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    };
+
+    it('reloads immediately when the watched position is not indexed', async () => {
       renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
 
       expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
     });
 
-    it('reloads again after each interval', () => {
+    it('drops the cached service positions of the linked wallet before each reload', async () => {
       renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
 
-      act(() => {
-        jest.advanceTimersByTime(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs);
+      expect(mockInvalidateSocialQueries).toHaveBeenCalledWith({
+        queryKey: ['SocialService:fetchOpenPositions', LINKED_ADDRESS],
+        refetchType: 'none',
       });
+      expect(
+        mockInvalidateSocialQueries.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockRefetchOpen.mock.invocationCallOrder[0]);
+    });
+
+    it('still reloads when the service cache fails to clear', async () => {
+      mockInvalidateSocialQueries.mockRejectedValueOnce(new Error('boom'));
+      renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('still reloads when clearing the service cache throws right away', async () => {
+      mockInvalidateSocialQueries.mockImplementationOnce(() => {
+        throw new Error('SocialService is not available');
+      });
+      renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps polling when a reload fails', async () => {
+      mockRefetchOpen.mockRejectedValueOnce(new Error('offline'));
+      renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs);
 
       expect(mockRefetchOpen).toHaveBeenCalledTimes(2);
     });
 
-    it('stops reloading after the maximum attempts', () => {
+    it('stops reloading once the position shows up in the index', async () => {
+      const { rerender } = renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+
+      mockTraderPositionsState.openPositions = [indexedEthLong];
+      rerender({});
+      await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3);
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads again after each interval', async () => {
+      renderCanPost({ watchPosition: perpsPosition });
+
+      await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs);
+
+      expect(mockRefetchOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops reloading after the maximum attempts', async () => {
       const { intervalMs, maxAttempts } = DEFAULT_UNINDEXED_POSITION_REFRESH;
       renderCanPost({ watchPosition: perpsPosition });
 
-      act(() => {
-        jest.advanceTimersByTime(intervalMs * (maxAttempts + 5));
-      });
+      await advanceAndFlush(intervalMs * (maxAttempts + 5));
 
       expect(mockRefetchOpen).toHaveBeenCalledTimes(maxAttempts);
     });
 
-    it('stops reloading when the hook unmounts', () => {
+    it('stops reloading when the hook unmounts', async () => {
       const { unmount } = renderCanPost({ watchPosition: perpsPosition });
+      await advanceAndFlush();
       expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
 
       unmount();
-      act(() => {
-        jest.advanceTimersByTime(
-          DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3,
-        );
-      });
+      await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3);
 
       expect(mockRefetchOpen).toHaveBeenCalledTimes(1);
     });
 
-    it('does not reload when no position is watched', () => {
+    it('does not reload when no position is watched', async () => {
       renderCanPost();
+      await advanceAndFlush();
 
+      expect(mockInvalidateSocialQueries).not.toHaveBeenCalled();
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 
-    it('does not reload while offline', () => {
+    it('does not reload while offline', async () => {
       netInfoMock.__setMockNetInfo({
         type: 'none',
         isInternetReachable: false,
       });
 
       renderCanPost({ watchPosition: perpsPosition });
-      act(() => {
-        jest.advanceTimersByTime(
-          DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3,
-        );
-      });
+      await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3);
 
+      expect(mockInvalidateSocialQueries).not.toHaveBeenCalled();
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 
-    it('does not reload when the watched position is already indexed', () => {
+    it('does not reload when the watched position is already indexed', async () => {
       mockTraderPositionsState.openPositions = [indexedEthLong];
 
       renderCanPost({ watchPosition: perpsPosition });
-      act(() => {
-        jest.advanceTimersByTime(
-          DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3,
-        );
-      });
+      await advanceAndFlush(DEFAULT_UNINDEXED_POSITION_REFRESH.intervalMs * 3);
 
+      expect(mockInvalidateSocialQueries).not.toHaveBeenCalled();
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 
-    it('does not reload when the watched position is not a Hyperliquid position', () => {
+    it('does not reload when the watched position is not a Hyperliquid position', async () => {
       renderCanPost({
         watchPosition: { ...perpsPosition, providerId: 'lighter' },
       });
+      await advanceAndFlush();
 
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });
 
-    it('does not reload when the selected account is not the linked wallet', () => {
+    it('does not reload when the selected account is not the linked wallet', async () => {
       renderCanPost({
         watchPosition: perpsPosition,
         linkedAddress: OTHER_ADDRESS,
       });
+      await advanceAndFlush();
 
       expect(mockRefetchOpen).not.toHaveBeenCalled();
     });

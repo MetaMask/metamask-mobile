@@ -856,6 +856,7 @@ describeForPlatforms('Perps Pro order ticket combinations', () => {
       await waitFor(() =>
         expect(updatePositionTPSL).toHaveBeenCalledWith({
           symbol: 'ETH',
+          providerId: 'hyperliquid',
           takeProfitPrice: PROBE_TAKE_PROFIT,
           stopLossPrice: PROBE_STOP_LOSS,
         }),

@@ -88,6 +88,10 @@ jest.mock('../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations', () => ({
   useQuickBuyToastRegistrations: jest.fn().mockReturnValue([]),
 }));
 
+jest.mock('../../UI/Bridge/hooks/useBridgeToastRegistrations', () => ({
+  useBridgeToastRegistrations: jest.fn().mockReturnValue([]),
+}));
+
 jest.mock('../../Views/SocialLeaderboard/PostTradeShareBottomSheet', () => ({
   PostTradeShareBottomSheet: () => null,
 }));
@@ -346,6 +350,12 @@ jest.mock('../../../util/trace', () => ({
   ...jest.requireActual('../../../util/trace'),
   trace: (...args: unknown[]) => mockTrace(...args),
   endTrace: (...args: unknown[]) => mockEndTrace(...args),
+}));
+
+const mockMarkStartup = jest.fn();
+jest.mock('../../../core/Performance/startupStageSpans', () => ({
+  ...jest.requireActual('../../../core/Performance/startupStageSpans'),
+  markStartup: (...args: unknown[]) => mockMarkStartup(...args),
 }));
 
 const mockCheckIsSeedlessPasswordOutdated = jest
@@ -1408,6 +1418,16 @@ describe('App', () => {
         expect(mockEndTrace).toHaveBeenCalledWith({
           name: TraceName.UIStartup,
         });
+      });
+    });
+
+    it('marks the first commit for the startup recorder after mount', async () => {
+      mockMarkStartup.mockClear();
+
+      renderApp();
+
+      await waitFor(() => {
+        expect(mockMarkStartup).toHaveBeenCalledWith('appFirstCommit');
       });
     });
 

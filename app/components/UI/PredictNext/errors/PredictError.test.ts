@@ -40,6 +40,14 @@ describe('PredictError', () => {
     expect(error.message).toMatch(/not.*confirmed/iu);
   });
 
+  it('explains a deposit verification failure without exposing technical details', () => {
+    const error = PredictError.from(PredictErrorCode.PAYLOAD_SIGNATURE_INVALID);
+
+    expect(error.message).toBe(
+      "This deposit couldn't be verified, so nothing was sent. Try again.",
+    );
+  });
+
   it('requires an app update without suggesting an authorization renewal', () => {
     const error = PredictError.from(PredictErrorCode.APP_UPDATE_REQUIRED);
     expect(error.recoverable).toBe(false);

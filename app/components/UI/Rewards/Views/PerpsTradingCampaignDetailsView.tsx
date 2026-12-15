@@ -47,7 +47,9 @@ import { useGetPerpsTradingCampaignLeaderboardPosition } from '../hooks/useGetPe
 import { useGetPerpsTradingCampaignPrizePool } from '../hooks/useGetPerpsTradingCampaignPrizePool';
 import { usePerpsTradingCampaignParticipantOutcome } from '../hooks/usePerpsTradingCampaignParticipantOutcome';
 import { useRewardCampaigns } from '../hooks/useRewardCampaigns';
+import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
+import { formatNumber } from '../utils/formatUtils';
 import Routes from '../../../../constants/navigation/Routes';
 import {
   CampaignType,
@@ -103,6 +105,12 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
   }, [campaigns, routeCampaignId]);
 
   const effectiveCampaignId = routeCampaignId ?? campaign?.id ?? '';
+
+  useTrackRewardsPageView({
+    page_type: 'perps_trading_campaign_details',
+    campaign_id: effectiveCampaignId || undefined,
+    enabled: Boolean(effectiveCampaignId),
+  });
 
   const {
     status: participantStatusData,
@@ -410,7 +418,7 @@ const PerpsTradingCampaignDetailsView: React.FC = () => {
                         >
                           {strings(
                             'rewards.perps_trading_campaign.leaderboard_total_participants',
-                            { count: totalParticipants.toLocaleString() },
+                            { count: formatNumber(totalParticipants) },
                           )}
                         </Text>
                       )}

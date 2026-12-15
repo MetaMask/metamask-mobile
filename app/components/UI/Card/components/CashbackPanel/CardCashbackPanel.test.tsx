@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import { ToastContext } from '../../../../../component-library/components/Toast';
 import CardCashbackPanel from './CardCashbackPanel';
 import { CashbackPanelSelectors } from './CashbackPanel.testIds';
 import { selectCardActiveProviderId } from '../../../../../selectors/cardController';
@@ -20,6 +20,14 @@ const mockNavigation = {
 };
 const mockStartLinkFlow = jest.fn();
 
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
+
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => mockNavigation,
@@ -36,10 +44,16 @@ jest.mock('../../../../../selectors/cardController', () => ({
 }));
 
 const mockAccountByAddress = jest.fn();
-jest.mock('../../../../../selectors/accountsController', () => ({
-  getMemoizedInternalAccountByAddress: (_state: unknown, address: string) =>
-    mockAccountByAddress(address),
-}));
+jest.mock('../../../../../selectors/accountsController', () => {
+  const actual = jest.requireActual(
+    '../../../../../selectors/accountsController',
+  );
+  return {
+    ...actual,
+    getMemoizedInternalAccountByAddress: (_state: unknown, address: string) =>
+      mockAccountByAddress(address),
+  };
+});
 
 jest.mock('../../hooks/useRedeemableWallet');
 jest.mock('../../hooks/useRedeemDestination');
@@ -54,7 +68,7 @@ jest.mock('../../../../../util/haptics');
 
 const mockWithdraw = jest.fn();
 const mockResetWithdraw = jest.fn();
-const mockShowToast = jest.fn();
+const mockShowToast = jest.mocked(toast);
 
 const walletState = (overrides: Record<string, unknown> = {}) =>
   ({
@@ -89,17 +103,7 @@ const destinationState = (
 
 const panelTree = (
   props: React.ComponentProps<typeof CardCashbackPanel> = {},
-) => (
-  <ToastContext.Provider
-    value={{
-      toastRef: {
-        current: { showToast: mockShowToast, closeToast: jest.fn() },
-      },
-    }}
-  >
-    <CardCashbackPanel {...props} />
-  </ToastContext.Provider>
-);
+) => <CardCashbackPanel {...props} />;
 
 const renderPanel = (
   props: React.ComponentProps<typeof CardCashbackPanel> = {},
@@ -290,7 +294,8 @@ describe('CardCashbackPanel', () => {
 
     expect(mockShowToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: '$12.30 cashback sent to Account 2' }],
+        title: '$12.30 cashback sent to Account 2',
+        severity: ToastSeverity.Success,
       }),
     );
   });
@@ -325,13 +330,8 @@ describe('CardCashbackPanel', () => {
 
     expect(mockShowToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          {
-            label: strings(
-              'card.card_home.cashback_panel.payout_toast_generic',
-            ),
-          },
-        ],
+        title: strings('card.card_home.cashback_panel.payout_toast_generic'),
+        severity: ToastSeverity.Success,
       }),
     );
   });
@@ -345,9 +345,8 @@ describe('CardCashbackPanel', () => {
 
     expect(mockShowToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [
-          { label: strings('card.card_home.cashback_panel.payout_failed') },
-        ],
+        title: strings('card.card_home.cashback_panel.payout_failed'),
+        severity: ToastSeverity.Danger,
       }),
     );
   });
@@ -441,7 +440,8 @@ describe('CardCashbackPanel Immersve', () => {
 
     expect(mockShowToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        labelOptions: [{ label: 'Your Money account cannot sign this claim' }],
+        title: 'Your Money account cannot sign this claim',
+        severity: ToastSeverity.Danger,
       }),
     );
   });

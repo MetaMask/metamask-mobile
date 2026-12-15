@@ -79,31 +79,76 @@ describe('RewardsSettingsView', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('shows an already saved code as read-only', async () => {
-    const storedCode =
-      referralMeFixture('referee').referred_by?.referral_code ?? '';
-    const { findByTestId, getByTestId, getByText, queryByTestId } =
-      renderRewardsSettingsView({
-        persona: 'referee',
-      });
+  it.each([
+    ['a referee', 'referee', referralMeFixture('referee')],
+    [
+      'a referrer who was also referred',
+      'referee',
+      referralMeFixture('referrer', {
+        roles: ['REFERRER', 'REFEREE'],
+        referred_by: { referral_code: 'FRIEND1' },
+      }),
+    ],
+  ] as const)(
+    'shows an already saved code as read-only for %s',
+    async (_label, persona, referralMe) => {
+      const storedCode = referralMe.referred_by?.referral_code ?? '';
+      const { findByTestId, getByTestId, getByText, queryByTestId } =
+        renderRewardsSettingsView({ persona, referralMe });
+
+      const input = await findByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.INPUT);
+
+      expect(input).toHaveProp('value', storedCode);
+      expect(input).toBeDisabled();
+      expect(
+        getByText(REFERRAL_LOCALIZED_TEXT.settingsReferralLinkedDescription, {
+          exact: false,
+        }),
+      ).toBeOnTheScreen();
+
+      fireEvent.changeText(input, 'NEWCODE');
+
+      expect(getByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.INPUT)).toHaveProp(
+        'value',
+        storedCode,
+      );
+      expect(
+        queryByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.APPLY),
+      ).not.toBeOnTheScreen();
+    },
+  );
+
+  it('lets a regular referrer who was not referred enter a code', async () => {
+    const { findByTestId, getByTestId } = renderRewardsSettingsView({
+      persona: 'referrer',
+      referralMe: referralMeFixture('referrer', { user_type: 'REGULAR' }),
+    });
 
     const input = await findByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.INPUT);
 
-    expect(input).toHaveProp('value', storedCode);
-    expect(
-      getByText(REFERRAL_LOCALIZED_TEXT.settingsReferralLinkedDescription, {
-        exact: false,
-      }),
-    ).toBeOnTheScreen();
-
-    fireEvent.changeText(input, 'NEWCODE');
+    expect(input).not.toBeDisabled();
+    fireEvent.changeText(input, 'ab-1');
 
     expect(getByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.INPUT)).toHaveProp(
       'value',
-      storedCode,
+      'AB1',
     );
     expect(
-      queryByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.APPLY),
+      getByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.APPLY),
+    ).toBeOnTheScreen();
+  });
+
+  it('hides the referral section for a KOL referrer', async () => {
+    const { findByTestId, queryByTestId } = renderRewardsSettingsView({
+      persona: 'referrer',
+      referralMe: referralMeFixture('referrer', { user_type: 'KOL' }),
+    });
+
+    expect(
+      await findByTestId(REWARDS_SETTINGS_SAFE_AREA_TEST_ID),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(REFERRED_BY_CODE_SECTION_TEST_IDS.SECTION),
     ).not.toBeOnTheScreen();
   });
 

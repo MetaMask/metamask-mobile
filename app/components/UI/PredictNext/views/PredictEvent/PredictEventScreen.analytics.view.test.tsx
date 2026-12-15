@@ -3,16 +3,23 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   configurePredictNextFeeds,
   makePredictNextPlayerPropsEvent,
+  makePredictNextPosition,
   mockPredictNextMessenger,
   publishPredictNextQuoteUpdate,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
+import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import NetInfo from '@react-native-community/netinfo';
+import type { InfiniteData } from '@tanstack/react-query';
+import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
+import { portfolioQueries } from '../../queries/portfolioQueries';
 import type {
   PredictDecimal,
   PredictEntityId,
   PredictEvent,
+  PredictPositionsPage,
   PredictTimestamp,
   PredictVenueId,
 } from '../../types';
@@ -20,8 +27,10 @@ import { EventMarketLayoutSectionTestIds } from './internal/EventMarketLayoutSec
 import { EventMarketListTestIds } from './internal/EventMarketList.testIds';
 import { EventMarketPeriodChipsTestIds } from './internal/EventMarketPeriodChips.testIds';
 import { EventMarketSectionTestIds } from './internal/EventMarketSection.testIds';
+import { EVENT_POSITIONS_PAGE_PARAMS } from './internal/useEventPositions';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 
+const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 const venueId = 'kalshi' as PredictVenueId;
 const eventId = 'event-1' as PredictEntityId;
 const routeParams = { venueId, eventId, titleSnapshot: 'Snapshot title' };
@@ -37,7 +46,13 @@ const named = (trackEvent: jest.SpyInstance, event: { category: string }) =>
     .filter(({ name }) => name === event.category)
     .map(({ properties }) => properties);
 
-const resolveEvent = (event: PredictEvent) =>
+const resolveEvent = (
+  event: PredictEvent,
+  readPositions = async (): Promise<PredictPositionsPage> => ({
+    venueId,
+    positions: [],
+  }),
+) =>
   mockPredictNextMessenger(async (action: string) => {
     if (action === 'PredictMarketDataService:getEvent') {
       return Promise.resolve({ ...event, venueId, id: eventId });
@@ -46,7 +61,7 @@ const resolveEvent = (event: PredictEvent) =>
       return Promise.resolve({ venueId, points: [] });
     }
     if (action === 'PredictPortfolioService:getPositions') {
-      return Promise.resolve({ venueId, positions: [] });
+      return readPositions();
     }
     return Promise.resolve(undefined);
   });
@@ -57,6 +72,7 @@ describe('PredictEventScreen analytics', () => {
   });
 
   afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
     jest.restoreAllMocks();
   });
 
@@ -85,6 +101,156 @@ describe('PredictEventScreen analytics', () => {
         ],
       ),
     );
+  });
+
+  it('sends one asset view with the Event holdings, even when tabs change', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const event = makePredictNextPlayerPropsEvent();
+    const queryClient = createComponentViewQueryClient();
+    queryClient.setQueryData<InfiniteData<PredictPositionsPage>>(
+      portfolioQueries.getPositions(venueId, EVENT_POSITIONS_PAGE_PARAMS)
+        .queryKey,
+      {
+        pages: [
+          {
+            venueId,
+            positions: [
+              makePredictNextPosition({ marketId: event.markets[0].id }),
+              makePredictNextPosition({ marketId: 'unrelated' }),
+              makePredictNextPosition({
+                marketId: event.markets[0].id,
+                side: 'no',
+                status: 'settled',
+              }),
+            ],
+          },
+        ],
+        pageParams: [undefined],
+      },
+    );
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams, { queryClient });
+
+    await waitFor(() =>
+      expect(
+        named(trackEvent, MetaMetricsEvents.PREDICT_ASSET_VIEWED),
+      ).toHaveLength(1),
+    );
+    fireEvent.press(
+      await view.findByTestId(EventMarketListTestIds.layoutTab('player_props')),
+    );
+
+    expect(named(trackEvent, MetaMetricsEvents.PREDICT_ASSET_VIEWED)).toEqual([
+      expect.objectContaining({
+        trade_type: 'Predict',
+        implementation_type: 'native',
+        venue: 'kalshi',
+        predict_implementation: 'next',
+        account_readiness: expect.any(String),
+        event_id: eventId,
+        event_title: event.title,
+        category: event.category,
+        open_positions_count: 1,
+      }),
+    ]);
+  });
+
+  it('counts the Event open even when the user leaves before positions load', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const readPositions = jest.fn(async () => {
+      await new Promise<void>(() => undefined);
+      return { venueId, positions: [] };
+    });
+    resolveEvent(makePredictNextPlayerPropsEvent(), readPositions);
+    const view = renderPredictEventScreen(routeParams);
+
+    await view.findByTestId(EventMarketListTestIds.layoutTab('player_props'));
+    await waitFor(() => expect(readPositions).toHaveBeenCalled());
+    view.unmount();
+
+    const assetViews = named(
+      trackEvent,
+      MetaMetricsEvents.PREDICT_ASSET_VIEWED,
+    );
+    expect(assetViews).toEqual([
+      expect.objectContaining({ event_id: eventId }),
+    ]);
+    expect(assetViews[0]).not.toHaveProperty('open_positions_count');
+  });
+
+  it('counts the Event open without a position count when offline', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'none', isInternetReachable: false });
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const readPositions = jest.fn(async () => ({ venueId, positions: [] }));
+    resolveEvent(makePredictNextPlayerPropsEvent(), readPositions);
+
+    const view = renderPredictEventScreen(routeParams);
+    await view.findByTestId(EventMarketListTestIds.layoutTab('player_props'));
+
+    const assetViews = named(
+      trackEvent,
+      MetaMetricsEvents.PREDICT_ASSET_VIEWED,
+    );
+    expect(assetViews).toEqual([
+      expect.objectContaining({ event_id: eventId }),
+    ]);
+    expect(assetViews[0]).not.toHaveProperty('open_positions_count');
+    expect(readPositions).not.toHaveBeenCalled();
+  });
+
+  it('still counts the Event open when the positions lookup fails', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const readPositions = jest.fn(async () => {
+      throw new Error('Positions unavailable');
+    });
+    resolveEvent(makePredictNextPlayerPropsEvent(), readPositions);
+
+    const view = renderPredictEventScreen(routeParams);
+    await view.findByTestId(EventMarketListTestIds.layoutTab('player_props'));
+    await waitFor(() => expect(readPositions).toHaveBeenCalled());
+
+    const assetViews = named(
+      trackEvent,
+      MetaMetricsEvents.PREDICT_ASSET_VIEWED,
+    );
+    expect(assetViews).toEqual([
+      expect.objectContaining({ event_id: eventId }),
+    ]);
+    expect(assetViews[0]).not.toHaveProperty('open_positions_count');
+  });
+
+  it('omits the count when the cache still has more positions after five pages', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const event = makePredictNextPlayerPropsEvent();
+    const queryClient = createComponentViewQueryClient();
+    const key = portfolioQueries.getPositions(
+      venueId,
+      EVENT_POSITIONS_PAGE_PARAMS,
+    ).queryKey;
+    queryClient.setQueryData<InfiniteData<PredictPositionsPage>>(key, {
+      pages: Array.from({ length: 5 }, (_, index) => ({
+        venueId,
+        positions: [makePredictNextPosition({ marketId: event.markets[0].id })],
+        nextCursor: `page-${index + 2}`,
+      })),
+      pageParams: [undefined, 'page-2', 'page-3', 'page-4', 'page-5'],
+    });
+    resolveEvent(event);
+
+    const view = renderPredictEventScreen(routeParams, { queryClient });
+    await view.findByTestId(EventMarketListTestIds.layoutTab('player_props'));
+
+    const assetViews = named(
+      trackEvent,
+      MetaMetricsEvents.PREDICT_ASSET_VIEWED,
+    );
+    expect(assetViews).toEqual([
+      expect.objectContaining({ event_id: eventId }),
+    ]);
+    expect(assetViews[0]).not.toHaveProperty('open_positions_count');
   });
 
   it('does not report the Event again when a live quote redraws it', async () => {

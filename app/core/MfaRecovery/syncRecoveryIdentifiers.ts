@@ -21,8 +21,8 @@ export type RemovePasskeyFromRecoveryOptions = Pick<
 /**
  * Keeps passwordless recovery in step with a newly enrolled method. Sets
  * recovery up on first enrollment; afterwards, adds each passkey Auth approved
- * that Cubist does not have yet. Does nothing unless recovery is enabled (the
- * `mfaRecovery` flag is on and Cubist is configured) and the wallet uses social login.
+ * that the escrow does not have yet. Does nothing unless recovery is enabled (the
+ * `mfaRecovery` flag is on and a recovery escrow is configured) and the wallet uses social login.
  *
  * @param method - The method that was just enrolled.
  * @param options - How to prove the user.
@@ -63,10 +63,10 @@ export async function syncRecoveryAfterEnroll(
 }
 
 /**
- * Removes a passkey from Cubist before it is removed from Auth. Cubist must
+ * Removes a passkey from the escrow before it is removed from Auth. The escrow must
  * drop it first: once Auth no longer approves it, escrows reject any later
  * identifier update that still lists it. Does nothing when recovery is not set
- * up or Cubist does not have the passkey.
+ * up or the escrow does not have the passkey.
  *
  * @param credentialId - The WebAuthn credential ID of the passkey.
  * @param options - How to prove the user.

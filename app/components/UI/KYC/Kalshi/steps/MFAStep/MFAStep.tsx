@@ -77,13 +77,13 @@ const MFAStep = ({ mfaSession, mfaCompleted, onBack }: MFAStepProps) => {
       if (!mountedRef.current) {
         return;
       }
-      if (next !== 'mfa') {
+      if (next.id !== 'mfa') {
         return;
       }
       next = await VendorOnboardingController.startSession({
         vendor: KALSHI_VENDOR,
       });
-      if (next === 'mfa') {
+      if (next.id === 'mfa') {
         throw new Error(strings('kyc.kalshi_onboarding.mfa_step_stuck'));
       }
       // The session already exists. The email page takes a held token to mean

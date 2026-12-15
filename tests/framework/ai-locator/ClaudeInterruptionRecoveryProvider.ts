@@ -47,6 +47,36 @@ const DISMISS_ACTION_PATTERN =
   /(no[\s,-]*thanks|not[\s-]now|\bclose\b|\bdismiss\b|\bskip\b|\bcancel\b|\blater\b|got[\s-]it|^x$|^×$)/i;
 
 /**
+ * Allowed strategies for AI-suggested dismiss controls. XPath and coordinate
+ * targets are refused so the model cannot tap generic/full-screen containers.
+ */
+const SPECIFIC_DISMISS_STRATEGIES = new Set(['testID', 'label', 'text']);
+
+const UNSAFE_DISMISS_LOCATOR_VALUE_PATTERN =
+  /(^\/\/|^\(\/\/|\[\s*\d+\s*,\s*\d+\s*\]\s*\[\s*\d+\s*,\s*\d+\s*\]|^\d+\s*,\s*\d+$|\b(?:ViewGroup|FrameLayout|LinearLayout|RelativeLayout|ScrollView|XCUIElementTypeOther|XCUIElementTypeApplication)\b)/i;
+
+/**
+ * Guardrail ensuring an AI-suggested dismiss locator names a specific control
+ * (testID, accessibility label, or visible text) rather than an XPath,
+ * coordinate pair, or generic container ViewGroup.
+ */
+export function isSpecificDismissLocator(
+  locator: RecoveredLocator | null | undefined,
+): locator is Extract<
+  RecoveredLocator,
+  { strategy: 'testID' | 'label' | 'text' }
+> {
+  if (!locator || !SPECIFIC_DISMISS_STRATEGIES.has(locator.strategy)) {
+    return false;
+  }
+  const value = locator.value?.trim();
+  if (!value) {
+    return false;
+  }
+  return !UNSAFE_DISMISS_LOCATOR_VALUE_PATTERN.test(value);
+}
+
+/**
  * Guardrail for AI-suggested dismiss controls.
  *
  * Every non-empty string describing the control (locator value, model label,
@@ -139,7 +169,7 @@ Accessibility tree:
 ${context.pageSource.slice(0, MAX_PAGE_SOURCE_CHARS)}
 
 Return only valid JSON with this exact shape:
-{"blocking":true|false,"screenName":"kebab-case-name","reason":"...","dismissLabel":"visible label","dismissLocator":{"strategy":"testID|label|text|nativeXPath","value":"..."}}
+{"blocking":true|false,"screenName":"kebab-case-name","reason":"...","dismissLabel":"visible label","dismissLocator":{"strategy":"testID|label|text","value":"..."}}
 
 Rules:
 - blocking is true only for overlays the test did not ask for: marketing or
@@ -152,7 +182,8 @@ Rules:
   without consenting: "No thanks", "Not now", "Maybe later", "Skip", "Cancel",
   or a close (X) button. Never accept, agree, confirm, enable, sign, buy,
   continue or similar actions.
-- Prefer testID, then label, then visible text. Never return coordinates.
+- Prefer testID, then label, then visible text. Never return XPath,
+  coordinates, or container ViewGroups.
 - Omit dismissLabel and dismissLocator when blocking is false.`;
 }
 
@@ -201,12 +232,18 @@ function isRecoveredLocator(value: unknown): value is RecoveredLocator {
     return false;
   }
   const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.value === 'string' &&
-    candidate.value.length > 0 &&
-    (candidate.strategy === 'testID' ||
-      candidate.strategy === 'label' ||
-      candidate.strategy === 'text' ||
-      candidate.strategy === 'nativeXPath')
-  );
+  if (typeof candidate.value !== 'string' || candidate.value.length === 0) {
+    return false;
+  }
+  if (
+    candidate.strategy !== 'testID' &&
+    candidate.strategy !== 'label' &&
+    candidate.strategy !== 'text'
+  ) {
+    return false;
+  }
+  return isSpecificDismissLocator({
+    strategy: candidate.strategy,
+    value: candidate.value,
+  });
 }

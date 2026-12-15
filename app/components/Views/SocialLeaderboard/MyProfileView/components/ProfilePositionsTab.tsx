@@ -206,7 +206,7 @@ const ProfilePositionsTab: React.FC<ProfilePositionsTabProps> = ({
               >
                 <DottedUnderline
                   color={colors.text.default}
-                  twClassName="self-start shrink-0"
+                  className="shrink-0 self-start"
                 >
                   <Text
                     variant={TextVariant.BodySm}

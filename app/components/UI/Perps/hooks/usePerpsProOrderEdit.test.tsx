@@ -211,6 +211,11 @@ const confirmEdit = async (field: 'price' | 'size') => {
   });
 };
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 describe('usePerpsProOrderEdit', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -371,6 +376,17 @@ describe('usePerpsProOrderEdit', () => {
     await act(async () => {
       resolveEdit({ success: true, orderId: order.orderId });
     });
+  });
+
+  it('refuses a watch-only account at confirm without editing the order', async () => {
+    const orderEdit = await renderOrderEditHarness();
+    await openEditSheet(orderEdit, 'price');
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+
+    await confirmEdit('price');
+
+    expect(mockEditOrder).not.toHaveBeenCalled();
+    expect(mockUpdateOrderOptimistic).not.toHaveBeenCalled();
   });
 
   it('closes the sheet without submitting when the value is unchanged', async () => {

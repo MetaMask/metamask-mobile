@@ -10,6 +10,7 @@
 
 import '../../../../../tests/component-view/mocks';
 import type { Profile } from '@metamask/profile-controller';
+import { createDeferredPromise } from '@metamask/utils';
 import NetInfo from '@react-native-community/netinfo';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
@@ -20,7 +21,13 @@ import {
   within,
 } from '@testing-library/react-native';
 import React from 'react';
-import { AccessibilityInfo, Linking, StyleSheet, Text } from 'react-native';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Linking,
+  StyleSheet,
+  Text,
+} from 'react-native';
 import type NetInfoMock from '../../../../__mocks__/@react-native-community/netinfo';
 import { AccountCellIds } from '../../../../component-library/components-temp/MultichainAccounts/AccountCell/AccountCell.testIds';
 import Routes from '../../../../constants/navigation/Routes';
@@ -29,7 +36,12 @@ import { SOCIAL_TERMS_ACCEPTED } from '../../../../constants/storage';
 import Engine from '../../../../core/Engine';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import { updateBgState } from '../../../../core/redux/slices/engine';
-import { getRouteProbeTestId } from '../../../../../tests/component-view/render';
+import {
+  createRouteNameAndParamsProbe,
+  findRouteParams,
+  getRouteProbeTestId,
+} from '../../../../../tests/component-view/render';
+import { interactionsOf } from '../../../../../tests/component-view/helpers/analytics';
 import {
   renderSocialProfileOnboarding,
   SECOND_ONBOARDING_EVM_ACCOUNT,
@@ -43,7 +55,10 @@ import {
   MAX_DISPLAY_NAME_LENGTH,
 } from './profileOnboardingDraft';
 import { SocialEvent } from '../analytics/socialEvents';
+import { SocialOnboardingVariant } from './abTestConfig';
+import { XAuthError, XAuthErrorType } from '../../../../core/XAuthService';
 import { analytics } from '../../../../util/analytics/analytics';
+import { flushPromises } from '../../../../util/test/utils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import { SocialProfileOnboardingSelectorsIDs } from './SocialProfileOnboardingView.testIds';
 import {
@@ -57,6 +72,7 @@ import {
   ensureSocialTermsAccepted,
   hasAcceptedSocialTerms,
   resetSocialTermsAcceptance,
+  setPendingSocialEntry,
   takePendingSocialEntry,
 } from '../terms/socialTermsAcceptance';
 import { SocialTermsSheetSelectorsIDs } from '../terms/SocialTermsSheet';
@@ -445,6 +461,24 @@ const renderOnboarding = async (
   return result;
 };
 
+const renderNoIntro = async (
+  extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
+  {
+    trackSocialAnalytics = false,
+    pna25Acknowledged = true,
+    withEntryRoute = false,
+  } = {},
+): Promise<ReturnType<typeof renderSocialProfileOnboarding>> => {
+  const result = renderSocialProfileOnboarding(extraRoutes, {
+    skipIntro: true,
+    trackSocialAnalytics,
+    pna25Acknowledged,
+    withEntryRoute,
+  });
+  await waitFor(() => expect(continueDisabled()).toBe(false));
+  return result;
+};
+
 const openManualUsernameStep = async (
   ...args: Parameters<typeof renderSocialProfileOnboarding>
 ) => {
@@ -572,6 +606,10 @@ const restoreProfileControllerMocks = () => {
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
   });
+  jest.mocked(Engine.context.ProfileController.disconnectX).mockReset();
+  jest
+    .mocked(Engine.context.ProfileController.disconnectX)
+    .mockResolvedValue(undefined);
 };
 
 const GATE = { trigger: SocialEvent.OnboardingTrigger.FOLLOW };
@@ -3248,6 +3286,34 @@ describe('SocialProfileOnboardingView', () => {
       ).not.toHaveBeenCalled();
     });
 
+    it.each([false, true])(
+      'resumes a shared post on finding an existing profile (older terms: %s)',
+      async (needsTerms) => {
+        if (needsTerms) {
+          await storeOlderTermsVersion();
+        }
+        jest
+          .mocked(Engine.context.ProfileController.fetchAndUpdateProfile)
+          .mockResolvedValue(EXISTING_PROFILE);
+        const resumePost = jest.fn();
+        setPendingSocialEntry(resumePost);
+
+        renderSocialProfileOnboarding(
+          [{ name: Routes.HOME_TABS, Component: FeedExitStackProbe }],
+          {
+            initialParams: { trigger: SocialEvent.OnboardingTrigger.DEEPLINK },
+          },
+        );
+        if (needsTerms) {
+          await screen.findByTestId(SocialTermsSheetSelectorsIDs.SHEET);
+          expect(resumePost).not.toHaveBeenCalled();
+          agreeToTerms();
+        }
+
+        await waitFor(() => expect(resumePost).toHaveBeenCalledTimes(1));
+      },
+    );
+
     it('keeps the intro actions disabled until the profile check settles', async () => {
       let resolveLookup: (profile: Profile) => void = () => undefined;
       jest
@@ -3431,21 +3497,6 @@ describe('SocialProfileOnboardingView', () => {
   });
 
   describe('no-intro treatment (TSA-1925)', () => {
-    const renderNoIntro = async (
-      extraRoutes: Parameters<typeof renderSocialProfileOnboarding>[0] = [],
-      { trackSocialAnalytics = false, pna25Acknowledged = true } = {},
-    ) => {
-      const result = renderSocialProfileOnboarding(extraRoutes, {
-        skipIntro: true,
-        trackSocialAnalytics,
-        pna25Acknowledged,
-      });
-      await waitFor(() => {
-        expect(continueDisabled()).toBe(false);
-      });
-      return result;
-    };
-
     beforeEach(async () => {
       await resetSocialTermsAcceptance();
     });
@@ -3543,19 +3594,6 @@ describe('SocialProfileOnboardingView', () => {
             SocialProfileOnboardingSelectorsIDs.CREATE_MANUALLY_BUTTON,
           ),
         );
-
-      /** Properties of each Social UI Interaction of one type. */
-      const interactionsOf = (
-        trackEventSpy: jest.SpyInstance,
-        interactionType: string,
-      ): Record<string, unknown>[] =>
-        trackEventSpy.mock.calls
-          .filter(
-            ([event]) =>
-              event.name === MetaMetricsEvents.SOCIAL_UI_INTERACTION.category &&
-              event.properties.interaction_type === interactionType,
-          )
-          .map(([event]) => event.properties);
 
       beforeEach(() => {
         jest.mocked(Engine.controllerMessenger.call).mockClear();
@@ -4378,6 +4416,487 @@ describe('SocialProfileOnboardingView', () => {
       } finally {
         trackEventSpy.mockRestore();
       }
+    });
+  });
+
+  describe('contextual sheet entry (TSA-1925 Variant B)', () => {
+    const gateSheetRoute = {
+      name: Routes.SOCIAL.PROFILE_GATE_SHEET,
+      Component: createRouteNameAndParamsProbe(
+        Routes.SOCIAL.PROFILE_GATE_SHEET,
+      ),
+    };
+
+    const renderFromSheet = async (
+      path: 'manual' | 'x',
+      { trackSocialAnalytics = false, pna25Acknowledged = true } = {},
+    ) => {
+      const result = renderSocialProfileOnboarding([gateSheetRoute], {
+        variant: SocialOnboardingVariant.ContextualSheet,
+        trackSocialAnalytics,
+        pna25Acknowledged,
+        initialParams: {
+          trigger: SocialEvent.OnboardingTrigger.FOLLOW,
+          entry: 'gate_sheet',
+          path,
+          targetUsername: 'hyeon',
+        },
+      });
+      return result;
+    };
+
+    beforeEach(async () => {
+      await resetSocialTermsAcceptance();
+      goOnline();
+    });
+
+    it('opens the manual path on Claim a username without the X shortcut or footnote', async () => {
+      await renderFromSheet('manual');
+
+      await waitFor(() => expect(continueDisabled()).toBe(false));
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          strings('social_leaderboard.profile_onboarding.claim_username'),
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE,
+        ),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(SocialTermsSheetSelectorsIDs.SHEET),
+      ).not.toBeOnTheScreen();
+      expect(Engine.context.ProfileController.connectX).not.toHaveBeenCalled();
+    });
+
+    it('records the terms the sheet footnote asked for', async () => {
+      expect(hasAcceptedSocialTerms()).toBe(false);
+
+      await renderFromSheet('manual');
+
+      await waitFor(() => expect(hasAcceptedSocialTerms()).toBe(true));
+    });
+
+    it('reports the terms acceptance from the onboarding screen', async () => {
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+
+      try {
+        await renderFromSheet('manual', { trackSocialAnalytics: true });
+
+        await waitFor(() =>
+          expect(
+            trackEventSpy.mock.calls.filter(
+              ([event]) =>
+                event.name === MetaMetricsEvents.SOCIAL_TERMS_ACCEPTED.category,
+            ),
+          ).toHaveLength(1),
+        );
+      } finally {
+        trackEventSpy.mockRestore();
+      }
+    });
+
+    it('starts X sign-in straight away when X was chosen on the sheet', async () => {
+      signIn();
+
+      await renderFromSheet('x');
+
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        ),
+      ).toBeOnTheScreen();
+      expect(Engine.context.ProfileController.connectX).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(hasAcceptedSocialTerms()).toBe(true);
+      expect(
+        screen.queryByTestId(
+          SocialProfileOnboardingSelectorsIDs.TERMS_FOOTNOTE,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('acknowledges the privacy notice and starts account verification when X was chosen on the sheet', async () => {
+      signIn();
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+
+      try {
+        const { store } = await renderFromSheet('x', {
+          trackSocialAnalytics: true,
+          pna25Acknowledged: false,
+        });
+
+        expect(
+          await screen.findByTestId(
+            SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+          ),
+        ).toBeOnTheScreen();
+        expect(store.getState().legalNotices.isPna25Acknowledged).toBe(true);
+        expect(
+          interactionsOf(
+            trackEventSpy,
+            SocialEvent.Interaction.PRIVACY_NOTICE_ACKNOWLEDGED,
+          ),
+        ).toHaveLength(1);
+        expect(
+          interactionsOf(
+            trackEventSpy,
+            SocialEvent.Interaction.ACCOUNT_VERIFICATION_STARTED,
+          ),
+        ).toHaveLength(1);
+      } finally {
+        trackEventSpy.mockRestore();
+      }
+    });
+
+    it('does not start X sign-in on the manual path', async () => {
+      signIn();
+
+      await renderFromSheet('manual');
+
+      await waitFor(() => expect(continueDisabled()).toBe(false));
+      expect(Engine.context.ProfileController.connectX).not.toHaveBeenCalled();
+    });
+
+    it('goes back from the X identity step to the sheet and keeps the tapped action', async () => {
+      signIn();
+      const resume = jest.fn();
+      setPendingSocialEntry(resume);
+      setPendingReactionResume('post-1');
+      await renderFromSheet('x');
+      await screen.findByTestId(
+        SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+      );
+
+      pressBack();
+
+      expect(
+        await findRouteParams(
+          screen.findByTestId,
+          Routes.SOCIAL.PROFILE_GATE_SHEET,
+        ),
+      ).toEqual({
+        trigger: SocialEvent.OnboardingTrigger.FOLLOW,
+        targetUsername: 'hyeon',
+      });
+      expect(takePendingSocialEntry()).toBe(resume);
+      expect(takePendingReactionResume('post-1')).toBe(true);
+    });
+
+    it('returns to the sheet without a dismissal when X sign-in is cancelled', async () => {
+      signIn();
+      const trackEventSpy = jest.spyOn(analytics, 'trackEvent');
+      jest
+        .mocked(Engine.context.ProfileController.connectX)
+        .mockRejectedValue(
+          new XAuthError(XAuthErrorType.UserCancelled, 'cancelled'),
+        );
+      const resume = jest.fn();
+      setPendingSocialEntry(resume);
+
+      try {
+        await renderFromSheet('x', { trackSocialAnalytics: true });
+
+        expect(
+          await screen.findByTestId(
+            getRouteProbeTestId(Routes.SOCIAL.PROFILE_GATE_SHEET),
+          ),
+        ).toBeOnTheScreen();
+        expect(takePendingSocialEntry()).toBe(resume);
+        expect(
+          trackEventSpy.mock.calls.filter(
+            ([event]) =>
+              event.name ===
+              MetaMetricsEvents.SOCIAL_ONBOARDING_DISMISSED.category,
+          ),
+        ).toHaveLength(0);
+      } finally {
+        trackEventSpy.mockRestore();
+      }
+    });
+
+    it('stays on the form and shows the error when X sign-in fails', async () => {
+      signIn();
+      jest
+        .mocked(Engine.context.ProfileController.connectX)
+        .mockRejectedValue(new Error('network'));
+
+      await renderFromSheet('x');
+
+      expect(
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.CONNECT_X_ERROR,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(SocialProfileOnboardingSelectorsIDs.USERNAME_STEP),
+      ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getRouteProbeTestId(Routes.SOCIAL.PROFILE_GATE_SHEET),
+        ),
+      ).not.toBeOnTheScreen();
+      const retryXButton = screen.getByTestId(
+        SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+      );
+      expect(retryXButton).toBeOnTheScreen();
+
+      fireEvent.press(retryXButton);
+
+      await waitFor(() =>
+        expect(Engine.context.ProfileController.connectX).toHaveBeenCalledTimes(
+          2,
+        ),
+      );
+    });
+
+    it('does not offer creation to a user whose profile already exists', async () => {
+      signIn();
+      jest
+        .mocked(Engine.context.ProfileController.fetchAndUpdateProfile)
+        .mockResolvedValue(EXISTING_PROFILE);
+      await renderFromSheet('x');
+
+      await waitFor(() =>
+        expect(
+          Engine.context.ProfileController.fetchAndUpdateProfile,
+        ).toHaveBeenCalled(),
+      );
+
+      expect(Engine.context.ProfileController.connectX).not.toHaveBeenCalled();
+    });
+
+    describe('disconnect X on onboarding exit', () => {
+      const pressUseXProfile = (): void => {
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.USE_X_PROFILE_BUTTON,
+          ),
+        );
+      };
+
+      const renderOnXIdentityStep = async ({
+        withEntryRoute = false,
+      } = {}): Promise<void> => {
+        await acceptSocialTerms();
+        await renderNoIntro([], { withEntryRoute });
+        pressUseXProfile();
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+      };
+
+      const closeOnboardingAndFlush = async (): Promise<void> => {
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+        // Cleanup looks up the auth session before calling disconnectX.
+        await act(async () => {
+          await flushPromises();
+        });
+      };
+
+      it('disconnects X using the session profile ID when the user closes before creating a profile', async () => {
+        signIn();
+        await renderFromSheet('x');
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledWith(SIGNED_IN_SESSION.canonicalProfileId);
+        });
+      });
+
+      it('does not call disconnectX when the profile was created before closing', async () => {
+        // Accept terms so the intro can start X sign-in without a terms sheet.
+        await acceptSocialTerms();
+        signIn();
+        await renderOnboarding();
+
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONNECT_X_BUTTON,
+          ),
+        );
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+          ),
+        );
+        await screen.findByText('Account 1');
+        fireEvent.press(
+          screen.getByTestId(
+            SocialProfileOnboardingSelectorsIDs.CONTINUE_BUTTON,
+          ),
+        );
+        await waitFor(() => expect(letsGoDisabled()).toBe(false));
+
+        await closeOnboardingAndFlush();
+
+        expect(
+          Engine.context.ProfileController.disconnectX,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('does not call disconnectX when the user closes without connecting X', async () => {
+        signIn();
+        await renderFromSheet('manual');
+        await waitFor(() => expect(continueDisabled()).toBe(false));
+
+        await closeOnboardingAndFlush();
+
+        expect(
+          Engine.context.ProfileController.disconnectX,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('calls disconnectX when X is connected and the user goes back to the gate sheet', async () => {
+        signIn();
+        await renderFromSheet('x');
+        await screen.findByTestId(
+          SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+        );
+
+        pressBack();
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('calls disconnectX when X is connected and the user goes back to the manual form', async () => {
+        await renderOnXIdentityStep();
+
+        pressBack();
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('waits for X to disconnect before reconnecting from the manual form', async () => {
+        const pendingDisconnect = createDeferredPromise<void>();
+        const { connectX, disconnectX, getXAuthorizationUrl } =
+          Engine.context.ProfileController;
+        jest.mocked(disconnectX).mockReturnValueOnce(pendingDisconnect.promise);
+        await renderOnXIdentityStep();
+
+        pressBack();
+        await waitFor(() =>
+          expect(disconnectX).toHaveBeenCalledWith(
+            SIGNED_IN_SESSION.canonicalProfileId,
+          ),
+        );
+        pressUseXProfile();
+
+        // Authorization is the first step of reconnecting and is recorded even
+        // if the mocked OAuth flow takes longer to reach connectX.
+        expect(getXAuthorizationUrl).toHaveBeenCalledTimes(1);
+        expect(connectX).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+          pendingDisconnect.resolve();
+        });
+
+        await waitFor(() =>
+          expect(
+            screen.getByTestId(
+              SocialProfileOnboardingSelectorsIDs.X_IDENTITY_STEP,
+            ),
+          ).toBeOnTheScreen(),
+        );
+        expect(connectX).toHaveBeenCalledTimes(2);
+      });
+
+      it('calls disconnectX when X is connected and the user dismisses via system back', async () => {
+        const hardwareBack = jest.spyOn(BackHandler, 'addEventListener');
+        await renderOnXIdentityStep({ withEntryRoute: true });
+
+        // Invoke React Navigation's hardware-back handler, not the header button.
+        const backListener = hardwareBack.mock.calls
+          .filter(([event]) => event === 'hardwareBackPress')
+          .at(-1)?.[1] as (() => boolean | null | undefined) | undefined;
+        act(() => {
+          backListener?.();
+        });
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
+
+      it('calls disconnectX when connectX resolves after the sheet is closed', async () => {
+        signIn();
+
+        type ConnectXResult = Awaited<
+          ReturnType<typeof Engine.context.ProfileController.connectX>
+        >;
+        let resolveConnectX!: (value: ConnectXResult) => void;
+        jest
+          .mocked(Engine.context.ProfileController.connectX)
+          .mockReturnValueOnce(
+            new Promise<ConnectXResult>((resolve) => {
+              resolveConnectX = resolve;
+            }),
+          );
+
+        await renderFromSheet('x');
+        await waitFor(() =>
+          expect(
+            Engine.context.ProfileController.connectX,
+          ).toHaveBeenCalledTimes(1),
+        );
+
+        fireEvent.press(
+          screen.getByTestId(SocialProfileOnboardingSelectorsIDs.CLOSE_BUTTON),
+        );
+
+        // The backend can finish linking after the user closes onboarding.
+        await act(async () => {
+          resolveConnectX({
+            xUserId: 'x-user-1',
+            xProfileUrl: 'https://x.com/degangirl',
+            username: 'degangirl',
+            displayName: 'Degan Giri',
+            avatarUrl:
+              'https://pbs.twimg.com/profile_images/2079082606717779969/DcvmQxfE_400x400.jpg',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          });
+        });
+
+        await waitFor(() => {
+          expect(
+            Engine.context.ProfileController.disconnectX,
+          ).toHaveBeenCalledTimes(1);
+        });
+      });
     });
   });
 });

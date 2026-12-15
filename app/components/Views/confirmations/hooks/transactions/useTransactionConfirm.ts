@@ -10,6 +10,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import { useNetworkEnablement } from '../../../../hooks/useNetworkEnablement/useNetworkEnablement';
 import {
   isHardwareAccount,
@@ -49,7 +50,7 @@ export const GO_BACK_TYPES = [
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
   TransactionType.predictClaim,
-  TransactionType.predictDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 

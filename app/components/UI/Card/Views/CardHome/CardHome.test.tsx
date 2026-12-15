@@ -86,13 +86,7 @@ import {
 } from '@testing-library/react-native';
 import { type ReactTestInstance } from 'react-test-renderer';
 import { strings } from '../../../../../../locales/i18n';
-import {
-  Alert,
-  Linking,
-  Platform,
-  RefreshControl,
-  StyleSheet,
-} from 'react-native';
+import { Alert, Linking, Platform, StyleSheet } from 'react-native';
 import { useSelector } from 'react-redux';
 import React from 'react';
 import CardHome from './CardHome';
@@ -996,7 +990,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.manage_card_options.cashback_description':
         'View your balance',
       'card.card_home.manage_card_options.unlink_money_account':
-        'Unlink Money account',
+        'Unlink MetaMask Money',
       'card.card_home.manage_card_options.unlink_money_account_description':
         'Stop spending from your Money balance',
       'card.card_home.manage_card_options.unlink_funding_account':
@@ -1004,7 +998,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_home.manage_card_options.unlink_funding_account_description':
         'Prevent future purchases from {{accountName}}',
       'money.metamask_card.unlink_card_sheet_another_money_account':
-        'another Money account',
+        'another MetaMask Money balance',
       'money.metamask_card.link_title': 'Link card',
       'money.metamask_card.link_card': 'Link card',
       'money.metamask_card.link_subtitle_no_apy':
@@ -2128,7 +2122,7 @@ describe('CardHome Component', () => {
       expect(
         screen.queryByTestId(CardHomeSelectors.CHANGE_ASSET_BUTTON),
       ).not.toBeOnTheScreen();
-      expect(screen.getByText('Unlink Money account')).toBeOnTheScreen();
+      expect(screen.getByText('Unlink MetaMask Money')).toBeOnTheScreen();
       expect(
         screen.getByText('Stop spending from your Money balance'),
       ).toBeOnTheScreen();
@@ -2319,7 +2313,7 @@ describe('CardHome Component', () => {
       expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.MODALS.ID, {
         screen: Routes.CARD.MODALS.UNLINK_MONEY_ACCOUNT,
         params: {
-          fundingSource: 'another Money account',
+          fundingSource: 'another MetaMask Money balance',
           entrypoint: CardEntryPoint.CARD_HOME_UNLINK_MONEY_ACCOUNT,
         },
       });
@@ -5624,15 +5618,25 @@ describe('CardHome Component', () => {
     });
 
     describe('Waiting re-checks on pull to refresh', () => {
-      // The waiting view hands RefreshControl a void wrapper, so awaiting
-      // onRefresh does not wait for the refresh; wait for it to settle.
+      beforeEach(() => {
+        mockNetworkTier = 'NONE';
+      });
+
       const pullToRefresh = async () => {
-        const refreshControl = screen.UNSAFE_getByType(RefreshControl);
+        const getScrollView = () =>
+          screen.queryByTestId(CardHomeStatusViewSelectors.SCROLL_VIEW) ??
+          screen.getByTestId(CardHomeSelectors.CARD_VIEW_TITLE);
+        const { refreshControl } = getScrollView().props;
+        expect(refreshControl && refreshControl.props.enabled !== false).toBe(
+          true,
+        );
+
         await act(async () => {
-          await refreshControl.props.onRefresh();
+          refreshControl.props.onRefresh();
         });
+
         await waitFor(() =>
-          expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(
+          expect(getScrollView().props.refreshControl.props.refreshing).toBe(
             false,
           ),
         );

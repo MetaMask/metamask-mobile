@@ -1,7 +1,7 @@
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
 import StorageWrapper from '../../../../store/storage-wrapper';
 import type { KalshiOnboardingState } from '../contracts/v1/onboarding';
-import { getKalshiOnboardingStateFromKyc } from './accountReadiness';
+import { getKalshiOnboardingStateFromKyc } from '../accountReadiness';
 import {
   getKalshiReadinessReason,
   readLastPredictAccountReadiness,
@@ -49,13 +49,18 @@ describe('getKalshiReadinessReason', () => {
     'step %s status %s (%s) from %s is %s',
     (step, status, onboardingState, previous, reason) => {
       expect(
-        getKalshiReadinessReason({ step, status, onboardingState, previous }),
+        getKalshiReadinessReason({
+          step: step && { id: step },
+          status,
+          onboardingState,
+          previous,
+        }),
       ).toBe(reason);
     },
   );
 
   it('agrees with the readiness mapping on a step-up', () => {
-    expect(getKalshiOnboardingStateFromKyc('sumsub', 'retry')).toBe(
+    expect(getKalshiOnboardingStateFromKyc({ id: 'sumsub' }, 'retry')).toBe(
       'kyc_pending',
     );
   });

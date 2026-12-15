@@ -16,6 +16,4 @@ export const getBridgeTokenSelectorRowKey = (
 export const isBridgeTokenSelectorRowSelected = (
   selectedToken: BridgeToken | undefined,
   item: BridgeToken,
-): boolean =>
-  isSameBridgeToken(selectedToken, item) &&
-  Boolean(selectedToken?.isMoneyToken) === Boolean(item.isMoneyToken);
+): boolean => isSameBridgeToken(selectedToken, item);

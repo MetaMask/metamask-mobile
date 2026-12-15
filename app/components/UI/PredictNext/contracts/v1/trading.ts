@@ -71,8 +71,8 @@ const previewHeader = {
   expiresAt: timestamp,
 };
 
-/** A buy on a fractional Market quotes hundredths of a contract; a sell
- * offers and quotes the held count, in hundredths too (PRED-1664). */
+/** A Kalshi buy opts in to hundredths of a contract. A sell offers and
+ * quotes the held count, in hundredths too (PRED-1664). */
 const buyPreviewSchema = object({
   ...previewHeader,
   estimatedContracts: positiveContracts,
@@ -131,6 +131,8 @@ const buyReceiptSchema = object({
   filledContracts: nullable(amount),
   requestedMaxSpend: amount,
   actualSpend: nullable(amount),
+  actualDebit: optional(amount),
+  chargedFee: optional(amount),
   // Full resolution value of the filled contracts; each binary contract
   // pays one settlement unit. Present only for non-zero fills.
   payoutExposure: nullable(amount),
@@ -167,6 +169,8 @@ const SELL_ONLY_PREVIEW_FIELDS = [
 const BUY_ONLY_RECEIPT_FIELDS = [
   'requestedMaxSpend',
   'actualSpend',
+  'actualDebit',
+  'chargedFee',
   'payoutExposure',
 ] as const;
 const SELL_ONLY_RECEIPT_FIELDS = ['actualProceeds', 'netProceeds'] as const;
