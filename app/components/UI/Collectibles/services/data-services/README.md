@@ -14,6 +14,15 @@ invalidation refreshes the affected families. Each read endpoint can retry a
 transient failure twice. Cancelling a read stops retries. Financial commands
 use the client directly and are never retried by the data service.
 
+Epic interval history uses `getPackTypeEpicIntervals`, keyed by API scope,
+pack type and limit. Its two-second in-memory freshness matches pack statistics;
+explicit invalidation refetches the same request through the Messenger bridge.
+Like the other API reads, it uses the shared retry and circuit-breaker policy;
+client errors such as an invalid limit are not retried.
+The API owns the durable aggregate. Mobile neither persists nor recalculates it.
+The wire contract is documented in
+[Collectibles API PR #2](https://github.com/consensys-vertical-apps/va-mmcx-collectibles-api/pull/2).
+
 Only complete wallet-card responses persist to StorageService, including the
 API-provided balance. Filtered reads, catalogues and buyback offers are not disk
 snapshots. An unfiltered response with a continuation cursor cannot replace

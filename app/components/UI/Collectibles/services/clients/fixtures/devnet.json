@@ -40,7 +40,7 @@
             }
           },
           "expectedValue": "27595468",
-          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_25.webp",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_25.webp",
           "availableCount": null,
           "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
@@ -91,7 +91,7 @@
             }
           },
           "expectedValue": "54799590",
-          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/pokemon_50.webp",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_50.webp",
           "availableCount": null,
           "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
@@ -142,7 +142,7 @@
             }
           },
           "expectedValue": "62110739",
-          "imageUrl": "https://static.cx.metamask.io/collectibles/packs/pack_partner/onepiece_50.webp",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/onepiece_50.webp",
           "availableCount": null,
           "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
         },
@@ -152,6 +152,771 @@
           "pulledSinceLastEpic": 4,
           "epicRatio": 0.04,
           "epicDelta": -96
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:pokemon_100",
+          "external_id": "pokemon_100",
+          "categoryId": "pokemon",
+          "category": "Pokémon",
+          "code": "pokemon_100",
+          "name": "Pokémon 100 Pack",
+          "shortName": "Pokémon 100",
+          "price": "100000000",
+          "priceAmount": "100000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "2000000000",
+          "menuOrder": 10,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "50000000",
+              "end": "120000000"
+            },
+            "uncommon": {
+              "start": "120000000",
+              "end": "220000000"
+            },
+            "rare": {
+              "start": "220000000",
+              "end": "500000000"
+            },
+            "epic": {
+              "start": "500000000",
+              "end": "2000000000"
+            }
+          },
+          "expectedValue": "110000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_100.webp",
+          "availableCount": 100,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 500,
+          "volumeUsd": "50000000000",
+          "pulledSinceLastEpic": 25,
+          "epicRatio": 0.25,
+          "epicDelta": -75
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:pokemon_250",
+          "external_id": "pokemon_250",
+          "categoryId": "pokemon",
+          "category": "Pokémon",
+          "code": "pokemon_250",
+          "name": "Pokémon 250 Pack",
+          "shortName": "Pokémon 250",
+          "price": "250000000",
+          "priceAmount": "250000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "5000000000",
+          "menuOrder": 11,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.045,
+            "epic": 0.005
+          },
+          "tierRanges": {
+            "common": {
+              "start": "125000000",
+              "end": "300000000"
+            },
+            "uncommon": {
+              "start": "300000000",
+              "end": "550000000"
+            },
+            "rare": {
+              "start": "550000000",
+              "end": "1250000000"
+            },
+            "epic": {
+              "start": "1250000000",
+              "end": "5000000000"
+            }
+          },
+          "expectedValue": "275000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_250.webp",
+          "availableCount": 125,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 613,
+          "volumeUsd": "153250000000",
+          "pulledSinceLastEpic": 80,
+          "epicRatio": 0.4,
+          "epicDelta": -120
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:pokemon_500",
+          "external_id": "pokemon_500",
+          "categoryId": "pokemon",
+          "category": "Pokémon",
+          "code": "pokemon_500",
+          "name": "Pokémon 500 Pack",
+          "shortName": "Pokémon 500",
+          "price": "500000000",
+          "priceAmount": "500000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "10000000000",
+          "menuOrder": 12,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "250000000",
+              "end": "600000000"
+            },
+            "uncommon": {
+              "start": "600000000",
+              "end": "1100000000"
+            },
+            "rare": {
+              "start": "1100000000",
+              "end": "2500000000"
+            },
+            "epic": {
+              "start": "2500000000",
+              "end": "10000000000"
+            }
+          },
+          "expectedValue": "550000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_500.webp",
+          "availableCount": 150,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 726,
+          "volumeUsd": "363000000000",
+          "pulledSinceLastEpic": 100,
+          "epicRatio": 1.0,
+          "epicDelta": 0
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:pokemon_1000",
+          "external_id": "pokemon_1000",
+          "categoryId": "pokemon",
+          "category": "Pokémon",
+          "code": "pokemon_1000",
+          "name": "Pokémon 1000 Pack",
+          "shortName": "Pokémon 1000",
+          "price": "1000000000",
+          "priceAmount": "1000000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "20000000000",
+          "menuOrder": 13,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.045,
+            "epic": 0.005
+          },
+          "tierRanges": {
+            "common": {
+              "start": "500000000",
+              "end": "1200000000"
+            },
+            "uncommon": {
+              "start": "1200000000",
+              "end": "2200000000"
+            },
+            "rare": {
+              "start": "2200000000",
+              "end": "5000000000"
+            },
+            "epic": {
+              "start": "5000000000",
+              "end": "20000000000"
+            }
+          },
+          "expectedValue": "1100000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/pokemon_1000.webp",
+          "availableCount": 175,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 839,
+          "volumeUsd": "839000000000",
+          "pulledSinceLastEpic": 130,
+          "epicRatio": 0.65,
+          "epicDelta": -70
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:onepiece_250",
+          "external_id": "onepiece_250",
+          "categoryId": "one-piece",
+          "category": "One Piece",
+          "code": "onepiece_250",
+          "name": "One Piece 250 Pack",
+          "shortName": "One Piece 250",
+          "price": "250000000",
+          "priceAmount": "250000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "5000000000",
+          "menuOrder": 14,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "125000000",
+              "end": "300000000"
+            },
+            "uncommon": {
+              "start": "300000000",
+              "end": "550000000"
+            },
+            "rare": {
+              "start": "550000000",
+              "end": "1250000000"
+            },
+            "epic": {
+              "start": "1250000000",
+              "end": "5000000000"
+            }
+          },
+          "expectedValue": "275000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/onepiece_250.webp",
+          "availableCount": 200,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 952,
+          "volumeUsd": "238000000000",
+          "pulledSinceLastEpic": 200,
+          "epicRatio": 2.0,
+          "epicDelta": 100
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:onepiece_1000",
+          "external_id": "onepiece_1000",
+          "categoryId": "one-piece",
+          "category": "One Piece",
+          "code": "onepiece_1000",
+          "name": "One Piece 1000 Pack",
+          "shortName": "One Piece 1000",
+          "price": "1000000000",
+          "priceAmount": "1000000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "20000000000",
+          "menuOrder": 15,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.045,
+            "epic": 0.005
+          },
+          "tierRanges": {
+            "common": {
+              "start": "500000000",
+              "end": "1200000000"
+            },
+            "uncommon": {
+              "start": "1200000000",
+              "end": "2200000000"
+            },
+            "rare": {
+              "start": "2200000000",
+              "end": "5000000000"
+            },
+            "epic": {
+              "start": "5000000000",
+              "end": "20000000000"
+            }
+          },
+          "expectedValue": "1100000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/onepiece_1000.webp",
+          "availableCount": 225,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1065,
+          "volumeUsd": "1065000000000",
+          "pulledSinceLastEpic": 300,
+          "epicRatio": 1.5,
+          "epicDelta": 100
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:dragonball_50",
+          "external_id": "dragonball_50",
+          "categoryId": "dragon-ball-z",
+          "category": "Dragon Ball Z",
+          "code": "dragonball_50",
+          "name": "Dragon Ball Z 50 Pack",
+          "shortName": "Dragon Ball Z 50",
+          "price": "50000000",
+          "priceAmount": "50000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "1000000000",
+          "menuOrder": 16,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "25000000",
+              "end": "60000000"
+            },
+            "uncommon": {
+              "start": "60000000",
+              "end": "110000000"
+            },
+            "rare": {
+              "start": "110000000",
+              "end": "250000000"
+            },
+            "epic": {
+              "start": "250000000",
+              "end": "1000000000"
+            }
+          },
+          "expectedValue": "55000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/dragonball_50.webp",
+          "availableCount": 250,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1178,
+          "volumeUsd": "58900000000",
+          "pulledSinceLastEpic": 25,
+          "epicRatio": 0.25,
+          "epicDelta": -75
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:dragonball_100",
+          "external_id": "dragonball_100",
+          "categoryId": "dragon-ball-z",
+          "category": "Dragon Ball Z",
+          "code": "dragonball_100",
+          "name": "Dragon Ball Z 100 Pack",
+          "shortName": "Dragon Ball Z 100",
+          "price": "100000000",
+          "priceAmount": "100000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "2000000000",
+          "menuOrder": 17,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.045,
+            "epic": 0.005
+          },
+          "tierRanges": {
+            "common": {
+              "start": "50000000",
+              "end": "120000000"
+            },
+            "uncommon": {
+              "start": "120000000",
+              "end": "220000000"
+            },
+            "rare": {
+              "start": "220000000",
+              "end": "500000000"
+            },
+            "epic": {
+              "start": "500000000",
+              "end": "2000000000"
+            }
+          },
+          "expectedValue": "110000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/dragonball_100.webp",
+          "availableCount": 275,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1291,
+          "volumeUsd": "129100000000",
+          "pulledSinceLastEpic": 80,
+          "epicRatio": 0.4,
+          "epicDelta": -120
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:dragonball_250",
+          "external_id": "dragonball_250",
+          "categoryId": "dragon-ball-z",
+          "category": "Dragon Ball Z",
+          "code": "dragonball_250",
+          "name": "Dragon Ball Z 250 Pack",
+          "shortName": "Dragon Ball Z 250",
+          "price": "250000000",
+          "priceAmount": "250000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "5000000000",
+          "menuOrder": 18,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "125000000",
+              "end": "300000000"
+            },
+            "uncommon": {
+              "start": "300000000",
+              "end": "550000000"
+            },
+            "rare": {
+              "start": "550000000",
+              "end": "1250000000"
+            },
+            "epic": {
+              "start": "1250000000",
+              "end": "5000000000"
+            }
+          },
+          "expectedValue": "275000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/dragonball_250.webp",
+          "availableCount": 300,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1404,
+          "volumeUsd": "351000000000",
+          "pulledSinceLastEpic": 100,
+          "epicRatio": 1.0,
+          "epicDelta": 0
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:sports_25",
+          "external_id": "sports_25",
+          "categoryId": "sports",
+          "category": "Sports",
+          "code": "sports_25",
+          "name": "Sports 25 Pack",
+          "shortName": "Sports 25",
+          "price": "25000000",
+          "priceAmount": "25000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "500000000",
+          "menuOrder": 19,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.045,
+            "epic": 0.005
+          },
+          "tierRanges": {
+            "common": {
+              "start": "12500000",
+              "end": "30000000"
+            },
+            "uncommon": {
+              "start": "30000000",
+              "end": "55000000"
+            },
+            "rare": {
+              "start": "55000000",
+              "end": "125000000"
+            },
+            "epic": {
+              "start": "125000000",
+              "end": "500000000"
+            }
+          },
+          "expectedValue": "27500000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/sports_25.webp",
+          "availableCount": 325,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1517,
+          "volumeUsd": "37925000000",
+          "pulledSinceLastEpic": 130,
+          "epicRatio": 0.65,
+          "epicDelta": -70
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:sports_50",
+          "external_id": "sports_50",
+          "categoryId": "sports",
+          "category": "Sports",
+          "code": "sports_50",
+          "name": "Sports 50 Pack",
+          "shortName": "Sports 50",
+          "price": "50000000",
+          "priceAmount": "50000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "1000000000",
+          "menuOrder": 20,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "25000000",
+              "end": "60000000"
+            },
+            "uncommon": {
+              "start": "60000000",
+              "end": "110000000"
+            },
+            "rare": {
+              "start": "110000000",
+              "end": "250000000"
+            },
+            "epic": {
+              "start": "250000000",
+              "end": "1000000000"
+            }
+          },
+          "expectedValue": "55000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/sports_50.webp",
+          "availableCount": 350,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1630,
+          "volumeUsd": "81500000000",
+          "pulledSinceLastEpic": 200,
+          "epicRatio": 2.0,
+          "epicDelta": 100
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:sports_100",
+          "external_id": "sports_100",
+          "categoryId": "sports",
+          "category": "Sports",
+          "code": "sports_100",
+          "name": "Sports 100 Pack",
+          "shortName": "Sports 100",
+          "price": "100000000",
+          "priceAmount": "100000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "2000000000",
+          "menuOrder": 21,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.045,
+            "epic": 0.005
+          },
+          "tierRanges": {
+            "common": {
+              "start": "50000000",
+              "end": "120000000"
+            },
+            "uncommon": {
+              "start": "120000000",
+              "end": "220000000"
+            },
+            "rare": {
+              "start": "220000000",
+              "end": "500000000"
+            },
+            "epic": {
+              "start": "500000000",
+              "end": "2000000000"
+            }
+          },
+          "expectedValue": "110000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/sports_100.webp",
+          "availableCount": 375,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1743,
+          "volumeUsd": "174300000000",
+          "pulledSinceLastEpic": 300,
+          "epicRatio": 1.5,
+          "epicDelta": 100
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:lorcana_50",
+          "external_id": "lorcana_50",
+          "categoryId": "lorcana",
+          "category": "Lorcana",
+          "code": "lorcana_50",
+          "name": "Lorcana 50 Pack",
+          "shortName": "Lorcana 50",
+          "price": "50000000",
+          "priceAmount": "50000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "1000000000",
+          "menuOrder": 22,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "25000000",
+              "end": "60000000"
+            },
+            "uncommon": {
+              "start": "60000000",
+              "end": "110000000"
+            },
+            "rare": {
+              "start": "110000000",
+              "end": "250000000"
+            },
+            "epic": {
+              "start": "250000000",
+              "end": "1000000000"
+            }
+          },
+          "expectedValue": "55000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/lorcana_50.webp",
+          "availableCount": 400,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1856,
+          "volumeUsd": "92800000000",
+          "pulledSinceLastEpic": 25,
+          "epicRatio": 0.25,
+          "epicDelta": -75
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:lorcana_100",
+          "external_id": "lorcana_100",
+          "categoryId": "lorcana",
+          "category": "Lorcana",
+          "code": "lorcana_100",
+          "name": "Lorcana 100 Pack",
+          "shortName": "Lorcana 100",
+          "price": "100000000",
+          "priceAmount": "100000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "2000000000",
+          "menuOrder": 23,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.045,
+            "epic": 0.005
+          },
+          "tierRanges": {
+            "common": {
+              "start": "50000000",
+              "end": "120000000"
+            },
+            "uncommon": {
+              "start": "120000000",
+              "end": "220000000"
+            },
+            "rare": {
+              "start": "220000000",
+              "end": "500000000"
+            },
+            "epic": {
+              "start": "500000000",
+              "end": "2000000000"
+            }
+          },
+          "expectedValue": "110000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/lorcana_100.webp",
+          "availableCount": 425,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 1969,
+          "volumeUsd": "196900000000",
+          "pulledSinceLastEpic": 80,
+          "epicRatio": 0.4,
+          "epicDelta": -120
+        }
+      },
+      {
+        "pack": {
+          "packType": "pack_partner:riftbound_50",
+          "external_id": "riftbound_50",
+          "categoryId": "riftbound",
+          "category": "Riftbound",
+          "code": "riftbound_50",
+          "name": "Riftbound 50 Pack",
+          "shortName": "Riftbound 50",
+          "price": "50000000",
+          "priceAmount": "50000000",
+          "instantBuybackPercent": 85,
+          "maxValue": "1000000000",
+          "menuOrder": 24,
+          "odds": {
+            "common": 0.75,
+            "uncommon": 0.2,
+            "rare": 0.04,
+            "epic": 0.01
+          },
+          "tierRanges": {
+            "common": {
+              "start": "25000000",
+              "end": "60000000"
+            },
+            "uncommon": {
+              "start": "60000000",
+              "end": "110000000"
+            },
+            "rare": {
+              "start": "110000000",
+              "end": "250000000"
+            },
+            "epic": {
+              "start": "250000000",
+              "end": "1000000000"
+            }
+          },
+          "expectedValue": "55000000",
+          "imageUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/d07880b76c3d3c36f4f1950068c236656db409a3/assets/collectibles/packs/pack_partner/riftbound_50.webp",
+          "availableCount": 450,
+          "assetId": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1/token:Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr"
+        },
+        "stats": {
+          "openedCount": 2082,
+          "volumeUsd": "104100000000",
+          "pulledSinceLastEpic": 100,
+          "epicRatio": 1.0,
+          "epicDelta": 0
         }
       }
     ],
@@ -165,6 +930,26 @@
         "id": "one-piece",
         "name": "One Piece",
         "sortOrder": 2
+      },
+      {
+        "id": "dragon-ball-z",
+        "name": "Dragon Ball Z",
+        "sortOrder": 3
+      },
+      {
+        "id": "sports",
+        "name": "Sports",
+        "sortOrder": 4
+      },
+      {
+        "id": "lorcana",
+        "name": "Lorcana",
+        "sortOrder": 5
+      },
+      {
+        "id": "riftbound",
+        "name": "Riftbound",
+        "sortOrder": 6
       }
     ],
     "from": "2026-11-19T19:08:03.882Z",
@@ -217,6 +1002,246 @@
           "common": 0,
           "uncommon": 0,
           "rare": 0,
+          "epic": 1
+        }
+      },
+      "pack_partner:pokemon_100": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 500,
+        "volumeUsd": "50000000000",
+        "pulledSinceLastEpic": 25,
+        "epicRatio": 0.25,
+        "epicDelta": -75,
+        "openedLast7d": 500,
+        "rarityCounts24h": {
+          "common": 40,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:pokemon_250": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 613,
+        "volumeUsd": "153250000000",
+        "pulledSinceLastEpic": 80,
+        "epicRatio": 0.4,
+        "epicDelta": -120,
+        "openedLast7d": 613,
+        "rarityCounts24h": {
+          "common": 41,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:pokemon_500": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 726,
+        "volumeUsd": "363000000000",
+        "pulledSinceLastEpic": 100,
+        "epicRatio": 1.0,
+        "epicDelta": 0,
+        "openedLast7d": 726,
+        "rarityCounts24h": {
+          "common": 42,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:pokemon_1000": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 839,
+        "volumeUsd": "839000000000",
+        "pulledSinceLastEpic": 130,
+        "epicRatio": 0.65,
+        "epicDelta": -70,
+        "openedLast7d": 839,
+        "rarityCounts24h": {
+          "common": 43,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:onepiece_250": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 952,
+        "volumeUsd": "238000000000",
+        "pulledSinceLastEpic": 200,
+        "epicRatio": 2.0,
+        "epicDelta": 100,
+        "openedLast7d": 952,
+        "rarityCounts24h": {
+          "common": 44,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:onepiece_1000": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1065,
+        "volumeUsd": "1065000000000",
+        "pulledSinceLastEpic": 300,
+        "epicRatio": 1.5,
+        "epicDelta": 100,
+        "openedLast7d": 1065,
+        "rarityCounts24h": {
+          "common": 45,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:dragonball_50": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1178,
+        "volumeUsd": "58900000000",
+        "pulledSinceLastEpic": 25,
+        "epicRatio": 0.25,
+        "epicDelta": -75,
+        "openedLast7d": 1178,
+        "rarityCounts24h": {
+          "common": 46,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:dragonball_100": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1291,
+        "volumeUsd": "129100000000",
+        "pulledSinceLastEpic": 80,
+        "epicRatio": 0.4,
+        "epicDelta": -120,
+        "openedLast7d": 1291,
+        "rarityCounts24h": {
+          "common": 47,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:dragonball_250": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1404,
+        "volumeUsd": "351000000000",
+        "pulledSinceLastEpic": 100,
+        "epicRatio": 1.0,
+        "epicDelta": 0,
+        "openedLast7d": 1404,
+        "rarityCounts24h": {
+          "common": 48,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:sports_25": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1517,
+        "volumeUsd": "37925000000",
+        "pulledSinceLastEpic": 130,
+        "epicRatio": 0.65,
+        "epicDelta": -70,
+        "openedLast7d": 1517,
+        "rarityCounts24h": {
+          "common": 49,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:sports_50": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1630,
+        "volumeUsd": "81500000000",
+        "pulledSinceLastEpic": 200,
+        "epicRatio": 2.0,
+        "epicDelta": 100,
+        "openedLast7d": 1630,
+        "rarityCounts24h": {
+          "common": 50,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:sports_100": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1743,
+        "volumeUsd": "174300000000",
+        "pulledSinceLastEpic": 300,
+        "epicRatio": 1.5,
+        "epicDelta": 100,
+        "openedLast7d": 1743,
+        "rarityCounts24h": {
+          "common": 51,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:lorcana_50": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1856,
+        "volumeUsd": "92800000000",
+        "pulledSinceLastEpic": 25,
+        "epicRatio": 0.25,
+        "epicDelta": -75,
+        "openedLast7d": 1856,
+        "rarityCounts24h": {
+          "common": 52,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:lorcana_100": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 1969,
+        "volumeUsd": "196900000000",
+        "pulledSinceLastEpic": 80,
+        "epicRatio": 0.4,
+        "epicDelta": -120,
+        "openedLast7d": 1969,
+        "rarityCounts24h": {
+          "common": 53,
+          "uncommon": 10,
+          "rare": 3,
+          "epic": 1
+        }
+      },
+      "pack_partner:riftbound_50": {
+        "from": "2026-11-19T19:08:03.882Z",
+        "to": "2026-11-26T19:08:03.882Z",
+        "openedCount": 2082,
+        "volumeUsd": "104100000000",
+        "pulledSinceLastEpic": 100,
+        "epicRatio": 1.0,
+        "epicDelta": 0,
+        "openedLast7d": 2082,
+        "rarityCounts24h": {
+          "common": 54,
+          "uncommon": 10,
+          "rare": 3,
           "epic": 1
         }
       }
@@ -439,5 +1464,65 @@
     "year": null,
     "set": null,
     "categoryId": null
+  },
+  "packCategories": {
+    "categories": [
+      {
+        "id": "pokemon",
+        "label": "Pokémon",
+        "iconKey": "pokemon",
+        "sortOrder": 1
+      },
+      {
+        "id": "one-piece",
+        "label": "One Piece",
+        "iconKey": "one-piece",
+        "sortOrder": 2
+      },
+      {
+        "id": "dragon-ball-z",
+        "label": "Dragon Ball Z",
+        "iconKey": "dragon-ball-z",
+        "sortOrder": 3
+      },
+      {
+        "id": "sports",
+        "label": "Sports",
+        "iconKey": "sports",
+        "sortOrder": 4
+      },
+      {
+        "id": "lorcana",
+        "label": "Lorcana",
+        "iconKey": "lorcana",
+        "sortOrder": 5
+      },
+      {
+        "id": "riftbound",
+        "label": "Riftbound",
+        "iconKey": "riftbound",
+        "sortOrder": 6
+      }
+    ],
+    "categoryByPackType": {
+      "pack_partner:pokemon_25": "pokemon",
+      "pack_partner:pokemon_50": "pokemon",
+      "pack_partner:onepiece_50": "one-piece",
+      "pack_partner:pokemon_100": "pokemon",
+      "pack_partner:pokemon_250": "pokemon",
+      "pack_partner:pokemon_500": "pokemon",
+      "pack_partner:pokemon_1000": "pokemon",
+      "pack_partner:onepiece_250": "one-piece",
+      "pack_partner:onepiece_1000": "one-piece",
+      "pack_partner:dragonball_50": "dragon-ball-z",
+      "pack_partner:dragonball_100": "dragon-ball-z",
+      "pack_partner:dragonball_250": "dragon-ball-z",
+      "pack_partner:sports_25": "sports",
+      "pack_partner:sports_50": "sports",
+      "pack_partner:sports_100": "sports",
+      "pack_partner:lorcana_50": "lorcana",
+      "pack_partner:lorcana_100": "lorcana",
+      "pack_partner:riftbound_50": "riftbound"
+    }
   }
 }

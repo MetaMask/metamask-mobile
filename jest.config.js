@@ -277,6 +277,9 @@ const config = {
   coverageReporters: ['text-summary', 'lcov'],
   coverageDirectory: '<rootDir>/tests/coverage',
   maxWorkers: process.env.CI ? '50%' : '20%',
+  // 4-vCPU GitHub-hosted runners push some tests past Jest's 5 s default.
+  // Matches jest.config.view.js and jest.config.integration.js.
+  testTimeout: process.env.CI ? 30000 : 5000,
   moduleNameMapper: {
     '\\.(svg)$': '<rootDir>/app/__mocks__/svgMock.js',
     '\\.(png)$': '<rootDir>/app/__mocks__/pngMock.js',

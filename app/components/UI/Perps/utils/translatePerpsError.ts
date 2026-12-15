@@ -173,6 +173,12 @@ export const ERROR_CODE_TO_I18N_KEY: Record<PerpsErrorCode, string> = {
   [PERPS_ERROR_CODES.HISTORY_UNSUPPORTED]: 'perps.errors.historyUnsupported',
   [PERPS_ERROR_CODES.ACCOUNT_TIER_CAP_REACHED]:
     'perps.errors.accountTierCapReached',
+  [PERPS_ERROR_CODES.INTEGRATOR_APPROVAL_REQUIRED]:
+    'perps.errors.integratorApprovalRequired',
+  [PERPS_ERROR_CODES.INTEGRATOR_APPROVAL_SLOTS_FULL]:
+    'perps.errors.integratorApprovalSlotsFull',
+  [PERPS_ERROR_CODES.INTEGRATOR_FEE_REJECTED]:
+    'perps.errors.integratorFeeRejected',
   [PERPS_ERROR_CODES.ORDERS_FAILED]: 'perps.errors.ordersFailed',
   [PERPS_ERROR_CODES.ORDERS_STREAM_PAUSED]: 'perps.errors.ordersStreamPaused',
   [PERPS_ERROR_CODES.ORDER_NO_LONGER_OPEN]: 'perps.errors.orderNoLongerOpen',
