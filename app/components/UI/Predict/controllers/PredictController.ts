@@ -1435,7 +1435,9 @@ export class PredictController extends BaseController<
 
   async getPrices(params: GetPriceParams): Promise<GetPriceResponse> {
     const requestKey = JSON.stringify(
-      params.queries.map((query) => query.outcomeTokenId).sort(),
+      params.queries
+        .map((query) => query.outcomeTokenId)
+        .sort((a, b) => a.localeCompare(b)),
     );
     const inFlightRequest = this.inFlightPriceRequests.get(requestKey);
 
