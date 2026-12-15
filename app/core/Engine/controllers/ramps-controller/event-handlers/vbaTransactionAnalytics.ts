@@ -80,24 +80,38 @@ interface AutorampCursorShape {
 }
 
 /**
+ * Fiat of the route an autoramp belongs to: the route's stored source
+ * currency, otherwise its deposit rails currency, otherwise the selected
+ * market's currency. Used for both `currency_source` and the destination's
+ * fiat fallback so the two cannot name different fiats.
+ *
+ * @param autoramp - Cursor of the autoramp the transaction belongs to.
+ * @returns The route fiat code, when known.
+ */
+const resolveRouteFiat = (
+  autoramp: AutorampCursorShape | undefined,
+): string | undefined =>
+  autoramp?.sourceCurrency ??
+  autoramp?.depositRailsSummary?.currency ??
+  readVbaMarket()?.currency;
+
+/**
  * Analytics destination of an autoramp: the route it stores, otherwise the
  * default destination of its fiat, otherwise the selected market's default.
  * Only a transaction none of those identify reports the legacy mUSD pair, and
  * none of the fallbacks borrows the legacy chain for a token they do name.
  *
  * @param autoramp - Cursor of the autoramp the transaction belongs to.
+ * @param fiatCode - Route fiat from {@link resolveRouteFiat}.
  * @returns The `currency_destination_symbol` and, when known, `token_chain_id`.
  */
 const resolveAnalyticsDestination = (
   autoramp: AutorampCursorShape | undefined,
+  fiatCode: string | undefined,
 ): AutorampAnalyticsDestination => {
   if (autoramp?.destination) {
     return getAutorampAnalyticsDestination(autoramp.destination);
   }
-  const fiatCode =
-    autoramp?.sourceCurrency ??
-    autoramp?.depositRailsSummary?.currency ??
-    readVbaMarket()?.currency;
   if (!fiatCode) {
     return LEGACY_VBA_DESTINATION;
   }
@@ -254,7 +268,7 @@ export function readVbaTransactionBaseProperties(
   const autoramp = backgroundState.RampsController?.autoramps?.find(
     (candidate) => candidate.id === autorampId,
   );
-  const fiatCode = autoramp?.depositRailsSummary?.currency;
+  const fiatCode = resolveRouteFiat(autoramp);
   const kyc = backgroundState.KycController;
   const region = toAnalyticsRegion(
     backgroundState.GeolocationController?.location,
@@ -271,7 +285,7 @@ export function readVbaTransactionBaseProperties(
       : {}),
     region,
     ...(fiatCode ? { currency_source: fiatCode } : {}),
-    ...resolveAnalyticsDestination(autoramp),
+    ...resolveAnalyticsDestination(autoramp, fiatCode),
   };
 }
 

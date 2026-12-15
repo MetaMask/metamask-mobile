@@ -317,6 +317,40 @@ describe('readVbaTransactionBaseProperties', () => {
     });
   });
 
+  it('reports currency_source and destination from sourceCurrency alone', () => {
+    expect(
+      readVbaTransactionBaseProperties('ar-1', {
+        RampsController: {
+          autoramps: [{ id: 'ar-1', sourceCurrency: 'EUR' }],
+        },
+      }),
+    ).toMatchObject({
+      currency_source: 'EUR',
+      currency_destination_symbol: 'USDC',
+      token_chain_id: 'eip155:143',
+    });
+  });
+
+  it('keeps a BRL route on mUSD when sourceCurrency and deposit rails agree', () => {
+    expect(
+      readVbaTransactionBaseProperties('ar-1', {
+        RampsController: {
+          autoramps: [
+            {
+              id: 'ar-1',
+              sourceCurrency: 'BRL',
+              depositRailsSummary: { currency: 'BRL' },
+            },
+          ],
+        },
+      }),
+    ).toMatchObject({
+      currency_source: 'BRL',
+      currency_destination_symbol: 'mUSD',
+      token_chain_id: 'eip155:143',
+    });
+  });
+
   it('falls back to mUSD on Monad for a cursor with no route or fiat', () => {
     expect(
       readVbaTransactionBaseProperties('ar-1', {
@@ -372,10 +406,10 @@ describe('readVbaTransactionBaseProperties with an absent cursor row', () => {
     );
 
     expect(properties).toMatchObject({
+      currency_source: 'EUR',
       currency_destination_symbol: 'USDC',
       token_chain_id: 'eip155:143',
     });
-    expect(properties).not.toMatchObject({ currency_source: 'BRL' });
   });
 });
 
