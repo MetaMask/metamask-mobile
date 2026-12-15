@@ -45,6 +45,12 @@ const VARIANT_CONFIG: Record<
       'money.earnings.allocation_details.performance_fee_description',
     bottomSheetName: BOTTOM_SHEET_NAMES.MONEY_VAULT_PERFORMANCE_FEE_SHEET,
   },
+  incentives: {
+    titleKey: 'money.earnings.allocation_details.incentives_rate',
+    descriptionKey:
+      'money.earnings.allocation_details.incentives_rate_description',
+    bottomSheetName: BOTTOM_SHEET_NAMES.MONEY_VAULT_INCENTIVES_RATE_SHEET,
+  },
 };
 
 const MoneyVaultFeeSheet = (): React.ReactElement => {

@@ -37,6 +37,7 @@ export enum BOTTOM_SHEET_NAMES {
   MONEY_BALANCE_INFO_SHEET = 'money_balance_info_sheet',
   MONEY_VAULT_PLATFORM_FEE_SHEET = 'money_vault_platform_fee_sheet',
   MONEY_VAULT_PERFORMANCE_FEE_SHEET = 'money_vault_performance_fee_sheet',
+  MONEY_VAULT_INCENTIVES_RATE_SHEET = 'money_vault_incentives_rate_sheet',
   MONEY_GEO_BLOCK_SHEET = 'money_geo_block_sheet',
   MONEY_DEEPLINK_MODAL = 'money_deeplink_modal',
   MONEY_MFA_PROMPT_SHEET = 'money_mfa_prompt_sheet',

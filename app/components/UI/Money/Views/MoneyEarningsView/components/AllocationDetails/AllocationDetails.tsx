@@ -84,12 +84,23 @@ const AllocationDetails = ({
     trackTooltipClicked({
       tooltip_name: MONEY_TOOLTIP_NAMES.VAULT_PERFORMANCE_FEE,
       tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
-      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
       screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
       params: { variant: 'performance' },
+    });
+  }, [navigation, trackTooltipClicked]);
+
+  const handleIncentivesRatePress = useCallback(() => {
+    trackTooltipClicked({
+      tooltip_name: MONEY_TOOLTIP_NAMES.VAULT_INCENTIVES_RATE,
+      tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
+    });
+
+    navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+      screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+      params: { variant: 'incentives' },
     });
   }, [navigation, trackTooltipClicked]);
 
@@ -141,6 +152,7 @@ const AllocationDetails = ({
       label: strings('money.earnings.allocation_details.incentives_rate'),
       value: incentivesRate,
       isLoading: isCompositionLoading,
+      onLabelPress: handleIncentivesRatePress,
     },
     {
       key: 'platform-fee',

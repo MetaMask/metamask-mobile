@@ -7,6 +7,7 @@ export enum MONEY_TOOLTIP_NAMES {
   APY = 'apy',
   VAULT_PLATFORM_FEE = 'vault_platform_fee',
   VAULT_PERFORMANCE_FEE = 'vault_performance_fee',
+  VAULT_INCENTIVES_RATE = 'vault_incentives_rate',
 }
 
 export enum MONEY_TOOLTIP_TYPES {

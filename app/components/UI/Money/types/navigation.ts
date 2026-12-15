@@ -105,7 +105,10 @@ export interface MoneyAddMoneySheetParams {
   launchedFrom?: ConfirmationLaunchSource;
 }
 
-export type MoneyVaultFeeSheetVariant = 'platform' | 'performance';
+export type MoneyVaultFeeSheetVariant =
+  | 'platform'
+  | 'performance'
+  | 'incentives';
 
 export interface MoneyVaultFeeSheetParams {
   variant: MoneyVaultFeeSheetVariant;
