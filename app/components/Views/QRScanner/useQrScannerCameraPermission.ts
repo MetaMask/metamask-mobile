@@ -4,10 +4,17 @@ import { useCameraPermission } from 'react-native-vision-camera';
 
 interface UseQrScannerCameraPermissionOptions {
   isActive: boolean;
+  /**
+   * When true, re-check camera permission on AppState foreground even if the
+   * scanner briefly lost focus (e.g. Settings). Opt-in for add-device / QR Sync
+   * only — other scanner callers keep the default isActive-gated behavior.
+   */
+  recheckPermissionOnForeground?: boolean;
 }
 
 export function useQrScannerCameraPermission({
   isActive,
+  recheckPermissionOnForeground = false,
 }: UseQrScannerCameraPermissionOptions) {
   const { hasPermission, requestPermission } = useCameraPermission();
   const [permissionCheckCompleted, setPermissionCheckCompleted] =
@@ -20,9 +27,6 @@ export function useQrScannerCameraPermission({
         return;
       }
 
-      // Initial / focus-driven requests require an active scanner. AppState
-      // resume after Settings uses force so a brief blur while backgrounded
-      // cannot skip the re-check.
       if (!force && !isActive) {
         return;
       }
@@ -50,6 +54,10 @@ export function useQrScannerCameraPermission({
   }, [hasPermission, permissionCheckCompleted, refreshCameraPermission]);
 
   useEffect(() => {
+    if (!recheckPermissionOnForeground && !isActive) {
+      return undefined;
+    }
+
     const subscription = AppState.addEventListener(
       'change',
       (nextAppState: AppStateStatus) => {
@@ -60,10 +68,10 @@ export function useQrScannerCameraPermission({
 
         appState.current = nextAppState;
 
-        // Re-check on resume even if the scanner briefly lost focus while the
-        // user was in Settings.
         if (hasReturnedToForeground && !hasPermission) {
-          refreshCameraPermission({ force: true }).catch(() => undefined);
+          refreshCameraPermission({
+            force: recheckPermissionOnForeground,
+          }).catch(() => undefined);
         }
       },
     );
@@ -71,7 +79,12 @@ export function useQrScannerCameraPermission({
     return () => {
       subscription.remove();
     };
-  }, [hasPermission, refreshCameraPermission]);
+  }, [
+    hasPermission,
+    isActive,
+    recheckPermissionOnForeground,
+    refreshCameraPermission,
+  ]);
 
   return {
     hasPermission,

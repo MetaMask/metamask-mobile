@@ -352,15 +352,15 @@ export class QrSyncController extends BaseController<
    * still clears local state.
    */
   public cancelSession(): void {
-    if (this.client === null) {
-      this.clearControllerState();
-      return;
-    }
-
-    // Clear UI state before the async peer notify. Waiting screens select on
+    // Clear UI state before any async peer notify. Waiting screens select on
     // phase; delaying clear until after sendResponse made a single back tap
     // look like a no-op until the relay round-trip finished.
     this.clearControllerState();
+
+    if (this.client === null) {
+      return;
+    }
+
     this.notifyPeerAndEndSession(QrSyncActionTypes.SYNC_CANCEL).catch(
       () => undefined,
     );

@@ -124,6 +124,7 @@ const QRScanner = ({
   const { hasPermission, permissionCheckCompleted } =
     useQrScannerCameraPermission({
       isActive: isCameraActive,
+      recheckPermissionOnForeground: isAddDeviceScanner,
     });
 
   const { navigateToSendPage } = useSendNavigation();
