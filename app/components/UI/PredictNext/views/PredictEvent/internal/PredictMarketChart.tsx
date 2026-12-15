@@ -20,7 +20,7 @@ import Svg, {
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../../../util/intl';
 import { useTheme } from '../../../../../../util/theme';
-import { roundProbabilityToWhole } from '../../../utils/formatProbability';
+import { formatProbabilityPercent } from '../../../utils/formatProbability';
 import {
   applyChartScrub,
   CHART_PLOT_TOP,
@@ -66,7 +66,7 @@ interface PredictMarketChartProps {
 }
 
 export const formatChartValue = (value: number) =>
-  `${roundProbabilityToWhole(value)}%`;
+  formatProbabilityPercent(value);
 
 const getGradientId = (prefix: string, seriesId: string, index: number) =>
   `${prefix}-gradient-${index}-${seriesId.replace(/[^a-zA-Z0-9_-]/g, '')}`;

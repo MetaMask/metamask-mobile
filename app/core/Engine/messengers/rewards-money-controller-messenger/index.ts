@@ -14,6 +14,7 @@ import {
   RewardsMoneyDataServiceValidateReferralCodeAction,
   RewardsMoneyDataServiceRegisterRefereeAction,
   RewardsMoneyDataServiceGetEarningsSummaryAction,
+  RewardsMoneyDataServiceGetCardEarningsSummaryAction,
   RewardsMoneyDataServiceGetEarningsLedgerAction,
   RewardsMoneyDataServiceGetClaimHistoryAction,
   RewardsMoneyDataServiceGetCommissionsAction,
@@ -45,6 +46,7 @@ type AllowedActions =
   | RewardsMoneyDataServiceValidateReferralCodeAction
   | RewardsMoneyDataServiceRegisterRefereeAction
   | RewardsMoneyDataServiceGetEarningsSummaryAction
+  | RewardsMoneyDataServiceGetCardEarningsSummaryAction
   | RewardsMoneyDataServiceGetEarningsLedgerAction
   | RewardsMoneyDataServiceGetClaimHistoryAction
   | RewardsMoneyDataServiceGetCommissionsAction
@@ -96,6 +98,7 @@ export function getRewardsMoneyControllerMessenger(
       'RewardsMoneyDataService:validateReferralCode',
       'RewardsMoneyDataService:registerReferee',
       'RewardsMoneyDataService:getEarningsSummary',
+      'RewardsMoneyDataService:getCardEarningsSummary',
       'RewardsMoneyDataService:getEarningsLedger',
       'RewardsMoneyDataService:getClaimHistory',
       'RewardsMoneyDataService:getCommissions',

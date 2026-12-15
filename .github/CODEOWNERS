@@ -511,6 +511,9 @@ tests/websocket/                                                @MetaMask/qa
 .github/workflows/run-performance-e2e-manual.yml                @MetaMask/qa
 .github/workflows/run-system-tests.yml                          @MetaMask/qa
 .github/scripts/qa-automation/**                                @MetaMask/qa
+.github/scripts/branch-freshness.ts                         @MetaMask/qa
+.github/scripts/branch-freshness.test.ts                    @MetaMask/qa
+.github/workflows/check-branch-freshness.yml                @MetaMask/qa
 
 # CI co-owned files
 .github/workflows/get-requirements.yml      @MetaMask/mobile-platform @MetaMask/qa

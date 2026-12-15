@@ -1,8 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import {
-  POLYMARKET_EDGE_BLOCK_STATUS,
-  PolymarketEdgeBlockedError,
-} from '../providers/polymarket/edgeBlock';
+import { polymarketPauseError } from '../providers/polymarket/edgeBlock';
 import {
   PredictPositionStatus,
   type AccountState,
@@ -83,10 +80,7 @@ export function usePredictPortfolio({
   // Pausing positions queries avoids 451 retries, but callers (Predict tab,
   // positions view) still need to know positions could not be loaded.
   const edgeBlockedError = useMemo(
-    () =>
-      enabled && isEdgeBlocked
-        ? new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS)
-        : null,
+    () => (enabled && isEdgeBlocked ? polymarketPauseError() : null),
     [enabled, isEdgeBlocked],
   );
 
