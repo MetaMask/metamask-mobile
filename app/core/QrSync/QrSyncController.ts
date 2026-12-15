@@ -10,7 +10,11 @@ import { decodeMnemonicWords, toEntropySourceId } from '@metamask/keyring-sdk';
 import { mnemonicToSeed } from '@metamask/scure-bip39';
 import { wordlist } from '@metamask/scure-bip39/dist/wordlists/english';
 import { BaseController, type StateMetadata } from '@metamask/base-controller';
-import type { IKeyManager } from '@metamask/mobile-wallet-protocol-core';
+import {
+  ErrorCode,
+  ProtocolError,
+  type IKeyManager,
+} from '@metamask/mobile-wallet-protocol-core';
 import { WalletClient } from '@metamask/mobile-wallet-protocol-wallet-client';
 
 import {
@@ -62,6 +66,18 @@ import AccountTreeInitService from '../../multichain-accounts/AccountTreeInitSer
  */
 function toWalletPayloadId(entropySourceId: string): AccountWalletPayloadId {
   return `wallet:${entropySourceId}`;
+}
+
+/** MWP handshake / verification timeouts that should show OTP-expired UI. */
+function isMwpOtpExpiredError(error: unknown): boolean {
+  if (!(error instanceof ProtocolError)) {
+    return false;
+  }
+
+  return (
+    error.code === ErrorCode.REQUEST_EXPIRED ||
+    error.code === ErrorCode.OTP_ENTRY_TIMEOUT
+  );
 }
 
 /**
@@ -182,9 +198,6 @@ export class QrSyncController extends BaseController<
    */
   private sessionId: string | null = null;
 
-  /** Clears when OTP is verified, cancelled, or the session ends. */
-  private otpExpiryTimeoutId: ReturnType<typeof setTimeout> | null = null;
-
   constructor({
     messenger,
     state,
@@ -253,14 +266,14 @@ export class QrSyncController extends BaseController<
       await client.connect({ sessionRequest });
       await this.sendSyncOffer();
     } catch (error) {
-      // OTP timeout disconnects the channel and rejects `connect()`. Prefer an
-      // already-recorded failure (or a real OTP deadline expiry) over
-      // overwriting with CHANNEL_INIT_FAILED / connection-lost UI.
-      if (this.state.phase === QrSyncPhases.FAILED) {
+      // MWP rejects `connect()` with REQUEST_EXPIRED / OTP_ENTRY_TIMEOUT when the
+      // session request or verification handshake times out. Prefer that over a
+      // generic CHANNEL_INIT_FAILED (and over an earlier disconnect failure).
+      if (isMwpOtpExpiredError(error)) {
+        this.terminateWithOtpExpired();
         return;
       }
-      if (this.isOtpExpired()) {
-        this.terminateWithOtpExpired();
+      if (this.state.phase === QrSyncPhases.FAILED) {
         return;
       }
       this.terminateWithError(this.toQrSyncError(error, 'CHANNEL_INIT_FAILED'));
@@ -511,13 +524,6 @@ export class QrSyncController extends BaseController<
       return;
     }
 
-    // Extension may tear down the channel when the verification code times out.
-    // Only map to SESSION_EXPIRED once the OTP deadline has actually elapsed.
-    if (this.isOtpExpired()) {
-      this.terminateWithOtpExpired();
-      return;
-    }
-
     this.terminateWithError({
       code: 'CHANNEL_DISCONNECTED',
       message: 'QR sync connection was lost.',
@@ -592,7 +598,7 @@ export class QrSyncController extends BaseController<
 
   private readonly handleClientError = (error: Error): void => {
     this.setConnectionStatus('errored');
-    if (this.isOtpExpired()) {
+    if (isMwpOtpExpiredError(error)) {
       this.terminateWithOtpExpired();
       return;
     }
@@ -613,7 +619,6 @@ export class QrSyncController extends BaseController<
             state.error = null;
           },
         });
-        this.scheduleOtpExpiry(event.data.deadline);
         break;
       case QrSyncActionTypes.SYNC_READY:
         this.transitionTo(QrSyncPhases.REVIEWING_IMPORT, {
@@ -641,10 +646,6 @@ export class QrSyncController extends BaseController<
         this.destroySession().catch(() => undefined);
         break;
       case QrSyncActionTypes.SYNC_ERROR:
-        if (this.isOtpExpired()) {
-          this.terminateWithOtpExpired();
-          break;
-        }
         this.terminateWithError(event.data);
         break;
       default:
@@ -662,7 +663,6 @@ export class QrSyncController extends BaseController<
       },
     });
 
-    this.clearOtpExpiryTimeout();
     this.transitionTo(QrSyncPhases.AWAITING_SYNC_READY, {
       patch: (state) => {
         state.otp = null;
@@ -726,7 +726,6 @@ export class QrSyncController extends BaseController<
   }
 
   private markSessionFailed(error: QrSyncError): void {
-    this.clearOtpExpiryTimeout();
     reportQrSyncFailure(new Error(error.message), {
       surface: QrSyncSurfaces.SESSION,
       operation: QrSyncOperations.TERMINATE_WITH_ERROR,
@@ -825,8 +824,6 @@ export class QrSyncController extends BaseController<
   }
 
   private async destroySession(): Promise<void> {
-    this.clearOtpExpiryTimeout();
-
     if (!this.client) {
       return;
     }
@@ -874,46 +871,14 @@ export class QrSyncController extends BaseController<
     });
   }
 
-  private isOtpExpired(): boolean {
-    return (
-      this.state.phase === QrSyncPhases.DISPLAYING_OTP &&
-      this.state.otp !== null &&
-      this.state.otp.deadline <= Date.now()
-    );
-  }
-
   private terminateWithOtpExpired(): void {
     this.terminateWithError({
-      code: 'SESSION_EXPIRED',
+      code: 'OTP_EXPIRED',
       message: 'QR sync verification code has expired.',
     });
   }
 
-  private scheduleOtpExpiry(deadline: number): void {
-    this.clearOtpExpiryTimeout();
-
-    const delayMs = Math.max(0, deadline - Date.now());
-    this.otpExpiryTimeoutId = setTimeout(() => {
-      this.otpExpiryTimeoutId = null;
-      if (this.state.phase !== QrSyncPhases.DISPLAYING_OTP) {
-        return;
-      }
-
-      this.terminateWithOtpExpired();
-    }, delayMs);
-  }
-
-  private clearOtpExpiryTimeout(): void {
-    if (this.otpExpiryTimeoutId === null) {
-      return;
-    }
-
-    clearTimeout(this.otpExpiryTimeoutId);
-    this.otpExpiryTimeoutId = null;
-  }
-
   private clearControllerState(): void {
-    this.clearOtpExpiryTimeout();
     this.update(() => ({
       ...defaultQrSyncControllerState,
     }));

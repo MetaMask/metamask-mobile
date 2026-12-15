@@ -66,8 +66,8 @@ describe('SyncFailure', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders code-expired copy for SESSION_EXPIRED', () => {
-    const { getByText } = renderSyncFailure('SESSION_EXPIRED');
+  it('renders code-expired copy for OTP_EXPIRED', () => {
+    const { getByText } = renderSyncFailure('OTP_EXPIRED');
 
     expect(
       getByText(
@@ -81,6 +81,17 @@ describe('SyncFailure', () => {
       getByText(
         strings('app_settings.add_device.verification_code_expired_button'),
       ),
+    ).toBeOnTheScreen();
+  });
+
+  it('renders connection-lost copy for SESSION_EXPIRED sync-ready failures', () => {
+    const { getByText } = renderSyncFailure('SESSION_EXPIRED');
+
+    expect(
+      getByText(strings('app_settings.add_device.connection_lost_title')),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(strings('app_settings.add_device.connection_lost_description')),
     ).toBeOnTheScreen();
   });
 

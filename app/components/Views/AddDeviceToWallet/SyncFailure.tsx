@@ -19,8 +19,8 @@ const CANCELED_ERROR_CODES: ReadonlySet<QrSyncErrorCode> = new Set([
   'SYNC_REJECTED',
 ]);
 
-const EXPIRED_ERROR_CODES: ReadonlySet<QrSyncErrorCode> = new Set([
-  'SESSION_EXPIRED',
+const OTP_EXPIRED_ERROR_CODES: ReadonlySet<QrSyncErrorCode> = new Set([
+  'OTP_EXPIRED',
 ]);
 
 interface SyncFailureProps {
@@ -41,15 +41,15 @@ const SyncFailure = ({
   const error = useSelector(selectQrSyncError);
   const isCanceled =
     error?.code !== undefined && CANCELED_ERROR_CODES.has(error.code);
-  const isExpired =
-    error?.code !== undefined && EXPIRED_ERROR_CODES.has(error.code);
+  const isOtpExpired =
+    error?.code !== undefined && OTP_EXPIRED_ERROR_CODES.has(error.code);
 
-  const title = isExpired
+  const title = isOtpExpired
     ? strings('app_settings.add_device.verification_code_expired_title')
     : isCanceled
       ? strings('app_settings.add_device.extension_cancelled_title')
       : strings('app_settings.add_device.connection_lost_title');
-  const description = isExpired
+  const description = isOtpExpired
     ? strings('app_settings.add_device.verification_code_expired')
     : isCanceled
       ? strings('app_settings.add_device.extension_cancelled_description')
@@ -91,7 +91,7 @@ const SyncFailure = ({
       <FooterGlass
         className="py-2"
         primaryButtonProps={{
-          children: isExpired
+          children: isOtpExpired
             ? strings(
                 'app_settings.add_device.verification_code_expired_button',
               )
