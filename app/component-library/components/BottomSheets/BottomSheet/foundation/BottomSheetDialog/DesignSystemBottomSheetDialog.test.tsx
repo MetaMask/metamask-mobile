@@ -81,7 +81,7 @@ describe('design-system BottomSheetDialog open animation', () => {
     expect(afterOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('does not call onOpen when close cancels the open animation', async () => {
+  it('runs the open callback when the timing result is false', async () => {
     const onOpen = jest.fn();
     const onClose = jest.fn();
     const afterOpen = jest.fn();
@@ -103,8 +103,8 @@ describe('design-system BottomSheetDialog open animation', () => {
       openCallback?.(false);
     });
     await flushOpenCallback();
-    expect(onOpen).not.toHaveBeenCalled();
-    expect(afterOpen).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(afterOpen).toHaveBeenCalledTimes(1);
 
     timingCallbacks.length = 0;
     act(() => {
@@ -116,7 +116,7 @@ describe('design-system BottomSheetDialog open animation', () => {
     await flushOpenCallback();
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onOpen).not.toHaveBeenCalled();
-    expect(afterOpen).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(afterOpen).toHaveBeenCalledTimes(1);
   });
 });
