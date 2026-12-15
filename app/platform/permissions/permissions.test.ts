@@ -7,7 +7,11 @@ import {
   RESULTS,
 } from 'react-native-permissions';
 
-import { checkMultiple, request, requestDevicePermissions } from '.';
+import {
+  checkDevicePermissions,
+  requestDevicePermission,
+  requestDevicePermissions,
+} from '.';
 
 jest.mock('react-native-permissions', () =>
   jest.requireActual('react-native-permissions/mock'),
@@ -40,7 +44,7 @@ describe('device permissions', () => {
       [ANDROID.RECORD_AUDIO]: RESULTS.DENIED,
     });
 
-    const statuses = await checkMultiple(['camera', 'microphone']);
+    const result = await checkDevicePermissions(['camera', 'microphone']);
 
     expect(mockCheckMultiple).toHaveBeenCalledWith([
       ANDROID.CAMERA,
@@ -48,7 +52,24 @@ describe('device permissions', () => {
     ]);
     expect(mockRequest).not.toHaveBeenCalled();
     expect(mockRequestMultiple).not.toHaveBeenCalled();
-    expect(statuses).toEqual({ camera: 'granted', microphone: 'denied' });
+    expect(result).toEqual({
+      allGranted: false,
+      statuses: { camera: 'granted', microphone: 'denied' },
+    });
+  });
+
+  it('reports allGranted from checks when every permission is granted', async () => {
+    mockCheckMultiple.mockResolvedValueOnce({
+      [ANDROID.CAMERA]: RESULTS.GRANTED,
+      [ANDROID.RECORD_AUDIO]: RESULTS.GRANTED,
+    });
+
+    const result = await checkDevicePermissions(['camera', 'microphone']);
+
+    expect(result).toEqual({
+      allGranted: true,
+      statuses: { camera: 'granted', microphone: 'granted' },
+    });
   });
 
   it('uses iOS camera, microphone, and Bluetooth, preserving unavailable statuses', async () => {
@@ -59,17 +80,24 @@ describe('device permissions', () => {
       [IOS.BLUETOOTH]: RESULTS.GRANTED,
     });
 
-    const statuses = await checkMultiple(['camera', 'microphone', 'bluetooth']);
+    const result = await checkDevicePermissions([
+      'camera',
+      'microphone',
+      'bluetooth',
+    ]);
 
     expect(mockCheckMultiple).toHaveBeenCalledWith([
       IOS.CAMERA,
       IOS.MICROPHONE,
       IOS.BLUETOOTH,
     ]);
-    expect(statuses).toEqual({
-      camera: 'unavailable',
-      microphone: 'unavailable',
-      bluetooth: 'granted',
+    expect(result).toEqual({
+      allGranted: false,
+      statuses: {
+        camera: 'unavailable',
+        microphone: 'unavailable',
+        bluetooth: 'granted',
+      },
     });
   });
 
@@ -103,7 +131,7 @@ describe('device permissions', () => {
       [ANDROID.BLUETOOTH_CONNECT]: RESULTS.BLOCKED,
     });
 
-    const status = await request('bluetooth');
+    const status = await requestDevicePermission('bluetooth');
 
     expect(status).toBe(RESULTS.BLOCKED);
   });
@@ -113,7 +141,7 @@ describe('device permissions', () => {
     const rationale = jest.fn(async () => true);
     mockRequest.mockResolvedValueOnce(RESULTS.DENIED);
 
-    const status = await request('bluetooth', rationale);
+    const status = await requestDevicePermission('bluetooth', rationale);
 
     expect(status).toBe(RESULTS.DENIED);
     expect(mockRequest).toHaveBeenCalledWith(ANDROID.BLUETOOTH_SCAN, rationale);
@@ -127,7 +155,7 @@ describe('device permissions', () => {
     mockRequest.mockResolvedValueOnce(RESULTS.GRANTED);
     mockRequest.mockResolvedValueOnce(RESULTS.GRANTED);
 
-    const status = await request('bluetooth', rationale);
+    const status = await requestDevicePermission('bluetooth', rationale);
 
     expect(status).toBe(RESULTS.GRANTED);
     expect(mockRequest).toHaveBeenNthCalledWith(
@@ -146,7 +174,7 @@ describe('device permissions', () => {
     const rationale = jest.fn(async () => true);
     mockRequest.mockResolvedValueOnce(RESULTS.GRANTED);
 
-    const status = await request('camera', rationale);
+    const status = await requestDevicePermission('camera', rationale);
 
     expect(mockRequest).toHaveBeenCalledWith(ANDROID.CAMERA, rationale);
     expect(status).toBe(RESULTS.GRANTED);
@@ -181,17 +209,20 @@ describe('device permissions', () => {
     },
   );
 
-  it('returns unavailable from request on unsupported platforms', async () => {
+  it('returns unavailable from requestDevicePermission on unsupported platforms', async () => {
     jest.replaceProperty(Platform, 'OS', 'windows');
 
-    expect(await request('camera')).toBe(RESULTS.UNAVAILABLE);
+    expect(await requestDevicePermission('camera')).toBe(RESULTS.UNAVAILABLE);
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
-  it('returns unavailable from checkMultiple on unsupported platforms', async () => {
+  it('returns unavailable from checkDevicePermissions on unsupported platforms', async () => {
     jest.replaceProperty(Platform, 'OS', 'windows');
 
-    expect(await checkMultiple(['camera'])).toEqual({ camera: 'unavailable' });
+    expect(await checkDevicePermissions(['camera'])).toEqual({
+      allGranted: false,
+      statuses: { camera: 'unavailable' },
+    });
     expect(mockCheckMultiple).not.toHaveBeenCalled();
   });
 
@@ -206,7 +237,10 @@ describe('device permissions', () => {
   });
 
   it('returns an empty result for empty checks', async () => {
-    expect(await checkMultiple([])).toEqual({});
+    expect(await checkDevicePermissions([])).toEqual({
+      allGranted: true,
+      statuses: {},
+    });
     expect(mockCheckMultiple).not.toHaveBeenCalled();
   });
 
@@ -218,18 +252,18 @@ describe('device permissions', () => {
     expect(mockRequestMultiple).not.toHaveBeenCalled();
   });
 
-  it('propagates checkMultiple rejections unchanged', async () => {
+  it('propagates checkDevicePermissions rejections unchanged', async () => {
     const error = new Error('Native permission operation failed');
     mockCheckMultiple.mockRejectedValueOnce(error);
 
-    await expect(checkMultiple(['camera'])).rejects.toBe(error);
+    await expect(checkDevicePermissions(['camera'])).rejects.toBe(error);
   });
 
-  it('propagates request rejections unchanged', async () => {
+  it('propagates requestDevicePermission rejections unchanged', async () => {
     const error = new Error('Native permission operation failed');
     mockRequest.mockRejectedValueOnce(error);
 
-    await expect(request('camera')).rejects.toBe(error);
+    await expect(requestDevicePermission('camera')).rejects.toBe(error);
   });
 
   it('propagates batch request rejections unchanged', async () => {

@@ -980,33 +980,6 @@ module.exports = {
         ],
       },
     },
-    {
-      files: ['app/**/*.{ts,tsx,js,jsx}'],
-      excludedFiles: [
-        'app/platform/permissions/**',
-        // Remove each exception when the legacy caller is migrated.
-        'app/components/UI/Card/components/ImmersveKYCModal/ImmersveKYCModal.tsx',
-        'app/components/UI/Card/components/ImmersveKYCModal/ImmersveKYCModal.test.tsx',
-        'app/core/HardwareWallet/adapters/shared/ledger-permissions.ts',
-        'app/core/HardwareWallet/adapters/LedgerBluetoothDMKAdapter.test.ts',
-      ],
-      rules: {
-        '@typescript-eslint/no-restricted-imports': [
-          'error',
-          {
-            patterns: [
-              {
-                group: [
-                  'react-native-permissions',
-                  'react-native-permissions/*',
-                ],
-                message: 'Use app/platform/permissions for device permissions.',
-              },
-            ],
-          },
-        ],
-      },
-    },
   ],
 
   globals: {

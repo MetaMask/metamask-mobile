@@ -103,18 +103,34 @@ async function getDeviceStatuses<Permission extends DevicePermission>(
   ) as DevicePermissionStatuses<Permission>;
 }
 
+async function getDeviceResult<Permission extends DevicePermission>(
+  permissions: readonly Permission[],
+  getNativeStatuses: (
+    permissions: NativePermission[],
+  ) => Promise<NativeStatuses>,
+): Promise<DevicePermissionsResult<Permission>> {
+  const statuses = await getDeviceStatuses(permissions, getNativeStatuses);
+  const allGranted = permissions.every(
+    (permission) => statuses[permission] === RESULTS.GRANTED,
+  );
+  return { allGranted, statuses };
+}
+
 /**
- * Checks permissions without prompting. Android checks cannot report `blocked`.
- * A permission with multiple native requirements reports the first matching
- * status in this order: unavailable, blocked, denied, limited, granted.
+ * Checks device permissions without prompting. Android checks cannot report
+ * `blocked`. A permission with multiple native requirements reports the first
+ * matching status in this order: unavailable, blocked, denied, limited,
+ * granted. Missing native results count as unavailable.
  *
  * @param permissions - Device permissions to check.
- * @returns Statuses keyed by device permission.
+ * @returns The grant decision and statuses keyed by device permission.
  */
-export async function checkMultiple<Permission extends DevicePermission>(
+export async function checkDevicePermissions<
+  Permission extends DevicePermission,
+>(
   permissions: readonly Permission[],
-): Promise<DevicePermissionStatuses<Permission>> {
-  return getDeviceStatuses(permissions, checkNativePermissions);
+): Promise<DevicePermissionsResult<Permission>> {
+  return getDeviceResult(permissions, checkNativePermissions);
 }
 
 /**
@@ -125,7 +141,7 @@ export async function checkMultiple<Permission extends DevicePermission>(
  * @param rationale - Optional Android rationale for each native request.
  * @returns The device permission status.
  */
-export async function request(
+export async function requestDevicePermission(
   permission: DevicePermission,
   rationale?: Rationale,
 ): Promise<PermissionStatus> {
@@ -155,6 +171,7 @@ export async function request(
 
 /**
  * Requests a batch and reports whether every requested permission was granted.
+ * The batch accepts no rationale; use `requestDevicePermission` for one.
  * Missing native results count as unavailable. Native errors propagate unchanged.
  *
  * @param permissions - Device permissions to request.
@@ -165,14 +182,7 @@ export async function requestDevicePermissions<
 >(
   permissions: readonly Permission[],
 ): Promise<DevicePermissionsResult<Permission>> {
-  const statuses = await getDeviceStatuses(
-    permissions,
-    requestNativePermissions,
-  );
-  const allGranted = permissions.every(
-    (permission) => statuses[permission] === RESULTS.GRANTED,
-  );
-  return { allGranted, statuses };
+  return getDeviceResult(permissions, requestNativePermissions);
 }
 
 export { RESULTS };

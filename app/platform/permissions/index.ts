@@ -1,6 +1,6 @@
 export {
-  checkMultiple,
-  request,
+  checkDevicePermissions,
+  requestDevicePermission,
   requestDevicePermissions,
   RESULTS,
 } from './permissions';
