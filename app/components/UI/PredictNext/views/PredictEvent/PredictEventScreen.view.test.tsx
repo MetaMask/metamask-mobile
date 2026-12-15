@@ -414,6 +414,9 @@ describe('PredictEventScreen', () => {
     const title = within(header).getByTestId(PredictEventScreenTestIds.TITLE);
 
     expect(title).toHaveTextContent(longTitle);
+    expect(title).toHaveStyle({
+      fontSize: lightTheme.typography.sHeadingSM.fontSize,
+    });
     expect(title.props.numberOfLines).toBeUndefined();
     expect(title.props.ellipsizeMode).toBeUndefined();
     const headerStyle = StyleSheet.flatten(header.props.style);

@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { BigNumber } from 'bignumber.js';
 import { toHex } from '@metamask/controller-utils';
 import {
+  TransactionMeta,
   TransactionType,
   generateEIP7702BatchTransaction,
   hasTransactionType,
@@ -13,6 +14,10 @@ import { getTransactionPayAmountCalls } from '../../external/types/transaction-p
 import { LIGHTER_WITHDRAW_FEE } from '../../constants/perps';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
 import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
+import {
+  memoizedGetTokenStandardAndDetails,
+  parseTokenDetailDecimals,
+} from '../../utils/token';
 import { useTokenDecimals } from '../tokens/useTokenDecimals';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
@@ -32,7 +37,7 @@ export function useUpdateTransactionPayAmount() {
   const { payToken } = useTransactionPayToken();
   const latestAmountRef = useRef<string | undefined>(undefined);
 
-  const decimals = requiredTokens?.[0]?.decimals ?? requiredAssetDecimals;
+  const knownDecimals = requiredTokens?.[0]?.decimals ?? requiredAssetDecimals;
   const isPaidFromLighterBalance =
     getPerpsBalanceProvider(payToken?.assetId) === 'lighter';
 
@@ -77,6 +82,14 @@ export function useUpdateTransactionPayAmount() {
         return false;
       }
 
+      const decimals =
+        knownDecimals ?? (await fetchRequiredAssetDecimals(transactionMeta));
+
+      // A newer amount superseded this one while decimals were being resolved.
+      if (latestAmountRef.current !== amountHuman) {
+        return false;
+      }
+
       const requiredAssetAmount = getRequiredAssetAmount(amountHuman, decimals);
 
       const isRequiredAssetChanged = Boolean(
@@ -99,8 +112,8 @@ export function useUpdateTransactionPayAmount() {
     },
     [
       accountOverride,
-      decimals,
       isPaidFromLighterBalance,
+      knownDecimals,
       transactionMeta,
       updateTokenAmount,
     ],
@@ -109,6 +122,32 @@ export function useUpdateTransactionPayAmount() {
   return {
     updateTransactionPayAmount,
   };
+}
+
+/**
+ * Fetches the primary required asset's decimals from contract details when
+ * controller state has not populated them yet (for example while token
+ * registration or fiat pricing is still pending).
+ *
+ * @param transactionMeta - Confirmation transaction metadata.
+ * @returns Token decimals if known, otherwise `undefined`.
+ */
+async function fetchRequiredAssetDecimals(
+  transactionMeta: TransactionMeta,
+): Promise<number | undefined> {
+  const requiredAssetAddress = transactionMeta.requiredAssets?.[0]?.address;
+  if (!requiredAssetAddress || !transactionMeta.networkClientId) {
+    return undefined;
+  }
+
+  const details = await memoizedGetTokenStandardAndDetails({
+    networkClientId: transactionMeta.networkClientId,
+    tokenAddress: requiredAssetAddress,
+  });
+
+  return 'decimals' in details
+    ? parseTokenDetailDecimals(details.decimals)
+    : undefined;
 }
 
 /**

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, within } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import {
   Linking,
   Text as MockText,
@@ -13,6 +13,7 @@ import renderWithProvider, {
 } from '../../../../../util/test/renderWithProvider';
 import type { RootState } from '../../../../../reducers';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Engine from '../../../../../core/Engine';
 import Logger from '../../../../../util/Logger';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
@@ -1947,17 +1948,47 @@ describe('MoneyHomeView', () => {
   });
 
   describe('pull to refresh', () => {
+    const triggerNativeRefresh = async (scrollView: ReactTestInstance) => {
+      const { refreshControl } = scrollView.props;
+      expect(refreshControl && refreshControl.props.enabled !== false).toBe(
+        true,
+      );
+      await act(async () => {
+        refreshControl.props.onRefresh();
+      });
+    };
+
     it('refreshes balance, interest, and card home data when refresh control onRefresh runs', async () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockRefetchInterest).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).toHaveBeenCalledWith({ force: true });
+    });
+
+    it('allows pull-to-refresh only while the Money tab is selected', async () => {
+      const { getByTestId, rerender } = renderWithProvider(
+        <TabSelectionContext.Provider value={false}>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+
+      expect(
+        getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW).props.refreshControl.props
+          .enabled,
+      ).toBe(false);
+
+      rerender(
+        <TabSelectionContext.Provider value>
+          <MoneyHomeView />
+        </TabSelectionContext.Provider>,
+      );
+      await triggerNativeRefresh(getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW));
+
+      expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
     });
 
     it('skips card home data when a logged-out cardholder pulls to refresh', async () => {
@@ -1965,9 +1996,7 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
       expect(mockRefetchBalance).toHaveBeenCalledTimes(1);
       expect(mockFetchCardHomeData).not.toHaveBeenCalled();
@@ -1979,13 +2008,13 @@ describe('MoneyHomeView', () => {
       const { getByTestId } = renderWithProvider(<MoneyHomeView />);
       const scrollView = getByTestId(MoneyHomeViewTestIds.SCROLL_VIEW);
 
-      await act(async () => {
-        await scrollView.props.refreshControl.props.onRefresh();
-      });
+      await triggerNativeRefresh(scrollView);
 
-      expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.any(Error),
-        '[MoneyHomeView] Pull-to-refresh failed',
+      await waitFor(() =>
+        expect(mockLoggerError).toHaveBeenCalledWith(
+          expect.any(Error),
+          '[MoneyHomeView] Pull-to-refresh failed',
+        ),
       );
     });
   });

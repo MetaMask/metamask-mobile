@@ -12,16 +12,10 @@ export function useCollectionCards() {
     { enabled: hasAccount },
   );
 
-  const categories = hasAccount
-    ? [...(query.data?.categories ?? [])].sort(
-        (a, b) => a.sortOrder - b.sortOrder,
-      )
-    : [];
-
   return {
     ...query,
     data: hasAccount ? query.data?.items : [],
-    categories,
+    categories: hasAccount ? (query.data?.categories ?? []) : [],
     isPending: hasAccount ? query.isPending : false,
     isError: hasAccount ? query.isError : false,
   };

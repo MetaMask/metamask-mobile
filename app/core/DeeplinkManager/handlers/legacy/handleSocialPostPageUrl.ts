@@ -1,18 +1,19 @@
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootStackParamList } from '../../../NavigationService/types';
+import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
 import { SocialEvent } from '../../../../components/Views/SocialLeaderboard/analytics/socialEvents';
-import {
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { popToSocialTab } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { navigateToSocialOnboarding } from '../../../../components/Views/SocialLeaderboard/ProfileOnboarding/navigateToSocialOnboarding';
 import { isSocialProfileOnboardingRequired } from '../../../../components/Views/SocialLeaderboard/navigation/resolveSocialPostComposerWallet';
 import { setPendingSocialEntry } from '../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
 import NavigationService from '../../../NavigationService';
 import ReduxService from '../../../redux';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
-import { parseSocialPostCommentId } from '../../util/deeplinks/socialDeeplinkPath';
+import {
+  parseSocialPostCommentId,
+  parseSocialTraderIdParam,
+} from '../../util/deeplinks/socialDeeplinkPath';
 import { handleSocialLeaderboardUrl } from './handleSocialLeaderboardUrl';
 
 interface HandleSocialPostPageUrlParams {
@@ -31,16 +32,15 @@ export const handleSocialPostPageUrl = ({
 }: HandleSocialPostPageUrlParams): void => {
   try {
     const commentId = parseSocialPostCommentId(actionPath);
-    if (!commentId || !isSocialV1Treatment()) {
+    const hasSocialV1Access = selectHasSocialV1Access(
+      ReduxService.store.getState(),
+    );
+    if (!commentId || !hasSocialV1Access) {
       handleSocialLeaderboardUrl();
       return;
     }
 
-    const [pathWithoutFragment = ''] = actionPath.split('#', 1);
-    const queryStart = pathWithoutFragment.indexOf('?');
-    const query =
-      queryStart === -1 ? '' : pathWithoutFragment.slice(queryStart + 1);
-    const traderId = new URLSearchParams(query).get('traderId')?.trim();
+    const traderId = parseSocialTraderIdParam(actionPath);
     const params: RootStackParamList[typeof Routes.SOCIAL.POST_PAGE] = {
       commentId,
       ...(traderId ? { traderId } : {}),
