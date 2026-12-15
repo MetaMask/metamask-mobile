@@ -32,7 +32,10 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useFeed } from '../../hooks/useFeed';
+import { focusManager, useQueryClient } from '@tanstack/react-query';
+import { getFeedQueryOptions, useFeed } from '../../hooks/useFeed';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { useEventsWithLiveData } from '../../hooks/useEventsWithLiveData';
 import { usePredictNextMeasurement } from '../../hooks/usePredictNextMeasurement';
 import { usePredictOrderFlow } from '../PredictOrderFlow';
@@ -260,6 +263,9 @@ const PredictFeedContent = ({
 }: PredictFeedContentProps) => {
   const tw = useTailwind();
   const isFocused = useIsFocused();
+  const queryClient = useQueryClient();
+  const networkTier = useNetworkTier();
+  const [hardwareTier] = useState(getHardwareTier);
   const listContentContainerStyle = useMemo(() => tw.style('px-3 pb-6'), [tw]);
   const listSwitchingStyle = useMemo(() => tw.style('opacity-50'), [tw]);
   const [selectedTabId, setSelectedTabId] = useState(initialTab.id);
@@ -279,6 +285,50 @@ const PredictFeedContent = ({
     isLoading,
     refetch,
   } = useFeed(venueId, activeTab.feedId, FEED_PARAMS);
+
+  const canPrefetchCategoryTabs =
+    Boolean(categoryFeedId) &&
+    isFocused &&
+    !isSwitchingTab &&
+    data !== undefined &&
+    !isError &&
+    networkTier !== 'NONE' &&
+    networkTier !== 'SLOW_CELLULAR' &&
+    (hardwareTier !== 'LOW' || networkTier === null);
+
+  useEffect(() => {
+    if (!canPrefetchCategoryTabs) {
+      return;
+    }
+
+    // Warm only uncached first pages, in catalog order, once the visible
+    // tab is ready. Using the same key lets a tab press join an in-flight read.
+    let stopped = false;
+    const warmTabs = async (): Promise<void> => {
+      for (const tab of tabs) {
+        if (stopped || !focusManager.isFocused()) {
+          break;
+        }
+        const options = getFeedQueryOptions(venueId, tab.feedId, FEED_PARAMS);
+        if (
+          tab.feedId !== activeTab.feedId &&
+          !queryClient.getQueryData(options.queryKey)
+        ) {
+          await queryClient
+            .infiniteQuery({ ...options, retry: false })
+            .catch(() => undefined);
+        }
+      }
+    };
+    warmTabs().catch(() => undefined);
+
+    return (): void => {
+      // Stop scheduling more tabs. A pending read may now be visible, so let
+      // the shared query finish.
+      stopped = true;
+    };
+  }, [activeTab.feedId, canPrefetchCategoryTabs, queryClient, tabs, venueId]);
+
   const activeTabIdRef = useRef(activeTab.id);
   // The live block is the list's header, so it stays mounted when it
   // scrolls out of view. Its cards release their live odds, index watch and
