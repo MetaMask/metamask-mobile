@@ -41,14 +41,15 @@ const selectPreferencesControllerState = (state: RootState) =>
  */
 export const selectCurrentLocale = createSelector(
   selectPreferencesControllerState,
-  (preferencesControllerState: PreferencesState | undefined): string => {
-    const stateWithLocale = preferencesControllerState as
-      | PreferencesStateWithLocale
-      | undefined;
+  (): string | undefined => I18n?.locale,
+  (
+    preferencesControllerState: PreferencesStateWithLocale | undefined,
+    i18nLocale: string | undefined,
+  ): string => {
     const locale =
-      stateWithLocale?.currentLocale ??
-      stateWithLocale?.preferences?.currentLocale ??
-      I18n?.locale;
+      preferencesControllerState?.currentLocale ??
+      preferencesControllerState?.preferences?.currentLocale ??
+      i18nLocale;
     return typeof locale === 'string' && locale.trim().length > 0
       ? locale.trim()
       : DEFAULT_LANGUAGE_CODE;

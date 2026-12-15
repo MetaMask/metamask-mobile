@@ -356,6 +356,43 @@ describe('SocialFeedPostTranslation', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('updates live when the app language changes via I18nEvents (e.g. en -> fr)', () => {
+    const I18nModule = jest.requireActual('../../../../../locales/i18n');
+    const previousLocale = I18nModule.default.locale;
+    I18nModule.default.locale = 'en';
+
+    try {
+      renderTranslation(
+        createPost({
+          sourceLanguage: 'en',
+          item: mockOpenPerpsFeedItem({
+            id: 'item-1',
+            comment: 'This is an English post',
+          }),
+        }),
+      );
+
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`,
+        ),
+      ).not.toBeOnTheScreen();
+
+      act(() => {
+        I18nModule.default.locale = 'fr';
+        I18nModule.I18nEvents.emit('localeChanged', 'fr');
+      });
+
+      expect(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`,
+        ),
+      ).toBeOnTheScreen();
+    } finally {
+      I18nModule.default.locale = previousLocale;
+    }
+  });
+
   it('uses cached translations[targetLanguage] for non-English user locale without calling API', () => {
     renderTranslation(
       createPost({

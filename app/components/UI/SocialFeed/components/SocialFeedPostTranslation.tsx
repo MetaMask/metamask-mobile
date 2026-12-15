@@ -15,10 +15,8 @@ import {
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../locales/i18n';
 import { selectAiSocialCommentTranslationEnabled } from '../../../../selectors/featureFlagController/socialCommentTranslation';
-import {
-  normalizeLanguageCode,
-  selectUserLanguage,
-} from '../../../../selectors/preferencesController';
+import { normalizeLanguageCode } from '../../../../selectors/preferencesController';
+import { useUserLanguage } from '../hooks/useUserLanguage';
 import type { SocialV1FeedPost } from '../types';
 import { translateComment } from '../translateComment';
 import { shouldShowTranslateButton } from '../utils/commentLanguage';
@@ -261,7 +259,7 @@ const SocialFeedPostTranslation = ({
   const translationEnabled = useSelector(
     selectAiSocialCommentTranslationEnabled,
   );
-  const selectedUserLanguage = useSelector(selectUserLanguage);
+  const selectedUserLanguage = useUserLanguage();
   const targetLanguage =
     normalizeLanguageCode(userLanguage ?? selectedUserLanguage) ??
     DEFAULT_LANGUAGE;
