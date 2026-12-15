@@ -30,13 +30,14 @@ import {
 
 const ORANGE_HERO_GRADIENT_COLORS = [
   commonColors.orangeHubHeroLime,
+  commonColors.orangeHubHeroLime,
   commonColors.orangeHubHeroPeach,
   commonColors.orangeHubHeroCoral,
   commonColors.orangeHubHeroBlush,
 ];
-const ORANGE_HERO_GRADIENT_LOCATIONS = [0, 0.41, 0.63, 0.94];
-const ORANGE_HERO_GRADIENT_START = { x: 0, y: 0.7 };
-const ORANGE_HERO_GRADIENT_END = { x: 1, y: 0.3 };
+const ORANGE_HERO_GRADIENT_LOCATIONS = [0, 0.4057, 0.5189, 0.6321, 0.9434];
+const ORANGE_HERO_GRADIENT_ANGLE = 83;
+const ORANGE_HERO_GRADIENT_ANGLE_CENTER = { x: 0.5, y: 0.5 };
 
 interface MembershipHeroProps {
   /** Formatted membership value, such as `+$192.34`. */
@@ -82,6 +83,7 @@ const MembershipHero = ({
     <Text
       variant={TextVariant.AmountDisplayLg}
       fontFamily={FontFamily.Hero}
+      fontWeight={FontWeight.Bold}
       color={TextColor.TextDefault}
       style={styles.welcomeText}
       accessibilityRole="header"
@@ -95,7 +97,9 @@ const MembershipHero = ({
     <SensitiveText
       variant={TextVariant.AmountDisplayLg}
       fontFamily={FontFamily.Hero}
+      fontWeight={FontWeight.Bold}
       color={TextColor.TextDefault}
+      style={styles.welcomeText}
       isHidden={privacyMode}
       length={SensitiveTextLength.Medium}
       testID={ProHubTestIds.HERO_VALUE}
@@ -135,13 +139,15 @@ const MembershipHero = ({
               <LinearGradient
                 colors={ORANGE_HERO_GRADIENT_COLORS}
                 locations={ORANGE_HERO_GRADIENT_LOCATIONS}
-                start={ORANGE_HERO_GRADIENT_START}
-                end={ORANGE_HERO_GRADIENT_END}
+                useAngle
+                angle={ORANGE_HERO_GRADIENT_ANGLE}
+                angleCenter={ORANGE_HERO_GRADIENT_ANGLE_CENTER}
               >
                 <SensitiveText
                   variant={TextVariant.AmountDisplayLg}
                   fontFamily={FontFamily.Hero}
-                  style={styles.hiddenText}
+                  fontWeight={FontWeight.Bold}
+                  style={[styles.welcomeText, styles.hiddenText]}
                   isHidden={privacyMode}
                   length={SensitiveTextLength.Medium}
                   importantForAccessibility="no-hide-descendants"
@@ -158,12 +164,14 @@ const MembershipHero = ({
           <LinearGradient
             colors={ORANGE_HERO_GRADIENT_COLORS}
             locations={ORANGE_HERO_GRADIENT_LOCATIONS}
-            start={ORANGE_HERO_GRADIENT_START}
-            end={ORANGE_HERO_GRADIENT_END}
+            useAngle
+            angle={ORANGE_HERO_GRADIENT_ANGLE}
+            angleCenter={ORANGE_HERO_GRADIENT_ANGLE_CENTER}
           >
             <Text
               variant={TextVariant.AmountDisplayLg}
               fontFamily={FontFamily.Hero}
+              fontWeight={FontWeight.Bold}
               style={[styles.welcomeText, styles.hiddenText]}
               importantForAccessibility="no-hide-descendants"
               accessibilityElementsHidden
