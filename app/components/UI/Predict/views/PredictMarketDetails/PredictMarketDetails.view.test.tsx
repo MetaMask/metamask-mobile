@@ -139,6 +139,30 @@ const UP_DOWN_ENABLED = {
   },
 };
 
+const ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN = {
+  engine: {
+    backgroundState: {
+      PredictController: {
+        eligibility: { status: 'eligible' as const, country: 'US' },
+      },
+      RemoteFeatureFlagController: {
+        remoteFeatureFlags: {
+          predictBottomSheet: {
+            enabled: true,
+            featureVersion: '1.0.0',
+            minimumVersion: '0.0.1',
+          },
+          predictUpDown: {
+            enabled: true,
+            featureVersion: '1.0.0',
+            minimumVersion: '0.0.1',
+          },
+        },
+      },
+    },
+  },
+};
+
 /** `isCryptoUpDown` requires series metadata plus the crypto and up-or-down tags. */
 const CRYPTO_UP_DOWN_MARKET: PredictMarket = {
   ...MOCK_PREDICT_MARKET,
@@ -155,6 +179,30 @@ const CRYPTO_UP_DOWN_MARKET: PredictMarket = {
     recurrence: '5m',
   },
 };
+
+const CRYPTO_UP_DOWN_LATER_MARKET: PredictMarket = {
+  ...CRYPTO_UP_DOWN_MARKET,
+  id: 'market-btc-up-down-later',
+  slug: 'btc-up-or-down-5m-later',
+  title: 'BTC Up or Down - Later Slot',
+  endDate: '2026-12-31T00:10:00.000Z',
+  outcomes: [
+    {
+      ...CRYPTO_UP_DOWN_MARKET.outcomes[0],
+      id: 'outcome-later',
+      marketId: 'market-btc-up-down-later',
+      title: 'Later Slot',
+      groupItemTitle: 'Later Slot',
+      tokens: [
+        { id: 'token-later-yes', title: 'Later Yes', price: 0.5 },
+        { id: 'token-later-no', title: 'Later No', price: 0.5 },
+      ],
+    },
+  ],
+};
+
+/** REST fallback polls every 2s while the market socket is disconnected. */
+const DISCONNECTED_POLL_WAIT_MS = 4000;
 
 /** Redux delta that waives fees for markets tagged `middle-east`. */
 const FEES_WAIVED_FOR_MIDDLE_EAST = {
@@ -189,6 +237,12 @@ describe('PredictMarketDetails', () => {
     controllerMock('getPriceHistory').mockReset();
     controllerMock('getMarketSeries').mockReset();
     controllerMock('claimWithConfirmation').mockReset();
+    controllerMock('getPrices')
+      .mockReset()
+      .mockResolvedValue({ providerId: '', results: [] });
+    controllerMock('subscribeToConnectionStatus')
+      .mockReset()
+      .mockReturnValue(() => undefined);
     givenMarket(MOCK_PREDICT_MARKET);
     givenPositions([]);
     givenPriceHistory([]);
@@ -1048,6 +1102,92 @@ describe('PredictMarketDetails', () => {
           },
         ],
       });
+    });
+
+    it('polls once per disconnected tick and switches to the new slot tokens on selection', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      controllerMock('getMarketSeries').mockResolvedValue([
+        CRYPTO_UP_DOWN_MARKET,
+        CRYPTO_UP_DOWN_LATER_MARKET,
+      ]);
+      const getPrices = controllerMock('getPrices');
+      getPrices.mockImplementation(
+        async ({
+          queries,
+        }: {
+          queries: {
+            marketId: string;
+            outcomeId: string;
+            outcomeTokenId: string;
+          }[];
+        }) => ({
+          providerId: 'polymarket',
+          results: queries.map((query) => {
+            const isLater = query.outcomeTokenId.startsWith('token-later');
+            const isYes = query.outcomeTokenId.endsWith('yes');
+            const buy = isLater ? (isYes ? 0.45 : 0.55) : isYes ? 0.42 : 0.58;
+            const sell = isLater ? (isYes ? 0.43 : 0.57) : isYes ? 0.4 : 0.6;
+            return {
+              ...query,
+              entry: { buy, sell },
+            };
+          }),
+        }),
+      );
+
+      const { findByTestId, findByText, getByTestId } =
+        renderPredictMarketDetailsView({
+          initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+          overrides: ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN,
+        });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      const yesPrice = await findByText('Yes • 42¢');
+      expect(yesPrice).toBeOnTheScreen();
+      const noPrice = await findByText('No • 58¢');
+      expect(noPrice).toBeOnTheScreen();
+      await waitFor(() => expect(getPrices).toHaveBeenCalled());
+      const initialCallCount = getPrices.mock.calls.length;
+      await waitFor(
+        () => {
+          expect(getPrices.mock.calls.length).toBeGreaterThan(initialCallCount);
+        },
+        { timeout: DISCONNECTED_POLL_WAIT_MS },
+      );
+      expect(getPrices.mock.calls.length).toBe(initialCallCount + 1);
+      expect(getPrices.mock.calls[initialCallCount]).toEqual(
+        getPrices.mock.calls[0],
+      );
+
+      fireEvent.press(getByTestId('time-slot-pill-market-btc-up-down-later'));
+      await waitFor(() => {
+        expect(getPrices).toHaveBeenCalledWith({
+          queries: [
+            {
+              marketId: 'market-btc-up-down-later',
+              outcomeId: 'outcome-later',
+              outcomeTokenId: 'token-later-yes',
+            },
+            {
+              marketId: 'market-btc-up-down-later',
+              outcomeId: 'outcome-later',
+              outcomeTokenId: 'token-later-no',
+            },
+          ],
+        });
+      });
+      const laterYesPrice = await findByText('Later Yes • 45¢');
+      expect(laterYesPrice).toBeOnTheScreen();
+      const laterNoPrice = await findByText('Later No • 55¢');
+      expect(laterNoPrice).toBeOnTheScreen();
+
+      fireEvent.press(laterYesPrice);
+      const buySheet = await findByTestId(
+        PredictMarketDetailsSelectorsIDs.BUY_PREVIEW_SHEET,
+      );
+      expect(buySheet).toBeOnTheScreen();
+      const sheetTitle = await findByTestId('preview-sheet-title');
+      expect(sheetTitle).toHaveTextContent('Later Yes · Later Slot');
     });
   });
 

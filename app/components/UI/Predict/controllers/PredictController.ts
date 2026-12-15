@@ -1440,7 +1440,8 @@ export class PredictController extends BaseController<
     const inFlightRequest = this.inFlightPriceRequests.get(requestKey);
 
     if (inFlightRequest) {
-      return inFlightRequest;
+      const response = await inFlightRequest;
+      return this.mapPriceResponseToQueries(response, params.queries);
     }
 
     const request = withTrace(
@@ -1483,7 +1484,37 @@ export class PredictController extends BaseController<
       .then(clearInFlightRequest, clearInFlightRequest)
       .catch(() => undefined);
 
-    return request;
+    const response = await request;
+    return this.mapPriceResponseToQueries(response, params.queries);
+  }
+
+  private mapPriceResponseToQueries(
+    response: GetPriceResponse,
+    queries: GetPriceParams['queries'],
+  ): GetPriceResponse {
+    if (!Array.isArray(response.results) || response.results.length === 0) {
+      return response;
+    }
+
+    const resultByTokenId = new Map(
+      response.results.map((result) => [result.outcomeTokenId, result]),
+    );
+    const results: GetPriceResponse['results'] = [];
+
+    for (const query of queries) {
+      const result = resultByTokenId.get(query.outcomeTokenId);
+      if (!result) {
+        continue;
+      }
+      results.push({
+        marketId: query.marketId,
+        outcomeId: query.outcomeId,
+        outcomeTokenId: query.outcomeTokenId,
+        entry: { ...result.entry },
+      });
+    }
+
+    return { ...response, results };
   }
 
   async getPositions(params: GetPositionsParams): Promise<PredictPosition[]> {
