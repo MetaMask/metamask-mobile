@@ -186,7 +186,7 @@ describe('PackListingsView', () => {
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
   });
 
-  it('falls back to "All" when the selected category loses its last pack', () => {
+  it('falls back to "All" when the selected category is removed from the API menu', () => {
     const { rerender } = renderWithProvider(<PackListingsView />);
     fireEvent.press(
       screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
@@ -202,6 +202,31 @@ describe('PackListingsView', () => {
       screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
     ).toBeSelected();
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
+  });
+
+  it('keeps the selected category with an empty grid when its last pack sells out and the API menu still includes it', () => {
+    const { rerender } = renderWithProvider(<PackListingsView />);
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
+    );
+
+    mockCatalog = {
+      ...buildPacksCatalog(
+        items.map((entry) =>
+          entry.pack.categoryId === 'watches'
+            ? { ...entry, pack: { ...entry.pack, availableCount: 0 } }
+            : entry,
+        ),
+        categories,
+      ),
+      isLoading: false,
+    };
+    rerender(<PackListingsView />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
+    ).toBeSelected();
+    expect(shownPackCodes()).toEqual([]);
   });
 
   it('shows skeletons while loading', () => {
