@@ -11,7 +11,6 @@ import ExtendedKeyringTypes from '../../../app/constants/keyringTypes';
 import { MONEY_ENABLE_MONEY_ACCOUNT_FLAG_NAME } from '../../../app/lib/Money/feature-flags';
 import {
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
-  MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY,
 } from '../../../app/selectors/featureFlagController/moneyAccount';
@@ -24,7 +23,6 @@ import { initialStateWallet } from './wallet';
 export interface VbaMarketsOption {
   brl?: boolean;
   usd?: boolean;
-  eur?: boolean;
 }
 
 interface InitialStateVbaOptions {
@@ -179,16 +177,6 @@ export const initialStateVba = ({
               minimumVersion: '0.0.0',
               currency: 'USD',
               regions: ['US'],
-            },
-          }),
-      ...(markets.eur === undefined
-        ? {}
-        : {
-            [MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY]: {
-              enabled: markets.eur,
-              minimumVersion: '0.0.0',
-              currency: 'EUR',
-              regions: ['FR'],
             },
           }),
     })

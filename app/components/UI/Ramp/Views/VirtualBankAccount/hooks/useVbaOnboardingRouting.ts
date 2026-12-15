@@ -53,13 +53,10 @@ import {
 } from '../vbaDevOverrides';
 import { findUsableAutoramp, isSetupUnavailable } from '../ensureAutoramp';
 import { getVbaAutorampDestination } from '../autorampDestination';
-import { selectVbaMarket } from '../vbaMarket';
+import { readVbaMarket, selectVbaMarket } from '../vbaMarket';
 import { startVbaKycSession } from '../vbaKycSession';
 import { VBA_KYC_VENDOR } from '../constants';
-import type {
-  VbaMarket,
-  VbaSourceCurrency,
-} from '../../../../../../util/region/getVbaSourceCurrency';
+import type { VbaSourceCurrency } from '../../../../../../util/region/getVbaSourceCurrency';
 import { TraceName } from '../../../../../../util/trace';
 import { endVbaCufChildTrace, startVbaCufChildTrace } from '../vbaCufTrace';
 import { VBA_CUF_END_REASON } from '../vbaCufTags';
@@ -322,19 +319,6 @@ export const openVbaAccountSetup = (
 const hasPersistedApprovedAutoramp = (walletAddress: string): boolean => {
   const autoramps = Engine.context.RampsController.state?.autoramps ?? [];
   return findUsableAutoramp(autoramps, walletAddress)?.status === 'Approved';
-};
-
-/**
- * Market serving the user, for code that runs outside React. A store that
- * cannot resolve one leaves the requested route unknown, which is what
- * hydration assumed before the route was passed.
- */
-const readVbaMarket = (): VbaMarket | undefined => {
-  try {
-    return selectVbaMarket(ReduxService.store.getState());
-  } catch {
-    return undefined;
-  }
 };
 
 /**
@@ -625,8 +609,9 @@ const isAccountSetupUnavailable = async (
  * Resumes a persisted KYC session, hydrates VBA onboarding facts, and picks
  * the next destination. Does not navigate, sign, or create an autoramp. A
  * missing wallet, a failed session resume, or a thrown hydrate returns
- * `{ status: 'error' }`. A verified customer who is not offered mUSD goes
- * straight to the unavailable screen instead of Identity verified.
+ * `{ status: 'error' }`. A verified customer who is not offered the market's
+ * destination goes straight to the unavailable screen instead of Identity
+ * verified.
  *
  * @param source - Caller/entry point for error telemetry.
  */

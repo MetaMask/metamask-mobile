@@ -2,6 +2,7 @@ import {
   getDefaultAutorampDestination,
   type AutorampDestination,
 } from '@metamask/ramps-controller';
+import Logger from '../../../../../util/Logger';
 import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
 
 /**
@@ -9,13 +10,14 @@ import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceC
  * MoonPay uses. Core types a destination's `blockchain` as a plain string, so
  * this map is the one place a new delivery chain must be added.
  */
-const MONAD_CAIP2 = {
+const MONAD_CAIP2: Readonly<Record<string, string>> = {
   Monad: 'eip155:143',
-} satisfies Record<string, string>;
+};
 
 export interface AutorampAnalyticsDestination {
   currency_destination_symbol: string;
-  token_chain_id: string;
+  /** Absent when the destination names a chain this module has no CAIP-2 id for. */
+  token_chain_id?: string;
 }
 
 /**
@@ -31,15 +33,32 @@ export const getVbaAutorampDestination = (
 
 /**
  * Analytics fields naming the token an autoramp funds. The names and shape are
- * the ones the events already send; only the values follow the destination.
+ * the ones the events already send; only the values follow the destination. A
+ * chain with no CAIP-2 entry is logged and its property omitted, so callers
+ * send no chain rather than the wrong one.
  *
  * @param destination - Token and chain the autoramp delivers to.
- * @returns `currency_destination_symbol` and `token_chain_id` for analytics.
+ * @returns `currency_destination_symbol` and, when known, `token_chain_id`.
  */
 export const getAutorampAnalyticsDestination = (
   destination: AutorampDestination,
-): AutorampAnalyticsDestination => ({
-  currency_destination_symbol: destination.token,
-  token_chain_id:
-    MONAD_CAIP2[destination.blockchain as keyof typeof MONAD_CAIP2],
-});
+): AutorampAnalyticsDestination => {
+  const tokenChainId = MONAD_CAIP2[destination.blockchain];
+  if (!tokenChainId) {
+    Logger.error(
+      new Error('Autoramp destination names an unmapped blockchain'),
+      {
+        tags: { feature: 'vba-onboarding' },
+        context: {
+          name: 'getAutorampAnalyticsDestination',
+          data: { blockchain: destination.blockchain },
+        },
+      },
+    );
+    return { currency_destination_symbol: destination.token };
+  }
+  return {
+    currency_destination_symbol: destination.token,
+    token_chain_id: tokenChainId,
+  };
+};

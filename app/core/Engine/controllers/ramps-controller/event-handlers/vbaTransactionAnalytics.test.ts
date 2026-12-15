@@ -1,12 +1,18 @@
 import { analytics } from '../../../../../util/analytics/analytics';
 import Logger from '../../../../../util/Logger';
 import ReduxService from '../../../../redux';
+import configureStore from '../../../../../util/test/configureStore';
+import { MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY } from '../../../../../selectors/featureFlagController/moneyAccount';
 import {
   buildMoneyVbaTransactionUpdatedProperties,
   handleAutorampTransactionStatusChangedForMetrics,
   readVbaTransactionBaseProperties,
   type AutorampTransactionStatusChangedPayload,
 } from './vbaTransactionAnalytics';
+
+jest.mock('react-native-device-info', () => ({
+  getVersion: jest.fn().mockReturnValue('99.0.0'),
+}));
 
 jest.mock('../../../../../util/analytics/analytics', () => ({
   analytics: {
@@ -331,6 +337,48 @@ describe('readVbaTransactionBaseProperties', () => {
   });
 });
 
+describe('readVbaTransactionBaseProperties with an absent cursor row', () => {
+  beforeEach(() => {
+    ReduxService.store = configureStore({
+      engine: {
+        backgroundState: {
+          GeolocationController: { location: 'FR', status: 'complete' },
+          RemoteFeatureFlagController: {
+            remoteFeatureFlags: {
+              [MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY]: {
+                enabled: true,
+                minimumVersion: '0.0.0',
+                currency: 'EUR',
+                regions: ['FR'],
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  afterEach(() => {
+    ReduxService.store = configureStore({});
+  });
+
+  it('attributes the transaction to the selected market destination', () => {
+    const properties = buildMoneyVbaTransactionUpdatedProperties(
+      payload('Completed'),
+      readVbaTransactionBaseProperties('missing-id', {
+        RampsController: { autoramps: [{ id: 'ar-other' }] },
+      }),
+      NOW,
+    );
+
+    expect(properties).toMatchObject({
+      currency_destination_symbol: 'USDC',
+      token_chain_id: 'eip155:143',
+    });
+    expect(properties).not.toMatchObject({ currency_source: 'BRL' });
+  });
+});
+
 describe('buildMoneyVbaTransactionUpdatedProperties destination', () => {
   it('reports USDC on Monad for a EUR transaction', () => {
     expect(
@@ -373,6 +421,28 @@ describe('buildMoneyVbaTransactionUpdatedProperties destination', () => {
       currency_destination_symbol: 'mUSD',
       token_chain_id: 'eip155:143',
     });
+  });
+
+  it('sends no chain for a destination the CAIP-2 map does not name', () => {
+    const base = readVbaTransactionBaseProperties('ar-1', {
+      RampsController: {
+        autoramps: [
+          {
+            id: 'ar-1',
+            destination: { token: 'USDC', blockchain: 'Ethereum' },
+          },
+        ],
+      },
+    });
+
+    const properties = buildMoneyVbaTransactionUpdatedProperties(
+      payload('Completed'),
+      base,
+      NOW,
+    );
+
+    expect(properties).toMatchObject({ currency_destination_symbol: 'USDC' });
+    expect(properties).not.toHaveProperty('token_chain_id');
   });
 });
 

@@ -1,8 +1,14 @@
+import Logger from '../../../../../util/Logger';
 import type { VbaSourceCurrency } from '../../../../../util/region/getVbaSourceCurrency';
 import {
   getAutorampAnalyticsDestination,
   getVbaAutorampDestination,
 } from './autorampDestination';
+
+jest.mock('../../../../../util/Logger', () => ({
+  __esModule: true,
+  default: { error: jest.fn() },
+}));
 
 describe('getVbaAutorampDestination', () => {
   it.each(['BRL', 'USD'] as const)('keeps %s on mUSD on Monad', (currency) => {
@@ -49,6 +55,24 @@ describe('getAutorampAnalyticsDestination', () => {
     ).toEqual({
       currency_destination_symbol: 'mUSD',
       token_chain_id: 'eip155:143',
+    });
+  });
+
+  it('keeps the symbol and drops the chain of an unmapped blockchain', () => {
+    const destination = getAutorampAnalyticsDestination({
+      token: 'USDC',
+      blockchain: 'Ethereum',
+    });
+
+    expect(destination).toStrictEqual({ currency_destination_symbol: 'USDC' });
+    expect(destination).not.toHaveProperty('token_chain_id');
+    expect(Logger.error).toHaveBeenCalledTimes(1);
+    expect(Logger.error).toHaveBeenCalledWith(expect.any(Error), {
+      tags: { feature: 'vba-onboarding' },
+      context: {
+        name: 'getAutorampAnalyticsDestination',
+        data: { blockchain: 'Ethereum' },
+      },
     });
   });
 });

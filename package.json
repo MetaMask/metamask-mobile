@@ -358,8 +358,7 @@
     "http-proxy@npm:^1.18.1/follow-redirects": "1.16.3",
     "@reown/appkit-wallet@npm:1.7.2/zod": "4.6.7",
     "@open-rpc/server-js@npm:1.9.3/body-parser": "1.20.9",
-    "express@npm:4.22.2/body-parser": "1.20.9",
-    "@metamask/ramps-controller@npm:^31.0.0": "npm:@metamask-previews/ramps-controller@32.0.0-preview-a0fdbd4"
+    "express@npm:4.22.2/body-parser": "1.20.9"
   },
   "dependencies": {
     "@braze/react-native-sdk": "23.0.0",
