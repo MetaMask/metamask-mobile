@@ -1,7 +1,11 @@
 import React from 'react';
 import { Linking } from 'react-native';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import type { KycStepObject, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStepObject,
+  KycStepStatus,
+  OnboardingVendorState,
+} from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
 import { strings } from '../../../../../../../locales/i18n';
@@ -638,7 +642,7 @@ describe('GetStartedBanner', () => {
                 step: { id: 'decision' },
                 status: 'approved',
                 reasons: [],
-              },
+              } as unknown as OnboardingVendorState,
             },
           });
           answer({ id: 'decision' });

@@ -1,6 +1,10 @@
 import '../../../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import type {
+  KycStep,
+  KycStepStatus,
+  OnboardingVendorState,
+} from '@metamask/kyc-controller';
 import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { configurePredictNextFeeds } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictRoot } from '../../../../../../tests/component-view/renderers/predictNext';
@@ -241,7 +245,7 @@ describe('PredictHome verification card analytics', () => {
               step: { id: 'decision' },
               status: 'pending',
               reasons: [],
-            },
+            } as unknown as OnboardingVendorState,
           },
         });
         answer('decision');
