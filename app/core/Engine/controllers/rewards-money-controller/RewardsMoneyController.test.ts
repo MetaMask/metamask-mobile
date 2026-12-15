@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { earnRatesFixture } from '../../../../../tests/component-view/presets/rewardsMoney';
 import {
   RewardsMoneyController,
   getRewardsMoneyControllerDefaultState,
@@ -41,14 +42,14 @@ const mockReferralMe: ReferralMeDto = {
   },
   referral_code_status: 'ACTIVE',
   referred_by: null,
-  earn_rates: {
-    cashback_rate_bps: null,
-    cashback_earning_start: null,
-    cashback_earning_end: null,
+  earn_rates: earnRatesFixture({
     revshare_rate_bps: 1000,
-    revshare_earning_start: null,
-    revshare_earning_end: null,
-  },
+    revshare_by_product: {
+      perps: { rate_bps: 1000, source: 'DEFAULT' },
+      swaps: { rate_bps: 1000, source: 'DEFAULT' },
+      predict: null,
+    },
+  }),
   // No assertion reads copy keys; the server always sends all of them.
   localized_text: {} as ReferralLocalizedText,
   invite_hero: null,
@@ -1544,6 +1545,90 @@ describe('RewardsMoneyController', () => {
             call[0] === 'RewardsMoneyDataService:getCommissions',
         ),
       ).toHaveLength(1);
+    });
+
+    it('shares one request between concurrent reads of the same scope', async () => {
+      let resolveRead: (page: CommissionsPageDto) => void = () => undefined;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolveRead = resolve;
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+        controller.getCommissions({ originType: 'SOCIAL_FOLLOW_TRADE' }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      resolveRead(mockCommissions);
+
+      await expect(reads).resolves.toEqual([
+        mockCommissions,
+        mockCommissions,
+        mockCommissions,
+      ]);
+      expect(
+        dataServiceCalls(mockMessenger.call).filter(
+          (call: unknown[]) =>
+            call[0] === 'RewardsMoneyDataService:getCommissions',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('does not share a rejected read with a later call', async () => {
+      let calls = 0;
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          calls += 1;
+          return calls === 1
+            ? Promise.reject(new Error('commissions down'))
+            : Promise.resolve(mockCommissions);
+        }
+        return undefined;
+      });
+
+      await expect(controller.getCommissions()).rejects.toThrow(
+        'commissions down',
+      );
+      await expect(controller.getCommissions()).resolves.toEqual(
+        mockCommissions,
+      );
+      expect(calls).toBe(2);
+    });
+
+    it('fetches again for forceFresh while a normal read is in flight', async () => {
+      const resolvers: ((page: CommissionsPageDto) => void)[] = [];
+      mockMessenger.call.mockImplementation((action, ..._args): any => {
+        if (action === 'AuthenticationController:getSessionProfile') {
+          return sessionProfile(PROFILE_A);
+        }
+        if (action === 'RewardsMoneyDataService:getCommissions') {
+          return new Promise<CommissionsPageDto>((resolve) => {
+            resolvers.push(resolve);
+          });
+        }
+        return undefined;
+      });
+
+      const reads = Promise.all([
+        controller.getCommissions(),
+        controller.getCommissions({ forceFresh: true }),
+      ]);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(resolvers).toHaveLength(2);
+      resolvers.forEach((resolve) => resolve(mockCommissions));
+
+      await expect(reads).resolves.toHaveLength(2);
     });
 
     it('keeps separate mechanisms in separate buckets', async () => {

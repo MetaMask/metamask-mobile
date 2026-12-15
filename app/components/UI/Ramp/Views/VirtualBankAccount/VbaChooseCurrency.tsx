@@ -23,6 +23,7 @@ import {
 } from '../../../../../util/region/getVbaSourceCurrency';
 import bankTransferImage from '../../../../../images/bank-transfer.png';
 import { openCompletedVbaAccount } from './hooks/useVbaOnboardingRouting';
+import { fireImpact, ImpactMoment } from '../../../../../util/haptics';
 import { VbaChooseCurrencySelectorsIDs } from './VbaChooseCurrency.testIds';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../../component-library/components-temp/HeaderStandardGlass';
@@ -31,11 +32,13 @@ import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagC
 const CURRENCY_FLAGS: Record<VbaSourceCurrency, string> = {
   BRL: '🇧🇷',
   USD: '🇺🇸',
+  EUR: '🇪🇺',
 };
 
 const CURRENCY_NAME_KEYS: Record<VbaSourceCurrency, string> = {
   BRL: 'virtual_bank_account.choose_currency.currencies.brl',
   USD: 'virtual_bank_account.choose_currency.currencies.usd',
+  EUR: 'virtual_bank_account.choose_currency.currencies.eur',
 };
 
 const getCurrencyName = (currency: VbaSourceCurrency): string =>
@@ -43,9 +46,11 @@ const getCurrencyName = (currency: VbaSourceCurrency): string =>
 
 /**
  * Lets the user pick the account currency after identity verification. Only
- * shown when `moneyMovementNeobank.chooseCurrency` is true. The pick does not
- * change the currency that gets created; that still comes from the open market
- * for the effective location.
+ * shown when `moneyMovementNeobank.chooseCurrency` is true and no open market
+ * resolved the currency, which in production never happens: a resolved market
+ * has one currency, so `openVbaAccountSetup` skips this screen. The pick does
+ * not change the currency that gets created; that still comes from the open
+ * market for the effective location.
  */
 const VbaChooseCurrency = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -57,6 +62,7 @@ const VbaChooseCurrency = () => {
   }, [navigation]);
 
   const handleSelect = useCallback(() => {
+    fireImpact(ImpactMoment.SecondaryCTA);
     openCompletedVbaAccount(navigation);
   }, [navigation]);
 
@@ -76,7 +82,7 @@ const VbaChooseCurrency = () => {
         contentContainerStyle={tw.style('flex-grow px-4 pb-4')}
         testID={VbaChooseCurrencySelectorsIDs.CONTAINER}
       >
-        <Box alignItems={BoxAlignItems.Center} twClassName="w-full">
+        <Box alignItems={BoxAlignItems.Center} className="w-full">
           <Image
             source={bankTransferImage}
             accessibilityIgnoresInvertColors
@@ -85,17 +91,17 @@ const VbaChooseCurrency = () => {
             style={tw.style('h-[88px] w-[88px]')}
           />
         </Box>
-        <Text variant={TextVariant.HeadingLg} twClassName="mt-6 text-center">
+        <Text variant={TextVariant.HeadingLg} className="mt-6 text-center">
           {strings('virtual_bank_account.choose_currency.title')}
         </Text>
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="mt-2 text-center"
+          className="mt-2 text-center"
         >
           {strings('virtual_bank_account.choose_currency.description')}
         </Text>
-        <Box twClassName="mt-6 overflow-hidden rounded-xl bg-muted">
+        <Box className="mt-6 overflow-hidden rounded-xl bg-muted">
           {VBA_SOURCE_CURRENCIES.map((currency) => {
             const name = getCurrencyName(currency);
             return (
@@ -112,7 +118,7 @@ const VbaChooseCurrency = () => {
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="gap-3 px-4 py-3"
+                  className="gap-3 px-4 py-3"
                 >
                   <Text
                     variant={TextVariant.HeadingLg}
@@ -121,7 +127,7 @@ const VbaChooseCurrency = () => {
                   >
                     {CURRENCY_FLAGS[currency]}
                   </Text>
-                  <Box twClassName="flex-1">
+                  <Box className="flex-1">
                     <Text variant={TextVariant.BodyMd}>{name}</Text>
                     <Text
                       variant={TextVariant.BodySm}
@@ -143,7 +149,7 @@ const VbaChooseCurrency = () => {
         <Text
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
-          twClassName="mt-4"
+          className="mt-4"
         >
           {strings('virtual_bank_account.choose_currency.footnote')}
         </Text>

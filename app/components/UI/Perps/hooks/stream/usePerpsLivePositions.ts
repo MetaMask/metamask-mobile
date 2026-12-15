@@ -53,9 +53,12 @@ export function enrichPositionsWithLivePnL(
       return position;
     }
 
-    // Use mark price if available, fallback to mid price
+    // Both venues compute unrealized PnL from the mark price (HyperLiquid
+    // markPx, Lighter mark_price). Fall back to the mid only until the first
+    // mark arrives: HyperLiquid mid-only updates and Lighter's REST fallback
+    // carry none.
     const currentPrice = Number.parseFloat(
-      priceUpdate.price ?? priceUpdate.markPrice,
+      priceUpdate.markPrice ?? priceUpdate.price,
     );
 
     if (!currentPrice || Number.isNaN(currentPrice) || currentPrice <= 0) {
@@ -207,7 +210,15 @@ export function usePerpsLivePositions(
 
   // Subscribe to price updates for real-time PnL recalculation (only if useLivePnl is true)
   useEffect(() => {
-    if (!useLivePnl || symbols.length === 0) {
+    if (!useLivePnl) {
+      // A paused listener can miss cache clears. Don't reuse its prices once
+      // the next subscription begins.
+      setPriceData((previous) =>
+        Object.keys(previous).length === 0 ? previous : {},
+      );
+      return undefined;
+    }
+    if (symbols.length === 0) {
       return undefined;
     }
 

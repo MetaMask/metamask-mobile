@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, act, screen } from '@testing-library/react-native';
+import { render, act } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import AgentStepHud, { emitStepHud } from './AgentStepHud';
@@ -157,13 +157,14 @@ describe('AgentStepHud', () => {
     ['top' as const, { top: 47 }, 'bottom'],
   ])('sits where the step placement %s says', (placement, position, unset) => {
     Platform.OS = 'android';
-    render(<AgentStepHud />);
+    const { getByTestId } = render(<AgentStepHud />);
 
     act(() => {
       emitStepHud({ id: 'step-1', intent: 'Placement', placement });
     });
 
-    expect(screen.root).toHaveStyle(position);
-    expect(screen.root).not.toHaveStyle({ [unset]: expect.anything() });
+    const hud = getByTestId('agent-step-hud');
+    expect(hud).toHaveStyle(position);
+    expect(hud).not.toHaveStyle({ [unset]: expect.anything() });
   });
 });

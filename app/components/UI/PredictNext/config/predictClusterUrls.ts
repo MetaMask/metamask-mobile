@@ -10,7 +10,7 @@ const PREDICT_A2T_ISSUER_URL_BY_CLUSTER = {
   uat: 'https://authentication.uat-api.cx.metamask.io',
 } as const;
 
-type PredictCluster = keyof typeof PREDICT_API_URL_BY_CLUSTER;
+export type PredictCluster = keyof typeof PREDICT_API_URL_BY_CLUSTER;
 
 /**
  * Prod, and any value `getApiEnv` reads as prod, have no predict host yet,
@@ -45,7 +45,7 @@ const explicitUrl = (override: string | undefined): string | undefined => {
  * it verifies against. The raw value decides the local-development case,
  * because `getApiEnv` reads an unset variable as prod.
  */
-const predictCluster = ({
+export const resolvePredictCluster = ({
   rawApiEnv,
   apiEnv,
   isDevelopment,
@@ -59,7 +59,9 @@ const predictCluster = ({
 /**
  * Predict API base. `MM_PREDICT_API_URL` wins when set. Otherwise the host
  * follows `MM_API_ENV`: dev and a local development build use the dev API,
- * uat uses the UAT API, and prod stays blank.
+ * uat uses the UAT API, and prod stays blank. Never source this URL from
+ * remote config: the flag that trusts Kalshi deposit-signing keys must not
+ * also control which server supplies the funding plan.
  */
 export const resolvePredictApiUrl = (
   reading: ClusterReading,
@@ -69,7 +71,7 @@ export const resolvePredictApiUrl = (
   if (configured) {
     return configured;
   }
-  const cluster = predictCluster(reading);
+  const cluster = resolvePredictCluster(reading);
   return cluster ? PREDICT_API_URL_BY_CLUSTER[cluster] : undefined;
 };
 
@@ -86,7 +88,7 @@ export const resolvePredictDeviceAuthIssuerUrl = (
   if (configured) {
     return configured;
   }
-  const cluster = predictCluster(reading);
+  const cluster = resolvePredictCluster(reading);
   return cluster ? PREDICT_A2T_ISSUER_URL_BY_CLUSTER[cluster] : undefined;
 };
 

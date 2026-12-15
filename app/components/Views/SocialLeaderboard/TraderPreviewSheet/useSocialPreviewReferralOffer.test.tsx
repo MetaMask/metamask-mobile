@@ -24,10 +24,6 @@ const expectSkipLogged = (reason: string) =>
 const PROFILE_ID = 'rewards-profile-1';
 const mockFetchReferralMe = jest.fn();
 
-jest.mock('../../../UI/Rewards/hooks/useGeoRewardsMetadata', () => ({
-  useGeoRewardsMetadata: jest.fn(),
-}));
-
 jest.mock('../../../UI/Rewards/hooks/useReferralMe', () => ({
   useReferralMe: () => ({ fetchReferralMe: mockFetchReferralMe }),
 }));
@@ -60,7 +56,6 @@ const renderOffer = ({
       },
       pendingReferralCode,
     },
-    rewards: { geoLocation: null },
   });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <Provider store={store}>{children}</Provider>
@@ -163,6 +158,29 @@ describe('useSocialPreviewReferralOffer', () => {
 
     await waitFor(() => expect(result.current.status).toBe('none'));
     expectSkipLogged('already_referred');
+  });
+
+  it('does not offer the code to a KOL referrer', async () => {
+    const { result } = renderOffer({
+      referralMe: {
+        ...buildReferralMe(['REFERRER']),
+        user_type: 'KOL',
+      },
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('none'));
+    expectSkipLogged('kol_referrer');
+  });
+
+  it('offers the code to a regular referrer', async () => {
+    const { result } = renderOffer({
+      referralMe: {
+        ...buildReferralMe(['REFERRER']),
+        user_type: 'REGULAR',
+      },
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('offered'));
   });
 
   it('does not offer the code when Rewards Money is disabled', () => {

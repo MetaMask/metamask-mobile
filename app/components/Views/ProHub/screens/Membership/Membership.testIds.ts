@@ -1,12 +1,15 @@
 export const MembershipTestIds = {
   CONTAINER: 'membership-container',
   BACK_BUTTON: 'membership-back-button',
+  HEADER_TITLE: 'membership-header-title',
   TITLE: 'membership-title',
   // Stats section
   STATS_SECTION: 'membership-stats-section',
   PLAN_ROW: 'membership-plan-row',
   LIFETIME_EARNINGS_ROW: 'membership-lifetime-earnings-row',
   SAVED_ROW: 'membership-saved-row',
+  TRIAL_TAG: 'membership-trial-tag',
+  SAVINGS_TAG: 'membership-savings-tag',
   // Payment details section
   PAYMENT_SECTION: 'membership-payment-section',
   TOTAL_ROW: 'membership-total-row',
@@ -17,7 +20,6 @@ export const MembershipTestIds = {
   MANAGE_SECTION: 'membership-manage-section',
   INVOICES_ROW: 'membership-invoices-row',
   INVOICES_ERROR: 'membership-invoices-error',
-  CONTACT_SUPPORT_ROW: 'membership-contact-support-row',
   CANCEL_MEMBERSHIP_ROW: 'membership-cancel-membership-row',
   CANCEL_NOT_ALLOWED: 'membership-cancel-not-allowed',
   RESUME_MEMBERSHIP_ROW: 'membership-resume-membership-row',

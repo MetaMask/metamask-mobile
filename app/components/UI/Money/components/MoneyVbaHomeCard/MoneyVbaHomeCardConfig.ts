@@ -59,6 +59,11 @@ interface MoneyVbaHomeCardConfig {
   /** Card reads `${i18nPrefix}.title`, `.description` and `.cta`. */
   i18nPrefix: string;
   /**
+   * Optional description key that takes a `{{currency}}` parameter. Rendered
+   * instead of `.description` when the host knows the user's market currency.
+   */
+  currencyDescriptionI18nKey?: string;
+  /**
    * Stable CTA analytics label. When set, the tap sends this string as
    * `label_en` and `label_localized` instead of resolving `${i18nPrefix}.cta`.
    * Use it when the visible copy is shared with another card so the tap stays
@@ -72,6 +77,12 @@ interface MoneyVbaHomeCardConfig {
    * fallback while it loads, when Reduce Motion is on, and on Rive errors.
    */
   heroAnimation?: MoneyVbaHomeCardHeroAnimation;
+  /**
+   * Plays the shared bank-and-coins module (`VbaModuleAnimation`, banner mode)
+   * in place of `heroArt`: its Intro once, then device tilt. `heroArt` stays
+   * the fallback. Takes precedence over `heroAnimation`.
+   */
+  hasVbaModuleHero?: boolean;
   /** Primary button; see `MoneyVbaHomeCardCta`. */
   cta: MoneyVbaHomeCardCta;
   /**
@@ -110,7 +121,11 @@ export const MONEY_VBA_HOME_CARD_CONFIG: Record<
     componentName: COMPONENT_NAMES.MONEY_VBA_GET_STARTED_CARD,
     source: 'vba-home-card-get-started',
     i18nPrefix: 'money.vba_home_card.get_started',
-    // Fox-and-coins art from the Money Home card (Figma node 2267-17522).
+    currencyDescriptionI18nKey:
+      'money.vba_home_card.get_started.description_with_currency',
+    // Fox-and-coins art from the Money Home card (Figma node 2267-17522). It is
+    // the fallback for the animated bank-and-coins hero.
+    hasVbaModuleHero: true,
     heroArt: {
       source: moneyVbaGetStartedArt,
       width: 106.5,

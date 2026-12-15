@@ -11,7 +11,6 @@ import {
 
 const identity: OffPageViewerIdentity = {
   profileId: 'viewer',
-  displayName: 'Wen',
   handle: 'wen',
   linkedAccountAddress: '0xlinked',
 };
@@ -247,15 +246,46 @@ describe('buildOffPageViewerTrader', () => {
     });
 
     expect(result.trader.avatarUri).toBe('foxicon://agent/background1');
-    expect(result.trader.username).toBe('Wen');
+    expect(result.trader.username).toBe('wen');
     expect(result.trader.address).toBe('0xabc');
+  });
+
+  it('leads with the handle, never the display name', () => {
+    const result = buildOffPageViewerTrader({
+      identity: { ...identity, handle: 'wen-cat' },
+      live: liveProfile(),
+      sort: 'pnl',
+      timeframe: '7d',
+      chains: ALL_CHAINS,
+    });
+
+    expect(result.trader.username).toBe('wen-cat');
+  });
+
+  it('falls back to the live username, which is the truncated address when there is no handle', () => {
+    const result = buildOffPageViewerTrader({
+      identity: { ...identity, handle: '' },
+      live: liveProfile({
+        profile: {
+          profileId: 'viewer',
+          address: '0xabc',
+          allAddresses: ['0xabc'],
+          name: '0xabc...def1',
+          imageUrl: null,
+        },
+      }),
+      sort: 'pnl',
+      timeframe: '7d',
+      chains: ALL_CHAINS,
+    });
+
+    expect(result.trader.username).toBe('0xabc...def1');
   });
 
   it('rebuilds a foxicon url from the local preset when the live image is missing', () => {
     const result = buildOffPageViewerTrader({
       identity: {
         ...identity,
-        displayName: '',
         avatarPresetId: 'zombie',
         avatarBackgroundId: 'background7',
       },

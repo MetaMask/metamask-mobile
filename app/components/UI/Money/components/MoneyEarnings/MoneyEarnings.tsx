@@ -39,6 +39,10 @@ interface MoneyEarningsProps {
    */
   onMonthlyInfoPress?: () => void;
   /**
+   * Opens the full earnings view.
+   */
+  onHeaderPress?: () => void;
+  /**
    * Opens the Lifetime earnings info bottom sheet.
    */
   onLifetimeInfoPress?: () => void;
@@ -110,18 +114,23 @@ const MoneyEarnings = ({
   last30DaysEarnings,
   sinceInceptionEarnings,
   isLoading = false,
+  onHeaderPress,
   onMonthlyInfoPress,
   onLifetimeInfoPress,
   privacyMode = false,
 }: MoneyEarningsProps) => (
-  <Box twClassName="px-4 pt-7 pb-3" testID={MoneyEarningsTestIds.CONTAINER}>
-    <MoneySectionHeader title={strings('money.earnings.title')} />
+  <Box className="px-4 pb-3 pt-7" testID={MoneyEarningsTestIds.CONTAINER}>
+    <MoneySectionHeader
+      testID={MoneyEarningsTestIds.HEADER}
+      title={strings('money.earnings.title')}
+      onPress={onHeaderPress}
+    />
 
-    <Box twClassName="mt-5 gap-4">
+    <Box className="mt-5 gap-4">
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="justify-between"
+        className="justify-between"
         testID={MoneyEarningsTestIds.LAST_30_DAYS}
       >
         <DottedInfoLabel
@@ -151,7 +160,7 @@ const MoneyEarnings = ({
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
-          twClassName="justify-between"
+          className="justify-between"
           testID={MoneyEarningsTestIds.SINCE_INCEPTION}
         >
           <DottedInfoLabel

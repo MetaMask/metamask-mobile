@@ -1,8 +1,9 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { hexToNumber } from '@metamask/utils';
 import { useNavigation } from '@react-navigation/native';
 import { AppState } from 'react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import type {
   FailedNetwork,
   NetworkConnectionBannerStatus,
@@ -24,18 +25,15 @@ import { AppStateEventProcessor } from '../../../core/AppStateEventListener';
 import { isPublicEndpointUrl } from '../../../core/Engine/controllers/network-controller/utils';
 import onlyKeepHost from '../../../util/onlyKeepHost';
 import { INFURA_PROJECT_ID } from '../../../constants/network';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../component-library/components/Toast';
 import { strings } from '../../../../locales/i18n';
-import { IconName } from '../../../component-library/components/Icons/Icon';
 import { useSettledNetworkLatency } from '../../../hooks/useNetworkLatency';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { SLOW_NETWORK_BANNER_DISMISSED_AT } from '../../../constants/storage';
 import { selectSlowNetworkBannerEnabled } from '../../../selectors/featureFlagController/slowNetworkBanner';
-import { getHardwareTier } from '../../../util/deviceCapability';
-import { getNetworkTierSnapshot } from '../../../util/deviceCapability/latencyStore';
+import {
+  getHardwareTier,
+  getNetworkTierSnapshot,
+} from '../../../util/deviceCapability';
 
 const infuraProjectId = INFURA_PROJECT_ID ?? '';
 
@@ -99,7 +97,6 @@ const useNetworkConnectionBanner = (): {
   const navigation = useNavigation<AppNavigationProp>();
   const messenger = useMessenger<RouteMessengerInstance>();
   const { trackEvent, createEventBuilder } = useAnalytics();
-  const { toastRef } = useContext(ToastContext);
   const status = useSelector(selectNetworkConnectionBannerStatus);
   const network = useSelector(selectNetworkConnectionBannerNetwork);
   const isSlowNetworkBannerEnabled = useSelector(
@@ -162,8 +159,11 @@ const useNetworkConnectionBanner = (): {
     const visibleDurationMs = takeVisibleDurationMs(slowEpisodeRef);
     if (visibleDurationMs !== null) {
       trackSlowNetworkEvent(
-        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_CLEARED,
-        { visible_duration_ms: visibleDurationMs },
+        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_HIDDEN,
+        {
+          trigger: 'auto',
+          duration_ms: visibleDurationMs,
+        },
       );
     }
   }, [settledLatency, trackSlowNetworkEvent]);
@@ -212,8 +212,11 @@ const useNetworkConnectionBanner = (): {
     const visibleDurationMs = takeVisibleDurationMs(slowEpisodeRef);
     if (visibleDurationMs !== null) {
       trackSlowNetworkEvent(
-        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_DISMISSED,
-        { visible_duration_ms: visibleDurationMs },
+        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_HIDDEN,
+        {
+          trigger: 'user',
+          duration_ms: visibleDurationMs,
+        },
       );
     }
     const dismissedAt = Date.now();
@@ -323,17 +326,11 @@ const useNetworkConnectionBanner = (): {
         network.chainId,
       );
 
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Icon,
-        labelOptions: [
-          {
-            label: strings(
-              'network_connection_banner.updated_to_metamask_default',
-            ),
-          },
-        ],
-        iconName: IconName.Confirmation,
+      toast({
+        title: strings('network_connection_banner.updated_to_metamask_default'),
+        severity: ToastSeverity.Success,
         hasNoTimeout: false,
+        showCloseButton: false,
       });
     } catch (error) {
       // Do not show the success toast on failure
@@ -342,7 +339,7 @@ const useNetworkConnectionBanner = (): {
         error,
       );
     }
-  }, [status, network, messenger, trackEvent, createEventBuilder, toastRef]);
+  }, [status, network, messenger, trackEvent, createEventBuilder]);
 
   return {
     status,

@@ -13,8 +13,8 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import { useTransactionPayToken } from './useTransactionPayToken';
-import { BridgeToken } from '../../../../UI/Bridge/types';
 import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayQuoteError,
@@ -39,6 +39,12 @@ import {
   ConfirmationParams,
   PayWithOption,
 } from '../../components/confirm/confirm-component';
+import {
+  PERPS_DEPOSIT_AND_ORDER_TYPES,
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../constants/confirmations';
+import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
 const CRYPTO_ACCOUNT_TYPES = new Set<string>(
   Object.values(OnboardingCompletedAccountType),
@@ -58,8 +64,11 @@ export function useTransactionPayMetrics() {
   const dispatch = useDispatch();
   const transactionMeta = useTransactionMetadataRequest();
   const { payToken } = useTransactionPayToken();
+  const payTokenAsset = decodePaymentTokenAssetId(payToken);
   const highestBalanceChainId = useHighestBalanceCaipChainId();
-  const automaticPayToken = useRef<BridgeToken | undefined>(undefined);
+  const automaticPayToken = useRef<
+    { chainId: Hex; symbol: string } | undefined
+  >(undefined);
   const hasLoadedQuoteRef = useRef(false);
   const quoteErrorsRef = useRef<Json[]>([]);
   const wasQuoteLoadingRef = useRef(false);
@@ -87,7 +96,16 @@ export function useTransactionPayMetrics() {
   const recipientSource = CRYPTO_ACCOUNT_TYPES.has(source.selected)
     ? CRYPTO_PAY_SECTION_ID
     : source.selected;
-  const recipient = usePaySectionRecipientMetrics(recipientSource, hasPayToken);
+  const storedRecipientSwitchCount =
+    typeof storedMetrics?.properties
+      ?.mm_pay_recipient_mm_account_switch_count === 'number'
+      ? storedMetrics.properties.mm_pay_recipient_mm_account_switch_count
+      : 0;
+  const recipient = usePaySectionRecipientMetrics(
+    recipientSource,
+    hasPayToken,
+    storedRecipientSwitchCount,
+  );
 
   const isQuoteRequested =
     (storedMetrics?.properties?.mm_pay_quote_requested as boolean) ?? false;
@@ -167,8 +185,8 @@ export function useTransactionPayMetrics() {
       {
         pay_token: {
           symbol: payToken?.symbol ?? null,
-          chainId: payToken?.chainId ?? null,
-          address: payToken?.address ?? null,
+          chainId: payTokenAsset?.chainId ?? null,
+          address: payTokenAsset?.address ?? null,
         },
         amount: sendingValue,
         amount_input_type: inputType ?? null,
@@ -180,8 +198,11 @@ export function useTransactionPayMetrics() {
   }
   wasQuoteLoadingRef.current = isQuoteLoading;
 
-  if (!automaticPayToken.current && payToken) {
-    automaticPayToken.current = payToken;
+  if (!automaticPayToken.current && payToken && payTokenAsset) {
+    automaticPayToken.current = {
+      chainId: payTokenAsset.chainId,
+      symbol: payToken.symbol,
+    };
   }
 
   const needsAccountSelect = hasTransactionType(transactionMeta, [
@@ -294,10 +315,7 @@ export function useTransactionPayMetrics() {
   if (
     payToken &&
     (hasTransactionType(transactionMeta, [TransactionType.perpsDeposit]) ||
-      hasTransactionType(transactionMeta, [TransactionType.predictDeposit]) ||
-      hasTransactionType(transactionMeta, [
-        TransactionType.predictDepositAndOrder,
-      ]) ||
+      hasTransactionType(transactionMeta, PREDICT_DEPOSIT_TYPES) ||
       hasTransactionType(transactionMeta, [
         TransactionType.moneyAccountDeposit,
       ]))
@@ -367,20 +385,13 @@ type MmPayEntryPoint =
 const ENTRY_POINT_MAP: [TransactionType[], MmPayEntryPoint][] = [
   [
     [
-      TransactionType.perpsDeposit,
-      TransactionType.perpsDepositAndOrder,
-      TransactionType.perpsWithdraw,
+      ...PERPS_DEPOSIT_TYPES,
+      ...PERPS_DEPOSIT_AND_ORDER_TYPES,
+      ...PERPS_WITHDRAW_TYPES,
     ],
     'perps',
   ],
-  [
-    [
-      TransactionType.predictDeposit,
-      TransactionType.predictDepositAndOrder,
-      TransactionType.predictWithdraw,
-    ],
-    'predict',
-  ],
+  [[...PREDICT_DEPOSIT_TYPES, TransactionType.predictWithdraw], 'predict'],
   [
     [TransactionType.moneyAccountDeposit, TransactionType.moneyAccountWithdraw],
     'money_account',

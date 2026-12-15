@@ -2,6 +2,7 @@ import React from 'react';
 import type { Json } from '@metamask/utils';
 
 let mockSearchPasteTreatment = false;
+let mockShowPrivacyToast = false;
 
 jest.mock('../TrendingView/search/useHomepageSearchPaste', () => ({
   useHomepageSearchPaste: jest.fn(() => ({
@@ -22,6 +23,25 @@ jest.mock('react-native-device-info', () => ({
   getSystemVersion: jest.fn(() => '17.0'),
   getTotalMemorySync: jest.fn(() => 4000000000),
 }));
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
+
+jest.mock('../../../selectors/legalNotices', () => {
+  const actual = jest.requireActual('../../../selectors/legalNotices');
+  return {
+    ...actual,
+    shouldShowNewPrivacyToastSelector: (
+      state: Parameters<typeof actual.shouldShowNewPrivacyToastSelector>[0],
+    ) =>
+      mockShowPrivacyToast || actual.shouldShowNewPrivacyToastSelector(state),
+  };
+});
 
 // Mock components BEFORE importing the main component
 jest.mock('../AssetDetails/AssetDetailsActions', () => ({
@@ -104,6 +124,10 @@ let mockMoneyAccountVisible = false;
 jest.mock('../../UI/Money/selectors/visibility', () => ({
   selectMoneyAccountAccessBlockReason: jest.fn(() => undefined),
   selectIsMoneyAccountVisible: jest.fn(() => mockMoneyAccountVisible),
+}));
+
+jest.mock('../../UI/Money/hooks/useMoneyMfaHomePrompt', () => ({
+  useMoneyMfaHomePrompt: jest.fn(),
 }));
 
 // Mock MoneyBalanceCard so the integration test does not depend on its hooks/contexts.
@@ -307,9 +331,13 @@ jest.mock('../Homepage/components/HomepageActionButtonsGrid', () => {
 let mockCarouselBannersEnabled = false;
 const mockBrazeBannerHomeEnabled = false;
 let mockIsAccountGroupFunded = false;
+let mockAssetsHaveLoaded = true;
 jest.mock('../../../selectors/assets/balances', () => ({
   ...jest.requireActual('../../../selectors/assets/balances'),
   selectIsAccountGroupFunded: () => mockIsAccountGroupFunded,
+}));
+jest.mock('../../UI/Assets/hooks/useAssetsHaveLoaded', () => ({
+  useAssetsHaveLoaded: () => mockAssetsHaveLoaded,
 }));
 jest.mock('../../UI/Carousel/selectors/featureFlags', () => ({
   selectCarouselBannersFlag: jest.fn(() => mockCarouselBannersEnabled),
@@ -415,6 +443,17 @@ jest.mock('../../../component-library/components-temp/Tabs', () => {
   };
 });
 
+jest.mock('../../../hooks/usePrefetchMoneyAccountPlusSubscriptions', () => ({
+  usePrefetchMoneyAccountPlusSubscriptions: jest.fn(),
+}));
+
+jest.mock('../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
+  useRewardsEarningsStatus: jest.fn(() => ({
+    showClaimIndicator: false,
+    claimableBaseUnits: undefined,
+  })),
+}));
+
 import Wallet, { useHomeDeepLinkEffects } from './';
 import renderWithProvider, {
   renderScreen,
@@ -425,7 +464,15 @@ import {
   renderHook,
   waitFor,
 } from '@testing-library/react-native';
-import { Animated, InteractionManager, StyleSheet } from 'react-native';
+import {
+  Animated,
+  InteractionManager,
+  Linking,
+  StyleSheet,
+} from 'react-native';
+import { toast } from '@metamask/design-system-react-native';
+import { strings } from '../../../../locales/i18n';
+import { CONSENSYS_PRIVACY_POLICY } from '../../../constants/urls';
 import type { ReactTestInstance } from 'react-test-renderer';
 import Routes from '../../../constants/navigation/Routes';
 import { backgroundState } from '../../../util/test/initial-root-state';
@@ -434,7 +481,7 @@ import {
   createMockInternalAccount,
 } from '../../../util/test/accountsControllerTestUtils';
 import { WalletViewSelectorsIDs } from './WalletView.testIds';
-import { PullToRefreshTestIds } from './components/PullToRefresh/PullToRefresh';
+import { PullToRefreshTestIds } from '../../../component-library/components-temp/PullToRefresh';
 import { __fireRiveViewError } from '../../../__mocks__/rive-app-react-native';
 import { WalletHomeOnboardingStepsSelectors } from '../../UI/WalletHomeOnboardingSteps/WalletHomeOnboardingSteps.testIds';
 import Engine from '../../../core/Engine';
@@ -457,6 +504,8 @@ import { selectInterimHeaderNavBarEnabled } from '../../../selectors/featureFlag
 import { selectHomeBrandRefreshSurfacesEnabled } from '../../../selectors/featureFlagController/homeBrandRefreshSurfaces';
 import { TabsListProps } from '../../../component-library/components-temp/Tabs';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../component-library/components-temp/HeaderGlass';
+
+const toastMock = toast as unknown as jest.Mock & { dismiss: jest.Mock };
 
 const MOCK_ADDRESS = '0xc4955c0d639d99699bfd7ec54d9fafee40e4d272';
 
@@ -912,6 +961,7 @@ const renderWalletWithRootState = (rootState: typeof mockInitialState) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockShowPrivacyToast = false;
   mockPerpsEnabled = true;
   mockPerpsGTMModalEnabled = false;
   mockMoneyAccountEnabled = false;
@@ -926,6 +976,7 @@ beforeEach(() => {
   mockSlowNetworkBannerVisible = false;
   mockCarouselBannersEnabled = false;
   mockIsAccountGroupFunded = false;
+  mockAssetsHaveLoaded = true;
 });
 
 describe('Wallet', () => {
@@ -951,6 +1002,33 @@ describe('Wallet', () => {
   it('should render correctly', () => {
     render(Wallet);
     expect(capturedContext).toBeDefined();
+  });
+
+  it('opens the privacy policy from the privacy toast action', () => {
+    mockShowPrivacyToast = true;
+    const openURL = jest
+      .spyOn(Linking, 'openURL')
+      .mockResolvedValue(undefined as never);
+
+    try {
+      render(Wallet);
+      const privacyToast = toastMock.mock.calls.find(
+        ([options]) =>
+          options?.title === strings('privacy_policy.toast_message'),
+      );
+      const openPrivacyPolicy = privacyToast?.[0]?.actionButtonOnPress;
+      if (typeof openPrivacyPolicy !== 'function') {
+        throw new Error('privacy toast action was not registered');
+      }
+
+      openPrivacyPolicy();
+
+      expect(toastMock.dismiss).toHaveBeenCalledTimes(1);
+      expect(openURL).toHaveBeenCalledWith(CONSENSYS_PRIVACY_POLICY);
+    } finally {
+      openURL.mockRestore();
+      mockShowPrivacyToast = false;
+    }
   });
 
   it('should render homepage scroll context', () => {
@@ -1650,6 +1728,7 @@ describe('HomepageScrollContext callbacks', () => {
 
 describe('Homepage deep links', () => {
   let mockNavigation: NavigationProp<ParamListBase>;
+  const mockSetParams = jest.fn();
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -1657,6 +1736,7 @@ describe('Homepage deep links', () => {
 
     mockNavigation = {
       navigate: mockNavigate,
+      setParams: mockSetParams,
       setOptions: mockSetOptions,
       addListener: jest.fn(() => jest.fn()),
       isFocused: jest.fn(() => false),
@@ -1706,6 +1786,7 @@ describe('Homepage deep links', () => {
       screen: Routes.PERPS.PERPS_HOME,
       params: { source: 'deeplink' },
     });
+    expect(mockSetParams).toHaveBeenCalledWith({ initialTab: null });
   });
 
   it('navigates to network selector from deeplink params', () => {
@@ -1730,6 +1811,7 @@ describe('Homepage deep links', () => {
     expect(mockNavigate).toHaveBeenCalledWith(Routes.MODAL.ROOT_MODAL_FLOW, {
       screen: Routes.SHEET.NETWORK_SELECTOR,
     });
+    expect(mockSetParams).toHaveBeenCalledWith({ openNetworkSelector: null });
   });
 });
 
@@ -1923,6 +2005,7 @@ describe('useHomeDeepLinkEffects', () => {
     testName: string;
     params: Record<string, unknown>;
     isPerpsEnabled: boolean;
+    routeName?: string;
     assertCase: (mocks: ReturnType<typeof arrangeMocks>) => void;
   }
 
@@ -1939,12 +2022,24 @@ describe('useHomeDeepLinkEffects', () => {
       },
     },
     {
-      testName: 'navigates to perps tab when initialTab is perps',
+      testName: 'clears perps params on the direct Trade route',
       params: { initialTab: 'perps' },
       isPerpsEnabled: true,
+      routeName: Routes.MODAL.TRADE_WALLET_ACTIONS,
       assertCase: (mocks) => {
         expect(mocks.mockOnPerpsTabsSelected).toHaveBeenCalled();
         expect(mocks.mockSetParams).toHaveBeenCalledWith({ initialTab: null });
+      },
+    },
+    {
+      testName: 'preserves unrelated params when clearing a deeplink',
+      params: { openNetworkSelector: true, source: 'test' },
+      isPerpsEnabled: false,
+      assertCase: (mocks) => {
+        expect(mocks.mockOnNetworkSelectorSelected).toHaveBeenCalledTimes(1);
+        expect(mocks.mockSetParams).toHaveBeenCalledWith({
+          openNetworkSelector: null,
+        });
       },
     },
     {
@@ -1972,13 +2067,14 @@ describe('useHomeDeepLinkEffects', () => {
     },
   ];
 
-  it.each(testCases)('$testName', ({ params, isPerpsEnabled, assertCase }) => {
+  it.each(testCases)('$testName', (testCase) => {
+    const { params, isPerpsEnabled, routeName, assertCase } = testCase;
     const mocks = arrangeMocks();
 
     // Setup the mocked useRoute to return the provided params.
     mocks.mockUseRoute.mockReturnValue({
       key: 'route',
-      name: 'route',
+      name: routeName ?? Routes.WALLET.HOME,
       params,
     });
     const mockUseFocusEffect = jest.mocked(useFocusEffect);

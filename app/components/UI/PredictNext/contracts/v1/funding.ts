@@ -1,12 +1,14 @@
 import {
   type AnyStruct,
   array,
+  boolean,
   enums,
   literal,
   mask,
   nullable,
   number,
   object,
+  optional,
   refine,
   size,
   string,
@@ -24,8 +26,11 @@ import type {
   PredictEntityId,
   PredictHex,
   PredictTimestamp,
+  PredictWithdrawPreview,
+  PredictWithdrawReceipt,
+  PredictWithdrawRejectionCode,
 } from '../../types';
-import { timestamp } from './primitives';
+import { amount, timestamp } from './primitives';
 
 /**
  * The deposit operation contract of va-mmcx-predict-api `docs/FUNDING.md`
@@ -80,9 +85,9 @@ const clientOperationId = refine(
   (value) => UUID_V4.test(value),
 );
 
-/** What the routes send: decimal USD with exactly two decimals ("25.50"). */
+/** Server USD amounts have at least cents, and can settle up to six places. */
 const usdAmount = refine(string(), 'PredictUsdAmount', (value) =>
-  /^(?:0|[1-9]\d*)\.\d{2}$/u.test(value),
+  /^(?:0|[1-9]\d*)\.\d{2,6}$/u.test(value),
 );
 
 const address = refine(string(), 'PredictAddress', (value) =>
@@ -116,7 +121,10 @@ const STEP_SCHEMAS = {
     depositAddress: address,
     planExpiresAt: timestamp,
   }),
-  wait: object({ kind: literal('wait') }),
+  wait: object({
+    kind: literal('wait'),
+    reason: optional(size(string(), 1, 128)),
+  }),
   done: object({ kind: literal('done') }),
   review: object({
     kind: literal('review'),
@@ -131,9 +139,14 @@ const depositSchema = object({
   chainId: positiveInteger,
   tokenContract: address,
   depositAddress: nullable(address),
+  venueDepositId: optional(nullable(string())),
+  signature: optional(nullable(string())),
+  signatureType: optional(unknown()),
   planExpiresAt: nullable(timestamp),
   txHash: nullable(transactionHash),
   createdAt: timestamp,
+  actions: optional(object({ cancellable: boolean(), resumable: boolean() })),
+  serverTime: optional(timestamp),
   // Checked by kind below.
   next: nullable(unknown()),
 });
@@ -153,7 +166,7 @@ const parseNextStep = (value: unknown): PredictDepositNextStep => {
     throw new Error('Unknown next step kind.');
   }
   const schema = STEP_SCHEMAS[value.kind as keyof typeof STEP_SCHEMAS];
-  return mask(value, schema as AnyStruct) as PredictDepositNextStep;
+  return mask(value, schema as AnyStruct);
 };
 
 const parseDeposit = (value: unknown): PredictDepositOperation => {
@@ -183,6 +196,26 @@ const parseDeposit = (value: unknown): PredictDepositOperation => {
   ) {
     throw new Error('The support reference is not the operation ID.');
   }
+  // The API relays the selected address's signature at the top level. Keep
+  // it only on a transfer plan, never on status-only responses or notices.
+  const step: PredictDepositOperationStep | null =
+    next?.kind === 'wallet_transfer'
+      ? {
+          ...next,
+          ...(deposit.venueDepositId !== undefined && {
+            venueDepositId: deposit.venueDepositId,
+          }),
+          ...(deposit.signature !== undefined && {
+            signature: deposit.signature,
+          }),
+          ...(deposit.signatureType !== undefined && {
+            signatureType:
+              deposit.signatureType === null || deposit.signatureType === 'JWT'
+                ? deposit.signatureType
+                : ('unsupported' as const),
+          }),
+        }
+      : next;
   return {
     operationId: deposit.operationId as PredictEntityId,
     status: deposit.status,
@@ -193,7 +226,14 @@ const parseDeposit = (value: unknown): PredictDepositOperation => {
     planExpiresAt: deposit.planExpiresAt as PredictTimestamp | null,
     txHash: deposit.txHash as PredictHex | null,
     createdAt: deposit.createdAt as PredictTimestamp,
-    next: next as PredictDepositOperationStep | null,
+    ...(deposit.actions !== undefined ? { actions: deposit.actions } : {}),
+    ...(deposit.serverTime !== undefined
+      ? {
+          serverTime: deposit.serverTime as PredictTimestamp,
+          receivedAt: Date.now(),
+        }
+      : {}),
+    next: step,
   };
 };
 
@@ -256,5 +296,131 @@ export const parsePredictDepositStart = (
     };
   } catch {
     throw invalid();
+  }
+};
+
+const venueId = literal('kalshi');
+const entityId = refine(
+  string(),
+  'PredictEntityId',
+  (value) => value.length > 0,
+);
+
+const withdrawMode = enums(['fixed', 'sweep_all'] as const);
+
+/** A payout destination is server-resolved and always read-only on the phone,
+ * so every field is required and none may be invented locally. */
+const destinationSchema = object({
+  address: refine(string(), 'PredictWithdrawAddress', (value) => {
+    const trimmed = value.trim();
+    return trimmed.length > 0 && trimmed === value;
+  }),
+  network: enums(['base'] as const),
+  source: enums(['configured_demo', 'venue', 'registered'] as const),
+});
+
+/** Absent-not-null (ADR-0001): a `sweep_all` quote omits `requestedAmount`
+ * rather than nulling it, so a null fails validation instead of being
+ * masked away. */
+const previewSchema = object({
+  previewId: entityId,
+  venueId,
+  currency: literal('USD'),
+  mode: withdrawMode,
+  requestedAmount: optional(amount),
+  destination: destinationSchema,
+  expiresAt: timestamp,
+});
+
+const receiptStatus = enums([
+  'pending',
+  'processing',
+  'settled',
+  'failed',
+  'returned',
+  'rejected',
+] as const);
+
+const rejectionCode = enums([
+  'insufficient_balance',
+  'amount_below_minimum',
+  'step_up_verification_required',
+  'venue_rejected',
+] as const);
+
+/** Nullable fields arrive as explicit nulls until the Venue reports them. */
+const receiptSchema = object({
+  operationId: entityId,
+  previewId: entityId,
+  venueId,
+  currency: literal('USD'),
+  mode: withdrawMode,
+  status: receiptStatus,
+  rejectionCode: optional(rejectionCode),
+  needsManualReview: boolean(),
+  requestedAmount: optional(amount),
+  withdrawnAmount: nullable(amount),
+  venueTransferId: nullable(entityId),
+  destination: destinationSchema,
+  createdAt: timestamp,
+  resolvedAt: nullable(timestamp),
+});
+
+/** A fixed intent names an amount and a sweep names none; neither may carry
+ * the other's field. */
+const assertModeAmount = (
+  mode: 'fixed' | 'sweep_all',
+  requestedAmount: string | undefined,
+): void => {
+  if (mode === 'fixed' && requestedAmount === undefined) {
+    throw new Error('A fixed withdrawal requires requestedAmount.');
+  }
+  if (mode === 'sweep_all' && requestedAmount !== undefined) {
+    throw new Error('A sweep-all withdrawal carries no requestedAmount.');
+  }
+};
+
+/**
+ * Parses a server Withdraw Preview. Every value is backend-owned: the amount
+ * it echoes, the destination it resolved, and the expiry it set. Unknown
+ * fields are masked at this boundary, and a `sweep_all` quote carrying an
+ * amount (or a `fixed` quote missing one) fails instead of being repaired.
+ */
+export const parsePredictWithdrawPreview = (
+  value: unknown,
+): PredictWithdrawPreview => {
+  try {
+    const preview = mask(value, previewSchema);
+    assertModeAmount(preview.mode, preview.requestedAmount);
+    return preview as unknown as PredictWithdrawPreview;
+  } catch {
+    throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
+  }
+};
+
+/**
+ * Parses a server Withdraw Receipt. A refusal is the only status that
+ * explains itself, so `rejectionCode` is required on `rejected` and rejected
+ * on every other status; an in-progress receipt keeps its nullable transfer
+ * fields as explicit nulls.
+ */
+export const parsePredictWithdrawReceipt = (
+  value: unknown,
+): PredictWithdrawReceipt => {
+  try {
+    const receipt = mask(value, receiptSchema);
+    assertModeAmount(receipt.mode, receipt.requestedAmount);
+    const rejection = receipt.rejectionCode as
+      | PredictWithdrawRejectionCode
+      | undefined;
+    if (receipt.status === 'rejected' && rejection === undefined) {
+      throw new Error('A rejected receipt requires rejectionCode.');
+    }
+    if (receipt.status !== 'rejected' && rejection !== undefined) {
+      throw new Error('rejectionCode is valid only on a rejected receipt.');
+    }
+    return receipt as unknown as PredictWithdrawReceipt;
+  } catch {
+    throw PredictError.from(PredictErrorCode.INVALID_RESPONSE);
   }
 };

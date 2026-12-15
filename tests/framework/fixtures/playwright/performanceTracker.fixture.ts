@@ -7,8 +7,9 @@ import {
   getTestId,
   hasQualityGateFailure,
   markQualityGateFailure,
+  QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+  QualityGateRetryAbortedError,
   QualityGatesValidator,
-  QualityGateError,
 } from '../../quality-gates';
 import { getTeamInfoFromTags } from '../../utils/teams';
 import { publishPerformanceScenarioToSentry } from '../../../reporters/providers/sentry/PerformanceSentryPublisher';
@@ -19,6 +20,11 @@ import {
   configurePerformanceLocatorRecovery,
   setPerformanceSuiteActive,
 } from '../../ai-locator/PerformanceLocatorRecovery.ts';
+import { createClaudeInterruptionRecoveryProvider } from '../../ai-locator/ClaudeInterruptionRecoveryProvider.ts';
+import {
+  interruptingScreenGuard,
+  isInterruptingScreenGuardEnabledByEnv,
+} from '../../interrupting-screens/InterruptingScreenGuard.ts';
 
 const logger = createAppiumLogger('performanceTracker');
 
@@ -46,9 +52,11 @@ export const performanceTrackerFixture = {
       testInfo.retry > 0 &&
       hasQualityGateFailure(testId)
     ) {
-      throw new QualityGateError(
-        `Quality Gates failed on a previous attempt for "${testInfo.title}". Retries are not allowed for quality gate failures.`,
-      );
+      testInfo.annotations.push({
+        type: QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+        description: testId,
+      });
+      throw new QualityGateRetryAbortedError(testInfo.title);
     }
 
     const performanceTracker = new PerformanceTracker();
@@ -79,9 +87,34 @@ export const performanceTrackerFixture = {
         : undefined,
     );
 
+    if (isInterruptingScreenGuardEnabledByEnv()) {
+      const interruptionProvider = createClaudeInterruptionRecoveryProvider();
+      logger.info(
+        `Interrupting screen guard enabled (AI fallback ${interruptionProvider ? 'enabled' : 'disabled'})`,
+      );
+      interruptingScreenGuard.configure({
+        aiProvider: interruptionProvider,
+        onDismissed: (event) =>
+          testInfo.attach(`interrupting-screen-dismissed-${event.screen}`, {
+            body: JSON.stringify(event),
+            contentType: 'application/json',
+          }),
+        onPageSource: (label, pageSource) =>
+          testInfo.attach(`page-source-${label}`, {
+            body: pageSource,
+            contentType: 'application/xml',
+          }),
+      });
+    } else {
+      logger.info(
+        'Interrupting screen guard disabled (INTERRUPTING_SCREEN_GUARD_ENABLED=false)',
+      );
+    }
+
     try {
       await use(performanceTracker);
     } finally {
+      interruptingScreenGuard.configure(undefined);
       configurePerformanceLocatorRecovery(undefined);
       setPerformanceSuiteActive(false);
     }

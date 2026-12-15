@@ -7,9 +7,10 @@ import {
 } from '@testing-library/react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { Position } from '@metamask/social-controllers';
-import type { FlashListProps } from '@shopify/flash-list';
+import type { FlashListProps, ViewToken } from '@shopify/flash-list';
 import React from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text } from 'react-native';
+import { FlatList, StyleSheet, Text } from 'react-native';
+import { PullToRefreshTestIds } from '../../../../component-library/components-temp/PullToRefresh';
 import { FloatingTabBarInsetContext } from '../../../../component-library/components/Navigation/TabBarFloating/FloatingTabBarInsetContext';
 import {
   makeMutable,
@@ -35,6 +36,7 @@ import SocialFeedVirtualized, {
   REFRESH_MIN_DURATION_MS,
   getSocialFeedListItemType,
   shouldSlideFeedCell,
+  viewablePostIds,
 } from './SocialFeedVirtualized';
 import type { SocialFeedListItem } from '../utils/buildSocialFeedListItems';
 
@@ -48,7 +50,9 @@ const RealtimeProbe = () => {
 };
 
 jest.mock('../../../../util/haptics', () => ({
+  ...jest.requireActual('../../../../util/haptics'),
   playSelection: jest.fn(() => Promise.resolve()),
+  fireImpact: jest.fn(),
 }));
 
 let mockViewerProfileId: string | undefined;
@@ -158,8 +162,6 @@ jest.mock('./FeedItemEntryAnimation', () => ({
   createFeedItemEntryScheduler: () => () => 0,
   FEED_ITEM_ENTRY_DURATION_MS: 500,
   FEED_ROW_SLIDE_MS_LOW: 250,
-  FEED_ROW_LAYOUT_TRANSITION: 'row-layout-transition',
-  FEED_ROW_LAYOUT_TRANSITION_LOW: 'row-layout-transition-low',
 }));
 
 jest.mock('react-native-reanimated', () => {
@@ -408,7 +410,366 @@ describe('SocialFeedVirtualized', () => {
       nearTop: true,
       holdNewPosts: false,
       filterPost,
+      maxPages: 10,
     });
+  });
+
+  it('bounds loaded pages on global feeds while keeping profile and following unbounded', () => {
+    renderFeed();
+    expect(lastFeedOptions()?.maxPages).toBe(10);
+
+    renderFeed({ scope: 'trending' });
+    expect(lastFeedOptions()?.maxPages).toBe(10);
+
+    renderFeed({ profileId: 'profile-1' });
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+
+    renderFeed({ scope: 'following_v1' });
+    expect(lastFeedOptions()?.maxPages).toBeUndefined();
+  });
+
+  it('restores the anchor post with its viewport offset when a page is evicted', async () => {
+    const initialPosts = Array.from({ length: 12 }, (_, index) =>
+      post(`post-${index}`),
+    );
+    mockUseSocialFeed.mockReturnValue(
+      feedState({ posts: initialPosts, hasPreviousPage: true }),
+    );
+
+    const scrollToIndex = jest
+      .spyOn(FlatList.prototype, 'scrollToIndex')
+      .mockImplementation(() => Promise.resolve() as unknown as void);
+    const listProto = FlatList.prototype as unknown as {
+      getLayout?: jest.Mock;
+      getFirstItemOffset?: jest.Mock;
+      getAbsoluteLastScrollOffset?: jest.Mock;
+    };
+    listProto.getLayout = jest.fn(() => ({
+      x: 0,
+      y: 500,
+      width: 390,
+      height: 120,
+    }));
+    listProto.getFirstItemOffset = jest.fn(() => 20);
+    listProto.getAbsoluteLastScrollOffset = jest.fn(() => 560);
+
+    try {
+      const { rerender } = renderFeed();
+
+      const nearTopWorklet = (
+        useAnimatedScrollHandler as jest.Mock
+      ).mock.calls.at(-1)?.[0]?.onScroll as (
+        event: { contentOffset: { y: number } },
+        context: { nearTop?: boolean },
+      ) => void;
+      act(() => {
+        nearTopWorklet({ contentOffset: { y: 560 } }, {});
+      });
+      await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+
+      const anchorPost = initialPosts[8];
+      act(() => {
+        getList().props.onViewableItemsChanged({
+          viewableItems: [
+            {
+              item: { kind: 'post', post: anchorPost },
+              isViewable: true,
+              index: 8,
+            } as ViewToken<SocialFeedListItem>,
+          ],
+        });
+      });
+
+      const evictedPosts = initialPosts.slice(6);
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: evictedPosts, hasPreviousPage: true }),
+      );
+      rerender(
+        <SocialFeedVirtualized
+          {...query}
+          location="social_live"
+          scrollMode="virtualized"
+          scrollTestID="feed-scroll"
+        />,
+      );
+
+      expect(scrollToIndex).toHaveBeenCalledWith({
+        index: 2,
+        animated: false,
+        viewOffset: -40,
+      });
+    } finally {
+      scrollToIndex.mockRestore();
+      delete listProto.getLayout;
+      delete listProto.getFirstItemOffset;
+      delete listProto.getAbsoluteLastScrollOffset;
+    }
+  });
+
+  describe('anchor restore when pages are evicted', () => {
+    const anchorPosts = Array.from({ length: 12 }, (_, index) =>
+      post(`post-${index}`),
+    );
+    const scrollToIndexSpy = () =>
+      jest
+        .spyOn(FlatList.prototype, 'scrollToIndex')
+        .mockImplementation(() => Promise.resolve() as unknown as void);
+
+    const scrollAway = () => {
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: anchorPosts, hasPreviousPage: true }),
+      );
+      const view = renderFeed();
+      const nearTopWorklet = (
+        useAnimatedScrollHandler as jest.Mock
+      ).mock.calls.at(-1)?.[0]?.onScroll as (
+        event: { contentOffset: { y: number } },
+        context: { nearTop?: boolean },
+      ) => void;
+      act(() => {
+        nearTopWorklet({ contentOffset: { y: 560 } }, {});
+      });
+      return view.rerender;
+    };
+
+    const viewPost = (index: number | null): void => {
+      act(() => {
+        getList().props.onViewableItemsChanged({
+          viewableItems:
+            index === null
+              ? []
+              : [
+                  {
+                    item: { kind: 'post', post: anchorPosts[index] },
+                    isViewable: true,
+                    index,
+                  } as ViewToken<SocialFeedListItem>,
+                ],
+        });
+      });
+    };
+
+    const evictFirstPages = (
+      rerender: ReturnType<typeof renderFeed>['rerender'],
+    ): void => {
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: anchorPosts.slice(6), hasPreviousPage: true }),
+      );
+      rerender(
+        <SocialFeedVirtualized
+          {...query}
+          location="social_live"
+          scrollMode="virtualized"
+          scrollTestID="feed-scroll"
+        />,
+      );
+    };
+
+    it('restores the anchor when previous pages are prepended at the top', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        mockUseSocialFeed.mockReturnValue(
+          feedState({ posts: anchorPosts.slice(6), hasPreviousPage: true }),
+        );
+        const { rerender } = renderFeed();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(true));
+
+        act(() => {
+          getList().props.onViewableItemsChanged({
+            viewableItems: [
+              {
+                item: { kind: 'post', post: anchorPosts[8] },
+                isViewable: true,
+                index: 2,
+              } as ViewToken<SocialFeedListItem>,
+            ],
+          });
+        });
+
+        mockUseSocialFeed.mockReturnValue(feedState({ posts: anchorPosts }));
+        rerender(
+          <SocialFeedVirtualized
+            {...query}
+            location="social_live"
+            scrollMode="virtualized"
+            scrollTestID="feed-scroll"
+          />,
+        );
+
+        expect(scrollToIndex).toHaveBeenCalledWith(
+          expect.objectContaining({
+            index: 8,
+            animated: false,
+          }),
+        );
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('does not scroll past new posts when the first page refreshes at the top', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        mockUseSocialFeed.mockReturnValue(
+          feedState({ posts: anchorPosts.slice(6) }),
+        );
+        const { rerender } = renderFeed();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(true));
+
+        act(() => {
+          getList().props.onViewableItemsChanged({
+            viewableItems: [
+              {
+                item: { kind: 'post', post: anchorPosts[6] },
+                isViewable: true,
+                index: 0,
+              } as ViewToken<SocialFeedListItem>,
+            ],
+          });
+        });
+
+        mockUseSocialFeed.mockReturnValue(feedState({ posts: anchorPosts }));
+        rerender(
+          <SocialFeedVirtualized
+            {...query}
+            location="social_live"
+            scrollMode="virtualized"
+            scrollTestID="feed-scroll"
+          />,
+        );
+
+        expect(scrollToIndex).not.toHaveBeenCalled();
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('leaves the scroll position alone when no post is in view', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(null);
+
+        evictFirstPages(rerender);
+
+        expect(scrollToIndex).not.toHaveBeenCalled();
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('restores the anchor without a viewport offset when the list exposes no layout', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(8);
+
+        evictFirstPages(rerender);
+
+        expect(scrollToIndex).toHaveBeenCalledWith({
+          index: 2,
+          animated: false,
+        });
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('leaves the list alone when the anchor shifts by no more than one batch', async () => {
+      const scrollToIndex = scrollToIndexSpy();
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(8);
+
+        mockUseSocialFeed.mockReturnValue(
+          feedState({ posts: anchorPosts.slice(1), hasPreviousPage: true }),
+        );
+        rerender(
+          <SocialFeedVirtualized
+            {...query}
+            location="social_live"
+            scrollMode="virtualized"
+            scrollTestID="feed-scroll"
+          />,
+        );
+
+        expect(scrollToIndex).not.toHaveBeenCalled();
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+
+    it('swallows a rejected anchor restore', async () => {
+      const scrollToIndex = jest
+        .spyOn(FlatList.prototype, 'scrollToIndex')
+        .mockImplementation(
+          () =>
+            Promise.reject(new Error('not laid out yet')) as unknown as void,
+        );
+      try {
+        const rerender = scrollAway();
+        await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+        viewPost(8);
+
+        evictFirstPages(rerender);
+
+        await waitFor(() => expect(scrollToIndex).toHaveBeenCalledTimes(1));
+      } finally {
+        scrollToIndex.mockRestore();
+      }
+    });
+  });
+
+  it('wires onStartReached to loadPrevious only when newer pages were evicted', () => {
+    const loadPrevious = jest.fn();
+    mockUseSocialFeed.mockReturnValue(
+      feedState({
+        posts: [post('one')],
+        hasPreviousPage: true,
+        loadPrevious,
+      }),
+    );
+
+    renderFeed();
+
+    expect(getList().props.onStartReached).toBe(loadPrevious);
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
+  });
+
+  it('keeps maintainVisibleContentPosition disabled across scroll transitions', async () => {
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+    renderFeed();
+    const nearTopWorklet = (
+      mockUseAnimatedScrollHandler.mock.calls[0][0] as {
+        onScroll: NearTopWorklet;
+      }
+    ).onScroll;
+
+    act(() => {
+      nearTopWorklet({ contentOffset: { y: 120 } }, {});
+    });
+
+    await waitFor(() => expect(lastFeedOptions()?.nearTop).toBe(false));
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
+    expect(getList().props.onStartReached).toBeUndefined();
+  });
+
+  it('keeps the slide-in animation at the top of the newest page', () => {
+    mockUseSocialFeed.mockReturnValue(feedState({ posts: [post('one')] }));
+
+    renderFeed();
+
+    expect(getList().props.maintainVisibleContentPosition).toEqual({
+      disabled: true,
+    });
+    expect(getList().props.onStartReached).toBeUndefined();
   });
 
   it('stops fetching while unfocused', () => {
@@ -611,13 +972,19 @@ describe('SocialFeedVirtualized', () => {
     });
 
     it('still tells the host about a pull-to-refresh but skips the feed refetch', async () => {
+      jest.useFakeTimers();
       const refresh = jest.fn(async () => undefined);
       const onRefresh = jest.fn();
       mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
       renderFeed({ enabled: false, onRefresh });
 
       await act(async () => {
-        await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+        getList().props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+        await Promise.resolve();
+        jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+        await Promise.resolve();
       });
 
       expect(onRefresh).toHaveBeenCalledTimes(1);
@@ -647,8 +1014,10 @@ describe('SocialFeedVirtualized', () => {
     renderFeed({ refreshProgressViewOffset: 120 });
 
     expect(
-      screen.UNSAFE_getByType(RefreshControl).props.progressViewOffset,
-    ).toBe(120);
+      StyleSheet.flatten(
+        screen.getByTestId(PullToRefreshTestIds.INDICATOR).props.style,
+      ),
+    ).toEqual(expect.objectContaining({ top: 120 }));
   });
 
   it('applies contentTopInset as top padding on the list container', () => {
@@ -684,15 +1053,48 @@ describe('SocialFeedVirtualized', () => {
   });
 
   it('refreshes through the refresh control', async () => {
+    jest.useFakeTimers();
     const refresh = jest.fn(async () => undefined);
     mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
     renderFeed();
 
     await act(async () => {
-      await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
+      jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+      await Promise.resolve();
     });
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a stale cache before the pull-to-refresh refetch', async () => {
+    jest.useFakeTimers();
+    const order: string[] = [];
+    const refresh = jest.fn(async () => {
+      order.push('refetch');
+    });
+    const prepareRefresh = jest.fn(async () => {
+      order.push('prepare');
+    });
+    const onRefresh = jest.fn(() => {
+      order.push('host');
+    });
+    mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
+    renderFeed({ prepareRefresh, onRefresh });
+
+    await act(async () => {
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
+      jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+      await Promise.resolve();
+    });
+
+    expect(order).toEqual(['prepare', 'refetch', 'host']);
   });
 
   it('tells the host about a pull-to-refresh', async () => {
@@ -701,50 +1103,62 @@ describe('SocialFeedVirtualized', () => {
     renderFeed({ onRefresh });
 
     await act(async () => {
-      const refreshing = screen
-        .UNSAFE_getByType(RefreshControl)
-        .props.onRefresh();
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
       jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
-      await refreshing;
+      await Promise.resolve();
     });
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('clears the refresh spinner when the host callback throws', async () => {
+    jest.useFakeTimers();
     const onRefresh = jest.fn(() => {
       throw new Error('analytics down');
     });
     renderFeed({ onRefresh });
-    const getRefreshControl = () => screen.UNSAFE_getByType(RefreshControl);
 
     await act(async () => {
-      await expect(getRefreshControl().props.onRefresh()).rejects.toThrow(
-        'analytics down',
-      );
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
+      jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+      await Promise.resolve();
     });
 
-    expect(getRefreshControl().props.refreshing).toBe(false);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(getList().props.accessibilityState).toEqual(
+      expect.objectContaining({ busy: false }),
+    );
   });
 
   it('holds the refresh spinner for the minimum duration', async () => {
     jest.useFakeTimers();
     renderFeed();
-    const getRefreshControl = () => screen.UNSAFE_getByType(RefreshControl);
 
     await act(async () => {
-      getRefreshControl().props.onRefresh();
+      getList().props.onAccessibilityAction({
+        nativeEvent: { actionName: 'activate' },
+      });
+      await Promise.resolve();
     });
     await act(async () => {
       jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS - 1);
     });
-    const refreshingBeforeMinimum = getRefreshControl().props.refreshing;
+    const refreshingBeforeMinimum = getList().props.accessibilityState?.busy;
     await act(async () => {
       jest.advanceTimersByTime(1);
+      await Promise.resolve();
     });
 
     expect(refreshingBeforeMinimum).toBe(true);
-    expect(getRefreshControl().props.refreshing).toBe(false);
+    expect(getList().props.accessibilityState).toEqual(
+      expect.objectContaining({ busy: false }),
+    );
   });
 
   const trackRevealSteps = (
@@ -1004,13 +1418,19 @@ describe('SocialFeedVirtualized', () => {
     });
 
     it('keeps the pending post through a refresh that does not return it', async () => {
+      jest.useFakeTimers();
       arrangePendingPost();
       const refresh = jest.fn(async () => undefined);
       mockUseSocialFeed.mockReturnValue(feedState({ refresh }));
       renderFeed({ pendingPostsSurface: 'trending' });
 
       await act(async () => {
-        await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+        getList().props.onAccessibilityAction({
+          nativeEvent: { actionName: 'activate' },
+        });
+        await Promise.resolve();
+        jest.advanceTimersByTime(REFRESH_MIN_DURATION_MS);
+        await Promise.resolve();
       });
 
       expect(refresh).toHaveBeenCalledTimes(1);
@@ -1116,6 +1536,28 @@ describe('SocialFeedVirtualized', () => {
         ),
       ).toBeNull();
     });
+
+    it('skips the divider when the row draws its own', () => {
+      mockUseSocialFeed.mockReturnValue(
+        feedState({ posts: [post('one'), post('two')] }),
+      );
+
+      renderFeed({
+        inlineRows: [{ ...inlineRow('rail', 1), withDivider: false }],
+      });
+
+      expect(screen.getByText('rail')).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          getSocialV1FeedEntryDividerTestId('social_live-inline-rail'),
+        ),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(
+          getSocialV1FeedEntryDividerTestId('social_live-one'),
+        ),
+      ).toBeOnTheScreen();
+    });
   });
 
   it('renders the host empty state in place of the default one', () => {
@@ -1179,5 +1621,27 @@ describe('SocialFeedVirtualized', () => {
         performance: context,
       });
     });
+  });
+});
+
+describe('viewablePostIds', () => {
+  const token = (
+    id: string,
+    isViewable: boolean,
+  ): ViewToken<SocialFeedListItem> => ({
+    item: { kind: 'post', post: { id } as SocialV1FeedPost },
+    key: id,
+    index: 0,
+    isViewable,
+    timestamp: 0,
+  });
+
+  it('keeps posts that are on screen', () => {
+    const ids = viewablePostIds([
+      token('on-screen', true),
+      token('buffered', false),
+    ]);
+
+    expect([...ids]).toEqual(['on-screen']);
   });
 });

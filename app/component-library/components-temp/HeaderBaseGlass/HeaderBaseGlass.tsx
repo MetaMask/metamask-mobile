@@ -8,6 +8,7 @@ import HeaderGlass, {
   type HeaderGlassOptions,
   type HeaderGlassProps,
 } from '../HeaderGlass';
+import { glassHeaderClassName } from '../HeaderGlass/glassHeaderClassName';
 import {
   resolveEndAccessoryGlass,
   resolveStartAccessoryGlass,
@@ -34,10 +35,15 @@ const HeaderBaseGlass = ({
   applyStyleToContainer = false,
   isFloating,
   onLayout,
+  className,
   ...props
 }: HeaderBaseGlassProps) => {
+  const headerClassName = glassHeaderClassName(className);
+
   if (!isGlass) {
-    return <HeaderBase {...props} onLayout={onLayout} />;
+    return (
+      <HeaderBase {...props} onLayout={onLayout} className={headerClassName} />
+    );
   }
 
   // Some headers need the same layout styles on both glass layers. Keep this
@@ -55,6 +61,7 @@ const HeaderBaseGlass = ({
     >
       <HeaderBase
         {...props}
+        className={headerClassName}
         startAccessory={resolveStartAccessoryGlass(props)}
         endAccessory={resolveEndAccessoryGlass(props)}
       />

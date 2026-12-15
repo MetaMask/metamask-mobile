@@ -36,7 +36,7 @@ export interface UsePerpsHeaderEntryNavigationResult {
     extraParams?: Record<string, unknown>,
   ) => PerpsHomeNavigationTarget;
   /**
-   * Destination after a committed switch into Pro (lite pill / mode chooser).
+   * Destination after a committed switch into Pro (mode chooser).
    * Always eligible, because the caller has already chosen Pro.
    */
   getProSwitchTarget: (

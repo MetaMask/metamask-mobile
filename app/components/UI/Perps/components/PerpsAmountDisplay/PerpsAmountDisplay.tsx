@@ -69,7 +69,8 @@ interface PerpsAmountDisplayProps {
   onDisplayToggle?: () => void;
   displayToggleAccessibilityLabel?: string;
   displayToggleTestID?: string;
-  twClassName?: string;
+  /** Additional Tailwind classes for the display container. */
+  className?: string;
   /**
    * Custom glyph for the `tradeSheet` fiat/token toggle. When omitted the
    * toggle is the MMDS `ButtonIcon` with `IconName.SwapVertical`; callers
@@ -97,7 +98,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
   displayToggleAccessibilityLabel,
   displayToggleTestID,
   displayToggleIcon,
-  twClassName,
+  className,
 }) => {
   const { colors } = useTheme();
   const tw = useTailwind();
@@ -177,7 +178,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
         alignItems={BoxAlignItems.Center}
         gap={2}
         testID={PerpsAmountDisplaySelectorsIDs.CONTAINER}
-        twClassName={twClassName}
+        className={className}
       >
         {onPress ? (
           <TouchableOpacity
@@ -202,7 +203,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
           >
             {/* Mirrors the toggle's width so the value stays optically centered. */}
             {onDisplayToggle ? (
-              <Box accessible={false} twClassName="h-6 w-6" />
+              <Box accessible={false} className="size-6" />
             ) : null}
             <Text
               variant={TextVariant.BodySm}
@@ -256,7 +257,7 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
 
   const content = (
     <View
-      style={[styles.container, tw.style(twClassName)]}
+      style={[styles.container, tw.style(className)]}
       testID={PerpsAmountDisplaySelectorsIDs.CONTAINER}
     >
       {label && (
@@ -269,6 +270,10 @@ const PerpsAmountDisplay: React.FC<PerpsAmountDisplayProps> = ({
         </Text>
       )}
       <AnimatedAmountDisplay
+        // When wrapped in TouchableOpacity (`onPress`), keep this row out of
+        // the coalesced a11y tree so `AMOUNT_LABEL` stays queryable on iOS
+        // Appium — same shape as the tradeSheet variant.
+        accessible={!onPress}
         amountTestID={PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL}
         color={hasError ? TextColor.ErrorDefault : TextColor.TextDefault}
         containerStyle={styles.amountRow}

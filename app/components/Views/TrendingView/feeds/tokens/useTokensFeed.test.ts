@@ -105,6 +105,20 @@ describe('useTokensFeed', () => {
     expect(mockUseTrendingSearch).toHaveBeenCalledWith({
       searchQuery: 'sol',
       enableDebounce: false,
+      enabled: true,
+      filterLowQuality: true,
+      sortBy: undefined,
+      sortTrendingTokensOptions: undefined,
+    });
+  });
+
+  it('forwards enabled=false directly into useTrendingSearch', () => {
+    renderHook(() => useTokensFeed({ query: 'sol', enabled: false }));
+
+    expect(mockUseTrendingSearch).toHaveBeenCalledWith({
+      searchQuery: 'sol',
+      enableDebounce: false,
+      enabled: false,
       filterLowQuality: true,
       sortBy: undefined,
       sortTrendingTokensOptions: undefined,
@@ -121,6 +135,7 @@ describe('useTokensFeed', () => {
     expect(mockUseTrendingSearch).toHaveBeenCalledWith({
       searchQuery: undefined,
       enableDebounce: false,
+      enabled: true,
       filterLowQuality: true,
       sortBy: 'h1_trending',
       sortTrendingTokensOptions: {
@@ -293,6 +308,29 @@ describe('useTokensFeed', () => {
       const { result } = renderHook(() => useTokensFeed());
 
       expect(result.current.data.map((t) => t.symbol)).toEqual([
+        'VER',
+        'BEN',
+        'UNS',
+      ]);
+    });
+
+    it('keeps Warning, Spam, and Malicious tokens when a search query is present', () => {
+      const { result } = renderHook(() => useTokensFeed({ query: 'scam' }));
+
+      expect(result.current.data.map((t) => t.symbol)).toStrictEqual([
+        'VER',
+        'BEN',
+        'WRN',
+        'SPM',
+        'MAL',
+        'UNS',
+      ]);
+    });
+
+    it('drops risky tokens when the query is whitespace only', () => {
+      const { result } = renderHook(() => useTokensFeed({ query: '   ' }));
+
+      expect(result.current.data.map((t) => t.symbol)).toStrictEqual([
         'VER',
         'BEN',
         'UNS',

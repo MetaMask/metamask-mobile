@@ -70,9 +70,13 @@ const MoneyOnboardingCard = ({
   });
 
   const { navigateToMoneyDeposit } = useMoneyDepositNavigation();
-  const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance();
+  const { tokenTotal, isBalanceLoading } = useMoneyAccountBalance({
+    // Money Home owns the balance timer for this shared query key.
+    refetchInterval: false,
+  });
   // Money home's positions query owns this key, including the offline pause.
   const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: false,
     positionsRefetchInterval: false,
   });
   const showApy = isPositiveNumber(apyPercent);
@@ -335,7 +339,9 @@ const MoneyOnboardingCard = ({
           ),
           primaryCta: {
             text: strings(
-              'money.onboarding.step_2.unlinked_card_account.cta_primary',
+              isCardholder && !isCardAuthenticated
+                ? 'money.onboarding.step_2.unlinked_card_account.cta_log_in'
+                : 'money.onboarding.step_2.unlinked_card_account.cta_primary',
             ),
             onPress: () =>
               handleCardCtaPress(
@@ -399,6 +405,8 @@ const MoneyOnboardingCard = ({
     apyPercent,
     handleStep1CtaPressed,
     shouldShowLinkCardAction,
+    isCardholder,
+    isCardAuthenticated,
     isLinking,
     handleCardCtaPress,
     handleSkipPress,
@@ -418,7 +426,7 @@ const MoneyOnboardingCard = ({
   }
 
   return (
-    <Box twClassName="mx-4 mt-2 mb-3">
+    <Box className="mx-4 mb-3 mt-2">
       <StepperCard
         steps={steps}
         currentStep={effectiveCurrentStep}

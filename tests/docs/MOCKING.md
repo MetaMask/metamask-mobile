@@ -1,5 +1,7 @@
 # E2E API Mocking Guide
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 This guide explains how to mock APIs in MetaMask Mobile E2E tests. The mocking system allows tests to run predictably by intercepting HTTP requests and returning controlled responses.
 
 ## Architecture Overview
@@ -317,13 +319,13 @@ const testSpecificMock = async (mockServer: Mockttp) => {
 Common feature flag configurations are available in `tests/api-mocking/mock-responses/feature-flags-mocks.ts`:
 
 ```typescript
-import { confirmationsRedesignedFeatureFlags } from '../../api-mocking/mock-responses/feature-flags-mocks';
+import { confirmationFeatureFlags } from '../../api-mocking/mock-responses/feature-flags-mocks';
 
-// For redesigned confirmations UI
+// For confirmations UI
 const testSpecificMock = async (mockServer: Mockttp) => {
   await setupRemoteFeatureFlagsMock(
     mockServer,
-    Object.assign({}, ...confirmationsRedesignedFeatureFlags),
+    Object.assign({}, ...confirmationFeatureFlags),
   );
 };
 ```
@@ -349,7 +351,7 @@ await setupRemoteFeatureFlagsMock(mockServer, {
 
 // Combining predefined configs with overrides
 await setupRemoteFeatureFlagsMock(mockServer, {
-  ...Object.assign({}, ...confirmationsRedesignedFeatureFlags),
+  ...Object.assign({}, ...confirmationFeatureFlags),
   rewards: true, // Override specific flags
 });
 ```
@@ -371,10 +373,10 @@ await setupRemoteFeatureFlagsMock(mockServer, { perpsEnabled: true }, 'flask');
 
 ```typescript
 // Correct - properly merges flag objects
-Object.assign({}, ...confirmationsRedesignedFeatureFlags)
+Object.assign({}, ...confirmationFeatureFlags)
 
 // Incorrect - spreads array items directly
-...confirmationsRedesignedFeatureFlags
+...confirmationFeatureFlags
 ```
 
 2. **Prefer predefined configurations**: Use existing configurations from `feature-flags-mocks.ts` when possible rather than defining flags inline.

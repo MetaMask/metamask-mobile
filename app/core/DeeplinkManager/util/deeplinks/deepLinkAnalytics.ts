@@ -466,6 +466,8 @@ const routeExtractors: Record<
   [DeepLinkRoute.SOCIAL_TRADER]: extractInvalidProperties,
   [DeepLinkRoute.SOCIAL_TRADER_POSITION]: extractInvalidProperties,
   [DeepLinkRoute.SOCIAL_POST]: extractInvalidProperties,
+  [DeepLinkRoute.SOCIAL_POST_PAGE]: extractInvalidProperties,
+  [DeepLinkRoute.SOCIAL_POST_DECISION]: extractInvalidProperties,
   [DeepLinkRoute.CARD_ONBOARDING]: extractCardOnboardingProperties,
   [DeepLinkRoute.CARD_HOME]: extractCardHomeProperties,
   [DeepLinkRoute.NFT]: extractNftProperties,
@@ -655,8 +657,12 @@ const mapSocialSegmentsToRoute = (pathSegments: string[]): DeepLinkRoute => {
       return DeepLinkRoute.SOCIAL_TRADER_POSITION;
     case 'trader':
       return DeepLinkRoute.SOCIAL_TRADER;
+    case 'post-decision':
+      return DeepLinkRoute.SOCIAL_POST_DECISION;
     case 'post':
       return DeepLinkRoute.SOCIAL_POST;
+    case 'post-page':
+      return DeepLinkRoute.SOCIAL_POST_PAGE;
     default:
       return DeepLinkRoute.TOP_TRADERS;
   }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StyleSheet } from 'react-native';
 import { fireEvent, waitFor } from '@testing-library/react-native';
 import { StackActions } from '@react-navigation/native';
 import { ButtonIcon, IconName } from '@metamask/design-system-react-native';
@@ -7,7 +8,10 @@ import renderWithProviderBase from '../../../../../util/test/renderWithProvider'
 import TrendingTokenRowItem, {
   getAssetNavigationParams,
 } from './TrendingTokenRowItem';
-import { getTrendingTokenRowAddButtonTestId } from './TrendingTokenRowItem.testIds';
+import {
+  getTrendingTokenRowAddButtonTestId,
+  getTrendingTokenRowItemTestId,
+} from './TrendingTokenRowItem.testIds';
 import type { TrendingAsset } from '@metamask/assets-controllers';
 import { TimeOption, PriceChangeOption } from '../TrendingTokensBottomSheet';
 import type { TrendingFilterContext } from '../TrendingTokensList/TrendingTokensList';
@@ -1941,7 +1945,7 @@ describe('TrendingTokenRowItem', () => {
       // No variant → outline style, mirroring PerpsMarketRowItem.
       expect(button.props.variant).toBeUndefined();
       // The star is vertically centered against the row's text columns.
-      expect(button.props.twClassName).toBe('self-center');
+      expect(button.props.className).toBe('self-center');
     });
 
     it('does not trigger row navigation when the add button is pressed', async () => {

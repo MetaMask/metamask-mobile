@@ -121,9 +121,12 @@ describe('TransactionDetailsToRow', () => {
     expect(getByText('Account 1 Perps')).toBeDefined();
   });
 
-  it('renders "Account 1 Predictions" label for predictDeposit', () => {
+  it.each([
+    TransactionType.predictDeposit,
+    TransactionType.predictKalshiDeposit,
+  ])('renders "Account 1 Predictions" label for %s', (type) => {
     useTransactionDetailsMock.mockReturnValue({
-      transactionMeta: createTransactionMeta(TransactionType.predictDeposit),
+      transactionMeta: createTransactionMeta(type),
     });
 
     const { getByText } = render();
@@ -165,7 +168,7 @@ describe('TransactionDetailsToRow', () => {
     });
 
     const { getByText } = render();
-    expect(getByText('Money account')).toBeDefined();
+    expect(getByText('MetaMask Money')).toBeDefined();
   });
 
   it('renders "Money account" label for predictWithdraw in money context', () => {
@@ -178,6 +181,6 @@ describe('TransactionDetailsToRow', () => {
     });
 
     const { getByText } = render();
-    expect(getByText('Money account')).toBeDefined();
+    expect(getByText('MetaMask Money')).toBeDefined();
   });
 });

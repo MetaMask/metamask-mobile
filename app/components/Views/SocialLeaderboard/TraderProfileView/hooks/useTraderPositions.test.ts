@@ -550,6 +550,46 @@ describe('useTraderPositions', () => {
     });
   });
 
+  describe('refetchOpen', () => {
+    it('reloads only the open query in single-page mode', async () => {
+      const refetchOpen = jest.fn().mockResolvedValue(undefined);
+      const refetchClosed = jest.fn().mockResolvedValue(undefined);
+      mockUseQuery
+        .mockReturnValueOnce(makeQueryResult({ refetch: refetchOpen }))
+        .mockReturnValueOnce(makeQueryResult({ refetch: refetchClosed }));
+
+      const { result } = renderHook(() => useTraderPositions('trader-1'));
+
+      await act(async () => {
+        await result.current.refetchOpen();
+      });
+
+      expect(refetchOpen).toHaveBeenCalledTimes(1);
+      expect(refetchClosed).not.toHaveBeenCalled();
+    });
+
+    it('reloads only the open query in paginated mode', async () => {
+      const refetchOpen = jest.fn().mockResolvedValue(undefined);
+      const refetchClosed = jest.fn().mockResolvedValue(undefined);
+      mockUseInfiniteQuery
+        .mockReturnValueOnce(makeInfiniteQueryResult({ refetch: refetchOpen }))
+        .mockReturnValueOnce(
+          makeInfiniteQueryResult({ refetch: refetchClosed }),
+        );
+
+      const { result } = renderHook(() =>
+        useTraderPositions('trader-1', { paginated: true }),
+      );
+
+      await act(async () => {
+        await result.current.refetchOpen();
+      });
+
+      expect(refetchOpen).toHaveBeenCalledTimes(1);
+      expect(refetchClosed).not.toHaveBeenCalled();
+    });
+  });
+
   describe('breadcrumbs', () => {
     it('emits a failure breadcrumb for open_positions on error', () => {
       const error = new Error('open failed');

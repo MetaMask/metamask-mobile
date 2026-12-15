@@ -13,6 +13,8 @@ import {
   markClaimSheetSeen,
 } from '../../../util/social/postTradePromptStorage';
 import { patchPostTradeShareSession } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeShareSession';
+import { SocialEvent } from '../../Views/SocialLeaderboard/analytics/socialEvents';
+import { trackPostToFeedToast } from '../../Views/SocialLeaderboard/analytics/trackPostToFeedToast';
 import {
   buildSpotPostTradeComposerParams,
   openPostTradeComposer,
@@ -159,12 +161,27 @@ const buildPostToFeedLink = (
   return {
     label: strings('social_leaderboard.post_trade_share.post_to_feed'),
     onPress: () => {
+      const shareId = `share:${transactionHash}`;
       toast.dismiss();
+      const composerEntry = prompt.isCopyTrade
+        ? SocialEvent.ComposerEntry.POST_TRADE_SPOT
+        : SocialEvent.ComposerEntry.POST_TRADE_SWAP;
+      trackPostToFeedToast({
+        composerEntry,
+        source: prompt.analyticsSource,
+        tradeType: SocialEvent.Trade.SPOT,
+        shareId,
+        transactionHash,
+      });
       openPostTradeComposer(
         buildSpotPostTradeComposerParams({
           transactionHash,
           chain: prompt.tradeInFlightChain,
           preview: prompt.preview,
+          analyticsSource: prompt.analyticsSource,
+          postTrigger: SocialEvent.PostTrigger.FILL_TOAST,
+          spotComposerEntry: composerEntry,
+          shareId,
         }),
       );
     },

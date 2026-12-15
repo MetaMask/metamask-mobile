@@ -25,6 +25,7 @@ import PerpsTradingCampaignStatsHeader from '../components/Campaigns/PerpsTradin
 import { StatCell } from '../components/Campaigns/OndoCampaignStatsSummary';
 import { useGetPerpsTradingCampaignLeaderboardPosition } from '../hooks/useGetPerpsTradingCampaignLeaderboardPosition';
 import { useGetCampaignParticipantStatus } from '../hooks/useGetCampaignParticipantStatus';
+import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
 import { selectCampaignById } from '../../../../reducers/rewards/selectors';
@@ -71,6 +72,12 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
       >
     >();
   const { campaignId } = route.params;
+
+  useTrackRewardsPageView({
+    page_type: 'perps_trading_campaign_stats',
+    campaign_id: campaignId,
+    enabled: Boolean(campaignId),
+  });
 
   const selectCampaign = useMemo(
     () => selectCampaignById(campaignId),
@@ -153,7 +160,7 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={tw.style('pb-4')}
         >
-          <Box twClassName="p-4">
+          <Box className="p-4">
             <PerpsTradingCampaignStatsHeader
               position={position}
               isLoading={isLoading}
@@ -162,8 +169,8 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
               isCampaignComplete={isCampaignComplete}
             />
           </Box>
-          <Box twClassName="my-1 border-b border-border-muted" />
-          <Box twClassName="p-4 gap-3">
+          <Box className="my-1 border-b border-border-muted" />
+          <Box className="gap-3 p-4">
             <Text variant={TextVariant.HeadingMd}>
               {strings('rewards.perps_trading_campaign.performance_title')}
             </Text>
@@ -185,13 +192,13 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
                   testID={PERPS_CAMPAIGN_STATS_VIEW_TEST_IDS.PERFORMANCE_VOLUME}
                 />
               ) : (
-                <Box twClassName="flex-1" />
+                <Box className="flex-1" />
               )}
             </Box>
 
             {showQualifiedCard && (
               <Box
-                twClassName="bg-muted rounded-xl p-4 gap-2"
+                className="gap-2 rounded-xl bg-muted p-4"
                 testID={PERPS_CAMPAIGN_STATS_VIEW_TEST_IDS.QUALIFIED_CARD}
               >
                 <Text
@@ -215,7 +222,7 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
 
             {showQualifyForRankCard && (
               <Box
-                twClassName="bg-muted rounded-xl p-4 gap-2"
+                className="gap-2 rounded-xl bg-muted p-4"
                 testID={
                   PERPS_CAMPAIGN_STATS_VIEW_TEST_IDS.QUALIFY_FOR_RANK_CARD
                 }
@@ -223,7 +230,7 @@ const PerpsTradingCampaignStatsView: React.FC = () => {
                 <Box
                   flexDirection={BoxFlexDirection.Row}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="gap-2"
+                  className="gap-2"
                 >
                   <Text
                     variant={TextVariant.BodyMd}

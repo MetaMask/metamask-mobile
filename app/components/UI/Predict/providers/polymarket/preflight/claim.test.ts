@@ -259,6 +259,31 @@ describe('planDepositWalletClaim', () => {
     ]);
   });
 
+  it('plans one redeem call per position, so a large claim exceeds one relayer batch', async () => {
+    // 200 claimable positions across 200 V2 markets: the shape that made
+    // `depositWalletParams.calls` exceed the relayer's 128-call cap.
+    const positions = Array.from({ length: 200 }, (_unused, index) =>
+      createPosition({
+        id: `position-${index}`,
+        outcomeId: `0x${(index + 1).toString(16).padStart(62, '0')}`,
+        outcomeIndex: index % 2,
+      }),
+    );
+    const marketVersions = Object.fromEntries(
+      positions.map((position) => [position.outcomeId, 'v2']),
+    );
+
+    const calls = await planDepositWalletClaim({
+      positions,
+      walletAddress,
+      marketVersions,
+    });
+
+    // One redeem per position is what makes a large account exceed the
+    // relayer's 128-call ceiling and need more than one batch.
+    expect(calls).toHaveLength(200);
+  });
+
   it('falls back to the CTF claim for an unknown market version', async () => {
     const calls = await planDepositWalletClaim({
       positions: [createPosition()],

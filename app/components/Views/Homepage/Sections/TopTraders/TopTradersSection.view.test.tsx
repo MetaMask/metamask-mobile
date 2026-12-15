@@ -19,6 +19,7 @@ import {
   stubHomepageSectionMeasurement,
 } from '../../../../../../tests/component-view/renderers/socialLeaderboard';
 import { describeForPlatforms } from '../../../../../../tests/component-view/platform';
+import { resetFollowToggleSharedStateForTests } from '../../../../hooks/useFollowToggle';
 import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import { getTopTraderCardTestId } from './components/TopTraderCard.testIds';
 import {
@@ -47,8 +48,6 @@ import {
 } from '../../../../../../tests/component-view/render';
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: asserts the shared homepage section title id
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
-// eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
-import { LEADERBOARD_LANDING_FEED_AB_KEY } from '../../../SocialLeaderboard/SocialV0View/abTestConfig';
 // eslint-disable-next-line import-x/no-restricted-paths -- test-only: drives the A/B assignments this entry point forwards
 import { SOCIAL_V1_AB_KEY } from '../../../SocialLeaderboard/SocialV1View/abTestConfig';
 /* eslint-disable import-x/no-restricted-paths -- test-only: exercises the post-consent V1 navigation path */
@@ -98,6 +97,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   let measurementSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    resetFollowToggleSharedStateForTests();
     measurementSpy = stubHomepageSectionMeasurement();
     setupLeaderboardApiMock();
   });
@@ -106,6 +106,7 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     restoreHomeTopTradersSectionStore();
     clearLeaderboardApiMock();
     measurementSpy.mockRestore();
+    resetFollowToggleSharedStateForTests();
   });
 
   // -------------------------------------------------------------------------
@@ -116,8 +117,8 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     renderHomeTopTradersSection(
       [
         {
-          name: Routes.SOCIAL.PROFILE,
-          Component: createRouteParamsProbe(Routes.SOCIAL.PROFILE),
+          name: Routes.SOCIAL.V1_PROFILE,
+          Component: createRouteParamsProbe(Routes.SOCIAL.V1_PROFILE),
         },
       ],
       { presetOptions: { followingProfileIds: [alpha.profileId] } },
@@ -187,10 +188,11 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
     fireEvent.press(screen.getByTestId(cardId(beta.profileId)));
 
-    expect(await readRouteParams(Routes.SOCIAL.PROFILE)).toEqual({
+    expect(await readRouteParams(Routes.SOCIAL.V1_PROFILE)).toEqual({
       traderId: beta.profileId,
       traderName: beta.name,
       traderAddress: beta.addresses[0],
+      traderAvatarUri: beta.imageUrl,
       traderRank: beta.rank,
       source: 'home_carousel',
     });
@@ -261,10 +263,12 @@ describeForPlatforms('Homepage TopTradersSection', () => {
       presetOptions: { featureEnabled: false },
     });
 
-    // Give the visibility gate time to open (the enabled path fetches within
-    // this window); the flag must still win.
+    // The visibility gate opens on the enabled path (the test above waits for
+    // its fetch), so once the gate cycle has run, the flag must still have
+    // won. A zero-delay flush drains the gate's pending chains before the
+    // negative assertions.
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
     expect(screen.queryByTestId(SECTION_ROOT_ID)).not.toBeOnTheScreen();
@@ -300,60 +304,13 @@ describeForPlatforms('Homepage TopTradersSection', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Entry points: header / View more → Follow Trading home (A/B arms)
+  // Entry points: header / View more → Follow Trading home
   // -------------------------------------------------------------------------
 
-  it('opens the legacy leaderboard tab from the header with the homepage source when both experiments are in control', async () => {
-    renderHomeTopTradersSection([
-      {
-        name: Routes.SOCIAL.V0,
-        Component: createRouteParamsProbe(Routes.SOCIAL.V0),
-      },
-      { name: Routes.SOCIAL.V1 },
-    ]);
-    await findAlphaCard();
-
-    fireEvent.press(screen.getByTestId(SECTION_TITLE_ID));
-
-    expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
-      source: 'home_carousel',
-      landingTab: 'leaderboard',
-    });
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
-    ).not.toBeOnTheScreen();
-  });
-
-  it('lands on the Feed tab with the All audience from the View more card under the landing-feed treatment', async () => {
-    renderHomeTopTradersSection(
-      [
-        {
-          name: Routes.SOCIAL.V0,
-          Component: createRouteParamsProbe(Routes.SOCIAL.V0),
-        },
-      ],
-      {
-        overrides: abTestOverrides({
-          [LEADERBOARD_LANDING_FEED_AB_KEY]: 'treatment',
-        }),
-      },
-    );
-    await findAlphaCard();
-
-    fireEvent.press(screen.getByTestId(VIEW_MORE_CARD_ID));
-
-    expect(await readRouteParams(Routes.SOCIAL.V0)).toEqual({
-      source: 'home_carousel',
-      landingTab: 'feed',
-      landingFeedAudience: 'all',
-    });
-  });
-
-  it('switches to the Social tab without a landing tab when the Social V1 treatment is assigned', async () => {
+  it('switches to the Social tab when the Social V1 treatment is assigned', async () => {
     await acceptSocialTerms();
     renderHomeTopTradersSection(
       [
-        { name: Routes.SOCIAL.V0 },
         { name: Routes.SOCIAL.V1 },
         {
           name: Routes.HOME_TABS,
@@ -367,8 +324,6 @@ describeForPlatforms('Homepage TopTradersSection', () => {
               RemoteFeatureFlagController: {
                 remoteFeatureFlags: {
                   [SOCIAL_V1_AB_KEY]: 'treatment',
-                  // Even with a feed landing assigned, V1 owns its own landing.
-                  [LEADERBOARD_LANDING_FEED_AB_KEY]: 'treatment',
                 },
               },
               ProfileController: {
@@ -390,15 +345,17 @@ describeForPlatforms('Homepage TopTradersSection', () => {
     expect(
       screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V1)),
     ).not.toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.SOCIAL.V0)),
-    ).not.toBeOnTheScreen();
   });
 
-  it('opens profile onboarding from the header when Social terms are accepted and no profile exists', async () => {
-    await acceptSocialTerms();
+  it('opens the Social tab from the header without Social terms or a profile', async () => {
     renderHomeTopTradersSection(
-      [{ name: Routes.SOCIAL.PROFILE_ONBOARDING }, { name: Routes.HOME_TABS }],
+      [
+        { name: Routes.SOCIAL.PROFILE_ONBOARDING },
+        {
+          name: Routes.HOME_TABS,
+          Component: createRouteParamsProbe(Routes.HOME_TABS),
+        },
+      ],
       {
         overrides: abTestOverrides({
           [SOCIAL_V1_AB_KEY]: 'treatment',
@@ -409,14 +366,41 @@ describeForPlatforms('Homepage TopTradersSection', () => {
 
     fireEvent.press(screen.getByTestId(SECTION_TITLE_ID));
 
+    expect(await readRouteParams(Routes.HOME_TABS)).toEqual({
+      screen: Routes.SOCIAL.TAB,
+      params: { source: 'home_carousel' },
+    });
+    expect(
+      screen.queryByTestId(
+        getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
+      ),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('opens profile onboarding instead of following without a profile when the Social V1 treatment is assigned', async () => {
+    await acceptSocialTerms();
+    renderHomeTopTradersSection([{ name: Routes.SOCIAL.PROFILE_ONBOARDING }], {
+      overrides: abTestOverrides({
+        [SOCIAL_V1_AB_KEY]: 'treatment',
+      }),
+    });
+    await findAlphaCard();
+
+    await act(async () => {
+      fireEvent.press(
+        screen.getAllByText(strings('social_leaderboard.follow'))[0],
+      );
+    });
+
     expect(
       await screen.findByTestId(
         getRouteProbeTestId(Routes.SOCIAL.PROFILE_ONBOARDING),
       ),
     ).toBeOnTheScreen();
-    expect(
-      screen.queryByTestId(getRouteProbeTestId(Routes.HOME_TABS)),
-    ).not.toBeOnTheScreen();
+    expect(getLeaderboardMessengerSpy()).not.toHaveBeenCalledWith(
+      'SocialController:followTrader',
+      expect.anything(),
+    );
   });
 
   // -------------------------------------------------------------------------

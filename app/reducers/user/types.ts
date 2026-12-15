@@ -41,6 +41,7 @@ export interface UserState {
   loadingSet: boolean;
   passwordSet: boolean;
   seedphraseBackedUp: boolean;
+  srpBackupState: Record<string, boolean>;
   backUpSeedphraseVisible: boolean;
   protectWalletModalVisible: boolean;
   gasEducationCarouselSeen: boolean;
@@ -55,8 +56,9 @@ export interface UserState {
   multichainAccountsIntroModalSeen: boolean;
   musdConversionEducationSeen: boolean;
   musdConversionAssetDetailCtasSeen: Record<string, boolean>;
-  moneyOnboardingSeen: boolean;
   moneySplashSeen: boolean;
+  /** The first-time Virtual Bank Account splash has been shown. */
+  vbaSplashSeen: boolean;
   moneyEarnBannerDismissedTokens: Record<string, boolean>;
   tokenOverviewChartType: ChartType;
   /** Candle interval (e.g. '15m') when technical indicators chart is enabled. */

@@ -91,6 +91,7 @@ jest.mock('../../hooks/usePerpsLiquidationPrice', () => ({
     entryPrice: number;
     leverage: number;
     direction: string;
+    providerId?: string;
   }) => mockUsePerpsLiquidationPrice(params),
 }));
 
@@ -158,6 +159,14 @@ describe('PerpsLeverageBottomSheet', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('estimates the liquidation price on the order venue', () => {
+    render(<PerpsLeverageBottomSheet {...defaultProps} providerId="lighter" />);
+
+    expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'lighter' }),
+    );
   });
 
   describe('layout', () => {

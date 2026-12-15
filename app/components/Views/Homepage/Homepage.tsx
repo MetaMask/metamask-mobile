@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useCallback,
+  useContext,
   useEffect,
   useImperativeHandle,
   useMemo,
@@ -12,6 +13,7 @@ import { useSelector } from 'react-redux';
 import { Box } from '@metamask/design-system-react-native';
 import TokensSection from './Sections/Tokens';
 import HomepagePerpsHomeSlot from './Sections/Perpetuals/HomepagePerpsHomeSlot';
+import { CollectiblesSection } from './Sections/Collectibles/CollectiblesSection';
 import TopTradersSection from './Sections/TopTraders';
 import DeFiSection from './Sections/DeFi';
 import NFTsSection from './Sections/NFTs';
@@ -26,6 +28,7 @@ import {
   PredictHomeSection,
   selectPredictAvailability,
 } from '../../UI/PredictNext';
+import { selectCollectiblesEnabled } from '../../UI/Collectibles/selectors/featureFlags';
 import { selectDeFiPositionsSectionEnabled } from '../../../selectors/deFiPositionsSectionEnabled';
 import { selectDeFiPositionsV2SectionEnabled } from '../../../selectors/deFiPositionsV2SectionEnabled';
 import { selectSocialLeaderboardEnabled } from '../../../selectors/featureFlagController/socialLeaderboard';
@@ -43,6 +46,7 @@ import { useIsSocialTopTradersEligible } from './hooks/useIsSocialTopTradersElig
 import { useNetworkEnablement } from '../../hooks/useNetworkEnablement/useNetworkEnablement';
 import { useABTest } from '../../../hooks';
 import { useNetworkTierState } from '../../../hooks/useNetworkTier';
+import { TabSelectionContext } from '../../../contexts/TabSelectionContext';
 import { getHardwareTier } from '../../../util/deviceCapability';
 import { PerpsConnectionProvider } from '../../UI/Perps/providers/PerpsConnectionProvider';
 import { PerpsPriorityEligibilityContext } from './context/PerpsPriorityEligibilityContext';
@@ -71,6 +75,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const tokensSectionRef = useRef<SectionRefreshHandle>(null);
     const perpsSectionRef = useRef<SectionRefreshHandle>(null);
     const predictionsSectionRef = useRef<SectionRefreshHandle>(null);
+    const collectiblesSectionRef = useRef<SectionRefreshHandle>(null);
     const topTradersSectionRef = useRef<SectionRefreshHandle>(null);
     const defiSectionRef = useRef<SectionRefreshHandle>(null);
     const nftsSectionRef = useRef<SectionRefreshHandle>(null);
@@ -124,8 +129,10 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     const shouldMountOptionalSections =
       hasMountedOptionalSections || canMountOptionalSections;
 
+    const isTabSelected = useContext(TabSelectionContext) ?? true;
     const isPerpsEnabled = useSelector(selectPerpsEnabledFlag);
     const isPredictEnabled = useSelector(selectPredictAvailability);
+    const isCollectiblesEnabled = useSelector(selectCollectiblesEnabled);
     const isDeFiV1Enabled = useSelector(selectDeFiPositionsSectionEnabled);
     const isDeFiV2Enabled = useSelector(selectDeFiPositionsV2SectionEnabled);
     const isDeFiEnabled = isDeFiV1Enabled || isDeFiV2Enabled;
@@ -224,6 +231,10 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
             enabled: isPredictEnabled && shouldMountOptionalSections,
           },
           {
+            name: HomeSectionNames.COLLECTIBLES,
+            enabled: isCollectiblesEnabled && shouldMountOptionalSections,
+          },
+          {
             name: HomeSectionNames.WATCHLIST,
             enabled: isWatchlistEnabled && shouldMountOptionalSections,
           },
@@ -246,6 +257,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
         showPerpsAboveTokens,
         showTopTradersAboveAllocation,
         isPredictEnabled,
+        isCollectiblesEnabled,
         isDeFiEnabled,
         isTopTradersEnabled,
         isWatchlistEnabled,
@@ -267,6 +279,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
         tokensSectionRef.current?.refresh(),
         perpsSectionRef.current?.refresh(),
         predictionsSectionRef.current?.refresh(),
+        collectiblesSectionRef.current?.refresh(),
         watchlistSectionRef.current?.refresh(),
         topTradersSectionRef.current?.refresh(),
         defiSectionRef.current?.refresh(),
@@ -293,6 +306,7 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
       <HomepagePerpsHomeSlot
         key="perps"
         ref={perpsSectionRef}
+        deviceCapability={homepageDeviceCapability}
         sectionIndex={getSectionIndex(HomeSectionNames.PERPS)}
         totalSectionsLoaded={totalSectionsLoaded}
       />
@@ -301,7 +315,9 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
     return (
       <PerpsPriorityEligibilityContext.Provider value={isActivePerpsTrader}>
         <PerpsConnectionProvider
-          isEnabled={isPerpsEnabled && shouldMountOptionalSections}
+          isEnabled={
+            isPerpsEnabled && shouldMountOptionalSections && isTabSelected
+          }
           suppressErrorView
         >
           <PerpsStreamProvider>
@@ -339,6 +355,13 @@ const Homepage = forwardRef<SectionRefreshHandle, HomepageProps>(
                 <PredictHomeSection
                   ref={predictionsSectionRef}
                   sectionIndex={getSectionIndex(HomeSectionNames.PREDICT)}
+                  totalSectionsLoaded={totalSectionsLoaded}
+                />
+              )}
+              {shouldMountOptionalSections && isCollectiblesEnabled && (
+                <CollectiblesSection
+                  ref={collectiblesSectionRef}
+                  sectionIndex={getSectionIndex(HomeSectionNames.COLLECTIBLES)}
                   totalSectionsLoaded={totalSectionsLoaded}
                 />
               )}

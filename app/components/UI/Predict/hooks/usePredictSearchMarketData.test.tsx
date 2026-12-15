@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Logger from '../../../../util/Logger';
 import { POLYMARKET_PROVIDER_ID } from '../providers/polymarket/constants';
+import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
 import { PredictMarket, PredictOutcome, Recurrence } from '../types';
 import { usePredictSearchMarketData } from './usePredictSearchMarketData';
 
@@ -9,7 +11,12 @@ jest.mock('../../../../util/Logger', () => ({
   __esModule: true,
   default: {
     error: jest.fn(),
+    log: jest.fn(),
   },
+}));
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn(() => false) },
 }));
 
 const mockSearchMarkets = jest.fn();
@@ -27,8 +34,8 @@ const createWrapper = (options?: { retry?: number }) => {
     defaultOptions: {
       queries: {
         retry: options?.retry ?? false,
+        retryDelay: 0,
         gcTime: 0,
-        ...(options?.retry ? { retryDelay: 0 } : {}),
       },
     },
   });
@@ -267,6 +274,21 @@ describe('usePredictSearchMarketData', () => {
 
     expect(result.current.error).toBe('Search failed');
     expect(result.current.marketData).toEqual([]);
+  });
+
+  it('does not log edge blocks to Logger.error', async () => {
+    mockSearchMarkets.mockRejectedValue(new PolymarketEdgeBlockedError(451));
+
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(
+      () => usePredictSearchMarketData({ q: 'bitcoin' }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.error).toContain('451'));
+
+    expect(mockSearchMarkets).toHaveBeenCalledTimes(1);
+    expect(Logger.error).not.toHaveBeenCalled();
   });
 
   describe('pagination (search path)', () => {

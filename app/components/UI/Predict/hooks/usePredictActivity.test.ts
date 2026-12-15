@@ -16,6 +16,11 @@ jest.mock('../../../../core/Engine', () => ({
   },
 }));
 
+jest.mock('../queries/retry', () => ({
+  ...jest.requireActual('../queries/retry'),
+  shouldRetryPredictQuery: () => false,
+}));
+
 const mockGetEvmAccountFromSelectedAccountGroup = jest.fn<
   { address: string } | null,
   []

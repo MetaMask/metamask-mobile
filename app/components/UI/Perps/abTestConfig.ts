@@ -3,67 +3,10 @@ import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
 import type { ABTestAnalyticsMapping } from '../../../util/analytics/abTestAnalytics.types';
 
 /**
- * Shared Perps screen vs bottom-sheet experiment.
- *
- * Assignment is independent of Lite/Pro mode: bottom-sheet users get that
- * mode's new sheets, while screen users keep full-page flows in both modes.
- *
- * LaunchDarkly: JSON threshold array, default 0% bottom sheets (`control`
- * served to 100%) until product signs off. See
- * `docs/perps/ab-testing.md`.
- *
- * Consume via `usePerpsScreenVsBottomSheetAbTest()` — do not call `useABTest`
- * with this flag from conversion tickets.
- *
- * Flag key follows `{team}{TICKET}Abtest{TestName}` using TAT-3938 (the
- * experiment-setup ticket). Later conversion tickets reuse this same key.
- */
-export const PERPS_SCREEN_VS_BOTTOM_SHEET_AB_TEST_KEY =
-  'perpsTAT3938AbtestScreenVsBottomSheet';
-
-export enum ScreenVsBottomSheetVariant {
-  Control = 'control',
-  Treatment = 'treatment',
-}
-
-export interface ScreenVsBottomSheetVariantConfig {
-  useBottomSheet: boolean;
-}
-
-export const SCREEN_VS_BOTTOM_SHEET_VARIANTS: Record<
-  ScreenVsBottomSheetVariant,
-  ScreenVsBottomSheetVariantConfig
-> = {
-  [ScreenVsBottomSheetVariant.Control]: { useBottomSheet: false },
-  [ScreenVsBottomSheetVariant.Treatment]: { useBottomSheet: true },
-};
-
-export const SCREEN_VS_BOTTOM_SHEET_AB_TEST_EXPOSURE_OPTIONS = {
-  experimentName: 'Perps Screen vs Bottom Sheet',
-  variationNames: {
-    control: 'Screen',
-    treatment: 'Bottom sheet',
-  },
-} as const;
-
-export const SCREEN_VS_BOTTOM_SHEET_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping =
-  {
-    flagKey: PERPS_SCREEN_VS_BOTTOM_SHEET_AB_TEST_KEY,
-    validVariants: Object.values(ScreenVsBottomSheetVariant),
-    eventNames: [
-      EVENT_NAME.PERPS_POSITION_CLOSE_TRANSACTION,
-      EVENT_NAME.PERPS_MARGIN_ADJUSTMENT_TRANSACTION,
-      EVENT_NAME.PERPS_TRANSACTION_CONSIDERED,
-      EVENT_NAME.PERPS_TRADE_QUOTE_RECEIVED,
-      EVENT_NAME.PERPS_TRADE_TRANSACTION,
-    ],
-  };
-
-/**
  * Pro-mode Perps entry points open the market list.
  *
  * Eligible users are already in Pro mode, or are switching into Pro from the
- * Perps Home lite pill. Lite and casual callers still resolve the assignment,
+ * mode chooser. Lite and casual callers still resolve the assignment,
  * but they skip Experiment Viewed and keep today's home target.
  * Missing or invalid flags fall back to `control` via `useABTest`.
  *
@@ -266,5 +209,57 @@ export const PERPS_LIVE_TRADES_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping
       EVENT_NAME.PERPS_TRANSACTION_CONSIDERED,
       EVENT_NAME.PERPS_TRADE_TRANSACTION,
       EVENT_NAME.PERPS_ERROR,
+    ],
+  };
+
+/**
+ * TAT-4876: Perps chart technical indicators.
+ *
+ * Control keeps today's chart. Treatment adds the shared indicator bar under
+ * the Lite, Pro and fullscreen charts (MA, BOL, RSI, Volume, MACD) and draws
+ * the saved indicators on them.
+ *
+ * Dark-launch the LaunchDarkly JSON flag at 100% control, then move to 50/50.
+ * Missing, invalid, or unresolved assignments fall back to `control`.
+ *
+ * Consume via `usePerpsChartIndicators()` — do not read the raw flag.
+ */
+export const PERPS_CHART_INDICATORS_AB_TEST_KEY =
+  'perpsTAT4876AbtestChartIndicators';
+
+export enum PerpsChartIndicatorsVariant {
+  Control = 'control',
+  Treatment = 'treatment',
+}
+
+export interface PerpsChartIndicatorsVariantConfig {
+  showIndicators: boolean;
+}
+
+export const PERPS_CHART_INDICATORS_VARIANTS: Record<
+  PerpsChartIndicatorsVariant,
+  PerpsChartIndicatorsVariantConfig
+> = {
+  [PerpsChartIndicatorsVariant.Control]: { showIndicators: false },
+  [PerpsChartIndicatorsVariant.Treatment]: { showIndicators: true },
+};
+
+export const PERPS_CHART_INDICATORS_AB_TEST_EXPOSURE_OPTIONS = {
+  experimentName: 'Perps Chart Technical Indicators',
+  variationNames: {
+    control: 'No indicators',
+    treatment: 'Indicator bar',
+  },
+} as const;
+
+export const PERPS_CHART_INDICATORS_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping =
+  {
+    flagKey: PERPS_CHART_INDICATORS_AB_TEST_KEY,
+    validVariants: Object.values(PerpsChartIndicatorsVariant),
+    eventNames: [
+      EVENT_NAME.PERPS_SCREEN_VIEWED,
+      EVENT_NAME.PERPS_UI_INTERACTION,
+      EVENT_NAME.PERPS_CHART_INDICATOR_INTERACTED,
+      EVENT_NAME.PERPS_TRADE_TRANSACTION,
     ],
   };

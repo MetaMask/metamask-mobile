@@ -21,6 +21,7 @@ export type PostTradeShareVariant = 'share' | 'create_profile';
 export const PostTradeShareOwner = {
   socialV1Feed: 'social-v1-feed',
   socialV1Profile: 'social-v1-profile',
+  socialPost: 'social-post',
   traderPosition: 'trader-position',
   tokenDetails: 'token-details',
 } as const;
@@ -50,6 +51,8 @@ export interface SpotPostTradeShareSession extends PostTradeShareSessionBase {
   tradeMode: QuickBuyTradeMode;
   /** Post being copied, so a failed swap can reopen Quick Buy with the same intent. */
   copyTradeOrigin?: CopyTradeOrigin;
+  /** True when Quick Buy was opened from Copy trade, not from an ordinary Buy. */
+  isCopyTrade?: boolean;
   /** Trader copied by this swap. Restored when Try again reopens Quick Buy. */
   traderAddress?: string;
   /** Screen that should reopen Quick Buy after a failure. */

@@ -68,6 +68,7 @@ jest.mock(
       openError: null,
       closedError: null,
       refetch: jest.fn(),
+      refetchOpen: jest.fn(),
     }),
   }),
 );
@@ -79,6 +80,7 @@ jest.mock('react-redux', () => ({
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(),
+  getTotalMemorySync: () => 0,
 }));
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;

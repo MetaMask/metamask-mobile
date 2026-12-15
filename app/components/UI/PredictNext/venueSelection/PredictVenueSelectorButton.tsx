@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { useSelector } from 'react-redux';
 import {
   ButtonIcon,
   ButtonIconSize,
@@ -6,8 +7,12 @@ import {
   type ButtonIconProps,
 } from '@metamask/design-system-react-native';
 import ButtonIconGlass from '../../../../component-library/components-temp/ButtonIconGlass';
+import { CAPSULE_ITEM_HIT_SLOP } from '../../../../component-library/components-temp/CapsuleGlass';
 import { strings } from '../../../../../locales/i18n';
-import type { PredictConfiguredVenue } from '../implementation';
+import {
+  selectSelectableVenues,
+  type PredictConfiguredVenue,
+} from '../implementation';
 import { PredictVenueSelectorTestIds } from './PredictVenueSelector.testIds';
 import { useVenueSelection } from './internal/useVenueSelection';
 import { VenueSelectorSheet } from './internal/VenueSelectorSheet';
@@ -15,10 +20,23 @@ import { VenueSelectorSheet } from './internal/VenueSelectorSheet';
 export interface PredictVenueSelectorButtonProps {
   /**
    * `standard` matches an MMDS header icon; `glass` matches the glass capsule
-   * icons of a floating header (`HeaderStandardAnimatedGlass`).
+   * icons of a floating header (`HeaderStandardGlass`); `glass-group` is
+   * seated in a capsule the caller shares with its other header icons. Every
+   * variant draws the same sliders icon.
    */
-  variant: 'standard' | 'glass';
+  variant: 'standard' | 'glass' | 'glass-group';
 }
+
+const hasVenueChoice = (venues: readonly PredictConfiguredVenue[]): boolean =>
+  venues.length >= 2;
+
+/**
+ * Whether `PredictVenueSelectorButton` renders: venue selection is enabled
+ * and more than one Venue is rolled out. A header that groups its icons reads
+ * it to know what its group holds.
+ */
+export const useIsVenueSelectorShown = (): boolean =>
+  hasVenueChoice(useSelector(selectSelectableVenues));
 
 /**
  * Header icon that opens the venue picker and sets the Venue Selection
@@ -39,12 +57,12 @@ export const PredictVenueSelectorButton = ({
     [selectVenue],
   );
 
-  if (selectableVenues.length < 2) {
+  if (!hasVenueChoice(selectableVenues)) {
     return null;
   }
 
   const buttonProps: ButtonIconProps = {
-    iconName: IconName.Setting,
+    iconName: IconName.Customize,
     size: ButtonIconSize.Md,
     onPress: openSheet,
     testID: PredictVenueSelectorTestIds.BUTTON,
@@ -52,13 +70,20 @@ export const PredictVenueSelectorButton = ({
     accessibilityRole: 'button',
   };
 
+  const renderButton = (): React.JSX.Element => {
+    switch (variant) {
+      case 'glass':
+        return <ButtonIconGlass isCapsule {...buttonProps} />;
+      case 'glass-group':
+        return <ButtonIcon {...buttonProps} hitSlop={CAPSULE_ITEM_HIT_SLOP} />;
+      default:
+        return <ButtonIcon {...buttonProps} />;
+    }
+  };
+
   return (
     <>
-      {variant === 'glass' ? (
-        <ButtonIconGlass isCapsule {...buttonProps} />
-      ) : (
-        <ButtonIcon {...buttonProps} />
-      )}
+      {renderButton()}
       {isSheetOpen ? (
         <VenueSelectorSheet
           venues={selectableVenues}

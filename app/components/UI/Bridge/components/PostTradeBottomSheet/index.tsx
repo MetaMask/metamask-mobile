@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import type { TrendingAsset } from '@metamask/assets-controllers';
@@ -9,7 +9,6 @@ import {
   AvatarIconSize,
   BottomSheet,
   BottomSheetFooter,
-  BottomSheetHeader,
   type BottomSheetRef,
   Box,
   BoxAlignItems,
@@ -77,12 +76,15 @@ import {
   getPostTradeSharedAnalyticsProperties,
   type PostTradeAnalyticsCta,
 } from './PostTradeBottomSheet.analytics';
+import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
 import { usePostTradeTxHashes } from './usePostTradeTxHashes';
 import { incrementShareSheetCount } from '../../../../../util/social/postTradePromptStorage';
 import {
   buildSpotPostTradeComposerParams,
   openPostTradeComposer,
 } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/postTradeComposerParams';
+import { SocialEvent } from '../../../../Views/SocialLeaderboard/analytics/socialEvents';
 
 export const getTradeSubtitle = ({
   sourceAmount,
@@ -135,7 +137,7 @@ const StatusIcon = ({ status }: { status: PostTradeStatus }) => {
       alignItems={BoxAlignItems.Center}
       justifyContent={BoxJustifyContent.Center}
       backgroundColor={BoxBackgroundColor.PrimaryMuted}
-      twClassName="h-12 w-12 rounded-full"
+      className="size-12 rounded-full"
     >
       <Spinner
         color={IconColor.PrimaryDefault}
@@ -148,6 +150,7 @@ const StatusIcon = ({ status }: { status: PostTradeStatus }) => {
 };
 
 export const PostTradeBottomSheet = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const dispatch = useDispatch();
   const sheetRef = useRef<BottomSheetRef>(null);
@@ -384,7 +387,7 @@ export const PostTradeBottomSheet = () => {
     Engine.context.BridgeController?.resetState?.();
     // Re-request a quote since resetState() cleared it and identical inputs
     // won't re-trigger BridgeView's quote effect.
-    updateQuoteParams();
+    void updateQuoteParams();
 
     sheetRef.current?.onCloseBottomSheet();
   };
@@ -453,6 +456,7 @@ export const PostTradeBottomSheet = () => {
           transactionHash: socialShareTxHash,
           chain: socialPostTrade.tradeInFlightChain,
           preview: socialPostTrade.preview,
+          postTrigger: SocialEvent.PostTrigger.SWAPS_RESULT_SHEET,
         }),
       );
     });
@@ -490,13 +494,14 @@ export const PostTradeBottomSheet = () => {
       goBack={() => navigation.goBack()}
       onClose={handleDismiss}
     >
-      <BottomSheetHeader
+      <BottomSheetHeaderGlass
+        isGlass={isGlassHeader}
         onClose={handleClose}
         closeButtonProps={{ testID: PostTradeBottomSheetTestIds.CLOSE_BUTTON }}
-        twClassName="pt-4 h-auto"
+        className="h-auto pt-4"
       >
         <StatusIcon status={status} />
-      </BottomSheetHeader>
+      </BottomSheetHeaderGlass>
       <Box style={styles.content}>
         <Text variant={TextVariant.HeadingLg} style={styles.title}>
           {strings(`bridge.post_trade_modal.${titleType}_${status}`)}
@@ -519,7 +524,7 @@ export const PostTradeBottomSheet = () => {
       {isCreatePostVisible ? (
         // Same layout as PostTradeShareBottomSheet: Create post is the filled
         // primary action on top, and View activity is a text-only button below.
-        <Box twClassName="px-4 pb-6">
+        <Box className="px-4 pb-6">
           <Button
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}

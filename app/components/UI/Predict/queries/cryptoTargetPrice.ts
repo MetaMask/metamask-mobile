@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import type { GetCryptoTargetPriceParams } from '../types';
+import { shouldRetryPredictQuery } from './retry';
 
 export const predictCryptoTargetPriceKeys = {
   all: () => ['predict', 'cryptoTargetPrice'] as const,
@@ -66,4 +67,5 @@ export const predictCryptoTargetPriceOptions = ({
 
     staleTime: Infinity,
     gcTime: Infinity,
+    retry: shouldRetryPredictQuery,
   });
