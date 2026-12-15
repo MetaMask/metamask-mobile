@@ -32,7 +32,6 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
     isCrosshairActive,
     isLineMode,
     isLoading,
-    isTechnicalIndicatorsEnabled,
     lineAmbientColor,
     lineTitleDate,
     lineTitleDiff,
@@ -69,10 +68,6 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
     );
   }
 
-  const isChangeLoadingValue = isTechnicalIndicatorsEnabled
-    ? chartLoading
-    : isLoading;
-
   return (
     <TokenPriceTitleHub
       price={displayPrice}
@@ -84,7 +79,7 @@ export const PriceHeader = ({ showPeriodLabel = true }: PriceHeaderProps) => {
       periodLabel={showPeriodLabel ? displayDate : undefined}
       currentCurrency={currentCurrency}
       isLoading={isLoading}
-      isChangeLoading={isChangeLoadingValue}
+      isChangeLoading={chartLoading}
       ambientColor={ambientColor}
       getPriceDiffStyle={getPriceDiffStyle}
       changeFormat="signedCurrency"

@@ -72,6 +72,17 @@ export async function mockRewardsMoneyApi(
   });
   await setupMockRequest(mockServer, {
     requestMethod: 'GET',
+    url: new RegExp(`^${REWARDS_HOST}\\/subscriptions\\/referral-details$`),
+    responseCode: 200,
+    response: {
+      referralCode: 'SOPHIE',
+      totalReferees: 0,
+      referredByCode: '',
+      isVipReferee: false,
+    },
+  });
+  await setupMockRequest(mockServer, {
+    requestMethod: 'GET',
     url: new RegExp(`^${REWARDS_MONEY_HOST}\\/referral\\/me$`),
     responseCode: 200,
     response: referralMe,

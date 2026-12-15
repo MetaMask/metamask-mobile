@@ -10,6 +10,7 @@ export interface ChartPoint {
 export interface ChartSeries {
   id: string;
   label: string;
+  accessibilityLabel?: string;
   color: string;
   data: readonly ChartPoint[];
   /**
@@ -32,6 +33,8 @@ export interface PreparedChartSeries extends ChartSeries {
   endpoint: ChartEndpoint;
 }
 
+export type EndpointLabelStyle = 'name-and-value' | 'value-only';
+
 /** Plot geometry needed to reposition endpoints without regenerating paths. */
 export interface ChartPlot {
   valueDomain: readonly [number, number];
@@ -40,6 +43,7 @@ export interface ChartPlot {
   strokeInset: number;
   height: number;
   fontScale: number;
+  endpointLabelStyle?: EndpointLabelStyle;
 }
 
 export interface ChartModel {
@@ -58,6 +62,7 @@ interface CreateChartModelOptions {
   continuationWidth: number;
   lineWidth: number;
   fontScale: number;
+  endpointLabelStyle?: EndpointLabelStyle;
   scrub?: { time: number; x: number };
 }
 
@@ -67,6 +72,7 @@ interface ScaledChartLayoutOptions {
   fontScale: number;
   labels: readonly string[];
   values: readonly string[];
+  endpointLabelStyle?: EndpointLabelStyle;
 }
 
 export const CHART_PLOT_TOP = 20;
@@ -81,6 +87,10 @@ const LABEL_VALUE_BOTTOM_INSET = 10;
 const LABEL_RIGHT_INSET = 10;
 const LABEL_NAME_FONT_SIZE = 14;
 const LABEL_VALUE_FONT_SIZE = 28;
+const COMPACT_LABEL_VALUE_FONT_SIZE = 16;
+const COMPACT_LABEL_VALUE_BASELINE_OFFSET = 5;
+const COMPACT_LABEL_MIN_SPACING = 20;
+const COMPACT_LABEL_BOTTOM_INSET = 20; // Leave room for the scrub timestamp.
 const MIN_LABEL_SPACING = 46;
 const VALUE_TICK_COUNT = 5;
 const VALUE_SCALE_MARGIN = 0.08;
@@ -97,19 +107,21 @@ export const getScaledChartLayout = ({
   fontScale,
   labels,
   values,
+  endpointLabelStyle,
 }: ScaledChartLayoutOptions) => {
   const scale = Math.max(1, fontScale);
+  const compact = endpointLabelStyle === 'value-only';
+  const valueFontSize =
+    (compact ? COMPACT_LABEL_VALUE_FONT_SIZE : LABEL_VALUE_FONT_SIZE) * scale;
   const estimatedLabelWidth = Math.max(
     0,
-    ...labels.map((label) =>
+    ...(compact ? [] : labels).map((label) =>
       estimateTextWidth(label, LABEL_NAME_FONT_SIZE * scale, 0.56),
     ),
   );
   const estimatedValueWidth = Math.max(
     0,
-    ...values.map((value) =>
-      estimateTextWidth(value, LABEL_VALUE_FONT_SIZE * scale, 0.62),
-    ),
+    ...values.map((value) => estimateTextWidth(value, valueFontSize, 0.62)),
   );
   const endpointLabelGap = ENDPOINT_LABEL_GAP * scale;
   const requiredLabelGutter =
@@ -123,6 +135,11 @@ export const getScaledChartLayout = ({
       height + (scale - 1) * (LABEL_BLOCK_HEIGHT + LABEL_VALUE_BOTTOM_INSET),
     labelGutter: Math.max(labelGutter, requiredLabelGutter),
     endpointLabelGap,
+    valueFontSize,
+    valueBaselineOffset:
+      (compact
+        ? COMPACT_LABEL_VALUE_BASELINE_OFFSET
+        : LABEL_VALUE_BASELINE_OFFSET) * scale,
   };
 };
 
@@ -345,13 +362,19 @@ const addLabelPositions = (
   endpoints: readonly Omit<ChartEndpoint, 'labelY'>[],
   height: number,
   fontScale: number,
+  endpointLabelStyle?: EndpointLabelStyle,
 ): ChartEndpoint[] => {
+  const compact = endpointLabelStyle === 'value-only';
   const labelPositions = separateLabelPositions(
     endpoints.map((endpoint) => endpoint.y),
-    (LABEL_BLOCK_HEIGHT * fontScale) / 2,
+    (compact ? COMPACT_LABEL_VALUE_FONT_SIZE : LABEL_BLOCK_HEIGHT / 2) *
+      fontScale,
     height -
-      (LABEL_VALUE_BASELINE_OFFSET + LABEL_VALUE_BOTTOM_INSET) * fontScale,
-    MIN_LABEL_SPACING * fontScale,
+      (compact
+        ? COMPACT_LABEL_VALUE_BASELINE_OFFSET + COMPACT_LABEL_BOTTOM_INSET
+        : LABEL_VALUE_BASELINE_OFFSET + LABEL_VALUE_BOTTOM_INSET) *
+        fontScale,
+    (compact ? COMPACT_LABEL_MIN_SPACING : MIN_LABEL_SPACING) * fontScale,
   );
 
   return endpoints.map((endpoint, index) => ({
@@ -389,6 +412,7 @@ export const applyChartScrub = (
     scrubbed,
     model.plot.height,
     model.plot.fontScale,
+    model.plot.endpointLabelStyle,
   );
 
   return {
@@ -409,6 +433,7 @@ export const createChartModel = ({
   continuationWidth,
   lineWidth,
   fontScale,
+  endpointLabelStyle,
   scrub,
 }: CreateChartModelOptions): ChartModel | undefined => {
   if (width <= labelGutter) return undefined;
@@ -447,6 +472,7 @@ export const createChartModel = ({
     }),
     height,
     fontScale,
+    endpointLabelStyle,
   );
   const preparedSeries = drawableSeries.map((entry, index) => {
     const clipped = clipToTimeDomain(entry.data, minTime, maxTime);
@@ -471,6 +497,7 @@ export const createChartModel = ({
         strokeInset,
         height,
         fontScale,
+        endpointLabelStyle,
       },
     },
     scrub,

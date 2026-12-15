@@ -683,7 +683,6 @@ jest.mock(
   }),
 );
 
-let mockPerpsAdvancedChartEnabled = false;
 let mockPaymentOverride: PaymentOverride | undefined;
 let mockTradeWithAnyTokenEnabled = false;
 let mockPerpsSizeDenomination: 'usd' | 'asset' = 'usd';
@@ -752,12 +751,6 @@ jest.mock('react-redux', () => {
       );
       if (selector === selectSelectedInternalAccountByScope) {
         return () => mockSelectedEvmAccount;
-      }
-      if (
-        selector.toString().includes('selectPerpsAdvancedChartEnabledFlag') ||
-        selector.toString().includes('perpsAdvancedChart')
-      ) {
-        return mockPerpsAdvancedChartEnabled;
       }
       if (selector.toString().includes('selectTokenList')) {
         return {};
@@ -1468,7 +1461,6 @@ describe('PerpsOrderView', () => {
       insufficientBalanceErrors: [],
       validateNow: jest.fn(),
     });
-    mockPerpsAdvancedChartEnabled = false;
     mockSliderDragValue = 0;
     mockLeverageConfirmValue = 3;
     mockIsPaySubmitReady = true;
@@ -4374,6 +4366,31 @@ describe('PerpsOrderView', () => {
         'perps',
       );
       expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it('does not prompt a share sheet for a Lighter order', async () => {
+      mockResolvePostTradePrompt.mockReturnValue({
+        kind: 'share_sheet',
+        countKey,
+      });
+      const showToast = jest.fn();
+      (usePerpsToasts as jest.Mock).mockReturnValue({
+        ...mockDefaultUsePerpsToasts(),
+        showToast,
+      });
+      (usePerpsOrderExecution as jest.Mock).mockReturnValue({
+        placeOrder: jest.fn().mockResolvedValue({ success: true }),
+        isPlacing: false,
+      });
+      useTradeSheetRoute({ stayOnCurrentScreen: true, providerId: 'lighter' });
+      render(<PerpsOrderView />, { wrapper: TestWrapper });
+
+      await act(async () => {
+        await getMockTradeScreenProps().onSubmit();
+      });
+
+      expect(mockResolvePostTradePrompt).not.toHaveBeenCalled();
+      expect(getPostTradeShareSession()).toBeNull();
     });
 
     it('does not count a share sheet when the fill has no order id', async () => {

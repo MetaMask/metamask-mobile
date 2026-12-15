@@ -378,13 +378,14 @@ export const navigateToPerpsProEntry = async (
 export const openPositionInPro = async (
   symbol: string,
   direction: PerpsPositionDirection,
+  providerId?: string,
 ): Promise<void> => {
   await PerpsProMarketView.selectDirection(direction);
   await PerpsProMarketView.enterSize('500');
   await PerpsProMarketView.waitForFeesReady();
   await PerpsProMarketView.tapPlaceOrderButton();
   await dismissPerpsNotificationTooltipIfPresent();
-  await PerpsProMarketView.waitForPositionRow(symbol);
+  await PerpsProMarketView.waitForPositionRow(symbol, undefined, providerId);
 };
 
 /**

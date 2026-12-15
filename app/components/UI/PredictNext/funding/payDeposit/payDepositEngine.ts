@@ -1,4 +1,3 @@
-import { toHex } from '@metamask/controller-utils';
 import {
   TransactionStatus,
   type TransactionMeta,
@@ -6,93 +5,25 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import Engine from '../../../../../core/Engine';
 import ReduxService from '../../../../../core/redux';
-import { selectInternalAccounts } from '../../../../../selectors/accountsController';
 import { selectIsMfaKeyringAddress } from '../../../../../selectors/keyringController';
-import { ensureError } from '../../../../../util/errorUtils';
-import Logger from '../../../../../util/Logger';
 import type { PredictHex, PredictVenueId } from '../../types';
-import type { DepositFunding } from '../deposit/runDeposit';
+import {
+  createEngineDepositDeps,
+  type EngineDepositDeps,
+  logDepositError,
+  readDepositTransactions,
+  readDepositWalletAddresses,
+} from '../deposit/depositEngine';
 import type { PayDepositContinueDeps } from './payDepositTransfer';
 import {
   getPayDepositSession,
   updatePayDepositSession,
 } from './payDepositSessions';
 
-/** Reads of a new deposit while the venue prepares its address: about ten
- * seconds, as on the deposit screen. */
-const ADDRESS_POLL = { intervalMs: 2_000, attempts: 5 };
-
-export const logPayDepositError = (error: unknown, message: string): void => {
-  Logger.error(ensureError(error, 'PredictNext.deposit'), message);
-};
-
-/** The wallet's network client for a chain, or nothing when it has none. */
-export const findPayDepositNetworkClientId = (
-  chainId: number,
-): string | undefined => {
-  try {
-    return (
-      Engine.context.NetworkController.findNetworkClientIdByChainId(
-        toHex(chainId),
-      ) || undefined
-    );
-  } catch {
-    return undefined;
-  }
-};
-
-/** The deposit routes of `PredictFundingService`, bound to one Venue. The
- * Continue press is the user's approval to sign the deposit request. */
-export const createEngineDepositFunding = (
-  venueId: PredictVenueId,
-): DepositFunding => ({
-  prepareDeposit: async (params) =>
-    Engine.controllerMessenger.call(
-      'PredictFundingService:prepareDeposit',
-      venueId,
-      params,
-      { kind: 'user-approved' },
-    ),
-  getDeposit: async (operationId) =>
-    Engine.controllerMessenger.call(
-      'PredictFundingService:getDeposit',
-      venueId,
-      operationId,
-    ),
-  listOpenDeposits: async () =>
-    Engine.controllerMessenger.call(
-      'PredictFundingService:listOpenDeposits',
-      venueId,
-    ),
-  reportDepositTransfer: async (operationId, params) =>
-    Engine.controllerMessenger.call(
-      'PredictFundingService:reportDepositTransfer',
-      venueId,
-      operationId,
-      params,
-    ),
-  cancelDeposit: async (operationId) =>
-    Engine.controllerMessenger.call(
-      'PredictFundingService:cancelDeposit',
-      venueId,
-      operationId,
-    ),
-});
-
-const readWalletAddresses = (): string[] =>
-  selectInternalAccounts(ReduxService.store.getState()).map(
-    (account) => account.address,
-  );
-
-const wait = async (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 export const findPayDepositTransaction = (
   transactionId: string,
 ): TransactionMeta | undefined =>
-  Engine.context.TransactionController.state.transactions.find(
-    ({ id }) => id === transactionId,
-  );
+  readDepositTransactions().find(({ id }) => id === transactionId);
 
 const findPending = (transactionId: string): TransactionMeta => {
   const transaction = findPayDepositTransaction(transactionId);
@@ -128,7 +59,7 @@ const estimateTransferGas = async (
       );
     return simulationFails ? undefined : gas;
   } catch (error) {
-    logPayDepositError(error, 'PredictNext: failed to estimate deposit gas');
+    logDepositError(error, 'PredictNext: failed to estimate deposit gas');
     return undefined;
   }
 };
@@ -146,7 +77,7 @@ const restoreRequestId = (
       },
     });
   } catch (error) {
-    logPayDepositError(error, 'PredictNext: failed to restore a request ID');
+    logDepositError(error, 'PredictNext: failed to restore a request ID');
   }
 };
 
@@ -189,21 +120,18 @@ export const writePayDepositTransfer: PayDepositContinueDeps['writeTransfer'] =
     }
   };
 
-export const createPayDepositSharedDeps = (venueId: PredictVenueId) => ({
-  funding: createEngineDepositFunding(venueId),
-  now: Date.now,
-  wait,
-  addressPoll: ADDRESS_POLL,
-  logError: logPayDepositError,
-  getTransactions: () =>
-    Engine.context.TransactionController.state.transactions,
-});
+export const createPayDepositSharedDeps = (
+  venueId: PredictVenueId,
+): EngineDepositDeps =>
+  createEngineDepositDeps(venueId, {
+    getState: () => ReduxService.store.getState(),
+  });
 
 export const createPayDepositContinueDeps = (
   venueId: PredictVenueId,
 ): PayDepositContinueDeps => ({
   ...createPayDepositSharedDeps(venueId),
-  walletAddresses: readWalletAddresses(),
+  walletAddresses: readDepositWalletAddresses(ReduxService.store.getState()),
   // MetaMask Pay quotes MFA accounts only non-atomic, and an exact output
   // needs an atomic quote.
   requiresMfa: (address) =>

@@ -263,6 +263,56 @@ test('reports the last failing attempt when duplicate failure rows exist for a r
   assert.doesNotMatch(text, /first attempt transient error/);
 });
 
+test('keeps the original quality-gate violation when a later duplicate row is a retry-abort', () => {
+  const text = buildSlackMessage({
+    uniqueTests: 1,
+    failedTestsStats: {
+      failedTestsByTeam: {
+        perps: {
+          tests: [
+            {
+              testName: 'Perps add funds',
+              platform: 'Android',
+              device: 'Pixel 8 Pro',
+              failureReason: 'quality_gates_exceeded',
+              failureMessage: null,
+              recordingLink: 'https://example.test/measured.mp4',
+              qualityGates: {
+                passed: false,
+                hasThresholds: true,
+                violations: [
+                  {
+                    type: 'step',
+                    stepName: 'Open Add Funds',
+                    actual: 7368,
+                    threshold: 4600,
+                  },
+                ],
+              },
+            },
+            {
+              testName: 'Perps add funds',
+              platform: 'Android',
+              device: 'Pixel 8 Pro',
+              failureReason: 'failed',
+              failureMessage:
+                'QualityGateError: Quality Gates failed on a previous attempt for "Perps add funds". Retries are not allowed for quality gate failures.',
+              recordingLink: 'https://example.test/aborted.mp4',
+            },
+          ],
+        },
+      },
+    },
+  });
+
+  assert.match(text, /^\*Performance E2E: 1 of 1 tests failed\*/);
+  assert.match(
+    text,
+    /• \*Perps add funds\* — Quality gates exceeded: "Open Add Funds" took 7368 ms > max of 4600 ms — <https:\/\/example\.test\/measured\.mp4\|TestMu>/,
+  );
+  assert.doesNotMatch(text, /Retries are not allowed/);
+});
+
 test('fails when summary.json is not valid JSON', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slack-summary-'));
   const file = path.join(dir, 'summary.json');
