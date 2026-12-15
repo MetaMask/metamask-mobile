@@ -23,7 +23,13 @@ import {
   getActivationToastOwed,
   subscribeActivationToastDebt,
 } from '../utils/activationToastDebt';
-import { isFundingSubscriptionStatus } from '../../../../util/subscription/moneyAccountPlusStatus';
+import { requestCardOrangePremiumApproval } from '../../../UI/Card/util/requestCardOrangePremiumApproval';
+import { selectCardActiveProviderId } from '../../../../selectors/cardController';
+import { selectCardOrangeEnabledByProvider } from '../../../../selectors/featureFlagController/card';
+import {
+  isConfirmedSubscriptionStatus,
+  isFundingSubscriptionStatus,
+} from '../../../../util/subscription/moneyAccountPlusStatus';
 import {
   ProvisionalPaymentTransition,
   getProvisionalSubscriptionPollIntervalMs,
@@ -64,6 +70,8 @@ export function useProSubscriptionPaymentMonitor(): {
   closePaymentFailedSheet: () => void;
 } {
   const subscription = useSelector(selectMoneyAccountPlusSubscription);
+  const activeProviderId = useSelector(selectCardActiveProviderId);
+  const cardOrangeByProvider = useSelector(selectCardOrangeEnabledByProvider);
   const isSignedIn = useSelector(selectIsSignedIn);
   const isUnlocked = Boolean(useSelector(selectIsUnlocked));
   const { showActiveToast, dismissPaymentToast } =
@@ -159,6 +167,20 @@ export function useProSubscriptionPaymentMonitor(): {
     showActiveToast,
     status,
   ]);
+
+  const cardOrangeOpen = Boolean(
+    activeProviderId && cardOrangeByProvider?.[activeProviderId],
+  );
+
+  useEffect(() => {
+    if (!cardOrangeOpen || !isConfirmedSubscriptionStatus(status)) {
+      return;
+    }
+    requestCardOrangePremiumApproval({
+      subscriptionId: subscription?.id,
+      status,
+    });
+  }, [cardOrangeOpen, status, subscription?.id]);
 
   return { paymentFailedSheetTransition, closePaymentFailedSheet };
 }

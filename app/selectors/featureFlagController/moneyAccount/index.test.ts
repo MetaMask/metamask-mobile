@@ -9,6 +9,7 @@ import {
   selectNeobankOfframpMarkets,
   isVbaGeoBypassEnabled,
   selectProSubscriptionEnabled,
+  readSubscriptionMoneyAccountOrangeRemotelyEnabled,
   SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY,
   MONEY_ACCOUNT_DEPOSIT_QUOTE_PIPELINE_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
@@ -613,6 +614,21 @@ describe('Money Account feature flag selectors', () => {
             enabled: false,
             minimumVersion: '0.0.0',
           },
+        }),
+      ).toBe(true);
+    });
+
+    it('keeps the local override out of the remote reader', () => {
+      process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
+
+      expect(
+        readSubscriptionMoneyAccountOrangeRemotelyEnabled({
+          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: false,
+        }),
+      ).toBe(false);
+      expect(
+        selectProSubscriptionEnabled.resultFunc({
+          [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: false,
         }),
       ).toBe(true);
     });

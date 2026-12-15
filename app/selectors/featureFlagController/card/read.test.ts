@@ -16,6 +16,8 @@ import {
   isCardUkMigrationEligible,
   readCardFeatureFlag,
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
+  CARD_ORANGE_ENABLED_FLAG_KEY,
   readCardProviderChains,
   readCardProviderConfig,
   readCardProviderCountries,
@@ -32,6 +34,7 @@ import {
   resolveImmersveFundingChannel,
 } from './read';
 import type { ImmersveFundingChannel, ProvisioningWallet } from './types';
+import { selectCardOrangeEnabledByProvider } from './index';
 
 jest.mock('react-native-device-info', () => ({
   getVersion: jest.fn(() => '10.0.0'),
@@ -1648,5 +1651,137 @@ describe('immersveFundingChannelForCountry', () => {
   it('returns null when the country or the map is missing', () => {
     expect(immersveFundingChannelForCountry(countryFunding, null)).toBeNull();
     expect(immersveFundingChannelForCountry(undefined, 'NZ')).toBeNull();
+  });
+});
+
+const openCardOrangeFlag = {
+  enabled: true,
+  minimumVersion: '10.0.0',
+  providers: { immersve: true, baanx: false },
+};
+
+describe('readCardOrangeAdmission', () => {
+  const originalLocalOverride = process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED;
+
+  beforeEach(() => {
+    mockGetVersion.mockReturnValue('10.0.0');
+    mockVersionGate.mockImplementation(actualVersionGate);
+    delete process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED;
+  });
+
+  afterEach(() => {
+    if (originalLocalOverride === undefined) {
+      delete process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED;
+    } else {
+      process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = originalLocalOverride;
+    }
+  });
+
+  const flags = (
+    cardOrange: unknown,
+    orange: unknown = true,
+  ): Record<string, unknown> => ({
+    subscriptionMoneyAccountOrangeEnabled: orange,
+    [CARD_ORANGE_ENABLED_FLAG_KEY]: cardOrange,
+  });
+
+  it('requires remote Orange, the Card flag, the native floor and the provider', () => {
+    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
+      true,
+    );
+    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'baanx')).toBe(
+      false,
+    );
+  });
+
+  it('stays closed when Orange is off, even if Card is on', () => {
+    expect(
+      readCardOrangeAdmission(flags(openCardOrangeFlag, false), 'immersve'),
+    ).toBe(false);
+  });
+
+  it('ignores the Subscriptions local override', () => {
+    process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
+
+    expect(
+      readCardOrangeAdmission(flags(openCardOrangeFlag, false), 'immersve'),
+    ).toBe(false);
+  });
+
+  it('accepts an equal native version and rejects an older one', () => {
+    mockGetVersion.mockReturnValue('10.0.0');
+    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
+      true,
+    );
+
+    mockGetVersion.mockReturnValue('9.9.0');
+    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
+      false,
+    );
+  });
+
+  it('accepts a newer native version', () => {
+    mockGetVersion.mockReturnValue('10.1.0');
+    expect(
+      readCardOrangeAdmission(
+        flags({ ...openCardOrangeFlag, minimumVersion: '10.0.0' }),
+        'immersve',
+      ),
+    ).toBe(true);
+  });
+
+  it('fails closed for a boolean, a missing flag, a bad version and a progressive miss', () => {
+    expect(readCardOrangeAdmission(flags(true), 'immersve')).toBe(false);
+    expect(
+      readCardOrangeAdmission(
+        { subscriptionMoneyAccountOrangeEnabled: true },
+        'immersve',
+      ),
+    ).toBe(false);
+    expect(
+      readCardOrangeAdmission(
+        flags({ ...openCardOrangeFlag, minimumVersion: 'not-a-version' }),
+        'immersve',
+      ),
+    ).toBe(false);
+    expect(
+      readCardOrangeAdmission(
+        flags([{ name: 'cohort', value: openCardOrangeFlag }]),
+        'immersve',
+      ),
+    ).toBe(false);
+  });
+
+  it('reads a resolved progressive value', () => {
+    expect(
+      readCardOrangeAdmission(
+        flags({ name: 'treatment', value: openCardOrangeFlag }),
+        'immersve',
+      ),
+    ).toBe(true);
+  });
+
+  it('fails closed when the version helper has no opinion', () => {
+    mockVersionGate.mockReturnValue(undefined);
+
+    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
+      false,
+    );
+  });
+
+  it('rejects an unknown provider', () => {
+    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'other')).toBe(
+      false,
+    );
+  });
+
+  it('exposes both providers from the selector', () => {
+    expect(
+      selectCardOrangeEnabledByProvider.resultFunc(flags(openCardOrangeFlag)),
+    ).toEqual({ immersve: true, baanx: false });
+    expect(selectCardOrangeEnabledByProvider.resultFunc({})).toEqual({
+      immersve: false,
+      baanx: false,
+    });
   });
 });
