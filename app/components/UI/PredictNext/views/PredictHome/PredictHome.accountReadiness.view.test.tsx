@@ -313,11 +313,34 @@ describe('Predict Home account readiness', () => {
       );
     });
 
+    it('keeps the verified card closed when kyc-api answers verified straight after a reset', async () => {
+      const view = await renderAfterClosingVerified();
+      const verified = readKalshi(view);
+
+      publishKalshi(view);
+      await view.findByText('Get started in a few steps');
+      publishKalshi(view, verified);
+
+      await waitFor(() =>
+        expect(
+          view.queryByTestId(Ids.GET_STARTED_BANNER),
+        ).not.toBeOnTheScreen(),
+      );
+      expect(view.store.getState().banners.dismissedBanners).toContain(
+        'predict-kalshi-kyc-verified',
+      );
+    });
+
     it('shows the verified card again when the user is verified after a reset', async () => {
       const view = await renderAfterClosingVerified();
       const verified = readKalshi(view);
 
       publishKalshi(view);
+      publishKalshi(view, {
+        ...verified,
+        step: { id: 'mfa' },
+        status: 'none',
+      } as KalshiVendorState);
       await view.findByText('Get started in a few steps');
       publishKalshi(view, verified);
 

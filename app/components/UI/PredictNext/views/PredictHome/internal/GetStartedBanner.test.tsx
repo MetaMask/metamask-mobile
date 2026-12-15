@@ -419,10 +419,14 @@ describe('GetStartedBanner', () => {
 
   describe('after the verified card was closed', () => {
     const VERIFIED_DISMISSAL = 'predict-kalshi-kyc-verified';
+    const RESET_BY_KYC_API = {
+      status: 'none',
+      step: { id: 'mfa' },
+    } as const;
 
     const renderWithClosedVerified = (
       kalshi?: {
-        status: KycStepStatus;
+        status: KycStepStatus | null;
         reasons?: string[];
         step?: KycStepObject;
       },
@@ -501,8 +505,8 @@ describe('GetStartedBanner', () => {
 `);
     });
 
-    it('forgets the closed verified card once Kalshi reports another state', () => {
-      const screen = renderWithClosedVerified(undefined, [
+    it('forgets the closed verified card once kyc-api reports another status', () => {
+      const screen = renderWithClosedVerified(RESET_BY_KYC_API, [
         'other-banner',
         VERIFIED_DISMISSAL,
       ]);
@@ -511,6 +515,20 @@ describe('GetStartedBanner', () => {
         'other-banner',
       ]);
     });
+
+    it.each([
+      ['no saved Kalshi entry', undefined],
+      ['a saved entry kyc-api has not answered', { status: null }],
+    ] as const)(
+      'keeps the closed verified card with %s, before kyc-api answers',
+      (_, kalshi) => {
+        const screen = renderWithClosedVerified(kalshi);
+
+        expect(screen.store.getState().banners.dismissedBanners).toEqual([
+          VERIFIED_DISMISSAL,
+        ]);
+      },
+    );
 
     it('keeps the verified card closed while Kalshi still reports it', () => {
       const screen = renderWithClosedVerified({ status: 'approved' });
@@ -522,7 +540,7 @@ describe('GetStartedBanner', () => {
     });
 
     it('shows the verified card again when the user is verified after a reset', () => {
-      const afterReset = renderWithClosedVerified(undefined);
+      const afterReset = renderWithClosedVerified(RESET_BY_KYC_API);
       const { banners } = afterReset.store.getState();
       afterReset.unmount();
 

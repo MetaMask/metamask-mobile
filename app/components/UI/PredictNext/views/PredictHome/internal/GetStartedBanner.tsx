@@ -27,6 +27,8 @@ import {
   restoreBanner,
 } from '../../../../../../reducers/banners';
 import { selectDismissedBanners } from '../../../../../../selectors/banner';
+import type { RootState } from '../../../../../../reducers';
+import { KALSHI_KYC_VENDOR } from '../../../../KYC/vendors/kalshi';
 import VerifiedCheckAnimation from '../../../../KYC/components/VerifiedCheckAnimation';
 import MoneyVbaHomeCardHeroAnimation from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
 import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardConfig';
@@ -81,6 +83,11 @@ const getDismissedBannerId = (state: KalshiBannerState): string =>
   `predict-kalshi-kyc-${state}`;
 
 const VERIFIED_DISMISSED_BANNER_ID = getDismissedBannerId('verified');
+
+const selectKalshiStatus = (state: RootState) =>
+  state.engine.backgroundState.VendorOnboardingController?.vendors?.[
+    KALSHI_KYC_VENDOR.id
+  ]?.status;
 
 /**
  * The green verified tick, from `VerifiedCheckAnimation`. The tick and its
@@ -318,17 +325,19 @@ export const GetStartedBanner = ({
     !config.isDismissible ||
     !dismissedBanners.includes(getDismissedBannerId(bannerState));
   const analytics = useVerificationCardAnalytics(bannerState, isShown);
-  // A closed verified card applies to that verification only. Once Kalshi
-  // reports anything else (identity data deleted, wallet reset, a step-up),
-  // the next verification shows the card again.
+  // A closed verified card applies to that verification only. Once kyc-api
+  // reports another status (after identity data is deleted, a wallet reset or
+  // a step-up), the next verification shows the card again. Without a saved
+  // status kyc-api has not answered yet, so the dismissal is kept.
+  const kalshiStatus = useSelector(selectKalshiStatus);
   const hasClosedVerified = dismissedBanners.includes(
     VERIFIED_DISMISSED_BANNER_ID,
   );
   useEffect(() => {
-    if (bannerState !== 'verified' && hasClosedVerified) {
+    if (kalshiStatus && kalshiStatus !== 'approved' && hasClosedVerified) {
       dispatch(restoreBanner(VERIFIED_DISMISSED_BANNER_ID));
     }
-  }, [bannerState, hasClosedVerified, dispatch]);
+  }, [kalshiStatus, hasClosedVerified, dispatch]);
 
   if (!isShown) {
     return null;
