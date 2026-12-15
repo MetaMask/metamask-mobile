@@ -509,7 +509,11 @@ export const renderPredictFeedScreen = (
   initialParams: PredictNextFeedParams,
   {
     remoteFeatureFlags = {},
-  }: { remoteFeatureFlags?: Record<string, unknown> } = {},
+    queryClient,
+  }: {
+    remoteFeatureFlags?: Record<string, unknown>;
+    queryClient?: QueryClient;
+  } = {},
 ) =>
   renderScreenWithRoutes(
     FeedScreen,
@@ -524,6 +528,7 @@ export const renderPredictFeedScreen = (
         .build(),
     },
     { ...initialParams },
+    queryClient,
   );
 
 /**

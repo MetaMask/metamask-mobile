@@ -17657,11 +17657,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/components/custom-amount/custom-amount-buy/custom-amount-buy.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/components/custom-amount/custom-amount-confirm-button/custom-amount-confirm-button.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -17685,14 +17680,6 @@
   "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 7
-    },
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/components/footer/footer.tsx": {
