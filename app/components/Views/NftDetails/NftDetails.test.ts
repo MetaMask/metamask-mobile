@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { Pressable, TouchableOpacity } from 'react-native';
@@ -5,8 +6,10 @@ import { ReactTestInstance } from 'react-test-renderer';
 import { Icon, IconName } from '@metamask/design-system-react-native';
 import { renderScreen } from '../../../util/test/renderWithProvider';
 import QrScanner from './';
+import NftDetailsBox from './NftDetailsBox';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import ClipboardManager from '../../../core/ClipboardManager';
+import { strings } from '../../../../locales/i18n';
 import type { AssetsControllerState } from '@metamask/assets-controller';
 import type { CaipAssetType } from '@metamask/utils';
 
@@ -265,6 +268,26 @@ describe('NftDetails', () => {
     );
 
     expect(getByText('$1,206.43')).toBeOnTheScreen();
+  });
+
+  it('opens the floor-price source in the Webview', () => {
+    const { UNSAFE_getAllByType } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+    const floorPriceBoxes = UNSAFE_getAllByType(NftDetailsBox).filter(
+      ({ props }) => props.title === strings('nft_details.highest_floor_price'),
+    );
+    expect(floorPriceBoxes).toHaveLength(1);
+
+    fireEvent.press(floorPriceBoxes[0].findByType(TouchableOpacity));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: TEST_COLLECTIBLE.collection.floorAsk.source.url,
+      }),
+    );
   });
 
   it('converts the floor price to the selected currency', () => {

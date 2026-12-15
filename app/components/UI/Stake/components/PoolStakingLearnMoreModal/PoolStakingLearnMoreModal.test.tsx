@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import PoolStakingLearnMoreModal from '.';
@@ -108,12 +109,11 @@ describe('PoolStakingLearnMoreModal', () => {
 
       fireEvent.press(getByText(strings('stake.learn_more')));
 
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: POOLED_STAKING_FAQ_URL,
-        },
-      });
+        }),
+      );
     });
 
     it('closes the bottom sheet before navigating to webview', () => {

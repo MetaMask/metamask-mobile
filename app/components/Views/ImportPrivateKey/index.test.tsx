@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { renderScreen } from '../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../util/test/initial-root-state';
@@ -116,13 +117,12 @@ describe('ImportPrivateKey', () => {
     expect(learnMoreText).toBeOnTheScreen();
     fireEvent.press(learnMoreText);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: IMPORT_WALLET_PRIVATE_KEY_URL,
         title: strings('drawer.metamask_support'),
-      },
-    });
+      }),
+    );
   });
 
   it('calls learnMore function with social login url when learn more text is pressed', () => {
@@ -137,13 +137,12 @@ describe('ImportPrivateKey', () => {
 
     fireEvent.press(learnMoreText);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: IMPORT_WALLET_GUIDE_URL,
         title: strings('drawer.metamask_support'),
-      },
-    });
+      }),
+    );
   });
 
   it('calls scanPkey function when QR scan button is pressed', () => {

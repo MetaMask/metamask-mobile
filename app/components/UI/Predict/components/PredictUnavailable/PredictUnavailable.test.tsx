@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
@@ -30,7 +31,7 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
-  strings: jest.fn((key: string) => {
+  strings: (key: string) => {
     const mockStrings: Record<string, string> = {
       'predict.unavailable.title': 'Unavailable in your region',
       'predict.unavailable.description':
@@ -40,7 +41,7 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'predict.unavailable.button': 'Got it',
     };
     return mockStrings[key] || key;
-  }),
+  },
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -227,12 +228,9 @@ describe('PredictUnavailable', () => {
 
       expect(mockNavigate).toHaveBeenCalledTimes(1);
       expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({
-          screen: 'SimpleWebview',
-          params: expect.objectContaining({
-            url: 'https://polymarket.com/tos',
-          }),
+        ...expectedWebviewNavigation({
+          url: 'https://polymarket.com/tos',
+          title: 'Polymarket Terms',
         }),
       );
     });

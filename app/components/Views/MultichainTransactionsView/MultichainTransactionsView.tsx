@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useMemo } from 'react';
 import { View, NativeSyntheticEvent, NativeScrollEvent } from 'react-native';
 import { useSelector } from 'react-redux';
@@ -318,10 +319,7 @@ const MultichainTransactionsView = ({
           text: `${strings('transactions.view_full_history_on')} ${getBlockExplorerName(url)}`,
           url,
         });
-        nav.navigate('Webview', {
-          screen: 'SimpleWebview',
-          params: { url },
-        });
+        nav.navigate(...createWebviewNavDetails({ url }));
       }}
     />
   );

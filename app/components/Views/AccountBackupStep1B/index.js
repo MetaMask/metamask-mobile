@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import {
@@ -116,13 +117,12 @@ const AccountBackupStep1B = (props) => {
 
   const learnMore = () => {
     setWhySecureWalletModal(false);
-    props.navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    props.navigation.navigate(
+      ...createWebviewNavDetails({
         url: LEARN_MORE_URL,
         title: strings('drawer.metamask_support'),
-      },
-    });
+      }),
+    );
   };
 
   const dismiss = () => null;

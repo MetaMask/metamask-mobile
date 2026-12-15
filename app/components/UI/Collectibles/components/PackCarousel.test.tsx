@@ -1,7 +1,7 @@
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Carousel } from 'react-native-reanimated-carousel';
-import Routes from '#app/constants/navigation/Routes';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectorCryptUrl } from '#app/components/UI/Collectibles/Collectibles.constants';
@@ -163,12 +163,11 @@ describe('PackCarousel', () => {
       screen.getByLabelText(strings('collectibles.carousel.provider')),
     );
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: collectorCryptUrl,
         title: strings('collectibles.carousel.provider'),
-      },
-    });
+      }),
+    );
   });
 });

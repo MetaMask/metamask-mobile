@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import { renderScreen } from '../../../util/test/renderWithProvider';
@@ -5,7 +6,6 @@ import { backgroundState } from '../../../util/test/initial-root-state';
 import MultichainTransactionDetailsSheet from './MultichainTransactionDetailsSheet';
 import type { MultichainTransactionDisplayData } from '../../hooks/useMultichainTransactionDisplay';
 import type { Transaction } from '@metamask/keyring-api';
-import Routes from '../../../constants/navigation/Routes';
 
 jest.mock('../../../util/analytics/externalLinkTracking', () => ({
   ...jest.requireActual('../../../util/analytics/externalLinkTracking'),
@@ -238,12 +238,11 @@ describe('MultichainTransactionDetailsSheet', () => {
     mockOnCloseBottomSheet.mockImplementation((cb?: () => void) => cb?.());
     const { getByText } = renderSheet();
     fireEvent.press(getByText(`short:${mockTransaction.id}`));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://explorer.example.com/tx/${mockTransaction.id}?chain=${mockTransaction.chain}`,
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to block explorer when from address link is pressed', () => {
@@ -251,12 +250,11 @@ describe('MultichainTransactionDetailsSheet', () => {
     const fromAddress = '0xabc123def456abc123def456abc123def456abc1';
     const { getByText } = renderSheet();
     fireEvent.press(getByText(`short:${fromAddress}`));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://explorer.example.com/address/${fromAddress}?chain=${mockTransaction.chain}`,
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to block explorer when to address link is pressed', () => {
@@ -264,24 +262,22 @@ describe('MultichainTransactionDetailsSheet', () => {
     const toAddress = '0xdef456abc123def456abc123def456abc123def4';
     const { getByText } = renderSheet();
     fireEvent.press(getByText(`short:${toAddress}`));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://explorer.example.com/address/${toAddress}?chain=${mockTransaction.chain}`,
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to block explorer when "View details" button is pressed', () => {
     mockOnCloseBottomSheet.mockImplementation((cb?: () => void) => cb?.());
     const { getByText } = renderSheet();
     fireEvent.press(getByText('View details'));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://explorer.example.com/tx/${mockTransaction.id}?chain=${mockTransaction.chain}`,
-      },
-    });
+      }),
+    );
     expect(jest.mocked(trackBlockExplorerLinkClicked)).toHaveBeenCalledWith(
       expect.any(Function),
       expect.any(Function),

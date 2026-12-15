@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import { strings } from '../../../../../../locales/i18n';
 import React from 'react';
 import {
@@ -322,10 +323,12 @@ describe('ActivitySection', () => {
 
     expect(getByText(strings('asset_overview.disclaimer'))).toBeOnTheScreen();
     fireEvent.press(getByTestId('transactions-footer-view-explorer'));
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: { url: 'https://etherscan.io/address/0x123', title: 'Etherscan' },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: 'https://etherscan.io/address/0x123',
+        title: 'Etherscan',
+      }),
+    );
   });
 
   it('excludes malicious Solana movements and deduplicates bridge arrivals', () => {

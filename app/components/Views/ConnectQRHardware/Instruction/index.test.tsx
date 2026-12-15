@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { Text } from 'react-native';
 import { fireEvent } from '@testing-library/react-native';
@@ -222,13 +223,12 @@ describe('ConnectQRInstruction', () => {
         button_type: HARDWARE_WALLET_BUTTON_TYPE.TUTORIAL,
       });
       expect(mockBuild).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: KEYSTONE_SUPPORT_VIDEO,
           title: 'connect_qr_hardware.description2',
-        },
-      });
+        }),
+      );
     });
 
     it('tracks metrics and navigates when Keystone Learn More link is pressed', () => {
@@ -254,13 +254,12 @@ describe('ConnectQRInstruction', () => {
         button_type: HARDWARE_WALLET_BUTTON_TYPE.LEARN_MORE,
       });
       expect(mockBuild).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: KEYSTONE_LEARN_MORE,
           title: 'connect_qr_hardware.keystone',
-        },
-      });
+        }),
+      );
     });
 
     it('tracks metrics and navigates when Keystone tutorial link is pressed', () => {
@@ -285,13 +284,12 @@ describe('ConnectQRInstruction', () => {
         button_type: HARDWARE_WALLET_BUTTON_TYPE.TUTORIAL,
       });
       expect(mockBuild).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: KEYSTONE_SUPPORT,
           title: 'connect_qr_hardware.description4',
-        },
-      });
+        }),
+      );
     });
   });
 
@@ -319,13 +317,12 @@ describe('ConnectQRInstruction', () => {
         button_type: HARDWARE_WALLET_BUTTON_TYPE.LEARN_MORE,
       });
       expect(mockBuild).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: NGRAVE_LEARN_MORE,
           title: 'connect_qr_hardware.ngravezero',
-        },
-      });
+        }),
+      );
     });
 
     it('tracks metrics and navigates when Ngrave Buy Now link is pressed', () => {
@@ -350,13 +347,12 @@ describe('ConnectQRInstruction', () => {
         button_type: HARDWARE_WALLET_BUTTON_TYPE.BUY_NOW,
       });
       expect(mockBuild).toHaveBeenCalled();
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: NGRAVE_BUY,
           title: 'connect_qr_hardware.ngravezero',
-        },
-      });
+        }),
+      );
     });
   });
 

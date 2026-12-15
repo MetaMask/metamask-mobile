@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import ReviewModal from './index';
 import { strings } from '../../../../locales/i18n';
@@ -52,11 +53,10 @@ describe('ReviewModal', () => {
     const [open] = mockOpenSupportWithConsent.mock.calls[0];
     open('https://support.metamask.com/?customer_service_token=jwt-token');
 
-    expect(mockNavigate).toHaveBeenLastCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenLastCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://support.metamask.com/?customer_service_token=jwt-token',
-      },
-    });
+      }),
+    );
   });
 });

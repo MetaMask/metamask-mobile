@@ -39,6 +39,7 @@ import { View } from '../../UI/primitives/View';
 import { strings } from '../../../../locales/i18n';
 import ExtendedKeyringTypes from '../../../constants/keyringTypes';
 import Routes from '../../../constants/navigation/Routes';
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import { RPC } from '../../../constants/network';
 import { selectSelectedInternalAccount } from '../../../selectors/accountsController';
 import { selectNonEvmTransactionsForSelectedAccountGroup } from '../../../selectors/multichain/multichain';
@@ -649,10 +650,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         url,
       });
 
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url, title },
-      });
+      navigation.navigate(...createWebviewNavDetails({ url, title }));
     }, [
       navigation,
       blockExplorerUrl,
@@ -700,10 +698,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         text: getBlockExplorerTrackingText(nonEvmExplorerUrl),
         url: nonEvmExplorerUrl,
       });
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url: nonEvmExplorerUrl },
-      });
+      navigation.navigate(
+        ...createWebviewNavDetails({ url: nonEvmExplorerUrl }),
+      );
     }, [navigation, nonEvmExplorerUrl, trackEvent, createEventBuilder]);
 
     const perpsRelevantForFilter =

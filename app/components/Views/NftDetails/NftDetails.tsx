@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useCallback, useEffect, useEffectEvent, useState } from 'react';
 import { TextLayoutEvent, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -118,20 +119,14 @@ const NftDetails = () => {
         ? collectible?.collection?.floorAsk?.source?.url
         : undefined;
 
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: { url },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url }));
   };
 
   const viewLastSalePriceSource = () => {
     const source = collectible?.lastSale?.orderSource;
     if (source) {
       const url = prefixUrlWithProtocol(source);
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url },
-      });
+      navigation.navigate(...createWebviewNavDetails({ url }));
     }
   };
 
@@ -172,10 +167,7 @@ const NftDetails = () => {
         text,
         url,
       });
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: { url },
-      });
+      navigation.navigate(...createWebviewNavDetails({ url }));
     },
     [createEventBuilder, navigation, trackEvent],
   );
@@ -617,10 +609,11 @@ const NftDetails = () => {
                       getTopBidSourceDomain() ? (
                         <TouchableOpacity
                           onPress={() => {
-                            navigation.navigate('Webview', {
-                              screen: 'SimpleWebview',
-                              params: { url: getTopBidSourceDomain() },
-                            });
+                            navigation.navigate(
+                              ...createWebviewNavDetails({
+                                url: getTopBidSourceDomain(),
+                              }),
+                            );
                           }}
                         >
                           <Icon

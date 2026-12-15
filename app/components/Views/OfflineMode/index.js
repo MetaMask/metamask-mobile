@@ -1,4 +1,5 @@
 'use strict';
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useEffect } from 'react';
 import { Image, View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -83,10 +84,11 @@ export const OfflineMode = ({ navigation, route, infuraBlocked }) => {
   };
 
   const learnMore = () => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: { url: AppConstants.URLS.CONNECTIVITY_ISSUES },
-    });
+    navigation.navigate(
+      ...createWebviewNavDetails({
+        url: AppConstants.URLS.CONNECTIVITY_ISSUES,
+      }),
+    );
   };
 
   const action = () => {

@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import React, { useRef } from 'react';
@@ -54,12 +55,11 @@ const NftOptions = () => {
 
   const goToBrowserUrl = (url: string) => {
     modalRef.current?.dismissModal(() => {
-      navigation.navigate('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url,
-        },
-      });
+        }),
+      );
     });
   };
 
