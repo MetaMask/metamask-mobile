@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rejectInFlight, runOpenLink } from './openLink';
-import type { OpenLinkOptions, OpenLinkResult } from './types';
+import type {
+  OpenLinkResult,
+  OpenLinkSheetOptions,
+  OpenLinkSystemOptions,
+} from './types';
 
-type UseOpenLinkOptions = OpenLinkOptions & { closeSheet?: () => void };
+type UseOpenLinkOptions =
+  | (OpenLinkSystemOptions & { closeSheet?: never })
+  | (OpenLinkSheetOptions & { closeSheet?: () => void });
 
 interface UseOpenLinkResult {
   openLink: (

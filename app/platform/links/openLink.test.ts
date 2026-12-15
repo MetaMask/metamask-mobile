@@ -1,16 +1,12 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { CommonActions } from '@react-navigation/native';
 import { Linking } from 'react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
 import { URL as PolyfillURL } from 'react-native-url-polyfill';
-import Routes from '../../constants/navigation/Routes';
+import createWebviewNavDetails from '../../components/Views/SimpleWebview/SimpleWebview.types';
 import { METAMASK_DEEPLINK_HOSTS } from '../../core/DeeplinkManager/util/deeplinks';
 import Logger from '../../util/Logger';
-import {
-  openLink,
-  useOpenLink,
-  type OpenLinkOptions,
-  type OpenLinkResult,
-} from '.';
+import { openLink, useOpenLink, type OpenLinkResult } from '.';
 import { createDeferred, flushPromises } from './testUtils';
 
 const HELP_URL = 'https://Example.com./help';
@@ -237,40 +233,56 @@ describe('openLink', () => {
     expectSanitizedLog();
   });
 
+  it('rejects concurrent sheet calls while availability check is pending', async () => {
+    const availability = createDeferred<boolean>();
+    isAvailable.mockReturnValueOnce(availability.promise);
+
+    const first = openLink(HELP_URL, SHEET);
+    const duplicate = await openLink(HELP_URL, SHEET);
+    availability.resolve(true);
+    await first;
+
+    expect(duplicate).toEqual(IN_FLIGHT);
+    expect(openSheet).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports attempt before opening the native sheet', async () => {
+    const onOpen = jest.fn();
+
+    const result = await openLink(HELP_URL, { ...SHEET, onOpen });
+
+    expect(result).toEqual({ status: 'opened', mode: 'sheet' });
+    expect(openSheet).toHaveBeenCalledWith(HELP_URL);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({
+      ...SHEET,
+      urlDomain: 'example.com',
+    });
+    expect(onOpen.mock.invocationCallOrder[0]).toBeLessThan(
+      openSheet.mock.invocationCallOrder[0],
+    );
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
   it.each(['cancel', 'dismiss'] as const)(
-    'holds the sheet guard until native %s',
+    'holds the sheet guard until native %s and releases after dismissal',
     async (type) => {
-      const availability = createDeferred<boolean>();
       const dismissal = createDeferred<{ type: typeof type }>();
-      isAvailable.mockReturnValue(availability.promise);
       openSheet.mockReturnValueOnce(dismissal.promise);
-      const onOpen = jest.fn();
       const onDismissed = jest.fn();
 
-      const first = openLink(HELP_URL, { ...SHEET, onOpen }, onDismissed);
-      await expect(openLink(HELP_URL, SHEET)).resolves.toEqual(IN_FLIGHT);
-      expect(openSheet).not.toHaveBeenCalled();
-      availability.resolve(true);
+      const first = openLink(HELP_URL, SHEET, onDismissed);
       await flushPromises();
-      await expect(openLink(HELP_URL, SHEET)).resolves.toEqual(IN_FLIGHT);
+      const duplicate = await openLink(HELP_URL, SHEET);
       expect(onDismissed).not.toHaveBeenCalled();
-      expect(openSheet).toHaveBeenCalledWith(HELP_URL);
-      expect(onOpen).toHaveBeenCalledWith({
-        ...SHEET,
-        urlDomain: 'example.com',
-      });
-      expect(onOpen.mock.invocationCallOrder[0]).toBeLessThan(
-        openSheet.mock.invocationCallOrder[0],
-      );
       dismissal.resolve({ type });
+      const firstResult = await first;
+      const nextResult = await openLink(HELP_URL, SHEET);
 
-      await expect(first).resolves.toEqual({ status: 'opened', mode: 'sheet' });
+      expect(duplicate).toEqual(IN_FLIGHT);
+      expect(firstResult).toEqual({ status: 'opened', mode: 'sheet' });
       expect(onDismissed).toHaveBeenCalledTimes(1);
-      expect(onOpen).toHaveBeenCalledTimes(1);
-      expect(mockDispatch).not.toHaveBeenCalled();
-      await expect(openLink(HELP_URL, SHEET)).resolves.toMatchObject({
-        status: 'opened',
-      });
+      expect(nextResult).toMatchObject({ status: 'opened' });
     },
   );
 
@@ -290,16 +302,9 @@ describe('openLink', () => {
       expect(result).toEqual({ status: 'opened', mode: 'webview' });
       expect(mockDispatch).toHaveBeenCalledTimes(1);
       expect(mockDispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'NAVIGATE',
-          payload: {
-            name: Routes.WEBVIEW.MAIN,
-            params: {
-              screen: Routes.WEBVIEW.SIMPLE,
-              params: { url: HELP_URL, title },
-            },
-          },
-        }),
+        CommonActions.navigate(
+          ...createWebviewNavDetails({ url: HELP_URL, title }),
+        ),
       );
       expect(onOpen).toHaveBeenCalledWith({
         mode: 'webview',
@@ -310,23 +315,31 @@ describe('openLink', () => {
     },
   );
 
-  it('holds the guard during system fallback and does not retry a failure', async () => {
+  it('holds the sheet guard while system fallback is pending', async () => {
     isAvailable.mockResolvedValue(false);
     const pending = createDeferred<boolean>();
-    openURL
-      .mockReturnValueOnce(pending.promise)
-      .mockRejectedValueOnce(new Error(SECRET));
+    openURL.mockReturnValueOnce(pending.promise);
+
     const first = openLink(HELP_URL, SYSTEM_FALLBACK);
     await flushPromises();
+    const duplicate = await openLink(HELP_URL, SHEET);
+    pending.resolve(true);
+    const result = await first;
 
     expect(openURL).toHaveBeenCalledWith(HELP_URL);
-    await expect(openLink(HELP_URL, SHEET)).resolves.toEqual(IN_FLIGHT);
-    pending.resolve(true);
-    await expect(first).resolves.toEqual({ status: 'opened', mode: 'system' });
+    expect(duplicate).toEqual(IN_FLIGHT);
+    expect(result).toEqual({ status: 'opened', mode: 'system' });
     expect(logError).not.toHaveBeenCalled();
-    const failed = await openLink(PRIVATE_URL, SYSTEM_FALLBACK);
-    expect(failed.status).toBe('failed');
-    expect(openURL).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails without retrying when system fallback rejects', async () => {
+    isAvailable.mockResolvedValue(false);
+    openURL.mockRejectedValueOnce(new Error(SECRET));
+
+    const result = await openLink(PRIVATE_URL, SYSTEM_FALLBACK);
+
+    expect(result.status).toBe('failed');
+    expect(openURL).toHaveBeenCalledTimes(1);
     expect(mockDispatch).not.toHaveBeenCalled();
     expectSanitizedLog();
   });
@@ -406,6 +419,26 @@ describe('openLink', () => {
     },
   );
 
+  it.each([
+    ['availability', 'sheet availability check failed'],
+    ['open', 'sheet open failed'],
+  ] as const)(
+    'preserves the native %s error when fallback is none',
+    async (step, message) => {
+      const nativeStep = step === 'open' ? openSheet : isAvailable;
+      nativeStep.mockRejectedValueOnce(new Error(SECRET));
+
+      const result = await openLink(PRIVATE_URL, NO_FALLBACK);
+
+      expect(result).toEqual({
+        status: 'failed',
+        error: new Error(`open-link: ${message}`),
+      });
+      expectSanitizedLog();
+      expect(logError.mock.calls[0][0].message).toBe(`open-link: ${message}`);
+    },
+  );
+
   it.each([SYSTEM, SYSTEM_FALLBACK])(
     'preserves a successful $mode launch when onOpen throws',
     async (options) => {
@@ -423,27 +456,21 @@ describe('openLink', () => {
 });
 
 describe('useOpenLink', () => {
-  it('opens system synchronously, rejects duplicates and keeps a stable callback through failure', async () => {
+  it('opens system synchronously and keeps a stable callback across isOpening transitions', async () => {
     const pending = createDeferred<boolean>();
-    openURL
-      .mockReturnValueOnce(pending.promise)
-      .mockRejectedValueOnce(new Error(SECRET));
+    openURL.mockReturnValueOnce(pending.promise);
     const { result } = renderHook(useOpenLink);
     const open = result.current.openLink;
-    const onOpen = jest.fn();
     let first!: Promise<OpenLinkResult>;
 
-    expect(openURL).not.toHaveBeenCalled();
     act(() => {
-      first = open(HELP_URL, { ...SYSTEM, onOpen });
+      first = open(HELP_URL, SYSTEM);
     });
+
     expect(openURL).toHaveBeenCalledWith(HELP_URL);
     expect(result.current.isOpening).toBe(true);
     expect(result.current.openLink).toBe(open);
-    await expect(open(HELP_URL, { ...SYSTEM, onOpen })).resolves.toEqual(
-      IN_FLIGHT,
-    );
-    expect(onOpen).toHaveBeenCalledTimes(1);
+
     await act(async () => {
       pending.resolve(true);
       await first;
@@ -451,15 +478,48 @@ describe('useOpenLink', () => {
 
     expect(result.current.isOpening).toBe(false);
     expect(result.current.openLink).toBe(open);
-    expect((await act(async () => open(HELP_URL, SYSTEM))).status).toBe(
-      'failed',
+  });
+
+  it('rejects duplicate calls while a hook open is in flight', async () => {
+    const pending = createDeferred<boolean>();
+    openURL.mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(useOpenLink);
+    const onOpen = jest.fn();
+    let first!: Promise<OpenLinkResult>;
+
+    act(() => {
+      first = result.current.openLink(HELP_URL, { ...SYSTEM, onOpen });
+    });
+    const duplicate = await result.current.openLink(HELP_URL, {
+      ...SYSTEM,
+      onOpen,
+    });
+    await act(async () => {
+      pending.resolve(true);
+      await first;
+    });
+
+    expect(duplicate).toEqual(IN_FLIGHT);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovers after a failed or rejected open', async () => {
+    openURL.mockRejectedValueOnce(new Error(SECRET));
+    const { result } = renderHook(useOpenLink);
+
+    const failed = await act(async () =>
+      result.current.openLink(HELP_URL, SYSTEM),
     );
-    expect(
-      (await act(async () => open('http://example.com', SYSTEM))).status,
-    ).toBe('rejected');
-    expect((await act(async () => open(HELP_URL, SYSTEM))).status).toBe(
-      'opened',
+    const rejected = await act(async () =>
+      result.current.openLink('http://example.com', SYSTEM),
     );
+    const opened = await act(async () =>
+      result.current.openLink(HELP_URL, SYSTEM),
+    );
+
+    expect(failed.status).toBe('failed');
+    expect(rejected.status).toBe('rejected');
+    expect(opened.status).toBe('opened');
   });
 
   it.each([true, false])(
@@ -501,7 +561,7 @@ describe('useOpenLink', () => {
     },
   );
 
-  it.each<OpenLinkOptions>([SYSTEM, SHEET, SYSTEM_FALLBACK, NO_FALLBACK])(
+  it.each([SHEET, SYSTEM_FALLBACK, NO_FALLBACK])(
     'does not close the caller without native dismissal: %j',
     async (options) => {
       isAvailable.mockResolvedValue(false);

@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 import { CommonActions } from '@react-navigation/native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
-import Routes from '../../constants/navigation/Routes';
+import createWebviewNavDetails from '../../components/Views/SimpleWebview/SimpleWebview.types';
 import NavigationService from '../../core/NavigationService';
 import Logger from '../../util/Logger';
 import type {
@@ -109,10 +109,9 @@ function openWebview(
   try {
     // Unlike navigate, dispatch runs in the same frame as the readiness check.
     NavigationService.navigation.dispatch(
-      CommonActions.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url: operation.url, title },
-      }),
+      CommonActions.navigate(
+        ...createWebviewNavDetails({ url: operation.url, title }),
+      ),
     );
     return { status: 'opened', mode: 'webview' };
   } catch {
@@ -125,6 +124,9 @@ async function openFallback(
   options: OpenLinkSheetOptions,
 ): Promise<OpenLinkResult> {
   if (options.fallback === 'none') {
+    if (operation.error) {
+      return { status: 'failed', error: operation.error };
+    }
     return fail(operation, 'sheet unavailable');
   }
 
@@ -146,7 +148,7 @@ async function tryNativeSheet(operation: OpenLinkOperation): Promise<boolean> {
     await InAppBrowser.open(operation.url);
     return true; // Cancel and dismiss both resolve normally.
   } catch {
-    operation.error ??= createError(step);
+    operation.error = createError(step);
     return false;
   }
 }
@@ -158,7 +160,7 @@ function reportSheetDismissal(
   try {
     onSheetDismissed?.();
   } catch {
-    operation.error ??= createError('closeSheet callback threw');
+    operation.error ??= createError('sheet dismissal callback threw');
   }
 }
 
