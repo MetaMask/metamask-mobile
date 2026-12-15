@@ -410,27 +410,46 @@ describe('usePrefetchTraderProfiles', () => {
     );
   });
 
-  it('does not prefetch on a low-end device with wifi', () => {
-    hardwareTier = 'LOW';
-    networkTier = 'WIFI';
-    latency = 'OK';
-    mockGetHardwareTier.mockReturnValue('LOW');
+  it.each(['WIFI', 'FAST_CELLULAR'] as const)(
+    'prefetches after scrolling or refreshing on a low-end device with %s',
+    (tier) => {
+      networkTier = tier;
+      latency = 'OK';
+      mockGetHardwareTier.mockReturnValue('LOW');
+      const { rerender } = renderHook(
+        ({ visibleIds }) =>
+          usePrefetchTraderProfiles(visibleIds, {
+            enabled: true,
+            isSectionVisible: true,
+          }),
+        { initialProps: { visibleIds: [] as string[] } },
+      );
 
-    renderPrefetch();
+      rerender({ visibleIds: ['trader-1'] });
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
 
-    expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
-  });
+      expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
 
-  it('does not prefetch on a low-end device with fast cellular', () => {
-    hardwareTier = 'LOW';
-    networkTier = 'FAST_CELLULAR';
-    latency = 'OK';
-    mockGetHardwareTier.mockReturnValue('LOW');
+      rerender({ visibleIds: ['trader-1', 'trader-2'] });
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
 
-    renderPrefetch();
+      expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(1);
+      expect(mockPrefetchTraderProfileData).toHaveBeenLastCalledWith(
+        ReactQueryService.queryClient,
+        'trader-2',
+      );
 
-    expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
-  });
+      act(() => {
+        jest.advanceTimersByTime(29_400);
+      });
+
+      expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(3);
+    },
+  );
 
   it('does not prefetch when the network is offline', () => {
     networkTier = 'NONE';
@@ -442,15 +461,43 @@ describe('usePrefetchTraderProfiles', () => {
     expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
   });
 
-  it('does not prefetch on slow cellular', () => {
-    networkTier = 'SLOW_CELLULAR';
-    hardwareTier = 'HIGH';
-    latency = 'OK';
-    mockGetHardwareTier.mockReturnValue('HIGH');
+  it.each(['LOW', 'HIGH', null] as const)(
+    'skips optional prefetch on slow cellular with hardware tier %s',
+    (tier) => {
+      networkTier = 'SLOW_CELLULAR';
+      latency = 'OK';
+      mockGetHardwareTier.mockReturnValue(tier);
 
-    renderPrefetch();
+      renderPrefetch();
+      act(() => {
+        jest.advanceTimersByTime(30_000);
+      });
+
+      expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
+    },
+  );
+
+  it('debounces and limits previews on slow cellular with mid-tier hardware', () => {
+    networkTier = 'SLOW_CELLULAR';
+    latency = 'OK';
+    mockGetHardwareTier.mockReturnValue('MID');
+
+    renderPrefetch(['trader-1', 'trader-2']);
+    act(() => {
+      jest.advanceTimersByTime(299);
+    });
 
     expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
+
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+
+    expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(1);
+    expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
+      ReactQueryService.queryClient,
+      'trader-1',
+    );
   });
 
   it('does not prefetch when measured latency is slow', () => {

@@ -7,16 +7,13 @@ import ReactQueryService from '../../../../../../core/ReactQueryService';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
 import { getHardwareTier } from '../../../../../../util/deviceCapability';
-import type {
-  HardwareTier,
-  LatencyBucket,
-  NetworkTier,
-} from '../../../../../../util/deviceCapability/types';
+import type { HardwareTier } from '../../../../../../util/deviceCapability/types';
 import { prefetchPaginatedTraderPositions } from '../../../../../../util/social/traderPositionsPagination';
 import { prefetchTraderProfileData } from '../../../../../../util/social/traderProfileQueries';
 
 const PREFETCH_INTERVAL_MS = 30_000;
 const VISIBILITY_DEBOUNCE_MS = 300;
+const SLOW_CELLULAR_PROFILE_LIMIT = 1;
 /** Bounds the idle wait so optional profile prefetch still runs within 1–2s. */
 const PREFETCH_IDLE_TIMEOUT_MS = 1_500;
 
@@ -27,42 +24,6 @@ interface IdleCallbackHost {
   ) => number;
   cancelIdleCallback?: (handle: number) => void;
 }
-
-/**
- * Unknown hardware, unknown network, and unknown latency stay on the product
- * prefetch path. Known low-end hardware skips optional prefetch on Wi-Fi and
- * fast cellular. Known offline, slow-cellular, and slow latency stay off.
- */
-const allowsOptionalTopTraderPrefetch = (
-  hardwareTier: HardwareTier | null,
-  networkTier: NetworkTier | null,
-  latency: LatencyBucket,
-): boolean => {
-  switch (hardwareTier) {
-    case null:
-    case 'LOW':
-    case 'MID':
-    case 'HIGH':
-      break;
-    default: {
-      const unhandledHardwareTier: never = hardwareTier;
-      return unhandledHardwareTier;
-    }
-  }
-
-  if (networkTier === 'NONE' || networkTier === 'SLOW_CELLULAR') {
-    return false;
-  }
-
-  if (latency === 'SLOW') {
-    return false;
-  }
-
-  return !(
-    hardwareTier === 'LOW' &&
-    (networkTier === 'WIFI' || networkTier === 'FAST_CELLULAR')
-  );
-};
 
 /**
  * Defers optional profile prefetch until the JS thread is idle, with a 1–2s
@@ -129,10 +90,14 @@ export const usePrefetchTraderProfiles = (
     hardwareTierRef.current = getHardwareTier();
   }
   const hardwareTier: HardwareTier | null = hardwareTierRef.current ?? null;
+  const isSlowCellular = networkTier === 'SLOW_CELLULAR';
+  const skipInitialPrefetch =
+    hardwareTier === 'LOW' &&
+    (networkTier === 'WIFI' || networkTier === 'FAST_CELLULAR');
 
   const isSocialV1Ref = useRef(isSocialV1);
   isSocialV1Ref.current = isSocialV1;
-  const previouslyVisibleRef = useRef<string[]>([]);
+  const previouslyVisibleRef = useRef<string[] | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelIdlePrefetchRef = useRef<(() => void) | null>(null);
   const visibleTraderIdsRef = useRef(visibleTraderIds);
@@ -142,7 +107,9 @@ export const usePrefetchTraderProfiles = (
     options.enabled &&
     options.isSectionVisible &&
     isUnlocked &&
-    allowsOptionalTopTraderPrefetch(hardwareTier, networkTier, latency);
+    networkTier !== 'NONE' &&
+    latency !== 'SLOW' &&
+    (!isSlowCellular || hardwareTier === 'MID');
   const shouldPrefetchRef = useRef(shouldPrefetch);
   shouldPrefetchRef.current = shouldPrefetch;
 
@@ -156,24 +123,30 @@ export const usePrefetchTraderProfiles = (
     cancelIdlePrefetchRef.current = null;
   }, []);
 
-  const runPrefetch = useCallback((traderIds: string[]) => {
-    if (traderIds.length === 0) {
-      return;
-    }
-
-    cancelIdlePrefetchRef.current?.();
-    cancelIdlePrefetchRef.current = scheduleIdlePrefetch(() => {
-      cancelIdlePrefetchRef.current = null;
-
-      if (!shouldPrefetchRef.current) {
+  const runPrefetch = useCallback(
+    (traderIds: string[]) => {
+      if (traderIds.length === 0) {
         return;
       }
 
-      Promise.allSettled(
-        traderIds.map((id) => prefetchTrader(id, isSocialV1Ref.current)),
-      ).catch(() => undefined);
-    });
-  }, []);
+      cancelIdlePrefetchRef.current?.();
+      cancelIdlePrefetchRef.current = scheduleIdlePrefetch(() => {
+        cancelIdlePrefetchRef.current = null;
+
+        if (!shouldPrefetchRef.current) {
+          return;
+        }
+
+        const ids = isSlowCellular
+          ? traderIds.slice(0, SLOW_CELLULAR_PROFILE_LIMIT)
+          : traderIds;
+        Promise.allSettled(
+          ids.map((id) => prefetchTrader(id, isSocialV1Ref.current)),
+        ).catch(() => undefined);
+      });
+    },
+    [isSlowCellular],
+  );
 
   const prefetchVisible = useCallback(() => {
     runPrefetch(visibleTraderIdsRef.current);
@@ -181,7 +154,16 @@ export const usePrefetchTraderProfiles = (
 
   const prefetchNewlyVisible = useCallback(
     (ids: string[]) => {
-      const previous = new Set(previouslyVisibleRef.current);
+      const lastVisibleIds = previouslyVisibleRef.current;
+      // The first visible IDs establish a baseline for low-end devices.
+      if (skipInitialPrefetch && lastVisibleIds === null) {
+        if (ids.length > 0) {
+          previouslyVisibleRef.current = ids;
+        }
+        return;
+      }
+
+      const previous = new Set(lastVisibleIds);
       const newlyVisible = ids.filter((id) => !previous.has(id));
       previouslyVisibleRef.current = ids;
 
@@ -198,13 +180,13 @@ export const usePrefetchTraderProfiles = (
         debounceTimerRef.current = null;
       }, VISIBILITY_DEBOUNCE_MS);
     },
-    [runPrefetch],
+    [runPrefetch, skipInitialPrefetch],
   );
 
   useEffect(() => {
     if (!shouldPrefetch) {
       cancelPendingPrefetch();
-      previouslyVisibleRef.current = [];
+      previouslyVisibleRef.current = null;
       return;
     }
 
@@ -222,7 +204,10 @@ export const usePrefetchTraderProfiles = (
         return undefined;
       }
 
-      prefetchVisible();
+      // On slow cellular the visibility debounce handles the first preview.
+      if (!skipInitialPrefetch && !isSlowCellular) {
+        prefetchVisible();
+      }
 
       const intervalId = setInterval(() => {
         prefetchVisible();
@@ -231,9 +216,15 @@ export const usePrefetchTraderProfiles = (
       return () => {
         clearInterval(intervalId);
         cancelPendingPrefetch();
-        previouslyVisibleRef.current = [];
+        previouslyVisibleRef.current = null;
       };
-    }, [shouldPrefetch, prefetchVisible, cancelPendingPrefetch]),
+    }, [
+      shouldPrefetch,
+      skipInitialPrefetch,
+      isSlowCellular,
+      prefetchVisible,
+      cancelPendingPrefetch,
+    ]),
   );
 };
 
