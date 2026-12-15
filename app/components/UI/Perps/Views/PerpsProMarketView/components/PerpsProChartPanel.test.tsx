@@ -662,14 +662,17 @@ describe('PerpsProChartPanel', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('passes szDecimals to the Advanced Chart only for the current symbol', () => {
+  it('passes szDecimals to the Advanced Chart when market data matches the symbol', () => {
     renderChartPanel();
-    expect(getLastAdvancedChartProps().szDecimals).toBe(2);
 
-    mockPerpsAdvancedChart.mockClear();
+    expect(getLastAdvancedChartProps().szDecimals).toBe(2);
+  });
+
+  it('omits szDecimals when market data belongs to a different symbol', () => {
     mockUsePerpsMarketData.mockReturnValue({
       marketData: { name: 'ETH', szDecimals: 4 },
     });
+
     renderChartPanel();
 
     expect(getLastAdvancedChartProps().szDecimals).toBeUndefined();

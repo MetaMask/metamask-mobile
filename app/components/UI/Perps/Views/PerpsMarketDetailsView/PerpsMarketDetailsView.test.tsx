@@ -2980,7 +2980,7 @@ describe('PerpsMarketDetailsView', () => {
         positionOpenedTimestamp: undefined,
       });
 
-      const { getByTestId, rerender } = renderWithProvider(
+      const { getByTestId } = renderWithProvider(
         <PerpsConnectionProvider>
           <PerpsMarketDetailsView />
         </PerpsConnectionProvider>,
@@ -2991,7 +2991,26 @@ describe('PerpsMarketDetailsView', () => {
 
       expect(getByTestId('mock-perps-advanced-chart').props.szDecimals).toBe(2);
       expect(getByTestId('perps-position-card').props.szDecimals).toBe(2);
+    });
 
+    it('does not forward szDecimals from a previous market to the advanced chart', () => {
+      const { useSelector } = jest.requireMock('react-redux');
+      const { usePerpsMarketData } = jest.requireMock('../../hooks');
+      const mockSelectPerpsEligibility = jest.requireMock(
+        '../../selectors/perpsController',
+      ).selectPerpsEligibility;
+      useSelector.mockImplementation((selector: unknown) => {
+        if (selector === mockSelectPerpsEligibility) {
+          return true;
+        }
+        if (selector === selectPerpsAdvancedChartEnabledFlag) {
+          return true;
+        }
+        if (selector === selectPerpsRelatedMarketsEnabledFlag) {
+          return false;
+        }
+        return undefined;
+      });
       // The hook still returns the previous market while the next one loads.
       usePerpsMarketData.mockReturnValue({
         marketData: { name: 'ETH', szDecimals: 4, maxLeverage: 50 },
@@ -2999,10 +3018,14 @@ describe('PerpsMarketDetailsView', () => {
         error: null,
         refetch: jest.fn(),
       });
-      rerender(
+
+      const { getByTestId } = renderWithProvider(
         <PerpsConnectionProvider>
           <PerpsMarketDetailsView />
         </PerpsConnectionProvider>,
+        {
+          state: initialState,
+        },
       );
 
       expect(

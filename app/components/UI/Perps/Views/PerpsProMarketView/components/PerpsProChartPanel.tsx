@@ -558,7 +558,9 @@ const PerpsProChartPanel = ({
           providerId={providerId}
           symbol={symbol}
           positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
+          szDecimals={
+            marketData?.name === symbol ? marketData.szDecimals : undefined
+          }
           fallbackFetchMoreHistory={fetchMoreHistory}
         />
       )}

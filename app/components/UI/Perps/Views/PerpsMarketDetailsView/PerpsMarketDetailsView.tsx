@@ -2680,7 +2680,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           providerId={market?.providerId}
           symbol={market?.symbol}
           positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
+          szDecimals={
+            marketData?.name === market?.symbol
+              ? marketData.szDecimals
+              : undefined
+          }
           fallbackFetchMoreHistory={fetchMoreHistory}
         />
       )}
