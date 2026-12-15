@@ -6205,7 +6205,7 @@
   },
   "app/components/UI/Perps/Views/PerpsTPSLView/PerpsTPSLView.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 11
@@ -17700,11 +17700,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/components/custom-amount/custom-amount-buy/custom-amount-buy.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/components/custom-amount/custom-amount-confirm-button/custom-amount-confirm-button.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -17728,14 +17723,6 @@
   "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 7
-    },
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/components/footer/footer.tsx": {
@@ -17802,11 +17789,6 @@
   "app/components/Views/confirmations/components/info/contract-interaction/contract-interaction.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.styles.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.test.tsx": {

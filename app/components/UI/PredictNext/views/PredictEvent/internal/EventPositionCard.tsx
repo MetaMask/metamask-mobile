@@ -13,7 +13,10 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
-import { getTeamAbbreviation } from '../../../events/game';
+import {
+  getGameTeamPresentation,
+  type GameTeamPresentation,
+} from '../../../events/game';
 import {
   formatAskPrice,
   formatPercentValue,
@@ -26,7 +29,6 @@ import type {
   PredictMarket,
   PredictOutcome,
   PredictPosition,
-  PredictTeam,
 } from '../../../types';
 import { getOutcomeName } from '../../../utils/entryCopy';
 import {
@@ -62,14 +64,13 @@ interface EventPositionCardProps {
 const getMarketTeam = (
   market?: PredictMarket,
   game?: PredictGame,
-): PredictTeam | undefined => {
+): GameTeamPresentation | undefined => {
   const selection = market?.outcomes.find(
     (outcome) => outcome.side === 'yes',
   )?.gameSelection;
-  if (selection === 'home') {
-    return game?.homeTeam;
-  }
-  return selection === 'away' ? game?.awayTeam : undefined;
+  return game && (selection === 'home' || selection === 'away')
+    ? getGameTeamPresentation(game, selection)
+    : undefined;
 };
 
 /**
@@ -128,21 +129,15 @@ export const getPositionHoldingText = (
 };
 
 const PositionImage = ({
-  team,
+  teamPresentation,
   imageUrl,
 }: {
-  team?: PredictTeam;
+  teamPresentation?: GameTeamPresentation;
   imageUrl?: string;
 }) => {
   const tw = useTailwind();
-  if (team) {
-    return (
-      <TeamLogo
-        team={team}
-        abbreviation={getTeamAbbreviation(team)}
-        size="medium"
-      />
-    );
+  if (teamPresentation) {
+    return <TeamLogo {...teamPresentation} size="medium" />;
   }
   return imageUrl ? (
     <ExpoImage
@@ -157,7 +152,7 @@ const PositionImage = ({
 
 export interface PositionCardFrameProps {
   testID: string;
-  team?: PredictTeam;
+  teamPresentation?: GameTeamPresentation;
   imageUrl?: string;
   title: string;
   /** The line under the title, such as the chance to win. */
@@ -178,7 +173,7 @@ export interface PositionCardFrameProps {
  */
 export const PositionCardFrame = ({
   testID,
-  team,
+  teamPresentation,
   imageUrl,
   title,
   detail,
@@ -191,7 +186,10 @@ export const PositionCardFrame = ({
   return (
     <Box testID={testID} className="gap-4 rounded-2xl bg-section p-4">
       <Box className="flex-row items-center gap-3">
-        <PositionImage team={team} imageUrl={imageUrl} />
+        <PositionImage
+          teamPresentation={teamPresentation}
+          imageUrl={imageUrl}
+        />
         <Box
           className="min-w-0 flex-1"
           accessible
@@ -348,7 +346,7 @@ const EventPositionCardComponent = ({
   return (
     <PositionCardFrame
       testID={testIds.root}
-      team={getMarketTeam(market, game)}
+      teamPresentation={getMarketTeam(market, game)}
       imageUrl={position.context?.imageUrl}
       title={title}
       detail={chanceText}

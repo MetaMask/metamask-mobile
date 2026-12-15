@@ -69,7 +69,7 @@ describe('getTopOutcome', () => {
     expect(getTopOutcome(game)).toEqual({
       percent: 66,
       label: 'Chiefs',
-      team: { name: 'Chiefs' },
+      teamPresentation: { team: { name: 'Chiefs' }, abbreviation: 'CHI' },
     });
   });
 
@@ -101,7 +101,7 @@ describe('getTopOutcome', () => {
     ).toEqual({
       percent: 66,
       label: 'Chiefs',
-      team: { name: 'Chiefs' },
+      teamPresentation: { team: { name: 'Chiefs' }, abbreviation: 'CHI' },
     });
   });
 

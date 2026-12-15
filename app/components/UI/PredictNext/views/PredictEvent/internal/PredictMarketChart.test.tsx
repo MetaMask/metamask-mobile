@@ -532,6 +532,124 @@ describe('PredictMarketChart', () => {
     ).toBeOnTheScreen();
   });
 
+  describe('compact endpoint labels', () => {
+    const setupCompactChart = (endValue: number | null) => {
+      const width = 343;
+      const fontScale = 2;
+      jest.mocked(useWindowDimensions).mockReturnValue({
+        width,
+        height: 812,
+        scale: 2,
+        fontScale,
+      });
+      const series = [
+        { id: 'a', label: 'Candidate A', value: 1 },
+        { id: 'b', label: 'Candidate B', value: 0.02 },
+        { id: 'c', label: 'Candidate C', value: 0.02 },
+      ].map(({ id, label, value }) => ({
+        id,
+        label,
+        color: testSeries[0].color,
+        data: [
+          { time: 100, value },
+          { time: 200, value },
+        ],
+        endValue,
+      }));
+      const renderChart = (chartSeries: typeof series) => (
+        <PredictMarketChart
+          series={chartSeries}
+          endpointLabelStyle="value-only"
+          formatTime={() => 'End time'}
+          testID="market-chart"
+        />
+      );
+      const view = render(renderChart(series));
+      const chart = view.getByTestId('market-chart');
+      fireEvent(chart, 'layout', {
+        nativeEvent: { layout: { width, height: 150 } },
+      });
+      return { chart, fontScale, renderChart, series, view, width };
+    };
+
+    it.each([null, 0.09])(
+      'keeps the plot width when the live value changes from %s to 100%%',
+      (endValue) => {
+        const { renderChart, series, view } = setupCompactChart(endValue);
+        const originalPath = view.getByTestId('market-chart-line-a').props.d;
+
+        view.rerender(
+          renderChart(series.map((entry) => ({ ...entry, endValue: 1 }))),
+        );
+
+        expect(view.getByTestId('market-chart-line-a').props.d).toBe(
+          originalPath,
+        );
+      },
+    );
+
+    it('keeps the plot width when hidden Market names are much longer', () => {
+      const { renderChart, series, view } = setupCompactChart(null);
+      const originalPath = view.getByTestId('market-chart-line-a').props.d;
+      // At font scale 2 each name is about 250px wide, wide enough to shrink
+      // the plot if the gutter measured names it never draws, but not so wide
+      // that the chart itself stops rendering.
+      const longNamedSeries = series.map((entry) => ({
+        ...entry,
+        label: 'Candidate Name',
+      }));
+
+      view.rerender(renderChart(longNamedSeries));
+
+      expect(view.getByTestId('market-chart-line-a').props.d).toBe(
+        originalPath,
+      );
+    });
+
+    it('announces the timestamp, Market names, and scrubbed values', () => {
+      const { chart, view, width } = setupCompactChart(null);
+
+      fireEvent(chart, 'responderGrant', createResponderEvent(width, 80));
+
+      expect(
+        view.getByLabelText(
+          /End time.*Candidate A 100%, Candidate B 2%, Candidate C 2%/,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it.each([null, 0.09])(
+      'fits compact scrub labels at large font sizes with live value %s',
+      (endValue) => {
+        const { chart, fontScale, series, view, width } =
+          setupCompactChart(endValue);
+
+        fireEvent(chart, 'responderGrant', createResponderEvent(width, 80));
+
+        const scrubTime = view.getByTestId('market-chart-scrub-time');
+        const timestampTop =
+          scrubTime.props.matrix[5] - Number(scrubTime.props.font.fontSize);
+        const baselines = series.map(({ id }, index) => {
+          expect(
+            view.queryByTestId(`market-chart-label-${id}`),
+          ).not.toBeOnTheScreen();
+          const label = view.getByTestId(`market-chart-value-${id}`);
+          const [x, baseline] = label.props.matrix.slice(4) as [number, number];
+          const fontSize = Number(label.props.font.fontSize);
+          const textLength = index === 0 ? '100%'.length : '2%'.length;
+          expect(fontSize).toBe(16 * fontScale);
+          expect(x + textLength * fontSize * 0.62).toBeLessThanOrEqual(width);
+          expect(baseline - fontSize).toBeGreaterThanOrEqual(0);
+          expect(baseline).toBeLessThan(timestampTop);
+          return baseline;
+        });
+        baselines.sort((a, b) => a - b);
+        expect(baselines[1] - baselines[0]).toBeGreaterThan(16 * fontScale);
+        expect(baselines[2] - baselines[1]).toBeGreaterThan(16 * fontScale);
+      },
+    );
+  });
+
   it('labels a line end with a dash when its end value is gone', () => {
     const view = render(
       <PredictMarketChart
