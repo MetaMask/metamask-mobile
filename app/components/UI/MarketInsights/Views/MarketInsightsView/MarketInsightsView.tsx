@@ -8,7 +8,6 @@ import React, {
 } from 'react';
 import {
   ScrollView,
-  Linking,
   Pressable,
   Animated,
   Image,
@@ -54,6 +53,10 @@ import MarketInsightsTweetCard from '../../components/MarketInsightsTweetCard';
 import MarketInsightsTrendSourcesBottomSheet from '../../components/MarketInsightsTrendSourcesBottomSheet';
 import { MarketInsightsSelectorsIDs } from '../../MarketInsights.testIds';
 import { isSafeUrl } from '../../utils/marketInsightsFormatting';
+import {
+  openExternalUrl,
+  openInBrowserTab,
+} from '../../../../../util/url/schemeCheckedSinks';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import PerpsDirectionButton from '../../../Perps/components/PerpsDirectionButton';
 import type {
@@ -510,7 +513,7 @@ const MarketInsightsView: React.FC = () => {
         return;
       }
       trackMarketInsightsInteraction('source_click', { source_url: url });
-      Linking.openURL(url).catch(() => undefined);
+      openExternalUrl(url).catch(() => undefined);
     },
     [trackMarketInsightsInteraction],
   );
@@ -590,8 +593,7 @@ const MarketInsightsView: React.FC = () => {
       }
       trackMarketInsightsInteraction('source_click', { source_url: url });
       setSelectedTrend(null);
-      navigation.navigate(Routes.BROWSER.HOME, {
-        newTabUrl: url,
+      openInBrowserTab(navigation, url, {
         timestamp: Date.now(),
         fromTrending: true,
         fromMarketInsights: true,
