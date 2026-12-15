@@ -42,6 +42,7 @@ export interface UsePerpsProSizeInputParams {
   effectivePrice: number;
   szDecimals: number;
   maxPossibleAmount: number;
+  isMaxAmountKnown: boolean;
   maxDigits?: number;
   /**
    * When true, the size field stays empty and slider drags are visual-only
@@ -183,6 +184,7 @@ export const usePerpsProSizeInput = ({
   effectivePrice,
   szDecimals,
   maxPossibleAmount,
+  isMaxAmountKnown,
   maxDigits,
   keepSizeEmpty = false,
   preserveMaxIntent = false,
@@ -230,7 +232,10 @@ export const usePerpsProSizeInput = ({
     preserveAssetIntent && assetDraftState.source === 'user';
   const [isSizeFocused, setIsSizeFocused] = useState(false);
   const [sliderPreview, setSliderPreview] = useState<string | null>(null);
-  const [isAtMaxAmount, setIsAtMaxAmount] = useState(false);
+  const sliderDisabled = !isMaxAmountKnown || maxPossibleAmount <= 0;
+  const sliderDisabledRef = useRef(sliderDisabled);
+  const [sliderAtMax, setIsAtMaxAmount] = useState(false);
+  const isAtMaxAmount = !sliderDisabled && sliderAtMax;
   const sliderPreviewRef = useRef<string | null>(null);
   const sliderAtMaxRef = useRef(false);
   const lastUsdAmountRef = useRef(usdAmount);
@@ -261,6 +266,15 @@ export const usePerpsProSizeInput = ({
     clearSliderPreview();
     clearSliderMaxIntent();
   }, [clearSliderMaxIntent, clearSliderPreview]);
+
+  // A gesture can finish through callbacks captured before the quote cleared.
+  useLayoutEffect(() => {
+    sliderDisabledRef.current = sliderDisabled;
+    if (sliderDisabled) {
+      clearSliderPreview();
+      clearSliderMaxIntent();
+    }
+  }, [clearSliderMaxIntent, clearSliderPreview, sliderDisabled]);
 
   const wasKeepSizeEmptyRef = useRef(keepSizeEmpty);
   useEffect(() => {
@@ -717,6 +731,9 @@ export const usePerpsProSizeInput = ({
 
   const onSliderValueChange = useCallback(
     (value: number) => {
+      if (sliderDisabledRef.current) {
+        return;
+      }
       const nextUsdAmount = clampSliderUsdAmount(value, maxPossibleAmount);
       const atMax = value >= maxPossibleAmount;
       sliderPreviewRef.current = nextUsdAmount;
@@ -760,6 +777,9 @@ export const usePerpsProSizeInput = ({
 
   const onSliderDragEnd = useCallback(
     (value: number) => {
+      if (sliderDisabledRef.current) {
+        return;
+      }
       const nextUsdAmount = clampSliderUsdAmount(value, maxPossibleAmount);
       const atMax = value >= maxPossibleAmount;
       if (keepSizeEmpty) {
@@ -875,6 +895,7 @@ export const usePerpsProSizeInput = ({
         maxPossibleAmount,
       ),
       maximumValue: Math.max(0, maxPossibleAmount),
+      disabled: sliderDisabled,
       onValueChange: onSliderValueChange,
       onDragEnd: onSliderDragEnd,
       onDragCancel: onSliderDragCancel,
@@ -886,6 +907,7 @@ export const usePerpsProSizeInput = ({
       onSliderDragCancel,
       onSliderDragEnd,
       onSliderValueChange,
+      sliderDisabled,
       sliderPreview,
     ],
   );

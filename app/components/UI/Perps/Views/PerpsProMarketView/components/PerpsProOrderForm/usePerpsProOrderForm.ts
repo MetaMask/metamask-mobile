@@ -741,6 +741,7 @@ export const usePerpsProOrderForm = ({
     setOrderType,
     pendingReduceOnly,
     maxPossibleAmount,
+    isMaxAmountKnown,
     setMaxPossibleAmountOverride,
     balanceForValidation: spendableBalance,
     marketAvailableToTrade,
@@ -1392,8 +1393,10 @@ export const usePerpsProOrderForm = ({
   // range so the slider stays movable while the size field stays empty.
   // While the position stream is unresolved, keep the margin-based range and
   // typed size — same as notices skipping until the snapshot can be evaluated.
+  const hasPositionMax =
+    reduceOnly && !isReduceOnlyPositionLoading && !keepReduceOnlySizeEmpty;
   const sizeSliderMaxAmount = useMemo(() => {
-    if (!reduceOnly || isReduceOnlyPositionLoading || keepReduceOnlySizeEmpty) {
+    if (!hasPositionMax) {
       return maxPossibleAmount;
     }
 
@@ -1404,10 +1407,8 @@ export const usePerpsProOrderForm = ({
   }, [
     currentMarketPosition?.size,
     effectiveInputPrice,
-    isReduceOnlyPositionLoading,
-    keepReduceOnlySizeEmpty,
     maxPossibleAmount,
-    reduceOnly,
+    hasPositionMax,
   ]);
 
   const {
@@ -1425,6 +1426,7 @@ export const usePerpsProOrderForm = ({
     effectivePrice: effectiveInputPrice,
     szDecimals,
     maxPossibleAmount: sizeSliderMaxAmount,
+    isMaxAmountKnown: hasPositionMax || isMaxAmountKnown,
     maxDigits: MAX_PERPS_INPUT_DIGITS,
     keepSizeEmpty: keepReduceOnlySizeEmpty,
     preserveMaxIntent: orderForm.type === 'chase',

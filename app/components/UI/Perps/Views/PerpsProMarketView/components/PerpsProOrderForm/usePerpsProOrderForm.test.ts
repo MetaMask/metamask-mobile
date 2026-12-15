@@ -169,6 +169,7 @@ const mockContextValue = {
   pendingReduceOnly: undefined as boolean | undefined,
   handlePercentageAmount: mockHandlePercentageAmount,
   maxPossibleAmount: 1000,
+  isMaxAmountKnown: true,
   setMaxPossibleAmountOverride: mockSetMaxPossibleAmountOverride,
   setEstimatedFeeRate: jest.fn(),
   balanceForValidation: 500,
@@ -800,6 +801,7 @@ describe('usePerpsProOrderForm', () => {
     mockContextValue.hasBlurredTriggerPrice = false;
     mockContextValue.pendingReduceOnly = undefined;
     mockContextValue.maxPossibleAmount = 1000;
+    mockContextValue.isMaxAmountKnown = true;
     mockOrderForm.takeProfitPrice = undefined;
     mockOrderForm.stopLossPrice = undefined;
     mockContextValue.orderForm = mockOrderForm;
@@ -4093,6 +4095,22 @@ describe('usePerpsProOrderForm', () => {
       expect(mockUpdateOrderForm).not.toHaveBeenCalled();
       expect(result.current.reduceOnly).toBe(true);
     });
+  });
+
+  it('disables the slider for a pending fee and enables it for a quoted zero', () => {
+    mockTotalFeeRate = undefined;
+    mockContextValue.isMaxAmountKnown = false;
+    mockContextValue.maxPossibleAmount = 0;
+    const { result, rerender } = renderProForm();
+
+    expect(result.current.sizeSlider.disabled).toBe(true);
+
+    mockTotalFeeRate = 0;
+    mockContextValue.isMaxAmountKnown = true;
+    mockContextValue.maxPossibleAmount = 1000;
+    rerender({});
+
+    expect(result.current.sizeSlider.disabled).toBe(false);
   });
 
   it('distinguishes an unavailable total fee from a quoted zero', () => {
@@ -8861,6 +8879,24 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetMaxPossibleAmountOverride).toHaveBeenCalledWith(null);
       expect(mockSetAmount).toHaveBeenCalledWith('0');
       expect(result.current.reduceOnly).toBe(true);
+    });
+
+    it('uses the open position for Reduce Only even with a pending fee', () => {
+      mockTotalFeeRate = undefined;
+      mockContextValue.isMaxAmountKnown = false;
+      mockContextValue.maxPossibleAmount = 0;
+      mockExistingPosition = {
+        size: '-1',
+        leverage: { type: 'isolated', value: 5 },
+      };
+      const { result } = renderProForm();
+
+      act(() => result.current.onReduceOnlyChange(true));
+
+      expect(result.current.sizeSlider.disabled).toBe(false);
+      expect(result.current.sizeSlider.maximumValue).toBe(90000);
+      act(() => result.current.sizeSlider.onDragEnd(45000));
+      expect(mockSetAmount).toHaveBeenCalledWith('45000');
     });
 
     it('sets the size slider max to the open position notional when Reduce Only is on', () => {

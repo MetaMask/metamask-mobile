@@ -71,6 +71,7 @@ const createParams = (
   effectivePrice: 90000,
   szDecimals: 3,
   maxPossibleAmount: 1000,
+  isMaxAmountKnown: true,
   maxDigits: 9,
   ...overrides,
 });
@@ -1006,6 +1007,42 @@ describe('usePerpsProSizeInput', () => {
     });
 
     expect(mockSetAmount).not.toHaveBeenCalled();
+  });
+
+  it('ignores slider events with an unknown maximum and keeps typed size', () => {
+    const { result } = renderHook(() =>
+      usePerpsProSizeInput(
+        createParams({ isMaxAmountKnown: false, maxPossibleAmount: 0 }),
+      ),
+    );
+
+    act(() => result.current.sizeInput.onChange('125'));
+    act(() => result.current.sizeSlider.onValueChange(0));
+    expect(result.current.isAtMaxAmount).toBe(false);
+    act(() => result.current.sizeSlider.onDragEnd(0));
+
+    expect(result.current.effectiveUsdAmount).toBe('125');
+    expect(result.current.isAtMaxAmount).toBe(false);
+    expect(mockSetAmount).toHaveBeenCalledTimes(1);
+    expect(mockSetAmount).toHaveBeenCalledWith('125');
+  });
+
+  it('discards an in-flight max preview when the quote clears mid-drag', () => {
+    const { result, rerender } = renderHook(usePerpsProSizeInput, {
+      initialProps: createParams(),
+    });
+    const slider = result.current.sizeSlider;
+    act(() => slider.onValueChange(slider.maximumValue));
+    expect(result.current.isAtMaxAmount).toBe(true);
+
+    rerender(createParams({ isMaxAmountKnown: false, maxPossibleAmount: 0 }));
+    act(() => slider.onDragEnd(0));
+    act(() => result.current.sizeSlider.onDragCancel());
+
+    expect(result.current.commitPendingSliderPreview()).toBe(false);
+    expect(mockSetAmount).not.toHaveBeenCalled();
+    expect(result.current.effectiveUsdAmount).toBe('100');
+    expect(result.current.isAtMaxAmount).toBe(false);
   });
 
   it('returns a zeroed amount-domain slider when the maximum amount is zero', () => {
