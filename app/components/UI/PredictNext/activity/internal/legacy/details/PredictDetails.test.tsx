@@ -6,7 +6,6 @@ import type { PredictActivity } from '#app/components/UI/Predict/types';
 import renderWithProvider from '../../../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../../../util/test/initial-root-state';
 import type { ActivityListItem } from '../../../../../../../util/activity-adapters';
-import Routes from '../../../../../../../constants/navigation/Routes';
 import { ActivityDetailsSelectorsIDs } from '../../../../../../Views/ActivityDetails/ActivityDetails.testIds';
 import { usePredictDetailsItem } from './usePredictDetailsItem';
 import { PredictDetails } from './PredictDetails';
