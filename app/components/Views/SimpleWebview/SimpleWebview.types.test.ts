@@ -1,21 +1,31 @@
-import Routes from '../../../constants/navigation/Routes';
 import createWebviewNavDetails from './SimpleWebview.types';
 import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 
 describe('Webview navigation contract', () => {
-  it.each([
+  const cases = [
     ['explicit params', { url: 'https://example.com/help', title: 'Help' }],
     ['omitted params', undefined],
-  ])('preserves the nested route with %s', (_label, params) => {
-    const expected = [
-      Routes.WEBVIEW.MAIN,
-      { screen: Routes.WEBVIEW.SIMPLE, params },
-    ];
+  ] as const;
 
-    const navigation = createWebviewNavDetails(params);
-    const expectation = expectedWebviewNavigation(params);
+  it.each(cases)(
+    'production helper preserves the nested route with %s',
+    (_label, params) => {
+      const expected = ['Webview', { screen: 'SimpleWebview', params }];
 
-    expect(navigation).toStrictEqual(expected);
-    expect(expectation).toStrictEqual(expected);
-  });
+      const navigation = createWebviewNavDetails(params);
+
+      expect(navigation).toStrictEqual(expected);
+    },
+  );
+
+  it.each(cases)(
+    'test builder preserves the nested route with %s',
+    (_label, params) => {
+      const expected = ['Webview', { screen: 'SimpleWebview', params }];
+
+      const navigation = expectedWebviewNavigation(params);
+
+      expect(navigation).toStrictEqual(expected);
+    },
+  );
 });
