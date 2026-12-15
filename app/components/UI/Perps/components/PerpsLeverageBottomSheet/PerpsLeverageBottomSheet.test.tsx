@@ -95,6 +95,12 @@ jest.mock('../../hooks/usePerpsLiquidationPrice', () => ({
   }) => mockUsePerpsLiquidationPrice(params),
 }));
 
+const mockUsePerpsCrossLiquidationEstimate = jest.fn();
+jest.mock('../../hooks/usePerpsCrossLiquidationEstimate', () => ({
+  usePerpsCrossLiquidationEstimate: (params: unknown) =>
+    mockUsePerpsCrossLiquidationEstimate(params),
+}));
+
 jest.mock('../../hooks/usePerpsEventTracking', () => ({
   usePerpsEventTracking: jest.fn(() => ({
     track: jest.fn(),
@@ -135,6 +141,10 @@ describe('PerpsLeverageBottomSheet', () => {
     };
     mockUsePerpsLivePrices.mockReturnValue({
       'BTC-USD': { price: '3000' },
+    });
+    mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+      estimate: undefined,
+      isCalculating: false,
     });
     mockUsePerpsLiquidationPrice.mockImplementation(
       (params: { entryPrice: number; leverage: number; direction: string }) => {
@@ -594,6 +604,92 @@ describe('PerpsLeverageBottomSheet', () => {
 
       expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
         expect.objectContaining({ entryPrice: 3000 }),
+      );
+    });
+  });
+
+  describe('cross margin liquidation price', () => {
+    it('requests the cross estimate only for a cross order with a size', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          enabled: true,
+          symbol: 'BTC-USD',
+          direction: 'long',
+          size: '1.5',
+          leverage: 5,
+        }),
+      );
+    });
+
+    it('keeps the cross estimate disabled without an order size', () => {
+      render(<PerpsLeverageBottomSheet {...defaultProps} marginMode="cross" />);
+
+      expect(mockUsePerpsCrossLiquidationEstimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+    });
+
+    it('shows the liquidation price from the cross estimate', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+        estimate: { status: 'price', price: '2750' },
+        isCalculating: false,
+      });
+
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('$2,750');
+    });
+
+    it('shows the fallback when the cross estimate is unavailable', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+        estimate: { status: 'unavailable', reason: 'provider' },
+        isCalculating: false,
+      });
+
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('--');
+    });
+
+    it('does not feed the isolated calculation an entry price in cross mode', () => {
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(mockUsePerpsLiquidationPrice).toHaveBeenCalledWith(
+        expect.objectContaining({ entryPrice: 0 }),
       );
     });
   });

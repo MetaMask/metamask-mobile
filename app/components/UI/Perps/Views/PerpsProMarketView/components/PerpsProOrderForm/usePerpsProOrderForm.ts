@@ -601,6 +601,8 @@ export interface UsePerpsProOrderFormResult {
   onPlaceOrderPress: () => Promise<void>;
   // Margin mode sheet
   marginMode: MarginMode;
+  /** Unsigned order size in base units, for the cross liquidation estimate. */
+  positionSize: string;
   isCrossMarginAvailableForMarket: boolean;
   isMarginModeLocked: boolean;
   /** Why the venue fixes the margin mode; undefined while unknown or unlocked. */
@@ -5031,6 +5033,8 @@ export const usePerpsProOrderForm = ({
     onPlaceOrderPress,
     // Margin mode sheet
     marginMode,
+    // Unsigned order size in base units; the cross leverage estimate needs it.
+    positionSize,
     isCrossMarginAvailableForMarket,
     isMarginModeLocked,
     marginModeLockReason,

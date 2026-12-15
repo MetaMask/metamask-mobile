@@ -273,6 +273,7 @@ const PerpsProOrderFormPanel = ({
     feeDiscountPercentage,
     feeDiscountKind,
     marginMode,
+    positionSize,
     isCrossMarginAvailableForMarket,
     isMarginModeLocked,
     marginModeLockReason,
@@ -586,6 +587,7 @@ const PerpsProOrderFormPanel = ({
             onConfirm={onLeverageConfirm}
             leverage={leverage}
             marginMode={marginMode}
+            orderSize={positionSize}
             minLeverage={minLeverage}
             maxLeverage={maxLeverage}
             currentPrice={currentPrice}
