@@ -4,7 +4,13 @@ import { formatChainIdToCaip } from '@metamask/bridge-controller';
 import { isCaipChainId, isStrictHexString } from '@metamask/utils';
 import type { RootState } from '../reducers';
 import { selectConfirmationAssetsWithBalanceByAccountGroupId } from '../components/Views/confirmations/selectors/assets';
-import { selectSelectedSourceCaipChainIds } from '../selectors/payTokens';
+import { selectSelectedSourceChainIds } from '../core/redux/slices/bridge';
+import { createDeepEqualSelector } from '../selectors/util';
+
+const selectSelectedSourceCaipChainIds = createDeepEqualSelector(
+  [selectSelectedSourceChainIds],
+  (chainIds) => chainIds.map((chainId) => formatChainIdToCaip(chainId)),
+);
 
 export function usePayTokens() {
   const allowedChainIds = useSelector(selectSelectedSourceCaipChainIds);
