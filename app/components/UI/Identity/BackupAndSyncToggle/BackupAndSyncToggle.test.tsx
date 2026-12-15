@@ -47,12 +47,6 @@ const MOCK_STORE_STATE = {
   },
 };
 
-const { InteractionManager } = jest.requireActual('react-native');
-
-InteractionManager.runAfterInteractions = jest.fn(async (callback) =>
-  callback(),
-);
-
 const mockTrackEvent = jest.fn();
 jest.mocked(useAnalytics).mockReturnValue(
   createMockUseAnalyticsHook({
@@ -77,6 +71,7 @@ jest.mock('../../../../util/identity/hooks/useBackupAndSync', () => ({
   useBackupAndSync: () => ({
     setIsBackupAndSyncFeatureEnabled: mockSetIsBackupAndSyncFeatureEnabled,
     error: null,
+    dismissError: jest.fn(),
   }),
 }));
 
@@ -116,7 +111,7 @@ describe('BackupAndSyncToggle', () => {
     const switchElement = getByRole('switch');
 
     act(() => {
-      fireEvent(switchElement, 'onValueChange', true);
+      fireEvent(switchElement, 'onValueChange', false);
     });
 
     const expectedEvent = AnalyticsEventBuilder.createEventBuilder(

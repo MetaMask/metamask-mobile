@@ -15,7 +15,7 @@ import type {
   PredictIndexPoint,
 } from '../../contracts/v1/liveData';
 import type { PredictEvent, PredictMarket, PredictOutcome } from '../../types';
-import { getAskPricePercent } from '../shared/formatting';
+import { formatAskPricePercent } from '../shared/formatting';
 import { isOutcomeTradeable } from '../shared/tradeable';
 import { OutcomeRow } from '../shared/ui';
 import {
@@ -49,19 +49,7 @@ import { UpDownChart, type UpDownChartTone } from './UpDownChart';
  */
 export const formatUpDownOdds = (
   askPrice: PredictOutcome['askPrice'],
-): string | undefined => {
-  const percent = getAskPricePercent(askPrice);
-  if (percent === undefined) {
-    return undefined;
-  }
-  if (percent > 0 && percent < 1) {
-    return '<1%';
-  }
-  if (percent > 99 && percent < 100) {
-    return '>99%';
-  }
-  return `${Math.round(percent)}%`;
-};
+): string | undefined => formatAskPricePercent(askPrice);
 
 /** The last stretch of a window: the dot and the timer turn red. */
 export const UP_DOWN_FINAL_SECONDS_MS = WINDOW_FINAL_STRETCH_MS;

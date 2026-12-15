@@ -20,7 +20,7 @@ import Svg, {
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import { getIntlDateTimeFormatter } from '../../../../../../util/intl';
 import { useTheme } from '../../../../../../util/theme';
-import { roundProbabilityToWhole } from '../../../utils/formatProbability';
+import { formatProbabilityPercent } from '../../../utils/formatProbability';
 import {
   applyChartScrub,
   CHART_PLOT_TOP,
@@ -30,6 +30,7 @@ import {
   getScrubTimeLabelPosition,
   type ChartPoint,
   type ChartSeries,
+  type EndpointLabelStyle,
   type PreparedChartSeries,
 } from './chartModel';
 import { ChartPulse } from './chartPulse';
@@ -38,7 +39,6 @@ export const PREDICT_MARKET_CHART_HEIGHT = 150;
 const DEFAULT_LABEL_GUTTER = 0;
 const DEFAULT_CONTINUATION_WIDTH = 0;
 const LABEL_NAME_BASELINE_OFFSET = -5;
-const LABEL_VALUE_BASELINE_OFFSET = 24;
 const SCRUB_TIME_BOTTOM_INSET = 4;
 const SCRUB_RIGHT_OPACITY = 0.3;
 const EDGE_FADE_RATIO = 0.14;
@@ -59,13 +59,14 @@ interface PredictMarketChartProps {
   continuationWidth?: number;
   lineWidth?: number;
   fillOpacity?: number;
+  endpointLabelStyle?: EndpointLabelStyle;
   formatValue?: (value: number) => string;
   formatTime?: (time: number) => string;
   testID?: string;
 }
 
 export const formatChartValue = (value: number) =>
-  `${roundProbabilityToWhole(value)}%`;
+  formatProbabilityPercent(value);
 
 const getGradientId = (prefix: string, seriesId: string, index: number) =>
   `${prefix}-gradient-${index}-${seriesId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -78,6 +79,7 @@ export const PredictMarketChart = ({
   continuationWidth = DEFAULT_CONTINUATION_WIDTH,
   lineWidth = 2,
   fillOpacity = 0.16,
+  endpointLabelStyle = 'name-and-value',
   formatValue = formatChartValue,
   formatTime = (time) =>
     getIntlDateTimeFormatter(I18n.locale, {
@@ -97,14 +99,19 @@ export const PredictMarketChart = ({
     height,
     labelGutter,
     fontScale,
+    endpointLabelStyle,
     labels: series.map((entry) => entry.label),
-    values: series.flatMap((entry) => {
-      if (entry.endValue === null) {
-        return [NO_END_VALUE];
-      }
-      const value = entry.endValue ?? entry.data.at(-1)?.value;
-      return value === undefined ? [] : [formatValue(value)];
-    }),
+    values: [
+      // Scrubbed probabilities can reach 100% even when live labels are shorter.
+      ...(endpointLabelStyle === 'value-only' ? [formatValue(1)] : []),
+      ...series.flatMap((entry) => {
+        if (entry.endValue === null) {
+          return [NO_END_VALUE];
+        }
+        const value = entry.endValue ?? entry.data.at(-1)?.value;
+        return value === undefined ? [] : [formatValue(value)];
+      }),
+    ],
   });
   const baseModel = useMemo(
     () =>
@@ -116,9 +123,11 @@ export const PredictMarketChart = ({
         continuationWidth,
         lineWidth,
         fontScale: layout.fontScale,
+        endpointLabelStyle,
       }),
     [
       continuationWidth,
+      endpointLabelStyle,
       layout.fontScale,
       layout.height,
       layout.labelGutter,
@@ -191,7 +200,10 @@ export const PredictMarketChart = ({
   };
   const accessibilityValues =
     model?.displayedSeries
-      .map((entry) => `${entry.label} ${getShownValue(entry)}`)
+      .map(
+        (entry) =>
+          `${entry.accessibilityLabel ?? entry.label} ${getShownValue(entry)}`,
+      )
       .join(', ') ?? '';
   const clipId = `${idPrefix}-plot-clip`;
   const fadeId = `${idPrefix}-edge-fade`;
@@ -396,32 +408,33 @@ export const PredictMarketChart = ({
                   active={!scrub}
                   testID={`${testID}-endpoint-${entry.id}`}
                 />
+                {endpointLabelStyle === 'name-and-value' && (
+                  <SvgText
+                    fill={entry.color}
+                    fontSize={14 * layout.fontScale}
+                    fontWeight="600"
+                    transform={[
+                      { translateX: labelX },
+                      {
+                        translateY:
+                          entry.endpoint.labelY +
+                          LABEL_NAME_BASELINE_OFFSET * layout.fontScale,
+                      },
+                    ]}
+                    testID={`${testID}-label-${entry.id}`}
+                  >
+                    {entry.label}
+                  </SvgText>
+                )}
                 <SvgText
                   fill={entry.color}
-                  fontSize={14 * layout.fontScale}
-                  fontWeight="600"
-                  transform={[
-                    { translateX: labelX },
-                    {
-                      translateY:
-                        entry.endpoint.labelY +
-                        LABEL_NAME_BASELINE_OFFSET * layout.fontScale,
-                    },
-                  ]}
-                  testID={`${testID}-label-${entry.id}`}
-                >
-                  {entry.label}
-                </SvgText>
-                <SvgText
-                  fill={entry.color}
-                  fontSize={28 * layout.fontScale}
+                  fontSize={layout.valueFontSize}
                   fontWeight="700"
                   transform={[
                     { translateX: labelX },
                     {
                       translateY:
-                        entry.endpoint.labelY +
-                        LABEL_VALUE_BASELINE_OFFSET * layout.fontScale,
+                        entry.endpoint.labelY + layout.valueBaselineOffset,
                     },
                   ]}
                   testID={`${testID}-value-${entry.id}`}

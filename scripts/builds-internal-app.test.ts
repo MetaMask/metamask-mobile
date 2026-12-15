@@ -27,6 +27,7 @@ const MIRRORED_BUILD_OVERRIDES: Record<string, string> = {
 // Apple Pay provisioning is approved for io.metamask.MetaMask only.
 const MAIN_ONLY_ENTITLEMENTS = ['com.apple.developer.payment-pass-provisioning'];
 const INTERNAL_ONLY_TARGET_SETTINGS = [
+  'ASSETCATALOG_COMPILER_APPICON_NAME',
   'CODE_SIGN_ENTITLEMENTS',
   'MM_APP_DISPLAY_NAME',
   'PRODUCT_BUNDLE_IDENTIFIER',

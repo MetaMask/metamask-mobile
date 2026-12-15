@@ -137,6 +137,7 @@ describe('RewardsMoneyDataService', () => {
         'validateReferralCode',
         'registerReferee',
         'getEarningsSummary',
+        'getCardEarningsSummary',
         'getEarningsLedger',
         'getClaimHistory',
         'getCommissions',
@@ -659,6 +660,37 @@ describe('RewardsMoneyDataService', () => {
       mockFetch.mockResolvedValue(notOk(503));
       await expect(service.getEarningsSummary()).rejects.toThrow(
         'Get earnings summary failed: 503',
+      );
+    });
+
+    it('fetches card earnings summary from /earnings/card/summary', async () => {
+      const cardSummary = {
+        lifetime_total: '12500000',
+        claimable: '5000000',
+        held: '0',
+        blocked: '0',
+        voided: '0',
+        pending: '0',
+        claimed: '7500000',
+        minimum_musd_base_units: '10000',
+        blocking_reason: null,
+        pairing_pending: false,
+      };
+      mockFetch.mockResolvedValue(okJson(cardSummary));
+
+      const result = await service.getCardEarningsSummary();
+
+      expect(result).toEqual(cardSummary);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringMatching(/\/earnings\/card\/summary$/),
+        expect.any(Object),
+      );
+    });
+
+    it('throws when card earnings summary fails', async () => {
+      mockFetch.mockResolvedValue(notOk(503));
+      await expect(service.getCardEarningsSummary()).rejects.toThrow(
+        'Get card earnings summary failed: 503',
       );
     });
 
