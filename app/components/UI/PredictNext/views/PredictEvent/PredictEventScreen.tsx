@@ -162,6 +162,8 @@ const areEventLoadedHeaderPropsEqual = (
   previous.event.venueId === next.event.venueId &&
   previous.event.startsAt === next.event.startsAt &&
   previous.event.sports?.sport.id === next.event.sports?.sport.id &&
+  previous.event.sports?.competition?.label ===
+    next.event.sports?.competition?.label &&
   getEventGame(previous.event) === getEventGame(next.event) &&
   previous.event.markets.length > 1 === next.event.markets.length > 1;
 

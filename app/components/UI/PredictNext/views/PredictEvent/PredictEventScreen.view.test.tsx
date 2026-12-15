@@ -1518,7 +1518,7 @@ describe('PredictEventScreen', () => {
     expect(
       within(
         view.getByTestId(MarketStandardCardTestIds.noButton('field')),
-      ).getByText('—'),
+      ).getByText('-'),
     ).toBeOnTheScreen();
     expect(fieldCard.getByText('No')).toBeOnTheScreen();
   });
@@ -1948,7 +1948,7 @@ describe('PredictEventScreen', () => {
           'no',
         ),
       ),
-    ).toHaveTextContent('—');
+    ).toHaveTextContent('-');
   });
 
   it('opens the shared rules sheet with Event and selected Market rules', async () => {

@@ -395,6 +395,24 @@ describe('tennis live updates', () => {
     });
   });
 
+  it('clears the server and game points when the new block omits them', () => {
+    const betweenSets: NonNullable<PredictGame['tennis']> = {
+      sets: [
+        { home: 6, away: 4 },
+        { home: 0, away: 0 },
+      ],
+    };
+
+    const result = mergeGameLiveUpdate(tennisGame, {
+      tennis: betweenSets,
+      observedAt: at('2026-09-08T13:00:00.000Z'),
+    });
+
+    expect(result?.tennis).toEqual(betweenSets);
+    expect(result?.tennis).not.toHaveProperty('server');
+    expect(result?.tennis).not.toHaveProperty('currentGame');
+  });
+
   it('keeps the tennis block when a frame omits it', () => {
     const result = mergeGameLiveUpdate(tennisGame, {
       status: 'completed',

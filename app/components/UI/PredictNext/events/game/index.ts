@@ -31,7 +31,6 @@ export {
 } from './shouldMirrorTeamLogo';
 export { getReadableQuoteColors, useGameTeamColors } from './useGameTeamColors';
 export {
-  TENNIS_SPORT_ID,
   getEventTeamLogoVariant,
   getTennisSetCells,
   getTennisTournamentLabel,

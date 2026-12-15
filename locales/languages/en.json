@@ -4593,7 +4593,11 @@
       "tennis": {
         "serving": "serving",
         "seed_accessibility_label": "seed {{seed}}",
-        "sets_won_accessibility_label": "{{count}} sets won",
+        "sets_won_accessibility_label": {
+          "one": "{{count}} set won",
+          "other": "{{count}} sets won"
+        },
+        "set_tiebreak_accessibility_label": "{{games}}, tiebreak {{tiebreak}}",
         "games_accessibility_label": "games per set {{games}}",
         "points_accessibility_label": "{{points}} in the current game"
       },

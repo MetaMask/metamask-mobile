@@ -7,7 +7,7 @@ import type {
 } from '../../types';
 
 /** The Sport id the Predict API gives tennis Games. */
-export const TENNIS_SPORT_ID = 'tennis';
+const TENNIS_SPORT_ID = 'tennis';
 
 /**
  * Whether an Event is a tennis match: its Sport says so, or its Game carries

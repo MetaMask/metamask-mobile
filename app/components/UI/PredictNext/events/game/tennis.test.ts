@@ -83,6 +83,41 @@ describe('getTennisSetCells', () => {
     ]);
   });
 
+  it('shows a tiebreak of 0 on the side that lost it', () => {
+    const game = withGame({
+      tennis: {
+        sets: [{ home: 7, away: 6, homeTiebreak: 7, awayTiebreak: 0 }],
+      },
+    });
+
+    expect(getTennisSetCells(game, 'away')).toEqual([
+      { games: 6, won: false, tiebreak: 0 },
+    ]);
+  });
+
+  it('shows every set of a five-set match', () => {
+    const game = withGame({
+      status: 'completed',
+      tennis: {
+        sets: [
+          { home: 6, away: 4 },
+          { home: 3, away: 6 },
+          { home: 6, away: 7, homeTiebreak: 5, awayTiebreak: 7 },
+          { home: 6, away: 2 },
+          { home: 7, away: 5 },
+        ],
+      },
+    });
+
+    expect(getTennisSetCells(game, 'home')).toEqual([
+      { games: 6, won: true },
+      { games: 3, won: false },
+      { games: 6, won: false, tiebreak: 5 },
+      { games: 6, won: true },
+      { games: 7, won: true },
+    ]);
+  });
+
   it('marks a finished last set won', () => {
     const game = withGame({ tennis: { sets: [{ home: 6, away: 3 }] } });
 

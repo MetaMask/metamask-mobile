@@ -255,6 +255,23 @@ describe('game frames with a tennis block', () => {
     });
   });
 
+  it('strips unknown fields inside the tennis block', () => {
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: {
+        ...tennisFrame.game,
+        tennis: {
+          sets: [{ home: 6, away: 4, duration: 42 }],
+          kalshiDetails: { raw: true },
+        },
+      },
+    });
+
+    expect(frame?.type === 'game' && frame.game.tennis).toEqual({
+      sets: [{ home: 6, away: 4 }],
+    });
+  });
+
   it('drops a malformed tennis block and keeps the rest of the frame', () => {
     const frame = parsePredictLiveDataServerFrame({
       ...tennisFrame,

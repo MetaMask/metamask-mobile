@@ -126,6 +126,37 @@ describe('PredictEventScreen tennis match', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('reads the tiebreak with its set', async () => {
+    const { header } = await renderMatch(liveMatch);
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.team('away')).props
+        .accessibilityLabel,
+    ).toContain('games per set 6, tiebreak 4, 6, 1');
+  });
+
+  it('shows each Player as a round flag', async () => {
+    const { header } = await renderMatch(liveMatch);
+
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamLogo('home'),
+        HIDDEN,
+      ).props.contentFit,
+    ).toBe('cover');
+  });
+
+  it('wraps a long name to a second line before it truncates', async () => {
+    const { header } = await renderMatch(liveMatch);
+
+    expect(
+      within(header).getByTestId(
+        PredictEventScreenTestIds.teamName('away'),
+        HIDDEN,
+      ).props.numberOfLines,
+    ).toBe(2);
+  });
+
   it('lists the first Player first and reads each row as one label', async () => {
     const { header } = await renderMatch(liveMatch);
 
@@ -138,7 +169,7 @@ describe('PredictEventScreen tennis match', () => {
       PredictEventScreenTestIds.team('away'),
     ]);
     expect(rows[0].props.accessibilityLabel).toBe(
-      'Alexander Smith, seed 2, serving, 1 sets won, games per set 7, 3, 2, 40 in the current game',
+      'Alexander Smith, seed 2, serving, 1 set won, games per set 7, 3, 2, 40 in the current game',
     );
   });
 

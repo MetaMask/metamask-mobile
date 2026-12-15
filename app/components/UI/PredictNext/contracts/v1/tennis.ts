@@ -5,11 +5,11 @@ import {
   integer,
   mask,
   number,
+  object,
   optional,
   refine,
   string,
   type Struct,
-  type as structType,
   unknown,
 } from '@metamask/superstruct';
 import { DevLogger } from '../../../../../core/SDKConnect/utils/DevLogger';
@@ -34,22 +34,22 @@ const points = coerce(
 
 const side = enums(['home', 'away'] as const);
 
-const tennisSet = structType({
+const tennisSet = object({
   home: count,
   away: count,
   homeTiebreak: optional(count),
   awayTiebreak: optional(count),
 });
 
-const tennisStruct = structType({
+const tennisStruct = object({
   tour: optional(string()),
   tournamentName: optional(string()),
   round: optional(string()),
   bestOf: optional(count),
   sets: array(tennisSet),
-  currentGame: optional(structType({ home: points, away: points })),
+  currentGame: optional(object({ home: points, away: points })),
   server: optional(side),
-  seed: optional(structType({ home: optional(count), away: optional(count) })),
+  seed: optional(object({ home: optional(count), away: optional(count) })),
 }) as unknown as Struct<PredictTennis, unknown>;
 
 /**

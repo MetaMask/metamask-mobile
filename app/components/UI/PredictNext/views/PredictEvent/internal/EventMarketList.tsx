@@ -950,6 +950,7 @@ const EventMarketListContent = ({
           position={row.position}
           market={row.market}
           game={game}
+          logoVariant={logoVariant}
           isPrivacyMode={isPrivacyMode}
           onOrder={onOrder}
           onCashOut={onCashOut}
@@ -958,7 +959,7 @@ const EventMarketListContent = ({
       ) : (
         renderMarket(row)
       ),
-    [game, isPrivacyMode, onCashOut, onOrder, renderMarket],
+    [game, isPrivacyMode, logoVariant, onCashOut, onOrder, renderMarket],
   );
 
   return (

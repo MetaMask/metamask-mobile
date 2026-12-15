@@ -15,36 +15,40 @@ import {
   getTennisSetCells,
   getTennisTournamentLabel,
   type GameSelection,
+  type GameStatusLine,
+  type GameTeamPresentation,
   type TennisSetCell,
 } from '../../../events/game';
 import { TeamLogo } from '../../../events/shared/ui';
 import type { PredictEvent, PredictGame } from '../../../types';
 import { PredictEventScreenTestIds } from '../PredictEventScreen.testIds';
 
-const TABULAR_NUMS = { fontVariant: ['tabular-nums' as const] };
-
 /**
  * One set's games, with the tiebreak points as a superscript. A won set is
- * in the default color, a lost or running set is muted.
+ * in the default color, a lost or running set is muted. A set column is
+ * wider only when either Player shows a tiebreak in it, so both rows line up
+ * and plain sets leave the name more room.
  */
 const SetCell = ({
   cell,
   selection,
   index,
+  hasTiebreak,
 }: {
   cell: TennisSetCell;
   selection: GameSelection;
   index: number;
+  hasTiebreak: boolean;
 }): React.ReactElement => (
   <Box
     testID={PredictEventScreenTestIds.tennisSet(selection, index)}
-    className="w-6 flex-row items-start justify-center"
+    className={`${hasTiebreak ? 'min-w-6' : 'min-w-4'} flex-row items-start justify-center`}
   >
     <Text
       variant={TextVariant.BodyMd}
       fontWeight={cell.won ? FontWeight.Bold : FontWeight.Medium}
       color={cell.won ? TextColor.TextDefault : TextColor.TextAlternative}
-      style={TABULAR_NUMS}
+      className="tabular-nums"
     >
       {cell.games}
     </Text>
@@ -54,8 +58,7 @@ const SetCell = ({
         variant={TextVariant.BodyXs}
         fontWeight={FontWeight.Medium}
         color={TextColor.TextAlternative}
-        className="-mt-0.5"
-        style={TABULAR_NUMS}
+        className="-mt-0.5 tabular-nums"
       >
         {cell.tiebreak}
       </Text>
@@ -63,33 +66,44 @@ const SetCell = ({
   </Box>
 );
 
+/** A set's games as read aloud, with its tiebreak points when shown. */
+const describeSetCell = (cell: TennisSetCell): string =>
+  cell.tiebreak === undefined
+    ? String(cell.games)
+    : strings('predict_next.event.tennis.set_tiebreak_accessibility_label', {
+        games: cell.games,
+        tiebreak: cell.tiebreak,
+      });
+
 interface PlayerRowProps {
-  event: PredictEvent;
   game: PredictGame;
+  player: GameTeamPresentation;
   selection: GameSelection;
   isLive: boolean;
+  /** Per set, whether either Player shows a tiebreak in it. */
+  tiebreakColumns: readonly boolean[];
 }
 
 /**
  * One Player's row: flag, seed, name and serving dot, then one cell per set,
  * a divider and the current game's points while the match is live. The name
- * gives way first, so long names truncate and the score always shows.
+ * gives way first: a long name wraps to a second line, then truncates, so the
+ * score always shows.
  */
 const PlayerRow = ({
-  event,
   game,
+  player: { team, abbreviation },
   selection,
   isLive,
+  tiebreakColumns,
 }: PlayerRowProps): React.ReactElement => {
-  const { team, abbreviation } = createGamePresentation(event, game).teams[
-    selection
-  ];
   const tennis = game.tennis;
   const seed = tennis?.seed?.[selection];
   const cells = getTennisSetCells(game, selection);
   const isServing = isLive && tennis?.server === selection;
   const points = isLive ? tennis?.currentGame?.[selection] : undefined;
-  const setsWon = game.score?.[selection];
+  // `score` holds sets won as a string; plural rules need a number.
+  const setsWon = Number(game.score?.[selection]);
   const accessibilityLabel = [
     team.name,
     seed === undefined
@@ -98,14 +112,14 @@ const PlayerRow = ({
           seed,
         }),
     isServing ? strings('predict_next.event.tennis.serving') : undefined,
-    setsWon === undefined
+    game.score?.[selection] === undefined || !Number.isFinite(setsWon)
       ? undefined
       : strings('predict_next.event.tennis.sets_won_accessibility_label', {
           count: setsWon,
         }),
     cells.length > 0
       ? strings('predict_next.event.tennis.games_accessibility_label', {
-          games: cells.map((cell) => cell.games).join(', '),
+          games: cells.map(describeSetCell).join(', '),
         })
       : undefined,
     points === undefined
@@ -128,6 +142,7 @@ const PlayerRow = ({
         team={team}
         abbreviation={abbreviation}
         size="xs"
+        variant="flag"
         testID={PredictEventScreenTestIds.teamLogo(selection)}
         fallbackTestID={PredictEventScreenTestIds.teamLogoFallback(selection)}
       />
@@ -147,7 +162,7 @@ const PlayerRow = ({
           testID={PredictEventScreenTestIds.teamName(selection)}
           variant={TextVariant.BodyMd}
           fontWeight={FontWeight.Medium}
-          numberOfLines={1}
+          numberOfLines={2}
           className="min-w-0 shrink"
         >
           {team.name}
@@ -159,7 +174,7 @@ const PlayerRow = ({
           />
         ) : null}
       </Box>
-      <Box className="shrink-0 flex-row items-center">
+      <Box className="shrink-0 flex-row items-center gap-1">
         {cells.map((cell, index) => (
           <SetCell
             // Sets only grow and never reorder.
@@ -168,22 +183,21 @@ const PlayerRow = ({
             cell={cell}
             selection={selection}
             index={index}
+            hasTiebreak={tiebreakColumns[index] ?? false}
           />
         ))}
       </Box>
       {isLive && tennis?.currentGame ? (
-        <>
-          <Box className="h-5 w-px shrink-0 bg-border-muted" />
+        <Box className="shrink-0 flex-row items-center border-l border-muted pl-1.5">
           <Text
             testID={PredictEventScreenTestIds.tennisPoints(selection)}
             variant={TextVariant.BodyMd}
             fontWeight={FontWeight.Bold}
-            className="w-7 shrink-0 text-center"
-            style={TABULAR_NUMS}
+            className="min-w-6 text-center tabular-nums"
           >
             {points}
           </Text>
-        </>
+        </Box>
       ) : null}
     </Box>
   );
@@ -191,46 +205,42 @@ const PlayerRow = ({
 
 /** LIVE with the dot, FINAL, or the start date and time before the match. */
 const TennisStatus = ({
-  event,
-  game,
+  status: { label, metadata },
+  isLive,
 }: {
-  event: PredictEvent;
-  game: PredictGame;
-}): React.ReactElement => {
-  const { label, metadata } = createGamePresentation(event, game).status.detail;
-  const isLive = game.status === 'in_progress';
-  return (
-    <Box className="flex-row items-center gap-1">
-      {isLive ? (
-        <Box
-          testID={PredictEventScreenTestIds.LIVE_DOT}
-          className="size-2.5 shrink-0 rounded-full bg-success-default"
-        />
-      ) : null}
+  status: GameStatusLine;
+  isLive: boolean;
+}): React.ReactElement => (
+  <Box className="flex-row items-center gap-1">
+    {isLive ? (
+      <Box
+        testID={PredictEventScreenTestIds.LIVE_DOT}
+        className="size-2.5 shrink-0 rounded-full bg-success-default"
+      />
+    ) : null}
+    <Text
+      testID={PredictEventScreenTestIds.GAME_STATUS}
+      variant={TextVariant.BodyXs}
+      fontWeight={FontWeight.Bold}
+      color={isLive ? TextColor.SuccessDefault : TextColor.TextAlternative}
+      numberOfLines={1}
+    >
+      {label}
+    </Text>
+    {metadata ? (
       <Text
-        testID={PredictEventScreenTestIds.GAME_STATUS}
+        testID={PredictEventScreenTestIds.GAME_METADATA}
         variant={TextVariant.BodyXs}
-        fontWeight={FontWeight.Bold}
-        color={isLive ? TextColor.SuccessDefault : TextColor.TextAlternative}
+        fontWeight={FontWeight.Medium}
+        color={TextColor.TextAlternative}
         numberOfLines={1}
+        className="min-w-0 shrink"
       >
-        {label}
+        {`· ${metadata}`}
       </Text>
-      {metadata ? (
-        <Text
-          testID={PredictEventScreenTestIds.GAME_METADATA}
-          variant={TextVariant.BodyXs}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextAlternative}
-          numberOfLines={1}
-          className="min-w-0 shrink"
-        >
-          {`· ${metadata}`}
-        </Text>
-      ) : null}
-    </Box>
-  );
-};
+    ) : null}
+  </Box>
+);
 
 /**
  * The tennis match header: the tournament and round tag, the match status,
@@ -251,6 +261,17 @@ export const TennisEventHeader = ({
   const order = getGameTeamOrder(game);
   const tournament = getTennisTournamentLabel(event);
   const isLive = game.status === 'in_progress';
+  const presentation = createGamePresentation(event, game);
+  const tiebreakColumns = (game.tennis?.sets ?? []).map(
+    (set) => set.homeTiebreak !== undefined || set.awayTiebreak !== undefined,
+  );
+  const rowProps = (selection: GameSelection): PlayerRowProps => ({
+    game,
+    player: presentation.teams[selection],
+    selection,
+    isLive,
+    tiebreakColumns,
+  });
 
   return (
     <Box
@@ -261,26 +282,17 @@ export const TennisEventHeader = ({
         {tournament ? (
           <Tag
             testID={PredictEventScreenTestIds.TENNIS_TOURNAMENT}
-            textProps={{ numberOfLines: 1 }}
+            className="max-w-full"
+            textProps={{ numberOfLines: 1, className: 'shrink' }}
           >
             {tournament}
           </Tag>
         ) : null}
-        <TennisStatus event={event} game={game} />
+        <TennisStatus status={presentation.status.detail} isLive={isLive} />
       </Box>
       <Box className="gap-3 rounded-xl bg-muted p-3">
-        <PlayerRow
-          event={event}
-          game={game}
-          selection={order[0]}
-          isLive={isLive}
-        />
-        <PlayerRow
-          event={event}
-          game={game}
-          selection={order[1]}
-          isLive={isLive}
-        />
+        <PlayerRow {...rowProps(order[0])} />
+        <PlayerRow {...rowProps(order[1])} />
       </Box>
     </Box>
   );
