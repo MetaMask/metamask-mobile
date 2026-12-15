@@ -74,14 +74,21 @@ describe('PackCategoryFilter', () => {
 
     render(
       <PackCategoryFilter
-        categories={[{ id: 'new-category', name: 'New category', iconUrl }]}
+        categories={[
+          {
+            id: 'pokemon',
+            name: 'Pokémon',
+            iconUrl: 'https://example.com/packCategoryIcons/pokemon.svg',
+          },
+          { id: 'new-category', name: 'New category', iconUrl },
+        ]}
         onSelect={jest.fn()}
       />,
     );
 
-    expect(jest.mocked(SvgUri).mock.calls[0]?.[0]).toMatchObject({
-      uri: iconUrl,
-    });
+    expect(
+      jest.mocked(SvgUri).mock.calls.map(([props]) => props.uri),
+    ).toContain(iconUrl);
   });
 
   it('reports no category when "All" is pressed', () => {
