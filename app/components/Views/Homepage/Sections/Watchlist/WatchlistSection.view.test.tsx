@@ -1,4 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
+import '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {

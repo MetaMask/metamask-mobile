@@ -1,4 +1,5 @@
 import '../../../../../tests/component-view/mocks';
+import '../../../../../tests/component-view/renderers/predictNext';
 // PRED-1394 (F1): the dual-stack closure journey.
 //
 // One person, one store, every wallet surface that shows Predict data:

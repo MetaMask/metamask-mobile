@@ -49,7 +49,7 @@ const eagerAppCoreFiles = [
 ];
 
 // Test trees whose files keep eager imports.
-const eagerTestDirectories = ['tests/component-view', 'tests/integration'];
+const eagerTestDirectories = ['tests/integration'];
 
 // True when `value` contains `path` as a whole path segment: at the start,
 // at the end, or between `/` separators.
