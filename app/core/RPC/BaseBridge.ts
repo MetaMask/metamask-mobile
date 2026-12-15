@@ -1,8 +1,12 @@
+// eslint-disable-next-line import-x/no-nodejs-modules
 import { EventEmitter } from 'events';
 import { Duplex } from 'readable-stream';
 import Engine from '../Engine';
 import { SubjectType } from '@metamask/permission-controller';
-import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
+import {
+  buildGetCapabilitiesHooks,
+  sessionCapabilities,
+} from '../RPCMethods/getSessionCapabilities';
 import { JsonRpcEngine, JsonRpcMiddleware } from '@metamask/json-rpc-engine';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
 import {
@@ -11,6 +15,15 @@ import {
   SnapEndowments,
 } from '@metamask/snaps-rpc-methods';
 import { rpcErrors } from '@metamask/rpc-errors';
+import {
+  MultichainMiddlewareManager,
+  MultichainSubscriptionManager,
+} from '@metamask/multichain-api-middleware';
+import {
+  Caip25CaveatType,
+  Caip25EndowmentPermissionName,
+  getSessionScopes,
+} from '@metamask/chain-agnostic-permission';
 import type { InternalAccount } from '@metamask/keyring-internal-api';
 import type { CaipChainId, Json, JsonRpcParams } from '@metamask/utils';
 import snapMethodMiddlewareBuilder from '../Snaps/SnapsMethodMiddleware';
@@ -20,6 +33,20 @@ import createTracingMiddleware, {
   MESSAGE_TYPE,
 } from '../createTracingMiddleware';
 import type { RPCMethodsMiddleParameters } from '../RPCMethods/RPCMethodMiddleware';
+import { createOriginThrottlingMiddleware } from '../RPCMethods/OriginThrottlingMiddleware';
+import { createTrustSignalsMiddleware } from '../RPCMethods/TrustSignalsMiddleware';
+import { createEip5792Middleware } from '../RPCMethods/createEip5792Middleware';
+import { createSanitizationMiddleware } from '../SanitizationMiddleware';
+import { getPermittedAccounts } from '../Permissions';
+import PPOMUtil from '../../lib/ppom/ppom-util';
+import { getAddTransactionSendCallExtraOptions } from '../../util/tempo/tempo-tx-utils';
+import { ALLOWED_BRIDGE_CHAIN_IDS } from '@metamask/bridge-controller';
+import {
+  getCallsStatus,
+  getCapabilities,
+  processSendCalls,
+} from '@metamask/eip-5792-middleware';
+import { SnapId } from '@metamask/snaps-sdk';
 
 type GetRPCMethodMiddleware = ({
   hostname,
@@ -45,20 +72,22 @@ export enum TransportType {
 
 type InjectedEngines = ReturnType<CreateEngines>;
 
-type BaseBridgeOptions = {
+interface BaseBridgeOptions {
   connectionStream: Duplex;
   transportType: TransportType;
   subjectType: SubjectType;
   origin: string;
   getRPCMethodMiddleware: GetRPCMethodMiddleware;
-};
+}
 
 export class BaseBridge extends EventEmitter {
   transportType: TransportType;
   eip1193Engine: JsonRpcEngine;
   caipEngine: JsonRpcEngine;
+  multichainSubscriptionManager: MultichainSubscriptionManager | null = null;
+  multichainMiddlewareManager: MultichainMiddlewareManager | null = null;
 
-  #getRPCMethodMiddleware: GetRPCMethodMiddleware;
+  readonly #getRPCMethodMiddleware: GetRPCMethodMiddleware;
 
   constructor({
     origin,
@@ -71,6 +100,19 @@ export class BaseBridge extends EventEmitter {
 
     this.transportType = transportType;
     this.#getRPCMethodMiddleware = getRPCMethodMiddleware;
+
+    if (this.isMultichainEnabled && subjectType === SubjectType.Website) {
+      const { NetworkController } = Engine.context;
+      this.multichainSubscriptionManager = new MultichainSubscriptionManager({
+        getNetworkClientById:
+          NetworkController.getNetworkClientById.bind(NetworkController),
+        findNetworkClientIdByChainId:
+          NetworkController.findNetworkClientIdByChainId.bind(
+            NetworkController,
+          ),
+      });
+      this.multichainMiddlewareManager = new MultichainMiddlewareManager();
+    }
 
     const wallet = Engine.wallet;
 
@@ -92,6 +134,16 @@ export class BaseBridge extends EventEmitter {
 
     this.eip1193Engine = eip1193Engine;
     this.caipEngine = caipEngine;
+  }
+
+  /**
+   * Multichain is enabled for all connections except WalletConnect and SDK v1.
+   */
+  get isMultichainEnabled() {
+    return (
+      this.transportType === TransportType.Browser ||
+      this.transportType === TransportType.SdkV2
+    );
   }
 
   #createEngines({ api, origin, subjectType }: RpcConnection): InjectedEngines {
@@ -128,7 +180,10 @@ export class BaseBridge extends EventEmitter {
 
     prePermissions.push(createTracingMiddleware());
 
-    if (subjectType === SubjectType.Snap && isSnapPreinstalled(origin)) {
+    if (
+      subjectType === SubjectType.Snap &&
+      isSnapPreinstalled(origin as SnapId)
+    ) {
       prePermissions.push(
         createPreinstalledSnapsMiddleware({
           getEvmScopes: () => {
@@ -158,13 +213,87 @@ export class BaseBridge extends EventEmitter {
       );
     }
 
+    // The Snaps RPC methods are disabled in WalletConnect and SDK for now.
+    if (this.transportType !== TransportType.Browser) {
+      prePermissions.push((req, _res, next, end) => {
+        if (req.method === 'wallet_snap') {
+          return end(
+            rpcErrors.methodNotFound({ data: { method: req.method } }),
+          );
+        }
+        return next();
+      });
+    }
+
     prePermissions.push(
       asLegacyMiddleware(createWalletSnapPermissionMiddleware()),
     );
 
-    if (subjectType === SubjectType.Snap) {
-      prePermissions.push(
+    // The Snaps RPC methods are disabled in WalletConnect and SDK for now.
+    if (this.transportType === TransportType.Browser) {
+      postPermissions.push(
         snapMethodMiddlewareBuilder(controllerMessenger, origin, subjectType),
+      );
+    }
+
+    postPermissions.push(createOriginThrottlingMiddleware());
+    postPermissions.push(
+      createTrustSignalsMiddleware({
+        phishingController: context.PhishingController,
+        networkController: context.NetworkController,
+        preferencesController: context.PreferencesController,
+      }),
+    );
+
+    if (
+      api === 'caip' &&
+      this.multichainSubscriptionManager &&
+      this.multichainMiddlewareManager
+    ) {
+      try {
+        const caip25Caveat = context.PermissionController.getCaveat(
+          origin,
+          Caip25EndowmentPermissionName,
+          Caip25CaveatType,
+        );
+
+        // add new notification subscriptions for changed authorizations
+        const sessionScopes = getSessionScopes(caip25Caveat.value, {
+          getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
+        });
+
+        // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
+        // then get the subscriptionManager going for that scope
+        Object.entries(sessionScopes).forEach(([scope, scopeObject]) => {
+          if (
+            scopeObject.notifications.includes('eth_subscription') &&
+            scopeObject.methods.includes('eth_subscribe')
+          ) {
+            this.addMultichainApiEthSubscriptionMiddleware({
+              scope: scope as CaipChainId,
+              origin,
+            });
+          }
+        });
+      } catch {
+        // noop
+      }
+
+      // Notifications from injected engines are not forwarded by the wallet,
+      // so they are emitted on the wallet's CAIP engine instead.
+      this.multichainSubscriptionManager.on(
+        'notification',
+        (targetOrigin, _, message) => {
+          if (origin === targetOrigin) {
+            this.caipEngine.emit('notification', message);
+          }
+        },
+      );
+
+      postPermissions.push(
+        this.multichainMiddlewareManager.generateMultichainMiddlewareForOriginAndTabId(
+          origin,
+        ),
       );
     }
 
@@ -173,7 +302,140 @@ export class BaseBridge extends EventEmitter {
     });
 
     postPermissions.push(rpcMethodMiddleware);
+    postPermissions.push(this.#createEip5792Middleware(origin));
+    postPermissions.push(createSanitizationMiddleware());
 
     return { prePermissions, postPermissions };
+  }
+
+  /**
+   * Gets supported methods for a given scope using the MultichainRoutingService.
+   *
+   * @param scope - The scope to get supported methods for.
+   * @returns Array of supported method names.
+   */
+  getNonEvmSupportedMethods(scope: CaipChainId) {
+    return Engine.controllerMessenger.call(
+      'MultichainRoutingService:getSupportedMethods',
+      scope,
+    );
+  }
+
+  /**
+   * If it does not already exist, creates and inserts middleware to handle eth
+   * subscriptions for a particular evm scope on a specific Multichain API
+   * JSON-RPC pipeline by origin.
+   *
+   * @param options - The options object.
+   * @param options.scope - The evm scope to handle eth subscriptions for.
+   * @param options.origin - The origin to handle eth subscriptions for.
+   */
+  addMultichainApiEthSubscriptionMiddleware({
+    scope,
+    origin,
+  }: {
+    scope: CaipChainId;
+    origin: string;
+  }) {
+    const subscriptionManager = this.multichainSubscriptionManager?.subscribe({
+      scope,
+      origin,
+    });
+    if (subscriptionManager) {
+      this.multichainMiddlewareManager?.addMiddleware({
+        scope,
+        origin,
+        middleware: subscriptionManager.middleware,
+      });
+    }
+  }
+
+  /**
+   * If it does exist, removes all middleware that were handling eth
+   * subscriptions for a particular evm scope for all Multichain API
+   * JSON-RPC pipelines for an origin.
+   *
+   * @param options - The options object.
+   * @param options.scope - The evm scope to handle eth subscriptions for.
+   * @param options.origin - The origin to handle eth subscriptions for.
+   */
+  removeMultichainApiEthSubscriptionMiddleware({
+    scope,
+    origin,
+  }: {
+    scope: CaipChainId;
+    origin: string;
+  }) {
+    this.multichainMiddlewareManager?.removeMiddlewareByScopeAndOrigin(
+      scope,
+      origin,
+    );
+    this.multichainSubscriptionManager?.unsubscribeByScopeAndOrigin(
+      scope,
+      origin,
+    );
+  }
+
+  #createEip5792Middleware(origin: string) {
+    const { controllerMessenger, context } = Engine;
+
+    return createEip5792Middleware({
+      processSendCalls: processSendCalls.bind(
+        null,
+        {
+          addTransaction: async (txParams, options) =>
+            context.TransactionController.addTransaction(txParams, {
+              ...options,
+              ...(await getAddTransactionSendCallExtraOptions({
+                keyringController: context.KeyringController,
+                networkController: context.NetworkController,
+                networkClientId: options.networkClientId,
+                from: txParams.from,
+              })),
+            }),
+          addTransactionBatch: async (request) =>
+            context.TransactionController.addTransactionBatch({
+              ...request,
+              ...(await getAddTransactionSendCallExtraOptions({
+                keyringController: context.KeyringController,
+                networkController: context.NetworkController,
+                networkClientId: request.networkClientId,
+                from: request.from,
+              })),
+            }),
+          getDismissSmartAccountSuggestionEnabled: () =>
+            context.PreferencesController.state
+              .dismissSmartAccountSuggestionEnabled,
+          isAtomicBatchSupported:
+            context.TransactionController.isAtomicBatchSupported.bind(
+              context.TransactionController,
+            ),
+          validateSecurity: async (securityAlertId, request, chainId) =>
+            PPOMUtil.validateRequest(
+              // For remote transports (WalletConnect / SDK v1 / MetaMask
+              // Connect) the request origin is self-reported by the dapp and
+              // unverifiable, so it must never influence the security scan.
+              this.transportType !== TransportType.Browser
+                ? { ...request, origin: undefined }
+                : request,
+              {
+                transactionMeta: { chainId },
+                securityAlertId,
+              },
+            ),
+          isAuxiliaryFundsSupported: (chainId) =>
+            ALLOWED_BRIDGE_CHAIN_IDS.includes(chainId),
+          getPermittedAccountsForOrigin: async () =>
+            getPermittedAccounts(origin),
+        },
+        controllerMessenger,
+      ),
+      getCallsStatus: getCallsStatus.bind(null, controllerMessenger),
+      getCapabilities: getCapabilities.bind(
+        null,
+        buildGetCapabilitiesHooks(),
+        controllerMessenger,
+      ),
+    });
   }
 }

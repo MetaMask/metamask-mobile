@@ -1,48 +1,19 @@
 /* eslint-disable import-x/no-commonjs */
 import URL from 'url-parse';
-import {
-  createSelectedNetworkMiddleware,
-  METAMASK_DOMAIN,
-} from '@metamask/selected-network-controller';
+import { METAMASK_DOMAIN } from '@metamask/selected-network-controller';
 import EthQuery from '@metamask/eth-query';
-import {
-  getCallsStatus,
-  getCapabilities,
-  processSendCalls,
-} from '@metamask/eip-5792-middleware';
-import { JsonRpcEngine } from '@metamask/json-rpc-engine';
 import MobilePortStream from '../MobilePortStream';
-import { setupMultiplex } from '../../util/streams';
-import {
-  createOriginMiddleware,
-  createLoggerMiddleware,
-} from '../../util/middlewares';
 import Engine from '../Engine';
-import { createSanitizationMiddleware } from '../SanitizationMiddleware';
 import Logger from '../../util/Logger';
 import AppConstants from '../AppConstants';
 import RemotePort from './RemotePort';
 import WalletConnectPort from './WalletConnectPort';
 import Port from './Port';
 import { store } from '../../store';
-import { rpcErrors } from '@metamask/rpc-errors';
-import snapMethodMiddlewareBuilder from '../Snaps/SnapsMethodMiddleware';
 import { SubjectType } from '@metamask/permission-controller';
 
-import {
-  multichainMethodCallValidatorMiddleware,
-  MultichainSubscriptionManager,
-  MultichainMiddlewareManager,
-  MultichainApiNotifications,
-} from '@metamask/multichain-api-middleware';
+import { MultichainApiNotifications } from '@metamask/multichain-api-middleware';
 
-import { createEngineStream } from '@metamask/json-rpc-middleware-stream';
-const createFilterMiddleware = require('@metamask/eth-json-rpc-filters');
-const createSubscriptionManager = require('@metamask/eth-json-rpc-filters/subscriptionManager');
-import { providerAsMiddleware } from '@metamask/eth-json-rpc-middleware';
-const pump = require('pump');
-// eslint-disable-next-line import-x/no-nodejs-modules
-const EventEmitter = require('events').EventEmitter;
 const { NOTIFICATION_NAMES } = AppConstants;
 import DevLogger from '../SDKConnect/utils/DevLogger';
 import {
@@ -51,10 +22,6 @@ import {
 } from '../Permissions';
 import { NetworkStatus } from '@metamask/network-controller';
 import { NETWORK_ID_LOADING } from '../redux/slices/inpageProvider';
-import createUnsupportedMethodMiddleware from '../RPCMethods/createUnsupportedMethodMiddleware';
-import createTracingMiddleware, {
-  MESSAGE_TYPE,
-} from '../createTracingMiddleware';
 import {
   Caip25CaveatType,
   Caip25EndowmentPermissionName,
@@ -63,21 +30,11 @@ import {
   getSessionScopes,
   KnownSessionProperties,
 } from '@metamask/chain-agnostic-permission';
-import { ALLOWED_BRIDGE_CHAIN_IDS } from '@metamask/bridge-controller';
-import {
-  UNSUPPORTED_RPC_METHODS,
-  createMultichainApiMethodMiddleware,
-} from '../RPCMethods/utils';
 import {
   getChangedAuthorization,
   getRemovedAuthorization,
 } from '../../util/permissions';
-import { createEip5792Middleware } from '../RPCMethods/createEip5792Middleware';
-import {
-  buildGetCapabilitiesHooks,
-  sessionCapabilities,
-} from '../RPCMethods/getSessionCapabilities';
-import { createOriginThrottlingMiddleware } from '../RPCMethods/OriginThrottlingMiddleware';
+import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 import { getAuthorizedScopes } from '../../selectors/permissions';
 import {
   SolAccountType,
@@ -88,13 +45,7 @@ import {
 import { parseCaipAccountId } from '@metamask/utils';
 import { toFormattedAddress, areAddressesEqual } from '../../util/address';
 import { isSameOrigin } from '../../util/url';
-import PPOMUtil from '../../lib/ppom/ppom-util';
 import { AccountTreeController } from '@metamask/account-tree-controller';
-import { createTrustSignalsMiddleware } from '../RPCMethods/TrustSignalsMiddleware';
-import createDupeReqFilterStream from './createDupeReqFilterStream';
-import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
-import { createWalletSnapPermissionMiddleware } from '@metamask/snaps-rpc-methods';
-import { getAddTransactionSendCallExtraOptions } from '../../util/tempo/tempo-tx-utils';
 import { BaseBridge, TransportType } from '../RPC/BaseBridge';
 
 const legacyNetworkId = () => {
@@ -173,15 +124,10 @@ export class BackgroundBridge extends BaseBridge {
     this.getApprovedHosts = getApprovedHosts;
     this.channelId = channelId;
     this.deprecatedNetworkVersions = {};
-    this.createMiddleware = getRpcMethodMiddleware;
 
-    this.engine = null;
-    this.multichainEngine = null;
     // Monotonic counter used to drop superseded wallet_sessionChanged emits
     // (latest-wins). See notifyCaipAuthorizationChange.
     this.sessionChangedGeneration = 0;
-    this.multichainSubscriptionManager = null;
-    this.multichainMiddlewareManager = null;
 
     this.lastSelectedSolanaAccountAddress = null;
     this.lastSelectedTronAccountAddress = null;
@@ -235,21 +181,14 @@ export class BackgroundBridge extends BaseBridge {
     );
 
     if (this.isMultichainEnabled) {
-      this.multichainSubscriptionManager = new MultichainSubscriptionManager({
-        getNetworkClientById:
-          Engine.context.NetworkController.getNetworkClientById.bind(
-            Engine.context.NetworkController,
-          ),
-        findNetworkClientIdByChainId:
-          Engine.context.NetworkController.findNetworkClientIdByChainId.bind(
-            Engine.context.NetworkController,
-          ),
-      });
-      this.multichainMiddlewareManager = new MultichainMiddlewareManager();
-
-      this.setupProviderConnectionCaip(
-        mux.createStream('metamask-multichain-provider'),
-      );
+      // This is not delayed like it is in Extension because Mobile does not have to
+      // support externally_connectable but instead only the faked window.postMessage
+      // transport. Unlike externally_connectable's chrome.runtime.connect() API, the
+      // window.postMessage API allows the inpage provider to setup listeners for
+      // messages before attempting to establish the connection meaning that it will
+      // have listeners ready for this Solana and Tron accountChanged event below.
+      this.notifySolanaAccountChangedForCurrentAccount();
+      this.notifyTronAccountChangedForCurrentAccount();
 
       this.setupCaipEventSubscriptions();
     }
@@ -294,14 +233,6 @@ export class BackgroundBridge extends BaseBridge {
   get isSdk() {
     return (
       this.transportType === TransportType.SdkV1 ||
-      this.transportType === TransportType.SdkV2
-    );
-  }
-
-  // Multichain is enabled for all connections except WalletConnect and SDK v1.
-  get isMultichainEnabled() {
-    return (
-      this.transportType === TransportType.Browser ||
       this.transportType === TransportType.SdkV2
     );
   }
@@ -393,19 +324,6 @@ export class BackgroundBridge extends BaseBridge {
       params:
         params ?? (await this.getProviderNetworkState(this.channelIdOrOrigin)),
     });
-  }
-
-  /**
-   * Gets supported methods for a given scope using the Multichain Router.
-   *
-   * @param {string} scope - The scope to get supported methods for.
-   * @returns {string[]} Array of supported method names.
-   */
-  getNonEvmSupportedMethods(scope) {
-    return Engine.controllerMessenger.call(
-      'MultichainRoutingService:getSupportedMethods',
-      scope,
-    );
   }
 
   async notifySelectedAddressChanged(selectedAddress) {
@@ -586,279 +504,6 @@ export class BackgroundBridge extends BaseBridge {
 
     this.port.emit('disconnect', { name: this.port.name, data: null });
   };
-
-  /**
-   * A method for serving our ethereum provider over a given stream.
-   * @param {*} outStream - The stream to provide over.
-   */
-  setupProviderConnectionEip1193(outStream) {
-    this.engine = this.setupProviderEngineEip1193();
-
-    // setup connection
-    const providerStream = createEngineStream({ engine: this.engine });
-
-    const filterStream = createDupeReqFilterStream();
-
-    pump(outStream, filterStream, providerStream, outStream, (err) => {
-      // handle any middleware cleanup
-      this.engine.destroy();
-      if (err) Logger.log('Error with provider stream conn', err);
-    });
-  }
-
-  /**
-   * A method for serving our CAIP provider over a given stream.
-   *
-   * @param {*} outStream - The stream to provide over.
-   */
-  setupProviderConnectionCaip(outStream) {
-    this.multichainEngine = this.setupProviderEngineCaip();
-
-    // setup connection
-    const providerStream = createEngineStream({
-      engine: this.multichainEngine,
-    });
-
-    // This is not delayed like it is in Extension because Mobile does not have to
-    // support externally_connectable but instead only the faked window.postMessage
-    // transport. Unlike externally_connectable's chrome.runtime.connect() API, the
-    // window.postMessage API allows the inpage provider to setup listeners for
-    // messages before attempting to establish the connection meaning that it will
-    // have listeners ready for this Solana and Tron accountChanged event below.
-    this.notifySolanaAccountChangedForCurrentAccount();
-    this.notifyTronAccountChangedForCurrentAccount();
-
-    const filterStream = createDupeReqFilterStream();
-
-    pump(outStream, filterStream, providerStream, outStream, (err) => {
-      // handle any middleware cleanup
-      this.multichainEngine.destroy();
-      if (err) Logger.log('Error with provider stream conn', err);
-    });
-  }
-
-  /**
-   * A method for creating a provider that is safely restricted for the requesting domain.
-   **/
-  setupProviderEngineEip1193() {
-    const origin = this.channelIdOrOrigin;
-    // setup json rpc engine stack
-    const engine = new JsonRpcEngine();
-
-    // If the origin is not in the selectedNetworkController's `domains` state
-    // when the provider engine is created, the selectedNetworkController will
-    // fetch the globally selected networkClient from the networkController and wrap
-    // it in a proxy which can be switched to use its own state if/when the origin
-    // is added to the `domains` state
-    const proxyClient =
-      Engine.context.SelectedNetworkController.getProviderAndBlockTracker(
-        origin,
-      );
-
-    engine.push(createLoggerMiddleware({ origin }));
-
-    // Sentry tracing middleware
-    engine.push(createTracingMiddleware());
-
-    // These Snaps RPC methods are disabled in WalletConnect and SDK for now
-    if (this.transportType !== TransportType.Browser) {
-      engine.push((req, _res, next, end) => {
-        if (['wallet_snap'].includes(req.method)) {
-          return end(
-            rpcErrors.methodNotFound({ data: { method: req.method } }),
-          );
-        }
-        return next();
-      });
-    }
-
-    // The Snaps middleware is disabled in WalletConnect and SDK for now.
-    if (this.transportType === TransportType.Browser) {
-      engine.push(
-        snapMethodMiddlewareBuilder(
-          Engine.controllerMessenger,
-          this.url,
-          // We assume that origins connecting through the BackgroundBridge are websites
-          SubjectType.Website,
-        ),
-      );
-    }
-
-    // Origin throttling middleware for spam filtering
-    engine.push(createOriginThrottlingMiddleware(this.navigation));
-
-    engine.push(
-      createTrustSignalsMiddleware({
-        phishingController: Engine.context.PhishingController,
-        networkController: Engine.context.NetworkController,
-        preferencesController: Engine.context.PreferencesController,
-      }),
-    );
-
-    engine.push(asLegacyMiddleware(createWalletSnapPermissionMiddleware()));
-
-    // user-facing RPC methods
-    engine.push(
-      this.createMiddleware({
-        hostname: this.origin,
-        getProviderState: this.getProviderState.bind(this),
-      }),
-    );
-
-    // Middleware to handle wallet_xxx requests
-    engine.push(this.createEip5792Middleware());
-
-    engine.push(createSanitizationMiddleware());
-
-    return engine;
-  }
-
-  /**
-   * A method for creating a CAIP Multichain provider that is safely restricted for the requesting subject.
-   */
-  setupProviderEngineCaip() {
-    const origin = this.channelIdOrOrigin;
-
-    const { NetworkController, AccountsController, PermissionController } =
-      Engine.context;
-
-    const engine = new JsonRpcEngine();
-
-    engine.push((req, _res, next, end) => {
-      if (
-        ![
-          MESSAGE_TYPE.WALLET_CREATE_SESSION,
-          MESSAGE_TYPE.WALLET_INVOKE_METHOD,
-          MESSAGE_TYPE.WALLET_GET_SESSION,
-          MESSAGE_TYPE.WALLET_REVOKE_SESSION,
-        ].includes(req.method)
-      ) {
-        return end(rpcErrors.methodNotFound({ data: { method: req.method } }));
-      }
-      return next();
-    });
-
-    try {
-      const caip25Caveat = PermissionController.getCaveat(
-        origin,
-        Caip25EndowmentPermissionName,
-        Caip25CaveatType,
-      );
-
-      // add new notification subscriptions for changed authorizations
-      const sessionScopes = getSessionScopes(caip25Caveat.value, {
-        getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-      });
-
-      // if the eth_subscription notification is in the scope and eth_subscribe is in the methods
-      // then get the subscriptionManager going for that scope
-      Object.entries(sessionScopes).forEach(([scope, scopeObject]) => {
-        if (
-          scopeObject.notifications.includes('eth_subscription') &&
-          scopeObject.methods.includes('eth_subscribe')
-        ) {
-          this.addMultichainApiEthSubscriptionMiddleware({
-            scope,
-            origin,
-          });
-        }
-      });
-    } catch (err) {
-      // noop
-    }
-
-    this.multichainSubscriptionManager.on(
-      'notification',
-      (targetOrigin, _, message) => {
-        if (origin === targetOrigin) {
-          engine.emit('notification', message);
-        }
-      },
-    );
-
-    engine.push(
-      this.multichainMiddlewareManager.generateMultichainMiddlewareForOriginAndTabId(
-        origin,
-      ),
-    );
-
-    // user-facing RPC methods
-    engine.push(
-      this.createMiddleware({
-        hostname: this.origin,
-        getProviderState: this.getProviderState.bind(this),
-      }),
-    );
-
-    engine.push(this.createEip5792Middleware());
-
-    return engine;
-  }
-
-  /**
-   * Setup EIP-5792 middleware handlers
-   */
-  createEip5792Middleware() {
-    return createEip5792Middleware({
-      // EIP-5792
-      processSendCalls: processSendCalls.bind(
-        null,
-        {
-          addTransaction: async (txParams, options) =>
-            Engine.context.TransactionController.addTransaction(txParams, {
-              ...options,
-              ...(await getAddTransactionSendCallExtraOptions({
-                keyringController: Engine.context.KeyringController,
-                networkController: Engine.context.NetworkController,
-                networkClientId: options.networkClientId,
-                from: txParams.from,
-              })),
-            }),
-          addTransactionBatch: async (request) =>
-            Engine.context.TransactionController.addTransactionBatch({
-              ...request,
-              ...(await getAddTransactionSendCallExtraOptions({
-                keyringController: Engine.context.KeyringController,
-                networkController: Engine.context.NetworkController,
-                networkClientId: request.networkClientId,
-                from: request.from,
-              })),
-            }),
-          getDismissSmartAccountSuggestionEnabled: () =>
-            Engine.context.PreferencesController.state
-              .dismissSmartAccountSuggestionEnabled,
-          isAtomicBatchSupported:
-            Engine.context.TransactionController.isAtomicBatchSupported.bind(
-              Engine.context.TransactionController,
-            ),
-          validateSecurity: (securityAlertId, request, chainId) =>
-            PPOMUtil.validateRequest(
-              // For remote transports (WalletConnect / SDK v1 / MetaMask
-              // Connect) the request origin is self-reported by the dapp and
-              // unverifiable, so it must never influence the security scan.
-              this.transportType !== TransportType.Browser
-                ? { ...request, origin: undefined }
-                : request,
-              {
-                transactionMeta: { chainId },
-                securityAlertId,
-              },
-            ),
-          isAuxiliaryFundsSupported: (chainId) =>
-            ALLOWED_BRIDGE_CHAIN_IDS.includes(chainId),
-          getPermittedAccountsForOrigin: async () =>
-            getPermittedAccounts(this.channelIdOrOrigin),
-        },
-        Engine.controllerMessenger,
-      ),
-      getCallsStatus: getCallsStatus.bind(null, Engine.controllerMessenger),
-      getCapabilities: getCapabilities.bind(
-        null,
-        buildGetCapabilitiesHooks(),
-        Engine.controllerMessenger,
-      ),
-    });
-  }
 
   /**
    * This handles CAIP-25 authorization changes every time relevant permission state changes, for any reason.
@@ -1275,13 +920,12 @@ export class BackgroundBridge extends BaseBridge {
 
   sendNotificationEip1193(payload) {
     DevLogger.log(`BackgroundBridge::sendNotificationEip1193: `, payload);
-    this.engine && this.engine.emit('notification', payload);
+    this.eip1193Engine.emit('notification', payload);
   }
 
   sendNotificationMultichain(payload) {
     DevLogger.log(`BackgroundBridge::sendNotificationMultichain: `, payload);
-    this.multichainEngine &&
-      this.multichainEngine.emit('notification', payload);
+    this.caipEngine.emit('notification', payload);
   }
 
   /**
@@ -1305,47 +949,6 @@ export class BackgroundBridge extends BaseBridge {
   }
 
   /**
-   * If it does not already exist, creates and inserts middleware to handle eth
-   * subscriptions for a particular evm scope on a specific Multichain API
-   * JSON-RPC pipeline by origin.
-   *
-   * @param {object} options - The options object.
-   * @param {string} options.scope - The evm scope to handle eth susbcriptions for.
-   * @param {string} options.origin - The origin to handle eth subscriptions for.
-   */
-  addMultichainApiEthSubscriptionMiddleware({ scope, origin }) {
-    const subscriptionManager = this.multichainSubscriptionManager.subscribe({
-      scope,
-      origin,
-    });
-    this.multichainMiddlewareManager.addMiddleware({
-      scope,
-      origin,
-      middleware: subscriptionManager.middleware,
-    });
-  }
-
-  /**
-   * If it does exist, removes all middleware that were handling eth
-   * subscriptions for a particular evm scope for all Multichain API
-   * JSON-RPC pipelines for an origin.
-   *
-   * @param {object} options - The options object.
-   * @param {string} options.scope - The evm scope to handle eth susbcriptions for.
-   * @param {string} options.origin - The origin to handle eth subscriptions for.
-   */
-  removeMultichainApiEthSubscriptionMiddleware({ scope, origin }) {
-    this.multichainMiddlewareManager.removeMiddlewareByScopeAndOrigin(
-      scope,
-      origin,
-    );
-    this.multichainSubscriptionManager.unsubscribeByScopeAndOrigin(
-      scope,
-      origin,
-    );
-  }
-
-  /**
    * Causes the Multichain RPC engine to emit a sessionChanged notification event with the given payload.
    *
    * Emitting is async: capability hydration awaits controller/network calls,
@@ -1366,10 +969,6 @@ export class BackgroundBridge extends BaseBridge {
    * @returns {Promise<void>} Resolves once the notification has been emitted (or skipped).
    */
   async notifyCaipAuthorizationChange(newAuthorization) {
-    if (!this.multichainEngine) {
-      return;
-    }
-
     // Capture this call's generation synchronously, before any await, so a
     // later call that starts while we're hydrating supersedes this one.
     const generation = ++this.sessionChangedGeneration;
@@ -1397,14 +996,11 @@ export class BackgroundBridge extends BaseBridge {
 
     // Drop this emit if a newer notification superseded it while we were
     // hydrating, or if the bridge was torn down in the meantime.
-    if (
-      generation !== this.sessionChangedGeneration ||
-      !this.multichainEngine
-    ) {
+    if (generation !== this.sessionChangedGeneration || this.disconnected) {
       return;
     }
 
-    this.multichainEngine.emit('notification', {
+    this.caipEngine.emit('notification', {
       method: 'wallet_sessionChanged',
       params: {
         sessionScopes,
