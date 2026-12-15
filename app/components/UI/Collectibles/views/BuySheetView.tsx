@@ -60,19 +60,10 @@ function getButtonLabel(
 
 interface Props {
   pack: CataloguePack;
-  name: string;
-  priceUsd: number;
-  buybackPercent?: number;
   onDismiss: (onDismissed?: () => void) => void;
 }
 
-export function BuySheetView({
-  pack,
-  name,
-  priceUsd,
-  buybackPercent,
-  onDismiss,
-}: Props) {
+export function BuySheetView({ pack, onDismiss }: Props) {
   const navigation = useNavigation();
   const { style } = useTailwind();
   const { formatCurrency, formatNumber, formatToken } = useFormatters();
@@ -83,8 +74,9 @@ export function BuySheetView({
 
   const settlement = getPackPartnerSettlement(pack.assetId);
   const balance = usePackSettlementBalance(pack.assetId);
+  const priceUsd = usdFromBaseUnits(pack.priceAmount);
   const totalUsdc = parseBaseUnits(pack.priceAmount) * BigInt(quantity);
-  const totalUsd = priceUsd * quantity;
+  const totalUsd = usdFromBaseUnits(totalUsdc.toString());
   const total = formatCurrency(totalUsd, 'USD', { maximumFractionDigits: 0 });
 
   const {
@@ -160,7 +152,7 @@ export function BuySheetView({
         onClose={onDismiss}
         closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
       >
-        {name}
+        {pack.name}
       </BottomSheetHeader>
 
       <View className="gap-4 px-4">
@@ -211,7 +203,7 @@ export function BuySheetView({
         <View className="-mx-4">
           <KeyValueRow
             keyLabel={
-              buybackPercent === undefined ? (
+              pack.instantBuybackPercent === undefined ? (
                 strings('collectibles.buy_sheet.auto_buyback')
               ) : (
                 <InlineInfo
@@ -222,7 +214,7 @@ export function BuySheetView({
                       color={TextColor.TextAlternative}
                     >
                       {strings('collectibles.buy_sheet.auto_buyback_info', {
-                        rate: formatNumber(buybackPercent / 100, {
+                        rate: formatNumber(pack.instantBuybackPercent / 100, {
                           style: 'percent',
                           maximumFractionDigits: 0,
                         }),

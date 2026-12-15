@@ -11,7 +11,6 @@ import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { BuySheetView } from '../views/BuySheetView';
 import { usePackType } from '../hooks/collectibles-api/usePackType';
-import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { Sheet, type SheetRef } from '../components/Sheet';
 
 interface ContentProps {
@@ -23,15 +22,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
   const { data: pack, isPending } = usePackType(packType);
 
   if (pack) {
-    return (
-      <BuySheetView
-        pack={pack}
-        name={pack.name}
-        priceUsd={usdFromBaseUnits(pack.price)}
-        buybackPercent={pack.instantBuybackPercent}
-        onDismiss={onClose}
-      />
-    );
+    return <BuySheetView pack={pack} onDismiss={onClose} />;
   }
 
   return (
