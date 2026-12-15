@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { waitFor, fireEvent } from '@testing-library/react-native';
 import { Image, InteractionManager, TouchableOpacity } from 'react-native';
@@ -148,13 +149,12 @@ describe('AppInformation', () => {
 
       open('https://support.metamask.com/?customer_service_token=jwt-token');
 
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: 'https://support.metamask.com/?customer_service_token=jwt-token',
           title: strings('drawer.metamask_support'),
-        },
-      });
+        }),
+      );
     });
   });
 

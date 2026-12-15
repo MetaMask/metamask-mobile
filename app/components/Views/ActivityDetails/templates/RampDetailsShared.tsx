@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import React, { useCallback } from 'react';
 import { Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -87,10 +88,7 @@ export function RampStatusWithProviderLink({
     if (!providerOrderLink) {
       return;
     }
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: providerOrderLink },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url: providerOrderLink }));
   }, [navigation, providerOrderLink]);
 
   const showProviderLink = Boolean(providerOrderLink);

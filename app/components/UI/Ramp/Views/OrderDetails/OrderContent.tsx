@@ -40,6 +40,7 @@ import { hasDepositOrderField } from '../../utils/depositUtils';
 import BankDetailRow from '../../components/BankDetailRow/BankDetailRow';
 import Routes from '../../../../../constants/navigation/Routes';
 import { RampsOrderDetailsSelectorsIDs } from './OrderDetails.testIds';
+import createWebviewNavDetails from '../../../../Views/SimpleWebview/SimpleWebview.types';
 
 const AMOUNT_PLACEHOLDER = '...';
 
@@ -147,10 +148,9 @@ const OrderContent: React.FC<OrderContentProps> = ({
       if (await InAppBrowser.isAvailable()) {
         await InAppBrowser.open(providerOrderLink);
       } else {
-        navigation.navigate('Webview', {
-          screen: 'SimpleWebview',
-          params: { url: providerOrderLink },
-        });
+        navigation.navigate(
+          ...createWebviewNavDetails({ url: providerOrderLink }),
+        );
       }
     } catch (err) {
       Logger.error(err as Error, {

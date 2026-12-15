@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../../util/navigation/webviewNavigation';
 import React, { useCallback, useRef } from 'react';
 import { View } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
@@ -55,10 +56,11 @@ const FiatOnTestnetsFriction = () => {
             accessibilityRole={'link'}
             accessible
             onPress={() =>
-              navigation.navigate(Routes.WEBVIEW.MAIN, {
-                screen: Routes.WEBVIEW.SIMPLE,
-                params: { url: AppConstants.URLS.TESTNET_ETH_SCAMS },
-              })
+              navigation.navigate(
+                ...createWebviewNavDetails({
+                  url: AppConstants.URLS.TESTNET_ETH_SCAMS,
+                }),
+              )
             }
           >
             {strings('app_settings.show_fiat_on_testnets_modal_learn_more')}

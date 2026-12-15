@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import OrderContent from './OrderContent';
@@ -152,8 +153,7 @@ describe('OrderContent', () => {
 
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith(
-        'Webview',
-        expect.objectContaining({ screen: 'SimpleWebview' }),
+        ...expectedWebviewNavigation({ url: mockOrder.providerOrderLink }),
       ),
     );
   });
