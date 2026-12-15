@@ -72,8 +72,7 @@ jest.mock(
   }),
 );
 
-jest.mock('#app/core/redux/slices/bridge', () => ({
-  ...jest.requireActual('#app/core/redux/slices/bridge'),
+jest.mock('../selectors/payTokens', () => ({
   selectSelectedSourceCaipChainIds: jest.fn().mockReturnValue(['eip155:1']),
 }));
 

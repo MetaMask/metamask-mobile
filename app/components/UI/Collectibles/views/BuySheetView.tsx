@@ -46,7 +46,7 @@ import { useBuyFlow } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
 import { usePayTokens } from '#app/hooks/usePayTokens';
-import { selectSelectedSourceCaipChainIds } from '#app/core/redux/slices/bridge';
+import { selectSelectedSourceCaipChainIds } from '../selectors/payTokens';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   return (

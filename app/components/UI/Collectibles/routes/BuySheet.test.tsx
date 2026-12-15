@@ -23,8 +23,7 @@ jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
-jest.mock('#app/core/redux/slices/bridge', () => ({
-  ...jest.requireActual('#app/core/redux/slices/bridge'),
+jest.mock('../selectors/payTokens', () => ({
   selectSelectedSourceCaipChainIds: jest.fn().mockReturnValue(['eip155:1']),
 }));
 
