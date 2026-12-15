@@ -1,0 +1,13 @@
+{
+  // Type-level test of the scheme-checked URL sinks. Run on release/* pull
+  // requests by .github/workflows/scheme-checked-url-type-test.yml.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "include": [
+    "app/declarations/index.d.ts",
+    "app/util/url/schemeCheckedUrl.test-d.tsx"
+  ],
+  "exclude": ["node_modules"]
+}
