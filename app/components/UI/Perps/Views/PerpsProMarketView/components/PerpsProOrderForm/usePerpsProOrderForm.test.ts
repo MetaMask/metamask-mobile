@@ -6950,6 +6950,7 @@ describe('usePerpsProOrderForm', () => {
       });
       mockSizeDecimals = 2;
       mockTotalFee = 9;
+      mockTotalFeeRate = 0.0009;
       rerender({});
 
       await act(async () => {
@@ -7044,6 +7045,7 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetAmount).not.toHaveBeenCalled();
       expect(mockSetDirection).not.toHaveBeenCalled();
       mockTotalFee = 9;
+      mockTotalFeeRate = 0.0009;
       rerender({});
 
       await act(async () => {
