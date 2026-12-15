@@ -66,7 +66,9 @@ export const getReceiptTitle = (receipt: PredictOrderReceipt): string => {
       return strings('predict_next.order_receipt.reconciling_title');
   }
   const unhandledStatus: never = receipt.status;
-  throw new Error(`Unhandled Predict order receipt status: ${unhandledStatus}`);
+  throw new Error(
+    `Unhandled Predict order receipt status: ${String(unhandledStatus)}`,
+  );
 };
 
 /** The execution values the Venue reported, rendered only when reported.

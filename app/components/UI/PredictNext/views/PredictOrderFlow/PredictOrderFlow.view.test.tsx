@@ -3138,9 +3138,7 @@ describe('PredictOrderFlow', () => {
         ),
       );
       expect(announce).toHaveBeenCalledTimes(1);
-      expect(resolved).toEqual([
-        expect.objectContaining({ presented: true }),
-      ]);
+      expect(resolved).toEqual([expect.objectContaining({ presented: true })]);
     }, 30000);
 
     it('announces only the result of a retry after a failed check', async () => {
