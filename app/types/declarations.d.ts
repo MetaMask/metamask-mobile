@@ -10,6 +10,12 @@ declare module '*.mp4';
 
 declare module '@metamask/react-native-payments/lib/js/__mocks__';
 
+declare module '@keystonehq/ur-decoder' {
+  import { URDecoder } from '@ngraveio/bc-ur';
+
+  export class URRegistryDecoder extends URDecoder {}
+}
+
 declare module 'react-native-fade-in-image';
 
 declare module '*.svg' {

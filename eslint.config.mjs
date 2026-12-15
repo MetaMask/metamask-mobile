@@ -401,7 +401,10 @@ export default [
   // the disable comment itself.
   {
     files: ['app/**/*.{js,jsx,ts,tsx}'],
-    ignores: ['**/*.test.{js,jsx,ts,tsx}', '**/__mocks__/**'],
+    ignores: [
+      '**/*.test.{js,jsx,ts,tsx}',
+      '**/__mocks__/**',
+    ],
     plugins: { '@metamask/design-tokens': designTokens },
     rules: {
       '@metamask/design-tokens/spacing-grid': 'error',

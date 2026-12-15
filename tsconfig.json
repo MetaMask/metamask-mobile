@@ -20,7 +20,7 @@
       "#app/*": ["./app/*"],
       "images/*": ["./app/images/*"],
       // The package's types pull in uncompiled TypeScript from a dependency.
-      "@keystonehq/ur-decoder": ["./app/types/ur-decoder.d.ts"],
+      "@keystonehq/ur-decoder": ["./app/types/declarations.d.ts"],
       "@metamask/perps-controller/types": [
         "./node_modules/@metamask/perps-controller/dist/types/index.d.ts"
       ],
