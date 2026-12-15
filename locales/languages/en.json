@@ -11919,9 +11919,7 @@
         "how_it_works_title": "How it works",
         "how_it_works_body": "Earnings are added to your balance in real time and compound, so your earnings earn too.",
         "why_it_changes_title": "Why it changes",
-        "why_it_changes_body": "APY is variable and isn't guaranteed. It moves up and down with borrowing demand.",
-        "where_it_comes_from_title": "Where it comes from",
-        "where_it_comes_from_body": "Your funds go into a DeFi vault that lends across established markets. Veda manages the vault, and Steakhouse Financial oversees its risk."
+        "where_it_comes_from_title": "Where it comes from"
       },
       "musd_info_sheet": {
         "title": "You'll receive {{amount}} of MetaMask USD",
