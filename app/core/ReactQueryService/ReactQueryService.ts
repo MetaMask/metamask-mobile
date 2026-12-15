@@ -15,6 +15,11 @@ import Engine from '../Engine/Engine';
 import { RootMessenger } from '../Engine/types';
 import { DATA_SERVICES } from '../../constants/data-services';
 import { DataServiceGranularCacheUpdatedPayload } from '@metamask/base-data-service';
+import {
+  hydrateWatchlistQueryCache,
+  startWatchlistQueryCachePersistence,
+  stopWatchlistQueryCachePersistence,
+} from './watchlistQueryPersistence';
 
 type ActionType = MessengerActions<RootMessenger>['type'];
 type EventType = MessengerEvents<RootMessenger>['type'];
@@ -54,6 +59,11 @@ export class ReactQueryService {
         },
       },
     });
+
+    // Persisted watchlist data must be in the cache before any surface mounts,
+    // so returning users render content on the first frame.
+    hydrateWatchlistQueryCache(this.queryClient);
+    startWatchlistQueryCachePersistence(this.queryClient);
 
     this.#subscribeToAppFocusState();
     this.#subscribeToOnlineState();
@@ -99,6 +109,7 @@ export class ReactQueryService {
     this.#netInfoUnsubscribe?.();
     this.#netInfoUnsubscribe = undefined;
 
+    stopWatchlistQueryCachePersistence();
     this.queryClient.clear();
   }
 }

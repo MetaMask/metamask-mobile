@@ -27,7 +27,7 @@ import {
   selectTokenWatchlistEnabled,
 } from '../../../../UI/Assets/selectors/featureFlags';
 import { useTokenWatchlistQuery } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
-import { tokenWatchlistQueryKeys } from '../../../../UI/Assets/watchlist/hooks/watchlist-query-keys';
+import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
 import { useSuggestedWatchlistItemsQuery } from '../../../../UI/Assets/watchlist/hooks/useSuggestedWatchlistItemsQuery';
 import { useTokenWatchlistAddItemMutation } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistMutations';
 import { useTokenWatchlistAssetIds } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlist';
@@ -195,9 +195,13 @@ const WatchlistSectionShell = forwardRef<
 
     const renderContent = (): React.ReactNode => {
       if (showInitialSkeletons) {
-        return Array.from({ length: MAX_ITEMS_DISPLAYED }, (_, index) => (
-          <TrendingTokensSkeleton key={`watchlist-skeleton-${index}`} />
-        ));
+        return (
+          <Box testID="watchlist-section-skeleton">
+            {Array.from({ length: MAX_ITEMS_DISPLAYED }, (_, index) => (
+              <TrendingTokensSkeleton key={`watchlist-skeleton-${index}`} />
+            ))}
+          </Box>
+        );
       }
 
       if (showFallback) {

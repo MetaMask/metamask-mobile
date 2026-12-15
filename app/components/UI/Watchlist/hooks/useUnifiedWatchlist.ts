@@ -8,7 +8,7 @@ import {
   selectTokenWatchlistEnabled,
 } from '../../Assets/selectors/featureFlags';
 import { useTokenWatchlistQuery } from '../../Assets/watchlist/hooks/useTokenWatchlistQuery';
-import { tokenWatchlistQueryKeys } from '../../Assets/watchlist/hooks/watchlist-query-keys';
+import { tokenWatchlistQueryKeys } from '../../../../core/ReactQueryService/watchlistQueryKeys';
 import { useTokenWatchlistMembershipQuery } from '../../Assets/watchlist/hooks/useTokenWatchlist';
 import { mapWatchlistTokenToTrendingAsset } from '../../../Views/Homepage/Sections/Watchlist/utils/mapWatchlistTokenToTrendingAsset';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
@@ -64,6 +64,7 @@ export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
     error: tokenError,
     refetch: refetchTokens,
   } = useTokenWatchlistQuery({ skipRemoteFetch: isOffline });
+  const hasTokenData = tokenData !== undefined;
   const {
     markets,
     isLoading: isPerpsLoading,
@@ -235,9 +236,11 @@ export const useUnifiedWatchlist = (): UnifiedWatchlistResult => {
     // IDs so stale/unhydrated blob entries don't skew analytics or suggestions.
     tokenCount: isTokenWatchlistEnabled ? tokens.length : 0,
     perpsCount: isPerpsEnabled ? watchlistSymbols.length : 0,
+    hasTokenData,
     isInitialLoading:
       isRefreshing ||
       (isTokenWatchlistEnabled &&
+        !hasTokenData &&
         (isTokenMembershipLoading || (!isOffline && isTokenLoading))) ||
       (isPerpsEnabled && isPerpsLoading && !isOffline) ||
       isOrderLoading,

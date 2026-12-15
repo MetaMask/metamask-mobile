@@ -14,7 +14,7 @@ import {
   type WatchlistBlob,
   writeToTokenWatchList,
 } from '../storage';
-import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
+import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
 import type { WatchlistTokenMetadata } from '../utils/getTokens';
 import {
   tokenWatchlistBatcher,

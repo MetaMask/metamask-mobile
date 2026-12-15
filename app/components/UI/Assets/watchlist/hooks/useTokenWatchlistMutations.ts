@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import type { CaipAssetType } from '@metamask/utils';
 
 import { syncPriceAlertsWatchlistMirror } from '../../PriceAlerts/syncWatchlistMirror';
@@ -10,7 +14,7 @@ import {
 } from '../storage';
 import { createAsyncBatcher } from '../utils/createAsyncBatcher';
 import type { WatchlistTokenMetadata } from '../utils/getTokens';
-import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
+import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
 
 export type WatchlistAddEntry = CaipAssetType | WatchlistTokenMetadata;
 export type WatchlistAddInput = WatchlistAddEntry | WatchlistAddEntry[];
@@ -30,7 +34,7 @@ export type WatchlistOp =
 
 interface WatchlistMutationContext {
   prevBlob: WatchlistBlob | undefined;
-  prevHydrated: WatchlistTokenMetadata[] | undefined;
+  prevHydrated: [QueryKey, WatchlistTokenMetadata[] | undefined][];
 }
 
 const toStrings = (input: readonly CaipAssetType[]): string[] =>
@@ -177,11 +181,14 @@ const useWatchlistMutation = <TInput>({
       const prevBlob = queryClient.getQueryData<WatchlistBlob>(
         tokenWatchlistQueryKeys.blob,
       );
-      const prevHydrated = queryClient.getQueryData<WatchlistTokenMetadata[]>(
-        tokenWatchlistQueryKeys.hydrated,
+      const prevHydrated = queryClient.getQueriesData<WatchlistTokenMetadata[]>(
+        { queryKey: tokenWatchlistQueryKeys.hydrated },
       );
+      const hydratedSnapshot = prevHydrated.find(
+        ([, tokens]) => tokens !== undefined,
+      )?.[1];
       const nextAssets = applyOptimistic(
-        resolveOptimisticBaseAssets(prevBlob, prevHydrated),
+        resolveOptimisticBaseAssets(prevBlob, hydratedSnapshot),
         input,
       );
 
@@ -192,16 +199,15 @@ const useWatchlistMutation = <TInput>({
           version: 1,
         }),
       );
-      queryClient.setQueryData<WatchlistTokenMetadata[]>(
-        tokenWatchlistQueryKeys.hydrated,
-        (old) => {
+      for (const [queryKey] of prevHydrated) {
+        queryClient.setQueryData<WatchlistTokenMetadata[]>(queryKey, (old) => {
           if (old === undefined) {
             return old;
           }
           const tokens = [...(optimisticTokens?.(input) ?? []), ...old];
           return applyOptimisticToHydrated(tokens, nextAssets);
-        },
-      );
+        });
+      }
 
       return { prevBlob, prevHydrated };
     },
@@ -215,11 +221,10 @@ const useWatchlistMutation = <TInput>({
         // onMutate seeds blob when the cache was cold; drop it on rollback.
         queryClient.removeQueries({ queryKey: tokenWatchlistQueryKeys.blob });
       }
-      if (ctx?.prevHydrated !== undefined) {
-        queryClient.setQueryData(
-          tokenWatchlistQueryKeys.hydrated,
-          ctx.prevHydrated,
-        );
+      for (const [queryKey, tokens] of ctx?.prevHydrated ?? []) {
+        if (tokens !== undefined) {
+          queryClient.setQueryData(queryKey, tokens);
+        }
       }
     },
     onSettled: (_data, _error, input) => {

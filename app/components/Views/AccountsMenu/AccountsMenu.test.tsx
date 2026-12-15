@@ -124,6 +124,7 @@ jest.mock('../../../core/redux/slices/bridge', () => ({
 }));
 
 jest.mock('../../../selectors/accountsController', () => ({
+  ...jest.requireActual('../../../selectors/accountsController'),
   selectSelectedInternalAccountAddress: jest.fn(() => null),
 }));
 

@@ -7,7 +7,7 @@ import {
   useTokenWatchlistAddItemMutation,
   useTokenWatchlistRemoveItemMutation,
 } from './useTokenWatchlistMutations';
-import { tokenWatchlistQueryKeys } from './watchlist-query-keys';
+import { tokenWatchlistQueryKeys } from '../../../../../core/ReactQueryService/watchlistQueryKeys';
 
 export const useTokenWatchlistMembershipQuery = (
   enabled = true,
