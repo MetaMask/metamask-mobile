@@ -3,7 +3,11 @@ import { Platform } from 'react-native';
 import { PredictApiReadClient } from '../adapters/remote/PredictApiReadClient';
 import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
 import { refreshVenueProfile } from './venueSigningProfiles';
+import { analytics } from '../../../../util/analytics/analytics';
 
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn() },
+}));
 jest.mock('./venueProfileRegistryUrl', () => ({
   getVenueProfileRegistryUrl: () => 'https://registry.example/',
 }));
@@ -38,5 +42,20 @@ describe('default venue profile resolver', () => {
     expect(jest.mocked(PredictApiReadClient)).toHaveBeenCalledWith(
       expect.objectContaining({ clientPlatform: 'android' }),
     );
+  });
+
+  it('passes a request-time analytics getter to both of its Predict API clients', async () => {
+    await refreshVenueProfile(true);
+    jest.mocked(analytics.isEnabled).mockReturnValue(true);
+
+    const remoteOptions = jest.mocked(RemoteVenueProfileClient).mock
+      .calls[0][0] as { getAnalyticsEnabled?: () => boolean };
+    const readOptions = jest.mocked(PredictApiReadClient).mock.calls[0][0] as {
+      getAnalyticsEnabled?: () => boolean;
+    };
+
+    expect(remoteOptions.getAnalyticsEnabled?.()).toBe(true);
+    expect(readOptions.getAnalyticsEnabled?.()).toBe(true);
+    expect(analytics.isEnabled).toHaveBeenCalledTimes(2);
   });
 });
