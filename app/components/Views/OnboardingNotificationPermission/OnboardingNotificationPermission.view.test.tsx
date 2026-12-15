@@ -153,8 +153,6 @@ describeForPlatforms('onboarding notification consent', ({ os }) => {
         expect(view.store.getState().security.dataCollectionForMarketing).toBe(
           hasMarketingConsent,
         );
-        // The screen never writes marketing consent, so the auth server is not
-        // told anything whether the user accepted earlier or declined.
         expect(updateMarketingOptInStatus).not.toHaveBeenCalled();
         expect(await storageWrapper.getItem(PUSH_PRE_PROMPT_SHOWN)).toBe(TRUE);
         expect(notifee.requestPermission).not.toHaveBeenCalled();

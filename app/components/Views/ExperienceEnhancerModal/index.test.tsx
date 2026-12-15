@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { setDataCollectionForMarketing } from '../../../actions/security';
 import { strings } from '../../../../locales/i18n';
 import OAuthService from '../../../core/OAuthService/OAuthService';
+import Logger from '../../../util/Logger';
 import ExperienceEnhancerModal from './';
 import { ExperienceEnhancerBottomSheetSelectorsIDs } from './ExperienceEnhancerModal.testIds';
 
@@ -52,6 +53,7 @@ describe('ExperienceEnhancerModal', () => {
   const updateMarketingOptInStatusMock = jest.mocked(
     OAuthService.updateMarketingOptInStatus,
   );
+  let loggerErrorSpy: jest.SpyInstance;
 
   beforeEach(() => {
     (useDispatch as jest.Mock).mockReturnValue(dispatchMock);
@@ -59,10 +61,12 @@ describe('ExperienceEnhancerModal', () => {
       (selector: (state: unknown) => unknown) => selector({}),
     );
     updateMarketingOptInStatusMock.mockResolvedValue(undefined);
+    loggerErrorSpy = jest.spyOn(Logger, 'error').mockImplementation(jest.fn());
     mockIsEnabled.mockReturnValue(true);
   });
 
   afterEach(() => {
+    loggerErrorSpy.mockRestore();
     jest.clearAllMocks();
   });
 
@@ -78,6 +82,7 @@ describe('ExperienceEnhancerModal', () => {
     expect(dispatchMock).toHaveBeenCalledWith(
       setDataCollectionForMarketing(false),
     );
+    expect(updateMarketingOptInStatusMock).toHaveBeenCalledTimes(1);
     expect(updateMarketingOptInStatusMock).toHaveBeenCalledWith(false);
   });
 
@@ -93,6 +98,7 @@ describe('ExperienceEnhancerModal', () => {
     expect(dispatchMock).toHaveBeenCalledWith(
       setDataCollectionForMarketing(true),
     );
+    expect(updateMarketingOptInStatusMock).toHaveBeenCalledTimes(1);
     expect(updateMarketingOptInStatusMock).toHaveBeenCalledWith(true);
   });
 
@@ -112,7 +118,8 @@ describe('ExperienceEnhancerModal', () => {
 
   it('keeps the local decision when the auth server sync fails', async () => {
     useSelectorMock.mockReturnValue(true);
-    updateMarketingOptInStatusMock.mockRejectedValue(new Error('sync failed'));
+    const syncError = new Error('sync failed');
+    updateMarketingOptInStatusMock.mockRejectedValue(syncError);
     const { getByTestId } = render(<ExperienceEnhancerModal />);
 
     fireEvent.press(
@@ -130,6 +137,7 @@ describe('ExperienceEnhancerModal', () => {
     expect(dispatchMock).not.toHaveBeenCalledWith(
       setDataCollectionForMarketing(true),
     );
+    expect(loggerErrorSpy).toHaveBeenCalledWith(syncError);
   });
 
   it('sends marketing consent signals when MetaMetrics is on', () => {

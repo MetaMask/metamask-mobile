@@ -17,6 +17,7 @@ import { MetaMetricsEvents } from '../../../../../../core/Analytics';
 import Routes from '../../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../../locales/i18n';
 import OAuthService from '../../../../../../core/OAuthService/OAuthService';
+import Logger from '../../../../../../util/Logger';
 import { selectIsPna25Acknowledged } from '../../../../../../selectors/legalNotices';
 import { storePna25Acknowledged } from '../../../../../../actions/legalNotices';
 
@@ -61,7 +62,6 @@ jest.mock('../../../../../../util/analytics/analytics', () => ({
 
 jest.mock('../../../../../../core/OAuthService/OAuthService', () => ({
   updateMarketingOptInStatus: jest.fn(),
-  getMarketingOptInStatus: jest.fn(),
 }));
 
 const mockAutoSignIn = jest.fn();
@@ -81,11 +81,6 @@ const mockMetrics = mockAnalytics;
 const mockUpdateMarketingOptInStatus =
   OAuthService.updateMarketingOptInStatus as jest.MockedFunction<
     typeof OAuthService.updateMarketingOptInStatus
-  >;
-
-const mockGetMarketingOptInStatus =
-  OAuthService.getMarketingOptInStatus as jest.MockedFunction<
-    typeof OAuthService.getMarketingOptInStatus
   >;
 
 jest.mock('../../../../../../selectors/onboarding', () => ({
@@ -796,8 +791,17 @@ describe('MetaMetricsAndDataCollectionSection', () => {
   });
 
   describe('Marketing OAuth backend sync', () => {
+    let loggerErrorSpy: jest.SpyInstance;
+
     beforeEach(() => {
       mockUpdateMarketingOptInStatus.mockResolvedValue(undefined);
+      loggerErrorSpy = jest
+        .spyOn(Logger, 'error')
+        .mockImplementation(jest.fn());
+    });
+
+    afterEach(() => {
+      loggerErrorSpy.mockRestore();
     });
 
     it.each([true, false])(
@@ -823,16 +827,35 @@ describe('MetaMetricsAndDataCollectionSection', () => {
             value,
           );
         });
+        expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledTimes(1);
         expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledWith(value);
-        expect(mockGetMarketingOptInStatus).not.toHaveBeenCalled();
       },
     );
 
-    it('keeps the local marketing decision when the OAuth backend sync fails', async () => {
+    it('does not post to the OAuth backend for non-social-login users', async () => {
       mockMetrics.isEnabled.mockReturnValue(true);
-      mockUpdateMarketingOptInStatus.mockRejectedValue(
-        new Error('sync failed'),
+
+      const { findByTestId, store } = renderScreen(
+        MetaMetricsAndDataCollectionSection,
+        { name: 'MetaMetricsAndDataCollectionSection' },
+        { state: initialStateMarketingFalse },
       );
+
+      const marketingSwitch = await findByTestId(
+        SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
+      );
+      fireEvent(marketingSwitch, 'valueChange', true);
+
+      await waitFor(() => {
+        expect(store.getState().security.dataCollectionForMarketing).toBe(true);
+      });
+      expect(mockUpdateMarketingOptInStatus).not.toHaveBeenCalled();
+    });
+
+    it('keeps the local marketing decision and logs when the OAuth backend sync fails', async () => {
+      mockMetrics.isEnabled.mockReturnValue(true);
+      const syncError = new Error('sync failed');
+      mockUpdateMarketingOptInStatus.mockRejectedValue(syncError);
 
       const { findByTestId, store } = renderScreen(
         MetaMetricsAndDataCollectionSection,
@@ -850,23 +873,10 @@ describe('MetaMetricsAndDataCollectionSection', () => {
         expect(store.getState().security.dataCollectionForMarketing).toBe(
           false,
         );
+        expect(loggerErrorSpy).toHaveBeenCalledWith(syncError);
       });
+      expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledTimes(1);
       expect(mockUpdateMarketingOptInStatus).toHaveBeenCalledWith(false);
-      expect(store.getState().security.dataCollectionForMarketing).toBe(false);
-    });
-
-    it('does not fetch the marketing opt-in status on mount for social login users', async () => {
-      const { findByTestId, store } = renderScreen(
-        MetaMetricsAndDataCollectionSection,
-        { name: 'MetaMetricsAndDataCollectionSection' },
-        { state: initialStateSocialLogin(false) },
-      );
-
-      await findByTestId(
-        SecurityPrivacyViewSelectorsIDs.DATA_COLLECTION_SWITCH,
-      );
-
-      expect(mockGetMarketingOptInStatus).not.toHaveBeenCalled();
       expect(store.getState().security.dataCollectionForMarketing).toBe(false);
     });
   });

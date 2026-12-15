@@ -630,20 +630,9 @@ export class OAuthMockttpService {
   }
 
   /**
-   * Mock marketing opt-in status to avoid real API calls
+   * Mock marketing opt-in status writes to avoid real API calls
    */
   private async setupMarketingOptInMock(server: Mockttp): Promise<void> {
-    // GET request
-    await server
-      .forGet('/proxy')
-      .matching((request) => {
-        const url = this.getDecodedProxiedURL(request.url);
-        return url.includes('/api/v1/oauth/marketing_opt_in_status');
-      })
-      .asPriority(1000)
-      .thenJson(200, { is_opt_in: true });
-
-    // POST request
     await server
       .forPost('/proxy')
       .matching((request) => {
