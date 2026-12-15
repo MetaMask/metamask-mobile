@@ -4,6 +4,7 @@ import { cloneDeep } from 'lodash';
 import { act, fireEvent } from '@testing-library/react-native';
 import { BackHandler, ScrollView, StyleSheet } from 'react-native';
 import { BottomSheet } from '@metamask/design-system-react-native';
+import { PerpsTradeSheetSelectorsIDs } from '../../../../UI/Perps/Perps.testIds';
 import { Severity } from '../../types/alerts';
 import {
   useSafeAreaFrame,
@@ -404,6 +405,7 @@ describe('Confirm', () => {
         ConfirmationLoader.PrefillCustomAmount,
         'prefill-custom-amount-info-skeleton',
       ],
+      [ConfirmationLoader.PerpsOrder, PerpsTradeSheetSelectorsIDs.PLACEHOLDER],
     ])(
       'renders %s skeleton inside the non-dismissible sheet',
       (loader, skeletonTestId) => {

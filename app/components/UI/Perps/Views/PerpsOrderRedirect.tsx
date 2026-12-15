@@ -31,6 +31,7 @@ import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
 } from '../utils/perpsTradeSheetInteractiveTrace';
+import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component.constants';
 
 type RouteParams = RouteProp<PerpsNavigationParamList, 'PerpsOrderRedirect'>;
 
@@ -88,6 +89,7 @@ const PerpsOrderRedirect: React.FC = () => {
       source: orderSource,
       useBottomSheet: true,
       forceBottomSheet: true,
+      ...(opensSheetFirst ? { loader: ConfirmationLoader.PerpsOrder } : {}),
       ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
       ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
       ...(isCopyTrade ? { isCopyTrade: true } : {}),
@@ -97,6 +99,7 @@ const PerpsOrderRedirect: React.FC = () => {
       asset,
       leverage,
       orderSource,
+      opensSheetFirst,
       stayOnCurrentScreen,
       copyTradeOrigin,
       isCopyTrade,

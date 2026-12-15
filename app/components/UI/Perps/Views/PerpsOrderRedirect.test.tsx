@@ -17,6 +17,7 @@ import {
   startPerpsTradeSheetInteractiveTrace,
 } from '../utils/perpsTradeSheetInteractiveTrace';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
+import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component.constants';
 
 // Legacy deposit lifecycle cases retain the Hyperliquid route. Lighter routing
 // is covered with real Redux state in PerpsOrderRedirect.view.test.tsx.
@@ -392,6 +393,7 @@ describe('PerpsOrderRedirect', () => {
           leverage: 8,
           useBottomSheet: true,
           forceBottomSheet: true,
+          loader: ConfirmationLoader.PerpsOrder,
           stayOnCurrentScreen: true,
         }),
       );

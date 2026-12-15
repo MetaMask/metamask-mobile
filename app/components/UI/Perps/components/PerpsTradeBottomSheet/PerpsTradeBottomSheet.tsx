@@ -3,6 +3,7 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  Skeleton,
   Text,
   TextVariant,
   type BottomSheetRef,
@@ -21,12 +22,15 @@ import React, {
 import { useNavigation } from '@react-navigation/native';
 import { BackHandler, type LayoutChangeEvent } from 'react-native';
 import Animated, {
+  useReducedMotion,
   useSharedValue,
   type EntryExitAnimationFunction,
   type SharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { AnimationDuration } from '@metamask/design-tokens';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { PerpsTradeSheetSelectorsIDs } from '../../Perps.testIds';
 
 export type PerpsTradeSheetScreen =
@@ -207,43 +211,52 @@ export const PerpsTradeSheetFrame: React.FC<{
 };
 
 /**
- * Static stand-in for the trade content while it mounts, sized to the last
+ * Skeleton stand-in for the trade content while it mounts, sized to the last
  * trade content laid out.
  */
 export const PerpsTradeSheetPlaceholder: React.FC<{
-  onLayout: () => void;
-}> = ({ onLayout }) => (
-  <Box
-    accessible={false}
-    testID={PerpsTradeSheetSelectorsIDs.PLACEHOLDER}
-    style={{ height: lastRootHeight ?? DEFAULT_PLACEHOLDER_HEIGHT }}
-    onLayout={onLayout}
-    paddingHorizontal={4}
-    paddingTop={2}
-    gap={6}
-  >
+  onLayout?: () => void;
+}> = ({ onLayout }) => {
+  const hardwareTier = getHardwareTier();
+  const networkTier = useNetworkTier();
+  const prefersReducedMotion = useReducedMotion();
+  const pauseSkeleton =
+    hardwareTier === 'LOW' || networkTier === 'NONE' || prefersReducedMotion;
+  const motionProps = pauseSkeleton ? { autoPlay: false } : {};
+
+  return (
     <Box
-      flexDirection={BoxFlexDirection.Row}
-      alignItems={BoxAlignItems.Center}
-      gap={3}
+      accessible={false}
+      testID={PerpsTradeSheetSelectorsIDs.PLACEHOLDER}
+      style={{ height: lastRootHeight ?? DEFAULT_PLACEHOLDER_HEIGHT }}
+      onLayout={onLayout}
+      paddingHorizontal={4}
+      paddingTop={2}
+      gap={6}
     >
-      <Box className="size-10 rounded-full bg-muted" />
-      <Box gap={2}>
-        <Box className="h-4 w-24 rounded bg-muted" />
-        <Box className="h-3 w-32 rounded bg-muted" />
+      <Box
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        gap={3}
+      >
+        <Skeleton className="size-10 rounded-full" {...motionProps} />
+        <Box gap={2}>
+          <Skeleton className="h-4 w-24 rounded" {...motionProps} />
+          <Skeleton className="h-3 w-32 rounded" {...motionProps} />
+        </Box>
+      </Box>
+      <Box alignItems={BoxAlignItems.Center}>
+        <Skeleton className="h-10 w-28 rounded-lg" {...motionProps} />
+      </Box>
+      <Skeleton className="h-2 w-full rounded-full" {...motionProps} />
+      <Box gap={4}>
+        <Skeleton className="h-4 w-full rounded" {...motionProps} />
+        <Skeleton className="h-4 w-full rounded" {...motionProps} />
+        <Skeleton className="h-4 w-full rounded" {...motionProps} />
       </Box>
     </Box>
-    <Box alignItems={BoxAlignItems.Center}>
-      <Box className="h-10 w-28 rounded-lg bg-muted" />
-    </Box>
-    <Box className="h-2 w-full rounded-full bg-muted" />
-    <Box gap={4}>
-      <Box className="h-4 w-full rounded bg-muted" />
-      <Box className="h-4 w-full rounded bg-muted" />
-      <Box className="h-4 w-full rounded bg-muted" />
-    </Box>
-  </Box>
-);
+  );
+};
 
 export interface PerpsTradeBottomSheetProps<Screen extends string> {
   onClose: () => void;
