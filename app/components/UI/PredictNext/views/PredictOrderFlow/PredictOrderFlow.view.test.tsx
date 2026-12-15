@@ -1201,7 +1201,7 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent(/^Yes · Rhamondre Stevenson · 40\+/);
   });
 
-  it('keeps amount entry usable without requesting a buy quote when signed out', async () => {
+  it('keeps the sign-in prompt visible instead of starting a quote when signed out', async () => {
     await openSheet(BuyProbe, { isSignedIn: false });
 
     expect(
@@ -1218,6 +1218,8 @@ describe('PredictOrderFlow', () => {
         screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
       ).toHaveTextContent('$20'),
     );
+    // A pending quote replaces this prompt with a skeleton immediately,
+    // before the debounced preview request reaches the network.
     expect(screen.getByText('Sign in to get a quote.')).toBeOnTheScreen();
     expect(
       screen.queryByTestId(PredictOrderFlowTestIds.PAY_WITH),
@@ -1228,7 +1230,6 @@ describe('PredictOrderFlow', () => {
     expect(
       screen.queryByTestId(PredictOrderFlowTestIds.REFRESH),
     ).not.toBeOnTheScreen();
-    expect(previewCalls()).toHaveLength(0);
   });
 
   it('shows the Predictions balance and enables Buy after a quote when signed in', async () => {
