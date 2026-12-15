@@ -327,8 +327,7 @@ const GameStatus = ({ label, isLive }: { label: string; isLive: boolean }) => (
 );
 
 /**
- * The start time sits directly under the status. When scores take up the
- * middle column, the period and clock get the full header width instead.
+ * Let the start time wrap rather than truncate it at larger text sizes.
  */
 const GameStatusDetail = ({ metadata }: { metadata: string }) =>
   metadata ? (
@@ -351,6 +350,8 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
 
   const presentation = createGamePresentation(event, game);
   const order = getGameTeamOrder(game);
+  // Live updates can omit scores. Keep the full row for the period and clock.
+  const detailInColumn = game.status === 'scheduled' && !game.score;
   const detail = (
     <GameStatusDetail metadata={presentation.status.detail.metadata} />
   );
@@ -367,24 +368,26 @@ export const GameEventHeader = ({ event }: { event: PredictEvent }) => {
 
   // With the screen's 16px padding, the 56px Team columns put each 40px
   // helmet 40px from the screen edge. An 8px gap keeps the two Teams, their
-  // scores and the status inside the narrowest supported width; the period
-  // and clock take the line below rather than the space between the scores.
+  // scores and the status inside the narrowest supported width.
   return (
     <Box testID={PredictEventScreenTestIds.GAME_HEADER} className="gap-1 p-4">
       <Box className="flex-row items-center justify-between gap-2">
         <GameTeam {...teamProps(order[0])} />
         <GameScore score={game.score?.[order[0]]} selection={order[0]} />
-        <Box accessible={false} className="min-w-0 flex-1 gap-1">
+        <Box
+          testID={PredictEventScreenTestIds.GAME_STATUS_COLUMN}
+          className="min-w-0 flex-1 gap-1"
+        >
           <GameStatus
             label={presentation.status.detail.label}
             isLive={game.status === 'in_progress'}
           />
-          {game.score ? null : detail}
+          {detailInColumn ? detail : null}
         </Box>
         <GameScore score={game.score?.[order[1]]} selection={order[1]} />
         <GameTeam {...teamProps(order[1])} />
       </Box>
-      {game.score ? detail : null}
+      {detailInColumn ? null : detail}
     </Box>
   );
 };
