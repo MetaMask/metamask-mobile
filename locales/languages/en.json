@@ -11354,7 +11354,6 @@
       "network_fee": "Network fee",
       "bridge_fee": "Bridge provider fee",
       "provider_fee": "Provider fee",
-      "lighter_fee": "Lighter fee",
       "sending": "Sending"
     },
     "title": {

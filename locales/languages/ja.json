@@ -11274,7 +11274,6 @@
       "network_fee": "ネットワーク手数料",
       "bridge_fee": "ブリッジプロバイダー手数料",
       "provider_fee": "プロバイダーの手数料",
-      "lighter_fee": "Lighter手数料",
       "sending": "送信中"
     },
     "title": {
