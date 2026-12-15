@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useStore } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import type {
@@ -12,7 +12,11 @@ import type {
 } from '@metamask/kyc-controller';
 import Engine from '../../../../../../core/Engine';
 import Logger from '../../../../../../util/Logger';
+import { setVbaSplashSeen } from '../../../../../../actions/user';
 import type { RootState } from '../../../../../../reducers';
+import { selectIsUnlocked } from '../../../../../../selectors/keyringController';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
+import { selectBasicFunctionalityEnabled } from '../../../../../../selectors/settings';
 import {
   selectKycProviderFlowStatus,
   selectKycSessionStatus,
@@ -22,6 +26,8 @@ import {
   selectSelectedVbaWalletAddress,
   selectUsableVbaAutoramp,
 } from '../../../../../../selectors/rampsController';
+import { VBA_KYC_VENDOR } from '../constants';
+import { shouldShowVbaSplashForState } from './useVbaOnboardingRouting';
 import { useVbaEligibility } from './useVbaEligibility';
 import { hasVbaWalletEvidence } from '../vbaWalletEvidence';
 import { hasAcceptedVbaVendorTerms } from '../vbaVendorTermsStorage';
@@ -62,11 +68,16 @@ export type VbaHomeCard =
   /** FINISH_VERIFICATION — Figma node 2267-18364. */
   | { type: 'finish_verification' }
   /**
-   * KYC rejected or retry — stub. No card exists in Figma for this state yet
-   * (design question pending in TRAM-4099); hosts render it as `none` until
-   * design answers.
+   * KYC_DECISION — terminal rejection (`finalStatus === 'rejected'`).
+   * Dismissible. Its CTA opens the MetaMask support article.
    */
-  | { type: 'kyc_decision' };
+  | { type: 'kyc_decision' }
+  /**
+   * KYC_RETRY — non-terminal retry (`finalStatus === 'retry'`). The user can
+   * still resubmit documents. Its CTA opens VBA onboarding, which lands on
+   * the retry screen. Visible copy reuses finish_verification.
+   */
+  | { type: 'kyc_retry' };
 
 /** Inputs for {@link getVbaHomeCard}. */
 export interface VbaHomeCardInputs {
@@ -134,12 +145,13 @@ const EMPTY_WALLET_REGISTRATIONS: readonly MoneyAccountWalletRegistration[] =
  *
  * Rules 1–2 (none and get_started) short-circuit before the session rules, so
  * an approved session always reaches rule 3 and a fresh user without any
- * evidence always reaches rule 2. Anything left after rule 6 (for example a
- * wallet whose only autoramp is dead, with no session, terms, or
- * registration) renders no card — reinstall discovery is a follow-up.
+ * evidence always reaches rule 2. Rule 4 splits the KYC outcome: `rejected`
+ * is the terminal `kyc_decision` card, and `retry` is the non-terminal
+ * `kyc_retry` card (the user can still resubmit). Anything left after rule 6
+ * (for example a wallet whose only autoramp is dead, with no session, terms,
+ * or registration) renders no card — reinstall discovery is a follow-up.
  *
- * @returns The card identity. `{ type: 'kyc_decision' }` is a stub that hosts
- * render as `none` until the rejected/retry design lands.
+ * @returns The card identity.
  */
 export function getVbaHomeCard({
   isEligible,
@@ -191,13 +203,16 @@ export function getVbaHomeCard({
     return { type: 'identity_verified' };
   }
 
-  // 4. KYC rejected or retry — no card exists in Figma yet (design question
-  // pending in TRAM-4099). Stub: hosts render this as `none` for now.
-  if (
-    sessionStatus?.finalStatus === 'rejected' ||
-    sessionStatus?.finalStatus === 'retry'
-  ) {
+  // 4. Terminal KYC rejection. Dismissible; its CTA opens support.
+  if (sessionStatus?.finalStatus === 'rejected') {
     return { type: 'kyc_decision' };
+  }
+
+  // 4b. KYC asked for another submission (`finalStatus === 'retry'`, for
+  // example a proof-of-address resubmit). The user can still resubmit. The
+  // CTA opens VBA onboarding, which lands on the retry screen.
+  if (sessionStatus?.finalStatus === 'retry') {
+    return { type: 'kyc_retry' };
   }
 
   // 5. Genuinely in review: the relay decision is pending or approved while
@@ -322,9 +337,10 @@ export const useVbaHomeCard = (): VbaHomeCard => {
   const sessionStatus = useSelector(selectKycSessionStatus);
   const providerFlowStatus = useSelector(selectKycProviderFlowStatus);
   // Dev-only demo override: honor MM_MONEY_VBA_KYC_STATUS_OVERRIDE for the
-  // home card the same way onboarding does (applyVbaDevOverrides), so demos
-  // can force the rejected state without vendor-side changes. No-op when the
-  // env var is unset, in production builds, or without a stored session.
+  // home card the same way onboarding does (applyVbaDevOverrides). `rejected`
+  // forces the terminal card and `retry` forces the needs-more-info card,
+  // without vendor-side changes. No-op when the env var is unset, in
+  // production builds, or without a stored session.
   const kycStatusOverride = getVbaKycStatusOverride();
   // Memoized so the card memo below sees a stable reference: without it, the
   // dev-override spread would build a new object every render.
@@ -496,5 +512,112 @@ export const useVbaHomeCardRefresh = (): void => {
       });
       return undefined;
     }, [isEligible, walletAddress]),
+  );
+};
+
+/** Wallets that returned null (404) from account discovery this app session. */
+const noSessionDiscoveryWallets = new Set<string>();
+
+/** In-flight discovery requests keyed by normalized wallet address. */
+const inFlightDiscoveryByWallet = new Map<
+  string,
+  Promise<KycSessionStatus | null>
+>();
+
+/** Clears module-level account discovery caches between unit tests. */
+export const resetVbaAccountDiscoveryForTests = (): void => {
+  noSessionDiscoveryWallets.clear();
+  inFlightDiscoveryByWallet.clear();
+};
+
+/**
+ * Checks whether an eligible user whose local splash gate is still open
+ * already has a server-side Iron KYC session (for example after a reinstall).
+ * A returned session marks `vbaSplashSeen` so the first-time splash is skipped.
+ * A null (404) response is remembered per wallet for this app session so
+ * repeat Money home focuses do not resend. Errors are ignored and retry on the
+ * next focus.
+ */
+export const useVbaAccountDiscovery = (): void => {
+  const { isEligible } = useVbaEligibility();
+  const networkTier = useNetworkTier();
+  const walletAddress = useSelector(selectSelectedVbaWalletAddress);
+  const isUnlocked = useSelector(selectIsUnlocked);
+  const isSignedIn = useSelector(selectIsSignedIn);
+  const isBasicFunctionalityEnabled = useSelector(
+    selectBasicFunctionalityEnabled,
+  );
+  const store = useStore<RootState>();
+  const networkTierRef = useRef(networkTier);
+  networkTierRef.current = networkTier;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (
+        !isEligible ||
+        !walletAddress ||
+        !isUnlocked ||
+        !isSignedIn ||
+        !isBasicFunctionalityEnabled ||
+        networkTierRef.current === 'NONE'
+      ) {
+        return undefined;
+      }
+
+      const normalizedWallet = walletAddress.toLowerCase();
+      if (noSessionDiscoveryWallets.has(normalizedWallet)) {
+        return undefined;
+      }
+
+      if (!shouldShowVbaSplashForState(store.getState())) {
+        return undefined;
+      }
+
+      let cancelled = false;
+      let request = inFlightDiscoveryByWallet.get(normalizedWallet);
+      if (!request) {
+        const pendingRequest =
+          Engine.context.KycController.getSessionStatusForVendor(
+            VBA_KYC_VENDOR,
+          );
+        const clearInFlight = (): void => {
+          if (
+            inFlightDiscoveryByWallet.get(normalizedWallet) === pendingRequest
+          ) {
+            inFlightDiscoveryByWallet.delete(normalizedWallet);
+          }
+        };
+        pendingRequest.then(clearInFlight, clearInFlight);
+        inFlightDiscoveryByWallet.set(normalizedWallet, pendingRequest);
+        request = pendingRequest;
+      }
+
+      request
+        .then((session) => {
+          if (cancelled) {
+            return;
+          }
+          if (session) {
+            store.dispatch(setVbaSplashSeen(true));
+            return;
+          }
+          noSessionDiscoveryWallets.add(normalizedWallet);
+        })
+        .catch(() => {
+          // Opportunistic lookup: stay silent on transient errors and retry on
+          // the next focus.
+        });
+
+      return (): void => {
+        cancelled = true;
+      };
+    }, [
+      isBasicFunctionalityEnabled,
+      isEligible,
+      isSignedIn,
+      isUnlocked,
+      store,
+      walletAddress,
+    ]),
   );
 };

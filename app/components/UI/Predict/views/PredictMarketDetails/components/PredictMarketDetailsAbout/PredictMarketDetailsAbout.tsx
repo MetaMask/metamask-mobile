@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { Pressable } from 'react-native';
-import { strings } from '../../../../../../../../locales/i18n';
+import I18n, { strings } from '../../../../../../../../locales/i18n';
+import { getIntlDateTimeFormatter } from '../../../../../../../util/intl';
 import {
   Box,
   BoxFlexDirection,
@@ -23,6 +24,14 @@ export interface PredictMarketDetailsAboutProps {
   onPolymarketResolution: () => void;
 }
 
+// Intl throws on an invalid date, which would crash the screen.
+const formatEndDate = (endDate?: string): string => {
+  const date = new Date(endDate ?? '');
+  return isNaN(date.getTime())
+    ? 'N/A'
+    : getIntlDateTimeFormatter(I18n.locale).format(date);
+};
+
 interface AboutRowProps {
   icon: IconName;
   label: string;
@@ -37,12 +46,12 @@ const AboutRow = ({ icon, label, value, children }: AboutRowProps) => (
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
-    twClassName="gap-3"
+    className="gap-3"
   >
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-3"
+      className="gap-3"
     >
       <Icon name={icon} size={IconSize.Md} color={IconColor.IconAlternative} />
       <Text
@@ -63,8 +72,8 @@ const AboutRow = ({ icon, label, value, children }: AboutRowProps) => (
 
 const PredictMarketDetailsAbout = memo(
   ({ market, onPolymarketResolution }: PredictMarketDetailsAboutProps) => (
-    <Box twClassName="gap-6">
-      <Box twClassName="gap-2">
+    <Box className="gap-6">
+      <Box className="gap-2">
         <AboutRow
           icon={IconName.Chart}
           label={strings('predict.market_details.volume')}
@@ -73,11 +82,7 @@ const PredictMarketDetailsAbout = memo(
         <AboutRow
           icon={IconName.Clock}
           label={strings('predict.market_details.end_date')}
-          value={
-            market?.endDate
-              ? new Date(market?.endDate).toLocaleDateString()
-              : 'N/A'
-          }
+          value={formatEndDate(market?.endDate)}
         />
         <AboutRow
           icon={IconName.Bank}
@@ -86,7 +91,7 @@ const PredictMarketDetailsAbout = memo(
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-1"
+            className="gap-1"
           >
             <Pressable onPress={onPolymarketResolution}>
               <Text
@@ -104,11 +109,11 @@ const PredictMarketDetailsAbout = memo(
           </Box>
         </AboutRow>
       </Box>
-      <Box twClassName="w-full border-t border-muted" />
+      <Box className="w-full border-t border-muted" />
       <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
         {market?.description}
       </Text>
-      <Box twClassName="w-full border-t border-muted" />
+      <Box className="w-full border-t border-muted" />
       <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
         {strings('predict.market_details.disclaimer')}
       </Text>

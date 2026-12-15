@@ -29,6 +29,13 @@ jest.mock('../../../../UI/Card/components/CardButton', () => {
   };
 });
 
+jest.mock('../../../../UI/Rewards/hooks/useRewardsEarningsStatus', () => ({
+  useRewardsEarningsStatus: jest.fn(() => ({
+    showClaimIndicator: false,
+    claimableBaseUnits: undefined,
+  })),
+}));
+
 jest.mock('../../../../hooks/useAccountsMenuAttention', () => ({
   useAccountsMenuAttention: jest.fn(() => false),
 }));
@@ -36,6 +43,7 @@ jest.mock('../../../../hooks/useAccountsMenuAttention', () => ({
 let mockSocialV1Enabled = false;
 jest.mock('../../../../../selectors/featureFlagController/socialV1', () => ({
   selectIsSocialV1Enabled: jest.fn(() => mockSocialV1Enabled),
+  selectHasSocialV1Access: jest.fn(() => mockSocialV1Enabled),
 }));
 
 jest.mock('./WalletHeaderProfileAvatar', () => {

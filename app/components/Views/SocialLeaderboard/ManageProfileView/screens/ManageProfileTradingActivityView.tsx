@@ -11,6 +11,7 @@ import {
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Switch } from 'react-native';
 import { strings } from '../../../../../../locales/i18n';
+import { getProfileSaveErrorCopy } from '../errors/profileApiErrorMessageKeys';
 import ManageProfileScreenChrome from '../components/ManageProfileScreenChrome';
 import { ManageProfileTradingActivitySelectorsIDs } from '../ManageProfileView.testIds';
 import { useProfileController } from '../hooks/useProfileController';
@@ -68,10 +69,11 @@ const ManageProfileTradingActivityView: React.FC = () => {
           trading_privacy: value ? 'public' : 'private',
         });
         trackProfileEdited();
-      } catch {
+      } catch (error) {
         setOptimisticTradingActivity(undefined);
         setErrorMessage(
-          strings('social_leaderboard.manage_profile.save_error'),
+          getProfileSaveErrorCopy(error) ??
+            strings('social_leaderboard.manage_profile.save_error'),
         );
       } finally {
         setIsUpdating(false);
@@ -87,8 +89,8 @@ const ManageProfileTradingActivityView: React.FC = () => {
       headerTestID={ManageProfileTradingActivitySelectorsIDs.HEADER}
       backTestID={ManageProfileTradingActivitySelectorsIDs.BACK_BUTTON}
     >
-      <Box twClassName="px-4 pt-2" gap={4}>
-        <Box twClassName="bg-muted rounded-2xl px-4 py-3" style={styles.hug}>
+      <Box className="px-4 pt-2" gap={4}>
+        <Box className="rounded-2xl bg-muted px-4 py-3" style={styles.hug}>
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
@@ -98,7 +100,7 @@ const ManageProfileTradingActivityView: React.FC = () => {
             <Text
               variant={TextVariant.BodyMd}
               fontWeight={FontWeight.Medium}
-              twClassName="flex-1 mr-3"
+              className="mr-3 flex-1"
             >
               {strings(
                 'social_leaderboard.manage_profile.show_trading_activity',
@@ -106,7 +108,7 @@ const ManageProfileTradingActivityView: React.FC = () => {
             </Text>
             {/* No track colors: the platform switch is the same green used on
                 social onboarding. A design-system Switch would wrap this
-                control and replace its accessibility label. */}
+                control in its own row layout. */}
             <Switch
               value={isTradingActivityPublic}
               disabled={!isControllerBacked || isUpdating}
@@ -124,7 +126,7 @@ const ManageProfileTradingActivityView: React.FC = () => {
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.ErrorDefault}
-              twClassName="mt-2"
+              className="mt-2"
             >
               {errorMessage}
             </Text>

@@ -841,10 +841,13 @@ class TestSnaps {
 
   async approveNativeConfirmation() {
     // Network-added toasts can sit above the confirmation footer and steal hit tests.
-    await Assertions.expectElementToNotBeVisible(ToastModal.container, {
-      description: 'network toast dismissed before confirming snap signature',
-      timeout: 15_000,
-    });
+    await Assertions.expectElementToNotBeVisible(
+      ToastModal.designSystemContainer,
+      {
+        description: 'network toast dismissed before confirming snap signature',
+        timeout: 15_000,
+      },
+    );
     await this.blurActiveWebViewInput();
     await Utilities.waitForElementToStopMoving(this.confirmSignatureButton, {
       stableCount: 2,
@@ -856,14 +859,17 @@ class TestSnaps {
   }
 
   async approveSolanaConfirmation() {
-    await Assertions.expectElementToNotBeVisible(ToastModal.container, {
-      description:
-        'network toast dismissed before confirming Solana snap signature',
-      timeout: 15_000,
-    });
+    await Assertions.expectElementToNotBeVisible(
+      ToastModal.designSystemContainer,
+      {
+        description:
+          'network toast dismissed before confirming Solana snap signature',
+        timeout: 15_000,
+      },
+    );
     await this.blurActiveWebViewInput();
     // Multichain Solana signing can use SnapDialog/BottomSheetFooter instead of
-    // redesigned `confirm-button`.
+    // confirmation `confirm-button`.
     await Gestures.waitAndTap(
       Matchers.getElementByID(
         SolanaTestDappSelectorsWebIDs.CONFIRM_SIGN_MESSAGE_BUTTON,

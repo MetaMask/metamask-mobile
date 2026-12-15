@@ -8,14 +8,15 @@ import {
   selectUserState,
   selectMusdConversionEducationSeen,
   selectMusdConversionAssetDetailCtasSeen,
-  selectMoneyOnboardingSeen,
   selectMoneySplashSeen,
+  selectVbaSplashSeen,
   selectMoneyEarnBannerDismissedTokens,
   selectTokenOverviewChartType,
   selectTokenOverviewChartInterval,
   selectTokenIndicators,
   selectOnboardingStepperProgress,
   selectBridgeLimitTabSeen,
+  selectBridgeRecurringTabSeen,
 } from './selectors';
 import { ChartType } from '../../components/UI/Charts/AdvancedChart/AdvancedChart.types';
 import { DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL } from '../../components/UI/AssetOverview/Price/tokenOverviewChart.constants';
@@ -28,14 +29,15 @@ const mockState = {
     isConnectionRemoved: false,
     musdConversionEducationSeen: false,
     musdConversionAssetDetailCtasSeen: {} as Record<string, boolean>,
-    moneyOnboardingSeen: false,
     moneySplashSeen: false,
+    vbaSplashSeen: false,
     moneyEarnBannerDismissedTokens: {} as Record<string, boolean>,
     tokenOverviewChartType: ChartType.Line as ChartType,
     tokenOverviewChartInterval: DEFAULT_TOKEN_OVERVIEW_CHART_INTERVAL,
     tokenIndicators: [] as string[],
     onboardingStepperProgress: {} as Record<string, number>,
     bridgeLimitTabSeen: false,
+    bridgeRecurringTabSeen: false,
   },
 };
 
@@ -137,34 +139,28 @@ describe('user state selectors', () => {
     });
   });
 
-  describe('selectMoneyOnboardingSeen', () => {
-    it('returns false when money onboarding has not been seen', () => {
-      mockState.user.moneyOnboardingSeen = false;
+  describe('selectVbaSplashSeen', () => {
+    it('returns false when the VBA splash has not been seen', () => {
+      mockState.user.vbaSplashSeen = false;
 
-      const { result } = renderHook(() =>
-        useSelector(selectMoneyOnboardingSeen),
-      );
+      const { result } = renderHook(() => useSelector(selectVbaSplashSeen));
 
       expect(result.current).toBe(false);
     });
 
-    it('returns true when money onboarding has been seen', () => {
-      mockState.user.moneyOnboardingSeen = true;
+    it('returns true when the VBA splash has been seen', () => {
+      mockState.user.vbaSplashSeen = true;
 
-      const { result } = renderHook(() =>
-        useSelector(selectMoneyOnboardingSeen),
-      );
+      const { result } = renderHook(() => useSelector(selectVbaSplashSeen));
 
       expect(result.current).toBe(true);
     });
 
-    it('defaults to false when moneyOnboardingSeen is not set', () => {
+    it('defaults to false when vbaSplashSeen is not set', () => {
       // @ts-expect-error - Testing undefined state
-      mockState.user.moneyOnboardingSeen = undefined;
+      mockState.user.vbaSplashSeen = undefined;
 
-      const { result } = renderHook(() =>
-        useSelector(selectMoneyOnboardingSeen),
-      );
+      const { result } = renderHook(() => useSelector(selectVbaSplashSeen));
 
       expect(result.current).toBe(false);
     });
@@ -358,6 +354,29 @@ describe('user state selectors', () => {
 
       const { result } = renderHook(() =>
         useSelector(selectBridgeLimitTabSeen),
+      );
+
+      expect(result.current).toBe(false);
+    });
+  });
+
+  describe('selectBridgeRecurringTabSeen', () => {
+    it('returns true when the Recurring tab has been seen', () => {
+      mockState.user.bridgeRecurringTabSeen = true;
+
+      const { result } = renderHook(() =>
+        useSelector(selectBridgeRecurringTabSeen),
+      );
+
+      expect(result.current).toBe(true);
+    });
+
+    it('defaults to false when bridgeRecurringTabSeen is not set', () => {
+      // @ts-expect-error - Testing undefined state
+      mockState.user.bridgeRecurringTabSeen = undefined;
+
+      const { result } = renderHook(() =>
+        useSelector(selectBridgeRecurringTabSeen),
       );
 
       expect(result.current).toBe(false);

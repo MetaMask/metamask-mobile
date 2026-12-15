@@ -131,6 +131,57 @@ describe('Perps order lifecycle — FLOW integration', () => {
       );
     });
 
+    it('reports an order that names no mode on a flat market as isolated', async () => {
+      const perps = buildPerpsFlowHarness();
+      perps.harness.setupTradingReady();
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+
+      await act(async () => {
+        await result.current.placeOrder({
+          symbol: 'BTC',
+          isBuy: true,
+          size: '0.1',
+          orderType: 'market',
+          currentPrice: 50_000,
+        });
+      });
+
+      expect(
+        perps.analytics.lastByName(PerpsAnalyticsEvent.TradeTransaction),
+      ).toMatchObject({
+        status: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+        margin_type: PERPS_EVENT_VALUE.MARGIN_TYPE.ISOLATED,
+      });
+    });
+
+    it('reports the margin mode the order names on its trade events', async () => {
+      const perps = buildPerpsFlowHarness();
+      perps.harness.setupTradingReady();
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+
+      await act(async () => {
+        await result.current.placeOrder({
+          symbol: 'BTC',
+          isBuy: true,
+          size: '0.1',
+          orderType: 'market',
+          currentPrice: 50_000,
+          leverage: 5,
+          marginMode: 'cross',
+        });
+      });
+
+      const tradeEvents = perps.analytics.byName(
+        PerpsAnalyticsEvent.TradeTransaction,
+      );
+      expect(tradeEvents.at(-1)).toMatchObject({
+        status: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+      });
+      expect(tradeEvents.map((event) => event.margin_type)).toStrictEqual(
+        tradeEvents.map(() => PERPS_EVENT_VALUE.MARGIN_TYPE.CROSS),
+      );
+    });
+
     it('starts a TWAP through the hook, TradingService, and provider chain', async () => {
       const perps = buildPerpsFlowHarness();
       perps.harness.setupTradingReady();
@@ -666,7 +717,9 @@ describe('Perps order lifecycle — FLOW integration', () => {
       {
         failure: 'unrelated SDK error',
         error: new HyperliquidError('SDK failure'),
-        message: 'SDK failure',
+        // v25 normalized contract: unclassified venue text is replaced by
+        // UNKNOWN_ERROR; the raw text stays in the attached error cause.
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: undefined,
         expectedCloidIndexes: [] as number[],
       },
@@ -688,7 +741,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Unknown bulk status',
         ),
-        message: 'Unknown bulk status',
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [1],
       },
@@ -710,7 +763,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Malformed bulk status',
         ),
-        message: 'Malformed bulk status',
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [1],
       },
@@ -735,7 +788,7 @@ describe('Perps order lifecycle — FLOW integration', () => {
           },
           'Hybrid bulk response',
         ),
-        message: 'Hybrid bulk response',
+        message: PERPS_ERROR_CODES.UNKNOWN_ERROR,
         expectedCancels: [{ a: 0, o: 101 }],
         expectedCloidIndexes: [2],
       },
@@ -1246,6 +1299,32 @@ describe('Perps order lifecycle — FLOW integration', () => {
         leverage: 10,
         fee: 5,
         source: 'position_screen',
+      });
+    });
+
+    it("reports the closed position's margin type on its close event", async () => {
+      const perps = buildPerpsFlowHarness();
+      perps.harness.setupTradingReady();
+      perps.harness.mocks.subscription.getCachedPositions.mockReturnValue([
+        openLongBTC,
+      ]);
+      const { result } = perps.renderHookWithFlow(() => usePerpsTrading());
+
+      await act(async () => {
+        await result.current.closePosition({
+          symbol: 'BTC',
+          orderType: 'market',
+          currentPrice: 50_000,
+        });
+      });
+
+      expect(
+        perps.analytics.lastByName(
+          PerpsAnalyticsEvent.PositionCloseTransaction,
+        ),
+      ).toMatchObject({
+        status: PERPS_EVENT_VALUE.STATUS.EXECUTED,
+        margin_type: PERPS_EVENT_VALUE.MARGIN_TYPE.CROSS,
       });
     });
 

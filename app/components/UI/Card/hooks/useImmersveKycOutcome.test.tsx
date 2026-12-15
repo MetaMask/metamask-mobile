@@ -1,9 +1,5 @@
-import React from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react-native';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { CardActions } from '../util/metrics';
 import { useImmersveKycOutcome } from './useImmersveKycOutcome';
 
@@ -11,7 +7,15 @@ const mockLogout = jest.fn();
 const mockRemoveQueries = jest.fn();
 const mockDispatch = jest.fn();
 const mockTrackEvent = jest.fn();
-const mockShowToast = jest.fn();
+const mockToast = jest.mocked(toast);
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ removeQueries: mockRemoveQueries }),
@@ -59,20 +63,10 @@ jest.mock('../../../hooks/useAnalytics/useAnalytics', () => ({
 
 const rejected = {
   type: 'rejected' as const,
-  canRetry: false,
   reasons: ['INELIGIBLE'],
 };
 
-const renderOutcome = () =>
-  renderHook(() => useImmersveKycOutcome(), {
-    wrapper: ({ children }: { children: React.ReactNode }) => (
-      <ToastContext.Provider
-        value={{ toastRef: { current: { showToast: mockShowToast } } } as never}
-      >
-        {children}
-      </ToastContext.Provider>
-    ),
-  });
+const renderOutcome = () => renderHook(() => useImmersveKycOutcome());
 
 describe('useImmersveKycOutcome', () => {
   beforeEach(() => {
@@ -80,59 +74,47 @@ describe('useImmersveKycOutcome', () => {
     mockLogout.mockResolvedValue(undefined);
   });
 
-  it('toasts a retryable rejection without signing out', async () => {
+  it('tracks without signing out when the caller owns the sign-out', async () => {
     const { result } = renderOutcome();
 
     await act(async () => {
       await result.current.notifyKycRejected(
-        {
-          type: 'rejected',
-          canRetry: true,
-          retryUrl: 'https://verify.immersve.com/retry',
-          reasons: ['ID_DOCUMENT_EXPIRED'],
-        },
-        { source: 'processing' },
+        { type: 'rejected', reasons: ['PROFILE_LIMIT_REACHED'] },
+        { source: 'processing', toast: false, signOut: false },
       );
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        variant: ToastVariants.Plain,
-        labelOptions: [
-          { label: 'card.card_onboarding.kyc_rejected.retry_title' },
-        ],
-        descriptionOptions: {
-          description: 'card.card_onboarding.kyc_rejected.reasons.id_document',
-        },
-      }),
-    );
     expect(mockTrackEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: CardActions.KYC_REJECTED,
-        can_retry: true,
-        reason_codes: 'ID_DOCUMENT_EXPIRED',
+        can_retry: false,
+        reason_codes: 'PROFILE_LIMIT_REACHED',
         source: 'processing',
         provider: 'immersve',
       }),
     );
+    expect(mockToast).not.toHaveBeenCalled();
     expect(mockLogout).not.toHaveBeenCalled();
-    expect(mockDispatch).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.signOutOfRejectedKyc();
+    });
+
+    expect(mockLogout).toHaveBeenCalledTimes(1);
   });
 
-  it('signs out and toasts when the rejection cannot be retried', async () => {
+  it('signs out and toasts a final rejection', async () => {
     const { result } = renderOutcome();
 
     await act(async () => {
       await result.current.notifyKycRejected(rejected, { source: 'reconcile' });
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        variant: ToastVariants.Plain,
-        labelOptions: [{ label: 'card.card_onboarding.kyc_failed.title' }],
-        descriptionOptions: {
-          description: 'card.card_onboarding.kyc_rejected.reasons.ineligible',
-        },
+        severity: ToastSeverity.Danger,
+        title: 'card.card_onboarding.kyc_failed.ineligible_title',
+        description: 'card.card_onboarding.kyc_failed.ineligible_description',
       }),
     );
     expect(mockLogout).toHaveBeenCalledTimes(1);
@@ -156,7 +138,7 @@ describe('useImmersveKycOutcome', () => {
       });
     });
 
-    expect(mockShowToast).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
     expect(mockLogout).toHaveBeenCalledTimes(1);
   });
 
@@ -181,7 +163,7 @@ describe('useImmersveKycOutcome', () => {
       });
     });
 
-    expect(mockShowToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledTimes(1);
     expect(mockLogout).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -197,13 +179,11 @@ describe('useImmersveKycOutcome', () => {
       result.current.notifyKycInReview();
     });
 
-    expect(mockShowToast).toHaveBeenCalledWith(
+    expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({
-        variant: ToastVariants.Plain,
-        labelOptions: [{ label: 'money.metamask_card.setup.reviewing_title' }],
-        descriptionOptions: {
-          description: 'money.metamask_card.setup.reviewing_description',
-        },
+        title: 'money.metamask_card.setup.reviewing_title',
+        description: 'money.metamask_card.setup.reviewing_description',
+        startAccessory: expect.anything(),
       }),
     );
     expect(mockLogout).not.toHaveBeenCalled();

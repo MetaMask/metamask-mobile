@@ -15,10 +15,7 @@ import {
   selectIsFirstTimePerpsUser,
   selectPerpsLastViewedMarketSymbol,
 } from '../../../../components/UI/Perps/selectors/perpsController';
-import {
-  selectPerpsProModeEnabledFlag,
-  selectPerpsTerminalBackendEnabledFlag,
-} from '../../../../components/UI/Perps/selectors/featureFlags';
+import { selectPerpsProModeEnabledFlag } from '../../../../components/UI/Perps/selectors/featureFlags';
 import {
   parsePerpsUtmFromPath,
   setPerpsUtmAttribution,
@@ -271,9 +268,7 @@ const resolvePerpsSymbol = async (rawSymbol: string): Promise<string> => {
     const markets = await Promise.race([
       controller.getMarkets({
         standalone: true,
-        useTerminalApi: selectPerpsTerminalBackendEnabledFlag(
-          ReduxService.store.getState(),
-        ),
+        useTerminalApi: true,
       }),
       new Promise<never>((_, reject) =>
         setTimeout(

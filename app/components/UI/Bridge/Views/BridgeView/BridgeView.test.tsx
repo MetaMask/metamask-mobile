@@ -10,12 +10,17 @@ import {
   DeepPartial,
 } from '../../../../../util/test/renderWithProvider';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import PagerView from 'react-native-pager-view';
+import type { ReactTestInstance } from 'react-test-renderer';
 import Routes from '../../../../../constants/navigation/Routes';
 import {
   resetBridgeState,
   setDestToken,
   setSourceToken,
 } from '../../../../../core/redux/slices/bridge';
+import { updateBgState } from '../../../../../core/redux/slices/engine';
+import { selectSourceWalletAddress } from '../../../../../selectors/bridge';
 import { Hex } from '@metamask/utils';
 import type { BridgeRouteParams } from '../../hooks/useSwapBridgeNavigation';
 import { createBridgeTestState } from '../../testUtils';
@@ -48,7 +53,7 @@ import { useABTest } from '../../../../../hooks/useABTest';
 import { Button } from '@metamask/design-system-react-native';
 import { FEATURE_FLAG_NAME } from '../../../../../selectors/featureFlagController/rwa';
 import { BridgeSessionProvider } from '../../providers/BridgeSessionProvider';
-import { BridgeTabKey } from './BridgeView.constants';
+import { BridgeTabKey, DEBOUNCE_WAIT } from './BridgeView.constants';
 import BridgeViewContent from '.';
 import { OrdersTabsSelectorsIDs } from '../../components/OrdersTabs/OrdersTabs.testIds';
 
@@ -288,6 +293,10 @@ jest.mock('../../hooks/useLatestBalance', () => ({
   }),
 }));
 
+jest.mock('../../hooks/useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
+}));
+
 jest.mock('../../hooks/useBridgeQuoteData', () => ({
   useBridgeQuoteData: jest
     .fn()
@@ -338,6 +347,21 @@ jest.mock('../../hooks/useBridgeQuoteData/BridgeQuoteDataContext', () => {
 jest.mock('../../../../../util/address', () => ({
   ...jest.requireActual('../../../../../util/address'),
   isHardwareAccount: jest.fn(),
+}));
+
+jest.mock('../../../../../core/HardwareWallet', () => ({
+  useHardwareWallet: () => ({
+    ensureDeviceReady: jest.fn(),
+    setPendingOperationAddress: jest.fn(),
+    showHardwareWalletError: jest.fn(),
+  }),
+  isUserCancellation: jest.fn(
+    (err: unknown) => err instanceof Error && err.name === 'UserCancellation',
+  ),
+}));
+
+jest.mock('../../../../../core/HardwareWallet/helpers', () => ({
+  getDeviceIdForAddress: jest.fn(),
 }));
 
 jest.mock('../../../HardwareWallet/Swaps/useHwConnectionMonitoring', () => ({
@@ -459,6 +483,14 @@ jest.mock('../../hooks/useIsGasIncluded7702Supported/index.ts', () => ({
     mockUseIsGasIncluded7702Supported(chainId),
 }));
 
+const mockWarmUpBridgeConnection = jest.fn();
+jest.mock(
+  '../../../../../core/Engine/controllers/bridge-controller/bridge-controller-init',
+  () => ({
+    warmUpBridgeConnection: () => mockWarmUpBridgeConnection(),
+  }),
+);
+
 const BridgeView = () => (
   <BridgeSessionProvider>
     <BridgeViewContent />
@@ -566,6 +598,34 @@ describe('BridgeView', () => {
     expect(store.getState().bridge.isSlippageUserOverride).toBe(false);
     expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
   });
+
+  it.each([
+    ['treatment', 1],
+    ['control', 0],
+  ])(
+    'warms up the bridge connection on open in the %s arm %i time(s)',
+    (variant, calls) => {
+      const testState = merge({}, mockState, {
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                swapsAbtestConnectionWarmup: { name: variant },
+              },
+            },
+          },
+        },
+      });
+
+      renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: testState },
+      );
+
+      expect(mockWarmUpBridgeConnection).toHaveBeenCalledTimes(calls);
+    },
+  );
 
   it('scrolls to top and clears the route param when requested on focus', () => {
     mockRoute.params = {
@@ -1579,6 +1639,96 @@ describe('BridgeView', () => {
       });
     });
 
+    describe('get new quote from the footer', () => {
+      // Fake timers also replace the frozen global Date.now mock, which would
+      // otherwise keep lodash debounce from ever firing.
+      beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-01-01T00:00:00.000Z') });
+        jest
+          .mocked(selectSourceWalletAddress)
+          .mockReturnValue('0x1234567890123456789012345678901234567890');
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+        jest.mocked(selectSourceWalletAddress).mockReset();
+        delete (Engine as { state?: unknown }).state;
+      });
+
+      it('requests a new quote after the reset hides the footer', async () => {
+        const testState = createBridgeTestState({
+          bridgeControllerOverrides: {
+            quotesLoadingStatus: RequestStatus.FETCHED,
+            quotes: [mockQuoteWithMetadata],
+            quotesLastFetched: Date.now(),
+          },
+          bridgeReducerOverrides: {
+            sourceAmount: '1.0',
+          },
+        });
+        let quoteData = {
+          ...mockUseBridgeQuoteData,
+          isLoading: false,
+          activeQuote: mockQuoteWithMetadata,
+          isExpired: true,
+          willRefresh: false,
+          needsNewQuote: true,
+        };
+        jest
+          .mocked(useBridgeQuoteData as unknown as jest.Mock)
+          .mockImplementation(() => quoteData);
+        const updateBridgeQuoteRequestParams = jest.mocked(
+          Engine.context.BridgeController.updateBridgeQuoteRequestParams,
+        );
+
+        const rendered = renderScreen(
+          BridgeView,
+          { name: Routes.BRIDGE.ROOT },
+          { state: testState },
+        );
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalled();
+        updateBridgeQuoteRequestParams.mockClear();
+
+        fireEvent.press(
+          rendered.getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+        );
+        expect(Engine.context.BridgeController.resetState).toHaveBeenCalled();
+
+        // The cleared controller state reaches Redux: nothing is expired,
+        // loading or quoted, so the footer renders nothing.
+        quoteData = {
+          ...quoteData,
+          activeQuote: null as unknown as typeof mockQuoteWithMetadata,
+          isExpired: false,
+          needsNewQuote: false,
+        };
+        Object.assign(Engine, {
+          state: {
+            BridgeController: createBridgeTestState({
+              bridgeControllerOverrides: {
+                quotes: [],
+                quotesLastFetched: null,
+              },
+            }).engine.backgroundState.BridgeController,
+          },
+        });
+        act(() => {
+          rendered.store.dispatch(updateBgState({ key: 'BridgeController' }));
+        });
+        expect(
+          rendered.queryByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON),
+        ).not.toBeOnTheScreen();
+
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(DEBOUNCE_WAIT);
+        });
+        expect(updateBridgeQuoteRequestParams).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('does not navigate to QuoteExpiredModal when quote expires with refresh', async () => {
       jest
         .mocked(useBridgeQuoteData as unknown as jest.Mock)
@@ -2504,11 +2654,7 @@ describe('BridgeView', () => {
     it('disables submit when wallet address is not available', async () => {
       const mockQuote = mockQuoteWithMetadata;
 
-      // Mock selectSourceWalletAddress to return undefined
-      const { selectSourceWalletAddress } = jest.requireMock(
-        '../../../../../selectors/bridge',
-      );
-      selectSourceWalletAddress.mockReturnValueOnce(undefined);
+      jest.mocked(selectSourceWalletAddress).mockReturnValueOnce(undefined);
 
       const testState = createBridgeTestState({
         bridgeControllerOverrides: {
@@ -2547,9 +2693,9 @@ describe('BridgeView', () => {
       });
 
       // Restore the mock for other tests
-      selectSourceWalletAddress.mockReturnValue(
-        '0x1234567890123456789012345678901234567890',
-      );
+      jest
+        .mocked(selectSourceWalletAddress)
+        .mockReturnValue('0x1234567890123456789012345678901234567890');
     });
   });
 
@@ -2890,12 +3036,131 @@ describe('BridgeView', () => {
     const swipe = async (translationX: number, velocityX = 0) => {
       await act(async () => {
         fireGestureHandler(
-          getByGestureTestId(BridgeViewSelectorsIDs.TABS_SWIPE_GESTURE),
+          getByGestureTestId(BridgeViewSelectorsIDs.FIRST_PAGE_SWIPE_GESTURE),
           [{ translationX, velocityX }],
         );
         await Promise.resolve();
       });
     };
+
+    // The native pager never reports scrolling in Jest, so tests drive its
+    // events directly.
+    const firePagerEvent = async (
+      getByTestId: (testID: string) => ReactTestInstance,
+      eventName: 'pageScroll' | 'pageSelected' | 'pageScrollStateChanged',
+      nativeEvent: Record<string, unknown>,
+    ) => {
+      await act(async () => {
+        fireEvent(getByTestId(BridgeViewSelectorsIDs.TABS_CONTENT), eventName, {
+          nativeEvent,
+        });
+      });
+    };
+
+    const settlePager = (getByTestId: (testID: string) => ReactTestInstance) =>
+      firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+        pageScrollState: 'idle',
+      });
+
+    // Records every pager render, since the native pager only reads
+    // `initialPage` when it mounts.
+    const spyOnPagerRenders = () => {
+      const renders: { pager: PagerView; initialPage?: number }[] = [];
+      const originalRender = PagerView.prototype.render;
+      jest.spyOn(PagerView.prototype, 'render').mockImplementation(function (
+        this: PagerView,
+      ) {
+        renders.push({ pager: this, initialPage: this.props.initialPage });
+        return originalRender.call(this);
+      });
+      return renders;
+    };
+
+    const setTabFlags = async (
+      store: ReturnType<typeof renderScreen>['store'],
+      { limit, recurring }: { limit: boolean; recurring: boolean },
+    ) => {
+      const { RemoteFeatureFlagController } =
+        store.getState().engine.backgroundState;
+      Object.assign(Engine, {
+        state: {
+          RemoteFeatureFlagController: {
+            ...RemoteFeatureFlagController,
+            remoteFeatureFlags: {
+              ...RemoteFeatureFlagController.remoteFeatureFlags,
+              swapsLimitOrder: { enabled: limit },
+              swapsRecurringBuy: { enabled: recurring },
+            },
+          },
+        },
+      });
+      await act(async () => {
+        store.dispatch({
+          type: 'UPDATE_BG_STATE',
+          payload: { key: 'RemoteFeatureFlagController' },
+        });
+      });
+    };
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      delete (Engine as { state?: unknown }).state;
+    });
+
+    it('remounts the pager on the selected tab when a tab is inserted before it', async () => {
+      const recurringOnlyState = merge({}, mockState, {
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: { swapsRecurringBuy: { enabled: true } },
+            },
+          },
+        },
+      }) as DeepPartial<RootState>;
+      const renders = spyOnPagerRenders();
+      const { getByTestId, store } = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: recurringOnlyState },
+      );
+      fireEvent.press(getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB));
+      await settlePager(getByTestId);
+      const pagerBeforeInsert = renders[renders.length - 1].pager;
+
+      await setTabFlags(store, { limit: true, recurring: true });
+
+      const lastRender = renders[renders.length - 1];
+      expect(lastRender.pager === pagerBeforeInsert).toBe(false);
+      expect(lastRender.initialPage).toBe(2);
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_CONTAINER),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the selected tab when a tab before it is removed', async () => {
+      const renders = spyOnPagerRenders();
+      const { getByTestId, queryByTestId, store } = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: stateWithTabsEnabled() },
+      );
+      fireEvent.press(getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB));
+      await settlePager(getByTestId);
+      const pagerBeforeRemoval = renders[renders.length - 1].pager;
+
+      await setTabFlags(store, { limit: false, recurring: true });
+      // The remounted pager reports the page it mounted on.
+      await firePagerEvent(getByTestId, 'pageSelected', { position: 1 });
+      await settlePager(getByTestId);
+
+      const lastRender = renders[renders.length - 1];
+      expect(lastRender.pager === pagerBeforeRemoval).toBe(false);
+      expect(lastRender.initialPage).toBe(1);
+      expect(queryByTestId(BridgeViewSelectorsIDs.LIMIT_TAB)).toBeNull();
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_CONTAINER),
+      ).toBeOnTheScreen();
+    });
 
     it('opens the initial tab requested by the route', async () => {
       mockRoute.params = {
@@ -2946,6 +3211,48 @@ describe('BridgeView', () => {
       expect(mockSetParams).toHaveBeenCalledWith({
         initialTab: undefined,
       });
+    });
+
+    it('mounts the pager on the Limit tab requested by the route', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      mockRoute.params = {
+        sourcePage: 'deeplink',
+        bridgeViewMode: BridgeViewMode.Unified,
+        location: MetaMetricsSwapsEventSource.MainView,
+        initialTab: BridgeTabKey.Limit,
+      };
+      // The native pager only reads `initialPage` from its first render.
+      const renderedInitialPages: (number | undefined)[] = [];
+      const originalRender = PagerView.prototype.render;
+      jest.spyOn(PagerView.prototype, 'render').mockImplementation(function (
+        this: PagerView,
+      ) {
+        renderedInitialPages.push(this.props.initialPage);
+        return originalRender.call(this);
+      });
+
+      const { getByTestId } = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: stateWithTabsEnabled() },
+      );
+      mockRoute.params.initialTab = undefined;
+
+      const [initialPage] = renderedInitialPages;
+      expect(initialPage).toBe(1);
+
+      // Android reports the page it mounted on once the pager is attached.
+      await firePagerEvent(getByTestId, 'pageSelected', {
+        position: initialPage,
+      });
+      await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+        pageScrollState: 'dragging',
+      });
+      await settlePager(getByTestId);
+
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
+      ).toBeOnTheScreen();
     });
 
     it('applies the limit order deep link presets over the session values once per deep link', () => {
@@ -3034,6 +3341,7 @@ describe('BridgeView', () => {
       mockRoute.params.initialTab = undefined;
 
       fireEvent.press(getByTestId(BridgeViewSelectorsIDs.MARKET_TAB));
+      await settlePager(getByTestId);
       await waitFor(() => {
         expect(
           queryByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
@@ -3087,7 +3395,8 @@ describe('BridgeView', () => {
       ).toBeNull();
     });
 
-    it('navigates to the next tab on a left swipe', async () => {
+    it('shows the next tab once a left swipe settles on Android', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
       const { getByTestId, queryByTestId } = renderScreen(
         BridgeView,
         { name: Routes.BRIDGE.ROOT },
@@ -3098,7 +3407,11 @@ describe('BridgeView', () => {
         queryByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
       ).toBeNull();
 
-      await swipe(-80, -600);
+      await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+        pageScrollState: 'dragging',
+      });
+      await firePagerEvent(getByTestId, 'pageSelected', { position: 1 });
+      await settlePager(getByTestId);
 
       await waitFor(() => {
         expect(
@@ -3107,7 +3420,43 @@ describe('BridgeView', () => {
       });
     });
 
-    it('navigates to the previous tab on a right swipe', async () => {
+    it('mounts the Limit page on a Limit tab press and keeps the Market quote state until the pager settles', async () => {
+      const { getByTestId, queryByTestId } = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: stateWithTabsEnabled() },
+      );
+      const resetState = jest.mocked(
+        Engine.context.BridgeController.resetState,
+      );
+      resetState.mockClear();
+
+      fireEvent.press(getByTestId(BridgeViewSelectorsIDs.LIMIT_TAB));
+
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
+      ).toBeOnTheScreen();
+      expect(
+        queryByTestId(
+          `${BridgeViewSelectorsIDs.TAB_PAGE_SKELETON}-${BridgeTabKey.Limit}`,
+        ),
+      ).toBeNull();
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.SOURCE_TOKEN_AREA),
+      ).toBeOnTheScreen();
+      expect(resetState).not.toHaveBeenCalled();
+
+      await settlePager(getByTestId);
+
+      await waitFor(() => {
+        expect(resetState).toHaveBeenCalled();
+      });
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
+      ).toBeOnTheScreen();
+    });
+
+    it('shows the previous tab once a right swipe settles', async () => {
       const { getByTestId, queryByTestId } = renderScreen(
         BridgeView,
         { name: Routes.BRIDGE.ROOT },
@@ -3115,13 +3464,22 @@ describe('BridgeView', () => {
       );
 
       fireEvent.press(getByTestId(BridgeViewSelectorsIDs.LIMIT_TAB));
+      await settlePager(getByTestId);
       await waitFor(() => {
         expect(
           getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
         ).toBeOnTheScreen();
       });
 
-      await swipe(80, 600);
+      await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+        pageScrollState: 'dragging',
+      });
+      await firePagerEvent(getByTestId, 'pageScroll', {
+        position: 0,
+        offset: 0.4,
+      });
+      await firePagerEvent(getByTestId, 'pageSelected', { position: 0 });
+      await settlePager(getByTestId);
 
       await waitFor(() => {
         expect(
@@ -3131,7 +3489,74 @@ describe('BridgeView', () => {
       expect(mockGoBack).not.toHaveBeenCalled();
     });
 
-    it('navigates back when swiping right on the first tab', async () => {
+    it('keeps the pager scrollable on the Market tab and leaves right swipes to the native back gesture on iOS', async () => {
+      const { getByTestId } = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: stateWithTabsEnabled() },
+      );
+
+      await swipe(80, 600);
+
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.TABS_CONTENT).props.scrollEnabled,
+      ).toBe(true);
+      expect(
+        getByTestId(BridgeViewSelectorsIDs.BACK_GESTURE_EDGE),
+      ).toBeOnTheScreen();
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('shows the Limit tab once a drag from the Market tab settles on iOS', async () => {
+      const { getByTestId } = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: stateWithTabsEnabled() },
+      );
+
+      await firePagerEvent(getByTestId, 'pageScrollStateChanged', {
+        pageScrollState: 'dragging',
+      });
+      await firePagerEvent(getByTestId, 'pageSelected', { position: 1 });
+      await settlePager(getByTestId);
+
+      await waitFor(() => {
+        expect(
+          getByTestId(BridgeViewSelectorsIDs.LIMIT_ORDER_CONTAINER),
+        ).toBeOnTheScreen();
+      });
+    });
+
+    it('shows the back gesture edge only once the pager settles on the Market tab on iOS', async () => {
+      const { getByTestId, queryByTestId } = renderScreen(
+        BridgeView,
+        { name: Routes.BRIDGE.ROOT },
+        { state: stateWithTabsEnabled() },
+      );
+      fireEvent.press(getByTestId(BridgeViewSelectorsIDs.LIMIT_TAB));
+      await settlePager(getByTestId);
+
+      expect(
+        queryByTestId(BridgeViewSelectorsIDs.BACK_GESTURE_EDGE),
+      ).toBeNull();
+
+      fireEvent.press(getByTestId(BridgeViewSelectorsIDs.MARKET_TAB));
+
+      expect(
+        queryByTestId(BridgeViewSelectorsIDs.BACK_GESTURE_EDGE),
+      ).toBeNull();
+
+      await settlePager(getByTestId);
+
+      await waitFor(() => {
+        expect(
+          getByTestId(BridgeViewSelectorsIDs.BACK_GESTURE_EDGE),
+        ).toBeOnTheScreen();
+      });
+    });
+
+    it('navigates back on a right swipe on the Market tab on Android', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
       renderScreen(
         BridgeView,
         { name: Routes.BRIDGE.ROOT },
@@ -3140,35 +3565,24 @@ describe('BridgeView', () => {
 
       await swipe(80, 600);
 
-      await waitFor(() => {
-        expect(mockGoBack).toHaveBeenCalled();
-      });
+      expect(mockGoBack).toHaveBeenCalled();
     });
 
-    it('does not swipe past the last tab', async () => {
-      const { getByTestId, queryByTestId } = renderScreen(
+    it('stays on the screen on a left swipe on the Market tab on Android', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      renderScreen(
         BridgeView,
         { name: Routes.BRIDGE.ROOT },
         { state: stateWithTabsEnabled() },
       );
 
-      fireEvent.press(getByTestId(BridgeViewSelectorsIDs.RECURRING_TAB));
-      await waitFor(() => {
-        expect(
-          getByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_CONTAINER),
-        ).toBeOnTheScreen();
-      });
-
       await swipe(-80, -600);
 
-      await waitFor(() => {
-        expect(
-          queryByTestId(BridgeViewSelectorsIDs.RECURRING_BUY_CONTAINER),
-        ).toBeOnTheScreen();
-      });
+      expect(mockGoBack).not.toHaveBeenCalled();
     });
 
-    it('navigates back on a right swipe over the tab content when the tabs bar is hidden', async () => {
+    it('navigates back on a right swipe over the tab content when the tabs bar is hidden on Android', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
       renderScreen(
         BridgeView,
         { name: Routes.BRIDGE.ROOT },

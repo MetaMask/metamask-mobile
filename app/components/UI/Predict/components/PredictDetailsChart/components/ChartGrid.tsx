@@ -1,6 +1,6 @@
 import React from 'react';
 import { Line, Text as SvgText, G } from 'react-native-svg';
-import { formatTickValue } from '../utils';
+import { formatTickPercent } from '../utils';
 import type { Colors } from '../../../../../../util/theme/models';
 
 interface ChartGridProps {
@@ -47,7 +47,7 @@ const ChartGrid: React.FC<ChartGridProps> = ({
           textAnchor="start"
           alignmentBaseline="middle"
         >
-          {formatTickValue(tick, range)}%
+          {formatTickPercent(tick, range)}
         </SvgText>
       ))}
     </G>

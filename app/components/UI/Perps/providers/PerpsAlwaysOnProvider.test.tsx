@@ -3,9 +3,11 @@ import { render, act, cleanup } from '@testing-library/react-native';
 import { Text, AppState } from 'react-native';
 import {
   ChaseOrderSuspensionError,
+  type ChaseOrderMaxDistanceReached,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { useSelector } from 'react-redux';
+import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
 import { PerpsAlwaysOnProvider } from './PerpsAlwaysOnProvider';
 import { PerpsConnectionManager } from '../services/PerpsConnectionManager';
@@ -213,16 +215,7 @@ const ProviderRenderProbe = () => {
 describe('PerpsAlwaysOnProvider', () => {
   let mockAppStateListener: ((state: string) => void) | null = null;
   let mockMaxDistanceHandler:
-    | ((event: {
-        handle: string;
-        symbol: string;
-        side: 'buy' | 'sell';
-        restingOrderId: string | null;
-        restingPrice: string;
-        maxDistanceBps: number;
-        timestamp: number;
-        providerId: PerpsProviderType;
-      }) => void)
+    | ((event: ChaseOrderMaxDistanceReached) => void)
     | null = null;
   let mockSubscriptionRemove: jest.Mock;
   let addEventListenerSpy: jest.SpyInstance;
@@ -435,6 +428,34 @@ describe('PerpsAlwaysOnProvider', () => {
     expect(mockDisplayNotification.mock.calls[0][0]).not.toHaveProperty('data');
     expect(mockDisplayNotification.mock.calls[0][0]).not.toHaveProperty(
       'pressActionId',
+    );
+  });
+
+  it('does not announce a resting order when the Chase stops before its first child', async () => {
+    render(
+      <PerpsAlwaysOnProvider>
+        <Text>child</Text>
+      </PerpsAlwaysOnProvider>,
+    );
+
+    await act(async () => {
+      mockMaxDistanceHandler?.({
+        handle: 'waiting-chase',
+        symbol: 'ETH',
+        side: 'buy',
+        restingOrderId: null,
+        maxDistanceBps: 100,
+        timestamp: 1711756800000,
+        providerId: 'hyperliquid',
+      });
+    });
+
+    expect(mockDisplayNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: strings('perps.order.chase.max_distance_canceled_notification', {
+          symbol: 'ETH',
+        }),
+      }),
     );
   });
 

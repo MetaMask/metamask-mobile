@@ -180,7 +180,13 @@ export function isValidLighterSignerResult(
   functionName: LighterExecutorCall['function'],
   result: unknown,
 ): boolean {
-  if (!isRecord(result) || !hasOptionalString(result, 'error')) {
+  // The page removes the venue private key from every signer result; a result
+  // that still carries one is refused rather than passed to the controller.
+  if (
+    !isRecord(result) ||
+    'prv' in result ||
+    !hasOptionalString(result, 'error')
+  ) {
     return false;
   }
   if (functionName === '_createClient') {
@@ -197,6 +203,13 @@ export function isValidLighterSignerResult(
       typeof result.deadline === 'number' &&
       Number.isFinite(result.deadline)
     );
+  }
+  // TODO: temporary cast. Remove it once this app depends on a
+  // `@metamask/perps-controller` release with MetaMask/core#11730, which adds
+  // `_getTransferTransaction` to the signer function names.
+  if ((functionName as string) === '_getTransferTransaction') {
+    // The transfer plaintext to sign with the L1 account, not a signed tx.
+    return typeof result.body === 'string';
   }
   return (
     typeof result.txInfo === 'string' && hasOptionalString(result, 'txHash')

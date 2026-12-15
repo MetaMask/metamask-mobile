@@ -180,11 +180,20 @@ export const useRampNavigation = () => {
           // Token may not be in controller's list yet (still loading).
         }
         startBuyCufIfUnified();
+        // Forward the intent amount (TMCU-1950 Home funding list) so BuildQuote
+        // opens with the region default instead of the hardcoded fallback.
+        const intentAmount =
+          intent.amount !== undefined && intent.amount !== ''
+            ? Number(intent.amount)
+            : undefined;
         navigateWithDetails(
           navigation,
           createBuildQuoteNavDetails({
             assetId: controllerAssetId,
             buyFlowOrigin: options?.buyFlowOrigin,
+            ...(intentAmount !== undefined &&
+              Number.isFinite(intentAmount) &&
+              intentAmount > 0 && { amount: intentAmount }),
           }),
         );
         return;
@@ -223,7 +232,7 @@ export const useRampNavigation = () => {
    */
   const goToAggregator = useCallback(
     (intent?: RampIntent) => {
-      goToBuy(intent, { overrideUnifiedRouting: true });
+      void goToBuy(intent, { overrideUnifiedRouting: true });
     },
     [goToBuy],
   );

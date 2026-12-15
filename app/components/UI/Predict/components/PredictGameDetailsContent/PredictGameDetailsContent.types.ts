@@ -5,6 +5,7 @@ export interface PredictGameDetailsContentProps {
   onBack: () => void;
   onRefresh: () => Promise<void>;
   refreshing: boolean;
+  updatedAnnouncement?: string;
   onBetPress: (token: PredictOutcomeToken) => void;
   onClaimPress?: () => void;
   claimableAmount?: number;

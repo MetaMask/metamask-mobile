@@ -848,7 +848,22 @@ describe('exchange-rates', () => {
       expect(result).toBe('$20,000.00');
     });
 
-    it('should return "< $0.01" for very small fiat values', () => {
+    it('should use the provided token fiat rate instead of market data', () => {
+      const result = getDisplayCurrencyValue({
+        token: mockToken,
+        amount: '10',
+        evmMultiChainMarketData: mockEvmMultiChainMarketData,
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        currentCurrency: 'USD',
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+        tokenFiatRate: 0.9994,
+      });
+
+      expect(result).toBe('$9.99');
+    });
+
+    it('should return "<$0.01" for very small fiat values', () => {
       const result = getDisplayCurrencyValue({
         token: mockToken,
         amount: '0.0000001',
@@ -859,7 +874,21 @@ describe('exchange-rates', () => {
         nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
       });
 
-      expect(result).toBe('< $0.01');
+      expect(result).toBe('<$0.01');
+    });
+
+    it('returns a formatted zero for a partial amount that is not a number', () => {
+      const result = getDisplayCurrencyValue({
+        token: mockToken,
+        amount: '.',
+        evmMultiChainMarketData: mockEvmMultiChainMarketData,
+        networkConfigurationsByChainId: mockNetworkConfigurations,
+        evmMultiChainCurrencyRates: mockEvmMultiChainCurrencyRates,
+        currentCurrency: 'USD',
+        nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
+      });
+
+      expect(result).toBe('$0.00');
     });
 
     it('should handle different currencies correctly', () => {
@@ -970,7 +999,7 @@ describe('exchange-rates', () => {
           nonEvmMultichainAssetRates: mockNonEvmMultichainAssetRates,
         });
 
-        expect(result).toBe('< $0.01');
+        expect(result).toBe('<$0.01');
       });
 
       it('should handle undefined rates for Solana tokens', () => {

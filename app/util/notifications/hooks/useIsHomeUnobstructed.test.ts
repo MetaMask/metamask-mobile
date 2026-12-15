@@ -49,7 +49,7 @@ jest.mock('@react-navigation/native', () => ({
 const toState = (value: unknown) => value as NavigationState;
 
 const stack = (
-  routes: { name: string; state?: NavigationState }[],
+  routes: Pick<NavigationState['routes'][number], 'name' | 'state'>[],
 ): NavigationState =>
   toState({
     index: routes.length - 1,
@@ -65,9 +65,7 @@ const tabs = (focusedName: string, state?: NavigationState): NavigationState =>
     ],
   });
 
-const walletTab = (
-  walletStack: NavigationState = stack([{ name: Routes.WALLET_VIEW }]),
-) => tabs(Routes.WALLET.HOME, walletStack);
+const walletTab = () => tabs(Routes.WALLET.HOME);
 
 /** The root stack with home focused and `homeTabsState` as the tab bar. */
 const homeRoot = (tabsState: NavigationState): NavigationState =>
@@ -80,6 +78,12 @@ const homeRoot = (tabsState: NavigationState): NavigationState =>
 
 const wrapped = (appState: NavigationState): NavigationState =>
   stack([{ name: NAVIGATION_CHILDREN_ROUTE, state: appState }]);
+
+const homeWithCredentialScreen = (): NavigationState =>
+  stack([
+    ...homeRoot(walletTab()).routes,
+    { name: Routes.SETTINGS.REVEAL_PRIVATE_CREDENTIAL },
+  ]);
 
 /** Home, then a modal flow as the focused root route. */
 const homeWithModal = (modalStack: NavigationState): NavigationState =>
@@ -107,7 +111,7 @@ const homeWithPushed = (routeName: string): NavigationState =>
   ]);
 
 describe('isHomeUnobstructedState', () => {
-  it('is true on the wallet home with nothing presented over it', () => {
+  it('is true on the Wallet leaf with no child navigator state', () => {
     expect(isHomeUnobstructedState(homeRoot(walletTab()))).toBe(true);
   });
 
@@ -116,7 +120,10 @@ describe('isHomeUnobstructedState', () => {
   });
 
   it('is true on another tab with nothing pushed onto it', () => {
-    const moneyTab = tabs(Routes.MONEY.HOME, stack([{ name: 'MoneyView' }]));
+    const moneyTab = tabs(
+      Routes.MONEY.ROOT,
+      stack([{ name: Routes.MONEY.HOME }]),
+    );
 
     expect(isHomeUnobstructedState(homeRoot(moneyTab))).toBe(true);
   });
@@ -136,21 +143,15 @@ describe('isHomeUnobstructedState', () => {
   );
 
   it('is false while the trade tab is the focused tab', () => {
-    const tradeTab = tabs(
-      Routes.MODAL.TRADE_WALLET_ACTIONS,
-      stack([{ name: 'WalletView' }]),
-    );
+    const tradeTab = tabs(Routes.MODAL.TRADE_WALLET_ACTIONS);
 
     expect(isHomeUnobstructedState(homeRoot(tradeTab))).toBe(false);
   });
 
-  it('is false when a screen is pushed onto the wallet tab', () => {
-    const pushed = stack([
-      { name: Routes.WALLET_VIEW },
-      { name: 'RevealPrivateCredential' },
-    ]);
-
-    expect(isHomeUnobstructedState(homeRoot(walletTab(pushed)))).toBe(false);
+  it('is false when the AppFlow credential screen covers Wallet', () => {
+    expect(isHomeUnobstructedState(wrapped(homeWithCredentialScreen()))).toBe(
+      false,
+    );
   });
 
   it.each([
@@ -177,13 +178,13 @@ describe('isHomeUnobstructedState', () => {
     expect(isHomeUnobstructedState(root)).toBe(false);
   });
 
-  it('is false for an unlisted screen pushed onto the wallet tab', () => {
-    const pushed = stack([
-      { name: Routes.WALLET_VIEW },
-      { name: 'SomeNewWalletAction' },
-    ]);
+  it('is false when How It Works is pushed onto the Money tab stack', () => {
+    const moneyTab = tabs(
+      Routes.MONEY.ROOT,
+      stack([{ name: Routes.MONEY.HOME }, { name: Routes.MONEY.HOW_IT_WORKS }]),
+    );
 
-    expect(isHomeUnobstructedState(homeRoot(walletTab(pushed)))).toBe(false);
+    expect(isHomeUnobstructedState(homeRoot(moneyTab))).toBe(false);
   });
 
   it('is false when home is not the focused root screen', () => {
@@ -221,13 +222,7 @@ describe('useIsHomeUnobstructed', () => {
     });
     const listener = mockAddListener.mock.calls[0][1];
 
-    const pushedWallet = stack([
-      { name: Routes.WALLET_VIEW },
-      { name: 'RevealPrivateCredential' },
-    ]);
-    mockGetRootState.mockReturnValue(
-      wrapped(homeRoot(walletTab(pushedWallet))),
-    );
+    mockGetRootState.mockReturnValue(wrapped(homeWithCredentialScreen()));
     act(() => {
       // The event payload is one route short of the hydrated root.
       listener({

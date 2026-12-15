@@ -3,6 +3,7 @@ import type { SocialV1PerpDirection } from '../../../UI/SocialFeed/types';
 import type {
   SocialComposerEntry,
   SocialEventSource,
+  SocialPostTrigger,
 } from '../analytics/socialEvents';
 
 /**
@@ -31,6 +32,15 @@ export interface SocialPostPerpsPreview {
   leverageLabel?: string;
   costLabel?: string;
   entryPriceLabel?: string;
+  /** `close` when the order fully closed the position. Absent means an open. */
+  action?: 'open' | 'close';
+  /** Average fill price of the closing order. Close only. */
+  exitPriceLabel?: string;
+  /** Realized P&L percent of the closed position. Close only. */
+  pnlLabel?: string;
+  /** Realized P&L in USD of the closed position. Close only. */
+  pnlValueLabel?: string;
+  isPnlPositive?: boolean;
 }
 
 export type SocialPostComposerPreview =
@@ -45,6 +55,13 @@ interface SocialPostComposerTradeParams {
   preview: SocialPostComposerPreview;
   /** Surface that started the trade. Omitted when it is unknown. */
   analyticsSource?: SocialEventSource;
+  /** Button that opened the composer. Sent as `post_trigger`. */
+  postTrigger?: SocialPostTrigger;
+  spotComposerEntry?: Extract<
+    SocialComposerEntry,
+    'post_trade_spot' | 'post_trade_swap'
+  >;
+  shareId?: string;
   position?: never;
   entryPoint?: never;
   openFeedAfterPost?: never;
@@ -58,6 +75,10 @@ interface SocialPostComposerBlankParams {
     'social_feed' | 'my_profile' | 'token_details'
   >;
   analyticsSource?: SocialEventSource;
+  /** Button that opened the composer. Sent as `post_trigger`. */
+  postTrigger?: SocialPostTrigger;
+  spotComposerEntry?: never;
+  shareId?: never;
   tradeInFlight?: never;
   preview?: never;
   position?: never;
@@ -69,11 +90,15 @@ interface SocialPostComposerPositionParams {
   /** Fast path: position passed by the host screen. No fetch fires. */
   position: Position;
   entryPoint: SocialPostComposerEntryPoint;
+  /** Button that opened the composer. Sent as `post_trigger`. */
+  postTrigger?: SocialPostTrigger;
   /**
    * On success, replace the composer with Social V1 instead of landing on the
    * viewer's Posts tab. Used by the Perps share screen.
    */
   openFeedAfterPost?: boolean;
+  spotComposerEntry?: never;
+  shareId?: never;
   tradeInFlight?: never;
   preview?: never;
   composerEntry?: never;

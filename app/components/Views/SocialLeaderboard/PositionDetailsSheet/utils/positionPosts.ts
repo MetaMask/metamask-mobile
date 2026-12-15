@@ -3,6 +3,10 @@ import type {
   Position,
   Trade,
 } from '@metamask/social-controllers';
+import {
+  formatTradeDayLabel,
+  getTradeDayKey,
+} from '../../../../UI/SocialFeed/utils/formatters';
 
 const byTimestampDesc = (a: { timestamp: number }, b: { timestamp: number }) =>
   b.timestamp - a.timestamp;
@@ -32,3 +36,34 @@ export const getPositionPosts = (
 export const getPositionTransactions = (
   position: Position | undefined,
 ): Trade[] => [...(position?.trades ?? [])].sort(byTimestampDesc);
+
+export interface PositionTransactionDay {
+  dayKey: string;
+  dayLabel: string;
+  trades: Trade[];
+}
+
+/**
+ * The position's fills grouped under their calendar day, newest day first.
+ * Fills keep the newest-first order from {@link getPositionTransactions}, and
+ * the day label matches the trader profile's trades list (e.g. `Nov 28 2026`).
+ */
+export const getPositionTransactionDays = (
+  position: Position | undefined,
+): PositionTransactionDay[] => {
+  const days: PositionTransactionDay[] = [];
+  for (const trade of getPositionTransactions(position)) {
+    const dayKey = getTradeDayKey(trade.timestamp);
+    const last = days[days.length - 1];
+    if (last?.dayKey === dayKey) {
+      last.trades.push(trade);
+    } else {
+      days.push({
+        dayKey,
+        dayLabel: formatTradeDayLabel(trade.timestamp),
+        trades: [trade],
+      });
+    }
+  }
+  return days;
+};

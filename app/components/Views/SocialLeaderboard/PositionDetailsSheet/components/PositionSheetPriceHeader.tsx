@@ -12,8 +12,6 @@ import {
   IconColor,
   IconName,
   IconSize,
-  Tag,
-  TagSeverity,
   Text,
   TextColor,
   TextVariant,
@@ -29,7 +27,6 @@ import { PositionDetailsSheetSelectorsIDs } from '../PositionDetailsSheet.testId
 export interface PositionSheetPriceHeaderProps {
   assetName: string;
   isPerp: boolean;
-  leverage: number | undefined;
   /** Already formatted price, or market cap when one is known. */
   valueLabel: string | undefined;
   /** When true, the figure is market cap and shows the (MC) label. */
@@ -46,7 +43,6 @@ export interface PositionSheetPriceHeaderProps {
 const PositionSheetPriceHeader = ({
   assetName,
   isPerp,
-  leverage,
   valueLabel,
   isMarketCapMode,
   changePercent,
@@ -57,7 +53,6 @@ const PositionSheetPriceHeader = ({
   const hasChange =
     changePercent !== undefined && Number.isFinite(changePercent);
   const isChangePositive = (changePercent ?? 0) >= 0;
-  const leverageLabel = isPerp && leverage ? `${leverage}x` : undefined;
   const changeLabel = hasChange ? formatPercent(changePercent) : undefined;
   const marketCapSuffix = isMarketCapMode
     ? strings('social_leaderboard.position_sheet.market_cap_suffix')
@@ -66,7 +61,6 @@ const PositionSheetPriceHeader = ({
   // pressable otherwise replaces the price, change, and leverage.
   const accessibilityLabel = [
     assetName,
-    leverageLabel,
     valueLabel,
     marketCapSuffix,
     changeLabel,
@@ -89,12 +83,12 @@ const PositionSheetPriceHeader = ({
       testID={PositionDetailsSheetSelectorsIDs.PRICE_HEADER}
     >
       <Box
-        twClassName="px-4 pt-4"
+        className="px-4 pt-4"
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         gap={4}
       >
-        <Box twClassName="flex-1" gap={1}>
+        <Box className="flex-1" gap={1}>
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
@@ -103,15 +97,10 @@ const PositionSheetPriceHeader = ({
             <Text
               variant={TextVariant.HeadingSm}
               numberOfLines={1}
-              twClassName="shrink"
+              className="shrink"
             >
               {assetName}
             </Text>
-            {isPerp && leverage ? (
-              <Box alignItems={BoxAlignItems.Center}>
-                <Tag severity={TagSeverity.Neutral}>{`${leverage}x`}</Tag>
-              </Box>
-            ) : null}
             <Icon
               name={IconName.ArrowRight}
               size={IconSize.Sm}
@@ -135,7 +124,7 @@ const PositionSheetPriceHeader = ({
                 variant={TextVariant.BodyMd}
                 fontWeight={FontWeight.Medium}
                 color={TextColor.TextAlternative}
-                twClassName="pb-1"
+                className="pb-1"
               >
                 {marketCapSuffix}
               </Text>

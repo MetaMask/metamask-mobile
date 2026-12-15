@@ -15,8 +15,8 @@ const NO_NEXT_VENUE = 'no-next-venue' as PredictVenueId;
 
 /**
  * The only producer of the next branch's value. Its one numeric input is
- * the Summary's `totalValue`, which the C1 parser has already checked equals
- * `availableBalance + positionsValue + claimableValue`. A partial Summary
+ * the Summary's `totalValue`, which the portfolio parser has already checked
+ * equals `availableBalance + positionsValue + claimableValue`. A partial Summary
  * (`complete: false`) still counts: its total is a lower bound the contract
  * tells BalanceBreakdown to include.
  */

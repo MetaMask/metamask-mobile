@@ -189,6 +189,36 @@ describe('MetaMaskMobileSessionManager', () => {
     );
   });
 
+  it('returns the resolved Metro port and device from launch', async () => {
+    const setHermesDefaults = jest.fn();
+    iosResolve.mockResolvedValue({
+      platform: 'ios',
+      deviceId: 'SIM-UDID',
+      appId: 'io.metamask.MetaMask',
+      appPath: '/tmp/MetaMask.app',
+      metroPort: 8085,
+      metadataLines: [],
+    });
+    iosLaunch.mockResolvedValue({
+      driver: { ...mobileDriver, setHermesDefaults },
+      state,
+    });
+
+    const result = await manager.launch(createLaunchInput());
+
+    expect(result).toEqual(
+      expect.objectContaining({ metroPort: 8085, deviceId: 'SIM-UDID' }),
+    );
+    expect(setHermesDefaults).not.toHaveBeenCalled();
+  });
+
+  it('returns no Metro port from launch when none is resolved', async () => {
+    const result = await manager.launch(createLaunchInput());
+
+    expect(result.metroPort).toBeUndefined();
+    expect(result.deviceId).toBe('SIM-UDID');
+  });
+
   it('generates an mm-prefixed session ID and persists session metadata to the default artifacts dir', async () => {
     await manager.launch(createLaunchInput({ tags: ['smoke'] }));
 
@@ -223,6 +253,22 @@ describe('MetaMaskMobileSessionManager', () => {
 
     expect(mockWriteSessionMetadata).toHaveBeenCalledWith(
       'custom-artifacts',
+      expect.objectContaining({ sessionId: 'mm-test-session-id' }),
+    );
+  });
+
+  it('persists session metadata to the launch input artifacts dir (MM_ARTIFACTS_DIR)', async () => {
+    manager.setWorkflowContext({
+      config: { environment: 'prod', artifactsDir: 'custom-artifacts' },
+    } as WorkflowContext);
+
+    await manager.launch({
+      ...createLaunchInput(),
+      artifactsDir: '/tmp/host-artifacts',
+    });
+
+    expect(mockWriteSessionMetadata).toHaveBeenCalledWith(
+      '/tmp/host-artifacts',
       expect.objectContaining({ sessionId: 'mm-test-session-id' }),
     );
   });

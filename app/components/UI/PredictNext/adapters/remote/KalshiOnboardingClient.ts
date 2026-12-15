@@ -4,16 +4,13 @@ import { ensureError } from '../../../../../util/errorUtils';
 import Logger from '../../../../../util/Logger';
 import {
   parseKalshiActivate,
-  parseKalshiDemoKyc,
-  parseKalshiEnrollmentIntent,
-  parseKalshiLinkVerify,
   parseKalshiOnboardingStatus,
-  type KalshiOnboardingState,
   type KalshiOnboardingStatus,
 } from '../../contracts/v1/onboarding';
 import {
   buildOnboardingVenueAuthorization,
   signOnboardingRequest,
+  toOnboardingSigningContext,
   VENUE_AUTHORIZATION_HEADER,
   type OnboardingSignedRequest,
   type OnboardingSigningContext,
@@ -50,6 +47,7 @@ export class KalshiOnboardingPolicyError extends Error {
 export interface KalshiOnboardingClientOptions {
   baseUrl?: string;
   clientVersion: string;
+  clientPlatform: string;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /** The A2T the `Authorization` header carries, or undefined without one. */
@@ -94,6 +92,15 @@ const toHttpError = (response: RawResponse): KalshiOnboardingHttpError =>
     response.retryAfterSec,
   );
 
+/** Hermes has no `AbortSignal.throwIfAborted`. */
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (signal?.aborted) {
+    const aborted = new Error('The request was aborted.');
+    aborted.name = 'AbortError';
+    throw aborted;
+  }
+};
+
 /** `{onboarded:true}` — the balance probe succeeded. */
 const isOnboardedPayload = (value: unknown): value is { onboarded: true } =>
   typeof value === 'object' &&
@@ -131,13 +138,15 @@ export class KalshiOnboardingClient {
     this.#fetch = options.fetch ?? global.fetch;
   }
 
-  async getStatus(): Promise<KalshiOnboardingStatus> {
+  /** `signal` aborts the request, including a retry after a stale signature. */
+  async getStatus({
+    signal,
+  }: { signal?: AbortSignal } = {}): Promise<KalshiOnboardingStatus> {
     const value = await this.#signedCall({
       method: 'GET',
       route: ['onboarded'],
-      // The temporary onboarded probe: the server verifies one envelope
-      // covering both requests it may relay — the enrollment-intent read
-      // first, then the balance probe it only sends on ACTIVATED.
+      signal,
+      // One envelope covers the intent read and the balance probe.
       request: {
         method: 'GET',
         path: '/trade-api/v2/isv/enrollment/intents/current',
@@ -158,75 +167,7 @@ export class KalshiOnboardingClient {
     const status = parseKalshiOnboardingStatus(
       isOnboardedPayload(value) ? { state: 'active', ...value } : value,
     );
-    Logger.log('PredictNext: Kalshi onboarding status', {
-      state: status.state,
-      intentStatus: status.intentStatus,
-      expireTs: status.expireTs,
-      balanceDollars: status.balanceDollars,
-    });
     return status;
-  }
-
-  async createIntent(idempotencyKey: string) {
-    const value = await this.#signedCall({
-      method: 'POST',
-      route: ['intents'],
-      request: {
-        method: 'POST',
-        path: '/trade-api/v2/isv/enrollment/intents',
-        query: '',
-        body: '',
-        idempotencyKey,
-      },
-      body: { idempotencyKey },
-    });
-    const intent = parseKalshiEnrollmentIntent(value);
-    Logger.log('PredictNext: Kalshi onboarding intent', {
-      intentStatus: intent.intentStatus,
-      supersededPrevious: intent.supersededPrevious,
-      expireTs: intent.expireTs,
-    });
-    return intent;
-  }
-
-  async submitEmail(email: string, idempotencyKey: string): Promise<void> {
-    await this.#signedCall({
-      method: 'POST',
-      route: ['link'],
-      request: {
-        method: 'POST',
-        path: '/trade-api/v2/isv/users/link',
-        query: '',
-        body: JSON.stringify({ email }),
-        idempotencyKey,
-      },
-      body: { email, idempotencyKey },
-    });
-  }
-
-  async verifyCode(code: string, idempotencyKey: string) {
-    const value = await this.#signedCall({
-      method: 'POST',
-      route: ['link', 'verify'],
-      request: {
-        method: 'POST',
-        path: '/trade-api/v2/isv/users/link/verify',
-        query: '',
-        body: JSON.stringify({ code }),
-        idempotencyKey,
-      },
-      body: { code, idempotencyKey },
-    });
-    return parseKalshiLinkVerify(value);
-  }
-
-  /** Bearer only. The server resolves the Kalshi user from the JWT. */
-  async runDemoKyc(): Promise<{ state: KalshiOnboardingState }> {
-    const response = await this.#send('POST', ['demo-kyc'], undefined);
-    if (response.status !== 200) {
-      throw toHttpError(response);
-    }
-    return parseKalshiDemoKyc(response.body);
   }
 
   /** `walletAddress` must be the address the user confirmed on screen. */
@@ -259,10 +200,11 @@ export class KalshiOnboardingClient {
       this.#options.getA2t(),
       this.#options.getDeviceKey(),
     ]);
-    if (!a2t?.trim() || !key) {
+    const context = toOnboardingSigningContext(a2t, key);
+    if (!context) {
       throw new KalshiOnboardingPolicyError('signing_unavailable');
     }
-    return { a2t, deviceKey: key.publicKey, salt: key.salt };
+    return context;
   }
 
   async #signedCall(input: {
@@ -276,8 +218,10 @@ export class KalshiOnboardingClient {
      * `values`, byte for byte. The same JSON goes in the HTTP body.
      */
     body?: Record<string, string>;
+    signal?: AbortSignal;
   }): Promise<unknown> {
     const send = async (): Promise<RawResponse> => {
+      throwIfAborted(input.signal);
       const context = await this.#resolveContext();
       const signatures = await Promise.all(
         [input.request, ...(input.alsoSign ?? [])].map((request) =>
@@ -302,6 +246,7 @@ export class KalshiOnboardingClient {
         input.route,
         input.body && { ...input.body },
         header,
+        input.signal,
       );
     };
     const response = await this.#sendOnceThenRetry(send);
@@ -346,12 +291,15 @@ export class KalshiOnboardingClient {
     route: readonly string[],
     body: Record<string, string> | undefined,
     deviceAuth?: { name: string; value: string },
+    signal?: AbortSignal,
   ): Promise<RawResponse> {
     const bearerToken = await this.#resolveBearerToken();
+    throwIfAborted(signal);
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'x-metamask-clientproduct': 'metamask-mobile',
       'x-metamask-clientversion': this.#options.clientVersion,
+      'x-metamask-clientplatform': this.#options.clientPlatform,
       Authorization: `Bearer ${bearerToken}`,
     };
     if (method === 'POST') {
@@ -365,6 +313,7 @@ export class KalshiOnboardingClient {
       method,
       headers,
       ...(method === 'POST' ? { body: JSON.stringify(body ?? {}) } : {}),
+      ...(signal ? { signal } : {}),
     });
     const text = await response.text();
     let parsed: unknown;

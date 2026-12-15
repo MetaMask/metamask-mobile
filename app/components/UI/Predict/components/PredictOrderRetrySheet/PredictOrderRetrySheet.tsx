@@ -25,6 +25,7 @@ import ModalSafeAreaProvider from '../../../../../component-library/components-t
 import { strings } from '../../../../../../locales/i18n';
 import {
   formatCents,
+  formatPercentage,
   formatPositionSize,
   formatPrice,
 } from '../../utils/format';
@@ -184,11 +185,9 @@ const PredictOrderRetrySheet = forwardRef<
       }
       const feesTotal =
         (preview.fees?.metamaskFee ?? 0) + getPredictExchangeFee(preview.fees);
-      // `preview.slippage * 100` picks up float noise for some values
-      // (e.g. 0.07 * 100 → 7.000000000000001): format through a fixed
-      // precision and strip trailing zeros so the label reads '7%'
-      // while a genuine 0.5% band is preserved.
-      const bandPercent = `${parseFloat((preview.slippage * 100).toFixed(2))}%`;
+      // formatPercentage rounds to 2 decimals, so float noise (0.07 * 100 →
+      // 7.000000000000001) reads '7%' while a genuine 0.5% band is kept.
+      const bandPercent = formatPercentage(preview.slippage * 100);
       const priceRow = {
         label: strings('predict.order.retry_price_label'),
         value: formatCents(preview.sharePrice),
@@ -307,11 +306,11 @@ const PredictOrderRetrySheet = forwardRef<
                 <Box
                   testID={PredictOrderRetrySheetSelectorsIDs.CONTAINER}
                   alignItems={BoxAlignItems.Center}
-                  twClassName="px-6 pb-8 pt-8 gap-4"
+                  className="gap-4 px-6 py-8"
                 >
                   <Box
                     alignItems={BoxAlignItems.Center}
-                    twClassName={`h-12 w-12 rounded-full ${iconBg} justify-center`}
+                    className={`size-12 rounded-full ${iconBg} justify-center`}
                   >
                     <Icon
                       name={IconName.Warning}
@@ -322,19 +321,19 @@ const PredictOrderRetrySheet = forwardRef<
                   <Text
                     variant={TextVariant.HeadingMd}
                     color={TextColor.TextDefault}
-                    twClassName="text-center"
+                    className="text-center"
                   >
                     {title}
                   </Text>
                   <Text
                     variant={TextVariant.BodyMd}
                     color={TextColor.TextAlternative}
-                    twClassName="text-center"
+                    className="text-center"
                   >
                     {body}
                   </Text>
                   {isQuoteShown && (
-                    <Box twClassName="w-full gap-2 rounded-lg bg-background-muted p-4">
+                    <Box className="w-full gap-2 rounded-lg bg-background-muted p-4">
                       {quoteRows.map((row) => (
                         <Box
                           key={row.label}

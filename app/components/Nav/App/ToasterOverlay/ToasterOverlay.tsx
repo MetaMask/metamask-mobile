@@ -10,6 +10,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import {
   TOAST_OVERLAY_ANIMATION_BUFFER_MS,
   TOAST_OVERLAY_AUTO_DISMISS_MS,
+  TOASTER_TOAST_TEST_ID,
 } from './ToasterOverlay.constants';
 
 /**
@@ -135,7 +136,9 @@ const ToasterOverlay = () => {
 
   useLayoutEffect(() => () => clearHideTimer(), [clearHideTimer]);
 
-  const toaster = <Toaster ref={toasterRefCallback} />;
+  const toaster = (
+    <Toaster ref={toasterRefCallback} testID={TOASTER_TOAST_TEST_ID} />
+  );
 
   // Android: FullWindowOverlay is iOS-only. On Android it falls back to a
   // plain wrapper View, which changes the absolute-position context and pushes

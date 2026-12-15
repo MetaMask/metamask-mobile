@@ -33,9 +33,10 @@ import { useFormatters } from '../../../../hooks/useFormatters';
 import usePrevious from '../../../../hooks/usePrevious';
 import AccountGroupBalanceChange from '../../components/BalanceChange/AccountGroupBalanceChange';
 import BalanceEmptyState from '../../../BalanceEmptyState';
-import WalletHomeOnboardingSteps from '../../../WalletHomeOnboardingSteps';
+import WalletHomePostOnboardingEntry from '../../../WalletHomeFundingList/WalletHomePostOnboardingEntry';
 import { useRampNavigation } from '../../../Ramp/hooks/useRampNavigation';
 import { useWalletHomeOnboardingChecklistFundPress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistFundPress';
+import { useWalletHomeOnboardingChecklistReceivePress } from '../../../WalletHomeOnboardingSteps/useWalletHomeOnboardingChecklistReceivePress';
 import { useAccountGroupBalanceFetchState } from './useAccountGroupBalanceFetchState';
 import { useWalletHomeOnboardingBalanceRefreshEffect } from './useWalletHomeOnboardingBalanceRefreshEffect';
 
@@ -77,6 +78,8 @@ const AccountGroupBalance = ({
   const { goToBuy } = useRampNavigation();
   const onFundPrimaryPressWithChecklistAnalytics =
     useWalletHomeOnboardingChecklistFundPress(goToBuy);
+  const onReceivePressWithChecklistAnalytics =
+    useWalletHomeOnboardingChecklistReceivePress();
   const { popularNetworks } = useNetworkEnablement();
 
   // Collapse to a value (string) first, since primitives compare by value in a deps
@@ -134,7 +137,13 @@ const AccountGroupBalance = ({
   const zeroBalance = formatCurrency(0, userCurrency);
   const skipBalanceAnimation = Boolean(previousPrivacyMode) && !privacyMode;
 
-  const isLoading = !groupBalance || !hasBalanceFetched;
+  // Soft-gate like extension: keep a non-zero balance visible while the
+  // latched load is still settling so returning users are not blanked by
+  // background Snap/RPC work.
+  const isLoading =
+    !groupBalance ||
+    (!hasBalanceFetched &&
+      (groupBalance.totalBalanceInUserCurrency ?? 0) === 0);
   const awaitBalanceForPostOnboardingSteps =
     isLoading && !walletHomeOnboardingSkipInitialBalanceWait;
 
@@ -171,65 +180,79 @@ const AccountGroupBalance = ({
       walletHomeOnboardingSkipInitialBalanceWait,
   });
 
+  const renderPrivacyToggleAmount = () =>
+    privacyMode ? (
+      <SensitiveText
+        fontFamily={FontFamily.Hero}
+        isHidden
+        length={SensitiveTextLength.Long}
+        testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+        variant={TextVariant.AmountDisplayLg}
+      >
+        {displayBalance}
+      </SensitiveText>
+    ) : (
+      <AnimatedBalanceText
+        accessible={false}
+        key={groupBalance?.groupId ?? 'loading'}
+        isLoading={isLoading}
+        loadingValue={zeroBalance}
+        testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
+        value={displayBalance}
+        animated={!skipBalanceAnimation}
+      />
+    );
+
+  const renderPrivacyToggleBalance = ({
+    includeBalanceChange,
+  }: {
+    includeBalanceChange: boolean;
+  }) => (
+    <TouchableOpacity
+      onPress={() => togglePrivacy(!privacyMode)}
+      testID="balance-container"
+      style={styles.balanceContainer}
+    >
+      {renderPrivacyToggleAmount()}
+      {includeBalanceChange && balanceChange1d ? (
+        <Skeleton hideChildren={isLoading}>
+          <AccountGroupBalanceChange
+            amountChangeInUserCurrency={
+              balanceChange1d.amountChangeInUserCurrency
+            }
+            percentChange={balanceChange1d.percentChange}
+            userCurrency={balanceChange1d.userCurrency}
+          />
+        </Skeleton>
+      ) : null}
+    </TouchableOpacity>
+  );
+
   const renderBalanceOrEmpty = () =>
     !isLoading && shouldShowEmptyState ? (
       <BalanceEmptyState
         testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
       />
     ) : (
-      <TouchableOpacity
-        onPress={() => togglePrivacy(!privacyMode)}
-        testID="balance-container"
-        style={styles.balanceContainer}
-      >
-        {privacyMode ? (
-          <SensitiveText
-            fontFamily={FontFamily.Hero}
-            isHidden
-            length={SensitiveTextLength.Long}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            variant={TextVariant.AmountDisplayLg}
-          >
-            {displayBalance}
-          </SensitiveText>
-        ) : (
-          <AnimatedBalanceText
-            accessible={false}
-            key={groupBalance?.groupId ?? 'loading'}
-            isLoading={isLoading}
-            loadingValue={zeroBalance}
-            testID={WalletViewSelectorsIDs.TOTAL_BALANCE_TEXT}
-            value={displayBalance}
-            animated={!skipBalanceAnimation}
-          />
-        )}
-
-        {balanceChange1d && (
-          <Skeleton hideChildren={isLoading}>
-            <AccountGroupBalanceChange
-              amountChangeInUserCurrency={
-                balanceChange1d.amountChangeInUserCurrency
-              }
-              percentChange={balanceChange1d.percentChange}
-              userCurrency={balanceChange1d.userCurrency}
-            />
-          </Skeleton>
-        )}
-      </TouchableOpacity>
+      renderPrivacyToggleBalance({ includeBalanceChange: true })
     );
 
   return (
     <View style={styles.accountGroupBalance}>
       {showWalletHomeOnboardingStepsTile ? (
-        <WalletHomeOnboardingSteps
+        <WalletHomePostOnboardingEntry
           isAwaitingBalance={awaitBalanceForPostOnboardingSteps}
           onCoordinatedFlowExit={onCoordinatedFlowExit}
           suspendRiveForCurtain={suspendRiveForCurtain}
           onFundPrimaryPress={onFundPrimaryPressWithChecklistAnalytics}
+          onReceivePress={onReceivePressWithChecklistAnalytics}
           canAdvanceFundStepAfterBalance={canAdvanceFundStepAfterBalance}
           onTradePrimaryPress={onTradePrimaryPress}
           onNotificationsPrimaryPress={onNotificationsPrimaryPress}
           testID={WalletViewSelectorsIDs.BALANCE_EMPTY_STATE_CONTAINER}
+          balanceHeader={renderPrivacyToggleBalance({
+            includeBalanceChange: false,
+          })}
         />
       ) : (
         renderBalanceOrEmpty()

@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Image,
   ImageSourcePropType,
@@ -18,16 +12,19 @@ import LinearGradient from 'react-native-linear-gradient';
 import {
   Fit,
   RiveView,
-  useRive,
   useRiveFile,
   type RiveError,
-  type RiveViewRef,
 } from '@rive-app/react-native';
 import { createProjectLogger } from '@metamask/utils';
 import { selectMoneyParallaxAnimationEnabledFlag } from '../../selectors/featureFlags';
 import { useReduceMotionState } from '../../hooks/useReduceMotion';
 import { useRiveParallaxTilt } from '../../hooks/useRiveParallaxTilt';
-import { shapeParallaxTilt, smoothParallaxTilt } from '../../utils/parallax';
+import {
+  RIVE_LOAD_TIMEOUT_MS,
+  useMountedRiveView,
+} from '../../hooks/useMountedRiveView';
+import { useSmoothedTiltShaper } from '../../hooks/useSmoothedTiltShaper';
+import { shapeParallaxTilt } from '../../utils/parallax';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
 import NextBestActionParallaxAnimation from '../../../../../animations/next_best_action_module_v1.riv';
 import styles from './MoneyNextBestActionParallax.styles';
@@ -45,13 +42,6 @@ const PARALLAX_BACKGROUND_COLORS = [
   'rgb(40, 43, 142)',
   'rgb(57, 93, 191)',
 ];
-
-/**
- * Bounds how long the card may be withheld while the file, view model or
- * native view loads. Past this, the static image is shown for the rest of the
- * mount: a card that never appears is worse than one that does not animate.
- */
-const RIVE_LOAD_TIMEOUT_MS = 1500;
 
 interface MoneyNextBestActionParallaxProps {
   /** Rive artboard to render (see PARALLAX_ARTBOARD_* constants). */
@@ -78,37 +68,10 @@ const MoneyNextBestActionParallax = ({
   const [timedOutArtboard, setTimedOutArtboard] = useState<string | null>(null);
   const hasRiveLoadTimedOut = timedOutArtboard === artboardName;
   const hasRiveError = erroredArtboard === artboardName;
-  // Last values shaped for the artboard, in tilt units (0 = at rest). Kept
-  // here rather than in state so smoothing costs no re-renders.
-  const smoothedTilt = useRef({ x: 0, y: 0 });
 
   const { riveFile, error: riveFileError } = useRiveFile(
     NextBestActionParallaxAnimation,
   );
-  const { riveViewRef, setHybridRef } = useRive();
-  // The native view currently mounted, tagged with the artboard it renders.
-  // `riveViewRef` only updates once that view resolves `awaitViewReady` and it
-  // keeps the previous view's value across an artboard switch, so both the
-  // node and the artboard must match before the card can be revealed.
-  const [mountedView, setMountedView] = useState<{
-    artboardName: string;
-    node: RiveViewRef | null;
-  } | null>(null);
-  const setRiveHybridRef = setHybridRef.f;
-  const handleHybridRef = useCallback(
-    (node: RiveViewRef | null) => {
-      setMountedView({ artboardName, node });
-      setRiveHybridRef?.(node);
-    },
-    [artboardName, setRiveHybridRef],
-  );
-  // Stable ref object: a fresh one every render would look like a new ref to
-  // the native view.
-  const hybridRef = useMemo(() => ({ f: handleHybridRef }), [handleHybridRef]);
-  const isViewReady =
-    Boolean(riveViewRef) &&
-    mountedView?.artboardName === artboardName &&
-    mountedView?.node === riveViewRef;
 
   // `null` (reduce-motion still resolving) must not be treated as "reduce
   // motion on": the animation decision is withheld until it resolves.
@@ -121,26 +84,22 @@ const MoneyNextBestActionParallax = ({
   const reduceMotionPending = willAnimate && reduceMotionState === null;
   const animate = willAnimate && reduceMotionState === false;
 
-  // The Rive view is remounted per artboard and whenever animation resumes,
-  // and a fresh one starts at the artboard's rest pose. Carrying the previous
-  // smoothed value across would jump it away from rest on the first sample.
-  useEffect(() => {
-    smoothedTilt.current = { x: 0, y: 0 };
-  }, [artboardName, animate]);
-
-  const shapeTilt = useCallback((x: number, y: number, hz: number) => {
-    smoothedTilt.current = {
-      x: smoothParallaxTilt(smoothedTilt.current.x, shapeParallaxTilt(x), hz),
-      y: smoothParallaxTilt(smoothedTilt.current.y, shapeParallaxTilt(y), hz),
-    };
-    return smoothedTilt.current;
-  }, []);
+  const shapeTilt = useSmoothedTiltShaper(
+    shapeParallaxTilt,
+    `${artboardName}\0${String(animate)}`,
+  );
 
   const instance = useRiveParallaxTilt(riveFile, {
     artboardName,
     enabled: animate,
     shapeTilt,
   });
+
+  const view = useMountedRiveView({
+    isMounted: Boolean(animate && riveFile && instance),
+    viewKey: artboardName,
+  });
+  const isViewReady = Boolean(view.riveViewRef);
 
   // Nothing is painted until the file, the view model and the native view are
   // all ready: the gradient and the Rive card are revealed together, so the
@@ -185,7 +144,7 @@ const MoneyNextBestActionParallax = ({
             // the artboard but leaves data binding pointing at the previous
             // one.
             key={artboardName}
-            hybridRef={hybridRef}
+            hybridRef={view.hybridRef}
             file={riveFile}
             artboardName={artboardName}
             dataBind={instance}
@@ -212,10 +171,10 @@ const MoneyNextBestActionParallax = ({
   return (
     <Box
       style={[style, isRivePending ? styles.hidden : undefined]}
-      twClassName={
+      className={
         animate
-          ? 'w-full aspect-video overflow-hidden rounded-2xl'
-          : 'w-full aspect-video'
+          ? 'aspect-video w-full overflow-hidden rounded-2xl'
+          : 'aspect-video w-full'
       }
       testID={testID ?? MoneyNextBestActionParallaxTestIds.CONTAINER}
     >

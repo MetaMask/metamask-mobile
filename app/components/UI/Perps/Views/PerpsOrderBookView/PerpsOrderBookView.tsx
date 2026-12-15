@@ -71,7 +71,6 @@ import { usePerpsTopOfBook } from '../../hooks/stream/usePerpsTopOfBook';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsMeasurement } from '../../hooks/usePerpsMeasurement';
 import { usePerpsOrderBookGrouping } from '../../hooks/usePerpsOrderBookGrouping';
-import { usePerpsScreenVsBottomSheetAbTest } from '../../hooks/usePerpsScreenVsBottomSheetAbTest';
 import {
   selectPerpsEligibility,
   selectPerpsProvider,
@@ -113,7 +112,6 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
   const displaySymbol = getPerpsDisplaySymbol(symbol || '');
   const { styles } = useStyles(styleSheet, {});
   const { navigateToOrder, navigateToClosePosition } = usePerpsNavigation();
-  const { useBottomSheet } = usePerpsScreenVsBottomSheetAbTest();
   const { track } = usePerpsEventTracking();
   const insets = useSafeAreaInsets();
   const activeProvider = useSelector(selectPerpsProvider);
@@ -128,7 +126,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
   const { gate } = useComplianceGate(selectedAddress ?? '');
 
   // Get market data for the header
-  const { markets } = usePerpsMarkets();
+  const { markets } = usePerpsMarkets({ fullCatalog: true });
   const market = useMemo(() => {
     if (!symbol) {
       return undefined;
@@ -224,16 +222,21 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
 
   // Subscribe to top-of-book (best bid/ask) for spread display.
   // This is intentionally independent from order book aggregation/grouping.
-  const topOfBook = usePerpsTopOfBook({ symbol: symbol || '' });
+  const topOfBook = usePerpsTopOfBook({
+    symbol: symbol || '',
+    providerId: market?.providerId,
+  });
 
   // Fast focused price via activeAssetCtx projection (~0.5 s, TAT-3334)
   const focusedPrice = usePerpsLiveFocusedPrice({
+    providerId: market?.providerId,
     symbol: symbol || '',
     enabled: Boolean(symbol),
   });
 
   // allMids baseline as first-render fallback (~2 s)
   const livePrices = usePerpsLivePrices({
+    providerId: market?.providerId,
     symbols: symbol ? [symbol] : [],
     throttleMs: 1000,
   });
@@ -301,6 +304,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
     error,
   } = usePerpsLiveOrderBook({
     symbol: symbol || '',
+    providerId: market?.providerId,
     levels: FAST_ORDER_BOOK_LEVELS,
     nSigFigs: aggregationParams.nSigFigs,
     mantissa: aggregationParams.mantissa,
@@ -371,7 +375,6 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
             : SelectButtonVariant.Primary
         }
         size={SelectButtonSize.Md}
-        placeholder={currentGroupingLabel}
         value={currentGroupingLabel}
         onPress={handleDepthBandPress}
       />
@@ -413,7 +416,7 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
         isGlass={isBrandRefresh}
         isFloating={false}
         includesTopInset
-        twClassName="min-h-14 h-auto bg-default justify-center"
+        className="h-auto min-h-14 justify-center bg-default"
         onBack={handleBack}
         backButtonProps={{
           testID: PerpsOrderBookViewSelectorsIDs.BACK_BUTTON,
@@ -544,18 +547,9 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           asset: symbol || '',
           ...(market?.providerId ? { providerId: market.providerId } : {}),
           source: PERPS_EVENT_VALUE.SOURCE.ORDER_BOOK_LONG_BUTTON,
-          ...(useBottomSheet ? { useBottomSheet: true } : {}),
         });
       }),
-    [
-      gate,
-      isEligible,
-      symbol,
-      market?.providerId,
-      navigateToOrder,
-      track,
-      useBottomSheet,
-    ],
+    [gate, isEligible, symbol, market?.providerId, navigateToOrder, track],
   );
 
   // Handle Short button press
@@ -588,18 +582,9 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           asset: symbol || '',
           ...(market?.providerId ? { providerId: market.providerId } : {}),
           source: PERPS_EVENT_VALUE.SOURCE.ORDER_BOOK_SHORT_BUTTON,
-          ...(useBottomSheet ? { useBottomSheet: true } : {}),
         });
       }),
-    [
-      gate,
-      isEligible,
-      symbol,
-      market?.providerId,
-      navigateToOrder,
-      track,
-      useBottomSheet,
-    ],
+    [gate, isEligible, symbol, market?.providerId, navigateToOrder, track],
   );
 
   // Handle Close position button press
@@ -862,7 +847,6 @@ const PerpsOrderBookView: React.FC<PerpsOrderBookViewProps> = ({
           onClose={closeModifySheet}
           onReversePosition={handleReversePosition}
           testID={PerpsOrderBookViewSelectorsIDs.MODIFY_ACTION_SHEET}
-          useBottomSheet={useBottomSheet}
         />
       )}
 
