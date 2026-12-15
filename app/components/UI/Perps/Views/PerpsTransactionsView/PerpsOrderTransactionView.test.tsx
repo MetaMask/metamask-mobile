@@ -3,6 +3,7 @@ import { render, fireEvent } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
 import type { OrdinaryOrderType } from '@metamask/perps-controller';
 import Routes from '../../../../../constants/navigation/Routes';
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import PerpsOrderTransactionView from './PerpsOrderTransactionView';
 import {
   usePerpsBlockExplorerUrl,
@@ -292,12 +293,11 @@ describe('PerpsOrderTransactionView', () => {
     );
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://app.hyperliquid.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
-    });
+      }),
+    );
   });
 
   it('uses testnet URL when network is testnet', () => {
@@ -316,12 +316,11 @@ describe('PerpsOrderTransactionView', () => {
     );
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://app.hyperliquid-testnet.xyz/explorer/address/0x1234567890abcdef1234567890abcdef12345678',
-      },
-    });
+      }),
+    );
   });
 
   it('does not navigate to block explorer when no selected account', () => {
