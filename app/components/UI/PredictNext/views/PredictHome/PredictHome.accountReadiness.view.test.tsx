@@ -183,14 +183,16 @@ describe('Predict Home account readiness', () => {
 
       const view = renderPredictNext(false, { kalshiAccount });
 
-      await waitFor(() =>
+      // Add funds and Withdraw follow the Venue catalog, which can load after
+      // the Summary, so wait for every action rather than the balance alone.
+      await waitFor(() => {
         expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent(
           '$168.13',
-        ),
-      );
-      expect(view.getByTestId(Ids.POSITIONS)).toBeOnTheScreen();
-      expect(view.getByTestId(Ids.ADD_FUNDS)).toBeOnTheScreen();
-      expect(view.getByTestId(Ids.WITHDRAW)).toBeOnTheScreen();
+        );
+        expect(view.getByTestId(Ids.POSITIONS)).toBeOnTheScreen();
+        expect(view.getByTestId(Ids.ADD_FUNDS)).toBeOnTheScreen();
+        expect(view.getByTestId(Ids.WITHDRAW)).toBeOnTheScreen();
+      });
       expect(
         view.queryByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE),
       ).not.toBeOnTheScreen();
