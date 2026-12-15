@@ -16,8 +16,8 @@ describe('memoizedGetTokenStandardAndDetails', () => {
     jest.resetAllMocks();
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      memoizedGetTokenStandardAndDetails = require('./token')
-        .memoizedGetTokenStandardAndDetails;
+      memoizedGetTokenStandardAndDetails =
+        require('./token').memoizedGetTokenStandardAndDetails;
     });
     getTokenDetailsMock.mockResolvedValue({ standard: 'ERC20' } as never);
   });
