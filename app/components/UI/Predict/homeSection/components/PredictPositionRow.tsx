@@ -98,18 +98,21 @@ const PredictPositionRowBase = ({
         >
           {formatPrice(value, { maximumDecimals: 2 })}
         </SensitiveText>
-        <SensitiveText
-          variant={ComponentTextVariant.BodySMMedium}
-          color={
-            percentPnl >= 0
-              ? ComponentTextColor.Success
-              : ComponentTextColor.Error
-          }
-          isHidden={privacyMode}
-          length={SensitiveTextLength.Short}
-        >
-          {formatPercentage(percentPnl)}
-        </SensitiveText>
+        {/* No cost basis means the return is undefined, not 0%. */}
+        {initialValue > 0 && (
+          <SensitiveText
+            variant={ComponentTextVariant.BodySMMedium}
+            color={
+              percentPnl >= 0
+                ? ComponentTextColor.Success
+                : ComponentTextColor.Error
+            }
+            isHidden={privacyMode}
+            length={SensitiveTextLength.Short}
+          >
+            {formatPercentage(percentPnl)}
+          </SensitiveText>
+        )}
       </Box>
     </TouchableOpacity>
   );

@@ -33,7 +33,6 @@ const renderSyncedPrice = (
     usePerpsSyncedChartPrice({
       symbol: 'BTC',
       interval: CandlePeriod.FifteenMinutes,
-      isAdvancedChartEnabled: true,
       ...overrides,
     }),
   );
@@ -83,16 +82,6 @@ describe('usePerpsSyncedChartPrice', () => {
     expect(result.current.syncedChartCurrentPrice).toBe(51000);
   });
 
-  it('keeps the candle close when Advanced Chart is disabled', () => {
-    const { result } = renderSyncedPrice({ isAdvancedChartEnabled: false });
-
-    act(() => {
-      result.current.setAdvancedChartCurrentPrice(51000);
-    });
-
-    expect(result.current.syncedChartCurrentPrice).toBe(50500);
-  });
-
   it('returns 0 when candle history has not loaded', () => {
     mockUsePerpsLiveCandles.mockReturnValue({
       candleData: null,
@@ -114,7 +103,6 @@ describe('usePerpsSyncedChartPrice', () => {
         usePerpsSyncedChartPrice({
           symbol,
           interval: CandlePeriod.FifteenMinutes,
-          isAdvancedChartEnabled: true,
         }),
       { initialProps: { symbol: 'BTC' } },
     );
@@ -144,7 +132,6 @@ describe('usePerpsSyncedChartPrice', () => {
         usePerpsSyncedChartPrice({
           symbol: 'BTC',
           interval: CandlePeriod.FifteenMinutes,
-          isAdvancedChartEnabled: true,
           providerId,
         }),
       { initialProps },
@@ -173,7 +160,6 @@ describe('usePerpsSyncedChartPrice', () => {
         usePerpsSyncedChartPrice({
           symbol: 'BTC',
           interval: CandlePeriod.FifteenMinutes,
-          isAdvancedChartEnabled: true,
           marketContextKey: contextKey,
           isMarketContextReady: isReady,
         }),
@@ -194,5 +180,58 @@ describe('usePerpsSyncedChartPrice', () => {
     act(() => staleSetter(52000));
     rerender({ contextKey: 'mainnet|hyperliquid|1', isReady: true });
     expect(result.current.syncedChartCurrentPrice).toBe(50500);
+  });
+
+  describe('fallbackPrice', () => {
+    const emptyCandles = {
+      candleData: null,
+      isLoading: true,
+      isLoadingMore: false,
+      hasHistoricalData: false,
+      error: null,
+      fetchMoreHistory: jest.fn(),
+    };
+
+    it('uses the fallback price before any candle has loaded', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
+
+      const { result } = renderSyncedPrice({ fallbackPrice: 50123 });
+
+      expect(result.current.syncedChartCurrentPrice).toBe(50123);
+    });
+
+    it('prefers the last candle close over the fallback price', () => {
+      const { result } = renderSyncedPrice({ fallbackPrice: 50123 });
+
+      expect(result.current.syncedChartCurrentPrice).toBe(50500);
+    });
+
+    it('prefers the Advanced Chart price over the fallback price', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
+      const { result } = renderSyncedPrice({ fallbackPrice: 50123 });
+
+      act(() => result.current.setAdvancedChartCurrentPrice(50600));
+
+      expect(result.current.syncedChartCurrentPrice).toBe(50600);
+    });
+
+    it('ignores the fallback price until the market context is ready', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
+
+      const { result } = renderSyncedPrice({
+        fallbackPrice: 50123,
+        isMarketContextReady: false,
+      });
+
+      expect(result.current.syncedChartCurrentPrice).toBe(0);
+    });
+
+    it('ignores a zero fallback price', () => {
+      mockUsePerpsLiveCandles.mockReturnValue(emptyCandles);
+
+      const { result } = renderSyncedPrice({ fallbackPrice: 0 });
+
+      expect(result.current.syncedChartCurrentPrice).toBe(0);
+    });
   });
 });

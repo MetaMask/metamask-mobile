@@ -655,7 +655,7 @@ describe('processUnifiedOrder', () => {
       expect(result.forceUpdate).toBe(false);
     });
 
-    it('keeps polling a PENDING order that also carries PROVIDER_REMOVED', async () => {
+    it('does not mark a PENDING order that also carries PROVIDER_REMOVED as final', async () => {
       jest.spyOn(Date, 'now').mockReturnValue(2_000_000);
       mockGetOrder.mockResolvedValue({
         ...mockRampsOrder,
@@ -664,18 +664,33 @@ describe('processUnifiedOrder', () => {
         statusDescription: description,
       });
 
-      const first = await processUnifiedOrder(mockOrder);
+      const result = await processUnifiedOrder(mockOrder);
 
-      expect(first.providerRemoved).toBeUndefined();
-      expect(first.statusDescription).toBeUndefined();
       expect(mockGetOrder).toHaveBeenCalledTimes(1);
+      expect(result.providerRemoved).toBeUndefined();
+      expect(result.statusDescription).toBeUndefined();
+      expect(result.state).toBe(FIAT_ORDER_STATES.PENDING);
+    });
 
-      jest.spyOn(Date, 'now').mockReturnValue(2_000_000 + POLLING_FREQUENCY);
-      const second = await processUnifiedOrder(first);
+    it('fetches a PENDING order that carries PROVIDER_REMOVED again on the next poll', async () => {
+      const fetchedAt = 2_000_000;
+      jest.spyOn(Date, 'now').mockReturnValue(fetchedAt + POLLING_FREQUENCY);
+      mockGetOrder.mockResolvedValue({
+        ...mockRampsOrder,
+        status: RampsOrderStatus.Pending,
+        statusReason: 'PROVIDER_REMOVED',
+        statusDescription: description,
+      });
 
-      expect(mockGetOrder).toHaveBeenCalledTimes(2);
-      expect(second.providerRemoved).toBeUndefined();
-      expect(second.state).toBe(FIAT_ORDER_STATES.PENDING);
+      const result = await processUnifiedOrder({
+        ...mockOrder,
+        errorCount: 0,
+        lastTimeFetched: fetchedAt,
+      });
+
+      expect(mockGetOrder).toHaveBeenCalledTimes(1);
+      expect(result.providerRemoved).toBeUndefined();
+      expect(result.state).toBe(FIAT_ORDER_STATES.PENDING);
     });
 
     it('does not fetch a provider-removed order, even when forced', async () => {
