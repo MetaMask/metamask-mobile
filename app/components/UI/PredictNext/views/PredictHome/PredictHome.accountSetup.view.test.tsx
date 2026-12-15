@@ -1,6 +1,7 @@
 import '../../../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import type { KycStep, KycStepStatus } from '@metamask/kyc-controller';
+import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { configurePredictNextFeeds } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictRoot } from '../../../../../../tests/component-view/renderers/predictNext';
 import { initialStatePredict } from '../../../../../../tests/component-view/presets/predict';
@@ -225,16 +226,29 @@ describe('PredictHome verification card analytics', () => {
       view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
     ).not.toBeOnTheScreen();
 
-    await act(async () => {
-      engine.state = {
-        ...engine.state,
-        VendorOnboardingController: {
-          vendors: { kalshi: { step: { id: 'decision' }, status: 'pending' } },
-        },
-      };
-      view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));
-      answer('decision');
-    });
+    const kyc = createEngineStateHarness(
+      view.store,
+      'VendorOnboardingController',
+    );
+    const onboardingState =
+      view.store.getState().engine.backgroundState.VendorOnboardingController;
+    try {
+      await act(async () => {
+        kyc.publish({
+          ...onboardingState,
+          vendors: {
+            kalshi: {
+              step: { id: 'decision' },
+              status: 'pending',
+              reasons: [],
+            },
+          },
+        });
+        answer('decision');
+      });
+    } finally {
+      kyc.cleanup();
+    }
 
     await waitFor(() =>
       expect(view.getByText('Verifying your identity')).toBeOnTheScreen(),

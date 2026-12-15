@@ -13,7 +13,7 @@ import { resetPredictAccountSetupForTesting } from '../../../analytics/accountSe
 import { resetPredictSessionForTesting } from '../../../analytics/predictSession';
 import type { KalshiActivationSetup } from '../../../walletActivation/useKalshiActivationSetup';
 import type { KalshiActivationStatusRead } from '../../../walletActivation/useKalshiActivationStatus';
-import { updateBgState } from '../../../../../../core/redux/slices/engine';
+import { createEngineStateHarness } from '../../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { KALSHI_BANNER_FIRST_READ_TIMEOUT_MS } from '../../../../KYC/Kalshi/kalshiBannerState';
 import { GetStartedBanner } from './GetStartedBanner';
 
@@ -86,8 +86,6 @@ const controller = Engine.context.VendorOnboardingController as unknown as {
     >;
   };
 };
-
-const engine = Engine as unknown as { state: Record<string, unknown> };
 
 const runAction = (_: string, action: () => void) => action();
 const mockGuard = jest.fn(runAction);
@@ -578,13 +576,18 @@ describe('GetStartedBanner', () => {
       };
     };
 
-    it('shows a placeholder until the answer reaches Redux, then reports only the card it answered', async () => {
+    const pendingRead = () => {
       let answer: (step: KycStepObject) => void = () => undefined;
       refreshStep.mockReturnValue(
-        new Promise((resolve) => {
+        new Promise<KycStepObject>((resolve) => {
           answer = resolve;
         }),
       );
+      return (step: KycStepObject) => answer(step);
+    };
+
+    it('shows the placeholder while the first read is pending', () => {
+      pendingRead();
       const screen = render();
 
       expect(loadingCard(screen)).toMatchInlineSnapshot(`
@@ -596,23 +599,53 @@ describe('GetStartedBanner', () => {
       expect(
         screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
       ).toBeNull();
+      expect(mockTrackEvent).not.toHaveBeenCalled();
+    });
+
+    it('keeps the placeholder after the read resolves until Redux holds the answer', async () => {
+      const answer = pendingRead();
+      const screen = render();
 
       controller.state = {
-        vendors: { kalshi: { step: { id: 'decision' }, status: 'approved' } },
+        vendors: {
+          kalshi: { step: { id: 'decision' }, status: 'approved', reasons: [] },
+        },
       };
       await act(async () => answer({ id: 'decision' }));
 
       expect(
         screen.getByTestId(PredictHomeTestIds.GET_STARTED_BANNER_LOADING),
       ).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+      ).toBeNull();
       expect(mockTrackEvent).not.toHaveBeenCalled();
+    });
 
-      act(() => {
-        engine.state = { VendorOnboardingController: controller.state };
-        screen.store.dispatch(
-          updateBgState({ key: 'VendorOnboardingController' }),
-        );
-      });
+    it('reports only the answered card once Redux holds the answer', async () => {
+      const answer = pendingRead();
+      const screen = render();
+      const kyc = createEngineStateHarness(
+        screen.store,
+        'VendorOnboardingController',
+      );
+
+      try {
+        await act(async () => {
+          kyc.publish({
+            vendors: {
+              kalshi: {
+                step: { id: 'decision' },
+                status: 'approved',
+                reasons: [],
+              },
+            },
+          });
+          answer({ id: 'decision' });
+        });
+      } finally {
+        kyc.cleanup();
+      }
 
       expect(
         await screen.findByText(copy('verified', 'title')),
