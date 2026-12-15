@@ -23,6 +23,7 @@ import {
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
 import AllocationDetails from './components/AllocationDetails';
+import { buildAllocationDetailsModel } from './components/AllocationDetails/AllocationDetails.model';
 import MoneyVaultCompositionChart from './components/MoneyVaultCompositionChart';
 import MoneyVaultCompositionMarketsTable from './components/MoneyVaultCompositionMarketsTable';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
@@ -54,13 +55,17 @@ const AllocationTab = ({
   });
 
   const {
-    data,
+    data: vaultCompositionData,
     isLoading: isCompositionLoading,
     isError,
     refetch,
   } = useMoneyVaultComposition();
   const { data: historicalApyData, isLoading: isApyLoading } =
     useHistoricalVaultApys();
+  const allocationDetailsModel = buildAllocationDetailsModel(
+    vaultCompositionData,
+    historicalApyData,
+  );
 
   const scrollViewRef = useRef<ScrollView>(null);
   const hasTrackedChartInteraction = useRef(false);
@@ -90,7 +95,7 @@ const AllocationTab = ({
   }, [refetch, trackButtonClicked]);
 
   const renderContent = (): React.ReactElement => {
-    if (isError || (!data && !isCompositionLoading)) {
+    if (isError || (!vaultCompositionData && !isCompositionLoading)) {
       return (
         <Box
           testID={MoneyEarningsViewTestIds.ALLOCATION_ERROR}
@@ -116,7 +121,10 @@ const AllocationTab = ({
       );
     }
 
-    if (!isCompositionLoading && data?.components.length === 0) {
+    if (
+      !isCompositionLoading &&
+      vaultCompositionData?.components.length === 0
+    ) {
       return (
         <Box
           testID={MoneyEarningsViewTestIds.ALLOCATION_EMPTY}
@@ -135,7 +143,7 @@ const AllocationTab = ({
 
     return (
       <Box className="w-full gap-6">
-        {data?.data_freshness === 'degraded' ? (
+        {vaultCompositionData?.data_freshness === 'degraded' ? (
           <Text
             testID={MoneyEarningsViewTestIds.ALLOCATION_DEGRADED}
             variant={TextVariant.BodySm}
@@ -147,7 +155,7 @@ const AllocationTab = ({
         ) : null}
         <Box className="items-center">
           <MoneyVaultCompositionChart
-            components={data?.components ?? []}
+            components={vaultCompositionData?.components ?? []}
             isLoading={isCompositionLoading}
             isScreenTransitionComplete={isScreenTransitionComplete}
             animationsEnabled={animationsEnabled}
@@ -157,7 +165,7 @@ const AllocationTab = ({
         </Box>
         <Box className="w-full gap-2">
           <MoneyVaultCompositionMarketsTable
-            components={data?.components ?? []}
+            components={vaultCompositionData?.components ?? []}
             isLoading={isCompositionLoading}
             animationsEnabled={animationsEnabled}
             marketLabel={strings('money.earnings.markets')}
@@ -174,8 +182,7 @@ const AllocationTab = ({
         <Box className="w-full">
           <AllocationDetails
             animationsEnabled={animationsEnabled}
-            composition={data}
-            historicalApyData={historicalApyData}
+            model={allocationDetailsModel}
             isApyLoading={isApyLoading}
             isCompositionLoading={isCompositionLoading}
           />

@@ -14,19 +14,48 @@ import {
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import BottomSheetHeaderGlass from '../../../../../component-library/components-temp/BottomSheetHeaderGlass';
 import { selectGlassHeadersEnabled } from '../../../../../selectors/featureFlagController/glassHeaders';
+import { useParams } from '../../../../../util/navigation/navUtils';
 import { strings } from '../../../../../../locales/i18n';
 import { BOTTOM_SHEET_NAMES } from '../../constants/moneyEvents';
 import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
-import { MoneyVaultPerformanceFeeSheetTestIds } from './MoneyVaultPerformanceFeeSheet.testIds';
+import type {
+  MoneyVaultFeeSheetParams,
+  MoneyVaultFeeSheetVariant,
+} from '../../types/navigation';
+import { MoneyVaultFeeSheetTestIds } from './MoneyVaultFeeSheet.testIds';
 
-const MoneyVaultPerformanceFeeSheet = () => {
+const VARIANT_CONFIG: Record<
+  MoneyVaultFeeSheetVariant,
+  {
+    titleKey: string;
+    descriptionKey: string;
+    bottomSheetName: BOTTOM_SHEET_NAMES;
+  }
+> = {
+  platform: {
+    titleKey: 'money.earnings.allocation_details.platform_fee',
+    descriptionKey:
+      'money.earnings.allocation_details.platform_fee_description',
+    bottomSheetName: BOTTOM_SHEET_NAMES.MONEY_VAULT_PLATFORM_FEE_SHEET,
+  },
+  performance: {
+    titleKey: 'money.earnings.allocation_details.performance_fee',
+    descriptionKey:
+      'money.earnings.allocation_details.performance_fee_description',
+    bottomSheetName: BOTTOM_SHEET_NAMES.MONEY_VAULT_PERFORMANCE_FEE_SHEET,
+  },
+};
+
+const MoneyVaultFeeSheet = (): React.ReactElement => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const navigation = useNavigation<AppNavigationProp>();
+  const { variant } = useParams<MoneyVaultFeeSheetParams>();
+  const config = VARIANT_CONFIG[variant];
 
   const { trackBottomSheetViewed } = useMoneyAnalytics({
-    bottom_sheet_name: BOTTOM_SHEET_NAMES.MONEY_VAULT_PERFORMANCE_FEE_SHEET,
+    bottom_sheet_name: config.bottomSheetName,
   });
 
   useMountEffect(trackBottomSheetViewed);
@@ -43,26 +72,24 @@ const MoneyVaultPerformanceFeeSheet = () => {
     <BottomSheet
       ref={sheetRef}
       goBack={handleGoBack}
-      testID={MoneyVaultPerformanceFeeSheetTestIds.CONTAINER}
+      testID={MoneyVaultFeeSheetTestIds.CONTAINER}
     >
       <BottomSheetHeaderGlass isGlass={isGlassHeader}>
         <Text
           accessibilityRole="header"
-          testID={MoneyVaultPerformanceFeeSheetTestIds.TITLE}
+          testID={MoneyVaultFeeSheetTestIds.TITLE}
           variant={TextVariant.HeadingSm}
         >
-          {strings('money.earnings.allocation_details.performance_fee')}
+          {strings(config.titleKey)}
         </Text>
       </BottomSheetHeaderGlass>
       <Box className="px-4 pb-4">
         <Text
           color={TextColor.TextAlternative}
-          testID={MoneyVaultPerformanceFeeSheetTestIds.DESCRIPTION}
+          testID={MoneyVaultFeeSheetTestIds.DESCRIPTION}
           variant={TextVariant.BodyMd}
         >
-          {strings(
-            'money.earnings.allocation_details.performance_fee_description',
-          )}
+          {strings(config.descriptionKey)}
         </Text>
       </Box>
       <BottomSheetFooter
@@ -73,11 +100,11 @@ const MoneyVaultPerformanceFeeSheet = () => {
           ),
           onPress: handleGotItPress,
           size: ButtonSize.Lg,
-          testID: MoneyVaultPerformanceFeeSheetTestIds.GOT_IT_BUTTON,
+          testID: MoneyVaultFeeSheetTestIds.GOT_IT_BUTTON,
         }}
       />
     </BottomSheet>
   );
 };
 
-export default MoneyVaultPerformanceFeeSheet;
+export default MoneyVaultFeeSheet;

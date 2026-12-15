@@ -152,11 +152,8 @@ jest.mock('../components/MoneyLinkCardSheet', () => () => (
 jest.mock('../components/MoneyEarnCryptoInfoSheet', () => () => (
   <MockView testID="mock-money-earn-crypto-info-sheet" />
 ));
-jest.mock('../components/MoneyVaultPlatformFeeSheet', () => () => (
-  <MockView testID="mock-money-vault-platform-fee-sheet" />
-));
-jest.mock('../components/MoneyVaultPerformanceFeeSheet', () => () => (
-  <MockView testID="mock-money-vault-performance-fee-sheet" />
+jest.mock('../components/MoneyVaultFeeSheet', () => () => (
+  <MockView testID="mock-money-vault-fee-sheet" />
 ));
 jest.mock('../../../Views/confirmations/components/confirm', () => ({
   Confirm: () => <MockView testID="mock-confirm" />,
@@ -431,15 +428,14 @@ describe('MoneyModalStack', () => {
     ).toBeOnTheScreen();
   });
 
-  it.each([
-    Routes.MONEY.MODALS.VAULT_PLATFORM_FEE_SHEET,
-    Routes.MONEY.MODALS.VAULT_PERFORMANCE_FEE_SHEET,
-  ])('registers the %s as a modal screen', (routeName) => {
+  it('registers the vault fee sheet as a modal screen', () => {
     const { getByTestId } = renderWithProvider(<MoneyModalStack />, {
       theme: themeWithCustomBackground,
     });
 
-    expect(getByTestId(`money-screen-${routeName}`)).toBeOnTheScreen();
+    expect(
+      getByTestId(`money-screen-${Routes.MONEY.MODALS.VAULT_FEE_SHEET}`),
+    ).toBeOnTheScreen();
   });
 
   it('registers the Geo block sheet as a modal screen', () => {

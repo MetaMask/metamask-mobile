@@ -8,10 +8,7 @@ import {
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import type {
-  ApyHistoryResponse,
-  VaultCompositionResponse,
-} from '@metamask/money-account-api-data-service';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../../locales/i18n';
 import Routes from '../../../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../../../core/NavigationService/types';
@@ -23,21 +20,20 @@ import {
   MONEY_TOOLTIP_TYPES,
 } from '../../../../constants/moneyEvents';
 import { useMoneyAnalytics } from '../../../../hooks/useMoneyAnalytics';
-import { parseApy, toApyPercent } from '../../../../utils/apy';
+import type { AllocationDetailsModel } from './AllocationDetails.model';
 import { AllocationDetailsTestIds } from './AllocationDetails.testIds';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
-const getApyValue = (parsedApy: number | undefined): string => {
-  if (parsedApy === undefined) {
+const getApyValue = (apyPercent: number | undefined): string => {
+  if (apyPercent === undefined) {
     return strings('money.earnings.unavailable');
   }
 
-  if (parsedApy === 0) {
+  if (apyPercent === 0) {
     return strings('money.earnings.allocation_details.average_apy_zero');
   }
 
   return strings('money.earnings.allocation_details.average_apy_value', {
-    value: toApyPercent(parsedApy),
+    value: apyPercent,
   });
 };
 
@@ -56,16 +52,14 @@ const getPercentageDisplayCopy = (
 
 interface AllocationDetailsProps {
   animationsEnabled?: boolean;
-  composition?: VaultCompositionResponse;
-  historicalApyData?: ApyHistoryResponse;
+  model: AllocationDetailsModel;
   isApyLoading?: boolean;
   isCompositionLoading?: boolean;
 }
 
 const AllocationDetails = ({
   animationsEnabled = true,
-  composition,
-  historicalApyData,
+  model,
   isApyLoading = false,
   isCompositionLoading = false,
 }: AllocationDetailsProps): React.ReactElement => {
@@ -81,7 +75,8 @@ const AllocationDetails = ({
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.VAULT_PLATFORM_FEE_SHEET,
+      screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+      params: { variant: 'platform' },
     });
   }, [navigation, trackTooltipClicked]);
 
@@ -93,44 +88,26 @@ const AllocationDetails = ({
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.VAULT_PERFORMANCE_FEE_SHEET,
+      screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+      params: { variant: 'performance' },
     });
   }, [navigation, trackTooltipClicked]);
 
-  const historicalVault = historicalApyData?.vaults[0];
-  const averageApy =
-    historicalVault?.periods['30d'].status === 'available'
-      ? historicalVault.periods['30d'].average_apy
-      : null;
-  const parsedApy = parseApy(averageApy);
-  const apyValue = getApyValue(parsedApy);
+  const apyValue = getApyValue(model.averageApyPercent);
   const apyColor =
-    parsedApy !== undefined && parsedApy > 0
+    model.averageApyPercent !== undefined && model.averageApyPercent > 0
       ? TextColor.SuccessDefault
       : TextColor.TextDefault;
-  const parsedIncentivesRate =
-    composition?.yield_breakdown.status === 'available'
-      ? parseApy(composition.yield_breakdown.incentives_residual_rate)
-      : undefined;
   const incentivesRate = getPercentageDisplayCopy(
-    toApyPercent(parsedIncentivesRate),
+    model.incentivesRatePercent,
     'incentives_rate_value',
   );
   const platformFee = getPercentageDisplayCopy(
-    composition
-      ? toApyPercent(composition.fees.platform_fee_bps / 10_000)
-      : undefined,
+    model.platformFeePercent,
     'platform_fee_value',
   );
-  const performanceFeePercent = composition
-    ? (composition.fees.performance_fee_bps /
-        (10_000 + composition.fees.performance_fee_bps)) *
-      100
-    : undefined;
   const performanceFee = getPercentageDisplayCopy(
-    performanceFeePercent === undefined
-      ? undefined
-      : toApyPercent(performanceFeePercent / 100),
+    model.performanceFeePercent,
     'performance_fee_value',
   );
 

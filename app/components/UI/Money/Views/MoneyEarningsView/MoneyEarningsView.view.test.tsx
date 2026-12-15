@@ -1520,15 +1520,15 @@ describe('MoneyEarningsView', () => {
     it.each([
       {
         feeKey: 'platform-fee',
-        route: Routes.MONEY.MODALS.VAULT_PLATFORM_FEE_SHEET,
+        variant: 'platform',
       },
       {
         feeKey: 'performance-fee',
-        route: Routes.MONEY.MODALS.VAULT_PERFORMANCE_FEE_SHEET,
+        variant: 'performance',
       },
     ])(
       'opens the $feeKey tooltip sheet on press',
-      async ({ feeKey, route }) => {
+      async ({ feeKey, variant }) => {
         const { findByTestId, getByTestId } = renderMoneyEarningsViewWithRoutes(
           {
             extraRoutes: [
@@ -1554,7 +1554,10 @@ describe('MoneyEarningsView', () => {
 
         await expect(
           findRouteParams(findByTestId, Routes.MONEY.MODALS.ROOT),
-        ).resolves.toEqual({ screen: route });
+        ).resolves.toEqual({
+          screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+          params: { variant },
+        });
       },
     );
 
