@@ -66,10 +66,19 @@ const expectHomeViewedWithoutBalanceState = async (
     expect(properties).not.toHaveProperty('balance_state');
   });
 
-const expectNoPortfolioReads = (): void => {
-  expect(readActions(READ_SUMMARY)).toHaveLength(0);
+/** An account that is not set up still reads its Summary, to find funds a
+ * wrong readiness would hide, but never its Positions. */
+const expectNoPositionsRead = (): void => {
   expect(readActions(READ_POSITIONS)).toHaveLength(0);
 };
+
+const EMPTY_SUMMARY = makePredictNextSummary({
+  availableBalance: '0',
+  positionsValue: '0',
+  claimableValue: '0',
+  totalValue: '0',
+  unrealizedPnl: '0',
+});
 
 const expectNoBalanceOrActions = (
   view: ReturnType<typeof renderPredictNext>,
@@ -85,7 +94,8 @@ const expectNoBalanceOrActions = (
 describe('Predict Home account readiness', () => {
   beforeEach(() => {
     messengerCall.mockReset();
-    configurePredictNextFeeds();
+    // No funds: an unready account with funds keeps its balance and actions.
+    configurePredictNextFeeds({ summary: EMPTY_SUMMARY });
     netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
   });
 
@@ -154,9 +164,53 @@ describe('Predict Home account readiness', () => {
       expect(
         view.queryByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE),
       ).not.toBeOnTheScreen();
-      expectNoPortfolioReads();
+      expectNoPositionsRead();
     },
   );
+
+  it.each([
+    ['setup required', { step: 'terms', status: null }],
+    [
+      'approved without activation',
+      { ...APPROVED, onboardingStatus: 'approved' },
+    ],
+    ['ineligible', { step: 'decision', status: 'rejected' }],
+    ['an account status that cannot be read', APPROVED],
+  ] as const)(
+    'shows the balance and portfolio actions for %s when the account holds funds',
+    async (_, kalshiAccount) => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      configurePredictNextFeeds({ summary: makePredictNextSummary() });
+
+      const view = renderPredictNext(false, { kalshiAccount });
+
+      await waitFor(() =>
+        expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent(
+          '$168.13',
+        ),
+      );
+      await expectHomeViewed(trackEvent, 'ready');
+      expect(view.getByTestId(Ids.POSITIONS)).toBeOnTheScreen();
+      expect(view.getByTestId(Ids.ADD_FUNDS)).toBeOnTheScreen();
+      expect(view.getByTestId(Ids.WITHDRAW)).toBeOnTheScreen();
+      expect(
+        view.queryByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE),
+      ).not.toBeOnTheScreen();
+    },
+  );
+
+  it('keeps the balance and actions hidden when the Summary of an unready account fails', async () => {
+    configurePredictNextFeeds({ summary: new Error('No venue session') });
+
+    const view = renderPredictNext(false, {
+      kalshiAccount: { step: 'terms', status: null },
+    });
+
+    await waitFor(() => expect(readActions(READ_SUMMARY)).toHaveLength(1));
+    expect(view.getByTestId(Ids.GET_STARTED_BANNER)).toBeOnTheScreen();
+    expectNoBalanceOrActions(view);
+    expectNoPositionsRead();
+  });
 
   it('does not fetch more pages from a cached portfolio while setup is required', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
@@ -180,7 +234,7 @@ describe('Predict Home account readiness', () => {
     await expectHomeViewedWithoutBalanceState(trackEvent);
     expect(view.getByTestId(Ids.GET_STARTED_BANNER)).toBeOnTheScreen();
     expectNoBalanceOrActions(view);
-    expectNoPortfolioReads();
+    expectNoPositionsRead();
   });
 
   it('shows a skeleton while checking, then reads the portfolio once active', async () => {
@@ -194,7 +248,7 @@ describe('Predict Home account readiness', () => {
     await expectHomeViewed(trackEvent, 'loading');
     expect(view.getByTestId(Ids.BALANCE_LOADING)).toBeOnTheScreen();
     expect(view.queryByTestId(Ids.ACTIONS)).not.toBeOnTheScreen();
-    expectNoPortfolioReads();
+    expectNoPositionsRead();
 
     act(() =>
       recordKalshiOnboardingStatus(PREDICT_KALSHI_KEYRING_ID, 'active'),
@@ -246,7 +300,7 @@ describe('Predict Home account readiness', () => {
       view.queryByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE),
     ).not.toBeOnTheScreen();
     expectNoBalanceOrActions(view);
-    expectNoPortfolioReads();
+    expectNoPositionsRead();
   });
 
   it('retries the account status read after a failure instead of retrying the balance', async () => {
@@ -283,7 +337,7 @@ describe('Predict Home account readiness', () => {
 
     await view.findByTestId(Ids.ACCOUNT_STATUS_RETRY);
     expectNoBalanceOrActions(view);
-    expectNoPortfolioReads();
+    expectNoPositionsRead();
   });
 
   it('omits retry when the account status read cannot run', async () => {
@@ -296,7 +350,7 @@ describe('Predict Home account readiness', () => {
     expect(view.queryByTestId(Ids.ACCOUNT_STATUS_RETRY)).not.toBeOnTheScreen();
     expect(readActions(READ_DEVICE_AUTH)).toHaveLength(0);
     expectNoBalanceOrActions(view);
-    expectNoPortfolioReads();
+    expectNoPositionsRead();
   });
 
   it('omits retry after an account status failure while offline', async () => {
@@ -312,7 +366,7 @@ describe('Predict Home account readiness', () => {
     await view.findByTestId(Ids.ACCOUNT_STATUS_UNAVAILABLE);
     expect(view.queryByTestId(Ids.ACCOUNT_STATUS_RETRY)).not.toBeOnTheScreen();
     expect(readActions(READ_DEVICE_AUTH)).toHaveLength(1);
-    expectNoPortfolioReads();
+    expectNoPositionsRead();
   });
 
   it.each([
@@ -335,7 +389,7 @@ describe('Predict Home account readiness', () => {
         expect(view.getByTestId(Ids.ACTIONS)).toBeOnTheScreen();
       } else {
         expect(view.queryByTestId(Ids.ACTIONS)).not.toBeOnTheScreen();
-        expectNoPortfolioReads();
+        expectNoPositionsRead();
       }
     },
   );

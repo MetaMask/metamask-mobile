@@ -61,6 +61,7 @@ import { HomeBalanceSlot } from './internal/HomeBalanceSlot';
 import {
   getHomeBalanceState,
   getHomePortfolioMode,
+  holdsFunds,
 } from './internal/homePortfolioMode';
 import { FeedPreviewSection } from './internal/FeedPreviewSection';
 import { HomeCategoriesSection } from './internal/HomeCategoriesSection';
@@ -595,15 +596,17 @@ const PredictHomeView = ({
     refreshActivationStatus().catch(() => undefined);
   }, [refreshActivationStatus]);
   const accountReadiness = usePredictAccountReadiness(venueId);
-  const portfolioMode = getHomePortfolioMode(accountReadiness);
-  // An account that is not set up has no balance or Positions to read, and
-  // reading them would only fail.
-  const isPortfolioReadable = portfolioMode === 'ready';
-  const summaryQuery = usePortfolioSummary(venueId, {
-    enabled: isPortfolioReadable,
+  // The Summary is read whatever the readiness: an account that holds funds
+  // keeps its balance and actions even when readiness says it is not set up
+  // (PRED-1711 hid them). Its failure shows only to a ready account.
+  const summaryQuery = usePortfolioSummary(venueId);
+  const portfolioMode = getHomePortfolioMode(accountReadiness, {
+    holdsFunds: holdsFunds(summaryQuery.data),
   });
+  // An account that is not set up and holds nothing has no Positions to
+  // read, and reading them would only fail.
   const openPositions = useOpenPositionCount(venueId, {
-    enabled: isPortfolioReadable,
+    enabled: portfolioMode === 'ready',
   });
   const venueGuard = useVenueActionGuard(venueId);
   const shownEventCount = useMemo(
