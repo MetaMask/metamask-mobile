@@ -27,6 +27,7 @@ const mockLinkingOpenURL = jest.fn();
 const mockNavigateToSendPage = jest.fn();
 const mockDispatch = jest.fn();
 let lastCameraIsActive: boolean | undefined;
+let lastCameraOnError: ((error: Error) => void) | undefined;
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
@@ -45,8 +46,9 @@ jest.mock('@react-navigation/native', () => {
 });
 
 jest.mock('react-native-vision-camera', () => ({
-  Camera: (props: { isActive?: boolean }) => {
+  Camera: (props: { isActive?: boolean; onError?: (error: Error) => void }) => {
     lastCameraIsActive = props.isActive;
+    lastCameraOnError = props.onError;
     return null;
   },
   useCameraDevice: jest.fn(),
@@ -73,6 +75,14 @@ jest.mock('../../../core/SDKConnectV2', () => ({
     handleMwpDeeplink: jest.fn(),
   },
 }));
+
+jest.mock('../../../core/QrSync/qrSyncTelemetry', () => {
+  const actual = jest.requireActual('../../../core/QrSync/qrSyncTelemetry');
+  return {
+    ...actual,
+    reportQrSyncFailure: jest.fn(),
+  };
+});
 
 jest.mock(
   '../../../core/DeeplinkManager/handlers/intent/handleBrowserUrl',
@@ -293,6 +303,7 @@ describe('QrScanner', () => {
 
     onCodeScannedCallback = null;
     lastCameraIsActive = undefined;
+    lastCameraOnError = undefined;
 
     const addDeviceScannerUtilsActual = jest.requireActual(
       './addDeviceScannerUtils',
@@ -2125,6 +2136,47 @@ describe('QrScanner', () => {
         await waitFor(() => {
           expect(screen.getByText('Connection failed')).toBeOnTheScreen();
           expect(screen.getByText('Try again')).toBeOnTheScreen();
+        });
+      });
+
+      it('keeps the add-device scanner mounted when the camera errors', async () => {
+        const { reportQrSyncFailure } = jest.requireMock<{
+          reportQrSyncFailure: jest.Mock;
+        }>('../../../core/QrSync/qrSyncTelemetry');
+        reportQrSyncFailure.mockClear();
+
+        mockUseCameraPermission.mockReturnValue({
+          hasPermission: true,
+          requestPermission: jest.fn().mockResolvedValue('granted'),
+        });
+
+        renderWithProvider(
+          <QrScanner
+            onScanSuccess={jest.fn()}
+            origin={Routes.ONBOARDING.ADD_DEVICE_TO_WALLET}
+          />,
+          { state: initialState },
+        );
+
+        await waitFor(() => {
+          expect(lastCameraOnError).toBeDefined();
+        });
+
+        const cameraError = new Error('camera failed');
+        await act(async () => {
+          lastCameraOnError?.(cameraError);
+        });
+
+        await waitFor(() => {
+          expect(screen.getByText("Couldn't start camera")).toBeOnTheScreen();
+          expect(screen.getByText('Try again')).toBeOnTheScreen();
+        });
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(screen.queryByText('Connection failed')).toBeNull();
+        expect(reportQrSyncFailure).toHaveBeenCalledWith(cameraError, {
+          surface: 'scanner',
+          operation: 'camera_error',
+          source: 'QRScanner.addDevice',
         });
       });
     });
