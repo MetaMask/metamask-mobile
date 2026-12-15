@@ -132,7 +132,7 @@ describe('Aggregator OrderDetails — provider removed (TRAM-3417)', () => {
 
   it('hides "Continue order" and shows "Start new order" for a removed-provider sell order', async () => {
     mockRampAggregatorOrder(ORDER_ID, providerRemovedBody);
-    const { getByText, queryByText } = renderAggregatorOrderDetailsView({
+    const { findByText, queryByText } = renderAggregatorOrderDetailsView({
       orders: [
         buildPendingOrder({
           orderType: OrderOrderTypeEnum.Sell,
@@ -144,17 +144,38 @@ describe('Aggregator OrderDetails — provider removed (TRAM-3417)', () => {
       orderId: ORDER_ID,
     });
 
-    await act(async () => undefined);
-
+    expect(
+      await findByText(
+        strings('fiat_on_ramp_aggregator.order_details.start_new_order'),
+      ),
+    ).toBeOnTheScreen();
     expect(
       queryByText(
         strings('fiat_on_ramp_aggregator.order_details.continue_order'),
       ),
     ).not.toBeOnTheScreen();
+  });
+
+  it('keeps the real terminal status for a completed order whose provider was removed', async () => {
+    mockRampAggregatorOrder(ORDER_ID, providerRemovedBody);
+    const { findByText, queryByTestId } = renderAggregatorOrderDetailsView({
+      orders: [
+        buildPendingOrder({
+          state: FIAT_ORDER_STATES.COMPLETED,
+          providerRemoved: true,
+          statusDescription: PROVIDER_REMOVED_DESCRIPTION,
+        }),
+      ],
+      orderId: ORDER_ID,
+    });
+
     expect(
-      getByText(
-        strings('fiat_on_ramp_aggregator.order_details.start_new_order'),
+      await findByText(
+        strings('fiat_on_ramp_aggregator.order_details.successful'),
       ),
     ).toBeOnTheScreen();
+    expect(
+      queryByTestId(AggregatorOrderDetailsSelectorsIDs.PROVIDER_REMOVED_TITLE),
+    ).not.toBeOnTheScreen();
   });
 });

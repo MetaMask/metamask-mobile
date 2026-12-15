@@ -117,7 +117,11 @@ const Stage: React.FC<PropsStage> = ({ order, isTransacted }: PropsStage) => {
   const styles = createStyles(colors);
   const orderData = order.data as Order;
 
-  if (order.providerRemoved) {
+  if (
+    order.providerRemoved &&
+    (order.state === FIAT_ORDER_STATES.CREATED ||
+      order.state === FIAT_ORDER_STATES.PENDING)
+  ) {
     return (
       <View style={styles.stage}>
         <Feather name="alert-circle" size={32} color={colors.warning.default} />
