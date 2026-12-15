@@ -2186,6 +2186,48 @@ describe('MainNavigator', () => {
     expect(screenNames).toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
   });
 
+  it('registers Social V1 screens even when the leaderboard kill switch is off', () => {
+    const stateWithKillSwitchOff = {
+      ...initialRootState,
+      engine: {
+        ...initialRootState.engine,
+        backgroundState: {
+          ...initialRootState.engine.backgroundState,
+          RemoteFeatureFlagController: {
+            ...initialRootState.engine.backgroundState
+              .RemoteFeatureFlagController,
+            remoteFeatureFlags: {
+              ...initialRootState.engine.backgroundState
+                .RemoteFeatureFlagController.remoteFeatureFlags,
+              aiSocialLeaderboardEnabled: {
+                enabled: false,
+                minimumVersion: '0.0.1',
+              },
+              socialAiTSA1122AbtestSocialBundleV1: 'control',
+            },
+          },
+        },
+      },
+    };
+
+    const { root } = renderWithProvider(<MainNavigator />, {
+      state: stateWithKillSwitchOff,
+    });
+
+    const screenNames = root
+      .findAll(
+        (child: ReactTestInstance) =>
+          child.type?.toString?.() === 'Screen' &&
+          typeof child.props?.name === 'string',
+      )
+      .map((child) => child.props.name);
+
+    expect(screenNames).toContain(Routes.SOCIAL.V1);
+    expect(screenNames).toContain(Routes.SOCIAL.POST_PAGE);
+    expect(screenNames).toContain(Routes.SOCIAL.TRADER_PREVIEW_SHEET);
+    expect(screenNames).toContain(Routes.SOCIAL.POSITION);
+  });
+
   describe('Rewards route placement across the Header & NavBar arms', () => {
     const stateForArm = (
       headerNavBarVariant?: string,

@@ -21816,11 +21816,6 @@
       "count": 4
     }
   },
-  "app/core/redux/slices/socialEarlyAccess/index.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/dev-tools/AgenticService/AgentStepHud.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -23047,16 +23042,6 @@
       "count": 1
     }
   },
-  "app/util/identity/hooks/useSocialEarlyAccess/useSocialEarlyAccess.test.ts": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/util/identity/hooks/useSocialEarlyAccess/useSocialEarlyAccess.ts": {
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/util/identity/hooks/useSocialProfileHydration/useSocialProfileHydration.ts": {
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -23844,7 +23829,7 @@
   },
   "tests/api-mocking/mock-responses/defaults/index.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 39
+      "count": 38
     }
   },
   "tests/api-mocking/mock-responses/pay/accounts-api-transactions-mock.ts": {

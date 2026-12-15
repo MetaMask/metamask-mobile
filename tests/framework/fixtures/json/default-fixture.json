@@ -1015,10 +1015,6 @@
       "primaryCurrency": "ETH",
       "searchEngine": "Google"
     },
-    "socialEarlyAccess": {
-      "hasAccess": false,
-      "profileId": null
-    },
     "swaps": {
       "0x1": {
         "isLive": true
