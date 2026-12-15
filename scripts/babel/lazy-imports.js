@@ -51,6 +51,9 @@ const eagerAppCoreFiles = [
 // Test trees whose files keep eager imports.
 const eagerTestDirectories = ['tests/component-view', 'tests/integration'];
 
+// Babel paths are backslash-separated on Windows, so normalize before matching.
+const posixPath = (filename) => (filename ? filename.replace(/\\/g, '/') : '');
+
 // True when `value` contains `path` as a whole path segment: at the start,
 // at the end, or between `/` separators.
 const hasPathSegment = (value, path) =>
@@ -94,10 +97,17 @@ const lazyImports = (specifier) =>
  * @returns {boolean} True when `babel-preset-expo` must run without
  * `lazyImports` for this file.
  */
-const keepsEagerImports = (filename) =>
-  eagerOverridePaths.some((path) => containsPath(filename, path)) ||
-  hasEagerAppCoreFile(filename) ||
-  eagerTestDirectories.some((directory) => filename.includes(`/${directory}/`));
+const keepsEagerImports = (filename) => {
+  const posix = posixPath(filename);
+  if (!posix) {
+    return false;
+  }
+  return (
+    eagerOverridePaths.some((path) => containsPath(posix, path)) ||
+    hasEagerAppCoreFile(posix) ||
+    eagerTestDirectories.some((directory) => posix.includes(`/${directory}/`))
+  );
+};
 
 /**
  * True for files Jest treats as test sources: `*.test.*`/`*.spec.*` files,
@@ -106,10 +116,17 @@ const keepsEagerImports = (filename) =>
  * @param {string} filename - Absolute path of the file being transformed.
  * @returns {boolean} True when this file is a test source.
  */
-const isTestFile = (filename) =>
-  /\.(test|spec)\.[jt]sx?$/.test(filename) ||
-  filename.includes('app/util/test/') ||
-  filename.includes('app/util/deviceCapability/');
+const isTestFile = (filename) => {
+  const posix = posixPath(filename);
+  if (!posix) {
+    return false;
+  }
+  return (
+    /\.(test|spec)\.[jt]sx?$/.test(posix) ||
+    posix.includes('app/util/test/') ||
+    posix.includes('app/util/deviceCapability/')
+  );
+};
 
 /**
  * Returns the options object of the `babel-preset-expo` entry in `presets`,
