@@ -7,7 +7,7 @@ import React, {
   useState,
   forwardRef,
 } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { WebView, WebViewMessageEvent } from '@metamask/react-native-webview';
 import type {
   ShouldStartLoadRequest,
@@ -15,6 +15,18 @@ import type {
 } from '@metamask/react-native-webview/lib/WebViewTypes';
 import { Text, TextVariant } from '@metamask/design-system-react-native';
 import InAppBrowser from 'react-native-inappbrowser-reborn';
+import {
+  checkNavigationScheme,
+  isSchemeCheckedUrl,
+  type SchemeCheckedNavigation,
+  type SchemeCheckedUrl,
+  type UrlSchemeAllowlist,
+} from '../../../../util/url/schemeCheckedUrl';
+import {
+  openExternalUrl,
+  openInAppBrowser as openSchemeCheckedInAppBrowser,
+} from '../../../../util/url/schemeCheckedSinks';
+import { SchemeCheckedWebView } from '../../../../util/url/SchemeCheckedWebView';
 import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
 import ChartCandleSkeleton from '../ChartCandleSkeleton';
 import { useStyles } from '../../../../component-library/hooks';
@@ -42,7 +54,10 @@ import {
  * TradingView domains allowed to be opened externally from the chart.
  * Only these domains can be accessed when users click the TradingView logo.
  */
-const ALLOWED_EXTERNAL_DOMAINS = ['www.tradingview.com', 'tradingview.com'];
+const EXTERNAL_URL_ALLOWLIST: UrlSchemeAllowlist = {
+  protocols: ['https:'],
+  hostnames: ['www.tradingview.com', 'tradingview.com'],
+};
 
 /**
  * Returns true only for HTTPS URLs on the TradingView domain allowlist.
@@ -51,17 +66,11 @@ const ALLOWED_EXTERNAL_DOMAINS = ['www.tradingview.com', 'tradingview.com'];
  * and untrusted domains, so chart content cannot trigger send/sign flows or
  * redirect to attacker-controlled sites.
  */
-export const isSafeExternalUrl = (url: string): boolean => {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'https:') {
-      return false;
-    }
-    // Only allow TradingView domains
-    return ALLOWED_EXTERNAL_DOMAINS.includes(parsed.hostname);
-  } catch {
-    return false;
-  }
+export const isSafeExternalUrl = (url: string): url is SchemeCheckedUrl =>
+  isSchemeCheckedUrl(url, EXTERNAL_URL_ALLOWLIST);
+
+const CHART_NAVIGATION_ALLOWLIST: UrlSchemeAllowlist = {
+  protocols: ['about:', 'data:', 'blob:', 'https:', 'http:'],
 };
 
 /**
@@ -70,25 +79,14 @@ export const isSafeExternalUrl = (url: string): boolean => {
  * `blob:`, and `http(s):` for the library iframe, including a local dev
  * server) and blocks everything else, notably custom-scheme deeplinks.
  */
-export const isAllowedChartNavigation = (url: string): boolean => {
-  if (
-    url.startsWith('about:') ||
-    url.startsWith('data:') ||
-    url.startsWith('blob:')
-  ) {
-    return true;
-  }
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:';
-  } catch {
-    return false;
-  }
-};
+export const isAllowedChartNavigation = (
+  url: string,
+): SchemeCheckedNavigation =>
+  checkNavigationScheme(url, CHART_NAVIGATION_ALLOWLIST);
 
-const openExternalBrowser = async (url: string): Promise<void> => {
+const openExternalBrowser = async (url: SchemeCheckedUrl): Promise<void> => {
   try {
-    await Linking.openURL(url);
+    await openExternalUrl(url);
   } catch {
     /* noop */
   }
@@ -100,7 +98,7 @@ const openInAppBrowser = async (url: string): Promise<void> => {
   }
   try {
     if (await InAppBrowser.isAvailable()) {
-      await InAppBrowser.open(url);
+      await openSchemeCheckedInAppBrowser(url);
       return;
     }
   } catch {
@@ -1208,7 +1206,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
           style={styles.chartSurface}
           pointerEvents={scrollPassthrough ? 'none' : 'auto'}
         >
-          <WebView
+          <SchemeCheckedWebView
             key={`advanced-chart-${resolvedWebViewKey}`}
             ref={webViewRef}
             source={{ html: htmlContent, baseUrl: CHARTING_LIBRARY_BASE_URL }}
@@ -1218,12 +1216,6 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             onShouldStartLoadWithRequest={handleShouldStartLoadWithRequest}
             onError={handleWebViewError}
             onLoadEnd={handleLoadEnd}
-            // Keep permissive on purpose: react-native-webview hands any URL
-            // that fails originWhitelist to Linking.openURL before consulting
-            // onShouldStartLoadWithRequest, which would leak custom-scheme
-            // deeplinks to the OS. ['*'] routes every navigation through
-            // handleShouldStartLoadWithRequest instead.
-            originWhitelist={['*']}
             javaScriptEnabled
             domStorageEnabled
             webviewDebuggingEnabled={__DEV__}
