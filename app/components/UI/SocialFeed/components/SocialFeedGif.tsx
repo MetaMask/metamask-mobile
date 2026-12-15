@@ -1,6 +1,7 @@
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import React, { useCallback, useState } from 'react';
-import { Image, View, type ImageLoadEvent } from 'react-native';
+import { Image, StyleSheet, View, type ImageLoadEvent } from 'react-native';
+import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
 
 /** Used until the GIF reports its size. */
 const DEFAULT_ASPECT_RATIO = 1;
@@ -43,6 +44,8 @@ const SocialFeedGif: React.FC<SocialFeedGifProps> = ({
     uri: string;
     ratio: number;
   } | null>(null);
+  const [settledUri, setSettledUri] = useState<string | null>(null);
+  const isLoading = settledUri !== uri;
   const aspectRatio =
     (measured?.uri === uri ? measured.ratio : undefined) ??
     aspectRatioCache.get(uri) ??
@@ -54,9 +57,14 @@ const SocialFeedGif: React.FC<SocialFeedGifProps> = ({
       const ratio = clampGifAspectRatio(width, height);
       aspectRatioCache.set(uri, ratio);
       setMeasured({ uri, ratio });
+      setSettledUri(uri);
     },
     [uri],
   );
+
+  const handleError = useCallback(() => {
+    setSettledUri(uri);
+  }, [uri]);
 
   const frameStyle = [tw.style('w-full'), { aspectRatio }];
   if (!visible) {
@@ -64,13 +72,25 @@ const SocialFeedGif: React.FC<SocialFeedGifProps> = ({
   }
 
   return (
-    <Image
-      source={{ uri }}
-      onLoad={handleLoad}
-      resizeMode="cover"
-      style={frameStyle}
-      testID={testID}
-    />
+    <View style={tw.style('relative w-full')}>
+      <Image
+        source={{ uri }}
+        onLoad={handleLoad}
+        onError={handleError}
+        resizeMode="cover"
+        style={frameStyle}
+        testID={testID}
+      />
+      {isLoading ? (
+        <View
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+          testID={testID ? `${testID}-skeleton` : undefined}
+        >
+          <Skeleton width="100%" height="100%" />
+        </View>
+      ) : null}
+    </View>
   );
 };
 
