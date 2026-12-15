@@ -12,6 +12,7 @@ import {
 import AppConstants from '../../../../../../../core/AppConstants';
 import { useStyles } from '../../../../../../hooks/useStyles';
 import styleSheet from './LegalLinks.styles';
+import createWebviewNavDetails from '../../../../../../Views/SimpleWebview/SimpleWebview.types';
 
 const FooterLegalLinks = () => {
   const { styles } = useStyles(styleSheet, {});
@@ -19,10 +20,7 @@ const FooterLegalLinks = () => {
   const navigation = useNavigation<AppNavigationProp>();
 
   const handleNavigateToWebView = (url: string) =>
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: { url },
-    });
+    navigation.navigate(...createWebviewNavDetails({ url }));
 
   return (
     <View style={styles.termsOfServiceButtonGroup}>
