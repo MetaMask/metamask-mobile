@@ -671,6 +671,7 @@ describe('PayWithModal', () => {
 
       render();
       const picker = jest.mocked(SharedPayWithModal).mock.lastCall?.[0];
+      expect(picker?.options[0].balanceFiat).toBe('$6.78');
       expect(picker?.options[1]).toMatchObject({
         disabled: true,
         disabledMessage: 'Unavailable',

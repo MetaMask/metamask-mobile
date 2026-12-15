@@ -61,7 +61,7 @@ export function DepositPayWithPicker({
               name: token.name,
               symbol: token.symbol,
               balance: token.balance,
-              tokenFiatAmount: token.balanceInSelectedCurrencyAmount,
+              balanceFiat: token.balanceInSelectedCurrency,
               disabled: token.disabled,
               disabledMessage: token.disabledMessage,
             },
