@@ -17,7 +17,8 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import Engine from '../../../../../core/Engine';
-import { KALSHI_VENDOR } from '../../../KYC/Kalshi/kalshiFlow';
+import { getIdosRelayBaseUrl } from '../../../../../core/Engine/controllers/kyc/kyc-service-init';
+import { KALSHI_VENDOR, selectKalshiFlow } from '../../../KYC/Kalshi/kalshiFlow';
 import type { KalshiOnboardingStatus } from '../../contracts/v1/onboarding';
 import {
   KalshiOnboardingHttpError,
@@ -78,11 +79,40 @@ const getProfileId = (a2t: string | undefined): string | undefined => {
  */
 export const KalshiUserDebugPanel = (): React.ReactElement | null => {
   const config = useSelector(selectPredictConfig);
+  const kalshiFlow = useSelector(selectKalshiFlow);
+  const isKalshiApproved = kalshiFlow?.status === 'approved';
   const enabled = __DEV__ && resolveVenueAuthProfile(config) !== undefined;
   const [visible, setVisible] = useState(false);
   const [profileId, setProfileId] = useState<string>();
   const [venueState, setVenueState] = useState<string>();
   const [kycStep, setKycStep] = useState<string>();
+  const [stepUpStatus, setStepUpStatus] = useState<string>();
+  const [stepUpLoading, setStepUpLoading] = useState(false);
+
+  const handleKalshiStepUp = useCallback(async (): Promise<void> => {
+    setStepUpLoading(true);
+    setStepUpStatus(LOADING);
+    try {
+      const { sessionId } =
+        await Engine.context.KycService.getStep(KALSHI_VENDOR);
+      if (!sessionId) {
+        setStepUpStatus('no session ID');
+        return;
+      }
+      const relayBaseUrl = getIdosRelayBaseUrl().replace(/\/+$/, '');
+      const url = `${relayBaseUrl}/sandbox/kyc/${encodeURIComponent(sessionId)}/kalshi_step_up`;
+      const response = await fetch(url, { method: 'POST' });
+      setStepUpStatus(
+        response.ok ? `HTTP ${response.status} OK` : `HTTP ${response.status}`,
+      );
+    } catch (error: unknown) {
+      setStepUpStatus(
+        error instanceof Error ? `error: ${error.message}` : 'error',
+      );
+    } finally {
+      setStepUpLoading(false);
+    }
+  }, []);
 
   const loadProfileId = useCallback(async (): Promise<void> => {
     try {
@@ -142,6 +172,29 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
       >
         User debug
       </Button>
+      <Button
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Sm}
+        onPress={() => {
+          handleKalshiStepUp().catch(() => undefined);
+        }}
+        isDisabled={!isKalshiApproved || stepUpLoading}
+        testID={TestIds.STEP_UP}
+      >
+        {isKalshiApproved
+          ? 'Kalshi step-up'
+          : 'Kalshi step-up (requires approved user)'}
+      </Button>
+      {stepUpStatus ? (
+        <Text
+          variant={TextVariant.BodyXs}
+          color={TextColor.TextAlternative}
+          selectable
+          testID={TestIds.STEP_UP_STATUS}
+        >
+          {stepUpStatus}
+        </Text>
+      ) : null}
       {visible ? (
         <Box className="gap-1">
           <Text variant={TextVariant.BodyXs} color={TextColor.TextAlternative}>
