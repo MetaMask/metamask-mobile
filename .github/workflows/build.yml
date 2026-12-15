@@ -140,6 +140,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Shared by `build` (archive) and `sign` (export) so both use the same Xcode.
+  XCODE_VERSION: '26.6'
+
 jobs:
   # Load config
   prepare:
@@ -431,7 +435,7 @@ jobs:
       - name: Select Xcode (iOS)
         if: matrix.platform == 'ios'
         run: |
-          sudo xcodes select 26.6
+          sudo xcodes select "$XCODE_VERSION"
           xcodebuild -version
 
       # TapAndPay SDK Setup (Android only)
@@ -860,6 +864,12 @@ jobs:
         with:
           name: ios-unsigned-xcarchive-${{ inputs.build_name }}
           path: ${{ runner.temp }}/unsigned-ios
+
+      - name: Select Xcode (iOS)
+        if: matrix.platform == 'ios'
+        run: |
+          sudo xcodes select "$XCODE_VERSION"
+          xcodebuild -version
 
       - name: Export and sign iOS IPA
         id: sign-ios
