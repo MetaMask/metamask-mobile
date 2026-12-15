@@ -13,6 +13,7 @@ import { strings } from '../../../../../locales/i18n';
 import { selectAiSocialCommentTranslationEnabled } from '../../../../selectors/featureFlagController/socialCommentTranslation';
 import type { SocialV1FeedPost } from '../types';
 import { translateComment } from '../translateComment';
+import { stripKlipyGifUrls } from '../utils/klipyGifComment';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 
 const ENGLISH = 'en';
@@ -47,7 +48,7 @@ const FeedCommentBody = ({ text }: { text: string }) => {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         collapsable={false}
-        twClassName="absolute left-0 right-0 opacity-0"
+        className="absolute inset-x-0 opacity-0"
       >
         <Text
           variant={TextVariant.BodySm}
@@ -154,7 +155,7 @@ const TranslationStatus = ({
   if (phase === 'failed') {
     return (
       <Box
-        twClassName="flex-row items-center gap-1"
+        className="flex-row items-center gap-1"
         accessibilityLiveRegion="polite"
       >
         <Text
@@ -275,7 +276,7 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
       return;
     }
 
-    const cached = post.translations?.[ENGLISH];
+    const cached = stripKlipyGifUrls(post.translations?.[ENGLISH]) || null;
     if (cached) {
       setTranslation({
         identity,
@@ -308,10 +309,21 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
           });
           return;
         }
+        const rawTranslation = result.translations[ENGLISH];
+        const translated = stripKlipyGifUrls(rawTranslation) || null;
+        if (rawTranslation && !translated) {
+          setTranslation({
+            identity,
+            phase: 'failed',
+            translatedText: null,
+            showsOriginal: false,
+          });
+          return;
+        }
         setTranslation({
           identity,
           phase: 'translated',
-          translatedText: result.translations[ENGLISH] || null,
+          translatedText: translated,
           showsOriginal: false,
         });
       })
@@ -336,7 +348,7 @@ const SocialFeedPostTranslation = ({ post }: { post: SocialV1FeedPost }) => {
   };
 
   return (
-    <Box twClassName="mt-2">
+    <Box className="mt-2">
       <FeedCommentBody
         key={`${post.id}:${visibleComment}`}
         text={visibleComment}

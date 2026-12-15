@@ -49,7 +49,6 @@ interface CrossGateCase {
   name: string;
   flag?: boolean;
   pro?: boolean;
-  terminal?: boolean;
   market?: Partial<PerpsMarketData>;
   metadata?: Partial<MarketInfo>;
 }
@@ -57,34 +56,21 @@ interface CrossGateCase {
 const blockedMarkets: CrossGateCase[] = [
   { name: 'rollout flag off', flag: false },
   { name: 'Pro inactive', pro: false },
-  { name: 'HIP-3 market', market: { marketSource: 'xyz' } },
   { name: 'Lighter market', market: { providerId: 'lighter' } },
   { name: 'isolated-only asset', metadata: { onlyIsolated: true } },
   { name: 'noCross asset', metadata: { marginMode: 'noCross' } },
   { name: 'strictIsolated asset', metadata: { marginMode: 'strictIsolated' } },
   {
-    name: 'HIP-3 market on the Terminal backend',
-    terminal: true,
+    name: 'noCross HIP-3 market',
     market: { marketSource: 'xyz' },
+    metadata: { marginMode: 'noCross' },
   },
   {
-    name: 'Lighter market on the Terminal backend',
-    terminal: true,
-    market: { providerId: 'lighter' },
+    name: 'strictIsolated HIP-3 market',
+    market: { marketSource: 'xyz' },
+    metadata: { marginMode: 'strictIsolated' },
   },
 ];
-
-const terminalBackendFlags = (enabled: boolean) => ({
-  engine: {
-    backgroundState: {
-      RemoteFeatureFlagController: {
-        remoteFeatureFlags: {
-          perpsTerminalBackendEnabled: { enabled, minimumVersion: '0.0.0' },
-        },
-      },
-    },
-  },
-});
 
 const SECOND_ACCOUNT_ID = 'cross-margin-second-account';
 const SECOND_ACCOUNT = '0x0000000000000000000000000000000000000002';
@@ -236,21 +222,9 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
         liquidationPrice: { available: true, value: 2100 },
       },
     };
-    let resolveCrossPreview: (
-      result: PositionModifyPreviewResult,
-    ) => void = () => undefined;
-    const pendingCrossPreview = new Promise<PositionModifyPreviewResult>(
-      (resolve) => {
-        resolveCrossPreview = resolve;
-      },
-    );
     jest
       .mocked(Engine.context.PerpsController.previewPositionModify)
-      .mockImplementation(({ position }) =>
-        position.leverage.type === 'cross'
-          ? pendingCrossPreview
-          : Promise.resolve(isolatedPreview),
-      );
+      .mockResolvedValue(isolatedPreview);
     jest
       .mocked(Engine.context.PerpsController.calculateLiquidationPrice)
       .mockResolvedValue('1800');
@@ -318,12 +292,12 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
         strings('perps.margin_mode.cross_title'),
       ),
     );
-    await waitFor(() =>
-      expect(
-        Engine.context.PerpsController.previewPositionModify,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({ position: crossPosition }),
-      ),
+    // The Pro form keeps the before→after preview off for held Cross
+    // positions, so none is requested and the isolated one is not retained.
+    expect(
+      Engine.context.PerpsController.previewPositionModify,
+    ).not.toHaveBeenCalledWith(
+      expect.objectContaining({ position: crossPosition }),
     );
 
     expect(screen.getByTestId(formIds.SUMMARY_LIQUIDATION)).toHaveTextContent(
@@ -348,15 +322,11 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
         expect.objectContaining({ marginMode: 'cross', stopLossPrice: '2000' }),
       ),
     );
-    await act(async () =>
-      resolveCrossPreview({ status: 'unsupported', reason: 'cross_margin' }),
-    );
   });
 
-  it('selects Cross, updates the form and submits the chosen mode on the Terminal backend', async () => {
+  it('selects Cross, updates the form and submits the chosen mode', async () => {
     const { store } = renderPerpsCrossMarginOrderFormPanel({
       streamOverrides: { account: createFundedAccountForViews('1000') },
-      overrides: terminalBackendFlags(true),
     });
     unwire = wirePerpsControllerForStore(store);
     await openMarginModeSheet();
@@ -366,27 +336,23 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
     );
     fireEvent.changeText(await screen.findByTestId(formIds.SIZE_INPUT), '100');
     fireEvent(screen.getByTestId(formIds.SIZE_INPUT), 'blur');
-    await waitFor(
-      () =>
-        expect(screen.getByTestId(formIds.PLACE_ORDER_BUTTON)).toBeEnabled(),
-      { timeout: 5000 },
+    await waitFor(() =>
+      expect(screen.getByTestId(formIds.PLACE_ORDER_BUTTON)).toBeEnabled(),
     );
     expect(screen.getByTestId(formIds.SUMMARY_LIQUIDATION)).toHaveTextContent(
       /--/,
     );
     fireEvent.press(screen.getByTestId(formIds.PLACE_ORDER_BUTTON));
 
-    await waitFor(
-      () =>
-        expect(Engine.context.PerpsController.placeOrder).toHaveBeenCalledWith(
-          expect.objectContaining({
-            symbol: 'ETH',
-            orderType: 'market',
-            marginMode: 'cross',
-            isBuy: true,
-          }),
-        ),
-      { timeout: 5000 },
+    await waitFor(() =>
+      expect(Engine.context.PerpsController.placeOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbol: 'ETH',
+          orderType: 'market',
+          marginMode: 'cross',
+          isBuy: true,
+        }),
+      ),
     );
   });
 
@@ -690,6 +656,39 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
     ).not.toHaveTextContent(strings('perps.margin_mode.cross_title'));
   });
 
+  it('offers Cross on an XYZ HIP-3 market whose venue metadata permits it', async () => {
+    jest
+      .mocked(Engine.context.PerpsController.getMarkets)
+      .mockResolvedValue([{ ...crossMarginMarketInfo }]);
+    const market = createEthMarketForViews({ marketSource: 'xyz' });
+    renderPerpsCrossMarginOrderFormPanel({
+      crossMarginEnabled: true,
+      initialParams: { market },
+      streamOverrides: { marketData: [market] },
+      overrides: {
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                perpsProModeEnabled: {
+                  enabled: true,
+                  minimumVersion: '0.0.0',
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    await openMarginModeSheet();
+    await selectCrossMarginMode();
+
+    expect(screen.getByTestId(formIds.MARGIN_MODE_BUTTON)).toHaveTextContent(
+      strings('perps.margin_mode.cross_title'),
+    );
+  });
+
   it.each(blockedMarkets)('keeps Cross unavailable for $name', async (gate) => {
     jest
       .mocked(Engine.context.PerpsController.getMarkets)
@@ -706,10 +705,6 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
               remoteFeatureFlags: {
                 perpsProModeEnabled: {
                   enabled: gate.pro ?? true,
-                  minimumVersion: '0.0.0',
-                },
-                perpsTerminalBackendEnabled: {
-                  enabled: gate.terminal ?? false,
                   minimumVersion: '0.0.0',
                 },
               },
@@ -733,7 +728,7 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
     expect(Engine.context.PerpsController.placeOrder).not.toHaveBeenCalled();
   });
 
-  it('keeps Cross unavailable on the Terminal backend when only the venue reports an isolated-only asset', async () => {
+  it('keeps Cross unavailable when only the venue reports an isolated-only asset', async () => {
     // Terminal market lists carry no margin restriction; the venue read
     // (skipFilters) does.
     jest
@@ -743,9 +738,7 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
           ? { ...crossMarginMarketInfo, onlyIsolated: true }
           : crossMarginMarketInfo,
       ]);
-    renderPerpsCrossMarginOrderFormPanel({
-      overrides: terminalBackendFlags(true),
-    });
+    renderPerpsCrossMarginOrderFormPanel({});
 
     await openMarginModeSheet();
     fireEvent.press(screen.getByTestId(marginIds.CROSS_OPTION));
@@ -794,10 +787,8 @@ describeForPlatforms('PerpsProOrderFormPanel Cross orders', () => {
       resolveLock({ status: 'unlocked', providerId: 'hyperliquid' }),
     );
     await selectCrossMarginMode();
-    await waitFor(
-      () =>
-        expect(screen.getByTestId(formIds.PLACE_ORDER_BUTTON)).toBeEnabled(),
-      { timeout: 5000 },
+    await waitFor(() =>
+      expect(screen.getByTestId(formIds.PLACE_ORDER_BUTTON)).toBeEnabled(),
     );
     expect(Engine.context.PerpsController.placeOrder).not.toHaveBeenCalled();
   });

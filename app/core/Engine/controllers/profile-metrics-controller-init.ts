@@ -5,8 +5,10 @@ import {
 import { analyticsControllerSelectors } from '@metamask/analytics-controller';
 import { selectBasicFunctionalityEnabled } from '../../../selectors/settings';
 import { selectIsBasicFunctionalityConsolidationEnabled } from '../../../selectors/featureFlagController/basicFunctionalityConsolidation';
+import { getProfileMetricsOptInBlockReason } from '../../../util/profileMetrics/getProfileMetricsOptInBlockReason';
 import { MessengerClientInitFunction } from '../types';
 import { ProfileMetricsControllerInitMessenger } from '../messengers/profile-metrics-controller-messenger';
+import { subscribeToProfileMetricsTelemetry } from './profile-metrics-controller-telemetry';
 
 /**
  * Initialize the profile metrics controller.
@@ -32,13 +34,16 @@ export const profileMetricsControllerInit: MessengerClientInitFunction<
   const assertUserOptedIn = () => {
     const analyticsState = initMessenger.call('AnalyticsController:getState');
     const state = getState();
-    const isAnalyticsEnabled =
-      analyticsControllerSelectors.selectEnabled(analyticsState);
-    const isBftcGateOn = selectIsBasicFunctionalityConsolidationEnabled(state);
     return (
-      state.legalNotices.isPna25Acknowledged === true &&
-      selectBasicFunctionalityEnabled(state) === true &&
-      (isBftcGateOn || isAnalyticsEnabled === true)
+      getProfileMetricsOptInBlockReason({
+        isPna25Acknowledged: state.legalNotices.isPna25Acknowledged === true,
+        isBasicFunctionalityEnabled:
+          selectBasicFunctionalityEnabled(state) === true,
+        isBasicFunctionalityConsolidationEnabled:
+          selectIsBasicFunctionalityConsolidationEnabled(state),
+        isAnalyticsEnabled:
+          analyticsControllerSelectors.selectEnabled(analyticsState) === true,
+      }) === null
     );
   };
 
@@ -49,6 +54,8 @@ export const profileMetricsControllerInit: MessengerClientInitFunction<
     getMetaMetricsId: () => analyticsId,
     initialDelayDuration: 60_000, // 1 minute delay
   });
+
+  subscribeToProfileMetricsTelemetry(initMessenger);
 
   return {
     controller,

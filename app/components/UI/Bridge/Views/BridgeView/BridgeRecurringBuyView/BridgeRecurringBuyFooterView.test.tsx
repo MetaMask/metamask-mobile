@@ -15,7 +15,7 @@ import type { RootState } from '../../../../../../reducers';
 import { BridgeViewSelectorsIDs } from '../BridgeView.testIds';
 import { BridgeRecurringBuyFooterView } from './BridgeRecurringBuyFooterView';
 import { strings } from '../../../../../../../locales/i18n';
-import { formatMinimumReceived } from '../../../utils/currencyUtils';
+import { formatTokenAmount } from '../../../utils/currencyUtils';
 import {
   initialRecurringState,
   RECURRING_INTERVAL_UNITS,
@@ -304,6 +304,17 @@ describe('BridgeRecurringBuyFooterView', () => {
     ).toHaveTextContent('Swapping 120 USDC for ETH every hour. Repeats once.');
   });
 
+  it('joins the repeat sentence with non-breaking spaces so it wraps as one unit', () => {
+    const { getByTestId } = renderFooter(buildActiveQuoteState());
+
+    expect(
+      getByTestId(BridgeViewSelectorsIDs.RECURRING_SPEND_SUMMARY),
+    ).toHaveTextContent(
+      'Swapping 120 USDC for ETH every hour. Repeats\u00A010\u00A0times.',
+      { normalizer: (text) => text },
+    );
+  });
+
   it('renders copy in muted grey with user values in white at the same weight', () => {
     const { getByTestId, getByText } = renderFooter(buildActiveQuoteState());
 
@@ -337,7 +348,7 @@ describe('BridgeRecurringBuyFooterView', () => {
     expect(
       getByTestId(BridgeViewSelectorsIDs.RECURRING_SPEND_SUMMARY),
     ).toHaveTextContent(
-      `Swapping ${formatMinimumReceived(
+      `Swapping ${formatTokenAmount(
         sourceAmount,
       )} USDC for ETH every hour. Repeats 10 times.`,
     );

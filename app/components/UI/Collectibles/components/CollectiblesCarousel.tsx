@@ -1,9 +1,19 @@
 import React from 'react';
-import { FlashList } from '@shopify/flash-list';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import {
+  FontWeight,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../locales/i18n';
+import { FlashList, type ListRenderItem } from '../../primitives/FlashList';
 import { View } from '../../primitives/View';
 import type { HomePack } from '../types/packs';
-import { PackTile, packTileWidth } from './PackTile';
+import { packTileWidth } from './PackTile';
 import { PackTileSkeleton } from './PackTileSkeleton';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
@@ -15,11 +25,7 @@ function keyExtractor(pack: HomePack) {
   return pack.code;
 }
 
-function renderItem({ item }: { item: HomePack }) {
-  return <PackTile pack={item} />;
-}
-
-function TileGap() {
+export function TileGap() {
   return <View className="w-4" />;
 }
 
@@ -36,12 +42,44 @@ export function CollectiblesCarouselSkeleton() {
   );
 }
 
-interface Props {
-  packs: HomePack[];
+export function CollectiblesCarouselEmpty() {
+  return (
+    <View
+      className="items-center gap-2 px-6 py-10"
+      testID={collectiblesTestIds.empty}
+    >
+      <Icon
+        name={IconName.Info}
+        size={IconSize.Xl}
+        color={IconColor.IconAlternative}
+      />
+      <Text
+        variant={TextVariant.HeadingSm}
+        fontWeight={FontWeight.Bold}
+        className="text-center"
+      >
+        {strings('collectibles.home.empty')}
+      </Text>
+      <Text
+        variant={TextVariant.BodyMd}
+        color={TextColor.TextAlternative}
+        className="text-center"
+      >
+        {strings('collectibles.home.empty_description')}
+      </Text>
+    </View>
+  );
 }
 
-export function CollectiblesCarousel({ packs }: Props) {
-  const tw = useTailwind();
+interface Props<T extends HomePack> {
+  packs: T[];
+  renderItem: ListRenderItem<T>;
+}
+
+export function CollectiblesCarousel<T extends HomePack>({
+  packs,
+  renderItem,
+}: Props<T>) {
   return (
     <FlashList
       horizontal
@@ -52,7 +90,7 @@ export function CollectiblesCarousel({ packs }: Props) {
       snapToInterval={packTileWidth + tileGap}
       decelerationRate="fast"
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={tw.style('px-4 pt-2')}
+      contentContainerClassName="px-4 pt-2"
       testID={collectiblesTestIds.carousel}
     />
   );

@@ -10,7 +10,7 @@ import { PREDICT_FUNDING_IMPLEMENTATIONS } from './fundingImplementations';
 import type { PredictFundingAction, PredictFundingResolution } from './types';
 
 export interface PredictFundingInput {
-  /** `selectPredictAvailability`: D1's availability for the Active Venue. */
+  /** `selectPredictAvailability` for the Active Venue. */
   available: boolean;
   activeVenue: ActiveVenueResolution;
   /** The Venue's resolved capabilities, including its catalog `actions`. */

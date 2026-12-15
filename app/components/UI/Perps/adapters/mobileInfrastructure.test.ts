@@ -23,7 +23,6 @@ import {
 import {
   createMobileInfrastructure,
   createMobileClientConfig,
-  getTerminalApiUrl,
 } from './mobileInfrastructure';
 import {
   resolveTerminalGlobalSnapshotUrl,
@@ -699,117 +698,6 @@ describe('createMobileClientConfig', () => {
   });
 });
 
-describe('getTerminalApiUrl', () => {
-  let savedEnv: string | undefined;
-  let savedBuildType: string | undefined;
-
-  beforeEach(() => {
-    savedEnv = process.env.METAMASK_ENVIRONMENT;
-    savedBuildType = process.env.METAMASK_BUILD_TYPE;
-  });
-
-  afterEach(() => {
-    if (savedEnv !== undefined) {
-      process.env.METAMASK_ENVIRONMENT = savedEnv;
-    } else {
-      delete process.env.METAMASK_ENVIRONMENT;
-    }
-    if (savedBuildType !== undefined) {
-      process.env.METAMASK_BUILD_TYPE = savedBuildType;
-    } else {
-      delete process.env.METAMASK_BUILD_TYPE;
-    }
-  });
-
-  it('returns dev URL for dev environment', () => {
-    process.env.METAMASK_ENVIRONMENT = 'dev';
-    delete process.env.METAMASK_BUILD_TYPE;
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.DEV}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns dev URL for test environment', () => {
-    process.env.METAMASK_ENVIRONMENT = 'test';
-    delete process.env.METAMASK_BUILD_TYPE;
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.DEV}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns dev URL for e2e environment', () => {
-    process.env.METAMASK_ENVIRONMENT = 'e2e';
-    delete process.env.METAMASK_BUILD_TYPE;
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.DEV}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns uat URL for beta build type', () => {
-    process.env.METAMASK_ENVIRONMENT = 'production';
-    process.env.METAMASK_BUILD_TYPE = 'beta';
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.UAT}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns prd URL for production environment', () => {
-    process.env.METAMASK_ENVIRONMENT = 'production';
-    process.env.METAMASK_BUILD_TYPE = 'main';
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.PRD}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns prd URL for rc environment', () => {
-    process.env.METAMASK_ENVIRONMENT = 'rc';
-    process.env.METAMASK_BUILD_TYPE = 'main';
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.PRD}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns uat URL for exp environment (default fallthrough)', () => {
-    process.env.METAMASK_ENVIRONMENT = 'exp';
-    process.env.METAMASK_BUILD_TYPE = 'main';
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.UAT}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns uat URL for non-beta build type in non-prod env (default fallthrough)', () => {
-    process.env.METAMASK_ENVIRONMENT = 'exp';
-    process.env.METAMASK_BUILD_TYPE = 'flask';
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.UAT}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns uat URL when METAMASK_ENVIRONMENT is undefined', () => {
-    delete process.env.METAMASK_ENVIRONMENT;
-    delete process.env.METAMASK_BUILD_TYPE;
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.UAT}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns uat URL for local environment', () => {
-    process.env.METAMASK_ENVIRONMENT = 'local';
-    delete process.env.METAMASK_BUILD_TYPE;
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.UAT}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-
-  it('returns dev URL when env is dev even if build type is beta', () => {
-    process.env.METAMASK_ENVIRONMENT = 'dev';
-    process.env.METAMASK_BUILD_TYPE = 'beta';
-    expect(getTerminalApiUrl()).toBe(
-      `${TERMINAL_API_HOSTS.DEV}${TERMINAL_API_PATHS.MARKET_DATA}`,
-    );
-  });
-});
-
 describe('createMobileInfrastructure - terminalApi', () => {
   let savedEnv: string | undefined;
   let savedBuildType: string | undefined;
@@ -863,6 +751,38 @@ describe('createMobileInfrastructure - terminalApi', () => {
       marketDataUrl: `${TERMINAL_API_HOSTS.UAT}${TERMINAL_API_PATHS.MARKET_DATA}`,
       globalSnapshotUrl: `${TERMINAL_API_HOSTS.UAT}${TERMINAL_API_PATHS.GLOBAL_SNAPSHOT}`,
     });
+  });
+});
+
+describe('createMobileInfrastructure - notifyPerpsApi', () => {
+  let savedUrl: string | undefined;
+
+  beforeEach(() => {
+    savedUrl = process.env.NOTIFY_PERPS_API_URL;
+  });
+
+  afterEach(() => {
+    if (savedUrl === undefined) {
+      delete process.env.NOTIFY_PERPS_API_URL;
+    } else {
+      process.env.NOTIFY_PERPS_API_URL = savedUrl;
+    }
+  });
+
+  it('passes the build-configured URL as the base URL', () => {
+    process.env.NOTIFY_PERPS_API_URL = 'https://perps.dev-api.cx.metamask.io';
+
+    expect(createMobileInfrastructure().notifyPerpsApi).toEqual({
+      baseUrl: 'https://perps.dev-api.cx.metamask.io',
+    });
+  });
+
+  it('leaves the base URL undefined when the URL is unset', () => {
+    delete process.env.NOTIFY_PERPS_API_URL;
+
+    expect(
+      createMobileInfrastructure().notifyPerpsApi?.baseUrl,
+    ).toBeUndefined();
   });
 });
 

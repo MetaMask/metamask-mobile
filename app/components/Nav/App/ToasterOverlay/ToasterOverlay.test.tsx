@@ -7,6 +7,7 @@ import {
   TOAST_OVERLAY_ANIMATION_BUFFER_MS,
   TOAST_OVERLAY_AUTO_DISMISS_MS,
   TOASTER_FULL_WINDOW_OVERLAY_TEST_ID,
+  TOASTER_TOAST_TEST_ID,
 } from './ToasterOverlay.constants';
 
 interface ToasterRef {
@@ -53,8 +54,8 @@ jest.mock('@metamask/design-system-react-native', () => {
   }>('react-native');
 
   // Mirrors real Toaster: replace the imperative handle object every render.
-  const MockToaster = ReactMock.forwardRef<ToasterRef, Record<string, never>>(
-    (_props, ref) => {
+  const MockToaster = ReactMock.forwardRef<ToasterRef, { testID?: string }>(
+    ({ testID }, ref) => {
       const [, setRenderCount] = ReactMock.useState(0);
       const innerRef = ReactMock.useRef<ToasterRef | null>(null);
 
@@ -83,7 +84,7 @@ jest.mock('@metamask/design-system-react-native', () => {
         }
       });
 
-      return <MockView testID="toaster" />;
+      return <MockView testID={testID} />;
     },
   );
   MockToaster.displayName = 'MockToaster';
@@ -120,7 +121,7 @@ describe('ToasterOverlay', () => {
   it('does not mount FullWindowOverlay while idle on iOS', () => {
     const { queryByTestId, getByTestId } = render(<ToasterOverlay />);
 
-    expect(getByTestId('toaster')).toBeOnTheScreen();
+    expect(getByTestId(TOASTER_TOAST_TEST_ID)).toBeOnTheScreen();
     expect(queryByTestId(TOASTER_FULL_WINDOW_OVERLAY_TEST_ID)).toBeNull();
   });
 
@@ -138,7 +139,7 @@ describe('ToasterOverlay', () => {
         getByTestId(TOASTER_FULL_WINDOW_OVERLAY_TEST_ID),
       ).toBeOnTheScreen();
     });
-    expect(getByTestId('toaster')).toBeOnTheScreen();
+    expect(getByTestId(TOASTER_TOAST_TEST_ID)).toBeOnTheScreen();
     expect(mockShowToast).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Copied' }),
     );
@@ -361,7 +362,7 @@ describe('ToasterOverlay', () => {
 
     const { queryByTestId, getByTestId } = render(<ToasterOverlay />);
 
-    expect(getByTestId('toaster')).toBeOnTheScreen();
+    expect(getByTestId(TOASTER_TOAST_TEST_ID)).toBeOnTheScreen();
     expect(queryByTestId(TOASTER_FULL_WINDOW_OVERLAY_TEST_ID)).toBeNull();
   });
 
@@ -371,7 +372,9 @@ describe('ToasterOverlay', () => {
       get: () => 'android',
     });
 
-    const { queryByTestId } = render(<ToasterOverlay />);
+    const { queryByTestId, getByTestId } = render(<ToasterOverlay />);
+
+    expect(getByTestId(TOASTER_TOAST_TEST_ID)).toBeOnTheScreen();
 
     act(() => {
       latestToasterRef?.current?.showToast({ title: 'Android toast' });

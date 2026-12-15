@@ -73,6 +73,42 @@ export const makeDepositTransferTx = (
   };
 };
 
+/**
+ * Builds a tagged MetaMask Pay transfer for the deposit and the Relay source
+ * transaction it requires, both failed as the wallet leaves them when the
+ * app restarts before the settlement hash.
+ */
+export const makePayRouteTxs = (
+  deposit: DepositTransferTxSource,
+  {
+    parent = {},
+    source = {},
+  }: {
+    parent?: Partial<TransactionMeta>;
+    source?: Partial<TransactionMeta>;
+  } = {},
+): [TransactionMeta, TransactionMeta] => [
+  makeDepositTransferTx(deposit, {
+    id: 'tx-pay-parent',
+    type: TransactionType.predictKalshiDeposit,
+    status: TransactionStatus.failed,
+    hash: undefined,
+    requiredTransactionIds: ['tx-relay-source'],
+    ...parent,
+  }),
+  {
+    id: 'tx-relay-source',
+    chainId: '0xa4b1',
+    networkClientId: 'arbitrum-mainnet',
+    status: TransactionStatus.failed,
+    time: Date.parse(deposit.createdAt) + 2000,
+    type: TransactionType.relayDeposit,
+    hash: `0x${'cd'.repeat(32)}`,
+    txParams: { from: DEFAULT_DEPOSIT_SENDER, to: '0x2', data: '0x' },
+    ...source,
+  },
+];
+
 /** Drains pending Promise microtasks after advancing fake timers. */
 export const flushMicrotasks = async (ticks = 30): Promise<void> => {
   for (let index = 0; index < ticks; index += 1) {

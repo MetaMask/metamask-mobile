@@ -5,8 +5,8 @@ import type { PredictFeedKey } from '../types';
  * renders only when the Active Venue's descriptor has its key
  * (`resolveSurfaceFeeds`); a missing key never falls back to another Feed or
  * Venue. Surfaces own their section IDs; this table owns which Feed each one
- * shows. Feed Screens and their tabs are not here: the Venue catalog serves
- * them (`screens`, PRED-1525).
+ * shows. Feed Screens and PredictNext Home are not here: the Venue catalog
+ * serves them (`screens`, PRED-1525; `home`, PRED-1527).
  */
 export const PREDICT_SURFACE_FEED_KEYS = {
   /**
@@ -27,14 +27,18 @@ export const PREDICT_SURFACE_FEED_KEYS = {
     crypto: 'crypto',
     sports: 'sports',
   },
-  /** PredictNext Home preview sections, keyed by the Feed Screen each opens. */
-  nextHomeSections: {
-    'sports-football-nfl': 'nfl-games',
-    'sports-football-ncaa': 'college-football-games',
-    politics: 'politics-trump',
+  /**
+   * The live Up/Down Feed that goes with a standard Feed, by the standard
+   * Feed's key (PRED-1600). The Crypto Feed Screen puts the live cards above
+   * the standard Feed's list when the Venue catalog serves the companion key.
+   * Home has no Crypto section: it reads the key only as a Live now source.
+   * The catalog still decides: no key, no cards, and the flag decides too.
+   */
+  liveCompanions: {
+    crypto: 'crypto-up-down-live',
   },
 } as const satisfies {
   homepageSlots: Record<string, PredictFeedKey>;
   exploreTabs: Record<string, PredictFeedKey>;
-  nextHomeSections: Record<string, PredictFeedKey>;
+  liveCompanions: Record<string, PredictFeedKey>;
 };

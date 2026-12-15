@@ -1,5 +1,5 @@
 import { waitFor } from '@testing-library/react-native';
-import { AggregatorNetwork } from '@consensys/on-ramp-sdk/dist/API';
+import { AggregatorNetwork } from '@metamask/money-mvmt-sdk';
 import useFetchRampNetworks from './useFetchRampNetworks';
 import { SDK } from '../sdk';
 import { updateOnRampNetworks } from '../../../../../reducers/fiatOrders';

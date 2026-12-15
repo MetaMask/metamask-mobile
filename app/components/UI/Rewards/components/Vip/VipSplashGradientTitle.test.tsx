@@ -12,7 +12,7 @@ jest.mock('@metamask/design-system-react-native', () => {
       ...props
     }: {
       children?: React.ReactNode;
-      twClassName?: string;
+      className?: string;
     }) => ReactActual.createElement(Text, props, children),
     FontFamily: { Hero: 'hero', Default: 'default' },
     FontWeight: { Regular: 'regular' },
@@ -81,6 +81,6 @@ describe('VipSplashGradientTitle', () => {
     const sizingCopy = getAllByText('Welcome to Gold Fox Collective', {
       includeHiddenElements: true,
     }).find((node) => node.props.testID !== 'vip-splash-title');
-    expect(sizingCopy?.props.twClassName).toContain('opacity-0');
+    expect(sizingCopy?.props.className).toContain('opacity-0');
   });
 });

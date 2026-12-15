@@ -27,6 +27,12 @@ describe('filterCardSignInRegions', () => {
     expect(filterCardSignInRegions([neither], ['GB'])).toEqual([]);
   });
 
+  it('keeps the US for sign-in when sign-up is turned off', () => {
+    const usSignInOnly = region('US', false);
+
+    expect(filterCardSignInRegions([usSignInOnly], [])).toEqual([usSignInOnly]);
+  });
+
   it('drops a country when canSignUp is unset and it is not an Immersve country', () => {
     expect(filterCardSignInRegions([unsetCanSignUp], [])).toEqual([]);
   });

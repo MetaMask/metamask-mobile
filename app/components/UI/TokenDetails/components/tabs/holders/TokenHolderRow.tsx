@@ -9,7 +9,9 @@ import {
 } from '@metamask/design-system-react-native';
 import React from 'react';
 import { Pressable } from 'react-native';
+import ProfileVerifiedBadge from '../../../../SocialFeed/components/ProfileVerifiedBadge';
 import TraderAvatar from '../../../../SocialFeed/components/TraderAvatar';
+import { isProfileVerified } from '../../../../SocialFeed/utils/profileVerified';
 import type { TraderFeedRow } from '../../../../SocialFeed/types';
 import {
   formatAbbreviatedUsd,
@@ -51,7 +53,7 @@ const TokenHolderRow: React.FC<TokenHolderRowProps> = ({ row, onPress }) => {
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={3}
-      twClassName="px-4 py-2"
+      className="px-4 py-2"
       testID={TokenDetailsIds.holderRow.CONTAINER}
     >
       <TraderAvatar
@@ -61,16 +63,28 @@ const TokenHolderRow: React.FC<TokenHolderRowProps> = ({ row, onPress }) => {
         size={AVATAR_SIZE}
         recyclingKey={item.id}
       />
-      <Box twClassName="flex-1 min-w-0">
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          color={TextColor.TextDefault}
-          numberOfLines={1}
-          testID={TokenDetailsIds.holderRow.NAME}
+      <Box className="min-w-0 flex-1">
+        <Box
+          flexDirection={BoxFlexDirection.Row}
+          alignItems={BoxAlignItems.Center}
+          gap={1}
         >
-          {item.username}
-        </Text>
+          <Text
+            variant={TextVariant.BodyMd}
+            fontWeight={FontWeight.Medium}
+            color={TextColor.TextDefault}
+            numberOfLines={1}
+            className="shrink"
+            testID={TokenDetailsIds.holderRow.NAME}
+          >
+            {item.username}
+          </Text>
+          {isProfileVerified(core.actor) ? (
+            <ProfileVerifiedBadge
+              testID={TokenDetailsIds.holderRow.VERIFIED_BADGE}
+            />
+          ) : null}
+        </Box>
         <Text
           variant={TextVariant.BodySm}
           color={TextColor.TextAlternative}
@@ -80,7 +94,7 @@ const TokenHolderRow: React.FC<TokenHolderRowProps> = ({ row, onPress }) => {
           {formatFollowerCountLabel(core.actor.followerCount)}
         </Text>
       </Box>
-      <Box alignItems={BoxAlignItems.End} twClassName="shrink-0">
+      <Box alignItems={BoxAlignItems.End} className="shrink-0">
         {valueLabel ? (
           <Text
             variant={TextVariant.BodyMd}
@@ -94,7 +108,7 @@ const TokenHolderRow: React.FC<TokenHolderRowProps> = ({ row, onPress }) => {
         {pnlLabel ? (
           <Text
             variant={TextVariant.BodySm}
-            twClassName={
+            className={
               item.isPnlPositive ? 'text-success-default' : 'text-error-default'
             }
             testID={TokenDetailsIds.holderRow.PNL_PERCENT}

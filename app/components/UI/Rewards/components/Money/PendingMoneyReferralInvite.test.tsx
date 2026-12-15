@@ -26,7 +26,6 @@ const PROFILE_ID = 'profile-1';
 const mockNavigate = jest.fn();
 const mockGetCurrentRoute = jest.fn();
 const mockFetchReferralMe = jest.fn();
-const mockCancelInteractions = jest.fn();
 const mockDetectAppInstallation = jest.fn();
 
 jest.mock(
@@ -51,13 +50,6 @@ jest.mock('../../hooks/useReferralMe', () => ({
     profileId: undefined,
     fetchReferralMe: mockFetchReferralMe,
   }),
-}));
-
-jest.mock('../../utils/runAfterInteractions', () => ({
-  runAfterInteractions: (task: () => void) => {
-    task();
-    return { cancel: mockCancelInteractions };
-  },
 }));
 
 const buildReferralMe = (
@@ -95,16 +87,24 @@ const arrangeGates = ({
 const renderInvite = ({
   pendingReferralCode = 'KOL1',
   referralMe = buildReferralMe(),
+  referralMeError = false,
   geoLocation = null,
   isReferralLinkPending = false,
 }: {
   pendingReferralCode?: string | null;
   referralMe?: ReferralMeDto | null;
+  referralMeError?: boolean;
   geoLocation?: string | null;
   isReferralLinkPending?: boolean;
 } = {}) => {
   const referralMeEntries: Record<string, ReferralMeEntry> = referralMe
-    ? { [PROFILE_ID]: { loading: false, error: false, data: referralMe } }
+    ? {
+        [PROFILE_ID]: {
+          loading: false,
+          error: referralMeError,
+          data: referralMe,
+        },
+      }
     : {};
   const store = configureStore({
     rewardsMoney: {
@@ -229,16 +229,19 @@ describe('PendingMoneyReferralInvite', () => {
       jest.useRealTimers();
     });
 
-    it('drops the code when the read outlasts the load budget', () => {
+    it('opens the invite when the read outlasts the load budget', async () => {
       mockFetchReferralMe.mockReturnValue(new Promise(() => undefined));
       const { store } = renderInvite();
 
-      act(() => {
+      await act(async () => {
         jest.advanceTimersByTime(MONEY_REFERRAL_INVITE_LOAD_BUDGET_MS);
       });
 
-      expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
-      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+        { referralCode: 'KOL1', entryType: 'deeplink' },
+      );
     });
 
     it('does not let a hung app-installation check consume the load budget', async () => {
@@ -263,7 +266,7 @@ describe('PendingMoneyReferralInvite', () => {
       expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
     });
 
-    it('ignores a read that settles after the load budget', async () => {
+    it('keeps the invite open when eligibility settles after the load budget', async () => {
       let settleRead: (value: unknown) => void = () => undefined;
       mockFetchReferralMe.mockReturnValue(
         new Promise((resolve) => {
@@ -279,7 +282,10 @@ describe('PendingMoneyReferralInvite', () => {
         settleRead({ status: 'settled', profileId: PROFILE_ID });
       });
 
-      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+        { referralCode: 'KOL1', entryType: 'deeplink' },
+      );
     });
 
     it('keeps the code when the read settles within the load budget', async () => {
@@ -317,10 +323,38 @@ describe('PendingMoneyReferralInvite', () => {
   });
 
   it.each([
-    ['already a referrer', buildReferralMe({ roles: ['REFERRER'] })],
-    ['already a referee', buildReferralMe({ roles: ['REFEREE'] })],
+    [
+      'a KOL referrer',
+      buildReferralMe({ roles: ['REFERRER'], user_type: 'KOL' }),
+    ],
+    ['a referee', buildReferralMe({ roles: ['REFEREE'] })],
   ])('drops the code when the user is %s', async (_label, referralMe) => {
     const { store } = renderInvite({ referralMe });
+
+    await waitFor(() => {
+      expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
+    });
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the code for a regular referrer, who can accept an invite', async () => {
+    const { store } = renderInvite({
+      referralMe: buildReferralMe({
+        roles: ['REFERRER'],
+        user_type: 'REGULAR',
+      }),
+    });
+
+    await waitFor(() => {
+      expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
+    });
+  });
+
+  it('drops the code and does not navigate when a settled entry has error true and stale REFEREE data', async () => {
+    const { store } = renderInvite({
+      referralMe: buildReferralMe({ roles: ['REFEREE'] }),
+      referralMeError: true,
+    });
 
     await waitFor(() => {
       expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
@@ -340,7 +374,7 @@ describe('PendingMoneyReferralInvite', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('drops the code when the read was discarded', async () => {
+  it('opens the invite when the read was discarded', async () => {
     mockFetchReferralMe.mockResolvedValue({
       status: 'discarded',
       profileId: PROFILE_ID,
@@ -349,29 +383,38 @@ describe('PendingMoneyReferralInvite', () => {
     const { store } = renderInvite();
 
     await waitFor(() => {
-      expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+        { referralCode: 'KOL1', entryType: 'deeplink' },
+      );
     });
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
   });
 
-  it('drops the code when the read failed', async () => {
+  it('opens the invite when the read failed', async () => {
     mockFetchReferralMe.mockRejectedValue(new Error('network'));
 
     const { store } = renderInvite();
 
     await waitFor(() => {
-      expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+        { referralCode: 'KOL1', entryType: 'deeplink' },
+      );
     });
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
   });
 
-  it('drops the code when the read settled without data', async () => {
+  it('opens the invite when the read settled without data', async () => {
     const { store } = renderInvite({ referralMe: null });
 
     await waitFor(() => {
-      expect(store.getState().rewardsMoney.pendingReferralCode).toBeNull();
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.MODAL.REWARDS_MONEY_INVITE_SHEET,
+        { referralCode: 'KOL1', entryType: 'deeplink' },
+      );
     });
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(store.getState().rewardsMoney.pendingReferralCode).toBe('KOL1');
   });
 
   it('does not open a second sheet when the invite is already showing', async () => {
@@ -429,11 +472,17 @@ describe('PendingMoneyReferralInvite', () => {
     });
   });
 
-  it('cancels the pending read on unmount', () => {
+  it('does not open the invite after unmount', async () => {
+    jest.useFakeTimers();
+    mockFetchReferralMe.mockReturnValue(new Promise(() => undefined));
     const { unmount } = renderInvite();
 
     unmount();
+    await act(async () => {
+      jest.advanceTimersByTime(MONEY_REFERRAL_INVITE_LOAD_BUDGET_MS);
+    });
 
-    expect(mockCancelInteractions).toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    jest.useRealTimers();
   });
 });

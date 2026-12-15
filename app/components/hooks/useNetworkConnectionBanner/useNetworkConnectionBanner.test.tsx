@@ -4,6 +4,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { legacy_createStore as createStore } from 'redux';
 import { Provider } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 
 import useNetworkConnectionBanner, {
   SLOW_NETWORK_BANNER_SNOOZE_MS,
@@ -22,16 +23,18 @@ import {
 } from '../../../selectors/networkConnectionBanner';
 import Routes from '../../../constants/navigation/Routes';
 import { isPublicEndpointUrl } from '../../../core/Engine/controllers/network-controller/utils';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../component-library/components/Toast';
-import { IconName } from '../../../component-library/components/Icons/Icon';
+import { strings } from '../../../../locales/i18n';
 import { selectSlowNetworkBannerEnabled } from '../../../selectors/featureFlagController/slowNetworkBanner';
-import { getHardwareTier } from '../../../util/deviceCapability';
-import { getNetworkTierSnapshot } from '../../../util/deviceCapability/latencyStore';
+import {
+  getHardwareTier,
+  getNetworkTierSnapshot,
+} from '../../../util/deviceCapability';
 import { AppStateEventProcessor } from '../../../core/AppStateEventListener';
 
+jest.mock('@metamask/design-system-react-native', () => ({
+  ...jest.requireActual('@metamask/design-system-react-native'),
+  toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+}));
 jest.mock('@react-navigation/native');
 jest.mock('../useAnalytics/useAnalytics');
 jest.mock('../../../selectors/networkConnectionBanner');
@@ -39,8 +42,6 @@ jest.mock('../../../hooks/useNetworkLatency');
 jest.mock('../../../selectors/featureFlagController/slowNetworkBanner');
 jest.mock('../../../util/deviceCapability', () => ({
   getHardwareTier: jest.fn(),
-}));
-jest.mock('../../../util/deviceCapability/latencyStore', () => ({
   getNetworkTierSnapshot: jest.fn(),
 }));
 jest.mock('../../../core/AppStateEventListener', () => ({
@@ -73,10 +74,6 @@ const storeReducer = (
 };
 
 const mockNavigate = jest.fn();
-const mockShowToast = jest.fn();
-const mockToastRef = {
-  current: { showToast: mockShowToast, closeToast: jest.fn() },
-};
 
 const statusMock = jest.mocked(selectNetworkConnectionBannerStatus);
 const networkMock = jest.mocked(selectNetworkConnectionBannerNetwork);
@@ -148,15 +145,7 @@ describe('useNetworkConnectionBanner', () => {
       wrapper: ({ children }) => (
         <Provider store={store}>
           <RouteMessengerContext.Provider value={routeMessenger}>
-            <ToastContext.Provider
-              value={
-                { toastRef: mockToastRef } as unknown as React.ContextType<
-                  typeof ToastContext
-                >
-              }
-            >
-              {children}
-            </ToastContext.Provider>
+            {children}
           </RouteMessengerContext.Provider>
         </Provider>
       ),
@@ -541,7 +530,7 @@ describe('useNetworkConnectionBanner', () => {
       );
     });
 
-    it('sends the dismissed event with how long the banner was visible', () => {
+    it('sends the hidden event with the user trigger and how long the banner was visible', () => {
       latencyMock.mockReturnValue('SLOW');
       const { result } = renderHookWithProviders();
 
@@ -551,17 +540,18 @@ describe('useNetworkConnectionBanner', () => {
       });
 
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
-        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_DISMISSED,
+        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_HIDDEN,
       );
       expect(mockAddProperties).toHaveBeenCalledWith({
         banner_type: 'slow',
         hardware_tier: 'MID',
         network_tier: 'WIFI',
-        visible_duration_ms: 3_500,
+        trigger: 'user',
+        duration_ms: 3_500,
       });
     });
 
-    it('sends the cleared event when latency recovers while the banner shows', () => {
+    it('sends the hidden event with the auto trigger when latency recovers while the banner shows', () => {
       latencyMock.mockReturnValue('SLOW');
       const { rerender } = renderHookWithProviders();
 
@@ -570,14 +560,14 @@ describe('useNetworkConnectionBanner', () => {
       rerender(undefined);
 
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
-        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_CLEARED,
+        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_HIDDEN,
       );
       expect(mockAddProperties).toHaveBeenCalledWith(
-        expect.objectContaining({ visible_duration_ms: 12_000 }),
+        expect.objectContaining({ trigger: 'auto', duration_ms: 12_000 }),
       );
     });
 
-    it('does not send the cleared event when latency recovers after a dismissal', () => {
+    it('sends only the user hidden event when latency recovers after a dismissal', () => {
       latencyMock.mockReturnValue('SLOW');
       const { result, rerender } = renderHookWithProviders();
 
@@ -587,12 +577,15 @@ describe('useNetworkConnectionBanner', () => {
       latencyMock.mockReturnValue('OK');
       rerender(undefined);
 
-      expect(mockCreateEventBuilder).not.toHaveBeenCalledWith(
-        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_CLEARED,
+      expect(mockAddProperties).toHaveBeenCalledWith(
+        expect.objectContaining({ trigger: 'user' }),
+      );
+      expect(mockAddProperties).not.toHaveBeenCalledWith(
+        expect.objectContaining({ trigger: 'auto' }),
       );
     });
 
-    it('hides the banner without a cleared event when the device goes offline', () => {
+    it('hides the banner without a hidden event when the device goes offline', () => {
       latencyMock.mockReturnValue('SLOW');
       const { result, rerender } = renderHookWithProviders();
 
@@ -602,7 +595,7 @@ describe('useNetworkConnectionBanner', () => {
 
       expect(result.current.isSlowNetwork).toBe(false);
       expect(mockCreateEventBuilder).not.toHaveBeenCalledWith(
-        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_CLEARED,
+        MetaMetricsEvents.NETWORK_CONNECTION_BANNER_HIDDEN,
       );
     });
 
@@ -629,7 +622,7 @@ describe('useNetworkConnectionBanner', () => {
         ),
       ).toHaveLength(1);
       expect(mockAddProperties).toHaveBeenCalledWith(
-        expect.objectContaining({ visible_duration_ms: 7_000 }),
+        expect.objectContaining({ duration_ms: 7_000 }),
       );
     });
 
@@ -660,7 +653,7 @@ describe('useNetworkConnectionBanner', () => {
         ),
       ).toHaveLength(1);
       expect(mockAddProperties).toHaveBeenCalledWith(
-        expect.objectContaining({ visible_duration_ms: 3_000 }),
+        expect.objectContaining({ duration_ms: 3_000 }),
       );
     });
 
@@ -689,7 +682,7 @@ describe('useNetworkConnectionBanner', () => {
         ),
       ).toHaveLength(1);
       expect(mockAddProperties).toHaveBeenCalledWith(
-        expect.objectContaining({ visible_duration_ms: 5_000 }),
+        expect.objectContaining({ duration_ms: 5_000 }),
       );
     });
 
@@ -864,12 +857,12 @@ describe('useNetworkConnectionBanner', () => {
       expect(mockCreateEventBuilder).toHaveBeenCalledWith(
         MetaMetricsEvents.NETWORK_CONNECTION_BANNER_SWITCH_TO_METAMASK_DEFAULT_RPC_CLICKED,
       );
-      expect(mockShowToast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          variant: ToastVariants.Icon,
-          iconName: IconName.Confirmation,
-        }),
-      );
+      expect(toast).toHaveBeenCalledWith({
+        title: strings('network_connection_banner.updated_to_metamask_default'),
+        severity: ToastSeverity.Success,
+        hasNoTimeout: false,
+        showCloseButton: false,
+      });
     });
 
     it('does not show the toast when the controller rejects', async () => {
@@ -896,7 +889,7 @@ describe('useNetworkConnectionBanner', () => {
         await result.current.switchToInfura();
       });
 
-      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(toast).not.toHaveBeenCalled();
       consoleErrorSpy.mockRestore();
     });
   });

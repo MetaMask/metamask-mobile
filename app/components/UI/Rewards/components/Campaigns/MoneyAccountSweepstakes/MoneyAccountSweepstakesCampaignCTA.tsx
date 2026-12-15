@@ -25,8 +25,10 @@ import type { MoneyAccountSweepstakesSeriesStatus } from '../../../utils/moneyAc
 import { strings } from '../../../../../../../locales/i18n';
 import { selectProfileControllerProfile } from '../../../../../../selectors/profileController';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
-import { navigateToSocialTab } from '../../../../../Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { useOpenSocialPostComposer } from '../../../../../Views/SocialLeaderboard/hooks/useOpenSocialPostComposer';
 import CampaignOptInSheet from '../CampaignOptInSheet';
+import { CampaignOptInError } from '../../../../../../core/Engine/controllers/rewards-controller/services/rewards-data-service';
+import { hasCampaignOptInRefusalMessage } from '../../../utils/campaignOptInErrorMessage';
 import {
   CAMPAIGN_CTA_TEST_IDS,
   shouldOpenSocialTabBeforeCampaignOptIn,
@@ -43,6 +45,7 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
   MoneyAccountSweepstakesCampaignCTAProps
 > = ({ campaign, seriesStatus, localizedText, inline = false }) => {
   const navigation = useNavigation<AppNavigationProp>();
+  const { openComposer } = useOpenSocialPostComposer();
   const isSocialV1Enabled = useSelector(selectIsSocialV1Enabled);
   const hasSocialProfile = Boolean(
     useSelector(selectProfileControllerProfile)?.profileId,
@@ -137,6 +140,17 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
       setIsOptInSheetOpen(false);
       return false;
     }
+    const refusal = result.refusal;
+    if (
+      result.reason === 'refused' &&
+      refusal &&
+      hasCampaignOptInRefusalMessage(refusal.code)
+    ) {
+      // The sheet explains a refusal with its own message. An unknown or
+      // missing code returns false instead, so the sheet keeps the generic
+      // banner.
+      throw new CampaignOptInError(refusal.status, refusal.code);
+    }
     return result.success;
   }, [ensureOptedIn, showBindingConflictToast]);
 
@@ -172,7 +186,7 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
         hasSocialProfile,
       })
     ) {
-      navigateToSocialTab(navigation.navigate);
+      openComposer();
       return;
     }
     setIsOptInSheetOpen(true);
@@ -185,10 +199,10 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
     ensureBound,
     showBindingConflictToast,
     navigateToAddMoney,
+    openComposer,
     isSocialV1Enabled,
     hasSocialProfile,
     campaign.socialProfileRequired,
-    navigation,
   ]);
 
   if (seriesStatus !== 'active') {
@@ -197,7 +211,7 @@ const MoneyAccountSweepstakesCampaignCTA: React.FC<
 
   return (
     <>
-      <Box twClassName={inline ? 'pt-1' : 'mb-2 gap-2 px-4 pb-2 pt-4'}>
+      <Box className={inline ? 'pt-1' : 'mb-2 gap-2 px-4 pb-2 pt-4'}>
         <Button
           variant={ButtonVariant.Primary}
           size={ButtonSize.Lg}

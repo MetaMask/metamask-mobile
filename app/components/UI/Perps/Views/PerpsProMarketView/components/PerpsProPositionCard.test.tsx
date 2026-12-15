@@ -9,6 +9,10 @@ import PerpsProPositionCard from './PerpsProPositionCard';
 
 jest.mock('../../../components/PerpsTokenLogo', () => 'PerpsTokenLogo');
 
+jest.mock('../../../hooks/usePerpsVenueBadgeProviderId', () => ({
+  usePerpsVenueBadgeProviderId: jest.fn((id?: string) => id),
+}));
+
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
   useSelector: jest.fn(() => false),
@@ -76,6 +80,7 @@ describe('PerpsProPositionCard', () => {
         ).toBeOnTheScreen();
       }
       expect(screen.getByText('Margin')).toBeOnTheScreen();
+      expect(screen.getByText('$1,450')).toBeOnTheScreen();
       expect(
         screen.queryByTestId(
           PerpsProMarketViewSelectorsIDs.POSITION_EDIT_MARGIN,
@@ -83,6 +88,22 @@ describe('PerpsProPositionCard', () => {
       ).not.toBeOnTheScreen();
     },
   );
+
+  it('shows the scaled cross margin Hyperliquid displays', () => {
+    render(
+      <PerpsProPositionCard
+        position={{
+          ...position,
+          marginUsed: '15',
+          displayMarginUsed: '7.18',
+          leverage: { type: 'cross', value: 20 },
+        }}
+      />,
+    );
+
+    expect(screen.getByText('$7.18')).toBeOnTheScreen();
+    expect(screen.queryByText('$15')).toBeNull();
+  });
 
   it('keeps the venue margin tag but drops the Cross liquidation info when the Cross margin flag is off', () => {
     // Arrange - every selector false, including the Cross margin flag
@@ -470,5 +491,17 @@ describe('PerpsProPositionCard', () => {
     expect(screen.queryByText(/^\+\$150/)).toBeNull();
     expect(screen.queryByText('$2,900')).toBeNull();
     expect(screen.getAllByText(DOTS_SHORT).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('passes the venue to the token logo for the badge', () => {
+    render(
+      <PerpsProPositionCard
+        position={{ ...position, providerId: 'lighter' }}
+      />,
+    );
+
+    expect(
+      screen.UNSAFE_getByType('PerpsTokenLogo' as never).props.providerId,
+    ).toBe('lighter');
   });
 });

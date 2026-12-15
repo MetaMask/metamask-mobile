@@ -1,3 +1,4 @@
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import {
   Box,
   BoxAlignItems,
@@ -10,6 +11,7 @@ import LivePriceHeader from '../LivePriceDisplay/LivePriceHeader';
 
 export interface PerpsMarketSummaryProps {
   symbol: string;
+  providerId?: PerpsProviderType;
   currentPrice: number;
   testID: string;
   testIDPrice: string;
@@ -25,6 +27,7 @@ export interface PerpsMarketSummaryProps {
  */
 const PerpsMarketSummary = ({
   symbol,
+  providerId,
   currentPrice,
   testID,
   testIDPrice,
@@ -42,11 +45,12 @@ const PerpsMarketSummary = ({
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
         gap={2}
-        twClassName="px-4 py-2"
+        className="px-4 py-2"
         onLayout={onLayout}
       >
-        <Box twClassName="flex-1">
+        <Box className="flex-1">
           <LivePriceHeader
+            providerId={providerId}
             symbol={symbol}
             currentPrice={currentPrice}
             size="large"
@@ -64,11 +68,12 @@ const PerpsMarketSummary = ({
       testID={testID}
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="gap-4 px-4"
+      className="gap-4 px-4"
       onLayout={onLayout}
     >
-      <Box twClassName="flex-1 py-2">
+      <Box className="flex-1 py-2">
         <LivePriceHeader
+          providerId={providerId}
           symbol={symbol}
           currentPrice={currentPrice}
           size="prominent"

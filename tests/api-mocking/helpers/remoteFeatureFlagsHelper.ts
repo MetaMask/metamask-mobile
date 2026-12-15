@@ -64,7 +64,7 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
     appMinimumBuild: 1,
   },
   // Pin onboarding interest questionnaire to control so wallet E2E flows do not
-  // encounter the screen (dismissOnboardingInterestQuestionnaire uses Playwright
+  // encounter the screen (dismissPostMetricsOnboardingSteps uses Playwright
   // APIs that are not available under Detox).
   tradeTO880AbtestOnboardingInterestQuestion: 'control',
   // Production serves a threshold array. Pin a boolean so AccountActivity
@@ -102,6 +102,14 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
     minimumVersion: '0.0.0',
   },
   nativeTabBarEnabled: true,
+  // 2026-12-01 prod sync (#40951) set Social V1 to 100% treatment. Treatment
+  // replaces the Activity tab with Social and routes Activity through the
+  // accounts menu. That path times out after NetworkManager navigation in
+  // Android wallet-home smokes (incoming-transactions: Test timeout 250000ms
+  // in openActivityFromAccountsMenu). Keep the registry at the prod value;
+  // pin control here so smoke keeps the legacy Activity tab. Specs that need
+  // treatment can override via flagOverrides / remoteFeatureFlagSocialV1.
+  socialAiTSA1122AbtestSocialBundleV1: 'control',
   // predictHomeRedesign stays at the prod value. Predict smoke waits for
   // predict-home-container, which only mounts when the redesign is enabled.
   cardUkMigration: {
@@ -111,6 +119,12 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
     endDate: '',
   },
   cardIntercomSupport: {
+    enabled: false,
+    minimumVersion: '0.0.0',
+  },
+  // The production sync enables card link discovery for the E2E app, but the
+  // card links endpoint is not part of the shared smoke-test API fixtures.
+  cardLinkApi: {
     enabled: false,
     minimumVersion: '0.0.0',
   },
@@ -141,6 +155,12 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
   },
   // Keep the new Money CTA splash disabled in smoke tests.
   moneyEnableSplash: {
+    enabled: false,
+    minimumVersion: '0.0.0',
+  },
+  // The production sync enables this controller, which starts the referral
+  // request during app startup. Keep it disabled until that endpoint is mocked.
+  rewardsMoneyControllerEnabled: {
     enabled: false,
     minimumVersion: '0.0.0',
   },

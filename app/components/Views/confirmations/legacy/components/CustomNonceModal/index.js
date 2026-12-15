@@ -150,7 +150,7 @@ const CustomModalNonce = ({ proposedNonce, nonceValue, close, save }) => {
         <BottomSheetHeader onClose={handleRequestClose}>
           {strings('transaction.edit_transaction_nonce')}
         </BottomSheetHeader>
-        <Box twClassName="flex flex-col p-4 pt-0">
+        <Box className="flex flex-col p-4 pt-0">
           <View style={styles.nonceInputContainer}>
             <TextInput
               showSoftInputOnFocus={false}

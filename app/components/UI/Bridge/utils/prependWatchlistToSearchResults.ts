@@ -12,36 +12,55 @@ const getBridgeTokenAssetKey = (token: BridgeToken): string => {
   return `${String(token.chainId)}:${token.address.toLowerCase()}`;
 };
 
+const fillMissingFields = (
+  preferred: BridgeToken,
+  fallback: BridgeToken,
+): BridgeToken => {
+  const merged: Record<string, unknown> = { ...fallback };
+  for (const [key, value] of Object.entries(preferred)) {
+    if (value !== undefined) {
+      merged[key] = value;
+    }
+  }
+  return merged as unknown as BridgeToken;
+};
+
 /**
  * Prepends watchlist row matches ahead of default swap search results, deduping
  * by asset id so watchlist ordering wins when the same token appears in both.
+ * Fields the watchlist row leaves undefined (e.g. `rwaData`, `securityData`)
+ * are filled from the matching search result.
  */
 export const prependWatchlistToSearchResults = (
   watchlistMatches: readonly BridgeToken[],
   searchResults: readonly BridgeToken[],
 ): BridgeToken[] => {
-  const seenAssetKeys = new Set<string>();
-  const mergedResults: BridgeToken[] = [];
+  const mergedByAssetKey = new Map<string, BridgeToken>();
+  const unmergedWatchlistKeys = new Set<string>();
 
   for (const token of watchlistMatches) {
     const assetKey = getBridgeTokenAssetKey(token);
-    if (seenAssetKeys.has(assetKey)) {
+    if (mergedByAssetKey.has(assetKey)) {
       continue;
     }
 
-    seenAssetKeys.add(assetKey);
-    mergedResults.push(token);
+    mergedByAssetKey.set(assetKey, token);
+    unmergedWatchlistKeys.add(assetKey);
   }
 
   for (const token of searchResults) {
     const assetKey = getBridgeTokenAssetKey(token);
-    if (seenAssetKeys.has(assetKey)) {
+    const existing = mergedByAssetKey.get(assetKey);
+
+    if (!existing) {
+      mergedByAssetKey.set(assetKey, token);
       continue;
     }
 
-    seenAssetKeys.add(assetKey);
-    mergedResults.push(token);
+    if (unmergedWatchlistKeys.delete(assetKey)) {
+      mergedByAssetKey.set(assetKey, fillMissingFields(existing, token));
+    }
   }
 
-  return mergedResults;
+  return [...mergedByAssetKey.values()];
 };

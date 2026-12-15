@@ -1,3 +1,4 @@
+import { enablePushNotifications } from '../../../actions/notification/helpers';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import Engine from '../../../core/Engine';
 import { analytics } from '../../analytics/analytics';
@@ -16,12 +17,19 @@ jest.mock('../../analytics/analytics', () => ({
   },
 }));
 
+jest.mock('../../../actions/notification/helpers', () => ({
+  enablePushNotifications: jest.fn().mockResolvedValue(undefined),
+}));
+
 jest.mock('../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
       NotificationServicesController: {
         state: { isNotificationServicesEnabled: false },
+      },
+      NotificationServicesPushController: {
+        state: { isPushEnabled: true, fcmToken: 'test-fcm-token' },
       },
     },
   },
@@ -35,6 +43,7 @@ jest.mock('../constants', () => ({
   isNotificationsFeatureEnabled: jest.fn(() => true),
 }));
 
+const mockEnablePushNotifications = jest.mocked(enablePushNotifications);
 const mockIsPushPermissionGranted = jest.mocked(isPushPermissionGranted);
 const mockIsNotificationsFeatureEnabled = jest.mocked(
   isNotificationsFeatureEnabled,
@@ -48,6 +57,18 @@ const setNotificationsEnabled = (value: boolean) => {
       isNotificationServicesEnabled: boolean;
     }
   ).isNotificationServicesEnabled = value;
+};
+
+const setPushRegistrationState = (state: {
+  isPushEnabled: boolean;
+  fcmToken: string;
+}) => {
+  const pushState = Engine.context.NotificationServicesPushController.state as {
+    isPushEnabled: boolean;
+    fcmToken: string;
+  };
+  pushState.isPushEnabled = state.isPushEnabled;
+  pushState.fcmToken = state.fcmToken;
 };
 
 const STORED_STATE_KEY = STORAGE_IDS.PUSH_OS_PERMISSION_GRANTED_LAST_RESULT;
@@ -72,6 +93,10 @@ describe('syncPushNotificationOsPermission', () => {
     mmStorage.saveLocal(STORED_STATE_KEY, false);
     mockIsNotificationsFeatureEnabled.mockReturnValue(true);
     setNotificationsEnabled(true);
+    setPushRegistrationState({
+      isPushEnabled: true,
+      fcmToken: 'test-fcm-token',
+    });
   });
 
   it('does nothing when the notifications feature is disabled', async () => {
@@ -202,5 +227,32 @@ describe('syncPushNotificationOsPermission', () => {
     expect(mockTrackEvent).not.toHaveBeenCalled();
     // Nothing persisted, so the revocation is still detectable on the next run.
     expect(getStoredState()).toBe(true);
+  });
+
+  it('re-registers push when OS permission is granted and push is disabled or missing a token', async () => {
+    setPushRegistrationState({ isPushEnabled: false, fcmToken: '' });
+    mockIsPushPermissionGranted.mockResolvedValue(true);
+
+    await syncPushNotificationOsPermission();
+
+    expect(mockEnablePushNotifications).toHaveBeenCalledTimes(1);
+
+    mmStorage.saveLocal(STORED_STATE_KEY, true);
+    setPushRegistrationState({ isPushEnabled: true, fcmToken: '' });
+
+    await syncPushNotificationOsPermission();
+
+    expect(mockEnablePushNotifications).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not re-register push when already registered or notifications are off', async () => {
+    mockIsPushPermissionGranted.mockResolvedValue(true);
+    await syncPushNotificationOsPermission();
+    expect(mockEnablePushNotifications).not.toHaveBeenCalled();
+
+    setNotificationsEnabled(false);
+    setPushRegistrationState({ isPushEnabled: false, fcmToken: '' });
+    await syncPushNotificationOsPermission();
+    expect(mockEnablePushNotifications).not.toHaveBeenCalled();
   });
 });

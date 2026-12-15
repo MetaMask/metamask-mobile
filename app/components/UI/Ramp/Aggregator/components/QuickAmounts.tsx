@@ -28,9 +28,9 @@ const Amount = ({ amount, onPress, isBuy, disabled }: AmountProps) => {
       variant={ButtonVariant.Secondary}
       size={ButtonSize.Lg}
       onPress={handlePress}
-      isDisabled={disabled}
+      isDisabled={Boolean(disabled) || Boolean(amount.disabled)}
       isFullWidth
-      twClassName="px-0 flex-1"
+      className="flex-1 px-0"
       startIconName={showSparkleIcon ? IconName.Sparkle : undefined}
     >
       {label}
@@ -46,7 +46,7 @@ interface Props {
 }
 
 const QuickAmounts = ({ amounts, onAmountPress, isBuy, disabled }: Props) => (
-  <Box twClassName="flex-row gap-4">
+  <Box className="flex-row gap-4">
     {amounts.map((amount, index) => (
       <Amount
         isBuy={isBuy}

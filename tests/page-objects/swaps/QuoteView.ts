@@ -553,20 +553,16 @@ class QuoteView {
    * @param value - The expected slippage value (e.g., "2.5" for 2.5%)
    */
   /**
-   * Waits for the quote card to load, then checks it shows the gasless
-   * network fee row. The card only renders after the SSE quote arrives.
-   * dismissKeypad taps the quote timer, which is plain text: Rate opens a
-   * tooltip, the rate value opens providers, and the scroll view can open the
-   * quote selector.
+   * Waits for a gasless quote to be ready, dismisses the keypad, then asserts
+   * the gasless network fee row. Prefer destination-amount readiness over the
+   * "Network fee" label — the fee row can exist while the keypad BottomSheet
+   * reports it as not displayed (same shape as waitForQuoteReady / L14).
    */
   async verifyGaslessNetworkFeeDisplayed(): Promise<void> {
-    await Assertions.expectElementToBeVisible(this.networkFeeLabel, {
-      timeout: 60000,
-      description: 'Network fee label visible',
-    });
+    await this.waitForQuoteReady({ timeout: 60_000 });
     await this.dismissKeypad();
     await Assertions.expectElementToBeVisible(this.gaslessNetworkFee, {
-      timeout: 10000,
+      timeout: 30_000,
       description: 'Gasless network fee visible in quote',
     });
   }

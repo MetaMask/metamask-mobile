@@ -23,13 +23,15 @@ export type PriceProps = PriceSharedProps & {
   prices: TokenPrice[];
   timePeriod: TimePeriod;
   /**
-   * Unused — only the retired `Price.legacy` chart ever read it. Still accepted
+   * Unused — no chart reads it any more. Still accepted
    * so existing callers compile; drop it once the upstream `useTokenPrice`
    * chain stops computing it.
    */
   chartNavigationButtons?: TimePeriod[];
   setTimePeriod?: (period: TimePeriod) => void;
   onPriceDirectionChange?: (isPositive: boolean) => void;
+  /** CAIP-19 id whose streamed market stats drive the candle header. Line mode ignores it. */
+  marketStatsAssetId?: string;
   /** Draws the controls under the chart as glass; the screen passes its flag. */
   isGlass?: boolean;
 };

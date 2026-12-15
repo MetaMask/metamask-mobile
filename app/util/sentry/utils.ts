@@ -9,15 +9,18 @@ import {
   runtimeVersion,
 } from 'expo-updates';
 import extractEthJsErrorMessage from '../extractEthJsErrorMessage';
+import { isFiatOrderDeclineError } from '../errorHandling/isFiatOrderDeclineError';
 import { regex } from '../regex';
 import { hasTestOverrides, isE2EOrExpEnvironment } from '../test/utils';
 import { store } from '../../store';
 import { Performance } from '../../core/Performance';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import Device from '../device';
-import { TraceName, hasMetricsConsent } from '../trace';
+import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
 import {
   installStandaloneOutgoingFetchSpan,
+  isNetInfoReachabilityUrl,
   registerOutgoingRequestAnnotation,
 } from './outgoingRequestContext';
 import { getTraceTags } from './tags';
@@ -28,6 +31,7 @@ import {
 import { ReduxStore } from '../../core/redux';
 import { selectSentryTransactionSampleRates } from '../../selectors/featureFlagController/sentry';
 import { OTA_VERSION } from '../../constants/ota';
+import { toNavigationTelemetryRouteName } from '../navigationTelemetryRouteName';
 
 /**
  * This symbol matches all object properties when used in a mask
@@ -458,6 +462,18 @@ export function rewriteReport(report: SentryEvent): SentryEvent {
 }
 
 /**
+ * Drops expected product outcomes that are not app errors.
+ */
+export function excludeExpectedErrors(
+  event: SentryEvent | null,
+): SentryEvent | null {
+  if (!event) return null;
+
+  const message = event.exception?.values?.[0]?.value ?? event.message;
+  return isFiatOrderDeclineError(message) ? null : event;
+}
+
+/**
  * This function excludes events from being logged in the performance portion of the app.
  *
  * @param event - to be logged
@@ -470,7 +486,7 @@ export function excludeEvents(event: SentryEvent | null): SentryEvent | null {
   if (event?.transaction === TraceName.UIStartup) {
     event.tags = getTraceTags((store as ReduxStore).getState());
 
-    if (Device.isAndroid()) {
+    if (Device.isAndroid() && typeof Performance.appLaunchTime === 'number') {
       const appLaunchTime = Performance.appLaunchTime;
       const formattedAppLaunchTime = (event.start_timestamp = Number(
         `${appLaunchTime.toString().slice(0, 10)}.${appLaunchTime
@@ -688,6 +704,44 @@ function getRemoteTraceSampleRate(name: string): number | undefined {
   }
 }
 
+function normalizeNavigationTransaction(event: SentryEvent): void {
+  const trace = event.contexts?.trace;
+  if (
+    trace?.op !== 'navigation' ||
+    trace.origin !== 'auto.navigation.react_navigation'
+  ) {
+    return;
+  }
+
+  if (typeof event.transaction === 'string') {
+    event.transaction = toNavigationTelemetryRouteName(event.transaction);
+  }
+  const data = trace.data;
+  for (const key of ['route.name', 'previous_route.name']) {
+    const name = data?.[key];
+    if (data && typeof name === 'string') {
+      data[key] = toNavigationTelemetryRouteName(name);
+    }
+  }
+}
+
+export const EXPECTED_USER_STORAGE_404 = /^GET .*user-storage.*\/preferences\//;
+
+export const EXPECTED_USER_STORAGE_404_IGNORE_SPANS: NonNullable<
+  Sentry.ReactNativeOptions['ignoreSpans']
+> = [
+  {
+    op: 'http.client',
+    name: EXPECTED_USER_STORAGE_404,
+    attributes: { 'http.response.status_code': 404 },
+  },
+  {
+    op: 'http.request',
+    name: EXPECTED_USER_STORAGE_404,
+    attributes: { 'http.response.status_code': 404 },
+  },
+];
+
 // Setup sentry remote error reporting
 export async function setupSentry(
   forceEnabled: boolean = false,
@@ -711,8 +765,18 @@ export async function setupSentry(
     const integrations = [
       Sentry.dedupeIntegration(),
       Sentry.extraErrorDataIntegration(),
-      Sentry.reactNativeTracingIntegration({ traceFetch: true }),
+      Sentry.reactNativeTracingIntegration({
+        traceFetch: true,
+        // Skip the span for NetInfo's reachability ping request to clients3.google.com.
+        // NetInfo uses this URL to check if the device has an internet connection.
+        shouldCreateSpanForRequest: (url: string) =>
+          !isNetInfoReachabilityUrl(url),
+      }),
       getNavIntegration(),
+      // Sentry Spotlight integration for observing Sentry span and perforance metrics locally.
+      ...(isDev && process.env.SENTRY_SPOTLIGHT === 'true'
+        ? [Sentry.spotlightIntegration()]
+        : []),
     ];
     const environment = deriveSentryEnvironment(
       __DEV__,
@@ -741,14 +805,21 @@ export async function setupSentry(
         );
       },
       profilesSampleRate: 1.0,
+      ignoreSpans: EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
       beforeSend: (report) => {
-        const rewritten = rewriteReport(report as SentryEvent);
+        const expected = excludeExpectedErrors(report as SentryEvent);
+        if (!expected) {
+          return null;
+        }
+        const rewritten = rewriteReport(expected);
         return rewritten as typeof report;
       },
       beforeBreadcrumb: (breadcrumb) => rewriteBreadcrumb(breadcrumb),
       beforeSendTransaction: (event) => {
         const filtered = excludeEvents(event as SentryEvent);
         if (filtered) {
+          // React Navigation supplies the focused route after sampling.
+          normalizeNavigationTransaction(filtered);
           // Scoped to transactions only so it never appears on error events.
           // Remove once the nav-tracing rollout has been validated in Sentry.
           filtered.tags = { ...filtered.tags, perf_fix: 'nav-tracing-v1' };
@@ -756,8 +827,6 @@ export async function setupSentry(
         return filtered as typeof event;
       },
       enabled: forceEnabled || hasConsent,
-      // Local sidecar only. Opt in with SENTRY_SPOTLIGHT=true and __DEV__ is true
-      spotlight: isDev && process.env.SENTRY_SPOTLIGHT === 'true',
       // Use tracePropagationTargets from v5 SDK as default
       tracePropagationTargets: ['localhost', /^\/(?!\/)/],
       _experiments: {
@@ -767,6 +836,14 @@ export async function setupSentry(
         enableStandaloneAppStartTracing: true,
       },
     });
+
+    // Startup traces (UI Startup, Store Initialization) start before consent is
+    // loaded and sit in the buffer. For a user who has already opted in, nothing
+    // else flushes them: the opt-in screen only runs during onboarding. Flushing
+    // needs the client above, so it can't happen any earlier.
+    if (hasConsent) {
+      await flushBufferedTraces();
+    }
 
     // Route and connection type are captured here, at request start.
     // beforeSendSpan runs when the span is sent, after the parent has ended,
@@ -782,6 +859,7 @@ export async function setupSentry(
 
     // Set EAS update context after Sentry initialization
     setEASUpdateContext();
+    flushStartupStageSpans();
   };
   await init();
 }

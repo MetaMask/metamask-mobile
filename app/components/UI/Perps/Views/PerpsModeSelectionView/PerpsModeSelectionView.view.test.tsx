@@ -117,7 +117,7 @@ describe('PerpsModeSelectionView', () => {
     renderPerpsView(
       PerpsModeSelectionView as unknown as React.ComponentType,
       Routes.PERPS.MODALS.MODE_SELECTION,
-      { initialParams: { entry: 'home' } },
+      { initialParams: { entry: 'market' } },
     );
 
     fireEvent.press(
@@ -140,7 +140,7 @@ describe('PerpsModeSelectionView', () => {
     renderPerpsView(
       PerpsModeSelectionView as unknown as React.ComponentType,
       Routes.PERPS.MODALS.MODE_SELECTION,
-      { initialParams: { entry: 'home' } },
+      { initialParams: { entry: 'market' } },
     );
 
     fireEvent.press(
@@ -155,7 +155,7 @@ describe('PerpsModeSelectionView', () => {
     expect(setPerpsMode).toHaveBeenCalledTimes(1);
   });
 
-  // Real assignment and exposure for home and trade Pro selections, driven
+  // Real assignment and exposure for Trade-menu Pro selections, driven
   // by Redux flag, mode, and watchlist state through the real hook.
   describe('Pro selection routing and exposure', () => {
     let sequence: string[];
@@ -333,168 +333,6 @@ describe('PerpsModeSelectionView', () => {
       );
 
       expect(sequence).not.toContain('experiment-viewed');
-    });
-
-    it('opens the market list on Watchlist and emits real exposure before departure, for a treatment user selecting Pro from Perps Home', async () => {
-      renderPerpsView(
-        PerpsModeSelectionView as unknown as React.ComponentType,
-        Routes.PERPS.MODALS.MODE_SELECTION,
-        {
-          mainMount: 'perps-modal',
-          initialParams: {
-            entry: 'home',
-            source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          },
-          overrides: {
-            engine: {
-              backgroundState: {
-                PerpsController: {
-                  watchlistMarkets: { testnet: [], mainnet: ['ETH'] },
-                },
-                RemoteFeatureFlagController: {
-                  remoteFeatureFlags: {
-                    perpsProModeEnabled: {
-                      enabled: true,
-                      minimumVersion: '0.0.0',
-                    },
-                    [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Treatment,
-                  },
-                },
-              },
-            },
-          },
-          extraRoutes: [
-            {
-              name: Routes.PERPS.MARKET_LIST,
-              mount: 'perps-root',
-              Component: makeLandingProbe(Routes.PERPS.MARKET_LIST, sequence),
-            },
-          ],
-        },
-      );
-
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION,
-        ),
-      );
-
-      expect(await readLandedParams(Routes.PERPS.MARKET_LIST)).toEqual(
-        expect.objectContaining({
-          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          homeDroppedFromHistory: true,
-          showWatchlistOnly: true,
-        }),
-      );
-
-      expect(sequence).toEqual([
-        'experiment-viewed',
-        `landed:${Routes.PERPS.MARKET_LIST}`,
-      ]);
-    });
-
-    it("opens the market list on All when a treatment user's watchlist is empty, selecting Pro from Perps Home", async () => {
-      renderPerpsView(
-        PerpsModeSelectionView as unknown as React.ComponentType,
-        Routes.PERPS.MODALS.MODE_SELECTION,
-        {
-          mainMount: 'perps-modal',
-          initialParams: {
-            entry: 'home',
-            source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          },
-          overrides: {
-            engine: {
-              backgroundState: {
-                RemoteFeatureFlagController: {
-                  remoteFeatureFlags: {
-                    perpsProModeEnabled: {
-                      enabled: true,
-                      minimumVersion: '0.0.0',
-                    },
-                    [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Treatment,
-                  },
-                },
-              },
-            },
-          },
-          extraRoutes: [
-            {
-              name: Routes.PERPS.MARKET_LIST,
-              mount: 'perps-root',
-              Component: makeLandingProbe(Routes.PERPS.MARKET_LIST, sequence),
-            },
-          ],
-        },
-      );
-
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION,
-        ),
-      );
-
-      expect(await readLandedParams(Routes.PERPS.MARKET_LIST)).toEqual(
-        expect.objectContaining({
-          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          homeDroppedFromHistory: true,
-          showWatchlistOnly: false,
-          defaultMarketTypeFilter: 'all',
-        }),
-      );
-    });
-
-    it('resets onto the default Pro market for a control user selecting Pro from Perps Home', async () => {
-      renderPerpsView(
-        PerpsModeSelectionView as unknown as React.ComponentType,
-        Routes.PERPS.MODALS.MODE_SELECTION,
-        {
-          mainMount: 'perps-modal',
-          initialParams: {
-            entry: 'home',
-            source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          },
-          overrides: {
-            engine: {
-              backgroundState: {
-                RemoteFeatureFlagController: {
-                  remoteFeatureFlags: {
-                    perpsProModeEnabled: {
-                      enabled: true,
-                      minimumVersion: '0.0.0',
-                    },
-                    [PERPS_HEADER_AB_TEST_KEY]: PerpsHeaderNavVariant.Control,
-                  },
-                },
-              },
-            },
-          },
-          extraRoutes: [
-            {
-              name: Routes.PERPS.MARKET_DETAILS,
-              mount: 'perps-root',
-              Component: makeLandingProbe(
-                Routes.PERPS.MARKET_DETAILS,
-                sequence,
-              ),
-            },
-          ],
-        },
-      );
-
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsModeSelectionBottomSheetSelectorsIDs.PRO_OPTION,
-        ),
-      );
-
-      expect(await readLandedParams(Routes.PERPS.MARKET_DETAILS)).toEqual(
-        expect.objectContaining({
-          market: { symbol: 'BTC' },
-          source: PERPS_EVENT_VALUE.SOURCE.PERPS_HOME,
-          homeDroppedFromHistory: true,
-        }),
-      );
     });
   });
 });

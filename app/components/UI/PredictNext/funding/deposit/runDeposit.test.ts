@@ -1,5 +1,17 @@
-import { TransactionStatus } from '@metamask/transaction-controller';
-import { BASE_DEPOSIT_NETWORK } from '../../config/depositEnvironment';
+import {
+  TransactionStatus,
+  TransactionType,
+} from '@metamask/transaction-controller';
+import {
+  depositTestVerification,
+  signTestDeposit,
+} from './depositSignature.testUtils';
+import { makeDepositTransferTx } from './testUtils';
+import { findMatchingDepositTransaction } from './reconcileDepositTransfer';
+import {
+  BASE_DEPOSIT_NETWORK,
+  BASE_SEPOLIA_DEPOSIT_NETWORK,
+} from '../../config/depositEnvironment';
 import { PredictError, PredictErrorCode } from '../../errors';
 import type {
   PredictAmount,
@@ -10,6 +22,7 @@ import type {
 } from '../../types';
 import type { DepositTransferExecutor } from './depositTransferExecutor';
 import {
+  cancelQuietly,
   canReuseClientOperationId,
   continueDeposit,
   payDeposit,
@@ -31,30 +44,37 @@ const AMOUNT = '25.50' as PredictAmount;
 const CLIENT_OPERATION_ID = '6f1c7a52-8f3e-4d8b-9c1e-2a4b5c6d7e8f';
 
 const awaitingTransfer = (
-  overrides: { amount?: string; planExpiresAt?: string } = {},
+  overrides: {
+    amount?: string;
+    planExpiresAt?: string;
+    signed?: boolean;
+    network?: typeof BASE_DEPOSIT_NETWORK;
+  } = {},
 ): PredictDepositOperation => {
   const amount = (overrides.amount ?? '25.50') as PredictAmount;
   const planExpiresAt = (overrides.planExpiresAt ??
     '2026-11-13T12:15:00.000Z') as PredictTimestamp;
-  return {
+  const network = overrides.network ?? BASE_DEPOSIT_NETWORK;
+  const deposit: PredictDepositOperation = {
     operationId: OPERATION_ID as PredictEntityId,
     status: 'awaiting_transfer',
     amount,
-    chainId: 8453,
-    tokenContract: USDC,
+    chainId: network.chainId,
+    tokenContract: network.usdc.address,
     depositAddress: DEPOSIT_ADDRESS,
     planExpiresAt,
     txHash: null,
     createdAt: '2026-11-13T12:00:00.000Z' as PredictTimestamp,
     next: {
       kind: 'wallet_transfer',
-      chainId: 8453,
-      tokenContract: USDC,
+      chainId: network.chainId,
+      tokenContract: network.usdc.address,
       amount,
       depositAddress: DEPOSIT_ADDRESS,
       planExpiresAt,
     },
   };
+  return overrides.signed === false ? deposit : signTestDeposit(deposit);
 };
 
 const requestingAddress = (): PredictDepositOperation => ({
@@ -105,6 +125,7 @@ const setup = ({
     network: BASE_DEPOSIT_NETWORK,
     from: FROM,
     walletAddresses: [FROM],
+    ...depositTestVerification,
     now: () => NOW,
     wait: jest.fn(async () => undefined),
     addressPoll: { intervalMs: 2000, attempts: 3 },
@@ -121,6 +142,55 @@ const start = (deps: DepositWorkflowDeps) =>
   });
 
 describe('startDeposit', () => {
+  it.each([
+    ['production', BASE_DEPOSIT_NETWORK, 'wallet'],
+    ['sandbox', BASE_SEPOLIA_DEPOSIT_NETWORK, 'simulated'],
+  ] as const)(
+    'cancels a %s plan with no signature before sending or reporting it',
+    async (_lane, network, mode) => {
+      const { deps, funding, executor } = setup();
+      funding.prepareDeposit.mockResolvedValue(
+        awaitingTransfer({ network, signed: false }),
+      );
+      deps.network = network;
+      deps.executor = { ...executor, mode };
+
+      const result = await start(deps);
+
+      expect(result).toStrictEqual({
+        kind: 'signature_unverified',
+        reason: 'missing-signature',
+      });
+      expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+    },
+  );
+  it('cancels a validly signed plan whose destination was changed', async () => {
+    const { deps, funding, executor } = setup();
+    const deposit = awaitingTransfer();
+    const { next } = deposit;
+    if (next?.kind !== 'wallet_transfer') {
+      throw new Error('Expected a wallet transfer');
+    }
+    const depositAddress = '0x2222222222222222222222222222222222222222';
+    funding.prepareDeposit.mockResolvedValue({
+      ...deposit,
+      depositAddress,
+      next: { ...next, depositAddress },
+    });
+
+    const result = await start(deps);
+
+    expect(result).toStrictEqual({
+      kind: 'signature_unverified',
+      reason: 'address-mismatch',
+    });
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+  });
+
   it('prepares, sends exactly the plan, and reports the hash on the plan chain', async () => {
     const { deps, funding, executor } = setup();
 
@@ -150,36 +220,26 @@ describe('startDeposit', () => {
     });
   });
 
-  it('opens the existing open deposit on deposit_in_progress and sends nothing', async () => {
-    const open = awaitingTransfer({ amount: '10.00' });
+  it('does not choose an operation from the list when a conflict names none', async () => {
     const { deps, funding, executor } = setup({
       funding: {
         prepareDeposit: jest.fn(async () => {
           throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
         }),
-        listOpenDeposits: jest.fn(async () => [open]),
       },
     });
 
     await expect(start(deps)).resolves.toStrictEqual({
       kind: 'in_progress',
-      deposit: open,
+      deposit: null,
     });
+    expect(funding.getDeposit).not.toHaveBeenCalled();
+    expect(funding.listOpenDeposits).not.toHaveBeenCalled();
     expect(executor.send).not.toHaveBeenCalled();
     expect(funding.cancelDeposit).not.toHaveBeenCalled();
   });
 
-  it('opens the deposit the refusal names, not the oldest open one', async () => {
-    const reviewed = {
-      ...awaitingTransfer({ amount: '5.00' }),
-      operationId: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60' as PredictEntityId,
-      status: 'under_review' as const,
-      planExpiresAt: null,
-      next: {
-        kind: 'review' as const,
-        supportReference: '019a7c3e-5c1a-7d2e-9a40-3f1c2b0d4e60',
-      },
-    };
+  it('reads only the deposit named in the conflict', async () => {
     const blocked = awaitingTransfer({ amount: '2.00' });
     const { deps, funding, executor } = setup({
       funding: {
@@ -188,7 +248,7 @@ describe('startDeposit', () => {
             metadata: { depositOperationId: blocked.operationId },
           });
         }),
-        listOpenDeposits: jest.fn(async () => [reviewed, blocked]),
+        getDeposit: jest.fn(async () => blocked),
       },
     });
 
@@ -196,17 +256,19 @@ describe('startDeposit', () => {
       kind: 'in_progress',
       deposit: blocked,
     });
-    expect(funding.listOpenDeposits).toHaveBeenCalled();
+    expect(funding.getDeposit.mock.calls).toEqual([[blocked.operationId]]);
     expect(executor.send).not.toHaveBeenCalled();
   });
 
-  it('answers in_progress without a deposit when the open list cannot be read', async () => {
+  it('answers in_progress without a deposit when the exact detail cannot be read', async () => {
     const { deps } = setup({
       funding: {
         prepareDeposit: jest.fn(async () => {
-          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS);
+          throw PredictError.from(PredictErrorCode.DEPOSIT_IN_PROGRESS, {
+            metadata: { depositOperationId: OPERATION_ID },
+          });
         }),
-        listOpenDeposits: jest.fn(async () => {
+        getDeposit: jest.fn(async () => {
           throw new Error('offline');
         }),
       },
@@ -296,20 +358,47 @@ describe('startDeposit', () => {
 });
 
 describe('payDeposit', () => {
-  it('refuses a plan for another amount, cancels it and sends nothing', async () => {
-    const { deps, funding, executor } = setup();
+  it.each([
+    ['amount', awaitingTransfer({ amount: '30.00' }), 'amount'],
+    [
+      'chain',
+      {
+        ...awaitingTransfer(),
+        chainId: BASE_SEPOLIA_DEPOSIT_NETWORK.chainId,
+        next: {
+          ...awaitingTransfer().next,
+          kind: 'wallet_transfer' as const,
+          chainId: BASE_SEPOLIA_DEPOSIT_NETWORK.chainId,
+        },
+      } as PredictDepositOperation,
+      'chain',
+    ],
+    [
+      'token',
+      {
+        ...awaitingTransfer(),
+        tokenContract: BASE_SEPOLIA_DEPOSIT_NETWORK.usdc.address,
+        next: {
+          ...awaitingTransfer().next,
+          kind: 'wallet_transfer' as const,
+          tokenContract: BASE_SEPOLIA_DEPOSIT_NETWORK.usdc.address,
+        },
+      } as PredictDepositOperation,
+      'token',
+    ],
+  ])(
+    'refuses a plan whose %s does not match the request, cancels it, and signs nothing',
+    async (_label, mismatchedDeposit, reason) => {
+      const { deps, funding, executor } = setup();
 
-    const outcome = await payDeposit(
-      deps,
-      awaitingTransfer({ amount: '30.00' }),
-      AMOUNT,
-    );
+      const outcome = await payDeposit(deps, mismatchedDeposit, AMOUNT);
 
-    expect(outcome).toStrictEqual({ kind: 'plan_mismatch', reason: 'amount' });
-    expect(executor.send).not.toHaveBeenCalled();
-    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
-    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
-  });
+      expect(outcome).toStrictEqual({ kind: 'plan_mismatch', reason });
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+      expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a plan with two minutes or less left', async () => {
     const { deps, funding, executor } = setup();
@@ -325,6 +414,44 @@ describe('payDeposit', () => {
     expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
   });
 
+  it.each(['cancelled', 'failed', 'not cancellable'] as const)(
+    'does not offer a cancellation retry for a %s refusal',
+    async (status) => {
+      const { deps, funding, executor } = setup();
+      const operation = awaitingTransfer({ signed: false });
+      funding.getDeposit.mockResolvedValue(
+        status === 'not cancellable'
+          ? { ...operation, actions: { cancellable: false, resumable: true } }
+          : { ...operation, status, next: null },
+      );
+      await expect(payDeposit(deps, operation, AMOUNT)).resolves.toStrictEqual({
+        kind: 'signature_unverified',
+        reason: 'missing-signature',
+      });
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
+      expect(executor.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps a cancellable deposit without a plan when cancellation fails', async () => {
+    const { deps, funding, executor } = setup();
+    const closed: PredictDepositOperation = {
+      ...awaitingTransfer(),
+      next: { kind: 'wait', reason: 'plan_closed' },
+      actions: { cancellable: true, resumable: false },
+    };
+    deps.getTransactions = () => [];
+    funding.getDeposit.mockResolvedValue(closed);
+    funding.cancelDeposit.mockRejectedValue(new Error('offline'));
+    await expect(payDeposit(deps, closed, AMOUNT)).resolves.toStrictEqual({
+      kind: 'plan_mismatch',
+      reason: 'no_plan',
+      unpaidDeposit: closed,
+    });
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(executor.send).not.toHaveBeenCalled();
+  });
+
   it('still answers plan_mismatch when the cancel fails', async () => {
     const { deps } = setup({
       funding: {
@@ -336,7 +463,11 @@ describe('payDeposit', () => {
 
     await expect(
       payDeposit(deps, awaitingTransfer({ amount: '30.00' }), AMOUNT),
-    ).resolves.toStrictEqual({ kind: 'plan_mismatch', reason: 'amount' });
+    ).resolves.toMatchObject({
+      kind: 'plan_mismatch',
+      reason: 'amount',
+      unpaidDeposit: { operationId: OPERATION_ID },
+    });
     expect(deps.logError).toHaveBeenCalled();
   });
 
@@ -402,7 +533,7 @@ describe('payDeposit', () => {
         PredictErrorCode.DEPOSIT_TRANSFER_MISMATCH,
       );
       expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
-      expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
     },
   );
 
@@ -530,6 +661,27 @@ describe('payDeposit', () => {
     });
   });
 
+  it.each([
+    ['with time to spare', awaitingTransfer()],
+    [
+      'past its plan',
+      awaitingTransfer({ planExpiresAt: '2026-11-13T11:59:00.000Z' }),
+    ],
+  ])(
+    'answers in_progress for a deposit whose MetaMask Pay route went out %s, and sends or cancels nothing',
+    async (_label, deposit) => {
+      const { deps, funding, executor } = setup();
+      deps.findExistingTransfer = jest.fn(() => ({ kind: 'dispatched' }));
+
+      const outcome = await payDeposit(deps, deposit, AMOUNT);
+
+      expect(outcome).toStrictEqual({ kind: 'in_progress', deposit });
+      expect(executor.send).not.toHaveBeenCalled();
+      expect(funding.cancelDeposit).not.toHaveBeenCalled();
+      expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+    },
+  );
+
   it('cancels the deposit when an existing pending transfer is rejected by the user', async () => {
     const deposit = awaitingTransfer();
     const { deps, funding, executor } = setup();
@@ -546,6 +698,64 @@ describe('payDeposit', () => {
     });
     expect(executor.send).not.toHaveBeenCalled();
     expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+  });
+
+  it('does not cancel or resend when a transfer dispatches during verification', async () => {
+    const deposit = awaitingTransfer();
+    const { deps, funding, executor } = setup();
+    let dispatched = false;
+    deps.findExistingTransfer = () =>
+      dispatched ? { kind: 'dispatched' } : undefined;
+    deps.getExpectedSubject = async () => {
+      dispatched = true;
+      return undefined;
+    };
+
+    const result = await payDeposit(deps, deposit, AMOUNT);
+
+    expect(result).toStrictEqual({ kind: 'in_progress', deposit });
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+  });
+
+  it('keeps the deposit open across a lost publish response and a second payment attempt', async () => {
+    const deposit = awaitingTransfer();
+    const { deps, funding, executor } = setup();
+    const tx = makeDepositTransferTx(deposit, {
+      type: TransactionType.tokenMethodTransfer,
+      hash: undefined,
+      status: TransactionStatus.signed,
+      rawTx: '0x02f8',
+    });
+    deps.findExistingTransfer = (query) => {
+      const match = findMatchingDepositTransaction({
+        ...query,
+        transactions: [tx],
+      });
+      return match?.kind === 'pending'
+        ? {
+            kind: 'pending',
+            status: tx.status,
+            wait: async () => {
+              tx.status = TransactionStatus.failed;
+              throw new Error('Publish response lost');
+            },
+          }
+        : match;
+    };
+
+    await expect(payDeposit(deps, deposit, AMOUNT)).resolves.toEqual({
+      kind: 'in_progress',
+      deposit,
+    });
+    await expect(payDeposit(deps, deposit, AMOUNT)).resolves.toEqual({
+      kind: 'in_progress',
+      deposit,
+    });
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
     expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
   });
 
@@ -598,6 +808,31 @@ describe('payDeposit', () => {
   });
 });
 
+describe('cancelQuietly', () => {
+  it('answers true once the backend cancels the deposit', async () => {
+    const { deps, funding } = setup();
+
+    await expect(cancelQuietly(deps, awaitingTransfer())).resolves.toBe(true);
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+  });
+
+  it('answers false and logs when the cancel fails', async () => {
+    const { deps } = setup({
+      funding: {
+        cancelDeposit: jest.fn(async () => {
+          throw new Error('offline');
+        }),
+      },
+    });
+
+    await expect(cancelQuietly(deps, awaitingTransfer())).resolves.toBe(false);
+    expect(deps.logError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'PredictNext: failed to cancel an unpaid deposit',
+    );
+  });
+});
+
 describe('canReuseClientOperationId', () => {
   const failedPrepare = (code: PredictErrorCode): DepositOutcome => ({
     kind: 'failed',
@@ -617,6 +852,7 @@ describe('canReuseClientOperationId', () => {
     PredictErrorCode.DEPOSIT_FAILED,
     PredictErrorCode.DEPOSIT_MISMATCH,
     PredictErrorCode.DEPOSIT_AMOUNT_REJECTED,
+    PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
   ])('makes a new ID after a prepare refused with %s', (code) => {
     expect(canReuseClientOperationId(failedPrepare(code))).toBe(false);
   });
@@ -636,6 +872,61 @@ describe('canReuseClientOperationId', () => {
 });
 
 describe('continueDeposit', () => {
+  it('answers with the deposit as read after a failed cancel of a closed plan', async () => {
+    const stale = awaitingTransfer();
+    const closed: PredictDepositOperation = {
+      ...stale,
+      depositAddress: null,
+      next: { kind: 'wait', reason: 'plan_closed' },
+      actions: { cancellable: true, resumable: false },
+    };
+    const observed = transferReported();
+    const { deps, funding, executor } = setup({
+      funding: {
+        getDeposit: jest
+          .fn()
+          .mockResolvedValueOnce(closed)
+          .mockResolvedValueOnce(closed)
+          .mockResolvedValueOnce(observed),
+        cancelDeposit: jest.fn(async () => {
+          throw new Error('offline');
+        }),
+      },
+    });
+    deps.newClientOperationId = jest.fn(() => CLIENT_OPERATION_ID);
+    deps.getTransactions = jest.fn(() => []);
+
+    await expect(continueDeposit(deps, stale)).resolves.toStrictEqual({
+      kind: 'in_progress',
+      deposit: observed,
+    });
+    expect(funding.getDeposit).toHaveBeenCalledTimes(3);
+    expect(funding.prepareDeposit).not.toHaveBeenCalled();
+    expect(executor.send).not.toHaveBeenCalled();
+  });
+
+  it('does not pay the stale address on a closed plan', async () => {
+    const stale = awaitingTransfer();
+    const latest: PredictDepositOperation = {
+      ...stale,
+      depositAddress: null,
+      next: { kind: 'wait', reason: 'plan_closed' },
+      actions: { cancellable: false, resumable: false },
+    };
+    const { deps, funding, executor } = setup({
+      funding: { getDeposit: jest.fn(async () => latest) },
+    });
+
+    await expect(continueDeposit(deps, stale)).resolves.toStrictEqual({
+      kind: 'in_progress',
+      deposit: latest,
+    });
+    expect(funding.getDeposit.mock.calls).toEqual([[OPERATION_ID]]);
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.prepareDeposit).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['completed', { status: 'completed' as const, next: null }],
     ['cancelled', { status: 'cancelled' as const, next: null }],
@@ -683,6 +974,34 @@ describe('continueDeposit', () => {
 
     expect(outcome).toStrictEqual({ kind: 'in_progress', deposit: latest });
     expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unapproved transfer when the resumed plan belongs to another profile', async () => {
+    const { deps, funding, executor } = setup();
+    funding.getDeposit.mockResolvedValue(
+      signTestDeposit(awaitingTransfer(), 'another-profile'),
+    );
+    const wait = jest.fn(async () => paying());
+    const cancel = jest.fn();
+    deps.findExistingTransfer = () => ({
+      kind: 'pending',
+      status: TransactionStatus.unapproved,
+      wait,
+      cancel,
+    });
+
+    const result = await continueDeposit(deps, awaitingTransfer());
+
+    expect(result).toStrictEqual({
+      kind: 'signature_unverified',
+      reason: 'user-mismatch',
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(wait).not.toHaveBeenCalled();
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
   });
 
   it('fails cleanly without sending when the live re-read fails', async () => {
@@ -699,5 +1018,166 @@ describe('continueDeposit', () => {
 
     expect(outcome).toMatchObject({ kind: 'failed', stage: 'prepare' });
     expect(executor.send).not.toHaveBeenCalled();
+  });
+
+  it('reconciles a lost report for an already-submitted Base transfer even after the catalog switches to sandbox', async () => {
+    const baseDeposit = awaitingTransfer();
+    const { deps, funding, executor } = setup();
+    deps.findExistingTransfer = jest.fn(() => ({
+      kind: 'submitted',
+      transfer: paying(),
+    }));
+    const sandboxSend = jest.fn();
+    const sandboxDeps: DepositWorkflowDeps = {
+      ...deps,
+      network: BASE_SEPOLIA_DEPOSIT_NETWORK,
+      executor: { mode: 'simulated', send: sandboxSend },
+    };
+
+    const outcome = await continueDeposit(sandboxDeps, baseDeposit);
+
+    expect(outcome).toStrictEqual({
+      kind: 'submitted',
+      deposit: transferReported(),
+      reported: true,
+    });
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(executor.send).not.toHaveBeenCalled();
+    expect(sandboxSend).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).toHaveBeenCalledWith(OPERATION_ID, {
+      txHash: HASH,
+      chainId: 8453,
+    });
+  });
+
+  it('reconciles an already-submitted transfer without a resolved catalog environment or executor', async () => {
+    const baseDeposit = awaitingTransfer();
+    const { deps, funding } = setup();
+    deps.findExistingTransfer = jest.fn(() => ({
+      kind: 'submitted',
+      transfer: paying(),
+    }));
+    const noEnvDeps: DepositWorkflowDeps = {
+      ...deps,
+      network: undefined,
+      executor: undefined,
+    };
+
+    const outcome = await continueDeposit(noEnvDeps, baseDeposit);
+
+    expect(outcome).toStrictEqual({
+      kind: 'submitted',
+      deposit: transferReported(),
+      reported: true,
+    });
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).toHaveBeenCalledWith(OPERATION_ID, {
+      txHash: HASH,
+      chainId: 8453,
+    });
+  });
+
+  it('waits for and reports a committed pending transfer without a resolved catalog environment or executor', async () => {
+    const baseDeposit = awaitingTransfer();
+    const { deps, funding } = setup();
+    const wait = jest.fn(async () => paying());
+    deps.findExistingTransfer = jest.fn(() => ({
+      kind: 'pending',
+      status: TransactionStatus.signed,
+      wait,
+    }));
+    const noEnvDeps: DepositWorkflowDeps = {
+      ...deps,
+      network: undefined,
+      executor: undefined,
+    };
+
+    const outcome = await continueDeposit(noEnvDeps, baseDeposit);
+
+    expect(outcome).toStrictEqual({
+      kind: 'submitted',
+      deposit: transferReported(),
+      reported: true,
+    });
+    expect(wait).toHaveBeenCalledTimes(1);
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).toHaveBeenCalledWith(OPERATION_ID, {
+      txHash: HASH,
+      chainId: 8453,
+    });
+  });
+
+  it('refuses to continue an unpaid deposit without cancelling when catalog environment is missing', async () => {
+    const baseDeposit = awaitingTransfer();
+    const cancel = jest.fn(async () => undefined);
+    const { deps, funding } = setup();
+    deps.findExistingTransfer = jest.fn(() => ({
+      kind: 'pending',
+      status: TransactionStatus.unapproved,
+      wait: jest.fn(async () => paying()),
+      cancel,
+    }));
+    const noEnvDeps: DepositWorkflowDeps = {
+      ...deps,
+      network: undefined,
+      executor: undefined,
+    };
+
+    const outcome = await continueDeposit(noEnvDeps, baseDeposit);
+
+    expect(outcome).toMatchObject({ kind: 'failed', stage: 'prepare' });
+    expect((outcome as { error: PredictError }).error.code).toBe(
+      PredictErrorCode.VENUE_UNAVAILABLE,
+    );
+    expect(cancel).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
+  });
+
+  it('refuses startDeposit before prepareDeposit when catalog environment is missing', async () => {
+    const { deps, funding } = setup();
+    const noEnvDeps: DepositWorkflowDeps = {
+      ...deps,
+      network: undefined,
+      executor: undefined,
+    };
+
+    const outcome = await start(noEnvDeps);
+
+    expect(outcome).toMatchObject({ kind: 'failed', stage: 'prepare' });
+    expect((outcome as { error: PredictError }).error.code).toBe(
+      PredictErrorCode.VENUE_UNAVAILABLE,
+    );
+    expect(funding.prepareDeposit).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).not.toHaveBeenCalled();
+  });
+
+  it('still rejects and cancels a mismatched deposit when no transfer was submitted yet', async () => {
+    const baseDeposit = awaitingTransfer();
+    const cancel = jest.fn(async () => undefined);
+    const { deps, funding } = setup();
+    deps.findExistingTransfer = jest.fn(() => ({
+      kind: 'pending',
+      status: TransactionStatus.unapproved,
+      wait: jest.fn(async () => paying()),
+      cancel,
+    }));
+    const sandboxSend = jest.fn();
+    const sandboxDeps: DepositWorkflowDeps = {
+      ...deps,
+      network: BASE_SEPOLIA_DEPOSIT_NETWORK,
+      executor: { mode: 'simulated', send: sandboxSend },
+    };
+
+    await expect(
+      continueDeposit(sandboxDeps, baseDeposit),
+    ).resolves.toStrictEqual({
+      kind: 'plan_mismatch',
+      reason: 'chain',
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(sandboxSend).not.toHaveBeenCalled();
+    expect(funding.cancelDeposit).toHaveBeenCalledWith(OPERATION_ID);
+    expect(funding.reportDepositTransfer).not.toHaveBeenCalled();
   });
 });

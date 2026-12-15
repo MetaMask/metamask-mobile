@@ -36,6 +36,12 @@ const tabFiltersEqual = (
   if (tab !== 'leaderboard' && a.positionStatus !== b.positionStatus) {
     return false;
   }
+  if (
+    tab !== 'leaderboard' &&
+    (a.minWinRate !== b.minWinRate || a.minPositionSize !== b.minPositionSize)
+  ) {
+    return false;
+  }
   if (tab === 'leaderboard') {
     if (cohortA !== cohortB) {
       return false;

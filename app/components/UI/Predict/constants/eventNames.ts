@@ -7,6 +7,10 @@
  * Event property keys - ensures consistent property naming
  */
 export const PredictEventProperties = {
+  // Venue identity
+  VENUE: 'venue',
+  PREDICT_IMPLEMENTATION: 'predict_implementation',
+
   // Common properties
   TIMESTAMP: 'timestamp',
   MARKET_ID: 'market_id',
@@ -19,6 +23,7 @@ export const PredictEventProperties = {
   LIQUIDITY: 'liquidity',
   VOLUME: 'volume',
   FAILURE_REASON: 'failure_reason',
+  ERROR_MESSAGE: 'error_message',
   SURFACE: 'surface',
   VARIANT: 'variant',
   CTA_NAME: 'cta_name',
@@ -130,6 +135,13 @@ export const PredictEventProperties = {
  * Property value constants
  */
 export const PredictEventValues = {
+  VENUE: {
+    POLYMARKET: 'polymarket',
+  },
+  PREDICT_IMPLEMENTATION: {
+    LEGACY: 'legacy',
+  },
+  // Frozen until PRED-1356. Add new entry points to PredictNext only.
   ENTRY_POINT: {
     CAROUSEL: 'carousel',
     PREDICT_FEED: 'predict_feed',
@@ -171,6 +183,7 @@ export const PredictEventValues = {
   CLAIM_FAILURE_REASON: {
     PENDING_RESOLUTION: 'pending_resolution',
     INSUFFICIENT_GAS: 'insufficient_gas',
+    GAS_FEE_TOKEN_UNAVAILABLE: 'gas_fee_token_unavailable',
     NETWORK_ERROR: 'network_error',
     USER_REJECTED: 'user_rejected',
     MARKET_UNAVAILABLE: 'market_unavailable',
@@ -179,6 +192,7 @@ export const PredictEventValues = {
   PAYMENT_METHOD: {
     PAY_WITH_ANY_TOKEN: 'pay_with_any_token',
     PREDICT_BALANCE: 'predict_balance',
+    MONEY_ACCOUNT: 'money_account',
   },
   FAILURE_STAGE: {
     SWAP: 'swap',

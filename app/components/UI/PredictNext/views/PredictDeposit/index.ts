@@ -1,8 +1,8 @@
+export { DepositStatusLine } from './DepositStatusLine';
 export { PredictDepositScreen } from './PredictDepositScreen';
 export { PredictDepositScreenTestIds } from './PredictDepositScreen.testIds';
-export { DepositInProgressSheet } from './internal/DepositInProgressSheet';
 export {
-  DepositEnvironmentOverride,
-  useDepositEnvironment,
-} from './internal/DepositEnvironment';
-export { useDepositFlow } from './internal/useDepositFlow';
+  usePredictDepositLauncher,
+  type PredictDepositLauncherOptions,
+} from './usePredictDepositLauncher';
+export { useCancelDepositOnPredictExit } from './internal/presentDepositConfirmation';
