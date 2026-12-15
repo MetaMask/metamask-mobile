@@ -118,7 +118,7 @@ import { usePerpsMarginModeLock } from '../../../../hooks/usePerpsMarginModeLock
 import { usePerpsSavedMarginMode } from '../../../../hooks/usePerpsSavedMarginMode';
 import { selectPerpsSelectedAccountAddress } from '../../../../selectors/selectedAccountAddress';
 import type { PerpsStackParamList } from '../../../../types/navigation';
-import { getPerpsChartLibrary } from '../../../../utils/chartAnalytics';
+import { PERPS_CONFIGURED_CHART_LIBRARY } from '../../../../utils/chartAnalytics';
 import {
   formatPerpsFiat,
   formatPerpsPrice,
@@ -176,10 +176,7 @@ import {
   finalizeNumericTextInput,
   normalizeNumericTextInput,
 } from '../../../../../../Base/Keypad/normalizeNumericTextInput';
-import {
-  selectPerpsAdvancedChartEnabledFlag,
-  selectPerpsPositionModifyPreviewEnabledFlag,
-} from '../../../../selectors/featureFlags';
+import { selectPerpsPositionModifyPreviewEnabledFlag } from '../../../../selectors/featureFlags';
 import type {
   PerpsProOrderDirection,
   PerpsProOrderNotice,
@@ -697,13 +694,10 @@ export const usePerpsProOrderForm = ({
       route.params.stayOnCurrentScreen,
   );
 
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
   const isPositionModifyPreviewEnabled = useSelector(
     selectPerpsPositionModifyPreviewEnabledFlag,
   );
-  const chartLibrary = getPerpsChartLibrary(isAdvancedChartEnabled);
+  const chartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
 
   const { isInitialized } = usePerpsConnection();
   const { track } = usePerpsEventTracking();

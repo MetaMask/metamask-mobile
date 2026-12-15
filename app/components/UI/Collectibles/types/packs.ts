@@ -26,7 +26,7 @@ export interface ListedPack extends CatalogPack {
 export interface PackCategory {
   id: string;
   name: string;
-  iconUrl?: string;
+  iconUrl?: string | null;
 }
 
 export interface EpicHuntPack extends HomePack {
