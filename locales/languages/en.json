@@ -4493,8 +4493,8 @@
         "description": "We’re reviewing your details. We’ll let you know when the check is complete."
       },
       "cant_verify": {
-        "title": "We can’t verify you",
-        "description": "You can’t use this feature right now."
+        "title": "Kalshi couldn’t verify your identity",
+        "description": "You can’t trade prediction markets right now. Contact Kalshi support for help."
       },
       "verified": {
         "title": "Identity verified",
