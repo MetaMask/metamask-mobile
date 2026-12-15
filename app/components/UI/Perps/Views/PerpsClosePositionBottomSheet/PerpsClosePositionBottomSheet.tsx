@@ -230,6 +230,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
         displayToggleTestID={
           PerpsClosePositionBottomSheetSelectorsIDs.AMOUNT_DISPLAY_TOGGLE
         }
+        // 14px instead of the 16px default for optical balance with the toggle text.
         displayToggleIcon={<PerpsSwapIcon direction="vertical" size={14} />}
         className="py-8"
       />
