@@ -2537,7 +2537,10 @@ describe('transactionTransforms', () => {
 
         // Simulating sum of fills: 0.3 + 0.4 + 0.3 = 1.0
         const fillSizeByOrderId = new Map<string, BigNumber>();
-        fillSizeByOrderId.set('multi-fill', BigNumber('1'));
+        fillSizeByOrderId.set(
+          getProviderOrderKey({ orderId: 'multi-fill' }),
+          BigNumber('1'),
+        );
 
         // Act
         const result = transformOrdersToTransactions(
