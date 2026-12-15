@@ -179,6 +179,10 @@ describe('getFormattingLocale', () => {
 });
 
 describe('subscribeToFormattingLocaleChanges', () => {
+  beforeEach(() => {
+    mockRegionFormattingFlag(true);
+  });
+
   it('notifies subscribers when the app returns to the foreground', () => {
     const listener = jest.fn();
     const unsubscribe = subscribeToFormattingLocaleChanges(listener);
@@ -200,8 +204,6 @@ describe('subscribeToFormattingLocaleChanges', () => {
   });
 
   it('notifies subscribers only when the flag changes', () => {
-    mockRegionFormattingFlag(true);
-    getFormattingLocale();
     const listener = jest.fn();
     const unsubscribe = subscribeToFormattingLocaleChanges(listener);
 

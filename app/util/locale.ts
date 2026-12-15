@@ -64,11 +64,7 @@ function getStore() {
 
 function isRegionFormattingEnabled() {
   const store = getStore();
-  if (!store) {
-    return false;
-  }
-  ensureStoreListenerRegistered(store);
-  return selectMobileRegionFormattingEnabled(store.getState());
+  return store ? selectMobileRegionFormattingEnabled(store.getState()) : false;
 }
 
 function getDeviceRegion(): string | null {
@@ -83,6 +79,10 @@ function getDeviceRegion(): string | null {
 // Language changes need no event: Main remounts the navigator when I18n.locale changes
 export function subscribeToFormattingLocaleChanges(listener: () => void) {
   ensureAppStateListenerRegistered();
+  const store = getStore();
+  if (store) {
+    ensureStoreListenerRegistered(store);
+  }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
