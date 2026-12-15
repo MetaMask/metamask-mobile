@@ -496,29 +496,6 @@ export function useCardHomeActions({
     data?.account?.shippingAddress,
   ]);
 
-  const cashbackAction = useCallback(() => {
-    trackEvent(
-      createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
-        .addProperties(
-          withCardProvider(activeProviderId, {
-            action: CardActions.CASHBACK_BUTTON,
-            type: 'open_redeem',
-          }),
-        )
-        .build(),
-    );
-    if (!isAuthenticated) {
-      return;
-    }
-    navigation.navigate(Routes.CARD.CASHBACK);
-  }, [
-    isAuthenticated,
-    navigation,
-    trackEvent,
-    createEventBuilder,
-    activeProviderId,
-  ]);
-
   const redeemCreditAction = useCallback(() => {
     trackEvent(
       createEventBuilder(MetaMetricsEvents.CARD_BUTTON_CLICKED)
@@ -568,7 +545,6 @@ export function useCardHomeActions({
     unlinkMoneyAccountAction,
     revokeAllowanceAction,
     orderMetalCardAction,
-    cashbackAction,
     redeemCreditAction,
     transactionHistoryAction,
     navigateToTravelPage,

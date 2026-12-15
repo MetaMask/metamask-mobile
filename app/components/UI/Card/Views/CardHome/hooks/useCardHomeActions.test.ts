@@ -229,21 +229,6 @@ describe('useCardHomeActions — redeem entry points', () => {
       type: 'open_redeem',
     });
   });
-
-  it('distinguishes the cashback entry click from the withdraw press', () => {
-    const { result } = setup();
-
-    act(() => {
-      result.current.cashbackAction();
-    });
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.CARD.CASHBACK);
-    expect(mockAddProperties).toHaveBeenCalledWith({
-      provider: 'baanx',
-      action: 'CASHBACK_BUTTON',
-      type: 'open_redeem',
-    });
-  });
 });
 
 describe('useCardHomeActions — viewPinAction', () => {
