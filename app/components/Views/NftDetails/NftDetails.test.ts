@@ -9,7 +9,6 @@ import QrScanner from './';
 import NftDetailsBox from './NftDetailsBox';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import ClipboardManager from '../../../core/ClipboardManager';
-import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 import type { AssetsControllerState } from '@metamask/assets-controller';
 import type { CaipAssetType } from '@metamask/utils';
