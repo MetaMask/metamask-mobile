@@ -50,6 +50,7 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'RecurringOrdersDataService',
   'LimitOrdersDataService',
   'SentinelFeeTokensDataService',
+  'MarketingConsentSyncService',
   'WatchOnlyAccountService',
 ] as const;
 

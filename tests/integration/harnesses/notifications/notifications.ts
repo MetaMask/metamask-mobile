@@ -24,8 +24,10 @@
  *   - AuthenticationController:getBearerToken / :isSignedIn /
  *     :performSignIn messenger actions (OAuth I/O)
  *   - KeyringController:getState messenger action (account source)
- *   - AuthenticatedUserStorageService:getNotificationPreferences /
- *     :putNotificationPreferences messenger actions (AUS API)
+ *   - AuthenticatedUserStorageService:invalidateQueries /
+ *     :getNotificationPreferences / :putNotificationPreferences messenger
+ *     actions (AUS API)
+ *   - AnalyticsController:getState messenger action (marketing consent source)
  * ─────────────────────────────────────────────────────────────────────────
  *
  * USAGE — see also tests/integration/AGENTS.md
@@ -123,6 +125,7 @@ export interface NotificationsIntegrationHarness {
     performSignIn: jest.Mock;
     getNotificationPreferences: jest.Mock;
     putNotificationPreferences: jest.Mock;
+    invalidateQueries: jest.Mock;
   };
 }
 
@@ -130,6 +133,7 @@ export interface NotificationsHarnessOptions {
   initialState?: Partial<NotificationServicesControllerState>;
   initialPushState?: Partial<NotificationServicesPushControllerState>;
   keyringAccounts?: string[];
+  optedInToMarketing?: boolean;
 }
 
 function httpResponse({ status = 200, json = {} }: HttpResponseStub) {
@@ -203,6 +207,10 @@ export function buildNotificationsIntegrationHarness(
   const performSignIn = jest.fn().mockResolvedValue(undefined);
   const getNotificationPreferences = jest.fn().mockResolvedValue(null);
   const putNotificationPreferences = jest.fn().mockResolvedValue(undefined);
+  const invalidateQueries = jest.fn().mockResolvedValue(undefined);
+  const analyticsState = {
+    optedInToMarketing: options.optedInToMarketing ?? false,
+  };
 
   const keyringAccounts = options.keyringAccounts ?? [HARNESS_ACCOUNT_A];
   const keyringState = {
@@ -267,12 +275,20 @@ export function buildNotificationsIntegrationHarness(
       () => keyringState,
     );
     rootMessenger.registerActionHandler(
+      'AuthenticatedUserStorageService:invalidateQueries',
+      (...args: unknown[]) => invalidateQueries(...args),
+    );
+    rootMessenger.registerActionHandler(
       'AuthenticatedUserStorageService:getNotificationPreferences',
       () => getNotificationPreferences(),
     );
     rootMessenger.registerActionHandler(
       'AuthenticatedUserStorageService:putNotificationPreferences',
       (...args: unknown[]) => putNotificationPreferences(...args),
+    );
+    rootMessenger.registerActionHandler(
+      'AnalyticsController:getState',
+      () => analyticsState,
     );
 
     const pushMessenger = buildPushControllerMessenger(rootMessenger);
@@ -370,6 +386,7 @@ export function buildNotificationsIntegrationHarness(
       performSignIn,
       getNotificationPreferences,
       putNotificationPreferences,
+      invalidateQueries,
     },
   };
 }
