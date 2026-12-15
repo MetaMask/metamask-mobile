@@ -462,18 +462,22 @@ describe('PackPartnerProvider API workflow', () => {
 });
 
 /** Each batch item has its own server payment and opening identity. */
-async function setupBatch(quantity = 6): Promise<
+async function setupBatch(
+  quantity = 6,
+  returnedQuantity = quantity,
+): Promise<
   ReturnType<typeof setup> & {
     memo: string;
     transactions: (typeof prepared)[];
   }
 > {
   const context = setup();
-  const transactions = Array.from({ length: quantity }, (_, index) => ({
+  const transactions = Array.from({ length: returnedQuantity }, (_, index) => ({
     ...prepared,
     memo: `memo-${index}`,
     operationId: `op-${index}`,
     packId: `pack-${index}`,
+    transaction: `unsigned-${index}`,
   }));
   context.api.preparePurchase.mockResolvedValue({
     batchId: 'batch',
@@ -497,6 +501,164 @@ async function setupBatch(quantity = 6): Promise<
 }
 
 describe('PackPartnerProvider batch workflow', () => {
+  it.each([4, 10])(
+    'processes the four approved packs when the API returns %s transactions',
+    async (returnedQuantity) => {
+      const { api, provider, requestSnap, memo, transactions } =
+        await setupBatch(4, returnedQuantity);
+      const approved = transactions.slice(0, 4);
+      const memos = approved.map((item) => item.memo);
+
+      await provider.completePacks({ account, memo });
+
+      expect(memo).toBe(memos[0]);
+      expect(Object.keys(provider.state.operations[account.address])).toEqual(
+        memos,
+      );
+      for (const item of approved) {
+        expect(
+          provider.state.operations[account.address][item.memo],
+        ).toMatchObject({
+          batchMemos: memos,
+          status: 'opened',
+        });
+      }
+      expect(api.preparePurchase).toHaveBeenCalledWith({
+        wallet: account.address,
+        packType: pack.packType,
+        quantity: 4,
+        turbo: false,
+      });
+      expect(requestSnap).toHaveBeenCalledTimes(4);
+      approved.forEach((item, index) => {
+        expect(requestSnap).toHaveBeenNthCalledWith(
+          index + 1,
+          expect.objectContaining({
+            request: expect.objectContaining({
+              params: expect.objectContaining({
+                transaction: item.transaction,
+              }),
+            }),
+          }),
+        );
+      });
+      expect(api.submit.mock.calls).toEqual(
+        approved.map((item) => [
+          {
+            operationId: item.operationId,
+            signedTransaction: 'signed',
+          },
+        ]),
+      );
+      expect(api.open.mock.calls).toEqual(
+        approved.map((item) => [item.packId]),
+      );
+    },
+  );
+
+  it('ignores surplus transactions after completing the batch again', async () => {
+    const { api, provider, requestSnap, memo } = await setupBatch(4, 10);
+    await provider.completePacks({ account, memo });
+
+    await provider.completePacks({ account, memo });
+
+    expect(requestSnap).toHaveBeenCalledTimes(4);
+    expect(api.submit).toHaveBeenCalledTimes(4);
+    expect(api.open).toHaveBeenCalledTimes(4);
+    expect(
+      Object.keys(provider.state.operations[account.address]),
+    ).toHaveLength(4);
+  });
+
+  it('recovers only approved payments after a lost submission response', async () => {
+    const { api, provider, requestSnap, memo, transactions } = await setupBatch(
+      4,
+      10,
+    );
+    api.submit.mockRejectedValueOnce(new HttpError(503));
+    await expect(
+      provider.completePacks({ account, memo }),
+    ).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+    api.transactions.mockResolvedValue({
+      items: [{ ...receipt, ...transactions[0] }],
+      nextCursor: null,
+    });
+
+    await provider.recoverOperations({ address: account.address });
+    await provider.completePacks({ account, memo });
+
+    expect(api.transactions.mock.calls).toEqual([
+      [{ wallet: account.address, operationId: transactions[0].operationId }],
+    ]);
+    expect(requestSnap).toHaveBeenCalledTimes(4);
+    expect(api.submit).toHaveBeenCalledTimes(4);
+    expect(api.open.mock.calls).toEqual(
+      expect.arrayContaining(
+        transactions.slice(0, 4).map((item) => [item.packId]),
+      ),
+    );
+    expect(api.open).toHaveBeenCalledTimes(4);
+    expect(Object.keys(provider.state.operations[account.address])).toEqual(
+      transactions.slice(0, 4).map((item) => item.memo),
+    );
+  });
+
+  it.each([0, -1, 1.5, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])(
+    'rejects quantity %s before requesting transactions',
+    async (quantity) => {
+      const { api, provider, requestSnap } = setup();
+
+      const result = provider.generatePack({
+        account,
+        pack,
+        options: { quantity, turbo: false },
+      });
+
+      await expect(result).rejects.toMatchObject({
+        name: 'PackPartnerError',
+        code: 'CONFIGURATION_ERROR',
+        retryable: false,
+      });
+      expect(provider.state).toEqual(getDefaultPackPartnerState());
+      expect(api.preparePurchase).not.toHaveBeenCalled();
+      expect(requestSnap).not.toHaveBeenCalled();
+      expect(api.submit).not.toHaveBeenCalled();
+      expect(api.open).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([0, 3])(
+    'rejects %s returned transactions for four approved packs before creating operations',
+    async (returnedQuantity) => {
+      const { api, provider, requestSnap } = setup();
+      api.preparePurchase.mockResolvedValue({
+        batchId: 'batch',
+        transactions: Array.from({ length: returnedQuantity }, (_, index) => ({
+          ...prepared,
+          memo: `memo-${index}`,
+        })),
+      });
+
+      const result = provider.generatePack({
+        account,
+        pack,
+        options: { quantity: 4, turbo: false },
+      });
+
+      await expect(result).rejects.toMatchObject({
+        name: 'PackPartnerError',
+        code: 'INVALID_RESPONSE',
+        retryable: false,
+      });
+      expect(provider.state).toEqual(getDefaultPackPartnerState());
+      expect(requestSnap).not.toHaveBeenCalled();
+      expect(api.submit).not.toHaveBeenCalled();
+      expect(api.open).not.toHaveBeenCalled();
+    },
+  );
+
   it('deduplicates concurrent completions of the same batch', async () => {
     const { api, provider, requestSnap, memo, transactions } =
       await setupBatch();
@@ -627,17 +789,42 @@ describe('PackPartnerProvider batch workflow', () => {
     );
   });
 
-  it('uses the single-pack workflow when there is no batch', async () => {
-    const { api, provider } = setup();
-    const memo = await provider.generatePack({ account, pack });
+  it.each([1, 10])(
+    'defaults to one pack when the API returns %s transactions',
+    async (returnedQuantity) => {
+      const { api, provider, requestSnap } = setup();
+      api.preparePurchase.mockResolvedValue({
+        batchId: null,
+        transactions: [
+          prepared,
+          ...Array.from({ length: returnedQuantity - 1 }, (_, index) => ({
+            ...prepared,
+            memo: `extra-${index}`,
+            transaction: `extra-${index}`,
+          })),
+        ],
+      });
+      const memo = await provider.generatePack({ account, pack });
 
-    await provider.completePacks({ account, memo });
+      await provider.completePacks({ account, memo });
 
-    expect(api.open).toHaveBeenCalledTimes(1);
-    expect(provider.state.operations[account.address][memo].status).toBe(
-      'opened',
-    );
-  });
+      expect(api.preparePurchase).toHaveBeenCalledWith({
+        wallet: account.address,
+        packType: pack.packType,
+        quantity: 1,
+      });
+      expect(memo).toBe(prepared.memo);
+      expect(Object.keys(provider.state.operations[account.address])).toEqual([
+        prepared.memo,
+      ]);
+      expect(requestSnap).toHaveBeenCalledTimes(1);
+      expect(api.submit).toHaveBeenCalledTimes(1);
+      expect(api.open).toHaveBeenCalledTimes(1);
+      expect(provider.state.operations[account.address][memo].status).toBe(
+        'opened',
+      );
+    },
+  );
 
   it('rejects a missing batch operation', async () => {
     const { provider, requestSnap } = setup();

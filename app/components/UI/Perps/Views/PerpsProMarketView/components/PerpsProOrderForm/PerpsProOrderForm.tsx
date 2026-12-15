@@ -742,9 +742,9 @@ const PerpsProOrderForm = ({
                   children is a string. Translations such as el "Αγορά (Long)"
                   are far wider than en "Long", so the default px-4 is narrowed
                   to px-1 to give them room before they have to ellipsize.
-                  The direction colour rides on twClassName rather than `color`
+                  The direction colour rides on className rather than `color`
                   because the Secondary variant appends its own `text-default`
-                  after the colour prop, and only twClassName is merged last. */}
+                  after the colour prop, and only className is merged last. */}
               <FilterButton
                 value="long"
                 disabled={isScaleFormLocked}

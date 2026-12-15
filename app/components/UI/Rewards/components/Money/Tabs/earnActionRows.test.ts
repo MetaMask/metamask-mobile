@@ -2,20 +2,12 @@ import { IconName } from '@metamask/design-system-react-native';
 import { REFERRAL_LOCALIZED_TEXT } from '../../../../../../../tests/component-view/presets/rewardsMoney';
 import { earnActionRows } from './earnActionRows';
 
-const BOTH = { socialRewards: true, tradingRebates: true };
-const COPY_TRADING_ONLY = { socialRewards: true, tradingRebates: false };
-
 const keys = (rows: ReturnType<typeof earnActionRows>): string[] =>
   rows.map((row) => row.key);
 
 describe('earnActionRows', () => {
   it('gives a referrer Refer friends then Post trades', () => {
-    const rows = earnActionRows(
-      'referrer',
-      REFERRAL_LOCALIZED_TEXT,
-      BOTH,
-      true,
-    );
+    const rows = earnActionRows(['REFERRER'], REFERRAL_LOCALIZED_TEXT, true);
 
     expect(keys(rows)).toEqual(['referrals', 'social']);
     expect(rows[0]).toEqual({
@@ -33,7 +25,7 @@ describe('earnActionRows', () => {
   });
 
   it('gives a referee with trading rebates Trade and earn then Post trades', () => {
-    const rows = earnActionRows('referee', REFERRAL_LOCALIZED_TEXT, BOTH, true);
+    const rows = earnActionRows(['REFEREE'], REFERRAL_LOCALIZED_TEXT, true);
 
     expect(keys(rows)).toEqual(['trading', 'social']);
     expect(rows[0]).toEqual({
@@ -44,42 +36,42 @@ describe('earnActionRows', () => {
     });
   });
 
-  it('leaves out Trade and earn when the referee has no trading rebates', () => {
+  it('gives a dual-role user Refer friends, Trade and earn, then Post trades', () => {
+    const rows = earnActionRows(
+      ['REFERRER', 'REFEREE'],
+      REFERRAL_LOCALIZED_TEXT,
+      true,
+    );
+
+    expect(keys(rows)).toEqual(['referrals', 'trading', 'social']);
+  });
+
+  it('leaves out Trade and earn for a copy-trading-only user', () => {
     expect(
-      keys(
-        earnActionRows(
-          'referee',
-          REFERRAL_LOCALIZED_TEXT,
-          COPY_TRADING_ONLY,
-          true,
-        ),
-      ),
+      keys(earnActionRows(['COPY_TRADING'], REFERRAL_LOCALIZED_TEXT, true)),
     ).toEqual(['social']);
   });
 
   it('gives a plain user only Post trades', () => {
-    expect(
-      keys(earnActionRows('plain', REFERRAL_LOCALIZED_TEXT, BOTH, true)),
-    ).toEqual(['social']);
+    expect(keys(earnActionRows([], REFERRAL_LOCALIZED_TEXT, true))).toEqual([
+      'social',
+    ]);
   });
 
-  it.each(['referrer', 'referee', 'plain'] as const)(
-    'drops Post trades for a %s while Social V1 is off',
-    (persona) => {
-      const rows = earnActionRows(
-        persona,
-        REFERRAL_LOCALIZED_TEXT,
-        BOTH,
-        false,
-      );
+  it.each([
+    ['a referrer', ['REFERRER']],
+    ['a referee', ['REFEREE']],
+    ['a plain user', []],
+  ] as const)(
+    'drops Post trades for %s while Social V1 is off',
+    (_label, roles) => {
+      const rows = earnActionRows(roles, REFERRAL_LOCALIZED_TEXT, false);
 
       expect(keys(rows)).not.toContain('social');
     },
   );
 
   it('returns no rows for a plain user while Social V1 is off', () => {
-    expect(
-      earnActionRows('plain', REFERRAL_LOCALIZED_TEXT, BOTH, false),
-    ).toEqual([]);
+    expect(earnActionRows([], REFERRAL_LOCALIZED_TEXT, false)).toEqual([]);
   });
 });

@@ -1,3 +1,5 @@
+import type { PositionResponse } from '@metamask/money-account-api-data-service';
+import { parseApy } from '../../../../UI/Money/utils/apy';
 import { formatUsd, formatWholeUsd } from '../../ProHub.utils';
 
 export enum MoneyUpsellKind {
@@ -20,10 +22,16 @@ export interface GetMoneyUpsellParams {
   moneyBalance: number | undefined;
   /** Stablecoins the user holds outside the Money account, in USD. */
   stablecoinsElsewhere: number;
-  /** Vault APY as a percentage, such as `7`. Undefined while it loads. */
-  apyPercent: number | undefined;
-  /** Annual price of the membership, in USD. */
-  membershipAnnualPrice: number;
+  /** Raw premium vault APY as a decimal, before display rounding. */
+  apyDecimal: number | undefined;
+  positions:
+    | readonly Pick<
+        PositionResponse['positions'][number],
+        'current_value_usd' | 'current_apy'
+      >[]
+    | undefined;
+  /** Annual price of the membership, in USD. Undefined skips the break-even branch. */
+  membershipAnnualPrice: number | undefined;
 }
 
 /** Formats USD with a plus sign. Whole amounts have no cents. */
@@ -36,9 +44,30 @@ export const formatUpsellAmount = (amount: number): string =>
  */
 export const getBreakEvenBalance = (
   membershipAnnualPrice: number,
-  apyPercent: number,
-): number =>
-  Math.ceil(Number((membershipAnnualPrice / (apyPercent / 100)).toFixed(2)));
+  apyDecimal: number,
+): number => Math.ceil(Number((membershipAnnualPrice / apyDecimal).toFixed(2)));
+
+function getVaultYearlyEarnings(positions: GetMoneyUpsellParams['positions']) {
+  if (!positions) {
+    return undefined;
+  }
+  let earnings = 0;
+  for (const position of positions) {
+    const balance = parseApy(position.current_value_usd);
+    if (balance === undefined || balance < 0) {
+      return undefined;
+    }
+    if (balance === 0) {
+      continue;
+    }
+    const rate = parseApy(position.current_apy);
+    if (rate === undefined) {
+      return undefined;
+    }
+    earnings += balance * rate;
+  }
+  return earnings;
+}
 
 /**
  * Picks the message under the Money row.
@@ -54,7 +83,8 @@ export const getBreakEvenBalance = (
 export const getMoneyUpsell = ({
   moneyBalance,
   stablecoinsElsewhere,
-  apyPercent,
+  apyDecimal,
+  positions,
   membershipAnnualPrice,
 }: GetMoneyUpsellParams): MoneyUpsellModel | undefined => {
   if (moneyBalance === undefined) {
@@ -65,24 +95,36 @@ export const getMoneyUpsell = ({
     return moneyBalance <= 0 ? { kind: MoneyUpsellKind.AddFunds } : undefined;
   }
 
-  if (apyPercent === undefined || apyPercent <= 0) {
+  if (apyDecimal === undefined || apyDecimal <= 0) {
     return undefined;
   }
 
-  const gap =
-    getBreakEvenBalance(membershipAnnualPrice, apyPercent) - moneyBalance;
+  const vaultEarnings = getVaultYearlyEarnings(positions);
+  if (
+    membershipAnnualPrice !== undefined &&
+    membershipAnnualPrice > 0 &&
+    vaultEarnings !== undefined
+  ) {
+    const gap =
+      getBreakEvenBalance(membershipAnnualPrice, apyDecimal) -
+      vaultEarnings / apyDecimal;
+    const roundedGap = Number(gap.toFixed(2));
 
-  if (gap > 0 && stablecoinsElsewhere >= gap) {
-    return {
-      kind: MoneyUpsellKind.PayForItself,
-      amount: formatUpsellAmount(Number(gap.toFixed(2))),
-    };
+    if (roundedGap > 0 && stablecoinsElsewhere >= roundedGap) {
+      return {
+        kind: MoneyUpsellKind.PayForItself,
+        amount: formatUpsellAmount(roundedGap),
+      };
+    }
   }
 
-  const yearlyEarnings = stablecoinsElsewhere * (apyPercent / 100);
+  const yearlyEarnings = Number((stablecoinsElsewhere * apyDecimal).toFixed(2));
+  if (yearlyEarnings <= 0) {
+    return moneyBalance <= 0 ? { kind: MoneyUpsellKind.AddFunds } : undefined;
+  }
 
   return {
     kind: MoneyUpsellKind.EarnMore,
-    amount: `${formatUpsellAmount(Number(yearlyEarnings.toFixed(2)))}/y`,
+    amount: `${formatUpsellAmount(yearlyEarnings)}/y`,
   };
 };

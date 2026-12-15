@@ -11,6 +11,8 @@ export enum AddDeviceScannerUiState {
   InvalidQr = 'invalid_qr',
   ExpiredQr = 'expired_qr',
   ConnectionFailed = 'connection_failed',
+  /** Vision Camera hardware / runtime failure */
+  CameraError = 'camera_error',
 }
 
 export const ADD_DEVICE_QR_DETECTED_DELAY_MS = 400;

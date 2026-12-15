@@ -214,7 +214,7 @@ const WhatsHappeningSection = forwardRef<
         testID={WhatsHappeningSelectorsIDs.SECTION_TITLE}
         tabName={tabName}
         sectionName={sectionName}
-        titleTwClassName={aiGeneratedSubtitle ? 'pb-1' : undefined}
+        titleClassName={aiGeneratedSubtitle ? 'pb-1' : undefined}
       />
       {aiGeneratedSubtitle ? (
         <Box className="mb-3 px-4">{aiGeneratedSubtitle}</Box>

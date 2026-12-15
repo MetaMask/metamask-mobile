@@ -130,6 +130,7 @@ export class DeeplinkManager {
       origin,
       browserCallBack,
       onHandled,
+      isColdStart: appStartType === 'cold' || undefined,
       processedTraceToken,
     });
 

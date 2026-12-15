@@ -15,7 +15,8 @@ import { useStyles } from '../../../../../../component-library/hooks';
 import { Box } from '../../../../../UI/Box/Box';
 import { AlignItems } from '../../../../../UI/Box/box.types';
 import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
-import { formatPerpsBalance } from '../../../../../UI/Perps/utils/formatUtils';
+import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
+import { toPerpsFiatAmount } from '../../rows/usePerpsProviderBalance';
 import { useLighterAccountState } from '../../../hooks/pay/useLighterAccountState';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import styleSheet from './perps-withdraw-balance.styles';
@@ -38,17 +39,23 @@ function WithdrawableBalance({
   );
 }
 
+function FormattedWithdrawableBalance({
+  balance,
+}: {
+  balance?: string;
+}): React.ReactElement {
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
+
+  // toPerpsFiatAmount truncates (ROUND_DOWN) to 2 decimals so the displayed
+  // balance matches the Max button value and never overstates what the user
+  // can actually withdraw.
+  return <WithdrawableBalance formattedBalance={formatFiat(toPerpsFiatAmount(balance))} />;
+}
+
 function HyperliquidWithdrawBalance(): React.ReactElement {
   const { account } = usePerpsLiveAccount();
 
-  // formatPerpsBalance truncates (ROUND_DOWN) to 2 decimals so the displayed
-  // balance matches the Max button value and never overstates what the user
-  // can actually withdraw.
-  return (
-    <WithdrawableBalance
-      formattedBalance={formatPerpsBalance(account?.withdrawableBalance)}
-    />
-  );
+  return <FormattedWithdrawableBalance balance={account?.withdrawableBalance} />;
 }
 
 function LighterWithdrawBalance({
@@ -74,9 +81,7 @@ function LighterWithdrawBalance({
   }
 
   return (
-    <WithdrawableBalance
-      formattedBalance={formatPerpsBalance(accountState.withdrawableBalance)}
-    />
+    <FormattedWithdrawableBalance balance={accountState.withdrawableBalance} />
   );
 }
 

@@ -7,6 +7,10 @@ import {
 import Engine from '../../../../core/Engine';
 import { type Order } from '@metamask/perps-controller';
 
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: () => false }),
+}));
+
 // Mock dependencies
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(() => ({

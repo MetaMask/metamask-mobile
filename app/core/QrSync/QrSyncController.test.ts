@@ -473,6 +473,10 @@ describe('QrSyncController', () => {
       await startSession(controller, walletClient);
 
       controller.cancelSession();
+
+      // UI must leave device-linked on the first tap — clear before peer notify.
+      expect(controller.state.phase).toBe(QrSyncPhases.IDLE);
+
       await flushPromises();
 
       expect(walletClient.client.sendResponse).toHaveBeenCalledWith({

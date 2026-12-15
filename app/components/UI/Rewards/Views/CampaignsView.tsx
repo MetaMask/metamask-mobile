@@ -6,6 +6,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import useTrackRewardsPageView from '../hooks/useTrackRewardsPageView';
+import { useRewardsCampaignOutcomeToasts } from '../hooks/useRewardsCampaignOutcomeToasts';
 import ErrorBoundary from '../../../Views/ErrorBoundary';
 import { REWARDS_VIEW_SELECTORS } from './RewardsView.constants';
 import CampaignsList from '../components/Campaigns/CampaignsList';
@@ -25,6 +26,7 @@ const CampaignsView: React.FC = () => {
   const navigation = useNavigation<AppNavigationProp>();
 
   useTrackRewardsPageView({ page_type: 'campaigns_overview' });
+  useRewardsCampaignOutcomeToasts();
 
   return (
     <ErrorBoundary navigation={navigation} view="CampaignsView">

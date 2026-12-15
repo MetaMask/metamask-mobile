@@ -68,22 +68,5 @@ describe('DottedUnderline', () => {
         expect.objectContaining({ marginBottom: 12 }),
       );
     });
-
-    it('still applies the deprecated twClassName', () => {
-      const { getByTestId } = render(
-        <DottedUnderline
-          color={UNDERLINE_COLOR}
-          testID={TEST_ID}
-          twClassName="mt-2"
-          className="mb-3"
-        >
-          <Text>4% APY</Text>
-        </DottedUnderline>,
-      );
-
-      expect(StyleSheet.flatten(getByTestId(TEST_ID).props.style)).toEqual(
-        expect.objectContaining({ marginTop: 8, marginBottom: 12 }),
-      );
-    });
   });
 });

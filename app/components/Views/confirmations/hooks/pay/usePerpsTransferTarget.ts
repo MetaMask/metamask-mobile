@@ -8,8 +8,9 @@ import {
   selectPerpsAccountState,
   selectPerpsBalances,
 } from '../../../../UI/Perps/selectors/perpsController';
-import { formatPerpsBalance } from '../../../../UI/Perps/utils/formatUtils';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
+import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
+import { toPerpsFiatAmount } from '../../components/rows/usePerpsProviderBalance';
 import {
   getPerpsWithdrawType,
   type PerpsProviderSelection,
@@ -76,6 +77,7 @@ export function usePerpsTransferBalance(
 ): string | undefined {
   const accountState = useSelector(selectPerpsAccountState);
   const perpsBalances = useSelector(selectPerpsBalances);
+  const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
   const { accountState: lighterAccountState, status: lighterStatus } =
     useLighterAccountState({
@@ -84,16 +86,16 @@ export function usePerpsTransferBalance(
 
   return useMemo(() => {
     if (provider === 'hyperliquid') {
-      return formatPerpsBalance(accountState?.totalBalance);
+      return formatFiat(toPerpsFiatAmount(accountState?.totalBalance));
     }
 
     if (provider === 'lighter') {
       if (controllerLighterBalance !== undefined) {
-        return formatPerpsBalance(controllerLighterBalance);
+        return formatFiat(toPerpsFiatAmount(controllerLighterBalance));
       }
 
       if (lighterStatus === 'ready' && lighterAccountState) {
-        return formatPerpsBalance(lighterAccountState.totalBalance);
+        return formatFiat(toPerpsFiatAmount(lighterAccountState.totalBalance));
       }
 
       if (lighterStatus === 'unavailable') {
@@ -107,6 +109,7 @@ export function usePerpsTransferBalance(
   }, [
     accountState?.totalBalance,
     controllerLighterBalance,
+    formatFiat,
     lighterAccountState,
     lighterStatus,
     provider,
