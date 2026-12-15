@@ -56,6 +56,12 @@ interface FaqLinkConfig {
   action: FaqLinkAction;
 }
 
+interface FaqLink {
+  label: string;
+  testID: string;
+  onPress: () => void;
+}
+
 interface FaqItemConfig {
   questionKey: FaqQuestionKey;
   answer: FaqAnswerConfig;
@@ -205,8 +211,10 @@ const FaqDivider = () => <Box className="h-px bg-border-muted" />;
 
 const FaqAnswerParts = ({
   parts,
+  link,
 }: {
   parts: FaqAnswerPart[];
+  link?: FaqLink;
 }): React.JSX.Element => (
   <Box className="gap-3">
     {parts.map((part, index) => {
@@ -235,6 +243,11 @@ const FaqAnswerParts = ({
         </Text>
       );
     })}
+    {link && (
+      <TextButton onPress={link.onPress} testID={link.testID}>
+        {link.label}
+      </TextButton>
+    )}
   </Box>
 );
 
@@ -248,7 +261,7 @@ const FaqItem = ({
 }: {
   question: string;
   isLast: boolean;
-  link?: { label: string; testID: string; onPress: () => void };
+  link?: FaqLink;
   testID: string;
 } & FaqItemAnswerProps) => {
   const [expanded, setExpanded] = useState(false);
@@ -293,7 +306,7 @@ const FaqItem = ({
         {expanded && (
           <Box className="mt-3">
             {answerParts ? (
-              <FaqAnswerParts parts={answerParts} />
+              <FaqAnswerParts parts={answerParts} link={link} />
             ) : (
               <Text
                 variant={TextVariant.BodyMd}
