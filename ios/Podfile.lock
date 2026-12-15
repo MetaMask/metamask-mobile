@@ -3458,7 +3458,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNTrueSheet (4.2.0):
+  - RNTrueSheet (4.2.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -4392,7 +4392,7 @@ SPEC CHECKSUMS:
   RNSentry: 243057b789e56ab7b2ee30cae428753233da8446
   RNShare: 7344a3a7d4e5df58c356ad0f79e4a3ef1325c635
   RNSVG: 6cae8d4082913be2eb43eaec2a456222c42195ed
-  RNTrueSheet: 792c3ed0e43c09a5b8ca9235c0a59ed54c0dc10d
+  RNTrueSheet: c9a74bee4a1fc9d3d8cb175437af1c94b4a61f6d
   RNVectorIcons: 1965d63e341570227866dafdf9fd53c4c6ef3bb3
   RNWorklets: f0de904d12965e1de29125e6acc7a0d65acadb43
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
