@@ -50,11 +50,9 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { TraceName } from '../../../../../util/trace';
+import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
 import { KalshiUserDebugPanel } from '../../components/KalshiUserDebugPanel';
-import {
-  KalshiWalletActivationCard,
-  useHomeKalshiActivationStatus,
-} from '../../walletActivation';
+import { useHomeKalshiActivationStatus } from '../../walletActivation';
 import { usePredictAccountReadiness } from '../../accountReadiness';
 import { useVenueActionGuard } from '../../venueRestrictions';
 import { HomeBalanceSlot } from './internal/HomeBalanceSlot';
@@ -801,12 +799,14 @@ const PredictHomeView = ({
                   />
                 }
               />
-              <GetStartedBanner setupGuard={venueGuard} />
-              <KalshiWalletActivationCard
-                venueId={venueId}
-                setupGuard={venueGuard}
-                activationStatus={activationStatus}
-              />
+              {/* The onboarding banner follows the Kalshi KYC state, so
+                  another Venue's Home never reads Kalshi for it. */}
+              {venueId === KALSHI_VENUE_ID ? (
+                <GetStartedBanner
+                  setupGuard={venueGuard}
+                  activationStatus={activationStatus}
+                />
+              ) : null}
               {portfolioMode === 'ready' ? (
                 <PortfolioActions
                   variant={portfolioVariant}
