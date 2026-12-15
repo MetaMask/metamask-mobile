@@ -104,15 +104,14 @@ const Settings = () => {
   };
 
   const onPressPrivacy = () => {
-    trackEvent(
-      createEventBuilder(
-        MetaMetricsEvents.SETTINGS_SECURITY_AND_PRIVACY,
-      ).build(),
-    );
+    trackEvent(createEventBuilder(MetaMetricsEvents.SETTINGS_PRIVACY).build());
     navigation.navigate('PrivacySettings');
   };
 
   const onPressTransactions = () => {
+    trackEvent(
+      createEventBuilder(MetaMetricsEvents.SETTINGS_TRANSACTIONS).build(),
+    );
     navigation.navigate('TransactionsSettings');
   };
 
