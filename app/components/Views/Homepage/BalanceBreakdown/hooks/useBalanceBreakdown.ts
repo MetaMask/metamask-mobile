@@ -4,6 +4,7 @@ import { useMoneySlice } from './slices/useMoneySlice';
 import { usePerpsSlice } from './slices/usePerpsSlice';
 import { usePredictSlice } from './slices/usePredictSlice';
 import { useDefiSlice } from './slices/useDefiSlice';
+import { useCollectiblesSlice } from './slices/useCollectiblesSlice';
 import { useFiatNormalizer } from './useFiatNormalizer';
 import { SLICE_ORDER } from '../constants';
 import { computeAggregateHero24hDelta } from '../utils/aggregateHero24hDelta';
@@ -88,6 +89,7 @@ export function useBalanceBreakdown(): BreakdownData {
   const perpsSlice = usePerpsSlice(toUserCurrency);
   const predictSlice = usePredictSlice(toUserCurrency);
   const defiSlice = useDefiSlice(toUserCurrency);
+  const collectiblesSlice = useCollectiblesSlice(toUserCurrency);
 
   const slicesRaw: Record<SliceKey, BalanceSlice> = useMemo(
     () => ({
@@ -96,8 +98,16 @@ export function useBalanceBreakdown(): BreakdownData {
       perps: perpsSlice,
       predict: predictSlice,
       defi: defiSlice,
+      collectibles: collectiblesSlice,
     }),
-    [tokensSlice, moneySlice, perpsSlice, predictSlice, defiSlice],
+    [
+      tokensSlice,
+      moneySlice,
+      perpsSlice,
+      predictSlice,
+      defiSlice,
+      collectiblesSlice,
+    ],
   );
 
   const { slices, totalFiat } = useMemo(

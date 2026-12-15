@@ -92,19 +92,25 @@ describe('getGameTeamOrder', () => {
 
 describe('getTeamAbbreviation', () => {
   it('uses the Team abbreviation when the API sends one', () => {
-    const result = getTeamAbbreviation({
-      name: 'Arizona Cardinals',
-      abbreviation: 'ari',
-    });
+    const result = getTeamAbbreviation(
+      {
+        name: 'Arizona Cardinals',
+        abbreviation: 'ari',
+      },
+      { name: 'Arizona State' },
+    );
 
     expect(result).toBe('ARI');
   });
 
   it('falls back to the first three letters of the name for a blank abbreviation', () => {
-    const result = getTeamAbbreviation({
-      name: 'Carolina Panthers',
-      abbreviation: '  ',
-    });
+    const result = getTeamAbbreviation(
+      {
+        name: '  Carolina Panthers',
+        abbreviation: '  ',
+      },
+      { name: 'Arizona Cardinals' },
+    );
 
     expect(result).toBe('CAR');
   });

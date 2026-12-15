@@ -263,7 +263,7 @@ Root (app/components/Views/Root/index.tsx)
                                                                 ├── PredictProvider (NEW - global subscriptions)
                                                                 │   └── PredictQueryProvider (NEW - data cache)
                                                                 │       └── AppFlow
-                                                                ├── ToasterOverlay             (toast host)
+                                                                ├── Toaster                    (toast host)
                                                                 ├── ControllerEventToastBridge (headless: controller events -> toast/analytics handlers)
                                                                 └── ...
 ```

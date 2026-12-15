@@ -124,13 +124,9 @@ import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSh
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import PerpsStopLossPromptBanner from '../../components/PerpsStopLossPromptBanner';
-import TradingViewChart, {
-  type OhlcData,
-  type TradingViewChartRef,
-} from '../../components/TradingViewChart';
+import { type OhlcData } from '../../components/TradingViewChart';
 import PerpsAdvancedChart from '../../components/PerpsAdvancedChart/PerpsAdvancedChart';
 import {
-  selectPerpsAdvancedChartEnabledFlag,
   selectPerpsCrossMarginEnabledFlag,
   selectPerpsOrderBookEnabledFlag,
   selectPerpsProModeEnabledFlag,
@@ -208,7 +204,7 @@ import { useStopLossPrompt } from '../../hooks/useStopLossPrompt';
 import usePerpsToasts from '../../hooks/usePerpsToasts';
 import {
   getPerpsChartAnalyticsProperties,
-  getPerpsChartLibrary,
+  PERPS_CONFIGURED_CHART_LIBRARY,
 } from '../../utils/chartAnalytics';
 import {
   getRelatedMarketsForMarket,
@@ -240,7 +236,6 @@ import {
   resolvePerpsSocialOrderSource,
   toPerpsEntryAttribution,
 } from '../../utils/perpsAnalyticsAttribution';
-import { refreshLightweightChartViewport } from '../../utils/refreshLightweightChartViewport';
 import { normalizeMarketDetailsOrders } from '../../normalization/normalizeMarketDetailsOrders';
 import { ensureError } from '../../../../../util/errorUtils';
 import {
@@ -284,21 +279,13 @@ const resolveBasicSectionState = (
 
 const resolveChartSectionState = ({
   isContextReady,
-  isAdvanced,
   advancedState,
-  isFallbackReady,
-  hasFallbackData,
 }: {
   isContextReady: boolean;
-  isAdvanced: boolean;
   advancedState?: Extract<PerpsMarketDetailSectionState, 'content' | 'empty'>;
-  isFallbackReady: boolean;
-  hasFallbackData: boolean;
 }): PerpsMarketDetailSectionState => {
   if (!isContextReady) return 'loading';
-  if (isAdvanced) return advancedState ?? 'loading';
-  if (!isFallbackReady) return 'loading';
-  return hasFallbackData ? 'content' : 'empty';
+  return advancedState ?? 'loading';
 };
 
 const resolveInsightsSectionState = ({
@@ -555,19 +542,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
   // Feature flags
   const isOrderBookEnabled = useSelector(selectPerpsOrderBookEnabledFlag);
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
-  const configuredChartLibrary = useMemo(
-    () => getPerpsChartLibrary(isAdvancedChartEnabled),
-    [isAdvancedChartEnabled],
-  );
-  const [effectiveChartLibrary, setEffectiveChartLibrary] = useState(
+  const configuredChartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
+  const [chartLibrary, setEffectiveChartLibrary] = useState(
     configuredChartLibrary,
   );
-  const chartLibrary = isAdvancedChartEnabled
-    ? effectiveChartLibrary
-    : PERPS_EVENT_VALUE.CHART_LIBRARY.LIGHTWEIGHT;
   const chartAnalyticsProperties = useMemo(
     () => getPerpsChartAnalyticsProperties(chartLibrary),
     [chartLibrary],
@@ -702,14 +680,12 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     usePerpsVisibleCandleCount(market?.symbol);
   const [isMoreCandlePeriodsVisible, setIsMoreCandlePeriodsVisible] =
     useState(false);
-  const chartRef = useRef<TradingViewChartRef>(null);
   const [advancedChartResolution, setAdvancedChartResolution] = useState<{
     key: string;
     state: Extract<PerpsMarketDetailSectionState, 'content' | 'empty'>;
   } | null>(null);
   const [advancedChartResetKey, setAdvancedChartResetKey] = useState(0);
   const [chartDeliveryRevision, setChartDeliveryRevision] = useState(0);
-  const previousIntervalRef = useRef<CandlePeriod | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
   // iOS loses a progressViewOffset set before the refresh control attaches, so it waits for the first layout.
@@ -826,7 +802,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const {
     candleData,
     isLoading: isLoadingHistory,
-    hasHistoricalData,
     fetchMoreHistory,
     syncedChartCurrentPrice,
     setAdvancedChartCurrentPrice,
@@ -834,7 +809,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   } = usePerpsSyncedChartPrice({
     symbol: market?.symbol || '',
     interval: selectedCandlePeriod,
-    isAdvancedChartEnabled,
     marketContextKey,
     isMarketContextReady,
     providerId: market?.providerId,
@@ -855,23 +829,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       setIsFullscreenChartVisible(false);
     }
   }, [isMarketContextReady, marketContextKey]);
-
-  // Auto-zoom to latest candle when interval changes and new data arrives
-  // This ensures the chart shows the most recent data after interval change
-  useEffect(() => {
-    // Check if the interval has actually changed
-    const hasIntervalChanged =
-      previousIntervalRef.current !== selectedCandlePeriod;
-
-    // Only zoom when:
-    // 1. The interval has changed (user pressed button)
-    // 2. New data exists and matches the selected period
-    if (hasIntervalChanged && candleData?.interval === selectedCandlePeriod) {
-      chartRef.current?.zoomToLatestCandle(visibleCandleCount);
-      // Update the ref to track this interval change
-      previousIntervalRef.current = selectedCandlePeriod;
-    }
-  }, [candleData, selectedCandlePeriod, visibleCandleCount]);
 
   // Check if user has an existing position for this market
   const {
@@ -1155,7 +1112,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       asset: market?.symbol,
       chartAnalyticsProperties,
       chartErrorMessage: 'Chart rendering error in market details view',
-      isAdvancedChartEnabled,
       onAdvancedChartError: handleAdvancedChartError,
     });
 
@@ -1172,12 +1128,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
 
     try {
       // Snap the viewport to the latest candles; keep the persisted zoom.
-      if (isAdvancedChartEnabled) {
-        setEffectiveChartLibrary(configuredChartLibrary);
-        setAdvancedChartResetKey((key) => key + 1);
-      } else {
-        refreshLightweightChartViewport(chartRef.current, visibleCandleCount);
-      }
+      setEffectiveChartLibrary(configuredChartLibrary);
+      setAdvancedChartResetKey((key) => key + 1);
 
       // WebSocket streaming provides real-time data - no manual refresh needed
       // Just reset the UI state and the chart will update automatically
@@ -1189,7 +1141,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     } finally {
       setRefreshing(false);
     }
-  }, [configuredChartLibrary, isAdvancedChartEnabled, visibleCandleCount]);
+  }, [configuredChartLibrary]);
 
   // Check if notifications feature is enabled once
   const isNotificationsEnabled = isNotificationsFeatureEnabled();
@@ -1249,15 +1201,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       : undefined;
   const chartSectionState = resolveChartSectionState({
     isContextReady: isMarketContextReady,
-    isAdvanced: isAdvancedChartEnabled,
     advancedState: currentAdvancedChartState,
-    isFallbackReady: Boolean(
-      market?.symbol &&
-        candleData?.symbol === market.symbol &&
-        candleData.interval === selectedCandlePeriod &&
-        !isLoadingHistory,
-    ),
-    hasFallbackData: hasHistoricalData,
   });
   const hasCurrentLiveMarketStats =
     !marketStats.hasError &&
@@ -1831,14 +1775,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     return status.isOpen ? 'market_hours' : 'after_hours_trading';
   })();
 
-  // Determine risk disclaimer source and HIP type based on market
-  const riskDisclaimerParams = useMemo(() => {
-    const isHip3 = !!market?.marketSource;
-    return {
-      source: isHip3 ? market.marketSource : 'Hyperliquid',
-    };
-  }, [market?.marketSource]);
-
   // Determine if any action buttons will be visible
   const hasLongShortButtons = useMemo(
     () => !isLoadingPosition,
@@ -2003,7 +1939,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         key: 'recent-trades',
         visible: Boolean(market?.symbol) && isDeferredReady,
         content: market?.symbol ? (
-          <PerpsMarketTradesList symbol={market.symbol} />
+          <PerpsMarketTradesList
+            symbol={market.symbol}
+            providerId={market.providerId}
+          />
         ) : null,
       },
       {
@@ -2120,7 +2059,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-chart-skeleton`}
     />
   );
-  if (isMarketContextReady && isAdvancedChartEnabled && market?.symbol) {
+  if (isMarketContextReady && market?.symbol) {
     detailChartContent = (
       <PerpsAdvancedChart
         key={`${market.symbol}-${market.providerId ?? ''}-${marketContextKey}-${advancedChartResetKey}`}
@@ -2147,33 +2086,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         fallbackFetchMoreHistory={fetchMoreHistory}
         paginationDuration={TimeDuration.YearToDate}
         showIndicatorBar
-      />
-    );
-  } else if (
-    isMarketContextReady &&
-    market?.symbol &&
-    candleData?.symbol === market.symbol &&
-    candleData.interval === selectedCandlePeriod &&
-    !isLoadingHistory
-  ) {
-    detailChartContent = (
-      <TradingViewChart
-        // Remount on an exchange switch: the chart's incremental-update check
-        // cannot tell two exchanges' same-shaped histories apart and would
-        // keep the previous exchange's older candles.
-        key={`${market.symbol}-${market.providerId ?? ''}`}
-        ref={chartRef}
-        candleData={candleData}
-        height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
-        visibleCandleCount={visibleCandleCount}
-        tpslLines={tpslLines}
-        symbol={market.symbol}
-        showOverlay={false}
-        coloredVolume
-        onOhlcDataChange={setOhlcData}
-        onNeedMoreHistory={fetchMoreHistory}
-        onVisibleCandleCountChange={onVisibleCandleCountChange}
-        testID={`${PerpsMarketDetailsViewSelectorsIDs.CONTAINER}-tradingview-chart`}
       />
     );
   }
@@ -2206,7 +2118,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           variant={TextVariant.BodyXs}
           color={TextColor.TextAlternative}
         >
-          {strings('perps.risk_disclaimer', riskDisclaimerParams)}{' '}
+          {strings('perps.risk_disclaimer')}{' '}
           <Text
             variant={TextVariant.BodyXs}
             color={TextColor.TextAlternative}
@@ -2589,10 +2501,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       )}
 
       {/* More Candle Periods Bottom Sheet - Rendered at root level */}
-      {/* Remount on market change so a draft cannot carry into another market. */}
       {isTradeOnSheetVisible ? (
         <PerpsTradeOnSheet
-          key={routeMarket?.symbol}
           selectedProviderId={tradeVenueId}
           defaultProviderId={defaultProvider}
           venues={tradeOnVenues}
@@ -2674,7 +2584,6 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           onClose={handleFullscreenChartClose}
           onIntervalChange={handleCandlePeriodChange}
           onVisibleCandleCountChange={onVisibleCandleCountChange}
-          isAdvancedChartEnabled={isAdvancedChartEnabled}
           providerId={market?.providerId}
           symbol={market?.symbol}
           positionSize={existingPosition?.size}
