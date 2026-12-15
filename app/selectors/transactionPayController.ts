@@ -202,6 +202,12 @@ export const selectTransactionPayIsPostQuoteByTransactionId = createSelector(
   (transactionData) => transactionData?.isPostQuote ?? false,
 );
 
+export const selectTransactionPayIsTrueExactOutputByTransactionId =
+  createSelector(
+    selectTransactionDataByTransactionId,
+    (transactionData) => transactionData?.isTrueExactOutput ?? false,
+  );
+
 export const selectTransactionPayFiatPaymentByTransactionId = createSelector(
   selectTransactionDataByTransactionId,
   (transactionData) => transactionData?.fiatPayment,

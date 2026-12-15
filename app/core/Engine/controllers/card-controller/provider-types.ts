@@ -173,6 +173,8 @@ export interface CardAuthTokens {
   cardholderAccountId?: string;
   accountAddress?: string;
   keyringId?: string;
+  /** MetaMask profile the session was signed in under (card-link bearer `sub`). */
+  profileId?: string;
 }
 
 export type AuthTokenValidity = 'valid' | 'needs_refresh' | 'expired';

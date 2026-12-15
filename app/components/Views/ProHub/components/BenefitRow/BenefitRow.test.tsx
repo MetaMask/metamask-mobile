@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import BenefitRow from './BenefitRow';
 
 jest.mock('@metamask/design-system-twrnc-preset', () => ({
@@ -100,5 +100,25 @@ describe('BenefitRow', () => {
       max: 100,
       now: 40,
     });
+  });
+
+  it('calls onPress when the title is pressed', () => {
+    const onPress = jest.fn();
+    const { getByTestId } = renderRow({ onPress });
+
+    fireEvent.press(getByTestId(`${ROW_ID}-link`));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(getByTestId(`${ROW_ID}-link`).props.accessibilityRole).toBe(
+      'button',
+    );
+  });
+
+  it('is not a button without onPress', () => {
+    const { getByTestId } = renderRow({});
+
+    expect(
+      getByTestId(`${ROW_ID}-link`).props.accessibilityRole,
+    ).toBeUndefined();
   });
 });

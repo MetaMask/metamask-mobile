@@ -14,8 +14,6 @@ export interface FilterButtonProps {
   disabled?: boolean;
   /** Optional Tailwind class overrides for layout in custom contexts */
   className?: string;
-  /** @deprecated Use `className` instead. */
-  twClassName?: string;
   /** Optional icon name to show before the label (e.g., for sort direction indicators) */
   iconName?: IconName;
 }
@@ -26,7 +24,6 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
   onPress,
   disabled = false,
   className,
-  twClassName,
   iconName,
 }) => (
   <SelectButton
@@ -36,7 +33,7 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
     isDisabled={disabled}
     variant={SelectButtonVariant.Primary}
     startIconName={iconName}
-    className={['shrink-0', twClassName, className].filter(Boolean).join(' ')}
+    className={['shrink-0', className].filter(Boolean).join(' ')}
   />
 );
 

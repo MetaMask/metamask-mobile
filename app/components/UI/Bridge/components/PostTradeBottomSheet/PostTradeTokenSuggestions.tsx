@@ -154,7 +154,7 @@ export const PostTradeTokenSuggestions = ({
         rowCount={2}
         maxPills={20}
         listTestId={PostTradeBottomSheetTestIds.SUGGESTIONS_LIST}
-        wrapperTwClassName="bg-transparent"
+        wrapperClassName="bg-transparent"
       />
     </Box>
   );

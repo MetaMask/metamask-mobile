@@ -13,6 +13,9 @@ const INTEGER_PATTERN = /^-?\d+$/u;
 export const parseBaseUnits = (value: string | undefined): bigint =>
   value && INTEGER_PATTERN.test(value.trim()) ? BigInt(value.trim()) : 0n;
 
+export const usdFromBaseUnits = (baseUnits: string) =>
+  Number(baseUnits) / 10 ** USDC_DECIMALS;
+
 /** Human-readable USDC to base units; extra decimals are truncated. */
 export const parseUsdcAmount = (
   amount: string | number | undefined,

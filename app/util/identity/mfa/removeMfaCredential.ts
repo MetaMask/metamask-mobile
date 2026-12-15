@@ -6,8 +6,8 @@ import Engine from '../../../core/Engine';
 
 /**
  * Removes one of the profile's methods and caches the ones left. It needs a
- * verification from `verifyOrEnroll` with another type of method: the server
- * refuses one with the same type, and the last method.
+ * verification from `verifyOrEnroll` with another of the profile's methods;
+ * the server decides which it accepts, and refuses to remove the last one.
  *
  * @param credential - The method to remove.
  * @param reason - The operation, for tracing.

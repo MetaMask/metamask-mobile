@@ -1,4 +1,4 @@
-import type { VaultCompositionResponse } from '../../../../types/moneyVaultComposition';
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 
 export interface MoneyVaultCompositionMarketsTableProps {
   allocationLabel: string;

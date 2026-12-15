@@ -122,6 +122,7 @@ export const createMockPerpsControllerState = (
   hasExplicitDefaultProviderSelection: false,
   hasExplicitProviderSelection: false,
   hasMigratedToMultiProvider: false,
+  perpsAccess: null,
   isTestnet: false,
   initializationState: 'initialized' as InitializationState,
   initializationError: null,

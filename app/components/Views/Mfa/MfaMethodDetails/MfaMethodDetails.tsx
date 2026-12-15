@@ -147,12 +147,8 @@ const MfaMethodDetails = () => {
     method === 'passkey'
       ? getActivePasskeys(credentials)[index]
       : active.find(({ type }) => type === method);
-  // The server only accepts a verification with another type of method.
-  const others = active.filter(({ type }) => type !== method);
-  // Other passkeys can't prove it's the user for removing a passkey.
-  const hasOtherPasskeys =
-    method === 'passkey' &&
-    active.some((other) => other !== credential && other.type === 'passkey');
+  // Any other method can prove it's the user, another passkey included.
+  const others = active.filter((other) => other !== credential);
   const copy = COPY[method];
 
   if (!credential) {
@@ -203,9 +199,7 @@ const MfaMethodDetails = () => {
     if (sheet === 'confirm') {
       return copy.removeDescription;
     }
-    return hasOtherPasskeys
-      ? 'mfa.settings.only_passkeys_description'
-      : copy.lastDescription;
+    return copy.lastDescription;
   };
 
   const closeSheet = (then?: () => void) =>

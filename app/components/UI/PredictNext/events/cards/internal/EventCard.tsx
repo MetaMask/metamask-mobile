@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import {
   Pressable as NativePressable,
   type PressableProps,
+  StyleSheet,
+  type ViewProps,
 } from 'react-native';
 import {
   AvatarBase,
@@ -35,12 +37,14 @@ import {
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
 import { OutcomeRow as SharedOutcomeRow } from '../../shared/ui';
+import { EventCardTestIds } from '../EventCard.testIds';
 
 export const EVENT_CARD_VISIBLE_MARKET_COUNT = 3;
 
 interface RootProps {
   children: React.ReactNode;
   testID?: string;
+  background?: { onPress: () => void; testID: string };
   /** Additional Tailwind classes for the card body layout. */
   className?: string;
 }
@@ -52,6 +56,7 @@ const DEFAULT_CARD_LAYOUT_CLASS_NAME = 'gap-3 p-4 pt-3';
 const Root = ({
   children,
   testID,
+  background,
   className = DEFAULT_CARD_LAYOUT_CLASS_NAME,
 }: RootProps) => (
   <Box
@@ -64,6 +69,17 @@ const Root = ({
       .join(' ')}
     testID={testID}
   >
+    {/* Non-pressable layout wrappers over this target need box-none so taps
+        on padding and gaps reach it; quote pills stay separate targets. */}
+    {background ? (
+      <NativePressable
+        accessible={false}
+        focusable={false}
+        onPress={background.onPress}
+        style={StyleSheet.absoluteFill}
+        testID={background.testID}
+      />
+    ) : null}
     {children}
   </Box>
 );
@@ -121,10 +137,16 @@ const Subtitle = ({
 const Body = ({
   children,
   className,
+  pointerEvents,
 }: {
   children: React.ReactNode;
   className?: string;
-}) => <Box className={className}>{children}</Box>;
+  pointerEvents?: ViewProps['pointerEvents'];
+}) => (
+  <Box className={className} pointerEvents={pointerEvents}>
+    {children}
+  </Box>
+);
 
 const Actions = ({ children }: { children: React.ReactNode }) => (
   <Box className="flex-row gap-2 pt-2">{children}</Box>
@@ -137,10 +159,15 @@ const Action = ({ children }: { children: React.ReactNode }) => (
 interface FooterProps {
   children: React.ReactNode;
   testID?: string;
+  className?: string;
 }
 
-const Footer = ({ children, testID }: FooterProps) => (
-  <Box className="flex-row items-center justify-between" testID={testID}>
+const Footer = ({
+  children,
+  testID,
+  className = 'flex-row items-center justify-between',
+}: FooterProps) => (
+  <Box className={className} testID={testID}>
     {children}
   </Box>
 );
@@ -173,14 +200,56 @@ const Volume = ({ value, testID }: { value?: string; testID?: string }) => {
   return volume === undefined ? null : (
     <Text
       variant={TextVariant.BodyXs}
-      fontWeight={FontWeight.Medium}
+      fontWeight={FontWeight.Regular}
       color={TextColor.TextAlternative}
       testID={testID}
     >
-      ${volume} Vol
+      {strings('predict_next.event.card_volume_label', { volume })}
     </Text>
   );
 };
+
+interface VolumeFooterProps {
+  /** The Event's volume. The row renders nothing without one. */
+  volume?: string;
+  /** Opens the Event, like the rest of the card. */
+  onPress: () => void;
+  /**
+   * Extra classes for the row, such as side padding on a card whose Root has
+   * none. Padding here stays inside the touch target.
+   */
+  className?: string;
+  testID?: string;
+  volumeTestID?: string;
+}
+
+/**
+ * The bottom row shared by every card format: the volume pinned to the right,
+ * as "$4.2M vol.". The row is a touch target that opens the Event, and it
+ * renders nothing for an Event with no volume. A card with no horizontal
+ * padding of its own pads this row in its caller.
+ */
+const VolumeFooter = ({
+  volume,
+  onPress,
+  className,
+  testID,
+  volumeTestID,
+}: VolumeFooterProps) =>
+  formatVolume(volume) === undefined ? null : (
+    <NativePressable
+      onPress={onPress}
+      accessible={false}
+      focusable={false}
+      testID={testID}
+    >
+      <Footer
+        className={`flex-row items-center justify-end${className ? ` ${className}` : ''}`}
+      >
+        <Volume value={volume} testID={volumeTestID} />
+      </Footer>
+    </NativePressable>
+  );
 
 const MoreMarkets = ({
   count,
@@ -349,6 +418,7 @@ interface OutcomeRowProps {
   label?: string;
   /** Avatar image; the row has no avatar when absent or on load error. */
   imageUrl?: string;
+  onPress?: () => void;
   onOrder?: (
     event: PredictEvent,
     market: PredictMarket,
@@ -367,10 +437,12 @@ const OutcomeRow = ({
   outcome,
   label = outcome.label,
   imageUrl,
+  onPress,
   onOrder,
   testID,
 }: OutcomeRowProps) => {
   const { colors } = useTheme();
+  const tw = useTailwind();
   const isTradeable = isOutcomeTradeable(market, outcome);
   const canOrder = onOrder && isTradeable;
   const hasPrice = Boolean(
@@ -380,8 +452,16 @@ const OutcomeRow = ({
   const isYesOutcome = outcome.side === 'yes';
 
   return (
-    <SharedOutcomeRow.Root>
-      <Box className="min-w-0 flex-1 flex-row items-center gap-2">
+    <SharedOutcomeRow.Root pointerEvents="box-none">
+      <NativePressable
+        accessible={false}
+        focusable={false}
+        onPress={onPress}
+        testID={testID ? EventCardTestIds.outcomeContent(testID) : undefined}
+        style={tw.style(
+          'min-w-0 flex-1 flex-row items-center gap-2 self-stretch',
+        )}
+      >
         {imageUrl ? (
           <OutcomeRowAvatar imageUrl={imageUrl} testID={testID} />
         ) : null}
@@ -392,7 +472,7 @@ const OutcomeRow = ({
           lineTestID={testID ? `${testID}-bar` : undefined}
           variant={TextVariant.BodySm}
         />
-      </Box>
+      </NativePressable>
       <SharedOutcomeRow.Quote
         price={price}
         tone={canOrder ? (isYesOutcome ? 'success' : 'error') : undefined}
@@ -424,6 +504,7 @@ export const EventCard = {
   FooterLeading,
   MetadataTag,
   Volume,
+  VolumeFooter,
   MoreMarkets,
   OutcomeRow,
   HeaderRow,

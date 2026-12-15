@@ -66,7 +66,9 @@ const formatInterestEarned = (
  * Since-inception interest for the premium vault.
  *
  * Uses the primary Money account address. The vault address comes from the
- * Plus subscription's crypto payment method. The chain id comes from
+ * Plus subscription's crypto payment method, falling back to
+ * `moneyAccountPremiumVaultConfig.boringVault` when that payment method has no
+ * token address (for example, card payments). The chain id comes from
  * `moneyAccountPremiumVaultConfig`.
  *
  * @returns The interest query and the formatted earnings.
@@ -79,7 +81,9 @@ const useMoneyPremiumAccountInterest =
       selectMoneyAccountPremiumVaultConfig,
     );
     const address = primaryMoneyAccount?.address;
-    const vaultAddress = readVaultAddress(plusSubscription?.paymentMethod);
+    const vaultAddress =
+      readVaultAddress(plusSubscription?.paymentMethod) ??
+      premiumVaultConfig?.boringVault;
     const chainId = premiumVaultConfig
       ? Number(premiumVaultConfig.chainId)
       : undefined;

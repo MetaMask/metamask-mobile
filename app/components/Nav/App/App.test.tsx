@@ -88,6 +88,10 @@ jest.mock('../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations', () => ({
   useQuickBuyToastRegistrations: jest.fn().mockReturnValue([]),
 }));
 
+jest.mock('../../UI/Bridge/hooks/useBridgeToastRegistrations', () => ({
+  useBridgeToastRegistrations: jest.fn().mockReturnValue([]),
+}));
+
 jest.mock('../../Views/SocialLeaderboard/PostTradeShareBottomSheet', () => ({
   PostTradeShareBottomSheet: () => null,
 }));
@@ -260,6 +264,18 @@ jest.mock('../../Views/ProHub/screens/Membership', () => () => (
 jest.mock('../../Views/ProHub/screens/Earned', () => () => (
   <MockView testID="mock-pro-hub-earned" />
 ));
+jest.mock('../../Views/ProHub/screens/ProHubDetail', () => ({
+  MembershipValue: () => <MockView testID="mock-pro-hub-membership-value" />,
+  MoneyEarnings: () => <MockView testID="mock-pro-hub-money-earnings" />,
+  CardEarnings: () => <MockView testID="mock-pro-hub-card-earnings" />,
+  SwapsEarnings: () => <MockView testID="mock-pro-hub-swaps-earnings" />,
+  PredictEarnings: () => <MockView testID="mock-pro-hub-predict-earnings" />,
+  PerpsEarnings: () => <MockView testID="mock-pro-hub-perps-earnings" />,
+  PrioritySupport: () => <MockView testID="mock-pro-hub-priority-support" />,
+  TransactionProtection: () => (
+    <MockView testID="mock-pro-hub-transaction-protection" />
+  ),
+}));
 jest.mock('../../Views/ProHub/screens/CancelMembership', () => () => (
   <MockView testID="mock-pro-hub-cancel-membership" />
 ));
@@ -334,6 +350,12 @@ jest.mock('../../../util/trace', () => ({
   ...jest.requireActual('../../../util/trace'),
   trace: (...args: unknown[]) => mockTrace(...args),
   endTrace: (...args: unknown[]) => mockEndTrace(...args),
+}));
+
+const mockMarkStartup = jest.fn();
+jest.mock('../../../core/Performance/startupStageSpans', () => ({
+  ...jest.requireActual('../../../core/Performance/startupStageSpans'),
+  markStartup: (...args: unknown[]) => mockMarkStartup(...args),
 }));
 
 const mockCheckIsSeedlessPasswordOutdated = jest
@@ -1399,6 +1421,16 @@ describe('App', () => {
       });
     });
 
+    it('marks the first commit for the startup recorder after mount', async () => {
+      mockMarkStartup.mockClear();
+
+      renderApp();
+
+      await waitFor(() => {
+        expect(mockMarkStartup).toHaveBeenCalledWith('appFirstCommit');
+      });
+    });
+
     it('queues Homepage Ready at app open for an unlocked existing user', () => {
       renderApp(getHomepageReadyState(true));
 
@@ -1957,6 +1989,31 @@ describe('App', () => {
 
       await waitFor(() => {
         expect(getByTestId('mock-pro-hub-cancel-membership')).toBeTruthy();
+      });
+    });
+
+    it.each([
+      [Routes.PRO_HUB.MEMBERSHIP_VALUE, 'mock-pro-hub-membership-value'],
+      [Routes.PRO_HUB.MONEY_EARNINGS, 'mock-pro-hub-money-earnings'],
+      [Routes.PRO_HUB.CARD_EARNINGS, 'mock-pro-hub-card-earnings'],
+      [Routes.PRO_HUB.SWAPS_EARNINGS, 'mock-pro-hub-swaps-earnings'],
+      [Routes.PRO_HUB.PREDICT_EARNINGS, 'mock-pro-hub-predict-earnings'],
+      [Routes.PRO_HUB.PERPS_EARNINGS, 'mock-pro-hub-perps-earnings'],
+      [Routes.PRO_HUB.PRIORITY_SUPPORT, 'mock-pro-hub-priority-support'],
+      [
+        Routes.PRO_HUB.TRANSACTION_PROTECTION,
+        'mock-pro-hub-transaction-protection',
+      ],
+    ])('renders the %s screen', async (routeName, mockTestId) => {
+      const routeState = {
+        index: 0,
+        routes: [{ name: routeName }],
+      };
+
+      const { getByTestId } = renderAppAtRoute(routeState);
+
+      await waitFor(() => {
+        expect(getByTestId(mockTestId)).toBeTruthy();
       });
     });
 

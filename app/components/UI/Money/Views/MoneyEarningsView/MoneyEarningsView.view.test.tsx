@@ -1279,6 +1279,12 @@ describe('MoneyEarningsView', () => {
     };
 
     it('renders allocation data after the Allocation tab is selected', async () => {
+      let requestedCompositionUrl = '';
+      setupMoneyAllocationApiMock({
+        onCompositionRequest: (url) => {
+          requestedCompositionUrl = url;
+        },
+      });
       const { findByTestId, findByText, getByTestId, getByText } =
         await renderOnAllocationTab();
 
@@ -1392,6 +1398,9 @@ describe('MoneyEarningsView', () => {
       expect(
         getByText(strings('money.earnings.risks_and_disclosures.title')),
       ).toBeOnTheScreen();
+      expect(requestedCompositionUrl).toBe(
+        'https://money.api.cx.metamask.io/v1/vaults/0xb4563bcd3b7764ccbf497f515585f70b6c3ea5ae/composition?chain_id=143',
+      );
     });
 
     it('updates the allocation hero while a segment is held and resets it on release', async () => {

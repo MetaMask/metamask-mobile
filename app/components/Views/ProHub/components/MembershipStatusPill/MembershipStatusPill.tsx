@@ -4,7 +4,6 @@ import {
   BoxAlignItems,
   BoxFlexDirection,
   FontWeight,
-  IconColor,
   Text,
   TextColor,
   TextVariant,
@@ -14,7 +13,7 @@ import CapsuleGlass from '../../../../../component-library/components-temp/Capsu
 import { useTheme } from '../../../../../util/theme';
 import { ProHubTestIds } from '../../ProHub.testIds';
 import {
-  MembershipStatusKind,
+  isActiveMembershipStatus,
   type MembershipBannerModel,
 } from '../MembershipBanner/MembershipBanner.utils';
 import StatusDot from './StatusDot';
@@ -26,29 +25,19 @@ interface MembershipStatusPillProps {
 }
 
 /**
- * Header pill with the membership status. The dot is lime for a healthy
- * membership and takes the alert color when the banner model has one.
+ * Header pill with the membership status. Shows only two states:
+ * Active (green dot) or Deactivated (red dot).
  */
 const MembershipStatusPill = ({
   model,
   isGlass,
 }: MembershipStatusPillProps) => {
   const { colors } = useTheme();
-
-  const dotColorByIconColor: Partial<Record<IconColor, string>> = {
-    [IconColor.WarningDefault]: colors.warning.default,
-    [IconColor.ErrorDefault]: colors.error.default,
-    [IconColor.PrimaryDefault]: colors.primary.default,
-  };
-  // A healthy status is green. An unavailable status is not healthy, so it
-  // gets a neutral dot.
-  const fallbackDotColor =
-    model.statusKind === MembershipStatusKind.Unavailable
-      ? colors.icon.muted
-      : colors.success.default;
-  const dotColor =
-    (model.iconColor && dotColorByIconColor[model.iconColor]) ??
-    fallbackDotColor;
+  const isActive = isActiveMembershipStatus(model);
+  const dotColor = isActive ? colors.success.default : colors.error.default;
+  const labelKey = isActive
+    ? 'pro_hub.membership_status.active'
+    : 'pro_hub.membership_status.deactivated';
 
   const content = (
     <>
@@ -62,7 +51,7 @@ const MembershipStatusPill = ({
         color={TextColor.TextDefault}
         testID={ProHubTestIds.MEMBERSHIP_STATUS_LABEL}
       >
-        {strings(model.statusKey)}
+        {strings(labelKey)}
       </Text>
     </>
   );

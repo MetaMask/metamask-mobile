@@ -15,8 +15,7 @@ describe('rewardsDashboardViewedTracking', () => {
     it('maps the Money dashboard referral payload', () => {
       const referralMe = {
         roles: ['REFERRER', 'COPY_TRADING'],
-        ui_variant: 'REFERRER',
-      } as Pick<ReferralMeDto, 'roles' | 'ui_variant'>;
+      } as Pick<ReferralMeDto, 'roles'>;
 
       const properties = buildRewardsDashboardViewedProperties({
         dashboard: RewardsDashboardKind.REWARDS_MONEY,
@@ -47,8 +46,7 @@ describe('rewardsDashboardViewedTracking', () => {
     it('passes a new role through as a lowercase string', () => {
       const referralMe = {
         roles: ['FUTURE_ROLE'],
-        ui_variant: 'NONE',
-      } as unknown as Pick<ReferralMeDto, 'roles' | 'ui_variant'>;
+      } as unknown as Pick<ReferralMeDto, 'roles'>;
 
       const properties = buildRewardsDashboardViewedProperties({
         dashboard: RewardsDashboardKind.REWARDS,

@@ -55,7 +55,30 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
+  });
+
+  it('calls onItemPress with the id of the pressed allowance', () => {
+    const onItemPress = jest.fn();
+    const { getByTestId } = render(
+      <MemberPricingOnTrades onItemPress={onItemPress} />,
+    );
+
+    fireEvent.press(
+      getByTestId(MemberPricingOnTradesTestIds.ROW_LINK('perps')),
+    );
+
+    expect(onItemPress).toHaveBeenCalledWith('perps');
+  });
+
+  it('does not make a row a button without onItemPress', () => {
+    const { getByTestId } = renderMemberPricingOnTrades();
+
+    expect(
+      getByTestId(MemberPricingOnTradesTestIds.ROW_LINK('swaps')).props
+        .accessibilityRole,
+    ).toBeUndefined();
   });
 
   it('renders a row and progress bar for each trade allowance', () => {
@@ -88,6 +111,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -101,6 +125,26 @@ describe('MemberPricingOnTrades', () => {
     expect(getByTestId(MemberPricingOnTradesTestIds.SECTION)).toBeOnTheScreen();
   });
 
+  it('renders skeletons instead of cached rows while benefits refresh', () => {
+    mockUseMoneyAccountPlusBenefits.mockReturnValue({
+      status: MoneyAccountPlusBenefitsStatus.Ready,
+      items: MOCK_TRADE_ALLOWANCES,
+      resetsOn: 'Sep 15',
+      retry: jest.fn(),
+      benefitsPaused: false,
+      isRefreshing: true,
+    });
+
+    const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
+
+    expect(
+      getByTestId(MemberPricingOnTradesTestIds.LOADING_SKELETON),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(MemberPricingOnTradesTestIds.ROW('swaps')),
+    ).not.toBeOnTheScreen();
+  });
+
   it('renders an error with retry when benefits cannot be loaded', () => {
     const retry = jest.fn();
     mockUseMoneyAccountPlusBenefits.mockReturnValue({
@@ -109,6 +153,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry,
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -132,6 +177,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -155,6 +201,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: true,
+      isRefreshing: false,
     });
 
     const { getByTestId } = renderMemberPricingOnTrades();
@@ -174,6 +221,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: true,
+      isRefreshing: false,
     });
 
     const { getByTestId } = renderMemberPricingOnTrades();
@@ -190,6 +238,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: undefined,
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -210,6 +259,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { getByTestId, queryByTestId } = renderMemberPricingOnTrades();
@@ -229,6 +279,7 @@ describe('MemberPricingOnTrades', () => {
       resetsOn: 'Sep 15',
       retry: jest.fn(),
       benefitsPaused: false,
+      isRefreshing: false,
     });
 
     const { queryByTestId } = renderMemberPricingOnTrades();

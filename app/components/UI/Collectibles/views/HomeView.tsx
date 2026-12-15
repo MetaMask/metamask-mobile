@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { TabView, type SceneRendererProps } from 'react-native-tab-view';
 import { strings } from '../../../../../locales/i18n';
 import TabViewBar, {
@@ -14,7 +14,8 @@ import { collectiblesTabs, type CollectiblesTab } from '../routeNames';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
 interface Props {
-  initialTab?: CollectiblesTab;
+  tab?: CollectiblesTab;
+  onTabChange: (tab: CollectiblesTab) => void;
 }
 
 const routes: TabViewRoute[] = collectiblesTabs.map((tab) => ({
@@ -22,19 +23,29 @@ const routes: TabViewRoute[] = collectiblesTabs.map((tab) => ({
   title: strings(`collectibles.tabs.${tab}`),
 }));
 
-const scenes: Record<CollectiblesTab, () => React.JSX.Element> = {
+interface SceneProps {
+  jumpTo: (tab: CollectiblesTab) => void;
+}
+
+const scenes: Record<
+  CollectiblesTab,
+  (props: SceneProps) => React.JSX.Element
+> = {
   popular: PopularView,
   packs: PackListingsView,
   collection: CollectionView,
   marketplace: MarketplaceView,
 };
 
-function renderScene({ route }: { route: TabViewRoute }) {
+function renderScene({
+  route,
+  jumpTo,
+}: SceneRendererProps & { route: TabViewRoute }) {
   const Scene = scenes[route.key as CollectiblesTab];
 
   return (
     <ErrorBoundary view={`Collectibles-${route.key}`}>
-      <Scene />
+      <Scene jumpTo={jumpTo} />
     </ErrorBoundary>
   );
 }
@@ -47,14 +58,13 @@ function renderTabBar(
   return <TabViewBar {...props} testID={collectiblesTestIds.tabBar} />;
 }
 
-export function HomeView({ initialTab }: Props) {
-  const tabIndex = collectiblesTabs.indexOf(initialTab ?? 'popular');
-  const [index, setIndex] = useState(tabIndex === -1 ? 0 : tabIndex);
+export function HomeView({ tab, onTabChange }: Props) {
+  const index = Math.max(collectiblesTabs.indexOf(tab ?? 'popular'), 0);
 
   return (
     <TabView
       navigationState={{ index, routes }}
-      onIndexChange={setIndex}
+      onIndexChange={(i) => onTabChange(collectiblesTabs[i])}
       renderScene={renderScene}
       renderTabBar={renderTabBar}
       initialLayout={TAB_VIEW_INITIAL_LAYOUT}

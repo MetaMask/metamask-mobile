@@ -19,6 +19,7 @@ import { Skeleton } from '../../../../component-library/components-temp/Skeleton
 import ChartCandleSkeleton from '../ChartCandleSkeleton';
 import { useStyles } from '../../../../component-library/hooks';
 import styleSheet, { DEFAULT_CHART_HEIGHT } from './AdvancedChart.styles';
+import { AdvancedChartSelectorsIDs } from './AdvancedChart.testIds';
 import {
   createAdvancedChartTemplate,
   CHARTING_LIBRARY_BASE_URL,
@@ -1238,7 +1239,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             (skeletonVariant === 'candles' ? (
               <View
                 style={styles.skeletonOverlay}
-                testID="advanced-chart-skeleton"
+                testID={AdvancedChartSelectorsIDs.SKELETON}
               >
                 <ChartCandleSkeleton height={height} />
               </View>
@@ -1247,7 +1248,7 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
                 height={height}
                 width="100%"
                 style={styles.skeletonOverlay}
-                testID="advanced-chart-skeleton"
+                testID={AdvancedChartSelectorsIDs.SKELETON}
               />
             ))}
         </View>

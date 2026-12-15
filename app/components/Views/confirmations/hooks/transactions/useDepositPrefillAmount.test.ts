@@ -10,10 +10,7 @@ import {
   DepositPrefillStatus,
   useDepositPrefillAmount,
 } from './useDepositPrefillAmount';
-import {
-  selectMetaMaskPayFlags,
-  selectDepositLimits,
-} from '../../../../../selectors/featureFlagController/confirmations';
+import { selectMetaMaskPayFlags } from '../../../../../selectors/featureFlagController/confirmations';
 import { selectAccountOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
 import {
   selectStablecoins,
@@ -55,7 +52,6 @@ jest.mock(
       '../../../../../selectors/featureFlagController/confirmations',
     ),
     selectMetaMaskPayFlags: jest.fn(),
-    selectDepositLimits: jest.fn(),
   }),
 );
 
@@ -99,7 +95,6 @@ const useTransactionPayFiatPaymentMock = jest.mocked(
 );
 const selectMetaMaskPayFlagsMock =
   selectMetaMaskPayFlags as unknown as jest.Mock;
-const selectDepositLimitsMock = selectDepositLimits as unknown as jest.Mock;
 const selectAccountOverrideMock =
   selectAccountOverrideByTransactionId as unknown as jest.Mock;
 const getMoneyAccountDepositIntentMock = jest.mocked(
@@ -159,7 +154,6 @@ function setupMocks(
   overrides: {
     prefilledAmountDefault?: { enabled: boolean };
     prefilledAmountOverrides?: Record<string, { enabled: boolean }>;
-    depositLimits?: Record<string, number>;
     payToken?: TransactionPaymentToken | null;
     /** Reactive balance, when it must differ from the pay token snapshot. */
     payBalanceUsd?: number;
@@ -175,7 +169,6 @@ function setupMocks(
   const {
     prefilledAmountDefault = { enabled: false },
     prefilledAmountOverrides = { moneyAccountDeposit: { enabled: true } },
-    depositLimits = {},
     transactionMeta = makeTransactionMeta(),
     availableTokenBalances = [1000],
     availableTokensDisabled = false,
@@ -224,7 +217,6 @@ function setupMocks(
       overrides: prefilledAmountOverrides,
     },
   });
-  selectDepositLimitsMock.mockReturnValue(depositLimits);
   selectAccountOverrideMock.mockReturnValue(overrides.accountOverride);
   getMoneyAccountDepositIntentMock.mockReturnValue(
     depositIntent as ReturnType<typeof getMoneyAccountDepositIntent>,
@@ -233,12 +225,14 @@ function setupMocks(
 
 function runHook(options?: {
   autoSelectFiatPayment?: boolean;
+  disableDepositPrefill?: boolean;
   stableTokens?: Record<string, Json>;
 }) {
   return renderHookWithProvider(
     () =>
       useDepositPrefillAmount({
         autoSelectFiatPayment: options?.autoSelectFiatPayment,
+        disableDepositPrefill: options?.disableDepositPrefill,
       }),
     {
       state: options?.stableTokens
@@ -281,7 +275,6 @@ describe('useDepositPrefillAmount', () => {
       expect(result.current).toEqual({
         prefillAmount: undefined,
         percentage: undefined,
-        isLimitCapped: false,
         status: DepositPrefillStatus.Disabled,
       });
     });
@@ -319,6 +312,72 @@ describe('useDepositPrefillAmount', () => {
         expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
       },
     );
+
+    it.each([
+      ['the default', { enabled: true }, {}],
+      [
+        'an override',
+        { enabled: false },
+        { [TransactionType.predictKalshiDeposit]: { enabled: true } },
+      ],
+    ])(
+      'returns disabled with disableDepositPrefill when %s prefill flag is on',
+      (_name, prefilledAmountDefault, prefilledAmountOverrides) => {
+        setupMocks({
+          prefilledAmountDefault,
+          prefilledAmountOverrides,
+          transactionMeta: makeTransactionMeta({
+            type: TransactionType.predictKalshiDeposit,
+            batchId: undefined,
+          }),
+        });
+
+        const { result } = runHook({ disableDepositPrefill: true });
+
+        expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+      },
+    );
+
+    it('returns disabled for a Money Account deposit with disableDepositPrefill', () => {
+      setupMocks();
+      expect(runHook().result.current.status).not.toBe(
+        DepositPrefillStatus.Disabled,
+      );
+
+      const { result } = runHook({ disableDepositPrefill: true });
+
+      expect(result.current.status).toBe(DepositPrefillStatus.Disabled);
+    });
+
+    it('keeps the prefill flag for a PredictNext deposit without disableDepositPrefill', () => {
+      setupMocks({
+        prefilledAmountDefault: { enabled: true },
+        prefilledAmountOverrides: {},
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.predictKalshiDeposit,
+          batchId: undefined,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).not.toBe(DepositPrefillStatus.Disabled);
+    });
+
+    it('keeps the default prefill flag for a Predict deposit', () => {
+      setupMocks({
+        prefilledAmountDefault: { enabled: true },
+        prefilledAmountOverrides: {},
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.predictDeposit,
+          batchId: undefined,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current.status).not.toBe(DepositPrefillStatus.Disabled);
+    });
 
     it('returns disabled for card intent even when treatment and flag enabled', () => {
       setupMocks({ depositIntent: 'card' });
@@ -377,7 +436,23 @@ describe('useDepositPrefillAmount', () => {
       expect(result.current).toEqual({
         prefillAmount: '5',
         percentage: undefined,
-        isLimitCapped: false,
+        status: DepositPrefillStatus.Prefilled,
+      });
+    });
+
+    it('normalizes comma-decimal explicit amounts when prefilling', () => {
+      useParamsMock.mockReturnValue({ amount: '10,36' });
+      setupMocks({
+        transactionMeta: makeTransactionMeta({
+          type: TransactionType.moneyAccountDeposit,
+        }),
+      });
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual({
+        prefillAmount: '10.36',
+        percentage: undefined,
         status: DepositPrefillStatus.Prefilled,
       });
     });
@@ -431,18 +506,16 @@ describe('useDepositPrefillAmount', () => {
       expect(result.current.status).toBe(DepositPrefillStatus.Skipped);
     });
 
-    it('preserves the explicit amount instead of capping it to balance or deposit limits', () => {
+    it('preserves the explicit amount instead of capping it to balance', () => {
       useParamsMock.mockReturnValue({ amount: '5' });
       setupMocks({
         payToken: makePayToken({ balanceUsd: '2' }),
-        depositLimits: { moneyAccountDeposit: 3 },
       });
 
       const { result } = runHook();
 
       expect(result.current.prefillAmount).toBe('5');
       expect(result.current.percentage).toBeUndefined();
-      expect(result.current.isLimitCapped).toBe(false);
     });
 
     it('leaves explicit fiat amounts on the input flow', () => {
@@ -519,7 +592,6 @@ describe('useDepositPrefillAmount', () => {
 
       expect(result.current.prefillAmount).toBe('500');
       expect(result.current.percentage).toBe(100);
-      expect(result.current.isLimitCapped).toBe(false);
     });
 
     it('prefills the full balance for every fallback stablecoin', () => {
@@ -539,7 +611,6 @@ describe('useDepositPrefillAmount', () => {
 
           expect(result.current.prefillAmount).toBe('1000');
           expect(result.current.percentage).toBe(100);
-          expect(result.current.isLimitCapped).toBe(false);
         }
       }
     });
@@ -575,7 +646,6 @@ describe('useDepositPrefillAmount', () => {
 
       expect(result.current.prefillAmount).toBe('1000');
       expect(result.current.percentage).toBe(100);
-      expect(result.current.isLimitCapped).toBe(false);
     });
 
     it('prefills 50% for a fallback stablecoin the stableTokens flag omits', () => {
@@ -606,21 +676,18 @@ describe('useDepositPrefillAmount', () => {
 
       expect(result.current.prefillAmount).toBe('500');
       expect(result.current.percentage).toBe(50);
-      expect(result.current.isLimitCapped).toBe(false);
     });
 
-    it('caps at deposit limit when balance exceeds it', () => {
+    it('does not cap large balances', () => {
       setupMocks({
         stablecoin: true,
         payToken: makePayToken({ balanceUsd: '200000' }),
-        depositLimits: { moneyAccountDeposit: 100000 },
       });
 
       const { result } = runHook();
 
-      expect(result.current.prefillAmount).toBe('100000');
+      expect(result.current.prefillAmount).toBe('200000');
       expect(result.current.percentage).toBe(100);
-      expect(result.current.isLimitCapped).toBe(true);
     });
 
     it('returns undefined when no payToken', () => {

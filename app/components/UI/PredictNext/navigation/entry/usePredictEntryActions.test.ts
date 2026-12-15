@@ -75,6 +75,24 @@ describe('usePredictEntryActions', () => {
       });
     });
 
+    it('returns to the open stack when pop is requested', () => {
+      const { result } = renderHook(() => usePredictEntryActions());
+
+      result.current.openPredict(
+        { type: 'home', entryPoint: 'main_trade_button' },
+        { pop: true },
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.PREDICT.ROOT,
+        {
+          screen: Routes.PREDICT.MARKET_LIST,
+          params: { entryPoint: 'main_trade_button' },
+        },
+        { pop: true },
+      );
+    });
+
     it('opens an Event through usePredictNavigation through the root', () => {
       const { result } = renderHook(() => usePredictEntryActions());
 
