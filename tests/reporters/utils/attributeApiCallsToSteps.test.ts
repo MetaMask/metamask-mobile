@@ -182,9 +182,9 @@ describe('attributeApiCallsToSteps', () => {
       expect(
         totals(
           [call(1_500)],
-          [windowOf('type amount → quote shown', 1_000, 2_000, 'network_only')],
+          [windowOf('Type amount → Quote shown', 1_000, 2_000, 'network_only')],
         ),
-      ).toEqual({ 'type amount → quote shown:network_only:during': 1 });
+      ).toEqual({ 'Type amount → Quote shown:network_only:during': 1 });
     });
 
     it('lets a specific step beat the broad phase containing it', () => {

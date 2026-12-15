@@ -22,17 +22,17 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
       test.setTimeout(10 * 60 * 1000); // 10 minutes
 
       const selectPerpsMainScreenTimer = new TimerHelper(
-        'Select Perps Main Screen',
+        'Perps tap → Perps tutorial',
         { ios: 1500, android: 4200 },
         currentDeviceDetails.platform,
       );
       const openAddFundsTimer = new TimerHelper(
-        'Open Add Funds',
+        'Add funds tap → Add funds screen',
         { ios: 5000, android: 4000 },
         currentDeviceDetails.platform,
       );
       const getQuoteTimer = new TimerHelper(
-        'Get Quote',
+        'Continue tap → Deposit quote',
         { ios: 6000, android: 7000 },
         currentDeviceDetails.platform,
       );

@@ -512,7 +512,7 @@ describe('PerformanceReporter', () => {
             {
               type: 'step',
               stepIndex: 0,
-              stepName: 'Open Add Funds',
+              stepName: 'Add funds tap → Add funds screen',
               actual: 6200,
               threshold: 4600,
             },
@@ -638,7 +638,7 @@ describe('PerformanceReporter', () => {
           {
             type: 'step',
             stepIndex: 0,
-            stepName: 'Open Add Funds',
+            stepName: 'Add funds tap → Add funds screen',
             actual: 7368,
             threshold: 4600,
           },
@@ -730,7 +730,7 @@ describe('PerformanceReporter', () => {
             {
               type: 'step',
               stepIndex: 0,
-              stepName: 'Open Add Funds',
+              stepName: 'Add funds tap → Add funds screen',
               actual: 7368,
               threshold: 4600,
             },
@@ -792,7 +792,7 @@ describe('PerformanceReporter', () => {
           {
             type: 'step',
             stepIndex: 0,
-            stepName: 'Open Add Funds',
+            stepName: 'Add funds tap → Add funds screen',
             actual: 5099,
             threshold: 4600,
           },
@@ -1315,7 +1315,7 @@ describe('PerformanceReporter', () => {
               ],
               networkWindows: [
                 {
-                  name: 'type amount → quote shown',
+                  name: 'Type amount → Quote shown',
                   startedAt: start + 4_000,
                   endedAt: start + 6_000,
                 },
@@ -1342,7 +1342,7 @@ describe('PerformanceReporter', () => {
               total,
             ]),
           ).toEqual([
-            ['type amount → quote shown', 'network_only', 1],
+            ['Type amount → Quote shown', 'network_only', 1],
             ['phase:login_wallet_home', 'phase', 1],
             ['unattributed', 'none', 2],
           ]);
