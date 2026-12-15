@@ -9,7 +9,9 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { ButtonIcon } from '@metamask/design-system-react-native';
+import { Share, StyleSheet } from 'react-native';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -292,6 +294,35 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent(
         /^This market settles on the average BTC price over the last 60 seconds before it closes, as reported by the CF Benchmarks BRTI index\./u,
       );
+    });
+
+    it('seats the back and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent);
+
+      await view.findByTestId(PredictEventScreenTestIds.SHARE_BUTTON);
+      const capsules = view.UNSAFE_getAllByType(CapsuleGlass);
+
+      expect(capsules).toHaveLength(2);
+      expect(
+        capsules.map((capsule) => capsule.findByType(ButtonIcon).props.testID),
+      ).toEqual(
+        expect.arrayContaining([
+          PredictEventScreenTestIds.BACK,
+          PredictEventScreenTestIds.SHARE_BUTTON,
+        ]),
+      );
+      for (const capsule of capsules) {
+        const surface = capsule.findAll(
+          (node) =>
+            typeof node.type === 'string' &&
+            StyleSheet.flatten(node.props.style)?.width === 40 &&
+            StyleSheet.flatten(node.props.style)?.height === 40,
+        );
+
+        expect(surface).toHaveLength(1);
+        expect(surface[0]).toHaveStyle({ width: 40, height: 40 });
+      }
     });
 
     it('shares the Up/Down Event deep link from the header', async () => {

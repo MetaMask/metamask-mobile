@@ -216,8 +216,8 @@ import {
 } from './fetchWithTimeout';
 import {
   clearPolymarketEdgeBlocked,
-  isPolymarketEdgeBlocked,
-  isPolymarketEdgeBlockedError,
+  arePolymarketRequestsPaused,
+  isPolymarketPauseError,
 } from './edgeBlock';
 
 /** Page size for Data API v2 paginated reads (positions). */
@@ -1314,7 +1314,7 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching markets by IDs:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('getMarketsByIds', {
@@ -1421,7 +1421,7 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error listing markets via Polymarket API:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('listMarkets', {
@@ -1452,7 +1452,7 @@ export class PolymarketProvider implements PredictProvider {
       // an empty list so the UI can keep static filters and hide dynamic ones.
       DevLogger.log('Error listing filter options via Polymarket API:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('listFilterOptions', {
@@ -1491,7 +1491,7 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error searching markets via Polymarket API:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('searchMarkets', {
@@ -1562,7 +1562,7 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching series events via Polymarket API:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('getMarketSeries', {
@@ -1626,7 +1626,7 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error fetching carousel markets:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('getCarouselMarkets', {}),
@@ -1726,7 +1726,7 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error getting price history via Polymarket API:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('getPriceHistory', {
@@ -1826,7 +1826,7 @@ export class PolymarketProvider implements PredictProvider {
           normalizedError.message,
           errorContext,
         );
-      } else if (!isPolymarketEdgeBlockedError(normalizedError)) {
+      } else if (!isPolymarketPauseError(normalizedError)) {
         Logger.error(normalizedError, errorContext);
       }
 
@@ -2884,7 +2884,7 @@ export class PolymarketProvider implements PredictProvider {
     } catch (error) {
       DevLogger.log('Error getting activity via Polymarket API:', error);
 
-      if (!isPolymarketEdgeBlockedError(error)) {
+      if (!isPolymarketPauseError(error)) {
         Logger.error(
           error instanceof Error ? error : new Error(String(error)),
           this.getErrorContext('fetchActivity'),
@@ -4091,10 +4091,7 @@ export class PolymarketProvider implements PredictProvider {
       try {
         accountState = await this.getAccountState({ ownerAddress: address });
       } catch (error) {
-        if (
-          !isPolymarketEdgeBlockedError(error) &&
-          !isPolymarketEdgeBlocked()
-        ) {
+        if (!isPolymarketPauseError(error) && !arePolymarketRequestsPaused()) {
           throw error;
         }
         // In an edge-blocked region getAccountState's Polymarket activity probe

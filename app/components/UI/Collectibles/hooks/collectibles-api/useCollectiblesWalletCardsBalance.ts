@@ -13,7 +13,7 @@ import type {
 /** Raw API balance, with the last complete collection total available offline. */
 export function useCollectiblesWalletCardsBalance(
   address: string,
-  { enabled = true }: CollectiblesQueryOptions = {},
+  { enabled = true, subscribed }: CollectiblesQueryOptions = {},
 ): UseQueryResult<CollectiblesApiResult<'getWalletCardsBalance'>> {
   const queryOptions = useCollectiblesQueryOptions(enabled);
   return useQuery<CollectiblesApiResult<'getWalletCardsBalance'>>({
@@ -22,6 +22,7 @@ export function useCollectiblesWalletCardsBalance(
       address,
     ).queryKey,
     ...queryOptions,
+    subscribed,
     networkMode: 'always',
   });
 }

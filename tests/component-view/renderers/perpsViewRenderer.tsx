@@ -47,6 +47,7 @@ import PerpsMarketListView from '../../../app/components/UI/Perps/Views/PerpsMar
 import PerpsSelectModifyActionView from '../../../app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView';
 import PerpsPositionsView from '../../../app/components/UI/Perps/Views/PerpsPositionsView/PerpsPositionsView';
 import PerpsHomeView from '../../../app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView';
+import PerpsSettingsView from '../../../app/components/UI/Perps/Views/PerpsSettingsView/PerpsSettingsView';
 import PerpsOrderBookView from '../../../app/components/UI/Perps/Views/PerpsOrderBookView/PerpsOrderBookView';
 import PerpsWithdrawView from '../../../app/components/UI/Perps/Views/PerpsWithdrawView/PerpsWithdrawView';
 import PerpsTransactionsView from '../../../app/components/UI/Perps/Views/PerpsTransactionsView/PerpsTransactionsView';
@@ -1203,6 +1204,15 @@ export function renderPerpsHomeView(options: RenderPerpsViewOptions = {}) {
   );
 }
 
+/**
+ * Renders PerpsSettingsView. Use in PerpsSettingsView.view.test.tsx.
+ */
+export function renderPerpsSettingsView(
+  options: RenderPerpsViewOptions = {},
+): ReturnType<typeof renderPerpsView> {
+  return renderPerpsView(PerpsSettingsView, Routes.PERPS.SETTINGS, options);
+}
+
 /** Default market for PerpsOrderBookView. */
 const defaultOrderBookMarket = {
   symbol: 'ETH',
@@ -1294,33 +1304,21 @@ const defaultTPSLParams = {
 };
 
 /**
- * Hoisted so the sheet arm keeps a stable component identity across renders
- * rather than remounting on every call.
- */
-const PerpsTPSLSheetView = () => <PerpsTPSLView variant="sheet" />;
-
-/**
- * Renders PerpsTPSLView. Use in PerpsTPSLView.view.test.tsx.
- *
- * `variant` selects the A/B arm: omit it for the full-screen control, or pass
- * `sheet` for the bottom-sheet treatment.
+ * Renders PerpsTPSLView (the bottom sheet). Use in PerpsTPSLView.view.test.tsx.
  */
 export function renderPerpsTPSLView(
   options: {
     overrides?: DeepPartial<RootState>;
     initialParams?: Record<string, unknown>;
     streamOverrides?: PerpsStreamOverrides;
-    variant?: 'screen' | 'sheet';
   } = {},
 ) {
   const initialParams = {
     ...defaultTPSLParams,
     ...options.initialParams,
   };
-  const Component =
-    options.variant === 'sheet' ? PerpsTPSLSheetView : PerpsTPSLView;
   return renderPerpsView(
-    Component as unknown as React.ComponentType,
+    PerpsTPSLView as unknown as React.ComponentType,
     Routes.PERPS.TPSL,
     { ...options, initialParams, streamOverrides: options.streamOverrides },
   );

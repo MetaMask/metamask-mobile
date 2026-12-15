@@ -11,7 +11,7 @@ import {
 } from '../constants/errors';
 import { PlaceOrderOutcome } from '../hooks/usePredictPlaceOrder';
 import { PlaceOrderParams } from '../types';
-import { isPolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
+import { isPolymarketPauseError } from '../providers/polymarket/edgeBlock';
 
 /**
  * Ensures we have a proper Error object for logging
@@ -156,7 +156,7 @@ export function reportPredictError(
   errorContext: LoggerErrorOptions,
 ): void {
   // Edge blocks (HTTP 451) are the region's answer, not a bug: breadcrumb only.
-  if (isNetworkError(error) || isPolymarketEdgeBlockedError(error)) {
+  if (isNetworkError(error) || isPolymarketPauseError(error)) {
     addPredictNetworkBreadcrumb(error, errorContext);
     return;
   }
