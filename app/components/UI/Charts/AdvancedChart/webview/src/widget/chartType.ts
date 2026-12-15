@@ -25,11 +25,7 @@ export function handleSetChartType(
     return;
   }
 
-  // Once ready, the stored type is the one onChartReady applied. Re-applying
-  // the same type must be a no-op: applyScaleLayout calls detachToRight(),
-  // which moves the main series to a new price scale and strands any studies
-  // (MAs) already attached to the old one. RN re-sends the type on every
-  // CHART_READY so a missed load-time message is recovered.
+  // Re-applying the current type would re-run detachToRight() and strand studies (MAs) on the old price scale.
   if (isChartReady() && getCurrentChartType() === payload.type) {
     return;
   }

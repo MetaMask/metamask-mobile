@@ -612,10 +612,8 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
             prevTradeMarkersRef.current = undefined;
             prevAvatarSyncRef.current = undefined;
             prevPositionLineColorsRef.current = undefined;
-            // Re-send the chart type on every ready: the load-time
-            // SET_CHART_TYPE can be missed, leaving the WebView on its Line
-            // default. The WebView ignores a type it already shows, so this
-            // does not re-run detachToRight() (which would strand MAs).
+            // Re-send on every ready so a missed load-time SET_CHART_TYPE is
+            // recovered; the WebView ignores a type it already shows.
             prevChartTypeRef.current = undefined;
             clearLayoutSettleTimeout();
             setLayoutSettling(false);
@@ -1010,6 +1008,15 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
       });
     }, [realtimeBar, isChartReady, postMessage]);
 
+    // Sync chartType prop. Keep above the indicators sync: a type change runs
+    // detachToRight(), so it must reach the WebView before any MA is added.
+    useEffect(() => {
+      if (chartReadyCount === 0 || chartType === undefined) return;
+      if (chartType === prevChartTypeRef.current) return;
+      prevChartTypeRef.current = chartType;
+      setChartTypeInternal(chartType);
+    }, [chartType, chartReadyCount, setChartTypeInternal]);
+
     // Sync indicators prop (depends on chartReadyCount to re-fire on chart recreation).
     // `appliedIndicatorCount` re-runs the diff when an INDICATOR_ADDED/REMOVED ack
     // lands: an indicator deselected while its create was still in flight is only
@@ -1096,14 +1103,6 @@ const AdvancedChart = forwardRef<AdvancedChartRef, AdvancedChartProps>(
         },
       });
     }, [avatarMarkers, avatarImages, chartReadyCount, postMessage]);
-
-    // Sync chartType prop
-    useEffect(() => {
-      if (chartReadyCount === 0 || chartType === undefined) return;
-      if (chartType === prevChartTypeRef.current) return;
-      prevChartTypeRef.current = chartType;
-      setChartTypeInternal(chartType);
-    }, [chartType, chartReadyCount, setChartTypeInternal]);
 
     // Sync showVolume + optional volumeOverlay (fires on chart ready)
     useEffect(() => {

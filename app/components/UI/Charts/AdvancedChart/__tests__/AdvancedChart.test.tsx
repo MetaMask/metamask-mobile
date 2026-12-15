@@ -1747,6 +1747,38 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('sends SET_CHART_TYPE before ADD_INDICATOR when CHART_READY and CHART_LAYOUT_SETTLED commit together', () => {
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        chartType={ChartType.Candles}
+        indicators={['MA50']}
+      />,
+    );
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+
+    act(() => {
+      ['CHART_READY', 'CHART_LAYOUT_SETTLED'].forEach((type) =>
+        webView.props.onMessage({
+          nativeEvent: { data: JSON.stringify({ type, payload: {} }) },
+        }),
+      );
+    });
+
+    const types = mockPostMessage.mock.calls.map(
+      (call) => JSON.parse(call[0] as string).type,
+    );
+    expect(types).toContain('ADD_INDICATOR');
+    expect(types.indexOf('SET_CHART_TYPE')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('SET_CHART_TYPE')).toBeLessThan(
+      types.indexOf('ADD_INDICATOR'),
+    );
+  });
+
   it('includes current price and volume colors in SET_THEME_COLORS updates', async () => {
     const currentPriceColor = mockTheme.colors.text.default;
     const volumeSuccessColor = 'rgba(0, 255, 0, 0.3)';
