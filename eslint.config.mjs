@@ -366,10 +366,8 @@ export default [
   { files: ['**/*.{js,jsx}'], rules: pinJavascriptToToday },
   { files: ['**/*.{ts,tsx}'], rules: pinTypescriptToToday },
   ...overridesAfterTypescriptBlocks,
-  // After every block that sets these rules, so 'off' wins. Oxlint cannot
-  // parse app/declarations, so ESLint keeps the rules there.
+  // After every block that sets these rules, so 'off' wins.
   {
-    ignores: ['app/declarations/**'],
     rules: Object.fromEntries(rulesOwnedByOxlint.map((rule) => [rule, 'off'])),
   },
   // ESLint 9 warns on unused eslint-disable comments. ESLint 8 did not.
@@ -403,10 +401,7 @@ export default [
   // the disable comment itself.
   {
     files: ['app/**/*.{js,jsx,ts,tsx}'],
-    ignores: [
-      '**/*.test.{js,jsx,ts,tsx}',
-      '**/__mocks__/**',
-    ],
+    ignores: ['**/*.test.{js,jsx,ts,tsx}', '**/__mocks__/**'],
     plugins: { '@metamask/design-tokens': designTokens },
     rules: {
       '@metamask/design-tokens/spacing-grid': 'error',

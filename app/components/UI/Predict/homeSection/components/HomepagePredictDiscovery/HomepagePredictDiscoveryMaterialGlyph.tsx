@@ -9,7 +9,7 @@ import { useTheme } from '../../../../../../util/theme';
  * The design-system `Icon` (and deprecated component-library `Icon`) only expose
  * a fixed SVG set — they do not accept arbitrary Material font names, so this
  * component uses the deprecated `MaterialIcons` font path declared in
- * `app/declarations/index.d.ts` until those glyphs exist in the DS.
+ * `app/types/declarations.d.ts` until those glyphs exist in the DS.
  */
 const MATERIAL_ICON_NAME = {
   currencyBitcoin: 'currency-bitcoin',
