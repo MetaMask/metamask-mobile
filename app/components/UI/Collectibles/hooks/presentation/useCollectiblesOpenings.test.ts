@@ -234,16 +234,19 @@ describe('useCollectiblesOpenings polling contract', () => {
     expect(result.current.pendingCount).toBe(0);
   });
 
-  it('queues arrivals after an empty initial snapshot', async () => {
+  it('populates an empty feed while screen-reader insertion is paused', async () => {
     read.mockResolvedValue([]);
-    const { result } = await loaded();
-    act(() => result.current.pause());
-    read.mockResolvedValue(wins(1));
-
-    await advance(2_000);
-
+    const { result } = await loaded({}, { pauseInsertion: true });
     expect(result.current.data).toEqual([]);
-    expect(result.current.pendingCount).toBe(1);
+    read.mockResolvedValue(wins(2, 1));
+
+    // Include the query notification scheduled by the poll.
+    await advance(1_001);
+
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(result.current.data).toEqual(wins(2, 1));
+    expect(result.current.pendingCount).toBe(0);
+    expect(result.current.isPaused).toBe(true);
   });
 
   it('forwards every filter and count without inventing an API sort option', async () => {

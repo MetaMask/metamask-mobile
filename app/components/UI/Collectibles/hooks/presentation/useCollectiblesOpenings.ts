@@ -97,7 +97,8 @@ const reduceFeed = (state: FeedState, action: FeedAction): FeedState => {
     ...openings.map((opening) => Date.parse(opening.opening.occurredAt)),
   );
   const seen = openings.map((opening) => opening.packId);
-  if (state.key !== key || !state.data) {
+  // Populate an empty row even while insertion is paused. No card can shift.
+  if (state.key !== key || !state.data?.length) {
     return {
       key,
       data: mergeOpenings([], openings, limit),
@@ -141,7 +142,7 @@ interface CollectiblesOpeningsResult {
  * visible screen. Visits are short and already need an initial HTTP snapshot;
  * polling avoids a socket/auth lifecycle and an extra realtime dependency.
  * TanStack Query deduplicates reads; the DataService owns server data. This hook
- * owns ONLY presentation: show the first snapshot, then prepend one queued win
+ * owns ONLY presentation: show the first non-empty snapshot, then prepend one queued win
  * per insert interval. Both the list and queue retain at most `listLimit` wins.
  * A burst larger than the queue retains only its newest wins (not an indexer).
  *

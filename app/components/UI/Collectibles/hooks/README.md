@@ -72,8 +72,9 @@ the transport and Devnet support are resolved.
 `presentation/useCollectiblesOpenings` wraps `useCollectiblesPacks` with a bounded
 queue for Just opened (GAC-83). It requests newest-first openings across all packs
 and rarities by default, including Turbo commons. Filters pass through to the API.
-The initial snapshot displays immediately; subsequent arrivals insert at most one
-per second. The displayed list and queue each retain the newest 20 events, keyed
+The first non-empty snapshot displays immediately, even while insertion is
+paused. Subsequent arrivals insert at most one per second. The displayed list
+and queue each retain the newest 20 events, keyed
 by pack ID (the same NFT can appear in separate openings).
 
 Polling avoids a socket lifecycle for short screen visits. `pause` and `resume`
