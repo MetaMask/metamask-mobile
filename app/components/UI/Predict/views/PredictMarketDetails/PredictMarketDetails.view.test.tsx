@@ -1004,6 +1004,51 @@ describe('PredictMarketDetails', () => {
         await findByTestId(PredictMarketDetailsSelectorsIDs.SCREEN),
       ).toBeOnTheScreen();
     });
+
+    it('requests open outcome prices once when the crypto up/down screen renders', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      const getPrices = controllerMock('getPrices');
+      controllerMock('subscribeToConnectionStatus').mockImplementationOnce(
+        (
+          callback: (status: {
+            marketConnected: boolean;
+            sportsConnected: boolean;
+            rtdsConnected: boolean;
+          }) => void,
+        ): (() => void) => {
+          callback({
+            marketConnected: true,
+            sportsConnected: false,
+            rtdsConnected: false,
+          });
+          return () => undefined;
+        },
+      );
+
+      const { findByTestId } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      await waitFor(() => {
+        expect(getPrices).toHaveBeenCalledTimes(1);
+      });
+      expect(getPrices).toHaveBeenCalledWith({
+        queries: [
+          {
+            marketId: 'market-btc-1',
+            outcomeId: 'outcome-yes',
+            outcomeTokenId: 'token-yes',
+          },
+          {
+            marketId: 'market-btc-1',
+            outcomeId: 'outcome-yes',
+            outcomeTokenId: 'token-no',
+          },
+        ],
+      });
+    });
   });
 
   describe('pull to refresh', () => {
