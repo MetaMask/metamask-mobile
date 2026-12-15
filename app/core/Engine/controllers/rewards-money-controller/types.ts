@@ -592,6 +592,21 @@ export type EarningsSummaryDto = {
   pairing_pending: boolean;
 };
 
+/** `GET /earnings/card/summary` — flat card cashback summary. */
+export interface CardEarningsSummaryDto {
+  /** Total card cashback in mUSD base units, including `voided`. */
+  lifetime_total: string;
+  claimable: string;
+  held: string;
+  blocked: string;
+  voided: string;
+  pending: string;
+  claimed: string;
+  minimum_musd_base_units: string;
+  blocking_reason: ClaimBlockingReason | null;
+  pairing_pending: boolean;
+}
+
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type LedgerSwapsSourceView = {
   quote_id: string;

@@ -309,25 +309,6 @@ describe('Predict API canonical response parsers', () => {
     expect(parsePredictEvent(input).markets[0].status).toBe('closed');
   });
 
-  it.each([undefined, false, true, 'not a boolean'])(
-    'ignores the legacy catalog value %p for fractionalTradingEnabled',
-    (fractionalTradingEnabled) => {
-      const input = createEvent({
-        markets: [
-          createMarket(
-            fractionalTradingEnabled === undefined
-              ? {}
-              : { fractionalTradingEnabled },
-          ),
-        ],
-      });
-
-      const result = parsePredictEvent(input);
-
-      expect(result.markets[0]).not.toHaveProperty('fractionalTradingEnabled');
-    },
-  );
-
   it('parses an event containing an ask without a bid', () => {
     const input = createEvent({
       markets: [

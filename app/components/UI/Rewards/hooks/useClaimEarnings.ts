@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
+import { captureException } from '@sentry/react-native';
 import { Hex } from '@metamask/utils';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
 import Engine from '../../../../core/Engine';
@@ -177,8 +178,6 @@ export function useClaimEarnings(
   const claimLock = useSelector((state: RootState) =>
     selectClaimLock(state, profileId),
   );
-  const claimLockRef = useRef(claimLock);
-  claimLockRef.current = claimLock;
   const moneyAccount = useSelector(selectPrimaryMoneyAccount);
   // The render-time `moneyAccount` can be stale after an await, so a retry
   // reads the store directly.
@@ -290,7 +289,7 @@ export function useClaimEarnings(
       if (
         !localizedText ||
         isClaimingRef.current ||
-        claimLockRef.current != null ||
+        selectClaimLock(store.getState(), profileId) != null ||
         (waitingUntil !== null && waitingUntil > Date.now()) ||
         routes.length === 0
       ) {
@@ -428,6 +427,19 @@ export function useClaimEarnings(
                 submittedBatchId = batchId;
               },
             });
+          },
+          onSubmitVoucherError: ({ error, route, reason }) => {
+            captureException(
+              error instanceof Error ? error : new Error(String(error)),
+              {
+                tags: {
+                  feature: 'rewards-money',
+                  context: 'claimEarnings.submitVoucher',
+                  route,
+                  reason,
+                },
+              },
+            );
           },
         });
 

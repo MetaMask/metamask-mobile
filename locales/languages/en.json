@@ -1414,7 +1414,7 @@
     },
     "kalshi_phone_entry": {
       "title": "Verify your phone number",
-      "description": "Kalshi will text a 6-digit code to this number.",
+      "description": "Kalshi will text a 6-digit code to this number. US numbers only.",
       "send_code": "Send code"
     },
     "kalshi_phone_code": {
@@ -1429,12 +1429,13 @@
     "kalshi_vendor_mfa_code": {
       "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
       "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
-      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account."
+      "description_authenticator_app": "Open your authenticator app and enter the 6-digit code for Kalshi.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+      "authenticator_app_code_incorrect": "That code is wrong or has expired. Check your authenticator app and try again."
     },
     "kalshi_vendor_mfa_unsupported": {
       "title": "This sign-in method isn’t supported yet",
-      "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account."
     },
     "kalshi_continue_on_kalshi": {
       "title": "Finish setting up on Kalshi",
@@ -1507,8 +1508,8 @@
       "check_again": "Check again",
       "try_again": "Try again",
       "generic_error": "Something went wrong.",
-      "error_title": "Can’t finish setup",
-      "error_body": "Something went wrong with this step. Try again in a moment.",
+      "error_title": "Something went wrong",
+      "error_body": "Try again in a moment",
       "continue": "Continue",
       "confirm_with_metamask": "Confirm with MetaMask",
       "confirm_body": "MetaMask confirms it’s you. Then you choose the email for Kalshi.",
@@ -3355,12 +3356,8 @@
       "take_profit_short": "Take profit",
       "stop_loss_long": "Stop loss",
       "stop_loss_short": "Stop loss",
-      "trigger_price_placeholder": "Trigger price",
       "profit_percent_placeholder": "Profit",
       "loss_percent_placeholder": "Loss",
-      "profit_roe_placeholder": "% Profit",
-      "loss_roe_placeholder": "% Loss",
-      "gain_roe_placeholder": "% Gain",
       "toggle_take_profit_sign": "Toggle take profit return sign",
       "toggle_stop_loss_sign": "Toggle stop loss return sign",
       "usd_label": "$",
@@ -3374,8 +3371,6 @@
       "above": "above",
       "below": "below",
       "done": "Done",
-      "cancel": "Cancel",
-      "set": "Set",
       "clear": "Clear",
       "expected_profit": "Expected profit: {{amount}}",
       "expected_loss": "Expected loss: {{amount}}"
@@ -4160,7 +4155,10 @@
         "title_failed": "Steps ({{completed}} completed, {{failed}} failed)",
         "approve_funds": "Approve funds",
         "bridge_funds": "Bridge funds",
+        "initiate_deposit": "Initiate deposit",
         "receive_usdc": "Receive USDC on Arbitrum",
+        "receive_usdc_generic": "Receive USDC",
+        "receive_usdc_on_network": "Receive USDC on {{network}}",
         "add_funds": "Add funds",
         "initiate_withdrawal": "Initiate withdrawal",
         "process_withdrawal": "Process withdrawal",
@@ -4179,7 +4177,7 @@
         "no_transactions": "No {{type}} transactions yet. Your trading history will appear here"
       }
     },
-    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Powered by {{source}}. Price chart powered by",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "Order Book",
       "bids": "Bids",
@@ -4498,8 +4496,8 @@
         "description": "We’re reviewing your details. We’ll let you know when the check is complete."
       },
       "cant_verify": {
-        "title": "We can’t verify you",
-        "description": "You can’t use this feature right now."
+        "title": "Kalshi couldn’t verify your identity",
+        "description": "You can’t trade prediction markets right now. Contact Kalshi support for help."
       },
       "verified": {
         "title": "Identity verified",
@@ -4693,6 +4691,7 @@
       "proceeds_if_fully_filled": "Proceeds if fully filled (signed)",
       "partial_fill_proceeds_description": "This amount assumes all shares fill. A partial fill can result in lower proceeds. If no shares fill, you receive no proceeds and nothing is sold.",
       "to_win": "To win {{amount}}",
+      "sign_in_for_quote": "Sign in to get a quote.",
       "outcome_at_odds": "{{outcome}} at {{odds}}",
       "pay_with": "Pay with",
       "predictions_balance": "Predictions balance",
@@ -6403,6 +6402,8 @@
     "notifications": "Notifications",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Join MetaMask Orange",
+    "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
+    "priority": "Priority",
     "buy": "Buy",
     "scan": "Scan"
   },
@@ -7077,6 +7078,8 @@
         "expired_qr_description": "Generate a new QR code on your extension and scan it again within 60 seconds.",
         "connection_failed_title": "Connection failed",
         "connection_failed_description": "We couldn't connect to your extension. Try scanning again.",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "Try again",
         "permission_title": "Turn on camera access",
         "permission_description": "To scan a QR code, you'll need to give MetaMask camera access from your device's settings menu.",
@@ -7097,7 +7100,9 @@
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
       "import_failed_button": "Close",
       "verification_code_expires_in": "Expires in {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "1 account imported",
         "accounts_title": "{{count}} accounts imported",
@@ -9562,6 +9567,7 @@
       "failed": "Order failed",
       "cancelled": "Order canceled",
       "pending": "Order pending",
+      "provider_removed": "Order status unavailable",
       "failed_description": "Something went wrong, and {{provider}} was unable to complete your order. Try again or use another provider.",
       "continue_order_description": "To continue your order, you'll need to select the button at the bottom of this page.",
       "the_provider": "the provider",

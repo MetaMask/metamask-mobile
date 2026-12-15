@@ -14,6 +14,7 @@ export const AccountsMenuSelectorsIDs = {
   EARN_BUTTON: 'earn-button',
   NOTIFICATIONS_BUTTON: 'notifications-button',
   METAMASK_ORANGE: 'metamask-orange-menu-item',
+  METAMASK_ORANGE_STATUS_TAG: 'metamask-orange-status-tag',
 
   // Manage Card
   MANAGE_CARD: 'manage-card',
@@ -31,6 +32,7 @@ export const AccountsMenuSelectorsIDs = {
   ABOUT_METAMASK: 'about-metamask-menu-item',
   REQUEST_FEATURE: 'request-feature-menu-item',
   SUPPORT: 'support-menu-item',
+  SUPPORT_PRIORITY_TAG: 'support-priority-tag',
 
   // Log Out
   LOCK: 'lock-menu-item',
