@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import { selectSelectedInternalAccount } from '../../../../../selectors/accountsController';
 import { selectEvmNetworkConfigurationsByChainId } from '../../../../../selectors/networkController';
 import { selectBridgeHistoryForAccount } from '../../../../../selectors/bridgeStatusController';
+import { getAddressUrl } from '../../../../../core/Multichain/utils';
 import {
   useTokenTransactions,
   type UseTokenTransactionsResult,
@@ -40,7 +41,12 @@ jest.mock('../../../Bridge/hooks/useBridgeHistoryItemBySrcTxHash', () => ({
 }));
 jest.mock(
   '../../../../Views/MultichainTransactionsView/MultichainTransactionsFooter',
-  () => () => null,
+  () => {
+    const { Pressable } = jest.requireActual('react-native');
+    return ({ onViewMore }: { onViewMore?: () => void }) => (
+      <Pressable testID="non-evm-explorer" onPress={onViewMore} />
+    );
+  },
 );
 jest.mock(
   '../../../../Views/MultichainTransactionsView/MultichainAssetDetailsActivityListItem',
@@ -58,7 +64,7 @@ jest.mock('../../../Bridge/utils/transaction-history', () => ({
   handleUnifiedSwapsTxHistoryItemClick: jest.fn(),
 }));
 jest.mock('../../../../../core/Multichain/utils', () => ({
-  getAddressUrl: () => '',
+  getAddressUrl: jest.fn(() => ''),
   isNonEvmChainId: () => false,
 }));
 
@@ -309,6 +315,40 @@ describe('ActivitySection', () => {
     expect(
       queryByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID),
     ).not.toBeOnTheScreen();
+  });
+
+  it('opens the non-EVM activity explorer in the Webview', () => {
+    const explorerUrl = 'https://solscan.io/account/abc';
+    jest.mocked(getAddressUrl).mockReturnValue(explorerUrl);
+    mockUseTokenTransactions.mockReturnValue(
+      mockTransactionsResult({
+        transactions: [
+          {
+            id: 'sol-0',
+            timestamp: NOW,
+            chain: SolScope.Mainnet,
+            from: [{ address: '0x123' }],
+            to: [{ address: 'other' }],
+            type: TransactionType.Send,
+            status: TransactionStatus.Confirmed,
+          },
+        ],
+        isNonEvmAsset: true,
+      }),
+    );
+
+    const { getByTestId } = render(
+      <ActivitySection
+        token={{ ...token, chainId: SolScope.Mainnet }}
+        includeNonEvm
+      />,
+    );
+
+    fireEvent.press(getByTestId('non-evm-explorer'));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({ url: explorerUrl }),
+    );
   });
 
   it('restores the disclaimer and opens the asset-chain explorer on standard EVM pages', () => {

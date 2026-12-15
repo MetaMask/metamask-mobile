@@ -14,6 +14,8 @@ import { selectSelectedInternalAccountByScope } from '../../../../../selectors/m
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { getBlockExplorerAddressUrl } from '../../../../../util/networks';
 import { TraceName, endTrace } from '../../../../../util/trace';
+import AppConstants from '../../../../../core/AppConstants';
+import { strings } from '../../../../../../locales/i18n';
 
 const mockPush = jest.fn();
 const mockNavigate = jest.fn();
@@ -148,6 +150,19 @@ describe('AddCustomToken', () => {
     mockAddCustomAsset.mockResolvedValue(undefined);
     (Engine.context.AssetsController.addCustomAsset as jest.Mock) =
       mockAddCustomAsset;
+  });
+
+  it('opens the security tips in the Webview', () => {
+    const { getByText } = renderComponent();
+
+    fireEvent.press(getByText(strings('add_asset.banners.custom_info_link')));
+
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: AppConstants.URLS.SECURITY,
+        title: strings('add_asset.banners.custom_security_tips'),
+      }),
+    );
   });
 
   it('shows address error for an invalid address', () => {
