@@ -10,11 +10,13 @@ declare module '*.mp4';
 
 declare module '@metamask/react-native-payments/lib/js/__mocks__';
 
+declare module '@keystonehq/ur-decoder' {
+  import { URDecoder } from '@ngraveio/bc-ur';
+
+  export class URRegistryDecoder extends URDecoder {}
+}
+
 declare module 'react-native-fade-in-image';
-
-declare module 'react-native-minimizer';
-
-declare module 'xhr2';
 
 declare module '*.svg' {
   import { SvgProps } from 'react-native-svg';
@@ -287,16 +289,6 @@ declare module 'react-native-vector-icons/Zocial' {
   export default Zocial;
 }
 
-declare module '@metamask/contract-metadata' {
-  const content: Record<string, TokenListToken>;
-  export default content;
-}
-
-declare module './util/termsOfUse/termsOfUseContent.ts' {
-  const content: string;
-  export default content;
-}
-
 declare module '@metamask/react-native-actionsheet' {
   const ActionSheet;
   export default ActionSheet;
@@ -311,24 +303,10 @@ declare module 'react-native-progress/Bar' {
   export default class ProgressBar extends React.Component<BarPropTypes> {}
 }
 
-// Augment the global Crypto interface to include createHmac method
-interface Crypto {
-  createHmac(
-    algorithm: string,
-    key: string | Buffer,
-  ): {
-    update(data: string): this;
-    digest(): Buffer;
-    digest(encoding: string): string;
-  };
-}
-
 declare module '@sumsub/react-native-mobilesdk-module';
 
 declare module '@tommasini/react-native-scrollable-tab-view';
 declare module '@tommasini/react-native-scrollable-tab-view/DefaultTabBar';
-
-declare module 'react-native-tcp-socket';
 
 declare module '@veriff/react-native-sdk' {
   interface VeriffResult {
