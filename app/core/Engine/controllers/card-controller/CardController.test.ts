@@ -529,6 +529,38 @@ describe('CardController — auth methods', () => {
       expect(result.done).toBe(true);
     });
 
+    it('tags the stored session with the profile it was signed in under', async () => {
+      const provider = buildMockProvider();
+      provider.initiateAuth.mockResolvedValue(mockSession);
+      provider.submitCredentials.mockResolvedValue({
+        done: true,
+        tokenSet: mockTokenSet,
+      });
+      mockTokenStore.set.mockResolvedValue(true);
+      const { controller, messenger } =
+        buildControllerWithMockMessenger(provider);
+      const base = (messenger.call as jest.Mock).getMockImplementation();
+      const bearer = `e30.${Buffer.from(JSON.stringify({ sub: 'profile-1' })).toString('base64url')}.sig`;
+      (messenger.call as jest.Mock).mockImplementation(
+        (action: string, ...args: unknown[]) =>
+          action === 'AuthenticationController:getBearerToken'
+            ? Promise.resolve(bearer)
+            : base?.(action, ...args),
+      );
+
+      await controller.initiateAuth('US');
+      await controller.submitCredentials({
+        type: 'email_password',
+        email: 'a@b.com',
+        password: 'pass',
+      });
+
+      expect(mockTokenStore.set).toHaveBeenCalledWith('baanx', {
+        ...mockTokenSet,
+        profileId: 'profile-1',
+      });
+    });
+
     it('clears restored card home data on connect so a persisted card cannot survive it', async () => {
       const provider = buildMockProvider();
       provider.initiateAuth.mockResolvedValue(mockSession);
@@ -1049,6 +1081,31 @@ describe('CardController — auth methods', () => {
         isAuthenticated: true,
         location: 'international',
       });
+    });
+
+    it('keeps the session profile tag across a refresh', async () => {
+      const provider = buildMockProvider();
+      mockTokenStore.get.mockResolvedValue({
+        ...mockTokenSet,
+        profileId: 'profile-1',
+      });
+      provider.validateTokens.mockReturnValue('needs_refresh');
+      provider.refreshTokens.mockResolvedValue({
+        ...mockTokenSet,
+        accessToken: 'new-at',
+      });
+      mockTokenStore.set.mockResolvedValue(true);
+      const controller = buildController(provider);
+
+      await controller.validateAndRefreshSession();
+
+      expect(mockTokenStore.set).toHaveBeenCalledWith(
+        'baanx',
+        expect.objectContaining({
+          accessToken: 'new-at',
+          profileId: 'profile-1',
+        }),
+      );
     });
 
     it('clears tokens and returns unauthenticated when the provider rejects the refresh token', async () => {

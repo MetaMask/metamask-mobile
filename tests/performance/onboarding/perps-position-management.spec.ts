@@ -113,8 +113,9 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
         );
       });
 
-      await PerpsOrderView.setLeverageAppium(40);
-      await PerpsOrderView.setAmountUSD('10');
+      await PerpsOrderView.setLeverage(40);
+      await PerpsOrderView.typeAmountOnKeypad('10');
+      await PerpsOrderView.tapAmountKeypadDone();
       await PerpsOrderView.tapPlaceOrder();
 
       await openPositionTimer.measure(async () => {

@@ -320,24 +320,27 @@ describe('MfaMethodDetails', () => {
     expect(mockStartMfaFlow).not.toHaveBeenCalled();
   });
 
-  it('refuses to remove a passkey when only passkeys are left', () => {
+  it('verifies with another passkey to remove a passkey when only passkeys are left', async () => {
     const other = { ...passkey, id: 'icloud-id', displayName: 'iCloud' };
-    const { getByTestId, getByText } = renderDetails(
-      { method: 'passkey', index: 0 },
-      [passkey, other],
+    const { getByTestId } = renderDetails({ method: 'passkey', index: 0 }, [
+      passkey,
+      other,
+    ]);
+
+    await confirmRemoval(getByTestId);
+
+    expect(mockStartMfaFlow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({
+          methods: ['passkey'],
+          verifyWith: ['passkey'],
+        }),
+        reason: { operation: 'settings.removePasskey' },
+      }),
     );
-
-    fireEvent.press(getByTestId(MfaMethodDetailsSelectorsIDs.REMOVE_BUTTON));
-
-    expect(
-      getByTestId(MfaMethodDetailsSelectorsIDs.LAST_METHOD_SHEET),
-    ).toBeOnTheScreen();
-    expect(
-      getByText(
-        'Passkeys can only be removed after verifying with another type of method. Add an email or authenticator app first.',
-      ),
-    ).toBeOnTheScreen();
-    expect(mockStartMfaFlow).not.toHaveBeenCalled();
+    expect(mockRemove).toHaveBeenCalledWith(passkey, {
+      operation: 'settings.removePasskey',
+    });
   });
 
   it('explains that removing a passkey does not delete it from the password manager', () => {
@@ -403,7 +406,7 @@ describe('MfaMethodDetails', () => {
     );
   });
 
-  it('verifies with another type of method to remove a passkey', async () => {
+  it('verifies with another passkey or another type of method to remove a passkey', async () => {
     const other = { ...passkey, id: 'icloud-id', displayName: 'iCloud' };
     const { getByTestId } = renderDetails({ method: 'passkey', index: 0 }, [
       passkey,
@@ -415,7 +418,9 @@ describe('MfaMethodDetails', () => {
 
     expect(mockStartMfaFlow).toHaveBeenCalledWith(
       expect.objectContaining({
-        request: expect.objectContaining({ verifyWith: ['email_otp'] }),
+        request: expect.objectContaining({
+          verifyWith: ['passkey', 'email_otp'],
+        }),
         reason: { operation: 'settings.removePasskey' },
       }),
     );

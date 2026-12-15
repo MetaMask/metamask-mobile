@@ -54,8 +54,8 @@ describe('buildHomeNavResetState', () => {
     });
   });
 
-  it('preserves nested Browser params by reference', () => {
-    const params = { screen: Routes.BROWSER.VIEW, params: { timestamp: 1 } };
+  it('preserves flat Browser params by reference', () => {
+    const params = { newTabUrl: 'https://a.test', timestamp: 1 };
     const state = { routes: [{ name: Routes.BROWSER.HOME, params }] };
 
     const result = buildHomeNavResetState(state);

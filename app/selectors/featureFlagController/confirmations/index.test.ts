@@ -22,8 +22,6 @@ import {
   PAY_ENABLE_MONEY_ACCOUNT_TRANSACTIONS_DEFAULT,
   PAY_DEFAULT_PAY_SELECTED_SECTION_DEFAULT,
   PAY_HARDWARE_ENABLED_DEFAULT,
-  selectDepositLimits,
-  PAY_DEPOSIT_LIMITS_DEFAULT,
   PAY_PREFILLED_AMOUNT_DEFAULT,
   selectPrefilledAmountConfig,
   PreferredToken,
@@ -472,6 +470,50 @@ describe('selectMetaMaskPayTokensFlags (confirmations_pay_tokens)', () => {
     const result = selectMetaMaskPayTokensFlags(state);
     expect(result.minimumRequiredTokenBalance).toBe(10);
   });
+
+  it('returns default minimumUsableTokenBalance of 0 when not in feature flags', () => {
+    const result = selectMetaMaskPayTokensFlags(mockedEmptyFlagsState);
+
+    expect(result.minimumUsableTokenBalance).toBe(0);
+  });
+
+  it('returns minimumUsableTokenBalance from feature flag', () => {
+    const state = cloneDeep(mockedEmptyFlagsState);
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_pay_tokens: {
+          minimumUsableTokenBalance: 0.01,
+        },
+      };
+
+    const result = selectMetaMaskPayTokensFlags(state);
+    expect(result.minimumUsableTokenBalance).toBe(0.01);
+  });
+
+  it('falls back to 0 when minimumUsableTokenBalance is negative or invalid', () => {
+    const state = cloneDeep(mockedEmptyFlagsState);
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_pay_tokens: {
+          minimumUsableTokenBalance: -1,
+        },
+      };
+
+    expect(selectMetaMaskPayTokensFlags(state).minimumUsableTokenBalance).toBe(
+      0,
+    );
+
+    state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
+      {
+        confirmations_pay_tokens: {
+          minimumUsableTokenBalance: '0.01',
+        },
+      };
+
+    expect(selectMetaMaskPayTokensFlags(state).minimumUsableTokenBalance).toBe(
+      0,
+    );
+  });
 });
 
 describe('getPreferredTokensForTransactionType', () => {
@@ -736,50 +778,6 @@ describe('selectMetaMaskPayFlags extended flags', () => {
       expect(selectMetaMaskPayFlags(state).defaultPaySelectedSection).toEqual({
         perpsWithdraw: 'money-account',
         predictWithdraw: 'money-account',
-      });
-    });
-  });
-
-  describe('selectDepositLimits', () => {
-    it('returns default empty map when remote flag is absent', () => {
-      const state = cloneDeep(mockedEmptyFlagsState);
-
-      expect(selectDepositLimits(state as unknown as RootState)).toEqual(
-        PAY_DEPOSIT_LIMITS_DEFAULT,
-      );
-    });
-
-    it('returns all deposit limits from flag value', () => {
-      const state = cloneDeep(mockedEmptyFlagsState);
-      state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
-        {
-          confirmations_pay_extended: {
-            depositLimit: {
-              moneyAccountDeposit: 100000,
-            },
-          },
-        };
-
-      expect(selectDepositLimits(state as unknown as RootState)).toEqual({
-        moneyAccountDeposit: 100000,
-      });
-    });
-
-    it('returns multiple deposit type limits', () => {
-      const state = cloneDeep(mockedEmptyFlagsState);
-      state.engine.backgroundState.RemoteFeatureFlagController.remoteFeatureFlags =
-        {
-          confirmations_pay_extended: {
-            depositLimit: {
-              moneyAccountDeposit: 100000,
-              perpsDeposit: 25000,
-            },
-          },
-        };
-
-      expect(selectDepositLimits(state as unknown as RootState)).toEqual({
-        moneyAccountDeposit: 100000,
-        perpsDeposit: 25000,
       });
     });
   });

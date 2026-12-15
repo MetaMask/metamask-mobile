@@ -213,8 +213,8 @@ describeForPlatforms('MoneyAccountStatusView', () => {
     });
 
     expect(clipboardSpy).toHaveBeenCalledWith(MONEY_ACCOUNT_ADDRESS);
-    expect(announceSpy).toHaveBeenCalledWith('Money account address copied');
-    expect(getByLabelText('Money account address copied')).toBeOnTheScreen();
+    expect(announceSpy).toHaveBeenCalledWith('MetaMask Money address copied');
+    expect(getByLabelText('MetaMask Money address copied')).toBeOnTheScreen();
     clipboardSpy.mockRestore();
     announceSpy.mockRestore();
   });

@@ -1,24 +1,36 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  type RenderResult,
+} from '@testing-library/react-native';
 
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
 import { DEMO_PAYOUT_WALLET } from './walletActivationConfig';
 import { KalshiWalletActivationCard } from './KalshiWalletActivationCard';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
+import type { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
+import type {
+  KalshiActivationReadSource,
+  KalshiActivationStatus,
+  KalshiActivationStatusRead,
+} from './useKalshiActivationStatus';
+import type { KalshiWalletActivation } from './useKalshiWalletActivation';
 
-let mockStatus: 'approved' | 'active' | 'other' = 'approved';
-const mockRefresh = jest.fn();
-const mockSheet = jest.fn();
+const mockAccountAddress = '0x1234567890AbcdEF1234567890aBcdef12345678';
+const mockRefresh = jest
+  .fn<Promise<undefined>, []>()
+  .mockResolvedValue(undefined);
+const mockConfirmActive = jest.fn();
+const mockSheet = jest.fn<
+  void,
+  [{ onDismiss: () => void; walletAddress: string }]
+>();
 const mockClient = { activate: jest.fn(), getStatus: jest.fn() };
-let mockDestination:
-  | {
-      status: 'ready';
-      mode: { kind: 'demo'; address: string; network: 'base' };
-    }
-  | { status: 'loading' } = {
-  status: 'ready',
-  mode: { kind: 'demo', address: DEMO_PAYOUT_WALLET, network: 'base' },
-};
+let mockDestination: ReturnType<typeof useKalshiPayoutDestinationMode>;
+let mockActivationState: KalshiWalletActivation['state'];
+let mockOnActivated: () => void = () => undefined;
 
 jest.mock('react-redux', () => ({
   useSelector: (selector: () => unknown) => selector(),
@@ -27,7 +39,9 @@ jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
   default: {
     context: {
-      PredictPortfolioService: { invalidateQueries: jest.fn() },
+      PredictPortfolioService: {
+        invalidateQueries: jest.fn().mockResolvedValue(undefined),
+      },
     },
   },
 }));
@@ -35,12 +49,9 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => 'WIFI',
 }));
 jest.mock('../../../../selectors/accountsController', () => ({
-  selectEvmAddress: () => '0x1234567890AbcdEF1234567890aBcdef12345678',
+  selectEvmAddress: () => mockAccountAddress,
   selectInternalEvmAccounts: () => [
-    {
-      address: '0x1234567890AbcdEF1234567890aBcdef12345678',
-      metadata: { name: 'Account 1' },
-    },
+    { address: mockAccountAddress, metadata: { name: 'Account 1' } },
   ],
 }));
 jest.mock('../../../../selectors/identity', () => ({
@@ -61,52 +72,78 @@ jest.mock('../selectors/predictConfig', () => ({
 jest.mock('./createKalshiActivationClient', () => ({
   createKalshiActivationClient: () => mockClient,
 }));
-jest.mock('./useKalshiActivationStatus', () => ({
-  useKalshiActivationStatus: () => ({
-    status: mockStatus,
-    refresh: mockRefresh,
-  }),
-}));
 jest.mock('./useKalshiPayoutDestinationMode', () => ({
   useKalshiPayoutDestinationMode: () => mockDestination,
 }));
 jest.mock('./useKalshiWalletActivation', () => ({
-  useKalshiWalletActivation: () => ({
-    state: { step: 'wallet', busy: false, retryable: false },
-    activate: jest.fn(),
-    retry: jest.fn(),
-  }),
+  useKalshiWalletActivation: ({ onActivated }: { onActivated: () => void }) => {
+    mockOnActivated = onActivated;
+    return {
+      state: mockActivationState,
+      activate: jest.fn(),
+      retry: jest.fn(),
+    };
+  },
 }));
 jest.mock('./KalshiWalletActivationSheet', () => ({
-  KalshiWalletActivationSheet: (props: unknown) => {
+  KalshiWalletActivationSheet: (props: {
+    onDismiss: () => void;
+    walletAddress: string;
+  }) => {
     mockSheet(props);
     return null;
   },
 }));
 
+// `isSettled` and `isBlocked` are not read by the card. They stay on the
+// fixture so a returning auto-open effect, which waited for a settled,
+// unblocked guard, would open the sheet and fail the mount tests.
 const openGuard = {
-  isBlocked: false,
   isSettled: true,
+  isBlocked: false,
   guard: (_: string, action: () => void) => action(),
 };
-const blockedGuard = { isBlocked: true, isSettled: true, guard: jest.fn() };
+const blockedGuard = { guard: jest.fn() };
+const statusRead = (
+  status: KalshiActivationStatus = 'approved',
+  source: KalshiActivationReadSource = 'focus',
+): KalshiActivationStatusRead => ({
+  status,
+  source,
+  refresh: mockRefresh,
+  confirmActive: mockConfirmActive,
+});
 
-const renderCard = (setupGuard = openGuard) =>
+const renderCard = (
+  setupGuard: Pick<typeof openGuard, 'guard'> = openGuard,
+  status?: KalshiActivationStatus,
+  source?: KalshiActivationReadSource,
+): RenderResult =>
   render(
     <KalshiWalletActivationCard
       venueId={KALSHI_VENUE_ID}
       setupGuard={setupGuard}
+      activationStatus={statusRead(status, source)}
     />,
   );
 
+const dismissSheet = () => {
+  const [props] = mockSheet.mock.lastCall ?? [];
+  if (!props) {
+    throw new Error('Expected the wallet activation sheet to be open');
+  }
+  act(() => props.onDismiss());
+};
+
 describe('KalshiWalletActivationCard', () => {
   beforeEach(() => {
-    mockStatus = 'approved';
     mockDestination = {
       status: 'ready',
       mode: { kind: 'demo', address: DEMO_PAYOUT_WALLET, network: 'base' },
     };
+    mockActivationState = { step: 'wallet', busy: false, retryable: false };
     mockRefresh.mockClear();
+    mockConfirmActive.mockClear();
     mockSheet.mockClear();
   });
 
@@ -115,6 +152,7 @@ describe('KalshiWalletActivationCard', () => {
       <KalshiWalletActivationCard
         venueId={'other' as never}
         setupGuard={openGuard}
+        activationStatus={statusRead()}
       />,
     );
     expect(toJSON()).toBeNull();
@@ -128,74 +166,121 @@ describe('KalshiWalletActivationCard', () => {
   });
 
   it('hides the card once the wallet is active', () => {
-    mockStatus = 'active';
-    const { toJSON } = renderCard();
+    const { toJSON } = renderCard(openGuard, 'active');
     expect(toJSON()).toBeNull();
   });
 
   it('hides the card while the destination or status is unresolved', () => {
-    mockStatus = 'other';
-    expect(renderCard().toJSON()).toBeNull();
-    mockStatus = 'approved';
+    expect(renderCard(openGuard, 'other').toJSON()).toBeNull();
     mockDestination = { status: 'loading' };
     expect(renderCard().toJSON()).toBeNull();
   });
 
-  it('opens the sheet automatically with the demo wallet address', () => {
+  it('does not open the sheet when Home mounts or remounts', () => {
+    const firstView = renderCard();
+
+    expect(firstView.getByTestId(TestIds.CARD)).toBeOnTheScreen();
+    expect(mockSheet).not.toHaveBeenCalled();
+
+    firstView.unmount();
     const view = renderCard();
 
     expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
+    expect(mockSheet).not.toHaveBeenCalled();
+  });
+
+  it('opens the sheet with the demo wallet address from the card action', () => {
+    const view = renderCard();
+
+    fireEvent.press(view.getByText('Set up'));
+
     expect(mockSheet).toHaveBeenCalledWith(
       expect.objectContaining({ walletAddress: DEMO_PAYOUT_WALLET }),
     );
   });
 
-  it('does not auto-open again after the user dismisses it', () => {
-    const view = renderCard();
-    const firstSheetProps = mockSheet.mock.calls[0][0] as {
-      onDismiss: () => void;
+  it('opens the sheet with the selected account in production', () => {
+    mockDestination = {
+      status: 'ready',
+      mode: { kind: 'production', network: 'base' },
     };
-
-    act(() => {
-      firstSheetProps.onDismiss();
-    });
-
-    expect(mockSheet).toHaveBeenCalledTimes(1);
+    const view = renderCard();
 
     fireEvent.press(view.getByText('Set up'));
 
-    expect(mockSheet).toHaveBeenCalledTimes(2);
-    expect(mockSheet).toHaveBeenLastCalledWith(
-      expect.objectContaining({ walletAddress: DEMO_PAYOUT_WALLET }),
+    expect(mockSheet).toHaveBeenCalledWith(
+      expect.objectContaining({ walletAddress: mockAccountAddress }),
     );
   });
 
-  it('waits for the location and catalog to settle before opening on its own', () => {
-    const view = renderCard({ ...openGuard, isSettled: false });
+  it('keeps the card after Not now and reopens the sheet from it', () => {
+    const view = renderCard();
+    fireEvent.press(view.getByText('Set up'));
+
+    dismissSheet();
+    mockSheet.mockClear();
 
     expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
     expect(mockSheet).not.toHaveBeenCalled();
 
-    view.rerender(
-      <KalshiWalletActivationCard
-        venueId={KALSHI_VENUE_ID}
-        setupGuard={blockedGuard}
-      />,
-    );
-    expect(mockSheet).not.toHaveBeenCalled();
+    fireEvent.press(view.getByText('Set up'));
+
+    expect(mockSheet).toHaveBeenCalledTimes(1);
   });
 
-  it('opens on its own once settled and not blocked', () => {
-    const view = renderCard({ ...openGuard, isSettled: false });
+  it('applies the confirmed activation when the done sheet closes, without another read', () => {
+    mockActivationState = { step: 'done', busy: false, retryable: false };
+    const view = renderCard();
+    fireEvent.press(view.getByText('Set up'));
 
-    view.rerender(
-      <KalshiWalletActivationCard
-        venueId={KALSHI_VENUE_ID}
-        setupGuard={openGuard}
-      />,
-    );
+    dismissSheet();
 
-    expect(mockSheet).toHaveBeenCalled();
+    expect(mockConfirmActive).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it('applies a confirmed activation at once when the sheet is already closed', () => {
+    renderCard();
+
+    act(() => mockOnActivated());
+
+    expect(mockConfirmActive).toHaveBeenCalledTimes(1);
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  describe('after the KYC decision', () => {
+    it('shows the card without opening setup for an approval the poll found', () => {
+      const view = renderCard(openGuard, 'approved', 'poll');
+
+      expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
+      expect(mockSheet).not.toHaveBeenCalled();
+    });
+
+    const renderPollApprovalThenFocus = () => {
+      const view = renderCard(openGuard, 'approved', 'poll');
+      view.rerender(
+        <KalshiWalletActivationCard
+          venueId={KALSHI_VENUE_ID}
+          setupGuard={openGuard}
+          activationStatus={statusRead()}
+        />,
+      );
+      return view;
+    };
+
+    it('does not open setup on a later focus after the poll showed the card', () => {
+      renderPollApprovalThenFocus();
+
+      expect(mockSheet).not.toHaveBeenCalled();
+    });
+
+    it('opens setup from the card after the poll showed it', () => {
+      const view = renderPollApprovalThenFocus();
+
+      fireEvent.press(view.getByText('Set up'));
+
+      expect(mockSheet).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('where the Venue is blocked', () => {

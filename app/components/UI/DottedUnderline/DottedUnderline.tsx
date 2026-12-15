@@ -18,8 +18,6 @@ export interface DottedUnderlineProps {
   testID?: string;
   /** Additional Tailwind classes applied to the wrapper. */
   className?: string;
-  /** @deprecated Use `className` instead. */
-  twClassName?: string;
 }
 
 /**
@@ -32,12 +30,9 @@ const DottedUnderline = ({
   color,
   testID,
   className,
-  twClassName,
 }: DottedUnderlineProps) => {
   const tw = useTailwind();
-  const wrapperClassName = ['relative', twClassName, className]
-    .filter(Boolean)
-    .join(' ');
+  const wrapperClassName = ['relative', className].filter(Boolean).join(' ');
   const [contentWidth, setContentWidth] = useState(0);
 
   const handleContentLayout = useCallback((event: LayoutChangeEvent) => {

@@ -26,7 +26,6 @@ import { formatAddress } from '../../../../util/address';
 import { getNetworkImageSource } from '../../../../util/networks';
 import { ACCOUNT_TYPE_LABELS } from '../../../../constants/account-type-labels';
 import type {
-  CopyToastOptions,
   Icon,
   MultichainAddressRowProps,
 } from './MultichainAddressRow.types';
@@ -75,23 +74,6 @@ const MultichainAddressRow = ({
     iconTimerRef.current = setTimeout(() => {
       setIconState('copy');
     }, 400);
-
-    if (copyParams.toastRef?.current && copyParams.toastMessage) {
-      const toastOptions: CopyToastOptions = {
-        variant: 'Plain',
-        labelOptions: [{ label: copyParams.toastMessage ?? '' }],
-        hasNoTimeout: false,
-        closeButtonOptions: {
-          variant: 'Icon',
-          iconName: IconName.Close,
-          onPress: () => copyParams.toastRef?.current?.closeToast(),
-        },
-      };
-      const showToast = copyParams.toastRef.current.showToast as (
-        toastOptions: CopyToastOptions,
-      ) => void;
-      showToast(toastOptions);
-    }
   }, [copyParams]);
 
   // Cleanup effect for icon timer

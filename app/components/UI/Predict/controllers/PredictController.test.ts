@@ -63,9 +63,33 @@ import {
   POLYMARKET_PROVIDER_ID,
   USDC_E_ADDRESS,
 } from '../providers/polymarket/constants';
-import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
+import { AppState, type AppStateStatus } from 'react-native';
+import {
+  PolymarketEdgeBlockedError,
+  arePolymarketRequestsPaused,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 // Mock the PolymarketProvider and its dependencies
 jest.mock('../providers/polymarket/PolymarketProvider');
+let mockUnlocked = true;
+let mockPendingLock = false;
+let mockStoreChanged: (() => void) | undefined;
+jest.mock('../../../../core/redux', () => ({
+  store: {
+    getState: () => ({
+      engine: {
+        backgroundState: { KeyringController: { isUnlocked: mockUnlocked } },
+      },
+    }),
+    subscribe: (callback: () => void) => {
+      mockStoreChanged = callback;
+      return jest.fn();
+    },
+  },
+}));
+jest.mock('../../../../core/AppLock/AppLockService', () => ({
+  default: { isAutoLockPending: () => mockPendingLock },
+}));
 
 // Mock transaction controller functions
 jest.mock('../../../../util/transaction-controller', () => ({
@@ -122,10 +146,7 @@ const REMOTE_FEATURE_FLAG_STATE_WITH_SUBSCRIPTION_FEE_WAIVER = {
   ...DEFAULT_REMOTE_FEATURE_FLAG_STATE,
   remoteFeatureFlags: {
     ...DEFAULT_REMOTE_FEATURE_FLAG_STATE.remoteFeatureFlags,
-    predictSubscriptionFeeWaiverEnabled: {
-      enabled: true,
-      minimumVersion: '0.0.0',
-    },
+    predictSubscriptionFeeWaiverEnabled: true,
   },
 };
 
@@ -364,6 +385,9 @@ describe('PredictController', () => {
   }
 
   beforeEach(() => {
+    mockUnlocked = true;
+    mockPendingLock = false;
+    mockStoreChanged = undefined;
     jest.clearAllMocks();
 
     // Create mock PolymarketProvider with required methods
@@ -458,6 +482,7 @@ describe('PredictController', () => {
   });
 
   afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
     jest.clearAllMocks();
   });
 
@@ -3486,6 +3511,88 @@ describe('PredictController', () => {
   });
 
   describe('refreshEligibility', () => {
+    it('defers the first check until unlock', async () => {
+      mockUnlocked = false;
+      await withController(async ({ controller }) => {
+        expect(mockPolymarketProvider.isEligible).not.toHaveBeenCalled();
+        mockUnlocked = true;
+        mockStoreChanged?.();
+        expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(1);
+        await controller.refreshEligibility();
+        controller.destroy();
+      });
+    });
+
+    it('resumes after a skipped auto-lock without a Redux unlock transition', async () => {
+      const listener = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockReturnValue({ remove: jest.fn() });
+      mockPolymarketProvider.isEligible.mockResolvedValue({
+        isEligible: true,
+        country: 'PT',
+      });
+      try {
+        await withController(async ({ controller }) => {
+          await controller.refreshEligibility();
+          const change = listener.mock.calls.at(-1)?.[1] as (
+            state: AppStateStatus,
+          ) => void;
+          change('background');
+          mockPendingLock = true;
+          change('active');
+          mockStoreChanged?.();
+          expect(arePolymarketRequestsPaused()).toBe(true);
+
+          mockPendingLock = false;
+          mockStoreChanged?.();
+          expect(arePolymarketRequestsPaused()).toBe(false);
+          controller.destroy();
+        });
+      } finally {
+        listener.mockRestore();
+      }
+    });
+
+    it.each([
+      { elapsed: 60_000, pendingLock: false, attempts: 1 },
+      { elapsed: 180_000, pendingLock: true, attempts: 1 },
+      { elapsed: 180_000, pendingLock: false, attempts: 2 },
+    ])(
+      'makes $attempts probe(s) after $elapsed ms with pendingLock=$pendingLock',
+      async ({ elapsed, pendingLock, attempts }) => {
+        const listener = jest
+          .spyOn(AppState, 'addEventListener')
+          .mockReturnValue({ remove: jest.fn() });
+        jest.useFakeTimers({ now: 1000 });
+        mockPolymarketProvider.isEligible
+          .mockRejectedValueOnce(new Error('no response'))
+          .mockResolvedValue({ isEligible: true, country: 'PT' });
+        try {
+          await withController(async ({ controller }) => {
+            const change = listener.mock.calls.at(-1)?.[1] as (
+              state: AppStateStatus,
+            ) => void;
+            await controller.refreshEligibility();
+            change('background');
+            jest.setSystemTime(1000 + elapsed);
+            mockPendingLock = pendingLock;
+            change('active');
+            expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(
+              attempts,
+            );
+            expect(arePolymarketRequestsPaused()).toBe(true);
+            if (attempts === 2) {
+              await controller.refreshEligibility();
+              expect(arePolymarketRequestsPaused()).toBe(false);
+            }
+            controller.destroy();
+          });
+        } finally {
+          listener.mockRestore();
+          jest.useRealTimers();
+        }
+      },
+    );
     it('update eligibility for all providers successfully', async () => {
       await withController(async ({ controller }) => {
         await controller.refreshEligibility();

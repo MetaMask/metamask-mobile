@@ -1,4 +1,4 @@
-import React, { useContext, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { useRoute } from '@react-navigation/native';
 import {
   createNativeStackNavigator,
@@ -25,6 +25,7 @@ import DeleteWalletModal from '../../UI/DeleteWalletModal';
 import Main from '../Main';
 import ReviewModal from '../../UI/ReviewModal';
 import OptinMetrics from '../../UI/OptinMetrics';
+import OnboardingNotificationPermission from '../../Views/OnboardingNotificationPermission';
 import OnboardingInterestQuestionnaire from '../../Views/OnboardingInterestQuestionnaire';
 import OnboardingCryptoExperienceQuestionnaire from '../../Views/OnboardingCryptoExperienceQuestionnaire/OnboardingCryptoExperienceQuestionnaire';
 import SimpleWebview from '../../Views/SimpleWebview';
@@ -42,11 +43,9 @@ import {
   transparentModalStackOptions,
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
-import Toast, {
-  ToastContext,
-} from '../../../component-library/components/Toast';
 import AgentStepHud from '../../../dev-tools/AgenticService/AgentStepHud';
-import { ToasterOverlay } from './ToasterOverlay';
+import { Toaster } from '@metamask/design-system-react-native';
+import { TOASTER_TOAST_TEST_ID } from './App.testIds';
 import AppShellEffects from './AppShellEffects';
 import PerpsWebSocketHealthToast, {
   WebSocketHealthToastProvider,
@@ -60,6 +59,7 @@ import {
 import { usePredictOrderAnalyticsRegistrations } from '../../UI/PredictNext/views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
+import { useBridgeToastRegistrations } from '../../UI/Bridge/hooks/useBridgeToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
 import AccountSelector from '../../Views/AccountSelector';
 import AddressSelector from '../../Views/AddressSelector';
@@ -188,6 +188,16 @@ import ProHub from '../../Views/ProHub';
 import Membership from '../../Views/ProHub/screens/Membership';
 import Earned from '../../Views/ProHub/screens/Earned';
 import CancelMembership from '../../Views/ProHub/screens/CancelMembership';
+import {
+  MembershipValue,
+  MoneyEarnings,
+  CardEarnings,
+  SwapsEarnings,
+  PredictEarnings,
+  PerpsEarnings,
+  PrioritySupport,
+  TransactionProtection,
+} from '../../Views/ProHub/screens/ProHubDetail';
 import { MoneyModalGateway } from '../../UI/Money/routes';
 
 const NativeStack = createNativeStackNavigator();
@@ -366,6 +376,11 @@ const OnboardingNav = () => {
         name="OptinMetrics"
         component={OptinMetrics}
         options={{ headerShown: false }}
+      />
+      <NativeStack.Screen
+        name={Routes.ONBOARDING.NOTIFICATION_PERMISSION}
+        component={OnboardingNotificationPermission}
+        options={{ headerShown: false, gestureEnabled: false }}
       />
       <NativeStack.Screen
         name={Routes.ONBOARDING.INTEREST_QUESTIONNAIRE}
@@ -1179,6 +1194,14 @@ const AppFlow = () => {
         />
         <NativeStack.Screen name="ImportSRPView" component={ImportSRPView} />
         <NativeStack.Screen
+          name="ManualBackupStep1"
+          component={ManualBackupStep1}
+        />
+        <NativeStack.Screen
+          name="ManualBackupStep2"
+          component={ManualBackupStep2}
+        />
+        <NativeStack.Screen
           name={Routes.HW.CONNECT}
           component={ConnectHardwareWalletFlow}
         />
@@ -1412,6 +1435,38 @@ const AppFlow = () => {
           name={Routes.PRO_HUB.CANCEL_MEMBERSHIP}
           component={CancelMembership}
         />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.MEMBERSHIP_VALUE}
+          component={MembershipValue}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.MONEY_EARNINGS}
+          component={MoneyEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.CARD_EARNINGS}
+          component={CardEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.SWAPS_EARNINGS}
+          component={SwapsEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PREDICT_EARNINGS}
+          component={PredictEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PERPS_EARNINGS}
+          component={PerpsEarnings}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.PRIORITY_SUPPORT}
+          component={PrioritySupport}
+        />
+        <NativeStack.Screen
+          name={Routes.PRO_HUB.TRANSACTION_PROTECTION}
+          component={TransactionProtection}
+        />
       </NativeStack.Group>
       {/* Pro Hub is a root screen. Money sheets live in the main navigator, so
           opening one from the hub would leave the hub. Pro Hub opens this
@@ -1442,7 +1497,6 @@ const AppFlow = () => {
 const DEV_JUMP_TO_ASSETS_SETTINGS = false;
 
 const App: React.FC = () => {
-  const { toastRef } = useContext(ToastContext);
   // Both Predict lanes register unconditionally, whatever the Active Venue:
   // an operation started on one Venue still notifies after a switch.
   const predictRegistrations = usePredictToastRegistrations();
@@ -1455,6 +1509,7 @@ const App: React.FC = () => {
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
+  const bridgeMoneyRegistrations = useBridgeToastRegistrations();
   const toastRegistrations = useMemo(
     () => [
       ...predictRegistrations,
@@ -1463,6 +1518,7 @@ const App: React.FC = () => {
       ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
+      ...bridgeMoneyRegistrations,
     ],
     [
       predictRegistrations,
@@ -1471,6 +1527,7 @@ const App: React.FC = () => {
       predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,
+      bridgeMoneyRegistrations,
     ],
   );
 
@@ -1481,13 +1538,7 @@ const App: React.FC = () => {
         <RampsBootstrap />
         <AppFlow />
         <MfaFlowLauncher />
-        <Toast ref={toastRef} />
-        {/*
-          ToasterOverlay mounts FullWindowOverlay only while a toast is active
-          on iOS so idle RNSFullWindowOverlay / UIWindow is not left in the
-          native hierarchy. See ToasterOverlay.tsx and DSYS-931 / #32973.
-        */}
-        <ToasterOverlay />
+        <Toaster testID={TOASTER_TOAST_TEST_ID} />
         <PerpsWebSocketHealthToast />
         {__DEV__ && <AgentStepHud />}
         <ControllerEventToastBridge registrations={toastRegistrations} />

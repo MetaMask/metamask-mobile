@@ -45,7 +45,7 @@ process.env.MM_CARD_BAANX_API_CLIENT_KEY = 'test-api-key';
 const isReassureRun = process.env.REASSURE === 'true';
 
 const DEPENDENCIES_TO_TRANSPILE = [
-  '@cubist-labs/cubesigner-sdk',
+  '@lodev09/react-native-true-sheet',
   '@metamask/mfa-recovery-controller',
   '@react-native',
   'react-native',
@@ -277,6 +277,9 @@ const config = {
   coverageReporters: ['text-summary', 'lcov'],
   coverageDirectory: '<rootDir>/tests/coverage',
   maxWorkers: process.env.CI ? '50%' : '20%',
+  // 4-vCPU GitHub-hosted runners push some tests past Jest's 5 s default.
+  // Matches jest.config.view.js and jest.config.integration.js.
+  testTimeout: process.env.CI ? 30000 : 5000,
   moduleNameMapper: {
     '\\.(svg)$': '<rootDir>/app/__mocks__/svgMock.js',
     '\\.(png)$': '<rootDir>/app/__mocks__/pngMock.js',
@@ -330,7 +333,7 @@ const config = {
     '^react-native-laminar$':
       '<rootDir>/app/__mocks__/react-native-laminar.tsx',
     '^@lodev09/react-native-true-sheet$':
-      '<rootDir>/app/__mocks__/react-native-true-sheet.js',
+      '@lodev09/react-native-true-sheet/mock',
   },
   cache: true,
   ...(process.env.JEST_CACHE_DIRECTORY && {

@@ -1,5 +1,5 @@
+import type { VaultCompositionResponse } from '@metamask/money-account-api-data-service';
 import BigNumber from 'bignumber.js';
-import type { VaultCompositionResponse } from '../../../../types/moneyVaultComposition';
 import type {
   ComponentKey,
   VaultCompositionBarModel,

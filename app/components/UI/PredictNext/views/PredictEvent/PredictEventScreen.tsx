@@ -176,6 +176,7 @@ const EventLoadedHeader = React.memo(
         return (
           <PredictGameMarketHistory
             venueId={event.venueId}
+            game={game}
             home={{
               market: winnerQuotes.home.market,
               outcome: winnerQuotes.home.outcome,
@@ -473,8 +474,16 @@ const PredictEventRoute = (): React.ReactElement => {
   // The standard screen reports its view from the Market list, which owns
   // the active tab. The error state and the Up/Down page, which has no tabs,
   // report here.
-  const { reportView, reportError } = useEventScreenAnalytics();
+  const { reportView, reportAssetView, reportError } =
+    useEventScreenAnalytics();
   const shownEvent = query.data;
+  const shownEventRef = useRef(shownEvent);
+  shownEventRef.current = shownEvent;
+  useEffect(() => {
+    if (shownEventRef.current) {
+      reportAssetView(shownEventRef.current);
+    }
+  }, [viewedEventId, reportAssetView]);
   const isErrorShown = !shownEvent && (query.isError || hasBlockingError);
   useEffect(() => {
     if (isErrorShown) {
@@ -482,8 +491,6 @@ const PredictEventRoute = (): React.ReactElement => {
     }
   }, [eventId, isErrorShown, reportError]);
   const isUpDown = Boolean(upDownWindow);
-  const shownEventRef = useRef(shownEvent);
-  shownEventRef.current = shownEvent;
   useEffect(() => {
     if (isUpDown && shownEventRef.current) {
       reportView(shownEventRef.current, 'up_down');

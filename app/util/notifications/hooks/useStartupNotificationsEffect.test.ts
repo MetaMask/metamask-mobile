@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 // eslint-disable-next-line import-x/no-namespace
 import * as ReactRedux from 'react-redux';
 
@@ -443,10 +443,11 @@ describe('useEnableNotificationsByDefaultEffect', () => {
     mocks.helpers.mockGetStorageItemSync.mockReturnValue('true');
 
     renderHookWithProvider(() => useEnableNotificationsByDefaultEffect(), {});
-    await waitFor(() =>
-      expect(mocks.helpers.mockGetStorageItemSync).toHaveBeenCalled(),
-    );
+    await act(async () => {
+      await jest.runAllTimersAsync();
+    });
 
+    expect(mocks.helpers.mockGetStorageItemSync).toHaveBeenCalled();
     expect(mocks.hooks.enableNotifications).not.toHaveBeenCalled();
   });
 

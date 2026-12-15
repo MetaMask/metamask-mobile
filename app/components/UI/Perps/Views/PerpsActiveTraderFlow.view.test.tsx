@@ -4,12 +4,12 @@
  * Simulates a complete trading session: browse positions, review orders,
  * modify positions, flip direction, configure leverage and limit price,
  * handle cross-margin warning, then close all positions, cancel all
- * orders, and adjust margin.
+ * orders.
  *
  * Components covered: PerpsCompactOrderRow,
  * PerpsSelectModifyActionView, PerpsFlipPositionConfirmSheet,
  * PerpsCloseAllPositionsView, PerpsCancelAllOrdersView,
- * PerpsAdjustMarginActionSheet, PerpsLeverageBottomSheet,
+ * PerpsLeverageBottomSheet,
  * PerpsLimitPriceBottomSheet, PerpsCrossMarginWarningBottomSheet
  */
 import '../../../../../tests/component-view/mocks';
@@ -26,7 +26,6 @@ import {
 } from '../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { getModifyActionLabels } from '../../../../../tests/component-view/helpers/perpsViewTestHelpers';
 import PerpsFlipPositionConfirmSheet from '../components/PerpsFlipPositionConfirmSheet/PerpsFlipPositionConfirmSheet';
-import PerpsAdjustMarginActionSheet from '../components/PerpsAdjustMarginActionSheet/PerpsAdjustMarginActionSheet';
 import PerpsCompactOrderRow from '../components/PerpsCompactOrderRow/PerpsCompactOrderRow';
 import PerpsLeverageBottomSheet from '../components/PerpsLeverageBottomSheet/PerpsLeverageBottomSheet';
 import PerpsLimitPriceBottomSheet from '../components/PerpsLimitPriceBottomSheet/PerpsLimitPriceBottomSheet';
@@ -42,15 +41,7 @@ const FlipSheetWrapper: React.FC = () => (
   />
 );
 
-const mockOnSelectAction = jest.fn();
 const mockOnLeverageConfirm = jest.fn();
-const AdjustMarginSheetWrapper: React.FC = () => (
-  <PerpsAdjustMarginActionSheet
-    onClose={jest.fn()}
-    onSelectAction={mockOnSelectAction}
-  />
-);
-
 const LeverageVisibleWrapper: React.FC = () => (
   <PerpsLeverageBottomSheet
     isVisible
@@ -184,9 +175,6 @@ describe('Active Trader Flow', () => {
   let LIMIT_PRICE_BID: string;
   let CLOSE_ALL_TITLE: string;
   let CANCEL_ALL_TITLE: string;
-  let ADJUST_MARGIN_TITLE: string;
-  let ADD_MARGIN: string;
-  let REDUCE_MARGIN: string;
 
   beforeAll(() => {
     LEVERAGE_MODAL_TITLE = strings('perps.order.leverage_modal.title');
@@ -195,13 +183,9 @@ describe('Active Trader Flow', () => {
     LIMIT_PRICE_BID = strings('perps.order.limit_price_modal.bid_price');
     CLOSE_ALL_TITLE = strings('perps.close_all_modal.title');
     CANCEL_ALL_TITLE = strings('perps.cancel_all_modal.title');
-    ADJUST_MARGIN_TITLE = strings('perps.adjust_margin.title');
-    ADD_MARGIN = strings('perps.adjust_margin.add_margin');
-    REDUCE_MARGIN = strings('perps.adjust_margin.reduce_margin');
   });
 
   beforeEach(() => {
-    mockOnSelectAction.mockClear();
     mockOnLeverageConfirm.mockClear();
   });
 
@@ -250,11 +234,15 @@ describe('Active Trader Flow', () => {
       await screen.findByTestId('route-order-confirmation'),
     ).toBeOnTheScreen();
 
-    // Trader goes back, selects "Reduce Position" → stays in context
+    // Trader goes back, selects "Reduce Position" → close position replaces
+    // the modify menu
     cleanup();
     renderPerpsSelectModifyActionView();
     fireEvent.press(screen.getByText(labels.reducePosition));
-    expect(await screen.findByText(labels.flipPosition)).toBeOnTheScreen();
+    expect(
+      await screen.findByTestId('route-PerpsClosePosition'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByText(labels.flipPosition)).toBeNull();
 
     // ── PHASE 4: Review flip confirmation ────────────────────────────────
     // Trader sees full flip confirmation: title, direction, estimated size,
@@ -431,15 +419,5 @@ describe('Active Trader Flow', () => {
     expect(
       screen.getByText(strings('perps.order.no_orders')),
     ).toBeOnTheScreen();
-
-    // ── PHASE 10: Adjust margin ──────────────────────────────────────────
-    // Trader selects margin adjustment: sees Add/Remove options, selects Add
-    cleanup();
-    renderPerpsView(AdjustMarginSheetWrapper, 'AdjustMarginSheetTest');
-    expect(await screen.findByText(ADJUST_MARGIN_TITLE)).toBeOnTheScreen();
-    expect(screen.getByText(ADD_MARGIN)).toBeOnTheScreen();
-    expect(screen.getByText(REDUCE_MARGIN)).toBeOnTheScreen();
-    fireEvent.press(screen.getByText(ADD_MARGIN));
-    expect(mockOnSelectAction).toHaveBeenCalledWith('add_margin');
   });
 });

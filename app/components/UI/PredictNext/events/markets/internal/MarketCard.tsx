@@ -13,6 +13,7 @@ import { Pressable } from 'react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import DottedUnderline from '../../../../DottedUnderline';
+import { formatPercent } from '../../shared/formatting';
 
 interface ChildrenProps {
   children: React.ReactNode;
@@ -119,7 +120,7 @@ const Percentage = ({ value, testID }: { value: number; testID?: string }) => (
     fontWeight={FontWeight.Medium}
     className="leading-[30px]"
   >
-    {Math.round(value)}%
+    {formatPercent(value)}
   </Text>
 );
 

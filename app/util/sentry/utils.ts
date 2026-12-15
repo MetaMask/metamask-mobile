@@ -14,6 +14,7 @@ import { regex } from '../regex';
 import { hasTestOverrides, isE2EOrExpEnvironment } from '../test/utils';
 import { store } from '../../store';
 import { Performance } from '../../core/Performance';
+import { flushStartupStageSpans } from '../../core/Performance/startupStageSpans';
 import Device from '../device';
 import { TraceName, flushBufferedTraces, hasMetricsConsent } from '../trace';
 import { beginNavigationInitializationAppStart } from './navigationInitializationAppStart';
@@ -30,6 +31,7 @@ import {
 import { ReduxStore } from '../../core/redux';
 import { selectSentryTransactionSampleRates } from '../../selectors/featureFlagController/sentry';
 import { OTA_VERSION } from '../../constants/ota';
+import { toNavigationTelemetryRouteName } from '../navigationTelemetryRouteName';
 
 /**
  * This symbol matches all object properties when used in a mask
@@ -702,6 +704,44 @@ function getRemoteTraceSampleRate(name: string): number | undefined {
   }
 }
 
+function normalizeNavigationTransaction(event: SentryEvent): void {
+  const trace = event.contexts?.trace;
+  if (
+    trace?.op !== 'navigation' ||
+    trace.origin !== 'auto.navigation.react_navigation'
+  ) {
+    return;
+  }
+
+  if (typeof event.transaction === 'string') {
+    event.transaction = toNavigationTelemetryRouteName(event.transaction);
+  }
+  const data = trace.data;
+  for (const key of ['route.name', 'previous_route.name']) {
+    const name = data?.[key];
+    if (data && typeof name === 'string') {
+      data[key] = toNavigationTelemetryRouteName(name);
+    }
+  }
+}
+
+export const EXPECTED_USER_STORAGE_404 = /^GET .*user-storage.*\/preferences\//;
+
+export const EXPECTED_USER_STORAGE_404_IGNORE_SPANS: NonNullable<
+  Sentry.ReactNativeOptions['ignoreSpans']
+> = [
+  {
+    op: 'http.client',
+    name: EXPECTED_USER_STORAGE_404,
+    attributes: { 'http.response.status_code': 404 },
+  },
+  {
+    op: 'http.request',
+    name: EXPECTED_USER_STORAGE_404,
+    attributes: { 'http.response.status_code': 404 },
+  },
+];
+
 // Setup sentry remote error reporting
 export async function setupSentry(
   forceEnabled: boolean = false,
@@ -765,6 +805,7 @@ export async function setupSentry(
         );
       },
       profilesSampleRate: 1.0,
+      ignoreSpans: EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
       beforeSend: (report) => {
         const expected = excludeExpectedErrors(report as SentryEvent);
         if (!expected) {
@@ -777,6 +818,8 @@ export async function setupSentry(
       beforeSendTransaction: (event) => {
         const filtered = excludeEvents(event as SentryEvent);
         if (filtered) {
+          // React Navigation supplies the focused route after sampling.
+          normalizeNavigationTransaction(filtered);
           // Scoped to transactions only so it never appears on error events.
           // Remove once the nav-tracing rollout has been validated in Sentry.
           filtered.tags = { ...filtered.tags, perf_fix: 'nav-tracing-v1' };
@@ -816,6 +859,7 @@ export async function setupSentry(
 
     // Set EAS update context after Sentry initialization
     setEASUpdateContext();
+    flushStartupStageSpans();
   };
   await init();
 }

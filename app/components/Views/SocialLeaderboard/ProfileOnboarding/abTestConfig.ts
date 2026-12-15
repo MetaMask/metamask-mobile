@@ -15,25 +15,40 @@ import { SocialEvent } from '../analytics/socialEvents';
 //   "Create your profile" with an "or Use your X profile" shortcut. The terms
 //   are a footnote under the primary action, accepted implicitly when the
 //   user continues.
+// - contextualSheet ("Variant B - Contextual sheet"): like treatment, plus a
+//   bottom sheet over the screen the user tapped on. For Follow, React and
+//   Copy trade it names the action ("Follow @trader") and offers "Create
+//   manually" or "Continue with X" before onboarding opens. Every other
+//   trigger opens the treatment onboarding directly.
 
 export const SOCIAL_ONBOARDING_AB_KEY = 'socialAiTSA1925AbtestSocialOnboarding';
 
 export enum SocialOnboardingVariant {
   Control = 'control',
   Treatment = 'treatment',
+  ContextualSheet = 'contextualSheet',
 }
 
 interface SocialOnboardingVariantConfig {
   /** When true, onboarding skips the intro and opens on the username step. */
   skipIntro: boolean;
+  /**
+   * When true, Follow, React and Copy trade open a contextual bottom sheet
+   * before onboarding instead of opening onboarding directly.
+   */
+  gateSheet: boolean;
 }
 
 export const SOCIAL_ONBOARDING_VARIANTS: Record<
   SocialOnboardingVariant,
   SocialOnboardingVariantConfig
 > = {
-  [SocialOnboardingVariant.Control]: { skipIntro: false },
-  [SocialOnboardingVariant.Treatment]: { skipIntro: true },
+  [SocialOnboardingVariant.Control]: { skipIntro: false, gateSheet: false },
+  [SocialOnboardingVariant.Treatment]: { skipIntro: true, gateSheet: false },
+  [SocialOnboardingVariant.ContextualSheet]: {
+    skipIntro: true,
+    gateSheet: true,
+  },
 };
 
 export const SOCIAL_ONBOARDING_EXPOSURE_METADATA: {
@@ -44,6 +59,7 @@ export const SOCIAL_ONBOARDING_EXPOSURE_METADATA: {
   variationNames: {
     [SocialOnboardingVariant.Control]: 'Intro screen',
     [SocialOnboardingVariant.Treatment]: 'No intro',
+    [SocialOnboardingVariant.ContextualSheet]: 'Contextual sheet',
   },
 };
 
@@ -68,7 +84,8 @@ export const SOCIAL_ONBOARDING_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping
 
 /**
  * Shared Social events, enriched only when they come from the onboarding
- * screen so the rest of Social is not attributed to this test.
+ * screen or the contextual gate sheet, so the rest of Social is not
+ * attributed to this test.
  */
 export const SOCIAL_ONBOARDING_SCREEN_AB_TEST_ANALYTICS_MAPPING: ABTestAnalyticsMapping =
   {
@@ -79,6 +96,9 @@ export const SOCIAL_ONBOARDING_SCREEN_AB_TEST_ANALYTICS_MAPPING: ABTestAnalytics
       EVENT_NAME.SOCIAL_SCREEN_VIEWED,
     ],
     injectWhenPropertiesMatch: {
-      screen_name: SocialEvent.Screen.PROFILE_ONBOARDING,
+      screen_name: [
+        SocialEvent.Screen.PROFILE_ONBOARDING,
+        SocialEvent.Screen.PROFILE_GATE_SHEET,
+      ],
     },
   };

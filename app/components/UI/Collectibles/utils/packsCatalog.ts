@@ -1,46 +1,28 @@
-import type {
-  CatalogPack,
-  ListedPack,
-  PackCategoryMapping,
-} from '../types/packs';
+import type { PackCatalogue } from '../services/clients/CollectiblesApi.types';
+import type { ListedPack } from '../types/packs';
+import { catalogPackFrom, isPackAvailable } from './packTypes';
 
-/**
- * Packs and chips for the Packs tab. Hides closed and unpriced packs, sorts by
- * price then chip order, and drops chips with no pack. Without a mapping only
- * "All" shows.
- */
+/** Keep the API menu intact. Equal-price packs follow its display order. */
 export function buildPacksCatalog(
-  packs: CatalogPack[],
-  mapping?: PackCategoryMapping,
+  items: PackCatalogue['items'],
+  categories: PackCatalogue['categories'],
 ) {
-  const mappedCategories = mapping?.categories ?? [];
-  const chipOrder = new Map(
-    mappedCategories.map((category, index) => [category.id, index]),
-  );
+  const chipOrder = new Map(categories.map(({ id }, index) => [id, index]));
 
-  const listedPacks: ListedPack[] = packs.flatMap((pack) => {
-    if (!pack.isMachineOpen || pack.priceUsd === undefined) {
-      return [];
-    }
-    const categoryId = mapping?.packCategories[pack.code];
-    return [
-      {
-        ...pack,
-        priceUsd: pack.priceUsd,
-        categoryId:
-          categoryId && chipOrder.has(categoryId) ? categoryId : undefined,
-      },
-    ];
-  });
+  const listedPacks: ListedPack[] = items
+    .filter(isPackAvailable)
+    .map((item) => ({
+      ...catalogPackFrom(item),
+      categoryId: chipOrder.has(item.pack.categoryId)
+        ? item.pack.categoryId
+        : undefined,
+    }));
 
   function rankOf(pack: ListedPack) {
-    return chipOrder.get(pack.categoryId ?? '') ?? mappedCategories.length;
+    return chipOrder.get(pack.categoryId ?? '') ?? categories.length;
   }
-  listedPacks.sort((a, b) => a.priceUsd - b.priceUsd || rankOf(a) - rankOf(b));
 
-  const categories = mappedCategories.filter((category) =>
-    listedPacks.some((pack) => pack.categoryId === category.id),
-  );
+  listedPacks.sort((a, b) => a.priceUsd - b.priceUsd || rankOf(a) - rankOf(b));
 
   return { packs: listedPacks, categories };
 }

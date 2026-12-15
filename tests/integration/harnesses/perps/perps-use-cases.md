@@ -152,7 +152,7 @@ Where a use case fits multiple rules, pick the one with the **cheapest sufficien
 
 - **Snapshot tests** — out of scope; team killed them previously for reasons that still apply.
 - **Hook-level integration as a default** — Shape B exists, but it is not the default for every flow. Use it when hook wiring or the `TradingService` -> provider seam is part of the risk; use Shape A when a direct provider/service call is sufficient.
-- **Visual regression / Storybook** — orthogonal; if it gets adopted, it owns "did the rendered pixels change?" and CV continues to own "did the structure render correctly?"
+- **Visual regression** — orthogonal; if it gets adopted, it owns "did the rendered pixels change?" and CV continues to own "did the structure render correctly?"
 
 ## Bounded testnet Lighter Chase
 

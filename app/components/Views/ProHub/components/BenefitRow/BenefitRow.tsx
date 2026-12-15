@@ -28,6 +28,10 @@ export interface BenefitRowProps {
   trailingTone?: BenefitRowTone;
   /** Range for the progress bar accessibility value. */
   accessibilityRange?: { max: number; now: number };
+  /** Opens the detail screen. The title and arrow become a button. */
+  onPress?: () => void;
+  /** Test ID of the title and arrow button. */
+  linkTestID?: string;
   /** Content under the values, such as a message that links to a flow. */
   footnote?: ReactNode;
   testID: string;
@@ -62,7 +66,9 @@ const BenefitRow = ({
   trailingTone = 'success',
   accessibilityRange,
   footnote,
+  onPress,
   testID,
+  linkTestID = `${testID}-link`,
   progressTestID = `${testID}-progress`,
   progressFillTestID = `${testID}-progress-fill`,
   usedTestID = `${testID}-used`,
@@ -73,7 +79,13 @@ const BenefitRow = ({
 
   return (
     <Box className="gap-y-3" testID={testID}>
-      <BenefitHeader title={title} headerLabel={headerLabel} testID={testID} />
+      <BenefitHeader
+        title={title}
+        headerLabel={headerLabel}
+        onPress={onPress}
+        testID={testID}
+        linkTestID={linkTestID}
+      />
 
       <Box
         flexDirection={BoxFlexDirection.Row}

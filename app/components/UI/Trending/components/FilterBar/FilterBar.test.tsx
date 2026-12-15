@@ -60,9 +60,9 @@ describe('FilterButton', () => {
     expect(text.props.ellipsizeMode).toBe('tail');
   });
 
-  it('applies twClassName for layout overrides', () => {
+  it('applies className for layout overrides', () => {
     const { getByTestId } = renderWithProvider(
-      <FilterButton {...defaultProps} twClassName="px-2" />,
+      <FilterButton {...defaultProps} className="px-2" />,
     );
     expect(getByTestId('filter-btn')).toBeOnTheScreen();
   });
@@ -164,16 +164,6 @@ describe('FilterButton className', () => {
 
     expect(StyleSheet.flatten(getByTestId('filter-btn').props.style)).toEqual(
       expect.objectContaining({ flexShrink: 0, marginBottom: 12 }),
-    );
-  });
-
-  it('still applies the deprecated twClassName alongside className', () => {
-    const { getByTestId } = renderWithProvider(
-      <FilterButton {...props} twClassName="mt-2" className="mb-3" />,
-    );
-
-    expect(StyleSheet.flatten(getByTestId('filter-btn').props.style)).toEqual(
-      expect.objectContaining({ marginTop: 8, marginBottom: 12 }),
     );
   });
 });

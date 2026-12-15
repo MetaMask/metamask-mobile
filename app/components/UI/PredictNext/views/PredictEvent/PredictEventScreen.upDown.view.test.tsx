@@ -5,9 +5,13 @@ import {
   mockPredictNextMessenger,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { ButtonIcon } from '@metamask/design-system-react-native';
+import { Share, StyleSheet } from 'react-native';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -21,6 +25,7 @@ import {
 } from '../../contracts/v1/marketData';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
 import type {
+  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictTimestamp,
@@ -210,6 +215,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
   afterEach(() => {
     netInfoMock.__resetMockNetInfo();
+    jest.restoreAllMocks();
   });
 
   describe('header', () => {
@@ -289,6 +295,35 @@ describe('PredictEventScreen for an Up/Down window', () => {
       ).toHaveTextContent(
         /^This market settles on the average BTC price over the last 60 seconds before it closes, as reported by the CF Benchmarks BRTI index\./u,
       );
+    });
+
+    it('seats the back and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent);
+
+      await view.findByTestId(PredictEventScreenTestIds.SHARE_BUTTON);
+      const capsules = view.UNSAFE_getAllByType(CapsuleGlass);
+
+      expect(capsules).toHaveLength(2);
+      expect(
+        capsules.map((capsule) => capsule.findByType(ButtonIcon).props.testID),
+      ).toEqual(
+        expect.arrayContaining([
+          PredictEventScreenTestIds.BACK,
+          PredictEventScreenTestIds.SHARE_BUTTON,
+        ]),
+      );
+      for (const capsule of capsules) {
+        const surface = capsule.findAll(
+          (node) =>
+            typeof node.type === 'string' &&
+            StyleSheet.flatten(node.props.style)?.width === 40 &&
+            StyleSheet.flatten(node.props.style)?.height === 40,
+        );
+
+        expect(surface).toHaveLength(1);
+        expect(surface[0]).toHaveStyle({ width: 40, height: 40 });
+      }
     });
 
     it('shares the Up/Down Event deep link from the header', async () => {
@@ -422,6 +457,28 @@ describe('PredictEventScreen for an Up/Down window', () => {
       expect(down).toHaveTextContent('Down · --');
       expect(down.props.accessibilityLabel).toContain('price unavailable');
       expect(down.props.accessibilityLabel).not.toContain('--');
+      expect(down.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
+    });
+
+    it('disables a side with the empty-book Ask Price of 1', async () => {
+      const emptyBook = withMarket(liveEvent, {
+        outcomes: [
+          liveEvent.markets[0].outcomes[0],
+          {
+            ...liveEvent.markets[0].outcomes[1],
+            askPrice: '1' as PredictDecimal,
+          },
+        ],
+      });
+      serveEvent(emptyBook);
+      const view = renderEvent(emptyBook);
+
+      const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
+
+      expect(down).toHaveTextContent('Down · --');
+      expect(down.props.accessibilityLabel).toContain('price unavailable');
       expect(down.props.accessibilityState).toEqual(
         expect.objectContaining({ disabled: true }),
       );
@@ -912,21 +969,38 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
     });
 
-    it('opens the next window from the next round button', async () => {
-      // The next window is the one that is trading now.
+    it('shows the next window without counting a second asset view', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      const next = {
+        ...liveEvent,
+        id: 'KXBTC15M-26NOV261830' as PredictEntityId,
+      };
       const justClosed: PredictEvent = {
         ...settledEvent,
         window: settledEvent.window && {
           ...settledEvent.window,
           next: {
-            eventId: 'KXBTC15M-26NOV261830' as PredictEntityId,
+            eventId: next.id,
             opensAt: new Date(
               Date.now() - 60_000,
             ).toISOString() as PredictTimestamp,
           },
         },
       };
-      serveEvent(justClosed);
+      mockPredictNextMessenger(
+        async (action: string, _venueId: string, id: string) => {
+          if (action === 'PredictMarketDataService:getEvent') {
+            return id === next.id ? next : justClosed;
+          }
+          if (action === 'PredictMarketDataService:getMarketHistory') {
+            return historyFor(id);
+          }
+          if (action === 'PredictPortfolioService:getPositions') {
+            return { venueId, positions: [] };
+          }
+          return undefined;
+        },
+      );
       const view = renderEvent(justClosed);
 
       fireEvent.press(
@@ -934,12 +1008,24 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
 
       await waitFor(() =>
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictMarketDataService:getEvent',
-          venueId,
-          'KXBTC15M-26NOV261830',
+        expect(trackEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.PREDICT_EVENT_VIEWED.category,
+            properties: expect.objectContaining({ event_id: next.id }),
+          }),
         ),
       );
+      const assetViews = trackEvent.mock.calls
+        .map(([sent]) => sent)
+        .filter(
+          ({ name }) =>
+            name === MetaMetricsEvents.PREDICT_ASSET_VIEWED.category,
+        );
+      expect(assetViews).toEqual([
+        expect.objectContaining({
+          properties: expect.objectContaining({ event_id: justClosed.id }),
+        }),
+      ]);
     });
 
     it('offers the next round of an old window without guessing when it closes', async () => {

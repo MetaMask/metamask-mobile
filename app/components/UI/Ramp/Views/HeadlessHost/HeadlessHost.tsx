@@ -24,6 +24,7 @@ import {
   getSession,
   setStatus,
 } from '../../headless/sessionRegistry';
+import type { HeadlessBuyErrorCode } from '../../headless/types';
 import {
   dismissHeadlessFlow,
   setHeadlessEntryCardTouchThrough,
@@ -31,6 +32,8 @@ import {
 import { useHeadlessSessionFocusDismissal } from '../../headless/useHeadlessSessionFocusDismissal';
 import { useHeadlessSessionDismissal } from '../../headless/useHeadlessSessionDismissal';
 import { getChainIdFromAssetId } from '../../headless/useHeadlessBuy';
+import useAnalytics from '../../hooks/useAnalytics';
+import { buildHeadlessOrderFailedProps } from '../../utils/headlessOrderFailedProps';
 import useContinueWithQuote, {
   type ContinueWithQuoteContext,
 } from '../../hooks/useContinueWithQuote';
@@ -60,24 +63,27 @@ export interface HeadlessHostParams {
   headlessSessionId: string;
   /**
    * When the OTP/auth loop fails, OtpCode resets back to this Host with
-   * `nativeFlowError` set. The Host turns it into an
-   * `onError('AUTH_FAILED', ...)` callback for the headless consumer and
-   * then closes the session.
+   * `nativeFlowError` set. The Host turns it into an `onError` callback
+   * (defaulting to `'AUTH_FAILED'`) for the headless consumer and closes the
+   * session.
    */
   nativeFlowError?: string;
   /**
-   * Set by programmatic navigations that re-reveal this Host without a user
-   * back-out (e.g. OtpCode routing back after a successful OTP with no
-   * amount/currency/assetId). Disables the focus-dismissal heuristic so the
-   * regained focus is not misread as `user_dismissed` and the live session
-   * is kept. A genuine subsequent back-out still closes the session.
+   * Optional typed error code forwarded from post-OTP routing when the
+   * underlying failure carries a specific headless code (e.g.
+   * `'LIMIT_EXCEEDED'`). Defaults to `'AUTH_FAILED'` when omitted.
    */
-  suppressFocusDismissal?: boolean;
+  nativeFlowErrorCode?: HeadlessBuyErrorCode;
+  /**
+   * Optional serializable details attached to `nativeFlowErrorCode` (e.g.
+   * limit period, remaining amount, and currency).
+   */
+  nativeFlowErrorDetails?: Record<string, unknown>;
 }
 
 /**
  * Navigation helper for jumping to the Headless Host screen. The Host is
- * the stack base for the headless buy flow — `useTransakRouting` resets
+ * the stack base for the headless buy flow: `useTransakRouting` resets
  * land back here so post-auth navigation has somewhere to root.
  */
 export const createHeadlessHostNavDetails =
@@ -87,16 +93,23 @@ function HeadlessHost() {
   const navigation = useNavigation<AppNavigationProp>();
   const isFocused = useIsFocused();
   const { styles } = useStyles(styleSheet, {});
-  const { headlessSessionId, nativeFlowError, suppressFocusDismissal } =
-    useParams<HeadlessHostParams>();
+  const trackEvent = useAnalytics();
+  const { userRegion } = useRampsUserRegion();
+  const {
+    headlessSessionId,
+    nativeFlowError,
+    nativeFlowErrorCode,
+    nativeFlowErrorDetails,
+  } = useParams<HeadlessHostParams>();
   const session = getSession(headlessSessionId);
 
-  // Guards the modal teardown so the transparent HEADLESS_ENTRY screen is
-  // popped exactly once on a terminal error, even if two error paths race
-  // (e.g. the continueWithQuote rejection and the nativeFlowError effect) or
-  // the existing beforeRemove / focus-dismissal listeners also fire. Mirrors
-  // Checkout's `hasTerminatedHeadlessSessionRef`.
-  const hasTerminatedHeadlessSessionRef = useRef(false);
+  // Guards the modal teardown per session so the transparent HEADLESS_ENTRY
+  // screen is popped at most once for a given session id, even if two error
+  // paths race (e.g. the continueWithQuote rejection and the nativeFlowError
+  // effect) or the existing beforeRemove / focus-dismissal listeners also
+  // fire. Keyed by session id so a subsequent session on the same mounted Host
+  // can still fail and dismiss.
+  const terminatedHeadlessSessionIdRef = useRef<string | undefined>(undefined);
 
   // Terminal-error teardown: forward the error to the consumer via
   // `failSession` (fires onError, removes the session), then pop the
@@ -112,17 +125,62 @@ function HeadlessHost() {
       error: unknown,
       fallbackCode?: Parameters<typeof failSession>[2],
     ): boolean => {
-      if (hasTerminatedHeadlessSessionRef.current) {
+      if (terminatedHeadlessSessionIdRef.current === headlessSessionId) {
         return false;
       }
-      if (!failSession(headlessSessionId, error, fallbackCode)) {
+      // Snapshot the session BEFORE failSession tears it down so the HEADLESS
+      // RAMPS_ORDER_FAILED event (TRAM-3623 §7) can carry the seeded
+      // ramp_surface and quote/amount context; failSession can't emit itself.
+      const liveSession = getSession(headlessSessionId);
+      const failedError = failSession(headlessSessionId, error, fallbackCode);
+      if (!failedError) {
         return false;
       }
-      hasTerminatedHeadlessSessionRef.current = true;
+      // LimitExceededError is surfaced as recoverable data, not a terminal
+      // order failure (intentionally no RAMPS_ORDER_FAILED).
+      if (liveSession && failedError.code !== 'LIMIT_EXCEEDED') {
+        const quoteRecord = liveSession.params?.quote?.quote;
+        const failedChainId = liveSession.params?.assetId
+          ? (getChainIdFromAssetId(liveSession.params.assetId) ?? '')
+          : '';
+        trackEvent(
+          'RAMPS_ORDER_FAILED',
+          buildHeadlessOrderFailedProps({
+            rampSurface: liveSession.params?.rampSurface,
+            amountSource: Number(
+              quoteRecord?.amountIn ?? liveSession.params?.amount ?? 0,
+            ),
+            amountDestination: Number(quoteRecord?.amountOut ?? 0),
+            paymentMethodId:
+              liveSession.params?.paymentMethodId ??
+              quoteRecord?.paymentMethod ??
+              '',
+            region: userRegion?.regionCode ?? '',
+            chainId: failedChainId,
+            currencyDestination: liveSession.params?.assetId ?? '',
+            currencyDestinationSymbol:
+              quoteRecord?.cryptoTranslation?.symbol ?? undefined,
+            currencySource:
+              liveSession.params?.currency ??
+              userRegion?.country?.currency ??
+              '',
+            errorMessage:
+              failedError.message ??
+              strings('deposit.buildQuote.unexpectedError'),
+          }),
+        );
+      }
+      terminatedHeadlessSessionIdRef.current = headlessSessionId;
       dismissHeadlessFlow(navigation);
       return true;
     },
-    [headlessSessionId, navigation],
+    [
+      headlessSessionId,
+      navigation,
+      trackEvent,
+      userRegion?.regionCode,
+      userRegion?.country?.currency,
+    ],
   );
 
   useEffect(() => {
@@ -135,7 +193,7 @@ function HeadlessHost() {
 
   useHeadlessSessionDismissal(headlessSessionId);
   useHeadlessSessionFocusDismissal(headlessSessionId, isFocused, {
-    disabled: Boolean(nativeFlowError) || Boolean(suppressFocusDismissal),
+    disabled: Boolean(nativeFlowError),
   });
 
   useEffect(() => {
@@ -148,7 +206,6 @@ function HeadlessHost() {
     return unsubscribe;
   }, [navigation, headlessSessionId]);
 
-  const { userRegion } = useRampsUserRegion();
   const { paymentMethods } = useRampsPaymentMethods({ catalog: 'buy' });
 
   // For headless flows, post-auth resets must land back here (not on
@@ -196,14 +253,21 @@ function HeadlessHost() {
     if (!nativeFlowError) {
       return;
     }
+    const code = nativeFlowErrorCode ?? 'AUTH_FAILED';
     failHeadlessSession(
       {
-        code: 'AUTH_FAILED',
+        code,
         message: nativeFlowError,
+        ...(nativeFlowErrorDetails ? { details: nativeFlowErrorDetails } : {}),
       },
-      'AUTH_FAILED',
+      code,
     );
-  }, [nativeFlowError, failHeadlessSession]);
+  }, [
+    nativeFlowError,
+    nativeFlowErrorCode,
+    nativeFlowErrorDetails,
+    failHeadlessSession,
+  ]);
 
   // Process the session. Uses `useEffect` (not `useFocusEffect`) so that
   // it fires whenever `headlessSessionId` changes even when the screen is
@@ -216,13 +280,13 @@ function HeadlessHost() {
   // `headlessSessionId` is unchanged during the loop, the effect does not
   // re-fire.
   //
-  // `walletAddress` begins as null while `useRampAccountAddress` resolves
-  // async. The effect body validates chainId before deferring on wallet:
-  // a null chainId also yields walletAddress === null (falsy chain id), so
-  // the invalid-assetId branch must run first or the host would defer
-  // forever. After chainId is valid, defer (leave status as 'pending') until
-  // walletAddress settles — a non-null value is a required input for
-  // widget/order URLs.
+  // `walletAddress` comes from a synchronous selector and is null when no
+  // matching account is available for `chainId` yet. The effect body validates
+  // chainId before deferring on wallet: a null chainId also yields
+  // walletAddress === null (falsy chain id), so the invalid-assetId branch
+  // must run first or the host would defer forever. After chainId is valid,
+  // defer (leave status as 'pending') until a non-null walletAddress is
+  // available, since it is a required input for widget/order URLs.
   //
   // `session` is intentionally excluded from deps and re-read inside via
   // `getSession(headlessSessionId)`. This removes the fragile object-reference
@@ -291,20 +355,19 @@ function HeadlessHost() {
     };
 
     continueWithQuote(quote, ctx).catch((error: Error) => {
+      // Re-read from the registry: the nativeFlowError effect or unmount may
+      // have already closed this session. If so, bail before logging or
+      // calling onError again.
+      const liveSession = getSession(headlessSessionId);
+      if (!liveSession) {
+        return;
+      }
       const message =
         error?.message ?? strings('deposit.buildQuote.unexpectedError');
       Logger.error(
         error,
         `HeadlessHost: continueWithQuote rejected: ${message}`,
       );
-      // Re-read from the registry: the nativeFlowError effect may have already
-      // closed this session if auth failure arrived via params simultaneously
-      // with the promise rejection. If so, bail — the consumer already got
-      // onError from the nativeFlowError path.
-      const liveSession = getSession(headlessSessionId);
-      if (!liveSession) {
-        return;
-      }
       // Fails the session AND pops the transparent HEADLESS_ENTRY modal so the
       // underlying confirmation is interactive again (was previously left
       // mounted, freezing the app).

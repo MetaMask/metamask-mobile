@@ -78,7 +78,7 @@ const PerpsGTMModal = () => {
       description={strings('perps.gtm_content.title_description')}
       descriptionProps={{
         testID: PerpsGTMModalSelectorsIDs.PERPS_GTM_DESCRIPTION,
-        twClassName: 'text-center px-4',
+        className: 'text-center px-4',
       }}
       artworkWrapperProps={{
         justifyContent: BoxJustifyContent.Start,

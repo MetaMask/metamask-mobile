@@ -16,6 +16,7 @@ import { strings } from '../../../../../locales/i18n';
 import { translatePerpsError } from '../utils/translatePerpsError';
 import { calculateMaxRemovableMargin } from '../utils/marginUtils';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
+import { useWatchOnlyGuard } from '../../../hooks/useWatchOnlyGuard';
 
 export interface UsePerpsMarginAdjustmentOptions {
   onSuccess?: () => void;
@@ -41,6 +42,7 @@ export function usePerpsMarginAdjustment(
 
   const { showToast, PerpsToastOptions } = usePerpsToasts();
   const { track } = usePerpsEventTracking();
+  const { guard: guardWatchOnly } = useWatchOnlyGuard();
 
   // Re-reads the position so a removal is checked against what the exchange
   // will see, not the snapshot the form was built from. Returns null when the
@@ -65,7 +67,9 @@ export function usePerpsMarginAdjustment(
           return null;
         }
         const params = {
-          currentMargin: parseFloat(position.marginUsed),
+          currentMargin: parseFloat(
+            position.allocatedMargin ?? position.marginUsed,
+          ),
           positionSize: Math.abs(parseFloat(position.size)),
           entryPrice: parseFloat(position.entryPrice),
           currentPrice: 0,
@@ -106,7 +110,7 @@ export function usePerpsMarginAdjustment(
       action: 'add' | 'remove',
       providerId?: PerpsProviderType,
     ) => {
-      if (isAdjustingRef.current) {
+      if (isAdjustingRef.current || guardWatchOnly()) {
         return;
       }
 
@@ -246,6 +250,7 @@ export function usePerpsMarginAdjustment(
     [
       updateMargin,
       getFreshRemovableMargin,
+      guardWatchOnly,
       showToast,
       PerpsToastOptions.positionManagement.margin,
       options,

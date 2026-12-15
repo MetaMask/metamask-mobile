@@ -35,21 +35,6 @@ describe('HeaderCompactStandard', () => {
         StyleSheet.flatten(getByTestId(CONTAINER_TEST_ID).props.style),
       ).toEqual(expect.objectContaining({ paddingLeft: 16, paddingRight: 16 }));
     });
-
-    it('lets className win over the deprecated twClassName', () => {
-      const { getByTestId } = render(
-        <HeaderCompactStandard
-          title="Test Title"
-          testID={CONTAINER_TEST_ID}
-          twClassName="px-4"
-          className="px-6"
-        />,
-      );
-
-      expect(
-        StyleSheet.flatten(getByTestId(CONTAINER_TEST_ID).props.style),
-      ).toEqual(expect.objectContaining({ paddingLeft: 24, paddingRight: 24 }));
-    });
   });
 
   describe('rendering', () => {

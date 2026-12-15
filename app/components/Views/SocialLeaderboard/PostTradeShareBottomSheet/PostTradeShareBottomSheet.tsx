@@ -25,6 +25,7 @@ import { Image } from 'react-native';
 import { strings } from '../../../../../locales/i18n';
 import NavigationService from '../../../../core/NavigationService';
 import Routes from '../../../../constants/navigation/Routes';
+import { navigateToSocialOnboarding } from '../ProfileOnboarding/navigateToSocialOnboarding';
 import createProfileIllustration from '../../../../images/socialV1/megaphone.png';
 import PostTradeEarnIllustration from '../../../../images/socialV1/post-trade-earn.svg';
 import { PostTradeShareBottomSheetSelectorsIDs } from './PostTradeShareBottomSheet.testIds';
@@ -217,9 +218,12 @@ const PostTradeShareBottomSheet: React.FC = () => {
     }
     if (session.variant === 'create_profile') {
       clearPostTradeShareSession();
-      NavigationService.navigation.navigate(Routes.SOCIAL.PROFILE_ONBOARDING, {
-        trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
-      });
+      navigateToSocialOnboarding(
+        NavigationService.navigation.navigate.bind(
+          NavigationService.navigation,
+        ),
+        { trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER },
+      );
       return;
     }
     if (!canShare) {

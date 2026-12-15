@@ -480,6 +480,38 @@ describe('CodeStep', () => {
     },
   );
 
+  const getAutofillProps = (overrides?: CodeStepOverridesProps) => {
+    const { UNSAFE_getByType } = renderCode(
+      otp(true),
+      {},
+      jest.fn(),
+      overrides,
+    );
+    const { textContentType, autoComplete, importantForAutofill } =
+      UNSAFE_getByType(TextInput).props;
+    return { textContentType, autoComplete, importantForAutofill };
+  };
+
+  it('offers a code from a message', () => {
+    expect(getAutofillProps()).toMatchInlineSnapshot(`
+      {
+        "autoComplete": "one-time-code",
+        "importantForAutofill": undefined,
+        "textContentType": "oneTimeCode",
+      }
+    `);
+  });
+
+  it('does not offer a code from a message when autofill is off', () => {
+    expect(getAutofillProps({ disableAutofill: true })).toMatchInlineSnapshot(`
+      {
+        "autoComplete": "off",
+        "importantForAutofill": "no",
+        "textContentType": "none",
+      }
+    `);
+  });
+
   it('focuses the input on tap when it is not focused', () => {
     const { UNSAFE_getByType, getByTestId } = renderCode(otp(true));
     const input = UNSAFE_getByType(TextInput).instance as TextInput;
@@ -666,8 +698,22 @@ describe('CodeStep', () => {
     );
   });
 
-  it('shows no Paste button for email codes', () => {
-    const { queryByTestId } = renderCode(otp(true));
+  it('pastes an email code with the Paste button and submits it', async () => {
+    jest.spyOn(Clipboard, 'getString').mockResolvedValue('654 321');
+    const { onAction, getByTestId } = renderCode(otp(true));
+
+    fireEvent.press(getByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON));
+
+    await waitFor(() =>
+      expect(onAction).toHaveBeenCalledWith({
+        type: 'submitCode',
+        code: '654321',
+      }),
+    );
+  });
+
+  it('shows no Paste button before the code was sent', () => {
+    const { queryByTestId } = renderCode(otp(false));
 
     expect(queryByTestId(MfaFlowSelectorsIDs.PASTE_BUTTON)).toBeNull();
   });

@@ -26,7 +26,6 @@ export const BottomSheet = forwardRef<BottomSheetRef, BottomSheetProps>(
       onOpen,
       goBack,
       style,
-      twClassName,
       className,
       isInteractable = true,
       isFullscreen = false,
@@ -119,7 +118,7 @@ export const BottomSheet = forwardRef<BottomSheetRef, BottomSheetProps>(
       >
         <View
           style={[
-            tw.style('bg-elevated1', twClassName, className),
+            tw.style('bg-elevated1', className),
             {
               maxHeight: maxSheetHeight,
               paddingBottom: Platform.select({
