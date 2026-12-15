@@ -1,5 +1,6 @@
 import { resolvePredictFeedDefaultFilter } from '../../../../constants/feedConfig';
 import type { PredictMarketListParams, PredictMarket } from '../../../../types';
+import { isPolymarketPauseError } from '../../../../providers/polymarket/edgeBlock';
 import { usePredictMarketList } from '../../../../hooks/usePredictMarketList';
 
 /**
@@ -56,7 +57,10 @@ export const usePredictTrendingSection =
     const { markets, isLoading, error, refetch } =
       usePredictMarketList(TRENDING_PARAMS);
 
-    const showEmptyState = !isLoading && (!!error || markets.length === 0);
+    const showEmptyState =
+      !isLoading &&
+      (markets.length === 0 ||
+        (error !== null && !isPolymarketPauseError(error)));
 
     return {
       markets: markets.slice(0, TRENDING_DISPLAY_LIMIT),

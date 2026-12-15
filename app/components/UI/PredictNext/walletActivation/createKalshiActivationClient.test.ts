@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import Engine from '../../../../core/Engine';
+import { analytics } from '../../../../util/analytics/analytics';
 import packageJSON from '../../../../../package.json';
 import {
   KalshiOnboardingClient,
@@ -9,6 +10,10 @@ import { createP256DeviceKey } from '../auth/p256DeviceKey';
 import { KALSHI_AUTHENTICATION_PROFILE } from '../auth/venueAuthProfiles';
 import { getPredictApiUrl } from '../config/predictClusterUrls';
 import { createKalshiActivationClient } from './createKalshiActivationClient';
+
+jest.mock('../../../../util/analytics/analytics', () => ({
+  analytics: { isEnabled: jest.fn() },
+}));
 
 jest.mock('../../../../core/Engine', () => ({
   __esModule: true,
@@ -89,5 +94,20 @@ describe('createKalshiActivationClient', () => {
       KALSHI_AUTHENTICATION_PROFILE.deviceKey,
     );
     expect(sign).toHaveBeenCalledWith(message);
+  });
+
+  it('passes a request-time analytics getter to the client', () => {
+    jest.mocked(analytics.isEnabled).mockReset().mockReturnValue(false);
+
+    createKalshiActivationClient();
+    const options = MockClient.mock
+      .calls[0][0] as KalshiOnboardingClientOptions;
+
+    expect(analytics.isEnabled).not.toHaveBeenCalled();
+    jest.mocked(analytics.isEnabled).mockReturnValue(true);
+    expect(options.getAnalyticsEnabled()).toBe(true);
+    jest.mocked(analytics.isEnabled).mockReturnValue(false);
+    expect(options.getAnalyticsEnabled()).toBe(false);
+    expect(analytics.isEnabled).toHaveBeenCalledTimes(2);
   });
 });

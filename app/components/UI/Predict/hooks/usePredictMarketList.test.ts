@@ -2,7 +2,14 @@ import React from 'react';
 import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Logger from '../../../../util/Logger';
-import { PolymarketEdgeBlockedError } from '../providers/polymarket/edgeBlock';
+import {
+  markPolymarketEdgeBlocked,
+  PolymarketEdgeBlockedError,
+  PolymarketUnavailableError,
+  setPolymarketUnavailable,
+  setPredictWalletLocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../providers/polymarket/edgeBlock';
 import { usePredictMarketList } from './usePredictMarketList';
 import { createChildPage, createPage } from '../testUtils/marketList';
 
@@ -14,6 +21,7 @@ jest.mock('../queries/retry', () => ({
   shouldRetryPredictQuery: () => false,
 }));
 
+const mockRefreshEligibility = jest.fn();
 const mockListMarkets = jest.fn();
 const mockGetVisiblePredictMarkets = jest.fn(
   (markets: unknown, _options?: unknown) => markets,
@@ -21,6 +29,7 @@ const mockGetVisiblePredictMarkets = jest.fn(
 jest.mock('../../../../core/Engine', () => ({
   context: {
     PredictController: {
+      refreshEligibility: () => mockRefreshEligibility(),
       listMarkets: (...args: unknown[]) => mockListMarkets(...args),
     },
   },
@@ -51,13 +60,74 @@ const createWrapper = () => {
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
 
-  return { Wrapper };
+  return { Wrapper, queryClient };
 };
 
 describe('usePredictMarketList', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockListMarkets.mockResolvedValue(createPage([]));
+  });
+
+  afterEach(resetPolymarketEdgeBlockedForTesting);
+
+  it('reports a regional error without querying when a locked wallet reopens into an edge block', () => {
+    setPredictWalletLocked(true);
+    markPolymarketEdgeBlocked();
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => usePredictMarketList(), {
+      wrapper: Wrapper,
+    });
+    expect(result.current.error).toBeNull();
+    act(() => setPredictWalletLocked(false));
+    expect(result.current.error).toBeInstanceOf(PolymarketEdgeBlockedError);
+    expect(mockListMarkets).not.toHaveBeenCalled();
+  });
+
+  it('defers a stale market list refresh until the wallet unlocks', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    mockListMarkets.mockResolvedValueOnce(createPage(['cached']));
+    const { result } = renderHook(() => usePredictMarketList(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.markets).toHaveLength(1));
+
+    act(() => setPredictWalletLocked(true));
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+    expect(mockListMarkets).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBeNull();
+
+    act(() => setPredictWalletLocked(false));
+    await waitFor(() => expect(mockListMarkets).toHaveBeenCalledTimes(2));
+  });
+
+  it('retries eligibility instead of refetching a warm list during an outage', async () => {
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => usePredictMarketList(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.isFetching).toBe(false));
+    expect(mockListMarkets).toHaveBeenCalledTimes(1);
+    act(() => setPolymarketUnavailable(true));
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(mockRefreshEligibility).toHaveBeenCalledTimes(1);
+    expect(mockListMarkets).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBeInstanceOf(PolymarketUnavailableError);
+    act(() => setPolymarketUnavailable(false));
+    expect(result.current.error).toBeNull();
+  });
+
+  it('loads a previously blocked list when eligibility recovers', async () => {
+    setPolymarketUnavailable(true);
+    const { Wrapper } = createWrapper();
+    renderHook(() => usePredictMarketList(), { wrapper: Wrapper });
+    expect(mockListMarkets).not.toHaveBeenCalled();
+    act(() => setPolymarketUnavailable(false));
+    await waitFor(() => expect(mockListMarkets).toHaveBeenCalledTimes(1));
   });
 
   it('fetches markets on mount and exposes them', async () => {
