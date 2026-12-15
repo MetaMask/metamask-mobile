@@ -139,44 +139,54 @@ describe('PredictMarketHistory chart paths', () => {
   });
 
   const renderTopMarkets = (marketCount: number) => {
-    const markets = Array.from({ length: marketCount }, (_, index) => ({
-      ...market,
-      id: `market-${index}` as PredictEntityId,
-      outcomes: [
-        {
-          ...market.outcomes[0],
-          label: `Candidate ${index}`,
-          askPrice: '0.55' as PredictDecimal,
-        },
-        market.outcomes[1],
-      ],
-    }));
+    const markets = Array.from(
+      { length: marketCount },
+      (_, index): PredictMarket => ({
+        ...market,
+        id: `market-${index}` as PredictEntityId,
+        outcomes: [
+          {
+            ...market.outcomes[0],
+            label: `Candidate ${index}`,
+            askPrice: '0.55' as PredictDecimal,
+          },
+          market.outcomes[1],
+        ],
+      }),
+    );
     const view = render(
       <PredictTopMarketsHistory venueId={venueId} markets={markets} />,
     );
     return { markets, view };
   };
 
-  it.each([
-    { marketCount: 2, showNames: true },
-    { marketCount: 3, showNames: false },
-  ])(
-    'controls endpoint name visibility for $marketCount Markets (visible: $showNames)',
-    ({ marketCount, showNames }) => {
-      const { markets, view } = renderTopMarkets(marketCount);
-      const chartId = PredictMarketHistoryTestIds.CHART;
+  const renderLaidOutTopMarkets = (marketCount: number) => {
+    const { markets, view } = renderTopMarkets(marketCount);
+    fireEvent(view.getByTestId(PredictMarketHistoryTestIds.CHART), 'layout', {
+      nativeEvent: { layout: { width: 343, height: 150 } },
+    });
+    return { markets, view };
+  };
 
-      fireEvent(view.getByTestId(chartId), 'layout', {
-        nativeEvent: { layout: { width: 343, height: 150 } },
-      });
+  it('shows Market names at the endpoints for two Markets', () => {
+    const { markets, view } = renderLaidOutTopMarkets(2);
 
-      markets.forEach(({ id }) => {
-        expect(view.queryByTestId(`${chartId}-label-${id}`) !== null).toBe(
-          showNames,
-        );
-      });
-    },
-  );
+    markets.forEach(({ id }) => {
+      expect(
+        view.getByTestId(PredictMarketHistoryTestIds.chartLabel(id)),
+      ).toBeOnTheScreen();
+    });
+  });
+
+  it('hides Market names at the endpoints for three Markets', () => {
+    const { markets, view } = renderLaidOutTopMarkets(3);
+
+    markets.forEach(({ id }) => {
+      expect(
+        view.queryByTestId(PredictMarketHistoryTestIds.chartLabel(id)),
+      ).not.toBeOnTheScreen();
+    });
+  });
 
   it('keeps Market names in the three-Market legend', () => {
     const { markets, view } = renderTopMarkets(3);
