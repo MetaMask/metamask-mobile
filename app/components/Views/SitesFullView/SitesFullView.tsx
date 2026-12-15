@@ -100,7 +100,7 @@ const SitesFullView: React.FC = () => {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      refetchSites?.();
+      await refetchSites?.();
     } catch (error) {
       console.warn('Failed to refresh sites:', error);
     } finally {
@@ -182,7 +182,10 @@ const SitesFullView: React.FC = () => {
         )}
       </View>
 
-      {isLoading ? (
+      {/* Keep SitesList (and PullToRefresh) mounted while refreshing so the
+          Fox indicator plays its full refreshing and outro animations instead
+          of unmounting for the skeleton loader. */}
+      {isLoading && !refreshing ? (
         <View style={styles.listContainer}>{renderSkeleton()}</View>
       ) : (
         <View style={styles.listContainer}>

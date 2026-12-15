@@ -402,6 +402,52 @@ describe('SitesFullView', () => {
         expect(mockRefetch).toHaveBeenCalledTimes(1);
       });
     });
+
+    it('keeps SitesList mounted with refreshing=true until refetch resolves', async () => {
+      let resolveRefetch!: () => void;
+      const pendingRefetch = new Promise<void>((resolve) => {
+        resolveRefetch = resolve;
+      });
+      mockRefetch.mockReturnValueOnce(pendingRefetch);
+
+      let hookLoading = false;
+      mockUseSitesData.mockImplementation(() => ({
+        sites: mockSites,
+        isLoading: hookLoading,
+        refetch: mockRefetch,
+      }));
+
+      const { getByTestId, queryByTestId, rerender } = renderWithProvider(
+        <SitesFullView />,
+      );
+
+      const SitesListMock = jest.requireMock(
+        '../../UI/Sites/components/SitesList/SitesList',
+      );
+
+      const initialProps = SitesListMock.mock.calls[0][0];
+
+      let refreshPromise!: Promise<void>;
+      act(() => {
+        refreshPromise = initialProps.onRefresh();
+      });
+
+      // Simulate useSitesData setting isLoading=true while refetch is in flight
+      hookLoading = true;
+      rerender(<SitesFullView />);
+
+      expect(getByTestId('sites-list')).toBeOnTheScreen();
+      expect(queryByTestId('site-skeleton')).toBeNull();
+      expect(SitesListMock.mock.lastCall?.[0].refreshing).toBe(true);
+
+      await act(async () => {
+        hookLoading = false;
+        resolveRefetch();
+        await refreshPromise;
+      });
+
+      expect(SitesListMock.mock.lastCall?.[0].refreshing).toBe(false);
+    });
   });
 
   describe('Edge Cases', () => {
