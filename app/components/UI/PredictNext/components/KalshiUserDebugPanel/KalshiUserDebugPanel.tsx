@@ -96,8 +96,12 @@ export const KalshiUserDebugPanel = (): React.ReactElement | null => {
     setStepUpLoading(true);
     setStepUpStatus(LOADING);
     try {
-      const { sessionId } =
-        await Engine.context.KycService.getStep(KALSHI_VENDOR);
+      const { KycService } = Engine.context;
+      if (!KycService) {
+        setStepUpStatus('KYC service unavailable');
+        return;
+      }
+      const { sessionId } = await KycService.getStep(KALSHI_VENDOR);
       if (!sessionId) {
         setStepUpStatus('no session ID');
         return;
