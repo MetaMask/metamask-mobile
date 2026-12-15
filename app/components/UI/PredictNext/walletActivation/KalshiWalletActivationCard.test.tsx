@@ -6,6 +6,7 @@ import {
   type RenderResult,
 } from '@testing-library/react-native';
 
+import { strings } from '../../../../../locales/i18n';
 import { DEMO_PAYOUT_WALLET } from './walletActivationConfig';
 import { KalshiWalletActivationCard } from './KalshiWalletActivationCard';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
@@ -96,6 +97,12 @@ const renderCard = (
     />,
   );
 
+const COPY = {
+  title: strings('predict_next.wallet_activation.card.title'),
+  description: strings('predict_next.wallet_activation.card.description'),
+  action: strings('predict_next.wallet_activation.card.action'),
+};
+
 const dismissSheet = () => {
   const [props] = mockSheet.mock.lastCall ?? [];
   if (!props) {
@@ -116,19 +123,19 @@ describe('KalshiWalletActivationCard', () => {
     const view = renderCard();
 
     expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
-    expect(view.getByText('Set up withdrawals')).toBeOnTheScreen();
+    expect(view.getByText(COPY.title)).toBeOnTheScreen();
+    expect(view.getByText(COPY.description)).toBeOnTheScreen();
+    expect(view.getByText(COPY.action)).toBeOnTheScreen();
+    // The description is the instruction, so the row's label carries it.
     expect(
-      view.getByText(
-        'Your account is now verified. Select your withdrawal wallet to complete setup and start trading.',
-      ),
+      view.getByLabelText(`${COPY.title}. ${COPY.description}. ${COPY.action}`),
     ).toBeOnTheScreen();
-    expect(view.getByText('Select')).toBeOnTheScreen();
   });
 
   it('has no close control, so it stays until the wallet is active', () => {
     const view = renderCard();
 
-    expect(view.queryByLabelText(/close/i)).toBeNull();
+    expect(view.queryByLabelText(/close/i)).not.toBeOnTheScreen();
   });
 
   it('never opens setup on its own', () => {
@@ -147,6 +154,15 @@ describe('KalshiWalletActivationCard', () => {
     expect(mockSheet).toHaveBeenCalledWith(
       expect.objectContaining({ walletAddress: DEMO_PAYOUT_WALLET }),
     );
+  });
+
+  it('reopens the sheet from the card after Not now', () => {
+    const view = renderCard();
+    fireEvent.press(view.getByTestId(TestIds.CARD));
+    dismissSheet();
+    mockSheet.mockClear();
+    fireEvent.press(view.getByTestId(TestIds.CARD));
+    expect(mockSheet).toHaveBeenCalledTimes(1);
   });
 
   it('applies the confirmed activation when the done sheet closes, without another read', () => {

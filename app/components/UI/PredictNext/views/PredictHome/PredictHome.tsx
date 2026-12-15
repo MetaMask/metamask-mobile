@@ -604,6 +604,11 @@ const PredictHomeView = ({
     enabled: isPortfolioReadable,
   });
   const venueGuard = useVenueActionGuard(venueId);
+  // With nothing in the balance slot the banner lands under the title, so it
+  // carries the block's 24pt rhythm itself. Mirrors HomeBalanceSlot's cases.
+  const isBalanceSlotEmpty =
+    !venueGuard.isBlocked &&
+    (portfolioMode === 'setup' || portfolioMode === 'ineligible');
   const shownEventCount = useMemo(
     () =>
       home.sections.reduce(
@@ -790,10 +795,12 @@ const PredictHomeView = ({
               {/* The onboarding banner follows the Kalshi KYC state, so
                   another Venue's Home never reads Kalshi for it. */}
               {venueId === KALSHI_VENUE_ID ? (
-                <GetStartedBanner
-                  setupGuard={venueGuard}
-                  activationStatus={activationStatus}
-                />
+                <Box className={isBalanceSlotEmpty ? 'mt-5' : undefined}>
+                  <GetStartedBanner
+                    setupGuard={venueGuard}
+                    activationStatus={activationStatus}
+                  />
+                </Box>
               ) : null}
               {portfolioMode === 'ready' ? (
                 <PortfolioActions

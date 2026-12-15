@@ -24,10 +24,9 @@ const VERIFIED_CHECK_HEIGHT = 107;
 const noop = () => undefined;
 
 /**
- * The green verified tick, from `VerifiedCheckAnimation`. The tick and its
- * Rive view are drawn at 140×107 and scaled as one into the 72pt slot, so the
- * static checkmark and the Rive artboard keep their proportions and neither is
- * cropped. Withheld until Reduce Motion resolves, so it never flashes static.
+ * The green verified tick, scaled as one from its 140×107 artboard into the
+ * 72pt slot so neither the static checkmark nor the Rive view is cropped, and
+ * withheld until Reduce Motion resolves so it never flashes static.
  */
 export const VerifiedArt = () => {
   const reduceMotion = useReduceMotionState();
@@ -64,11 +63,10 @@ interface HomeBannerRowProps {
 }
 
 /**
- * The banner's layout: a 72x72 art slot beside a title, a description and an
- * optional secondary button. The whole row is one press target when `onPress`
- * is given. The close button is laid over the row's top-right corner as a
- * sibling rather than nested inside it, because on Android a press on a nested
- * pressable can also press the row.
+ * The banner's layout: art beside a title, a description and an optional
+ * action. The row is one press target; the close button sits beside it rather
+ * than inside it, because on Android a press on a nested pressable can also
+ * press the row.
  */
 export const HomeBannerRow = ({
   art,
@@ -83,6 +81,10 @@ export const HomeBannerRow = ({
   const tw = useTailwind();
   const rowClasses =
     'flex-row items-start gap-4 rounded-xl bg-section px-4 py-3';
+  // One label for the whole row, so the instruction is read, not skipped.
+  const accessibilityLabel = actionLabel
+    ? `${title}. ${description}. ${actionLabel}`
+    : `${title}. ${description}`;
 
   const content = (
     <>
@@ -126,7 +128,7 @@ export const HomeBannerRow = ({
       {onPress ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={actionLabel ? `${title}, ${actionLabel}` : title}
+          accessibilityLabel={accessibilityLabel}
           onPress={onPress}
           style={({ pressed }) => tw.style(rowClasses, pressed && 'opacity-80')}
           testID={testID}

@@ -3,7 +3,6 @@ import { Image } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
-import { Box } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
 import {
   type KalshiBannerState,
@@ -189,17 +188,12 @@ export const GetStartedBanner = ({
   }
 
   if (showsActivationCard && setup) {
-    // The card only shows while the balance block is hidden, so it lands right
-    // under the title; the margin keeps the block rhythm the title's own
-    // padding would otherwise provide.
     return (
-      <Box className="mt-5">
-        <KalshiWalletActivationCard
-          setup={setup}
-          setupGuard={setupGuard}
-          activationStatus={activationStatus}
-        />
-      </Box>
+      <KalshiWalletActivationCard
+        setup={setup}
+        setupGuard={setupGuard}
+        activationStatus={activationStatus}
+      />
     );
   }
 

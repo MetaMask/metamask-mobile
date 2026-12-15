@@ -487,7 +487,9 @@ describe('GetStartedBanner', () => {
       const screen = renderVerified(approvedStatus);
 
       expect(screen.getByTestId(ACTIVATION_CARD)).toBeOnTheScreen();
-      expect(screen.queryByText(copy('verified', 'title'))).toBeNull();
+      expect(
+        screen.queryByText(copy('verified', 'title')),
+      ).not.toBeOnTheScreen();
     });
 
     it('shows the activation card despite a stored dismissal of the verified card', () => {
@@ -504,7 +506,7 @@ describe('GetStartedBanner', () => {
       const screen = renderVerified(approvedStatus);
 
       expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
-      expect(screen.queryByTestId(ACTIVATION_CARD)).toBeNull();
+      expect(screen.queryByTestId(ACTIVATION_CARD)).not.toBeOnTheScreen();
     });
 
     it('shows the verified card once the wallet is active', () => {
@@ -513,7 +515,7 @@ describe('GetStartedBanner', () => {
       const screen = renderVerified(activeStatus);
 
       expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
-      expect(screen.queryByTestId(ACTIVATION_CARD)).toBeNull();
+      expect(screen.queryByTestId(ACTIVATION_CARD)).not.toBeOnTheScreen();
     });
 
     it('still reports the verified card as prompted', async () => {
