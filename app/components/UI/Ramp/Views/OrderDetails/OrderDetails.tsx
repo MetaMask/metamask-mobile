@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, RefreshControl, StyleSheet } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -107,6 +108,7 @@ const styles = StyleSheet.create({
 });
 
 const OrderDetails = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const params = useParams<RampsOrderDetailsParams>();
   const { getOrderById, refreshOrder, getOrderFromCallback, addOrder } =
@@ -459,7 +461,10 @@ const OrderDetails = () => {
   }
 
   return (
-    <ScreenLayout testID={RampsOrderDetailsSelectorsIDs.CONTAINER}>
+    <ScreenLayout
+      disableBottomInset
+      testID={RampsOrderDetailsSelectorsIDs.CONTAINER}
+    >
       <ScreenLayout.Body>
         <HeaderStandardGlass
           isGlass={isGlassHeader}
@@ -472,7 +477,10 @@ const OrderDetails = () => {
           includesTopInset
         />
         <ScrollView
-          contentContainerStyle={styles.scrollContentContainer}
+          contentContainerStyle={[
+            styles.scrollContentContainer,
+            { paddingBottom: bottomInset },
+          ]}
           refreshControl={
             <RefreshControl
               colors={[colors.primary.default]}

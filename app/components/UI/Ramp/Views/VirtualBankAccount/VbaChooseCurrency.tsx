@@ -1,6 +1,9 @@
 import React, { useCallback } from 'react';
 import { Image, Pressable, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useSafeAreaInsets,
+  SafeAreaView,
+} from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   Box,
@@ -53,6 +56,7 @@ const getCurrencyName = (currency: VbaSourceCurrency): string =>
  * market for the effective location.
  */
 const VbaChooseCurrency = () => {
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const navigation = useNavigation<AppNavigationProp>();
   const tw = useTailwind();
@@ -68,7 +72,7 @@ const VbaChooseCurrency = () => {
 
   return (
     <SafeAreaView
-      edges={['right', 'bottom', 'left']}
+      edges={['right', 'left']}
       style={tw.style('flex-1 bg-default')}
     >
       <HeaderStandardGlass
@@ -79,7 +83,10 @@ const VbaChooseCurrency = () => {
         includesTopInset
       />
       <ScrollView
-        contentContainerStyle={tw.style('flex-grow px-4 pb-4')}
+        contentContainerStyle={[
+          tw.style('flex-grow px-4'),
+          { paddingBottom: bottomInset + 16 },
+        ]}
         testID={VbaChooseCurrencySelectorsIDs.CONTAINER}
       >
         <Box alignItems={BoxAlignItems.Center} className="w-full">
