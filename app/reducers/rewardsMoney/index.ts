@@ -37,6 +37,11 @@ export interface RewardsMoneyState {
   /** First page of self-earned cashback ledger rows, keyed by Hydra profile id. */
   cashbackLedger: Record<string, LedgerEarningEntryDto[]>;
   /**
+   * First page of referral earnings (`REFERRAL_REV_SHARE` accruals only),
+   * keyed by Hydra profile id. Shown while the first page refetches.
+   */
+  referralEarningsLedger: Record<string, LedgerEarningEntryDto[]>;
+  /**
    * First page of the unified earnings ledger (accruals and settled claims),
    * keyed by Hydra profile id.
    */
@@ -93,6 +98,7 @@ export const initialState: RewardsMoneyState = {
   commissions: {},
   commissionMechanisms: {},
   cashbackLedger: {},
+  referralEarningsLedger: {},
   earningsHistory: {},
   inFlightClaims: {},
   claimWaitingUntil: {},
@@ -266,6 +272,16 @@ const rewardsMoneySlice = createSlice({
     ) => {
       state.cashbackLedger[action.payload.profileId] = action.payload.items;
     },
+    setReferralEarningsLedger: (
+      state,
+      action: PayloadAction<{
+        profileId: string;
+        items: LedgerEarningEntryDto[];
+      }>,
+    ) => {
+      state.referralEarningsLedger[action.payload.profileId] =
+        action.payload.items;
+    },
     setEarningsHistory: (
       state,
       action: PayloadAction<{
@@ -361,6 +377,9 @@ const rewardsMoneySlice = createSlice({
           commissionMechanisms: {},
           cashbackLedger:
             persisted.cashbackLedger ?? initialState.cashbackLedger,
+          referralEarningsLedger:
+            persisted.referralEarningsLedger ??
+            initialState.referralEarningsLedger,
           earningsHistory:
             persisted.earningsHistory ?? initialState.earningsHistory,
           inFlightClaims:
@@ -392,6 +411,7 @@ export const {
   setCommissions,
   setCommissionMechanisms,
   setCashbackLedger,
+  setReferralEarningsLedger,
   setEarningsHistory,
   setInFlightClaims,
   setClaimWaitingUntil,
