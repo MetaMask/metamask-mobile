@@ -93,13 +93,13 @@ jest.mock('./PriceImpactFooter', () => ({
   PriceImpactFooter: jest.fn(
     ({
       type,
-      onConfirm,
-      onCancel,
+      onProceed,
+      onClose,
       loading,
     }: {
       type: string;
-      onConfirm: () => void;
-      onCancel: () => Promise<void>;
+      onProceed: () => Promise<void>;
+      onClose: () => void;
       loading: boolean;
     }) => {
       const { View, TouchableOpacity, Text } =
@@ -109,16 +109,16 @@ jest.mock('./PriceImpactFooter', () => ({
           <Text testID="price-impact-footer-type">{type}</Text>
           <Text testID="price-impact-footer-loading">{String(loading)}</Text>
           <TouchableOpacity
-            testID="price-impact-footer-confirm"
-            onPress={onConfirm}
+            testID="price-impact-footer-proceed"
+            onPress={onProceed}
           >
-            <Text>Confirm</Text>
+            <Text>Proceed</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            testID="price-impact-footer-cancel"
-            onPress={onCancel}
+            testID="price-impact-footer-close"
+            onPress={onClose}
           >
-            <Text>Cancel</Text>
+            <Text>Close</Text>
           </TouchableOpacity>
         </View>
       );
@@ -398,10 +398,10 @@ describe('PriceImpactModal', () => {
   });
 
   describe('handleProceed', () => {
-    it('calls confirmBridge when the proceed (cancel) button is pressed', async () => {
+    it('calls confirmBridge when the Proceed button is pressed', async () => {
       const { getByTestId } = render(<PriceImpactModal />);
 
-      fireEvent.press(getByTestId('price-impact-footer-cancel'));
+      fireEvent.press(getByTestId('price-impact-footer-proceed'));
 
       await waitFor(() => {
         expect(mockConfirmBridge).toHaveBeenCalledTimes(1);
@@ -411,7 +411,7 @@ describe('PriceImpactModal', () => {
     it('sets loading to true while proceeding', async () => {
       const { getByTestId } = render(<PriceImpactModal />);
 
-      fireEvent.press(getByTestId('price-impact-footer-cancel'));
+      fireEvent.press(getByTestId('price-impact-footer-proceed'));
 
       await waitFor(() => {
         expect(mockPriceImpactFooter).toHaveBeenCalledWith(
@@ -432,6 +432,58 @@ describe('PriceImpactModal', () => {
         }),
       );
     });
+
+    it('passes transactionActiveAbTests from route params to useBridgeConfirm', () => {
+      const abTests = [
+        {
+          key: 'testAbFlag',
+          value: 'treatment',
+          key_value_pair: 'testAbFlag=treatment',
+        },
+      ];
+      mockUseParams.mockReturnValue({
+        ...defaultParams,
+        transactionActiveAbTests: abTests,
+      });
+
+      render(<PriceImpactModal />);
+
+      expect(mockUseBridgeConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ transactionActiveAbTests: abTests }),
+      );
+    });
+
+    const quote = { quote: { priceData: { priceImpact: { amount: '0.3' } } } };
+
+    it.each([
+      [
+        'the quote has expired',
+        { activeQuote: quote, needsNewQuote: true },
+        true,
+      ],
+      ['there is no active quote', { activeQuote: undefined }, true],
+      [
+        'the active quote is valid',
+        { activeQuote: quote, needsNewQuote: false },
+        false,
+      ],
+    ])(
+      'passes isProceedDisabled to PriceImpactFooter when %s',
+      (_, quoteData, expected) => {
+        mockUseBridgeQuoteData.mockReturnValue(
+          quoteData as ReturnType<typeof useBridgeQuoteDataContext>,
+        );
+
+        render(<PriceImpactModal />);
+
+        expect(mockPriceImpactFooter).toHaveBeenCalledWith(
+          expect.objectContaining({
+            isProceedDisabled: expected,
+          }),
+          undefined,
+        );
+      },
+    );
 
     it('calls usePriceImpactViewData with the raw priceImpact from activeQuote', () => {
       mockUseBridgeQuoteData.mockReturnValue({

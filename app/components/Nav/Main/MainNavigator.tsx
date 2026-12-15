@@ -217,7 +217,6 @@ import {
 } from '../../UI/MarketInsights';
 import { selectMarketInsightsPerpsEnabled } from '../../../selectors/featureFlagController/marketInsights';
 import {
-  SocialV0View,
   SocialV1View,
   SocialPostComposerView,
   SocialPostPage,
@@ -232,7 +231,6 @@ import {
   ManageProfileTradingActivityView,
   ManageProfileLinkedAccountView,
   EditProfileAvatarView,
-  TraderProfileView,
   TraderPositionView,
   PositionDetailsSheet,
   SocialProfileOnboardingView,
@@ -453,17 +451,16 @@ const RewardsHome = () => {
   // have not joined, so fetching at this shared entry point keeps the tab from
   // waiting forever.
   useCandidateSubscriptionId();
-  // Same altitude, same reason: the Money referral persona decides which of the
-  // two homes this stack opens on, so it is resolved once here rather than by
-  // whichever screen happened to mount.
-  const { moneyEnabled, moneyReferralResolved, moneyPersona, navigatorKey } =
+  // Same altitude, same reason: with the Money flag on, the stack opens the
+  // Money dashboard once referral-me settles, whatever the persona, so it is
+  // resolved once here rather than by whichever screen happened to mount.
+  const { moneyEnabled, moneyReferralResolved, navigatorKey } =
     useRewardsMoneyTabRouting();
   // Tab time-to-content: tap Rewards → the points dashboard or the Money dashboard.
   useRewardsTabPerformance({
     isVersionBlocked,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
 
   // Shared with the time-to-content trace above, so the screen the tab opens on
@@ -474,10 +471,9 @@ const RewardsHome = () => {
     candidateSubscriptionId,
     moneyEnabled,
     moneyReferralResolved,
-    moneyPersona,
   });
-  // Both homes share this. A money persona never mounts RewardsDashboard, so a
-  // deeplink read only there would stay on the money home.
+  // Both homes share this. A deeplink read on only one of them would be lost
+  // when the stack opens the other, so the hook runs for either variant.
   useRewardsPendingDeeplink({
     enabled:
       tabContent.status === 'ready' &&
@@ -737,13 +733,6 @@ const HomeTabs = () => {
     (homeNavBarConfig.isSocialTabAllowed && isSocialTabEnabled);
   const isSocialV1Enabled = homeNavBarConfig.isSocialHeader;
   const { showSocialTabNewBadge } = useSocialTabNewBadge(isSocialV1Enabled);
-  // Same TSA-1122 destination as the homepage Top Traders carousel: V1 for
-  // treatment, legacy V0 for control. Exposure is recorded when the surface
-  // itself mounts, not when the tab slot is registered.
-  const socialTabComponent = homeNavBarConfig.isSocialHeader
-    ? SocialV1View
-    : SocialV0View;
-
   const trackMoneyTabPressRef = useRef<(() => void) | null>(null);
 
   const registerMoneyTabPressTracker = useCallback(
@@ -845,7 +834,7 @@ const HomeTabs = () => {
   };
 
   const tabComponentFor = (tab: HomeTabDefinition) =>
-    tab.key === 'social' ? socialTabComponent : HOME_TAB_COMPONENTS[tab.key];
+    tab.key === 'social' ? SocialV1View : HOME_TAB_COMPONENTS[tab.key];
   const nativeTabs = tabs.filter((tab) => !tab.isHidden);
   const nativeSocialTabIndex = nativeTabs.findIndex(
     (tab) => tab.key === 'social',
@@ -1530,7 +1519,7 @@ const MainNavigator = () => {
           options={slideFromRightNativeOptions}
         />
       )}
-      {isSocialV1Enabled && (
+      {isSocialExperienceEnabled && (
         <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
           <NativeStack.Screen
             name={Routes.SOCIAL.V1}
@@ -1616,7 +1605,7 @@ const MainNavigator = () => {
           />
         </NativeStack.Group>
       )}
-      {isSocialV1Enabled && (
+      {isSocialExperienceEnabled && (
         <>
           <NativeStack.Screen
             name={Routes.SOCIAL.TRADER_PREVIEW_SHEET}
@@ -1632,18 +1621,7 @@ const MainNavigator = () => {
       )}
       {isSocialExperienceEnabled && (
         <>
-          {isSocialLeaderboardEnabled && (
-            <NativeStack.Screen
-              name={Routes.SOCIAL.V0}
-              component={SocialV0View}
-              options={slideFromRightNativeOptions}
-            />
-          )}
           <NativeStack.Group screenOptions={slideFromRightNativeOptions}>
-            <NativeStack.Screen
-              name={Routes.SOCIAL.PROFILE}
-              component={TraderProfileView}
-            />
             <NativeStack.Screen
               name={Routes.SOCIAL.POSITION}
               component={TraderPositionView}

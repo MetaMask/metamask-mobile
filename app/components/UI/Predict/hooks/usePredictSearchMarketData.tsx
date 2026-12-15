@@ -1,3 +1,4 @@
+import { usePredictListPause } from './usePredictEdgeBlocked';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
@@ -39,9 +40,11 @@ export const usePredictSearchMarketData = ({
   q,
   pageSize = 20,
   refine,
-  enabled = true,
+  enabled: requested = true,
   performance,
 }: UsePredictSearchMarketDataOptions): UsePredictSearchMarketDataResult => {
+  const { paused, error: pauseError } = usePredictListPause();
+  const enabled = requested && !paused;
   const trimmedQuery = q.trim();
 
   const {
@@ -128,8 +131,12 @@ export const usePredictSearchMarketData = ({
   }, [enabled, data, refine, trimmedQuery]);
 
   const refetch = useCallback(async () => {
-    if (enabled) await queryRefetch();
-  }, [enabled, queryRefetch]);
+    if (requested && pauseError) {
+      await Engine.context.PredictController.refreshEligibility();
+    } else if (enabled) {
+      await queryRefetch();
+    }
+  }, [enabled, requested, pauseError, queryRefetch]);
 
   const fetchMore = useCallback(() => {
     if (enabled && hasNextPage && !isFetchingNextPage) {
@@ -144,7 +151,12 @@ export const usePredictSearchMarketData = ({
     isFetchingMore: enabled ? isFetchingNextPage : false,
     hasMore: enabled ? (hasNextPage ?? false) : false,
     fetchMore,
-    error: enabled ? (error?.message ?? null) : null,
+    error:
+      (enabled
+        ? error?.message
+        : requested && pauseError
+          ? pauseError.message
+          : null) ?? null,
     refetch,
   };
 };

@@ -168,7 +168,7 @@ const activityListLimitOrderRowTestId = (orderId: string): string =>
 /** Patch Engine.state then UPDATE_BG_STATE so Redux selectors see live controller updates. */
 const syncEngineControllerState = (
   store: ReturnType<typeof renderActivityScreenViewWithRoutes>['store'],
-  key: 'TransactionController' | 'BridgeStatusController',
+  key: 'TransactionController' | 'BridgeStatusController' | 'PerpsController',
   patch: Record<string, unknown>,
 ) => {
   const engineWithState = Engine as unknown as {
@@ -1507,9 +1507,15 @@ const restorePerpsOverviewEngine = (
   perpsController.getFunding.mockResolvedValue([]);
 };
 
-const renderPerpsOverview = (initialPerpsFilter?: PerpsActivityFilter) => {
+const renderPerpsOverview = (
+  initialPerpsFilter?: PerpsActivityFilter,
+  activeProvider: 'aggregated' | 'hyperliquid' = 'hyperliquid',
+) => {
   const state = initialStateActivityWithPerpsDetails()
     .withRemoteFeatureFlags(activityPerpsTradingEnabledFlag)
+    .withOverrides({
+      engine: { backgroundState: { PerpsController: { activeProvider } } },
+    })
     .build();
 
   return renderActivityScreenView({
@@ -2013,6 +2019,41 @@ describeForPlatforms('ActivityScreen — perps trades', () => {
   afterEach(() => {
     restorePerpsOverviewEngine(perpsController);
     clearAccountsTransactionsApiMocks();
+  });
+
+  it('keeps both trade venues visible when funding fails and refreshes rows when the provider changes', async () => {
+    const { fills } = buildActivityCvPerpsOverviewEngineSeed();
+    const hyperliquidFill = { ...fills[2], providerId: 'hyperliquid' };
+    const lighterFill = { ...fills[2], providerId: 'lighter' };
+    perpsController.getOrderFills.mockResolvedValue([
+      hyperliquidFill,
+      lighterFill,
+    ]);
+    perpsController.getFunding.mockRejectedValue(
+      new Error('Funding unavailable'),
+    );
+
+    const { getByLabelText, queryByLabelText, store } = renderPerpsOverview(
+      PerpsActivityFilter.Trades,
+      'aggregated',
+    );
+
+    await waitFor(() => {
+      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(getByLabelText('Lighter')).toBeOnTheScreen();
+    });
+
+    perpsController.getOrderFills.mockResolvedValue([hyperliquidFill]);
+    act(() => {
+      syncEngineControllerState(store, 'PerpsController', {
+        activeProvider: 'hyperliquid',
+      });
+    });
+
+    await waitFor(() => {
+      expect(getByLabelText('HyperLiquid')).toBeOnTheScreen();
+      expect(queryByLabelText('Lighter')).toBeNull();
+    });
   });
 
   it('shows open and close long and short under Perps Trades after load, and hides a Perps order', async () => {

@@ -962,8 +962,6 @@ describe('MainNavigator', () => {
           child.props?.name === Routes.SOCIAL.V1,
       );
       expect(v1Screen?.props?.options?.freezeOnBlur).toBe(false);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.PROFILE);
     });
 
     it('leaves the decision and appeal screens out while the appeal flag is off', () => {
@@ -1054,14 +1052,10 @@ describe('MainNavigator', () => {
         state: stateWithSocialLeaderboard,
       });
 
-      const group = findGroupContaining(root, Routes.SOCIAL.PROFILE);
+      const group = findGroupContaining(root, Routes.SOCIAL.POSITION);
 
       expect(group?.props?.screenOptions).toEqual(slideFromRightNativeOptions);
-      expect(groupedScreenNames(group)).toEqual([
-        Routes.SOCIAL.PROFILE,
-        Routes.SOCIAL.POSITION,
-      ]);
-      expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V0);
+      expect(groupedScreenNames(group)).toEqual([Routes.SOCIAL.POSITION]);
       expect(groupedScreenNames(group)).not.toContain(Routes.SOCIAL.V1);
       expect(groupedScreenNames(group)).not.toContain(
         Routes.SOCIAL.TRADING_SIGNALS_SETUP,
@@ -2065,15 +2059,6 @@ describe('MainNavigator', () => {
         component: child.props.component,
       }));
 
-    const topTradersScreen = screenProps?.find(
-      (screen) => screen?.name === Routes.SOCIAL.V0,
-    );
-
-    expect(topTradersScreen).toBeDefined();
-    expect(topTradersScreen?.component.displayName).toBe(
-      'withSocialAccountGate(SocialV0View)',
-    );
-
     const bundleV1Screen = screenProps?.find(
       (screen) => screen?.name === Routes.SOCIAL.V1,
     );
@@ -2147,7 +2132,7 @@ describe('MainNavigator', () => {
     );
   });
 
-  it('omits Social V1 screens for the control variant', () => {
+  it('registers Social V1 screens for the control variant when the leaderboard flag is on', () => {
     const stateWithSocialV1Control = {
       ...initialRootState,
       engine: {
@@ -2183,25 +2168,22 @@ describe('MainNavigator', () => {
       )
       .map((child) => child.props.name);
 
-    expect(screenNames).not.toContain(Routes.SOCIAL.V1);
-    expect(screenNames).not.toContain(Routes.SOCIAL.POST_COMPOSER);
-    expect(screenNames).not.toContain(Routes.SOCIAL.POST_PAGE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MY_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.V1_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
-    expect(screenNames).not.toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
-    expect(screenNames).not.toContain(Routes.SOCIAL.TRADER_SEARCH);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE);
-    expect(screenNames).not.toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
-    expect(screenNames).not.toContain(
+    expect(screenNames).toContain(Routes.SOCIAL.V1);
+    expect(screenNames).toContain(Routes.SOCIAL.POST_COMPOSER);
+    expect(screenNames).toContain(Routes.SOCIAL.POST_PAGE);
+    expect(screenNames).toContain(Routes.SOCIAL.MY_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.V1_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.FOLLOW_CONNECTIONS);
+    expect(screenNames).toContain(Routes.SOCIAL.PROFILES_TO_FOLLOW);
+    expect(screenNames).toContain(Routes.SOCIAL.TRADER_SEARCH);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_TEXT_EDITOR);
+    expect(screenNames).toContain(
       Routes.SOCIAL.MANAGE_PROFILE_TRADING_ACTIVITY,
     );
-    expect(screenNames).not.toContain(
-      Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT,
-    );
-    expect(screenNames).not.toContain(Routes.SOCIAL.EDIT_AVATAR);
-    expect(screenNames).not.toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
-    expect(screenNames).toContain(Routes.SOCIAL.V0);
+    expect(screenNames).toContain(Routes.SOCIAL.MANAGE_PROFILE_LINKED_ACCOUNT);
+    expect(screenNames).toContain(Routes.SOCIAL.EDIT_AVATAR);
+    expect(screenNames).toContain(Routes.SOCIAL.PROFILE_ONBOARDING);
   });
 
   describe('Rewards route placement across the Header & NavBar arms', () => {
@@ -2364,7 +2346,7 @@ describe('MainNavigator', () => {
         Routes.MONEY.ROOT,
         Routes.SOCIAL.TAB,
       ]);
-      expect(rootStackScreenNames(container)).not.toContain(Routes.SOCIAL.V1);
+      expect(rootStackScreenNames(container)).toContain(Routes.SOCIAL.V1);
     });
 
     it.each([
@@ -2451,14 +2433,14 @@ describe('MainNavigator', () => {
     );
 
     it.each(['searchFocused', 'tradeFocused'])(
-      'mounts Social V0 as the Social tab in %s when TSA-1122 is control',
+      'keeps Social V1 as the Social tab in %s when TSA-1122 is control',
       (arm) => {
         const state = stateForArm(arm, 'control');
         const container = renderWithProvider(<MainNavigator />, { state });
 
         const componentName = socialTabComponentName(container, state);
 
-        expect(componentName).toBe('withSocialAccountGate(SocialV0View)');
+        expect(componentName).toBe('withSocialAccountGate(SocialV1View)');
       },
     );
   });
@@ -2884,34 +2866,35 @@ describe('MainNavigator', () => {
           },
         );
 
-        it('opens the points dashboard for a plain user with a subscription', () => {
+        it('opens the Money dashboard for a plain user with a subscription', () => {
           expect(
             findRewardsHomeInitialRouteName('test-subscription-id', {
               moneyEnabled: true,
               moneyReferralResolved: true,
               moneyPersona: 'plain',
             }),
-          ).toBe(Routes.REWARDS_DASHBOARD);
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
         });
 
-        it('opens the points dashboard for a plain user without a subscription', () => {
+        it('opens the Money dashboard for a plain user without a subscription', () => {
           expect(
             findRewardsHomeInitialRouteName(null, {
               moneyEnabled: true,
               moneyReferralResolved: true,
               moneyPersona: 'plain',
             }),
-          ).toBe(Routes.REWARDS_DASHBOARD);
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
         });
 
-        it('opens the points dashboard when the referral fetch resolved with no persona', () => {
+        it('opens the Money dashboard when the referral fetch resolved with no persona', () => {
+          // The dashboard shows its own error banner with retry.
           expect(
             findRewardsHomeInitialRouteName(null, {
               moneyEnabled: true,
               moneyReferralResolved: true,
               moneyPersona: undefined,
             }),
-          ).toBe(Routes.REWARDS_DASHBOARD);
+          ).toBe(Routes.REWARDS_MONEY_DASHBOARD);
         });
 
         it('keeps the points path when Money is disabled', () => {
@@ -2949,7 +2932,9 @@ describe('MainNavigator', () => {
           ).not.toHaveLength(0);
         });
 
-        it('remounts the nested stack when a plain user becomes a referee', () => {
+        it('remounts the nested stack when the Money flag is turned off', () => {
+          // The key follows the flag, so turning Money off leaves the Money
+          // family and the stack opens the points dashboard.
           const RewardsHome = getScreenComponent(
             homeTabsRoot,
             Routes.REWARDS_VIEW,
@@ -2959,7 +2944,7 @@ describe('MainNavigator', () => {
             moneyEnabled: true,
             moneyReferralResolved: true,
             moneyPersona: 'plain',
-            navigatorKey: 'profile-a:rewards',
+            navigatorKey: 'profile-a:rewards-money',
           });
           const rendered = renderWithProvider(
             <RewardsHome route={{ params: {} }} />,
@@ -2973,26 +2958,26 @@ describe('MainNavigator', () => {
               },
             },
           );
-          const pointsNavigator = rendered.UNSAFE_root.findAll(
-            (node: ReactTestInstance) =>
-              node.type?.toString?.() === 'Navigator',
-          )[0];
-
-          mockUseRewardsMoneyTabRouting.mockReturnValue({
-            moneyEnabled: true,
-            moneyReferralResolved: true,
-            moneyPersona: 'referee',
-            navigatorKey: 'profile-a:rewards-money',
-          });
-          rendered.rerender(<RewardsHome route={{ params: {} }} />);
           const moneyNavigator = rendered.UNSAFE_root.findAll(
             (node: ReactTestInstance) =>
               node.type?.toString?.() === 'Navigator',
           )[0];
 
-          expect(moneyNavigator).not.toBe(pointsNavigator);
-          expect(moneyNavigator.props.initialRouteName).toBe(
-            Routes.REWARDS_MONEY_DASHBOARD,
+          mockUseRewardsMoneyTabRouting.mockReturnValue({
+            moneyEnabled: false,
+            moneyReferralResolved: false,
+            moneyPersona: undefined,
+            navigatorKey: 'profile-a:rewards',
+          });
+          rendered.rerender(<RewardsHome route={{ params: {} }} />);
+          const pointsNavigator = rendered.UNSAFE_root.findAll(
+            (node: ReactTestInstance) =>
+              node.type?.toString?.() === 'Navigator',
+          )[0];
+
+          expect(pointsNavigator).not.toBe(moneyNavigator);
+          expect(pointsNavigator.props.initialRouteName).toBe(
+            Routes.REWARDS_DASHBOARD,
           );
         });
       });

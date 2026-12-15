@@ -222,6 +222,7 @@ let mockActionButtonsGridVariantName = 'control';
 let mockBalanceBreakdownVariantName = 'unresolved';
 let mockHeaderNavBarVariantName = 'control';
 let mockSocialV1VariantName = 'control';
+let mockHomeFundingListVariantName = 'control';
 jest.mock('../../../hooks', () => ({
   ...jest.requireActual('../../../hooks'),
   useABTest: jest.fn((flagKey: string) => {
@@ -240,6 +241,16 @@ jest.mock('../../../hooks', () => ({
         variantName: mockHeaderNavBarVariantName,
         variant: {
           isCompactHeaderEnabled: mockHeaderNavBarVariantName !== 'control',
+        },
+        isActive: true,
+      };
+    }
+
+    if (flagKey === 'homeTMCU1950AbtestHomeFundingList') {
+      return {
+        variantName: mockHomeFundingListVariantName,
+        variant: {
+          showFundingList: mockHomeFundingListVariantName === 'treatment',
         },
         isActive: true,
       };
@@ -332,9 +343,14 @@ let mockCarouselBannersEnabled = false;
 const mockBrazeBannerHomeEnabled = false;
 let mockIsAccountGroupFunded = false;
 let mockAssetsHaveLoaded = true;
+let mockAccountGroupBalanceForEmptyState: {
+  totalBalanceInUserCurrency: number;
+} | null = { totalBalanceInUserCurrency: 0 };
 jest.mock('../../../selectors/assets/balances', () => ({
   ...jest.requireActual('../../../selectors/assets/balances'),
   selectIsAccountGroupFunded: () => mockIsAccountGroupFunded,
+  selectAccountGroupBalanceForEmptyState: () =>
+    mockAccountGroupBalanceForEmptyState,
 }));
 jest.mock('../../UI/Assets/hooks/useAssetsHaveLoaded', () => ({
   useAssetsHaveLoaded: () => mockAssetsHaveLoaded,
@@ -1594,6 +1610,12 @@ describe('Wallet post-onboarding checklist coordination', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockHomeFundingListVariantName = 'control';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
     accountGroupBalanceMock.mockImplementation(
       RealAccountGroupBalance as (...args: unknown[]) => unknown,
     );
@@ -1606,6 +1628,8 @@ describe('Wallet post-onboarding checklist coordination', () => {
 
   afterEach(() => {
     accountGroupBalanceMock.mockImplementation(() => null);
+    mockHomeFundingListVariantName = 'control';
+    mockAssetsHaveLoaded = true;
   });
 
   it('does not mount main action buttons while wallet-home post-onboarding is active', () => {
@@ -1613,6 +1637,45 @@ describe('Wallet post-onboarding checklist coordination', () => {
     jest.mocked(useSelector).mockImplementation((callback) => callback(state));
     renderWalletWithRootState(state);
     expect(mockAssetDetailsActions).not.toHaveBeenCalled();
+  });
+
+  it('hides main action buttons for zero-balance funding-list treatment when breakdown is off', () => {
+    mockHomeFundingListVariantName = 'treatment';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
+
+    render(Wallet);
+
+    expect(mockAssetDetailsActions).not.toHaveBeenCalled();
+  });
+
+  it('keeps main action buttons until the zero balance load has latched', () => {
+    mockHomeFundingListVariantName = 'treatment';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = false;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
+
+    render(Wallet);
+
+    expect(mockAssetDetailsActions).toHaveBeenCalled();
+  });
+
+  it('keeps main action buttons for zero-balance funding-list control when breakdown is off', () => {
+    mockHomeFundingListVariantName = 'control';
+    mockBalanceBreakdownVariantName = 'unresolved';
+    mockAssetsHaveLoaded = true;
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
+
+    render(Wallet);
+
+    expect(mockAssetDetailsActions).toHaveBeenCalled();
   });
 
   it('dispatches flow_completed when coordinated exit completes', async () => {
@@ -2100,6 +2163,10 @@ describe('MoneyBalanceCard slot', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockBalanceBreakdownVariantName = 'unresolved';
+    mockHomeFundingListVariantName = 'control';
+    mockAccountGroupBalanceForEmptyState = {
+      totalBalanceInUserCurrency: 0,
+    };
     jest
       .mocked(useSelector)
       .mockImplementation((callback: (state: unknown) => unknown) =>
@@ -2110,6 +2177,7 @@ describe('MoneyBalanceCard slot', () => {
   afterEach(() => {
     mockMoneyAccountEnabled = false;
     mockBalanceBreakdownVariantName = 'unresolved';
+    mockHomeFundingListVariantName = 'control';
   });
 
   it('shows the standalone MoneyBalanceCard when breakdown is disabled', () => {
@@ -2123,6 +2191,16 @@ describe('MoneyBalanceCard slot', () => {
     expect(
       getByTestId('money-deposit-braze-campaign-observer-mock'),
     ).toBeOnTheScreen();
+  });
+
+  it('hides the standalone MoneyBalanceCard for zero-balance funding-list treatment when breakdown is off', () => {
+    mockMoneyAccountEnabled = true;
+    mockMoneyAccountVisible = true;
+    mockHomeFundingListVariantName = 'treatment';
+
+    const { queryByTestId } = render(Wallet);
+
+    expect(queryByTestId('money-balance-card-mock')).not.toBeOnTheScreen();
   });
 
   it('does not mount the campaign observer when its feature flag is disabled', () => {
