@@ -285,17 +285,24 @@ describe('MetaMask Internal app', () => {
       ).toEqual([]);
     });
 
+    it('has internal builds for rc, exp, beta and dev', () => {
+      const environments = internalEnvironments();
+
+      expect(environments).toEqual(
+        expect.arrayContaining(['rc', 'exp', 'beta', 'dev']),
+      );
+    });
+
     it('has an environment icon for every internal build on both platforms', () => {
-      const missing = internalEnvironments()
+      const environments = internalEnvironments();
+
+      const missing = environments
         .flatMap((environment) => [
           iosIconSetPath(`AppIcon-Internal-${environment}`),
           ...androidMipmapPaths(environment),
         ])
         .filter((filePath) => !fs.existsSync(filePath));
 
-      expect(internalEnvironments()).toEqual(
-        expect.arrayContaining(['rc', 'exp', 'beta', 'dev']),
-      );
       expect(missing).toEqual([]);
     });
   });
