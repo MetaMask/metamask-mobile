@@ -15,6 +15,9 @@ export interface SocialBlockLists {
   blockedProfileIds: ReadonlySet<string>;
   /** Ids of comments the viewer reported or hid. */
   blockedCommentIds: ReadonlySet<string>;
+  /** No data yet: don't reveal a shared post before checking local blocks. */
+  isLoading: boolean;
+  hasLoadedProfileBlocks: boolean;
 }
 
 /** The lists only change when the viewer blocks, which invalidates them. */
@@ -71,7 +74,15 @@ export const useSocialBlockLists = (): SocialBlockLists => {
     () => ({
       blockedProfileIds: new Set(profileIds),
       blockedCommentIds: new Set(commentIds),
+      isLoading: profiles.isLoading || comments.isLoading,
+      hasLoadedProfileBlocks: profiles.data !== undefined,
     }),
-    [profileIds, commentIds],
+    [
+      profileIds,
+      commentIds,
+      profiles.isLoading,
+      comments.isLoading,
+      profiles.data,
+    ],
   );
 };
