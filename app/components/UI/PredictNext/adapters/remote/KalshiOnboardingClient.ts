@@ -8,6 +8,10 @@ import {
   type KalshiOnboardingStatus,
 } from '../../contracts/v1/onboarding';
 import {
+  buildPredictApiHeaders,
+  type AnalyticsEnabledGetter,
+} from '../../utils/predictApiHeaders';
+import {
   buildOnboardingVenueAuthorization,
   signOnboardingRequest,
   toOnboardingSigningContext,
@@ -48,6 +52,8 @@ export interface KalshiOnboardingClientOptions {
   baseUrl?: string;
   clientVersion: string;
   clientPlatform: string;
+  /** Read at request time for `x-metamask-analyticsenabled`. */
+  getAnalyticsEnabled: AnalyticsEnabledGetter;
   fetch?: typeof fetch;
   getBearerToken: () => Promise<string | undefined>;
   /** The A2T the `Authorization` header carries, or undefined without one. */
@@ -297,9 +303,11 @@ export class KalshiOnboardingClient {
     throwIfAborted(signal);
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'x-metamask-clientproduct': 'metamask-mobile',
-      'x-metamask-clientversion': this.#options.clientVersion,
-      'x-metamask-clientplatform': this.#options.clientPlatform,
+      ...buildPredictApiHeaders({
+        clientVersion: this.#options.clientVersion,
+        clientPlatform: this.#options.clientPlatform,
+        getAnalyticsEnabled: this.#options.getAnalyticsEnabled,
+      }),
       Authorization: `Bearer ${bearerToken}`,
     };
     if (method === 'POST') {

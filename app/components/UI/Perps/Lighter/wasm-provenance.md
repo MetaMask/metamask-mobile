@@ -43,8 +43,9 @@ returns a bound function whose call returns a Promise, as before. Mobile allows
 only these operations: `_createClient`, `_signChangePubKey`, `_signCreateOrder`,
 `_signCreateGroupedOrders`, `_signModifyOrder`, `_signCancelOrder`,
 `_signUpdateLeverage`, `_signUpdateMargin`, `_signWithdraw`,
-`_getTransferTransaction`, `_signTransfer` and `_createAuthToken`. Any other
-export is refused before it reaches the signer.
+`_getTransferTransaction`, `_signTransfer`, `_getApproveIntegratorTransaction`,
+`_signApproveIntegrator` and `_createAuthToken`. Any other export is refused
+before it reaches the signer.
 
 v1.0.16 also exports an ECDSA API key path (`_createECDSAClient`,
 `_createECDSAClientByPrv`, `_signChangeECDSAPubKey`, `_signRevokeECDSAPubKey`,
@@ -56,8 +57,23 @@ v1.0.16 also exports an ECDSA API key path (`_createECDSAClient`,
 rejects any signer result that carries `prv`.
 
 `_signCreateOrder`, `_signCreateGroupedOrders` and `_signModifyOrder` now
-accept optional integrator arguments after `nonce`. Core does not send them,
-and Mobile still requires the exact argument counts below.
+accept optional integrator arguments after `nonce`: the MetaMask fee
+collector's account index plus the per-side fee ticks, all three together or
+none. From `@metamask/perps-controller` 29.1.0 (MetaMask/core#12077) core
+appends the three when it attaches the MetaMask integrator fee and none
+otherwise, so a fee-free order signs exactly as before; Mobile accepts the
+exact base count or the base count plus the three fee arguments.
+
+`_getApproveIntegratorTransaction` builds the `Approve Integrator` plaintext
+the user's L1 account signs (core dispatches it with nine parameters: account
+index, nonce, API-key index, integrator account index, perps taker/maker fee
+maxima, perps-only spot maxima of zero, and the approval expiry in
+milliseconds); `_signApproveIntegrator` takes the same tuple with the
+65-byte hex L1 signature inserted after the account index. Core drives the
+whole approval flow — it reads the account's `approvedIntegrators[]`, sizes
+the maxima from the venue's `systemConfig` caps, signs the plaintext through
+the wallet's keyring, and submits transaction type 45 — so the page only
+validates and forwards.
 
 ## Registration binding
 
@@ -110,3 +126,14 @@ integer range. `_signChangePubKey` and `_signTransfer` need a wallet signature
 and were not run offline. On Lighter testnet, Mobile iOS loaded the binary,
 matched a previously registered API key slot, and placed and canceled a resting
 limit order. Mainnet financial compatibility has not been validated.
+
+Offline against the embedded binary (chain 300, disposable key), the
+approve-integrator path ran end to end: `_getApproveIntegratorTransaction`
+returned the `Approve Integrator` plaintext binding integrator account
+768706, and `_signApproveIntegrator` returned a signed type-45 transaction
+whose wire carries `IntegratorAccountIndex: 768706`. A fifteen-argument
+`_signCreateOrder` signed with `L2TxAttributes {"1":768706,"2":1000,"3":1000}`
+(collector index plus per-side fee ticks) while the twelve-argument form
+signed with null attributes, byte-for-byte the fee-free shape. These checks
+do not establish venue acceptance of the approval or of fee-bearing orders;
+that requires the testnet verification below.

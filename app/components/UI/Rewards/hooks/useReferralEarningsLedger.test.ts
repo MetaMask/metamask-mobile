@@ -1,9 +1,16 @@
 import { act, renderHook } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
+import { useDispatch, useSelector } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import Engine from '../../../../core/Engine';
-import { earningRow } from '../../../../../tests/component-view/presets/rewardsMoney';
+import { setReferralEarningsLedger } from '../../../../reducers/rewardsMoney';
+import { referralEarningRow } from '../../../../../tests/component-view/presets/rewardsMoney';
 import { useReferralEarningsLedger } from './useReferralEarningsLedger';
+
+jest.mock('react-redux', () => ({
+  useDispatch: jest.fn(),
+  useSelector: jest.fn(),
+}));
 
 jest.mock('../../../../core/Engine', () => ({
   controllerMessenger: {
@@ -16,10 +23,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 const PROFILE_A = 'profile-a';
-const earning = {
-  ...earningRow(1),
-  earning_origin_type: 'REFERRAL_REV_SHARE' as const,
-};
+const earning = referralEarningRow(1);
 const claim = {
   type: 'claim' as const,
   id: 'claim-1',
@@ -33,6 +37,13 @@ const claim = {
 };
 
 describe('useReferralEarningsLedger', () => {
+  const mockDispatch = jest.fn();
+  const mockUseDispatch = useDispatch as jest.MockedFunction<
+    typeof useDispatch
+  >;
+  const mockUseSelector = useSelector as jest.MockedFunction<
+    typeof useSelector
+  >;
   const mockEngineCall = Engine.controllerMessenger.call as jest.Mock;
   const mockUseFocusEffect = useFocusEffect as jest.MockedFunction<
     typeof useFocusEffect
@@ -40,6 +51,8 @@ describe('useReferralEarningsLedger', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseDispatch.mockReturnValue(mockDispatch);
+    mockUseSelector.mockReturnValue(undefined);
     mockUseFocusEffect.mockImplementation((effect) => {
       effect();
     });
@@ -67,6 +80,27 @@ describe('useReferralEarningsLedger', () => {
         forceFresh: false,
       },
     );
+  });
+
+  it('stores the first page under the profile so the next visit can show it', async () => {
+    const { result } = renderHook(() => useReferralEarningsLedger(PROFILE_A));
+
+    await waitFor(() => {
+      expect(result.current.items).toEqual([earning]);
+    });
+
+    expect(mockDispatch).toHaveBeenCalledWith(
+      setReferralEarningsLedger({ profileId: PROFILE_A, items: [earning] }),
+    );
+  });
+
+  it('shows the stored first page while the server answers', () => {
+    mockUseSelector.mockReturnValue([earning]);
+    mockEngineCall.mockReturnValue(new Promise(() => undefined));
+
+    const { result } = renderHook(() => useReferralEarningsLedger(PROFILE_A));
+
+    expect(result.current.items).toEqual([earning]);
   });
 
   it('sends the cursor on the next page', async () => {

@@ -128,11 +128,17 @@ describe('TransactionDetailsPaidWithRow', () => {
     expect(queryByText(TOKEN_SYMBOL_MOCK)).toBeNull();
   });
 
-  it('renders nothing for deposit types in money context', () => {
+  it.each([
+    TransactionType.moneyAccountDeposit,
+    TransactionType.perpsDeposit,
+    TransactionType.perpsLighterDeposit,
+    TransactionType.perpsWithdraw,
+    TransactionType.perpsLighterWithdraw,
+  ])('renders nothing for %s in money context', (type) => {
     useIsMoneyAccountContextMock.mockReturnValue(true);
     useTransactionDetailsMock.mockReturnValue({
       transactionMeta: {
-        type: TransactionType.moneyAccountDeposit,
+        type,
         metamaskPay: {
           chainId: CHAIN_ID_MOCK,
           tokenAddress: TOKEN_ADDRESS_MOCK,

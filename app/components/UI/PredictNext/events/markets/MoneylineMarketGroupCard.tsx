@@ -1,14 +1,9 @@
 import React, { useCallback } from 'react';
 import { Box } from '@metamask/design-system-react-native';
 import { useTheme } from '../../../../../util/theme';
-import type {
-  PredictGame,
-  PredictMarket,
-  PredictOutcome,
-  PredictTeam,
-} from '../../types';
+import type { PredictGame, PredictMarket, PredictOutcome } from '../../types';
 import {
-  getTeamAbbreviation,
+  getGameTeamPresentation,
   useGameTeamColors,
   type GameSelection,
 } from '../game';
@@ -32,9 +27,6 @@ const toSelection = (outcome: PredictOutcome): GameSelection | undefined =>
     ? outcome.gameSelection
     : undefined;
 
-const teamOf = (game: PredictGame, selection: GameSelection): PredictTeam =>
-  selection === 'home' ? game.homeTeam : game.awayTeam;
-
 /**
  * A moneyline: a choice card with no title, one row per option. Team rows
  * show the Team logo, name and color; an option without a Team (a period
@@ -47,14 +39,15 @@ export const MoneylineMarketGroupCard = React.memo(
     const describeRow = useCallback(
       (market: PredictMarket, yes: PredictOutcome): ChoiceRowAppearance => {
         const selection = toSelection(yes);
-        const team = selection ? teamOf(game, selection) : undefined;
+        const presentation = selection
+          ? getGameTeamPresentation(game, selection)
+          : undefined;
         return {
-          label: team?.name ?? yes.label,
+          label: presentation?.team.name ?? yes.label,
           color: selection ? teamColors[selection] : colors.text.alternative,
-          leading: team ? (
+          leading: presentation ? (
             <TeamLogo
-              team={team}
-              abbreviation={getTeamAbbreviation(team)}
+              {...presentation}
               size="medium"
               testID={MoneylineMarketGroupCardTestIds.logo(groupKey, market.id)}
               fallbackTestID={MoneylineMarketGroupCardTestIds.logoFallback(
