@@ -23,7 +23,7 @@ describe('getSubscriptionServiceInstanceOptions', () => {
 
     expect(options).toEqual({
       fetchFunction: fetch,
-      baseUrl: 'https://subscription.api.cx.metamask.io',
+      baseUrl: 'https://subscription.api.cx.metamask.com',
       captureException,
     });
   });
@@ -33,7 +33,9 @@ describe('getSubscriptionServiceInstanceOptions', () => {
 
     const options = getSubscriptionServiceInstanceOptions();
 
-    expect(options.baseUrl).toBe('https://subscription.dev-api.cx.metamask.io');
+    expect(options.baseUrl).toBe(
+      'https://subscription.dev-api.cx.metamask.com',
+    );
   });
 
   it('uses the uat base URL when MM_API_ENV=uat', () => {
@@ -41,6 +43,8 @@ describe('getSubscriptionServiceInstanceOptions', () => {
 
     const options = getSubscriptionServiceInstanceOptions();
 
-    expect(options.baseUrl).toBe('https://subscription.uat-api.cx.metamask.io');
+    expect(options.baseUrl).toBe(
+      'https://subscription.uat-api.cx.metamask.com',
+    );
   });
 });

@@ -11,9 +11,9 @@ type SubscriptionServiceInstanceOptions = NonNullable<
  * slash and omit `/v1`; the service appends the API version itself.
  */
 const SUBSCRIPTION_API_URL_BY_API_ENV: Record<ApiEnv, string> = {
-  [ApiEnv.Dev]: 'https://subscription.dev-api.cx.metamask.io',
-  [ApiEnv.Uat]: 'https://subscription.uat-api.cx.metamask.io',
-  [ApiEnv.Prod]: 'https://subscription.api.cx.metamask.io',
+  [ApiEnv.Dev]: 'https://subscription.dev-api.cx.metamask.com',
+  [ApiEnv.Uat]: 'https://subscription.uat-api.cx.metamask.com',
+  [ApiEnv.Prod]: 'https://subscription.api.cx.metamask.com',
 };
 
 /**

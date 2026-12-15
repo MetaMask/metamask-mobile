@@ -10,9 +10,9 @@ type ShieldApiServiceInstanceOptions = NonNullable<
  * ShieldApiService base URL for each API cluster. Hosts have no trailing slash.
  */
 const SHIELD_API_URL_BY_API_ENV: Record<ApiEnv, string> = {
-  [ApiEnv.Dev]: 'https://ruleset-engine.dev-api.cx.metamask.io',
-  [ApiEnv.Uat]: 'https://ruleset-engine.uat-api.cx.metamask.io',
-  [ApiEnv.Prod]: 'https://ruleset-engine.api.cx.metamask.io',
+  [ApiEnv.Dev]: 'https://ruleset-engine.dev-api.cx.metamask.com',
+  [ApiEnv.Uat]: 'https://ruleset-engine.uat-api.cx.metamask.com',
+  [ApiEnv.Prod]: 'https://ruleset-engine.api.cx.metamask.com',
 };
 
 /**

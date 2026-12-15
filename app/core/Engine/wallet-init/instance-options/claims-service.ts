@@ -10,9 +10,9 @@ type ClaimsServiceInstanceOptions = NonNullable<
  * ClaimsService base URL for each API cluster. Hosts have no trailing slash.
  */
 const CLAIMS_API_URL_BY_API_ENV: Record<ApiEnv, string> = {
-  [ApiEnv.Dev]: 'https://claims.dev-api.cx.metamask.io',
-  [ApiEnv.Uat]: 'https://claims.uat-api.cx.metamask.io',
-  [ApiEnv.Prod]: 'https://claims.api.cx.metamask.io',
+  [ApiEnv.Dev]: 'https://claims.dev-api.cx.metamask.com',
+  [ApiEnv.Uat]: 'https://claims.uat-api.cx.metamask.com',
+  [ApiEnv.Prod]: 'https://claims.api.cx.metamask.com',
 };
 
 /**

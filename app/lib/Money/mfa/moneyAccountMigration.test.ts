@@ -565,6 +565,28 @@ describe('moneyAccountMigration', () => {
     expect(moneyAccountMigration.getStatus()).toBe('failed');
   });
 
+  it('fails when the migration finishes with unfinished binding migrations', async () => {
+    jest.useFakeTimers();
+    setMoneyAccountType('mfa');
+    setPendingBindingMigration('afterDone');
+    mockStartMigration.mockImplementationOnce(async () => undefined);
+
+    const result = moneyAccountMigration.start().catch((error: Error) => error);
+    await jest.advanceTimersByTimeAsync(
+      MIGRATION_POLL_INTERVAL_MS * MIGRATION_COMPLETION_GRACE_ATTEMPTS,
+    );
+
+    await expect(result).resolves.toEqual(
+      expect.objectContaining({
+        message:
+          'Money account migration finished with unfinished binding migrations',
+      }),
+    );
+
+    expect(moneyAccountMigration.getStatus()).toBe('failed');
+    jest.useRealTimers();
+  });
+
   it('fails when the migration stops without an MFA Money account', async () => {
     jest.useFakeTimers();
     setMoneyAccountType('standard');

@@ -124,7 +124,7 @@ const waitForMigrationToFinish = async (startedIn: number): Promise<void> => {
       await wait(MIGRATION_POLL_INTERVAL_MS);
       continue;
     }
-    if (hasMigratedMoneyAccount()) {
+    if (hasMigratedMoneyAccount() && !hasUnfinishedBindingMigrations()) {
       return;
     }
     if (isAnyMoneyAccountMigrating()) {
@@ -193,9 +193,11 @@ export const moneyAccountMigration = {
       if (startedIn !== generation) {
         throw new Error('Money account migration was cancelled');
       }
-      if (!hasMigratedMoneyAccount()) {
+      if (!hasMigratedMoneyAccount() || hasUnfinishedBindingMigrations()) {
         throw new Error(
-          'Money account migration finished without an MFA account',
+          hasUnfinishedBindingMigrations()
+            ? 'Money account migration finished with unfinished binding migrations'
+            : 'Money account migration finished without an MFA account',
         );
       }
     } catch (error) {

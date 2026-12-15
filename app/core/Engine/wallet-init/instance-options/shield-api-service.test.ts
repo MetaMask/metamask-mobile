@@ -23,7 +23,7 @@ describe('getShieldApiServiceInstanceOptions', () => {
 
     expect(options).toEqual({
       fetchFunction: fetch,
-      baseUrl: 'https://ruleset-engine.api.cx.metamask.io',
+      baseUrl: 'https://ruleset-engine.api.cx.metamask.com',
       captureException,
     });
   });
@@ -34,7 +34,7 @@ describe('getShieldApiServiceInstanceOptions', () => {
     const options = getShieldApiServiceInstanceOptions();
 
     expect(options.baseUrl).toBe(
-      'https://ruleset-engine.dev-api.cx.metamask.io',
+      'https://ruleset-engine.dev-api.cx.metamask.com',
     );
   });
 
@@ -44,7 +44,7 @@ describe('getShieldApiServiceInstanceOptions', () => {
     const options = getShieldApiServiceInstanceOptions();
 
     expect(options.baseUrl).toBe(
-      'https://ruleset-engine.uat-api.cx.metamask.io',
+      'https://ruleset-engine.uat-api.cx.metamask.com',
     );
   });
 });
