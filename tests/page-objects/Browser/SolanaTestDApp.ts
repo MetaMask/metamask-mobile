@@ -268,7 +268,11 @@ class SolanaTestDApp {
    * After reload, auto-reconnect may leave the dapp on "Not connected" without
    * opening the native MetaMask sheet. Poll for Connected, approve the native
    * sheet when it is visible, and otherwise re-drive Connect from the dapp —
-   * same recovery shape as BitcoinTestDapp.waitForReconnect.
+   * same recovery shape as BitcoinTestDapp.waitForReconnect (L32).
+   *
+   * Native-sheet probes are throttled by advancing `lastNativeConnectAttemptAt`
+   * every cadence tick even when the sheet is absent — otherwise a 500ms
+   * visibility miss runs on every poll and starves dapp Connect recovery.
    */
   private async waitForReconnect(
     timeoutMs = CONNECT_TIMEOUT_MS,
@@ -284,6 +288,7 @@ class SolanaTestDApp {
 
       // Auto-reconnect may re-open the MetaMask connect sheet after wallets register.
       if (Date.now() - lastNativeConnectAttemptAt >= 3_000) {
+        lastNativeConnectAttemptAt = Date.now();
         const lookBudget = Math.min(500, deadline - Date.now());
         if (lookBudget > 0) {
           const connectVisible = await Utilities.isElementVisible(
@@ -292,7 +297,6 @@ class SolanaTestDApp {
           );
           const tapBudget = Math.min(5_000, deadline - Date.now());
           if (connectVisible && tapBudget > 0) {
-            lastNativeConnectAttemptAt = Date.now();
             await this.tapNativeConnectBestEffort(tapBudget);
             continue;
           }
@@ -302,11 +306,8 @@ class SolanaTestDApp {
       // Native sheet never appeared — re-open wallet adapter from the dapp.
       if (
         actual === 'Not connected' &&
-        !(await Utilities.isElementVisible(
-          DappConnectionModal.connectButton,
-          250,
-        )) &&
-        Date.now() - lastDappConnectAttemptAt >= 5_000
+        Date.now() - lastDappConnectAttemptAt >= 5_000 &&
+        deadline - Date.now() > 0
       ) {
         lastDappConnectAttemptAt = Date.now();
         await this.attemptDappReconnectBestEffort(deadline);
@@ -329,8 +330,9 @@ class SolanaTestDApp {
    * the time left until `deadline`.
    *
    * Solana wallet-adapter path: Connect → MetaMask wallet option → native approve.
-   * Wait for wallet-standard registration before opening the adapter so the
-   * modal does not capture an empty wallet list.
+   * Open Connect first (like Bitcoin L20/L32); if the modal captured wallets=[]
+   * ("You'll need a wallet on Solana"), close, wait for registration, reload,
+   * and re-click Connect in the same attempt instead of returning early.
    */
   private async attemptDappReconnectBestEffort(
     deadline: number,
@@ -339,34 +341,46 @@ class SolanaTestDApp {
     const connectSelector = `${sel(header.connect)} button`;
     const walletOptionSelector = SolanaTestDappSelectorsWebIDs.WALLET_BUTTON;
 
-    if (remaining() <= 0) {
+    if (remaining() <= 0 || !(await this.clickInPage(connectSelector))) {
       return;
     }
 
-    const registered = await this.waitForSolanaWalletRegistered(
+    let walletOutcome = await this.waitForWalletOptionOrEmpty(
       Math.min(8_000, remaining()),
     );
-    if (
-      !registered ||
-      remaining() <= 0 ||
-      !(await this.clickInPage(connectSelector))
-    ) {
-      return;
-    }
 
-    const walletOutcome = await this.waitForWalletOptionOrEmpty(
-      Math.min(8_000, remaining()),
-    );
     if (walletOutcome === 'empty') {
+      const stillLoaded = await this.getConnectionStatus();
+      if (!stillLoaded || remaining() <= 0) {
+        return;
+      }
+
+      const registered = await this.waitForSolanaWalletRegistered(
+        Math.min(5_000, remaining()),
+      );
       await this.closeWalletSelectionModalBestEffort();
-      if (remaining() <= 0) return;
-      await this.reloadDappWithin(Math.min(10_000, remaining()));
+      if (!registered || remaining() <= 0) {
+        return;
+      }
+
+      const reloaded = await this.reloadDappWithin(
+        Math.min(10_000, remaining()),
+      );
+      if (!reloaded || !(await this.clickInPage(connectSelector))) {
+        return;
+      }
+
+      walletOutcome = await this.waitForWalletOptionOrEmpty(
+        Math.min(8_000, remaining()),
+      );
+    }
+
+    if (walletOutcome !== 'wallet') {
+      await this.closeWalletSelectionModalBestEffort();
       return;
     }
-    if (
-      walletOutcome !== 'wallet' ||
-      !(await this.clickInPage(walletOptionSelector))
-    ) {
+    if (!(await this.clickInPage(walletOptionSelector))) {
+      await this.closeWalletSelectionModalBestEffort();
       return;
     }
 
