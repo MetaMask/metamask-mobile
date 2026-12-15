@@ -24,7 +24,7 @@ interface Props {
   onPress?: () => void;
 }
 
-export function CardTile({ card, buybackLabel, onPress }: Props) {
+export function CardTile({ card, buybackLabel, onPress }: Readonly<Props>) {
   const { formatCurrency } = useFormatters();
 
   const [failedImageUrl, setFailedImageUrl] = useState<string>();

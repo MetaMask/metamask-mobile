@@ -1,6 +1,6 @@
 import React from 'react';
-import type { NativeScrollEvent } from 'react-native';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, type NativeScrollEvent } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { createOpening } from '../testUtils/packPartnerFixtures';
@@ -33,6 +33,40 @@ beforeEach(() => {
     resume,
     refresh: jest.fn(),
   });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+it('keeps insertion paused until the screen reader is disabled', async () => {
+  jest
+    .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+    .mockResolvedValue(true);
+  const accessibilityEvents: {
+    addEventListener: (
+      event: 'screenReaderChanged',
+      listener: (enabled: boolean) => void,
+    ) => ReturnType<typeof AccessibilityInfo.addEventListener>;
+  } = AccessibilityInfo;
+  const subscribe = jest.spyOn(accessibilityEvents, 'addEventListener');
+  renderWithProvider(<JustOpenedSection />);
+
+  const listener = subscribe.mock.calls.find(
+    ([event]) => event === 'screenReaderChanged',
+  )?.[1];
+  expect(useOpeningsMock).toHaveBeenLastCalledWith(
+    {},
+    expect.objectContaining({ pauseInsertion: true }),
+  );
+  act(() => listener?.(false));
+
+  await waitFor(() =>
+    expect(useOpeningsMock).toHaveBeenLastCalledWith(
+      {},
+      expect.objectContaining({ pauseInsertion: false }),
+    ),
+  );
 });
 
 it('pauses insertion while inspecting cards and resumes only at the start', () => {

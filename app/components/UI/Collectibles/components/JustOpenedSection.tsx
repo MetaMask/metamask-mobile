@@ -1,5 +1,9 @@
-import React, { useRef } from 'react';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Box, Skeleton } from '@metamask/design-system-react-native';
@@ -60,16 +64,34 @@ const JustOpenedFeed = (): React.JSX.Element => {
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const hardware = getHardwareTier();
   const network = useNetworkTier();
+  const [screenReaderEnabled, setScreenReaderEnabled] = useState(true);
+  useEffect(() => {
+    let acceptInitialValue = true;
+    const subscription = AccessibilityInfo.addEventListener(
+      'screenReaderChanged',
+      (enabled) => {
+        acceptInitialValue = false;
+        setScreenReaderEnabled(enabled);
+      },
+    );
+    AccessibilityInfo.isScreenReaderEnabled()
+      .then((enabled) => {
+        if (acceptInitialValue) setScreenReaderEnabled(enabled);
+      })
+      .catch(() => undefined);
+    return (): void => {
+      acceptInitialValue = false;
+      subscription.remove();
+    };
+  }, []);
+
+  // Unknown tiers retain the one-second default.
+  const slowPollIntervalMs = hardware === 'LOW' ? 10_000 : 5_000;
   const { data, pause, resume } = useCollectiblesOpenings(
     {},
     {
-      // Save radio on slow cellular links. Unknown tiers retain the one-second default.
-      pollIntervalMs:
-        network === 'SLOW_CELLULAR'
-          ? hardware === 'LOW'
-            ? 10_000
-            : 5_000
-          : 1_000,
+      pollIntervalMs: network === 'SLOW_CELLULAR' ? slowPollIntervalMs : 1_000,
+      pauseInsertion: screenReaderEnabled,
     },
   );
   const offset = useRef(0);
@@ -144,9 +166,9 @@ const JustOpenedFeed = (): React.JSX.Element => {
 /** Remount on return so the initial snapshot replaces the previous visit's queue. */
 export const JustOpenedSection = ({
   isActive = true,
-}: {
+}: Readonly<{
   isActive?: boolean;
-}): React.JSX.Element | null => {
+}>): React.JSX.Element | null => {
   const focused = useIsFocused();
   return isActive && focused ? <JustOpenedFeed /> : null;
 };

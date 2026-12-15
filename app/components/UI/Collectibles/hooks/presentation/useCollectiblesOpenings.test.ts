@@ -179,6 +179,26 @@ describe('useCollectiblesOpenings polling contract', () => {
     expect(result.current.data).toEqual(wins(3, 2, 1));
   });
 
+  it('queues openings without moving the feed while a screen reader is active', async () => {
+    const { props, rerender, result } = await loaded(
+      {},
+      { pauseInsertion: true },
+    );
+    read.mockResolvedValue(wins(3, 2, 1));
+
+    await advance(2_000);
+
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(result.current.pendingCount).toBe(1);
+    expect(result.current.data).toEqual(wins(2, 1));
+
+    props.options.pauseInsertion = false;
+    rerender({});
+    await advance(1_000);
+
+    expect(result.current.data).toEqual(wins(3, 2, 1));
+  });
+
   it('overrides the list bound and both intervals independently', async () => {
     const { result } = await loaded(
       {},

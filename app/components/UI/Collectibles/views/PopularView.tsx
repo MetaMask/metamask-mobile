@@ -10,9 +10,9 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 
 export function PopularView({
   isActive = true,
-}: {
+}: Readonly<{
   isActive?: boolean;
-}): React.JSX.Element {
+}>): React.JSX.Element {
   const tw = useTailwind();
 
   return (

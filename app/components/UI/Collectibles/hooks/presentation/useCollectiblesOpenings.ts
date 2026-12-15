@@ -3,10 +3,9 @@ import { AppState } from 'react-native';
 import { useCollectiblesPacks } from '../collectibles-api/useCollectiblesPacks';
 import { useCollectiblesQueryOptions } from '../collectibles-api/useCollectiblesQueryOptions';
 import { hashKey } from '@tanstack/react-query';
-import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { useNetworkTier } from '#app/hooks/useNetworkTier';
 import { openingsFrom } from '../../utils/packOpenings';
-import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
-import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
+import { openedPacksQuery } from '../../services/data-services/collectiblesQueryKeys';
 import type {
   OpenedPack,
   RecentOpeningsRequest,
@@ -15,6 +14,8 @@ import type {
 export interface CollectiblesOpeningsOptions {
   /** Only enable while the screen/section is visible. */
   enabled?: boolean;
+  /** Freeze the display while continuing to poll and queue new openings. */
+  pauseInsertion?: boolean;
   /** Maximum displayed AND queued openings. Default: 20. */
   listLimit?: number;
   /** Delay between snapshot reads in milliseconds. Default: 1000. */
@@ -160,6 +161,7 @@ export const useCollectiblesOpenings = (
 ): CollectiblesOpeningsResult => {
   const {
     enabled = true,
+    pauseInsertion = false,
     listLimit = COLLECTIBLES_OPENINGS_DEFAULTS.listLimit,
     pollIntervalMs = COLLECTIBLES_OPENINGS_DEFAULTS.pollIntervalMs,
     insertIntervalMs = COLLECTIBLES_OPENINGS_DEFAULTS.insertIntervalMs,
@@ -186,15 +188,13 @@ export const useCollectiblesOpenings = (
     sort: 'openedAt' as const,
     order: 'desc' as const,
   };
-  const key = hashKey(
-    collectiblesQueryKeys.api('getPacks', collectiblesQueryScope(), request),
-  );
+  const key = hashKey(openedPacksQuery(request).queryKey);
   const query = useCollectiblesPacks(request, {
     enabled: active,
     refetchInterval: pollIntervalMs,
   });
   const [feed, dispatch] = useReducer(reduceFeed, initialFeed);
-  const isPaused = pausedKey === key;
+  const isPaused = pauseInsertion || pausedKey === key;
 
   useEffect((): (() => void) | undefined => {
     const subscription = AppState.addEventListener('change', (status) => {

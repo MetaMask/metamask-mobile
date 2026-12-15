@@ -60,7 +60,10 @@ function renderTabBar(
   return <TabViewBar {...props} testID={collectiblesTestIds.tabBar} />;
 }
 
-export function HomeView({ tab, onTabChange }: Props): React.JSX.Element {
+export function HomeView({
+  tab,
+  onTabChange,
+}: Readonly<Props>): React.JSX.Element {
   const index = Math.max(collectiblesTabs.indexOf(tab ?? 'popular'), 0);
 
   return (
