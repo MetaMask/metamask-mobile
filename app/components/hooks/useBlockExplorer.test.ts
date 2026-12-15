@@ -1,7 +1,6 @@
 import { expectedWebviewNavigation } from '../../util/test/expectedWebviewNavigation';
 import { RpcEndpointType } from '@metamask/network-controller';
 import { useNavigation } from '@react-navigation/native';
-import Routes from '../../constants/navigation/Routes';
 import { backgroundState } from '../../util/test/initial-root-state';
 import { renderHookWithProvider } from '../../util/test/renderWithProvider';
 import useBlockExplorer from './useBlockExplorer';
@@ -328,13 +327,9 @@ describe('useBlockExplorer', () => {
 
       // Should call navigate with the correct URL
       expect(useNavigation().navigate).toHaveBeenCalledWith(
-        Routes.WEBVIEW.MAIN,
-        {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
-            url: 'https://polygonscan.com/address/0x1234567890abcdef',
-          },
-        },
+        ...expectedWebviewNavigation({
+          url: 'https://polygonscan.com/address/0x1234567890abcdef',
+        }),
       );
     });
   });
