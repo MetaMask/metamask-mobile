@@ -51,7 +51,7 @@ import { preprocessTypedSignRequest } from '../../components/Views/confirmations
 import {
   isExternalAppOrigin,
   isExternalAppRequestSource,
-} from '../../components/Views/confirmations/utils/origin';
+} from '../../util/origin';
 
 // TODO: Replace "any" with type
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
