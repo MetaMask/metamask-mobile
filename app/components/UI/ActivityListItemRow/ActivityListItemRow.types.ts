@@ -1,4 +1,5 @@
 import type { BridgeHistoryItem } from '@metamask/bridge-status-controller';
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import type { TransactionMeta } from '@metamask/transaction-controller';
 import type {
   ActivityListItem,
@@ -44,6 +45,8 @@ export interface ActivityListItemRowContent {
   avatarTokens: TokenAmount[];
   avatarIconUrl?: string;
   perpsMarketSymbol?: string;
+  /** Venue of a perps row; renders the venue badge on the avatar. */
+  perpsProviderId?: PerpsProviderType;
   isPnlAmount?: boolean;
   isMutedAmount?: boolean;
 }

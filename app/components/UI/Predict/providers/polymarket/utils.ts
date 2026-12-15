@@ -44,8 +44,8 @@ import {
   getSportsMarketTeamLogo,
   resolveNegRiskMoneylineShortTitles,
 } from './sportsUtils';
-import { isPolymarketEdgeBlockedError } from './edgeBlock';
-import { fetchWithTimeout } from './fetchWithTimeout';
+import { isPolymarketPauseError } from './edgeBlock';
+import { POLYMARKET_GEOBLOCK_URL, fetchWithTimeout } from './fetchWithTimeout';
 import type {
   GetMarketsParams,
   OrderPreview,
@@ -146,7 +146,7 @@ export const getPolymarketEndpoints = () => ({
   CRYPTO_PRICE_ENDPOINT: 'https://polymarket.com/api/crypto/crypto-price',
   CRYPTO_PRICE_HISTORY_ENDPOINT:
     'https://polymarket.com/api/crypto/price-history',
-  GEOBLOCK_API_ENDPOINT: 'https://polymarket.com/api/geoblock',
+  GEOBLOCK_API_ENDPOINT: POLYMARKET_GEOBLOCK_URL,
   HOMEPAGE_CAROUSEL_ENDPOINT: 'https://polymarket.com/api/homepage/carousel',
   CLOB_RELAYER:
     process.env.METAMASK_ENVIRONMENT === 'dev'
@@ -461,7 +461,7 @@ export const getClobMarketInfoSafe = async ({
     return await getClobMarketInfo({ conditionId, clobVersion, clobBaseUrl });
   } catch (error) {
     if (
-      !isPolymarketEdgeBlockedError(error) &&
+      !isPolymarketPauseError(error) &&
       !reportedClobMarketInfoFailures.has(failureKey)
     ) {
       Logger.error(
