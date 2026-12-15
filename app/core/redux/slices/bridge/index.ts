@@ -377,7 +377,18 @@ const slice = createSlice({
       state,
       action: PayloadAction<LimitOrderConfirmationMarketComparison | undefined>,
     ) => {
-      state.limitOrderMarketComparison = action.payload;
+      const next = action.payload;
+      const current = state.limitOrderMarketComparison;
+      // The limit-order view rebuilds this object every render. Skip the
+      // write when the displayed comparison is unchanged so that dispatch
+      // does not schedule another render.
+      if (
+        current?.label === next?.label &&
+        current?.isNegative === next?.isNegative
+      ) {
+        return;
+      }
+      state.limitOrderMarketComparison = next;
     },
     setIsSubmittingTx: (state, action: PayloadAction<boolean>) => {
       state.isSubmittingTx = action.payload;
