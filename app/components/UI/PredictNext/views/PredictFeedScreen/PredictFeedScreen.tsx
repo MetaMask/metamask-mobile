@@ -319,8 +319,9 @@ const PredictFeedContent = ({
     }
 
     // Warm at most two uncached first pages per screen. This keeps speculative
-    // pages from crowding the service's list-event snapshot cache. Failed
-    // prefetches are not retried here; opening the tab still fetches normally.
+    // pages from crowding the service's list-event snapshot cache. The feed
+    // service keeps its transport retry policy; the UI doesn't retry a failed
+    // prefetch. Opening the tab still fetches normally.
     let stopped = false;
     const state = prefetch.current;
     const warmTabs = async (): Promise<void> => {

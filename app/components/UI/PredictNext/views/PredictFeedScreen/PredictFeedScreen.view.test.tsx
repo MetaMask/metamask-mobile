@@ -3,6 +3,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { focusManager } from '@tanstack/react-query';
 import { getTotalMemorySync } from 'react-native-device-info';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
+import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
 import { renderPredictFeedScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import {
   PREDICT_NEXT_FEED_IDS,
@@ -41,6 +42,7 @@ import {
   POLITICS_FEED_SCREEN_ID,
   SPORTS_FEED_SCREEN_ID,
 } from '../../navigation/feedScreens';
+import { marketDataQueries } from '../../queries/marketDataQueries';
 import { PredictEventScreenTestIds } from '../PredictEvent/PredictEventScreen.testIds';
 import { PredictHomeTestIds } from '../PredictHome/PredictHome.testIds';
 import { PredictOrderFlowTestIds } from '../PredictOrderFlow/internal/PredictOrderFlow.testIds';
@@ -621,6 +623,7 @@ describe('Politics Feed Screen', () => {
 
 describe('Feed Screens from the Venue catalog', () => {
   const nbaGameEvent = makeGameEvent('nba-game-1');
+  const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
 
   beforeEach(() => {
     messengerCall.mockReset();
@@ -629,6 +632,77 @@ describe('Feed Screens from the Venue catalog', () => {
       'sports-basketball-nba-games': [nbaGameEvent],
       [NFL_GAMES_FEED_ID]: [gameEvent],
     });
+  });
+
+  afterEach(() => {
+    netInfoMock.__resetMockNetInfo();
+  });
+
+  it('prefetches only Awards and Music in a four-tab Culture category', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const tabs = [
+      { id: 'all', title: 'All', feed: 'culture' },
+      { id: 'awards', title: 'Awards', feed: 'culture-awards' },
+      { id: 'music', title: 'Music', feed: 'culture-music' },
+      { id: 'people', title: 'People', feed: 'culture-people' },
+    ];
+    configurePredictNextCatalog({
+      ...KALSHI_STATIC_VENUE_CATALOG,
+      categories: [...KALSHI_STATIC_VENUE_CATALOG.categories, 'culture'],
+      feeds: {
+        ...KALSHI_STATIC_VENUE_CATALOG.feeds,
+        ...Object.fromEntries(tabs.map(({ feed }) => [feed, feed])),
+      },
+      screens: [
+        ...KALSHI_STATIC_VENUE_CATALOG.screens,
+        { id: 'culture', title: 'Culture', tabs },
+      ],
+    });
+    let resolveAwards: (value: FeedResponseValue) => void = () => undefined;
+    const awards = new Promise<FeedResponseValue>((resolve) => {
+      resolveAwards = resolve;
+    });
+    const peopleEvent = makeEvent('culture-people-event', 'Culture headline');
+    configureFeeds({
+      'culture-awards': awards,
+      'culture-people': [peopleEvent],
+    });
+    const queryClient = createComponentViewQueryClient();
+    const view = renderPredictFeedScreen(
+      { venueId: KALSHI_VENUE_ID, feedScreenId: 'culture' },
+      { queryClient },
+    );
+    const requestedFeeds = (): string[] =>
+      getFeedCalls().map(([, , feedId]) => feedId);
+    await waitFor(() =>
+      expect(requestedFeeds()).toEqual(['culture', 'culture-awards']),
+    );
+
+    await act(async () => resolveAwards([]));
+    const musicKey = marketDataQueries.getFeed(
+      KALSHI_VENUE_ID,
+      'culture-music' as PredictFeedId,
+      { limit: 20 },
+    ).queryKey;
+    await waitFor(() =>
+      expect(queryClient.getQueryState(musicKey)?.status).toBe('success'),
+    );
+
+    expect(requestedFeeds()).toEqual([
+      'culture',
+      'culture-awards',
+      'culture-music',
+    ]);
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('people')));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, peopleEvent.id),
+    );
+    expect(requestedFeeds()).toEqual([
+      'culture',
+      'culture-awards',
+      'culture-music',
+      'culture-people',
+    ]);
   });
 
   it('shows a screen added only on the server, under its server titles', async () => {
