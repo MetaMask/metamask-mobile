@@ -267,17 +267,16 @@ export default function useBalanceChanges({
     [JSON.stringify(erc20TokenAddresses), chainId, fiatCurrency],
   );
 
+  // When the selected currency is USD, the USD rates are already fetched by
+  // erc20FiatRates. Do not chain this hook on erc20FiatRates.value: changing
+  // the dependency re-runs the hook and flips pending back to true after it
+  // resolved, making the caller briefly render a skeleton instead of its data.
   const erc20UsdRates = useAsyncResultOrThrow(
     async () =>
       fiatCurrency === CURRENCY_USD
-        ? (erc20FiatRates.value ?? {})
+        ? {}
         : fetchTokenFiatRates(CURRENCY_USD, erc20TokenAddresses, chainId),
-    [
-      JSON.stringify(erc20TokenAddresses),
-      chainId,
-      fiatCurrency,
-      erc20FiatRates.value,
-    ],
+    [JSON.stringify(erc20TokenAddresses), chainId, fiatCurrency],
   );
 
   if (
@@ -296,11 +295,14 @@ export default function useBalanceChanges({
     chainId,
   );
 
+  const usdRates =
+    fiatCurrency === CURRENCY_USD ? erc20FiatRates.value : erc20UsdRates.value;
+
   const tokenChanges = getTokenBalanceChanges(
     tokenBalanceChanges,
     erc20Decimals.value,
     erc20FiatRates.value,
-    erc20UsdRates.value,
+    usdRates,
     chainId,
   );
 

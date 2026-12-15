@@ -1,5 +1,5 @@
 import { Hex } from '@metamask/utils';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { BigNumber } from 'bignumber.js';
 import {
   SimulationData,
@@ -11,6 +11,7 @@ import { fetchTokenContractExchangeRates } from '@metamask/assets-controllers';
 import { getTokenDetails } from '../../../util/address';
 import {
   selectConversionRateByChainId,
+  selectCurrentCurrency,
   selectUSDConversionRateByChainId,
 } from '../../../selectors/currencyRateController';
 import useBalanceChanges from './useBalanceChanges';
@@ -48,6 +49,7 @@ const mockFetchTokenContractExchangeRates =
   fetchTokenContractExchangeRates as jest.Mock;
 const mockSelectUSDConversionRateByChainId =
   selectUSDConversionRateByChainId as unknown as jest.Mock;
+const mockSelectCurrentCurrency = selectCurrentCurrency as unknown as jest.Mock;
 
 const ETH_TO_FIAT_RATE = 3;
 const NETWORK_CLIENT_ID_MOCK = 'mainnet';
@@ -85,6 +87,7 @@ const PENDING_PROMISE = () =>
 describe('useBalanceChanges', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSelectCurrentCurrency.mockReturnValue(undefined);
     mockGetTokenDetails.mockImplementation((address: Hex) => {
       const decimalMap: Record<Hex, number | string> = {
         [ERC20_TOKEN_ADDRESS_1_MOCK]: ERC20_DECIMALS_1_MOCK,
@@ -183,6 +186,45 @@ describe('useBalanceChanges', () => {
 
       expect(result.current).toEqual({ pending: true, value: [] });
       unmount();
+    });
+
+    it('does not return to pending after resolving when the selected currency is USD', async () => {
+      mockSelectCurrentCurrency.mockReturnValue('usd');
+      let resolveFiatRates: (rates: Record<string, number>) => void = () =>
+        undefined;
+      mockFetchTokenContractExchangeRates.mockImplementation(
+        async () =>
+          new Promise((resolve) => {
+            resolveFiatRates = resolve;
+          }),
+      );
+      const pendingValues: boolean[] = [];
+      const { result, unmount } = renderHook(() => {
+        const balanceChanges = useBalanceChanges({
+          chainId: CHAIN_ID_MOCK,
+          simulationData: {
+            nativeBalanceChange: undefined,
+            tokenBalanceChanges: [],
+          },
+          networkClientId: NETWORK_CLIENT_ID_MOCK,
+        });
+        pendingValues.push(balanceChanges.pending);
+        return balanceChanges;
+      });
+      const pendingBeforeResolve = result.current.pending;
+
+      await act(async () => {
+        resolveFiatRates({});
+      });
+
+      const finalResult = result.current;
+      unmount();
+
+      expect(pendingBeforeResolve).toBe(true);
+      expect(finalResult).toEqual({ pending: false, value: [] });
+      const firstResolvedIndex = pendingValues.indexOf(false);
+      expect(firstResolvedIndex).toBeGreaterThanOrEqual(0);
+      expect(pendingValues.slice(firstResolvedIndex)).not.toContain(true);
     });
   });
 
