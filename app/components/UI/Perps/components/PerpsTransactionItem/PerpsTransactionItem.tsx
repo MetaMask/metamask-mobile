@@ -50,6 +50,7 @@ const PerpsTransactionItem: React.FC<PerpsTransactionItemProps> = ({
         symbol={item.asset}
         size={36}
         recyclingKey={`${item.asset}-${item.id}`}
+        providerId={item.providerId}
       />
     </View>
 

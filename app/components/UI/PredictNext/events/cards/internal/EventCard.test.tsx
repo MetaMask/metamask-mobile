@@ -127,7 +127,7 @@ describe('EventCard primitives', () => {
       <EventCard.Header>
         <EventCard.Title>Election winner</EventCard.Title>
         <EventCard.Subtitle testID="event-subtitle">
-          Closes Jul 2028 · $4.2M
+          Closes Jul 2028
         </EventCard.Subtitle>
       </EventCard.Header>,
     );
@@ -138,7 +138,7 @@ describe('EventCard primitives', () => {
       color: lightTheme.colors.text.default,
     });
     const subtitle = screen.getByTestId('event-subtitle');
-    expect(subtitle).toHaveTextContent('Closes Jul 2028 · $4.2M');
+    expect(subtitle).toHaveTextContent('Closes Jul 2028', { exact: true });
     expect(subtitle).toHaveStyle({
       fontSize: 12,
       lineHeight: 20,
@@ -159,7 +159,7 @@ describe('EventCard primitives', () => {
     );
 
     expect(screen.getByText('Politics')).toBeOnTheScreen();
-    expect(screen.getByText('$1.5M Vol')).toBeOnTheScreen();
+    expect(screen.getByText('$1.5M vol.')).toBeOnTheScreen();
     fireEvent.press(screen.getByLabelText('+2 more'));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
@@ -174,8 +174,51 @@ describe('EventCard primitives', () => {
       </EventCard.Footer>,
     );
 
-    expect(screen.queryByText(/ Vol$/)).toBeNull();
+    expect(screen.queryByText(/vol\.$/)).toBeNull();
     expect(screen.queryByText(/more$/)).toBeNull();
+  });
+
+  it('shows the volume in the volume footer', () => {
+    render(
+      <EventCard.VolumeFooter
+        volume="4200000"
+        onPress={jest.fn()}
+        testID="volume-footer"
+        volumeTestID="volume-text"
+      />,
+    );
+
+    expect(screen.getByTestId('volume-text')).toHaveTextContent('$4.2M vol.', {
+      exact: true,
+    });
+  });
+
+  it('opens the Event when the volume footer is pressed', () => {
+    const onPress = jest.fn();
+    render(
+      <EventCard.VolumeFooter
+        volume="4200000"
+        onPress={onPress}
+        testID="volume-footer"
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('volume-footer'));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders no volume footer without a volume', () => {
+    render(
+      <EventCard.VolumeFooter
+        onPress={jest.fn()}
+        testID="volume-footer"
+        volumeTestID="volume-text"
+      />,
+    );
+
+    expect(screen.queryByTestId('volume-footer')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('volume-text')).not.toBeOnTheScreen();
   });
 });
 

@@ -68,6 +68,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   isVisible,
   onClose,
   buttonLocation,
+  providerId,
   testID = PerpsBalanceBottomSheetSelectorsIDs.CONTAINER,
 }) => {
   const bottomSheetRef = useRef<BottomSheetRef>(null);
@@ -95,7 +96,8 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   // With two or more venues reporting, the sheet is the per-exchange breakdown
   // (TAT-4911): each exchange card carries its own figures, and the cross
   // margin metrics are shown per exchange, never summed. One venue, or Lighter
-  // off, keeps the full single-pool sheet below.
+  // off, keeps the full single-pool sheet below, where the cross margin
+  // summary follows `providerId` (else the order venue).
   const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
   // The header total is a sum of the venues that reported. When a venue is
   // unavailable or pending, that sum is partial, so it is not shown as the
@@ -117,7 +119,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     accountLeverage,
     crossMarginUsage,
     tone,
-  } = usePerpsCrossMarginSummary({ enabled: isVisible });
+  } = usePerpsCrossMarginSummary({ enabled: isVisible, providerId });
   const [activeTooltip, setActiveTooltip] =
     useState<PerpsCrossMarginSummaryTooltipKey | null>(null);
   const closeTooltip = useCallback(() => setActiveTooltip(null), []);

@@ -165,6 +165,7 @@ describe('PerpsBalanceBottomSheet', () => {
       returnOnEquity: '5.5',
     };
     Object.assign(mockCrossMarginSummary, {
+      providerId: 'hyperliquid',
       hasCrossExposure: false,
       accountRatio: undefined,
       maintenanceMargin: undefined,

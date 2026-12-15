@@ -11,11 +11,13 @@ import type { NativeStackNavigationEventMap } from '@react-navigation/native-sta
 import Animated, {
   Easing,
   cancelAnimation,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import {
   Carousel,
   type CarouselAnimation,
@@ -57,6 +59,7 @@ import {
   homeCarouselPacksLimit,
 } from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
+import { ArtworkFallback } from './ArtworkFallback';
 
 export const slotRatio = 0.62;
 
@@ -82,6 +85,8 @@ export function PackCarouselItem({
   isLowHardware: boolean;
 }) {
   const imageUrl = pack.imageUrl;
+  const [failedImageUrl, setFailedImageUrl] = useState<string>();
+  const hasArtFailed = failedImageUrl === imageUrl;
   const translateY = useSharedValue(0);
   const bobStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -115,16 +120,26 @@ export function PackCarouselItem({
       onPress={onPress}
       testID={collectiblesTestIds.packCarouselPack(pack.code)}
     >
-      {imageUrl && shouldRenderArtwork && (
+      {shouldRenderArtwork && (
         <Animated.View style={bobStyle}>
-          <View className="h-[420px] w-[250px]">
-            <Image
-              source={{ uri: imageUrl }}
-              contentFit="contain"
-              className="flex-1"
-              testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
+          {imageUrl && !hasArtFailed ? (
+            <View className="h-[420px] w-[250px]">
+              <Image
+                source={{ uri: imageUrl }}
+                contentFit="contain"
+                className="flex-1"
+                onError={() => setFailedImageUrl(imageUrl)}
+                testID={collectiblesTestIds.packCarouselPackArt(pack.code)}
+              />
+            </View>
+          ) : (
+            <ArtworkFallback
+              className="h-[420px] w-[250px] rounded-xl"
+              testID={collectiblesTestIds.packCarouselPackArtFallback(
+                pack.code,
+              )}
             />
-          </View>
+          )}
         </Animated.View>
       )}
     </Pressable>
@@ -138,8 +153,28 @@ export function configurePanGesture(gesture: CarouselPanGesture) {
 export const carouselKeyFrom = (packs: Pick<HomePack, 'code'>[]) =>
   packs.map(({ code }) => code).join();
 
-export const packIndexFromProgress = (progress: number, count: number) =>
-  ((Math.round(progress) % count) + count) % count;
+function packIndexFromProgress(progress: number, count: number) {
+  'worklet';
+  return ((Math.round(progress) % count) + count) % count;
+}
+
+export function useCarouselIndex(
+  count: number,
+  onIndexChange: (index: number) => void,
+) {
+  const progress = useSharedValue(0);
+
+  useAnimatedReaction(
+    () => packIndexFromProgress(progress.value, count),
+    (index, previous) => {
+      if (previous !== null && index !== previous) {
+        scheduleOnRN(onIndexChange, index);
+      }
+    },
+  );
+
+  return progress;
+}
 
 export function packWheelItemStyle(
   relativeProgress: number,
@@ -203,15 +238,27 @@ function PackCarouselContent({ packs }: Props) {
   const selectIndex = (nextIndex: number) =>
     setSelectedCode(packs[nextIndex].code);
 
+  const progress = useCarouselIndex(packs.length, selectIndex);
+
   const buySheetRef = useRef<SheetRef>(null);
+  const [buyPackType, setBuyPackType] = useState<string>();
   const shouldOpenBuySheet = params?.openBuySheet;
+
+  function openCarouselPack() {
+    setBuyPackType(undefined);
+    buySheetRef.current?.present();
+  }
 
   useEffect(() => {
     if (!shouldOpenBuySheet) {
       return;
     }
+
     return navigation.addListener('transitionEnd', () => {
       navigation.setParams({ openBuySheet: undefined });
+      setBuyPackType(
+        shouldOpenBuySheet === true ? undefined : shouldOpenBuySheet,
+      );
       buySheetRef.current?.present();
     });
   }, [navigation, shouldOpenBuySheet]);
@@ -286,9 +333,7 @@ function PackCarouselContent({ packs }: Props) {
         itemAnimation={animateItem}
         animation={springAnimation}
         onSnapToItem={selectIndex}
-        onProgressChange={(progress) =>
-          selectIndex(packIndexFromProgress(progress, packs.length))
-        }
+        progress={progress}
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
         testID={collectiblesTestIds.packCarouselCarousel}
@@ -312,7 +357,7 @@ function PackCarouselContent({ packs }: Props) {
       </View>
       <View className="px-4 pt-6">
         <Button
-          onPress={() => buySheetRef.current?.present()}
+          onPress={openCarouselPack}
           variant={ButtonVariant.Primary}
           isFullWidth
           testID={collectiblesTestIds.packCarouselOpenButton}
@@ -350,7 +395,7 @@ function PackCarouselContent({ packs }: Props) {
         </Pressable>
       </View>
 
-      <BuySheet ref={buySheetRef} packType={pack.code} />
+      <BuySheet ref={buySheetRef} packType={buyPackType ?? pack.code} />
     </View>
   );
 }
