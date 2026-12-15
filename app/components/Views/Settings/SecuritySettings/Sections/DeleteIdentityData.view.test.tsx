@@ -1,6 +1,6 @@
 /**
  * Component-view coverage for deleting encrypted identity data from Security
- * settings (the VBA / neobank account). The section, confirmation, email
+ * settings (the VBA / neobank account and Kalshi). The section, confirmation, email
  * check, and controller call run for real. Engine is the only mock.
  *
  * yarn jest -c jest.config.view.js app/components/Views/Settings/SecuritySettings/Sections/DeleteIdentityData.view.test.tsx --maxWorkers=2 --coverage=false
@@ -69,6 +69,21 @@ const mockGetVerificationToken = jest.mocked(
 const mockDeleteEncryptedStorage = jest.mocked(
   Engine.context.KycController.deleteEncryptedStorage,
 );
+const mockResetVendor = jest.mocked(
+  Engine.context.VendorOnboardingController.reset,
+);
+
+const OFF = Boolean(0);
+
+const kalshiApprovedOverrides = {
+  engine: {
+    backgroundState: {
+      VendorOnboardingController: {
+        vendors: { kalshi: { step: { id: 'decision' }, status: 'approved' } },
+      },
+    },
+  },
+} as const;
 
 let verificationToken: VerificationToken | null = null;
 let alertSpy: jest.SpiedFunction<typeof Alert.alert>;
@@ -92,6 +107,7 @@ const resetControllerMocks = (): void => {
   mockGetVerificationToken.mockImplementation(() => verificationToken);
   mockDeleteEncryptedStorage.mockReset();
   mockDeleteEncryptedStorage.mockResolvedValue(undefined);
+  mockResetVendor.mockReset();
 };
 
 const openDeleteConfirmation = (
@@ -263,5 +279,102 @@ describeForPlatforms('DeleteIdentityData view', () => {
     expect(screen.navigation.getCurrentRoute()?.name).toBe(
       Routes.SETTINGS.SECURITY_SETTINGS,
     );
+  });
+
+  describe('Kalshi identity data', () => {
+    const kalshiOnly = {
+      hasKycSession: OFF,
+      flagEnabled: OFF,
+      overrides: kalshiApprovedOverrides,
+    };
+
+    const alertTexts = () =>
+      alertSpy.mock.calls.map(([title, message]) => [title, message]);
+
+    it('shows the delete control to a Kalshi-only customer and asks before deleting', () => {
+      const { getByTestId } = renderVbaDeleteIdentityData(kalshiOnly);
+
+      openDeleteConfirmation(getByTestId);
+
+      expect(alertTexts()).toEqual([
+        [
+          'Delete identity data?',
+          'This also resets your Kalshi verification in MetaMask. This cannot be undone.',
+        ],
+      ]);
+    });
+
+    it('shows the combined copy to a customer with a bank account and Kalshi', () => {
+      const { getByTestId } = renderVbaDeleteIdentityData({
+        overrides: kalshiApprovedOverrides,
+      });
+
+      openDeleteConfirmation(getByTestId);
+
+      expect(alertTexts()).toEqual([
+        [
+          'Delete identity data?',
+          'This deletes your identity data for your bank account and prediction markets, and resets your Kalshi verification in MetaMask. This cannot be undone.',
+        ],
+      ]);
+    });
+
+    it('hides the section from a customer who has not got past the Kalshi terms', () => {
+      const { queryByTestId } = renderVbaDeleteIdentityData({
+        ...kalshiOnly,
+        overrides: {
+          engine: {
+            backgroundState: {
+              VendorOnboardingController: {
+                vendors: {
+                  kalshi: { step: { id: 'terms' }, status: 'none' },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      expect(
+        queryByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
+      ).toBeNull();
+    });
+
+    it('deletes the data, resets Kalshi onboarding and reports it', async () => {
+      const screen = renderVbaDeleteIdentityData(kalshiOnly);
+
+      await confirmAndSubmitEmailCode(screen);
+
+      await waitFor(() => {
+        expect(alertSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(mockDeleteEncryptedStorage).toHaveBeenCalledWith({
+        aal2Token: AAL2_TOKEN,
+      });
+      expect(mockResetVendor).toHaveBeenCalledTimes(1);
+      expect(mockResetVendor).toHaveBeenCalledWith({ vendor: 'kalshi' });
+      expect(alertTexts()[1]).toEqual([
+        'Identity data deleted',
+        'Your encrypted identity verification data has been deleted. You will need to verify again to use prediction markets.',
+      ]);
+    });
+
+    it('leaves Kalshi onboarding as it was when deletion fails', async () => {
+      mockDeleteEncryptedStorage.mockRejectedValue(
+        new Error('deletion failed'),
+      );
+      const screen = renderVbaDeleteIdentityData(kalshiOnly);
+
+      await confirmAndSubmitEmailCode(screen);
+
+      await waitFor(() => {
+        expect(alertSpy).toHaveBeenCalledTimes(2);
+      });
+      expect(mockResetVendor).not.toHaveBeenCalled();
+      expect(alertTexts()[1]).toEqual([
+        "Couldn't delete identity data",
+        expect.any(String),
+      ]);
+    });
   });
 });

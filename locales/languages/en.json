@@ -9950,11 +9950,17 @@
   "identity_verification": {
     "delete_section_title": "Delete Identity Data",
     "delete_section_description": "Your identity details will be permanently deleted from MetaMask. Partners you verified with keep their own copy. You may need to verify again later.",
+    "delete_section_description_kalshi": "Your identity details will be permanently deleted from MetaMask. Kalshi keeps its own copy of what you verified with it. You will need to verify again to use prediction markets.",
+    "delete_section_description_both": "Your identity details will be permanently deleted from MetaMask, including what you verified for your bank account and prediction markets. Partners you verified with, including Kalshi, keep their own copy. You may need to verify again later.",
     "delete_identity_data": "Delete identity data",
     "delete_confirm_title": "Delete identity data?",
     "delete_confirm_message": "This cannot be undone.",
+    "delete_confirm_message_kalshi": "This also resets your Kalshi verification in MetaMask. This cannot be undone.",
+    "delete_confirm_message_both": "This deletes your identity data for your bank account and prediction markets, and resets your Kalshi verification in MetaMask. This cannot be undone.",
     "delete_success_title": "Identity data deleted",
     "delete_success_message": "Your encrypted identity verification data has been deleted.",
+    "delete_success_message_kalshi": "Your encrypted identity verification data has been deleted. You will need to verify again to use prediction markets.",
+    "delete_success_message_both": "Your encrypted identity verification data has been deleted. You may need to verify again to use your bank account or prediction markets.",
     "delete_error_title": "Couldn't delete identity data",
     "delete_error_message": "Something went wrong. Please try again."
   },

@@ -84,6 +84,10 @@ Campaign data, statistics, leaderboards and the Rewards controller stay Rewards-
 
 A surface hides an action its intent cannot open. `NavigationService` types take Predict's root-navigator routes from `PredictAppRouteParamList`. `MainNavigator` registers the `Predict` routes while `selectPredictAvailability` is true and keeps the legacy modal stack and preview-sheet provider as named composition wiring.
 
+### Identity data deletion
+
+Settings deletes the user's encrypted identity data from one button, including Kalshi's. After a successful deletion it calls `clearRecordedKalshiOnboardingStatus()` so Predict reads Kalshi's onboarding state again instead of trusting an answer recorded before the deletion. The Kalshi vendor state itself is reset by the KYC feature.
+
 ### Funding entry points
 
 Money's Predictions-account transfer, pay-with's Predict source (the Predict balance row and its Add button), and the Predict deposit Money starts are legacy Polymarket funding. They stay legacy execution until `PRED-1356`; PredictNext decides only whether they may appear.

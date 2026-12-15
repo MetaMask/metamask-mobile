@@ -216,6 +216,14 @@ export const selectPredictAccountReadiness = (
   return getKalshiAccountReadiness(selectKalshiOnboardingState(state));
 };
 
+/**
+ * Forgets the recorded onboarding read for every owner, so Predict reads
+ * Kalshi's state again instead of trusting an answer from before the user's
+ * KYC data was deleted.
+ */
+export const clearRecordedKalshiOnboardingStatus = (): void =>
+  setOnboardingStatus(NO_STATUS_READ);
+
 /** Forgets the recorded onboarding read. For tests. */
 export const resetKalshiOnboardingStatusForTesting = (): void => {
   onboardingStatus = NO_STATUS_READ;
