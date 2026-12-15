@@ -21,7 +21,7 @@ import {
   EVENT_CARD_VISIBLE_MARKET_COUNT,
   EventCard,
 } from './internal/EventCard';
-import { formatEventCardSubtitle } from './internal/formatEventCardSubtitle';
+import { formatEventCardCloseDate } from './internal/formatEventCardCloseDate';
 import { isEventLive } from './internal/isEventLive';
 
 /**
@@ -53,11 +53,11 @@ const getOutcome = (market: PredictMarket, side: 'yes' | 'no') =>
   market.outcomes.find((outcome) => outcome.side === side) as PredictOutcome;
 
 /**
- * The default presentation: its title and a close date and volume line, then
- * a Yes and a No row for a binary Event, or the Yes row of up to three
- * Markets otherwise. Yes and No rows show the Event's image, or no avatar when
- * absent. Market rows show each Market's own image, and render no avatar when
- * the Market has none.
+ * The default presentation: its title and a close date line, then a Yes and a
+ * No row for a binary Event, or the Yes row of up to three Markets otherwise,
+ * and the volume at the bottom. Yes and No rows show the Event's image, or no
+ * avatar when absent. Market rows show each Market's own image, and render no
+ * avatar when the Market has none.
  */
 const DefaultStandardCard = ({
   event,
@@ -65,7 +65,7 @@ const DefaultStandardCard = ({
   onOrder,
 }: StandardCompositionProps) => {
   const isSingleMarket = event.markets.length === 1;
-  const subtitle = formatEventCardSubtitle(event);
+  const subtitle = formatEventCardCloseDate(event);
 
   return (
     <EventCard.Root
@@ -121,6 +121,12 @@ const DefaultStandardCard = ({
                 />
               ))}
       </EventCard.Body>
+      <EventCard.VolumeFooter
+        volume={event.volume}
+        onPress={onPress}
+        testID={EventCardTestIds.volumeFooter(event.id)}
+        volumeTestID={EventCardTestIds.volume(event.id)}
+      />
     </EventCard.Root>
   );
 };
@@ -248,7 +254,8 @@ const TrendingMarketRow = ({
 /**
  * The Trending carousel presentation: a header row with the Category in caps and,
  * while the Event is live, a LIVE marker, over a dashed divider; then the
- * title and subtitle, and up to two Markets. Quote pills are separate actions.
+ * title and subtitle, up to two Markets, and the volume at the bottom. Quote
+ * pills are separate actions.
  */
 const TrendingStandardCard = ({
   event,
@@ -258,7 +265,7 @@ const TrendingStandardCard = ({
   const category = (
     formatEventCategory(event.category) ?? event.title
   ).toUpperCase();
-  const subtitle = event.subtitle ?? formatEventCardSubtitle(event);
+  const subtitle = event.subtitle ?? formatEventCardCloseDate(event);
   const rows = getTrendingRows(event.markets);
 
   return (
@@ -321,6 +328,14 @@ const TrendingStandardCard = ({
           />
         ))}
       </EventCard.Body>
+      {/* The Root has no horizontal padding, so the row pads its own sides. */}
+      <EventCard.VolumeFooter
+        volume={event.volume}
+        onPress={onPress}
+        className="px-4"
+        testID={EventCardTestIds.volumeFooter(event.id)}
+        volumeTestID={EventCardTestIds.volume(event.id)}
+      />
     </EventCard.Root>
   );
 };

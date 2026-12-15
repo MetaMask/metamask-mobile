@@ -28,10 +28,7 @@ import {
   type IndicatorType,
   type LegendMode,
 } from '../../Charts/AdvancedChart/AdvancedChart.types';
-import {
-  TIME_RANGE_CONFIGS,
-  type TimeRange,
-} from '../../Charts/AdvancedChart/TimeRangeSelector';
+import { type TimeRange } from '../../Charts/AdvancedChart/TimeRangeSelector';
 import { useOHLCVChart } from '../../Charts/AdvancedChart/useOHLCVChart';
 import { useOHLCVRealtime } from '../../Charts/AdvancedChart/useOHLCVRealtime';
 import { createMAPickerNavDetails } from '../../Charts/AdvancedChart/MAPickerSheet';
@@ -61,7 +58,6 @@ import {
   TraceOperation,
 } from '../../../../util/trace';
 import { selectTokenDetailsOhlcvWsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsOhlcvWsIntegration';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
 
 /**
  * Maps UI time-range selections to the WebSocket candle interval used by
@@ -172,9 +168,6 @@ export const usePriceChartState = ({
     setIndicators,
   } = useTokenChartPreferences();
   const isOhlcvWsEnabled = useSelector(selectTokenDetailsOhlcvWsEnabled);
-  const isTechnicalIndicatorsEnabled = useSelector(
-    selectTokenDetailsTechnicalIndicatorsEnabled,
-  );
   /** `null` = WebView init pending; `false` = chart ready; `true` = init failed → legacy fallback. */
   const [chartInitFailed, setChartInitFailed] = useState<boolean | null>(null);
   /** True after the chart skeleton has been hidden once this WebView session. */
@@ -203,54 +196,31 @@ export const usePriceChartState = ({
 
   const handleChartInteracted = useCallback(
     (payload: ChartInteractedPayload) => {
-      const properties: Record<string, unknown> = {
-        interaction_type: payload.interaction_type,
-        chart_type: chartType === ChartType.Candles ? 'candlestick' : 'line',
-      };
-
-      // Add indicators_active when feature flag is enabled
-      if (isTechnicalIndicatorsEnabled) {
-        properties.indicators_active = [...activeIndicators];
-      }
-
       trackEvent(
         createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-          .addProperties(properties)
+          .addProperties({
+            interaction_type: payload.interaction_type,
+            chart_type:
+              chartType === ChartType.Candles ? 'candlestick' : 'line',
+            indicators_active: [...activeIndicators],
+          })
           .build(),
       );
     },
-    [
-      createEventBuilder,
-      trackEvent,
-      chartType,
-      isTechnicalIndicatorsEnabled,
-      activeIndicators,
-    ],
+    [createEventBuilder, trackEvent, chartType, activeIndicators],
   );
 
   const handleChartTradingViewClicked = useCallback(() => {
-    const properties: Record<string, unknown> = {
-      interaction_type: 'tradingview_clicked',
-      chart_type: chartType === ChartType.Candles ? 'candlestick' : 'line',
-    };
-
-    // Add indicators_active when feature flag is enabled
-    if (isTechnicalIndicatorsEnabled) {
-      properties.indicators_active = [...activeIndicators];
-    }
-
     trackEvent(
       createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-        .addProperties(properties)
+        .addProperties({
+          interaction_type: 'tradingview_clicked',
+          chart_type: chartType === ChartType.Candles ? 'candlestick' : 'line',
+          indicators_active: [...activeIndicators],
+        })
         .build(),
     );
-  }, [
-    createEventBuilder,
-    trackEvent,
-    chartType,
-    isTechnicalIndicatorsEnabled,
-    activeIndicators,
-  ]);
+  }, [createEventBuilder, trackEvent, chartType, activeIndicators]);
 
   // Sync activeIndicators to Redux for persistence
   useEffect(() => {
@@ -271,59 +241,18 @@ export const usePriceChartState = ({
         setCrosshairData(null);
       }
 
-      const properties: Record<string, unknown> = {
-        interaction_type: 'chart_type_changed',
-        chart_type: next === ChartType.Candles ? 'candlestick' : 'line',
-      };
-
-      // Add indicators_active when feature flag is enabled
-      if (isTechnicalIndicatorsEnabled) {
-        properties.indicators_active = [...activeIndicators];
-      }
-
       trackEvent(
         createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-          .addProperties(properties)
+          .addProperties({
+            interaction_type: 'chart_type_changed',
+            chart_type: next === ChartType.Candles ? 'candlestick' : 'line',
+            indicators_active: [...activeIndicators],
+          })
           .build(),
       );
       setChartType(next);
     },
-    [
-      chartType,
-      createEventBuilder,
-      trackEvent,
-      setChartType,
-      isTechnicalIndicatorsEnabled,
-      activeIndicators,
-    ],
-  );
-
-  const toggleChartType = useCallback(() => {
-    const next =
-      chartType === ChartType.Candles ? ChartType.Line : ChartType.Candles;
-    handleChartTypeSelect(next);
-  }, [chartType, handleChartTypeSelect]);
-
-  const handleTimeRangeSelect = useCallback(
-    (range: TimeRange) => {
-      if (range === timeRange) {
-        return;
-      }
-      // Clear crosshair data when changing timeframes to reset price/percentage display
-      setCrosshairData(null);
-      trackEvent(
-        createEventBuilder(MetaMetricsEvents.CHART_INTERACTED)
-          .addProperties({
-            interaction_type: 'timeframe_changed',
-            chart_timeframe: range,
-            chart_type:
-              chartType === ChartType.Candles ? 'candlestick' : 'line',
-          })
-          .build(),
-      );
-      setTimeRange(range);
-    },
-    [createEventBuilder, timeRange, trackEvent, chartType],
+    [chartType, createEventBuilder, trackEvent, setChartType, activeIndicators],
   );
 
   /**
@@ -360,7 +289,6 @@ export const usePriceChartState = ({
       }),
     [asset.caipAssetId, asset.address, asset.chainId],
   );
-  const config = TIME_RANGE_CONFIGS[timeRange];
   const wsInterval = WS_INTERVAL_BY_TIME_RANGE[timeRange];
 
   const resolveDisplayInterval = useCallback(
@@ -375,33 +303,17 @@ export const usePriceChartState = ({
   );
 
   const [displayInterval, setDisplayInterval] = useState(() =>
-    isTechnicalIndicatorsEnabled
-      ? resolveDisplayInterval(persistedChartInterval)
-      : wsInterval.toUpperCase(),
+    resolveDisplayInterval(persistedChartInterval),
   );
 
   useEffect(() => {
-    if (isTechnicalIndicatorsEnabled) {
-      setDisplayInterval(resolveDisplayInterval(persistedChartInterval));
-      return;
-    }
-    setDisplayInterval(wsInterval.toUpperCase());
-  }, [
-    isTechnicalIndicatorsEnabled,
-    persistedChartInterval,
-    resolveDisplayInterval,
-    wsInterval,
-  ]);
+    setDisplayInterval(resolveDisplayInterval(persistedChartInterval));
+  }, [persistedChartInterval, resolveDisplayInterval]);
 
   const chartInterval = displayInterval.toLowerCase();
 
-  const effectiveTimePeriod = isTechnicalIndicatorsEnabled
-    ? CHART_INTERVAL_CONFIGS[chartInterval]
-    : config.timePeriod;
-
-  const effectiveInterval = isTechnicalIndicatorsEnabled
-    ? chartInterval
-    : config.interval;
+  const effectiveTimePeriod = CHART_INTERVAL_CONFIGS[chartInterval];
+  const effectiveInterval = chartInterval;
 
   /**
    * Used to make sure changing time range always sends a full SET_OHLCV_DATA
@@ -446,26 +358,18 @@ export const usePriceChartState = ({
     const isInitialReveal = !hasChartBeenRevealed;
     setHasChartBeenRevealed(true);
     setChartInitFailed(false);
-    // Technical-indicators path: skeleton hides once; interval refreshes complete via layout settled.
-    if (!isTechnicalIndicatorsEnabled || isInitialReveal) {
+    // Skeleton hides once; interval refreshes complete via layout settled.
+    if (isInitialReveal) {
       completeVisibilityTrace();
     }
-  }, [
-    hasChartBeenRevealed,
-    isTechnicalIndicatorsEnabled,
-    completeVisibilityTrace,
-  ]);
+  }, [hasChartBeenRevealed, completeVisibilityTrace]);
 
   const handleAdvancedChartLayoutSettled = useCallback(() => {
-    if (!isTechnicalIndicatorsEnabled || !hasChartBeenRevealed) {
+    if (!hasChartBeenRevealed) {
       return;
     }
     completeVisibilityTrace();
-  }, [
-    isTechnicalIndicatorsEnabled,
-    hasChartBeenRevealed,
-    completeVisibilityTrace,
-  ]);
+  }, [hasChartBeenRevealed, completeVisibilityTrace]);
 
   const handleAdvancedChartError = useCallback((error: string) => {
     const open = activeVisibilityTraceRef.current;
@@ -635,32 +539,24 @@ export const usePriceChartState = ({
    * After first reveal, keep bars visible during interval refresh.
    */
   const shouldShowTechnicalIndicators =
-    isTechnicalIndicatorsEnabled &&
-    (hasChartBeenRevealed ||
-      (!isInitialChartPending &&
-        ohlcvData.length >= CHART_DATA_THRESHOLD &&
-        !hasEmptyData &&
-        !chartError));
+    hasChartBeenRevealed ||
+    (!isInitialChartPending &&
+      ohlcvData.length >= CHART_DATA_THRESHOLD &&
+      !hasEmptyData &&
+      !chartError);
 
   /** Candlestick-only: keep selections in state/Redux but hide studies on line chart. */
-  const showChartIndicators =
-    isTechnicalIndicatorsEnabled && chartType === ChartType.Candles;
+  const showChartIndicators = chartType === ChartType.Candles;
 
-  // Determine interval for realtime hook based on chart type and feature flag
+  // Determine interval for realtime hook based on chart type
   const realtimeInterval =
-    chartType === ChartType.Line
-      ? wsInterval
-      : isTechnicalIndicatorsEnabled
-        ? chartInterval
-        : wsInterval;
+    chartType === ChartType.Line ? wsInterval : chartInterval;
 
-  // Determine time period for realtime hook based on chart type and feature flag
+  // Determine time period for realtime hook based on chart type
   const realtimeTimePeriod =
     chartType === ChartType.Line
       ? timeRange.toLowerCase()
-      : isTechnicalIndicatorsEnabled
-        ? effectiveTimePeriod
-        : timeRange.toLowerCase();
+      : effectiveTimePeriod;
 
   const { latestBar } = useOHLCVRealtime({
     assetId,
@@ -751,39 +647,17 @@ export const usePriceChartState = ({
   );
   const lastBarTime = ohlcvData[ohlcvData.length - 1]?.time;
 
-  // Flag ON: let TradingView auto-fit all returned data.
-  // Flag OFF: anchor visible window to lastBarTime - durationMs so the
-  //           leftmost bar matches the reference price for the header percentage.
-  const visibleFromMs = useMemo(() => {
-    if (isTechnicalIndicatorsEnabled) return undefined;
-    if (lastBarTime == null) return undefined;
-    return lastBarTime - config.durationMs;
-  }, [isTechnicalIndicatorsEnabled, lastBarTime, config.durationMs]);
+  const dateLabel = strings('asset_overview.chart_time_period.1d');
 
-  const visibleToMs = isTechnicalIndicatorsEnabled ? undefined : lastBarTime;
-
-  const dateLabel = isTechnicalIndicatorsEnabled
-    ? strings('asset_overview.chart_time_period.1d')
-    : strings(TIME_RANGE_LABELS[timeRange]);
-
-  // Calculate the current compare price from OHLCV data.
-  // Flag ON: find the bar closest to exactly 24 h before the last bar so the
-  // percentage always represents 24H change regardless of selected interval.
-  // Flag OFF: find the first bar within the visible window so the percentage
-  // resets to 0% at the leftmost visible bar.
+  // Calculate the current compare price from OHLCV data: the bar closest to
+  // exactly 24 h before the last bar, so the percentage always represents 24H
+  // change regardless of selected interval.
   const currentComparePrice = useMemo(() => {
-    if (ohlcvData.length === 0) return null;
-    if (isTechnicalIndicatorsEnabled) {
-      if (lastBarTime == null) return null;
-      const target24h = lastBarTime - 24 * 60 * 60 * 1000;
-      const bar24h = ohlcvData.find((c) => c.time >= target24h) ?? ohlcvData[0];
-      return bar24h.close;
-    }
-    if (visibleFromMs == null) return null;
-    const firstVisible =
-      ohlcvData.find((c) => c.time >= visibleFromMs) ?? ohlcvData[0];
-    return firstVisible.close;
-  }, [ohlcvData, visibleFromMs, isTechnicalIndicatorsEnabled, lastBarTime]);
+    if (ohlcvData.length === 0 || lastBarTime == null) return null;
+    const target24h = lastBarTime - 24 * 60 * 60 * 1000;
+    const bar24h = ohlcvData.find((c) => c.time >= target24h) ?? ohlcvData[0];
+    return bar24h.close;
+  }, [ohlcvData, lastBarTime]);
 
   // Last good compare price, used while loading or before the series key commits.
   const [stableComparePrice, setStableComparePrice] = useState<number | null>(
@@ -853,8 +727,7 @@ export const usePriceChartState = ({
     marketStatsPrice !== undefined &&
     marketStatsPercent1d !== undefined &&
     Number.isFinite(marketStatsPercent1d) &&
-    1 + marketStatsPercent1d / 100 > 0 &&
-    (isTechnicalIndicatorsEnabled || timeRange === '1D')
+    1 + marketStatsPercent1d / 100 > 0
       ? marketStatsPrice / (1 + marketStatsPercent1d / 100)
       : undefined;
   const marketStatsDiff =
@@ -937,9 +810,7 @@ export const usePriceChartState = ({
     return initialPriceDiff >= 0 ? ambientSuccessGreen : ambientErrorRed;
   }, [initialPriceDiff, ambientSuccessGreen, ambientErrorRed]);
 
-  const legendMode: LegendMode = isTechnicalIndicatorsEnabled
-    ? 'overlay'
-    : 'none';
+  const legendMode: LegendMode = 'overlay';
 
   // Dynamic ambient color for price diff text only - changes during crosshair hover
   const ambientColor = useMemo(() => {
@@ -1107,9 +978,6 @@ export const usePriceChartState = ({
     theme,
     ambientSuccessGreen,
 
-    // Feature flags
-    isTechnicalIndicatorsEnabled,
-
     // Chart data
     assetId,
     /** Same format as Token Details Opened `chain_id` (hex EVM, CAIP non-EVM). */
@@ -1122,8 +990,6 @@ export const usePriceChartState = ({
     chartWebViewSessionKey,
     distributedRealtimePrices,
     realtimeBar,
-    visibleFromMs,
-    visibleToMs,
 
     // Display state
     activeIndicators,
@@ -1180,8 +1046,6 @@ export const usePriceChartState = ({
     handleLineChartInteraction,
     handleLineTimeRangeSelect,
     handleMAPress,
-    handleTimeRangeSelect,
-    toggleChartType,
   };
 };
 
