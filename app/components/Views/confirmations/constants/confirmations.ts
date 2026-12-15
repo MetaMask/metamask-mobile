@@ -1,7 +1,13 @@
 import { ApprovalType } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../constants/predict-transactions';
 
 export const MMM_ORIGIN = 'metamask';
+
+// Placeholder transaction types only created by the developer options.
+export const TEST_NON_EVM_TRANSACTION_TYPE = 'testNonEvm' as TransactionType;
+export const TEST_TRANSACTION_TYPES = [TEST_NON_EVM_TRANSACTION_TYPE];
+
 export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
 
 export const SIGNATURE_APPROVAL_TYPES = [
@@ -62,6 +68,7 @@ export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
+  ...TEST_TRANSACTION_TYPES,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -94,12 +101,11 @@ export const FULL_SCREEN_CONFIRMATIONS = [
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   ...PERPS_WITHDRAW_TYPES,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictDeposit,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
+  ...TEST_TRANSACTION_TYPES,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -158,9 +164,7 @@ export const PAY_TRANSACTION_TYPES = [
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   ...PERPS_WITHDRAW_TYPES,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ] as const;
 
@@ -179,10 +183,9 @@ export const MM_PAY_TRANSACTION_TYPES = [
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
+  ...TEST_TRANSACTION_TYPES,
 ];
 
 /**
@@ -191,6 +194,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
  */
 export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
+  ...TEST_TRANSACTION_TYPES,
 ] as const;
 
 /**
@@ -202,7 +206,6 @@ export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
 export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
+  ...TEST_TRANSACTION_TYPES,
 ] as const;

@@ -71,8 +71,8 @@ const previewHeader = {
   expiresAt: timestamp,
 };
 
-/** A buy on a fractional Market quotes hundredths of a contract; a sell
- * offers and quotes the held count, in hundredths too (PRED-1664). */
+/** A Kalshi buy opts in to hundredths of a contract. A sell offers and
+ * quotes the held count, in hundredths too (PRED-1664). */
 const buyPreviewSchema = object({
   ...previewHeader,
   estimatedContracts: positiveContracts,

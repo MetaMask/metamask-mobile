@@ -57,7 +57,6 @@ const categories = [
   { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
   { id: 'one-piece', name: 'One Piece', sortOrder: 2 },
   { id: 'watches', name: 'Watches', sortOrder: 3 },
-  { id: 'riftbound', name: 'Riftbound', sortOrder: 4 },
 ];
 
 function loadedCatalog() {
@@ -67,12 +66,8 @@ function loadedCatalog() {
 function catalogWithoutWatches() {
   return {
     ...buildPacksCatalog(
-      items.map((packItem) =>
-        packItem.pack.categoryId === 'watches'
-          ? { ...packItem, pack: { ...packItem.pack, availableCount: 0 } }
-          : packItem,
-      ),
-      categories,
+      items.filter(({ pack }) => pack.categoryId !== 'watches'),
+      categories.filter(({ id }) => id !== 'watches'),
     ),
     isLoading: false,
   };
@@ -191,7 +186,7 @@ describe('PackListingsView', () => {
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
   });
 
-  it('falls back to "All" when the selected category loses its last pack', () => {
+  it('falls back to "All" when the selected category is removed from the API menu', () => {
     const { rerender } = renderWithProvider(<PackListingsView />);
     fireEvent.press(
       screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
@@ -207,6 +202,31 @@ describe('PackListingsView', () => {
       screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
     ).toBeSelected();
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
+  });
+
+  it('keeps the selected category with an empty grid when its last pack sells out and the API menu still includes it', () => {
+    const { rerender } = renderWithProvider(<PackListingsView />);
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
+    );
+
+    mockCatalog = {
+      ...buildPacksCatalog(
+        items.map((entry) =>
+          entry.pack.categoryId === 'watches'
+            ? { ...entry, pack: { ...entry.pack, availableCount: 0 } }
+            : entry,
+        ),
+        categories,
+      ),
+      isLoading: false,
+    };
+    rerender(<PackListingsView />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
+    ).toBeSelected();
+    expect(shownPackCodes()).toEqual([]);
   });
 
   it('shows skeletons while loading', () => {

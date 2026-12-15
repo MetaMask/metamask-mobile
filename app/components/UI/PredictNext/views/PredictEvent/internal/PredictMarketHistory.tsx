@@ -21,6 +21,7 @@ import type {
   PredictTeam,
   PredictVenueId,
 } from '../../../types';
+import { getTeamAbbreviation } from '../../../events/game';
 import { getAskPricePercent } from '../../../events/shared/formatting';
 import {
   appendLiveEndpoint,
@@ -34,6 +35,7 @@ import {
   type PredictMarketChartPoint,
   type PredictMarketChartSeries,
 } from './PredictMarketChart';
+import type { EndpointLabelStyle } from './chartModel';
 import { PredictMarketHistoryTestIds } from './PredictMarketHistory.testIds';
 import { useTrackEventInteraction } from './eventAnalytics';
 
@@ -88,6 +90,7 @@ const styles = StyleSheet.create({
 interface MarketHistorySeries {
   id: string;
   label: string;
+  accessibilityLabel?: string;
   color: string;
   points: readonly PredictMarketChartPoint[];
   /** See `ChartSeries.endValue`; `null` shows a dash. */
@@ -112,6 +115,7 @@ interface MarketHistoryContentProps {
   isError: boolean;
   onRetry: () => void;
   legend?: React.ReactNode;
+  endpointLabelStyle?: EndpointLabelStyle;
 }
 
 const MarketHistoryContent = ({
@@ -123,6 +127,7 @@ const MarketHistoryContent = ({
   isError,
   onRetry,
   legend,
+  endpointLabelStyle,
 }: MarketHistoryContentProps) => {
   const trackInteraction = useTrackEventInteraction();
   const chartStateStyle = { height: PREDICT_MARKET_CHART_HEIGHT };
@@ -134,6 +139,7 @@ const MarketHistoryContent = ({
         .map((entry) => ({
           id: entry.id,
           label: entry.label,
+          accessibilityLabel: entry.accessibilityLabel,
           color: entry.color,
           data: entry.points,
           endValue: entry.endValue,
@@ -200,6 +206,7 @@ const MarketHistoryContent = ({
         <PredictMarketChart
           testID={PredictMarketHistoryTestIds.CHART}
           series={chartSeries}
+          endpointLabelStyle={endpointLabelStyle}
         />
       </Box>
     );
@@ -341,11 +348,6 @@ interface PredictGameMarketHistoryProps {
   away: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
 }
 
-const getCompactTeamLabel = (team: PredictTeam) => {
-  const words = team.name.trim().split(/\s+/);
-  return words.at(-1) ?? team.abbreviation ?? team.name;
-};
-
 export const PredictGameMarketHistory = ({
   venueId,
   home,
@@ -368,8 +370,8 @@ export const PredictGameMarketHistory = ({
   const hasCompleteData = Boolean(homeHistory.data && awayHistory.data);
   const homePoints = homeHistory.data?.points;
   const awayPoints = awayHistory.data?.points;
-  const homeLabel = getCompactTeamLabel(home.team);
-  const awayLabel = getCompactTeamLabel(away.team);
+  const homeLabel = getTeamAbbreviation(home.team, away.team);
+  const awayLabel = getTeamAbbreviation(away.team, home.team);
   const homeColor = home.team.primaryColor ?? colors.success.default;
   const awayColor = away.team.primaryColor ?? colors.info.default;
   // Each line plots the last-traded probability of the Outcome that
@@ -379,6 +381,7 @@ export const PredictGameMarketHistory = ({
       {
         id: home.outcome.id,
         label: homeLabel,
+        accessibilityLabel: home.team.name,
         color: homeColor,
         points: appendLiveQuoteTrail(
           toChartPoints(
@@ -391,6 +394,7 @@ export const PredictGameMarketHistory = ({
       {
         id: away.outcome.id,
         label: awayLabel,
+        accessibilityLabel: away.team.name,
         color: awayColor,
         points: appendLiveQuoteTrail(
           toChartPoints(
@@ -404,12 +408,14 @@ export const PredictGameMarketHistory = ({
     [
       away.outcome.id,
       away.outcome.side,
+      away.team.name,
       awayColor,
       awayLabel,
       awayPoints,
       awayTrail,
       home.outcome.id,
       home.outcome.side,
+      home.team.name,
       homeColor,
       homeLabel,
       homePoints,
@@ -587,6 +593,7 @@ export const PredictTopMarketsHistory = ({
         charted.forEach(({ history }) => history.refetch());
       }}
       legend={<TopMarketsLegend series={series} />}
+      endpointLabelStyle={markets.length >= 3 ? 'value-only' : undefined}
     />
   );
 };

@@ -48,6 +48,8 @@ describe('CustomAmountBuy', () => {
   beforeEach(() => {
     jest.resetAllMocks();
 
+    mockGoToBuy.mockResolvedValue(undefined);
+
     useRampNavigationMock.mockReturnValue({
       goToAggregator: jest.fn(),
       goToBuy: mockGoToBuy,
@@ -73,8 +75,9 @@ describe('CustomAmountBuy', () => {
     ).toBeOnTheScreen();
   });
 
-  it('calls goToBuy with the required token assetId when the buy button is pressed', () => {
+  it('calls goToBuy with the first EVM non-native required token assetId when the buy button is pressed', () => {
     useTransactionPayRequiredTokensMock.mockReturnValue([
+      { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
       {
         address: getNativeTokenAddress(CHAIN_ID_MOCK),
         chainId: CHAIN_ID_MOCK,

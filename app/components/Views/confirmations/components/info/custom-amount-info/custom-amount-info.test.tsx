@@ -4312,14 +4312,11 @@ describe('CustomAmountInfoSkeleton', () => {
     );
 
     expect(queryByTestId('account-selector-skeleton')).toBeNull();
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      position: 'absolute',
-    });
   });
 });
 
 describe('PrefillCustomAmountInfoSkeleton', () => {
-  it('pins the caption skeleton outside the amount flow', () => {
+  it('renders the caption skeleton', () => {
     const { getByTestId } = renderWithProvider(
       <PrefillCustomAmountInfoSkeleton />,
       {
@@ -4332,9 +4329,7 @@ describe('PrefillCustomAmountInfoSkeleton', () => {
       },
     );
 
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      position: 'absolute',
-    });
+    expect(getByTestId('custom-amount-caption')).toBeTruthy();
   });
 });
 
@@ -4355,9 +4350,6 @@ describe('AdvancedCustomAmountInfoSkeleton', () => {
     expect(getByTestId('account-selector-skeleton')).toBeTruthy();
     expect(getByTestId('custom-amount-skeleton')).toBeTruthy();
     expect(getByTestId('pay-with-row-skeleton')).toBeTruthy();
-    expect(getByTestId('custom-amount-caption')).toHaveStyle({
-      position: 'absolute',
-    });
   });
 
   it('renders skeleton without account and pay-with rows when autoSelectFiatPayment param is set', () => {

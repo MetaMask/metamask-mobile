@@ -182,6 +182,38 @@ describe('Feature Flag Registry', () => {
       });
     });
 
+    it.each([
+      ['moneyMovementNeobankOfframpUsd', 'USD', 'US'],
+      ['moneyMovementNeobankOfframpBrl', 'BRL', 'BR'],
+    ])(
+      'registers %s in production with every user served off',
+      (flagName, currency, region) => {
+        const payload = {
+          currency,
+          minimumVersion: '8.25.0',
+          regions: [region],
+        };
+        expect(getRegistryEntry(flagName)).toMatchObject({
+          name: flagName,
+          type: FeatureFlagType.Remote,
+          inProd: true,
+          productionDefault: [
+            {
+              name: 'on',
+              scope: { type: 'threshold', value: 0 },
+              value: { ...payload, enabled: true },
+            },
+            {
+              name: 'off',
+              scope: { type: 'threshold', value: 1 },
+              value: { ...payload, enabled: false },
+            },
+          ],
+          status: FeatureFlagStatus.Active,
+        });
+      },
+    );
+
     it('registers pending VBA activity as in-production and enabled from 8.20.0', () => {
       expect(getRegistryEntry('moneyVbaPendingActivityEnabled')).toMatchObject({
         name: 'moneyVbaPendingActivityEnabled',

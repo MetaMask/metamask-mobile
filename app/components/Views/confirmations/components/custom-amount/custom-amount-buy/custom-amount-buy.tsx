@@ -17,6 +17,7 @@ import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigatio
 import { RAMPS_BUY_CUF_SURFACE } from '../../../../../UI/Ramp/constants/rampsBuyCufTags';
 import { PERPS_DEPOSIT_TYPES } from '../../../constants/confirmations';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
+import { isEvmRequiredToken } from '../../../utils/transaction-pay';
 
 export function getBuyMessage(
   transactionMeta: TransactionMeta | undefined,
@@ -35,9 +36,9 @@ export function getBuyMessage(
 export function CustomAmountBuy() {
   const requiredTokens = useTransactionPayRequiredTokens();
 
-  const primaryRequiredToken = requiredTokens.find(
-    (token) => token.address !== getNativeTokenAddress(token.chainId),
-  );
+  const primaryRequiredToken = requiredTokens
+    .filter(isEvmRequiredToken)
+    .find((token) => token.address !== getNativeTokenAddress(token.chainId));
 
   const assetId = primaryRequiredToken
     ? toCaipAssetType(
@@ -51,11 +52,9 @@ export function CustomAmountBuy() {
   const { goToBuy } = useRampNavigation();
 
   const handleBuyPress = useCallback(() => {
-    Promise.resolve(
-      goToBuy(assetId ? { assetId } : undefined, {
-        surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION,
-      }),
-    ).catch((error) =>
+    goToBuy(assetId ? { assetId } : undefined, {
+      surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION,
+    }).catch((error) =>
       Logger.error(
         error instanceof Error ? error : new Error(String(error)),
         'CustomAmountBuy: failed to open buy',
