@@ -914,6 +914,25 @@ describe('PerpsClosePositionBottomSheet', () => {
       ).toHaveTextContent(strings('perps.trade_sheet.fee_unavailable'));
     });
 
+    it('renders a confirmed zero fee as zero instead of the unavailable label', () => {
+      // A Lighter Standard-tier account with 0 maker / 0 taker fees quotes a
+      // real zero: the caption renders it, it does not degrade to the
+      // unavailable state that a failed quote produces.
+      usePerpsOrderFeesMock.mockReturnValue({
+        ...defaultPerpsOrderFeesMock,
+        protocolFeeRate: 0,
+        metamaskFeeRate: 0,
+      });
+
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
+      ).toHaveTextContent(
+        strings('perps.trade_sheet.includes_fee', { feePercentage: '0.000' }),
+      );
+    });
+
     it('shows the VIP badge when the fee discount is active', () => {
       usePerpsOrderFeesMock.mockReturnValue({
         ...defaultPerpsOrderFeesMock,

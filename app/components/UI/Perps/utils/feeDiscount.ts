@@ -21,22 +21,19 @@ const FEE_DISCOUNT_PERCENTAGE_SCALE = 100;
 
 /**
  * Combined protocol + MetaMask rate as a 3-decimal percent, matching the
- * trade-sheet caption. A missing rate stays undefined. A confirmed zero is a
- * real rate and is added; the result is undefined when that total is not
- * positive.
+ * trade-sheet caption. A missing rate stays undefined — an unknown fee, not
+ * a zero one — and so does a non-finite or negative total. A confirmed zero
+ * is a real rate the venue charges, so it renders as "0.000".
  */
 export function formatCombinedFeePercentage(
   protocolFeeRate: number | undefined,
   metamaskFeeRate: number | undefined,
 ): string | undefined {
-  if (protocolFeeRate === undefined) {
-    return undefined;
-  }
-  if (metamaskFeeRate === undefined) {
+  if (protocolFeeRate === undefined || metamaskFeeRate === undefined) {
     return undefined;
   }
   const totalRate = protocolFeeRate + metamaskFeeRate;
-  if (!Number.isFinite(totalRate) || totalRate <= 0) {
+  if (!Number.isFinite(totalRate) || totalRate < 0) {
     return undefined;
   }
   return (totalRate * 100).toFixed(3);
