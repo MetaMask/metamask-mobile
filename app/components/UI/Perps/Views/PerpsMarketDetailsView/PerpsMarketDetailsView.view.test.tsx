@@ -314,6 +314,7 @@ describe('PerpsMarketDetailsView', () => {
       await waitFor(() =>
         expect(screen.queryByText('at trade[XYZ]')).toBeNull(),
       );
+      expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
 
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {

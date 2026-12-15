@@ -126,6 +126,7 @@ describe('PerpsTradeOnSheet', () => {
     fireEvent.press(screen.getByTestId(LIGHTER));
 
     expect(mockOnSelect).toHaveBeenCalledWith('lighter');
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
 
   it('does not re-apply the already selected venue', () => {
@@ -134,6 +135,7 @@ describe('PerpsTradeOnSheet', () => {
     fireEvent.press(screen.getByTestId(HYPERLIQUID));
 
     expect(mockOnSelect).not.toHaveBeenCalled();
+    expect(mockOnClose).toHaveBeenCalledTimes(1);
   });
 });
 
