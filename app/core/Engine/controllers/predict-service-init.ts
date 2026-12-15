@@ -34,6 +34,7 @@ import type { PredictPortfolioServiceInitMessenger } from '../messengers/predict
 import { selectActiveVenue } from '../../../components/UI/PredictNext/implementation/activeVenue';
 import { subscribeToActiveVenueChanges } from '../../../components/UI/PredictNext/implementation/subscribeToActiveVenueChanges';
 import { store } from '../../../store';
+import { analytics } from '../../../util/analytics/analytics';
 import type { MessengerClientInitFunction } from '../types';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { createDepositStatusJournal } from '../../../components/UI/PredictNext/services/internal/depositStatusJournal';
@@ -58,6 +59,7 @@ export const predictMarketDataServiceInit: MessengerClientInitFunction<
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
       clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
       getBearerToken,
     }),
   );
@@ -126,6 +128,7 @@ export const predictPortfolioServiceInit: MessengerClientInitFunction<
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
       clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // Balance and position reads are device-signed; without signRead the
@@ -161,6 +164,7 @@ export const predictOrderServiceInit: MessengerClientInitFunction<
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
       clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The Commit is a device-signed call: without signOperation the client
@@ -297,6 +301,7 @@ export const predictFundingServiceInit: MessengerClientInitFunction<
       baseUrl: getPredictApiUrl(),
       clientVersion: packageJSON.version,
       clientPlatform: Platform.OS,
+      getAnalyticsEnabled: () => analytics.isEnabled(),
       getBearerToken: () =>
         initMessenger.call('AuthenticationController:getBearerToken'),
       // The deposit address request is device-signed (funding.deposit).

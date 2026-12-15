@@ -176,6 +176,7 @@ const EventLoadedHeader = React.memo(
         return (
           <PredictGameMarketHistory
             venueId={event.venueId}
+            game={game}
             home={{
               market: winnerQuotes.home.market,
               outcome: winnerQuotes.home.outcome,

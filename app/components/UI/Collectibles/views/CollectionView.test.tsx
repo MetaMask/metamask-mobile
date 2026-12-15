@@ -141,6 +141,19 @@ describe('CollectionView', () => {
     );
   });
 
+  it('shows the wallet category menu even when no cards match', () => {
+    mockResult = {
+      ...loaded([]),
+      categories: [{ id: 'pokemon', name: 'Pokémon', sortOrder: 1 }],
+    };
+
+    render(<CollectionView />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('pokemon')),
+    ).toBeOnTheScreen();
+  });
+
   it('filters the grid to the selected category', () => {
     mockResult = {
       ...loaded([

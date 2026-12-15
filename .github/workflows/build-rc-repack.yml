@@ -263,7 +263,6 @@ jobs:
           const build = config.builds[process.env.BUILD_NAME];
           if (!build) { throw new Error('Unknown build name: ' + process.env.BUILD_NAME); }
           const signing = build.signing || {};
-          if (signing.ios_signing_from_environment) { throw new Error(process.env.BUILD_NAME + ' signs iOS from the GitHub Environment, which repack does not support'); }
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_role=' + (signing.aws_role || '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_aws_secret=' + (signing.aws_secret || '') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'signing_android_keystore_path=' + (signing.android_keystore_path || '') + '\n');

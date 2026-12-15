@@ -14,7 +14,7 @@ platform :ios, '16.4'
 prepare_react_native_project!
 
 # react-native-permissions v4+: select permission handlers compiled into RNPermissions
-setup_permissions(['Bluetooth'])
+setup_permissions(['Bluetooth', 'Camera', 'Microphone'])
 # Ensures that versions from Gemfile is respected
 ensure_bundler!
 
