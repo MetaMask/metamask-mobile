@@ -326,8 +326,8 @@ jobs:
               ;;
           esac
 
-      # build.sh passes --emit-metadata, so dist/ holds both the exported bundle and the
-      # published update. TARGET_COMMIT_HASH is the commit that was bundled; it can differ
+      # build.sh publishes the verified export in dist/ and writes the published update to
+      # dist/eas-update-metadata.json, so dist/ holds both the bundle and the update. TARGET_COMMIT_HASH is the commit that was bundled; it can differ
       # from github.sha, which is what the attestation certificate records.
       # The update is already live here, so attestation failures must not fail the job:
       # a failed push invites a re-run, which would publish a second OTA.

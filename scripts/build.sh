@@ -561,6 +561,55 @@ createEnvFile() {
 	echo "📄 .env file created with ${exported_count} variables (from build: ${build_name})"
 }
 
+# Exports one platform's OTA bundle, refuses to publish unless it contains the
+# app secrets, then publishes exactly that export.
+#
+# Babel inlines process.env (secrets included) at transform time, and Expo CLI
+# disables Metro's resetCache unless --clear is passed. The transform cache is
+# not keyed on env, so a cache written by an earlier bundle without the secrets
+# would ship them as undefined. `eas update` bundles and uploads in one command,
+# so it must publish the verified export with --skip-bundler. That also disables
+# --emit-metadata, so dist/eas-update-metadata.json (read by the workflow's OTA
+# attestation step) is written from the --json output instead.
+publishVerifiedOtaUpdate() {
+	local platform="$1"
+
+	yarn expo export \
+		--platform "$platform" \
+		--output-dir dist \
+		--dump-sourcemap \
+		--dump-assetmap \
+		--clear || return 1
+
+	node "${__DIRNAME__}/verify-ota-bundle-secrets.js" "$platform" dist || return 1
+
+	local publish_json
+	publish_json="$(mktemp)"
+	if ! yarn run eas update \
+		--platform "$platform" \
+		--channel "${EXPO_CHANNEL}" \
+		--private-key-path "./keys/private-key.pem" \
+		--message "${UPDATE_MESSAGE}" \
+		--non-interactive \
+		--skip-bundler \
+		--input-dir dist \
+		--json > "$publish_json"; then
+		rm -f "$publish_json"
+		return 1
+	fi
+	cat "$publish_json"
+
+	# The update is already live, so a metadata failure must not fail the publish.
+	if ! node -e '
+		const fs = require("fs");
+		const updates = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+		fs.writeFileSync(process.argv[2], JSON.stringify({ updates }, null, 2));
+	' "$publish_json" dist/eas-update-metadata.json; then
+		echo "::warning title=OTA metadata not written::Could not write dist/eas-update-metadata.json; the OTA attestation step will be skipped." >&2
+	fi
+	rm -f "$publish_json"
+}
+
 buildExpoUpdate() {
 	echo "Build Expo Update $METAMASK_BUILD_TYPE started..."
 	
@@ -626,11 +675,6 @@ buildExpoUpdate() {
 	# Run platforms based on OTA_PUSH_PLATFORM environment variable (default: all)
 	# Run sequentially to avoid LavaMoat lockdown serializer conflicts
 	# when bundling multiple platforms simultaneously
-	#
-	# --clear-cache is required: Babel inlines process.env (secrets included) at
-	# transform time, and Expo CLI disables Metro's resetCache unless --clear is
-	# passed. The transform cache is not keyed on env, so a cache written by any
-	# earlier bundle without the secrets would otherwise ship them as undefined.
 	OTA_PUSH_PLATFORM="${OTA_PUSH_PLATFORM:-all}"
 	
 	# Track exit codes to ensure failures propagate
@@ -639,14 +683,7 @@ buildExpoUpdate() {
 	
 	if [ "$OTA_PUSH_PLATFORM" = "all" ] || [ "$OTA_PUSH_PLATFORM" = "ios" ]; then
 		echo "📱 Publishing iOS update..."
-		yarn run eas update \
-			--platform ios \
-			--channel "${EXPO_CHANNEL}" \
-			--private-key-path "./keys/private-key.pem" \
-			--message "${UPDATE_MESSAGE}" \
-			--non-interactive \
-			--clear-cache \
-			--emit-metadata
+		publishVerifiedOtaUpdate ios
 		ios_exit_code=$?
 		
 		if [ $ios_exit_code -ne 0 ]; then
@@ -656,14 +693,7 @@ buildExpoUpdate() {
 
 	if [ "$OTA_PUSH_PLATFORM" = "all" ] || [ "$OTA_PUSH_PLATFORM" = "android" ]; then
 		echo "🤖 Publishing Android update..."
-		yarn run eas update \
-			--platform android \
-			--channel "${EXPO_CHANNEL}" \
-			--private-key-path "./keys/private-key.pem" \
-			--message "${UPDATE_MESSAGE}" \
-			--non-interactive \
-			--clear-cache \
-			--emit-metadata
+		publishVerifiedOtaUpdate android
 		android_exit_code=$?
 		
 		if [ $android_exit_code -ne 0 ]; then

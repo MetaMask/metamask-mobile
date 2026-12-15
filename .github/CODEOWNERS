@@ -81,6 +81,8 @@ fingerprint.config.js                                       @MetaMask/mobile-pla
 builds.yml                                                  @MetaMask/mobile-platform
 scripts/apply-build-config.js                               @MetaMask/mobile-platform
 scripts/repack.js                                           @MetaMask/mobile-platform
+scripts/verify-ota-bundle-secrets.js                        @MetaMask/mobile-platform
+scripts/lib/validate-value.js                               @MetaMask/mobile-platform
 app.config.js                                               @MetaMask/mobile-platform
 scripts/update-expo-channel.js                              @MetaMask/mobile-admins
 certs/                                                      @MetaMask/mobile-admins
