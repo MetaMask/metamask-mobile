@@ -5,13 +5,7 @@ export function createWebviewNavDetails(
   params?: SimpleWebviewParams,
 ): readonly [
   typeof Routes.WEBVIEW.MAIN,
-  {
-    screen: typeof Routes.WEBVIEW.SIMPLE;
-    params: SimpleWebviewParams | undefined;
-  },
+  Readonly<SimpleWebviewParams> | undefined,
 ] {
-  return [
-    Routes.WEBVIEW.MAIN,
-    { screen: Routes.WEBVIEW.SIMPLE, params },
-  ] as const;
+  return [Routes.WEBVIEW.MAIN, params];
 }

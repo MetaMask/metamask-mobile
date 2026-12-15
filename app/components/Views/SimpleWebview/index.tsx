@@ -17,6 +17,7 @@ import {
 } from '../../../util/webviewAuthSession';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
+import Routes from '../../../constants/navigation/Routes';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../util/deviceCapability';
@@ -25,16 +26,17 @@ import type { SimpleWebviewParams } from '../Webview/Webview.types';
 import { useSelector } from 'react-redux';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
-// TODO: This will be replaced with the actual route params type once navigation is refactored
-type RouteParams = {
-  SimpleWebView: SimpleWebviewParams & { url: string };
-};
+type SimpleWebviewRoute =
+  | typeof Routes.WEBVIEW.MAIN
+  | typeof Routes.WEBVIEW.SIMPLE
+  | typeof Routes.MULTICHAIN_ACCOUNTS.EXPLORER_WEBVIEW;
+type RouteParams = Record<SimpleWebviewRoute, SimpleWebviewParams | undefined>;
 
 const SimpleWebView = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const route = useRoute<RouteProp<RouteParams, 'SimpleWebView'>>();
+  const route = useRoute<RouteProp<RouteParams, SimpleWebviewRoute>>();
   const {
     url,
     title = '',
@@ -42,7 +44,7 @@ const SimpleWebView = () => {
     isModal,
     useGlassHeader,
     authSessionId,
-  } = route.params;
+  } = route.params ?? {};
   const includesTopInset = !isModal || Platform.OS === 'android';
   const [hardwareTier] = useState(getHardwareTier);
   const networkTier = useNetworkTier();
@@ -170,7 +172,7 @@ const SimpleWebView = () => {
       )}
       <WebView
         containerStyle={tw.style('flex-1')}
-        source={{ uri: url }}
+        source={url ? { uri: url } : undefined}
         testID="simple-webview"
         domStorageEnabled
         onShouldStartLoadWithRequest={

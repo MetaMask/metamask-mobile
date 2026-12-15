@@ -426,20 +426,6 @@ const OnboardingNav = () => {
   );
 };
 
-/**
- * Parent Stack navigator that allows the
- * child OnboardingNav navigator to push modals on top of it
- */
-const SimpleWebviewScreen = () => (
-  <NativeStack.Navigator screenOptions={{ headerShown: false }}>
-    <NativeStack.Screen
-      name={Routes.WEBVIEW.SIMPLE}
-      component={SimpleWebview}
-      initialParams={{ isModal: true }}
-    />
-  </NativeStack.Navigator>
-);
-
 const OnboardingRootNav = () => {
   const { colors } = useTheme();
 
@@ -454,7 +440,8 @@ const OnboardingRootNav = () => {
       <NativeStack.Screen name="OnboardingNav" component={OnboardingNav} />
       <NativeStack.Screen
         name={Routes.WEBVIEW.MAIN}
-        component={SimpleWebviewScreen}
+        component={SimpleWebview}
+        initialParams={{ isModal: true }}
         options={{ presentation: 'modal' }}
       />
     </NativeStack.Navigator>
@@ -1228,7 +1215,8 @@ const AppFlow = () => {
       </NativeStack.Group>
       <NativeStack.Screen
         name={Routes.WEBVIEW.MAIN}
-        component={SimpleWebviewScreen}
+        component={SimpleWebview}
+        initialParams={{ isModal: true }}
         options={{ presentation: 'modal' }}
       />
       <NativeStack.Screen

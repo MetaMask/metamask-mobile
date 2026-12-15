@@ -11,6 +11,7 @@ import {
   EXISTING_USER,
 } from '../../../constants/storage';
 import {
+  createNavigationContainerRef,
   NavigationContainer,
   NavigationState,
   PartialState,
@@ -221,6 +222,9 @@ jest.mock(
 jest.mock('../../UI/DeleteWalletModal', () => () => (
   <MockView testID="mock-delete-wallet" />
 ));
+jest.mock('../../UI/TurnOffRememberMeModal', () => ({
+  TurnOffRememberMeModal: () => <MockView testID="mock-turn-off-remember-me" />,
+}));
 jest.mock('../../Views/AccountActions', () => () => (
   <MockView testID="mock-account-actions" />
 ));
@@ -1626,9 +1630,10 @@ describe('App', () => {
     ) => {
       const mockStore = configureMockStore();
       const store = mockStore(state);
+      const navigationRef = createNavigationContainerRef();
 
       const Providers = ({ children }: { children: React.ReactElement }) => (
-        <NavigationContainer initialState={routeState}>
+        <NavigationContainer initialState={routeState} ref={navigationRef}>
           <Provider store={store}>
             <ThemeContext.Provider value={mockTheme}>
               {children}
@@ -1637,7 +1642,7 @@ describe('App', () => {
         </NavigationContainer>
       );
 
-      return render(<App />, { wrapper: Providers });
+      return { ...render(<App />, { wrapper: Providers }), navigationRef };
     };
 
     it('renders OnboardingRootNav with nested OnboardingNav', async () => {
@@ -2104,26 +2109,52 @@ describe('App', () => {
       });
     });
 
-    it('registers the simple webview on AppFlow', async () => {
-      const routeState = {
-        index: 0,
-        routes: [
-          {
-            name: Routes.WEBVIEW.MAIN,
-            state: {
-              index: 0,
-              routes: [{ name: Routes.WEBVIEW.SIMPLE }],
-            },
-          },
-        ],
-      };
+    it.each(['AppFlow', 'onboarding'] as const)(
+      'opens Webview directly over %s and returns to the previous route',
+      async (entry) => {
+        const url = 'https://example.com';
+        const webview = { name: 'Webview', params: { url } };
+        const previousRoute =
+          entry === 'AppFlow' ? Routes.FOX_LOADER : 'Onboarding';
+        const routeState = {
+          index: entry === 'AppFlow' ? 1 : 0,
+          routes:
+            entry === 'AppFlow'
+              ? [{ name: previousRoute }, webview]
+              : [
+                  {
+                    name: 'OnboardingRootNav',
+                    state: {
+                      index: 1,
+                      routes: [
+                        {
+                          name: 'OnboardingNav',
+                          state: { routes: [{ name: previousRoute }] },
+                        },
+                        webview,
+                      ],
+                    },
+                  },
+                ],
+        };
 
-      const { getByTestId } = renderAppAtRoute(routeState);
+        const { getByTestId, navigationRef } = renderAppAtRoute(routeState);
 
-      await waitFor(() => {
-        expect(getByTestId('mock-webview')).toBeOnTheScreen();
-      });
-    });
+        await waitFor(() => {
+          expect(getByTestId('mock-webview')).toBeOnTheScreen();
+        });
+        expect(navigationRef.getCurrentRoute()).toEqual(
+          expect.objectContaining({
+            name: 'Webview',
+            params: { url, isModal: true },
+          }),
+        );
+
+        act(() => navigationRef.goBack());
+
+        expect(navigationRef.getCurrentRoute()?.name).toBe(previousRoute);
+      },
+    );
 
     it('registers the QR tab switcher on AppFlow', async () => {
       const routeState = {

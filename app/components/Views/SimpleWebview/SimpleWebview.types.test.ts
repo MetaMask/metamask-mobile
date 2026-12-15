@@ -8,9 +8,9 @@ describe('Webview navigation contract', () => {
   ] as const;
 
   it.each(cases)(
-    'production helper preserves the nested route with %s',
+    'production helper returns the flat route with %s',
     (_label, params) => {
-      const expected = ['Webview', { screen: 'SimpleWebview', params }];
+      const expected = ['Webview', params];
 
       const navigation = createWebviewNavDetails(params);
 
@@ -19,9 +19,9 @@ describe('Webview navigation contract', () => {
   );
 
   it.each(cases)(
-    'test builder preserves the nested route with %s',
+    'test builder returns the flat route with %s',
     (_label, params) => {
-      const expected = ['Webview', { screen: 'SimpleWebview', params }];
+      const expected = ['Webview', params];
 
       const navigation = expectedWebviewNavigation(params);
 

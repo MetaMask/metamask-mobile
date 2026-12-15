@@ -38,8 +38,8 @@ import type {
   SocialLeaderboardTabParams,
   SettingsStackParamList,
   SetPasswordFlowParamList,
-  WebviewStackParamList,
 } from '../../components/Nav/Main/types/navigation';
+import type { SimpleWebviewParams } from '../../components/Views/Webview/Webview.types';
 import type { Collectible } from '../../components/UI/CollectibleMedia/CollectibleMedia.types';
 import type { ConfirmTurnOnBackupAndSyncModalNavigateParams } from '../../components/UI/Identity/BackupAndSyncToggle/BackupAndSyncToggle';
 import type { Nft } from '@metamask/assets-controllers';
@@ -466,7 +466,7 @@ export type RootModalFlowParamList = {
   ReturnToDappToast: ReturnToDappNotificationParams | undefined;
   MultichainTransactionDetails: MultichainTransactionDetailsParams | undefined;
   ImportWalletTipSheet: undefined;
-  SimpleWebview: WebviewStackParamList['SimpleWebview'];
+  SimpleWebview: SimpleWebviewParams | undefined;
 };
 
 /**
@@ -880,8 +880,8 @@ export type RootStackParamList = {
   AssetView: AssetViewParams | undefined;
 
   // Webview routes
-  Webview: NavigatorScreenParams<WebviewStackParamList> | undefined;
-  SimpleWebview: WebviewStackParamList['SimpleWebview'];
+  Webview: SimpleWebviewParams | undefined;
+  SimpleWebview: SimpleWebviewParams | undefined;
 
   // Wallet routes
   WalletTabHome: HomeTabsParamList['WalletTabHome'];
@@ -1217,7 +1217,7 @@ export type RootStackParamList = {
   MultichainWalletDetails: MultichainWalletDetailsParams | undefined;
   MultichainAddressList: MultichainAddressListParams | undefined;
   MultichainPrivateKeyList: PrivateKeyListParams | undefined;
-  MultichainAccountsExplorerWebview: WebviewStackParamList['SimpleWebview'];
+  MultichainAccountsExplorerWebview: SimpleWebviewParams | undefined;
   SmartAccountDetails: SmartAccountParams | undefined;
 
   // Snaps routes

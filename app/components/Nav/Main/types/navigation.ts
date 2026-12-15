@@ -26,7 +26,6 @@ import type {
   ManualBackupStep2Params,
 } from '../../../Views/ManualBackupStep1/ManualBackupStep1.types';
 import type { BrowserParams } from '../../../Views/Browser/Browser.types';
-import type { SimpleWebviewParams } from '../../../Views/Webview/Webview.types';
 import type { ExploreFeedRouteParams } from '../../../Views/TrendingView/TrendingView';
 import type { ChoosePasswordRouteParams } from '../../../Views/ChoosePassword/ChoosePassword.types';
 import type { OptinMetricsRouteParams } from '../../../UI/OptinMetrics/OptinMetrics.types';
@@ -104,15 +103,6 @@ export type SettingsStackParamList = {
   BackupAndSyncSettings: undefined;
   SettingsRegionSelector: RegionSelectorParams | undefined;
   SnapsSettingsList: undefined;
-};
-
-/**
- * Param list for screens inside the `Webview` stack.
- */
-// ParamListBase requires `type`; `interface` cannot satisfy it.
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-export type WebviewStackParamList = {
-  SimpleWebview: SimpleWebviewParams | undefined;
 };
 
 /**

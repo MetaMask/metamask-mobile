@@ -77,6 +77,19 @@ describe('SimpleWebview', () => {
     expect(getByTestId('simple-webview-share-button')).toBeOnTheScreen();
   });
 
+  it.each([undefined, {}])(
+    'leaves the WebView source unset when route params are %p',
+    (params) => {
+      jest
+        .mocked(useRoute)
+        .mockReturnValue({ key: 'webview', name: 'Webview', params });
+
+      const { getByTestId } = render(<SimpleWebview />);
+
+      expect(getByTestId('simple-webview').props.source).toBeUndefined();
+    },
+  );
+
   it('renders a drag handle and close button when useGlassHeader is set', () => {
     mockRouteParams({ useGlassHeader: true });
 

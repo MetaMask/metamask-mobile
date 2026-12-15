@@ -3,15 +3,6 @@ import type { SimpleWebviewParams } from '../../components/Views/Webview/Webview
 
 export function expectedWebviewNavigation(
   params?: SimpleWebviewParams,
-): readonly [
-  typeof Routes.WEBVIEW.MAIN,
-  {
-    screen: typeof Routes.WEBVIEW.SIMPLE;
-    params: SimpleWebviewParams | undefined;
-  },
-] {
-  return [
-    Routes.WEBVIEW.MAIN,
-    { screen: Routes.WEBVIEW.SIMPLE, params },
-  ] as const;
+): readonly [typeof Routes.WEBVIEW.MAIN, SimpleWebviewParams | undefined] {
+  return [Routes.WEBVIEW.MAIN, params];
 }

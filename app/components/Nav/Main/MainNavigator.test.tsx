@@ -5,6 +5,7 @@ import { collectiblesRoutes } from '../../UI/Collectibles/routeNames';
 import renderWithProvider from '../../../util/test/renderWithProvider';
 import initialRootState from '../../../util/test/initial-root-state';
 import Routes from '../../../constants/navigation/Routes';
+import SimpleWebview from '../../Views/SimpleWebview';
 import { ReactTestInstance } from 'react-test-renderer';
 import { mockTheme } from '../../../util/theme';
 import AddBookmark from '../../Views/AddBookmark';
@@ -1689,15 +1690,15 @@ describe('MainNavigator', () => {
       expect(screen).toBeDefined();
     });
 
-    it('includes Webview screen', () => {
+    it('registers SimpleWebview directly on the logged-in stack', () => {
       const container = renderWithProvider(<MainNavigator />, {
         state: initialRootState,
       });
 
       const screenProps = getScreenProps(container);
-      const screen = screenProps?.find((s) => s?.name === 'Webview');
+      const screen = screenProps?.find((s) => s?.name === Routes.WEBVIEW.MAIN);
 
-      expect(screen).toBeDefined();
+      expect(screen?.component).toBe(SimpleWebview);
     });
 
     it('includes Send screen', () => {
@@ -2492,14 +2493,6 @@ describe('MainNavigator', () => {
           state: initialRootState,
         });
         const Component = getScreenComponent(root, Routes.SETTINGS_VIEW);
-        expect(renderInner(Component).toJSON()).toBeTruthy();
-      });
-
-      it('renders Webview navigator', () => {
-        const { root } = renderWithProvider(<MainNavigator />, {
-          state: initialRootState,
-        });
-        const Component = getScreenComponent(root, 'Webview');
         expect(renderInner(Component).toJSON()).toBeTruthy();
       });
 

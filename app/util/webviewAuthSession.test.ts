@@ -25,9 +25,9 @@ const REDIRECT_URI = 'https://link.metamask.io/x-oauth-redirect';
 function getLastAuthSessionId(): string {
   const [, navParams] = mockNavigate.mock.calls.at(-1) as [
     string,
-    { screen: string; params: { authSessionId: string } },
+    { authSessionId: string },
   ];
-  return navParams.params.authSessionId;
+  return navParams.authSessionId;
 }
 
 describe('webviewAuthSession', () => {
@@ -41,15 +41,15 @@ describe('webviewAuthSession', () => {
       redirectUri: REDIRECT_URI,
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: expect.objectContaining({
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.WEBVIEW.MAIN,
+      expect.objectContaining({
         url: AUTH_URL,
         hideShareButton: true,
         useGlassHeader: true,
         authSessionId: expect.any(String),
       }),
-    });
+    );
 
     const sessionId = getLastAuthSessionId();
     expect(handleWebviewAuthRedirect(sessionId, 'https://x.com/login')).toBe(
