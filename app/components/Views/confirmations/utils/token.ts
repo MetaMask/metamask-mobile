@@ -65,40 +65,53 @@ const getTokenDetailsCacheKey = ({
     networkClientId,
   ].join('|');
 
-export const memoizedGetTokenStandardAndDetails = memoize(
+type TokenStandardAndDetailsResult = TokenDetails | Record<string, never>;
+
+const fetchTokenDetails = async ({
+  tokenAddress,
+  tokenId,
+  userAddress,
+  networkClientId,
+}: TokenStandardAndDetailsParams): Promise<TokenStandardAndDetailsResult> => {
+  try {
+    return (await getTokenDetails(
+      tokenAddress as string,
+      userAddress,
+      tokenId,
+      networkClientId,
+    )) as TokenDetails;
+  } catch {
+    return {};
+  }
+};
+
+const cachedFetchTokenDetails = memoize(
   async (
     params: TokenStandardAndDetailsParams,
-  ): Promise<TokenDetails | Record<string, never>> => {
-    const { tokenAddress, tokenId, userAddress, networkClientId } = params;
-    const key = getTokenDetailsCacheKey(params);
-
-    try {
-      if (!tokenAddress) {
-        memoizedGetTokenStandardAndDetails.cache.delete(key);
-        return {};
-      }
-
-      const details = (await getTokenDetails(
-        tokenAddress,
-        userAddress,
-        tokenId,
-        networkClientId,
-      )) as TokenDetails;
-
-      // Without a network client id the lookup uses the selected network,
-      // which can change, so the result is not safe to reuse.
-      if (!networkClientId) {
-        memoizedGetTokenStandardAndDetails.cache.delete(key);
-      }
-      return details;
-    } catch {
-      // Do not cache failures so a transient error can be retried.
-      memoizedGetTokenStandardAndDetails.cache.delete(key);
-      return {};
+  ): Promise<TokenStandardAndDetailsResult> => {
+    const details = await fetchTokenDetails(params);
+    // Do not cache failures so a transient error can be retried.
+    if (!Object.keys(details).length) {
+      cachedFetchTokenDetails.cache.delete(getTokenDetailsCacheKey(params));
     }
+    return details;
   },
   getTokenDetailsCacheKey,
 );
+
+export const memoizedGetTokenStandardAndDetails = (
+  params: TokenStandardAndDetailsParams,
+): Promise<TokenStandardAndDetailsResult> => {
+  if (!params.tokenAddress) {
+    return Promise.resolve({});
+  }
+  // Without a network client id the lookup uses the selected network, which
+  // can change, so neither the result nor an in-flight request is shared.
+  if (!params.networkClientId) {
+    return fetchTokenDetails(params);
+  }
+  return cachedFetchTokenDetails(params);
+};
 
 /**
  * Fetches the decimals for the given token address.

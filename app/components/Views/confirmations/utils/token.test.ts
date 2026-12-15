@@ -1,5 +1,5 @@
 import { getTokenDetails } from '../../../../util/address';
-import { memoizedGetTokenStandardAndDetails } from './token';
+import { memoizedGetTokenStandardAndDetails as MemoizedFn } from './token';
 
 jest.mock('../../../../util/address', () => ({
   getTokenDetails: jest.fn(),
@@ -10,9 +10,15 @@ const USER = '0x5cfe73b6021e818b776b421b1c4db2474086a7e1';
 const getTokenDetailsMock = jest.mocked(getTokenDetails);
 
 describe('memoizedGetTokenStandardAndDetails', () => {
+  let memoizedGetTokenStandardAndDetails: typeof MemoizedFn;
+
   beforeEach(() => {
     jest.resetAllMocks();
-    memoizedGetTokenStandardAndDetails.cache.clear?.();
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      memoizedGetTokenStandardAndDetails = require('./token')
+        .memoizedGetTokenStandardAndDetails;
+    });
     getTokenDetailsMock.mockResolvedValue({ standard: 'ERC20' } as never);
   });
 
@@ -70,6 +76,20 @@ describe('memoizedGetTokenStandardAndDetails', () => {
   it('does not reuse results when there is no network client id', async () => {
     await memoizedGetTokenStandardAndDetails({ tokenAddress: TOKEN });
     await memoizedGetTokenStandardAndDetails({ tokenAddress: TOKEN });
+
+    expect(getTokenDetailsMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not share an in-flight lookup when there is no network client id', async () => {
+    const resolvers: ((value: never) => void)[] = [];
+    getTokenDetailsMock.mockImplementation(
+      () => new Promise((resolve) => resolvers.push(resolve)),
+    );
+
+    const first = memoizedGetTokenStandardAndDetails({ tokenAddress: TOKEN });
+    const second = memoizedGetTokenStandardAndDetails({ tokenAddress: TOKEN });
+    resolvers.forEach((resolve) => resolve({ standard: 'ERC20' } as never));
+    await Promise.all([first, second]);
 
     expect(getTokenDetailsMock).toHaveBeenCalledTimes(2);
   });
