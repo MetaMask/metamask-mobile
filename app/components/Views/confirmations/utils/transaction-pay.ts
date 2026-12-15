@@ -13,7 +13,7 @@ import {
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { PREDICT_MINIMUM_DEPOSIT } from '../constants/predict';
-import { Hex, KnownCaipNamespace } from '@metamask/utils';
+import { Hex, KnownCaipNamespace, parseCaipAssetType } from '@metamask/utils';
 import { PERPS_MINIMUM_DEPOSIT } from '../constants/perps';
 import { AssetType, TokenStandard } from '../types/token';
 import { BigNumber } from 'bignumber.js';
@@ -172,9 +172,13 @@ export function getTokenTransferData(
 export function isEvmRequiredToken(
   token: Pick<TransactionPayRequiredToken, 'assetId'>,
 ): boolean {
-  const namespace = token.assetId?.split(':')[0];
+  if (!token.assetId) {
+    return true;
+  }
 
-  return !namespace || EVM_ADDRESS_NAMESPACES.has(namespace);
+  const { namespace } = parseCaipAssetType(token.assetId).chain;
+
+  return EVM_ADDRESS_NAMESPACES.has(namespace);
 }
 
 export function getTokenAddress(

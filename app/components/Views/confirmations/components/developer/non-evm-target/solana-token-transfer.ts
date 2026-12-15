@@ -1,4 +1,5 @@
 import { address, getProgramDerivedAddress } from '@solana/addresses';
+import { bytesToBase64 } from '@metamask/utils';
 import { base58 } from 'ethers/lib/utils';
 
 const ASSOCIATED_SPL_PROGRAM_ADDRESS =
@@ -73,7 +74,7 @@ export async function buildSolanaTokenSelfTransfer({
     ...message,
   ]);
 
-  return Buffer.from(transaction).toString('base64');
+  return bytesToBase64(transaction);
 }
 
 async function getAssociatedTokenAddress(

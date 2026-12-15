@@ -23,5 +23,11 @@ export function NonEvmTargetInfo() {
       assetsBalance[solanaAccount.id]?.[SOLANA_NATIVE_ASSET_ID]?.amount) ??
     '0';
 
-  return <CustomAmountInfo footerText={`Solana Balance: ${solBalance} SOL`} />;
+  return (
+    <CustomAmountInfo
+      // $10 is exactly 10 Solana USDC.
+      exactOutputAtPar
+      footerText={`Solana Balance: ${solBalance} SOL`}
+    />
+  );
 }

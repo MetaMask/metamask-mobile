@@ -74,7 +74,7 @@ describe('CustomAmountBuy', () => {
     ).toBeOnTheScreen();
   });
 
-  it('calls goToBuy when the buy button is pressed', () => {
+  it('calls goToBuy with the first EVM required token when the buy button is pressed', () => {
     useAccountTokensMock.mockReturnValue([
       {
         address: TOKEN_ADDRESS_MOCK,
@@ -84,6 +84,7 @@ describe('CustomAmountBuy', () => {
     ]);
 
     useTransactionPayRequiredTokensMock.mockReturnValue([
+      { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
       {
         address: TOKEN_ADDRESS_MOCK,
         chainId: CHAIN_ID_MOCK,

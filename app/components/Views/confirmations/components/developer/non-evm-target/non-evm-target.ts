@@ -86,6 +86,14 @@ export async function startNonEvmTarget({
     },
   );
 
+  // Deliver exactly the entered amount, as Solana USDC has no EVM price.
+  Engine.context.TransactionPayController.setTransactionConfig(
+    transactionMeta.id,
+    (config) => {
+      config.isTrueExactOutput = true;
+    },
+  );
+
   submitSolanaSecondLegOnConfirmation(transactionMeta.id, solanaAccount);
 
   return { transactionId: transactionMeta.id };

@@ -4,11 +4,10 @@ import { PREDICT_DEPOSIT_TYPES } from '../../../../constants/predict-transaction
 
 export const MMM_ORIGIN = 'metamask';
 
-/**
- * Placeholder transaction type of the non-EVM target deposit, which is not a
- * `TransactionType` in core.
- */
+// Placeholder transaction types only created by the developer options.
 export const TEST_NON_EVM_TRANSACTION_TYPE = 'testNonEvm' as TransactionType;
+export const TEST_TRANSACTION_TYPES = [TEST_NON_EVM_TRANSACTION_TYPE];
+
 export const MM_MOBILE_ORIGIN = 'Metamask Mobile';
 
 export const SIGNATURE_APPROVAL_TYPES = [
@@ -68,7 +67,7 @@ export const CONFIRMATION_TRANSACTION_TYPES = [
   TransactionType.predictKalshiDeposit,
   TransactionType.revokeDelegation,
   TransactionType.simpleSend,
-  TEST_NON_EVM_TRANSACTION_TYPE,
+  ...TEST_TRANSACTION_TYPES,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -105,7 +104,7 @@ export const FULL_SCREEN_CONFIRMATIONS = [
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
-  TEST_NON_EVM_TRANSACTION_TYPE,
+  ...TEST_TRANSACTION_TYPES,
   TransactionType.stakingClaim,
   TransactionType.stakingDeposit,
   TransactionType.stakingUnstake,
@@ -185,7 +184,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
   TransactionType.predictClaim,
   ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
-  TEST_NON_EVM_TRANSACTION_TYPE,
+  ...TEST_TRANSACTION_TYPES,
 ];
 
 /**
@@ -194,7 +193,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
  */
 export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
-  TEST_NON_EVM_TRANSACTION_TYPE,
+  ...TEST_TRANSACTION_TYPES,
 ] as const;
 
 /**
@@ -207,5 +206,5 @@ export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   ...PREDICT_DEPOSIT_TYPES,
-  TEST_NON_EVM_TRANSACTION_TYPE,
+  ...TEST_TRANSACTION_TYPES,
 ] as const;

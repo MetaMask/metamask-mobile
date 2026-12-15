@@ -1,4 +1,5 @@
 import { InternalAccount } from '@metamask/keyring-internal-api';
+import { TransactionConfig } from '@metamask/transaction-pay-controller';
 import {
   TransactionMeta,
   TransactionStatus,
@@ -12,7 +13,10 @@ import { startNonEvmTarget } from './non-evm-target';
 import { buildSolanaTokenSelfTransfer } from './solana-token-transfer';
 
 jest.mock('../../../../../../core/Engine', () => ({
-  context: { AssetsController: { addCustomAsset: jest.fn() } },
+  context: {
+    AssetsController: { addCustomAsset: jest.fn() },
+    TransactionPayController: { setTransactionConfig: jest.fn() },
+  },
   controllerMessenger: { subscribe: jest.fn(), unsubscribe: jest.fn() },
 }));
 jest.mock('../../../../../../core/Snaps/utils');
@@ -96,6 +100,12 @@ describe('startNonEvmTarget', () => {
         type: TEST_NON_EVM_TRANSACTION_TYPE,
       }),
     );
+
+    const config = {} as TransactionConfig;
+    jest
+      .mocked(Engine.context.TransactionPayController.setTransactionConfig)
+      .mock.calls[0][1](config);
+    expect(config.isTrueExactOutput).toBe(true);
   });
 
   it('submits the Solana second leg once the transaction is confirmed', async () => {

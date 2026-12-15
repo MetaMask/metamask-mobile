@@ -205,6 +205,17 @@ describe('Transaction Pay Utils', () => {
   });
 
   describe('getTokenAddress', () => {
+    it('ignores the stand-in address of a non-EVM required asset', () => {
+      const transactionMeta = {
+        requiredAssets: [
+          { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
+        ],
+        txParams: { to: '0x123' },
+      } as unknown as TransactionMeta;
+
+      expect(getTokenAddress(transactionMeta)).toBe('0x123');
+    });
+
     it('returns token address from nested token transfer', () => {
       const transactionMeta = {
         txParams: {
