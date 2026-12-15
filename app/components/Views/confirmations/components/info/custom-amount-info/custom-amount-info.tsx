@@ -23,9 +23,8 @@ import {
   DepositKeyboard,
   DepositKeyboardSkeleton,
 } from '../../deposit-keyboard';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { Box } from '../../../../../UI/Box/Box';
-import { useStyles } from '../../../../../hooks/useStyles';
-import styleSheet from './custom-amount-info.styles';
 import { useTransactionCustomAmount } from '../../../hooks/transactions/useTransactionCustomAmount';
 import { DepositPrefillStatus } from '../../../hooks/transactions/useDepositPrefillAmount';
 import { useTransactionCustomAmountAlerts } from '../../../hooks/transactions/useTransactionCustomAmountAlerts';
@@ -210,7 +209,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
 
     const { isNative: isNativePayToken, payToken } = useTransactionPayToken();
     const { isMoneyNoFeeToken: isMoneyDepositNoFee } = useMoneyNoFeeTokens();
-    const { styles } = useStyles(styleSheet, {});
+    const tw = useTailwind();
     const isMembershipSubscription = hasTransactionType(transactionMeta, [
       TransactionType.membershipSubscription,
     ]);
@@ -580,9 +579,9 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
     const shouldBlockReviewRows = isAmountUpdating;
 
     return (
-      <Box style={styles.container}>
-        <Box style={styles.inputContainer}>
-          <View style={styles.amountBlock}>
+      <Box style={tw`flex-1 flex-col justify-between`}>
+        <Box style={tw`flex-1 items-center justify-center gap-3.5`}>
+          <View style={tw`items-center self-stretch`}>
             <CustomAmount
               amountFiat={amountFiat}
               currency={currency}
@@ -600,7 +599,9 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
                 stage === CustomAmountStage.AmountInput
               }
             />
-            <View style={styles.amountCaption}>
+            {/* Reserves space in normal flow so alerts never overlap bottomBlock.
+                min-h-6 keeps the amount steady for one-line captions; taller alerts grow in-flow. */}
+            <View style={tw`mt-3.5 min-h-6 items-center self-stretch`}>
               {hasAlert ? (
                 <AlertMessage
                   content={alertContent}
@@ -631,7 +632,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
         <Box
           gap={16}
           testID={CustomAmountInfoTestIds.BOTTOM_BLOCK}
-          style={styles.bottomBlock}
+          style={tw`pb-4`}
         >
           {isMembershipSubscription &&
             !hasAlert &&
@@ -647,7 +648,9 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
                 {supportAccountSelection &&
                   !selectedFiatPaymentMethodId &&
                   !shouldHideAccountSelector && (
-                    <PayAccountSelector style={styles.separator} />
+                    <PayAccountSelector
+                      style={tw`-mb-1 border-b border-muted`}
+                    />
                   )}
                 <PerpsAccountPickerRow />
                 <PredictAccountPickerRow />
@@ -710,7 +713,7 @@ export const CustomAmountInfo: React.FC<CustomAmountInfoProps> = memo(
             <Text
               variant={TextVariant.BodySm}
               color={TextColor.TextAlternative}
-              style={styles.footerText}
+              style={tw`self-center`}
             >
               {footerText}
             </Text>
@@ -810,19 +813,22 @@ function CustomAmountInfoDeferredInit({
 }
 
 export function CustomAmountInfoSkeleton() {
-  const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
 
   return (
-    <Box style={styles.container}>
-      <Box style={styles.inputContainer}>
-        <View style={styles.amountBlock}>
+    <Box style={tw`flex-1 flex-col justify-between`}>
+      <Box style={tw`flex-1 items-center justify-center gap-3.5`}>
+        <View style={tw`items-center self-stretch`}>
           <CustomAmountSkeleton />
-          <View style={styles.amountCaption} testID="custom-amount-caption">
+          <View
+            style={tw`mt-3.5 min-h-6 items-center self-stretch`}
+            testID="custom-amount-caption"
+          >
             <PayTokenAmountSkeleton />
           </View>
         </View>
       </Box>
-      <Box style={styles.bottomBlock}>
+      <Box style={tw`pb-4`}>
         <PayWithRowSkeleton />
         <DepositKeyboardSkeleton />
       </Box>
@@ -831,53 +837,59 @@ export function CustomAmountInfoSkeleton() {
 }
 
 export function PrefillCustomAmountInfoSkeleton() {
-  const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
 
   return (
-    <View style={styles.container} testID="prefill-custom-amount-info-skeleton">
-      <View style={styles.inputContainer}>
-        <View style={styles.amountBlock}>
+    <View
+      style={tw`flex-1 flex-col justify-between`}
+      testID="prefill-custom-amount-info-skeleton"
+    >
+      <View style={tw`flex-1 items-center justify-center gap-3.5`}>
+        <View style={tw`items-center self-stretch`}>
           <CustomAmountSkeleton />
-          <View style={styles.amountCaption} testID="custom-amount-caption">
+          <View
+            style={tw`mt-3.5 min-h-6 items-center self-stretch`}
+            testID="custom-amount-caption"
+          >
             <Skeleton height={20} width={200} />
           </View>
         </View>
       </View>
-      <View style={styles.bottomBlock}>
-        <View style={styles.skeletonRow}>
+      <View style={tw`pb-4`}>
+        <View style={tw`flex-row items-center justify-between px-2 py-3`}>
           <Skeleton height={18} width={100} />
-          <View style={styles.skeletonRowRight}>
+          <View style={tw`flex-row items-center gap-2`}>
             <Skeleton height={28} width={28} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>
-        <View style={styles.skeletonInfoRow}>
+        <View style={tw`flex-row items-center justify-between px-2 pb-2.5`}>
           <Skeleton height={18} width={100} />
-          <View style={styles.skeletonRowRight}>
+          <View style={tw`flex-row items-center gap-2`}>
             <Skeleton height={24} width={24} className="rounded-full" />
             <Skeleton height={18} width={100} />
           </View>
         </View>
-        <View style={styles.skeletonInfoRow}>
+        <View style={tw`flex-row items-center justify-between px-2 pb-2.5`}>
           <Skeleton height={16} width={100} />
           <Skeleton height={16} width={100} />
         </View>
-        <View style={styles.skeletonInfoRow}>
+        <View style={tw`flex-row items-center justify-between px-2 pb-2.5`}>
           <Skeleton height={16} width={100} />
           <Skeleton height={16} width={100} />
         </View>
-        <View style={styles.skeletonInfoRow}>
+        <View style={tw`flex-row items-center justify-between px-2 pb-2.5`}>
           <Skeleton height={16} width={100} />
           <Skeleton height={16} width={100} />
         </View>
-        <Skeleton height={48} style={styles.buttonSkeleton} />
+        <Skeleton height={48} style={tw`mt-4 rounded-full`} />
       </View>
     </View>
   );
 }
 
 export function AdvancedCustomAmountInfoSkeleton() {
-  const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
   const params = useParams<ConfirmationParams>();
   // Fiat flows never render the account selector or pay-with rows while the
   // keyboard is up, so their skeletons would cause a layout shift on load.
@@ -885,18 +897,21 @@ export function AdvancedCustomAmountInfoSkeleton() {
 
   return (
     <View
-      style={styles.container}
+      style={tw`flex-1 flex-col justify-between`}
       testID="advanced-custom-amount-info-skeleton"
     >
-      <View style={styles.inputContainer}>
-        <View style={styles.amountBlock}>
+      <View style={tw`flex-1 items-center justify-center gap-3.5`}>
+        <View style={tw`items-center self-stretch`}>
           <CustomAmountSkeleton />
-          <View style={styles.amountCaption} testID="custom-amount-caption">
+          <View
+            style={tw`mt-3.5 min-h-6 items-center self-stretch`}
+            testID="custom-amount-caption"
+          >
             <PayTokenAmountSkeleton />
           </View>
         </View>
       </View>
-      <View style={styles.bottomBlock}>
+      <View style={tw`pb-4`}>
         {!hideAccountRows && (
           <>
             <AccountSelectorSkeleton />
