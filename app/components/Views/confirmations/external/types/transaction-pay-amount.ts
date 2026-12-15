@@ -10,7 +10,10 @@ import {
   updateMoneyAccountWithdrawTokenAmount,
 } from '../../../../UI/Money/utils/moneyAccountTransactions';
 import { UpdateTransactionPayAmountCall } from '../../types/transactions';
-import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
+import {
+  MONEY_ACCOUNT_DEPOSIT_TYPES,
+  TEST_NON_EVM_TRANSACTION_TYPE,
+} from '../../constants/confirmations';
 
 const DEPOSIT_ERROR_PREFIX = 'Money Account Deposit: ';
 const WITHDRAW_ERROR_PREFIX = 'Money Account Withdrawal: ';
@@ -57,6 +60,12 @@ export async function getTransactionPayAmountCalls(
     } catch (error) {
       throw prefixError(error, WITHDRAW_ERROR_PREFIX);
     }
+  }
+
+  // Non-EVM target deposits only have a placeholder call, so the required asset amount
+  // is the only thing to update.
+  if (hasTransactionType(transactionMeta, [TEST_NON_EVM_TRANSACTION_TYPE])) {
+    return [];
   }
 
   return undefined;

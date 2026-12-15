@@ -66,14 +66,10 @@ const PerpsWithdrawFromSelect: React.FC<PerpsWithdrawFromRowProps> = ({
 
   const rowLabel = strings('confirm.label.from');
   const selectedLabel = strings(`confirm.perps_withdraw_from.${source}`);
-  const selectedBalanceText = formatPerpsBalanceText(providerBalance[source], {
-    fallback: '--',
-  });
 
   return (
     <>
       <PerpsSelectRow
-        balance={selectedBalanceText}
         label={rowLabel}
         onPress={() => setIsSheetVisible(true)}
         provider={source}

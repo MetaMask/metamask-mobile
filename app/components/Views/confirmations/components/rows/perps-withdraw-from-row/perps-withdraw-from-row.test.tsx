@@ -111,42 +111,65 @@ describe('PerpsWithdrawFromRow', () => {
     I18n.locale = ORIGINAL_LOCALE;
   });
 
-  it('formats the balance with the app locale fiat formatter', () => {
+  it('formats the sheet option balances with the app locale fiat formatter', () => {
     I18n.locale = 'de-DE';
 
-    const { getByLabelText, getByText } = renderRow();
+    const { getByTestId, getByText } = renderRow();
+
+    fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
 
     expect(
-      getByText('($50,38)', { includeHiddenElements: true }),
+      getByText(
+        strings('confirm.perps_withdraw_from.available', {
+          amount: '$50,38',
+        }),
+      ),
     ).toBeOnTheScreen();
     expect(
-      getByLabelText(
-        `${strings('confirm.label.from')}, ${strings(
-          'confirm.perps_withdraw_from.hyperliquid',
-        )}, $50,38`,
+      getByText(
+        strings('confirm.perps_withdraw_from.available', {
+          amount: '$12,34',
+        }),
       ),
     ).toBeOnTheScreen();
   });
 
-  it('selects Lighter in the sheet and updates the row label only', () => {
-    const { getByLabelText, getByTestId, getByText, queryByTestId } =
-      renderRow();
+  it('does not show a balance on the From row', () => {
+    I18n.locale = 'de-DE';
+
+    const { getByLabelText, queryByText } = renderRow();
+
+    expect(queryByText('($50,38)', { includeHiddenElements: true })).toBeNull();
+    expect(
+      getByLabelText(
+        `${strings('confirm.label.from')}, ${strings(
+          'confirm.perps_withdraw_from.hyperliquid',
+        )}`,
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('selects Lighter in the sheet and updates the row label without showing a balance', () => {
+    const {
+      getByLabelText,
+      getByTestId,
+      getByText,
+      queryByTestId,
+      queryByText,
+    } = renderRow();
 
     expect(getByText(strings('confirm.label.from'))).toBeOnTheScreen();
     expect(
       getByLabelText(
         `${strings('confirm.label.from')}, ${strings(
           'confirm.perps_withdraw_from.hyperliquid',
-        )}, $50.38`,
+        )}`,
       ),
     ).toBeOnTheScreen();
     expect(
       getByText(strings('confirm.perps_withdraw_from.hyperliquid')),
     ).toBeOnTheScreen();
-    // The visual balance line is accessibility-hidden so VoiceOver does not repeat it.
-    expect(
-      getByText('($50.38)', { includeHiddenElements: true }),
-    ).toBeOnTheScreen();
+    expect(queryByText('($50.38)', { includeHiddenElements: true })).toBeNull();
 
     fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
 
@@ -180,14 +203,12 @@ describe('PerpsWithdrawFromRow', () => {
     expect(
       getByText(strings('confirm.perps_withdraw_from.lighter')),
     ).toBeOnTheScreen();
-    expect(
-      getByText('($12.34)', { includeHiddenElements: true }),
-    ).toBeOnTheScreen();
+    expect(queryByText('($12.34)', { includeHiddenElements: true })).toBeNull();
     expect(
       getByLabelText(
         `${strings('confirm.label.from')}, ${strings(
           'confirm.perps_withdraw_from.lighter',
-        )}, $12.34`,
+        )}`,
       ),
     ).toBeOnTheScreen();
   });
@@ -206,13 +227,15 @@ describe('PerpsWithdrawFromRow', () => {
     expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
   });
 
-  it('stays on screen after the withdraw type switches to Lighter', () => {
-    const { getByTestId } = renderRow(
+  it('stays on screen after the withdraw type switches to Lighter without showing a balance', () => {
+    const { getByTestId, queryByText } = renderRow(
       true,
       TransactionType.perpsLighterWithdraw,
     );
 
     expect(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeOnTheScreen();
+    expect(queryByText('($50.38)', { includeHiddenElements: true })).toBeNull();
+    expect(queryByText('($12.34)', { includeHiddenElements: true })).toBeNull();
   });
 
   it('renders nothing when the transaction is not a perps withdraw', () => {
@@ -235,8 +258,8 @@ describe('PerpsWithdrawFromRow', () => {
     expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
   });
 
-  it('shows Unavailable in the row and sheet option when Lighter balance is unavailable', () => {
-    const { getByTestId, getByText } = renderRow(
+  it('shows Unavailable in the sheet option when Lighter balance is unavailable without showing a balance on the row', () => {
+    const { getByLabelText, getByTestId, getByText, queryByText } = renderRow(
       true,
       TransactionType.perpsLighterWithdraw,
       {},
@@ -257,9 +280,16 @@ describe('PerpsWithdrawFromRow', () => {
     );
 
     expect(
-      getByText(`(${strings('transactions.unavailable')})`, {
+      queryByText(`(${strings('transactions.unavailable')})`, {
         includeHiddenElements: true,
       }),
+    ).toBeNull();
+    expect(
+      getByLabelText(
+        `${strings('confirm.label.from')}, ${strings(
+          'confirm.perps_withdraw_from.lighter',
+        )}`,
+      ),
     ).toBeOnTheScreen();
   });
 });

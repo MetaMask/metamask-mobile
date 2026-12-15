@@ -502,7 +502,7 @@ describe('PayWithRow', () => {
       expect(queryByTestId('pay-with-balance')).toBeNull();
     });
 
-    it('falls back to default required token when no payToken is selected', () => {
+    it('falls back to the first EVM required token when no payToken is selected', () => {
       jest.mocked(useTransactionPayToken).mockReturnValue({
         payToken: undefined,
         setPayToken: jest.fn(),
@@ -511,6 +511,7 @@ describe('PayWithRow', () => {
       const requiredAddress = '0xRequiredTokenAddress';
       const requiredChainId = '0x89';
       useTransactionPayRequiredTokensMock.mockReturnValue([
+        { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
         {
           address: requiredAddress,
           chainId: requiredChainId,
