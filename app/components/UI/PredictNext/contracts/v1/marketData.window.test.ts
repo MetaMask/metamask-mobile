@@ -68,11 +68,26 @@ describe('Event window contract', () => {
     expect(event.window?.settledPrice).toBeNull();
   });
 
-  it('parses prices without trailing zeros and omits an empty-book ask', () => {
+  it('parses prices without trailing zeros', () => {
     const event = parsePredictEvent(cryptoUpDownSettledEvent);
 
     expect(event.markets[0].outcomes[0].askPrice).toBe('0.01');
-    expect(event.markets[0].outcomes[1].askPrice).toBeUndefined();
+  });
+
+  it('keeps an empty-book Ask Price of 1 at the contract layer', () => {
+    const [yesOutcome, noOutcome] =
+      cryptoUpDownSettledEvent.markets[0].outcomes;
+    const event = parsePredictEvent({
+      ...cryptoUpDownSettledEvent,
+      markets: [
+        {
+          ...cryptoUpDownSettledEvent.markets[0],
+          outcomes: [yesOutcome, { ...noOutcome, askPrice: '1' }],
+        },
+      ],
+    });
+
+    expect(event.markets[0].outcomes[1].askPrice).toBe('1');
   });
 
   it('keeps the settled price once the market is finalized', () => {

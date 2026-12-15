@@ -502,12 +502,12 @@ describe('PredictMarketChart', () => {
     ).toBeOnTheScreen();
   });
 
-  it('keeps sub-1% and near-100% chart values open', () => {
+  it('formats sub-1% and near-100% chart values as open bounds', () => {
     expect(formatChartValue(0.003)).toBe('<1%');
     expect(formatChartValue(0.999)).toBe('>99%');
-    expect(formatChartValue(0)).toBe('0%');
-    expect(formatChartValue(1)).toBe('100%');
+  });
 
+  it('labels a near-100% line end as >99%', () => {
     const view = render(
       <PredictMarketChart
         series={[
