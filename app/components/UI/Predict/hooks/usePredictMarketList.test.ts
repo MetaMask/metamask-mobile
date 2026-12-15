@@ -3,6 +3,7 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Logger from '../../../../util/Logger';
 import {
+  markPolymarketEdgeBlocked,
   PolymarketEdgeBlockedError,
   PolymarketUnavailableError,
   setPolymarketUnavailable,
@@ -69,6 +70,19 @@ describe('usePredictMarketList', () => {
   });
 
   afterEach(resetPolymarketEdgeBlockedForTesting);
+
+  it('reports a regional error without querying when a locked wallet reopens into an edge block', () => {
+    setPredictWalletLocked(true);
+    markPolymarketEdgeBlocked();
+    const { Wrapper } = createWrapper();
+    const { result } = renderHook(() => usePredictMarketList(), {
+      wrapper: Wrapper,
+    });
+    expect(result.current.error).toBeNull();
+    act(() => setPredictWalletLocked(false));
+    expect(result.current.error).toBeInstanceOf(PolymarketEdgeBlockedError);
+    expect(mockListMarkets).not.toHaveBeenCalled();
+  });
 
   it('defers a stale market list refresh until the wallet unlocks', async () => {
     const { Wrapper, queryClient } = createWrapper();

@@ -705,6 +705,7 @@ export class PredictController extends BaseController<
       );
     let started = false;
     let wasUnlocked = unlocked();
+    let pendingLock: (() => boolean) | undefined;
     let backgrounded = AppState.currentState === 'background';
     const resume = (): void => {
       setPredictWalletLocked(backgrounded || !wasUnlocked);
@@ -715,7 +716,11 @@ export class PredictController extends BaseController<
     };
     const unsubscribe = store.subscribe(() => {
       const next = unlocked();
-      if (next !== wasUnlocked) {
+      // AppLock dispatches checkForDeeplink after clearing its pending flag
+      // even when the lock was skipped and isUnlocked never changed.
+      if (pendingLock?.()) return;
+      if (pendingLock || next !== wasUnlocked) {
+        pendingLock = undefined;
         wasUnlocked = next;
         resume();
       }
@@ -730,7 +735,11 @@ export class PredictController extends BaseController<
         const { default: appLock } =
           // eslint-disable-next-line @typescript-eslint/no-require-imports -- synchronous guard before foreground refetches
           require('../../../../core/AppLock') as typeof import('../../../../core/AppLock');
-        if (!appLock.isAutoLockPending()) {
+        pendingLock = appLock.isAutoLockPending()
+          ? appLock.isAutoLockPending
+          : undefined;
+        if (!pendingLock) {
+          wasUnlocked = unlocked();
           resume();
         }
       }

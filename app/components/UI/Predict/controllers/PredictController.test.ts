@@ -3523,6 +3523,36 @@ describe('PredictController', () => {
       });
     });
 
+    it('resumes after a skipped auto-lock without a Redux unlock transition', async () => {
+      const listener = jest
+        .spyOn(AppState, 'addEventListener')
+        .mockReturnValue({ remove: jest.fn() });
+      mockPolymarketProvider.isEligible.mockResolvedValue({
+        isEligible: true,
+        country: 'PT',
+      });
+      try {
+        await withController(async ({ controller }) => {
+          await controller.refreshEligibility();
+          const change = listener.mock.calls.at(-1)?.[1] as (
+            state: AppStateStatus,
+          ) => void;
+          change('background');
+          mockPendingLock = true;
+          change('active');
+          mockStoreChanged?.();
+          expect(arePolymarketRequestsPaused()).toBe(true);
+
+          mockPendingLock = false;
+          mockStoreChanged?.();
+          expect(arePolymarketRequestsPaused()).toBe(false);
+          controller.destroy();
+        });
+      } finally {
+        listener.mockRestore();
+      }
+    });
+
     it.each([
       { elapsed: 60_000, pendingLock: false, attempts: 1 },
       { elapsed: 180_000, pendingLock: true, attempts: 1 },

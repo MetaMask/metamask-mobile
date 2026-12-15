@@ -101,6 +101,7 @@ describe('WebSocketManager', () => {
     (global as unknown as { WebSocket: typeof MockWebSocket }).WebSocket =
       MockWebSocket;
     WebSocketManager.resetInstance();
+    AppState.currentState = 'active';
     mockWebSocketInstances = [];
     appStateCallback = null;
     mockRemoveListener.mockClear();
@@ -1747,7 +1748,6 @@ describe('WebSocketManager', () => {
       appStateCallback?.('active');
       expect(mockWebSocketInstances).toHaveLength(0);
       setPolymarketUnavailable(false);
-      appStateCallback?.('active');
       expect(mockWebSocketInstances).toHaveLength(1);
     });
     it('disconnects on app background when connected', () => {
@@ -3138,7 +3138,6 @@ describe('WebSocketManager', () => {
       manager.subscribeToCryptoPrices(['btc/usd'], jest.fn());
       expect(mockWebSocketInstances).toHaveLength(0);
       setPolymarketUnavailable(false);
-      appStateCallback?.('active');
       expect(mockWebSocketInstances.map((socket) => socket.url)).toEqual([
         'wss://ws-live-v2.polymarket.com/ws',
       ]);

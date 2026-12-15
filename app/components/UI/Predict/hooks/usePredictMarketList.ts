@@ -1,12 +1,7 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import Engine from '../../../../core/Engine';
-import {
-  isPolymarketUnavailable,
-  PolymarketUnavailableError,
-  subscribePolymarketEdgeBlocked,
-} from '../providers/polymarket/edgeBlock';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
+import { usePredictListPause } from './usePredictEdgeBlocked';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { reportPredictError } from '../utils/predictErrorHandler';
 import { filterStandaloneMarkets } from '../utils/feed';
@@ -64,11 +59,7 @@ export const usePredictMarketList = (
     filterByVolume,
   } = options;
 
-  const unavailable = useSyncExternalStore(
-    subscribePolymarketEdgeBlocked,
-    isPolymarketUnavailable,
-  );
-  const paused = usePredictEdgeBlocked();
+  const { paused, error: pauseError } = usePredictListPause();
   const queryResult = useInfiniteQuery({
     ...predictQueries.marketList.options(params),
     enabled: enabled && !paused,
@@ -78,14 +69,10 @@ export const usePredictMarketList = (
   // A successful probe re-enables all mounted lists, including Live Now.
   const retry = useCallback(
     async () =>
-      isPolymarketUnavailable()
+      pauseError
         ? Engine.context.PredictController.refreshEligibility()
         : refetch(),
-    [refetch],
-  );
-  const outageError = useMemo(
-    () => (enabled && unavailable ? new PolymarketUnavailableError() : null),
-    [enabled, unavailable],
+    [refetch, pauseError],
   );
 
   const markets = useMemo(() => {
@@ -147,7 +134,7 @@ export const usePredictMarketList = (
     isLoading: queryResult.isInitialLoading,
     isFetching: queryResult.isFetching,
     isFetchingNextPage: queryResult.isFetchingNextPage,
-    error: outageError ?? queryResult.error ?? null,
+    error: (enabled ? pauseError : null) ?? queryResult.error ?? null,
     hasNextPage: queryResult.hasNextPage ?? false,
     refetch: retry,
     fetchNextPage: queryResult.fetchNextPage,
