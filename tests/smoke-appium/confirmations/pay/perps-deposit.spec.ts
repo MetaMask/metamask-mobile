@@ -38,8 +38,9 @@ const PERPS_HOLDINGS: TokenHolding[] = [
 ];
 
 appiumTest.describe(SmokeConfirmations('MM Pay - Perps deposit'), () => {
-  // Slow Perps homepage scroll + confirm can approach 250s on Android CI.
-  appiumTest.describe.configure({ timeout: 300_000 });
+  // Passing CI runs take ~270s (p90 ~295s): 3 emulators share one runner and
+  // UiAutomator2 calls stall under that contention, so 300s left no headroom.
+  appiumTest.describe.configure({ timeout: 420_000 });
 
   appiumTest(
     'deposits $50 with Mainnet USDC, verifies the MM Pay quote, confirms the transaction, and sees it in perps activity',

@@ -107,12 +107,12 @@ export const dropSupersededWindows = (
 
 /**
  * The live Up/Down windows of a Feed, in the Feed's order. The Feed is read
- * only for the Kalshi Venue with the Up/Down flag on, and only when `feedId`
- * is set (the Venue catalog serves the key); an Event without a valid window
- * is left out, so a Feed of another kind never shows here. A closed window
- * leaves once the Feed lists the next window of its coin and that window has
- * opened. One timer (`useWindowBoundaryTick`), set to the next boundary,
- * re-checks that; there is no per-second work.
+ * only for the Kalshi Venue, and only when `feedId` is set (the Venue catalog
+ * serves the key); an Event without a valid window is left out, so a Feed of
+ * another kind never shows here. A closed window leaves once the Feed lists
+ * the next window of its coin and that window has opened. One timer
+ * (`useWindowBoundaryTick`), set to the next boundary, re-checks that; there
+ * is no per-second work.
  *
  * The cards ask for the next window at a close, but a Feed that is empty (a
  * venue gap) or whose last card gave up has no card left to ask. So while

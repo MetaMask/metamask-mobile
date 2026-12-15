@@ -89,6 +89,32 @@ jest.mock('../../token-icon/', () => ({
   TokenIconVariant: { Default: 'default', Row: 'row', Hero: 'hero' },
 }));
 
+const HOST_VIEW_TYPE: string = 'View';
+
+type TestNode = ReturnType<ReturnType<typeof render>['getByTestId']>;
+
+function findParentView(node: TestNode | null): TestNode | null {
+  let current = node?.parent ?? null;
+  while (current && current.type !== HOST_VIEW_TYPE) {
+    current = current.parent;
+  }
+  return current;
+}
+
+function findChildView(
+  node: TestNode | string | undefined,
+): TestNode | undefined {
+  if (!node || typeof node === 'string') {
+    return undefined;
+  }
+  if (node.type === HOST_VIEW_TYPE) {
+    return node;
+  }
+  return node.children
+    .map((child) => findChildView(child))
+    .find((view): view is TestNode => view !== undefined);
+}
+
 const ADDRESS_MOCK = '0x1234567890abcdef1234567890abcdef12345678';
 const CHAIN_ID_MOCK = '0x123';
 
@@ -363,6 +389,37 @@ describe('PayWithRow', () => {
       expect(getByText('To')).toBeDefined();
       expect(queryByText('Receive')).toBeNull();
     });
+
+    it.each([
+      ['lighter', 'lighter:mainnet/perps:usdc', 'Lighter balance'],
+      ['hyperliquid', 'hyperliq:mainnet/perps:usdc', 'Hyperliquid balance'],
+    ] as const)(
+      'renders %s avatar with badge clearance before the label',
+      (_provider, assetId, labelPrefix) => {
+        jest.mocked(useTransactionPayToken).mockReturnValue({
+          payToken: {
+            assetId,
+            balanceHuman: '0',
+            balanceFiat: '$0',
+            balanceRaw: '0',
+            balanceUsd: '0',
+            decimals: 6,
+            symbol: 'USDC',
+          },
+          setPayToken: jest.fn(),
+        });
+
+        const { getByTestId } = render();
+
+        const symbolNode = getByTestId('pay-with-symbol');
+        expect(symbolNode).toHaveTextContent(`${labelPrefix} ($4,718.18)`);
+        const valueRowView = findParentView(symbolNode);
+        expect(valueRowView).toHaveStyle({ flexDirection: 'row', gap: 8 });
+        expect(findChildView(valueRowView?.children[0])).toHaveStyle({
+          marginRight: 4,
+        });
+      },
+    );
   });
 
   describe('withdraw mode', () => {
@@ -391,7 +448,7 @@ describe('PayWithRow', () => {
       expect(queryByTestId('pay-with-balance')).toBeNull();
     });
 
-    it('falls back to default required token when no payToken is selected', () => {
+    it('falls back to the first EVM required token when no payToken is selected', () => {
       jest.mocked(useTransactionPayToken).mockReturnValue({
         payToken: undefined,
         setPayToken: jest.fn(),
@@ -400,6 +457,7 @@ describe('PayWithRow', () => {
       const requiredAddress = '0xRequiredTokenAddress';
       const requiredChainId = '0x89';
       useTransactionPayRequiredTokensMock.mockReturnValue([
+        { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
         {
           address: requiredAddress,
           chainId: requiredChainId,
@@ -504,7 +562,7 @@ describe('PayWithRow', () => {
 
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent(/^Money account$/);
+      ).toHaveTextContent(/^MetaMask Money$/);
       expect(
         queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toBeNull();
@@ -518,7 +576,7 @@ describe('PayWithRow', () => {
       expect(getByText('Pay with')).toBeDefined();
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent('Money account ($1,234.56)');
+      ).toHaveTextContent('MetaMask Money ($1,234.56)');
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toHaveTextContent('($1,234.56)');
@@ -539,7 +597,7 @@ describe('PayWithRow', () => {
         expect(getByText('Pay with')).toBeDefined();
         expect(
           getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-        ).toHaveTextContent('Money account ($250.00)');
+        ).toHaveTextContent('MetaMask Money ($250.00)');
         expect(
           getByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
         ).toHaveTextContent('($250.00)');
@@ -558,7 +616,7 @@ describe('PayWithRow', () => {
       expect(getByText('Receive')).toBeDefined();
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent(/^Money account$/);
+      ).toHaveTextContent(/^MetaMask Money$/);
       expect(
         queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toBeNull();
@@ -574,7 +632,7 @@ describe('PayWithRow', () => {
       expect(getByText('To')).toBeDefined();
       expect(
         getByTestId(TransactionPayComponentIDs.PAY_WITH_SYMBOL),
-      ).toHaveTextContent(/^Money account$/);
+      ).toHaveTextContent(/^MetaMask Money$/);
       expect(
         queryByTestId(TransactionPayComponentIDs.PAY_WITH_BALANCE),
       ).toBeNull();
@@ -589,7 +647,9 @@ describe('PayWithRow', () => {
 
       const { getByTestId } = renderMoneyAccount();
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('navigates to pay-with modal on press', async () => {
@@ -605,7 +665,9 @@ describe('PayWithRow', () => {
     it('renders money account row regardless of isResultReady when paymentOverride is MoneyAccount', () => {
       const { getByTestId } = renderMoneyAccount({ isResultReady: true });
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('renders money account row on review page when paymentOverride is MoneyAccount even with flag default', () => {
@@ -617,7 +679,9 @@ describe('PayWithRow', () => {
 
       const { getByTestId } = renderMoneyAccount({ isResultReady: true });
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('renders money account row on initial page when money account is flag-defaulted', () => {
@@ -625,7 +689,9 @@ describe('PayWithRow', () => {
 
       const { getByTestId } = renderMoneyAccount();
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('shows money account from the flag default before a pay token is chosen', () => {
@@ -643,7 +709,9 @@ describe('PayWithRow', () => {
         state: STATE_MOCK,
       });
 
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
 
     it('shows the selected token when the money-account override is cleared', () => {
@@ -695,7 +763,9 @@ describe('PayWithRow', () => {
       const { getByTestId } = renderMoneyAccount();
 
       expect(getByTestId('pay-with')).toBeDefined();
-      expect(getByTestId('pay-with-symbol')).toHaveTextContent('Money account');
+      expect(getByTestId('pay-with-symbol')).toHaveTextContent(
+        'MetaMask Money',
+      );
     });
   });
 

@@ -57,7 +57,13 @@ import type {
   NetworkState,
 } from '@metamask/network-controller';
 import { KeyringTypes } from '@metamask/keyring-controller';
-import { isSolanaChainId } from '@metamask/bridge-controller';
+import { KeyringType } from '@metamask/keyring-api/v2';
+import {
+  isBitcoinChainId,
+  isSolanaChainId,
+  isStellarChainId,
+  isTronChainId,
+} from '@metamask/bridge-controller';
 import PREINSTALLED_SNAPS from '../../lib/snaps/preinstalled-snaps';
 import { EntropySourceId } from '@metamask/keyring-api';
 
@@ -321,6 +327,17 @@ export function isSnapAccount(address: string) {
 }
 
 /**
+ * Determines if an address belongs to a watch-only account, which cannot sign.
+ *
+ * @param {String} address - String corresponding to an address
+ * @returns {Boolean} - Returns a boolean
+ */
+export function isWatchOnlyAccount(address: string): boolean {
+  const keyring = getKeyringByAddress(address);
+  return keyring?.type === KeyringType.WatchOnly;
+}
+
+/**
  * judge address is a hardware account that require external operation or not
  *
  * @param {String} address - String corresponding to an address
@@ -352,7 +369,8 @@ export function isEthAddress(address: string): boolean {
 
 /**
  * Checks whether an address is compatible with a destination chain.
- * EVM and Solana are strictly validated; unknown namespaces are permissive.
+ * EVM, Solana, Bitcoin mainnet, Tron and Stellar are strictly validated;
+ * unknown namespaces are permissive.
  *
  * @param address - Address to validate.
  * @param chainId - Destination chain ID (hex or CAIP-2).
@@ -364,6 +382,18 @@ export function isAddressCompatibleWithChainId(
 ): boolean {
   if (isSolanaChainId(chainId)) {
     return isSolanaAddress(address);
+  }
+
+  if (isBitcoinChainId(chainId)) {
+    return isBtcMainnetAddress(address);
+  }
+
+  if (isTronChainId(chainId)) {
+    return isTronAddress(address);
+  }
+
+  if (isStellarChainId(chainId)) {
+    return isStellarAddress(address);
   }
 
   const isEvmChainId =

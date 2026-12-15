@@ -1,5 +1,8 @@
 import { Action } from '@reduxjs/toolkit';
-import { earnRatesFixture } from '../../../tests/component-view/presets/rewardsMoney';
+import {
+  earnRatesFixture,
+  referralEarningRow,
+} from '../../../tests/component-view/presets/rewardsMoney';
 import type {
   ClaimDto,
   EarningsSummaryDto,
@@ -13,6 +16,7 @@ import rewardsMoneyReducer, {
   setPendingReferralCode,
   setReferralLinkPending,
   setCashbackLedger,
+  setReferralEarningsLedger,
   setCommissionMechanisms,
   setCommissions,
   setEarningsHistory,
@@ -99,6 +103,7 @@ describe('rewardsMoneyReducer', () => {
       commissions: {},
       commissionMechanisms: {},
       cashbackLedger: {},
+      referralEarningsLedger: {},
       earningsHistory: {},
       inFlightClaims: {},
       claimWaitingUntil: {},
@@ -117,6 +122,7 @@ describe('rewardsMoneyReducer', () => {
       commissions: {},
       commissionMechanisms: {},
       cashbackLedger: {},
+      referralEarningsLedger: {},
       earningsHistory: {},
       inFlightClaims: {},
       claimWaitingUntil: {},
@@ -350,6 +356,7 @@ describe('rewardsMoneyReducer', () => {
             },
           ],
         },
+        referralEarningsLedger: {},
         earningsHistory: {
           [PROFILE_A]: [
             {
@@ -432,6 +439,24 @@ describe('rewardsMoneyReducer', () => {
       expect(state.commissionMechanisms).toEqual({});
     });
 
+    it('keeps the referral earnings ledger rows across rehydrate', () => {
+      const persisted = {
+        ...initialState,
+        referralEarningsLedger: {
+          [PROFILE_A]: [referralEarningRow(1)],
+        },
+      };
+
+      const state = rewardsMoneyReducer(initialState, {
+        type: 'persist/REHYDRATE',
+        payload: { rewardsMoney: persisted },
+      });
+
+      expect(state.referralEarningsLedger[PROFILE_A]).toEqual(
+        persisted.referralEarningsLedger[PROFILE_A],
+      );
+    });
+
     it('drops a pending referral code so a link from an earlier session cannot prompt', () => {
       const persisted = {
         ...initialState,
@@ -469,6 +494,7 @@ describe('rewardsMoneyReducer', () => {
         commissions: {},
         commissionMechanisms: {},
         cashbackLedger: {},
+        referralEarningsLedger: {},
         earningsHistory: {},
         inFlightClaims: {},
         claimWaitingUntil: {},
@@ -664,6 +690,7 @@ describe('rewardsMoneyReducer', () => {
         commissions: {},
         commissionMechanisms: {},
         cashbackLedger: {},
+        referralEarningsLedger: {},
         earningsHistory: {},
         inFlightClaims: {},
         claimWaitingUntil: {},
@@ -773,6 +800,18 @@ describe('rewardsMoneyReducer', () => {
       );
 
       expect(state.cashbackLedger[PROFILE_A]).toEqual(items);
+    });
+
+    it('caches referral earnings ledger rows by profile', () => {
+      const items = [referralEarningRow(1)];
+
+      const state = rewardsMoneyReducer(
+        initialState,
+        setReferralEarningsLedger({ profileId: PROFILE_A, items }),
+      );
+
+      expect(state.referralEarningsLedger[PROFILE_A]).toEqual(items);
+      expect(state.referralEarningsLedger[PROFILE_B]).toBeUndefined();
     });
 
     it('caches unified earnings history by profile', () => {

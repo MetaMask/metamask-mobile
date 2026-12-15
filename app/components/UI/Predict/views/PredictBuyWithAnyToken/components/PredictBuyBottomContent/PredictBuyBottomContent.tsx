@@ -25,7 +25,7 @@ const PredictBuyBottomContent = ({
   return (
     <Box
       flexDirection={BoxFlexDirection.Column}
-      twClassName={`px-4 pb-0${hideBorder ? '' : ' border-t border-muted'}`}
+      className={`px-4 pb-0${hideBorder ? '' : ' border-t border-muted'}`}
     >
       <Box justifyContent={BoxJustifyContent.Center} className="gap-2">
         <Box className="w-full">{children}</Box>
@@ -40,7 +40,7 @@ const PredictBuyBottomContent = ({
               variant={TextVariant.BodyXs}
               style={tw.style('text-info-default')}
               onPress={() => {
-                Linking.openURL('https://polymarket.com/tos');
+                void Linking.openURL('https://polymarket.com/tos');
               }}
             >
               {strings('predict.consent_sheet.learn_more')}

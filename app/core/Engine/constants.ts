@@ -32,7 +32,6 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'KycService',
   'QrSyncProvisioningService',
   'SocialService',
-  'PackPartnerDataService',
   'CollectiblesApiDataService',
   'CollectiblesSocialApiDataService',
   'SocialRealtimeService',
@@ -51,6 +50,7 @@ export const STATELESS_NON_CONTROLLER_NAMES = [
   'RecurringOrdersDataService',
   'LimitOrdersDataService',
   'SentinelFeeTokensDataService',
+  'WatchOnlyAccountService',
 ] as const;
 
 export const BACKGROUND_STATE_CHANGE_EVENT_NAMES = [
@@ -80,7 +80,6 @@ export const BACKGROUND_STATE_CHANGE_EVENT_NAMES = [
   'SubscriptionController:stateChange',
   'ShieldController:stateChange',
   'ClaimsController:stateChange',
-  'TokensController:stateChange',
   'TokenSearchDiscoveryDataController:stateChange',
   'TransactionController:stateChange',
   'TransactionPayController:stateChange',
@@ -123,6 +122,7 @@ export const BACKGROUND_STATE_CHANGE_EVENT_NAMES = [
   'ProfileMetricsController:stateChange',
   'ComplianceController:stateChange',
   'KycController:stateChange',
+  'VendorOnboardingController:stateChange',
   'SocialController:stateChange',
   'ProfileController:stateChanged',
   'QrSyncController:stateChange',

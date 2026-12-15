@@ -127,6 +127,20 @@ describe('WaysToEarnTab next steps', () => {
     ).toBeOnTheScreen();
   });
 
+  it('lists Refer friends and Trade and earn for a dual-role user', async () => {
+    const { findByTestId } = renderWaysToEarnTab({
+      persona: 'referrer',
+      referralMe: referralMeFixture('referrer', {
+        roles: ['REFERRER', 'REFEREE'],
+        referred_by: { referral_code: 'FRIEND1' },
+      }),
+    });
+
+    expect(await findByTestId(`${ROW}-referrals`)).toBeOnTheScreen();
+    expect(await findByTestId(`${ROW}-trading`)).toBeOnTheScreen();
+    expect(await findByTestId(`${ROW}-social`)).toBeOnTheScreen();
+  });
+
   it('starts the Social flow from Post trades', async () => {
     const { findByTestId } = renderWaysToEarnTab({ persona: 'referee' });
 

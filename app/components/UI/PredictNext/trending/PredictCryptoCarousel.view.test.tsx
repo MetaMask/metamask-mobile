@@ -75,11 +75,11 @@ const ETH = makeWindowEvent('ETH');
 const BTC_100K = standardEvent('crypto-standard-1', 'Will BTC hit 100k?');
 const ETH_5K = standardEvent('crypto-standard-2', 'Will ETH hit 5k?');
 
-const KALSHI_UP_DOWN: PredictConfig = {
+const KALSHI_ENABLED: PredictConfig = {
   enabled: true,
   venues: {
     polymarket: { enabled: false },
-    kalshi: { enabled: true, cryptoUpDown: { enabled: true } },
+    kalshi: { enabled: true },
   },
   venueSelection: { enabled: false },
 };
@@ -96,7 +96,7 @@ const renderExplore = () =>
                 featureVersion: '1.0.0',
                 minimumVersion: '0.0.1',
               },
-              predictConfig: KALSHI_UP_DOWN,
+              predictConfig: KALSHI_ENABLED,
             },
           },
           PredictController: {
@@ -235,6 +235,32 @@ describeForPlatforms('Explore Crypto tab Up/Down block', () => {
     expect(view.queryAllByTestId(new RegExp(`^${CARD_PREFIX}`))).toHaveLength(
       0,
     );
+    expect(feedReads(CRYPTO_FEED_ID)).toEqual([]);
+  });
+
+  it('hides the block, and reads neither Crypto Feed, when the catalog lacks the live key', async () => {
+    const { 'crypto-up-down-live': _dropped, ...feedsWithoutUpDown } =
+      KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds;
+    configurePredictNextCatalog({
+      ...KALSHI_CRYPTO_UP_DOWN_CATALOG,
+      feeds: feedsWithoutUpDown,
+    });
+    serveFeeds({
+      [LIVE_FEED_ID]: [BTC],
+      [CRYPTO_FEED_ID]: [BTC_100K],
+    });
+    const view = renderExplore();
+
+    await openCryptoTab(view.getByTestId);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(view.queryByTestId(SECTION_HEADER)).not.toBeOnTheScreen();
+    expect(view.queryAllByTestId(new RegExp(`^${CARD_PREFIX}`))).toHaveLength(
+      0,
+    );
+    expect(feedReads(LIVE_FEED_ID)).toEqual([]);
     expect(feedReads(CRYPTO_FEED_ID)).toEqual([]);
   });
 });

@@ -73,14 +73,16 @@ const TokenSecurityHoldersTab: React.FC<TokenSecurityHoldersTabProps> = ({
       {getTopTenWalletHolders(holders).map(
         ({ address, name, holdingPercentage }, index) => {
           const rank = index + 1;
+          const trimmedName = name?.trim() ?? '';
+          const hasName = trimmedName.length > 0;
           const shortAddress = formatAddress(address, 'short');
-          const title = name ?? shortAddress;
+          const title = hasName ? trimmedName : shortAddress;
           const share = formatPercent(holdingPercentage, 2) ?? STAT_EMPTY_VALUE;
           const explorerUrl = chainId ? getBlockExplorerUrl(address) : null;
 
           return (
             <Pressable
-              key={address}
+              key={`${address}-${index}`}
               accessibilityRole={explorerUrl ? 'link' : undefined}
               disabled={!explorerUrl}
               testID={TokenDetailsIds.securityHolders.row}
@@ -109,7 +111,7 @@ const TokenSecurityHoldersTab: React.FC<TokenSecurityHoldersTabProps> = ({
                   <Text variant={TextVariant.BodyMd} numberOfLines={1}>
                     {title}
                   </Text>
-                  {name ? (
+                  {hasName ? (
                     <Text
                       variant={TextVariant.BodySm}
                       color={TextColor.TextAlternative}

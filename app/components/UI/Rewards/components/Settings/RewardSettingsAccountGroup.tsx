@@ -14,6 +14,7 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { isEmpty } from 'lodash';
 import { strings } from '../../../../../../locales/i18n';
+import { formatNumber } from '../../utils/formatUtils';
 import AvatarAccount, {
   AvatarAccountType,
 } from '../../../../../component-library/components/Avatars/Avatar/variants/AvatarAccount';
@@ -171,8 +172,8 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
             testID={`rewards-account-group-tracked-${accountGroup.id}`}
           >
             {strings('rewards.link_account_group.tracked_count', {
-              optedIn: optedInCount.toString(),
-              total: totalTrackableCount.toString(),
+              optedIn: formatNumber(optedInCount),
+              total: formatNumber(totalTrackableCount),
             })}
           </Text>
         </Box>
@@ -190,7 +191,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
             onPress={handleShowAddresses}
             isDisabled={isLoading}
             testID={`rewards-account-addresses-${accountGroup.id}`}
-            twClassName="rounded-xl"
+            className="rounded-xl"
           />
 
           {isLoading ? (
@@ -212,7 +213,7 @@ const RewardSettingsAccountGroup: React.FC<RewardSettingsAccountGroupProps> = ({
               }
               onPress={handleLinkAccountGroup}
               testID={`rewards-account-group-link-button-${accountGroup.id}`}
-              twClassName="rounded-xl"
+              className="rounded-xl"
             />
           )}
         </Box>

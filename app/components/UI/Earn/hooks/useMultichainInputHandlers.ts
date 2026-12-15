@@ -4,6 +4,8 @@ import { CaipAssetType } from '@metamask/utils';
 import { selectMultichainAssetsRates } from '../../../../selectors/multichain';
 import { isNonEvmChainId } from '../../../../core/Multichain/utils';
 import { addCurrencySymbol } from '../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../util/isCryptoDisplayCurrency';
+import { useFormatters } from '../../../hooks/useFormatters';
 import { Keys } from '../../../Base/Keypad/constants';
 import { EarnTokenDetails } from '../types/lending.types';
 
@@ -49,6 +51,7 @@ const useMultichainInputHandlers = ({
 
   // Non-EVM chain support: get multichain asset rates for fiat conversion
   const multichainAssetsRates = useSelector(selectMultichainAssetsRates);
+  const { formatCurrency } = useFormatters();
   const isNonEvm = useMemo(
     () => isNonEvmChainId(earnToken?.chainId ?? ''),
     [earnToken?.chainId],
@@ -189,7 +192,12 @@ const useMultichainInputHandlers = ({
     }
     const ticker = earnToken?.ticker ?? earnToken?.symbol ?? '';
     const amountTokenText = `${amountToken} ${ticker}`;
-    const amountFiatText = addCurrencySymbol(amountFiatNumber, currentCurrency);
+    const amountFiatText = isCryptoDisplayCurrency(currentCurrency)
+      ? addCurrencySymbol(amountFiatNumber, currentCurrency)
+      : formatCurrency(
+          Number.parseFloat(amountFiatNumber) || 0,
+          currentCurrency.toUpperCase(),
+        );
     return isFiat ? amountTokenText : amountFiatText;
   }, [
     isNonEvm,
@@ -201,6 +209,7 @@ const useMultichainInputHandlers = ({
     amountFiatNumber,
     currentCurrency,
     isFiat,
+    formatCurrency,
   ]);
 
   // Helper to clear typed fiat value (for external use like handleMax)

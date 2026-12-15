@@ -29,7 +29,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
   onAction,
   children,
   style,
-  twClassName = '',
+  className,
   ...props
 }) => (
   <Box
@@ -38,7 +38,7 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
     justifyContent={BoxJustifyContent.Center}
     backgroundColor={BoxBackgroundColor.BackgroundDefault}
     gap={3}
-    className={`max-w-64 ${twClassName}`}
+    className={['max-w-64', className].filter(Boolean).join(' ')}
     style={style}
     {...props}
   >
@@ -57,8 +57,10 @@ export const TabEmptyState: React.FC<TabEmptyStateProps> = ({
       <Button
         variant={ButtonVariant.Secondary}
         onPress={onAction}
-        className="self-center"
         {...actionButtonProps}
+        className={['self-center', actionButtonProps?.className]
+          .filter(Boolean)
+          .join(' ')}
       >
         {actionButtonText}
       </Button>

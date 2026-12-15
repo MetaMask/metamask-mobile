@@ -1,6 +1,5 @@
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import {
-  TransactionType,
   hasTransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
@@ -25,11 +24,13 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ActivityIndicator, RefreshControl } from 'react-native';
+import { ActivityIndicator } from 'react-native';
+import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import { useSelector } from 'react-redux';
 import Animated, {
   runOnJS,
   useAnimatedScrollHandler,
+  useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -132,6 +133,7 @@ import {
 } from '../ActivityScreen/types';
 import { ActivityListItemRow } from '../../UI/ActivityListItemRow/ActivityListItemRow';
 import ActivityListDateHeader from '../../UI/ActivityListItemRow/ActivityListDateHeader';
+import { PERPS_TRANSACTION_TYPES } from '../../../util/transactions/perps';
 
 const confirmedEvmOverscan = 5;
 const visibilityConfig = { itemVisiblePercentThreshold: 1 };
@@ -149,11 +151,15 @@ const generateGroupedKey = (
   index: number = 0,
 ): string => getGroupedActivityListItemKey(item, index);
 
-const PERPS_WALLET_TX_TYPES = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
-];
+/**
+ * Headers and rows share one `data` array but are structurally different
+ * cells (different heights, different sub-components). Telling FlashList the
+ * type keeps recycling within a type, so a recycled header never mounts as a
+ * row (and vice versa).
+ */
+const getGroupedItemType = (item: GroupedActivityListItem): string => item.type;
+
+const PERPS_WALLET_TX_TYPES = PERPS_TRANSACTION_TYPES;
 
 const isPerpsWalletTransaction = (tx: TransactionMeta) =>
   hasTransactionType(tx, PERPS_WALLET_TX_TYPES) ||
@@ -838,7 +844,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
           if (rawOrder) {
             if (resolveRampOrderTarget(rawOrder) === 'deposit-resume-buy') {
-              goToBuy(undefined, { surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY });
+              void goToBuy(undefined, {
+                surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY,
+              });
               return;
             }
 
@@ -904,7 +912,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           maxVisibleIndex >=
             Math.max(lastConfirmedEvmIndex - confirmedEvmOverscan, 0)
         ) {
-          fetchNextPage();
+          void fetchNextPage();
         }
 
         // Domain sources interleave with EVM by time, so the trigger is nearing
@@ -921,7 +929,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           perps.hasMore &&
           !perps.isFetchingMore
         ) {
-          perps.loadMore();
+          void perps.loadMore();
         }
         if (
           isPredictEnabled &&
@@ -1010,10 +1018,21 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       [],
     );
 
+    const internalScrollY = useSharedValue(0);
+    const internalScrollYRef = useRef(internalScrollY);
+    internalScrollYRef.current = internalScrollY;
+
     // Reset to the top whenever the filter changes — the list contents are
     // different, so keeping the prior scroll depth is disorienting. (Don't rely
     // on useTransactionAutoScroll's "new item" heuristic, which fires
     // inconsistently across filter switches.)
+    //
+    // This is the reset the list used to get from a `key` on the FlashList. The
+    // `key` reset the offset too, but it also tore down and rebuilt every
+    // mounted cell on each filter change. `networkFilterKey` collapses the
+    // array to its content, so a new array identity with the same ids is not a
+    // filter change.
+    const networkFilterKey = networkFilter?.join(',') ?? '';
     const isInitialFilterRender = useRef(true);
     useEffect(() => {
       if (isInitialFilterRender.current) {
@@ -1026,10 +1045,11 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
         animated: false,
       });
 
+      internalScrollYRef.current.value = 0;
       if (scrollY) {
         scrollY.value = 0;
       }
-    }, [typeFilter, networkFilter, subFilterKinds, scrollY]);
+    }, [typeFilter, networkFilterKey, subFilterKinds, scrollY]);
 
     const runAutoScroll = useCallback(() => {
       handleScroll();
@@ -1037,6 +1057,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
     const scrollHandler = useAnimatedScrollHandler({
       onScroll: (event) => {
+        internalScrollY.value = event.contentOffset.y;
         if (scrollY) {
           scrollY.value = event.contentOffset.y;
         }
@@ -1144,82 +1165,82 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     return (
       <PriceChartProvider>
         <View style={styles.container}>
-          {isLimitOrdersFilter ? (
-            <FilledLimitOrdersList
-              ref={limitOrdersListRef}
-              orders={limitOrders}
-              ListHeaderComponent={header}
-              ListEmptyComponent={
-                isRelevantActivityLoading
-                  ? renderInitialLoading
-                  : renderEmptyList
-              }
-              ListFooterComponent={
-                filledLimitOrders.isFetchingNextPage ? (
-                  <View
-                    className="items-center justify-center py-4"
-                    testID={ActivityListSelectorsIDs.LOAD_MORE_INDICATOR}
-                  >
-                    <ActivityIndicator />
-                  </View>
-                ) : null
-              }
-              onEndReached={filledLimitOrders.fetchNextPage}
-              style={baseStyles.flexGrow}
-              contentContainerStyle={listContentStyle}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  colors={[colors.primary.default]}
-                  tintColor={colors.icon.default}
-                  progressViewOffset={contentTopInset}
-                />
-              }
-              onScroll={scrollHandler}
-            />
-          ) : (
-            <PriceChartContext.Consumer>
-              {({ isChartBeingTouched }) => (
-                <AnimatedFlashList
-                  key={`${typeFilter ?? 'all'}|${
-                    networkFilter?.join(',') ?? 'all'
-                  }`}
-                  ref={listRef}
-                  data={items}
-                  testID={ActivityListSelectorsIDs.CONTAINER}
-                  renderItem={renderItem}
-                  keyExtractor={generateGroupedKey}
-                  ListHeaderComponent={header}
-                  ListEmptyComponent={
-                    isRelevantActivityLoading
-                      ? renderInitialLoading
-                      : renderEmptyList
-                  }
-                  ListFooterComponent={footerComponent}
-                  maintainVisibleContentPosition={{
-                    autoscrollToTopThreshold: 100,
-                  }}
-                  style={baseStyles.flexGrow}
-                  contentContainerStyle={listContentStyle}
-                  refreshControl={
-                    <RefreshControl
-                      refreshing={refreshing}
-                      onRefresh={onRefresh}
-                      colors={[colors.primary.default]}
-                      tintColor={colors.icon.default}
-                      progressViewOffset={contentTopInset}
+          <PriceChartContext.Consumer>
+            {({ isChartBeingTouched }) => (
+              <PullToRefresh
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                scrollY={internalScrollY}
+                indicatorTopInset={contentTopInset}
+                refreshControlTopInset={contentTopInset}
+              >
+                {({ scrollProps, refreshControl, renderScrollComponent }) =>
+                  isLimitOrdersFilter ? (
+                    <View collapsable={false} style={baseStyles.flexGrow}>
+                      <FilledLimitOrdersList
+                        ref={limitOrdersListRef}
+                        orders={limitOrders}
+                        ListHeaderComponent={header}
+                        ListEmptyComponent={
+                          isRelevantActivityLoading
+                            ? renderInitialLoading
+                            : renderEmptyList
+                        }
+                        ListFooterComponent={
+                          filledLimitOrders.isFetchingNextPage ? (
+                            <View
+                              className="items-center justify-center py-4"
+                              testID={
+                                ActivityListSelectorsIDs.LOAD_MORE_INDICATOR
+                              }
+                            >
+                              <ActivityIndicator />
+                            </View>
+                          ) : null
+                        }
+                        onEndReached={filledLimitOrders.fetchNextPage}
+                        style={baseStyles.flexGrow}
+                        contentContainerStyle={listContentStyle}
+                        {...scrollProps}
+                        renderScrollComponent={renderScrollComponent}
+                        refreshControl={refreshControl}
+                        onScroll={scrollHandler}
+                      />
+                    </View>
+                  ) : (
+                    <AnimatedFlashList
+                      ref={listRef}
+                      data={items}
+                      testID={ActivityListSelectorsIDs.CONTAINER}
+                      renderItem={renderItem}
+                      keyExtractor={generateGroupedKey}
+                      getItemType={getGroupedItemType}
+                      ListHeaderComponent={header}
+                      ListEmptyComponent={
+                        isRelevantActivityLoading
+                          ? renderInitialLoading
+                          : renderEmptyList
+                      }
+                      ListFooterComponent={footerComponent}
+                      maintainVisibleContentPosition={{
+                        autoscrollToTopThreshold: 100,
+                      }}
+                      style={baseStyles.flexGrow}
+                      contentContainerStyle={listContentStyle}
+                      {...scrollProps}
+                      renderScrollComponent={renderScrollComponent}
+                      refreshControl={refreshControl}
+                      onScroll={scrollHandler}
+                      onViewableItemsChanged={onViewableItemsChanged}
+                      viewabilityConfig={visibilityConfig}
+                      scrollEventThrottle={16}
+                      scrollEnabled={!isChartBeingTouched}
                     />
-                  }
-                  onScroll={scrollHandler}
-                  onViewableItemsChanged={onViewableItemsChanged}
-                  viewabilityConfig={visibilityConfig}
-                  scrollEventThrottle={16}
-                  scrollEnabled={!isChartBeingTouched}
-                />
-              )}
-            </PriceChartContext.Consumer>
-          )}
+                  )
+                }
+              </PullToRefresh>
+            )}
+          </PriceChartContext.Consumer>
           {/* Speed up / Cancel modals */}
           <CancelSpeedupModal
             isVisible={speedUpIsOpen || cancelIsOpen}

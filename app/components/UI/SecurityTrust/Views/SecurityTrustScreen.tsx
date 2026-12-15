@@ -345,7 +345,7 @@ const SecurityTrustScreen: React.FC = () => {
         {top10Pct !== null && (
           <Box className="pb-3">
             <Box
-              twClassName={`h-2 rounded-full overflow-hidden flex-row ${
+              className={`h-2 flex-row overflow-hidden rounded-full ${
                 colorScheme === 'dark'
                   ? 'bg-[rgba(237,239,242,0.3)]'
                   : 'bg-[rgba(133,139,154,0.77)]'
@@ -399,7 +399,7 @@ const SecurityTrustScreen: React.FC = () => {
               className="flex-1"
             >
               <Box
-                twClassName={`w-3 h-3 rounded-full ${
+                className={`size-3 rounded-full ${
                   colorScheme === 'dark'
                     ? 'bg-[rgba(237,239,242,0.3)]'
                     : 'bg-[rgba(133,139,154,0.77)]'

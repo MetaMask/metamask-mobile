@@ -52,9 +52,15 @@ export function RecurringOrderRow({ order, onPress }: RecurringOrderRowProps) {
         count: order.schedule.repeatCount,
       })}
       primaryValue={`+${totalReceived} ${destinationToken.symbol}`}
-      secondaryValue={strings('bridge.recurring.percent_filled', {
-        percent: filledPercent,
-      })}
+      secondaryValue={
+        isClosedUnfilled
+          ? strings('bridge.recurring.cancelled_at_percent', {
+              percent: filledPercent,
+            })
+          : strings('bridge.recurring.percent_filled', {
+              percent: filledPercent,
+            })
+      }
       titleColor={
         isClosedUnfilled ? TextColor.TextAlternative : TextColor.TextDefault
       }
@@ -69,7 +75,9 @@ export function RecurringOrderRow({ order, onPress }: RecurringOrderRowProps) {
         ) : undefined
       }
       primaryColor={
-        isClosedUnfilled ? TextColor.TextAlternative : TextColor.SuccessDefault
+        isClosedUnfilled && order.fillData.count === 0
+          ? TextColor.TextAlternative
+          : TextColor.SuccessDefault
       }
       onPress={() => onPress(order)}
       testID={

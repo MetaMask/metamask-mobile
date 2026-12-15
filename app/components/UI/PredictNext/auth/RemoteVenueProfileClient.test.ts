@@ -27,6 +27,7 @@ const response = (
 const makeClient = (fetchImpl: FetchImpl): RemoteVenueProfileClient =>
   new RemoteVenueProfileClient({
     clientVersion: '7.60.0',
+    clientPlatform: 'ios',
     fetch: fetchImpl as typeof fetch,
   });
 
@@ -43,7 +44,7 @@ const reason = async (promise: Promise<unknown>): Promise<string> => {
 };
 
 describe('RemoteVenueProfileClient', () => {
-  it('reads the revoked path and sends the mobile handshake headers', async () => {
+  it('sends only the base client headers and Accept to the registry revoked path', async () => {
     const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
       async () =>
         response('{"id":"kalshi-demo-signing","revokedVersions":[]}', {
@@ -64,10 +65,11 @@ describe('RemoteVenueProfileClient', () => {
     expect(url).toBe(
       'https://client-config.api.cx.metamask.io/v1/config/predict/venue-profiles/kalshi-demo-signing/revoked',
     );
-    expect(init?.headers).toMatchObject({
+    expect(init?.headers).toStrictEqual({
       Accept: 'application/json',
       'x-metamask-clientproduct': 'metamask-mobile',
       'x-metamask-clientversion': '7.60.0',
+      'x-metamask-clientplatform': 'ios',
     });
   });
 
@@ -116,6 +118,7 @@ describe('RemoteVenueProfileClient', () => {
       const client = new RemoteVenueProfileClient({
         baseUrl,
         clientVersion: '7.60.0',
+        clientPlatform: 'ios',
         fetch: fetchMock as typeof fetch,
       });
 

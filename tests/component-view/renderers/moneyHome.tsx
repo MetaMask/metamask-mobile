@@ -16,7 +16,15 @@ import { FeatureFlagNames } from '../../../app/constants/featureFlags';
 import { MoneyAccountBalanceServiceQueryKeys } from '../../../app/components/UI/Money/queryKeys';
 
 /** KYC `finalStatus` values the Money home card splits. */
-export type MoneyHomeVbaKycFinalStatus = 'retry' | 'rejected';
+export type MoneyHomeVbaKycFinalStatus = 'retry' | 'rejected' | 'approved';
+
+export interface RenderMoneyHomeVbaCardOptions {
+  /**
+   * MoonPay customer abilities already in `RampsController` state. Leave it
+   * out to start with none loaded, as after an app restart.
+   */
+  vbaCustomerAbilities?: unknown;
+}
 
 /**
  * Stored UKYC session. `retryReasons` is not on {@link KycSessionStatus} yet;
@@ -141,16 +149,21 @@ const buildMoneyHomeState = (
  *
  * @param finalStatus - Persisted KYC session outcome. `retry` also stores
  * `retryReasons: ['poa_resubmit']`.
+ * @param options - Extra controller state for the render.
  * @returns The rendered Money home screen and its store.
  */
 export function renderMoneyHomeVbaCard(
   finalStatus: MoneyHomeVbaKycFinalStatus,
+  options: RenderMoneyHomeVbaCardOptions = {},
 ): ReturnType<typeof renderScreenWithRoutes> {
   const sessionStatus = buildSession(finalStatus);
   const state = buildMoneyHomeState({
     KycController: {
       sessionStatus,
       providerFlowStatus: 'submitted',
+    },
+    RampsController: {
+      vbaCustomerAbilities: options.vbaCustomerAbilities ?? null,
     },
   });
 

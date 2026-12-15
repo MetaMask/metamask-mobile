@@ -201,7 +201,7 @@ android {
         applicationId "io.metamask"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionName "8.24.0"
+        versionName "8.25.0"
         versionCode 4532
         testBuildType System.getProperty('testBuildType', 'debug')
         // Still needed so E2E CI can assemble*AndroidTest (artifact cache/reuse).
@@ -355,6 +355,22 @@ android {
                 signingConfig signingConfigs.mainProd
             }
           }
+          // Side-by-side MetaMask Internal app (builds.yml *-internal builds, MM_APP_VARIANT=internal).
+          // Same code as prod; signs with the keystore of the environment's prod build.
+          internal {
+            dimension "version"
+            applicationId "io.metamask"
+            applicationIdSuffix ".internal"
+            def env = System.getenv("METAMASK_ENVIRONMENT")
+
+            if (env == 'exp') {
+                signingConfig signingConfigs.mainExp
+            } else if (env == 'beta') {
+                signingConfig signingConfigs.mainBeta
+            } else {
+                signingConfig signingConfigs.mainRc
+            }
+          }
           flask {
             dimension "version"
             applicationIdSuffix ".flask"
@@ -370,6 +386,16 @@ android {
               signingConfig signingConfigs.flaskDev
             }
           }
+    }
+
+    // MetaMask Internal shows its environment on the launcher icon. Exactly one icons/<name>/res
+    // is added, since two res dirs defining the same mipmaps fail the merge.
+    sourceSets {
+        internal {
+            def iconEnv = System.getenv("METAMASK_ENVIRONMENT")
+            def iconDir = file("src/internal/icons/${iconEnv}/res").isDirectory() ? iconEnv : 'default'
+            res.srcDirs += "src/internal/icons/${iconDir}/res"
+        }
     }
 
 	  buildTypes.each {

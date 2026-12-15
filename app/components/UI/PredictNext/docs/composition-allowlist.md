@@ -21,6 +21,8 @@ Every external product caller imports Predict only through the PredictNext entry
 
 Each group matches a key of `predictCompositionGroups`. The `PRED-1356` column says what happens to each file. Tests next to a file follow that file.
 
+Never expand `legacyController` or `legacyTransactionHooks` for Kalshi or MetaMask Pay verification. Use shared code for verification only if PredictNext cannot own the check.
+
 ### `legacyController`: legacy controller init, types, messenger, and persistence
 
 | File                                                               | Imports                                               | PRED-1356                                                                         |
@@ -93,6 +95,14 @@ Outside the fence, `Routes.PREDICT.*` (`app/constants/navigation/Routes.ts`) and
 | `app/components/UI/UiSlots/contractRegistry.ts` | `Predict/uiSlots/contracts/v1`                           | Point at the contracts' new home if they move under PredictNext. Engine init loads this file, so it must never import the entry point, which loads legacy routes, confirmations, and back into the Engine. |
 | `app/components/UI/UiSlots/registry.ts`         | `PredictNext/homeSection/PredictDiscoveryListSlotWidget` | Unchanged. The widget already switches on the Active Venue.                                                                                                                                                |
 
+### `kalshiKycSigning`: Kalshi KYC request signer
+
+| File                                                        | Imports                                                                                                                      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `app/components/UI/KYC/Kalshi/kalshiVendorRequestSigner.ts` | `PredictNext/adapters/remote/kalshiOnboardingSigner`, `PredictNext/auth/p256DeviceKey`, `PredictNext/auth/venueAuthProfiles` |
+
+`VendorOnboardingController` asks this signer for the `Venue-Authorization` values kyc-api forwards to the relay. Engine init injects it, so the file imports the signing modules directly. The PredictNext entry point loads the Predict UI and would cycle through Engine init.
+
 ### `predictNextEngine`: PredictNext Engine services and their messengers
 
 | File                                                                  | Wires                                                                          |
@@ -109,6 +119,18 @@ Outside the fence, `Routes.PREDICT.*` (`app/constants/navigation/Routes.ts`) and
 | `app/core/Engine/messengers/predict-venue-controller-messenger.ts`    | Venue controller messenger                                                     |
 
 `PRED-1356` keeps this permanent composition root and adds the Polymarket adapter beside `KalshiRemoteAdapter` in `predict-service-init.ts`.
+
+### `predictLegacyRelayFiles`: legacy imports of PredictNext
+
+Legacy Predict cannot import PredictNext, including its entry point. These exceptions cover only the listed files, not their directories. ESLint checks imports, including type imports, but not `jest.mock` calls. Delete each exception with its legacy screen or test in `PRED-1356`.
+
+| File                                                                                 | Imports                                                                              | Reason                                                                                                 |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `app/components/UI/Predict/components/PredictHeaderStacked/PredictHeaderStacked.tsx` | `PredictNext/venueSelection/index.ts`                                                | The Venue picker bypasses the entry point to avoid a cycle through `PredictRoot` and `Predict/routes`. |
+| `app/components/UI/Predict/views/PredictFeed/PredictFeed.tsx`                        | `PredictNext/venueSelection/index.ts`                                                | The Feed header avoids the same picker cycle.                                                          |
+| `app/components/UI/Predict/views/PredictHome/PredictHome.view.test.tsx`              | `PredictNext/venueSelection/index.ts`                                                | The Home journey uses the picker test IDs.                                                             |
+| `app/components/UI/Predict/routes/PredictMarketListRoute.tsx`                        | `PredictNext/navigation/PredictNextStack.tsx`, `PredictNext/implementation/index.ts` | The route switches between the legacy and PredictNext stacks.                                          |
+| `app/components/UI/Predict/routes/PredictMarketListRoute.test.tsx`                   | `PredictNext/config/predictConfig.ts`                                                | The route test imports the config type.                                                                |
 
 ## Structural scans
 

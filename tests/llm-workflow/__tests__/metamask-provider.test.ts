@@ -189,7 +189,7 @@ describe('MetaMaskMobileSessionManager', () => {
     );
   });
 
-  it('keeps the resolved Metro port and device as the driver Hermes defaults', async () => {
+  it('returns the resolved Metro port and device from launch', async () => {
     const setHermesDefaults = jest.fn();
     iosResolve.mockResolvedValue({
       platform: 'ios',
@@ -204,24 +204,19 @@ describe('MetaMaskMobileSessionManager', () => {
       state,
     });
 
-    await manager.launch(createLaunchInput());
+    const result = await manager.launch(createLaunchInput());
 
-    expect(setHermesDefaults).toHaveBeenCalledWith({
-      deviceId: 'SIM-UDID',
-      metroPort: 8085,
-    });
+    expect(result).toEqual(
+      expect.objectContaining({ metroPort: 8085, deviceId: 'SIM-UDID' }),
+    );
+    expect(setHermesDefaults).not.toHaveBeenCalled();
   });
 
-  it('sets only the device as a Hermes default when no Metro port is resolved', async () => {
-    const setHermesDefaults = jest.fn();
-    iosLaunch.mockResolvedValue({
-      driver: { ...mobileDriver, setHermesDefaults },
-      state,
-    });
+  it('returns no Metro port from launch when none is resolved', async () => {
+    const result = await manager.launch(createLaunchInput());
 
-    await manager.launch(createLaunchInput());
-
-    expect(setHermesDefaults).toHaveBeenCalledWith({ deviceId: 'SIM-UDID' });
+    expect(result.metroPort).toBeUndefined();
+    expect(result.deviceId).toBe('SIM-UDID');
   });
 
   it('generates an mm-prefixed session ID and persists session metadata to the default artifacts dir', async () => {

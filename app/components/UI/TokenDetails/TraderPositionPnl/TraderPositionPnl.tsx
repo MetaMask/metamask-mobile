@@ -82,7 +82,7 @@ const TraderPositionPnl: React.FC<TraderPositionPnlProps> = ({
             testID={`${testID}-value-loading`}
             height={20}
             width={72}
-            twClassName="rounded"
+            className="rounded"
           />
         ) : (
           <Text

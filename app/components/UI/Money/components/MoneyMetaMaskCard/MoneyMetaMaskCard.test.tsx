@@ -570,6 +570,37 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveStyle({ opacity: 0.5 });
   });
 
+  it('asks a cardholder to verify again and continues on press', () => {
+    const onSetupContinuePress = jest.fn();
+    render(
+      <MoneyMetaMaskCard
+        mode="setup"
+        setupView={{ kind: 'kyc_reverify' }}
+        onGetNowPress={jest.fn()}
+        onManagePress={jest.fn()}
+        onSetupContinuePress={onSetupContinuePress}
+        {...analyticsProps}
+      />,
+    );
+
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_TITLE),
+    ).toHaveTextContent(
+      strings('money.metamask_card.setup.reverify_kyc_title'),
+    );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_DESCRIPTION),
+    ).toHaveTextContent(
+      strings('money.metamask_card.setup.reverify_kyc_description'),
+    );
+
+    fireEvent.press(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    );
+
+    expect(onSetupContinuePress).toHaveBeenCalledTimes(1);
+  });
+
   it('continues the unfinished identity step and tracks the press', () => {
     const onSetupContinuePress = jest.fn();
     const onManagePress = jest.fn();
@@ -653,6 +684,13 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveTextContent(
       strings('card.card_home.messages.setup_incomplete.descriptions.rejected'),
     );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    ).toHaveTextContent(
+      strings(
+        'card.card_home.messages.setup_incomplete.rejected_confirm_button_label',
+      ),
+    );
   });
 
   it('uses the generic setup copy for other unfinished steps', () => {
@@ -676,6 +714,9 @@ describe('MoneyMetaMaskCard', () => {
     ).toHaveTextContent(
       strings('card.card_home.messages.setup_incomplete.descriptions.funding'),
     );
+    expect(
+      screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),
+    ).toHaveTextContent(strings('money.metamask_card.setup.continue'));
 
     fireEvent.press(
       screen.getByTestId(MoneyMetaMaskCardTestIds.SETUP_CONTINUE_BUTTON),

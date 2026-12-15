@@ -30,6 +30,11 @@ import {
 } from '../../components/PostTradeBottomSheet/PostTradeBottomSheet.types';
 import Engine from '../../../../../core/Engine';
 import { withPostTradeNotificationSuppression } from '../../utils/postTradeNotifications';
+import {
+  useHardwareWallet,
+  isUserCancellation,
+} from '../../../../../core/HardwareWallet';
+import { getDeviceIdForAddress } from '../../../../../core/HardwareWallet/helpers';
 import { usePostTradePromptResolver } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/usePostTradePromptResolver';
 import { resolveSwapSocialPostTrade } from '../../components/PostTradeBottomSheet/resolveSwapPostTradeShare';
 import { prefetchQuoteTokens } from '../../../../Views/SocialLeaderboard/PostTradeShareBottomSheet/quoteTokens';
@@ -50,6 +55,11 @@ export const useBridgeConfirm = ({
 }: Params) => {
   const dispatch = useDispatch();
   const navigation = useNavigation<AppNavigationProp>();
+  const {
+    ensureDeviceReady,
+    setPendingOperationAddress,
+    showHardwareWalletError,
+  } = useHardwareWallet();
   const { submitBridgeTx } = useSubmitBridgeTx();
   const walletAddress = useSelector(selectSourceWalletAddress);
   const isHardwareWalletAccount = walletAddress
@@ -78,7 +88,21 @@ export const useBridgeConfirm = ({
 
     if (isHardwareWalletAccount) {
       dispatch(setIsSubmittingTx(true));
+      setPendingOperationAddress(walletAddress);
       try {
+        // Pre-navigation gate: connect the device and verify blind signing is
+        // enabled before routing to the HW signing screen. Bridge is always a
+        // contract interaction, so blind signing is always required. If the
+        // device isn't ready or blind signing is disabled, the HardwareWallet
+        // bottom sheet surfaces the error and we abort navigation.
+        const deviceId = await getDeviceIdForAddress(walletAddress);
+        const isReady = await ensureDeviceReady(deviceId, {
+          requireBlindSigning: true,
+        });
+        if (!isReady) {
+          return;
+        }
+
         dispatch(resetHardwareWalletsSwaps());
         const isSwap = isSameChainSwap(sourceToken, destToken);
         dispatch(
@@ -103,7 +127,12 @@ export const useBridgeConfirm = ({
             },
           },
         });
+      } catch (err) {
+        if (!isUserCancellation(err)) {
+          showHardwareWalletError(err);
+        }
       } finally {
+        setPendingOperationAddress(null);
         dispatch(setIsSubmittingTx(false));
       }
       return;
@@ -134,8 +163,8 @@ export const useBridgeConfirm = ({
       dispatch(setIsSubmittingTx(true));
 
       const submittedTransaction = await withPostTradeNotificationSuppression(
-        () =>
-          submitBridgeTx({
+        async () =>
+          await submitBridgeTx({
             quoteResponse: activeQuote,
             location,
             transactionActiveAbTests,
@@ -171,16 +200,7 @@ export const useBridgeConfirm = ({
       const moneyOp = resolveMoneyAccountOperation(sourceToken, destToken);
       const isPreDepositSwapFail =
         isFailed && moneyOp === MoneyAccountAction.Deposit;
-      if (moneyOp && !isPreDepositSwapFail) {
-        navigation.navigate(
-          Routes.HOME_TABS,
-          {
-            screen: Routes.MONEY.ROOT,
-            params: { screen: Routes.MONEY.HOME },
-          },
-          { pop: true },
-        );
-      } else {
+      if (!moneyOp || isPreDepositSwapFail) {
         navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
           screen: Routes.BRIDGE.MODALS.POST_TRADE_MODAL,
           params: modalParams,

@@ -31,7 +31,7 @@ export const PortfolioPanelError = ({
       name={IconName.Warning}
       size={IconSize.Xl}
       color={IconColor.IconMuted}
-      twClassName="mb-4"
+      className="mb-4"
     />
     <Text
       variant={TextVariant.HeadingMd}

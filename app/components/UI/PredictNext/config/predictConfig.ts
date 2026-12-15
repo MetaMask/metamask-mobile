@@ -1,17 +1,22 @@
 import {
   boolean,
   coerce,
+  is,
   mask,
   object,
   optional,
   string,
-  type Struct,
   unknown,
 } from '@metamask/superstruct';
 import {
   resolveBundledAuthenticationProfile,
   type VenueAuthenticationProfile,
 } from '../auth/venueAuthProfiles';
+import {
+  allowedKeysSchema,
+  nonBlankString,
+  type KalshiDepositSigningKey,
+} from './kalshiDepositSigningKeys';
 
 export const DEFAULT_KALSHI_AUTH_PROFILE_ID = 'kalshi-a2t-v1';
 
@@ -30,21 +35,18 @@ export interface PredictConfig {
     /**
      * `authProfileId` selects a bundled authentication profile (see
      * `resolveBundledAuthenticationProfile`) by id. Remote configuration may
-     * only choose among bundled profiles; it cannot supply or override
-     * cryptographic instructions. An omitted id selects
+     * only choose among bundled profiles; it cannot change how the device
+     * signs requests. An omitted id selects
      * `DEFAULT_KALSHI_AUTH_PROFILE_ID`. An id this build does not bundle
      * leaves Kalshi authentication off.
      */
     kalshi: {
       enabled: boolean;
       authProfileId?: string;
-      /**
-       * The crypto Up/Down window cards. Default off: an absent or malformed
-       * value means off. Setting `enabled` to `false` is the Up/Down kill
-       * switch. It works alone, so the rest of Kalshi stays on. Turning the
-       * Kalshi Venue (or Predict) off also turns Up/Down off.
-       */
-      cryptoUpDown?: { enabled: boolean };
+      /** Kalshi's deposit response keys, separate from device authentication. */
+      allowedKeys?: readonly KalshiDepositSigningKey[];
+      /** Expected audience of a signed deposit response in this environment. */
+      aud?: string;
     };
   };
   /** Whether a Venue Selection Preference is honored. */
@@ -61,23 +63,19 @@ export const DEFAULT_PREDICT_CONFIG: PredictConfig = {
 };
 
 const enabledSchema = object({ enabled: boolean() });
-// A malformed Up/Down flag turns only Up/Down off. It must not reject the
-// whole config, which would turn Kalshi off with it.
-const cryptoUpDownSchema = coerce(
-  optional(enabledSchema),
-  unknown(),
-  (value) => {
-    try {
-      return mask(value, enabledSchema);
-    } catch {
-      return undefined;
-    }
-  },
-);
+// Keep response-signing keys in the flag so rotation needs neither a release
+// nor a JWKS fetch. A flag write alone cannot redirect a deposit: the address
+// comes in the funding plan from the build-time Predict API host. Never read
+// that host from remote config, and the API must never accept a deposit
+// destination supplied by the client. An attacker would also need to rewrite
+// the API response.
 const kalshiSchema = object({
   enabled: boolean(),
   authProfileId: optional(string()),
-  cryptoUpDown: cryptoUpDownSchema,
+  allowedKeys: allowedKeysSchema,
+  aud: coerce(optional(nonBlankString), unknown(), (value) =>
+    is(value, nonBlankString) ? value : undefined,
+  ),
 });
 const predictConfigSchema = object({
   enabled: boolean(),
@@ -90,7 +88,7 @@ const predictConfigSchema = object({
 
 export const parsePredictConfig = (value: unknown): PredictConfig => {
   try {
-    return mask(value, predictConfigSchema as Struct<PredictConfig>);
+    return mask(value, predictConfigSchema);
   } catch {
     return DEFAULT_PREDICT_CONFIG;
   }
@@ -122,12 +120,3 @@ export const resolveVenueAuthProfile = (
   }
   return resolveSelectedAuthProfile(config);
 };
-
-/**
- * Whether the crypto Up/Down cards may show. Needs Predict on, the Kalshi
- * Venue on and the Up/Down flag on, so either kill switch turns it off.
- */
-export const isCryptoUpDownEnabled = (config: PredictConfig): boolean =>
-  config.enabled &&
-  config.venues.kalshi.enabled &&
-  config.venues.kalshi.cryptoUpDown?.enabled === true;

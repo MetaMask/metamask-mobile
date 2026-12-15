@@ -5,7 +5,7 @@ import {
   type TransactionMeta,
 } from '@metamask/transaction-controller';
 import { useRoute } from '@react-navigation/native';
-import { act, fireEvent } from '@testing-library/react-native';
+import { act, fireEvent, within } from '@testing-library/react-native';
 import React from 'react';
 import EarnLendingDepositConfirmationView, {
   EarnLendingDepositConfirmationViewProps,
@@ -308,6 +308,22 @@ describe('EarnLendingDepositConfirmationView', () => {
     ).toBeOnTheScreen();
     expect(
       getByTestId(CONFIRMATION_FOOTER_BUTTON_TEST_IDS.CONFIRM_BUTTON),
+    ).toBeOnTheScreen();
+  });
+
+  it('shows a zero fiat amount when the fiat route param is not a number', () => {
+    (useRoute as jest.Mock).mockReturnValue({
+      ...defaultRouteParams,
+      params: { ...defaultRouteParams.params, amountFiat: 'abc' },
+    });
+
+    const { getByTestId } = renderWithProvider(
+      <EarnLendingDepositConfirmationView />,
+      { state: mockInitialState },
+    );
+
+    expect(
+      within(getByTestId(DEPOSIT_RECEIVE_SECTION_TEST_ID)).getByText('$0.00'),
     ).toBeOnTheScreen();
   });
 

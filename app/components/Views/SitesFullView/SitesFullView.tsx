@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useMemo } from 'react';
-import { Platform, StyleSheet, View, RefreshControl } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
@@ -30,7 +30,13 @@ import { selectExploreBrandRefreshEnabled } from '../../../selectors/featureFlag
 
 type SitesFullViewParams = { mode?: 'favorites' } | undefined;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (
+  theme: Theme,
+): {
+  safeArea: ViewStyle;
+  headerContainer: ViewStyle;
+  listContainer: ViewStyle;
+} =>
   StyleSheet.create({
     safeArea: {
       flex: 1,
@@ -100,7 +106,7 @@ const SitesFullView: React.FC = () => {
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      refetchSites?.();
+      await refetchSites?.();
     } catch (error) {
       console.warn('Failed to refresh sites:', error);
     } finally {
@@ -108,7 +114,7 @@ const SitesFullView: React.FC = () => {
     }
   }, [refetchSites]);
 
-  const renderSkeleton = () => (
+  const renderSkeleton = (): React.ReactElement => (
     <>
       {[...Array(15)].map((_, index) => (
         <SiteSkeleton key={`skeleton-${index}`} />
@@ -154,9 +160,9 @@ const SitesFullView: React.FC = () => {
             onPressCancelButton={handleSearchToggle}
             cancelButtonProps={{
               testID: 'sites-full-view-header-search-close',
-              twClassName: 'self-center',
+              className: 'self-center',
               textProps: {
-                twClassName: 'text-default',
+                className: 'text-default',
               },
             }}
             className="mb-0 mr-0"
@@ -182,7 +188,10 @@ const SitesFullView: React.FC = () => {
         )}
       </View>
 
-      {isLoading ? (
+      {/* Keep SitesList (and PullToRefresh) mounted while refreshing so the
+          Fox indicator plays its full refreshing and outro animations instead
+          of unmounting for the skeleton loader. */}
+      {isLoading && !refreshing ? (
         <View style={styles.listContainer}>{renderSkeleton()}</View>
       ) : (
         <View style={styles.listContainer}>
@@ -200,14 +209,8 @@ const SitesFullView: React.FC = () => {
                     )
                 : undefined
             }
-            refreshControl={
-              <RefreshControl
-                colors={[theme.colors.primary.default]}
-                tintColor={theme.colors.icon.default}
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-              />
-            }
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
             ListFooterComponent={renderFooter}
           />
         </View>

@@ -173,6 +173,8 @@ export interface CardAuthTokens {
   cardholderAccountId?: string;
   accountAddress?: string;
   keyringId?: string;
+  /** MetaMask profile the session was signed in under (card-link bearer `sub`). */
+  profileId?: string;
 }
 
 export type AuthTokenValidity = 'valid' | 'needs_refresh' | 'expired';
@@ -336,6 +338,17 @@ export interface CardSecureView {
   token: string;
 }
 
+/**
+ * Result of POST /v1/card/details/token.
+ * `hostedPageUrl` and `imageUrl` share one single-use token when both are set,
+ * so callers open only the hosted page.
+ */
+export interface CardDetailsView {
+  token: string;
+  imageUrl?: string;
+  hostedPageUrl?: string;
+}
+
 export interface CardSensitiveDetails {
   pan: string;
   cvv2: string;
@@ -370,6 +383,8 @@ export type CardAlertType =
   | 'card_provisioning'
   /** Cardholder zeroed their on-chain allowance; the card needs re-approval. */
   | 'allowance_revoked'
+  /** Cardholder has a card, but Immersve asks them to verify their identity again. */
+  | 'kyc_action_required'
   | 'close_to_spending_limit'
   | 'limited_allowance';
 
@@ -762,7 +777,7 @@ export interface ICardProvider {
   getCardDetailsView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,
-  ): Promise<CardSecureView>;
+  ): Promise<CardDetailsView>;
   getCardPinView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,

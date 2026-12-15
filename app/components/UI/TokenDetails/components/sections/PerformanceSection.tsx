@@ -50,7 +50,7 @@ const PerformanceCell = ({
 
   return (
     <Box
-      twClassName={`flex-1 items-center px-0.5 py-2 ${
+      className={`flex-1 items-center px-0.5 py-2 ${
         isFirstCell ? '' : 'border-l border-muted'
       }`}
     >

@@ -128,27 +128,6 @@ export const selectQrSyncIsSessionActive = createSelector(
     phase !== QrSyncPhases.FAILED,
 );
 
-export type QrSyncPresentation = 'instructions' | 'device-linked' | 'error';
-
-/** Maps controller phase to the add-device screen body (OTP uses a separate sheet). */
-export const selectQrSyncPresentation = createSelector(
-  selectQrSyncPhase,
-  selectQrSyncHasPendingSecrets,
-  (phase, hasPendingSecrets): QrSyncPresentation => {
-    switch (phase) {
-      case QrSyncPhases.AWAITING_SYNC_READY:
-      case QrSyncPhases.REVIEWING_IMPORT:
-        return 'device-linked';
-      case QrSyncPhases.COMPLETED:
-        return hasPendingSecrets ? 'device-linked' : 'instructions';
-      case QrSyncPhases.FAILED:
-        return 'error';
-      default:
-        return 'instructions';
-    }
-  },
-);
-
 export const selectQrSyncShouldShowOtpSheet = createSelector(
   selectQrSyncPhase,
   (phase) => phase === QrSyncPhases.DISPLAYING_OTP,
@@ -169,4 +148,31 @@ export const selectQrSyncNeedsProvisioning = createSelector(
     qrSyncState.provisioningStatus ===
       QrSyncProvisioningStatuses.SECRETS_IMPORTED &&
     qrSyncState.provisioningMetadata !== null,
+);
+
+export type QrSyncPresentation = 'instructions' | 'device-linked' | 'error';
+
+/** Maps controller phase to the add-device screen body (OTP uses a separate sheet). */
+export const selectQrSyncPresentation = createSelector(
+  selectQrSyncPhase,
+  selectQrSyncHasPendingSecrets,
+  selectQrSyncNeedsProvisioning,
+  (phase, hasPendingSecrets, needsProvisioning): QrSyncPresentation => {
+    switch (phase) {
+      case QrSyncPhases.AWAITING_SYNC_READY:
+      case QrSyncPhases.REVIEWING_IMPORT:
+        return 'device-linked';
+      case QrSyncPhases.COMPLETED:
+        // Keep waiting UI through existing-user Phase B/C. Flipping to
+        // instructions when secrets clear remounts Add Device (native header)
+        // mid-Redux cascade → "Maximum update depth exceeded".
+        return hasPendingSecrets || needsProvisioning
+          ? 'device-linked'
+          : 'instructions';
+      case QrSyncPhases.FAILED:
+        return 'error';
+      default:
+        return 'instructions';
+    }
+  },
 );

@@ -1,5 +1,6 @@
 import BigNumber from 'bignumber.js';
 import type {
+  PredictAmount,
   PredictOrderPreview,
   PredictOrderPreviewParams,
 } from '../../types';
@@ -71,27 +72,54 @@ export const loadFeeCeilingCentsPerContract = async (): Promise<
     : undefined;
 };
 
-/** Kalshi's smallest order. */
-const MINIMUM_CONTRACTS = 1;
+/** The smallest count the profile lets the phone sign, from the shape of
+ * `create_order.count`: `"1"` while the profile requires at least one contract,
+ * `"0.01"` once a fractional Position below one contract can be sold.
+ * Undefined when no validated profile is available, so nothing is sized
+ * against a guess. */
+export const loadMinimumOrderContracts = async (): Promise<
+  PredictAmount | undefined
+> => {
+  let profile: SigningProfile | undefined;
+  try {
+    profile = (await ensureVenueProfile())?.profile;
+  } catch {
+    return undefined;
+  }
+  const payload = profile?.payloads.create_order;
+  if (payload?.kind !== 'http-rfc9421') {
+    return undefined;
+  }
+  const count = payload.body?.json.find(({ key }) => key === 'count')?.value;
+  const min =
+    count && 'shape' in count && count.shape?.kind === 'decimal'
+      ? count.shape.min
+      : undefined;
+  return min !== undefined && new BigNumber(min).isGreaterThan(0)
+    ? (new BigNumber(min).toString() as PredictAmount)
+    : undefined;
+};
 
-/** At least one contract, within safe integers, in hundredths at most. */
+/** A buy quotes at least one contract; that is the API's floor, not the
+ * profile's. */
+const MINIMUM_BUY_CONTRACTS = 1;
+
+/** Above zero, within safe integers, in hundredths at most. The profile's
+ * `count` shape decides the smallest count that can be signed. */
 const isSignableCount = (contracts: number): boolean =>
-  contracts >= MINIMUM_CONTRACTS &&
+  contracts > 0 &&
   contracts <= Number.MAX_SAFE_INTEGER &&
   (new BigNumber(contracts).decimalPlaces() ?? Infinity) <= 2;
 
-/** The contracts a buy may sign: hundredths on a fractional Market, whole
- * contracts otherwise. The profile requires the worst case, every contract
- * at the signed limit plus the fee ceiling, to fit the typed spend. The
- * quote sizes `estimatedContracts` from the average price, which is lower
- * than the limit, so the quoted count alone can exceed that bound. Never
- * more than the quote offered. */
+/** The contracts a buy may sign, in hundredths. The profile requires the
+ * worst case, every contract at the signed limit plus the fee ceiling, to
+ * fit the typed spend. The quoted count uses the average price, which can
+ * be lower than the limit. Never sign more than the quote offered. */
 const affordableBuyContracts = (
   amountCents: number,
   outcomePrice: number,
   feeCeilingCentsPerContract: number,
   quotedContracts: number,
-  isFractional: boolean,
 ): BigNumber => {
   // One cent is 100 ten-thousandths of a dollar.
   const perContract = outcomePrice + feeCeilingCentsPerContract * 100;
@@ -103,10 +131,7 @@ const affordableBuyContracts = (
   const affordableHundredths = new BigNumber(amountCents)
     .times(10_000)
     .dividedToIntegerBy(perContract);
-  return BigNumber.min(
-    quotedContracts,
-    affordableHundredths.shiftedBy(-2),
-  ).decimalPlaces(isFractional ? 2 : 0, BigNumber.ROUND_FLOOR);
+  return BigNumber.min(quotedContracts, affordableHundredths.shiftedBy(-2));
 };
 
 /** Converts only the quote and input snapshot held by Kalshi's adapter.
@@ -158,9 +183,8 @@ export const kalshiOrderSigningInput = (
       outcomePrice,
       feeCeilingCentsPerContract,
       quotedContracts,
-      params.fractionalTradingEnabled === true,
     );
-    if (contracts.isLessThan(MINIMUM_CONTRACTS)) {
+    if (contracts.isLessThan(MINIMUM_BUY_CONTRACTS)) {
       return undefined;
     }
     return {
@@ -170,13 +194,13 @@ export const kalshiOrderSigningInput = (
   }
   if (
     params.action !== 'sell' ||
-    !/^[1-9]\d*$/u.test(params.contracts) ||
-    Number(params.contracts) !== quotedContracts
+    !/^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/u.test(params.contracts) ||
+    !new BigNumber(params.contracts).isEqualTo(quotedContracts)
   ) {
     return undefined;
   }
   return {
     inputs: { ...inputs, contracts: params.contracts },
-    values: { count: quotedContracts.toFixed(2), price },
+    values: { count: new BigNumber(quotedContracts).toFixed(2), price },
   };
 };

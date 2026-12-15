@@ -202,7 +202,7 @@ const AccountHub = () => {
           className="justify-between gap-2 px-4 pb-4"
         >
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.Info}
             label={strings('account_hub.info')}
             onPress={handleInfoPress}
@@ -210,14 +210,14 @@ const AccountHub = () => {
             testID={AccountHubSelectorsIDs.INFO_BUTTON}
           />
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.QrCode}
             label={strings('account_hub.scan')}
             onPress={openQRScanner}
             testID={AccountHubSelectorsIDs.SCAN_BUTTON}
           />
           <MainActionButton
-            twClassName="flex-1"
+            className="flex-1"
             iconName={IconName.Clock}
             label={strings('account_hub.activity')}
             onPress={handleActivityPress}

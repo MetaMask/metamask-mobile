@@ -233,7 +233,7 @@ const KycVerifyIdentity = ({ onContinue, onExit }: KycVerifyIdentityProps) => {
                 </TextButton>
               </Text>
             }
-            twClassName="px-4 pb-4"
+            className="px-4 pb-4"
           />
           <Box>
             {VERIFICATION_STEPS.map((step) => (
@@ -311,7 +311,7 @@ const KycVerifyIdentity = ({ onContinue, onExit }: KycVerifyIdentityProps) => {
           ) : null}
           <SentenceWithLinks
             i18nKey="kyc.verify_identity.agreement"
-            twClassName="text-center"
+            className="text-center"
             testID={KycVerifyIdentitySelectorsIDs.AGREEMENT}
             links={{
               termsOfUse: {

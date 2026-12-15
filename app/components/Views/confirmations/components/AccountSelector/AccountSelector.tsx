@@ -150,24 +150,6 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
 
   const accountName = selectedAccountGroup?.metadata?.name;
 
-  const displayLabel = useMemo(() => {
-    if (
-      !filteredAccountSections ||
-      filteredAccountSections.length <= 1 ||
-      !selectedAccountGroup
-    ) {
-      return label;
-    }
-
-    const walletName = filteredAccountSections
-      .find((section) =>
-        section.data.some((group) => group.id === selectedAccountGroup.id),
-      )
-      ?.title?.replace(/ accounts$/iu, '');
-
-    return walletName ? `${label} ${walletName}` : label;
-  }, [filteredAccountSections, selectedAccountGroup, label]);
-
   return (
     <View style={[styles.container, style]}>
       <TouchableOpacity
@@ -176,7 +158,7 @@ const AccountSelector: React.FC<AccountSelectorProps> = ({
         testID={ACCOUNT_SELECTOR_TEST_IDS.PILL}
       >
         <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
-          {displayLabel}
+          {label}
         </Text>
         <View style={styles.valueContainer}>
           {selectedAddress && accountName ? (
@@ -259,7 +241,7 @@ export function AccountSelectorSkeleton() {
       <View style={styles.row}>
         <Skeleton height={18} width={60} />
         <View style={styles.valueContainer}>
-          <Skeleton height={32} width={32} twClassName="rounded-full" />
+          <Skeleton height={32} width={32} className="rounded-full" />
           <Skeleton height={18} width={120} />
         </View>
       </View>

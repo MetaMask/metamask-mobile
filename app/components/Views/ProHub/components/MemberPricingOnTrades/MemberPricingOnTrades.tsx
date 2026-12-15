@@ -17,6 +17,7 @@ import {
   MoneyAccountPlusBenefitsStatus,
   useMoneyAccountPlusBenefits,
 } from '../../hooks/useMoneyAccountPlusBenefits';
+import type { TradeAllowanceId } from '../../ProHub.constants';
 import { MemberPricingOnTradesTestIds } from './MemberPricingOnTrades.testIds';
 import TradeAllowanceRow from './TradeAllowanceRow';
 
@@ -39,39 +40,47 @@ const LoadingSkeletons = () => {
     >
       <Skeleton
         height={72}
-        twClassName="w-full rounded-xl"
+        className="w-full rounded-xl"
         {...(pauseSkeleton ? { autoPlay: false } : {})}
       />
       <Skeleton
         height={72}
-        twClassName="w-full rounded-xl"
+        className="w-full rounded-xl"
         {...(pauseSkeleton ? { autoPlay: false } : {})}
       />
       <Skeleton
         height={72}
-        twClassName="w-full rounded-xl"
+        className="w-full rounded-xl"
         {...(pauseSkeleton ? { autoPlay: false } : {})}
       />
     </Box>
   );
 };
 
-const MemberPricingOnTrades = () => {
+interface MemberPricingOnTradesProps {
+  /** Opens the savings screen for the tapped allowance. */
+  onItemPress?: (id: TradeAllowanceId) => void;
+}
+
+const MemberPricingOnTrades = ({ onItemPress }: MemberPricingOnTradesProps) => {
   const {
     status,
     items,
-    resetsOn,
     retry,
     benefitsPaused = false,
+    isRefreshing,
   } = useMoneyAccountPlusBenefits();
 
   const showError = status === MoneyAccountPlusBenefitsStatus.Failed;
   const showPending = status === MoneyAccountPlusBenefitsStatus.Pending;
   const showUnavailable = status === MoneyAccountPlusBenefitsStatus.Unavailable;
-  const showLoading = status === MoneyAccountPlusBenefitsStatus.Loading;
+  const showLoading =
+    status === MoneyAccountPlusBenefitsStatus.Loading || isRefreshing;
+  const showPaused = benefitsPaused && !showLoading;
   const showRows =
-    status === MoneyAccountPlusBenefitsStatus.Ready ||
-    status === MoneyAccountPlusBenefitsStatus.Incomplete;
+    !showLoading &&
+    (status === MoneyAccountPlusBenefitsStatus.Ready ||
+      status === MoneyAccountPlusBenefitsStatus.Incomplete);
 
   if (status === MoneyAccountPlusBenefitsStatus.Empty) {
     return null;
@@ -79,14 +88,6 @@ const MemberPricingOnTrades = () => {
 
   return (
     <Box className="gap-y-6" testID={MemberPricingOnTradesTestIds.SECTION}>
-      <Text
-        variant={TextVariant.SectionHeading}
-        color={TextColor.TextDefault}
-        testID={MemberPricingOnTradesTestIds.TITLE}
-      >
-        {strings('pro_hub.member_pricing.title')}
-      </Text>
-
       {showLoading ? <LoadingSkeletons /> : null}
 
       {showError ? (
@@ -125,7 +126,7 @@ const MemberPricingOnTrades = () => {
         </Text>
       ) : null}
 
-      {benefitsPaused ? (
+      {showPaused ? (
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
@@ -136,21 +137,16 @@ const MemberPricingOnTrades = () => {
       ) : null}
 
       {showRows ? (
-        <Box className="gap-y-3">
+        <Box className="gap-y-8">
           {items.map((item) => (
-            <TradeAllowanceRow key={item.id} item={item} />
+            <TradeAllowanceRow
+              key={item.id}
+              item={item}
+              onPress={onItemPress}
+              benefitsPaused={benefitsPaused}
+            />
           ))}
         </Box>
-      ) : null}
-
-      {showRows && resetsOn ? (
-        <Text
-          variant={TextVariant.BodyXs}
-          color={TextColor.TextAlternative}
-          testID={MemberPricingOnTradesTestIds.RESETS_ON}
-        >
-          {strings('pro_hub.member_pricing.resets_on', { date: resetsOn })}
-        </Text>
       ) : null}
     </Box>
   );

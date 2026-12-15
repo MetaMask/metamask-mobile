@@ -29,7 +29,7 @@ const TronErrorsBanner = ({ messages }: TronErrorsBannerProps) => (
     <DSIcon
       name={DSIconName.Error}
       size={IconSize.Sm}
-      twClassName="mt-0.5 text-error-default"
+      className="mt-0.5 text-error-default"
     />
     <Box className="flex-1">
       {messages.map((message, index) => (

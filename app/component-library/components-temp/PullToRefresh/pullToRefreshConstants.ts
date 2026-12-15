@@ -6,6 +6,18 @@ export const RIVE_PULL_PROGRESS_PATH = 'pullProgress';
 
 export const PULL_REFRESH_THRESHOLD = 80;
 export const PULL_REFRESH_INDICATOR_HEIGHT = PULL_REFRESH_THRESHOLD;
+/**
+ * Minimum vertical slot height around the Fox indicator while refreshing
+ * (matches Homepage: 80px pull + 16px top gap = 96px -> 18px top/bottom
+ * around the 60px Fox). Screens with smaller built-in top padding hold the
+ * list slightly further down so every view has identical indicator spacing.
+ */
+export const PULL_REFRESH_MIN_SLOT_HEIGHT = PULL_REFRESH_INDICATOR_HEIGHT + 16;
+export const getRefreshHoldDistance = (indicatorBottomInset: number): number =>
+  Math.max(
+    PULL_REFRESH_THRESHOLD,
+    PULL_REFRESH_MIN_SLOT_HEIGHT - indicatorBottomInset,
+  );
 export const PULL_MOVE_ACTIVATION = 10;
 export const PULL_REFRESH_RESISTANCE = 0.2;
 export const SCROLL_TOP_THRESHOLD = 5;

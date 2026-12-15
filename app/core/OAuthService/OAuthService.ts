@@ -48,14 +48,18 @@ import { MetaMetricsEvents } from '../Analytics/MetaMetrics.events';
 import {
   shouldAttemptAndroidGoogleBrowserFallback,
   getIdentifierLoginErrorCategory,
+  getMarkedIdentifierLoginErrorCategory,
   trackSocialLoginFailed,
 } from './socialLoginAnalytics';
 import {
   getOAuthBackgroundAnalyticsProperties,
+  getOAuthBrowserFallbackAnalyticsProperties,
   OAUTH_RESUME_OUTCOME,
 } from './oauthLifecycleTracking';
 import ReduxService from '../redux';
 import { setSeedlessOnboarding } from '../../actions/onboarding';
+import { identifierSessionStore } from '../MfaRecovery/identifierSessionCache';
+import type { IdentifierLoginTokens } from './seedlessTokensViaIdentifierLogin';
 
 /**
  * Normalizes anything thrown during social login to an {@link OAuthError}.
@@ -75,6 +79,8 @@ interface SocialLoginTokens {
   clientId: string;
   userId: string;
   accountName?: string;
+  /** Key-bound session from the same login, for recovery reads. */
+  recoverySession: IdentifierLoginTokens['recoverySession'];
 }
 
 export interface MarketingOptInRequest {
@@ -318,13 +324,12 @@ export class OAuthService {
         });
       },
     );
-    // `tokens.recoverySession` stays unused until recovery with MFA factors
-    // reads it through `MfaRecoveryController.getRecoverySecret`.
     return {
       data: tokens.authResponse,
       clientId: loginHandler.options.clientId,
       userId: tokens.userId,
       accountName: tokens.accountName,
+      recoverySession: tokens.recoverySession,
     };
   }
 
@@ -380,7 +385,7 @@ export class OAuthService {
 
       const authConnection = loginHandler.authConnection;
 
-      const { data, clientId, userId, accountName } =
+      const { data, clientId, userId, accountName, recoverySession } =
         await this.#getSocialLoginTokens(loginHandler, parentTraceContext);
 
       this.updateLocalState({
@@ -405,6 +410,8 @@ export class OAuthService {
           clientId,
         );
         seedlessAuthSuccess = true;
+        // Cache only once seedless authenticate has confirmed the account.
+        identifierSessionStore.set(recoverySession);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : 'Unknown error';
@@ -471,6 +478,7 @@ export class OAuthService {
       surface: isRehydration ? 'rehydration' : 'onboarding',
       elapsed_ms: elapsedMs,
       ...getOAuthBackgroundAnalyticsProperties(OAUTH_RESUME_OUTCOME.DISMISSED),
+      ...getOAuthBrowserFallbackAnalyticsProperties(),
     };
 
     analytics.trackEvent(
@@ -502,12 +510,15 @@ export class OAuthService {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
 
+      // A get-auth-tokens failure already emitted its own error span from the
+      // identifier auth provider, so it is not repeated as a provider-login one.
       if (
         !(
           error instanceof OAuthError &&
           (error.code === OAuthErrorType.UserCancelled ||
             error.code === OAuthErrorType.UserDismissed)
-        )
+        ) &&
+        getMarkedIdentifierLoginErrorCategory(error) !== 'get_auth_tokens'
       ) {
         trace({
           name: TraceName.OnboardingOAuthProviderLoginError,
@@ -567,6 +578,8 @@ export class OAuthService {
         OAuthErrorType.LoginInProgress,
       );
     }
+    // A new login replaces any session cached by an earlier one.
+    identifierSessionStore.clear();
     this.updateLocalState({ userClickedRehydration });
     this.#dispatchLogin();
 

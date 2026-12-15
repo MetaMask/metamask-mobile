@@ -220,12 +220,12 @@ const TokenDetailsStickyFooter: React.FC<TokenStickyFooterProps> = ({
     : colors.success.default;
 
   const secondaryTextProps = useMemo(
-    () => ({ twClassName: successText }) as const,
+    () => ({ className: successText }) as const,
     [successText],
   );
   const secondaryIconProps = useMemo(
     () =>
-      ({ size: IconSize.Md, twClassName: `${successText} shrink-0` }) as const,
+      ({ size: IconSize.Md, className: `${successText} shrink-0` }) as const,
     [successText],
   );
 
@@ -763,7 +763,7 @@ const TokenDetailsStickyFooter: React.FC<TokenStickyFooterProps> = ({
             <Icon
               name={IconName.FlashFilled}
               size={IconSize.Md}
-              twClassName={successText}
+              className={successText}
             />
           </ButtonAnimated>
         )}

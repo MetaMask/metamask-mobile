@@ -23,8 +23,10 @@ import { usePredictOrderFlow } from '../../../PredictOrderFlow';
 import { StandardEventHeader } from '../EventHeaders';
 import { EventScreenChrome } from '../EventScreenChrome';
 import RulesBottomSheet from '../RulesBottomSheet';
+import { usePredictNextEventShare } from '../usePredictNextEventShare';
 import WindowSettlementSheet from '../WindowSettlementSheet';
 import { UpDownEventBody } from './UpDownEventBody';
+import { useTrackEventInteraction } from '../eventAnalytics';
 
 const NO_MARKET_IDS: readonly PredictMarket['id'][] = [];
 
@@ -70,12 +72,20 @@ export const UpDownEventContent = ({
     setIsSettlementInfoOpen(false);
   }, [event.id]);
 
-  const handleRulesPress = useCallback(() => setIsRulesOpen(true), []);
+  const trackInteraction = useTrackEventInteraction();
+  const handleRulesPress = useCallback(() => {
+    trackInteraction('rules_opened', { rules_scope: 'event' });
+    setIsRulesOpen(true);
+  }, [trackInteraction]);
   const handleRulesClose = useCallback(() => setIsRulesOpen(false), []);
-  const handleSettlementInfoPress = useCallback(
-    () => setIsSettlementInfoOpen(true),
-    [],
-  );
+  const { handleSharePress } = usePredictNextEventShare({
+    venueId: liveEvent.venueId,
+    eventId: liveEvent.id,
+  });
+  const handleSettlementInfoPress = useCallback(() => {
+    trackInteraction('settlement_info_opened');
+    setIsSettlementInfoOpen(true);
+  }, [trackInteraction]);
   const handleSettlementInfoClose = useCallback(
     () => setIsSettlementInfoOpen(false),
     [],
@@ -94,22 +104,24 @@ export const UpDownEventContent = ({
    * Up/Down page moves to the live window, so Back still leaves the Event. */
   const handleNextRound = useCallback(
     (nextEventId: PredictEvent['id']) => {
+      // The next round's Predict Event Viewed carries its new event_id.
+      trackInteraction('next_round_opened');
       navigation.setParams({
         eventId: nextEventId,
         titleSnapshot: liveEventRef.current.title || titleSnapshot,
       });
     },
-    [navigation, titleSnapshot],
+    [navigation, titleSnapshot, trackInteraction],
   );
   const handleOrder = useCallback(
     (market: PredictMarket, outcome: PredictOutcome) => {
-      openBuyOrder(liveEventRef.current, market, outcome);
+      openBuyOrder(liveEventRef.current, market, outcome, 'up_down_card');
     },
     [openBuyOrder],
   );
   const handleCashOut = useCallback(
     (position: PredictPosition) => {
-      openCashOut(position, liveEventRef.current);
+      openCashOut(position, liveEventRef.current, 'up_down_card');
     },
     [openCashOut],
   );
@@ -131,6 +143,7 @@ export const UpDownEventContent = ({
             }}
             onBack={onBack}
             onRulesPress={eventRules ? handleRulesPress : undefined}
+            onSharePress={handleSharePress}
           />
         }
       >

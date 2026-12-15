@@ -1,10 +1,39 @@
 import { KALSHI_AUTHENTICATION_PROFILE } from '../auth/venueAuthProfiles';
 import {
+  createDepositSigningKey,
+  fixtureThumbprint,
+} from './kalshiDepositSigningKeys.testUtils';
+import {
   DEFAULT_PREDICT_CONFIG,
-  isCryptoUpDownEnabled,
   parsePredictConfig,
   resolveVenueAuthProfile,
 } from './predictConfig';
+
+const rolloutConfig = {
+  enabled: true,
+  venues: {
+    polymarket: { enabled: false },
+    kalshi: { enabled: true, authProfileId: 'kalshi-a2t-v1' },
+  },
+  venueSelection: { enabled: true },
+};
+
+const configWithSigningKeys = (
+  allowedKeys: unknown,
+  aud: unknown,
+): typeof rolloutConfig & {
+  venues: { kalshi: { allowedKeys: unknown; aud: unknown } };
+} => ({
+  ...rolloutConfig,
+  venues: {
+    ...rolloutConfig.venues,
+    kalshi: { ...rolloutConfig.venues.kalshi, allowedKeys, aud },
+  },
+});
+
+const validKey = createDepositSigningKey('test-key');
+const otherKey = createDepositSigningKey('other-key');
+const offCurve = { ...validKey, x: 'A'.repeat(43), y: 'A'.repeat(43) };
 
 describe('parsePredictConfig', () => {
   it('parses a complete config and removes unknown fields', () => {
@@ -32,6 +61,127 @@ describe('parsePredictConfig', () => {
       },
       venueSelection: { enabled: true },
     });
+  });
+
+  it('keeps valid signing data and masks fields outside the schema', () => {
+    const key = {
+      ...validKey,
+      d: 'private-key',
+      use: 'sig',
+      publicKey: otherKey,
+      jwk: otherKey,
+    };
+    const value = configWithSigningKeys([key], 'test-audience');
+    const input = {
+      ...value,
+      predictApiUrl: 'https://other.example',
+      venues: {
+        ...value.venues,
+        kalshi: {
+          ...value.venues.kalshi,
+          apiUrl: 'https://other.example',
+          depositAddress: 'client-supplied',
+          trustedKeys: [otherKey],
+        },
+      },
+    };
+
+    const result = parsePredictConfig(input);
+
+    expect(result).toStrictEqual(
+      configWithSigningKeys([validKey], 'test-audience'),
+    );
+  });
+
+  it('retains unpadded base64url coordinates without using Node Buffer', () => {
+    // Generated locally for this test. Both coordinates contain '-' and '_'.
+    const jwk = {
+      kty: 'EC',
+      crv: 'P-256',
+      x: '6BEM82V_RMNlmg-HTn-T40fgoNd_yuYjObJ2JVOyEhg',
+      y: 'eK9-jN3sNdp7Lpxw_lLbits1Hd0aF33rr_N7jPO5XVk',
+    };
+    const key = { ...validKey, ...jwk, thumbprint: fixtureThumbprint(jwk) };
+    const input = configWithSigningKeys([key], 'test-audience');
+    const bufferFrom = jest.spyOn(Buffer, 'from').mockImplementation(() => {
+      throw new Error('Buffer must not be needed to parse a signing key');
+    });
+
+    let result: ReturnType<typeof parsePredictConfig>;
+    try {
+      result = parsePredictConfig(input);
+    } finally {
+      bufferFrom.mockRestore();
+    }
+
+    expect(result).toStrictEqual(input);
+  });
+
+  it('drops every valid key with a duplicate kid and keeps unrelated keys', () => {
+    const duplicate = createDepositSigningKey(validKey.kid);
+    const input = configWithSigningKeys(
+      [validKey, otherKey, duplicate, validKey],
+      'test-audience',
+    );
+
+    const result = parsePredictConfig(input);
+
+    expect(result).toStrictEqual(
+      configWithSigningKeys([otherKey], 'test-audience'),
+    );
+  });
+
+  it.each([
+    ['missing kid', { kid: undefined }],
+    ['blank kid', { kid: ' ' }],
+    ['numeric kid', { kid: 123 }],
+    ['non-ES256 algorithm', { alg: 'ES384' }],
+    ['wrong key type', { kty: 'RSA' }],
+    ['wrong curve', { crv: 'P-384' }],
+    ['short coordinate', { x: 'A' }],
+    ['padded coordinate', { y: `${validKey.y}=` }],
+    ['noncanonical coordinate', { x: `${validKey.x.slice(0, -1)}B` }],
+    [
+      'off-curve coordinates',
+      { ...offCurve, thumbprint: fixtureThumbprint(offCurve) },
+    ],
+    ['mismatched thumbprint', { thumbprint: otherKey.thumbprint }],
+    ['mismatched coordinates', { x: otherKey.x, y: otherKey.y }],
+    ['string revocation', { revoked: 'false' }],
+    ['missing revocation', { revoked: undefined }],
+    ['unparseable expiry', { expiresAt: 'later' }],
+    [
+      'inverted window',
+      { notBefore: '2028-01-02T00:00:00Z', expiresAt: '2028-01-01T00:00:00Z' },
+    ],
+    [
+      'zero-length window',
+      { notBefore: '2028-01-01T00:00:00Z', expiresAt: '2028-01-01T00:00:00Z' },
+    ],
+    ['normalized calendar date', { notBefore: '2028-02-30T00:00:00Z' }],
+    ['sub-millisecond activation', { notBefore: '2028-01-01T00:00:00.0001Z' }],
+  ])(
+    'drops a key with %s without dropping its neighbor or rollout',
+    (_name, overrides) => {
+      const input = configWithSigningKeys(
+        [{ ...validKey, ...overrides }, otherKey],
+        'test-audience',
+      );
+
+      const result = parsePredictConfig(input);
+
+      expect(result).toStrictEqual(
+        configWithSigningKeys([otherKey], 'test-audience'),
+      );
+    },
+  );
+
+  it('drops a malformed list and audience without dropping rollout settings', () => {
+    const input = configWithSigningKeys({ validKey }, 123);
+
+    const result = parsePredictConfig(input);
+
+    expect(result).toStrictEqual(configWithSigningKeys(undefined, undefined));
   });
 
   it('parses a config that omits the Kalshi auth profile id', () => {
@@ -154,64 +304,4 @@ describe('resolveVenueAuthProfile', () => {
 
     expect(resolveVenueAuthProfile(config)).toBeUndefined();
   });
-});
-
-describe('crypto Up/Down flag', () => {
-  const configWith = (
-    cryptoUpDown: unknown,
-    overrides: { enabled?: boolean; kalshi?: boolean } = {},
-  ) =>
-    parsePredictConfig({
-      enabled: overrides.enabled ?? true,
-      venues: {
-        polymarket: { enabled: false },
-        kalshi: { enabled: overrides.kalshi ?? true, cryptoUpDown },
-      },
-      venueSelection: { enabled: false },
-    });
-
-  it('is off by default', () => {
-    expect(isCryptoUpDownEnabled(DEFAULT_PREDICT_CONFIG)).toBe(false);
-  });
-
-  it('is off when the flag is absent', () => {
-    expect(isCryptoUpDownEnabled(configWith(undefined))).toBe(false);
-  });
-
-  it('is on when the flag is on', () => {
-    const config = configWith({ enabled: true });
-
-    expect(config.venues.kalshi.cryptoUpDown).toEqual({ enabled: true });
-    expect(isCryptoUpDownEnabled(config)).toBe(true);
-  });
-
-  it('is off when the flag is off, as its own kill switch', () => {
-    const config = configWith({ enabled: false });
-
-    expect(config.venues.kalshi.enabled).toBe(true);
-    expect(isCryptoUpDownEnabled(config)).toBe(false);
-  });
-
-  it('is off when the Kalshi Venue is off', () => {
-    expect(
-      isCryptoUpDownEnabled(configWith({ enabled: true }, { kalshi: false })),
-    ).toBe(false);
-  });
-
-  it('is off when Predict is off', () => {
-    expect(
-      isCryptoUpDownEnabled(configWith({ enabled: true }, { enabled: false })),
-    ).toBe(false);
-  });
-
-  it.each([{ enabled: 'true' }, 'on', 1, null, {}])(
-    'turns only Up/Down off for a malformed flag %p',
-    (value) => {
-      const config = configWith(value);
-
-      expect(config.venues.kalshi.enabled).toBe(true);
-      expect(config.enabled).toBe(true);
-      expect(isCryptoUpDownEnabled(config)).toBe(false);
-    },
-  );
 });

@@ -1,17 +1,17 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { render, act, within } from '@testing-library/react-native';
-import AdvancedChart from '../AdvancedChart';
-import { getTokenDetailsLegendOverlay } from '../indicatorColors';
-import { AppThemeKey } from '../../../../../util/theme/models';
+import AdvancedChart, { isSafeExternalUrl } from '../AdvancedChart';
 import {
   ChartType,
   type OHLCVBar,
   type AdvancedChartRef,
   type PositionLines,
   type TradeMarker,
+  type AvatarMarker,
   type PositionLineColors,
 } from '../AdvancedChart.types';
+import { AdvancedChartSelectorsIDs } from '../AdvancedChart.testIds';
 import { mockTheme } from '../../../../../util/theme';
 
 const mockInAppBrowserOpen = jest.fn();
@@ -62,7 +62,7 @@ describe('AdvancedChart', () => {
 
   it('renders without crashing', () => {
     const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
   });
 
   it.each(['omitted', 'default'] as const)(
@@ -77,7 +77,9 @@ describe('AdvancedChart', () => {
       );
 
       expect(
-        StyleSheet.flatten(getByTestId('advanced-chart-skeleton').props.style),
+        StyleSheet.flatten(
+          getByTestId(AdvancedChartSelectorsIDs.SKELETON).props.style,
+        ),
       ).toEqual(expect.objectContaining({ height: 240, width: '100%' }));
       expect(queryByTestId(CANDLE_SKELETON_ID)).not.toBeOnTheScreen();
     },
@@ -93,7 +95,7 @@ describe('AdvancedChart', () => {
     );
 
     const candleSkeleton = within(
-      getByTestId('advanced-chart-skeleton'),
+      getByTestId(AdvancedChartSelectorsIDs.SKELETON),
     ).getByTestId(CANDLE_SKELETON_ID);
 
     expect(StyleSheet.flatten(candleSkeleton.props.style).height).toBe(240);
@@ -108,9 +110,9 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(
-      within(getByTestId('advanced-chart-skeleton')).getByTestId(
+      within(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).getByTestId(
         CANDLE_SKELETON_ID,
       ),
     ).toBeOnTheScreen();
@@ -128,7 +130,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(queryByTestId(CANDLE_SKELETON_ID)).not.toBeOnTheScreen();
     expect(getByTestId('mock-webview')).toBeOnTheScreen();
   });
@@ -147,14 +151,14 @@ describe('AdvancedChart', () => {
     const { getByTestId, queryByTestId, rerender } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} isLoading />,
     );
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     const webView = getByTestId('mock-webview');
     act(() => {
       webView.props.onLoadEnd();
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     act(() => {
       webView.props.onMessage({
@@ -164,11 +168,13 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     rerender(<AdvancedChart ohlcvData={MOCK_BARS} isLoading={false} />);
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows skeleton until CHART_LAYOUT_SETTLED after full SET_OHLCV when chart is ready', () => {
@@ -194,11 +200,13 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
 
     rerender(<AdvancedChart ohlcvData={altBars} ohlcvSeriesKey="range-b" />);
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     const webViewAfterRerender = getByTestId('mock-webview');
     act(() => {
@@ -220,7 +228,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
   });
 
   it('sends OHLCV data on WebView load end', () => {
@@ -795,7 +805,7 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(onSkeletonHidden).not.toHaveBeenCalled();
 
     rerender(
@@ -806,7 +816,9 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -848,7 +860,9 @@ describe('AdvancedChart', () => {
     });
 
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
 
     onSkeletonHidden.mockClear();
     rerender(
@@ -859,7 +873,7 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     const webViewAfter = getByTestId('mock-webview');
     act(() => {
@@ -880,7 +894,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
   });
 
@@ -908,7 +924,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(queryByTestId('mock-webview')).not.toBeOnTheScreen();
     expect(onSkeletonHidden).not.toHaveBeenCalled();
   });
@@ -943,7 +961,7 @@ describe('AdvancedChart', () => {
     );
     expect(onError).not.toHaveBeenCalled();
     expect(queryByText(/Failed to load chart/)).not.toBeOnTheScreen();
-    expect(queryByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(queryByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(getByTestId('mock-webview')).toBeOnTheScreen();
   });
 
@@ -968,7 +986,7 @@ describe('AdvancedChart', () => {
     expect(onInitFailed).toHaveBeenCalledWith('WebView failed to load');
     expect(onError).not.toHaveBeenCalled();
     expect(queryByText(/Failed to load chart/)).not.toBeOnTheScreen();
-    expect(queryByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(queryByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(getByTestId('mock-webview')).toBeOnTheScreen();
   });
 
@@ -992,7 +1010,9 @@ describe('AdvancedChart', () => {
     expect(
       getByText(/Failed to load chart: early init error/),
     ).toBeOnTheScreen();
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(queryByTestId('mock-webview')).not.toBeOnTheScreen();
   });
 
@@ -1178,6 +1198,145 @@ describe('AdvancedChart', () => {
       'https://www.tradingview.com/from-bridge',
     );
     expect(onChartTradingViewClicked).toHaveBeenCalledTimes(1);
+  });
+
+  describe('deeplink guard', () => {
+    const MALICIOUS_URLS = [
+      'ethereum:0x000000000000000000000000000000000000dEaD@1?value=1e16',
+      'metamask://send/0x000000000000000000000000000000000000dEaD@1?value=1e16',
+      'wc:abc@2?relay-protocol=irn&symKey=xyz',
+      'https://link.metamask.io/send/0xdead?value=1e16',
+      'https://metamask.app.link/wc?uri=wc:abc@2',
+      'https://attacker.com/phishing',
+      'http://www.tradingview.com/insecure',
+      'not a url',
+    ];
+
+    let openURLSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      jest.mocked(Date.now).mockReturnValue(10000);
+      mockIsAvailable.mockResolvedValue(true);
+      openURLSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      openURLSpy.mockRestore();
+      mockIsAvailable.mockResolvedValue(true);
+    });
+
+    it.each(MALICIOUS_URLS)(
+      'does not open %s from WebView onOpenWindow',
+      async (url) => {
+        // Force the Linking.openURL fallback path so both openers are covered.
+        mockIsAvailable.mockResolvedValue(false);
+        const onChartTradingViewClicked = jest.fn();
+        const { getByTestId } = render(
+          <AdvancedChart
+            ohlcvData={MOCK_BARS}
+            onChartTradingViewClicked={onChartTradingViewClicked}
+          />,
+        );
+
+        act(() => {
+          getByTestId('mock-webview').props.onOpenWindow({
+            nativeEvent: { targetUrl: url },
+          });
+        });
+        await act(flushMicrotasks);
+
+        expect(mockInAppBrowserOpen).not.toHaveBeenCalled();
+        expect(openURLSpy).not.toHaveBeenCalled();
+        expect(onChartTradingViewClicked).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(MALICIOUS_URLS)(
+      'does not open %s from CHART_TRADINGVIEW_CLICKED bridge message',
+      async (url) => {
+        const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+        act(() => {
+          getByTestId('mock-webview').props.onMessage({
+            nativeEvent: {
+              data: JSON.stringify({
+                type: 'CHART_TRADINGVIEW_CLICKED',
+                payload: { url },
+              }),
+            },
+          });
+        });
+        await act(flushMicrotasks);
+
+        expect(mockInAppBrowserOpen).not.toHaveBeenCalled();
+        expect(openURLSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not let a blocked URL consume the debounce window', async () => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+      const webView = getByTestId('mock-webview');
+
+      act(() => {
+        webView.props.onOpenWindow({
+          nativeEvent: { targetUrl: MALICIOUS_URLS[0] },
+        });
+        webView.props.onOpenWindow({
+          nativeEvent: { targetUrl: 'https://www.tradingview.com/' },
+        });
+      });
+      await act(flushMicrotasks);
+
+      expect(mockInAppBrowserOpen).toHaveBeenCalledTimes(1);
+      expect(mockInAppBrowserOpen).toHaveBeenCalledWith(
+        'https://www.tradingview.com/',
+      );
+    });
+
+    it('keeps originWhitelist permissive so navigations reach the guard', () => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+      expect(getByTestId('mock-webview').props.originWhitelist).toEqual(['*']);
+    });
+
+    it.each([
+      ['ethereum:0xdead@1?value=1', false],
+      ['metamask://send/0xdead', false],
+      ['wc:abc@2', false],
+      ['intent://scan/#Intent;scheme=zxing;end', false],
+      ['https://www.tradingview.com/', true],
+      ['https://charting-assets.static.metamask.io/lib/iframe.html', true],
+      ['http://localhost:8080/charting_library/', true],
+      ['about:blank', true],
+      ['data:text/html,hi', true],
+      ['blob:https://example.com/uuid', true],
+    ])('onShouldStartLoadWithRequest(%s) returns %s', (url, expected) => {
+      const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+      expect(
+        getByTestId('mock-webview').props.onShouldStartLoadWithRequest({
+          url,
+        }),
+      ).toBe(expected);
+    });
+
+    it('only allows TradingView domains for external opens', () => {
+      // TradingView domains are allowed
+      expect(isSafeExternalUrl('https://www.tradingview.com/')).toBe(true);
+      expect(isSafeExternalUrl('https://tradingview.com/chart')).toBe(true);
+
+      // MetaMask universal links are blocked
+      expect(isSafeExternalUrl('https://link.metamask.io/send/0xdead')).toBe(
+        false,
+      );
+      expect(isSafeExternalUrl('https://metamask.app.link/wc')).toBe(false);
+
+      // Other HTTPS domains are blocked
+      expect(isSafeExternalUrl('https://attacker.com/phishing')).toBe(false);
+      expect(
+        isSafeExternalUrl('https://charting-assets.static.metamask.io/'),
+      ).toBe(false);
+    });
   });
 
   it('sends SET_POSITION_LINES when positionLines prop changes', () => {
@@ -1404,6 +1563,74 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('sends SET_AVATAR_MARKERS with markers and images once per change', () => {
+    const avatarMarkers: AvatarMarker[] = [
+      { id: 'm1', time: 1000000, intent: 'enter', rank: 0 },
+    ];
+    const avatarImages = { 'https://cdn/a.png': 'data:image/png;base64,AAA' };
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} />,
+    );
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+    mockPostMessage.mockClear();
+
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+    rerender(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        avatarMarkers={avatarMarkers}
+        avatarImages={avatarImages}
+      />,
+    );
+
+    const avatarPosts = mockPostMessage.mock.calls.filter(([raw]) =>
+      String(raw).includes('SET_AVATAR_MARKERS'),
+    );
+    expect(avatarPosts).toEqual([
+      [
+        JSON.stringify({
+          type: 'SET_AVATAR_MARKERS',
+          payload: { markers: avatarMarkers, avatars: avatarImages },
+        }),
+      ],
+    ]);
+  });
+
+  it('calls onAvatarMarkerPress with every id from AVATAR_MARKER_PRESSED', () => {
+    const onAvatarMarkerPress = jest.fn();
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        onAvatarMarkerPress={onAvatarMarkerPress}
+      />,
+    );
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'AVATAR_MARKER_PRESSED',
+            payload: { ids: ['m1', 'm2'] },
+          }),
+        },
+      });
+    });
+
+    expect(onAvatarMarkerPress).toHaveBeenCalledWith(['m1', 'm2']);
+  });
+
   it('sends REALTIME_UPDATE when realtimeBar changes', () => {
     const { getByTestId, rerender } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} />,
@@ -1515,6 +1742,64 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('re-sends chartType after CHART_READY so a missed load-time message is recovered', () => {
+    const { getByTestId } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} chartType={ChartType.Candles} />,
+    );
+
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+    act(() => {
+      webView.props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+
+    expect(mockPostMessage).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: 'SET_CHART_TYPE',
+        payload: { type: ChartType.Candles },
+      }),
+    );
+  });
+
+  it('sends SET_CHART_TYPE before ADD_INDICATOR when CHART_READY and CHART_LAYOUT_SETTLED commit together', () => {
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        chartType={ChartType.Candles}
+        indicators={['MA50']}
+      />,
+    );
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+
+    act(() => {
+      ['CHART_READY', 'CHART_LAYOUT_SETTLED'].forEach((type) =>
+        webView.props.onMessage({
+          nativeEvent: { data: JSON.stringify({ type, payload: {} }) },
+        }),
+      );
+    });
+
+    const types = mockPostMessage.mock.calls.map(
+      (call) => JSON.parse(call[0] as string).type,
+    );
+    expect(types).toContain('ADD_INDICATOR');
+    expect(types.indexOf('SET_CHART_TYPE')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('SET_CHART_TYPE')).toBeLessThan(
+      types.indexOf('ADD_INDICATOR'),
+    );
+  });
+
   it('includes current price and volume colors in SET_THEME_COLORS updates', async () => {
     const currentPriceColor = mockTheme.colors.text.default;
     const volumeSuccessColor = 'rgba(0, 255, 0, 0.3)';
@@ -1585,7 +1870,7 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     act(() => {
       webView.props.onLoadEnd();
@@ -1615,9 +1900,9 @@ describe('AdvancedChart', () => {
     expect(addIndicatorCall).toBeDefined();
   });
 
-  it('posts SET_MA_VISIBILITY without MA200 when it is removed from selectedMAs', () => {
+  it('adds and removes moving averages via ADD/REMOVE_INDICATOR', () => {
     const { getByTestId, rerender } = render(
-      <AdvancedChart ohlcvData={MOCK_BARS} selectedMAs={['MA200', 'MA50']} />,
+      <AdvancedChart ohlcvData={MOCK_BARS} indicators={['MA200', 'MA50']} />,
     );
     const webView = getByTestId('mock-webview');
     act(() => {
@@ -1637,17 +1922,105 @@ describe('AdvancedChart', () => {
         },
       });
     });
-    const maMessages = () =>
-      mockPostMessage.mock.calls
-        .map((call) => JSON.parse(call[0] as string))
-        .filter((m) => m.type === 'SET_MA_VISIBILITY');
-    expect(maMessages().at(-1)?.payload.visible).toEqual(['MA200', 'MA50']);
+    const sentMessages = () =>
+      mockPostMessage.mock.calls.map((call) => JSON.parse(call[0] as string));
+    const added = sentMessages()
+      .filter((m) => m.type === 'ADD_INDICATOR')
+      .map((m) => m.payload.name);
+    expect(added).toEqual(['MA200', 'MA50']);
+    act(() => {
+      ['MA200', 'MA50'].forEach((name) =>
+        webView.props.onMessage({
+          nativeEvent: {
+            data: JSON.stringify({
+              type: 'INDICATOR_ADDED',
+              payload: { name, id: `sid-${name}` },
+            }),
+          },
+        }),
+      );
+    });
 
     mockPostMessage.mockClear();
-    rerender(<AdvancedChart ohlcvData={MOCK_BARS} selectedMAs={['MA50']} />);
+    rerender(<AdvancedChart ohlcvData={MOCK_BARS} indicators={['MA50']} />);
 
-    expect(maMessages()).toHaveLength(1);
-    expect(maMessages()[0].payload.visible).toEqual(['MA50']);
+    expect(sentMessages()).toEqual([
+      { type: 'REMOVE_INDICATOR', payload: { name: 'MA200' } },
+    ]);
+    expect(sentMessages().some((m) => m.type === 'SET_MA_VISIBILITY')).toBe(
+      false,
+    );
+  });
+
+  it('removes an indicator deselected before its INDICATOR_ADDED ack arrived', () => {
+    const { getByTestId, rerender } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} indicators={['MA20']} />,
+    );
+    const webView = getByTestId('mock-webview');
+    const send = (type: string, payload: Record<string, unknown> = {}) =>
+      act(() => {
+        webView.props.onMessage({
+          nativeEvent: { data: JSON.stringify({ type, payload }) },
+        });
+      });
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    send('CHART_READY');
+    send('CHART_LAYOUT_SETTLED');
+    const sentMessages = () =>
+      mockPostMessage.mock.calls.map((call) => JSON.parse(call[0] as string));
+    expect(
+      sentMessages().some(
+        (m) => m.type === 'ADD_INDICATOR' && m.payload.name === 'MA20',
+      ),
+    ).toBe(true);
+
+    // Deselected while the create is still in flight (no ack yet).
+    rerender(<AdvancedChart ohlcvData={MOCK_BARS} indicators={[]} />);
+    mockPostMessage.mockClear();
+
+    // The in-flight create completes after the deselect.
+    send('INDICATOR_ADDED', { name: 'MA20', id: 'sid-MA20' });
+
+    expect(sentMessages()).toContainEqual({
+      type: 'REMOVE_INDICATOR',
+      payload: { name: 'MA20' },
+    });
+  });
+
+  it('serializes indicatorDefinitions and legendMode into the WebView CONFIG', () => {
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        legendMode="overlay"
+        indicatorDefinitions={{
+          EMA21: {
+            study: {
+              name: 'Moving Average Exponential',
+              inputs: { length: 21 },
+            },
+          },
+        }}
+      />,
+    );
+
+    const html: string = getByTestId('mock-webview').props.source.html;
+
+    expect(html).toContain('legendMode: "overlay"');
+    expect(html).toContain('indicatorDefinitions: {');
+    expect(html).toContain('"Moving Average Exponential"');
+    expect(html).toContain('"MACD"');
+    expect(html).not.toContain('legendOverlay:');
+    expect(html).not.toContain('indicatorColors:');
+  });
+
+  it('defaults legendMode to none', () => {
+    const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
+
+    expect(getByTestId('mock-webview').props.source.html).toContain(
+      'legendMode: "none"',
+    );
   });
 
   it('displays error screen for errors before CHART_READY', () => {
@@ -1701,7 +2074,7 @@ describe('AdvancedChart', () => {
     });
 
     expect(queryByText(/Load failed/)).not.toBeOnTheScreen();
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
   });
 
   it('waits for indicator and legend WebView messages before hiding skeleton', () => {
@@ -1710,7 +2083,7 @@ describe('AdvancedChart', () => {
       <AdvancedChart
         ohlcvData={MOCK_BARS}
         indicators={['RSI', 'MACD']}
-        legendOverlay={getTokenDetailsLegendOverlay(AppThemeKey.dark)}
+        legendMode="overlay"
         onSkeletonHidden={onSkeletonHidden}
       />,
     );
@@ -1727,7 +2100,7 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(onSkeletonHidden).not.toHaveBeenCalled();
 
     act(() => {
@@ -1751,7 +2124,7 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     act(() => {
       webView.props.onMessage({
@@ -1761,7 +2134,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -1795,6 +2170,32 @@ describe('AdvancedChart', () => {
     });
 
     expect(onChartLayoutSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes the visible bars range from CHART_LAYOUT_SETTLED to onChartLayoutSettled', () => {
+    const onChartLayoutSettled = jest.fn();
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        onChartLayoutSettled={onChartLayoutSettled}
+      />,
+    );
+
+    act(() => {
+      getByTestId('mock-webview').props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({
+            type: 'CHART_LAYOUT_SETTLED',
+            payload: { visibleFromMs: 1000, visibleToMs: 2000 },
+          }),
+        },
+      });
+    });
+
+    expect(onChartLayoutSettled).toHaveBeenCalledWith({
+      visibleFromMs: 1000,
+      visibleToMs: 2000,
+    });
   });
 
   it('removeIndicator does not postMessage before chart is ready', () => {
@@ -1991,7 +2392,9 @@ describe('AdvancedChart', () => {
     });
 
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
 
     rerender(
       <AdvancedChart
@@ -2002,7 +2405,9 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
   });
 
@@ -2197,7 +2602,7 @@ describe('AdvancedChart', () => {
       <AdvancedChart
         ohlcvData={MOCK_BARS}
         indicators={[]}
-        legendOverlay={getTokenDetailsLegendOverlay(AppThemeKey.dark)}
+        legendMode="overlay"
         onSkeletonHidden={onSkeletonHidden}
       />,
     );
@@ -2214,19 +2619,23 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
 
     rerender(
       <AdvancedChart
         ohlcvData={MOCK_BARS}
         indicators={['RSI']}
-        legendOverlay={getTokenDetailsLegendOverlay(AppThemeKey.dark)}
+        legendMode="overlay"
         onSkeletonHidden={onSkeletonHidden}
       />,
     );
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
   });
 });

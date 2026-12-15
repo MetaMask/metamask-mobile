@@ -247,5 +247,16 @@ describe('qrSyncController selectors', () => {
 
       expect(selectQrSyncPresentation(state)).toBe('instructions');
     });
+
+    it('keeps device-linked while Phase C metadata provisioning is pending', () => {
+      const state = buildState({
+        phase: QrSyncPhases.COMPLETED,
+        pendingSecretImports: null,
+        provisioningStatus: QrSyncProvisioningStatuses.SECRETS_IMPORTED,
+        provisioningMetadata,
+      });
+
+      expect(selectQrSyncPresentation(state)).toBe('device-linked');
+    });
   });
 });

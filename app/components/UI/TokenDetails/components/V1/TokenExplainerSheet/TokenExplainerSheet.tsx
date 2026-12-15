@@ -73,7 +73,7 @@ export const TokenExplainerSheet: React.FC<TokenExplainerSheetProps> = ({
         onPress: onClose,
         testID: TokenExplainerSheetSelectors.GOT_IT_BUTTON,
       }}
-      twClassName="px-5 pt-6"
+      className="px-5 pt-6"
     />
   </BottomSheet>
 );

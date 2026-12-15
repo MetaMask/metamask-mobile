@@ -49,12 +49,12 @@ const KYCFailedContent = ({
             strings('card.card_onboarding.kyc_failed.description')
           }
           titleProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: 'kyc-failed-title',
           }}
           titleWrapperProps={{ justifyContent: BoxJustifyContent.Center }}
           bottomLabelProps={{
-            twClassName: 'text-center',
+            className: 'text-center',
             testID: 'kyc-failed-description',
           }}
           bottomLabelWrapperProps={{
@@ -64,7 +64,7 @@ const KYCFailedContent = ({
             <Box
               alignItems={BoxAlignItems.Center}
               justifyContent={BoxJustifyContent.End}
-              twClassName="mb-5 w-full"
+              className="mb-5 w-full"
               testID="kyc-failed-illustration"
             >
               <VbaAccountCreateFailure name="vba-account-create-failure" />

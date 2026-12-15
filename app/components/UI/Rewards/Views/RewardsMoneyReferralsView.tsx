@@ -16,6 +16,7 @@ import ShareCodeSheet from '../components/Money/ShareCodeSheet';
 import TradingActivityListView from '../components/Money/TradingActivityListView';
 import { useReferralEarningsLedger } from '../hooks/useReferralEarningsLedger';
 import { useReferralFunnel } from '../hooks/useReferralFunnel';
+import { formatNumber } from '../utils/formatUtils';
 import { isShareableReferralCode } from '../utils/shareableReferralCode';
 
 export const REWARDS_MONEY_REFERRALS_VIEW_TEST_IDS = {
@@ -44,6 +45,16 @@ const RewardsMoneyReferralsView: React.FC = () => {
     void fetchReferralFunnel({ forceFresh: true });
   }, [fetchReferralFunnel]);
   const list = useReferralEarningsLedger(profileId);
+  // This page has no empty state, so a list that settled with no rows would
+  // leave the history title over nothing. Rows on screen, a load or refresh in
+  // flight, and a failed list all keep it: the rows, the skeleton and the error
+  // banner render under it.
+  const hasLoadedEmptyList =
+    list.items?.length === 0 &&
+    !list.isLoading &&
+    !list.isLoadingMore &&
+    !list.isRefreshing &&
+    !list.error;
 
   // The same rule as the dashboard's Share button: no usable code, no share.
   const canShareCode = isShareableReferralCode(
@@ -95,12 +106,13 @@ const RewardsMoneyReferralsView: React.FC = () => {
                 funnelFailed={Boolean(funnelEntry?.error)}
                 funnelRefreshing={Boolean(funnelEntry?.loading)}
                 onRetryFunnel={retryFunnel}
+                showHistoryTitle={!hasLoadedEmptyList}
                 extraRows={[
                   {
                     key: 'confirmed',
                     label: localizedText.funnelConfirmed,
                     value: funnel
-                      ? String(funnel.enrolled)
+                      ? formatNumber(funnel.enrolled)
                       : FUNNEL_UNAVAILABLE,
                     iconName: IconName.UserCheck,
                     placement: 'before',
@@ -109,7 +121,7 @@ const RewardsMoneyReferralsView: React.FC = () => {
                     key: 'feeGenerating',
                     label: localizedText.funnelFeeGenerating,
                     value: funnel
-                      ? String(funnel.earning_generating)
+                      ? formatNumber(funnel.earning_generating)
                       : FUNNEL_UNAVAILABLE,
                     iconName: IconName.Coin,
                     placement: 'before',

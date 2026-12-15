@@ -23,6 +23,7 @@ import {
   getPostQuoteTransactionType,
   isTransactionPayWithdraw,
 } from '../../utils/transaction';
+import { isEvmRequiredToken } from '../../utils/transaction-pay';
 import { useSelector } from 'react-redux';
 import {
   selectMetaMaskPayTokensFlags,
@@ -45,6 +46,7 @@ import { useTransactionAccountOverride } from '../transactions/useTransactionAcc
 import { useRampsPaymentMethods } from '../../../../UI/Ramp/hooks/useRampsPaymentMethods';
 import { useAutomaticMoneyAccountPayToken } from './useAutomaticMoneyAccountPayToken';
 import { useIsMoneyAccountFlagDefault } from './useIsMoneyAccountFlagDefault';
+import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { selectEvmAssetIdEncoder } from '../../../../../selectors/assets/assets-controller';
 
 export interface SetPayTokenRequest {
@@ -91,7 +93,10 @@ export function useAutomaticTransactionPayToken({
   );
 
   const targetToken = useMemo(
-    () => requiredTokens.find((token) => !token.allowUnderMinimum),
+    () =>
+      requiredTokens
+        .filter(isEvmRequiredToken)
+        .find((token) => !token.allowUnderMinimum),
     [requiredTokens],
   );
 
@@ -110,9 +115,10 @@ export function useAutomaticTransactionPayToken({
   const isMoneyAccountWithdraw = hasTransactionType(transactionMeta, [
     TransactionType.moneyAccountWithdraw,
   ]);
-  const isMoneyAccountDeposit = hasTransactionType(transactionMeta, [
-    TransactionType.moneyAccountDeposit,
-  ]);
+  const isMoneyAccountDeposit = hasTransactionType(
+    transactionMeta,
+    MONEY_ACCOUNT_DEPOSIT_TYPES,
+  );
   const paymentOverride = useSelector((state: RootState) =>
     selectPaymentOverrideByTransactionId(state, transactionId ?? ''),
   );

@@ -95,7 +95,7 @@ describe('useRefreshOnClosedMarket', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it('reads nothing while the Up/Down flag is off', () => {
+  it('reads nothing on a Venue without Up/Down', () => {
     jest.mocked(useUpDownEnabled).mockReturnValue(false);
 
     render(WINDOW_ID, NOT_TRADEABLE);

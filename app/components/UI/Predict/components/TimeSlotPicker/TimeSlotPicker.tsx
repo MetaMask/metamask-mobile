@@ -80,11 +80,13 @@ const PulseDot: React.FC = () => {
 
   return (
     <Box
-      twClassName={`w-[${PULSE_RING_SIZE}px] h-[${PULSE_RING_SIZE}px] items-center justify-center`}
+      // eslint-disable-next-line tailwindcss/no-custom-classname
+      className={`w-[${PULSE_RING_SIZE}px] h-[${PULSE_RING_SIZE}px] items-center justify-center`}
     >
       <Animated.View style={[ringBaseStyle, ringAnimatedStyle]} />
       <Box
-        twClassName={`w-[${PULSE_DOT_SIZE}px] h-[${PULSE_DOT_SIZE}px] rounded-full bg-success-default`}
+        // eslint-disable-next-line tailwindcss/no-custom-classname
+        className={`w-[${PULSE_DOT_SIZE}px] h-[${PULSE_DOT_SIZE}px] rounded-full bg-success-default`}
       />
     </Box>
   );
@@ -149,7 +151,7 @@ const TimeSlotPill: React.FC<TimeSlotPillProps> = ({
         alignItems={BoxAlignItems.Center}
         backgroundColor={bg}
         borderColor={border}
-        twClassName={`px-3 py-2 rounded-full gap-2 ${border ? 'border' : ''} ${bgClassName ?? ''}`}
+        className={`gap-2 rounded-full px-3 py-2 ${border ? 'border' : ''} ${bgClassName ?? ''}`}
       >
         {isLive && <PulseDot />}
         {isLive && countdown ? (

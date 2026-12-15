@@ -96,7 +96,7 @@ const ManageAccountRow = ({
       testID={getManageAccountRowId(accountGroup.id)}
     >
       <Box
-        twClassName={`flex-1 ${isHidden ? 'opacity-50' : ''}`}
+        className={`flex-1 ${isHidden ? 'opacity-50' : ''}`}
         pointerEvents={isHidden ? 'none' : 'auto'}
         accessibilityElementsHidden={isHidden}
         importantForAccessibility={isHidden ? 'no-hide-descendants' : 'auto'}

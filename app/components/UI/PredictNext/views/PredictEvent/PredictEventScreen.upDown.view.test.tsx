@@ -5,8 +5,13 @@ import {
   mockPredictNextMessenger,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { ButtonIcon } from '@metamask/design-system-react-native';
+import { Share, StyleSheet } from 'react-native';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -20,6 +25,7 @@ import {
 } from '../../contracts/v1/marketData';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
 import type {
+  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictTimestamp,
@@ -31,6 +37,7 @@ import { EventMarketListTestIds } from './internal/EventMarketList.testIds';
 import { PredictMarketHistoryTestIds } from './internal/PredictMarketHistory.testIds';
 import { WindowSettlementSheetTestIds } from './internal/WindowSettlementSheet.testIds';
 import { UpDownEventBodyTestIds } from './internal/upDown/UpDownEventBody.testIds';
+import { buildPredictEventShareUrl } from './internal/usePredictNextEventShare';
 import { PredictEventScreenTestIds } from './PredictEventScreen.testIds';
 
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
@@ -39,12 +46,12 @@ const messengerSubscribe = Engine.controllerMessenger
   .subscribe as unknown as jest.Mock;
 const venueId = 'kalshi' as PredictVenueId;
 
-const UP_DOWN_ENABLED = {
+const KALSHI_ENABLED = {
   predictConfig: {
     enabled: true,
     venues: {
       polymarket: { enabled: false },
-      kalshi: { enabled: true, cryptoUpDown: { enabled: true } },
+      kalshi: { enabled: true },
     },
     venueSelection: { enabled: false },
   },
@@ -106,12 +113,11 @@ const serveEvent = (event: PredictEvent, positions: unknown[] = []) =>
 
 const renderEvent = (
   event: PredictEvent,
-  flags: Record<string, unknown>,
   options: { privacyMode?: boolean } = {},
 ) =>
   renderPredictEventScreen(
     { venueId, eventId: event.id, titleSnapshot: '' },
-    { remoteFeatureFlags: flags, privacyMode: options.privacyMode },
+    { remoteFeatureFlags: KALSHI_ENABLED, privacyMode: options.privacyMode },
   );
 
 const upContext = (event: PredictEvent, marketLabels?: string[]) => ({
@@ -209,6 +215,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
   afterEach(() => {
     netInfoMock.__resetMockNetInfo();
+    jest.restoreAllMocks();
   });
 
   describe('header', () => {
@@ -221,7 +228,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         closesAt: thisYearEnd,
       };
       serveEvent(currentYearEvent);
-      const view = renderEvent(currentYearEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(currentYearEvent);
 
       const end = await view.findByTestId(PredictEventScreenTestIds.WINDOW_END);
 
@@ -231,7 +238,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       expect(
         view.queryByTestId(PredictEventScreenTestIds.CATEGORY),
       ).not.toBeOnTheScreen();
-      expect(view.queryByText('crypto')).not.toBeOnTheScreen();
+      expect(view.queryByText('Crypto')).not.toBeOnTheScreen();
       expect(
         view.getByTestId(PredictEventScreenTestIds.TITLE),
       ).toHaveTextContent('Bitcoin up or down');
@@ -243,23 +250,24 @@ describe('PredictEventScreen for an Up/Down window', () => {
         closesAt: 'soon',
       } as unknown as PredictEvent;
       serveEvent(broken);
-      const view = renderEvent(broken, UP_DOWN_ENABLED);
+      const view = renderEvent(broken);
 
       expect(
         await view.findByTestId(PredictEventScreenTestIds.CATEGORY),
-      ).toHaveTextContent('crypto');
+      ).toHaveTextContent('Crypto');
       expect(
         view.queryByTestId(PredictEventScreenTestIds.WINDOW_END),
       ).not.toBeOnTheScreen();
     });
 
-    it('keeps the category and no end time when the Up/Down flag is off', async () => {
-      serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, {});
+    it('keeps the category and no end time for a standard Event without a window', async () => {
+      const standardEvent = { ...liveEvent, window: undefined };
+      serveEvent(standardEvent);
+      const view = renderEvent(standardEvent);
 
       expect(
         await view.findByTestId(PredictEventScreenTestIds.CATEGORY),
-      ).toHaveTextContent('crypto');
+      ).toHaveTextContent('Crypto');
       expect(
         view.queryByTestId(PredictEventScreenTestIds.WINDOW_END),
       ).not.toBeOnTheScreen();
@@ -273,7 +281,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
     it('explains how the window settles from the (i) button', async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
 
       fireEvent.press(
         await view.findByTestId(PredictEventScreenTestIds.WINDOW_INFO_BUTTON),
@@ -288,12 +296,69 @@ describe('PredictEventScreen for an Up/Down window', () => {
         /^This market settles on the average BTC price over the last 60 seconds before it closes, as reported by the CF Benchmarks BRTI index\./u,
       );
     });
+
+    it('seats the back and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent);
+
+      await view.findByTestId(PredictEventScreenTestIds.SHARE_BUTTON);
+      const capsules = view.UNSAFE_getAllByType(CapsuleGlass);
+
+      expect(capsules).toHaveLength(2);
+      expect(
+        capsules.map((capsule) => capsule.findByType(ButtonIcon).props.testID),
+      ).toEqual(
+        expect.arrayContaining([
+          PredictEventScreenTestIds.BACK,
+          PredictEventScreenTestIds.SHARE_BUTTON,
+        ]),
+      );
+      for (const capsule of capsules) {
+        const surface = capsule.findAll(
+          (node) =>
+            typeof node.type === 'string' &&
+            StyleSheet.flatten(node.props.style)?.width === 40 &&
+            StyleSheet.flatten(node.props.style)?.height === 40,
+        );
+
+        expect(surface).toHaveLength(1);
+        expect(surface[0]).toHaveStyle({ width: 40, height: 40 });
+      }
+    });
+
+    it('shares the Up/Down Event deep link from the header', async () => {
+      const shareSpy = jest
+        .spyOn(Share, 'share')
+        .mockResolvedValue({ action: Share.dismissedAction });
+      try {
+        serveEvent(liveEvent);
+        const view = renderEvent(liveEvent);
+        const shareButton = await view.findByTestId(
+          PredictEventScreenTestIds.SHARE_BUTTON,
+        );
+        const expectedUrl = buildPredictEventShareUrl(venueId, liveEvent.id);
+
+        await act(async () => {
+          fireEvent.press(shareButton);
+        });
+
+        expect(shareSpy).toHaveBeenCalledWith(
+          {
+            url: expectedUrl,
+            message: 'Check out this prediction market on MetaMask',
+          },
+          {},
+        );
+      } finally {
+        shareSpy.mockRestore();
+      }
+    });
   });
 
   describe('price to beat', () => {
     it("shows the window's price with its own decimals", async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
 
       expect(
         await view.findByTestId(PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE),
@@ -303,7 +368,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
     it('shows -- while Kalshi has not set the price', async () => {
       serveEvent(priceTbdEvent);
-      const view = renderEvent(priceTbdEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(priceTbdEvent);
 
       expect(
         await view.findByTestId(PredictEventScreenTestIds.PRICE_TO_BEAT_VALUE),
@@ -315,7 +380,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
   describe('market history', () => {
     it('does not chart the Market and offers no range', async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
       await view.findByTestId(PredictEventScreenTestIds.PRICE_TO_BEAT);
 
       expect(
@@ -332,8 +397,9 @@ describe('PredictEventScreen for an Up/Down window', () => {
     });
 
     it('charts the Market of a standard Event as before', async () => {
-      serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, {});
+      const standardEvent = { ...liveEvent, window: undefined };
+      serveEvent(standardEvent);
+      const view = renderEvent(standardEvent);
 
       expect(
         await view.findByTestId(PredictMarketHistoryTestIds.CHART),
@@ -347,7 +413,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
   describe('Up and Down actions', () => {
     it('shows Up and Down under the page with their cents, and no Market card', async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
 
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.UP_BUTTON),
@@ -362,7 +428,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
     it('opens the Order flow for Down', async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
 
       const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
       expect(down.props.accessibilityLabel).toContain('Down');
@@ -384,7 +450,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         ],
       });
       serveEvent(noQuote);
-      const view = renderEvent(noQuote, UP_DOWN_ENABLED);
+      const view = renderEvent(noQuote);
 
       const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
 
@@ -396,10 +462,33 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
     });
 
+    it('disables a side with the empty-book Ask Price of 1', async () => {
+      const emptyBook = withMarket(liveEvent, {
+        outcomes: [
+          liveEvent.markets[0].outcomes[0],
+          {
+            ...liveEvent.markets[0].outcomes[1],
+            askPrice: '1' as PredictDecimal,
+          },
+        ],
+      });
+      serveEvent(emptyBook);
+      const view = renderEvent(emptyBook);
+
+      const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
+
+      expect(down).toHaveTextContent('Down · --');
+      expect(down.props.accessibilityLabel).toContain('price unavailable');
+      expect(down.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
+    });
+
     it('keeps the Market card with Yes and No on a standard Event', async () => {
-      serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, {});
-      const id = marketId(liveEvent);
+      const standardEvent = { ...liveEvent, window: undefined };
+      serveEvent(standardEvent);
+      const view = renderEvent(standardEvent);
+      const id = marketId(standardEvent);
 
       const card = await view.findByTestId(MarketStandardCardTestIds.card(id));
 
@@ -414,7 +503,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
     it('counts to the open with no Up or Down buttons', async () => {
       const upcoming = closingIn(fixtureLiveEvent, 20 * MINUTE_MS);
       serveEvent(upcoming);
-      const view = renderEvent(upcoming, UP_DOWN_ENABLED);
+      const view = renderEvent(upcoming);
 
       const countdown = await view.findByTestId(
         UpDownEventBodyTestIds.COUNTDOWN,
@@ -435,7 +524,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
   describe('live window', () => {
     it('shows the countdown, the live price with its gap and the live chart', async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
       await view.findByTestId(UpDownEventBodyTestIds.ROOT);
       await waitForIndexWatch();
 
@@ -471,7 +560,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
     it('shows a skeleton until two points arrive', async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
 
       const skeleton = await view.findByTestId(
         UpDownEventBodyTestIds.CHART_SKELETON,
@@ -487,7 +576,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       jest.mocked(getTotalMemorySync).mockReturnValue(2 * 1024 ** 3);
       try {
         serveEvent(liveEvent);
-        const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+        const view = renderEvent(liveEvent);
         await view.findByTestId(UpDownEventBodyTestIds.ROOT);
         await waitForIndexWatch();
 
@@ -509,7 +598,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       netInfoMock.__setMockNetInfo({ type: 'vpn', isInternetReachable: true });
       try {
         serveEvent(liveEvent);
-        const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+        const view = renderEvent(liveEvent);
         await view.findByTestId(UpDownEventBodyTestIds.ROOT);
         await waitForIndexWatch();
 
@@ -531,7 +620,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
     it('turns the countdown red in the last minute and keeps the actions', async () => {
       const closing = closingIn(fixtureLiveEvent, 30_000);
       serveEvent(closing);
-      const view = renderEvent(closing, UP_DOWN_ENABLED);
+      const view = renderEvent(closing);
 
       const timer = await view.findByTestId(
         UpDownEventBodyTestIds.COUNTDOWN_TIMER,
@@ -548,7 +637,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
   describe('chart states', () => {
     it('keeps the last data with a delayed note when the price goes stale', async () => {
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
       await view.findByTestId(UpDownEventBodyTestIds.ROOT);
       await waitForIndexWatch();
       emitIndex('indexSnapshotUpdated', indexSnapshot(liveEvent, '60500.12'));
@@ -577,7 +666,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         isInternetReachable: false,
       });
       serveEvent(liveEvent);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
 
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.CHART_DISCONNECTED),
@@ -598,7 +687,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
       });
       try {
         serveEvent(liveEvent);
-        const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+        const view = renderEvent(liveEvent);
 
         expect(
           await view.findByTestId(UpDownEventBodyTestIds.CHART_PAUSED),
@@ -620,7 +709,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
   describe('price to beat not set', () => {
     it('shows -- and no gap, and draws the chart with no target', async () => {
       serveEvent(priceTbdEvent);
-      const view = renderEvent(priceTbdEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(priceTbdEvent);
       await view.findByTestId(UpDownEventBodyTestIds.ROOT);
       await waitForIndexWatch();
 
@@ -650,7 +739,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         status: 'closed',
       });
       serveEvent(closed);
-      const view = renderEvent(closed, UP_DOWN_ENABLED);
+      const view = renderEvent(closed);
 
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
@@ -668,7 +757,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
 
     it('shows the result and the settled price, with no live chart or watch', async () => {
       serveEvent(settledEvent);
-      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(settledEvent);
 
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
@@ -708,7 +797,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         return Promise.resolve(undefined);
       });
 
-      const view = renderEvent(determinedEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(determinedEvent);
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
       ).toHaveTextContent('Down won');
@@ -749,7 +838,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         return Promise.resolve(undefined);
       });
 
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
       const id = marketId(liveEvent);
       await view.findByTestId(EventMarketListTestIds.positionValue(id, 'yes'));
       await waitForIndexWatch();
@@ -801,7 +890,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         unrealizedPnlPercent: undefined,
       });
       serveEvent(disputed, [position]);
-      const view = renderEvent(disputed, UP_DOWN_ENABLED);
+      const view = renderEvent(disputed);
 
       expect(
         await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE),
@@ -825,7 +914,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         return Promise.resolve(undefined);
       });
 
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
       await waitForIndexWatch();
       emitIndex('indexSnapshotUpdated', indexSnapshot(liveEvent, '60500.12'));
       emitIndex('indexUpdated', {
@@ -880,41 +969,70 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
     });
 
-    it('opens the next window from the next round button', async () => {
-      // The next window is the one that is trading now.
+    it('shows the next window without counting a second asset view', async () => {
+      const trackEvent = jest.spyOn(analytics, 'trackEvent');
+      const next = {
+        ...liveEvent,
+        id: 'KXBTC15M-26NOV261830' as PredictEntityId,
+      };
       const justClosed: PredictEvent = {
         ...settledEvent,
         window: settledEvent.window && {
           ...settledEvent.window,
           next: {
-            eventId: 'KXBTC15M-26NOV261830' as PredictEntityId,
+            eventId: next.id,
             opensAt: new Date(
               Date.now() - 60_000,
             ).toISOString() as PredictTimestamp,
           },
         },
       };
-      serveEvent(justClosed);
-      const view = renderEvent(justClosed, UP_DOWN_ENABLED);
+      mockPredictNextMessenger(
+        async (action: string, _venueId: string, id: string) => {
+          if (action === 'PredictMarketDataService:getEvent') {
+            return id === next.id ? next : justClosed;
+          }
+          if (action === 'PredictMarketDataService:getMarketHistory') {
+            return historyFor(id);
+          }
+          if (action === 'PredictPortfolioService:getPositions') {
+            return { venueId, positions: [] };
+          }
+          return undefined;
+        },
+      );
+      const view = renderEvent(justClosed);
 
       fireEvent.press(
         await view.findByTestId(UpDownEventBodyTestIds.NEXT_ROUND_BUTTON),
       );
 
       await waitFor(() =>
-        expect(messengerCall).toHaveBeenCalledWith(
-          'PredictMarketDataService:getEvent',
-          venueId,
-          'KXBTC15M-26NOV261830',
+        expect(trackEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: MetaMetricsEvents.PREDICT_EVENT_VIEWED.category,
+            properties: expect.objectContaining({ event_id: next.id }),
+          }),
         ),
       );
+      const assetViews = trackEvent.mock.calls
+        .map(([sent]) => sent)
+        .filter(
+          ({ name }) =>
+            name === MetaMetricsEvents.PREDICT_ASSET_VIEWED.category,
+        );
+      expect(assetViews).toEqual([
+        expect.objectContaining({
+          properties: expect.objectContaining({ event_id: justClosed.id }),
+        }),
+      ]);
     });
 
     it('offers the next round of an old window without guessing when it closes', async () => {
       // The fixture is from the past. The API names the next round's open,
       // not its close, so its own page says whether it is over.
       serveEvent(settledEvent);
-      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(settledEvent);
 
       await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE);
 
@@ -932,7 +1050,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         },
       };
       serveEvent(last);
-      const view = renderEvent(last, UP_DOWN_ENABLED);
+      const view = renderEvent(last);
 
       await view.findByTestId(UpDownEventBodyTestIds.RESULT_TITLE);
 
@@ -945,7 +1063,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
   describe('Positions', () => {
     it('titles an open Position by its side and offers Buy more and Cash Out while trading', async () => {
       serveEvent(liveEvent, [upPosition(liveEvent)]);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
       const id = marketId(liveEvent);
 
       const row = await view.findByTestId(
@@ -966,7 +1084,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         context: upContext(liveEvent, ['6:00–6:15 PM ET']),
       });
       serveEvent(liveEvent, [labelled]);
-      const view = renderEvent(liveEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(liveEvent);
 
       expect(
         await view.findByTestId(
@@ -978,7 +1096,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
     it('hides Cash Out and shows Buy more as closed once the Market stopped trading', async () => {
       const closed = withMarket(liveEvent, { status: 'closed' });
       serveEvent(closed, [upPosition(closed)]);
-      const view = renderEvent(closed, UP_DOWN_ENABLED);
+      const view = renderEvent(closed);
       const id = marketId(closed);
 
       const buy = await view.findByTestId(
@@ -997,7 +1115,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
     it('hides Cash Out and shows Buy more as closed once the window closes by clock', async () => {
       const endedByClock = closingIn(fixtureLiveEvent, -5000);
       serveEvent(endedByClock, [upPosition(endedByClock)]);
-      const view = renderEvent(endedByClock, UP_DOWN_ENABLED);
+      const view = renderEvent(endedByClock);
       const id = marketId(endedByClock);
 
       const buy = await view.findByTestId(
@@ -1014,12 +1132,16 @@ describe('PredictEventScreen for an Up/Down window', () => {
     });
 
     it('keeps Cash Out on a closed Market of a standard Event', async () => {
-      const closed = withMarket(liveEvent, { status: 'closed' });
+      const closed = {
+        ...withMarket(liveEvent, { status: 'closed' }),
+        window: undefined,
+      };
       serveEvent(closed, [upPosition(closed)]);
-      const view = renderEvent(closed, {});
-      fireEvent.press(
-        await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB),
-      );
+      const view = renderEvent(closed);
+      await view.findByTestId(EventMarketListTestIds.POSITIONS_TAB);
+      // TabsBar remounts every Tab once the Positions tab joins the bar, so
+      // press the live instance rather than the one the waiter resolved.
+      fireEvent.press(view.getByTestId(EventMarketListTestIds.POSITIONS_TAB));
 
       expect(
         await view.findByTestId(
@@ -1036,7 +1158,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         unrealizedPnlPercent: '-100.00',
       });
       serveEvent(settledEvent, [lost]);
-      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(settledEvent);
       const id = marketId(settledEvent);
 
       expect(
@@ -1065,7 +1187,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         context: { ...upContext(settledEvent), outcomeLabel: 'Down' },
       });
       serveEvent(settledEvent, [won]);
-      const view = renderEvent(settledEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(settledEvent);
 
       expect(
         await view.findByTestId(
@@ -1090,7 +1212,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         side: 'yes' | 'no',
       ) => {
         serveEvent(event, [position]);
-        const view = renderEvent(event, UP_DOWN_ENABLED);
+        const view = renderEvent(event);
         return view.findByTestId(
           EventMarketListTestIds.positionResult(marketId(event), side),
         );
@@ -1189,7 +1311,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         unrealizedPnlPercent: undefined,
       });
       serveEvent(determinedEvent, [bare]);
-      const view = renderEvent(determinedEvent, UP_DOWN_ENABLED);
+      const view = renderEvent(determinedEvent);
 
       expect(
         await view.findByTestId(
@@ -1211,7 +1333,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         unrealizedPnlPercent: undefined,
       });
       serveEvent(unknown, [bare]);
-      const view = renderEvent(unknown, UP_DOWN_ENABLED);
+      const view = renderEvent(unknown);
       const id = marketId(unknown);
 
       await view.findByTestId(EventMarketListTestIds.positionRow(id, 'yes'));
@@ -1238,7 +1360,7 @@ describe('PredictEventScreen for an Up/Down window', () => {
         context: { ...upContext(settledEvent), outcomeLabel: 'Down' },
       });
       serveEvent(settledEvent, [lost, bareWinner]);
-      const view = renderEvent(settledEvent, UP_DOWN_ENABLED, {
+      const view = renderEvent(settledEvent, {
         privacyMode: true,
       });
       const id = marketId(settledEvent);
@@ -1254,13 +1376,14 @@ describe('PredictEventScreen for an Up/Down window', () => {
     });
 
     it('lists no resolved Position on a standard Event', async () => {
-      const lost = upPosition(settledEvent, {
+      const standardSettled = { ...settledEvent, window: undefined };
+      const lost = upPosition(standardSettled, {
         status: 'settled',
         currentValue: '0.00',
         unrealizedPnl: '-12.80',
       });
-      serveEvent(settledEvent, [lost]);
-      const view = renderEvent(settledEvent, {});
+      serveEvent(standardSettled, [lost]);
+      const view = renderEvent(standardSettled);
 
       await view.findByTestId(
         MarketStandardCardTestIds.card(marketId(settledEvent)),

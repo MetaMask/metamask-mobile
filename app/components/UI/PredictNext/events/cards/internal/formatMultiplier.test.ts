@@ -20,6 +20,12 @@ describe('formatMultiplier', () => {
     expect(result).toBe('1.72x');
   });
 
+  it('omits the empty-book Ask Price of 1', () => {
+    const result = formatMultiplier('1' as PredictDecimal);
+
+    expect(result).toBeUndefined();
+  });
+
   it('omits a missing Ask Price', () => {
     const result = formatMultiplier();
 

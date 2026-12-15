@@ -21,6 +21,12 @@ export interface PolymarketPosition {
   endDate: string;
   asset: string;
   realizedPnl: number;
+  /**
+   * Whether the Data API's `REDEEMABLE_LOST` cohort (settled with no payout)
+   * lists this position: `true` when it does, `false` when a complete walk of
+   * that cohort leaves it out, absent when the read did not check.
+   */
+  settledLoss?: boolean;
 }
 
 export enum UtilsSide {

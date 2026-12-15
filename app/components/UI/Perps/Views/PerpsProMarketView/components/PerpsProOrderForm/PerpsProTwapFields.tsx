@@ -99,7 +99,7 @@ const PerpsProTwapFields = ({
       size={ButtonBaseSize.Sm}
       onPress={onDurationPress}
       className="h-[54px] w-full bg-transparent px-3"
-      contentWrapperProps={{ twClassName: 'w-full justify-start' }}
+      contentWrapperProps={{ className: 'w-full justify-start' }}
       testID={ids.TWAP_DURATION_BUTTON}
     >
       <Box className="items-start">
@@ -159,7 +159,7 @@ const PerpsProTwapFields = ({
           'perps.pro_order_form.twap.randomize_description',
           PERPS_TWAP_UI_CONFIG.RandomizeI18nValues,
         )}
-        twClassName="w-full flex-row-reverse justify-between"
+        className="w-full flex-row-reverse justify-between"
       />
     </Box>
   </Box>

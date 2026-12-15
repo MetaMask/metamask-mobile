@@ -12,19 +12,25 @@ import '../../../../../../tests/component-view/mocks';
 import Engine from '../../../../../../app/core/Engine';
 import {
   renderPredictHomeView,
+  renderPredictHomeViewWithRoutes,
   renderPredictMarketListRoute,
 } from '../../../../../../tests/component-view/renderers/predictHome';
 import {
+  getRouteParamsProbeTestId,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
+import {
+  act,
   cleanup,
   fireEvent,
   waitFor,
   within,
 } from '@testing-library/react-native';
+import Routes from '../../../../../constants/navigation/Routes';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { strings } from '../../../../../../locales/i18n';
 import { PredictVenueSelectorTestIds } from '../../../PredictNext/venueSelection';
-import { KalshiDebugTestIds } from '../../../PredictNext/onboarding/KalshiDebugPanel';
 import {
   PredictHomeSelectorsIDs,
   PredictMarketListSelectorsIDs,
@@ -39,6 +45,13 @@ import {
   PredictFeedBannerPosition,
   PredictFeedBannerSeverity,
 } from '../../constants/feedBanner';
+
+import {
+  setPolymarketUnavailable,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../../providers/polymarket/edgeBlock';
+import { PREDICT_OFFLINE_TEST_IDS } from '../../components/PredictOffline/PredictOffline.testIds';
+import { PREDICT_TRENDING_SECTION_TEST_IDS } from './components/PredictTrendingSection/PredictTrendingSection.testIds';
 
 const SEARCH_PLACEHOLDER = 'Search prediction markets';
 const PREDICTIONS_TITLE = 'Predictions';
@@ -175,6 +188,24 @@ describe('PredictHome', () => {
     });
   });
 
+  describe('navigation', () => {
+    it('returns to Wallet home with an empty flat payload when the back stack is empty', async () => {
+      const view = renderPredictHomeViewWithRoutes();
+
+      fireEvent.press(
+        await view.findByTestId(PredictMarketListSelectorsIDs.BACK_BUTTON),
+      );
+
+      expect(
+        await view.findByTestId(getRouteProbeTestId(Routes.WALLET.HOME)),
+      ).toBeOnTheScreen();
+      expect(
+        (await view.findByTestId(getRouteParamsProbeTestId(Routes.WALLET.HOME)))
+          .props.children,
+      ).toBeUndefined();
+    });
+  });
+
   describe('shell composition', () => {
     it('renders the large "Predictions" title', async () => {
       const { getByTestId } = renderPredictHomeView();
@@ -261,6 +292,57 @@ describe('PredictHome', () => {
           queryByTestId(PredictHomeSelectorsIDs.POPULAR_TODAY_IMPRESSION),
         ).not.toBeOnTheScreen();
       });
+    });
+  });
+
+  describe('Polymarket outage', () => {
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+    afterEach(() => {
+      resetPolymarketEdgeBlockedForTesting();
+      netInfoMock.__resetMockNetInfo();
+    });
+
+    it('keeps loaded Trending cards and offers an inline eligibility retry', async () => {
+      const { findByTestId, getByTestId } = renderPredictHomeView();
+      const card = `${PREDICT_TRENDING_SECTION_TEST_IDS.CARD_PREFIX}-${MOCK_PREDICT_LIVE_SPORT_MARKET.id}`;
+      await findByTestId(card);
+      act(() => setPolymarketUnavailable(true));
+      const trending = within(
+        getByTestId(PredictHomeSelectorsIDs.TRENDING_SECTION),
+      );
+      expect(trending.getByTestId(card)).toBeOnTheScreen();
+      jest
+        .mocked(Engine.context.PredictController.refreshEligibility)
+        .mockClear();
+      fireEvent.press(trending.getByText(strings('predict.error.retry')));
+      expect(
+        Engine.context.PredictController.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers retry instead of no matches for a search that could not run', async () => {
+      const { getByTestId, findByPlaceholderText, findByTestId, queryByText } =
+        renderPredictHomeView();
+      fireEvent.press(getByTestId(PredictSearchSelectorsIDs.SEARCH_BUTTON));
+      const input = await findByPlaceholderText(SEARCH_PLACEHOLDER);
+      act(() => setPolymarketUnavailable(true));
+      fireEvent.changeText(input, 'election');
+      const offline = await findByTestId(PREDICT_OFFLINE_TEST_IDS.ERROR_STATE);
+      const button = within(offline).getByText(strings('predict.error.retry'));
+      jest
+        .mocked(Engine.context.PredictController.refreshEligibility)
+        .mockClear();
+      expect(
+        queryByText(
+          strings('predict.search_no_markets_found', { q: 'election' }),
+        ),
+      ).toBeNull();
+      fireEvent.press(button);
+      expect(
+        Engine.context.PredictController.refreshEligibility,
+      ).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -472,19 +554,6 @@ describe('PredictHome', () => {
       expect(
         await view.findByPlaceholderText(SEARCH_PLACEHOLDER),
       ).toBeOnTheScreen();
-    });
-
-    it('renders no debug button in the header on a development build with Kalshi on', async () => {
-      const view = renderPredictHomeView({
-        overrides: brandRefreshWithBothVenuesOverrides,
-      });
-
-      await view.findByTestId(PREDICT_HEADER_STACKED_TEST_IDS.ACTIONS);
-
-      expect(
-        view.getByTestId(PREDICT_HEADER_STACKED_TEST_IDS.HEADER),
-      ).toBeOnTheScreen();
-      expect(view.queryByTestId(KalshiDebugTestIds.OPEN)).not.toBeOnTheScreen();
     });
 
     it('keeps the plain header while the device is offline', async () => {

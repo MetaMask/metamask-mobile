@@ -24,6 +24,7 @@ import {
   isHomeReadConstrained,
   planHomeFeedReads,
   selectHomeSections,
+  splitLiveHomeSections,
   type HomeFeedReadEvents,
 } from './homeSections';
 
@@ -1063,5 +1064,129 @@ describe('Live now with Up/Down windows', () => {
       ),
     ).toEqual(['btc']);
     expect(getTrendingWindowEvents(KALSHI_HOME.slice(1), [])).toEqual([]);
+  });
+});
+
+describe('splitLiveHomeSections', () => {
+  it('reuses unchanged sections and events arrays when a live tick updates one event', () => {
+    const trendingNfl1 = game('nfl-1', 'in_progress');
+    const trendingNfl2 = game('nfl-2', 'in_progress');
+    const trendingNfl3 = game('nfl-3', 'scheduled');
+    const trendingNcaa1 = game('ncaa-1', 'in_progress');
+    const trendingNcaa2 = game('ncaa-2', 'in_progress');
+    const sportsEvent = game('nfl-4', 'scheduled');
+    const politicsEvent = makePredictNextEvent('pol-1', 'Election');
+    const sections = selectHomeSections(
+      KALSHI_HOME,
+      [
+        read('nfl-games', [
+          trendingNfl1,
+          trendingNfl2,
+          trendingNfl3,
+          sportsEvent,
+        ]),
+        read('college-football-games', [trendingNcaa1, trendingNcaa2]),
+        read('politics-trump', [politicsEvent]),
+      ],
+      false,
+    ).sections;
+
+    const initialEvents = sections.flatMap((section) =>
+      'events' in section ? section.events : [],
+    );
+    const first = splitLiveHomeSections([], sections, initialEvents);
+
+    const updatedTrendingNfl1: PredictEvent = {
+      ...trendingNfl1,
+      title: 'Updated live game',
+    };
+    const nextEvents = initialEvents.map((event) =>
+      event === trendingNfl1 ? updatedTrendingNfl1 : event,
+    );
+    const second = splitLiveHomeSections(first, sections, nextEvents);
+
+    expect(second).not.toBe(first);
+    expect(second[0]).not.toBe(first[0]);
+    expect('events' in second[0] ? second[0].events : []).toEqual([
+      updatedTrendingNfl1,
+      trendingNfl2,
+      trendingNcaa1,
+      trendingNcaa2,
+      trendingNfl3,
+    ]);
+    expect('events' in second[1] ? second[1].events : []).toEqual([
+      sportsEvent,
+    ]);
+    expect(second[1]).toBe(first[1]);
+    expect(second[2]).toBe(first[2]);
+    expect(second[3]).toBe(first[3]);
+    expect(
+      'events' in second[1] && 'events' in first[1]
+        ? second[1].events === first[1].events
+        : false,
+    ).toBe(true);
+    expect(
+      'events' in second[3] && 'events' in first[3]
+        ? second[3].events === first[3].events
+        : false,
+    ).toBe(true);
+  });
+
+  it('returns the previous array when neither sections nor live events changed', () => {
+    const liveGame = game('nfl-1', 'in_progress');
+    const sections = selectHomeSections(
+      KALSHI_HOME,
+      [
+        read('nfl-games', [liveGame]),
+        read('college-football-games', []),
+        read('politics-trump', []),
+      ],
+      false,
+    ).sections;
+
+    const first = splitLiveHomeSections([], sections, [liveGame]);
+    const second = splitLiveHomeSections(first, sections, [liveGame]);
+
+    expect(second).toBe(first);
+  });
+
+  it('updates a section when its metadata changes while keeping its unchanged events array', () => {
+    const politicsEvent = makePredictNextEvent('pol-1', 'Election');
+    const previewOnly: PredictHomeSection[] = [
+      {
+        kind: 'feed-preview',
+        id: 'politics',
+        title: 'Politics',
+        feed: 'politics-trump',
+        screen: 'politics',
+      },
+    ];
+    const firstRead = read('politics-trump', [politicsEvent]);
+    const secondRead = { ...firstRead, isError: true };
+    const firstSections = selectHomeSections(
+      previewOnly,
+      [firstRead],
+      false,
+    ).sections;
+    const secondSections = selectHomeSections(
+      previewOnly,
+      [secondRead],
+      false,
+    ).sections;
+
+    const first = splitLiveHomeSections([], firstSections, [politicsEvent]);
+    const second = splitLiveHomeSections(first, secondSections, [
+      politicsEvent,
+    ]);
+
+    expect(second[0]).not.toBe(first[0]);
+    expect(
+      second[0].kind === 'feed-preview' ? second[0].read?.isError : false,
+    ).toBe(true);
+    expect(
+      'events' in second[0] && 'events' in first[0]
+        ? second[0].events === first[0].events
+        : false,
+    ).toBe(true);
   });
 });

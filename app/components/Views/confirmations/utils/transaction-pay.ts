@@ -13,7 +13,7 @@ import {
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { PREDICT_MINIMUM_DEPOSIT } from '../constants/predict';
-import { Hex } from '@metamask/utils';
+import { Hex, KnownCaipNamespace, parseCaipAssetType } from '@metamask/utils';
 import { PERPS_MINIMUM_DEPOSIT } from '../constants/perps';
 import { AssetType, TokenStandard } from '../types/token';
 import { BigNumber } from 'bignumber.js';
@@ -27,6 +27,10 @@ import Logger from '../../../../util/Logger';
 import Engine from '../../../../core/Engine';
 import { updateAtomicBatchData } from '../../../../util/transaction-controller';
 import { MUSD_TOKEN_ADDRESS } from '../../../UI/Earn/constants/musd';
+import {
+  PERPS_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../constants/confirmations';
 import { isTransactionPayWithdraw } from './transaction';
 import { isSameAssetId } from '../../../../util/transactions/payment-token';
 
@@ -36,6 +40,14 @@ interface ResolvedPayTokenRequest {
 }
 
 const FOUR_BYTE_TOKEN_TRANSFER = '0xa9059cbb';
+
+// CAIP namespaces of required assets identified by their EVM address, being
+// EVM tokens and the Lighter and Hyperliquid Perps balances.
+const EVM_ADDRESS_NAMESPACES = new Set<string>([
+  KnownCaipNamespace.Eip155,
+  'hyperliq',
+  'lighter',
+]);
 
 function toAddressWord(address: string): string {
   return address.toLowerCase().replace(/^0x/, '').padStart(64, '0');
@@ -97,8 +109,8 @@ export function getRequiredBalance(
 ): number | undefined {
   if (
     hasTransactionType(transactionMeta, [
-      TransactionType.perpsDeposit,
-      TransactionType.perpsLighterDeposit,
+      ...PERPS_DEPOSIT_TYPES,
+      TransactionType.perpsLighterDepositAndOrder,
     ])
   ) {
     return PERPS_MINIMUM_DEPOSIT;
@@ -148,6 +160,27 @@ export function getTokenTransferData(
   return undefined;
 }
 
+/**
+ * Check if a required token is identified by its EVM address. A required token
+ * that declares a non-EVM `assetId`, such as a Solana token, only uses its
+ * address as a stand-in. A Perps balance keeps the address of the EVM USDC it
+ * is funded with.
+ *
+ * @param token - Required token.
+ * @returns Whether the required token is an EVM token.
+ */
+export function isEvmRequiredToken(
+  token: Pick<TransactionPayRequiredToken, 'assetId'>,
+): boolean {
+  if (!token.assetId) {
+    return true;
+  }
+
+  const { namespace } = parseCaipAssetType(token.assetId).chain;
+
+  return EVM_ADDRESS_NAMESPACES.has(namespace);
+}
+
 export function getTokenAddress(
   transactionMeta: TransactionMeta | undefined,
 ): Hex {
@@ -157,26 +190,30 @@ export function getTokenAddress(
     return nestedCall.to;
   }
 
-  const requiredAssetAddress = transactionMeta?.requiredAssets?.[0]?.address;
-  if (requiredAssetAddress) {
-    return requiredAssetAddress;
+  // The address of a Solana required asset only stands in for it.
+  const requiredAsset = transactionMeta?.requiredAssets?.[0];
+
+  if (requiredAsset?.address && isEvmRequiredToken(requiredAsset)) {
+    return requiredAsset.address;
   }
 
   return transactionMeta?.txParams?.to as Hex;
 }
 
 export function getAvailableTokens({
+  blockedTokens,
+  fiatPayment,
+  minimumUsableTokenBalance = 0,
   payToken,
   requiredTokens,
   tokens,
-  blockedTokens,
-  fiatPayment,
 }: {
+  blockedTokens?: BlockedTokensListConfig;
+  fiatPayment?: TransactionFiatPayment;
+  minimumUsableTokenBalance?: number;
   payToken?: TransactionPaymentToken;
   requiredTokens?: TransactionPayRequiredToken[];
   tokens: AssetType[];
-  blockedTokens?: BlockedTokensListConfig;
-  fiatPayment?: TransactionFiatPayment;
 }): AssetType[] {
   const hasFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
 
@@ -212,12 +249,22 @@ export function getAvailableTokens({
     })
     .map((token) => {
       const blocked = isTokenBlocked(token, blockedTokens);
+      const tokenFiatBalance =
+        token.balanceInSelectedCurrencyAmount ?? token.fiat?.balance;
+      const isBelowMinimumBalance =
+        minimumUsableTokenBalance > 0 &&
+        tokenFiatBalance !== undefined &&
+        Number.isFinite(tokenFiatBalance) &&
+        tokenFiatBalance < minimumUsableTokenBalance;
 
-      const disabled = blocked;
+      const disabled = blocked || isBelowMinimumBalance;
 
-      const disabledMessage = blocked
-        ? strings('pay_with_modal.not_supported')
-        : undefined;
+      let disabledMessage: string | undefined;
+      if (blocked) {
+        disabledMessage = strings('pay_with_modal.not_supported');
+      } else if (isBelowMinimumBalance) {
+        disabledMessage = strings('pay_with_modal.balance_too_low');
+      }
 
       const isSelected = hasFiatPayment
         ? false
@@ -342,8 +389,7 @@ export function applyMoneyAccountOverride(
   transactionMeta: TransactionMeta | undefined,
 ): void {
   const isPerpsOrPredictWithdraw = hasTransactionType(transactionMeta, [
-    TransactionType.perpsWithdraw,
-    TransactionType.perpsLighterWithdraw,
+    ...PERPS_WITHDRAW_TYPES,
     TransactionType.predictWithdraw,
   ]);
   const isWithdraw = isTransactionPayWithdraw(transactionMeta);

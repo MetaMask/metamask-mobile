@@ -12,7 +12,10 @@ import {
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../locales/i18n';
+import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyVaultComposition } from '../../hooks/useMoneyVaultComposition';
+import { COMPONENT_NAMES, SCREEN_NAMES } from '../../constants/moneyEvents';
 import AllocationDetails from './components/AllocationDetails';
 import MoneyVaultCompositionChart from './components/MoneyVaultCompositionChart';
 import MoneyVaultCompositionMarketsTable from './components/MoneyVaultCompositionMarketsTable';
@@ -25,8 +28,23 @@ export const setAllocationScrollEnabled = (
   scrollView?.setNativeProps({ scrollEnabled: enabled });
 };
 
-const AllocationTab = (): React.ReactElement => {
+interface AllocationTabProps {
+  animationsEnabled: boolean;
+  isScreenTransitionComplete?: boolean;
+}
+
+const AllocationTab = ({
+  animationsEnabled,
+  isScreenTransitionComplete = true,
+}: AllocationTabProps): React.ReactElement => {
   const tw = useTailwind();
+  const { trackComponentViewed, trackSurfaceClicked } = useMoneyAnalytics({
+    screen_name: SCREEN_NAMES.MONEY_EARNINGS,
+    component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+  });
+  useMountEffect(() => {
+    trackComponentViewed();
+  });
 
   const {
     data,
@@ -36,10 +54,22 @@ const AllocationTab = (): React.ReactElement => {
   } = useMoneyVaultComposition();
 
   const scrollViewRef = useRef<ScrollView>(null);
+  const hasTrackedChartInteraction = useRef(false);
 
   const setScrollEnabled = useCallback((enabled: boolean): void => {
     setAllocationScrollEnabled(scrollViewRef.current, enabled);
   }, []);
+
+  const handleChartInteraction = useCallback((): void => {
+    if (hasTrackedChartInteraction.current) {
+      return;
+    }
+    trackSurfaceClicked({
+      component_name: COMPONENT_NAMES.MONEY_VAULT_COMPOSITION_CHART,
+      redirect_target: SCREEN_NAMES.MONEY_EARNINGS,
+    });
+    hasTrackedChartInteraction.current = true;
+  }, [trackSurfaceClicked]);
 
   const handleRetry = useCallback((): void => {
     void refetch();
@@ -105,13 +135,17 @@ const AllocationTab = (): React.ReactElement => {
           <MoneyVaultCompositionChart
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
+            isScreenTransitionComplete={isScreenTransitionComplete}
+            animationsEnabled={animationsEnabled}
             setScrollEnabled={setScrollEnabled}
+            onInteraction={handleChartInteraction}
           />
         </Box>
         <Box className="w-full gap-2">
           <MoneyVaultCompositionMarketsTable
             components={data?.components ?? []}
             isLoading={isCompositionLoading}
+            animationsEnabled={animationsEnabled}
             marketLabel={strings('money.earnings.markets')}
             allocationLabel={strings('money.earnings.allocation')}
             apyLabel={strings('money.earnings.apy')}
@@ -124,7 +158,7 @@ const AllocationTab = (): React.ReactElement => {
           className="m-0 -mx-4"
         />
         <Box className="w-full">
-          <AllocationDetails />
+          <AllocationDetails animationsEnabled={animationsEnabled} />
         </Box>
         <SectionDivider
           testID={MoneyEarningsViewTestIds.ALLOCATION_RISKS_DIVIDER}
@@ -150,7 +184,7 @@ const AllocationTab = (): React.ReactElement => {
     <ScrollView
       ref={scrollViewRef}
       style={tw.style('flex-1')}
-      contentContainerStyle={tw.style('items-center justify-center px-4 py-6')}
+      contentContainerStyle={tw.style('items-center px-4 py-2')}
       showsVerticalScrollIndicator={false}
     >
       {renderContent()}

@@ -1,9 +1,10 @@
+import type { PerpsProviderType } from '@metamask/perps-controller';
 import {
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
 
-export type PerpsProviderSelection = 'hyperliquid' | 'lighter';
+export type PerpsProviderSelection = PerpsProviderType;
 
 /**
  * Transaction type for the provider the user picked, or undefined when the

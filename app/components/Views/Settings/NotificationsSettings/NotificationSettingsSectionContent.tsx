@@ -23,6 +23,7 @@ import { MetaMetricsEvents } from '../../../../core/Analytics/MetaMetrics.events
 import { NotificationChannel } from '../../../../core/Analytics/events/channels';
 import Logger from '../../../../util/Logger';
 import { useOptimisticToggleValue } from './hooks/useOptimisticToggleValue';
+import { PushPermissionWarning } from './PushPermissionWarning';
 
 type NotificationSettingsStyles = ReturnType<typeof styleSheet>;
 
@@ -94,6 +95,7 @@ const WalletActivitySectionContent = ({
     () => (
       <View>
         {ListHeaderComponent}
+        <PushPermissionWarning visible={hasEnabledAccount} className="pt-4" />
         <View style={disabled ? styles.disabledContent : undefined}>
           <View style={styles.lineSpacer} />
           <View style={styles.setting}>
@@ -395,6 +397,8 @@ export const NotificationSettingsSectionContent = ({
                 }
               />
             </View>
+
+            <PushPermissionWarning visible={push.value} className="pt-4" />
           </>
         ) : null}
       </View>

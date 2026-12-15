@@ -50,7 +50,7 @@ const KycPending = ({ onLeave }: { onLeave: () => void }) => {
           >
             <KycIllustration
               source={KycIllustrationSource.scanner}
-              twClassName="h-[104px] w-[149px]"
+              className="h-[104px] w-[149px]"
             />
           </Box>
           <Text variant={TextVariant.HeadingLg} className="text-center">

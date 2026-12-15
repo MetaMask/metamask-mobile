@@ -3,6 +3,7 @@ import type {
   NativeScrollEvent,
   NativeSyntheticEvent,
   RefreshControlProps,
+  ScrollView,
   ScrollViewProps,
 } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
@@ -16,6 +17,13 @@ export interface PullToRefreshScrollProps {
    * keep their own Reanimated `useAnimatedScrollHandler`.
    */
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /**
+   * Frame-rate scroll event throttle (`16`ms) paired with `onScroll` so iOS
+   * updates `scrollY` continuously during a drag back to the top instead of
+   * waiting for scroll end (enabling single-gesture scroll-to-top + pull-to-refresh).
+   * Omitted when an external `scrollY` shared value is provided.
+   */
+  scrollEventThrottle?: number;
   bounces?: boolean;
   overScrollMode?: ScrollViewProps['overScrollMode'];
   accessibilityActions?: ScrollViewProps['accessibilityActions'];
@@ -27,12 +35,30 @@ export interface PullToRefreshRenderProps {
   /** Props to spread onto the underlying scrollable (`ScrollView`, `FlashList`, `FlatList`, `SectionList`). */
   scrollProps: PullToRefreshScrollProps;
   /**
-   * Native `<RefreshControl>` fallback when Rive is disabled or unavailable,
-   * or `undefined` when the custom Fox Rive gesture is active.
+   * Native `<RefreshControl>` kept mounted to preserve the scroll subtree.
+   * Its `enabled` prop indicates whether the native fallback handles pulls.
    */
   refreshControl: React.ReactElement<RefreshControlProps> | undefined;
   /** Whether the custom Rive pull-to-refresh gesture is currently active. */
   isCustomGestureActive: boolean;
+  /**
+   * Referentially stable `renderScrollComponent` callback that renders a
+   * `forwardRef` `ScrollView` wrapped in a `Gesture.Native()` detector linked
+   * simultaneously with the pull pan gesture. With an external `scrollY`, it
+   * uses `Animated.ScrollView` so the caller can supply a scroll worklet.
+   * Attaching `Gesture.Native()` directly to the inner `ScrollView` (instead of
+   * a wrapper `ReactViewGroup` like FlashList v2's `CompatView`) lets both iOS
+   * `UIScrollView` and Android `ReactScrollView` (`ScrollViewHook`) scroll back
+   * to the top and transition into pull-to-refresh in a single continuous drag
+   * without cancelling the pull pan gesture.
+   * Kept as a function (not a bare `forwardRef` object) so both `FlashList` v2
+   * (which wraps function renderers in `forwardRef` and passes `ref` in props)
+   * and `FlatList` / `VirtualizedList` (which invoke `renderScrollComponent(props)`
+   * directly) work and forward the inner `ScrollView` ref.
+   */
+  renderScrollComponent: (
+    props: ScrollViewProps & { ref?: React.Ref<ScrollView> },
+  ) => React.ReactElement<ScrollViewProps>;
 }
 
 export interface PullToRefreshProps {

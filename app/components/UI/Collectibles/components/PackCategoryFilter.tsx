@@ -1,16 +1,16 @@
 import React from 'react';
+import { SvgUri } from 'react-native-svg';
 import {
   FilterButton,
   FilterButtonGroup,
   IconName,
 } from '@metamask/design-system-react-native';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import type { PackCategory } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { Image } from '../../primitives/Image';
 
 const allChipId = 'all';
+const categoryIconSize = 14;
 
 interface Props {
   categories: PackCategory[];
@@ -23,42 +23,42 @@ export function PackCategoryFilter({
   selectedId,
   onSelect,
 }: Props) {
-  const tw = useTailwind();
   const activeId = selectedId ?? allChipId;
 
   return (
     <FilterButtonGroup
       value={activeId}
+      variant="secondary"
       onChange={(value) => onSelect(value === allChipId ? undefined : value)}
-      twClassName="gap-2 px-4"
-      style={tw.style('grow-0')}
       accessibilityLabel={strings('collectibles.packs.categories')}
     >
       <FilterButton
         value={allChipId}
         accessibilityState={{ selected: activeId === allChipId }}
+        startIconName={IconName.Category}
         testID={collectiblesTestIds.packsCategoryChip(allChipId)}
       >
         {strings('collectibles.packs.all')}
       </FilterButton>
 
-      {categories.map((category) => (
+      {categories.map(({ id, name, iconUrl }) => (
         <FilterButton
-          key={category.id}
-          value={category.id}
-          accessibilityState={{ selected: activeId === category.id }}
-          startIconName={category.iconUrl ? undefined : IconName.Category}
+          key={id}
+          value={id}
+          accessibilityState={{ selected: activeId === id }}
           startAccessory={
-            category.iconUrl && (
-              <Image
-                source={{ uri: category.iconUrl }}
-                className="size-4 rounded-full"
+            iconUrl ? (
+              <SvgUri
+                key={iconUrl}
+                uri={iconUrl}
+                width={categoryIconSize}
+                height={categoryIconSize}
               />
-            )
+            ) : undefined
           }
-          testID={collectiblesTestIds.packsCategoryChip(category.id)}
+          testID={collectiblesTestIds.packsCategoryChip(id)}
         >
-          {category.name}
+          {name}
         </FilterButton>
       ))}
     </FilterButtonGroup>

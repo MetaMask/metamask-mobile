@@ -60,19 +60,16 @@ const scheduledGame = (n: number) =>
     status: 'scheduled',
   });
 
-const flags = (isUpDownOn: boolean) => ({
+const FLAGS = {
   predictConfig: {
     enabled: true,
     venues: {
       polymarket: { enabled: false },
-      kalshi: {
-        enabled: true,
-        ...(isUpDownOn ? { cryptoUpDown: { enabled: true } } : {}),
-      },
+      kalshi: { enabled: true },
     },
     venueSelection: { enabled: false },
   },
-});
+};
 
 const feedReads = (feedId: PredictFeedId) =>
   messengerCall.mock.calls.filter(
@@ -95,6 +92,9 @@ const configureFeeds = (
       if (catalogResponse) {
         return catalogResponse;
       }
+      if (action === 'PredictPortfolioService:getPositions') {
+        return { venueId, positions: [] };
+      }
       if (action !== 'PredictMarketDataService:getFeed') {
         return undefined;
       }
@@ -112,8 +112,8 @@ const configureFeeds = (
   );
 };
 
-const renderHome = (isUpDownOn = true) =>
-  renderPredictNext(false, { remoteFeatureFlags: flags(isUpDownOn) });
+const renderHome = () =>
+  renderPredictNext(false, { remoteFeatureFlags: FLAGS });
 
 const carouselCardIds = (view: ReturnType<typeof renderHome>) =>
   within(view.getByTestId(PredictHomeTestIds.HOME_TRENDING_CAROUSEL))
@@ -226,13 +226,19 @@ describe('PredictHome Live now with Up/Down windows', () => {
     ).toBeOnTheScreen();
   });
 
-  it('shows the Games only and never reads the live Up/Down Feed with the flag off', async () => {
+  it('shows the Games only and never reads the live Up/Down Feed when the catalog lacks the key', async () => {
+    const { 'crypto-up-down-live': _dropped, ...feedsWithoutUpDown } =
+      KALSHI_CRYPTO_UP_DOWN_CATALOG.feeds;
+    configurePredictNextCatalog({
+      ...KALSHI_CRYPTO_UP_DOWN_CATALOG,
+      feeds: feedsWithoutUpDown,
+    });
     configureFeeds({
       [LIVE_GAMES_FEED_ID]: [liveGame(1), liveGame(2)],
       [LIVE_FEED_ID]: [makeWindowEvent('BTC')],
     });
 
-    const view = renderHome(false);
+    const view = renderHome();
     await view.findByTestId(PredictHomeTestIds.event('kalshi', 'live-2'));
     await waitFor(() => expect(feedReads(LIVE_GAMES_FEED_ID)).toHaveLength(1));
 

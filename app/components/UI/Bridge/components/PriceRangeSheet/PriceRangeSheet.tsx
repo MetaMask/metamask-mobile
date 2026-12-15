@@ -89,7 +89,7 @@ function PricePercentRow({
           isDisabled={isDisabled}
           onPress={() => onSelect(percent)}
           testID={PriceRangeSheetSelectorsIDs.PERCENT(bound, percent)}
-          twClassName="min-w-0 flex-1 px-0"
+          className="min-w-0 flex-1 px-0"
           textProps={{ fontWeight: FontWeight.Medium }}
         >
           {formatPercentLabel(percent)}

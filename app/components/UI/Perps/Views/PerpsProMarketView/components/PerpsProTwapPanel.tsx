@@ -127,7 +127,7 @@ const PerpsProTwapPanel = ({
     if (isInitialLoading) {
       return (
         <Box
-          className="items-center justify-center px-2 pt-6"
+          className="items-center justify-center px-2 pt-3"
           testID={PerpsProMarketViewSelectorsIDs.TWAP_LOADING}
         >
           <Spinner />
@@ -141,8 +141,15 @@ const PerpsProTwapPanel = ({
 
     const emptyMetadata = emptyMetadataByView?.[activeView];
 
+    // The tab body already carries the shared pt-3 (12) inset the other tabs
+    // get from their own wrappers, so this container only adds the remaining
+    // pt-3 — 12 + 12 = the 24 the Positions, Orders, and Chase empty states
+    // all sit at below the filter row.
     return (
-      <Box className="items-center justify-center px-2 pt-6">
+      <Box
+        className="items-center justify-center px-2 pt-3"
+        testID={PerpsProMarketViewSelectorsIDs.TWAP_EMPTY_STATE}
+      >
         <PerpsProTwapEmptyState
           view={activeView}
           filteredTicker={emptyMetadata?.filteredTicker}

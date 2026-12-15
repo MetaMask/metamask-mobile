@@ -973,12 +973,42 @@ describe('PredictFundingService withdrawal flow', () => {
       commitWithdraw.mockRejectedValueOnce(new TypeError('Connection lost'));
       observeWithdraw.mockRejectedValueOnce(readError);
 
+      // The missing operation proves nothing was placed, but it never
+      // explains the Commit: the Commit's own error stands.
       await expect(
         service.reconcileWithdrawCommit(KALSHI_VENUE_ID, 'preview-1'),
-      ).resolves.toEqual({ outcome: 'not_placed', error: readError });
+      ).resolves.toEqual({
+        outcome: 'not_placed',
+        error: PredictError.from(PredictErrorCode.UNKNOWN),
+      });
 
       expect(commitWithdraw).toHaveBeenCalledTimes(1);
       expect(observeWithdraw).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the step-up refusal when the recovery read finds no operation', async () => {
+      const service = await quotedServiceWith();
+      const stepUp = PredictError.from(
+        PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+        {
+          metadata: {
+            phase: 'commit',
+            bodyCode: 'step_up_verification_required',
+            requestSent: true,
+            outcome: 'unknown',
+          },
+        },
+      );
+      const readError = PredictError.from(
+        PredictErrorCode.ORDER_OUTCOME_UNKNOWN,
+        { metadata: { bodyCode: 'operation_not_found', phase: 'observe' } },
+      );
+      commitWithdraw.mockRejectedValueOnce(stepUp);
+      observeWithdraw.mockRejectedValueOnce(readError);
+
+      await expect(
+        service.reconcileWithdrawCommit(KALSHI_VENUE_ID, 'preview-1'),
+      ).resolves.toEqual({ outcome: 'not_placed', error: stepUp });
     });
 
     it('resolves a commit the API refused with not_placed without a read', async () => {
@@ -1462,6 +1492,53 @@ describe('PredictFundingService deposit flow', () => {
     });
   });
 
+  describe('depositStatusReported', () => {
+    const reported = () =>
+      messenger.mock.publish.mock.calls
+        .filter(
+          ([event]) => event === 'PredictFundingService:depositStatusReported',
+        )
+        .map(([, payload]) => payload.deposit.status);
+
+    it('publishes the created status and each later change once', async () => {
+      await service.prepareDeposit(venueId, PARAMS, APPROVAL);
+      funding.getDeposit.mockResolvedValue(deposit(awaitingTransfer));
+      await service.getDeposit(venueId, awaitingTransfer.operationId);
+      funding.getDeposit.mockResolvedValue(
+        deposit({ ...awaitingTransfer, status: 'cancelled', next: null }),
+      );
+      await service.getDeposit(venueId, awaitingTransfer.operationId);
+      await service.getDeposit(venueId, awaitingTransfer.operationId);
+
+      expect(reported()).toEqual(['awaiting_transfer', 'cancelled']);
+    });
+
+    it('still publishes the opening status when a read saw the new deposit first', async () => {
+      const gate = deferred<PredictDepositOperation>();
+      funding.prepareDeposit.mockReturnValue(gate.promise);
+      funding.listOpenDeposits.mockResolvedValue([deposit(awaitingTransfer)]);
+
+      const created = service.prepareDeposit(venueId, PARAMS, APPROVAL);
+      await service.listOpenDeposits(venueId);
+      expect(reported()).toEqual([]);
+      // The responses represent the same payable operation, not the same object.
+      const createResponse = deposit({ ...awaitingTransfer });
+      gate.resolve(createResponse);
+      await expect(created).resolves.toBe(createResponse);
+      await service.listOpenDeposits(venueId);
+
+      expect(reported()).toEqual(['awaiting_transfer']);
+    });
+
+    it('does not publish a deposit first read from the open list', async () => {
+      funding.listOpenDeposits.mockResolvedValue([deposit(awaitingTransfer)]);
+
+      await service.listOpenDeposits(venueId);
+
+      expect(reported()).toEqual([]);
+    });
+  });
+
   it('passes the deposit reads and writes through to the adapter', async () => {
     const transfer = {
       txHash: transferReported.txHash as PredictHex,
@@ -1691,7 +1768,10 @@ describe('PredictFundingService deposit flow', () => {
 
         olderDetail.resolve(deposit(awaitingTransfer));
         olderList.resolve([deposit(transferReported)]);
-        await Promise.all([detail, list]);
+        await expect(detail).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
+        await list;
         funding.getDeposit.mockResolvedValue(deposit(credited));
         await service.getDeposit(venueId, OPERATION_ID);
 
@@ -1699,7 +1779,32 @@ describe('PredictFundingService deposit flow', () => {
         expect(messenger.mock.call).toHaveBeenCalledTimes(2);
       });
 
-      it('still answers the caller with what the backend sent', async () => {
+      it('rejects a create that returns a payable plan after cancellation', async () => {
+        const pending = deferred<PredictDepositOperation>();
+        funding.prepareDeposit.mockReturnValueOnce(pending.promise);
+        const created = service.prepareDeposit(venueId, PARAMS, APPROVAL);
+        funding.cancelDeposit.mockResolvedValue(deposit(cancelled));
+        await service.cancelDeposit(venueId, OPERATION_ID);
+        pending.resolve(deposit(awaitingTransfer));
+        await expect(created).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
+      });
+
+      it('does not authorize a stale awaiting_transfer read after cancellation', async () => {
+        await service.prepareDeposit(venueId, PARAMS, APPROVAL);
+        const older = deferred<PredictDepositOperation>();
+        funding.getDeposit.mockReturnValueOnce(older.promise);
+        const detail = service.getDeposit(venueId, OPERATION_ID);
+        funding.cancelDeposit.mockResolvedValue(deposit(cancelled));
+        await service.cancelDeposit(venueId, OPERATION_ID);
+        older.resolve(deposit(awaitingTransfer));
+        await expect(detail).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
+      });
+
+      it('rejects a payable detail superseded by a credit', async () => {
         await service.prepareDeposit(venueId, PARAMS, APPROVAL);
         const older = deferred<PredictDepositOperation>();
         funding.getDeposit.mockReturnValueOnce(older.promise);
@@ -1709,7 +1814,9 @@ describe('PredictFundingService deposit flow', () => {
 
         older.resolve(deposit(awaitingTransfer));
 
-        await expect(detail).resolves.toBe(awaitingTransfer);
+        await expect(detail).rejects.toMatchObject({
+          code: PredictErrorCode.INVALID_RESPONSE,
+        });
       });
 
       it('does not take a review from before a credit for a new review', async () => {
@@ -1782,7 +1889,9 @@ describe('PredictFundingService deposit flow', () => {
       const prepared = service.prepareDeposit(venueId, PARAMS, APPROVAL);
       service.clearState();
       gate.resolve(deposit(awaitingTransfer));
-      await prepared;
+      await expect(prepared).rejects.toMatchObject({
+        code: PredictErrorCode.INVALID_RESPONSE,
+      });
       funding.getDeposit.mockResolvedValue(deposit(credited));
 
       await service.getDeposit(venueId, OPERATION_ID);
@@ -1917,6 +2026,7 @@ describe('PredictFundingService deposit flow', () => {
     });
 
     it('cancels an awaiting_transfer deposit when its wallet transaction was rejected or failed', async () => {
+      funding.getDeposit.mockResolvedValueOnce(deposit(awaitingTransfer));
       funding.listOpenDeposits.mockResolvedValueOnce([
         deposit(awaitingTransfer),
       ]);

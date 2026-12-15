@@ -47,7 +47,7 @@ const VipSwapTransactionRow: React.FC<VipSwapTransactionRowProps> = ({
         <Icon
           name={IconName.SwapHorizontal}
           size={IconSize.Lg}
-          twClassName="text-icon-default"
+          className="text-icon-default"
         />
       </Box>
 

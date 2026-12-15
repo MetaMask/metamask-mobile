@@ -10,9 +10,8 @@ import type { PredictEntityId, PredictVenueId } from '../../../types';
  * trading, so the surface behind the sheet moves on to the next Up/Down
  * window. It acts once per Event: each debounced quote after an amount edit
  * is refused again, and must not read the Feeds each time. It acts only for a
- * live window (the Feed lists the Event with a `window`) and only while the
- * Up/Down flag is on for the Venue, so a standard Market and a build with the
- * flag off read nothing.
+ * live window (the Feed lists the Event with a `window`) on the Kalshi Venue,
+ * so a standard Market or another Venue reads nothing.
  */
 export const useRefreshOnClosedMarket = (
   venueId: PredictVenueId,

@@ -30,7 +30,7 @@ const PreviousSeasonBalance: React.FC = () => {
 
   return (
     <PreviousSeasonSummaryTile
-      twClassName="flex-col gap-3 flex-grow"
+      className="flex-grow flex-col gap-3"
       testID={REWARDS_VIEW_SELECTORS.PREVIOUS_SEASON_BALANCE}
       isLoading={seasonLoading && !seasonId}
       loadingHeight={106}

@@ -130,7 +130,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
 
   useEffect(() => {
     if (!isDepositPending) {
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: predictQueries.balance.keys.all(),
       });
     }
@@ -139,7 +139,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
   const handleAddFunds = useCallback(() => {
     executeGuardedAction(
       () => {
-        deposit({
+        void deposit({
           analyticsProperties: {
             entryPoint: PredictEventValues.ENTRY_POINT.HOMEPAGE_BALANCE,
           },
@@ -154,7 +154,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
   }, [navigation]);
 
   const handleRetryBalance = useCallback(() => {
-    refetch();
+    void refetch();
   }, [refetch]);
 
   const handleWithdraw = useCallback(() => {
@@ -167,7 +167,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
       return;
     }
 
-    withdraw();
+    void withdraw();
   }, [
     enableDepositWalletWithdraw,
     onDepositWalletWithdrawPress,
@@ -262,7 +262,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
       )}
       <Box className="px-4">
         <TitleHub
-          twClassName="w-full"
+          className="w-full"
           title={strings('wallet.predict')}
           amount={
             <SensitiveText
@@ -277,7 +277,7 @@ const PredictBalance: React.FC<PredictBalanceProps> = ({
           bottomLabel={strings('predict.available_balance')}
           amountEndAccessory={amountEndAccessory}
           amountWrapperProps={{
-            twClassName: 'w-full justify-between items-end',
+            className: 'w-full justify-between items-end',
           }}
         />
         <Box flexDirection={BoxFlexDirection.Row} className="mt-4 gap-3">

@@ -13,8 +13,8 @@ import { usePredictTrendingFeed } from './usePredictTrendingFeed';
 import type { PredictEntityId, PredictEvent } from '../types';
 
 // Only the data layers are mocked: the real live-window hook, the real
-// companion rule and the real Venue check run, so a flag that is off or a key
-// the Venue lacks is tested end to end.
+// companion rule and the real Venue check run, so an unsupported Venue or a
+// key the Venue lacks is tested end to end.
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useIsFocused: () => true,
@@ -158,7 +158,7 @@ describe('PredictCryptoCarousel', () => {
     );
   });
 
-  it('reads no live Feed, no Venue catalog and renders nothing while the flag is off', () => {
+  it('reads no live Feed, no Venue catalog and renders nothing on a Venue without Up/Down', () => {
     given({ live: ['btc-live'], isEnabled: false });
 
     render(<PredictCryptoCarousel onViewAll={jest.fn()} />);

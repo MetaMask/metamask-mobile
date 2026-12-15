@@ -31,7 +31,7 @@ const HeaderRoot: React.FC<HeaderRootProps> = ({
   includesTopInset = false,
   style,
   testID,
-  twClassName,
+  className,
   ...viewProps
 }) => {
   const tw = useTailwind();
@@ -85,7 +85,7 @@ const HeaderRoot: React.FC<HeaderRootProps> = ({
     <View
       style={[
         tw.style(
-          `flex-row items-center gap-4 min-h-14 pl-4 pr-2 ${twClassName ?? ''}`.trim(),
+          `flex-row items-center gap-4 min-h-14 pl-4 pr-2 ${className ?? ''}`.trim(),
         ),
         includesTopInset && { marginTop: insets.top },
         style,

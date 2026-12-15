@@ -5,7 +5,15 @@ import { AuthConnection } from '../../../../OAuthService/OAuthInterface';
 import { OAuthError, OAuthErrorType } from '../../../../OAuthService/error';
 import { createLoginHandler } from '../../../../OAuthService/OAuthLoginHandlers';
 import { withIdentifierLoginParentTraceContext } from '../../../../OAuthService/identifierLoginTraceContext';
-import { getIdentifierLoginErrorCategory } from '../../../../OAuthService/socialLoginAnalytics';
+import {
+  getIdentifierLoginErrorCategory,
+  isUnexpectedEmptySocialLoginResult,
+} from '../../../../OAuthService/socialLoginAnalytics';
+import {
+  getOAuthBrowserFallbackAnalyticsProperties,
+  resetOAuthLifecycleTrackingForTests,
+  startOAuthLifecycleTracking,
+} from '../../../../OAuthService/oauthLifecycleTracking';
 import {
   TraceName,
   TraceOperation,
@@ -23,6 +31,12 @@ import type { Identifier } from '@metamask/mfa-recovery-controller';
 
 jest.mock('../../../../OAuthService/OAuthLoginHandlers', () => ({
   createLoginHandler: jest.fn(),
+}));
+
+jest.mock('../../../../../store/storage-wrapper', () => ({
+  setItem: jest.fn(async () => undefined),
+  getItem: jest.fn(async () => null),
+  removeItem: jest.fn(async () => undefined),
 }));
 
 const mockTrace = jest.fn();
@@ -121,32 +135,34 @@ const NOT_AFTER = 1_900_000_000;
 const googleIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://accounts.google.com',
-  value: 'google-sub-1',
+  value: '',
   verifier: { auds: ['client-id'] },
 };
 
 const appleIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://appleid.apple.com',
-  value: 'apple-sub-1',
+  value: '',
   verifier: { auds: ['client-id'] },
 };
 
 const telegramIdentifier: Identifier = {
   type: 'social',
   namespace: 'https://oauth.telegram.org',
-  value: 'telegram-sub-1',
+  value: '',
   verifier: { auds: ['client-id'] },
 };
 
 const appleSeedlessAuthData = {
   authConnection: AuthConnection.Apple,
   authConnectionId: 'ios-apple',
+  userId: 'apple-auth-sub',
 };
 
 const telegramSeedlessAuthData = {
   authConnection: AuthConnection.Telegram,
   authConnectionId: 'ios-telegram',
+  userId: 'telegram-auth-sub',
 };
 
 const toBase64Url = (value: string) => Buffer.from(value).toString('base64url');
@@ -169,7 +185,7 @@ const appleTokenFor = (
 ) =>
   tokenFor(nonce, {
     iss: appleIdentifier.namespace,
-    sub: appleIdentifier.value,
+    sub: 'apple-sub-1',
     ...overrides,
   });
 
@@ -179,7 +195,7 @@ const telegramTokenFor = (
 ) =>
   tokenFor(nonce, {
     iss: telegramIdentifier.namespace,
-    sub: telegramIdentifier.value,
+    sub: 'telegram-sub-1',
     ...overrides,
   });
 
@@ -347,21 +363,35 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
     });
   });
 
-  it('throws OAuthError UserCancelled when login returns empty', async () => {
-    mockLoginHandler({
+  it('throws OAuthError LoginError, not a cancel, when login returns no result', async () => {
+    const { getAuthTokens } = mockLoginHandler({
       clientId: 'ios-apple-client',
       login: jest.fn().mockResolvedValue(undefined),
       getAuthTokens: jest.fn(),
       getUserInfo: jest.fn(),
     });
 
-    await expect(loginViaHandlers(AuthConnection.Apple)).rejects.toBeInstanceOf(
-      OAuthError,
+    const error = await loginViaHandlers(AuthConnection.Apple).catch(
+      (caught: unknown) => caught,
     );
 
-    await expect(loginViaHandlers(AuthConnection.Apple)).rejects.toMatchObject({
-      code: OAuthErrorType.UserCancelled,
+    expect(error).toBeInstanceOf(OAuthError);
+    expect(error).toMatchObject({
+      code: OAuthErrorType.LoginError,
+      message: expect.stringContaining('login returned no result'),
     });
+    expect(isUnexpectedEmptySocialLoginResult(error)).toBe(true);
+    expect(getAuthTokens).not.toHaveBeenCalled();
+  });
+
+  it('still rethrows a handler UserCancelled error unchanged', async () => {
+    const cancel = new OAuthError('cancelled', OAuthErrorType.UserCancelled);
+    mockLoginHandler({
+      clientId: 'ios-apple-client',
+      login: jest.fn().mockRejectedValue(cancel),
+    });
+
+    await expect(loginViaHandlers(AuthConnection.Apple)).rejects.toBe(cancel);
   });
 
   it('passes the telegramLoginEnabled remote flag through', async () => {
@@ -475,6 +505,46 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
           }),
         }),
       );
+    });
+
+    it('records the browser fallback for the attempt in progress', async () => {
+      resetOAuthLifecycleTrackingForTests();
+      await startOAuthLifecycleTracking(AuthConnection.Google);
+      mockLoginHandler({ clientId: 'android-google-client' });
+      mockCreateLoginHandler.mockReturnValueOnce({
+        login: jest
+          .fn()
+          .mockRejectedValue(
+            new OAuthError(
+              'Credential Manager failed',
+              OAuthErrorType.GoogleLoginOneTapFailure,
+            ),
+          ),
+        getAuthTokens: jest.fn(),
+        getUserInfo: jest.fn(),
+        options: { clientId: 'android-google-client' },
+      } as never);
+
+      await loginViaHandlers();
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: true,
+      });
+    });
+
+    it('does not record a browser fallback when native sign-in succeeds', async () => {
+      resetOAuthLifecycleTrackingForTests();
+      await startOAuthLifecycleTracking(AuthConnection.Google);
+      mockLoginHandler({
+        clientId: 'android-google-client',
+        providerIdToken: tokenFor('0xabc'),
+      });
+
+      await loginViaHandlers();
+
+      expect(getOAuthBrowserFallbackAnalyticsProperties()).toStrictEqual({
+        used_browser_fallback: false,
+      });
     });
 
     it('does not retry in the browser when the user cancels', async () => {
@@ -781,7 +851,7 @@ describe('loginWithNonceAndSeedlessAuthViaHandlers', () => {
       await expect(getFailureCategory()).resolves.toBe('provider_login');
     });
 
-    it('reports an empty login result (cancel) as provider_login', async () => {
+    it('reports an empty login result as provider_login', async () => {
       mockLoginHandler({
         clientId: 'ios-apple-client',
         login: jest.fn().mockResolvedValue(undefined),
@@ -909,7 +979,7 @@ describe('SocialIdentifierAuthProvider', () => {
     );
 
     expect(login.token.providerAssertion).toBe(providerIdToken);
-    expect(login.token.identifier.value).toBe('apple-sub-1');
+    expect(login.token.identifier.value).toBe('apple-auth-sub');
   });
 
   it('accepts Apple ID tokens with a double-hashed nonce claim', async () => {
@@ -922,7 +992,7 @@ describe('SocialIdentifierAuthProvider', () => {
       mockSeedlessLogin(appleTokenFor(doubleHashed), appleSeedlessAuthData),
     );
 
-    expect(login.token.identifier.value).toBe('apple-sub-1');
+    expect(login.token.identifier.value).toBe('apple-auth-sub');
   });
 
   it('rejects Google ID tokens that only match Apple hashed-nonce encoding', async () => {
@@ -980,7 +1050,7 @@ describe('SocialIdentifierAuthProvider', () => {
     );
 
     expect(login.token.providerAssertion).toBe(providerIdToken);
-    expect(login.token.identifier.value).toBe('telegram-sub-1');
+    expect(login.token.identifier.value).toBe('telegram-auth-sub');
   });
 
   it('accepts Apple ID tokens with plaintext <server-nonce>.<client-nonce> claim', async () => {
@@ -991,7 +1061,7 @@ describe('SocialIdentifierAuthProvider', () => {
       mockSeedlessLogin(providerIdToken, appleSeedlessAuthData),
     );
 
-    expect(login.token.identifier.value).toBe('apple-sub-1');
+    expect(login.token.identifier.value).toBe('apple-auth-sub');
   });
 
   it('rejects combined claims whose client suffix does not match', async () => {
@@ -1024,22 +1094,29 @@ describe('SocialIdentifierAuthProvider', () => {
     ).rejects.toThrow(nonceMismatchError);
   });
 
-  it('discovers provider subject when identifier.value is empty', async () => {
+  it('uses the auth-service subject, not the provider subject, as the identifier value', async () => {
     const login = await requestKeyBoundLogin(
       { ...googleIdentifier, value: '' },
       mockSeedlessLogin(tokenFor(expectedNonce)),
     );
 
-    expect(login.token.identifier.value).toBe('google-sub-1');
+    expect(login.token.identifier.value).toBe('auth-sub');
+    expect(login.token.identifier.value).not.toBe('google-sub-1');
   });
 
-  it('rejects when a pre-known provider subject does not match the ID token', async () => {
+  it.each([
+    ['the auth-service subject', 'auth-sub'],
+    ['the provider subject', 'google-sub-1'],
+  ])('rejects a non-empty identifier value (%s)', async (_label, value) => {
+    const loginWithNonceAndSeedlessAuth = jest.fn();
+
     await expect(
       requestKeyBoundLogin(
-        { ...googleIdentifier, value: 'other-google-sub' },
-        mockSeedlessLogin(tokenFor(expectedNonce)),
+        { ...googleIdentifier, value },
+        loginWithNonceAndSeedlessAuth,
       ),
-    ).rejects.toThrow('MFA recovery: signed in with a different account');
+    ).rejects.toThrow('MFA recovery: unsupported non-empty identifier value');
+    expect(loginWithNonceAndSeedlessAuth).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1048,11 +1125,6 @@ describe('SocialIdentifierAuthProvider', () => {
       'a missing subject',
       () => googleIdentifier,
       () => tokenFor(expectedNonce, { sub: '' }),
-    ],
-    [
-      'a different pre-known account',
-      () => ({ ...googleIdentifier, value: 'other-google-sub' }),
-      () => tokenFor(expectedNonce),
     ],
   ])(
     'reports %s as identifier_validation, not provider_login',

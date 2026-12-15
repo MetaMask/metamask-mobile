@@ -14,7 +14,7 @@ describe('buildVipPrioritySupportUrl', () => {
   });
 
   it('uses ? as the separator when the base URL has no query string', () => {
-    const baseUrl = 'https://support.metamask.io/';
+    const baseUrl = 'https://support.metamask.com/';
 
     expect(buildVipPrioritySupportUrl('0xabc', baseUrl)).toBe(
       `${baseUrl}?priority=vip&address=0xabc`,
@@ -22,7 +22,7 @@ describe('buildVipPrioritySupportUrl', () => {
   });
 
   it('uses & as the separator when the base URL already has query params', () => {
-    const baseUrl = 'https://support.metamask.io/?utm_source=mobile_app';
+    const baseUrl = 'https://support.metamask.com/?utm_source=mobile_app';
 
     expect(buildVipPrioritySupportUrl('0xabc', baseUrl)).toBe(
       `${baseUrl}&priority=vip&address=0xabc`,

@@ -78,12 +78,12 @@ describe('useCardIntercomSupport', () => {
 
     result.current?.();
     const [openWebview] = mockOpenSupportWithConsent.mock.calls[0];
-    openWebview('https://support.metamask.io/?provider_name=immersve');
+    openWebview('https://support.metamask.com/?provider_name=immersve');
 
     expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
       screen: Routes.WEBVIEW.SIMPLE,
       params: {
-        url: 'https://support.metamask.io/?provider_name=immersve',
+        url: 'https://support.metamask.com/?provider_name=immersve',
         title: 'card.card_home.contact_support',
       },
     });

@@ -58,11 +58,7 @@ const PredictNewButton: React.FC<PredictNewButtonProps> = () => {
             color={IconColor.Default}
           />
         </Box>
-        <Text
-          variant={TextVariant.BodyMd}
-          fontWeight={FontWeight.Medium}
-          twClassName="text-primary"
-        >
+        <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
           {strings('predict.tab.new_prediction')}
         </Text>
       </Box>

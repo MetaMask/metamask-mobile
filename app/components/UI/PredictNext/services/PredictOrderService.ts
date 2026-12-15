@@ -7,6 +7,7 @@ import { TraceName, TraceOperation } from '../../../../util/trace';
 import { PredictError, PredictErrorCode } from '../errors';
 import { isUnsentCommitFailure } from '../errors/commitOutcome';
 import type {
+  PredictAmount,
   PredictOrderApproval,
   PredictOrderReview,
   PredictOrderPreview,
@@ -401,6 +402,15 @@ export class PredictOrderService {
       this.#inFlightQuotes.delete(controller);
       options?.signal?.removeEventListener('abort', abortForCaller);
     }
+  }
+
+  /** The smallest contract count a Cash Out can sign on the Venue, from its
+   * signing rules; undefined while none are available. */
+  async getMinimumSellContracts(
+    venueId: PredictVenueId,
+  ): Promise<PredictAmount | undefined> {
+    this.#assertVenue(venueId);
+    return this.#trading.minimumSellContracts();
   }
 
   async reviewPreview(

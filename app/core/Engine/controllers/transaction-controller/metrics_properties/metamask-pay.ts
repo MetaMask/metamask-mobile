@@ -3,6 +3,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import { TransactionMetrics, TransactionMetricsBuilder } from '../types';
 import { JsonMap } from '../../../../../util/analytics/analytics.types';
 import { NATIVE_TOKEN_ADDRESS } from '../../../../../components/Views/confirmations/constants/tokens';
@@ -33,8 +34,7 @@ const PAY_TYPES = [
   TransactionType.moneyAccountWithdraw,
   TransactionType.perpsDeposit,
   TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 
@@ -42,6 +42,7 @@ const USE_CASE_MAP: [TransactionType[], string][] = [
   [[TransactionType.predictWithdraw], 'predict_withdraw'],
   [[TransactionType.predictDeposit], 'predict_deposit'],
   [[TransactionType.predictDepositAndOrder], 'predict_deposit_and_order'],
+  [[TransactionType.predictKalshiDeposit], 'predict_kalshi_deposit'],
   [[TransactionType.perpsDeposit], 'perps_deposit'],
   [[TransactionType.perpsWithdraw], 'perps_withdraw'],
   [[TransactionType.moneyAccountDeposit], 'money_account_deposit'],
@@ -542,8 +543,7 @@ function addAmountInputProperties(
     !hasTransactionType(transaction, [
       TransactionType.moneyAccountDeposit,
       TransactionType.perpsDeposit,
-      TransactionType.predictDeposit,
-      TransactionType.predictDepositAndOrder,
+      ...PREDICT_DEPOSIT_TYPES,
     ])
   ) {
     return;

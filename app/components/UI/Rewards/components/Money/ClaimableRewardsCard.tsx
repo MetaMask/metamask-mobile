@@ -325,7 +325,7 @@ const ClaimableRewardsCard: React.FC<ClaimableRewardsCardProps> = ({
                   color: IconColor.IconAlternative,
                   size: IconSize.Md,
                 }}
-                twClassName="-mr-1.5"
+                className="-mr-1.5"
                 onPress={onBalanceBreakdown}
                 accessibilityLabel={localizedText.breakdown}
                 testID={CLAIMABLE_REWARDS_CARD_TEST_IDS.BALANCE_BREAKDOWN}

@@ -211,6 +211,7 @@ function renderHarness(pendingTransactions: TransactionMeta[]) {
   mockEngineState.TransactionController = { transactions: pendingTransactions };
   return renderWithProvider(<SheetHarness />, {
     state: {
+      user: { moneySplashSeen: true },
       engine: {
         backgroundState: {
           TransactionController: { transactions: pendingTransactions },

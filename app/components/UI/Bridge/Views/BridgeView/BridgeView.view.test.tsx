@@ -1344,7 +1344,6 @@ describeForPlatforms('BridgeView', () => {
       ).toBe('1');
     });
     expect(queryByText('$0.00')).toBeNull();
-    expect(getByText(strings('bridge.money_name'))).toBeOnTheScreen();
   });
 
   it('resets source cursor to the end when input is focused again', async () => {

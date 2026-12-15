@@ -410,7 +410,7 @@ const OrderDetails = () => {
             <Icon
               name={IconName.Danger}
               size={IconSize.Xl}
-              twClassName="text-error-default mb-2"
+              className="mb-2 text-error-default"
             />
             <Text
               variant={TextVariant.HeadingSm}

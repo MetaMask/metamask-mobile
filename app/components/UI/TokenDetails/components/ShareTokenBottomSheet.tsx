@@ -362,7 +362,7 @@ const ShareTokenBottomSheet = ({
           startIconName: IconName.Share,
           testID: 'share-token-native-share-button',
         }}
-        twClassName="px-4"
+        className="px-4"
       />
     </BottomSheet>
   );

@@ -82,7 +82,7 @@ const StatBarItem: React.FC<StatBarItemProps> = ({
     <Box
       flexDirection={BoxFlexDirection.Column}
       alignItems={BoxAlignItems.Start}
-      twClassName={`shrink-0 px-5 ${isFirst ? 'pl-0' : 'min-w-24'} ${
+      className={`shrink-0 px-5 ${isFirst ? 'pl-0' : 'min-w-24'} ${
         isLast ? '' : 'border-r border-muted'
       }`}
       testID={StatBarSelectors.cell(statKey)}

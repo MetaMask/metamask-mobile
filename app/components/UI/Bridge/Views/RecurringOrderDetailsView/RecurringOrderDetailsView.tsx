@@ -125,7 +125,7 @@ function RecurringTokenSummary({
           badge={
             <BadgeNetwork
               src={networkImageSource}
-              twClassName="rounded-md"
+              className="rounded-md"
               testID={networkBadgeTestID}
             />
           }

@@ -1,9 +1,10 @@
 /**
  * A test fixture in the Kalshi catalog wire shape: discovery Feeds, the
  * Politics topic Feeds (Trump, Congress, Iran), the Categories Sports and
- * Politics, the Feed Screens and Home's sections. It mirrors what the Predict
- * API serves (`venue-catalogs.ts` in va-mmcx-predict-api, PRED-1525 and
- * PRED-1527), except `withdraw`. No production code reads it; Kalshi's adapter serves the Predict
+ * Politics, the Feed Screens, Home's sections and the first-release location
+ * rule (allow US only). It mirrors what the Predict API serves
+ * (`venue-catalogs.ts` in va-mmcx-predict-api, PRED-1525, PRED-1527 and
+ * PRED-1686), except `withdraw`. No production code reads it; Kalshi's adapter serves the Predict
  * API catalog, which alone decides which actions a deployment supports.
  * Tests that need a catalog use this shape instead of inventing one. Withdraw
  * is listed here only so fixtures can exercise the UI path; it is not a claim
@@ -87,6 +88,7 @@ export const KALSHI_STATIC_VENUE_CATALOG = {
       },
     ],
   },
+  restrictions: [{ effect: 'allow', country: 'US' }],
 } as const;
 
 /**

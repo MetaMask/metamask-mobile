@@ -22,14 +22,27 @@
  * at HANG_TIMEOUT_MINUTES (default 20), and exceeding that limit fails the
  * job (Bugbot r4681021621 follow-up).
  *
+ * Modified files whose changed `it` blocks can be read from the PR diff are
+ * repeated TARGETED_REPEAT_COUNT times (15-20, more than the whole-file
+ * count) with a Jest `--testNamePattern` covering exactly those blocks —
+ * repeating a handful of tests is affordable where repeating whole files is
+ * not. Files whose blocks cannot be determined (added file, missing patch,
+ * unparseable source, no static block title among the added lines, more
+ * changed blocks than MAX_CHANGED_BLOCKS_PER_FILE, more targeted files than
+ * MAX_TARGETED_FILES) fall back to whole-file repetitions, as do PRs whose
+ * files API is unavailable.
+ *
  * Env: CHANGED_CV_TEST_FILES space-separated changed paths; REPEAT_COUNT
- * repetitions per file (default 5); MAX_FILES cap (default 10);
- * TIME_BUDGET_MINUTES budget, 0 disables (default 60); HANG_TIMEOUT_MINUTES
- * per-repetition hang limit, 0 disables (default 20); JEST_BIN_PATH and
- * JEST_NODE_PATH override the Jest entry and Node runtime (test hooks);
- * CV_FLAKINESS_DEADLINE_MS test hook: absolute epoch-ms budget deadline;
- * GITHUB_TOKEN, REPOSITORY, PR_NUMBER label check inputs; GITHUB_OUTPUT,
- * GITHUB_STEP_SUMMARY GitHub Actions sinks.
+ * repetitions per whole file (default 5); TARGETED_REPEAT_COUNT repetitions
+ * per changed it block, 0 disables (default 0; the workflow sets 18);
+ * MAX_FILES cap (default 10); MAX_CHANGED_BLOCKS_PER_FILE cap (default 25);
+ * MAX_TARGETED_FILES cap (default 4); TIME_BUDGET_MINUTES budget, 0 disables
+ * (default 60); HANG_TIMEOUT_MINUTES per-repetition hang limit, 0 disables
+ * (default 20); JEST_BIN_PATH and JEST_NODE_PATH override the Jest entry and
+ * Node runtime (test hooks); CV_FLAKINESS_DEADLINE_MS test hook: absolute
+ * epoch-ms budget deadline; GITHUB_TOKEN, REPOSITORY, PR_NUMBER label check
+ * and PR files inputs; GITHUB_OUTPUT, GITHUB_STEP_SUMMARY GitHub Actions
+ * sinks.
  *
  * The repetition core (runRepetitions) is shared with the local entry point
  * cv-flakiness-local.mjs (`yarn test:view:repeat`), which repeats changed
@@ -40,6 +53,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+
+import { planChangedBlocks } from './cv-changed-test-blocks.mjs';
 
 const DEFAULT_JEST_BIN = 'node_modules/jest/bin/jest.js';
 const SKIP_LABEL = 'skip-cv-flakiness-detection';
@@ -53,7 +68,10 @@ const RESULTS_DIR = process.env.CV_FLAKINESS_RESULTS_DIR || 'tests/results/cv-fl
 const env = {
   CHANGED_CV_TEST_FILES: process.env.CHANGED_CV_TEST_FILES || '',
   REPEAT_COUNT: Number(process.env.REPEAT_COUNT || 5),
+  TARGETED_REPEAT_COUNT: Number(process.env.TARGETED_REPEAT_COUNT || 0),
   MAX_FILES: Number(process.env.MAX_FILES || 10),
+  MAX_CHANGED_BLOCKS_PER_FILE: Number(process.env.MAX_CHANGED_BLOCKS_PER_FILE || 25),
+  MAX_TARGETED_FILES: Number(process.env.MAX_TARGETED_FILES || 4),
   TIME_BUDGET_MINUTES: Number(process.env.TIME_BUDGET_MINUTES ?? 60),
   HANG_TIMEOUT_MINUTES: Number(process.env.HANG_TIMEOUT_MINUTES || 20),
   JEST_BIN_PATH: process.env.JEST_BIN_PATH || DEFAULT_JEST_BIN,
@@ -122,7 +140,7 @@ export function shuffleWithSeed(items, seed) {
 }
 
 /** Build the Jest invocation for one repetition (paths in run order). */
-export function buildJestCommand(files, { seed, outputFile }) {
+export function buildJestCommand(files, { seed, outputFile, testNamePattern }) {
   return {
     // JEST_NODE_PATH overrides the Node runtime (test hook for spawn failures).
     command: process.env.JEST_NODE_PATH || process.execPath,
@@ -142,6 +160,7 @@ export function buildJestCommand(files, { seed, outputFile }) {
       '--randomize',
       '--seed',
       String(seed),
+      ...(testNamePattern ? ['--testNamePattern', testNamePattern] : []),
       ...files,
     ],
   };
@@ -326,19 +345,32 @@ export function resolveDeadline(minutes) {
  *
  * @param {string[]} files Absolute component view test paths to repeat.
  * @param {{ repeatCount: number, deadlineMs: number, stopOnFirstFailure?: boolean,
+ *           testNamePattern?: string, outputFilePrefix?: string,
  *           onIteration?: (result: {
  *             iteration: number, seed: number, files: string[],
  *             verdict: 'passed' | 'failed' | 'stopped', durationSeconds: number,
  *             failures: object[], run: object, report: object,
  *           }) => void }} options
+ *   `testNamePattern` narrows every repetition to the tests whose full name
+ *   matches it (the targeted changed-block mode); `outputFilePrefix` keeps
+ *   the two phases' JSON reports apart in the results directory.
  */
 export function runRepetitions(
   files,
-  { repeatCount, deadlineMs, stopOnFirstFailure = false, onIteration = () => {} } = {},
+  {
+    repeatCount,
+    deadlineMs,
+    stopOnFirstFailure = false,
+    testNamePattern = '',
+    outputFilePrefix = 'iteration',
+    onIteration = () => {},
+  } = {},
 ) {
   const iterations = [];
   const failures = [];
-  const perFileRuns = new Map(files.map((file) => [file, { passed: 0, failed: 0 }]));
+  const perFileRuns = new Map(
+    files.map((file) => [file, { passed: 0, failed: 0, ran: 0 }]),
+  );
   let completedIterations = 0;
   let budgetExhausted = false;
 
@@ -354,12 +386,16 @@ export function runRepetitions(
     }
 
     const seed = Math.floor(Math.random() * 2 ** 31);
-    const outputFile = path.join(RESULTS_DIR, `iteration-${iteration}.json`);
+    const outputFile = path.join(RESULTS_DIR, `${outputFilePrefix}-${iteration}.json`);
     // A killed Jest run leaves no report; clear any previous run's stale file
     // for this slot so a killed repetition is never judged from it.
     fs.rmSync(outputFile, { force: true });
     const orderedFiles = shuffleWithSeed(files, seed);
-    const { command, args } = buildJestCommand(orderedFiles, { seed, outputFile });
+    const { command, args } = buildJestCommand(orderedFiles, {
+      seed,
+      outputFile,
+      testNamePattern,
+    });
     const iterationStartedAt = Date.now();
 
     console.log(`\n🔁 Iteration ${iteration}/${repeatCount} (seed ${seed})…`);
@@ -419,6 +455,12 @@ export function runRepetitions(
         } else {
           fileStat.passed += 1;
         }
+        // Tests that actually ran, as opposed to the ones a --testNamePattern
+        // leaves pending; a targeted file that never runs any test is a
+        // broken pattern, not a pass.
+        fileStat.ran += fileSuites.filter(
+          (suite) => suite.status === 'passed' || suite.status === 'failed',
+        ).length;
       }
     }
 
@@ -494,9 +536,152 @@ const ITERATION_VERDICT_LABELS = {
   stopped: '⏱️ stopped by budget',
 };
 
+/** Pages fetched per call, and the page cap, for the PR files listing. */
+const PR_FILES_PAGE_SIZE = 100;
+const PR_FILES_MAX_PAGES = 5;
+
+/**
+ * The PR's changed files with status and patch, for the targeted changed-block
+ * mode. Null when targeted repetitions are disabled, there is no PR context,
+ * or the API fails — the caller then repeats whole files, exactly as before.
+ *
+ * @returns {Promise<Array<{ filename: string, status: string, patch?: string }> | null>}
+ */
+async function listPullRequestFiles() {
+  if (env.TARGETED_REPEAT_COUNT <= 0 || !env.PR_NUMBER || !env.GITHUB_TOKEN) {
+    return null;
+  }
+  const [owner, repo] = env.REPOSITORY.split('/');
+  try {
+    /** @type {Array<{ filename: string, status: string, patch?: string }>} */
+    const files = [];
+    for (let page = 1; page <= PR_FILES_MAX_PAGES; page += 1) {
+      const response = await fetch(
+        `https://api.github.com/repos/${owner}/${repo}/pulls/${env.PR_NUMBER}/files?per_page=${PR_FILES_PAGE_SIZE}&page=${page}`,
+        {
+          headers: {
+            Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent': 'metamask-mobile-ci',
+          },
+        },
+      );
+      if (!response.ok) {
+        console.error(`❌ GitHub API call failed: ${response.status} ${response.statusText}`);
+        return null;
+      }
+      const batch = await response.json();
+      if (!Array.isArray(batch)) {
+        console.error('❌ GitHub API returned a non-list for the PR files page');
+        return null;
+      }
+      files.push(...batch);
+      if (batch.length < PR_FILES_PAGE_SIZE) {
+        break;
+      }
+    }
+    return files;
+  } catch (error) {
+    console.error(`❌ GitHub API call failed: ${error?.message || error}`);
+    return null;
+  }
+}
+
+/**
+ * Split the changed files into targeted (changed `it` blocks readable from
+ * the PR diff) and whole-file repetitions, applying the caps. Everything
+ * that cannot be planned stays whole.
+ *
+ * @param {string[]} files Absolute component view test paths.
+ * @param {Array<{ filename: string, status: string, patch?: string }> | null} prFiles
+ * @returns {{ targeted: { file: string, pattern: string, names: string[] }[], whole: string[], blocksByFile: Map<string, string[]>, fallbackReasons: Map<string, string> }}
+ */
+export function planRepetitions(files, prFiles) {
+  const blocksByFile = new Map();
+  const fallbackReasons = new Map();
+  if (!prFiles) {
+    return { targeted: [], whole: [...files], blocksByFile, fallbackReasons };
+  }
+  const byPath = new Map(
+    prFiles.map((entry) => [String(entry.filename).replace(/\\/g, '/'), entry]),
+  );
+  const targeted = [];
+  const whole = [];
+  for (const file of files) {
+    const relative = path.relative(process.cwd(), file).replace(/\\/g, '/');
+    const planned = planChangedBlocks(byPath.get(relative), file, {
+      maxChangedBlocksPerFile: env.MAX_CHANGED_BLOCKS_PER_FILE,
+    });
+    if (planned.pattern) {
+      blocksByFile.set(file, planned.names);
+      targeted.push({ file, pattern: planned.pattern, names: planned.names });
+    } else {
+      if (planned.reason) {
+        fallbackReasons.set(file, planned.reason);
+      }
+      whole.push(file);
+    }
+  }
+  const capped = targeted.slice(env.MAX_TARGETED_FILES);
+  for (const entry of capped) {
+    fallbackReasons.set(entry.file, `more than ${env.MAX_TARGETED_FILES} targeted file(s)`);
+  }
+  return {
+    targeted: targeted.slice(0, env.MAX_TARGETED_FILES),
+    whole: [...capped.map((entry) => entry.file), ...whole],
+    blocksByFile,
+    fallbackReasons,
+  };
+}
+
+/** Merge two runRepetitions results; failure kinds and iteration rows concatenate. */
+function mergeResults(first, second) {
+  return {
+    iterations: [...first.iterations, ...second.iterations],
+    failures: [...first.failures, ...second.failures],
+    perFileRuns: new Map([...first.perFileRuns, ...second.perFileRuns]),
+    completedIterations: first.completedIterations + second.completedIterations,
+    budgetExhausted: first.budgetExhausted || second.budgetExhausted,
+  };
+}
+
+/**
+ * Run one repetition phase; its rows land in the summary table labelled by
+ * `rowLabel` (the targeted rows read `T1`, `T2`, ...; the whole-file rows
+ * keep main's plain numbering).
+ *
+ * @param {string[]} files Files for this phase.
+ * @param {{ repeatCount: number, deadlineMs: number, testNamePattern?: string,
+ *           outputFilePrefix: string, rowLabel: (iteration: number) => string,
+ *           summaryLines: string[] }} options
+ * @returns {ReturnType<typeof runRepetitions>}
+ */
+function runPhase(files, { repeatCount, deadlineMs, testNamePattern, outputFilePrefix, rowLabel, summaryLines }) {
+  if (files.length === 0) {
+    return { iterations: [], failures: [], perFileRuns: new Map(), completedIterations: 0, budgetExhausted: false };
+  }
+  const results = runRepetitions(files, {
+    repeatCount,
+    deadlineMs,
+    testNamePattern,
+    outputFilePrefix,
+    onIteration: reportCiIteration,
+  });
+  for (const row of results.iterations) {
+    summaryLines.push(
+      `| ${rowLabel(row.iteration)} | ${row.seed} | ${row.fileCount} | ${ITERATION_VERDICT_LABELS[row.verdict]} | ${row.durationSeconds}s |`,
+    );
+  }
+  return results;
+}
+
 async function main() {
   if (!Number.isInteger(env.REPEAT_COUNT) || env.REPEAT_COUNT < 1) {
     throw new Error(`Invalid REPEAT_COUNT: ${process.env.REPEAT_COUNT}`);
+  }
+  if (!Number.isInteger(env.TARGETED_REPEAT_COUNT) || env.TARGETED_REPEAT_COUNT < 0) {
+    throw new Error(`Invalid TARGETED_REPEAT_COUNT: ${process.env.TARGETED_REPEAT_COUNT}`);
   }
   if (!Number.isInteger(env.MAX_FILES) || env.MAX_FILES < 1) {
     throw new Error(`Invalid MAX_FILES: ${process.env.MAX_FILES}`);
@@ -516,6 +701,7 @@ async function main() {
   }
   appendGithubOutput('cv_files_to_repeat', kept.map(displayPath).join(' '));
   appendGithubOutput('repeat_count', String(env.REPEAT_COUNT));
+  appendGithubOutput('targeted_repeat_count', String(env.TARGETED_REPEAT_COUNT));
 
   if (kept.length === 0) {
     console.log('ℹ️  No component view test files changed — nothing to repeat.');
@@ -535,6 +721,11 @@ async function main() {
   }
 
   const deadlineMs = resolveDeadline(env.TIME_BUDGET_MINUTES);
+  const plan = planRepetitions(kept, await listPullRequestFiles());
+  for (const [file, reason] of plan.fallbackReasons) {
+    console.log(`ℹ️  Repeating whole (${reason}): ${displayPath(file)}`);
+  }
+
   const summaryLines = [
     '### Component view flakiness detection',
     '',
@@ -546,11 +737,71 @@ async function main() {
     '| --- | --- | --- | --- | --- |',
   ];
 
-  const results = runRepetitions(kept, {
-    repeatCount: env.REPEAT_COUNT,
-    deadlineMs,
-    onIteration: reportCiIteration,
-  });
+  // Targeted repetitions first: the changed it blocks are where a new flake
+  // lives, and each repetition runs a handful of tests instead of a file.
+  /** @type {string[]} */
+  let targetedNote = [];
+  let results = {
+    iterations: [],
+    failures: [],
+    perFileRuns: new Map(),
+    completedIterations: 0,
+    budgetExhausted: false,
+  };
+  if (plan.targeted.length > 0) {
+    console.log(
+      `\n🎯 Targeting ${plan.targeted.length} file(s)' changed it blocks at ${env.TARGETED_REPEAT_COUNT} repetitions.`,
+    );
+    const targetedResults = runPhase(
+      plan.targeted.map((entry) => entry.file),
+      {
+        repeatCount: env.TARGETED_REPEAT_COUNT,
+        deadlineMs,
+        testNamePattern: plan.targeted.map((entry) => entry.pattern).join('|'),
+        outputFilePrefix: 'targeted-iteration',
+        rowLabel: (iteration) => `T${iteration}`,
+        summaryLines,
+      },
+    );
+    // A pattern that matches nothing turns every repetition into a vacuous
+    // pass; that is a broken extraction, not confidence.
+    if (targetedResults.completedIterations > 0) {
+      for (const entry of plan.targeted) {
+        if (targetedResults.perFileRuns.get(entry.file)?.ran === 0) {
+          targetedResults.failures.push({
+            kind: 'no-matching-tests',
+            file: entry.file,
+            reason:
+              `the changed-it-block --testNamePattern matched no runnable test in ` +
+              `${displayPath(entry.file)} (${entry.names.length} block(s) extracted); ` +
+              'the targeted repetitions did not exercise the file',
+          });
+        }
+      }
+    }
+    results = mergeResults(results, targetedResults);
+    targetedNote = [
+      `**Targeted it blocks (${plan.targeted.length} file(s), ${env.TARGETED_REPEAT_COUNT}×, rows T1+):**`,
+      '',
+      ...plan.targeted.map(
+        (entry) => `- \`${displayPath(entry.file)}\` — ${entry.names.join('; ')}`,
+      ),
+    ];
+  }
+
+  if (plan.whole.length > 0) {
+    console.log(`\n🔁 Repeating ${plan.whole.length} file(s) whole at ${env.REPEAT_COUNT} repetitions.`);
+    results = mergeResults(
+      results,
+      runPhase(plan.whole, {
+        repeatCount: env.REPEAT_COUNT,
+        deadlineMs,
+        outputFilePrefix: 'iteration',
+        rowLabel: (iteration) => String(iteration),
+        summaryLines,
+      }),
+    );
+  }
 
   appendGithubOutput('completed_iterations', String(results.completedIterations));
   appendGithubOutput('budget_exhausted', results.budgetExhausted ? 'true' : 'false');
@@ -558,14 +809,13 @@ async function main() {
     results.failures.length > 0 ? 'failed' : results.budgetExhausted ? 'budget-limited' : 'passed';
   appendGithubOutput('status', status);
 
-  for (const row of results.iterations) {
-    summaryLines.push(
-      `| ${row.iteration} | ${row.seed} | ${row.fileCount} | ${ITERATION_VERDICT_LABELS[row.verdict]} | ${row.durationSeconds}s |`,
-    );
+  if (targetedNote.length > 0) {
+    summaryLines.push('', ...targetedNote);
   }
+
   summaryLines.push(
     '',
-    `**Total: ${results.completedIterations}/${env.REPEAT_COUNT} iterations in ${Math.round((Date.now() - startedAt) / 1000)}s.**`,
+    `**Total: ${results.completedIterations} iterations in ${Math.round((Date.now() - startedAt) / 1000)}s.**`,
     '',
     '| File | Runs | Failing runs |',
     '| --- | --- | --- |',
@@ -584,19 +834,23 @@ async function main() {
   }
 
   if (results.budgetExhausted) {
-    const underRepetition = kept.filter(
-      (file) =>
+    const underRepetition = kept.filter((file) => {
+      const plannedRepetitions = plan.targeted.some((entry) => entry.file === file)
+        ? env.TARGETED_REPEAT_COUNT
+        : env.REPEAT_COUNT;
+      return (
         (results.perFileRuns.get(file)?.passed || 0) +
           (results.perFileRuns.get(file)?.failed || 0) <
-        env.REPEAT_COUNT,
-    );
+        plannedRepetitions
+      );
+    });
     summaryLines.push(
       '',
-      `> ⚠️ Time budget (${env.TIME_BUDGET_MINUTES} min) hit before ${env.REPEAT_COUNT} repetitions; not repeated further:`,
+      `> ⚠️ Time budget (${env.TIME_BUDGET_MINUTES} min) hit before the planned repetitions; not repeated further:`,
       ...underRepetition.map((file) => `- \`${displayPath(file)}\``),
     );
     console.log(
-      `::warning::CV flakiness detection stopped at the ${env.TIME_BUDGET_MINUTES}-minute budget; ${underRepetition.length} file(s) did not get all ${env.REPEAT_COUNT} repetitions.`,
+      `::warning::CV flakiness detection stopped at the ${env.TIME_BUDGET_MINUTES}-minute budget; ${underRepetition.length} file(s) did not get all of their planned repetitions.`,
     );
   }
 
@@ -608,7 +862,7 @@ async function main() {
       ...results.failures.map((failure) =>
         failure.fullName
           ? `- \`${displayPath(failure.file)} › ${failure.fullName}\` — iteration ${failure.iteration}`
-          : `- ${failure.reason} — iteration ${failure.iteration}`,
+          : `- ${failure.reason}${failure.iteration ? ` — iteration ${failure.iteration}` : ''}`,
       ),
     );
   }

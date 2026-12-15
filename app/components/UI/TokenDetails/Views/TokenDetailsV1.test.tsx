@@ -270,6 +270,12 @@ jest.mock('../hooks/useTokenMarketData', () => ({
   useTokenMarketData: () => ({ marketData: null, isLoading: false }),
 }));
 
+// The live quote reads the query cache. No case here asserts a streamed price.
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useMarketStats: () => [],
+  readLiveQuotes: () => [],
+}));
+
 const mockUseTokenAssetDetails = jest.fn(() => ({
   asset: null as Record<string, unknown> | null,
   isLoading: false,
@@ -1342,6 +1348,31 @@ describe('TokenDetailsV1', () => {
 
       expect(getByText('security:true')).toBeTruthy();
       expect(getByText('feed:false')).toBeTruthy();
+    });
+
+    it('keeps Feed and Holders on a stablecoin symbol', () => {
+      mockSelectors({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'holders', 'overview', 'security'],
+      });
+      withHolders();
+
+      const { getAllByTestId, getByText } = render(
+        <TokenDetailsV1
+          token={{ ...baseToken, symbol: 'USDC' }}
+          variant={TokenDetailsVariant.Memecoin}
+        />,
+      );
+
+      expect(
+        getAllByTestId(TAB_BUTTON_TEST_IDS).map((tab) => tab.props.testID),
+      ).toStrictEqual([
+        'token-details-v1-tab-feed',
+        'token-details-v1-tab-holders',
+        'token-details-v1-tab-overview',
+        'token-details-v1-tab-security',
+      ]);
+      expect(getByText('feed:true')).toBeTruthy();
     });
 
     it('never renders a tab the config leaves out', () => {
