@@ -13,7 +13,6 @@ import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { AuthConnection } from '../../../../core/OAuthService/OAuthInterface';
 import AppConstants from '../../../../core/AppConstants';
-import Routes from '../../../../constants/navigation/Routes';
 import { colors as commonColors } from '../../../../styles/common';
 import {
   Box,
