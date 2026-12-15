@@ -121,10 +121,11 @@ export function backoffScheduleMs(
 ): number[] {
   const base = ORDER_POLL_INTERVAL_MS / SECOND_MS;
   const times = [0];
-  for (let errorCount = 1; times.length < failures; errorCount++) {
+  while (times.length < failures) {
+    const errorCount = times.length;
     const waitMs =
       Math.pow(base, Math.min(errorCount, maxErrorCount) + 1) * SECOND_MS;
-    const previous = times[times.length - 1];
+    const previous = times.at(-1) ?? 0;
     times.push(
       Math.ceil((previous + waitMs) / ORDER_POLL_INTERVAL_MS) *
         ORDER_POLL_INTERVAL_MS,
