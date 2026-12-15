@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react-hooks';
-import { Order } from '@consensys/on-ramp-sdk';
+import { Order } from '@metamask/money-mvmt-sdk';
 import { CaipChainId } from '@metamask/utils';
 import { useAggregatorOrderNetworkName } from './useAggregatorOrderNetworkName';
 

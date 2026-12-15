@@ -10,10 +10,10 @@ import { KALSHI_KYC_VENDOR } from '../../../../KYC/vendors/kalshi';
 import { usePredictAnalytics } from '../../../analytics';
 import {
   claimPredictBannerPrompt,
-  getPredictBannerState,
   getPredictKycFlowId,
   getPredictKycResult,
   markPredictKycStarted,
+  PREDICT_BANNER_STATE,
   takePredictKycReturn,
   type PredictAccountSetupStatus,
 } from '../../../analytics/accountSetup';
@@ -141,11 +141,7 @@ export const useVerificationCardAnalytics = (
     if (!isShown) {
       return;
     }
-    const shownState = getPredictBannerState(
-      bannerState,
-      reduxKyc?.status,
-      reduxKyc?.reasons,
-    );
+    const shownState = PREDICT_BANNER_STATE[bannerState];
     if (claimPredictBannerPrompt(shownState)) {
       track('prompted', { banner_state: shownState });
     }
@@ -153,21 +149,13 @@ export const useVerificationCardAnalytics = (
 
   return {
     trackStarted: () => {
-      const shownState = getPredictBannerState(
-        bannerState,
-        reduxKyc?.status,
-        reduxKyc?.reasons,
-      );
+      const shownState = PREDICT_BANNER_STATE[bannerState];
       track('started', { banner_state: shownState });
       markPredictKycStarted(shownState, getPredictKycFlowId());
     },
     trackDismissed: () => {
       track('dismissed', {
-        banner_state: getPredictBannerState(
-          bannerState,
-          reduxKyc?.status,
-          reduxKyc?.reasons,
-        ),
+        banner_state: PREDICT_BANNER_STATE[bannerState],
       });
     },
   };

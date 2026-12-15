@@ -29,7 +29,6 @@ export const PAY_ENABLE_MONEY_ACCOUNT_TRANSACTIONS_DEFAULT: Record<
 export const PAY_DEFAULT_PAY_SELECTED_SECTION_DEFAULT:
   | Record<string, string>
   | undefined = undefined;
-export const PAY_DEPOSIT_LIMITS_DEFAULT: Record<string, number> = {};
 export const PAY_PREFILLED_AMOUNT_DEFAULT: PrefilledAmountFlags = {
   default: { enabled: false },
   overrides: {},
@@ -216,19 +215,6 @@ export function selectPrefilledAmountConfig(
   }
 
   return prefilledAmount.default;
-}
-
-export function selectDepositLimits(state: RootState): Record<string, number> {
-  const featureFlags = selectRemoteFeatureFlags(state);
-
-  const metaMaskPayExtendedFlags = featureFlags?.confirmations_pay_extended as
-    | Record<string, Json>
-    | undefined;
-
-  return (
-    (metaMaskPayExtendedFlags?.depositLimit as Record<string, number>) ??
-    PAY_DEPOSIT_LIMITS_DEFAULT
-  );
 }
 
 /**

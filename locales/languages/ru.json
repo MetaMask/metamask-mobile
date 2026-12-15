@@ -10592,7 +10592,6 @@
     "your_balance": "Ваш баланс",
     "apy_label": "{{percentage}}% годовых",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Премиум",
     "apy_upgrading_pill": "Переход на премиальную APY",
     "apy_downgrading_pill": "Переход на стандартную APY",
     "balance_unavailable": "Баланс недоступен",
