@@ -149,7 +149,7 @@ const HomepageBalanceBreakdownRow = ({
   // The Money balance is floored to cents for display only. The raw value
   // stays in the slice so a sub-cent balance is not treated as zero.
   const displayFiat = isMoneyRow
-    ? floorToCents(new BigNumber(slice.valueFiat)).toNumber()
+    ? floorToCents(new BigNumber(slice.valueFiat), userCurrency).toNumber()
     : slice.valueFiat;
   const formattedValue = formatCurrency(displayFiat, userCurrency);
   const zeroValue = formatCurrency(0, userCurrency);

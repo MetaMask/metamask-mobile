@@ -866,7 +866,7 @@ export const useAssetBalances = (
       if (liveMoney.state === 'ready') {
         const { musdBalance } = liveMoney;
         const balanceFiat = formatWithThreshold(
-          musdBalance,
+          floorToCents(new BigNumber(musdBalance)).toNumber(),
           0.01,
           I18n.locale,
           {

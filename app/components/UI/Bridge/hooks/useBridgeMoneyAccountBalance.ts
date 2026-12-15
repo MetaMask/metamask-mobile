@@ -69,10 +69,16 @@ export const useBridgeMoneyAccountBalance = (
       totalFiat,
       withdrawableFiat,
       totalFiatFormatted: totalFiat
-        ? moneyFormatFiat(floorToCents(totalFiat), currentCurrency)
+        ? moneyFormatFiat(
+            floorToCents(totalFiat, currentCurrency),
+            currentCurrency,
+          )
         : undefined,
       withdrawableFiatFormatted: withdrawableFiat
-        ? moneyFormatFiat(floorToCents(withdrawableFiat), currentCurrency)
+        ? moneyFormatFiat(
+            floorToCents(withdrawableFiat, currentCurrency),
+            currentCurrency,
+          )
         : undefined,
     };
   }, [

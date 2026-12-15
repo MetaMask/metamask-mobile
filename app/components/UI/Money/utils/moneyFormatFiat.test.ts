@@ -283,12 +283,16 @@ describe('moneyFormatFiat', () => {
 
   describe('floorToCents', () => {
     it.each([
-      ['4.989989', 4.98],
-      ['-4.989989', -4.98],
-      ['4.5', 4.5],
-      ['4.99', 4.99],
-    ])('floors %s to %s', (input, expected) => {
-      expect(floorToCents(new BigNumber(input)).toNumber()).toBe(expected);
+      ['4.989989', 'USD', 4.98],
+      ['-4.989989', 'USD', -4.99],
+      ['4.5', 'USD', 4.5],
+      ['4.99', 'USD', 4.99],
+      ['749.99', 'JPY', 749],
+      ['749.99', 'KRW', 749],
+    ])('floors %s (%s) to %s', (input, currency, expected) => {
+      expect(floorToCents(new BigNumber(input), currency).toNumber()).toBe(
+        expected,
+      );
     });
   });
 });
