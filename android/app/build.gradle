@@ -388,6 +388,16 @@ android {
           }
     }
 
+    // MetaMask Internal shows its environment on the launcher icon. Exactly one icons/<name>/res
+    // is added, since two res dirs defining the same mipmaps fail the merge.
+    sourceSets {
+        internal {
+            def iconEnv = System.getenv("METAMASK_ENVIRONMENT")
+            def iconDir = file("src/internal/icons/${iconEnv}/res").isDirectory() ? iconEnv : 'default'
+            res.srcDirs += "src/internal/icons/${iconDir}/res"
+        }
+    }
+
 	  buildTypes.each {
 		  it.buildConfigField 'String', 'foxCode', "\"$System.env.MM_FOX_CODE\""
 		  // Gates the Hermes CPU profiling native module so it is compiled out of
