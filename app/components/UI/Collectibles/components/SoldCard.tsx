@@ -13,7 +13,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { usdcSolanaAssetId } from '../../PayWith/constants';
-import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
+import { usePayTokens } from '../../../../hooks/usePayTokens';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { receivedAmountMarker } from '../Collectibles.constants';
 import {
@@ -30,7 +30,7 @@ interface Props {
 
 export function SoldBalancePill() {
   const { formatNumber } = useFormatters();
-  const { options } = usePayWithTokens();
+  const options = usePayTokens();
   const usdc = options.find((token) => token.address === usdcSolanaAssetId);
 
   if (!usdc?.balance) return null;

@@ -31,10 +31,6 @@ jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: mockBuyPacks, ...mockBuyState }),
 }));
 
-jest.mock('../selectors/payTokens', () => ({
-  selectSelectedSourceCaipChainIds: jest.fn().mockReturnValue(['eip155:1']),
-}));
-
 jest.mock('#app/hooks/usePayTokens', () => ({
   usePayTokens: () => mockPayWithOptions,
 }));

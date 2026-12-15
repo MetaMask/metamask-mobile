@@ -1,6 +1,6 @@
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import { selectSelectedSourceChainIds } from '../../../../core/redux/slices/bridge';
-import { createDeepEqualSelector } from '../../../../selectors/util';
+import { selectSelectedSourceChainIds } from '../core/redux/slices/bridge';
+import { createDeepEqualSelector } from './util';
 
 export const selectSelectedSourceCaipChainIds = createDeepEqualSelector(
   [selectSelectedSourceChainIds],

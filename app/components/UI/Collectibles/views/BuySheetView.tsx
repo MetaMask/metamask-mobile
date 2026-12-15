@@ -1,5 +1,4 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { useSelector } from 'react-redux';
 import { Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
@@ -39,14 +38,13 @@ import { getTokenKey } from '../../QuickBuy/tokenKey';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { PayWithModal } from '../../PayWith/PayWithModal';
-import { type SheetRef } from '../components/Sheet';
+import type { SheetRef } from '../../Sheet/Sheet';
 import { usdcSolana, usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
 import { useBuyFlow } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
-import { usePayTokens } from '#app/hooks/usePayTokens';
-import { selectSelectedSourceCaipChainIds } from '../selectors/payTokens';
+import { usePayTokens } from '../../../../hooks/usePayTokens';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   return (
@@ -95,8 +93,7 @@ export function BuySheetView({
   const payWithRef = useRef<SheetRef>(null);
   const openPayWithModal = () => payWithRef.current?.present();
 
-  const allowedChainIds = useSelector(selectSelectedSourceCaipChainIds);
-  const payWithOptions = usePayTokens(allowedChainIds);
+  const payWithOptions = usePayTokens();
   const pickerOptions = useMemo(
     () => payWithOptions.map((token) => ({ ...token, id: getTokenKey(token) })),
     [payWithOptions],

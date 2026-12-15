@@ -24,7 +24,7 @@ import { PackCategoryFilter } from '../components/PackCategoryFilter';
 import { PackListingTile } from '../components/PackListingTile';
 import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
 import { BuySheet } from '../routes/BuySheet';
-import type { SheetRef } from '../components/Sheet';
+import type { SheetRef } from '../../Sheet/Sheet';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 

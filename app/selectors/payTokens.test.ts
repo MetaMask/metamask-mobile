@@ -1,8 +1,8 @@
 import reducer, {
   initialState,
   setSelectedSourceChainIds,
-} from '../../../../core/redux/slices/bridge';
-import { initialState as mockRootState } from '../../Bridge/_mocks_/initialState';
+} from '../core/redux/slices/bridge';
+import { initialState as mockRootState } from '../components/UI/Bridge/_mocks_/initialState';
 import { selectSelectedSourceCaipChainIds } from './payTokens';
 
 jest.mock('react-native-device-info', () => ({

@@ -72,10 +72,6 @@ jest.mock(
   }),
 );
 
-jest.mock('../selectors/payTokens', () => ({
-  selectSelectedSourceCaipChainIds: jest.fn().mockReturnValue(['eip155:1']),
-}));
-
 jest.mock('#app/hooks/usePayTokens', () => ({
   usePayTokens: () => [
     {

@@ -1,15 +1,13 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import {
-  isCaipChainId,
-  isStrictHexString,
-  type CaipChainId,
-} from '@metamask/utils';
+import { isCaipChainId, isStrictHexString } from '@metamask/utils';
 import type { RootState } from '../reducers';
 import { selectConfirmationAssetsWithBalanceByAccountGroupId } from '../components/Views/confirmations/selectors/assets';
+import { selectSelectedSourceCaipChainIds } from '../selectors/payTokens';
 
-export function usePayTokens(allowedChainIds: readonly CaipChainId[]) {
+export function usePayTokens() {
+  const allowedChainIds = useSelector(selectSelectedSourceCaipChainIds);
   // MetaMask Pay uses these account assets before applying its EVM payment rules.
   const assets = useSelector((state: RootState) =>
     selectConfirmationAssetsWithBalanceByAccountGroupId(

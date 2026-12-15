@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
-import type { SheetRef } from '#app/components/UI/Collectibles/components/Sheet';
+import type { SheetRef } from '#app/components/UI/Sheet/Sheet';
 import { PayWithModal } from './PayWithModal';
 import type { PayWithOption } from './TokenPickerList';
 
@@ -16,7 +16,7 @@ const mockToken = {
   tokenFiatAmount: 100,
 } satisfies PayWithOption;
 
-jest.mock('#app/components/UI/Collectibles/components/Sheet', () => ({
+jest.mock('#app/components/UI/Sheet/Sheet', () => ({
   Sheet: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 

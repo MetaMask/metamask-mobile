@@ -12,7 +12,7 @@ import { collectiblesTestIds } from '../Collectibles.testIds';
 import { BuySheetView } from '../views/BuySheetView';
 import { usePackType } from '../hooks/collectibles-api/usePackType';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
-import { Sheet, type SheetRef } from '../components/Sheet';
+import { Sheet, type SheetRef } from '../../Sheet/Sheet';
 
 interface ContentProps {
   packType: string;
