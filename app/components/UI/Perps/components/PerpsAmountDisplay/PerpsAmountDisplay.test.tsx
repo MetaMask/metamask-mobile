@@ -6,9 +6,15 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { PerpsAmountDisplaySelectorsIDs } from '../../Perps.testIds';
 import PerpsAmountDisplay from './PerpsAmountDisplay';
 import { formatPositionSize } from '../../utils/formatUtils';
+
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated/mock'),
+  useReducedMotion: jest.fn(() => false),
+}));
 
 jest.mock('../../../../../util/theme', () => {
   const { mockTheme } = jest.requireActual('../../../../../util/theme');
@@ -25,9 +31,12 @@ jest.mock('../../utils/formatUtils', () => {
   };
 });
 
+const mockUseReducedMotion = jest.mocked(useReducedMotion);
+
 describe('PerpsAmountDisplay', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockUseReducedMotion.mockReturnValue(false);
   });
 
   describe('Rendering', () => {
@@ -109,6 +118,24 @@ describe('PerpsAmountDisplay', () => {
         screen.getByTestId(PerpsAmountDisplaySelectorsIDs.MAX_LABEL),
       ).toHaveTextContent(`${tokenAmount} ${tokenSymbol}`);
       expect(formatPositionSize).toHaveBeenCalledWith(tokenAmount);
+    });
+
+    it('renders the trade-sheet amount with 64px typography', () => {
+      // Arrange
+      const amount = '1000';
+
+      // Act
+      const { getByTestId } = render(
+        <PerpsAmountDisplay amount={amount} variant="tradeSheet" />,
+      );
+
+      // Assert
+      expect(
+        getByTestId(PerpsAmountDisplaySelectorsIDs.AMOUNT_LABEL),
+      ).toHaveStyle({
+        fontSize: 64,
+        lineHeight: 64,
+      });
     });
   });
 
@@ -457,6 +484,23 @@ describe('PerpsAmountDisplay', () => {
 
       // Assert
       expect(queryByTestId('cursor')).toBeNull();
+    });
+
+    it('renders a static cursor without animated opacity when reduced motion is enabled', () => {
+      // Arrange
+      mockUseReducedMotion.mockReturnValue(true);
+
+      // Act
+      const { getByTestId } = render(
+        <PerpsAmountDisplay amount="1000" isActive variant="tradeSheet" />,
+      );
+
+      // Assert
+      const cursor = getByTestId('cursor');
+      expect(cursor).toBeOnTheScreen();
+      expect(cursor.props.style).not.toContainEqual(
+        expect.objectContaining({ opacity: expect.anything() }),
+      );
     });
   });
 
