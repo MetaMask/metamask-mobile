@@ -29,18 +29,20 @@ interface KalshiStatusScreenProps {
   onPrimary: () => void;
   onSecondary?: () => void;
   onBack: () => void;
+  busy?: boolean;
 }
 
 /**
- * Full-screen status view for Kalshi retry and rejected outcomes: hero artwork,
- * centered title and body, optional rows naming what to redo, primary CTA, and
- * optional secondary CTA.
+ * Full-screen status view for Kalshi retry, error, and rejected outcomes: hero
+ * artwork, centered title and body, optional rows naming what to redo, primary
+ * CTA, and optional secondary CTA.
  */
 const KalshiStatusScreen = ({
   content,
   onPrimary,
   onSecondary,
   onBack,
+  busy = false,
 }: KalshiStatusScreenProps) => {
   const tw = useTailwind();
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
@@ -119,6 +121,8 @@ const KalshiStatusScreen = ({
             variant={ButtonVariant.Primary}
             size={ButtonSize.Lg}
             isFullWidth
+            isLoading={busy}
+            isDisabled={busy}
             onPress={onPrimary}
             testID={KalshiOnboardingTestIds.PRIMARY}
           >
@@ -129,6 +133,7 @@ const KalshiStatusScreen = ({
               variant={ButtonVariant.Secondary}
               size={ButtonSize.Lg}
               isFullWidth
+              isDisabled={busy}
               onPress={onSecondary}
               testID={KalshiOnboardingTestIds.SECONDARY}
             >
