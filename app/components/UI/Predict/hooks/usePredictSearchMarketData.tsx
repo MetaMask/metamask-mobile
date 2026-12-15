@@ -1,3 +1,4 @@
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
@@ -39,9 +40,11 @@ export const usePredictSearchMarketData = ({
   q,
   pageSize = 20,
   refine,
-  enabled = true,
+  enabled: requested = true,
   performance,
 }: UsePredictSearchMarketDataOptions): UsePredictSearchMarketDataResult => {
+  const paused = usePredictEdgeBlocked();
+  const enabled = requested && !paused;
   const trimmedQuery = q.trim();
 
   const {

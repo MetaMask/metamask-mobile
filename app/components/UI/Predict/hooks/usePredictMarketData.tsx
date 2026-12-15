@@ -12,10 +12,9 @@ import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { reportPredictError } from '../utils/predictErrorHandler';
 import {
-  isPolymarketEdgeBlocked,
-  isPolymarketEdgeBlockedError,
-  POLYMARKET_EDGE_BLOCK_STATUS,
-  PolymarketEdgeBlockedError,
+  arePolymarketRequestsPaused,
+  isPolymarketPauseError,
+  polymarketPauseError,
 } from '../providers/polymarket/edgeBlock';
 import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { PredictCategory, PredictMarket } from '../types';
@@ -103,11 +102,8 @@ export const usePredictMarketData = (
           return;
         }
 
-        if (isPolymarketEdgeBlocked()) {
-          setError(
-            new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS)
-              .message,
-          );
+        if (arePolymarketRequestsPaused()) {
+          setError(polymarketPauseError().message);
           if (!isLoadMore) {
             setMarketData([]);
           }
@@ -183,7 +179,7 @@ export const usePredictMarketData = (
             // Success - break out of retry loop
             break;
           } catch (engineError) {
-            if (isPolymarketEdgeBlockedError(engineError)) {
+            if (isPolymarketPauseError(engineError)) {
               throw engineError;
             }
             retryCount++;

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import {
-  isPolymarketEdgeBlocked,
-  isPolymarketEdgeBlockedError,
+  arePolymarketRequestsPaused,
+  isPolymarketPauseError,
 } from '../providers/polymarket/edgeBlock';
 import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
@@ -89,7 +89,7 @@ export const usePredictPrices = (
 
     // After an edge block every further /prices request would fail the same
     // way, so polling stops until the block expires.
-    if (!enabled || isPolymarketEdgeBlocked()) {
+    if (!enabled || arePolymarketRequestsPaused()) {
       return;
     }
 
@@ -134,7 +134,7 @@ export const usePredictPrices = (
       DevLogger.log('usePredictPrices: Error fetching prices', err);
 
       // An edge block is the region's answer, not a bug: no Sentry error.
-      const isEdgeBlockedError = isPolymarketEdgeBlockedError(err);
+      const isEdgeBlockedError = isPolymarketPauseError(err);
 
       if (!isEdgeBlockedError) {
         Logger.error(ensureError(err), {
@@ -165,7 +165,11 @@ export const usePredictPrices = (
         isFetchInFlightRef.current = false;
         setIsFetching(false);
         const currentPollingInterval = pollingIntervalRef.current;
-        if (currentPollingInterval && enabled && !isPolymarketEdgeBlocked()) {
+        if (
+          currentPollingInterval &&
+          enabled &&
+          !arePolymarketRequestsPaused()
+        ) {
           pollingTimeoutRef.current = setTimeout(() => {
             pollingTimeoutRef.current = null;
             void fetchPrices();
