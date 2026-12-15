@@ -13,6 +13,7 @@ import { backgroundState } from '../../../util/test/initial-root-state';
 import { MetaMetricsEvents } from '../../../core/Analytics';
 import { QRType, QRScannerEventProperties, ScanResult } from './constants';
 import Routes from '../../../constants/navigation/Routes';
+import AppConstants from '../../../core/AppConstants';
 import { classifyAddDeviceScanContent } from './addDeviceScannerUtils';
 import { EXTENSION_ACCOUNT_SYNC_CONNECTION_FAILED_EVENT } from '../../../core/ExtensionAccountSync/types';
 import { QR_SYNC_MWP_DEEPLINK_PREFIX } from '../../../core/QrSync/services/qr-sync-validation';
@@ -27,6 +28,7 @@ const mockLinkingOpenURL = jest.fn();
 const mockNavigateToSendPage = jest.fn();
 const mockDispatch = jest.fn();
 let lastCameraIsActive: boolean | undefined;
+let lastCameraOnError: ((error: Error) => void) | undefined;
 
 jest.mock('@react-navigation/native', () => {
   const actualReactNavigation = jest.requireActual('@react-navigation/native');
@@ -45,8 +47,9 @@ jest.mock('@react-navigation/native', () => {
 });
 
 jest.mock('react-native-vision-camera', () => ({
-  Camera: (props: { isActive?: boolean }) => {
+  Camera: (props: { isActive?: boolean; onError?: (error: Error) => void }) => {
     lastCameraIsActive = props.isActive;
+    lastCameraOnError = props.onError;
     return null;
   },
   useCameraDevice: jest.fn(),
@@ -73,6 +76,14 @@ jest.mock('../../../core/SDKConnectV2', () => ({
     handleMwpDeeplink: jest.fn(),
   },
 }));
+
+jest.mock('../../../core/QrSync/qrSyncTelemetry', () => {
+  const actual = jest.requireActual('../../../core/QrSync/qrSyncTelemetry');
+  return {
+    ...actual,
+    reportQrSyncFailure: jest.fn(),
+  };
+});
 
 jest.mock(
   '../../../core/DeeplinkManager/handlers/intent/handleBrowserUrl',
@@ -102,6 +113,9 @@ jest.mock('../../../core/DeeplinkManager/DeeplinkManager', () => {
 jest.mock('../../../util/validators', () => ({
   isValidMnemonic: jest.fn().mockReturnValue(false),
   failedSeedPhraseRequirements: jest.fn().mockReturnValue(true),
+  isSecretRecoveryPhraseOrPrivateKey: jest.requireActual(
+    '../../../util/validators',
+  ).isSecretRecoveryPhraseOrPrivateKey,
 }));
 
 jest.mock('../../../util/address', () => ({
@@ -293,6 +307,7 @@ describe('QrScanner', () => {
 
     onCodeScannedCallback = null;
     lastCameraIsActive = undefined;
+    lastCameraOnError = undefined;
 
     const addDeviceScannerUtilsActual = jest.requireActual(
       './addDeviceScannerUtils',
@@ -469,6 +484,118 @@ describe('QrScanner', () => {
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockOnScanError).toHaveBeenCalledWith('USER_CANCELLED');
+  });
+
+  describe('scans requested by a site', () => {
+    const testMnemonic =
+      'test test test test test test test test test test test junk';
+    const testPrivateKey = 'a'.repeat(64);
+
+    async function scanAs(
+      value: string,
+      props: { origin?: string; requesterName?: string } = {
+        origin: AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST,
+        requesterName: 'example.com',
+      },
+    ) {
+      const onScanSuccess = jest.fn();
+      const onScanError = jest.fn();
+      renderWithProvider(
+        <QrScanner
+          onScanSuccess={onScanSuccess}
+          onScanError={onScanError}
+          {...props}
+        />,
+        { state: initialState },
+      );
+      await waitFor(() => {
+        expect(onCodeScannedCallback).toBeDefined();
+      });
+      await act(async () => {
+        onCodeScannedCallback?.([{ value }]);
+      });
+      return { onScanSuccess, onScanError };
+    }
+
+    it.each([
+      ['a Secret Recovery Phrase', testMnemonic],
+      ['a private key', testPrivateKey],
+      ['a 0x-prefixed private key', `0x${testPrivateKey}`],
+    ])('refuses %s and tells the user', async (_description, value) => {
+      const alertModule = jest.requireMock(
+        'react-native/Libraries/Alert/Alert',
+      ).default;
+
+      const { onScanSuccess, onScanError } = await scanAs(value);
+
+      expect(alertModule.alert).toHaveBeenCalledWith(
+        "This QR code can't be shared",
+        'It looks like a Secret Recovery Phrase or private key. MetaMask never shares these with websites.',
+      );
+      expect(onScanError).toHaveBeenCalledWith(
+        AppConstants.QR_SCANNER.SENSITIVE_CONTENT_ERROR,
+      );
+      expect(onScanSuccess).not.toHaveBeenCalled();
+      expect(SharedDeeplinkManager.parse).not.toHaveBeenCalled();
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes other content to the site', async () => {
+      const { onScanSuccess, onScanError } = await scanAs('hello:world');
+
+      expect(onScanSuccess).toHaveBeenCalledWith('hello:world', 'hello:world');
+      expect(onScanError).not.toHaveBeenCalled();
+    });
+
+    it('still reads a private key for scans the user started', async () => {
+      const { onScanSuccess, onScanError } = await scanAs(
+        `0x${testPrivateKey}`,
+        {},
+      );
+
+      expect(onScanSuccess).toHaveBeenCalledWith(
+        { private_key: testPrivateKey },
+        `0x${testPrivateKey}`,
+      );
+      expect(onScanError).not.toHaveBeenCalled();
+    });
+
+    it('shows which site asked for the scan', () => {
+      renderWithProvider(
+        <QrScanner
+          onScanSuccess={jest.fn()}
+          origin={AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST}
+          requesterName="example.com"
+        />,
+        { state: initialState },
+      );
+
+      expect(screen.getByText('Requested by')).toBeOnTheScreen();
+      expect(screen.getByText('example.com')).toBeOnTheScreen();
+      expect(screen.queryByText('Scan a QR code')).toBeNull();
+    });
+
+    it('shows External app when the requester is not verified', () => {
+      renderWithProvider(
+        <QrScanner
+          onScanSuccess={jest.fn()}
+          origin={AppConstants.QR_SCANNER.ORIGIN_DAPP_REQUEST}
+        />,
+        { state: initialState },
+      );
+
+      expect(screen.getByText('Requested by')).toBeOnTheScreen();
+      expect(screen.getByText('External app')).toBeOnTheScreen();
+    });
+
+    it('shows the generic label for scans the user started', () => {
+      renderWithProvider(<QrScanner onScanSuccess={jest.fn()} />, {
+        state: initialState,
+      });
+
+      expect(screen.getByText('Scan a QR code')).toBeOnTheScreen();
+      expect(screen.queryByText('Requested by')).toBeNull();
+    });
   });
 
   describe('QR Scanner Metrics', () => {
@@ -2125,6 +2252,47 @@ describe('QrScanner', () => {
         await waitFor(() => {
           expect(screen.getByText('Connection failed')).toBeOnTheScreen();
           expect(screen.getByText('Try again')).toBeOnTheScreen();
+        });
+      });
+
+      it('keeps the add-device scanner mounted when the camera errors', async () => {
+        const { reportQrSyncFailure } = jest.requireMock<{
+          reportQrSyncFailure: jest.Mock;
+        }>('../../../core/QrSync/qrSyncTelemetry');
+        reportQrSyncFailure.mockClear();
+
+        mockUseCameraPermission.mockReturnValue({
+          hasPermission: true,
+          requestPermission: jest.fn().mockResolvedValue('granted'),
+        });
+
+        renderWithProvider(
+          <QrScanner
+            onScanSuccess={jest.fn()}
+            origin={Routes.ONBOARDING.ADD_DEVICE_TO_WALLET}
+          />,
+          { state: initialState },
+        );
+
+        await waitFor(() => {
+          expect(lastCameraOnError).toBeDefined();
+        });
+
+        const cameraError = new Error('camera failed');
+        await act(async () => {
+          lastCameraOnError?.(cameraError);
+        });
+
+        await waitFor(() => {
+          expect(screen.getByText("Couldn't start camera")).toBeOnTheScreen();
+          expect(screen.getByText('Try again')).toBeOnTheScreen();
+        });
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(screen.queryByText('Connection failed')).toBeNull();
+        expect(reportQrSyncFailure).toHaveBeenCalledWith(cameraError, {
+          surface: 'scanner',
+          operation: 'camera_error',
+          source: 'QRScanner.addDevice',
         });
       });
     });
