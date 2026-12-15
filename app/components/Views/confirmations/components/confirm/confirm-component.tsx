@@ -39,6 +39,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../constants/predict-transactions';
 import { Hex } from '@metamask/utils';
 import type { MoneyAccountDepositIntent } from '../../../../UI/Money/utils/moneyAccountDepositIntent';
 import { useParams } from '../../../../../util/navigation/navUtils';
@@ -73,8 +74,7 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.perpsLighterDepositAndOrder,
   TransactionType.perpsWithdraw,
   TransactionType.perpsLighterWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
   ...MONEY_ACCOUNT_DEPOSIT_TYPES,
   TransactionType.moneyAccountWithdraw,

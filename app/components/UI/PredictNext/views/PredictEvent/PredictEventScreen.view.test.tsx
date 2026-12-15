@@ -173,8 +173,11 @@ const createGameEvent = (
 
 const GAME_MONEYLINE_KEY = 'moneyline';
 
-const createGameEventWithTeamMarkets = () => {
-  const gameEvent = createGameEvent();
+const createGameEventWithTeamMarkets = (
+  overrides: Parameters<typeof createGameEvent>[0] = {},
+) => {
+  const gameEvent = createGameEvent(overrides);
+  const { homeTeam, awayTeam } = overrides;
   const baseMarket = {
     ...gameEvent.markets[0],
     ...fullGameMoneylineMetadata(GAME_MONEYLINE_KEY),
@@ -186,7 +189,7 @@ const createGameEventWithTeamMarkets = () => {
       {
         ...baseMarket.outcomes[0],
         id: 'away-yes' as PredictEntityId,
-        label: 'Arizona Cardinals',
+        label: awayTeam?.name ?? 'Arizona Cardinals',
         askPrice: '0.47' as PredictDecimal,
         gameSelection: 'away' as const,
       },
@@ -200,7 +203,7 @@ const createGameEventWithTeamMarkets = () => {
       {
         ...baseMarket.outcomes[0],
         id: 'home-yes' as PredictEntityId,
-        label: 'Carolina Panthers',
+        label: homeTeam?.name ?? 'Carolina Panthers',
         askPrice: '0.53' as PredictDecimal,
         gameSelection: 'home' as const,
       },
@@ -209,7 +212,11 @@ const createGameEventWithTeamMarkets = () => {
   };
 
   return {
-    event: { ...gameEvent, markets: [awayMarket, homeMarket] },
+    event: {
+      ...gameEvent,
+      title: `${awayMarket.outcomes[0].label} vs ${homeMarket.outcomes[0].label}`,
+      markets: [awayMarket, homeMarket],
+    },
     awayMarket,
     homeMarket,
   };
@@ -414,6 +421,9 @@ describe('PredictEventScreen', () => {
     const title = within(header).getByTestId(PredictEventScreenTestIds.TITLE);
 
     expect(title).toHaveTextContent(longTitle);
+    expect(title).toHaveStyle({
+      fontSize: lightTheme.typography.sHeadingSM.fontSize,
+    });
     expect(title.props.numberOfLines).toBeUndefined();
     expect(title.props.ellipsizeMode).toBeUndefined();
     const headerStyle = StyleSheet.flatten(header.props.style);
@@ -964,7 +974,7 @@ describe('PredictEventScreen', () => {
     // The API serves complementary series per market; each line ends at its
     // own market's latest point.
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 42%/),
+      view.getByLabelText(/Carolina Panthers 42%, Arizona Cardinals 42%/),
     ).toBeOnTheScreen();
     expect(messengerCall.mock.calls).toEqual(
       expect.arrayContaining([
@@ -1007,12 +1017,18 @@ describe('PredictEventScreen', () => {
     });
 
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
+      view.getByLabelText(/Carolina Panthers 42%, Arizona Cardinals 58%/),
     ).toBeOnTheScreen();
   });
 
   it('plots both Team lines when Game Selections share one Market', async () => {
-    const { event, homeMarket } = createGameEventWithTeamMarkets();
+    const { event, homeMarket, awayMarket } = createGameEventWithTeamMarkets({
+      awayTeam: {
+        ...createGameEvent().sports?.game?.awayTeam,
+        name: 'Fresno St.',
+        abbreviation: 'FRES',
+      },
+    });
     const sharedMarket = {
       ...homeMarket,
       id: 'moneyline' as PredictEntityId,
@@ -1025,6 +1041,7 @@ describe('PredictEventScreen', () => {
         {
           ...homeMarket.outcomes[1],
           id: 'away-no' as PredictEntityId,
+          label: awayMarket.outcomes[0].label,
           side: 'no' as const,
           gameSelection: 'away' as const,
         },
@@ -1049,8 +1066,55 @@ describe('PredictEventScreen', () => {
       ),
     ).toBeOnTheScreen();
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
+      view.getByLabelText(/Carolina Panthers 42%, Fresno St. 58%/),
     ).toBeOnTheScreen();
+    // react-native-svg stores the text on the nested TSpan's content prop.
+    expect(
+      within(chart)
+        .getByTestId(PredictMarketHistoryTestIds.chartLabel('away-no'))
+        .findByProps({ content: 'FRES' }),
+    ).toBeTruthy();
+  });
+
+  it('distinguishes teams with the same fallback abbreviation in the chart and header', async () => {
+    const { event } = createGameEventWithTeamMarkets({
+      homeTeam: { name: 'Los Angeles Lakers' },
+      awayTeam: { name: 'Los Angeles Clippers' },
+    });
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams);
+    const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { width: 343, height: 250 } },
+    });
+
+    expect(
+      view.getByLabelText(/Los Angeles Lakers 42%, Los Angeles Clippers 42%/),
+    ).toBeOnTheScreen();
+    for (const [selection, abbreviation] of [
+      ['home', 'LAL'],
+      ['away', 'LAC'],
+    ] as const) {
+      expect(
+        view.getByTestId(PredictEventScreenTestIds.teamAbbreviation(selection)),
+      ).toHaveTextContent(abbreviation);
+      expect(
+        view.getByTestId(
+          MoneylineMarketGroupCardTestIds.logoFallback(
+            GAME_MONEYLINE_KEY,
+            `${selection}-market`,
+          ),
+          HIDDEN,
+        ),
+      ).toHaveTextContent(abbreviation);
+      expect(
+        within(chart)
+          .getByTestId(
+            PredictMarketHistoryTestIds.chartLabel(`${selection}-yes`),
+          )
+          .findByProps({ content: abbreviation }),
+      ).toBeTruthy();
+    }
   });
 
   it('omits a Team chart line whose history has fewer than two points', async () => {
@@ -1940,8 +2004,11 @@ describe('PredictEventScreen', () => {
       PredictEventScreenTestIds.GAME_HEADER,
     );
 
+    const column = within(header).getByTestId(
+      PredictEventScreenTestIds.GAME_STATUS_COLUMN,
+    );
     expect(
-      within(header).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
+      within(column).getByTestId(PredictEventScreenTestIds.GAME_STATUS),
     ).toHaveTextContent('SCHEDULED');
     expect(
       within(header).queryByTestId(
@@ -1958,9 +2025,36 @@ describe('PredictEventScreen', () => {
       ),
     ).toHaveTextContent('CAR');
     expect(
-      within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      within(column).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
     ).toBeOnTheScreen();
   });
+
+  it.each([
+    { scenario: 'with scores', score: { away: '17', home: '21' } },
+    { scenario: 'without scores', score: undefined },
+  ])(
+    'keeps the live period and clock outside the status column $scenario',
+    async ({ score }) => {
+      resolveEvent(
+        createGameEvent({ score, period: 'End of 4th Quarter', clock: '0:00' }),
+      );
+      const view = renderPredictEventScreen(routeParams);
+
+      const header = await view.findByTestId(
+        PredictEventScreenTestIds.GAME_HEADER,
+      );
+      const column = within(header).getByTestId(
+        PredictEventScreenTestIds.GAME_STATUS_COLUMN,
+      );
+
+      expect(
+        within(header).getByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).toHaveTextContent('End of 4th Quarter · 0:00');
+      expect(
+        within(column).queryByTestId(PredictEventScreenTestIds.GAME_METADATA),
+      ).not.toBeOnTheScreen();
+    },
+  );
 
   it('shows the abbreviation when a Team has no logo', async () => {
     resolveEvent(createGameEvent());

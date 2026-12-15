@@ -180,7 +180,6 @@ const createBuyOrderIntent = (
   eventImageUrl: event.imageUrl,
   ...(event.category === undefined ? {} : { category: event.category }),
   askPrice: outcome.askPrice,
-  fractionalTradingEnabled: market.fractionalTradingEnabled,
 });
 
 const createCashOutIntent = (

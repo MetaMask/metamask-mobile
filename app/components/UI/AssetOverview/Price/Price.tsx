@@ -23,7 +23,7 @@ export type PriceProps = PriceSharedProps & {
   prices: TokenPrice[];
   timePeriod: TimePeriod;
   /**
-   * Unused — only the retired `Price.legacy` chart ever read it. Still accepted
+   * Unused — no chart reads it any more. Still accepted
    * so existing callers compile; drop it once the upstream `useTokenPrice`
    * chain stops computing it.
    */

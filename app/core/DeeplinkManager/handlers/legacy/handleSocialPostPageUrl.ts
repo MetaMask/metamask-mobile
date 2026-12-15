@@ -1,11 +1,9 @@
 import Routes from '../../../../constants/navigation/Routes';
 import type { RootStackParamList } from '../../../NavigationService/types';
+import { selectHasSocialV1Access } from '../../../../selectors/featureFlagController/socialV1';
 import { selectProfileControllerLinkedEvmAddress } from '../../../../selectors/profileController';
 import { SocialEvent } from '../../../../components/Views/SocialLeaderboard/analytics/socialEvents';
-import {
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
+import { popToSocialTab } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import { navigateToSocialOnboarding } from '../../../../components/Views/SocialLeaderboard/ProfileOnboarding/navigateToSocialOnboarding';
 import { isSocialProfileOnboardingRequired } from '../../../../components/Views/SocialLeaderboard/navigation/resolveSocialPostComposerWallet';
 import { setPendingSocialEntry } from '../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
@@ -34,7 +32,10 @@ export const handleSocialPostPageUrl = ({
 }: HandleSocialPostPageUrlParams): void => {
   try {
     const commentId = parseSocialPostCommentId(actionPath);
-    if (!commentId || !isSocialV1Treatment()) {
+    const hasSocialV1Access = selectHasSocialV1Access(
+      ReduxService.store.getState(),
+    );
+    if (!commentId || !hasSocialV1Access) {
       handleSocialLeaderboardUrl();
       return;
     }
