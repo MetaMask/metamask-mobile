@@ -99,7 +99,11 @@ export function BuySheetView({
     selectSelectedSourceChainIds,
     shallowEqual,
   );
-  const payWithOptions = usePayTokens(sourceChainIds);
+  const allowedChainIds = useMemo(
+    () => sourceChainIds.map((chainId) => formatChainIdToCaip(chainId)),
+    [sourceChainIds],
+  );
+  const payWithOptions = usePayTokens(allowedChainIds);
   const pickerOptions = useMemo(
     () => payWithOptions.map((token) => ({ ...token, id: getTokenKey(token) })),
     [payWithOptions],
