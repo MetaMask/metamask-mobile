@@ -209,6 +209,18 @@ function parseLighterIndex(
 }
 
 /**
+ * MetaMask's Lighter fee collector account index on mainnet — the integrator
+ * the MetaMask fee (10 bps, MetaMask-tier accounts only) accrues to. Source
+ * of truth: core's `LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile` (the
+ * Lighter partner thread with Hasan Bal, 2026-11-12; collector wallet
+ * `0x8b5a9b25cb3ffbda3c03c7ef6e93d2ffb96413ff`), not yet exported for
+ * clients. Lighter's testnet collector index is not known yet, so testnet
+ * stays unset unless an override supplies one; without an index for its
+ * network the provider charges no integrator fee.
+ */
+export const LIGHTER_METAMASK_FEE_COLLECTOR_MAINNET_ACCOUNT_INDEX = 768706;
+
+/**
  * Creates mobile-specific client config from environment variables.
  * Centralizes all process.env reads so the Engine init file stays pure wiring.
  */
@@ -253,6 +265,25 @@ export function createMobileClientConfig(): PerpsControllerConfig {
           ? parseLighterIndex(
               process.env.MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET,
               'MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET',
+              Number.MAX_SAFE_INTEGER,
+            )
+          : undefined,
+        // MetaMask's fee collector (integrator attribution, 10 bps on
+        // MetaMask-tier accounts). Mainnet defaults to the wallet the Lighter
+        // partner thread assigned this client; testnet has no known
+        // collector, so it stays unset unless an override supplies one —
+        // without an index the provider charges no fee.
+        integratorAccountIndexMainnet: lighterProviderEnabled
+          ? (parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET',
+              Number.MAX_SAFE_INTEGER,
+            ) ?? LIGHTER_METAMASK_FEE_COLLECTOR_MAINNET_ACCOUNT_INDEX)
+          : undefined,
+        integratorAccountIndexTestnet: lighterProviderEnabled
+          ? parseLighterIndex(
+              process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET,
+              'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET',
               Number.MAX_SAFE_INTEGER,
             )
           : undefined,
