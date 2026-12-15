@@ -1,5 +1,7 @@
 import '../../../../../../tests/component-view/mocks';
 import NetInfo from '@react-native-community/netinfo';
+import { focusManager } from '@tanstack/react-query';
+import { getTotalMemorySync } from 'react-native-device-info';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import { renderPredictFeedScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import {
@@ -123,6 +125,7 @@ interface FeedPage {
 type FeedResponseValue = readonly PredictEvent[] | FeedPage | Error;
 type FeedResponse =
   | FeedResponseValue
+  | Promise<FeedResponseValue>
   | ((cursor?: string) => FeedResponseValue);
 
 const messengerCall = Engine.controllerMessenger.call as unknown as jest.Mock;
@@ -154,16 +157,12 @@ const configureFeeds = (feeds: Partial<Record<string, FeedResponse>> = {}) => {
       const configured = feeds[feedId] ?? [];
       const result =
         typeof configured === 'function' ? configured(cursor) : configured;
-      if (result instanceof Error) {
-        return Promise.reject(result);
-      }
-
-      const page = Array.isArray(result) ? { events: result } : result;
-      return Promise.resolve({
-        venueId,
-        id: feedId,
-        title: feedId,
-        ...page,
+      return Promise.resolve(result).then((value) => {
+        if (value instanceof Error) {
+          throw value;
+        }
+        const page = Array.isArray(value) ? { events: value } : value;
+        return { venueId, id: feedId, title: feedId, ...page };
       });
     },
   );
@@ -242,6 +241,8 @@ describe('Politics Feed Screen', () => {
 
   afterEach(() => {
     netInfoMock.__resetMockNetInfo();
+    jest.mocked(getTotalMemorySync).mockReturnValue(6 * 1024 ** 3);
+    act(() => focusManager.setFocused(undefined));
   });
 
   it('shows the Trump, Congress and Iran tabs in order with Trump selected', async () => {
@@ -330,16 +331,36 @@ describe('Politics Feed Screen', () => {
   );
 
   it('switches to a prefetched category tab without showing a skeleton', async () => {
-    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    netInfoMock.__setMockNetInfo({
+      type: 'unknown',
+      isInternetReachable: null,
+    });
+    const nextEvent = makePoliticsEvent(
+      'congress-2',
+      'Vote goes to the floor?',
+    );
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: (cursor) =>
+        cursor
+          ? [nextEvent]
+          : { events: [congressEvent], nextCursor: 'page-2' },
+      [IRAN_FEED_ID]: [iranEvent],
+    });
     const view = renderPredictFeedScreen({
       venueId: KALSHI_VENUE_ID,
       feedScreenId: POLITICS_FEED_SCREEN_ID,
-      categoryFeedId: 'politics',
     });
     await view.findByTestId(
       PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
     );
-    // The next prefetch starts only once the Congress page is cached.
+    expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+      TRUMP_FEED_ID,
+    ]);
+
+    act(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
     await waitFor(() =>
       expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
         TRUMP_FEED_ID,
@@ -358,6 +379,164 @@ describe('Politics Feed Screen', () => {
         PredictHomeTestIds.event(KALSHI_VENUE_ID, congressEvent.id),
       ),
     ).toBeOnTheScreen();
+
+    await waitFor(() =>
+      expect(view.getByTestId(PredictFeedScreenTestIds.LIST)).toBeOnTheScreen(),
+    );
+    fireEvent(view.getByTestId(PredictFeedScreenTestIds.LIST), 'onEndReached');
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, nextEvent.id),
+    );
+    expect(getFeedCalls()).toContainEqual([
+      'PredictMarketDataService:getFeed',
+      KALSHI_VENUE_ID,
+      CONGRESS_FEED_ID,
+      { limit: 20 },
+      'page-2',
+    ]);
+  });
+
+  it('joins a pending sibling prefetch when opening that tab', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    let resolveCongress: (value: FeedResponseValue) => void = () => undefined;
+    const pendingCongress = new Promise<FeedResponseValue>((resolve) => {
+      resolveCongress = resolve;
+    });
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: pendingCongress,
+      [IRAN_FEED_ID]: [iranEvent],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+        TRUMP_FEED_ID,
+        CONGRESS_FEED_ID,
+      ]),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('congress')));
+
+    expect(
+      view.getByTestId(PredictFeedScreenTestIds.LOADING),
+    ).toBeOnTheScreen();
+    expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+      TRUMP_FEED_ID,
+      CONGRESS_FEED_ID,
+    ]);
+    await act(async () => resolveCongress([congressEvent]));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, congressEvent.id),
+    );
+    expect(
+      getFeedCalls().filter(([, , id]) => id === CONGRESS_FEED_ID),
+    ).toHaveLength(1);
+  });
+
+  it('resumes prefetching category tabs when the app returns to the foreground', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    let resolveCongress: (value: FeedResponseValue) => void = () => undefined;
+    const pendingCongress = new Promise<FeedResponseValue>((resolve) => {
+      resolveCongress = resolve;
+    });
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: pendingCongress,
+      [IRAN_FEED_ID]: [iranEvent],
+    });
+    renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        CONGRESS_FEED_ID,
+      ),
+    );
+
+    act(() => focusManager.setFocused(false));
+    await act(async () => resolveCongress([congressEvent]));
+    expect(getFeedCalls().map(([, , feedId]) => feedId)).not.toContain(
+      IRAN_FEED_ID,
+    );
+    act(() => focusManager.setFocused(true));
+
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        IRAN_FEED_ID,
+      ),
+    );
+  });
+
+  it.each([
+    ['offline', 6, { type: 'none', isInternetReachable: false }],
+    [
+      'slow cellular',
+      6,
+      {
+        type: 'cellular',
+        isInternetReachable: true,
+        details: { cellularGeneration: '3g' },
+      },
+    ],
+    ['Wi-Fi on low RAM', 2, { type: 'wifi', isInternetReachable: true }],
+    ['VPN on low RAM', 2, { type: 'vpn', isInternetReachable: true }],
+  ] as const)(
+    'skips background prefetch on %s',
+    async (_label, ramGiB, netInfo) => {
+      jest.mocked(getTotalMemorySync).mockReturnValue(ramGiB * 1024 ** 3);
+      netInfoMock.__setMockNetInfo(netInfo);
+
+      const view = renderPredictFeedScreen({
+        venueId: KALSHI_VENUE_ID,
+        feedScreenId: POLITICS_FEED_SCREEN_ID,
+      });
+      await view.findByTestId(
+        PredictHomeTestIds.event(KALSHI_VENUE_ID, trumpEvent.id),
+      );
+
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toEqual([
+        TRUMP_FEED_ID,
+      ]);
+    },
+  );
+
+  it('skips a failed prefetch on tab switches but loads it when selected', async () => {
+    netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    const congress = jest
+      .fn()
+      .mockReturnValueOnce(new Error('Feed unavailable'))
+      .mockReturnValue([congressEvent]);
+    configureFeeds({
+      [TRUMP_FEED_ID]: [trumpEvent],
+      [CONGRESS_FEED_ID]: congress,
+      [IRAN_FEED_ID]: [iranEvent],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: POLITICS_FEED_SCREEN_ID,
+    });
+    await waitFor(() =>
+      expect(getFeedCalls().map(([, , feedId]) => feedId)).toContain(
+        IRAN_FEED_ID,
+      ),
+    );
+
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('iran')));
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, iranEvent.id),
+    );
+    expect(congress).toHaveBeenCalledTimes(1);
+    fireEvent.press(view.getByTestId(PredictFeedScreenTestIds.tab('congress')));
+
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, congressEvent.id),
+    );
+    expect(congress).toHaveBeenCalledTimes(2);
   });
 
   it.each([
