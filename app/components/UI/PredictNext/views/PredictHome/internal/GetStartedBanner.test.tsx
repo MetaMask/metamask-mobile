@@ -179,12 +179,14 @@ const visibleText = (node: RenderedNode): string[] => {
   return (node.children ?? []).flatMap(visibleText);
 };
 
-const hangRead = () =>
+const hangRead = () => {
   refreshStep.mockReturnValue(new Promise(() => undefined));
+};
 
 describe('GetStartedBanner', () => {
   afterEach(() => {
     jest.useRealTimers();
+    refreshStep.mockReset();
   });
 
   beforeEach(() => {
@@ -708,14 +710,13 @@ describe('GetStartedBanner', () => {
     it('shows nothing for a user who closed the verified card', () => {
       hangRead();
       const screen = renderWithProvider(banner(), {
-          state: {
-            banners: { dismissedBanners: ['predict-kalshi-kyc-verified'] },
-            engine: {
-              backgroundState: { VendorOnboardingController: { vendors: {} } },
-            },
+        state: {
+          banners: { dismissedBanners: ['predict-kalshi-kyc-verified'] },
+          engine: {
+            backgroundState: { VendorOnboardingController: { vendors: {} } },
           },
         },
-      );
+      });
 
       expect(screen.toJSON()).toBeNull();
     });
