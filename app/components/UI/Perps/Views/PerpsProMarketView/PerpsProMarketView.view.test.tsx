@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react-native';
 import {
   AggregatedOrderBookConnection,
+  CHASE_ORDER_STATUS,
   type ChaseOrder,
   type OrderBookData,
   type OrderBookLevel,
@@ -25,11 +26,16 @@ import {
 import { Platform } from 'react-native';
 import type { ComponentType } from 'react';
 import { renderPerpsProMarketView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
-import { wirePerpsControllerForStore } from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
+import {
+  wirePerpsControllerForStore,
+  withLighterBuildEnabled,
+} from '../../../../../../tests/component-view/helpers/perpsViewTestHelpers';
+import { perpsTwoExchangeState } from '../../../../../../tests/component-view/presets/perpsTwoExchangePresets';
 import { withWatchOnlyKeyring } from '../../../../../util/test/watchOnlyKeyring';
 import { withWatchOnlyBuildEnabled } from '../../../../../util/test/watchOnlyBuildEnv';
 import {
   describeForPlatforms,
+  itEach,
   itForPlatforms,
 } from '../../../../../../tests/component-view/platform';
 import {
@@ -1878,6 +1884,55 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
   );
 
   itForPlatforms(
+    'distinguishes a measured zero from an unavailable Chase distance',
+    async () => {
+      const zeroDistanceChase: ChaseOrder = {
+        ...activeChase,
+        distanceChasedBps: 0,
+      };
+      const unmeasuredChase: ChaseOrder = {
+        ...activeChase,
+        handle: 'chase-view-unmeasured',
+        restingOrderId: '56',
+        distanceChasedBps: undefined,
+      };
+      jest
+        .mocked(Engine.context.PerpsController.getChaseOrders)
+        .mockResolvedValue([zeroDistanceChase, unmeasuredChase]);
+      renderFundedProMarket();
+
+      await openChaseManagementTab();
+
+      await waitFor(() => {
+        expect(
+          within(
+            screen.getByTestId(
+              getPerpsProChaseHandleSelector('ETH', zeroDistanceChase.handle),
+            ),
+          ).getByText(
+            strings('perps.order.chase.card.distance_chased_with_max', {
+              distance: '0%',
+              max: '0.05%',
+            }),
+          ),
+        ).toBeOnTheScreen();
+        expect(
+          within(
+            screen.getByTestId(
+              getPerpsProChaseHandleSelector('ETH', unmeasuredChase.handle),
+            ),
+          ).getByText(
+            strings('perps.order.chase.card.distance_chased_with_max', {
+              distance: '--%',
+              max: '0.05%',
+            }),
+          ),
+        ).toBeOnTheScreen();
+      });
+    },
+  );
+
+  itForPlatforms(
     'exposes the repriced limit value on the Chase key-value item',
     async () => {
       const repricedChase: ChaseOrder = {
@@ -2035,11 +2090,15 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
   );
 
   itForPlatforms(
-    'shows canceled Chase without a terminate action',
+    'shows why a Chase stopped without a resting order or a terminate action',
     async () => {
       const canceledChase: ChaseOrder = {
         ...activeChase,
         status: 'canceled',
+        stopReason: 'duration_reached',
+        restingOrderId: null,
+        restingPrice: undefined,
+        distanceChasedBps: undefined,
       };
       const getChaseOrders = jest.mocked(
         Engine.context.PerpsController.getChaseOrders,
@@ -2066,7 +2125,9 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
             true,
           ),
         ),
-      ).toHaveTextContent(strings('perps.order.chase.status.canceled'));
+      ).toHaveTextContent(
+        strings('perps.order.chase.status.canceled_duration_reached'),
+      );
       expect(
         screen.queryByTestId(
           getPerpsProChaseTerminateSelector(
@@ -2077,6 +2138,63 @@ describeForPlatforms('PerpsProMarketView input journeys', () => {
           ),
         ),
       ).not.toBeOnTheScreen();
+    },
+  );
+
+  itEach([
+    {
+      stopReason: CHASE_ORDER_STATUS.Backgrounded,
+      expectedKey: 'perps.order.chase.status.canceled_backgrounded',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.DurationReached,
+      expectedKey: 'perps.order.chase.status.canceled_duration_reached',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.MaxDistanceReached,
+      expectedKey: 'perps.order.chase.status.canceled_max_distance_reached',
+    },
+    {
+      stopReason: CHASE_ORDER_STATUS.RepricingLimitReached,
+      expectedKey: 'perps.order.chase.status.canceled',
+    },
+  ] as const)(
+    'shows label for canceled Chase with stopReason $stopReason',
+    async ({ stopReason, expectedKey }) => {
+      const canceledChase: ChaseOrder = {
+        ...activeChase,
+        status: 'canceled',
+        stopReason,
+        restingOrderId: null,
+        restingPrice: undefined,
+        distanceChasedBps: undefined,
+      };
+      const getChaseOrders = jest.mocked(
+        Engine.context.PerpsController.getChaseOrders,
+      );
+      getChaseOrders.mockResolvedValue([canceledChase]);
+      renderFundedProMarket();
+
+      await openChaseManagementTab();
+      fireEvent.press(
+        screen.getByTestId(PerpsProMarketViewSelectorsIDs.ACTIVITY_VIEW_TOGGLE),
+      );
+      fireEvent.press(
+        screen.getByTestId(
+          `${PerpsProMarketViewSelectorsIDs.ACTIVITY_FILTER_SHEET}-option-${getPerpsProActivityViewSelector('history')}`,
+        ),
+      );
+
+      expect(
+        await screen.findByTestId(
+          getPerpsProChaseStatusSelector(
+            'canceled',
+            'ETH',
+            canceledChase.handle,
+            true,
+          ),
+        ),
+      ).toHaveTextContent(strings(expectedKey));
     },
   );
 
@@ -4852,14 +4970,18 @@ describe('Pro order book size on click', () => {
 
   // The ladder streams on its own Hyperliquid socket, not the Engine. Serving
   // it at that socket wrapper is the transport boundary, like nock for HTTP.
-  const serveLadder = (bid: OrderBookLevel, midPrice = '2500') => {
+  const serveLadder = (
+    bid: OrderBookLevel,
+    midPrice = '2500',
+    ask?: OrderBookLevel,
+  ) => {
     ladderSpy = jest
       .spyOn(AggregatedOrderBookConnection.prototype, 'subscribe')
       .mockImplementation(({ callback, onStatusChange }) => {
         onStatusChange?.('connected');
         callback({
           bids: [bid],
-          asks: [],
+          asks: ask ? [ask] : [],
           midPrice,
           spread: '0',
           spreadPercentage: '0',
@@ -4920,6 +5042,32 @@ describe('Pro order book size on click', () => {
     ladderSpy = undefined;
     unwireController?.();
     unwireController = undefined;
+  });
+
+  it('reformats the live ladder when a new grouping is applied', async () => {
+    serveLadder(
+      ladderLevel('2430', '0.29'),
+      '2500',
+      ladderLevel('2570', '0.3'),
+    );
+    renderProBook();
+    const bidPriceId = `${panelId}-bid-row-0-price`;
+    const askPriceId = `${panelId}-ask-row-0-price`;
+    await waitFor(() =>
+      expect(screen.getByTestId(bidPriceId)).toHaveTextContent('$2,430'),
+    );
+
+    fireEvent.press(await screen.findByTestId(`${panelId}-grouping-trigger`));
+    fireEvent.press(
+      await screen.findByTestId(`${panelId}-config-sheet-grouping-100`),
+    );
+    fireEvent.press(screen.getByTestId(settingsApplyId));
+
+    // Core's ladder format for a 100 step on a $2.5K mid.
+    await waitFor(() =>
+      expect(screen.getByTestId(bidPriceId)).toHaveTextContent('$2.4K'),
+    );
+    expect(screen.getByTestId(askPriceId)).toHaveTextContent('$2.6K');
   });
 
   it('fills only the price while size on click is off', async () => {
@@ -5721,5 +5869,91 @@ describeForPlatforms('Pro watch-only account', () => {
       await screen.findByText(strings('watch_only.blocked_message')),
     ).toBeOnTheScreen();
     expect(Engine.context.PerpsController.cancelOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('Pro positions for one market on both exchanges', () => {
+  withLighterBuildEnabled();
+
+  // Hyperliquid ETH is on screen; each exchange holds an ETH position.
+  const renderEthOnBothExchanges = () => {
+    const sameMarket = perpsTwoExchangeState('sameMarketOnBoth');
+    return renderPerpsProMarketView({
+      ...sameMarket,
+      initialParams: {
+        market: createEthMarketForViews({ providerId: 'hyperliquid' }),
+      },
+      streamOverrides: {
+        ...sameMarket.streamOverrides,
+        positions: [
+          ...(sameMarket.streamOverrides.positions ?? []),
+          createLongPositionForViews({
+            providerId: 'hyperliquid',
+            size: '0.02',
+          }),
+        ],
+      },
+    });
+  };
+
+  it('shows one position row per exchange for the same market', async () => {
+    renderEthOnBothExchanges();
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(
+          getPerpsProPositionRowSelector('ETH', 'hyperliquid'),
+        ),
+      ).toBeOnTheScreen(),
+    );
+    expect(
+      screen.getByTestId(getPerpsProPositionRowSelector('ETH', 'lighter')),
+    ).toBeOnTheScreen();
+  });
+
+  it('moves the screen to the Lighter market when its row is pressed', async () => {
+    renderEthOnBothExchanges();
+    const sizeInput = await findSizeInput();
+    fireEvent.changeText(sizeInput, '100');
+    await waitFor(() => expect(sizeInput).toHaveProp('value', '100'));
+    const lighterRow = screen.getByTestId(
+      getPerpsProPositionRowSelector('ETH', 'lighter'),
+    );
+
+    fireEvent.press(within(lighterRow).getByText('ETH'));
+
+    // The order form remounts for the Lighter market, so the draft clears.
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.SIZE_INPUT)).not.toHaveProp('value', '100'),
+    );
+
+    // An order placed from the switched screen goes to Lighter.
+    fireEvent.changeText(screen.getByTestId(ids.SIZE_INPUT), '20');
+    await waitFor(() =>
+      expect(screen.getByTestId(ids.PLACE_ORDER_BUTTON)).toBeEnabled(),
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId(ids.PLACE_ORDER_BUTTON));
+    });
+    await waitFor(() =>
+      expect(Engine.context.PerpsController.placeOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ symbol: 'ETH', providerId: 'lighter' }),
+      ),
+    );
+  });
+
+  it('keeps the order form when the row of the market on screen is pressed', async () => {
+    renderEthOnBothExchanges();
+    const sizeInput = await findSizeInput();
+    fireEvent.changeText(sizeInput, '100');
+    await waitFor(() => expect(sizeInput).toHaveProp('value', '100'));
+    const hyperliquidRow = screen.getByTestId(
+      getPerpsProPositionRowSelector('ETH', 'hyperliquid'),
+    );
+
+    fireEvent.press(within(hyperliquidRow).getByText('ETH'));
+
+    // Switching markets remounts the form and clears the draft size.
+    expect(screen.getByTestId(ids.SIZE_INPUT)).toHaveProp('value', '100');
   });
 });

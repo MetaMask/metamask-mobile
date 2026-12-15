@@ -10592,7 +10592,6 @@
     "your_balance": "Votre solde",
     "apy_label": "APY {{percentage}} %",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Passer au TRA Premium",
     "apy_downgrading_pill": "Passer au TRA standard",
     "balance_unavailable": "Solde non disponible",

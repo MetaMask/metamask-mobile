@@ -10592,7 +10592,6 @@
     "your_balance": "Su saldo",
     "apy_label": "{{percentage}} % de APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Actualizando al APY Premium",
     "apy_downgrading_pill": "Cambiando al APY estándar",
     "balance_unavailable": "Saldo no disponible",

@@ -1,6 +1,8 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import MembershipVipBadge from './MembershipVipBadge';
+import MembershipVipBadge, {
+  MembershipMemberBadge,
+} from './MembershipVipBadge';
 
 const mockUseVipTier = jest.fn();
 jest.mock('../../Rewards/hooks/useVipTier', () => ({
@@ -81,5 +83,14 @@ describe('MembershipVipBadge', () => {
 
     expect(queryByTestId('rewards-vip-badge')).toBeNull();
     expect(queryByTestId('rewards-member-badge')).toBeNull();
+  });
+
+  it('renders Member directly via MembershipMemberBadge without calling useVipTier', () => {
+    const { getByTestId } = render(
+      <MembershipMemberBadge testID="custom-member-badge" />,
+    );
+
+    expect(getByTestId('custom-member-badge')).toHaveTextContent('Member');
+    expect(mockUseVipTier).not.toHaveBeenCalled();
   });
 });

@@ -67,15 +67,28 @@ export function formatPredictUnrealizedPnLStringParts(data: {
   cashUpnl: number;
   percentUpnl: number;
 }): { amount: string; percent: string } {
-  const { cashUpnl, percentUpnl } = data;
-  const amountSign = cashUpnl >= 0 ? '+' : '-';
+  // Sign each number from its displayed (rounded) value. `|| 0` turns -0
+  // into 0.
+  const displayedAmount = Math.round(data.cashUpnl * 100) / 100 || 0;
+  const displayedPercent = Number.isFinite(data.percentUpnl)
+    ? Number(data.percentUpnl.toFixed(2)) || 0
+    : 0;
+  // A number that rounds to zero next to a loss stays unsigned, so the pair
+  // never reads "-$0.01 (+0%)" or "+$0.00 (-40%)".
+  const isLoss = displayedAmount < 0 || displayedPercent < 0;
+  const zeroSign = isLoss ? '' : '+';
+
+  const amountSign =
+    displayedAmount > 0 ? '+' : displayedAmount < 0 ? '-' : zeroSign;
   const amount = `${amountSign}${getFormatters().formatCurrency(
-    Number(Math.abs(cashUpnl).toFixed(2)),
+    Math.abs(displayedAmount),
     'USD',
     TWO_DECIMALS,
   )}`;
-  const percentSign = percentUpnl >= 0 ? '+' : '';
-  const percent = `${percentSign}${formatPercentage(percentUpnl)}`;
+  // formatPercentage prints the minus sign of a negative value itself.
+  const percentSign =
+    displayedPercent > 0 ? '+' : displayedPercent < 0 ? '' : zeroSign;
+  const percent = `${percentSign}${formatPercentage(displayedPercent)}`;
   return { amount, percent };
 }
 

@@ -37,7 +37,10 @@ export interface VaultShareValuationCacheEntry
 }
 
 export interface VaultShareValuationTarget {
-  activity: Extract<AccountsApiActivity, { kind: 'card' | 'cashback' }>;
+  activity: Extract<
+    AccountsApiActivity,
+    { kind: 'card' | 'cashback' | 'subscription' }
+  >;
   vaultKey: string;
   key?: VaultShareValuationCacheKey;
   identity?: string;
@@ -78,7 +81,11 @@ export function getVaultShareValuationTarget({
   moneyAddress: string;
   vaultShareTokens: readonly VaultShareToken[];
 }): VaultShareValuationTarget | undefined {
-  if (activity.kind !== 'card' && activity.kind !== 'cashback') {
+  if (
+    activity.kind !== 'card' &&
+    activity.kind !== 'cashback' &&
+    activity.kind !== 'subscription'
+  ) {
     return undefined;
   }
 
@@ -199,14 +206,16 @@ export function getHistoricalVaultShareDisplayAmount(
 ): AccountsApiDisplayAmount | undefined {
   if (
     !cachedValuations ||
-    (activity.kind !== 'card' && activity.kind !== 'cashback') ||
+    (activity.kind !== 'card' &&
+      activity.kind !== 'cashback' &&
+      activity.kind !== 'subscription') ||
     activity.blockNumber === undefined
   ) {
     return undefined;
   }
 
   const expectedType =
-    activity.kind === 'card' ? 'transfer_out' : 'transfer_in';
+    activity.kind === 'cashback' ? 'transfer_in' : 'transfer_out';
   const matches = cachedValuations.filter(
     (valuation) =>
       valuation.type === expectedType &&

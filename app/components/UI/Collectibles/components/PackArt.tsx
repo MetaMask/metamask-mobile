@@ -29,6 +29,7 @@ export function PackArt({
       {imageUrl && !hasArtFailed ? (
         <Image
           source={{ uri: imageUrl }}
+          recyclingKey={code}
           contentFit={imageContentFit}
           className={`w-full rounded-lg ${artClassName}`}
           onError={() => setFailedImageUrl(imageUrl)}
