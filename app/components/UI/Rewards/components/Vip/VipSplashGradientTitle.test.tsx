@@ -12,7 +12,7 @@ jest.mock('@metamask/design-system-react-native', () => {
       ...props
     }: {
       children?: React.ReactNode;
-      twClassName?: string;
+      className?: string;
     }) => ReactActual.createElement(Text, props, children),
     FontFamily: { Hero: 'hero', Default: 'default' },
     FontWeight: { Regular: 'regular' },

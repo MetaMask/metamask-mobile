@@ -1,4 +1,5 @@
-import type { UseQueryResult } from '@tanstack/react-query';
+import type { QueryKey } from '@metamask/base-data-service';
+import type { UseQueryOptions, UseQueryResult } from '@tanstack/react-query';
 import { useQuery } from '@metamask/react-data-query';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { collectiblesQueryKeys } from '../../services/data-services/collectiblesQueryKeys';
@@ -14,7 +15,9 @@ import type {
 type Method =
   | 'getCardStats'
   | 'getPack'
+  | 'getPackType'
   | 'getPackTypeStats'
+  | 'getPackTypeEpicIntervals'
   | 'getPacks'
   | 'getWalletLeaderboard'
   | 'getWalletStats'
@@ -28,7 +31,16 @@ export function useCollectiblesApiQuery<Key extends Method>(
   {
     enabled = true,
     refetchInterval = false,
-  }: CollectiblesQueryOptions & { refetchInterval?: number | false } = {},
+    placeholderData,
+  }: CollectiblesQueryOptions & {
+    refetchInterval?: number | false;
+    placeholderData?: UseQueryOptions<
+      CollectiblesApiResult<Key>,
+      Error,
+      CollectiblesApiResult<Key>,
+      QueryKey
+    >['placeholderData'];
+  } = {},
 ): UseQueryResult<CollectiblesApiResult<Key>> {
   const online = useNetworkTier() !== 'NONE';
   const queryOptions = useCollectiblesQueryOptions(enabled && online);
@@ -41,5 +53,6 @@ export function useCollectiblesApiQuery<Key extends Method>(
     ...queryOptions,
     refetchInterval: queryOptions.enabled ? refetchInterval : false,
     refetchIntervalInBackground: false,
+    placeholderData,
   });
 }

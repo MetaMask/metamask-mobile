@@ -5,6 +5,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../../constants/predict-transactions';
 import { AvatarSize } from '../../../../../../component-library/components/Avatars/Avatar';
 import AvatarAccount from '../../../../../../component-library/components/Avatars/Avatar/variants/AvatarAccount';
 import { Box } from '../../../../../UI/Box/Box';
@@ -40,8 +41,7 @@ const SEND_TYPES: TransactionType[] = [
   TransactionType.moneyAccountWithdraw,
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_WITHDRAW_TYPES,
-  TransactionType.predictDeposit,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 
@@ -147,12 +147,7 @@ function getToLabel(
   if (hasTransactionType(asTxMeta, PERPS_DEPOSIT_TYPES)) {
     return strings('transaction_details.label.perps_account');
   }
-  if (
-    hasTransactionType(asTxMeta, [
-      TransactionType.predictDeposit,
-      TransactionType.predictKalshiDeposit,
-    ])
-  ) {
+  if (hasTransactionType(asTxMeta, PREDICT_STANDALONE_DEPOSIT_TYPES)) {
     return strings('transaction_details.label.predictions_account');
   }
   return undefined;

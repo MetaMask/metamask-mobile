@@ -105,7 +105,9 @@ function getFillSeedKey(fill: OrderFill): FillSeed | null {
     return null;
   }
 
-  const bucket = `${fill.symbol}-${direction}`;
+  // In aggregated mode two venues can list the same symbol; never merge their fills into one row.
+  const venuePrefix = fill.providerId ? `${fill.providerId}:` : '';
+  const bucket = `${venuePrefix}${fill.symbol}-${direction}`;
   const isCloseCategory =
     direction.startsWith('Close ') ||
     direction === 'Sell' ||
@@ -425,6 +427,7 @@ export function aggregateFillsByOrderWithIds(
       liquidation: aggregatedLiquidation,
       orderType: latestFill.orderType,
       detailedOrderType: aggregatedDetailedOrderType,
+      ...(latestFill.providerId && { providerId: latestFill.providerId }),
     };
 
     aggregatedFills.push({ fill: aggregatedFill, id });
@@ -737,6 +740,7 @@ export function transformFillsToTransactions(
       subtitle: `${size} ${getPerpsDisplaySymbol(symbol)}`,
       timestamp,
       asset: symbol,
+      ...(fill.providerId && { providerId: fill.providerId }),
       fill: {
         shortTitle:
           isBuy || isSell
@@ -957,6 +961,7 @@ export function transformOrdersToTransactions(
       subtitle,
       timestamp,
       asset: symbol,
+      ...(order.providerId && { providerId: order.providerId }),
       order: {
         orderId,
         text: statusText,

@@ -42,10 +42,10 @@ jest.mock('../../../../../../locales/i18n', () => ({
     const mockStrings: Record<string, string> = {
       'card.credit_balance_tooltip.title': 'Available balance',
       'card.credit_balance_tooltip.description':
-        "Your balance is made up of your Money account balance and any refunds you've received.",
+        "Your balance is made up of your MetaMask Money balance and any refunds you've received.",
       'card.credit_balance_tooltip.description_no_money_account':
         "Your balance is made up of your wallet balance and any refunds you've received.",
-      'card.credit_balance_tooltip.money_account': 'Money account',
+      'card.credit_balance_tooltip.money_account': 'MetaMask Money',
       'card.credit_balance_tooltip.wallet': 'Wallet',
       'card.credit_balance_tooltip.refund_balance': 'Refund balance',
     };
@@ -67,7 +67,7 @@ describe('CreditBalanceTooltipSheet', () => {
 
     const { getByTestId, getByText } = render(<CreditBalanceTooltipSheet />);
 
-    expect(getByText('Money account')).toBeOnTheScreen();
+    expect(getByText('MetaMask Money')).toBeOnTheScreen();
     expect(getByText('Refund balance')).toBeOnTheScreen();
     expect(
       getByTestId(CreditBalanceTooltipSheetSelectors.MONEY_ACCOUNT_AMOUNT),
@@ -98,7 +98,7 @@ describe('CreditBalanceTooltipSheet', () => {
     const { getByText, queryByText } = render(<CreditBalanceTooltipSheet />);
 
     expect(getByText('Wallet')).toBeOnTheScreen();
-    expect(queryByText('Money account')).not.toBeOnTheScreen();
+    expect(queryByText('MetaMask Money')).not.toBeOnTheScreen();
     expect(
       getByText(
         "Your balance is made up of your wallet balance and any refunds you've received.",

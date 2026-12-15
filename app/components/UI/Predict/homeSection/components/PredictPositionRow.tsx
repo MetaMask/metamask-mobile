@@ -1,6 +1,5 @@
 import React, { useCallback } from 'react';
 import { TouchableOpacity, View } from 'react-native';
-import { useSelector } from 'react-redux';
 import { Image } from 'expo-image';
 import SkeletonPlaceholder from 'react-native-skeleton-placeholder';
 import {
@@ -18,12 +17,8 @@ import {
   TextVariant as ComponentTextVariant,
   TextColor as ComponentTextColor,
 } from '../../../../../component-library/components/Texts/Text/Text.types';
-import { selectPredictFeeCollectionFlag } from '../../selectors/featureFlags';
 import { formatPercentage, formatPrice } from '../../utils/format';
-import {
-  estimatePredictSellNetValue,
-  getPredictPositionDisplay,
-} from '../../utils/orders';
+import { getPredictPositionDisplay } from '../../utils/orders';
 import type { PredictPosition } from '../../types';
 import { strings } from '../../../../../../locales/i18n';
 
@@ -46,7 +41,6 @@ const PredictPositionRowBase = ({
   privacyMode,
 }: PredictPositionRowProps) => {
   const tw = useTailwind();
-  const feeCollection = useSelector(selectPredictFeeCollectionFlag);
 
   const handlePress = useCallback(() => {
     onPress(position);
@@ -55,10 +49,7 @@ const PredictPositionRowBase = ({
   const { title, outcome, initialValue, size, currentValue } = position;
   const { value, percentPnl } = getPredictPositionDisplay({
     initialValue,
-    netValue: estimatePredictSellNetValue({
-      grossValue: currentValue,
-      feeCollection,
-    }),
+    value: currentValue,
   });
 
   return (
@@ -107,18 +98,21 @@ const PredictPositionRowBase = ({
         >
           {formatPrice(value, { maximumDecimals: 2 })}
         </SensitiveText>
-        <SensitiveText
-          variant={ComponentTextVariant.BodySMMedium}
-          color={
-            percentPnl >= 0
-              ? ComponentTextColor.Success
-              : ComponentTextColor.Error
-          }
-          isHidden={privacyMode}
-          length={SensitiveTextLength.Short}
-        >
-          {formatPercentage(percentPnl)}
-        </SensitiveText>
+        {/* No cost basis means the return is undefined, not 0%. */}
+        {initialValue > 0 && (
+          <SensitiveText
+            variant={ComponentTextVariant.BodySMMedium}
+            color={
+              percentPnl >= 0
+                ? ComponentTextColor.Success
+                : ComponentTextColor.Error
+            }
+            isHidden={privacyMode}
+            length={SensitiveTextLength.Short}
+          >
+            {formatPercentage(percentPnl)}
+          </SensitiveText>
+        )}
       </Box>
     </TouchableOpacity>
   );

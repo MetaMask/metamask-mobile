@@ -18,6 +18,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../../constants/predict-transactions';
 import { useTransactionDetails } from '../../../hooks/activity/useTransactionDetails';
 import { useIsMoneyAccountContext } from '../../../hooks/activity/useIsMoneyAccountContext';
 import { strings } from '../../../../../../../locales/i18n';
@@ -138,12 +139,7 @@ function getTitle(
     return strings('transaction_details.title.predict_claim');
   }
 
-  if (
-    hasTransactionType(transactionMeta, [
-      TransactionType.predictDeposit,
-      TransactionType.predictKalshiDeposit,
-    ])
-  ) {
+  if (hasTransactionType(transactionMeta, PREDICT_STANDALONE_DEPOSIT_TYPES)) {
     return strings('transaction_details.title.predict_deposit');
   }
 

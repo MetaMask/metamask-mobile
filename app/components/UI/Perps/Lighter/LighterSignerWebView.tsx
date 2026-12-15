@@ -180,7 +180,13 @@ export function isValidLighterSignerResult(
   functionName: LighterExecutorCall['function'],
   result: unknown,
 ): boolean {
-  if (!isRecord(result) || !hasOptionalString(result, 'error')) {
+  // The page removes the venue private key from every signer result; a result
+  // that still carries one is refused rather than passed to the controller.
+  if (
+    !isRecord(result) ||
+    'prv' in result ||
+    !hasOptionalString(result, 'error')
+  ) {
     return false;
   }
   if (functionName === '_createClient') {

@@ -71,7 +71,11 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
         );
       });
 
-      await PerpsDepositView.typeUSD('1');
+      await PerpsDepositView.expectLoaded(20_000);
+      // Hyperliquid requires a $10 minimum deposit (@metamask/perps-controller
+      // validateDepositParams); $1 triggers no_pay_token_quotes. Keep within
+      // the funded test account's ~$14 USDC balance.
+      await PerpsDepositView.typeUSD('10');
       await PerpsDepositView.tapContinue();
 
       // Get quote

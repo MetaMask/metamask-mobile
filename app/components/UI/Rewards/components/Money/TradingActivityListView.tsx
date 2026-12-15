@@ -183,7 +183,7 @@ function TradingActivityListView<T extends { id: string }>({
                 actionButtonProps: {
                   variant: ButtonVariant.Primary,
                   size: ButtonSize.Lg,
-                  twClassName: 'mt-3 self-stretch',
+                  className: 'mt-3 self-stretch',
                   testID: `${TRADING_ACTIVITY_LIST_EMPTY_TEST_ID}-action`,
                 },
                 onAction: emptyOnAction,

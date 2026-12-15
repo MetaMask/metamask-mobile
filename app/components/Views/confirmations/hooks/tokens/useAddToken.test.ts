@@ -15,6 +15,7 @@ jest.mock('../../../../../core/Engine', () => ({
   context: {
     AssetsController: {
       addCustomAsset: jest.fn(),
+      syncAssetsPrices: jest.fn(),
     },
   },
 }));
@@ -42,8 +43,20 @@ const DECIMALS_MOCK = 6;
 const NAME_MOCK = 'Test Token';
 
 async function runHook({
+  assetsPrice,
   existingTokens,
-}: { existingTokens?: Partial<Token>[] } = {}) {
+}: {
+  assetsPrice?: Record<
+    string,
+    {
+      assetPriceType: 'fungible';
+      lastUpdated: number;
+      price: number;
+      usdPrice: number;
+    }
+  >;
+  existingTokens?: Partial<Token>[];
+} = {}) {
   (selectTokensByChainIdAndAddress as unknown as jest.Mock).mockReturnValue(
     existingTokens ?? [],
   );
@@ -51,14 +64,20 @@ async function runHook({
   const result = renderHookWithProvider(
     () =>
       useAddToken({
-        tokenAddress: TOKEN_ADDRESS_MOCK,
         chainId: CHAIN_ID_MOCK,
-        symbol: SYMBOL_MOCK,
         decimals: DECIMALS_MOCK,
         name: NAME_MOCK,
+        symbol: SYMBOL_MOCK,
+        tokenAddress: TOKEN_ADDRESS_MOCK,
       }),
     {
-      state: merge({}, otherControllersMock),
+      state: merge({}, otherControllersMock, {
+        engine: {
+          backgroundState: {
+            AssetsController: assetsPrice ? { assetsPrice } : {},
+          },
+        },
+      }),
     },
   );
 
@@ -73,11 +92,15 @@ describe('useAddToken', () => {
   const mockAddCustomAsset = jest.mocked(
     Engine.context.AssetsController.addCustomAsset,
   );
+  const mockSyncAssetsPrices = jest.mocked(
+    Engine.context.AssetsController.syncAssetsPrices,
+  );
 
   beforeEach(() => {
     jest.resetAllMocks();
 
     mockAddCustomAsset.mockResolvedValue(undefined);
+    mockSyncAssetsPrices.mockResolvedValue(undefined);
     (
       selectSelectedAccountGroupEvmInternalAccount as unknown as jest.Mock
     ).mockReturnValue({
@@ -101,9 +124,31 @@ describe('useAddToken', () => {
         symbol: SYMBOL_MOCK,
       },
     );
+    expect(mockSyncAssetsPrices).not.toHaveBeenCalled();
   });
 
-  it('does not call addCustomAsset when token is already present', async () => {
+  it('does not call addCustomAsset when token is already present and price exists', async () => {
+    await runHook({
+      assetsPrice: {
+        [`eip155:1/erc20:${TOKEN_ADDRESS_MOCK}`]: {
+          assetPriceType: 'fungible',
+          lastUpdated: 1,
+          price: 1,
+          usdPrice: 1,
+        },
+      },
+      existingTokens: [
+        {
+          address: TOKEN_ADDRESS_MOCK,
+        },
+      ],
+    });
+
+    expect(mockAddCustomAsset).not.toHaveBeenCalled();
+    expect(mockSyncAssetsPrices).not.toHaveBeenCalled();
+  });
+
+  it('syncs token price when token is present but price is missing', async () => {
     await runHook({
       existingTokens: [
         {
@@ -113,6 +158,9 @@ describe('useAddToken', () => {
     });
 
     expect(mockAddCustomAsset).not.toHaveBeenCalled();
+    expect(mockSyncAssetsPrices).toHaveBeenCalledWith([
+      `eip155:1/erc20:${TOKEN_ADDRESS_MOCK}`,
+    ]);
   });
 
   it('does not call addCustomAsset when there is no selected EVM account', async () => {
@@ -123,5 +171,6 @@ describe('useAddToken', () => {
     await runHook();
 
     expect(mockAddCustomAsset).not.toHaveBeenCalled();
+    expect(mockSyncAssetsPrices).not.toHaveBeenCalled();
   });
 });

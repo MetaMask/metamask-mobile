@@ -12,7 +12,7 @@ import { merge } from 'lodash';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
 import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
 import { useFiatOrderStatus } from '../../../hooks/activity/useFiatOrderStatus';
-import { PaymentType } from '@consensys/on-ramp-sdk';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 
 jest.mock('../../../hooks/activity/useTransactionDetails');
 jest.mock('../../../hooks/activity/useIsMoneyAccountContext');

@@ -1,6 +1,7 @@
 import React, {
   forwardRef,
   useCallback,
+  useContext,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -20,11 +21,13 @@ import TrendingTokensSkeleton from '../../../../UI/Trending/components/TrendingT
 import WatchlistSuggestedSection from './components/WatchlistSuggestedSection';
 import WatchlistEmptyFallback from './components/WatchlistEmptyFallback';
 import WatchlistAnimatedRow from './components/WatchlistAnimatedRow';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   selectIsUnifiedWatchlistActive,
   selectTokenWatchlistEnabled,
 } from '../../../../UI/Assets/selectors/featureFlags';
 import { useTokenWatchlistQuery } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistQuery';
+import { tokenWatchlistQueryKeys } from '../../../../UI/Assets/watchlist/hooks/watchlist-query-keys';
 import { useSuggestedWatchlistItemsQuery } from '../../../../UI/Assets/watchlist/hooks/useSuggestedWatchlistItemsQuery';
 import { useTokenWatchlistAddItemMutation } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlistMutations';
 import { useTokenWatchlistAssetIds } from '../../../../UI/Assets/watchlist/hooks/useTokenWatchlist';
@@ -38,6 +41,7 @@ import { TokenDetailsSource } from '../../../../UI/TokenDetails/constants/consta
 import { strings } from '../../../../../../locales/i18n';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Routes from '../../../../../constants/navigation/Routes';
 import useHomeViewedEvent, {
   HomeSectionNames,
@@ -235,6 +239,7 @@ const LegacyWatchlistSection = forwardRef<
   WatchlistSectionProps
 >(({ sectionIndex, totalSectionsLoaded }, ref) => {
   const isWatchlistEnabled = useSelector(selectTokenWatchlistEnabled);
+  const queryClient = useQueryClient();
   const { data, isLoading, refetch } = useTokenWatchlistQuery();
   const { data: suggestedPool, isLoading: isSuggestedLoading } =
     useSuggestedWatchlistItemsQuery();
@@ -253,8 +258,11 @@ const LegacyWatchlistSection = forwardRef<
 
   const isEmpty = !isLoading && displayTokens.length === 0;
   const refresh = useCallback(async () => {
+    await queryClient.invalidateQueries({
+      queryKey: tokenWatchlistQueryKeys.blob,
+    });
     await refetch();
-  }, [refetch]);
+  }, [queryClient, refetch]);
 
   return (
     <WatchlistSectionShell
@@ -318,6 +326,8 @@ const MixedWatchlistSection = forwardRef<
     isInitialLoading,
     refresh,
   } = useUnifiedWatchlist();
+  const isTabSelected = useContext(TabSelectionContext) ?? true;
+  const canUseFocusedLivePerpsPrices = canUseLivePerpsPrices && isTabSelected;
   const { data: suggestedPool, isLoading: isSuggestedLoading } =
     useSuggestedWatchlistItemsQuery({ enabled: canFetchSuggestions });
   const {
@@ -439,7 +449,7 @@ const MixedWatchlistSection = forwardRef<
                 compact
                 showBadge={false}
                 showTypeTag
-                enableLivePrices={canUseLivePerpsPrices}
+                enableLivePrices={canUseFocusedLivePerpsPrices}
                 className="-mx-4 w-auto px-4"
                 onPress={handlePerpPress}
               />
@@ -456,7 +466,7 @@ const MixedWatchlistSection = forwardRef<
             onAddPerpPress={(market) => {
               handleAddPerpPress(market).catch(() => undefined);
             }}
-            canUseLivePerpsPrices={canUseLivePerpsPrices}
+            canUseLivePerpsPrices={canUseFocusedLivePerpsPrices}
             enableMotion={canUseMotion}
             showTypeTag
           />

@@ -41,31 +41,21 @@ import {
 } from '../../../../Views/SocialLeaderboard/SocialPostComposerView';
 import PerpsSharePositionView from './PerpsSharePositionView';
 import { PERPS_SHARE_POSITION_INTERACTION_TYPE } from './PerpsSharePositionView.constants';
+import { mockSocialOpenPosition } from '../../../../../util/social/testUtils/mockSocialOpenPosition';
 
 const LINKED_ADDRESS = '0x0000000000000000000000000000000000000001';
 const MARKET_PRICE = '2900';
 
-const socialEthLong: SocialPosition = {
-  positionId: 'social-eth-long',
-  tokenSymbol: 'ETH',
-  tokenName: 'Ethereum',
-  tokenAddress: 'ETH',
-  chain: 'hyperliquid',
+const socialEthLong: SocialPosition = mockSocialOpenPosition({
   positionAmount: 2.5,
-  isOpen: true,
   boughtUsd: 5000,
-  soldUsd: 0,
-  realizedPnl: 0,
   costBasis: 500,
-  trades: [],
-  lastTradeAt: 1_700_000_000,
   currentValueUSD: 5100,
   pnlValueUsd: 100,
   pnlPercent: 20,
-  perpPositionType: 'long',
   perpLeverage: 10,
   positionAmountWithLeverage: 2.5,
-};
+});
 
 const profileOverrides: DeepPartial<RootState> = {
   engine: {

@@ -13,6 +13,7 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../../../../constants/predict-transactions';
 import { parseStandardTokenTransactionData } from '../../../utils/transaction';
 import { Result } from '@ethersproject/abi';
 import { calcTokenAmount } from '../../../../../../util/transactions';
@@ -80,8 +81,7 @@ const SUPPORTED_TYPES = [
   TransactionType.musdConversion,
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_WITHDRAW_TYPES,
-  TransactionType.predictDeposit,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 

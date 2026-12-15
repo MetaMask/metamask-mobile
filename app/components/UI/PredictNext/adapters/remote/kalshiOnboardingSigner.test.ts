@@ -1,18 +1,27 @@
 import {
   buildEnrollmentIntentRequest,
+  buildUserLinkChallengeRequest,
   buildUserLinkRequest,
   buildUserLinkVerifyRequest,
   toOnboardingSigningContext,
 } from './kalshiOnboardingSigner';
 
 describe('kalshiOnboardingSigner request builders', () => {
-  it('builds the intent, link and verify bodies the relay accepts', () => {
+  it('builds the intent, link, verify and challenge bodies the relay accepts', () => {
     expect({
       intent: buildEnrollmentIntentRequest('key-1'),
       link: buildUserLinkRequest('a@b.co', 'key-2'),
       verify: buildUserLinkVerifyRequest('888888', 'key-3'),
+      challenge: buildUserLinkChallengeRequest('key-4'),
     }).toMatchInlineSnapshot(`
       {
+        "challenge": {
+          "body": "",
+          "idempotencyKey": "key-4",
+          "method": "POST",
+          "path": "/trade-api/v2/isv/users/link/challenge",
+          "query": "",
+        },
         "intent": {
           "body": "",
           "idempotencyKey": "key-1",

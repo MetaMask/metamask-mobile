@@ -1,35 +1,21 @@
 import Routes from '../../../../constants/navigation/Routes';
 import ReduxService from '../../../../core/redux/ReduxService';
-import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import {
   selectFeatureFlagThresholdGroups,
   selectRemoteFeatureFlags,
 } from '../../../../selectors/featureFlagController';
 import { resolveABTestAssignment } from '../../../../util/abTest';
-import {
-  SocialEvent,
-  type SocialOnboardingTrigger,
-} from '../analytics/socialEvents';
+import type { SocialOnboardingTrigger } from '../analytics/socialEvents';
 import {
   SOCIAL_ONBOARDING_AB_KEY,
   SOCIAL_ONBOARDING_VARIANTS,
   type SocialOnboardingVariant,
 } from './abTestConfig';
 
-type SocialOnboardingNavigate = Pick<AppNavigationProp, 'navigate'>['navigate'];
-
-/**
- * Taps that have a designed contextual sheet (TSA-1925, Variant B). Every other
- * trigger opens onboarding directly, as the no-intro treatment does.
- */
-const GATE_SHEET_TRIGGERS: readonly SocialOnboardingTrigger[] = [
-  SocialEvent.OnboardingTrigger.FOLLOW,
-  SocialEvent.OnboardingTrigger.REACT,
-  SocialEvent.OnboardingTrigger.COPY_TRADE,
-];
-
-export const hasSocialGateSheet = (trigger: SocialOnboardingTrigger): boolean =>
-  GATE_SHEET_TRIGGERS.includes(trigger);
+type SocialOnboardingNavigate = <RouteName extends string>(
+  screenName: RouteName,
+  params?: object,
+) => void;
 
 /**
  * Reads the assigned variant from the store at call time. Gates run from
@@ -53,15 +39,12 @@ const readAssignedVariant = (): SocialOnboardingVariant | null => {
 };
 
 /**
- * Whether this tap opens the contextual sheet instead of onboarding. Only the
- * Variant B assignment does, and only for a trigger with a designed sheet.
+ * Whether this tap opens the contextual sheet instead of onboarding. Every
+ * onboarding trigger opens the gate sheet in Variant B.
  */
 export const shouldOpenSocialGateSheet = (
-  trigger: SocialOnboardingTrigger,
+  _trigger?: SocialOnboardingTrigger,
 ): boolean => {
-  if (!hasSocialGateSheet(trigger)) {
-    return false;
-  }
   const variant = readAssignedVariant();
   return variant !== null && SOCIAL_ONBOARDING_VARIANTS[variant].gateSheet;
 };

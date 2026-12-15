@@ -1,5 +1,6 @@
 import { ApprovalType } from '@metamask/controller-utils';
 import { TransactionType } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../../../../constants/predict-transactions';
 import {
   PERPS_DEPOSIT_AND_ORDER_TYPES,
   PERPS_DEPOSIT_TYPES,
@@ -89,9 +90,7 @@ export const FULL_SCREEN_CONFIRMATIONS = [
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   ...PERPS_WITHDRAW_TYPES,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictDeposit,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
   TransactionType.simpleSend,
@@ -153,9 +152,7 @@ export const PAY_TRANSACTION_TYPES = [
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   ...PERPS_WITHDRAW_TYPES,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ] as const;
 
@@ -174,9 +171,7 @@ export const MM_PAY_TRANSACTION_TYPES = [
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
   ...PERPS_WITHDRAW_TYPES,
   TransactionType.predictClaim,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
 ];
 
@@ -197,7 +192,5 @@ export const QUOTE_REQUIRED_TRANSACTION_TYPES = [
 export const PAY_TOKEN_REQUIRED_TRANSACTION_TYPES = [
   ...PERPS_DEPOSIT_TYPES,
   ...PERPS_DEPOSIT_AND_ORDER_TYPES,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
 ] as const;

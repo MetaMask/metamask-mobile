@@ -14,6 +14,7 @@ import I18n, { strings } from '../../../../../../locales/i18n';
 import HomepageBalanceBreakdown from './HomepageBalanceBreakdown';
 import { HomepageBalanceBreakdownTestIds } from './HomepageBalanceBreakdown.testIds';
 import { useBalanceBreakdown } from '../../BalanceBreakdown/hooks/useBalanceBreakdown';
+import { useRewardsEarningsStatus } from '../../../../UI/Rewards/hooks/useRewardsEarningsStatus';
 import type {
   BreakdownData,
   SliceData,
@@ -35,6 +36,7 @@ import { createActiveABTestAssignment } from '../../../../../util/analytics/acti
 import { getHomepageBalanceColor } from './HomepageBalanceBreakdownHero';
 import { getSliceLabel } from './homepageBalanceBreakdown.constants';
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
+import { collectiblesRoutes } from '../../../../UI/Collectibles/routeNames';
 
 const mockNavigate = jest.fn();
 const mockNavigateToMoneyHome = jest.fn();
@@ -123,6 +125,8 @@ jest.mock('../../Sections/Perpetuals/hooks/usePerpsNavigationHandlers', () => ({
 
 jest.mock('../../BalanceBreakdown/hooks/useBalanceBreakdown');
 
+jest.mock('../../../../UI/Rewards/hooks/useRewardsEarningsStatus');
+
 jest.mock(
   '../../../../UI/Assets/components/Balance/AccountGroupBalance',
   () => {
@@ -196,6 +200,10 @@ const breakdown: BreakdownData = {
     perps: makeSlice('perps'),
     predict: makeSlice('predict'),
     defi: makeSlice('defi'),
+    collectibles: makeSlice('collectibles', {
+      valueFiat: 0,
+      percentOfTotal: 0,
+    }),
   },
 };
 
@@ -280,6 +288,10 @@ describe('HomepageBalanceBreakdown', () => {
       });
     });
     jest.mocked(useBalanceBreakdown).mockReturnValue(breakdown);
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+      showClaimIndicator: false,
+      claimableBaseUnits: undefined,
+    });
   });
 
   afterAll(() => {
@@ -314,6 +326,7 @@ describe('HomepageBalanceBreakdown', () => {
       HomepageBalanceBreakdownTestIds.ROW('perps'),
       HomepageBalanceBreakdownTestIds.ROW('predict'),
       HomepageBalanceBreakdownTestIds.ROW('defi'),
+      HomepageBalanceBreakdownTestIds.ROW('collectibles'),
     ]);
     expect(getByTestId(HomepageBalanceBreakdownTestIds.APY)).toHaveTextContent(
       '4.1% APY',
@@ -429,6 +442,10 @@ describe('HomepageBalanceBreakdown', () => {
         perps: makeSlice('perps', emptySlice),
         predict: makeSlice('predict', emptySlice),
         defi: makeSlice('defi', emptySlice),
+        collectibles: makeSlice('collectibles', {
+          ...emptySlice,
+          isVisible: false,
+        }),
       },
     });
 
@@ -742,6 +759,9 @@ describe('HomepageBalanceBreakdown', () => {
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('predict')),
     );
     fireEvent.press(getByTestId(HomepageBalanceBreakdownTestIds.ROW('defi')));
+    fireEvent.press(
+      getByTestId(HomepageBalanceBreakdownTestIds.ROW('collectibles')),
+    );
 
     expect(mockNavigateToMoneyHome).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -788,7 +808,11 @@ describe('HomepageBalanceBreakdown', () => {
         }),
       },
     );
-    expect(mockCreateEventBuilder).toHaveBeenCalledTimes(5);
+    expect(mockNavigate).toHaveBeenNthCalledWith(4, collectiblesRoutes.root, {
+      screen: collectiblesRoutes.home,
+      params: { tab: 'collection' },
+    });
+    expect(mockCreateEventBuilder).toHaveBeenCalledTimes(6);
     expect(mockCreateEventBuilder).toHaveBeenCalledWith(
       MetaMetricsEvents.HOME_VIEWED,
     );
@@ -826,8 +850,9 @@ describe('HomepageBalanceBreakdown', () => {
       { section_name: 'perpetuals', position: 2 },
       { section_name: 'predictions', position: 3 },
       { section_name: 'defi', position: 4 },
+      { section_name: 'collectibles', position: 5 },
     ]);
-    expect(mockTrackEvent).toHaveBeenCalledTimes(5);
+    expect(mockTrackEvent).toHaveBeenCalledTimes(6);
   });
 
   it('opens the Money geo-block sheet from the Money row when geo-ineligible', () => {
@@ -975,5 +1000,26 @@ describe('HomepageBalanceBreakdown', () => {
       queryByTestId(HomepageBalanceBreakdownTestIds.ROWS),
     ).not.toBeOnTheScreen();
     expect(mockAccountGroupBalance).not.toHaveBeenCalled();
+  });
+
+  // Visibility, order, value and navigation of the Rewards row are covered in
+  // HomepageBalanceBreakdown.view.test.tsx. The analytics builder is mocked
+  // here, so the tap report stays at this layer next to the other row taps.
+  it('reports a tap on the Rewards row', () => {
+    jest.mocked(useRewardsEarningsStatus).mockReturnValue({
+      showClaimIndicator: true,
+      claimableBaseUnits: '2500000',
+    });
+    const { getByTestId } = render(<HomepageBalanceBreakdown />);
+
+    fireEvent.press(getByTestId(HomepageBalanceBreakdownTestIds.REWARDS_ROW));
+
+    expect(mockAddProperties).toHaveBeenCalledWith(
+      expect.objectContaining({
+        interaction_type: 'balance_breakdown_row_tapped',
+        section_name: 'rewards',
+        position: SLICE_ORDER.length,
+      }),
+    );
   });
 });

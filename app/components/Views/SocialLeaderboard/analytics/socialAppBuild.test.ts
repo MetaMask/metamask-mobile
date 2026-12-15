@@ -3,6 +3,11 @@ describe('socialAppBuild', () => {
     jest.resetModules();
     return import('./socialAppBuild');
   };
+  beforeEach(() => {
+    jest.doMock('../../../../constants/ota', () => ({
+      OTA_VERSION: 'vX.XX.X',
+    }));
+  });
   it('omits the property when the native version is not a string', async () => {
     jest.doMock('react-native-device-info', () => ({
       getVersion: () => Promise.resolve('version'),

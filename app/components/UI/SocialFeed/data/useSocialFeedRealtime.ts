@@ -36,6 +36,7 @@ import {
   mergeRealtimeRows,
   pinRealtimeRows,
   rememberEvictedRevision,
+  rememberWindowEvictedRevisions,
   toRealtimeEventPost,
   type PendingRealtimeEvent,
   type SocialFeedRow,
@@ -395,12 +396,15 @@ export const useSocialFeedRealtime = (
   // cached page of the next request is never stale-refetched while streaming,
   // so it catches up on what the socket brought while it was not shown.
   const lastStreamRef = useRef<string | null>(null);
+  const previousServerRowsByIdRef =
+    useRef<ReadonlyMap<string, TraderFeedRow>>(EMPTY_ROWS_BY_ID);
   useEffect(() => {
     if (stream === null) {
       return;
     }
     if (lastStreamRef.current !== null && lastStreamRef.current !== stream) {
       storeRef.current = createStore();
+      previousServerRowsByIdRef.current = EMPTY_ROWS_BY_ID;
       publish();
       if (dataUpdatedAtRef.current !== undefined) {
         markCatchUp();
@@ -467,9 +471,29 @@ export const useSocialFeedRealtime = (
 
   useEffect(() => {
     if (!realtimeScope) {
+      previousServerRowsByIdRef.current = EMPTY_ROWS_BY_ID;
       return;
     }
     const store = storeRef.current;
+    // Remember rows dropped from the loaded server window (e.g. by `maxPages`)
+    // so later realtime updates for them are ignored instead of being queued as
+    // brand-new posts behind the pill. Newest-first maps are reversed inside
+    // `rememberWindowEvictedRevisions` so the ledger keeps the newest live posts.
+    const droppedFromWindow: { feedItemId: string; revision: number }[] = [];
+    previousServerRowsByIdRef.current.forEach((row, feedItemId) => {
+      if (!serverRowsById.has(feedItemId)) {
+        droppedFromWindow.push({
+          feedItemId,
+          revision:
+            store.revisedRows.get(feedItemId)?.revision ??
+            row.core.revision ??
+            0,
+        });
+      }
+    });
+    rememberWindowEvictedRevisions(store.evicted, droppedFromWindow);
+    previousServerRowsByIdRef.current = serverRowsById;
+
     serverRowsById.forEach((_row, feedItemId) =>
       store.evicted.delete(feedItemId),
     );

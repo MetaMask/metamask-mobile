@@ -19,6 +19,16 @@ describe('MembershipHero', () => {
     );
   });
 
+  it('masks the amount in privacy mode', () => {
+    const { getByTestId } = render(
+      <MembershipHero amount="+$192.34" privacyMode />,
+    );
+
+    expect(getByTestId(ProHubTestIds.HERO_VALUE)).not.toHaveTextContent(
+      '+$192.34',
+    );
+  });
+
   it('calls onPress when the membership value row is pressed', () => {
     const onPress = jest.fn();
     const { getByTestId } = render(

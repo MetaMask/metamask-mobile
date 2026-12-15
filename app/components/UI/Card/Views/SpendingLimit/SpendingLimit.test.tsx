@@ -206,9 +206,9 @@ jest.mock('../../../../../../locales/i18n', () => ({
       'card.card_spending_limit.load_error':
         'Unable to load tokens. Please try again.',
       'card.card_spending_limit.retry': 'Try again',
-      'card.card_spending_limit.money_account_label': 'Money account',
+      'card.card_spending_limit.money_account_label': 'MetaMask Money',
       'card.card_spending_limit.money_account_token_symbol': 'mUSD',
-      'card.card_spending_limit.use_money_account_cta': 'Use Money account',
+      'card.card_spending_limit.use_money_account_cta': 'Use MetaMask Money',
       'card.card_spending_limit.spend_and_earn_title': 'Spend your crypto',
       'card.card_spending_limit.spend_and_earn_description_prefix':
         'Link your balance to your card and spend it anywhere. Plus, earn up to ',
@@ -1356,7 +1356,7 @@ describe('SpendingLimit Component', () => {
       mountWithMoneyAccount();
 
       expect(screen.getByTestId('account-row-money-account')).toBeOnTheScreen();
-      expect(screen.getByText('Money account')).toBeOnTheScreen();
+      expect(screen.getByText('MetaMask Money')).toBeOnTheScreen();
     });
 
     it('renders the account row as a pressable (non-locked) row showing Money Account on onboarding-like flows', () => {

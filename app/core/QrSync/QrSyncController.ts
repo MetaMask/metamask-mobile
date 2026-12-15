@@ -345,14 +345,19 @@ export class QrSyncController extends BaseController<
   }
 
   /**
-   * Cancels an in-progress sync: notifies the extension when a peer session
-   * is attached, then clears local controller state. When there is no client
-   * (e.g. waiting UI after SYNC_COMPLETED tore the channel down), still clears
-   * local state so the waiting screen can leave device-linked presentation.
+   * Cancels an in-progress sync: clears local controller state immediately so
+   * waiting UI can leave device-linked presentation on the first back tap,
+   * then notifies the extension when a peer session is attached. When there
+   * is no client (e.g. waiting UI after SYNC_COMPLETED tore the channel down),
+   * still clears local state.
    */
   public cancelSession(): void {
+    // Clear UI state before any async peer notify. Waiting screens select on
+    // phase; delaying clear until after sendResponse made a single back tap
+    // look like a no-op until the relay round-trip finished.
+    this.clearControllerState();
+
     if (this.client === null) {
-      this.clearControllerState();
       return;
     }
 

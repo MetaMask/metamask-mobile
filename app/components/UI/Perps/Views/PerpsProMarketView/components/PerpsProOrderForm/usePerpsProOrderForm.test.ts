@@ -33,6 +33,7 @@ import { ChaseOrderRequestError } from '../../../../hooks/usePerpsChaseOrders';
 import type { OrderFormFieldIssue } from '../../../../utils/triggerOrderValidation';
 import { ImpactMoment, playImpact } from '../../../../../../../util/haptics';
 import { usePerpsProOrderForm } from './usePerpsProOrderForm';
+import { determineMakerStatus } from '../../../../utils/orderUtils';
 
 // ---------------------------------------------------------------------------
 // Mock scaffolding
@@ -70,6 +71,8 @@ let mockTotalFee = 5;
 // (includeFeeRateBreakdown: false) result.
 let mockTakerFeeRate: number | undefined;
 let mockMakerFeeRate: number | undefined;
+let mockTotalFeeRate: number | undefined;
+let mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
 const mockUsePerpsOrderFees = jest.fn((_params: unknown) => ({
   totalFee: mockTotalFee,
   undiscountedTotalFee: 6,
@@ -82,6 +85,7 @@ const mockUsePerpsOrderFees = jest.fn((_params: unknown) => ({
   estimatedPoints: 100,
   takerFeeRate: mockTakerFeeRate,
   makerFeeRate: mockMakerFeeRate,
+  totalFeeRate: mockTotalFeeRate,
 }));
 const mockComplianceGate = jest.fn((action: () => Promise<unknown>) =>
   action(),
@@ -211,7 +215,6 @@ let mockPositionModifyPreviewParams:
   | undefined;
 
 let mockIsAtCap = false;
-let mockUseBottomSheet = false;
 let mockSlippageReady = false;
 let mockCanFillWithinSlippage: boolean | null = null;
 let mockEstimatedSlippageBps: number | null = 50;
@@ -237,6 +240,7 @@ const limitSubmitted = jest.fn(() => ({ id: 'limit-submitted' }));
 const limitConfirmed = jest.fn(() => ({ id: 'limit-confirmed' }));
 const limitCreationFailed = jest.fn(() => ({ id: 'limit-failed' }));
 const chaseSubmitted = jest.fn(() => ({ id: 'chase-submitted' }));
+const chaseWaiting = jest.fn(() => ({ id: 'chase-waiting' }));
 const chaseConfirmed = jest.fn(() => ({ id: 'chase-confirmed' }));
 const chaseCreationFailed = jest.fn(() => ({ id: 'chase-failed' }));
 const twapSubmitted = jest.fn(() => ({ id: 'twap-submitted' }));
@@ -263,6 +267,7 @@ const mockPerpsToastOptions = {
     chase: {
       submitted: chaseSubmitted,
       confirmed: chaseConfirmed,
+      waiting: chaseWaiting,
       creationFailed: chaseCreationFailed,
     },
     twap: {
@@ -420,7 +425,7 @@ jest.mock('../../../../hooks/stream', () => ({
       percentChange24h: '1',
     },
   }),
-  usePerpsTopOfBook: () => ({ bestBid: '89999', bestAsk: '90001' }),
+  usePerpsTopOfBook: () => mockTopOfBook,
   usePerpsLiveAccount: () => ({
     account: mockLiveAccount,
     isInitialLoading: false,
@@ -459,12 +464,6 @@ jest.mock('../../../../hooks/usePerpsOICap', () => ({
     mockUsePerpsOICap(...args);
     return { isAtCap: mockIsAtCap };
   },
-}));
-
-jest.mock('../../../../hooks/usePerpsScreenVsBottomSheetAbTest', () => ({
-  usePerpsScreenVsBottomSheetAbTest: () => ({
-    useBottomSheet: mockUseBottomSheet,
-  }),
 }));
 
 let mockFeeDisplayMode: 'dollar' | 'percentage' = 'dollar';
@@ -790,7 +789,6 @@ describe('usePerpsProOrderForm', () => {
     mockIsPositionModifyPreviewEnabled = true;
     mockLiquidationPrice = '80000';
     mockIsAtCap = false;
-    mockUseBottomSheet = false;
     mockEstimatedSlippageBps = 50;
     mockSlippageReady = false;
     mockCanFillWithinSlippage = null;
@@ -803,6 +801,8 @@ describe('usePerpsProOrderForm', () => {
     mockLiveOraclePrice = '90000';
     mockTotalFee = 5;
     mockTakerFeeRate = undefined;
+    mockTotalFeeRate = undefined;
+    mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
     mockMakerFeeRate = undefined;
     mockFeeDisplayMode = 'dollar';
     mockSizeDecimals = 3;
@@ -4981,6 +4981,26 @@ describe('usePerpsProOrderForm', () => {
       expect(chaseConfirmed).not.toHaveBeenCalled();
     });
 
+    it('shows the waiting toast when Chase has not placed its first child', async () => {
+      mockOrderForm.type = 'chase';
+      const { result } = renderProForm();
+      await act(async () => {
+        await result.current.onPlaceOrderPress();
+      });
+
+      act(() => {
+        mockExecutionOptions.onSuccess?.(undefined, {
+          success: true,
+          orderId: 'chase-handle',
+          childOrderIds: [],
+          placement: 'waiting',
+        });
+      });
+
+      expect(chaseWaiting).toHaveBeenCalled();
+      expect(chaseConfirmed).not.toHaveBeenCalled();
+    });
+
     it('shows Chase confirmation when Chase starts', async () => {
       mockOrderForm.type = 'chase';
       const { result } = renderProForm();
@@ -5051,6 +5071,7 @@ describe('usePerpsProOrderForm', () => {
       expect(params.takeProfitPrice).toBeUndefined();
       expect(mockUpdatePositionTPSL).toHaveBeenCalledWith({
         symbol: 'BTC',
+        providerId: 'hyperliquid',
         takeProfitPrice: '95000',
         stopLossPrice: undefined,
       });
@@ -5102,6 +5123,134 @@ describe('usePerpsProOrderForm', () => {
   });
 
   describe('limit orders', () => {
+    it('moves the MAX fee reservation to taker when the throttled quote shows the limit crossing', () => {
+      const { usePerpsQuotedFeeReservation } =
+        jest.requireMock('../../../../hooks');
+      mockOrderForm.type = 'limit';
+      mockOrderForm.limitPrice = '90000';
+      // A long limit below the best ask rests: the fee hook quotes maker.
+      mockTotalFeeRate = 0.00015;
+      const { rerender } = renderProForm();
+      expect(usePerpsQuotedFeeReservation).toHaveBeenLastCalledWith(0.00015);
+
+      // Before confirmation, the next throttled quote puts the ask under the
+      // limit, so the order would cross and the fee hook quotes taker.
+      mockTopOfBook = { bestBid: '89989', bestAsk: '89990' };
+      mockTotalFeeRate = 0.00045;
+      rerender({});
+
+      expect(mockUsePerpsOrderFees).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          orderType: 'limit',
+          limitPrice: '90000',
+          currentAskPrice: 89990,
+          currentBidPrice: 89989,
+        }),
+      );
+      expect(usePerpsQuotedFeeReservation).toHaveBeenLastCalledWith(0.00045);
+      expect(mockExecuteOrder).not.toHaveBeenCalled();
+    });
+
+    it('re-sizes MAX with the taker fee once the quote shows the limit crossing', async () => {
+      const makerRate = 0.00015;
+      const takerRate = 0.00045;
+      const balance = 500;
+      const leverage = mockOrderForm.leverage;
+      const maxFor = (rate: number) =>
+        Math.floor((balance * leverage) / (1 + rate * leverage));
+      const hooks = jest.requireMock('../../../../hooks');
+      const defaultFees = mockUsePerpsOrderFees.getMockImplementation();
+      const defaultSetEstimatedFeeRate = mockContextValue.setEstimatedFeeRate;
+      // Real reservation hook; the fee quote follows the real maker/taker
+      // decision for the current top of book.
+      hooks.usePerpsQuotedFeeReservation.mockImplementation(
+        jest.requireActual('../../../../hooks/usePerpsQuotedFeeReservation')
+          .usePerpsQuotedFeeReservation,
+      );
+      mockUsePerpsOrderFees.mockImplementation((params: unknown) => {
+        const fee = params as {
+          orderType: 'limit';
+          limitPrice?: string;
+          direction: 'long' | 'short';
+          currentAskPrice?: number;
+          currentBidPrice?: number;
+        };
+        const isMaker = determineMakerStatus({
+          orderType: fee.orderType,
+          limitPrice: fee.limitPrice,
+          direction: fee.direction,
+          bestAsk: fee.currentAskPrice,
+          bestBid: fee.currentBidPrice,
+        });
+        return {
+          ...defaultFees?.(params),
+          totalFeeRate: isMaker ? makerRate : takerRate,
+        } as ReturnType<typeof mockUsePerpsOrderFees>;
+      });
+      // The order context reserves the quoted fee in the max size and lowers a
+      // larger amount to it, as usePerpsOrderForm does.
+      mockContextValue.setEstimatedFeeRate = jest.fn((rate: number) => {
+        const max = maxFor(rate);
+        mockContextValue.maxPossibleAmount = max;
+        if (Number(mockContextValue.orderForm.amount) > max) {
+          mockContextValue.orderForm = {
+            ...mockContextValue.orderForm,
+            amount: String(max),
+          };
+        }
+      });
+      try {
+        // A long limit below the best ask rests: maker.
+        mockOrderForm.type = 'limit';
+        mockOrderForm.limitPrice = '90000';
+        mockTopOfBook = { bestBid: '89999', bestAsk: '90001' };
+        const { result, rerender } = renderProForm();
+        rerender({});
+        expect(mockContextValue.maxPossibleAmount).toBe(maxFor(makerRate));
+
+        // The user picks MAX while the quote still rests.
+        act(() => {
+          result.current.sizeSlider.onDragEnd(
+            result.current.sizeSlider.maximumValue,
+          );
+        });
+        const makerMaxAmount = Number(mockSetAmount.mock.calls.at(-1)?.[0]);
+        expect(makerMaxAmount).toBe(maxFor(makerRate));
+        mockContextValue.orderForm = {
+          ...mockContextValue.orderForm,
+          amount: String(makerMaxAmount),
+        };
+        rerender({});
+
+        // The next quote puts the ask under the limit: the fee turns taker
+        // and MAX shrinks to leave room for it.
+        mockTopOfBook = { bestBid: '89989', bestAsk: '89990' };
+        rerender({});
+        rerender({});
+        expect(mockContextValue.setEstimatedFeeRate).toHaveBeenLastCalledWith(
+          takerRate,
+        );
+        expect(mockContextValue.orderForm.amount).toBe(
+          String(maxFor(takerRate)),
+        );
+
+        await act(async () => {
+          await result.current.onPlaceOrderPress();
+        });
+        // The order is sized from the taker reservation, not the maker MAX.
+        expect(mockExecuteOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderType: 'limit',
+            usdAmount: String(maxFor(takerRate)),
+          }),
+        );
+      } finally {
+        mockUsePerpsOrderFees.mockImplementation(defaultFees);
+        hooks.usePerpsQuotedFeeReservation.mockReset();
+        mockContextValue.setEstimatedFeeRate = defaultSetEstimatedFeeRate;
+      }
+    });
+
     it('forwards attached Lighter limit protection without a position update', async () => {
       mockOrderForm.type = 'limit';
       mockOrderForm.limitPrice = '85000';
@@ -8763,9 +8912,8 @@ describe('usePerpsProOrderForm', () => {
       expect(mockSetStopLossPrice).toHaveBeenCalledWith('80000');
     });
 
-    it('opens TP/SL as a bottom sheet when assigned the bottom-sheet arm', () => {
+    it('opens TP/SL as a bottom sheet', () => {
       // Arrange
-      mockUseBottomSheet = true;
       const { result } = renderProForm();
 
       // Act
@@ -8776,24 +8924,7 @@ describe('usePerpsProOrderForm', () => {
       // Assert
       expect(mockNavigate).toHaveBeenCalledWith(
         Routes.PERPS.TPSL,
-        expect.objectContaining({ useBottomSheet: true }),
-      );
-    });
-
-    it('omits useBottomSheet from the TP/SL route on the screen arm', () => {
-      // Arrange
-      mockUseBottomSheet = false;
-      const { result } = renderProForm();
-
-      // Act
-      act(() => {
-        result.current.onTPSLPress();
-      });
-
-      // Assert
-      expect(mockNavigate).toHaveBeenCalledWith(
-        Routes.PERPS.TPSL,
-        expect.not.objectContaining({ useBottomSheet: expect.anything() }),
+        expect.objectContaining({ enableHaptics: true }),
       );
     });
 
