@@ -333,7 +333,7 @@ describe('CardScreenshotDeterrent', () => {
       expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
     });
 
-    it('requests a single immediate forbid while an allow is still settling', async () => {
+    it('forbids again only after the in-flight allow settles', async () => {
       const allowGate = deferred();
       jest
         .mocked(PreventScreenshot.allow)
@@ -349,9 +349,9 @@ describe('CardScreenshotDeterrent', () => {
       expect(PreventScreenshot.allow).toHaveBeenCalledWith(captureKey);
 
       view.rerender(<CardScreenshotDeterrent enabled />);
+      await flushCaptureOperations();
 
-      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(2);
-      expect(PreventScreenshot.forbid).toHaveBeenNthCalledWith(2, captureKey);
+      expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(1);
 
       await act(async () => {
         allowGate.resolve();
@@ -360,6 +360,7 @@ describe('CardScreenshotDeterrent', () => {
 
       expect(PreventScreenshot.allow).toHaveBeenCalledTimes(1);
       expect(PreventScreenshot.forbid).toHaveBeenCalledTimes(2);
+      expect(PreventScreenshot.forbid).toHaveBeenNthCalledWith(2, captureKey);
     });
 
     it('refocuses only Card Home and releases each overlapping key separately', async () => {

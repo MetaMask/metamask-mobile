@@ -411,7 +411,7 @@ describe('usePrefetchTraderProfiles', () => {
   });
 
   it.each(['WIFI', 'FAST_CELLULAR'] as const)(
-    'prefetches after scrolling or refreshing on a low-end device with %s',
+    'uses the first visible traders as a baseline on a low-end device with %s',
     (tier) => {
       networkTier = tier;
       latency = 'OK';
@@ -431,6 +431,23 @@ describe('usePrefetchTraderProfiles', () => {
       });
 
       expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['WIFI', 'FAST_CELLULAR'] as const)(
+    'prefetches only a newly visible trader on a low-end device with %s',
+    (tier) => {
+      networkTier = tier;
+      latency = 'OK';
+      mockGetHardwareTier.mockReturnValue('LOW');
+      const { rerender } = renderHook(
+        ({ visibleIds }) =>
+          usePrefetchTraderProfiles(visibleIds, {
+            enabled: true,
+            isSectionVisible: true,
+          }),
+        { initialProps: { visibleIds: ['trader-1'] } },
+      );
 
       rerender({ visibleIds: ['trader-1', 'trader-2'] });
       act(() => {
@@ -442,12 +459,35 @@ describe('usePrefetchTraderProfiles', () => {
         ReactQueryService.queryClient,
         'trader-2',
       );
+    },
+  );
+
+  it.each(['WIFI', 'FAST_CELLULAR'] as const)(
+    'prefetches every visible trader on the interval for a low-end device with %s',
+    (tier) => {
+      networkTier = tier;
+      latency = 'OK';
+      mockGetHardwareTier.mockReturnValue('LOW');
+      renderHook(() =>
+        usePrefetchTraderProfiles(['trader-1', 'trader-2'], {
+          enabled: true,
+          isSectionVisible: true,
+        }),
+      );
 
       act(() => {
-        jest.advanceTimersByTime(29_400);
+        jest.advanceTimersByTime(30_000);
       });
 
-      expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(3);
+      expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(2);
+      expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
+        ReactQueryService.queryClient,
+        'trader-1',
+      );
+      expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
+        ReactQueryService.queryClient,
+        'trader-2',
+      );
     },
   );
 
@@ -477,7 +517,7 @@ describe('usePrefetchTraderProfiles', () => {
     },
   );
 
-  it('debounces and limits previews on slow cellular with mid-tier hardware', () => {
+  it('waits for the visibility debounce on slow cellular with mid-tier hardware', () => {
     networkTier = 'SLOW_CELLULAR';
     latency = 'OK';
     mockGetHardwareTier.mockReturnValue('MID');
@@ -488,12 +528,44 @@ describe('usePrefetchTraderProfiles', () => {
     });
 
     expect(mockPrefetchTraderProfileData).not.toHaveBeenCalled();
+  });
 
+  it('prefetches one profile after the debounce on slow cellular with mid-tier hardware', () => {
+    networkTier = 'SLOW_CELLULAR';
+    latency = 'OK';
+    mockGetHardwareTier.mockReturnValue('MID');
+
+    renderPrefetch(['trader-1', 'trader-2']);
     act(() => {
-      jest.advanceTimersByTime(1);
+      jest.advanceTimersByTime(300);
     });
 
     expect(mockPrefetchTraderProfileData).toHaveBeenCalledTimes(1);
+    expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
+      ReactQueryService.queryClient,
+      'trader-1',
+    );
+  });
+
+  it('prefetches the visible traders again when Home regains focus on slow cellular', () => {
+    networkTier = 'SLOW_CELLULAR';
+    latency = 'OK';
+    mockGetHardwareTier.mockReturnValue('MID');
+
+    renderPrefetch(['trader-1']);
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    mockPrefetchTraderProfileData.mockClear();
+
+    act(() => {
+      focusCleanup?.();
+      lastFocusCallback?.();
+    });
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+
     expect(mockPrefetchTraderProfileData).toHaveBeenCalledWith(
       ReactQueryService.queryClient,
       'trader-1',

@@ -12,7 +12,8 @@ interface CardScreenshotDeterrentProps {
 
 interface CaptureQueue {
   latestTicket: number;
-  forbidSettled: Promise<void>;
+  tail: Promise<void>;
+  idle: boolean;
 }
 
 /**
@@ -28,7 +29,8 @@ const createCardCaptureKey = (): string => {
 
 const createCaptureQueue = (): CaptureQueue => ({
   latestTicket: 0,
-  forbidSettled: Promise.resolve(),
+  tail: Promise.resolve(),
+  idle: true,
 });
 
 const settleCaptureTask = async (
@@ -42,40 +44,47 @@ const settleCaptureTask = async (
 };
 
 /**
- * Expo updates its owner tags at call time and queues Android window flag
- * changes on the same main queue. A new forbid can therefore start immediately
- * while an earlier allow's promise is still settling.
+ * Expo stores the owner key before the native call returns. Each step starts
+ * after the previous native call settles, so the latest request is the one
+ * left on the window. An allow that is no longer the latest request is dropped
+ * before it starts.
  */
+const enqueueStep = (
+  queue: CaptureQueue,
+  task: () => Promise<unknown>,
+  dropIfStale: boolean,
+): void => {
+  queue.latestTicket += 1;
+  const ticket = queue.latestTicket;
+  const run = async (): Promise<void> => {
+    if (dropIfStale && ticket !== queue.latestTicket) {
+      return;
+    }
+    await settleCaptureTask(task);
+  };
+
+  const operation = queue.idle ? run() : queue.tail.then(run, run);
+  queue.idle = false;
+  queue.tail = operation;
+  void operation.then(() => {
+    if (queue.tail === operation) {
+      queue.idle = true;
+    }
+  });
+};
+
 const enqueueForbid = (
   queue: CaptureQueue,
   task: () => Promise<unknown>,
 ): void => {
-  queue.latestTicket += 1;
-  const operation = settleCaptureTask(task);
-  queue.forbidSettled = queue.forbidSettled.then(
-    async () => {
-      await operation;
-    },
-    async () => {
-      await operation;
-    },
-  );
+  enqueueStep(queue, task, false);
 };
 
 const enqueueAllow = (
   queue: CaptureQueue,
   task: () => Promise<unknown>,
 ): void => {
-  const ticket = queue.latestTicket + 1;
-  queue.latestTicket = ticket;
-
-  // A newer intent supersedes a release that is still waiting to run.
-  const run = async (): Promise<void> => {
-    if (ticket === queue.latestTicket) {
-      await settleCaptureTask(task);
-    }
-  };
-  queue.forbidSettled.then(run, run);
+  enqueueStep(queue, task, true);
 };
 
 /**

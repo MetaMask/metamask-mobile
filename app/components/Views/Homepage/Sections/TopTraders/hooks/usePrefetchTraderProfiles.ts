@@ -102,6 +102,7 @@ export const usePrefetchTraderProfiles = (
   const cancelIdlePrefetchRef = useRef<(() => void) | null>(null);
   const visibleTraderIdsRef = useRef(visibleTraderIds);
   visibleTraderIdsRef.current = visibleTraderIds;
+  const hasFocusedRef = useRef(false);
 
   const shouldPrefetch =
     options.enabled &&
@@ -204,8 +205,17 @@ export const usePrefetchTraderProfiles = (
         return undefined;
       }
 
-      // On slow cellular the visibility debounce handles the first preview.
-      if (!skipInitialPrefetch && !isSlowCellular) {
+      const isRefocus = hasFocusedRef.current;
+      hasFocusedRef.current = true;
+
+      // Blur clears the visibility baseline. The visibility effect does not
+      // run again on refocus, so this focus pass schedules the next preview.
+      if (isSlowCellular || (skipInitialPrefetch && isRefocus)) {
+        if (skipInitialPrefetch && previouslyVisibleRef.current === null) {
+          previouslyVisibleRef.current = [];
+        }
+        prefetchNewlyVisible(visibleTraderIdsRef.current);
+      } else if (!skipInitialPrefetch) {
         prefetchVisible();
       }
 
@@ -223,6 +233,7 @@ export const usePrefetchTraderProfiles = (
       skipInitialPrefetch,
       isSlowCellular,
       prefetchVisible,
+      prefetchNewlyVisible,
       cancelPendingPrefetch,
     ]),
   );
