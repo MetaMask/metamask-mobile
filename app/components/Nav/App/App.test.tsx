@@ -31,6 +31,7 @@ import { selectSeedlessOnboardingLoginFlow } from '../../../selectors/seedlessOn
 import { TraceName } from '../../../util/trace';
 import { isNetworkUiRedesignEnabled } from '../../../util/networks/isNetworkUiRedesignEnabled';
 import Logger from '../../../util/Logger';
+import Engine from '../../../core/Engine';
 
 const mockQueueColdHomepageReadyTrace = jest.fn();
 const mockDiscardColdHomepageReadyTrace = jest.fn();
@@ -538,13 +539,15 @@ describe('App', () => {
         return null; // Default for other keys
       });
 
-      jest.mock('../../../core/Engine', () => ({
-        context: {
-          TransactionController: {
-            isAtomicBatchSupported: () => true,
-          },
-        },
-      }));
+      jest
+        .mocked(Engine.context.TransactionController.isAtomicBatchSupported)
+        .mockReturnValue(true);
+    });
+
+    afterEach(() => {
+      jest
+        .mocked(Engine.context.TransactionController.isAtomicBatchSupported)
+        .mockReset();
     });
 
     const renderAppWithRouteState = (

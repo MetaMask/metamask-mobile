@@ -32,8 +32,6 @@ const eagerModuleNames = ['api-notifications', 'notification-config-cache'];
 // File paths that keep eager imports even though the importing file is
 // lazily transformed.
 const eagerOverridePaths = [
-  'app/components/Nav/App/App',
-  'app/components/Nav/App/index',
   'app/components/Nav/Main',
   'app/components/UI/QRHardware',
   'app/core/WalletConnect',
