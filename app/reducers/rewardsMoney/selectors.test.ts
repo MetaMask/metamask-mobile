@@ -1,5 +1,8 @@
 import type { RootState } from '..';
-import { earnRatesFixture } from '../../../tests/component-view/presets/rewardsMoney';
+import {
+  earnRatesFixture,
+  referralEarningRow,
+} from '../../../tests/component-view/presets/rewardsMoney';
 import type {
   ClaimDto,
   EarningsSummaryDto,
@@ -14,12 +17,14 @@ import type { EarningsSummaryEntry, ReferralMeEntry } from '.';
 import {
   canAcceptMoneyReferralInvite,
   isCopyTradingOnly,
+  usesCopyTradingEmptyActivity,
   moneyDashboardPersona,
   moneyEarnSections,
   moneyReferralInviteRefusal,
   refereeMoneySections,
   selectCashbackLedger,
   selectClaimLock,
+  selectReferralEarningsLedger,
   selectClaimWaitingUntil,
   selectCommissionMechanisms,
   selectCommissions,
@@ -239,6 +244,34 @@ describe('rewardsMoney selectors', () => {
       expect(isCopyTradingOnly(['CASHBACK_EXPERIMENT'])).toBe(false);
       expect(isCopyTradingOnly(['REFERRER'])).toBe(false);
       expect(isCopyTradingOnly([])).toBe(false);
+    });
+  });
+
+  describe('usesCopyTradingEmptyActivity', () => {
+    it('returns true for copy-trading-only sharers and plain users when Social V1 is on', () => {
+      expect(usesCopyTradingEmptyActivity(['COPY_TRADING'], true)).toBe(true);
+      expect(usesCopyTradingEmptyActivity(['COPY_TRADING'], false)).toBe(true);
+      expect(usesCopyTradingEmptyActivity([], true)).toBe(true);
+    });
+
+    it('returns false for plain users when Social V1 is off', () => {
+      expect(usesCopyTradingEmptyActivity([], false)).toBe(false);
+    });
+
+    it('returns false when roles are missing or include trading rebates or referrer', () => {
+      expect(usesCopyTradingEmptyActivity(undefined, true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(null, true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFEREE'], true)).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['CASHBACK_EXPERIMENT'], true)).toBe(
+        false,
+      );
+      expect(
+        usesCopyTradingEmptyActivity(
+          ['CASHBACK_EXPERIMENT', 'COPY_TRADING'],
+          true,
+        ),
+      ).toBe(false);
+      expect(usesCopyTradingEmptyActivity(['REFERRER'], true)).toBe(false);
     });
   });
 
@@ -492,6 +525,23 @@ describe('rewardsMoney selectors', () => {
     });
   });
 
+  describe('selectReferralEarningsLedger', () => {
+    it('returns the cached first page for the profile', () => {
+      const items = [referralEarningRow(1)];
+      const state = {
+        ...initialRootState,
+        rewardsMoney: {
+          ...initialRootState.rewardsMoney,
+          referralEarningsLedger: { [PROFILE_A]: items },
+        },
+      } as RootState;
+
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toEqual(items);
+      expect(selectReferralEarningsLedger(state, PROFILE_B)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, undefined)).toBeUndefined();
+    });
+  });
+
   describe('selectInFlightClaims', () => {
     it('returns the open claims stored for the profile', () => {
       const claims = [{ id: 'claim-open' }] as ClaimDto[];
@@ -518,6 +568,7 @@ describe('rewardsMoney selectors', () => {
       expect(selectCommissions(state, PROFILE_A)).toBeUndefined();
       expect(selectCommissionMechanisms(state, PROFILE_A)).toBeUndefined();
       expect(selectCashbackLedger(state, PROFILE_A)).toBeUndefined();
+      expect(selectReferralEarningsLedger(state, PROFILE_A)).toBeUndefined();
       expect(selectEarningsHistory(state, PROFILE_A)).toBeUndefined();
       expect(selectInFlightClaims(state, PROFILE_A)).toBeUndefined();
       expect(selectClaimWaitingUntil(state, PROFILE_A)).toBeUndefined();

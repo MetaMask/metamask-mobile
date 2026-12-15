@@ -19,6 +19,7 @@ import { sha256 } from '@noble/hashes/sha2';
 
 import packageJSON from '../../../../../package.json';
 import Logger from '../../../../util/Logger';
+import { analytics } from '../../../../util/analytics/analytics';
 import { applyVenueProfileCeiling } from './venueProfileCeiling';
 import { VENUE_PROFILE_ID } from './venueProfileContract';
 import { RemoteVenueProfileClient } from './RemoteVenueProfileClient';
@@ -1009,6 +1010,7 @@ const getDefaultResolver = (): VenueProfileResolver => {
               baseUrl: getPredictApiUrl(),
               clientVersion: packageJSON.version,
               clientPlatform: Platform.OS,
+              getAnalyticsEnabled: () => analytics.isEnabled(),
               getBearerToken: async () => undefined,
               fetch: globalThis.fetch.bind(globalThis),
             }).getSigningProfile('kalshi' as PredictVenueId, {

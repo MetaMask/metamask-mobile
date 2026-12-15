@@ -4,7 +4,6 @@ import usePrevious from '../../../hooks/usePrevious';
 import { BigNumber } from 'bignumber.js';
 import {
   TransactionMeta,
-  TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
 import { type OrderFill } from '@metamask/perps-controller';
@@ -12,7 +11,12 @@ import { MAX_LOOKBACK_MS, PAGE_WINDOW_MS } from '../constants/perpsConfig';
 import Engine from '../../../../core/Engine';
 import DevLogger from '../../../../core/SDKConnect/utils/DevLogger';
 import type { CaipAccountId } from '@metamask/utils';
+import { settleHistoryLegs } from '../utils/settleHistoryLegs';
 import { areAddressesEqual } from '../../../../util/address';
+import {
+  PERPS_ALL_DEPOSIT_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../../util/transactions/perps';
 import { selectNonReplacedTransactions } from '../../../../selectors/transactionController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
 import {
@@ -128,14 +132,9 @@ export const usePerpsTransactionHistory = ({
         if (!areAddressesEqual(tx.txParams?.from ?? '', selectedAddress)) {
           continue;
         }
-        if (
-          hasTransactionType(tx, [
-            TransactionType.perpsDeposit,
-            TransactionType.perpsDepositAndOrder,
-          ])
-        ) {
+        if (hasTransactionType(tx, PERPS_ALL_DEPOSIT_TYPES)) {
           deposits.push(tx);
-        } else if (hasTransactionType(tx, [TransactionType.perpsWithdraw])) {
+        } else if (hasTransactionType(tx, PERPS_WITHDRAW_TYPES)) {
           withdrawals.push(tx);
         }
       }
@@ -185,14 +184,19 @@ export const usePerpsTransactionHistory = ({
         // Route through the controller so the MarketDataService request-coalesce
         // layer absorbs the activity-page REST burst under rapid market
         // switching. forceRefresh bypasses the cache for pull-to-refresh.
-        const [fills, orders, funding] = await Promise.all([
-          controller.getOrderFills(
-            { accountId, aggregateByTime: false },
-            { forceRefresh },
-          ),
-          controller.getOrders({ accountId }, { forceRefresh }),
-          controller.getFunding({ accountId }, { forceRefresh }),
-        ]);
+        // One failing leg (e.g. a venue's order history in aggregated mode)
+        // must not blank the other legs.
+        const { fills, orders, funding } = await settleHistoryLegs(
+          {
+            fills: controller.getOrderFills(
+              { accountId, aggregateByTime: false },
+              { forceRefresh },
+            ),
+            orders: controller.getOrders({ accountId }, { forceRefresh }),
+            funding: controller.getFunding({ accountId }, { forceRefresh }),
+          },
+          'Perps history',
+        );
 
         const orderMap = new Map(orders.map((order) => [order.orderId, order]));
 
@@ -364,7 +368,7 @@ export const usePerpsTransactionHistory = ({
       // the screen was closed. Force a fresh fetch on mount / reconnect;
       // rate-limit burst absorption comes from the market-switch hooks, not
       // from activity-screen opens.
-      runFetch({ force: true });
+      void runFetch({ force: true });
     }
   }, [skipInitialFetch, prevSkipInitialFetch, runFetch]);
 

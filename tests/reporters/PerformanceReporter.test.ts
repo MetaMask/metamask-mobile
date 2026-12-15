@@ -22,17 +22,21 @@ const mockValidateMetrics = jest.fn(() => ({
 }));
 const mockFormatConsoleReport = jest.fn(() => 'QG report');
 
-jest.mock('../framework/quality-gates', () => ({
-  QualityGatesValidator: jest.fn().mockImplementation(() => ({
-    validateMetrics: mockValidateMetrics,
-  })),
-  QualityGatesReportFormatter: jest.fn().mockImplementation(() => ({
-    formatConsoleReport: mockFormatConsoleReport,
-    generateHtmlSection: jest.fn(() => ''),
-    generateCsvRows: jest.fn(() => []),
-  })),
-  clearQualityGateFailures: jest.fn(),
-}));
+jest.mock('../framework/quality-gates', () => {
+  const actual = jest.requireActual('../framework/quality-gates');
+  return {
+    ...actual,
+    QualityGatesValidator: jest.fn().mockImplementation(() => ({
+      validateMetrics: mockValidateMetrics,
+    })),
+    QualityGatesReportFormatter: jest.fn().mockImplementation(() => ({
+      formatConsoleReport: mockFormatConsoleReport,
+      generateHtmlSection: jest.fn(() => ''),
+      generateCsvRows: jest.fn(() => []),
+    })),
+    clearQualityGateFailures: jest.fn(),
+  };
+});
 
 jest.mock('../framework/utils/teams', () => ({
   getTeamInfoFromTags: jest.fn(() => ({
@@ -92,7 +96,11 @@ import { CsvReportGenerator } from './generators/CsvReportGenerator';
 import { JsonReportGenerator } from './generators/JsonReportGenerator';
 import { TestMuAIEnricher } from './providers/testmu/TestMuAIEnricher';
 import { DeviceInfoExtractor } from './utils/DeviceInfoExtractor';
-import { clearQualityGateFailures } from '../framework/quality-gates';
+import {
+  clearQualityGateFailures,
+  QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+  QualityGateRetryAbortedError,
+} from '../framework/quality-gates';
 import {
   publishApiCallsSummaryToSentry,
   publishPerformanceScenarioToSentry,
@@ -291,6 +299,15 @@ describe('PerformanceReporter', () => {
           failureReason?: string | null;
           failureMessage?: string | null;
           sessionId?: string | null;
+          qualityGates?: {
+            passed: boolean;
+            hasThresholds: boolean;
+            violations: {
+              stepName?: string;
+              actual: number;
+              threshold: number;
+            }[];
+          } | null;
           steps: unknown[];
           total: number;
           retryInfo?: {
@@ -303,7 +320,15 @@ describe('PerformanceReporter', () => {
         sessions: { sessionId: string }[];
         failedTestsByTeam: Record<
           string,
-          { tests: { failureMessage?: string | null }[] }
+          {
+            tests: {
+              failureReason?: string | null;
+              failureMessage?: string | null;
+              sessionId?: string | null;
+              qualityGates?: { passed: boolean; violations: unknown[] } | null;
+              qualityGatesViolations?: unknown[];
+            }[];
+          }
         >;
       }
       const internals = (r: PerformanceReporter) =>
@@ -601,6 +626,233 @@ describe('PerformanceReporter', () => {
           firstFailureReason: 'no_performance_metrics',
           firstFailureMessage: 'first attempt error',
           firstFailureDurationSec: 1.5,
+        });
+      });
+
+      it('preserves the original quality-gate violation when retries are aborted by the guard', () => {
+        const invokeOnTestEnd = reporter.onTestEnd.bind(reporter) as (
+          test: unknown,
+          result: unknown,
+        ) => void;
+        const violations = [
+          {
+            type: 'step',
+            stepIndex: 0,
+            stepName: 'Open Add Funds',
+            actual: 7368,
+            threshold: 4600,
+          },
+        ];
+        mockValidateMetrics.mockReturnValueOnce({
+          passed: false,
+          hasThresholds: true,
+          violations,
+        } as unknown as ReturnType<typeof mockValidateMetrics>);
+
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 0,
+            error: { message: 'QualityGateError: Quality Gates FAILED' },
+            attachments: [
+              makeMetricsAttachment({ total: 7.368 }),
+              makeSessionAttachment({
+                sessionId: 'sess-measured',
+                testTitle: 'Perps add funds',
+              }),
+            ],
+          }),
+        );
+
+        const retryAbortError = new QualityGateRetryAbortedError(
+          'Perps add funds',
+        );
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 1,
+            annotations: [
+              { type: 'sessionId', description: 'sess-retry-1' },
+              {
+                type: QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+                description: 'browserstack-android::Perps add funds',
+              },
+            ],
+            error: {
+              message: `${retryAbortError.name}: ${retryAbortError.message}`,
+            },
+          }),
+        );
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 2,
+            annotations: [{ type: 'sessionId', description: 'sess-retry-2' }],
+            error: {
+              message: `${retryAbortError.name}: ${retryAbortError.message}`,
+            },
+          }),
+        );
+
+        const { metrics, sessions, failedTestsByTeam } = internals(reporter);
+        expect(metrics).toHaveLength(1);
+        expect(metrics[0]?.testFailed).toBe(true);
+        expect(metrics[0]?.failureReason).toBe('quality_gates_exceeded');
+        expect(metrics[0]?.failureMessage).toBeNull();
+        expect(metrics[0]?.qualityGates?.violations).toEqual(violations);
+        expect(metrics[0]?.sessionId).toBe('sess-measured');
+        expect(metrics[0]?.retryInfo).toEqual({
+          attempts: 3,
+          firstFailureReason: 'quality_gates_exceeded',
+          firstFailureMessage: null,
+          firstFailureDurationSec: 7.368,
+        });
+        expect(sessions.map((s) => s.sessionId)).toEqual(['sess-measured']);
+
+        const teamFailure = failedTestsByTeam['@performance-team']?.tests[0];
+        expect(teamFailure?.failureReason).toBe('quality_gates_exceeded');
+        expect(teamFailure?.failureMessage).toBeNull();
+        expect(teamFailure?.qualityGatesViolations).toEqual(violations);
+      });
+
+      it('replaces an earlier quality-gate failure when a retry fails for a non-guard reason', () => {
+        const invokeOnTestEnd = reporter.onTestEnd.bind(reporter) as (
+          test: unknown,
+          result: unknown,
+        ) => void;
+        mockValidateMetrics.mockReturnValueOnce({
+          passed: false,
+          hasThresholds: true,
+          violations: [
+            {
+              type: 'step',
+              stepIndex: 0,
+              stepName: 'Open Add Funds',
+              actual: 7368,
+              threshold: 4600,
+            },
+          ],
+        } as unknown as ReturnType<typeof mockValidateMetrics>);
+
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 0,
+            attachments: [
+              makeMetricsAttachment({ total: 7.368 }),
+              makeSessionAttachment({
+                sessionId: 'sess-attempt-1',
+                testTitle: 'Perps add funds',
+              }),
+            ],
+          }),
+        );
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 1,
+            annotations: [{ type: 'sessionId', description: 'sess-attempt-2' }],
+            error: {
+              message:
+                'Error: element ("~deposit-keyboard") still not displayed after 10000ms',
+            },
+          }),
+        );
+
+        const { metrics, sessions, failedTestsByTeam } = internals(reporter);
+        expect(metrics).toHaveLength(1);
+        expect(metrics[0]?.failureReason).toBe('failed');
+        expect(metrics[0]?.failureMessage).toBe(
+          'element ("~deposit-keyboard") still not displayed after 10000ms',
+        );
+        expect(metrics[0]?.qualityGates).toBeUndefined();
+        expect(metrics[0]?.retryInfo).toEqual({
+          attempts: 2,
+          firstFailureReason: 'quality_gates_exceeded',
+          firstFailureMessage: null,
+          firstFailureDurationSec: 7.368,
+        });
+        expect(sessions.map((s) => s.sessionId)).toEqual(['sess-attempt-2']);
+        expect(
+          failedTestsByTeam['@performance-team']?.tests[0]?.failureReason,
+        ).toBe('failed');
+      });
+
+      it('preserves attempt 0 in retryInfo and attempt 1 quality-gate violation when attempt 2 is aborted', () => {
+        const invokeOnTestEnd = reporter.onTestEnd.bind(reporter) as (
+          test: unknown,
+          result: unknown,
+        ) => void;
+        const violations = [
+          {
+            type: 'step',
+            stepIndex: 0,
+            stepName: 'Open Add Funds',
+            actual: 5099,
+            threshold: 4600,
+          },
+        ];
+
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 0,
+            error: { message: 'Error: transient attempt 1 failure' },
+            attachments: [makeMetricsAttachment({ steps: [], total: 1.1 })],
+          }),
+        );
+        mockValidateMetrics.mockReturnValueOnce({
+          passed: false,
+          hasThresholds: true,
+          violations,
+        } as unknown as ReturnType<typeof mockValidateMetrics>);
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 1,
+            attachments: [
+              makeMetricsAttachment({ total: 5.099 }),
+              makeSessionAttachment({
+                sessionId: 'sess-qg-fail',
+                testTitle: 'Perps add funds',
+              }),
+            ],
+          }),
+        );
+        invokeOnTestEnd(
+          makeTest({ title: 'Perps add funds' }),
+          makeResult({
+            status: 'failed',
+            retry: 2,
+            annotations: [
+              {
+                type: QUALITY_GATE_RETRY_ABORTED_ANNOTATION,
+                description: 'browserstack-android::Perps add funds',
+              },
+            ],
+            error: {
+              message:
+                'QualityGateRetryAbortedError: Quality Gates failed on a previous attempt for "Perps add funds". Retries are not allowed for quality gate failures.',
+            },
+          }),
+        );
+
+        const { metrics } = internals(reporter);
+        expect(metrics).toHaveLength(1);
+        expect(metrics[0]?.failureReason).toBe('quality_gates_exceeded');
+        expect(metrics[0]?.qualityGates?.violations).toEqual(violations);
+        expect(metrics[0]?.retryInfo).toEqual({
+          attempts: 3,
+          firstFailureReason: 'no_performance_metrics',
+          firstFailureMessage: 'transient attempt 1 failure',
+          firstFailureDurationSec: 1.1,
         });
       });
     });

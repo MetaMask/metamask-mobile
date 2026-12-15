@@ -37,6 +37,7 @@ jest.mock('../../../redux', () => ({
   default: { store: { dispatch: jest.fn(), getState: () => ({}) } },
 }));
 
+const REGISTRATION_REFERENCE = '7f1c2a9e-4b3d-4c8e-9a1f-2d6b5e8c0a3b';
 const SELECTED_ADDRESS = '0xAbC0000000000000000000000000000000000001';
 const CARDHOLDER_ADDRESS = '0xDeF0000000000000000000000000000000000002';
 
@@ -155,6 +156,7 @@ function setup({
   const cardService = {
     getSupportedRegions: jest.fn(),
     getCardLinks: jest.fn().mockResolvedValue([]),
+    postBaanxRegistration: jest.fn().mockResolvedValue(REGISTRATION_REFERENCE),
     putCardLink: jest.fn(
       async (providerId: CardLink['provider'], body: { status: string }) =>
         link({
@@ -650,6 +652,84 @@ describe('CardController card links', () => {
 
       expect(cardService.getCardLinks).not.toHaveBeenCalled();
       expect(Logger.error).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getBaanxRegistrationReference', () => {
+    it('POSTs the registration with the session bearer and returns the reference', async () => {
+      const { controller, cardService, messenger } = setup();
+
+      const reference = await controller.getBaanxRegistrationReference();
+
+      expect(reference).toBe(REGISTRATION_REFERENCE);
+      expect(messenger.call).toHaveBeenCalledWith(
+        'AuthenticationController:getBearerToken',
+      );
+      expect(cardService.postBaanxRegistration).toHaveBeenCalledWith('token-1');
+    });
+
+    it('retries once with a fresh bearer on 401', async () => {
+      const getBearerToken = jest
+        .fn()
+        .mockResolvedValueOnce('expired-token')
+        .mockResolvedValueOnce('fresh-token');
+      const { controller, cardService } = setup({ getBearerToken });
+      cardService.postBaanxRegistration.mockRejectedValueOnce(apiError(401));
+
+      const reference = await controller.getBaanxRegistrationReference();
+
+      expect(reference).toBe(REGISTRATION_REFERENCE);
+      expect(cardService.postBaanxRegistration).toHaveBeenNthCalledWith(
+        2,
+        'fresh-token',
+      );
+    });
+
+    it.each([
+      ['the card-link API flag is off', { flagEnabled: false }],
+      ['basic functionality is off', { basicFunctionality: false }],
+      ['the card-link API is blocked', { state: { cardLinkApiBlocked: true } }],
+    ])('returns undefined without a request when %s', async (_, options) => {
+      const { controller, cardService, getBearerToken } = setup(options);
+
+      const reference = await controller.getBaanxRegistrationReference();
+
+      expect(reference).toBeUndefined();
+      expect(getBearerToken).not.toHaveBeenCalled();
+      expect(cardService.postBaanxRegistration).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['there is no session', 'bearer'],
+      ['the request is offline', apiError(0)],
+      ['the session stays rejected', apiError(401)],
+      ['the profile is erased', apiError(410)],
+      ['the response is malformed', apiError(200, 'Expected a reference')],
+    ])('returns undefined when %s', async (_, failure) => {
+      const getBearerToken =
+        failure === 'bearer'
+          ? jest.fn().mockRejectedValue(new Error('Not signed in'))
+          : jest.fn().mockResolvedValue('token-1');
+      const { controller, cardService } = setup({ getBearerToken });
+      if (failure !== 'bearer') {
+        cardService.postBaanxRegistration.mockRejectedValue(failure);
+      }
+
+      await expect(
+        controller.getBaanxRegistrationReference(),
+      ).resolves.toBeUndefined();
+    });
+
+    it('blocks the card-link API when the client is not allowed', async () => {
+      const { controller, cardService } = setup();
+      cardService.postBaanxRegistration.mockRejectedValue(
+        apiError(403, { code: 'CARD_LINK_CLIENT_NOT_ALLOWED' }),
+      );
+
+      const reference = await controller.getBaanxRegistrationReference();
+
+      expect(reference).toBeUndefined();
+      expect(controller.state.cardLinkApiBlocked).toBe(true);
     });
   });
 

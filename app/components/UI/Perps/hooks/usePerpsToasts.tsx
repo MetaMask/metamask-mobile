@@ -24,6 +24,7 @@ import {
 import React, { useCallback, useMemo } from 'react';
 import { strings } from '../../../../../locales/i18n';
 import Routes from '../../../../constants/navigation/Routes';
+import type { ActivityKind } from '../../../../util/activity-adapters';
 import { navigateToTransactionDetails } from '../../../../util/navigation/navigateToTransactionDetails';
 import { selectTransactionMetadataById } from '../../../../selectors/transactionController';
 import { store } from '../../../../store';
@@ -145,6 +146,11 @@ export interface PerpsToastOptionsConfig {
       editFailed: (rejection?: OrderEditRejection) => PerpsToastOptions;
     };
     chase: {
+      waiting: (
+        direction: OrderDirection,
+        amount: string,
+        assetSymbol: string,
+      ) => PerpsToastOptions;
       submitted: (
         direction: OrderDirection,
         amount: string,
@@ -422,11 +428,13 @@ const usePerpsToasts = (): {
       goToActivity: (
         transactionId: string,
         perpsFilter?: PerpsActivityFilter,
+        activityKind?: ActivityKind,
       ) => {
         dismissToast();
         const state = store.getState();
         const depositMeta = selectTransactionMetadataById(state, transactionId);
         navigateToTransactionDetails(navigation, {
+          ...(activityKind ? { activityKind } : {}),
           transactionId,
           initialTypeFilter: ActivityTypeFilter.Perps,
           ...(perpsFilter ? { initialPerpsFilter: perpsFilter } : {}),
@@ -473,6 +481,7 @@ const usePerpsToasts = (): {
           navigationHandlers.goToActivity(
             transactionId,
             PerpsActivityFilter.Deposits,
+            'perpsAddFunds',
           ),
       }),
     }),
@@ -666,11 +675,17 @@ const usePerpsToasts = (): {
             ),
           }),
         },
-        chase: createOrderLifecycleToasts(
-          perpsBaseToastOptions,
-          'perps.order.chase_started',
-          'perps.order.chase_submitted',
-        ),
+        chase: {
+          ...createOrderLifecycleToasts(
+            perpsBaseToastOptions,
+            'perps.order.chase_started',
+            'perps.order.chase_submitted',
+          ),
+          waiting: createOrderPlacementToast(
+            perpsBaseToastOptions.info,
+            'perps.order.chase.waiting',
+          ),
+        },
         twap: {
           submitted: (
             direction: OrderDirection,

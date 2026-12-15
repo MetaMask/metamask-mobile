@@ -6,6 +6,10 @@ import type {
   LighterSignModifyOrderWireParams,
   LighterWasmCall,
 } from '@metamask/perps-controller';
+import {
+  LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES,
+  LIGHTER_INTEGRATOR_DEFAULT_FEE_TICKS,
+} from '@metamask/perps-controller/constants/lighterConfig';
 
 const lighterDir = path.join(__dirname, '../app/components/UI/Perps/Lighter');
 const html = fs.readFileSync(
@@ -34,6 +38,8 @@ const operations = [
   '_signWithdraw',
   '_getTransferTransaction',
   '_signTransfer',
+  '_getApproveIntegratorTransaction',
+  '_signApproveIntegrator',
   '_createAuthToken',
 ];
 
@@ -848,5 +854,303 @@ describe('Lighter WASM page', () => {
         });
       },
     );
+  });
+
+  describe('integrator fee', () => {
+    // Core's fee-free create-order tuple: account index, ten order fields,
+    // nonce. The MetaMask fee appends three arguments after the nonce.
+    const createOrderBase: LighterWasmCall<'_signCreateOrder'>['params'] = [
+      64,
+      4095,
+      1001,
+      '1000000',
+      '2000000',
+      0,
+      0,
+      1,
+      0,
+      '0',
+      -1,
+      7,
+    ];
+    const integratorAccountIndex = LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile;
+    const integratorFeeTicks = LIGHTER_INTEGRATOR_DEFAULT_FEE_TICKS;
+    const feeArgs = [
+      integratorAccountIndex,
+      integratorFeeTicks,
+      integratorFeeTicks,
+    ] as const;
+    const approvalExpiry = 1796860800000;
+    const approvalCore = [
+      integratorAccountIndex,
+      integratorFeeTicks,
+      integratorFeeTicks,
+      0,
+      0,
+      approvalExpiry,
+    ] as const;
+
+    it('forwards the fee-free twelve-argument create order', async () => {
+      const page = createPage();
+      await page.load();
+
+      const call: LighterWasmCall<'_signCreateOrder'> = {
+        function: '_signCreateOrder',
+        params: createOrderBase,
+      };
+      await page.send({ type: 'execute', ...call, executeId: 'order' });
+
+      expect(page.context._signCreateOrder).toHaveBeenCalledWith(
+        ...createOrderBase,
+      );
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeResult',
+        executeId: 'order',
+        result: { txInfo: 'signed' },
+      });
+    });
+
+    it('forwards the fee-bearing fifteen-argument create order', async () => {
+      const page = createPage();
+      await page.load();
+
+      const params: LighterWasmCall<'_signCreateOrder'>['params'] = [
+        64,
+        4095,
+        1002,
+        '1000000',
+        '2000000',
+        0,
+        0,
+        1,
+        0,
+        '0',
+        -1,
+        7,
+        ...feeArgs,
+      ];
+      await page.send({ type: 'execute', function: '_signCreateOrder', params, executeId: 'order-fee' });
+
+      expect(page.context._signCreateOrder).toHaveBeenCalledWith(...params);
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeResult',
+        executeId: 'order-fee',
+        result: { txInfo: 'signed' },
+      });
+    });
+
+    it('forwards a grouped order with the trailing integrator fee', async () => {
+      const page = createPage();
+      await page.load();
+
+      const params = [...createGroupedOrderParams(2, 2), ...feeArgs];
+      await page.send({
+        type: 'execute',
+        function: '_signCreateGroupedOrders',
+        params,
+        executeId: 'grouped-fee',
+      });
+
+      expect(page.context._signCreateGroupedOrders).toHaveBeenCalledWith(
+        ...params,
+      );
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeResult',
+        executeId: 'grouped-fee',
+        result: { txInfo: 'signed' },
+      });
+    });
+
+    it('forwards a modify order with the trailing integrator fee', async () => {
+      const page = createPage();
+      await page.load();
+
+      const params: LighterWasmCall<'_signModifyOrder'>['params'] = [
+        64,
+        4097,
+        '288230376151711745',
+        169,
+        94632,
+        0,
+        7,
+        ...feeArgs,
+      ];
+      await page.send({ type: 'execute', function: '_signModifyOrder', params, executeId: 'modify-fee' });
+
+      expect(page.context._signModifyOrder).toHaveBeenCalledWith(...params);
+      expect(page.messages.at(-1)).toEqual({
+        type: 'executeResult',
+        executeId: 'modify-fee',
+        result: { txInfo: 'signed' },
+      });
+    });
+
+    it.each([
+      ['a single trailing argument', [...createOrderBase, integratorAccountIndex]],
+      ['two trailing arguments', [...createOrderBase, integratorAccountIndex, integratorFeeTicks]],
+      ['an integrator index of zero', [...createOrderBase, 0, integratorFeeTicks, integratorFeeTicks]],
+      ['a negative fee tick', [...createOrderBase, integratorAccountIndex, -1, integratorFeeTicks]],
+      ['a fractional fee tick', [...createOrderBase, integratorAccountIndex, integratorFeeTicks, 0.5]],
+      ['four trailing arguments', [...createOrderBase, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0]],
+    ] as const)(
+      'rejects a create order with %s before signing',
+      async (_name, params) => {
+        const page = createPage();
+        await page.load();
+
+        await page.send({
+          type: 'execute',
+          function: '_signCreateOrder',
+          params,
+          executeId: 'bad-fee',
+        });
+
+        expect(page.context._signCreateOrder).not.toHaveBeenCalled();
+        expect(page.messages.at(-1)).toEqual({
+          type: 'executeError',
+          executeId: 'bad-fee',
+          message: 'Invalid signer parameters',
+        });
+      },
+    );
+
+    it.each([
+      ['a single trailing argument', [...createGroupedOrderParams(2, 2), integratorAccountIndex]],
+      ['an integrator index of zero', [...createGroupedOrderParams(2, 2), 0, integratorFeeTicks, integratorFeeTicks]],
+    ] as const)(
+      'rejects a grouped order with %s before signing',
+      async (_name, params) => {
+        const page = createPage();
+        await page.load();
+
+        await page.send({
+          type: 'execute',
+          function: '_signCreateGroupedOrders',
+          params,
+          executeId: 'bad-grouped-fee',
+        });
+
+        expect(page.context._signCreateGroupedOrders).not.toHaveBeenCalled();
+        expect(page.messages.at(-1)).toEqual({
+          type: 'executeError',
+          executeId: 'bad-grouped-fee',
+          message: 'Invalid signer parameters',
+        });
+      },
+    );
+
+    it('forwards the approve-integrator plaintext and signing operations', async () => {
+      const page = createPage();
+      await page.load();
+
+      const getParams: LighterWasmCall<'_getApproveIntegratorTransaction'>['params'] = [
+        64,
+        7,
+        2,
+        ...approvalCore,
+      ];
+      await page.send({
+        type: 'execute',
+        function: '_getApproveIntegratorTransaction',
+        params: getParams,
+        executeId: 'approve-get',
+      });
+      const signParams: LighterWasmCall<'_signApproveIntegrator'>['params'] = [
+        64,
+        `0x${'cd'.repeat(65)}`,
+        7,
+        2,
+        ...approvalCore,
+      ];
+      await page.send({
+        type: 'execute',
+        function: '_signApproveIntegrator',
+        params: signParams,
+        executeId: 'approve-sign',
+      });
+
+      expect(page.context._getApproveIntegratorTransaction).toHaveBeenCalledWith(
+        ...getParams,
+      );
+      expect(page.context._signApproveIntegrator).toHaveBeenCalledWith(
+        ...signParams,
+      );
+      expect(page.messages.slice(-2)).toEqual([
+        {
+          type: 'executeResult',
+          executeId: 'approve-get',
+          result: { txInfo: 'signed' },
+        },
+        {
+          type: 'executeResult',
+          executeId: 'approve-sign',
+          result: { txInfo: 'signed' },
+        },
+      ]);
+    });
+
+    it.each([
+      [
+        'a non-zero spot taker maximum',
+        ['_getApproveIntegratorTransaction', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 1, 0, approvalExpiry]],
+      ],
+      [
+        'a non-zero spot maker maximum',
+        ['_getApproveIntegratorTransaction', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 1, approvalExpiry]],
+      ],
+      [
+        'an integrator index of zero',
+        ['_getApproveIntegratorTransaction', [64, 7, 2, 0, integratorFeeTicks, integratorFeeTicks, 0, 0, approvalExpiry]],
+      ],
+      [
+        'a missing expiry',
+        ['_getApproveIntegratorTransaction', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 0]],
+      ],
+      [
+        'a signature that is not a 65 byte hex string',
+        ['_signApproveIntegrator', [64, '0xabcd', 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 0, approvalExpiry]],
+      ],
+      [
+        'a missing signature',
+        ['_signApproveIntegrator', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 0, approvalExpiry]],
+      ],
+    ] as const)(
+      'rejects %s before signing',
+      async (_name, [fn, params]) => {
+        const page = createPage();
+        await page.load();
+
+        await page.send({
+          type: 'execute',
+          function: fn,
+          params,
+          executeId: 'bad-approval',
+        });
+
+        expect(page.context[fn]).not.toHaveBeenCalled();
+        expect(page.messages.at(-1)).toEqual({
+          type: 'executeError',
+          executeId: 'bad-approval',
+          message: 'Invalid signer parameters',
+        });
+      },
+    );
+
+    it('refuses readiness when an approve-integrator export is missing', async () => {
+      const page = createPage(async (context) => {
+        installOperations(context);
+        delete context._signApproveIntegrator;
+        return await new Promise<void>(() => undefined);
+      });
+
+      await page.load();
+
+      expect(page.messages).toEqual([
+        {
+          type: 'initError',
+          message: 'Lighter signer runtime did not initialize its operations',
+        },
+      ]);
+    });
   });
 });
