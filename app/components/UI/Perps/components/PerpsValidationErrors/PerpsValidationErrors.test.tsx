@@ -12,12 +12,12 @@ describe('PerpsValidationErrors', () => {
     expect(getByText('Limit price is too far')).toBeOnTheScreen();
   });
 
-  it('renders nothing when there are no errors', () => {
-    const { queryByTestId, toJSON } = render(
+  it('keeps the reserved container when there are no errors', () => {
+    const { getByTestId, queryByRole } = render(
       <PerpsValidationErrors errors={[]} testID="errors" />,
     );
 
-    expect(queryByTestId('errors')).toBeNull();
-    expect(toJSON()).toBeNull();
+    expect(getByTestId('errors')).toBeOnTheScreen();
+    expect(queryByRole('alert')).toBeNull();
   });
 });

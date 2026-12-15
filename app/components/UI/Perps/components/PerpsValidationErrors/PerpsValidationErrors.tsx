@@ -33,10 +33,6 @@ const PerpsValidationErrors: React.FC<PerpsValidationErrorsProps> = ({
 }) => {
   const messages = errors.filter((error) => error.trim().length > 0);
 
-  if (messages.length === 0) {
-    return null;
-  }
-
   return (
     <Box className={className} testID={testID} accessibilityLiveRegion="polite">
       {messages.map((error) => (
