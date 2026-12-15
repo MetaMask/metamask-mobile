@@ -805,7 +805,6 @@ export async function setupSentry(
         );
       },
       profilesSampleRate: isFullSampling ? 1.0 : 0.05,
-      profilesSampleRate: 1.0,
       ignoreSpans: EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
       beforeSend: (report) => {
         const expected = excludeExpectedErrors(report as SentryEvent);
