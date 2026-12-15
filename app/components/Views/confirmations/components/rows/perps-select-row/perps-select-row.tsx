@@ -19,8 +19,12 @@ import {
 import type { PerpsProviderSelection } from '../../../utils/perps-lighter-transaction-type';
 import { PerpsBalanceAvatar } from '../../perps-confirmations/perps-balance-avatar';
 
-interface PerpsSelectRowProps {
-  balance: string;
+interface PerpsProviderAvatarProps {
+  provider: PerpsProviderSelection;
+}
+
+export interface PerpsSelectRowProps {
+  balance?: string;
   label: string;
   onPress: () => void;
   provider: PerpsProviderSelection;
@@ -29,8 +33,20 @@ interface PerpsSelectRowProps {
 }
 
 /**
+ * Small badged Perps USDC avatar with trailing clearance so the overhanging
+ * network badge does not touch or cover adjacent row text.
+ */
+export const PerpsProviderAvatar: React.FC<PerpsProviderAvatarProps> = ({
+  provider,
+}) => (
+  <Box marginRight={1}>
+    <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
+  </Box>
+);
+
+/**
  * Tappable Perps row: label on the left, and on the right the provider avatar,
- * its name and balance on one line, followed by the selector arrow.
+ * its name and optional balance on one line, followed by the selector arrow.
  */
 export const PerpsSelectRow: React.FC<PerpsSelectRowProps> = ({
   balance,
@@ -41,7 +57,11 @@ export const PerpsSelectRow: React.FC<PerpsSelectRowProps> = ({
   valueLabel,
 }) => (
   <Pressable
-    accessibilityLabel={`${label}, ${valueLabel}, ${balance}`}
+    accessibilityLabel={
+      balance
+        ? `${label}, ${valueLabel}, ${balance}`
+        : `${label}, ${valueLabel}`
+    }
     accessibilityRole="button"
     onPress={onPress}
     testID={testID}
@@ -67,9 +87,7 @@ export const PerpsSelectRow: React.FC<PerpsSelectRowProps> = ({
         flexDirection={BoxFlexDirection.Row}
         gap={2}
       >
-        <Box marginRight={1}>
-          <PerpsBalanceAvatar provider={provider} size={AvatarTokenSize.Sm} />
-        </Box>
+        <PerpsProviderAvatar provider={provider} />
         <Box
           alignItems={BoxAlignItems.Center}
           className="min-w-0 shrink"
@@ -86,16 +104,18 @@ export const PerpsSelectRow: React.FC<PerpsSelectRowProps> = ({
           >
             {valueLabel}
           </Text>
-          <Text
-            accessibilityElementsHidden
-            accessible={false}
-            className="shrink-0"
-            color={TextColor.TextAlternative}
-            importantForAccessibility="no"
-            variant={TextVariant.BodyMd}
-          >
-            {`(${balance})`}
-          </Text>
+          {balance ? (
+            <Text
+              accessibilityElementsHidden
+              accessible={false}
+              className="shrink-0"
+              color={TextColor.TextAlternative}
+              importantForAccessibility="no"
+              variant={TextVariant.BodyMd}
+            >
+              {`(${balance})`}
+            </Text>
+          ) : null}
         </Box>
         <Icon
           color={IconColor.IconAlternative}

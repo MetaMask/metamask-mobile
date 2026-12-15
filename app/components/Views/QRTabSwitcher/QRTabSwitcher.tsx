@@ -94,6 +94,7 @@ const QRTabSwitcher = () => {
   const presentation = useSelector(selectQrSyncPresentation);
   const shouldShowOtpSheet = useSelector(selectQrSyncShouldShowOtpSheet);
   const hasOpenedVerificationSheetRef = useRef(false);
+  const isLeavingAddDeviceFlowRef = useRef(false);
 
   const showVerificationSheet = useCallback(() => {
     showAddDeviceVerificationSheet(navigation);
@@ -163,6 +164,7 @@ const QRTabSwitcher = () => {
     // waiting UI is still device-linked. Skipping cancel + goBack only pops the
     // scanner and AddDevice remounts the same waiting screen.
     if (isAddDeviceOrigin) {
+      isLeavingAddDeviceFlowRef.current = true;
       Promise.resolve(messenger.call('QrSyncController:cancelSession')).catch(
         () => undefined,
       );
@@ -203,6 +205,10 @@ const QRTabSwitcher = () => {
         onTryAgain={handleSyncFailureTryAgain}
       />
     );
+  }
+
+  if (isAddDeviceOrigin && isLeavingAddDeviceFlowRef.current) {
+    return null;
   }
 
   if (isAddDeviceOrigin && presentation === 'device-linked') {

@@ -510,8 +510,9 @@ describe('TraderPreviewSheet', () => {
       );
 
       expect(mockNavigate).toHaveBeenCalledWith(Routes.BROWSER.HOME, {
-        screen: Routes.BROWSER.VIEW,
-        params: expect.objectContaining({ newTabUrl: TERMS_URL }),
+        newTabUrl: TERMS_URL,
+        timestamp: expect.any(Number),
+        fromRewards: true,
       });
     });
 

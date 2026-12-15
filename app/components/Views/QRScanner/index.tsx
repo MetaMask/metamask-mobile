@@ -84,6 +84,7 @@ const ADD_DEVICE_ERROR_STATES = new Set<AddDeviceScannerUiState>([
   AddDeviceScannerUiState.InvalidQr,
   AddDeviceScannerUiState.ExpiredQr,
   AddDeviceScannerUiState.ConnectionFailed,
+  AddDeviceScannerUiState.CameraError,
 ]);
 
 const frameImage = require('../../../images/frame.png'); // eslint-disable-line import-x/no-commonjs
@@ -128,6 +129,7 @@ const QRScanner = ({
   const { hasPermission, permissionCheckCompleted } =
     useQrScannerCameraPermission({
       isActive: isCameraActive,
+      recheckPermissionOnForeground: isAddDeviceScanner,
     });
 
   const { navigateToSendPage } = useSendNavigation();
@@ -847,6 +849,21 @@ const QRScanner = ({
 
   const onError = useCallback(
     (error: Error) => {
+      // Add-device must stay on the scanner after a permission grant. A
+      // transient Camera onError used to goBack and drop the user to
+      // welcome/home.
+      if (isAddDeviceScanner) {
+        reportQrSyncFailure(error, {
+          surface: QrSyncSurfaces.SCANNER,
+          operation: QrSyncOperations.CAMERA_ERROR,
+          source: QrSyncTelemetrySources.QR_SCANNER_ADD_DEVICE,
+        });
+        shouldReadBarCodeRef.current = false;
+        setIsCameraActive(false);
+        setAddDeviceScannerUiState(AddDeviceScannerUiState.CameraError);
+        return;
+      }
+
       navigation.goBack();
       setTimeout(() => {
         if (onScanError && error) {
@@ -854,7 +871,7 @@ const QRScanner = ({
         }
       }, 0);
     },
-    [onScanError, navigation],
+    [isAddDeviceScanner, onScanError, navigation],
   );
 
   if (isAddDeviceScanner && permissionCheckCompleted && !hasPermission) {

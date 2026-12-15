@@ -2,10 +2,10 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { useCollectiblesCardStats } from './useCollectiblesCardStats';
 import { useCollectiblesPack } from './useCollectiblesPack';
-import { useCollectiblesPackCategories } from './useCollectiblesPackCategories';
-import { useCollectiblesPackType } from './useCollectiblesPackType';
+import { usePackCategories } from './usePackCategories';
+import { usePackType } from './usePackType';
 import { useCollectiblesPackTypeStats } from './useCollectiblesPackTypeStats';
-import { useCollectiblesPackTypes } from './useCollectiblesPackTypes';
+import { usePackTypes } from './usePackTypes';
 import { useCollectiblesWalletCardsBalance } from './useCollectiblesWalletCardsBalance';
 import { useCollectiblesWalletLeaderboard } from './useCollectiblesWalletLeaderboard';
 import { useCollectiblesWalletStats } from './useCollectiblesWalletStats';
@@ -28,6 +28,7 @@ import { useCollectiblesWalletsPokedex } from './useCollectiblesWalletsPokedex';
 import { useCollectiblesWalletPacks } from './useCollectiblesWalletPacks';
 import { useCollectiblesWalletCards } from './useCollectiblesWalletCards';
 import { useCollectiblesCard } from './useCollectiblesCard';
+import { useCollectiblesPackTypeEpicIntervals } from './useCollectiblesPackTypeEpicIntervals';
 
 jest.mock('../../../../../hooks/useNetworkTier');
 jest.mock('../../providers/pack-partner/hooks/usePackPartnerAccount', () => ({
@@ -171,6 +172,17 @@ it('does not request a disabled read', () => {
 
 const readCases = [
   {
+    method: 'getPackTypeEpicIntervals',
+    request: { packType: 'pack_partner:pokemon_25', limit: 7 },
+    useRead: (
+      options?: CollectiblesQueryOptions,
+    ): ReturnType<typeof useCollectiblesPackTypeEpicIntervals> =>
+      useCollectiblesPackTypeEpicIntervals(
+        { packType: 'pack_partner:pokemon_25', limit: 7 },
+        options,
+      ),
+  },
+  {
     method: 'getCardStats',
     request: { cardId: 'card' },
     useRead: (
@@ -191,8 +203,8 @@ const readCases = [
     request: { packType: 'pack_partner:onepiece_50' },
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof useCollectiblesPackType> =>
-      useCollectiblesPackType('pack_partner:onepiece_50', options),
+    ): ReturnType<typeof usePackType> =>
+      usePackType('pack_partner:onepiece_50', options),
   },
   {
     method: 'getPackTypeStats',
@@ -240,16 +252,15 @@ const readCases = [
     request: undefined,
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof useCollectiblesPackCategories> =>
-      useCollectiblesPackCategories(options),
+    ): ReturnType<typeof usePackCategories> => usePackCategories(options),
   },
   {
     method: 'getPackTypes',
     request: { sort: 'epicRatio', order: 'desc', category: 'pokemon' },
     useRead: (
       options?: CollectiblesQueryOptions,
-    ): ReturnType<typeof useCollectiblesPackTypes> =>
-      useCollectiblesPackTypes(
+    ): ReturnType<typeof usePackTypes> =>
+      usePackTypes(
         { sort: 'epicRatio', order: 'desc', category: 'pokemon' },
         options,
       ),
@@ -289,7 +300,7 @@ describe.each(readCases)(
 );
 
 it('requests the unfiltered catalogue when no options are supplied', async () => {
-  const { result } = setup(() => useCollectiblesPackTypes());
+  const { result } = setup(() => usePackTypes());
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
 

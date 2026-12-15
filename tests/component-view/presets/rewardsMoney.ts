@@ -464,6 +464,13 @@ export function earningRow(index: number): LedgerEarningEntryDto {
   };
 }
 
+export function referralEarningRow(index: number): LedgerEarningEntryDto {
+  return {
+    ...earningRow(index),
+    earning_origin_type: 'REFERRAL_REV_SHARE',
+  };
+}
+
 export const EARNINGS_HISTORY_ROW: LedgerEntryDto = earningRow(0);
 
 export const CASHBACK_LEDGER_FIXTURE: LedgerEarningEntryDto[] = Array.from(
@@ -649,6 +656,16 @@ export interface RewardsMoneyViewStateOptions {
   /** Remote `glassHeaders`: the header floats over the content on glass. */
   glassHeaders?: boolean;
   /**
+   * Remote `vipProgramEnabled`. With it on, the header shows the VIP icon for a
+   * subscription that has VIP (see `vipSubscription`).
+   */
+  vipProgramEnabled?: boolean;
+  /**
+   * The active subscription has VIP features. Needs `subscriptionId`. Without
+   * it the subscription is not VIP and the hidden title taps can unlock it.
+   */
+  vipSubscription?: boolean;
+  /**
    * Social V1 on: the leaderboard flag and the A/B treatment that gate trading
    * commissions on the hero cards, the Earnings breakdown and the Performance
    * tab. Defaults on, so the Money screens show commissions as they always did.
@@ -679,6 +696,8 @@ export interface RewardsMoneyViewStateOptions {
    * is still running.
    */
   claimWaitUntil?: number;
+  /** Cached `GET /earnings/ledger` referral earnings first page. */
+  referralEarningsLedger?: LedgerEarningEntryDto[];
 }
 
 /**
@@ -703,8 +722,11 @@ export function rewardsMoneyViewState({
   answeredReferralCode = null,
   isReferralLinkPending = false,
   glassHeaders = false,
+  vipProgramEnabled = false,
+  vipSubscription = false,
   socialV1 = true,
   supportPreferenceSaved = false,
+  referralEarningsLedger,
 }: RewardsMoneyViewStateOptions = {}) {
   const profileId = REWARDS_MONEY_PROFILE_ID;
   const referralMe = seedReferralMe
@@ -731,6 +753,12 @@ export function rewardsMoneyViewState({
   }
   if (glassHeaders) {
     remoteFeatureFlags.glassHeaders = {
+      enabled: true,
+      minimumVersion: '1.0.0',
+    };
+  }
+  if (vipProgramEnabled) {
+    remoteFeatureFlags.vipProgramEnabled = {
       enabled: true,
       minimumVersion: '1.0.0',
     };
@@ -788,6 +816,13 @@ export function rewardsMoneyViewState({
         pendingReferralCode,
         answeredReferralCode,
         isReferralLinkPending,
+        ...(referralEarningsLedger === undefined
+          ? {}
+          : {
+              referralEarningsLedger: {
+                [profileId]: referralEarningsLedger,
+              },
+            }),
         ...(claimWaitUntil === undefined
           ? {}
           : {
@@ -824,6 +859,16 @@ export function rewardsMoneyViewState({
                     perpsFeeDiscount: null,
                     lastPerpsDiscountRateFetched: null,
                   },
+                  ...(vipSubscription
+                    ? {
+                        subscriptions: {
+                          [subscriptionId]: {
+                            id: subscriptionId,
+                            features: { vip: { enabled: true } },
+                          },
+                        },
+                      }
+                    : {}),
                 },
               }
             : {}),

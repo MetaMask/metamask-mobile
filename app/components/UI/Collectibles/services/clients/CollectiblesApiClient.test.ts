@@ -10,6 +10,32 @@ const account: CollectiblesAccount = {
 };
 const cases: [string, (api: CollectiblesApiClient) => Promise<unknown>][] = [
   [
+    'providers/pack_partner/transactions?wallet=wallet%2F1',
+    async (api) => api.transactions({ wallet: account.address }),
+  ],
+  [
+    'providers/pack_partner/transactions?wallet=wallet2&status=pending&cursor=next',
+    async (api) =>
+      api.transactions({
+        wallet: 'wallet2',
+        status: 'pending',
+        cursor: 'next',
+      }),
+  ],
+  [
+    'pack-types/pack_partner%3Apokemon_25/epic-intervals',
+    async (api) =>
+      api.getPackTypeEpicIntervals({ packType: 'pack_partner:pokemon_25' }),
+  ],
+  [
+    'pack-types/pack_partner%3Apokemon_25/epic-intervals?limit=100',
+    async (api) =>
+      api.getPackTypeEpicIntervals({
+        packType: 'pack_partner:pokemon_25',
+        limit: 100,
+      }),
+  ],
+  [
     'providers/pack_partner/transactions?wallet=wallet%2F1&operationId=op',
     async (api) =>
       api.transactions({ wallet: account.address, operationId: 'op' }),

@@ -192,6 +192,23 @@ describe('usePerpsAdjustMarginData', () => {
   });
 
   describe('margin values', () => {
+    it('uses the allocated margin as the current margin when the venue reports it', () => {
+      mockUsePerpsLivePositions.mockReturnValue({
+        positions: [{ ...mockPosition, allocatedMargin: '5200' }],
+        isInitialLoading: false,
+      });
+
+      const { result } = renderHook(() =>
+        usePerpsAdjustMarginData({
+          symbol: 'BTC',
+          mode: 'add',
+          inputAmount: 0,
+        }),
+      );
+
+      expect(result.current.currentMargin).toBe(5200);
+    });
+
     it('returns current margin from live position', () => {
       const { result } = renderHook(() =>
         usePerpsAdjustMarginData({

@@ -57,6 +57,11 @@ const createMockPosition = (overrides: Partial<Position> = {}): Position => ({
   ...overrides,
 });
 
+const mockGuardWatchOnly = jest.fn(() => false);
+jest.mock('../../../hooks/useWatchOnlyGuard', () => ({
+  useWatchOnlyGuard: () => ({ guard: mockGuardWatchOnly }),
+}));
+
 describe('usePerpsCloseAllPositions', () => {
   const mockNavigation = {
     goBack: jest.fn(),
@@ -68,6 +73,21 @@ describe('usePerpsCloseAllPositions', () => {
     jest.clearAllMocks();
     mockNavigation.canGoBack.mockReturnValue(true);
     (useNavigation as jest.Mock).mockReturnValue(mockNavigation);
+  });
+
+  it('refuses a watch-only account without closing anything', async () => {
+    mockGuardWatchOnly.mockReturnValueOnce(true);
+    const { result } = renderHook(() =>
+      usePerpsCloseAllPositions([createMockPosition()]),
+    );
+
+    await act(async () => {
+      await result.current.handleCloseAll();
+    });
+
+    expect(
+      Engine.context.PerpsController.closePositions,
+    ).not.toHaveBeenCalled();
   });
 
   it('initializes with correct default state', () => {

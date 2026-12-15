@@ -1123,6 +1123,20 @@ The `deposit` / `metamask://deposit` deeplink is **deprecated** and no longer op
 | `connect`                | SDK connection              | `handleMetaMaskDeeplink`         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `mmsdk`                  | MetaMask SDK message        | `handleMetaMaskDeeplink`         |                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
+### Shared Social post link
+
+`https://link.metamask.io/social/post/<commentId>?traderId=<profileId>` and
+`metamask://social/post/<commentId>?traderId=<profileId>` open a single Social
+post. `commentId` identifies the post's author comment. The optional `traderId`
+is the author's Social profile ID and can be used to offer a profile link if
+the post is unavailable.
+
+The link resumes after wallet unlock and, if needed, Social profile onboarding.
+On cold start, Back from the post opens the Social feed. Without Social V1
+access, the link opens the viewer's Social home. This path does not change the
+copied-post notification (`/social/post?positionId=...`) or the moderation link
+(`/social/post/decision`).
+
 ### Social moderation decision link
 
 `/social/post/decision` opens the screen that explains a moderation decision. The link carries everything the screen shows, because no backend contract exists yet. The link is not authenticated, so every value is capped and rendered as plain text.

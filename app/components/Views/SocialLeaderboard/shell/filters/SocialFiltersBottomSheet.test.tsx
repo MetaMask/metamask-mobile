@@ -129,11 +129,11 @@ jest.mock('@metamask/design-system-react-native', () => {
       ),
     Box: ({
       children,
-      twClassName,
+      className,
       testID,
     }: {
       children: React.ReactNode;
-      twClassName?: string;
+      className?: string;
       testID?: string;
     }) => ReactActual.createElement(View, { testID }, children),
     ScrollView: ({ children }: { children: React.ReactNode }) =>

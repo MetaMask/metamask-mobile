@@ -579,8 +579,6 @@ BrowserPure.propTypes = {
   route: PropTypes.object,
 };
 
-export { default as createBrowserNavDetails } from './Browser.types';
-
 const ConnectedBrowser = connect(mapStateToProps, mapDispatchToProps)(Browser);
 ConnectedBrowser.displayName = 'ConnectedBrowser';
 

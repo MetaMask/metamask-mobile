@@ -44,7 +44,8 @@ import {
 } from '../../../constants/navigation/clearStackNavigatorOptions';
 import ModalConfirmation from '../../../component-library/components/Modals/ModalConfirmation';
 import AgentStepHud from '../../../dev-tools/AgenticService/AgentStepHud';
-import { ToasterOverlay } from './ToasterOverlay';
+import { Toaster } from '@metamask/design-system-react-native';
+import { TOASTER_TOAST_TEST_ID } from './App.testIds';
 import AppShellEffects from './AppShellEffects';
 import PerpsWebSocketHealthToast, {
   WebSocketHealthToastProvider,
@@ -58,6 +59,7 @@ import {
 import { usePredictOrderAnalyticsRegistrations } from '../../UI/PredictNext/views/PredictOrderFlow/analytics/usePredictOrderAnalyticsRegistrations';
 import { usePerpsWithdrawToastRegistrations } from '../../UI/Perps/hooks/usePerpsWithdrawToastRegistrations';
 import { useQuickBuyToastRegistrations } from '../../UI/QuickBuy/hooks/useQuickBuyToastRegistrations';
+import { useBridgeToastRegistrations } from '../../UI/Bridge/hooks/useBridgeToastRegistrations';
 import { PostTradeShareBottomSheet } from '../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
 import AccountSelector from '../../Views/AccountSelector';
 import AddressSelector from '../../Views/AddressSelector';
@@ -1192,6 +1194,14 @@ const AppFlow = () => {
         />
         <NativeStack.Screen name="ImportSRPView" component={ImportSRPView} />
         <NativeStack.Screen
+          name="ManualBackupStep1"
+          component={ManualBackupStep1}
+        />
+        <NativeStack.Screen
+          name="ManualBackupStep2"
+          component={ManualBackupStep2}
+        />
+        <NativeStack.Screen
           name={Routes.HW.CONNECT}
           component={ConnectHardwareWalletFlow}
         />
@@ -1499,6 +1509,7 @@ const App: React.FC = () => {
   const predictDepositRegistrations = usePredictDepositToastRegistrations();
   const perpsWithdrawRegistrations = usePerpsWithdrawToastRegistrations();
   const quickBuyRegistrations = useQuickBuyToastRegistrations();
+  const bridgeMoneyRegistrations = useBridgeToastRegistrations();
   const toastRegistrations = useMemo(
     () => [
       ...predictRegistrations,
@@ -1507,6 +1518,7 @@ const App: React.FC = () => {
       ...predictDepositRegistrations,
       ...perpsWithdrawRegistrations,
       ...quickBuyRegistrations,
+      ...bridgeMoneyRegistrations,
     ],
     [
       predictRegistrations,
@@ -1515,6 +1527,7 @@ const App: React.FC = () => {
       predictDepositRegistrations,
       perpsWithdrawRegistrations,
       quickBuyRegistrations,
+      bridgeMoneyRegistrations,
     ],
   );
 
@@ -1525,12 +1538,7 @@ const App: React.FC = () => {
         <RampsBootstrap />
         <AppFlow />
         <MfaFlowLauncher />
-        {/*
-          ToasterOverlay mounts FullWindowOverlay only while a toast is active
-          on iOS so idle RNSFullWindowOverlay / UIWindow is not left in the
-          native hierarchy. See ToasterOverlay.tsx and DSYS-931 / #32973.
-        */}
-        <ToasterOverlay />
+        <Toaster testID={TOASTER_TOAST_TEST_ID} />
         <PerpsWebSocketHealthToast />
         {__DEV__ && <AgentStepHud />}
         <ControllerEventToastBridge registrations={toastRegistrations} />

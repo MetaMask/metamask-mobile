@@ -222,6 +222,7 @@ export const SwapsMarketOrderConfirmButton = ({
         features: securityData.metadata?.features ?? [],
         mode: TokenWarningModalMode.Execution,
         location,
+        transactionActiveAbTests,
       };
       navigation.navigate(Routes.BRIDGE.MODALS.ROOT, {
         screen: Routes.BRIDGE.MODALS.TOKEN_WARNING_MODAL,
@@ -235,6 +236,7 @@ export const SwapsMarketOrderConfirmButton = ({
         screen: Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL,
         params: {
           location,
+          transactionActiveAbTests,
         },
       });
       return;
@@ -246,6 +248,7 @@ export const SwapsMarketOrderConfirmButton = ({
         params: {
           type: PriceImpactModalType.Execution,
           location,
+          transactionActiveAbTests,
         },
       });
       return;
