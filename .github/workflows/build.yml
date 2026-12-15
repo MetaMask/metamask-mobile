@@ -822,34 +822,14 @@ jobs:
     strategy:
       matrix:
         platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
-    runs-on: >-
-      ${{
-        (needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
-         (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
-         vars.NAMESPACE_RUNNER_PROVIDER || 'current') == 'namespace' &&
-        (matrix.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build') ||
-        (matrix.platform == 'ios' && 'ghcr.io/cirruslabs/macos-runner:tahoe-xl' || 'ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg')
-      }}
+    runs-on: ${{ matrix.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build' }}
     environment: ${{ needs.prepare.outputs.github_environment }}
     permissions:
       contents: read
       id-token: write # AWS OIDC role assumption for signing certificates
-    env:
-      RESOLVED_RUNNER_PROVIDER: >-
-        ${{
-          needs.prepare.outputs.build_runner_provider != '' && needs.prepare.outputs.build_runner_provider != 'inherit' && needs.prepare.outputs.build_runner_provider ||
-          (matrix.platform == 'ios' && vars.NAMESPACE_RUNNER_IOS || matrix.platform != 'ios' && vars.NAMESPACE_RUNNER_ANDROID) ||
-          vars.NAMESPACE_RUNNER_PROVIDER || 'current'
-        }}
     steps:
       # Check out ONLY the trusted run ref (github.sha), never inputs.source_branch.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
-        with:
-          fetch-depth: 1
-          ref: ${{ github.sha }}
-      - uses: actions/checkout@v6
-        if: ${{ env.RESOLVED_RUNNER_PROVIDER != 'namespace' }}
         with:
           fetch-depth: 1
           ref: ${{ github.sha }}
