@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { AccessibilityInfo, RefreshControl, ScrollView } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -71,6 +71,7 @@ import MemberPricingOnTrades from './components/MemberPricingOnTrades';
 import HeaderBaseGlass from '../../../component-library/components-temp/HeaderBaseGlass';
 import ButtonIconGlass from '../../../component-library/components-temp/ButtonIconGlass';
 import { useNetworkTier } from '../../../hooks/useNetworkTier';
+import { PullToRefreshScrollView } from '../../../component-library/components-temp/PullToRefresh';
 import { colors as commonColors } from '../../../styles/common';
 import { useTheme } from '../../../util/theme';
 
@@ -343,18 +344,14 @@ const ProHub = () => {
       />
 
       {showHubContent && (
-        <ScrollView
-          testID={ProHubTestIds.SCROLL_VIEW}
-          contentContainerStyle={tw.style('px-4 pt-6 pb-2')}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor={colors.icon.default}
-              colors={[colors.primary.default]}
-            />
-          }
+        <PullToRefreshScrollView
+          refreshing={refreshing}
+          onRefresh={handleRefresh}
+          scrollViewProps={{
+            testID: ProHubTestIds.SCROLL_VIEW,
+            contentContainerStyle: tw.style('px-4 pt-6 pb-2'),
+            showsVerticalScrollIndicator: false,
+          }}
         >
           <Box className="w-full gap-y-4">
             <MembershipBanner
@@ -494,7 +491,7 @@ const ProHub = () => {
               {strings('pro_hub.manage_membership')}
             </Button>
           </Box>
-        </ScrollView>
+        </PullToRefreshScrollView>
       )}
     </SafeAreaView>
   );

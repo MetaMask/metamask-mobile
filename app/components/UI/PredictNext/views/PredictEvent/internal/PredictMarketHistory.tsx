@@ -14,6 +14,7 @@ import { strings } from '../../../../../../../locales/i18n';
 import { useTheme } from '../../../../../../util/theme';
 import { useMarketHistory } from '../../../hooks/useMarketHistory';
 import type {
+  PredictGame,
   PredictMarket,
   PredictMarketHistoryPoint,
   PredictMarketHistoryRange,
@@ -21,7 +22,7 @@ import type {
   PredictTeam,
   PredictVenueId,
 } from '../../../types';
-import { getTeamAbbreviation } from '../../../events/game';
+import { getTeamAbbreviation, useGameTeamColors } from '../../../events/game';
 import { getAskPricePercent } from '../../../events/shared/formatting';
 import {
   appendLiveEndpoint,
@@ -344,16 +345,17 @@ export const PredictMarketHistory = ({
 
 interface PredictGameMarketHistoryProps {
   venueId: PredictVenueId;
+  game?: PredictGame;
   home: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
   away: { market: PredictMarket; outcome: PredictOutcome; team: PredictTeam };
 }
 
 export const PredictGameMarketHistory = ({
   venueId,
+  game,
   home,
   away,
 }: PredictGameMarketHistoryProps) => {
-  const { colors } = useTheme();
   const [range, setRange] = useState<PredictMarketHistoryRange>('ALL');
   const homeHistory = useMarketHistory(venueId, home.market.id, range);
   const awayHistory = useMarketHistory(venueId, away.market.id, range);
@@ -372,8 +374,9 @@ export const PredictGameMarketHistory = ({
   const awayPoints = awayHistory.data?.points;
   const homeLabel = getTeamAbbreviation(home.team, away.team);
   const awayLabel = getTeamAbbreviation(away.team, home.team);
-  const homeColor = home.team.primaryColor ?? colors.success.default;
-  const awayColor = away.team.primaryColor ?? colors.info.default;
+  const teamColors = useGameTeamColors(game);
+  const homeColor = teamColors.home;
+  const awayColor = teamColors.away;
   // Each line plots the last-traded probability of the Outcome that
   // carries that Team's Game Selection. A score tick does not change these.
   const series = useMemo<MarketHistorySeries[]>(

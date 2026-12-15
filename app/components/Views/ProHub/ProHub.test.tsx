@@ -21,6 +21,7 @@ import type { RootState } from '../../../reducers';
 import configureStore from '../../../util/test/configureStore';
 import ProHub from './ProHub';
 import { ProHubTestIds } from './ProHub.testIds';
+import { PullToRefresh } from '../../../component-library/components-temp/PullToRefresh';
 import {
   ALSO_INCLUDED_ITEMS,
   MOCK_PRO_HUB_STATS,
@@ -1247,33 +1248,27 @@ describe('ProHub', () => {
 
   describe('pull to refresh', () => {
     it('reloads the hub data when the user pulls the content down', () => {
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
 
     it('sends no request when there is no network', () => {
       mockUseNetworkTier.mockReturnValue('NONE');
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).not.toHaveBeenCalled();
     });
 
     it('reloads the hub data when the network tier is unknown', () => {
       mockUseNetworkTier.mockReturnValue(null);
-      const { getByTestId } = renderProHub();
+      const { UNSAFE_getByType } = renderProHub();
 
-      getByTestId(
-        ProHubTestIds.SCROLL_VIEW,
-      ).props.refreshControl.props.onRefresh();
+      UNSAFE_getByType(PullToRefresh).props.onRefresh();
 
       expect(mockOnRefresh).toHaveBeenCalledTimes(1);
     });
