@@ -1,3 +1,4 @@
+import { moneyAccountLifecycleControllerSelectors } from '@metamask/money-account-lifecycle-controller';
 import Engine from '../../../core/Engine';
 import StorageWrapper from '../../../store/storage-wrapper';
 import Logger from '../../../util/Logger';
@@ -57,15 +58,23 @@ const hasMigratedMoneyAccount = () =>
     Engine.context.MoneyAccountLifecycleController.state.moneyAccounts,
   ).some((lifecycle) => lifecycle.type === 'mfa');
 
+const hasUnfinishedBindingMigrations = () =>
+  moneyAccountLifecycleControllerSelectors.selectHasUnfinishedBindingMigrations(
+    Engine.context.MoneyAccountLifecycleController.state,
+  );
+
 /**
  * Refreshes lifecycle state and starts migration only when needed. Same for
- * `turn_on`, `retry`, and `resume`. Skips when an MFA account already exists,
- * or when CHOMP is already `migrating` — `startMigration` is not idempotent
- * while a migration is in flight, so we poll instead of calling it again.
+ * `turn_on`, `retry`, and `resume`. Skips when an MFA account already exists
+ * or CHOMP is already `migrating`, unless a binding migrator still has
+ * unfinished work.
  */
 const startMigrationUnlessDone = async (): Promise<void> => {
   await Engine.context.MoneyAccountLifecycleController.refresh();
-  if (hasMigratedMoneyAccount() || isAnyMoneyAccountMigrating()) {
+  if (
+    (hasMigratedMoneyAccount() || isAnyMoneyAccountMigrating()) &&
+    !hasUnfinishedBindingMigrations()
+  ) {
     return;
   }
   await Engine.context.MoneyAccountLifecycleController.startMigration();
@@ -258,7 +267,8 @@ export const moneyAccountMigration = {
       startedIn !== generation ||
       status !== 'failed' ||
       isAnyMoneyAccountMigrating() ||
-      !hasMigratedMoneyAccount()
+      !hasMigratedMoneyAccount() ||
+      hasUnfinishedBindingMigrations()
     ) {
       return false;
     }

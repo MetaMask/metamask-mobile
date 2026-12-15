@@ -373,6 +373,16 @@ describe('getRenewalRowLabelKey', () => {
     );
   });
 
+  it('returns unavailable for payingWith when card details are missing', () => {
+    const subscription = createSubscription({
+      paymentMethod: { type: PAYMENT_TYPES.byCard },
+    });
+
+    const result = getMembershipDetails(subscription, readyPricing, now);
+
+    expect(result.payingWith).toBe(MEMBERSHIP_UNAVAILABLE_VALUE);
+  });
+
   it('keeps the charge day for a free trial in getMembershipDetails', () => {
     const subscription = createSubscription({
       status: SUBSCRIPTION_STATUSES.trialing,

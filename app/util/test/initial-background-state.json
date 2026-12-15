@@ -1052,6 +1052,8 @@
   },
   "MoneyAccountLifecycleController": {
     "moneyAccounts": {},
-    "addressRegistrations": {}
+    "addressRegistrations": {},
+    "addressRetirements": {},
+    "bindingMigrations": null
   }
 }

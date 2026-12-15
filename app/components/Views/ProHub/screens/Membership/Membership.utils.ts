@@ -126,6 +126,9 @@ const formatPaymentMethod = (
 ): MembershipDetails['payingWith'] => {
   const { paymentMethod } = subscription;
   if (paymentMethod.type === PAYMENT_TYPES.byCard) {
+    if (!paymentMethod.card) {
+      return MEMBERSHIP_UNAVAILABLE_VALUE;
+    }
     const brand = paymentMethod.card.displayBrand || paymentMethod.card.brand;
     return `${brand.toUpperCase()} •••• ${paymentMethod.card.last4}`;
   }
