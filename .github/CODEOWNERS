@@ -434,7 +434,7 @@ app/core/Engine/wallet-init/instance-options/seedless-onboarding-controller.test
 app/core/Engine/controllers/seedless-onboarding-controller  @MetaMask/web3auth
 app/core/Engine/controllers/qr-sync-controller-init.ts      @MetaMask/web3auth
 app/core/Engine/messengers/qr-sync-controller-messenger     @MetaMask/web3auth
-app/core/Authentication/                                    @MetaMask/web3auth
+app/core/Authentication/                                    @MetaMask/web3auth @MetaMask/mobile-platform
 app/core/OAuthService                                       @MetaMask/web3auth
 app/core/QrSync                                             @MetaMask/web3auth
 app/components/Views/Onboarding                             @MetaMask/web3auth
