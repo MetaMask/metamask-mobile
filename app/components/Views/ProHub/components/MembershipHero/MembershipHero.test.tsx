@@ -65,19 +65,19 @@ describe('MembershipHero', () => {
     return color;
   };
 
-  it('shows a zero value in the alternative text color', () => {
-    const { getByTestId } = render(<MembershipHero amount="$0.00" />);
-    const zeroColor = StyleSheet.flatten(
-      getByTestId(ProHubTestIds.HERO_VALUE).props.style,
-    )?.color;
-    const labelColor = StyleSheet.flatten(
-      getByTestId(ProHubTestIds.HERO_VALUE_LABEL).props.style,
-    )?.color;
+  it.each(['$0.00', '<$0.01', '—'])(
+    'shows the Welcome to Orange title instead of an amount when amount is %s',
+    (emptyAmount) => {
+      const { getByTestId, queryByTestId } = render(
+        <MembershipHero amount={emptyAmount} />,
+      );
 
-    expect(zeroColor).toBeDefined();
-    expect(zeroColor).not.toBe(getValueColor('+$192.34'));
-    expect(zeroColor).toBe(labelColor);
-  });
+      expect(getByTestId(ProHubTestIds.HERO_TITLE)).toHaveTextContent(
+        strings('pro_hub.welcome_title'),
+      );
+      expect(queryByTestId(ProHubTestIds.HERO_VALUE)).toBeNull();
+    },
+  );
 
   it('shows a value above zero in the success color', () => {
     const { getByTestId } = render(<MembershipHero amount="+$192.34" />);

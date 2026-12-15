@@ -559,16 +559,18 @@ describe('ProHub', () => {
       ).toBeNull();
     });
 
-    it('renders the membership status pill in the header', () => {
+    it('renders the membership status tag next to MetaMask Orange in the hero', () => {
       const { getByTestId } = renderProHub();
 
       const header = getByTestId(ProHubTestIds.HEADER_ROOT);
-      const pill = getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL);
+      const hero = getByTestId(ProHubTestIds.HERO);
+      const tag = getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_PILL);
 
-      expect(header).toContainElement(pill);
-      expect(
-        getByTestId(ProHubTestIds.MEMBERSHIP_STATUS_LABEL),
-      ).toHaveTextContent(strings('pro_hub.membership_status.active'));
+      expect(header).not.toContainElement(tag);
+      expect(hero).toContainElement(tag);
+      expect(tag).toHaveTextContent(
+        strings('pro_hub.membership_status.active'),
+      );
     });
 
     it('shows the membership value with a leading plus in the hero', () => {
@@ -934,13 +936,14 @@ describe('ProHub', () => {
       expect(getByTestId(`${moneyRow}-header-label`)).toHaveTextContent(
         strings('pro_hub.your_benefits.apy', { apy: '—' }),
       );
-      // A zero amount has nothing earned to show.
+      // A zero amount shows the Welcome to Orange hero state.
       expect(getByTestId(`${moneyRow}-trailing`)).toHaveTextContent(
         strings('pro_hub.money_card.start_earning'),
       );
-      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent(
-        /^\$0\.00$/,
+      expect(getByTestId(ProHubTestIds.HERO_TITLE)).toHaveTextContent(
+        strings('pro_hub.welcome_title'),
       );
+      expect(queryByTestId(ProHubTestIds.HERO_VALUE)).toBeNull();
     });
 
     it('shows premium plus base interest on the hero and the money row', () => {
@@ -960,7 +963,7 @@ describe('ProHub', () => {
       );
     });
 
-    it('shows an em dash on the hero and no earned label when base-vault interest failed', () => {
+    it('shows the Welcome to Orange hero and no earned label when base-vault interest failed', () => {
       mockUseMoneyAccountSinceInceptionInterest.mockReturnValue({
         data: undefined,
         isError: true,
@@ -968,7 +971,10 @@ describe('ProHub', () => {
 
       const { getByTestId, queryByTestId } = renderProHub();
 
-      expect(getByTestId(ProHubTestIds.HERO_VALUE)).toHaveTextContent('—');
+      expect(getByTestId(ProHubTestIds.HERO_TITLE)).toHaveTextContent(
+        strings('pro_hub.welcome_title'),
+      );
+      expect(queryByTestId(ProHubTestIds.HERO_VALUE)).toBeNull();
       expect(
         queryByTestId(`${ProHubTestIds.BENEFIT_ROW('money')}-trailing`),
       ).toBeNull();

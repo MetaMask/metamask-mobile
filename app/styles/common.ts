@@ -46,6 +46,13 @@ export const colors = {
   rewardsMemberOrange: '#F58C40',
   rewardsMemberOrangeTransparent: '#F58C4000',
   rewardsMemberLabel: '#D97326',
+  // MetaMask Orange Pro Hub brand gradient colors — not in the shared
+  // design-token palette. Sourced from Figma (Orange Hub 1705-41563).
+  orangeHubBackgroundDark: '#28001A',
+  orangeHubHeroLime: '#E0F64C',
+  orangeHubHeroPeach: '#F6AB69',
+  orangeHubHeroCoral: '#FF9E8A',
+  orangeHubHeroBlush: '#FFD1CF',
 };
 
 export const onboardingCarouselColors: Record<
