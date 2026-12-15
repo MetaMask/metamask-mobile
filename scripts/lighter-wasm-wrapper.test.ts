@@ -6,6 +6,10 @@ import type {
   LighterSignModifyOrderWireParams,
   LighterWasmCall,
 } from '@metamask/perps-controller';
+import {
+  LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES,
+  LIGHTER_INTEGRATOR_DEFAULT_FEE_TICKS,
+} from '@metamask/perps-controller/constants/lighterConfig';
 
 const lighterDir = path.join(__dirname, '../app/components/UI/Perps/Lighter');
 const html = fs.readFileSync(
@@ -869,12 +873,18 @@ describe('Lighter WASM page', () => {
       -1,
       7,
     ];
-    const feeArgs = [768706, 1000, 1000] as const;
+    const integratorAccountIndex = LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile;
+    const integratorFeeTicks = LIGHTER_INTEGRATOR_DEFAULT_FEE_TICKS;
+    const feeArgs = [
+      integratorAccountIndex,
+      integratorFeeTicks,
+      integratorFeeTicks,
+    ] as const;
     const approvalExpiry = 1796860800000;
     const approvalCore = [
-      768706,
-      1000,
-      1000,
+      integratorAccountIndex,
+      integratorFeeTicks,
+      integratorFeeTicks,
       0,
       0,
       approvalExpiry,
@@ -976,12 +986,12 @@ describe('Lighter WASM page', () => {
     });
 
     it.each([
-      ['a single trailing argument', [...createOrderBase, 768706]],
-      ['two trailing arguments', [...createOrderBase, 768706, 1000]],
-      ['an integrator index of zero', [...createOrderBase, 0, 1000, 1000]],
-      ['a negative fee tick', [...createOrderBase, 768706, -1, 1000]],
-      ['a fractional fee tick', [...createOrderBase, 768706, 1000, 0.5]],
-      ['four trailing arguments', [...createOrderBase, 768706, 1000, 1000, 0]],
+      ['a single trailing argument', [...createOrderBase, integratorAccountIndex]],
+      ['two trailing arguments', [...createOrderBase, integratorAccountIndex, integratorFeeTicks]],
+      ['an integrator index of zero', [...createOrderBase, 0, integratorFeeTicks, integratorFeeTicks]],
+      ['a negative fee tick', [...createOrderBase, integratorAccountIndex, -1, integratorFeeTicks]],
+      ['a fractional fee tick', [...createOrderBase, integratorAccountIndex, integratorFeeTicks, 0.5]],
+      ['four trailing arguments', [...createOrderBase, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0]],
     ] as const)(
       'rejects a create order with %s before signing',
       async (_name, params) => {
@@ -1005,8 +1015,8 @@ describe('Lighter WASM page', () => {
     );
 
     it.each([
-      ['a single trailing argument', [...createGroupedOrderParams(2, 2), 768706]],
-      ['an integrator index of zero', [...createGroupedOrderParams(2, 2), 0, 1000, 1000]],
+      ['a single trailing argument', [...createGroupedOrderParams(2, 2), integratorAccountIndex]],
+      ['an integrator index of zero', [...createGroupedOrderParams(2, 2), 0, integratorFeeTicks, integratorFeeTicks]],
     ] as const)(
       'rejects a grouped order with %s before signing',
       async (_name, params) => {
@@ -1082,27 +1092,27 @@ describe('Lighter WASM page', () => {
     it.each([
       [
         'a non-zero spot taker maximum',
-        ['_getApproveIntegratorTransaction', [64, 7, 2, 768706, 1000, 1000, 1, 0, approvalExpiry]],
+        ['_getApproveIntegratorTransaction', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 1, 0, approvalExpiry]],
       ],
       [
         'a non-zero spot maker maximum',
-        ['_getApproveIntegratorTransaction', [64, 7, 2, 768706, 1000, 1000, 0, 1, approvalExpiry]],
+        ['_getApproveIntegratorTransaction', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 1, approvalExpiry]],
       ],
       [
         'an integrator index of zero',
-        ['_getApproveIntegratorTransaction', [64, 7, 2, 0, 1000, 1000, 0, 0, approvalExpiry]],
+        ['_getApproveIntegratorTransaction', [64, 7, 2, 0, integratorFeeTicks, integratorFeeTicks, 0, 0, approvalExpiry]],
       ],
       [
         'a missing expiry',
-        ['_getApproveIntegratorTransaction', [64, 7, 2, 768706, 1000, 1000, 0, 0]],
+        ['_getApproveIntegratorTransaction', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 0]],
       ],
       [
         'a signature that is not a 65 byte hex string',
-        ['_signApproveIntegrator', [64, '0xabcd', 7, 2, 768706, 1000, 1000, 0, 0, approvalExpiry]],
+        ['_signApproveIntegrator', [64, '0xabcd', 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 0, approvalExpiry]],
       ],
       [
         'a missing signature',
-        ['_signApproveIntegrator', [64, 7, 2, 768706, 1000, 1000, 0, 0, approvalExpiry]],
+        ['_signApproveIntegrator', [64, 7, 2, integratorAccountIndex, integratorFeeTicks, integratorFeeTicks, 0, 0, approvalExpiry]],
       ],
     ] as const)(
       'rejects %s before signing',

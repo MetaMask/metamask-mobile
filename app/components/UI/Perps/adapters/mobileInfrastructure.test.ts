@@ -9,6 +9,7 @@ import {
   PerpsTraceNames,
   type PerpsAnalyticsEvent,
 } from '@metamask/perps-controller';
+import { LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES } from '@metamask/perps-controller/constants/lighterConfig';
 import { setMeasurement as setSentryMeasurement } from '@sentry/react-native';
 import {
   endTrace as endSharedTrace,
@@ -710,7 +711,8 @@ describe('createMobileClientConfig', () => {
 
     expect(config.providerCredentials?.lighter).toEqual(
       expect.objectContaining({
-        integratorAccountIndexMainnet: 768706,
+        integratorAccountIndexMainnet:
+          LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile,
         integratorAccountIndexTestnet: undefined,
       }),
     );

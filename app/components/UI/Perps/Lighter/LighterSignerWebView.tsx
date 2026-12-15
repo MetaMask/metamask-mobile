@@ -176,6 +176,10 @@ export function parseLighterPageMessage(
   }
 }
 
+// TODO: Core owns the Lighter signer operation map and its result types but
+// ships no runtime result validator for clients (@metamask/perps-controller
+// 29.1.1). If it exports one, e.g. a `validateLighterSignerResult` next to
+// `LighterSignerOperationMap`, replace this client-side shape check with it.
 export function isValidLighterSignerResult(
   functionName: LighterExecutorCall['function'],
   result: unknown,
