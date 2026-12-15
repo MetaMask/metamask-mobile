@@ -495,6 +495,7 @@ describe('fixture-validation', () => {
         inFlightClaims: {},
         isReferralLinkPending: false,
         pendingReferralCode: null,
+        referralEarningsLedger: {},
         referralFunnel: {},
         referralMe: {},
       });
