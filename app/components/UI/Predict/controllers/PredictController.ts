@@ -734,7 +734,7 @@ export class PredictController extends BaseController<
         // AppLock imports Engine, so resolve it only after Engine construction.
         const { default: appLock } =
           // eslint-disable-next-line @typescript-eslint/no-require-imports -- synchronous guard before foreground refetches
-          require('../../../../core/AppLock') as typeof import('../../../../core/AppLock');
+          require('../../../../core/AppLock/AppLockService') as typeof import('../../../../core/AppLock/AppLockService');
         pendingLock = appLock.isAutoLockPending()
           ? appLock.isAutoLockPending
           : undefined;

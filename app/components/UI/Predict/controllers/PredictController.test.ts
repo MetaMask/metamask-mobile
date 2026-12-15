@@ -87,7 +87,7 @@ jest.mock('../../../../core/redux', () => ({
     },
   },
 }));
-jest.mock('../../../../core/AppLock', () => ({
+jest.mock('../../../../core/AppLock/AppLockService', () => ({
   default: { isAutoLockPending: () => mockPendingLock },
 }));
 
