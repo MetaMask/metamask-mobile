@@ -654,16 +654,6 @@ NativeModules.BrazePushModule = {
   unregisterPush: jest.fn().mockResolvedValue({ success: true }),
 };
 
-jest.mock('react-native/Libraries/Interaction/InteractionManager', () => {
-  const manager = {
-    runAfterInteractions: jest.fn(),
-    createInteractionHandle: jest.fn(),
-    clearInteractionHandle: jest.fn(),
-    setDeadline: jest.fn(),
-  };
-  return { __esModule: true, default: manager, ...manager };
-});
-
 jest.mock('@react-native-clipboard/clipboard', () => mockClipboard);
 
 jest.mock('../theme', () => ({

@@ -10,6 +10,10 @@ podfile_properties = JSON.parse(File.read(File.join(__dir__, 'Podfile.properties
 
 ENV['EX_DEV_CLIENT_NETWORK_INSPECTOR'] = podfile_properties['EX_DEV_CLIENT_NETWORK_INSPECTOR']
 
+# Compile the patched RN sources and provide the ReactNativeHeaders layout
+# required by the React Native 0.88 CocoaPods integration.
+ENV['RCT_USE_PREBUILT_RNCORE'] = '0'
+
 platform :ios, '16.4'
 prepare_react_native_project!
 

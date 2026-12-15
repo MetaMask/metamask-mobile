@@ -1,17 +1,16 @@
 diff --git a/ios/tabs/screen/RNSTabsScreenComponentView.mm b/ios/tabs/screen/RNSTabsScreenComponentView.mm
-index 1cdecb225fe77bb921dc87e8aa57757d6c19dabc..f89e7e77b8a751af01aa7177fe4e9a664d25ca3c 100644
 --- a/ios/tabs/screen/RNSTabsScreenComponentView.mm
 +++ b/ios/tabs/screen/RNSTabsScreenComponentView.mm
-@@ -77,7 +77,7 @@ namespace react = facebook::react;
-   _isTitleUndefined = YES;
+@@ -79,7 +79,7 @@
    _orientation = RNSOrientationInherit;
+   _animation = RNSTabsScreenAnimationDefault;
  
 -  _standardAppearance = [UITabBarAppearance new];
 +  _standardAppearance = nil;
    _scrollEdgeAppearance = nil;
  
    _shouldUseRepeatedTabSelectionPopToRootSpecialEffect = YES;
-@@ -282,10 +282,14 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -248,10 +248,14 @@
    }
  
    if (newComponentProps.standardAppearance != oldComponentProps.standardAppearance) {
@@ -34,7 +33,7 @@ diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
 index c233036..7f61105 100644
 --- a/ios/RNSScreenStack.mm
 +++ b/ios/RNSScreenStack.mm
-@@ -511,8 +511,10 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -611,8 +611,10 @@ RNS_IGNORE_SUPER_CALL_END
  
    // This check is for external modals that are not owned by this stack. They can prevent the dismissal of the modal by
    // extending RNSDismissibleModalProtocol and returning NO from isDismissible method.
@@ -47,7 +46,7 @@ index c233036..7f61105 100644
      if (firstModalToBeDismissed != nil) {
        const BOOL firstModalToBeDismissedIsOwned = [firstModalToBeDismissed isKindOfClass:RNSScreen.class];
        const BOOL firstModalToBeDismissedIsOwnedByThisStack =
-@@ -570,6 +572,50 @@ RNS_IGNORE_SUPER_CALL_END
+@@ -670,6 +672,50 @@ RNS_IGNORE_SUPER_CALL_END
          return;
        }
      }

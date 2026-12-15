@@ -122,11 +122,7 @@ const MultichainAccountsIntroModal = () => {
 
   return (
     <View style={styles.screen}>
-      <StatusBar
-        barStyle="dark-content"
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.container}>
         <View style={styles.header}>
           <Text

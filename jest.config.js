@@ -229,6 +229,11 @@ const config = {
   // extracted '@react-native/jest-preset' package (functionally identical on
   // RN 0.83). Landed pre-upgrade so the RN 0.85 upgrade PR stays minimal.
   preset: '@react-native/jest-preset',
+  resolver: 'react-native-reanimated/jest/resolver',
+  setupFiles: [
+    'react-native-gesture-handler/jestSetup.js',
+    '<rootDir>/app/util/test/gestureHandlerJestSetup.ts',
+  ],
   setupFilesAfterEnv: ['<rootDir>/app/util/test/testSetup.js'],
   testEnvironment: 'jest-environment-node',
   transformIgnorePatterns: [

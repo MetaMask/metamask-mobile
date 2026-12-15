@@ -57,8 +57,11 @@ diff --git a/index.js b/index.js
 index dc9d4f4e0bb7b5a165e0bcc89133e4bf6cdfff91..94f7ac60e15478b197aa3f537224745d0d5fecb6 100644
 --- a/index.js
 +++ b/index.js
-@@ -13,17 +13,14 @@ const {
-   InteractionManager,
+@@ -10,20 +10,16 @@ const {
+   ScrollView,
+   Platform,
+   StyleSheet,
+-  InteractionManager,
  } = ReactNative;
  
 -const ViewPagerAndroid = require('@react-native-community/viewpager');
@@ -77,7 +80,7 @@ index dc9d4f4e0bb7b5a165e0bcc89133e4bf6cdfff91..94f7ac60e15478b197aa3f537224745d
  
  const ScrollableTabView = createReactClass({
    mixins: [TimerMixin, ],
-@@ -235,7 +232,7 @@ const ScrollableTabView = createReactClass({
+@@ -235,7 +231,7 @@ const ScrollableTabView = createReactClass({
          ref={(scrollView) => { this.scrollView = scrollView; }}
          onScroll={Animated.event(
            [{ nativeEvent: { contentOffset: { x: this.state.scrollXIOS, }, }, }, ],
@@ -86,7 +89,7 @@ index dc9d4f4e0bb7b5a165e0bcc89133e4bf6cdfff91..94f7ac60e15478b197aa3f537224745d
          )}
          onMomentumScrollBegin={this._onMomentumScrollBeginAndEnd}
          onMomentumScrollEnd={this._onMomentumScrollBeginAndEnd}
-@@ -266,10 +263,7 @@ const ScrollableTabView = createReactClass({
+@@ -266,10 +262,7 @@ const ScrollableTabView = createReactClass({
                offset: this.state.offsetAndroid,
              },
            }, ],
@@ -98,7 +101,7 @@ index dc9d4f4e0bb7b5a165e0bcc89133e4bf6cdfff91..94f7ac60e15478b197aa3f537224745d
          )}
          ref={(scrollView) => { this.scrollView = scrollView; }}
          {...this.props.contentProps}
-@@ -348,7 +342,7 @@ const ScrollableTabView = createReactClass({
+@@ -348,7 +341,7 @@ const ScrollableTabView = createReactClass({
        // Need to call __makeNative manually to avoid a native animated bug. See
        // https://github.com/facebook/react-native/pull/14435
        containerWidthAnimatedValue.__makeNative();

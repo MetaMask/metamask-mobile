@@ -27,3 +27,9 @@ index 6674cc7715c39ba3c8802068a54fc217c0208141..87ca15cebb89e3ad1a941a6d5548a583
          }
      }
  
+diff --git a/android/build.gradle b/android/build.gradle
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -66 +66 @@
+-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

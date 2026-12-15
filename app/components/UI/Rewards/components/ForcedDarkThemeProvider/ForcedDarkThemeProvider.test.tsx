@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { Appearance, Platform, StatusBar, Text } from 'react-native';
+import { Appearance, StatusBar, Text } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
@@ -42,24 +42,14 @@ const ThemeProbe: React.FC = () => {
 
 describe('ForcedDarkThemeProvider', () => {
   let setBarStyleSpy: jest.SpyInstance;
-  let setTranslucentSpy: jest.SpyInstance;
-  let setBackgroundColorSpy: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
     setBarStyleSpy = jest.spyOn(StatusBar, 'setBarStyle').mockImplementation();
-    setTranslucentSpy = jest
-      .spyOn(StatusBar, 'setTranslucent')
-      .mockImplementation();
-    setBackgroundColorSpy = jest
-      .spyOn(StatusBar, 'setBackgroundColor')
-      .mockImplementation();
   });
 
   afterEach(() => {
     setBarStyleSpy.mockRestore();
-    setTranslucentSpy.mockRestore();
-    setBackgroundColorSpy.mockRestore();
   });
 
   it('renders its children', () => {
@@ -144,49 +134,5 @@ describe('ForcedDarkThemeProvider', () => {
     unmount();
     expect(setBarStyleSpy).toHaveBeenCalledWith('dark-content', true);
     getColorSchemeSpy.mockRestore();
-  });
-
-  it('on Android, sets translucent status bar and transparent background', () => {
-    const originalOS = Platform.OS;
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      get: () => 'android',
-    });
-
-    renderWithStore(
-      <ForcedDarkThemeProvider>
-        <Text>child</Text>
-      </ForcedDarkThemeProvider>,
-    );
-
-    expect(setTranslucentSpy).toHaveBeenCalledWith(true);
-    expect(setBackgroundColorSpy).toHaveBeenCalledWith('transparent');
-
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      get: () => originalOS,
-    });
-  });
-
-  it('on iOS, does not touch translucent or background-color StatusBar settings', () => {
-    const originalOS = Platform.OS;
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      get: () => 'ios',
-    });
-
-    renderWithStore(
-      <ForcedDarkThemeProvider>
-        <Text>child</Text>
-      </ForcedDarkThemeProvider>,
-    );
-
-    expect(setTranslucentSpy).not.toHaveBeenCalled();
-    expect(setBackgroundColorSpy).not.toHaveBeenCalled();
-
-    Object.defineProperty(Platform, 'OS', {
-      configurable: true,
-      get: () => originalOS,
-    });
   });
 });

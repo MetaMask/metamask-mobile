@@ -188,6 +188,19 @@ describe('E2E network shim', () => {
     jest.restoreAllMocks();
   });
 
+  it('preserves the runtime AbortController and its read-only abort reason', () => {
+    const RuntimeAbortController = global.AbortController;
+    loadShim();
+    const controller = new global.AbortController();
+    const reason = new Error('request cancelled');
+
+    controller.abort(reason);
+
+    expect(global.AbortController).toBe(RuntimeAbortController);
+    expect(controller.signal.aborted).toBe(true);
+    expect(controller.signal.reason).toBe(reason);
+  });
+
   describe('fixture and command queue server ports', () => {
     const launchArguments = {
       fixtureServerPort: '30002',

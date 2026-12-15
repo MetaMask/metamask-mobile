@@ -8121,9 +8121,6 @@
     }
   },
   "app/components/UI/Predict/components/PredictUnavailable/PredictUnavailable.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
     },
@@ -8800,7 +8797,7 @@
   },
   "app/components/UI/Predict/views/PredictMarketDetails/PredictMarketDetails.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 4
+      "count": 3
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 6
@@ -13030,11 +13027,6 @@
       "count": 2
     }
   },
-  "app/components/UI/TokenDetails/components/RwaUnavailableBottomSheet/RwaUnavailableBottomSheet.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/UI/TokenDetails/components/RwaUnavailableBottomSheet/RwaUnavailableBottomSheet.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
       "count": 1
@@ -14414,9 +14406,6 @@
     }
   },
   "app/components/Views/CashTokensFullView/CashTokensFullView.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 1
     }
@@ -16214,11 +16203,6 @@
       "count": 1
     },
     "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
-  "app/components/Views/Settings/NotificationsSettings/FeatureNotificationsGate.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
       "count": 1
     }
   },
@@ -23756,6 +23740,9 @@
     }
   },
   "scripts/build-announce/cherry-picks-section.ts": {
+    "typescript/prefer-nullish-coalescing": {
+      "count": 1
+    },
     "typescript/prefer-string-starts-ends-with": {
       "count": 2
     }
@@ -23819,7 +23806,7 @@
   },
   "scripts/worktree-create.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
+      "count": 2
     }
   },
   "scripts/worktree-utils.ts": {
@@ -24063,7 +24050,7 @@
       "count": 1
     },
     "typescript/no-unnecessary-type-assertion": {
-      "count": 5
+      "count": 4
     }
   },
   "tests/component-view/presets/activity.ts": {
@@ -25366,7 +25353,7 @@
       "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
+      "count": 3
     }
   },
   "tests/performance/onboarding/perps-position-management.spec.ts": {
@@ -25478,9 +25465,6 @@
     }
   },
   "tests/reporters/providers/sentry/PerformanceSentryPublisher.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 8
     }

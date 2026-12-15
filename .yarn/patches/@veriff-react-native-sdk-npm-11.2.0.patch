@@ -1,0 +1,12 @@
+diff --git a/android/src/main/java/com/veriff/sdk/reactnative/ReactNativeImageProvider.kt b/android/src/main/java/com/veriff/sdk/reactnative/ReactNativeImageProvider.kt
+--- a/android/src/main/java/com/veriff/sdk/reactnative/ReactNativeImageProvider.kt
++++ b/android/src/main/java/com/veriff/sdk/reactnative/ReactNativeImageProvider.kt
+@@ -49,7 +49,7 @@
+         imageLoadLatch.countDown()
+       }
+ 
+-      override fun onFailureImpl(dataSource: DataSource<CloseableReference<CloseableImage?>>) {
++      override fun onFailureImpl(dataSource: DataSource<CloseableReference<CloseableImage>>) {
+         when (val failure = dataSource.failureCause) {
+           null -> {
+             atomicResult.set(Result(IOException("Provided failure cause was null")))

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, BackHandler, InteractionManager, Platform } from 'react-native';
+import { Alert, BackHandler, Platform } from 'react-native';
 import { authenticateAsync } from 'expo-local-authentication';
 import performance from 'react-native-performance';
 import type { ReactTestInstance } from 'react-test-renderer';
@@ -2523,30 +2523,6 @@ describe('OAuthRehydration', () => {
       });
     };
 
-    const runInteractionsImmediately = () => {
-      jest
-        .mocked(InteractionManager.runAfterInteractions)
-        .mockImplementation((task) => {
-          if (typeof task === 'function') {
-            task();
-          }
-          const handle: ReturnType<
-            typeof InteractionManager.runAfterInteractions
-          > = {
-            then: async (onFulfilled?: () => void, onRejected?: () => void) => {
-              await Promise.resolve().then(onFulfilled, onRejected);
-            },
-            done: () => undefined,
-            cancel: () => undefined,
-          };
-          return handle;
-        });
-    };
-
-    const restoreInteractions = () => {
-      jest.mocked(InteractionManager.runAfterInteractions).mockReset();
-    };
-
     const finishBiometricDelay = async () => {
       await act(async () => {
         await jest.runAllTimersAsync();
@@ -2559,13 +2535,11 @@ describe('OAuthRehydration', () => {
     ) => {
       const originalOS = Platform.OS;
       Platform.OS = os;
-      runInteractionsImmediately();
       jest.useFakeTimers();
       try {
         await run();
       } finally {
         jest.useRealTimers();
-        restoreInteractions();
         Platform.OS = originalOS;
       }
     };

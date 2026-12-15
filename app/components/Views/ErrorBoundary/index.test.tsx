@@ -26,9 +26,7 @@ jest.mock('../../../util/support', () => ({
   rejectSupportConsent: jest.fn(),
 }));
 
-jest.mock('expo', () => ({
-  reloadAppAsync: jest.fn().mockResolvedValue(undefined),
-}));
+jest.mock('expo');
 
 jest.mock('../../../util/analytics/analytics', () => ({
   analytics: {

@@ -6,7 +6,7 @@ import {
   type NativeSyntheticEvent,
   type ViewStyle,
 } from 'react-native';
-import { Gesture, type PanGesture } from 'react-native-gesture-handler';
+import { Gesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Box } from '@metamask/design-system-react-native';
 import {
@@ -170,7 +170,7 @@ export interface UseTokenDetailsV1TabsResult {
   activeTab: TokenDetailsV1TabKey;
   activateTab: (tab: TokenDetailsV1TabKey) => void;
   mountedTabs: Set<TokenDetailsV1TabKey>;
-  swipeGesture: PanGesture;
+  swipeGesture: ReturnType<typeof Gesture.Pan>;
 }
 
 export interface UseTokenDetailsV1TabsOptions {

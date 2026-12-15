@@ -78,7 +78,7 @@ export const ScamQuestionnaire: React.FC<ScamQuestionnaireProps> = ({
   onDismiss,
 }) => {
   const { styles } = useStyles(styleSheet, {});
-  const { themeAppearance, colors } = useTheme();
+  const { themeAppearance } = useTheme();
   const metrics = useScamQuestionnaireMetrics();
 
   const [step, setStep] = useState<Step>(0);
@@ -182,7 +182,6 @@ export const ScamQuestionnaire: React.FC<ScamQuestionnaireProps> = ({
                 ? 'dark-content'
                 : 'light-content'
             }
-            backgroundColor={colors.background.default}
           />
           <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
             <SecurityCheckHeader

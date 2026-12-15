@@ -37,6 +37,13 @@ const SearchFieldGlass = ({
     <CapsuleGlass className="h-12">
       <TextFieldSearch
         {...textFieldSearchProps}
+        // RN 0.88's legacy type condition resolves physical textAlign values.
+        // Remove this cast with RN 0.90 when the legacy condition is dropped.
+        inputProps={
+          textFieldSearchProps.inputProps as React.ComponentProps<
+            typeof TextFieldSearch
+          >['inputProps']
+        }
         // The capsule draws the fill and the outline.
         className={withClass(
           'h-12 flex-1 border-0 bg-transparent',

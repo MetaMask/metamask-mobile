@@ -8,7 +8,6 @@ import {
 } from '@metamask/design-system-twrnc-preset';
 import { ThemeContext } from '../../../../../util/theme';
 import { AppThemeKey, Theme } from '../../../../../util/theme/models';
-import Device from '../../../../../util/device';
 
 const forcedDarkTheme: Theme = {
   colors: darkTheme.colors,
@@ -33,10 +32,6 @@ const ForcedDarkThemeProvider: React.FC<ForcedDarkThemeProviderProps> = ({
 
   useEffect(() => {
     StatusBar.setBarStyle('light-content', true);
-    if (Device.isAndroid()) {
-      StatusBar.setTranslucent(true);
-      StatusBar.setBackgroundColor('transparent');
-    }
     return () => {
       // The root ThemeProvider's useAppTheme() only re-runs when the user's
       // app-theme setting or OS color scheme changes — not on navigation —
@@ -45,10 +40,6 @@ const ForcedDarkThemeProvider: React.FC<ForcedDarkThemeProviderProps> = ({
         appTheme === AppThemeKey.os ? Appearance.getColorScheme() : appTheme;
       const isDark = resolved === AppThemeKey.dark;
       StatusBar.setBarStyle(isDark ? 'light-content' : 'dark-content', true);
-      if (Device.isAndroid()) {
-        StatusBar.setTranslucent(true);
-        StatusBar.setBackgroundColor('transparent');
-      }
     };
   }, [appTheme]);
 

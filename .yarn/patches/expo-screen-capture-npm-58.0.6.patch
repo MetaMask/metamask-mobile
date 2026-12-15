@@ -1,8 +1,7 @@
 diff --git a/ios/ScreenCaptureModule.swift b/ios/ScreenCaptureModule.swift
-index ae59d79a8b17e7d3c5e58ad389b360b93c70edb1..bfdb876cdbe81110d4c95e018c35a699c5f4f327 100644
 --- a/ios/ScreenCaptureModule.swift
 +++ b/ios/ScreenCaptureModule.swift
-@@ -64,6 +64,10 @@ public final class ScreenCaptureModule: Module {
+@@ -66,6 +66,10 @@
      AsyncFunction("disableAppSwitcherProtection") {
        disableAppSwitcherProtection()
      }.runOnQueue(.main)
@@ -15,7 +14,6 @@ index ae59d79a8b17e7d3c5e58ad389b360b93c70edb1..bfdb876cdbe81110d4c95e018c35a699
    private func setIsBeing(observed: Bool) {
 diff --git a/ios/SecureContentView.swift b/ios/SecureContentView.swift
 new file mode 100644
-index 0000000000000000000000000000000000000000..f4094d9e1295f094ae0715dc35832146cf788f56
 --- /dev/null
 +++ b/ios/SecureContentView.swift
 @@ -0,0 +1,116 @@

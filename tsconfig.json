@@ -10,6 +10,8 @@
     "isolatedModules": true,
     "strict": true,
     "moduleResolution": "bundler",
+    // Temporary RN 0.88 compatibility condition; remove before RN 0.90.
+    "customConditions": ["react-native", "react-native-legacy-deep-imports"],
     "resolveJsonModule": true,
     // TypeScript 7 does not load every `@types/*` package by itself, and
     // Oxlint's type-aware mode runs on TypeScript 7. Without this list it
@@ -17,6 +19,11 @@
     // here only if it declares globals. Imported packages need no entry.
     "types": ["jest"],
     "paths": {
+      // Use Laminar's published declarations with RN 0.88's legacy condition.
+      // Remove this path with RN 0.90 when the legacy condition is dropped.
+      "react-native-laminar": [
+        "./node_modules/react-native-laminar/lib/typescript/module/index.d.ts"
+      ],
       "#app/*": ["./app/*"],
       "images/*": ["./app/images/*"],
       "@keystonehq/ur-decoder": [
