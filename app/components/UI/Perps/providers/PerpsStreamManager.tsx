@@ -33,6 +33,7 @@ import {
   type PerpsProviderType,
   type PerpsFeeRates,
   type OrderType,
+  type SubscribeFeeRatesParams,
   findEvmAccount,
 } from '@metamask/perps-controller';
 import { store } from '../../../../store';
@@ -3332,19 +3333,26 @@ class FeeRatesStreamChannel extends StreamChannel<PerpsFeeRates | null> {
   }
 
   private closeKey(key: string): void {
+    // The cached rates belong to a stream that is about to close: drop them
+    // before anything can read them, even when there is no live stream.
+    this.ratesByKey.delete(key);
     const controllerUnsubscribe = this.controllerUnsubscribesByKey.get(key);
     if (!controllerUnsubscribe) {
       return;
     }
     controllerUnsubscribe();
     this.controllerUnsubscribesByKey.delete(key);
-    this.ratesByKey.delete(key);
   }
 
   private deliverToKey(key: string, rates: PerpsFeeRates): void {
-    // getPayloadForSubscriber hands each subscriber only its own identity's
-    // rates, so this broadcast reaches just the key's subscribers.
-    this.notifySubscribers(rates, 'fresh');
+    // Only the delivered identity's subscribers may see its rates; the
+    // iteration mirrors deliverErrorToKey's scoping.
+    this.subscribers.forEach((subscriber) => {
+      if (this.keyForSubscriber(subscriber) === key) {
+        subscriber.callback(rates);
+        subscriber.onDelivery?.('fresh');
+      }
+    });
   }
 
   private deliverErrorToKey(key: string, error: Error): void {
@@ -3361,6 +3369,10 @@ class FeeRatesStreamChannel extends StreamChannel<PerpsFeeRates | null> {
       controllerUnsubscribe();
     });
     this.controllerUnsubscribesByKey.clear();
+    // Cached rates belong to the streams that produced them; a subscriber
+    // arriving after an idle close must not replay the previous context's
+    // rates.
+    this.ratesByKey.clear();
   }
 
   protected getPayloadForSubscriber(
@@ -3408,15 +3420,11 @@ class FeeRatesStreamChannel extends StreamChannel<PerpsFeeRates | null> {
    * delivery means the stream moved to another provider or account and the
    * next delivery will be the new context's rates.
    */
-  public subscribeToFeeRates(params: {
-    symbol: string;
-    orderType?: OrderType;
-    amount?: string;
-    providerId?: PerpsProviderType;
-    callback: (rates: PerpsFeeRates | null) => void;
-    onError?: (error: Error) => void;
-    throttleMs?: number;
-  }): () => void {
+  public subscribeToFeeRates(
+    params: Omit<SubscribeFeeRatesParams, 'callback'> & {
+      callback: (rates: PerpsFeeRates | null) => void;
+    },
+  ): () => void {
     const unsubscribe = this.subscribe({
       symbols: [params.symbol],
       providerId: params.providerId,

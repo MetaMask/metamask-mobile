@@ -13,6 +13,9 @@ import {
   BUILDER_FEE_CONFIG,
   type FeeCalculationResult,
   type PerpsFeeSource,
+  type PerpsFeeRates,
+  type PerpsProviderType,
+  type SubscribeFeeRatesParams,
 } from '@metamask/perps-controller';
 import { applyFeeResolution } from '@metamask/perps-controller/utils/subscriptionFeeWaiver';
 import { formatCombinedFeePercentage } from '../utils/feeDiscount';
@@ -56,16 +59,9 @@ jest.mock('react-redux', () => ({
 
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
-interface DeliveredFeeRates {
-  symbol: string;
-  taker: FeeCalculationResult;
-  maker: FeeCalculationResult;
-}
+type DeliveredFeeRates = PerpsFeeRates;
 
-interface FeeRatesSubscriber {
-  symbol: string;
-  providerId?: string;
-  amount?: string;
+interface FeeRatesSubscriber extends Omit<SubscribeFeeRatesParams, 'callback'> {
   callback: (rates: DeliveredFeeRates | null) => void;
   onError?: (error: Error) => void;
 }
@@ -271,6 +267,64 @@ describe('usePerpsOrderFees', () => {
       expect(subscribeToFeeRates).toHaveBeenLastCalledWith(
         expect.objectContaining({ amount: '200000' }),
       );
+    });
+
+    it('passes the order type to the stream so pricing matches the order', () => {
+      renderHook(
+        () =>
+          usePerpsOrderFees({
+            orderType: 'twap',
+            amount: '1000',
+            symbol: 'BTC',
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      expect(subscribeToFeeRates).toHaveBeenCalledWith(
+        expect.objectContaining({ orderType: 'twap' }),
+      );
+    });
+
+    it('resets the quoted rates when the venue, market or side changes', async () => {
+      const { result, rerender } = renderHook(
+        ({ providerId }: { providerId: PerpsProviderType | undefined }) =>
+          usePerpsOrderFees({
+            orderType: 'market',
+            amount: '100000',
+            symbol: 'BTC',
+            providerId,
+          }),
+        {
+          initialProps: {
+            providerId: 'hyperliquid' as PerpsProviderType | undefined,
+          },
+          wrapper: createWrapper(),
+        },
+      );
+
+      deliverRates(
+        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.001 }),
+        quote({ protocolFeeRate: 0.00045, metamaskFeeRate: 0.001 }),
+      );
+      await waitFor(() => {
+        expect(result.current.totalFeeRate).toBeCloseTo(0.00145);
+      });
+
+      // Switching venue prices a different account's tier: the previous
+      // venue's rates must not survive it.
+      rerender({ providerId: 'lighter' });
+
+      expect(result.current.totalFeeRate).toBeUndefined();
+      expect(result.current.protocolFeeRate).toBeUndefined();
+      expect(result.current.isLoadingMetamaskFee).toBe(true);
+      // The new identity's read is what re-fills the quote.
+      deliverRates(
+        quote({ protocolFeeRate: 0.0001, metamaskFeeRate: 0.001 }),
+        quote({ protocolFeeRate: 0.0001, metamaskFeeRate: 0.001 }),
+      );
+      await waitFor(() => {
+        expect(result.current.totalFeeRate).toBeCloseTo(0.0011);
+      });
     });
 
     it('keeps the quoted rate across amount changes instead of restarting loading', async () => {
@@ -783,6 +837,41 @@ describe('usePerpsOrderFees', () => {
       expect(
         mockEngineContext.RewardsController.getPerpsDiscountForAccount,
       ).not.toHaveBeenCalled();
+    });
+
+    it('releases the order button when rates arrive, before the points estimate', async () => {
+      // The points estimate is presentation-only: the quoted fee must enable
+      // the order button as soon as rates land, not wait for the estimate.
+      let resolvePoints: (value: {
+        pointsEstimate: number;
+        bonusBips: number;
+      }) => void = () => undefined;
+      mockEngineContext.RewardsController.estimatePoints.mockImplementation(
+        async () =>
+          new Promise((resolve) => {
+            resolvePoints = resolve;
+          }),
+      );
+      const resolved = {
+        feeRate: 0.00125,
+        protocolFeeRate: 0.00045,
+        metamaskFeeRate: 0.0008,
+        chargesMetamaskBuilderFee: true,
+      } as FeeCalculationResult;
+
+      const { result } = renderOrderFees();
+      deliverRates(resolved, resolved);
+
+      await waitFor(() => {
+        expect(result.current.isLoadingMetamaskFee).toBe(false);
+      });
+      expect(result.current.totalFee).toBeCloseTo(12.5);
+      expect(result.current.estimatedPoints).toBeUndefined();
+
+      await act(async () => {
+        resolvePoints({ pointsEstimate: 120, bonusBips: 0 });
+      });
+      expect(result.current.estimatedPoints).toBe(120);
     });
 
     it('estimates points from the previewed MetaMask fee', async () => {

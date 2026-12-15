@@ -291,6 +291,9 @@ export function usePerpsOrderFees({
   // Drives the error handling: a failed read with no rates settles into the
   // unavailable state, one with rates keeps them current (core's contract).
   const hasQuotedRatesRef = useRef(false);
+  // The venue|market|side identity the current rates were quoted for. An
+  // amount change keeps it; anything else re-arms the quote from loading.
+  const quoteContextRef = useRef<string | undefined>(undefined);
 
   // State for rewards data
   const [feeSource, setFeeSource] = useState<PerpsFeeSource>();
@@ -467,6 +470,19 @@ export function usePerpsOrderFees({
   useEffect(() => {
     let isComponentMounted = true;
 
+    // A new venue, market or side prices a different quote: the previous
+    // context's rates must not survive it. An amount-only change keeps them —
+    // the same identity's rates stay current while the re-read lands.
+    const quoteContextKey = `${providerId ?? 'default'}|${symbol}|${
+      isMaker ? 'maker' : 'taker'
+    }`;
+    if (quoteContextRef.current !== quoteContextKey) {
+      quoteContextRef.current = quoteContextKey;
+      clearFeeState();
+      hasQuotedRatesRef.current = false;
+      setIsLoadingFees(true);
+    }
+
     // Both sides arrive as one resolved pair, so the taker/maker breakdown
     // needs no second request: each side's combined rate is its protocol fee
     // plus its MetaMask fee.
@@ -481,6 +497,7 @@ export function usePerpsOrderFees({
     const unsubscribe = getStreamManagerInstance().feeRates.subscribeToFeeRates(
       {
         symbol,
+        orderType,
         ...(providerId !== undefined ? { providerId } : {}),
         amount,
         callback: (rates) => {
@@ -564,6 +581,20 @@ export function usePerpsOrderFees({
             amount: Number.parseFloat(amount),
             actualFeeUSD,
           });
+          // The quote is settled the moment rates arrive: release the order
+          // button now and patch the points estimate in when it returns.
+          updateFeeState(
+            thisSide.protocolFeeRate,
+            originalRate,
+            resolvedMetamaskRate,
+            discountPercentage,
+            undefined,
+            undefined,
+            source,
+            takerRate,
+            makerRate,
+          );
+          setIsLoadingFees(false);
           handlePointsEstimation(selectedAddress, actualFeeUSD)
             .then((pointsResult) => {
               if (!isComponentMounted) return;
@@ -578,7 +609,6 @@ export function usePerpsOrderFees({
                 takerRate,
                 makerRate,
               );
-              setIsLoadingFees(false);
             })
             .catch(() => {
               if (!isComponentMounted) return;
@@ -594,7 +624,6 @@ export function usePerpsOrderFees({
                 takerRate,
                 makerRate,
               );
-              setIsLoadingFees(false);
             });
         },
         onError: (streamError) => {

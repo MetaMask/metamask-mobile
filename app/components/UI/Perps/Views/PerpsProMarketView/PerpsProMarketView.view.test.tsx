@@ -1,4 +1,4 @@
-import '../../../../../../tests/component-view/mocks';
+import { getPerpsCvFeeRatesSubscriptions } from '../../../../../../tests/component-view/mocks';
 
 import {
   act,
@@ -54,6 +54,7 @@ import Logger from '../../../../../util/Logger';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { PerpsConnectionManager } from '../../services/PerpsConnectionManager';
+import { getStreamManagerInstance } from '../../providers/PerpsStreamManager';
 import { PerpsCacheInvalidator } from '../../services/PerpsCacheInvalidator';
 import { FEE_DISPLAY_AB_TEST_KEY } from '../../abTestConfig';
 import { PERPS_TWAP_UI_CONFIG } from '../../constants/perpsConfig';
@@ -5812,6 +5813,13 @@ describe('Pro fee display format', () => {
     expect(calculateFees()).toHaveBeenCalledWith(
       expect.objectContaining({ isMaker: false }),
     );
+    // The subscription itself carries the order's own type, so the venue
+    // prices a TWAP order as a TWAP, not as a resting limit.
+    expect(
+      getPerpsCvFeeRatesSubscriptions().some(
+        (subscription) => subscription.orderType === 'twap',
+      ),
+    ).toBe(true);
   });
 });
 

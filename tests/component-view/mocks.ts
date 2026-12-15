@@ -870,36 +870,52 @@ jest.mock('../../app/core/Engine/Engine.ts', () => {
 // `calculateFees` — including a rejecting one — drive the fee display exactly
 // as the venue read would. Every other channel of the real stream manager
 // stays as built.
+const feeRatesSubscriptions: {
+  symbol: string;
+  orderType?: string;
+  amount?: string;
+  providerId?: string;
+}[] = [];
+
+/**
+ * The fee-rates subscriptions the CV fee hooks opened, for assertions that
+ * must not depend on matcher availability.
+ */
+export const getPerpsCvFeeRatesSubscriptions = () => feeRatesSubscriptions;
+
 const perpsStreamManager = getStreamManagerInstance() as unknown as {
   feeRates: unknown;
 };
 perpsStreamManager.feeRates = {
-  subscribeToFeeRates: (params: {
-    symbol: string;
-    callback: (rates: {
+  subscribeToFeeRates: jest.fn(
+    (params: {
       symbol: string;
-      taker: unknown;
-      maker: unknown;
-    }) => void;
-    onError?: (error: Error) => void;
-  }) => {
-    void Promise.resolve()
-      .then(async () => {
-        const taker = await Engine.context.PerpsController.calculateFees({
-          symbol: params.symbol,
-          isMaker: false,
-          orderType: 'market',
-        });
-        const maker = await Engine.context.PerpsController.calculateFees({
-          symbol: params.symbol,
-          isMaker: true,
-          orderType: 'limit',
-        });
-        params.callback({ symbol: params.symbol, taker, maker });
-      })
-      .catch((error: Error) => params.onError?.(error));
-    return () => undefined;
-  },
+      callback: (rates: {
+        symbol: string;
+        taker: unknown;
+        maker: unknown;
+      }) => void;
+      onError?: (error: Error) => void;
+    }) => {
+      feeRatesSubscriptions.push(params);
+      void Promise.resolve()
+        .then(async () => {
+          const taker = await Engine.context.PerpsController.calculateFees({
+            symbol: params.symbol,
+            isMaker: false,
+            orderType: 'market',
+          });
+          const maker = await Engine.context.PerpsController.calculateFees({
+            symbol: params.symbol,
+            isMaker: true,
+            orderType: 'limit',
+          });
+          params.callback({ symbol: params.symbol, taker, maker });
+        })
+        .catch((error: Error) => params.onError?.(error));
+      return () => undefined;
+    },
+  ),
 };
 
 // Native deterministic version for gating logic

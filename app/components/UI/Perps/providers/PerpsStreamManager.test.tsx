@@ -7689,4 +7689,120 @@ describe('PerpsStreamManager › multi-venue (TAT-4407)', () => {
       expect(byVenue.lighter.price).toBe('50000');
     });
   });
+
+  describe('FeeRatesStreamChannel', () => {
+    let subscribeToFeeRatesMock: jest.Mock;
+
+    const rates = (feeRate: number) => ({
+      symbol: 'BTC',
+      taker: {
+        feeRate,
+        feeAmount: 10,
+        protocolFeeRate: feeRate,
+        metamaskFeeRate: 0,
+      },
+      maker: {
+        feeRate: feeRate / 3,
+        feeAmount: 3,
+        protocolFeeRate: feeRate / 3,
+        metamaskFeeRate: 0,
+      },
+    });
+
+    beforeEach(() => {
+      subscribeToFeeRatesMock = jest.fn(() => jest.fn());
+      mockEngine.context.PerpsController.subscribeToFeeRates =
+        subscribeToFeeRatesMock;
+    });
+
+    it('delivers rates only to the identity that was quoted', () => {
+      const hyperliquidCallback = jest.fn();
+      const lighterCallback = jest.fn();
+      testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        callback: hyperliquidCallback,
+      });
+      testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: lighterCallback,
+      });
+
+      const [hyperliquidParams] = subscribeToFeeRatesMock.mock.calls[0];
+      hyperliquidParams.callback(rates(0.00045));
+
+      expect(hyperliquidCallback).toHaveBeenCalledWith(rates(0.00045));
+      expect(lighterCallback).not.toHaveBeenCalled();
+    });
+
+    it('drops cached rates when the channel disconnects', () => {
+      const callback = jest.fn();
+      testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        callback,
+      });
+      const [params] = subscribeToFeeRatesMock.mock.calls[0];
+      params.callback(rates(0.00045));
+      expect(callback).toHaveBeenCalledTimes(1);
+
+      testStreamManager.feeRates.disconnect();
+
+      const secondCallback = jest.fn();
+      testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        callback: secondCallback,
+      });
+
+      // The disconnected context's rates must not replay for the newcomer.
+      expect(secondCallback).not.toHaveBeenCalled();
+    });
+
+    it("drops an identity's cached rates when its last subscriber leaves", () => {
+      const first = jest.fn();
+      const unsubscribe = testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        callback: first,
+      });
+      const [params] = subscribeToFeeRatesMock.mock.calls[0];
+      params.callback(rates(0.00045));
+      expect(first).toHaveBeenCalledTimes(1);
+
+      unsubscribe();
+
+      const second = jest.fn();
+      testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        callback: second,
+      });
+
+      expect(second).not.toHaveBeenCalled();
+    });
+
+    it("clears every identity's rates when the controller resets the context", () => {
+      const first = jest.fn();
+      const second = jest.fn();
+      testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        providerId: 'hyperliquid',
+        callback: first,
+      });
+      testStreamManager.feeRates.subscribeToFeeRates({
+        symbol: 'BTC',
+        providerId: 'lighter',
+        callback: second,
+      });
+      const [hyperliquidParams] = subscribeToFeeRatesMock.mock.calls[0];
+      const [lighterParams] = subscribeToFeeRatesMock.mock.calls[1];
+      hyperliquidParams.callback(rates(0.00045));
+      lighterParams.callback(rates(0.0005));
+
+      // The controller moved its stream to another account: both identities
+      // re-arm from loading, and the next delivery is the new context's.
+      lighterParams.onReset();
+
+      expect(first).toHaveBeenCalledWith(null);
+      expect(second).toHaveBeenCalledWith(null);
+    });
+  });
 });
