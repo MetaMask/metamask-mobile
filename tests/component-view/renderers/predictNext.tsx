@@ -239,6 +239,7 @@ export const renderPredictOrderFlow = (
     remoteFeatureFlags,
     queryClient,
     geolocation,
+    // Order journeys need a signed-in account to quote and submit buys.
     isSignedIn = true,
   }: {
     isSignedIn?: boolean;
@@ -642,6 +643,7 @@ export interface RenderPredictRootOptions {
   remoteFeatureFlags?: Record<string, unknown>;
   /** Seeds a trade-ready Kalshi account in the built state. */
   readyKalshi?: boolean;
+  isSignedIn?: boolean;
   /**
    * Params an entry point navigates to the `Predict` route with. They are
    * passed by navigating, not as `initialParams`, which the router would
@@ -663,6 +665,7 @@ export const renderPredictRoot = ({
   venueState = {},
   remoteFeatureFlags = {},
   readyKalshi = false,
+  isSignedIn,
   entryParams,
   state,
 }: RenderPredictRootOptions) => {
@@ -674,6 +677,9 @@ export const renderPredictRoot = ({
         .withOverrides({
           engine: {
             backgroundState: {
+              ...(isSignedIn !== undefined
+                ? { AuthenticationController: { isSignedIn } }
+                : {}),
               PredictVenueController: {
                 venueSelectionPreference: null,
                 lastActiveVenue: null,
