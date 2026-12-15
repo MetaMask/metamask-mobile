@@ -89,9 +89,22 @@ export class MockCollectiblesApiClient implements CollectiblesApiClient {
     return { totalInsuredValue, asOf };
   }
   async getCard(cardId?: string): ReturnType<CollectiblesApiClient['getCard']> {
-    return cardId === mockRevealedCard.cardId
-      ? { ...mockRevealedCard, external_id: cardId }
-      : (fixture.card as ApiCard);
+    if (cardId === mockRevealedCard.cardId) {
+      return { ...mockRevealedCard, external_id: cardId };
+    }
+    const opening = fixture.openedPacks.find(
+      ({ card }) => card.cardId === cardId,
+    );
+    if (!opening || cardId === fixture.card.cardId) {
+      return fixture.card as ApiCard;
+    }
+    return {
+      ...opening.card,
+      rarity: opening.card.rarity as ApiCard['rarity'],
+      acquiredAt: null,
+      category: null,
+      nftStandard: null,
+    };
   }
   async getPackTypeCards(): ReturnType<
     CollectiblesApiClient['getPackTypeCards']

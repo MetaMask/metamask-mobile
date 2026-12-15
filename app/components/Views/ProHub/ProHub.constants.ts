@@ -2,8 +2,6 @@ import { IconName } from '@metamask/design-system-react-native';
 import Routes from '../../../constants/navigation/Routes';
 
 export interface ProHubStats {
-  /** Formatted currency string for mUSD back earnings. */
-  musdBack: string;
   /** Share of spend returned as mUSD, as a percentage. */
   musdBackRate: number;
 }
@@ -28,15 +26,12 @@ export interface AlsoIncludedItem {
 
 // TODO: replace with real API data once the membership endpoint is available.
 export const MOCK_PRO_HUB_STATS: ProHubStats = {
-  musdBack: '$0.00',
   musdBackRate: 3,
 };
 
 // TODO: replace with real data once the membership endpoint reports savings
-// by product. Money comes from the live interest query. Card uses the same
-// mock as the hub row.
+// by product. Money comes from the live interest query and Card from Rewards.
 export const MOCK_BENEFIT_EARNINGS = {
-  card: MOCK_PRO_HUB_STATS.musdBack,
   swaps: '$0.00',
   perps: '$0.00',
   predict: '$0.00',

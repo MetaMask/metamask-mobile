@@ -35,6 +35,7 @@ import {
   MembershipStatusKind,
 } from './components/MembershipBanner/MembershipBanner.utils';
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
+import { useProHubCardEarnings } from './hooks/useProHubCardEarnings';
 import { strings } from '../../../../locales/i18n';
 import Routes from '../../../constants/navigation/Routes';
 import { MoneyAccountPlusAccess } from '../../../hooks/useMoneyAccountPlusAccess';
@@ -155,6 +156,11 @@ jest.mock('../../UI/Money/hooks/useMoneyDepositTokens', () => ({
 const mockUseMembershipBannerModel = jest.mocked(useMembershipBannerModel);
 jest.mock('./hooks/useMembershipBannerModel', () => ({
   useMembershipBannerModel: jest.fn(),
+}));
+
+const mockUseProHubCardEarnings = jest.mocked(useProHubCardEarnings);
+jest.mock('./hooks/useProHubCardEarnings', () => ({
+  useProHubCardEarnings: jest.fn(),
 }));
 
 let mockResumeMembership: jest.Mock;
@@ -339,6 +345,10 @@ describe('ProHub', () => {
     mockUseMembershipBannerModel.mockReturnValue({
       model: ACTIVE_MEMBERSHIP_BANNER,
       subscription: undefined,
+    });
+    mockUseProHubCardEarnings.mockReturnValue({
+      amount: '$0.00',
+      isLoading: false,
     });
     mockUseMoneyAccountBalance.mockReturnValue({
       totalFiatFormatted: '$948.86',
@@ -636,8 +646,21 @@ describe('ProHub', () => {
           rate: `${MOCK_PRO_HUB_STATS.musdBackRate}%`,
         }),
       );
-      // Mock card earnings are zero, so no earned label shows.
+      // Card earnings are zero, so no earned label shows.
       expect(queryByTestId(`${cardRow}-trailing`)).toBeNull();
+    });
+
+    it('renders the earned label on the card row when card cashback is positive', () => {
+      mockUseProHubCardEarnings.mockReturnValue({
+        amount: '$12.50',
+        isLoading: false,
+      });
+      const { getByTestId } = renderProHub();
+
+      const cardRow = ProHubTestIds.BENEFIT_ROW('card');
+      expect(getByTestId(`${cardRow}-trailing`)).toHaveTextContent(
+        strings('pro_hub.your_benefits.earned', { amount: '+$12.50' }),
+      );
     });
 
     describe('remaining assets and earnings', () => {
