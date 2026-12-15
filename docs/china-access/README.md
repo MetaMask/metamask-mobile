@@ -93,6 +93,7 @@ or `MM_ENDPOINT_MAP_FORCE=china` is set.
 | `MM_ENDPOINT_MAP_PROBE_URL`       | Known-good anonymous URL on the default map that returns 200 on both maps. Default: the client-config flags URL.                                       |
 | `MM_ENDPOINT_MAP_DISABLED`        | `true` forces the default map (build-time kill switch).                                                                                                |
 | `MM_ENDPOINT_MAP_FORCE`           | `china` or `default` skips detection (QA aid only). `china` uses the cached remote or bundled China map.                                               |
+| `MM_ENDPOINT_MAP_REQUEST_LOG`     | `true` logs each mapped request: timestamp, DNS classification, active map, original vs rewritten URL, and HTTP status.                                |
 
 Babel inlines `process.env` at build time, so these are build constants.
 `MM_ENDPOINT_MAP_BOOTSTRAP_URL` is not wired into `builds.yml` yet, because the

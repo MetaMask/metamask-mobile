@@ -28,6 +28,7 @@ import { swapQuoteFetchTrace } from '../../../../components/UI/Bridge/utils/swap
 import packageJSON from '../../../../../package.json';
 import { createEndpointMapFetch } from '@metamask/config-registry-controller/endpoint-map';
 import { endpointMapService } from '../../../EndpointMap';
+import { wrapSendWithEndpointMapRequestLog } from '../../../EndpointMap/requestDebugLog';
 
 const { version: clientVersion } = packageJSON;
 
@@ -39,8 +40,11 @@ const expoFetchWithEndpointMap = createEndpointMapFetch<
   Awaited<ReturnType<typeof expoFetch>>
 >(
   endpointMapService,
-  async (nextUrl, nextOptions) =>
-    await expoFetch(nextUrl.toString(), nextOptions),
+  wrapSendWithEndpointMapRequestLog(
+    endpointMapService,
+    async (nextUrl, nextOptions) =>
+      await expoFetch(nextUrl.toString(), nextOptions),
+  ),
 );
 
 export const handleBridgeFetch = async (

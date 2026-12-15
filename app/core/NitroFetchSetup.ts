@@ -48,6 +48,7 @@ import {
 } from '../util/deviceCapability/latencyStore';
 import { createEndpointMapFetch } from '@metamask/config-registry-controller/endpoint-map';
 import { endpointMapService, setEndpointMapProbeFetch } from './EndpointMap';
+import { wrapSendWithEndpointMapRequestLog } from './EndpointMap/requestDebugLog';
 
 /**
  * Single source of truth for startup prefetches.
@@ -226,8 +227,11 @@ function installProductionNitroFetch(): void {
     Awaited<ReturnType<typeof nitroFetch>>
   >(
     endpointMapService,
-    async (nextInput, nextInit, originalInput) =>
-      await sendRequest(nextInput, nextInit, originalInput),
+    wrapSendWithEndpointMapRequestLog(
+      endpointMapService,
+      async (nextInput, nextInit, originalInput) =>
+        await sendRequest(nextInput, nextInit, originalInput),
+    ),
   );
 
   // A map switch changes the transport path: timings measured on the old map
