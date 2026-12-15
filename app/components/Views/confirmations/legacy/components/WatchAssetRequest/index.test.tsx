@@ -40,10 +40,29 @@ describe('WatchAssetRequest', () => {
     jest.useRealTimers();
   });
 
+  it('should render correctly', () => {
+    const { getByTestId } = renderWithProvider(
+      <WatchAssetRequest
+        onConfirm={jest.fn()}
+        suggestedAssetMeta={{
+          asset: {
+            address: '0x0000000000000000000000000000000000000002',
+            symbol: 'TKN',
+            decimals: 0,
+          },
+          interactingAddress: '0x0000000000000000000000000000000000000001',
+        }}
+      />,
+      { state: initialState },
+    );
+
+    expect(getByTestId(AssetWatcherSelectorsIDs.CONTAINER)).toBeOnTheScreen();
+  });
+
   it('defers the import notification until after confirmation and dismissal', async () => {
     jest.useFakeTimers();
     const onConfirm = jest.fn().mockResolvedValue(undefined);
-    const { getByTestId, getByText, unmount } = renderWithProvider(
+    const { getByText, unmount } = renderWithProvider(
       <WatchAssetRequest
         onConfirm={onConfirm}
         suggestedAssetMeta={{
@@ -57,7 +76,6 @@ describe('WatchAssetRequest', () => {
       />,
       { state: initialState },
     );
-    expect(getByTestId(AssetWatcherSelectorsIDs.CONTAINER)).toBeOnTheScreen();
 
     fireEvent.press(getByText(strings('watch_asset_request.add')));
     await Promise.resolve();
