@@ -141,5 +141,19 @@ describe('PerpsDepositView keypad recovery & clearing', () => {
         expect.objectContaining({ exact: true }),
       );
     });
+
+    it('propagates lookup errors from amountValue instead of swallowing them', async () => {
+      jest
+        .mocked(Matchers.getElementByID)
+        .mockRejectedValueOnce(
+          new Error('custom-amount-input-value not found'),
+        );
+
+      await expect(
+        PerpsDepositView.clearAmountIfPrefilled(5_000),
+      ).rejects.toThrow('custom-amount-input-value not found');
+
+      expect(Gestures.longPress).not.toHaveBeenCalled();
+    });
   });
 });

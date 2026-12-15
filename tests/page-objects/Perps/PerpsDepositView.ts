@@ -104,24 +104,22 @@ class PerpsDepositView {
   }
 
   private async readAmountLabel(): Promise<string> {
-    try {
-      const el = await this.amountValue;
-      const attr = PlatformDetector.isAndroid() ? 'content-desc' : 'label';
-      const attrValue = (await el.getAttribute(attr))?.trim();
-      if (attrValue) {
-        return attrValue;
-      }
-      return (await el.textContent()).trim();
-    } catch {
-      return '';
+    const el = await this.amountValue;
+    const attr = PlatformDetector.isAndroid() ? 'content-desc' : 'label';
+    const attrValue = (await el.getAttribute(attr))?.trim();
+    if (attrValue) {
+      return attrValue;
     }
+    return (await el.textContent()).trim();
   }
 
   /**
    * Clears any prefilled amount (e.g. "$7.03") via long-press on the keypad
    * delete button until the amount reads "0". No-op when already "0".
    */
-  async clearAmountIfPrefilled(timeout = TIMEOUT.CLEAR_AMOUNT): Promise<void> {
+  async clearAmountIfPrefilled(
+    timeout: number = TIMEOUT.CLEAR_AMOUNT,
+  ): Promise<void> {
     const current = await this.readAmountLabel();
     if (isZeroAmountLabel(current)) {
       return;
