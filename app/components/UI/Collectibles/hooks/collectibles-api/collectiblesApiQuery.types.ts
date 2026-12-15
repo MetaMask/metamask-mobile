@@ -9,4 +9,5 @@ export type CollectiblesApiResult<Key extends Method> = Awaited<
 >;
 export interface CollectiblesQueryOptions {
   enabled?: boolean;
+  subscribed?: boolean;
 }

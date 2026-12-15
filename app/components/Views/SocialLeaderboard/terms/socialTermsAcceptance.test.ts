@@ -288,7 +288,7 @@ describe('socialTermsAcceptance', () => {
         );
       });
 
-      it('opens onboarding directly for a trigger without a designed sheet', () => {
+      it('opens the gate sheet for every onboarding trigger', () => {
         mockGetItemSync.mockReturnValue(null);
         assignContextualSheet();
         const navigate = jest.fn();
@@ -298,7 +298,7 @@ describe('socialTermsAcceptance', () => {
         });
 
         expect(navigate).toHaveBeenCalledWith(
-          Routes.SOCIAL.PROFILE_ONBOARDING,
+          Routes.SOCIAL.PROFILE_GATE_SHEET,
           {
             trigger: SocialEvent.OnboardingTrigger.POST_COMPOSER,
           },

@@ -8,6 +8,7 @@ tailwind.config.js                   @MetaMask/design-system-engineers
 # Platform Team
 .github/                                                    @MetaMask/mobile-platform
 .github/CODEOWNERS                                          @MetaMask/mobile-platform
+.github/pages/                                              @MetaMask/mobile-platform
 # Native projects (signing configs, entitlements, native dependencies)
 /android/                                                   @MetaMask/mobile-platform
 /ios/                                                       @MetaMask/mobile-platform

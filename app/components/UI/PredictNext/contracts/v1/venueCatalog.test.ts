@@ -37,6 +37,41 @@ describe('parsePredictVenueCatalog', () => {
     jest.mocked(Logger.log).mockClear();
   });
 
+  it.each([
+    [
+      { minimumAmount: '2.125', amountCurrency: 'USD', amountDecimals: 3 },
+      true,
+    ],
+    [
+      { minimumAmount: '2.125', amountCurrency: 'USD', amountDecimals: 2 },
+      false,
+    ],
+    [
+      { minimumAmount: '2.120000', amountCurrency: 'USD', amountDecimals: 2 },
+      true,
+    ],
+    [
+      { minimumAmount: '2.120001', amountCurrency: 'USD', amountDecimals: 2 },
+      false,
+    ],
+    [{ minimumAmount: '2.00', amountCurrency: 'USD', amountDecimals: 0 }, true],
+    [
+      { minimumAmount: '2.12', amountCurrency: 'USDC', amountDecimals: 2 },
+      false,
+    ],
+    [
+      { minimumAmount: '0.00', amountCurrency: 'USD', amountDecimals: 2 },
+      false,
+    ],
+  ])('uses only a complete USD deposit policy: %j', (deposit, valid) => {
+    const result = parsePredictVenueCatalog(
+      createCatalog({ actions: ['deposit'], funding: { deposit } }),
+      venueId,
+    );
+
+    expect(result.funding).toEqual(valid ? { deposit } : undefined);
+  });
+
   it('parses a valid legacy catalog when environment is omitted without defaulting to production', () => {
     const result = parsePredictVenueCatalog(createCatalog(), venueId);
 

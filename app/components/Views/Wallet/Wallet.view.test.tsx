@@ -23,11 +23,9 @@ import {
   PerpsHeaderNavVariant,
 } from '../../UI/Perps/abTestConfig';
 import { PERPS_SECTION_HEADER_BUTTON_LOCATION } from '../../UI/Perps/utils/perpsHeaderEntryNavigation';
-import { initialStateWallet } from '../../../../tests/component-view/presets/wallet';
 import {
   createRouteParamsProbe,
   getRouteParamsProbeTestId,
-  renderComponentViewScreen,
 } from '../../../../tests/component-view/render';
 import { WalletViewSelectorsIDs } from './WalletView.testIds';
 import { MoneyBalanceCardTestIds } from '../../UI/Money/components/MoneyBalanceCard/MoneyBalanceCard.testIds';
@@ -48,9 +46,7 @@ import {
   mockTrendingTokensData,
   setupTrendingApiFetchMock,
 } from '../../../../tests/component-view/api-mocking/trending';
-import { createMockRouteMessenger } from '../../../util/test/mock-route-messenger';
 import { strings } from '../../../../locales/i18n';
-import Wallet from './index';
 import StorageWrapper from '../../../store/storage-wrapper';
 import { PERPS_GTM_MODAL_SHOWN } from '../../../constants/storage';
 import { setBasicFunctionality } from '../../../actions/settings';
@@ -493,18 +489,8 @@ describeForPlatforms('Wallet', () => {
   };
 
   const renderWalletWithState = (
-    configure: (
-      builder: ReturnType<typeof initialStateWallet>,
-    ) => ReturnType<typeof initialStateWallet>,
-  ) => {
-    const state = configure(initialStateWallet()).build();
-
-    return renderComponentViewScreen(
-      Wallet as unknown as React.ComponentType,
-      { name: Routes.WALLET_VIEW },
-      { state, routeMessenger: createMockRouteMessenger() },
-    );
-  };
+    configure: NonNullable<Parameters<typeof renderWalletView>[0]>['configure'],
+  ) => renderWalletView({ configure });
 
   describe('card header button', () => {
     it('hides the card button when the Money account is visible', () => {
@@ -727,11 +713,10 @@ describeForPlatforms('Wallet', () => {
         checklistStep,
         funded = false,
       } = options;
-      return renderComponentViewScreen(
-        Wallet,
-        { name: Routes.WALLET_VIEW },
-        {
-          state: initialStateWallet({ deterministicFiat: true })
+      return renderWalletView({
+        deterministicFiat: true,
+        configure: (builder) =>
+          builder
             .withRemoteFeatureFlags({
               brazeBannerHomeMinVersion: {
                 enabled: true,
@@ -754,11 +739,8 @@ describeForPlatforms('Wallet', () => {
               ...(checklistStep !== undefined
                 ? onboardingChecklistOverrides(checklistStep)
                 : {}),
-            })
-            .build(),
-          routeMessenger: createMockRouteMessenger(),
-        },
-      );
+            }),
+      });
     };
 
     const brazeAddListener = () =>

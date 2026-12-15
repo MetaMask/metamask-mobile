@@ -63,21 +63,13 @@ interface CandlePeriodSelectorProps {
   visiblePeriods?: readonly CandlePeriodOption[];
   /** Tailwind classes for the root. Replaces the default `w-full items-center py-3`. */
   className?: string;
-  /** @deprecated Use `className` instead. */
-  twClassName?: string;
   /** Tailwind classes for the button group. Replaces the default `gap-1 grow justify-center`. */
   groupClassName?: string;
-  /** @deprecated Use `groupClassName` instead. */
-  groupTwClassName?: string;
   filterVariant?: FilterButtonVariant;
   /** Tailwind classes for each period button. */
   periodButtonClassName?: string;
-  /** @deprecated Use `periodButtonClassName` instead. */
-  periodButtonTwClassName?: string;
   /** Tailwind classes for the `More` button. */
   moreButtonClassName?: string;
-  /** @deprecated Use `moreButtonClassName` instead. */
-  moreButtonTwClassName?: string;
   textVariant?: TextVariant;
   /**
    * Lays the periods out in a non-scrolling row where they share the available
@@ -98,24 +90,18 @@ const CandlePeriodSelector: React.FC<CandlePeriodSelectorProps> = ({
   onMorePress,
   visiblePeriods = DEFAULT_CANDLE_PERIODS,
   className,
-  twClassName,
   groupClassName,
-  groupTwClassName,
   filterVariant = FilterButtonVariant.Primary,
   periodButtonClassName,
-  periodButtonTwClassName,
   moreButtonClassName,
-  moreButtonTwClassName,
   textVariant,
   fillWidth = false,
   testID,
 }) => {
-  // `className` wins over the deprecated `twClassName` props.
-  const rootClassName = className ?? twClassName ?? DEFAULT_ROOT_CLASS_NAME;
-  const groupClasses =
-    groupClassName ?? groupTwClassName ?? DEFAULT_GROUP_CLASS_NAME;
-  const periodButtonClasses = periodButtonClassName ?? periodButtonTwClassName;
-  const moreButtonClasses = moreButtonClassName ?? moreButtonTwClassName;
+  const rootClassName = className ?? DEFAULT_ROOT_CLASS_NAME;
+  const groupClasses = groupClassName ?? DEFAULT_GROUP_CLASS_NAME;
+  const periodButtonClasses = periodButtonClassName;
+  const moreButtonClasses = moreButtonClassName;
 
   const isMorePeriodSelected = !visiblePeriods.some(
     (period) => period.value === selectedPeriod,

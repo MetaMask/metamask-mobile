@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRive, type RiveViewRef } from '@rive-app/react-native';
 
 /**
@@ -11,9 +11,9 @@ interface UseMountedRiveViewOptions {
   /** Whether a RiveView is currently mounted. Defaults to true. */
   isMounted?: boolean;
   /**
-   * Key identifying the mounted RiveView (for example the artboard name). When
-   * it changes, the previous node stays unready until the new view reports its
-   * ref.
+   * Key identifying the mounted RiveView (for example the artboard name, or a
+   * replay counter used as its React `key`). When it changes, the previous
+   * node stays unready until the new view reports its ref.
    */
   viewKey?: string;
 }
@@ -23,27 +23,48 @@ interface UseMountedRiveViewResult {
   riveViewRef: RiveViewRef | null;
 }
 
+interface ReportedView {
+  viewKey: string | undefined;
+  node: RiveViewRef;
+}
+
 /**
  * `useRive` keeps `riveViewRef` pointing at a view that has unmounted and been
- * disposed until the next view resolves, and across an artboard switch. The
- * ref counts as ready only while the view is mounted, its `viewKey` matches
- * the key that reported the node, and `riveViewRef` equals that node.
+ * disposed until the next view resolves, and across an artboard switch. It
+ * also lets a late `awaitViewReady()` from an earlier node overwrite the
+ * current one, since `RiveView` never reports `null` on unmount. So each
+ * reported node is awaited here too, and only the latest report can become
+ * ready. The ref counts as ready only while the view is mounted, its
+ * `viewKey` matches the key that reported the node, and that node has
+ * resolved `awaitViewReady()` (here, or through `useRive`).
  */
 export function useMountedRiveView({
   isMounted = true,
   viewKey,
 }: UseMountedRiveViewOptions = {}): UseMountedRiveViewResult {
   const { riveViewRef, setHybridRef } = useRive();
-  const [mountedView, setMountedView] = useState<{
-    viewKey: string | undefined;
-    node: RiveViewRef | null;
-  } | null>(null);
+  const [mountedView, setMountedView] = useState<ReportedView | null>(null);
+  const [readyView, setReadyView] = useState<ReportedView | null>(null);
+  const latestReportRef = useRef<ReportedView | null>(null);
   const setRiveHybridRef = setHybridRef.f;
 
   const handleHybridRef = useCallback(
     (node: RiveViewRef | null): void => {
-      setMountedView(node ? { viewKey, node } : null);
+      const report = node ? { viewKey, node } : null;
+      latestReportRef.current = report;
+      setMountedView(report);
       setRiveHybridRef?.(node);
+      if (!report) {
+        return;
+      }
+      report.node
+        .awaitViewReady()
+        .then((ready) => {
+          if (ready && latestReportRef.current === report) {
+            setReadyView(report);
+          }
+        })
+        .catch(() => undefined);
     },
     [setRiveHybridRef, viewKey],
   );
@@ -54,18 +75,21 @@ export function useMountedRiveView({
 
   useEffect(() => {
     if (!isMounted) {
+      latestReportRef.current = null;
       setMountedView(null);
+      setReadyView(null);
     }
   }, [isMounted]);
 
+  const node = mountedView?.viewKey === viewKey ? mountedView?.node : null;
   const isReady =
     isMounted &&
-    Boolean(riveViewRef) &&
-    mountedView?.viewKey === viewKey &&
-    mountedView?.node === riveViewRef;
+    Boolean(node) &&
+    ((readyView?.node === node && readyView?.viewKey === viewKey) ||
+      riveViewRef === node);
 
   return {
     hybridRef,
-    riveViewRef: isReady ? (riveViewRef ?? null) : null,
+    riveViewRef: isReady ? (node ?? null) : null,
   };
 }

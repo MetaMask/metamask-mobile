@@ -26,7 +26,7 @@ import TextFieldSearch from '../../../../../../component-library/components/Form
 
 import { useStyles } from '../../../../../hooks/useStyles';
 import { useTheme } from '../../../../../../util/theme';
-import { CryptoCurrency } from '@consensys/on-ramp-sdk';
+import { CryptoCurrency } from '@metamask/money-mvmt-sdk';
 import {
   createNavigationDetails,
   useParams,

@@ -5,6 +5,8 @@ import {
   IconColor,
   IconName,
   IconSize,
+  SensitiveText,
+  SensitiveTextLength,
   Text,
   TextColor,
   TextVariant,
@@ -17,6 +19,7 @@ import {
 
 interface MoneyUpsellMessageProps {
   model: MoneyUpsellModel;
+  privacyMode?: boolean;
   onPress: () => void;
   testID: string;
 }
@@ -41,6 +44,7 @@ const HIT_SLOP = { top: 11, bottom: 11, left: 0, right: 0 } as const;
 /** Message under the Money row. A tap starts the add funds flow. */
 const MoneyUpsellMessage = ({
   model,
+  privacyMode = false,
   onPress,
   testID,
 }: MoneyUpsellMessageProps) => {
@@ -70,13 +74,15 @@ const MoneyUpsellMessage = ({
         {keys ? (
           <>
             {`${strings(keys.prefix)} `}
-            <Text
+            <SensitiveText
               variant={TextVariant.BodySm}
               color={TextColor.SuccessDefault}
+              isHidden={privacyMode}
+              length={SensitiveTextLength.Short}
               testID={`${testID}-amount`}
             >
               {model.amount}
-            </Text>
+            </SensitiveText>
             {` ${strings(keys.suffix)}\u00A0`}
           </>
         ) : (

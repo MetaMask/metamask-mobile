@@ -4,7 +4,8 @@
 // only the PredictNext public API, `app/components/UI/PredictNext/index.ts`.
 // See app/components/UI/PredictNext/docs/public-api-contract.md.
 //
-// Two allowlists exempt existing importers, and they mean different things:
+// Two lists govern external importers. Inside legacy Predict, only the
+// exact imports in `predictLegacyRelayFiles` may reach PredictNext.
 //
 // - `predictCompositionGroups` (flattened as `predictCompositionFiles`) names
 //   the composition wiring that has to reach inside Predict until PRED-1356:
@@ -234,9 +235,49 @@ const PREDICT_BOUNDARY_MESSAGE =
   'app/components/UI/PredictNext/docs/public-api-contract.md and ' +
   'scripts/eslint-predict-boundary-zones.js.';
 
-// One zone per `from`: `except` resolves relative to `from`, and the
-// PredictNext entry point is not a descendant of legacy `UI/Predict/`.
+// PRED-1356 deletes these relays with the legacy screens and their tests.
+// `except` matches descendants, so name resolved files, not directories.
+const predictLegacyRelayFiles = [
+  // Both headers bypass the entry point to avoid a PredictRoot → Predict/routes cycle.
+  {
+    target: `${PREDICT_DIR}/components/PredictHeaderStacked/PredictHeaderStacked.tsx`,
+    except: ['./venueSelection/index.ts'],
+  },
+  {
+    target: `${PREDICT_DIR}/views/PredictFeed/PredictFeed.tsx`,
+    except: ['./venueSelection/index.ts'],
+  },
+  // The Home journey uses the Venue picker's test IDs.
+  {
+    target: `${PREDICT_DIR}/views/PredictHome/PredictHome.view.test.tsx`,
+    except: ['./venueSelection/index.ts'],
+  },
+  // The legacy Market List route switches implementations. Its test types the config.
+  {
+    target: `${PREDICT_DIR}/routes/PredictMarketListRoute.tsx`,
+    except: ['./navigation/PredictNextStack.tsx', './implementation/index.ts'],
+  },
+  {
+    target: `${PREDICT_DIR}/routes/PredictMarketListRoute.test.tsx`,
+    except: ['./config/predictConfig.ts'],
+  },
+];
+
+const legacyFence = {
+  from: PREDICT_NEXT_DIR,
+  message:
+    'Legacy Predict must not import PredictNext. See PredictNext/docs/composition-allowlist.md.',
+};
+
 const predictBoundaryZones = [
+  {
+    ...legacyFence,
+    target: coverExcept(
+      PREDICT_DIR,
+      predictLegacyRelayFiles.map(({ target }) => target),
+    ),
+  },
+  ...predictLegacyRelayFiles.map((relay) => ({ ...legacyFence, ...relay })),
   {
     target: predictBoundaryTarget,
     from: PREDICT_DIR,
@@ -257,4 +298,5 @@ module.exports = {
   predictCompositionFiles,
   predictCompositionGroups,
   predictImportBurndownFiles,
+  predictLegacyRelayFiles,
 };

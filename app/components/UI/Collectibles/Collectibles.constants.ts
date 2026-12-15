@@ -1,4 +1,5 @@
 import { brandColor } from '@metamask/design-tokens';
+import type { PackCatalogueRequest } from './services/clients/CollectiblesApi.types';
 
 export const rarityColors = {
   common: brandColor.grey400,
@@ -11,4 +12,27 @@ export const trendingPackOpensThreshold = 20_000;
 
 export const gaugeRatioThresholds = [1, 1.5] as const;
 
+export const homeCarouselPacksLimit = 10;
+
+export const featuredPackTypesRequest = {
+  sort: 'featured',
+  window: '7d',
+} satisfies PackCatalogueRequest;
+
+export const epicHuntPackTypesRequest = {
+  sort: 'epicRatio',
+  order: 'desc',
+  window: '7d',
+} satisfies PackCatalogueRequest;
+
+export const slabAspectRatio = 3 / 5;
+
 export const collectorCryptUrl = 'https://collectorcrypt.com/';
+
+export const receivedAmountMarker = '\u0000';
+
+export const minuteMs = 60 * 1000;
+
+export const hourMs = 60 * minuteMs;
+
+export const buybackWindowMs = 72 * hourMs;

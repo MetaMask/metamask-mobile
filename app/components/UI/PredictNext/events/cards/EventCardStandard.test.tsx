@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  userEvent,
   within,
 } from '@testing-library/react-native';
 import { Theme, ThemeProvider } from '@metamask/design-system-twrnc-preset';
@@ -20,6 +21,7 @@ import type {
   PredictVenueId,
 } from '../../types';
 import { EventCardStandard } from './EventCardStandard';
+import { EventCardTestIds } from './EventCard.testIds';
 import { isEventLive } from './internal/isEventLive';
 
 jest.mock('./internal/isEventLive', () => {
@@ -130,7 +132,7 @@ describe('EventCardStandard', () => {
   });
 
   describe('binary Event', () => {
-    it('shows the title, the close date and volume line, and Yes and No rows with percentage odds', () => {
+    it('shows the title, the close date line and volume footer, and Yes and No rows with percentage odds', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')])}
@@ -144,7 +146,10 @@ describe('EventCardStandard', () => {
       });
       expect(
         screen.getByTestId('predict-next-event-subtitle-event-1'),
-      ).toHaveTextContent('Closes Jul 2028 · $4.2M');
+      ).toHaveTextContent('Closes Jul 2028', { exact: true });
+      expect(
+        screen.getByTestId('predict-next-event-volume-event-1'),
+      ).toHaveTextContent('$4.2M vol.', { exact: true });
       expect(
         screen.getByTestId('predict-next-event-subtitle-event-1'),
       ).toHaveStyle({
@@ -342,7 +347,7 @@ describe('EventCardStandard', () => {
       });
     });
 
-    it('has no image beside the title, no footer and no multiplier', () => {
+    it('has no image beside the title, no category tag and no multiplier', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')])}
@@ -353,11 +358,7 @@ describe('EventCardStandard', () => {
       expect(
         screen.queryByTestId('predict-next-event-image-event-1'),
       ).not.toBeOnTheScreen();
-      expect(
-        screen.queryByTestId('predict-next-event-footer-kalshi-event-1'),
-      ).not.toBeOnTheScreen();
       expect(screen.queryByText('Politics')).not.toBeOnTheScreen();
-      expect(screen.queryByText(/Vol$/)).not.toBeOnTheScreen();
       expect(screen.queryByText(/x$/)).not.toBeOnTheScreen();
     });
   });
@@ -521,7 +522,7 @@ describe('EventCardStandard', () => {
   });
 
   describe('subtitle', () => {
-    it('shows only the volume when the close date is missing', () => {
+    it('omits the line when the close date is missing, and keeps the volume in the footer', () => {
       render(
         <EventCardStandard
           event={event([market('market-1')], { closesAt: undefined })}
@@ -530,29 +531,91 @@ describe('EventCardStandard', () => {
       );
 
       expect(
-        screen.getByTestId('predict-next-event-subtitle-event-1'),
-      ).toHaveTextContent('$4.2M');
+        screen.queryByTestId('predict-next-event-subtitle-event-1'),
+      ).not.toBeOnTheScreen();
+      expect(
+        screen.getByTestId('predict-next-event-volume-event-1'),
+      ).toHaveTextContent('$4.2M vol.', { exact: true });
+    });
+  });
+
+  describe('volume footer', () => {
+    it('shows the volume on a multi-market Event too', () => {
+      render(
+        <EventCardStandard event={event(threeMarkets())} onPress={jest.fn()} />,
+      );
+
+      expect(
+        screen.getByTestId('predict-next-event-volume-event-1'),
+      ).toHaveTextContent('$4.2M vol.', { exact: true });
     });
 
-    it('omits the line when close date and volume are both missing', () => {
+    it('omits the footer when the Event has no volume', () => {
       render(
         <EventCardStandard
-          event={event([market('market-1')], {
-            closesAt: undefined,
-            volume: undefined,
-          })}
+          event={event([market('market-1')], { volume: undefined })}
           onPress={jest.fn()}
         />,
       );
 
       expect(
-        screen.queryByTestId('predict-next-event-subtitle-event-1'),
+        screen.queryByTestId(EventCardTestIds.volumeFooter('event-1')),
       ).not.toBeOnTheScreen();
+      expect(
+        screen.queryByTestId('predict-next-event-volume-event-1'),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('opens the Event from the footer without ordering', async () => {
+      const onPress = jest.fn();
+      const onOrder = jest.fn();
+
+      render(
+        <EventCardStandard
+          event={event([market('market-1')])}
+          onPress={onPress}
+          onOrder={onOrder}
+        />,
+      );
+
+      await userEvent
+        .setup()
+        .press(screen.getByTestId(EventCardTestIds.volumeFooter('event-1')));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onOrder).not.toHaveBeenCalled();
     });
   });
 
   describe('actions', () => {
-    it('keeps card navigation independent from Outcome actions', () => {
+    it.each([
+      [
+        'outcome content',
+        EventCardTestIds.outcomeContent('predict-next-outcome-event-1-yes'),
+      ],
+      ['card background', EventCardTestIds.background('kalshi', 'event-1')],
+    ] as const)(
+      'opens the Event from the %s without ordering',
+      async (_, testId) => {
+        const onPress = jest.fn();
+        const onOrder = jest.fn();
+
+        render(
+          <EventCardStandard
+            event={event([market('market-1')])}
+            onPress={onPress}
+            onOrder={onOrder}
+          />,
+        );
+
+        await userEvent.setup().press(screen.getByTestId(testId));
+
+        expect(onPress).toHaveBeenCalledTimes(1);
+        expect(onOrder).not.toHaveBeenCalled();
+      },
+    );
+
+    it('opens the Event from a tradeable row bar and orders only from the pills', async () => {
       const onPress = jest.fn();
       const onOrder = jest.fn();
       const value = event([market('market-1')]);
@@ -560,11 +623,16 @@ describe('EventCardStandard', () => {
       render(
         <EventCardStandard event={value} onPress={onPress} onOrder={onOrder} />,
       );
-      fireEvent.press(
-        screen.getByTestId('predict-next-event-content-kalshi-event-1'),
+      const user = userEvent.setup();
+
+      await user.press(
+        screen.getByTestId('predict-next-outcome-event-1-yes-bar'),
       );
-      fireEvent.press(screen.getByTestId('predict-next-outcome-event-1-yes'));
-      fireEvent.press(screen.getByTestId('predict-next-outcome-event-1-no'));
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onOrder).not.toHaveBeenCalled();
+
+      await user.press(screen.getByTestId('predict-next-outcome-event-1-yes'));
+      await user.press(screen.getByTestId('predict-next-outcome-event-1-no'));
 
       expect(onPress).toHaveBeenCalledTimes(1);
       expect(onOrder).toHaveBeenCalledTimes(2);
@@ -615,7 +683,8 @@ describe('EventCardStandard', () => {
       );
     });
 
-    it('shows a non-pressable neutral pill for an Outcome that is not tradeable', () => {
+    it('shows a non-pressable neutral pill for an Outcome that is not tradeable', async () => {
+      const onPress = jest.fn();
       const onOrder = jest.fn();
 
       render(
@@ -624,7 +693,7 @@ describe('EventCardStandard', () => {
             market('market-1', '0.31', { status: 'closed' }),
             market('market-2', '0.24'),
           ])}
-          onPress={jest.fn()}
+          onPress={onPress}
           onOrder={onOrder}
         />,
       );
@@ -644,18 +713,21 @@ describe('EventCardStandard', () => {
       expect(within(closedPill).getByText('31%')).toHaveStyle({
         color: lightTheme.colors.text.alternative,
       });
-      fireEvent.press(closedPill);
+      await userEvent.setup().press(closedPill);
+      expect(onPress).not.toHaveBeenCalled();
       expect(onOrder).not.toHaveBeenCalled();
 
       expect(activePill).toBeEnabled();
       expect(activePill).toHaveProp('accessibilityRole', 'button');
     });
 
-    it('shows non-pressable neutral pills without an order handler', () => {
+    it('shows non-pressable neutral pills without an order handler', async () => {
+      const onPress = jest.fn();
+
       render(
         <EventCardStandard
           event={event([market('market-1')])}
-          onPress={jest.fn()}
+          onPress={onPress}
         />,
       );
 
@@ -672,11 +744,15 @@ describe('EventCardStandard', () => {
       expect(
         screen.queryByRole('button', { name: /Election winner/ }),
       ).not.toBeOnTheScreen();
+
+      await userEvent.setup().press(yesPill);
+
+      expect(onPress).not.toHaveBeenCalled();
     });
 
     it.each([undefined, '0'])(
       'shows a disabled neutral "-" pill when Ask Price is %p',
-      (askPrice) => {
+      async (askPrice) => {
         const onOrder = jest.fn();
         const onPress = jest.fn();
 
@@ -709,7 +785,7 @@ describe('EventCardStandard', () => {
           screen.queryByTestId('predict-next-outcome-event-1-yes-bar'),
         ).not.toBeOnTheScreen();
 
-        fireEvent.press(yesPill);
+        await userEvent.setup().press(yesPill);
         expect(onOrder).not.toHaveBeenCalled();
         expect(onPress).not.toHaveBeenCalled();
       },
@@ -953,12 +1029,47 @@ describe('EventCardStandard trending', () => {
       ).toHaveTextContent('Grammys · Tonight');
     });
 
-    it('falls back to the close date and volume without a subtitle', () => {
+    it('falls back to the close date without a subtitle', () => {
       renderCard({ event: albumOfTheYear({ subtitle: undefined }) });
 
       expect(
         screen.getByTestId(`predict-next-event-subtitle-${EVENT_ID}`),
-      ).toHaveTextContent('Closes Feb 2027 · $2.1M');
+      ).toHaveTextContent('Closes Feb 2027', { exact: true });
+    });
+  });
+
+  describe('volume footer', () => {
+    it('shows the volume at the bottom of the card, not in the subtitle', () => {
+      renderCard();
+
+      expect(
+        screen.getByTestId(`predict-next-event-subtitle-${EVENT_ID}`),
+      ).not.toHaveTextContent('$2.1M');
+      expect(
+        screen.getByTestId(`predict-next-event-volume-${EVENT_ID}`),
+      ).toHaveTextContent('$2.1M vol.', { exact: true });
+    });
+
+    it('omits the footer when the Event has no volume', () => {
+      renderCard({ event: albumOfTheYear({ volume: undefined }) });
+
+      expect(
+        screen.queryByTestId(EventCardTestIds.volumeFooter(EVENT_ID)),
+      ).not.toBeOnTheScreen();
+    });
+
+    it('opens the Event from the footer without ordering', async () => {
+      const onPress = jest.fn();
+      const onOrder = jest.fn();
+
+      renderCard({ onPress, onOrder });
+
+      await userEvent
+        .setup()
+        .press(screen.getByTestId(EventCardTestIds.volumeFooter(EVENT_ID)));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(onOrder).not.toHaveBeenCalled();
     });
   });
 
@@ -1004,9 +1115,10 @@ describe('EventCardStandard trending', () => {
 
     it.each([undefined, '0'])(
       'shows a disabled neutral "-" pill and price unavailable label when Ask Price is %p',
-      (askPrice) => {
+      async (askPrice) => {
         const album = albumOfTheYear();
         const [swift, ...others] = album.markets;
+        const onPress = jest.fn();
         const onOrder = jest.fn();
 
         renderCard({
@@ -1026,6 +1138,7 @@ describe('EventCardStandard trending', () => {
               ...others,
             ],
           },
+          onPress,
           onOrder,
         });
 
@@ -1045,7 +1158,8 @@ describe('EventCardStandard trending', () => {
           ),
         ).toBeOnTheScreen();
 
-        fireEvent.press(pill);
+        await userEvent.setup().press(pill);
+        expect(onPress).not.toHaveBeenCalled();
         expect(onOrder).not.toHaveBeenCalled();
       },
     );
@@ -1112,14 +1226,18 @@ describe('EventCardStandard trending', () => {
   });
 
   describe('actions', () => {
-    it('orders the yes Outcome of each tapped row', () => {
+    it('orders the yes Outcome of each tapped price without opening the Event', async () => {
+      const onPress = jest.fn();
       const onOrder = jest.fn();
       const album = albumOfTheYear();
 
-      renderCard({ event: album, onOrder });
-      fireEvent.press(screen.getByTestId(priceTestId(SWIFT)));
-      fireEvent.press(screen.getByTestId(priceTestId(EILISH)));
+      renderCard({ event: album, onPress, onOrder });
 
+      const user = userEvent.setup();
+      await user.press(screen.getByTestId(priceTestId(SWIFT)));
+      await user.press(screen.getByTestId(priceTestId(EILISH)));
+
+      expect(onPress).not.toHaveBeenCalled();
       expect(onOrder).toHaveBeenCalledTimes(2);
       expect(onOrder).toHaveBeenNthCalledWith(
         1,
@@ -1135,22 +1253,52 @@ describe('EventCardStandard trending', () => {
       );
     });
 
-    it('opens the Event from the title without ordering', () => {
+    it.each([
+      ['category header', EventCardTestIds.trendingHeaderContent(EVENT_ID)],
+      ['event header', `predict-next-event-content-kalshi-${EVENT_ID}`],
+      [
+        'first outcome row',
+        EventCardTestIds.outcomeContent(priceTestId(SWIFT)),
+      ],
+      [
+        'second outcome row',
+        EventCardTestIds.outcomeContent(priceTestId(EILISH)),
+      ],
+    ] as const)(
+      'opens the Event from the %s without ordering',
+      async (_, testId) => {
+        const onPress = jest.fn();
+        const onOrder = jest.fn();
+
+        renderCard({ onPress, onOrder });
+
+        await userEvent.setup().press(screen.getByTestId(testId));
+
+        expect(onPress).toHaveBeenCalledTimes(1);
+        expect(onOrder).not.toHaveBeenCalled();
+      },
+    );
+
+    it('opens the Event from the card background without ordering', async () => {
       const onPress = jest.fn();
       const onOrder = jest.fn();
 
       renderCard({ onPress, onOrder });
-      fireEvent.press(
-        screen.getByTestId(`predict-next-event-content-kalshi-${EVENT_ID}`),
-      );
+
+      await userEvent
+        .setup()
+        .press(
+          screen.getByTestId(EventCardTestIds.background('kalshi', EVENT_ID)),
+        );
 
       expect(onPress).toHaveBeenCalledTimes(1);
       expect(onOrder).not.toHaveBeenCalled();
     });
 
-    it('shows a non-pressable neutral pill for a Market that is not tradeable', () => {
+    it('shows a non-pressable neutral pill for a Market that is not tradeable', async () => {
       const album = albumOfTheYear();
       const [swift, ...others] = album.markets;
+      const onPress = jest.fn();
       const onOrder = jest.fn();
 
       renderCard({
@@ -1158,6 +1306,7 @@ describe('EventCardStandard trending', () => {
           ...album,
           markets: [{ ...swift, status: 'closed' }, ...others],
         },
+        onPress,
         onOrder,
       });
 
@@ -1171,7 +1320,8 @@ describe('EventCardStandard trending', () => {
       expect(within(closedPill).getByText('34%')).toHaveStyle({
         color: lightTheme.colors.text.alternative,
       });
-      fireEvent.press(closedPill);
+      await userEvent.setup().press(closedPill);
+      expect(onPress).not.toHaveBeenCalled();
       expect(onOrder).not.toHaveBeenCalled();
 
       expect(screen.getByTestId(priceTestId(EILISH))).toBeEnabled();
@@ -1181,8 +1331,9 @@ describe('EventCardStandard trending', () => {
       );
     });
 
-    it('shows non-pressable pills without an order handler', () => {
-      renderCard();
+    it('shows non-pressable pills without an order handler', async () => {
+      const onPress = jest.fn();
+      renderCard({ onPress });
 
       expect(screen.getByTestId(priceTestId(SWIFT))).toHaveTextContent('34%');
       expect(screen.getByTestId(priceTestId(EILISH))).toHaveTextContent('22%');
@@ -1204,6 +1355,10 @@ describe('EventCardStandard trending', () => {
           name: 'Album of the Year, Billie Eilish 22%',
         }),
       ).not.toBeOnTheScreen();
+
+      await userEvent.setup().press(screen.getByTestId(priceTestId(SWIFT)));
+
+      expect(onPress).not.toHaveBeenCalled();
     });
   });
 });

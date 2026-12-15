@@ -8,7 +8,6 @@ import {
 } from '@metamask/transaction-controller';
 import { useSelector } from 'react-redux';
 import {
-  selectDepositLimits,
   selectMetaMaskPayFlags,
   PrefilledAmountConfig,
 } from '../../../../../selectors/featureFlagController/confirmations';
@@ -36,6 +35,7 @@ import { useTransactionPayBalance } from '../pay/useTransactionPayBalance';
 import { useTransactionPayFiatPayment } from '../pay/useTransactionPayData';
 import { useTransactionPayAvailableTokens } from '../pay/useTransactionPayAvailableTokens';
 import { useParams } from '../../../../../util/navigation/navUtils';
+import { dotAndCommaDecimalFormatter } from '../../../../../util/number/bigint';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../constants/confirmations';
 import { decodePaymentTokenAssetId } from '../../../../../util/transactions/payment-token';
 
@@ -75,11 +75,6 @@ export interface DepositPrefillResult {
    * Undefined when there is no prefill amount.
    */
   percentage: number | undefined;
-  /**
-   * True when the computed percentage amount was reduced by a deposit limit.
-   * Limit-capped prefills must not go through the Max/percentage path.
-   */
-  isLimitCapped: boolean;
   status: DepositPrefillStatus;
 }
 
@@ -102,13 +97,16 @@ export function useDepositPrefillAmount({
   autoSelectFiatPayment?: boolean;
 } = {}): DepositPrefillResult {
   const transactionMeta = useTransactionMetadataRequest() as TransactionMeta;
-  const { amount } = useParams<{ amount?: string }>();
+  const { amount: rawAmount } = useParams<{ amount?: string }>();
+  const amount =
+    rawAmount === undefined
+      ? undefined
+      : dotAndCommaDecimalFormatter(rawAmount);
   const { payToken } = useTransactionPayToken();
   const fiatPayment = useTransactionPayFiatPayment();
   const { availableTokens } = useTransactionPayAvailableTokens();
 
   const { prefilledAmount } = useSelector(selectMetaMaskPayFlags);
-  const depositLimits = useSelector(selectDepositLimits);
   const stablecoins = useSelector(selectStablecoins);
 
   const prefilledAmountConfig = useMemo((): PrefilledAmountConfig => {
@@ -119,15 +117,6 @@ export function useDepositPrefillAmount({
     }
     return prefilledAmount.default;
   }, [transactionMeta, prefilledAmount]);
-
-  const depositLimit = useMemo(() => {
-    for (const [type, limit] of Object.entries(depositLimits)) {
-      if (hasTransactionType(transactionMeta, [type as TransactionType])) {
-        return limit;
-      }
-    }
-    return undefined;
-  }, [transactionMeta, depositLimits]);
 
   const isMoneyAccountDeposit = hasTransactionType(
     transactionMeta,
@@ -209,12 +198,11 @@ export function useDepositPrefillAmount({
   const tokenKey = `${payToken?.assetId}:${accountOverride}`;
   const [committedKey, setCommittedKey] = useState<string | null>(null);
 
-  const { prefillAmount, percentage, isLimitCapped } = useMemo(() => {
+  const { prefillAmount, percentage } = useMemo(() => {
     if (!enabled || !balanceUsd || balanceUsd <= 0 || !payToken) {
       return {
         prefillAmount: undefined,
         percentage: undefined,
-        isLimitCapped: false,
       };
     }
 
@@ -222,7 +210,6 @@ export function useDepositPrefillAmount({
       return {
         prefillAmount: amount,
         percentage: undefined,
-        isLimitCapped: false,
       };
     }
 
@@ -248,19 +235,12 @@ export function useDepositPrefillAmount({
       return {
         prefillAmount: undefined,
         percentage: undefined,
-        isLimitCapped: false,
       };
     }
 
-    const capped =
-      depositLimit !== undefined && raw.isGreaterThan(depositLimit);
-
     return {
-      prefillAmount: formatFiatAmount(
-        capped ? new BigNumber(depositLimit) : raw,
-      ),
+      prefillAmount: formatFiatAmount(raw),
       percentage: nextPercentage,
-      isLimitCapped: capped,
     };
   }, [
     amount,
@@ -268,7 +248,6 @@ export function useDepositPrefillAmount({
     enabled,
     balanceUsd,
     payToken,
-    depositLimit,
     stablecoins,
   ]);
 
@@ -329,7 +308,6 @@ export function useDepositPrefillAmount({
   return {
     prefillAmount,
     percentage,
-    isLimitCapped,
     status,
   };
 }
