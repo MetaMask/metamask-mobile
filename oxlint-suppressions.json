@@ -18048,11 +18048,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/components/send/amount/amount.styles.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/components/send/amount/amount.test.tsx": {
     "typescript/promise-function-async": {
       "count": 1
@@ -18097,7 +18092,7 @@
   },
   "app/components/Views/confirmations/components/transactions/custom-amount/custom-amount.styles.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/Views/confirmations/components/transactions/custom-amount/custom-amount.utils.ts": {
