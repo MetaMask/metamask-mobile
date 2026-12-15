@@ -628,6 +628,11 @@ describe('PerpsHomeView', () => {
       ).toBeNull();
       expect(
         screen.queryByTestId(
+          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+        ),
+      ).toBeNull();
+      expect(
+        screen.queryByTestId(
           PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
         ),
       ).toBeNull();
@@ -636,6 +641,25 @@ describe('PerpsHomeView', () => {
           PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON,
         ),
       ).toBeNull();
+    });
+
+    it('shows per-exchange cross margin metrics on a funded exchange card when cross margin is enabled', async () => {
+      renderPerpsHomeView({
+        ...perpsTwoExchangeState('crossOnHyperliquid'),
+        crossMarginEnabled: true,
+      });
+      await openBreakdown();
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+          ),
+        ).toHaveTextContent(formatCrossMarginRatio(0.25));
+      });
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+      ).toBeOnTheScreen();
     });
 
     it('keeps the full single-pool sheet when only one exchange reports', async () => {

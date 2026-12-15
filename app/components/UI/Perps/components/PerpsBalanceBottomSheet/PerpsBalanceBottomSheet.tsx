@@ -32,6 +32,7 @@ import {
   usePerpsVenueBalances,
   type PerpsVenueBalance,
 } from '../../hooks/stream';
+import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsDefaultProvider } from '../../selectors/perpsController';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
@@ -78,6 +79,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   });
   const { isMultiProviderEnabled } = usePerpsProvider();
   const { venues } = usePerpsVenueBalances({ throttleMs: 1000 });
+  const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
   const defaultProvider =
     useSelector(selectPerpsDefaultProvider) ?? PROVIDER_CONFIG.DefaultProvider;
   const orderedVenues = useMemo(
@@ -353,6 +355,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                     venue={venue}
                     isDefault={venue.providerId === defaultProvider}
                     privacyMode={privacyMode}
+                    showCrossMargin={isCrossMarginEnabled}
                     onInfoPress={handleInfoPress}
                   />
                 ))}

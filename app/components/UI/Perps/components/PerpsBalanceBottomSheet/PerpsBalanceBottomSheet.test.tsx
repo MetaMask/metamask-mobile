@@ -51,7 +51,13 @@ let mockPerpsAccount: {
 
 let mockAggregate: { status: 'complete' | 'partial' } | null = null;
 let mockIsMultiProviderEnabled = false;
+let mockIsCrossMarginEnabled = false;
 let mockVenues: PerpsVenueBalance[] = [];
+
+jest.mock('../../selectors/featureFlags', () => ({
+  ...jest.requireActual('../../selectors/featureFlags'),
+  selectPerpsCrossMarginEnabledFlag: () => mockIsCrossMarginEnabled,
+}));
 
 /** A complete account state; only the fields a test varies need overrides. */
 const venueState = (overrides: Partial<AccountState> = {}): AccountState => ({
@@ -156,6 +162,7 @@ describe('PerpsBalanceBottomSheet', () => {
     mockIsEligibilityModalVisible = false;
     mockIsEligible = true;
     mockIsMultiProviderEnabled = false;
+    mockIsCrossMarginEnabled = false;
     mockVenues = [];
     mockAggregate = null;
     mockPerpsAccount = {
@@ -434,6 +441,7 @@ describe('PerpsBalanceBottomSheet', () => {
   describe('per-exchange breakdown (Lighter flag on, two exchanges reporting)', () => {
     beforeEach(() => {
       mockIsMultiProviderEnabled = true;
+      mockIsCrossMarginEnabled = true;
     });
 
     it('titles the sheet Your perps account and shows the total with its P&L', () => {
@@ -504,6 +512,7 @@ describe('PerpsBalanceBottomSheet', () => {
     });
 
     it('shows the cross margin metric rows only on a funded exchange card', () => {
+      mockIsCrossMarginEnabled = true;
       mockVenues = [hyperliquidFunded(), lighterEmpty()];
       const { getByTestId, queryByTestId } = renderSheet();
 
@@ -524,7 +533,20 @@ describe('PerpsBalanceBottomSheet', () => {
       ).not.toBeOnTheScreen();
     });
 
+    it('hides per-exchange cross margin metrics when the cross margin flag is off', () => {
+      mockIsCrossMarginEnabled = false;
+      mockVenues = [hyperliquidFunded(), lighterEmpty()];
+      const { queryByTestId } = renderSheet();
+
+      expect(
+        queryByTestId(
+          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
     it('opens the explanation from a metric label on a venue card', () => {
+      mockIsCrossMarginEnabled = true;
       mockVenues = [hyperliquidFunded(), lighterEmpty()];
       const { getByTestId } = renderSheet();
 

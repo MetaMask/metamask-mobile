@@ -110,6 +110,7 @@ interface PerpsVenueBalanceCardProps {
   venue: PerpsVenueBalance;
   isDefault: boolean;
   privacyMode: boolean;
+  showCrossMargin: boolean;
   onInfoPress: (key: PerpsCrossMarginSummaryTooltipKey) => void;
 }
 
@@ -122,6 +123,7 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
   venue,
   isDefault,
   privacyMode,
+  showCrossMargin,
   onInfoPress,
 }) => {
   const { providerId } = venue;
@@ -193,7 +195,7 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
             </SensitiveText>
           </Box>
         </Box>
-        {isFunded ? (
+        {isFunded && showCrossMargin ? (
           <>
             <Box className="h-px w-full bg-default" accessible={false} />
             <PerpsCrossMarginSummary
