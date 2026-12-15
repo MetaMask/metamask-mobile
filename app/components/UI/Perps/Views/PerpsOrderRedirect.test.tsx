@@ -30,6 +30,8 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: jest.fn(),
   StackActions: {
     replace: jest.fn(),
+    push: jest.fn(),
+    popToTop: jest.fn(),
   },
 }));
 
@@ -69,6 +71,11 @@ jest.mock('../../../../util/errorUtils', () => ({
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
+const mockNavigationListeners: Record<string, () => void> = {};
+const mockAddListener = jest.fn((event: string, handler: () => void) => {
+  mockNavigationListeners[event] = handler;
+  return jest.fn();
+});
 const mockDepositWithOrder = jest.fn();
 const mockShowToast = jest.fn();
 const mockToastOptions = {
@@ -93,6 +100,7 @@ describe('PerpsOrderRedirect', () => {
       navigate: mockNavigate,
       goBack: mockGoBack,
       dispatch: mockDispatch,
+      addListener: mockAddListener,
     } as never);
 
     mockUseRoute.mockReturnValue({
@@ -343,33 +351,110 @@ describe('PerpsOrderRedirect', () => {
     });
   });
 
-  it('forwards stayOnCurrentScreen onto the confirmation screen', async () => {
-    mockUseRoute.mockReturnValue({
-      key: 'test',
-      name: 'PerpsOrderRedirect',
-      params: {
-        direction: 'long',
-        asset: 'ETH',
-        leverage: 8,
-        stayOnCurrentScreen: true,
-      },
-    } as never);
-    mockUsePerpsConnection.mockReturnValue({
-      isConnected: true,
-      isInitialized: true,
-    } as never);
-    mockDepositWithOrder.mockResolvedValue(undefined);
-    (StackActions.replace as jest.Mock).mockReturnValue({ type: 'REPLACE' });
+  describe('sheet entry (stayOnCurrentScreen)', () => {
+    const arrange = (connected: boolean) => {
+      mockUseRoute.mockReturnValue({
+        key: 'test',
+        name: 'PerpsOrderRedirect',
+        params: {
+          direction: 'long',
+          asset: 'ETH',
+          leverage: 8,
+          source: 'trader_feed',
+          stayOnCurrentScreen: true,
+        },
+      } as never);
+      mockUsePerpsConnection.mockReturnValue({
+        isConnected: connected,
+        isInitialized: connected,
+      } as never);
+      (StackActions.push as jest.Mock).mockReturnValue({ type: 'PUSH' });
+      (StackActions.popToTop as jest.Mock).mockReturnValue({
+        type: 'POP_TO_TOP',
+      });
+    };
 
-    render(<PerpsOrderRedirect />);
+    it('opens the sheet with its loader before the connection is ready', () => {
+      arrange(false);
 
-    await waitFor(() => {
-      expect(StackActions.replace).toHaveBeenCalledWith(
+      const { toJSON } = render(<PerpsOrderRedirect />);
+
+      expect(StackActions.push).toHaveBeenCalledWith(
         Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
         expect.objectContaining({
+          direction: 'long',
+          asset: 'ETH',
+          leverage: 8,
+          useBottomSheet: true,
+          forceBottomSheet: true,
           stayOnCurrentScreen: true,
         }),
       );
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'PUSH' });
+      expect(startPerpsTradeSheetInteractiveTrace).toHaveBeenCalledWith(
+        'trader_feed',
+      );
+      expect(mockDepositWithOrder).not.toHaveBeenCalled();
+      // The sheet carries the loader, so this screen draws nothing.
+      expect(toJSON()).toBeNull();
+    });
+
+    it('creates the deposit under the open sheet without replacing it', async () => {
+      arrange(true);
+      mockDepositWithOrder.mockResolvedValue(undefined);
+
+      render(<PerpsOrderRedirect />);
+
+      await waitFor(() => {
+        expect(mockDepositWithOrder).toHaveBeenCalledTimes(1);
+      });
+      expect(StackActions.push).toHaveBeenCalledTimes(1);
+      expect(StackActions.replace).not.toHaveBeenCalled();
+      expect(startPerpsTradeSheetInteractiveTrace).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the sheet and leaves when the deposit fails', async () => {
+      arrange(true);
+      mockDepositWithOrder.mockRejectedValue(new Error('Failed to create'));
+
+      render(<PerpsOrderRedirect />);
+
+      await waitFor(() => {
+        expect(mockShowToast).toHaveBeenCalledWith(
+          mockToastOptions.accountManagement.oneClickTrade.txCreationFailed,
+        );
+      });
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'POP_TO_TOP' });
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('leaves once the sheet above it closes', () => {
+      arrange(false);
+      render(<PerpsOrderRedirect />);
+
+      // The initial focus must not leave; only a focus after the sheet covered it.
+      mockNavigationListeners.focus();
+      expect(mockGoBack).not.toHaveBeenCalled();
+
+      mockNavigationListeners.blur();
+      mockNavigationListeners.focus();
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the replace flow for a venue-balance provider', async () => {
+      arrange(true);
+      mockOrderProvider = 'lighter';
+      (StackActions.replace as jest.Mock).mockReturnValue({ type: 'REPLACE' });
+
+      render(<PerpsOrderRedirect />);
+
+      await waitFor(() => {
+        expect(StackActions.replace).toHaveBeenCalledWith(
+          Routes.PERPS.BALANCE_ORDER,
+          expect.objectContaining({ providerId: 'lighter' }),
+        );
+      });
+      expect(StackActions.push).not.toHaveBeenCalled();
     });
   });
 
@@ -493,6 +578,10 @@ describe('PerpsOrderRedirect', () => {
         isConnected: false,
         isInitialized: false,
       } as never);
+      (StackActions.push as jest.Mock).mockReturnValue({ type: 'PUSH' });
+      (StackActions.popToTop as jest.Mock).mockReturnValue({
+        type: 'POP_TO_TOP',
+      });
 
       render(<PerpsOrderRedirect />);
 
@@ -503,7 +592,8 @@ describe('PerpsOrderRedirect', () => {
       expect(mockShowToast).toHaveBeenCalledWith(
         mockToastOptions.accountManagement.oneClickTrade.txCreationFailed,
       );
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      // The loading sheet is open above this screen, so it is closed with it.
+      expect(mockDispatch).toHaveBeenCalledWith({ type: 'POP_TO_TOP' });
       expect(mockDepositWithOrder).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();

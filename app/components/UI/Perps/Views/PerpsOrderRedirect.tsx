@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import {
   useNavigation,
@@ -69,6 +69,80 @@ const PerpsOrderRedirect: React.FC = () => {
   const { showToast, PerpsToastOptions } = usePerpsToasts();
 
   const hasStartedRef = useRef(false);
+  const hasBlurredRef = useRef(false);
+  const hasOpenedSheetRef = useRef(false);
+  // A sheet entry opens the confirmation sheet right away, with its own
+  // loader, instead of waiting for the connection and the deposit transaction.
+  // Lighter has no deposit transaction and keeps its balance order route.
+  const opensSheetFirst =
+    Boolean(stayOnCurrentScreen) && !isVenueBalanceFunded(orderProvider);
+
+  const confirmationParams = useMemo(
+    () => ({
+      direction,
+      asset,
+      leverage,
+      source: orderSource,
+      useBottomSheet: true,
+      forceBottomSheet: true,
+      ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
+      ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
+      ...(isCopyTrade ? { isCopyTrade: true } : {}),
+    }),
+    [
+      direction,
+      asset,
+      leverage,
+      orderSource,
+      stayOnCurrentScreen,
+      copyTradeOrigin,
+      isCopyTrade,
+    ],
+  );
+
+  // Pushed rather than replacing this screen, so the deposit below keeps
+  // running here while the sheet shows its loader.
+  useEffect(() => {
+    if (!opensSheetFirst || hasOpenedSheetRef.current) {
+      return;
+    }
+    hasOpenedSheetRef.current = true;
+    startPerpsTradeSheetInteractiveTrace(orderSource);
+    navigation.dispatch(
+      StackActions.push(
+        Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+        confirmationParams,
+      ),
+    );
+  }, [opensSheetFirst, orderSource, navigation, confirmationParams]);
+
+  // This screen is only a host: once the sheet above it closes, leave too.
+  useEffect(() => {
+    if (!opensSheetFirst) {
+      return;
+    }
+    const unsubscribeBlur = navigation.addListener('blur', () => {
+      hasBlurredRef.current = true;
+    });
+    const unsubscribeFocus = navigation.addListener('focus', () => {
+      if (hasBlurredRef.current) {
+        navigation.goBack();
+      }
+    });
+    return () => {
+      unsubscribeBlur();
+      unsubscribeFocus();
+    };
+  }, [opensSheetFirst, navigation]);
+
+  // Leaves a failed entry: the sheet above this screen first, when it is open.
+  const dismissAfterFailure = useCallback(() => {
+    if (hasOpenedSheetRef.current) {
+      navigation.dispatch(StackActions.popToTop());
+      return;
+    }
+    navigation.goBack();
+  }, [navigation]);
 
   useEffect(() => {
     if (!stayOnCurrentScreen || isConnected) {
@@ -81,12 +155,12 @@ const PerpsOrderRedirect: React.FC = () => {
       showToast(
         PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
       );
-      navigation.goBack();
+      dismissAfterFailure();
     }, SHEET_CONNECTION_TIMEOUT_MS);
     return () => clearTimeout(timeoutId);
   }, [
     isConnected,
-    navigation,
+    dismissAfterFailure,
     showToast,
     PerpsToastOptions,
     stayOnCurrentScreen,
@@ -99,7 +173,9 @@ const PerpsOrderRedirect: React.FC = () => {
     if (hasStartedRef.current) return;
     hasStartedRef.current = true;
 
-    startPerpsTradeSheetInteractiveTrace(orderSource);
+    if (!opensSheetFirst) {
+      startPerpsTradeSheetInteractiveTrace(orderSource);
+    }
 
     // Venue-balance orders (Lighter) have no deposit transaction; they open the
     // same sheet, funded from the venue.
@@ -134,19 +210,16 @@ const PerpsOrderRedirect: React.FC = () => {
         Logger.log(
           '[PerpsOrderRedirect] depositWithOrder resolved, navigating to confirmation',
         );
+        // The open sheet picks the new approval up on its own.
+        if (hasOpenedSheetRef.current) {
+          return;
+        }
         // Replace current screen with confirmation (no back to loader)
         navigation.dispatch(
-          StackActions.replace(Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS, {
-            direction,
-            asset,
-            leverage,
-            source: orderSource,
-            useBottomSheet: true,
-            forceBottomSheet: true,
-            ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
-            ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
-            ...(isCopyTrade ? { isCopyTrade: true } : {}),
-          }),
+          StackActions.replace(
+            Routes.FULL_SCREEN_CONFIRMATIONS.CONFIRMATIONS,
+            confirmationParams,
+          ),
         );
       } catch (error: unknown) {
         failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
@@ -164,7 +237,7 @@ const PerpsOrderRedirect: React.FC = () => {
           PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
         );
         // Go back to token details on failure
-        navigation.goBack();
+        dismissAfterFailure();
       }
     };
 
@@ -189,6 +262,9 @@ const PerpsOrderRedirect: React.FC = () => {
     copyTradeOrigin,
     isCopyTrade,
     orderSource,
+    opensSheetFirst,
+    confirmationParams,
+    dismissAfterFailure,
     transactionActiveAbTests,
     depositWithOrder,
     orderProvider,
@@ -197,10 +273,15 @@ const PerpsOrderRedirect: React.FC = () => {
     PerpsToastOptions,
   ]);
 
-  // Staying on the presenting screen means the redirect arrives through the
-  // transparent Perps modal stack. The pending indicator does not fill the
-  // page, and it does not take touches, so the feed stays usable until the
-  // sheet replaces this screen.
+  // The sheet above carries the loader.
+  if (opensSheetFirst) {
+    return null;
+  }
+
+  // Lighter keeps the balance order route. The redirect arrives through the
+  // transparent Perps modal stack, and its pending indicator does not fill the
+  // page or take touches, so the feed stays usable until the sheet replaces
+  // this screen.
   if (stayOnCurrentScreen) {
     return (
       <Box className="flex-1 items-center pt-20" pointerEvents="box-none">
