@@ -1408,7 +1408,9 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
               ...(copyTradeOrigin?.authorId
                 ? { authorTraderId: copyTradeOrigin.authorId }
                 : {}),
-              metamaskFeeUsd: feeResults.metamaskFee,
+              ...(feeResults.metamaskFeeRate !== undefined
+                ? { metamaskFeeUsd: feeResults.metamaskFee }
+                : {}),
             }),
           );
         }

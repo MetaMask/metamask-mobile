@@ -5753,8 +5753,10 @@ describe('Pro fee display format', () => {
         screen.getByTestId(ids.SUMMARY_FEES_VALUE_MAKER),
       ).toHaveTextContent('Maker 0.020%');
     });
+    // The maker side of the pair is priced as a resting limit by the
+    // controller's stream default; the read itself is core's.
     expect(calculateFees()).toHaveBeenCalledWith(
-      expect.objectContaining({ orderType: 'limit', isMaker: true }),
+      expect.objectContaining({ isMaker: true }),
     );
 
     fireEvent.press(screen.getByTestId(ids.REDUCE_ONLY));
@@ -5805,11 +5807,10 @@ describe('Pro fee display format', () => {
     expect(
       screen.queryByTestId(ids.SUMMARY_FEES_VALUE_TAKER),
     ).not.toBeOnTheScreen();
+    // The stream prices the taker side as a market fill and the maker side
+    // as a resting limit by default; pricing per order type is core's read.
     expect(calculateFees()).toHaveBeenCalledWith(
-      expect.objectContaining({ orderType: 'twap' }),
-    );
-    expect(calculateFees()).not.toHaveBeenCalledWith(
-      expect.objectContaining({ orderType: 'limit' }),
+      expect.objectContaining({ isMaker: false }),
     );
   });
 });

@@ -31,6 +31,8 @@ import {
   type PerpsMarketData,
   type PerpsUserDataSnapshot,
   type PerpsProviderType,
+  type PerpsFeeRates,
+  type OrderType,
   findEvmAccount,
 } from '@metamask/perps-controller';
 import { store } from '../../../../store';
@@ -153,6 +155,10 @@ interface StreamSubscription<T> {
   // Venue this subscriber wants data for (TAT-4407). Omitted subscribers
   // follow the active/default venue, which keeps existing callers working.
   providerId?: PerpsProviderType;
+  // Fee-rates subscription pricing inputs (feeRates channel only): the order
+  // type both sides are priced for and the priced amount.
+  orderType?: OrderType;
+  amount?: string;
 }
 
 const DYNAMIC_DEX_SNAPSHOT_UNAVAILABLE =
@@ -532,6 +538,9 @@ abstract class StreamChannel<T> {
     throttleMs?: number;
     symbols?: string[];
     providerId?: PerpsProviderType;
+    // Fee-rates subscription pricing inputs (feeRates channel only).
+    orderType?: OrderType;
+    amount?: string;
   }): () => void {
     const id = Math.random().toString(36);
 
@@ -3224,6 +3233,232 @@ class MarketDataChannel extends StreamChannel<PerpsMarketData[]> {
   }
 }
 
+/**
+ * One fee-rates subscription's identity: the venue, the market, the order
+ * type both sides are priced for, and the priced amount. Two subscribers that
+ * agree on all four share one controller read; anything else differs, because
+ * the read prices those inputs.
+ */
+const buildFeeRatesChannelKey = (
+  providerId: PerpsProviderType | undefined,
+  symbol: string,
+  orderType: OrderType | undefined,
+  amount: string | undefined,
+): string =>
+  [
+    providerId ?? 'default',
+    symbol,
+    orderType ?? 'default-order-type',
+    amount ?? 'no-amount',
+  ].join('|');
+
+/**
+ * Post-discount maker and taker fee rates for the selected account, one
+ * controller read per distinct subscription identity. Core's
+ * `subscribeToFeeRates` re-reads on the account's own fills, an account
+ * switch, a Rewards change or a trading-fee-grant expiry, and keeps the last
+ * read current while a re-read is in flight; `onError` reports the failed
+ * read without erasing it.
+ */
+class FeeRatesStreamChannel extends StreamChannel<PerpsFeeRates | null> {
+  // Key -> latest resolved rates for that subscription identity. A key that
+  // has not reported stays absent, so a subscriber never sees another
+  // subscription's rates.
+  private readonly ratesByKey = new Map<string, PerpsFeeRates>();
+  private readonly controllerUnsubscribesByKey = new Map<string, () => void>();
+
+  private keyForSubscriber(
+    subscriber: StreamSubscription<PerpsFeeRates | null>,
+  ): string {
+    return buildFeeRatesChannelKey(
+      subscriber.providerId,
+      subscriber.symbols?.[0] ?? '',
+      subscriber.orderType,
+      subscriber.amount,
+    );
+  }
+
+  protected connect() {
+    // One controller stream per distinct subscription identity among the
+    // current subscribers.
+    this.subscribers.forEach((subscriber) => {
+      this.connectKey(this.keyForSubscriber(subscriber));
+    });
+  }
+
+  private connectKey(key: string): void {
+    if (this.controllerUnsubscribesByKey.has(key)) {
+      return;
+    }
+    // Fee rates are controller REST reads, not socket streams: the read is
+    // available as soon as the controller is, and the controller's own
+    // channel lifecycle (its provider guard, rebinds and retries) governs
+    // the read after that. Only a controller reinitialization defers it.
+    if (Engine.context.PerpsController.isCurrentlyReinitializing()) {
+      this.deferConnect(PERPS_CONSTANTS.ReconnectionCleanupDelayMs);
+      return;
+    }
+    const [venueKey, symbol, orderType, amount] = key.split('|');
+    const providerId =
+      venueKey === 'default' ? undefined : (venueKey as PerpsProviderType);
+    const subscriptionContext = this.getSubscriptionContext();
+    const controllerUnsubscribe =
+      Engine.context.PerpsController.subscribeToFeeRates({
+        symbol,
+        ...(orderType !== 'default-order-type'
+          ? { orderType: orderType as OrderType }
+          : {}),
+        ...(amount !== 'no-amount' ? { amount } : {}),
+        ...(providerId ? { providerId } : {}),
+        callback: (rates: PerpsFeeRates) => {
+          if (!this.isSubscriptionContextCurrent(subscriptionContext)) {
+            return;
+          }
+          this.ratesByKey.set(key, rates);
+          this.deliverToKey(key, rates);
+        },
+        onError: (error: Error) => {
+          this.deliverErrorToKey(key, error);
+        },
+        onReset: () => {
+          // The controller moved the stream to another provider or account:
+          // every cached rate belongs to the previous context now, so clear
+          // them all and let the reopened reads deliver the new context's.
+          this.ratesByKey.clear();
+          this.notifyClearedSubscribers();
+        },
+      });
+    this.controllerUnsubscribesByKey.set(key, controllerUnsubscribe);
+  }
+
+  private closeKey(key: string): void {
+    const controllerUnsubscribe = this.controllerUnsubscribesByKey.get(key);
+    if (!controllerUnsubscribe) {
+      return;
+    }
+    controllerUnsubscribe();
+    this.controllerUnsubscribesByKey.delete(key);
+    this.ratesByKey.delete(key);
+  }
+
+  private deliverToKey(key: string, rates: PerpsFeeRates): void {
+    // getPayloadForSubscriber hands each subscriber only its own identity's
+    // rates, so this broadcast reaches just the key's subscribers.
+    this.notifySubscribers(rates, 'fresh');
+  }
+
+  private deliverErrorToKey(key: string, error: Error): void {
+    this.subscribers.forEach((subscriber) => {
+      if (this.keyForSubscriber(subscriber) === key) {
+        subscriber.onError?.(error);
+      }
+    });
+  }
+
+  public disconnect() {
+    super.disconnect();
+    this.controllerUnsubscribesByKey.forEach((controllerUnsubscribe) => {
+      controllerUnsubscribe();
+    });
+    this.controllerUnsubscribesByKey.clear();
+  }
+
+  protected getPayloadForSubscriber(
+    subscriber: StreamSubscription<PerpsFeeRates | null>,
+  ): PerpsFeeRates | undefined {
+    // An identity that has not reported yet gets nothing rather than another
+    // identity's rates.
+    return this.ratesByKey.get(this.keyForSubscriber(subscriber));
+  }
+
+  protected getCachedData(): PerpsFeeRates | null {
+    return null;
+  }
+
+  protected getCachedDataForSubscription(
+    params: Pick<
+      StreamSubscription<PerpsFeeRates | null>,
+      'symbols' | 'providerId' | 'orderType' | 'amount'
+    >,
+  ): PerpsFeeRates | null {
+    return (
+      this.ratesByKey.get(
+        buildFeeRatesChannelKey(
+          params.providerId,
+          params.symbols?.[0] ?? '',
+          params.orderType,
+          params.amount,
+        ),
+      ) ?? null
+    );
+  }
+
+  protected getClearedData(): PerpsFeeRates | null {
+    return null;
+  }
+
+  public getSnapshot(): PerpsFeeRates | null {
+    return null;
+  }
+
+  /**
+   * Subscribe to one market's post-discount maker and taker fee rates for the
+   * selected account. The first subscription for an identity opens that
+   * identity's controller stream; identical subscribers share it. A `null`
+   * delivery means the stream moved to another provider or account and the
+   * next delivery will be the new context's rates.
+   */
+  public subscribeToFeeRates(params: {
+    symbol: string;
+    orderType?: OrderType;
+    amount?: string;
+    providerId?: PerpsProviderType;
+    callback: (rates: PerpsFeeRates | null) => void;
+    onError?: (error: Error) => void;
+    throttleMs?: number;
+  }): () => void {
+    const unsubscribe = this.subscribe({
+      symbols: [params.symbol],
+      providerId: params.providerId,
+      callback: params.callback,
+      onError: params.onError,
+      throttleMs: params.throttleMs,
+      orderType: params.orderType,
+      amount: params.amount,
+    });
+    this.connectKey(
+      buildFeeRatesChannelKey(
+        params.providerId,
+        params.symbol,
+        params.orderType,
+        params.amount,
+      ),
+    );
+
+    return () => {
+      const key = buildFeeRatesChannelKey(
+        params.providerId,
+        params.symbol,
+        params.orderType,
+        params.amount,
+      );
+      unsubscribe();
+      if (!this.hasSubscriberForKey(key)) {
+        this.closeKey(key);
+      }
+    };
+  }
+
+  private hasSubscriberForKey(key: string): boolean {
+    for (const subscriber of this.subscribers.values()) {
+      if (this.keyForSubscriber(subscriber) === key) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
 // Main manager class
 export class PerpsStreamManager {
   private marketDiskWriteTime = 0;
@@ -3246,6 +3481,7 @@ export class PerpsStreamManager {
   };
 
   public readonly prices = new PriceStreamChannel();
+  public readonly feeRates = new FeeRatesStreamChannel();
   public readonly orders = new OrderStreamChannel(
     () => this.persistUserDataToDisk(),
     this.accountSnapshotLifecycle,

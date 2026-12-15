@@ -222,6 +222,25 @@ describe('PerpsSettingsView', () => {
     ).toHaveTextContent('—');
   });
 
+  it('names the Lighter fee unavailable when its quote fails', async () => {
+    // A fee read that fails leaves the fee unknown: the cell names the state
+    // instead of the loading marker or a zero.
+    (
+      Engine.context.PerpsController.calculateFees as jest.Mock
+    ).mockRejectedValue(new Error('Lighter fee quote unavailable'));
+
+    renderPerpsSettingsView({ overrides: settingsState(true) });
+    fireEvent.press(
+      await screen.findByTestId(PerpsSettingsViewSelectorsIDs.DEFAULT_EXCHANGE),
+    );
+
+    expect(
+      await screen.findByTestId(
+        `${PerpsDefaultExchangeSheetSelectorsIDs.STAT}-lighter-fee`,
+      ),
+    ).toHaveTextContent(strings('perps.settings.fee_unavailable'));
+  });
+
   it('names the exchange columns as the design spells them', async () => {
     renderPerpsSettingsView({ overrides: settingsState(true) });
 

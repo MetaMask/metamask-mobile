@@ -7248,9 +7248,6 @@
   "app/components/UI/Perps/hooks/usePerpsOrderFees.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 7
     }
   },
   "app/components/UI/Perps/hooks/usePerpsOrderFills.test.ts": {
@@ -23991,9 +23988,6 @@
     }
   },
   "tests/component-view/mocks.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/promise-function-async": {
       "count": 3
     }

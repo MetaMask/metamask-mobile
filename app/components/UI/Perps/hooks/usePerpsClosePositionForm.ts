@@ -602,8 +602,8 @@ export function usePerpsClosePositionForm(
 
   // The close waits for a fee quote only while one can still arrive. A quote
   // that settled as unavailable must never block closing the position — the
-  // risk-reducing action — so the CTA re-enables, the analytics fee falls
-  // back to the computed 0, and the caption names the unavailable state.
+  // risk-reducing action — so the CTA re-enables, the tracked fee is omitted
+  // as unknown, and the caption names the unavailable state.
   const isFeeQuotePending =
     feeResults.isLoadingMetamaskFee && feeResults.totalFeeRate === undefined;
 
@@ -779,7 +779,7 @@ export function usePerpsClosePositionForm(
       // Core tracking takes a numeric fee, so wait for the quote instead of
       // reporting an unknown fee as 0. A quoted 0 rate still submits, and a
       // quote that settled as unavailable must not block the close: the
-      // tracked fee falls back to the computed 0.
+      // tracked fee is omitted as unknown.
       isFeeQuotePending
     ) {
       return;
@@ -849,13 +849,20 @@ export function usePerpsClosePositionForm(
       orderType: effectiveOrderType,
       limitPrice: effectiveOrderType === 'limit' ? limitPrice : undefined,
       trackingData: {
-        totalFee: feeResults.totalFee,
+        // An unknown fee is omitted, never tracked as $0: core's
+        // TrackingData.totalFee is optional. A confirmed zero is a real
+        // rate and still tracks.
+        ...(feeResults.totalFeeRate !== undefined
+          ? { totalFee: feeResults.totalFee }
+          : {}),
         marketPrice: currentPrice,
         receivedAmount: receiveAmount,
         realizedPnl: closeEstimate.realizedPnl,
         metamaskFeeRate: feeResults.metamaskFeeRate,
         feeDiscountPercentage: feeResults.feeDiscountPercentage,
-        metamaskFee: feeResults.metamaskFee,
+        ...(feeResults.metamaskFeeRate !== undefined
+          ? { metamaskFee: feeResults.metamaskFee }
+          : {}),
         estimatedPoints: rewardsState.estimatedPoints,
         inputMethod: inputMethodRef.current,
         source: routeSource,
@@ -890,6 +897,7 @@ export function usePerpsClosePositionForm(
     isClosing,
     isPositionGone,
     isFeeQuotePending,
+    feeResults.totalFeeRate,
     limitPrice,
     handleClosePosition,
     livePosition,

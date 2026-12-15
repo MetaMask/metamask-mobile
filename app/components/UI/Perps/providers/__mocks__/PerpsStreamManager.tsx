@@ -34,6 +34,9 @@ const mockStreamManager = {
     prewarm: jest.fn(() => jest.fn()),
     clearCache: jest.fn(),
   },
+  feeRates: {
+    subscribeToFeeRates: jest.fn(() => jest.fn()),
+  },
   topOfBook: {
     subscribe: jest.fn(() => jest.fn()),
     getSnapshot: jest.fn(() => null),

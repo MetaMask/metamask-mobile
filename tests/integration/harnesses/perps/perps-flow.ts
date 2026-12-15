@@ -164,7 +164,9 @@ import type {
   PerpsAnalyticsEvent,
   PerpsAnalyticsProperties,
   ServiceContext,
+  SubscribeFeeRatesParams,
 } from '@metamask/perps-controller';
+import { ensureError } from '../../../../app/util/errorUtils';
 import { createMockInfrastructure } from '../../../../app/components/UI/Perps/__mocks__/serviceMocks';
 import {
   renderHookWithProvider,
@@ -374,6 +376,37 @@ export function buildPerpsFlowHarness(
     calculateFees: (
       params: Parameters<typeof harness.provider.calculateFees>[0],
     ) => harness.provider.calculateFees(params),
+    // The fee-rates channel's readiness probe: this shim is always live.
+    isCurrentlyReinitializing: () => false,
+    // One resolved read serves the stream contract in this harness: the
+    // controller's own channel lifecycle (fills, rewards changes, rebinds)
+    // is core orchestration this shim bypasses by design.
+    subscribeToFeeRates: (params: SubscribeFeeRatesParams) => {
+      void (async () => {
+        try {
+          const base = {
+            symbol: params.symbol,
+            ...(params.amount !== undefined ? { amount: params.amount } : {}),
+          };
+          const taker = await harness.provider.calculateFees({
+            ...base,
+            isMaker: false,
+            orderType: 'market',
+          });
+          const maker = await harness.provider.calculateFees({
+            ...base,
+            isMaker: true,
+            orderType: 'limit',
+          });
+          params.callback({ symbol: params.symbol, taker, maker });
+        } catch (error) {
+          params.onError?.(
+            ensureError(error, 'perps-flow.subscribeToFeeRates'),
+          );
+        }
+      })();
+      return () => undefined;
+    },
     validateOrder: (
       params: Parameters<typeof harness.provider.validateOrder>[0],
     ) => harness.provider.validateOrder(params),

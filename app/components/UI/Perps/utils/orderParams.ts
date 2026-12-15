@@ -37,8 +37,14 @@ export interface BuildPerpsOrderTrackingDataInput {
   /** Required margin string (converted to a number for the event). */
   marginRequired: string | undefined;
   feeResults: {
-    totalFee: number;
-    metamaskFee: number;
+    /**
+     * The quoted fees. Undefined means the quote did not resolve: the field
+     * is omitted from the event rather than tracked as $0. A confirmed zero
+     * is a real rate and still tracks.
+     */
+    totalFee?: number;
+    totalFeeRate?: number;
+    metamaskFee?: number;
     metamaskFeeRate: number | undefined;
     feeDiscountPercentage?: number;
     estimatedPoints?: number;
@@ -92,9 +98,13 @@ export const buildPerpsOrderTrackingData = ({
   estimatedSlippageBps,
 }: BuildPerpsOrderTrackingDataInput): OrderTrackingData => ({
   marginUsed: Number(marginRequired),
-  totalFee: feeResults.totalFee,
+  ...(feeResults.totalFeeRate !== undefined
+    ? { totalFee: feeResults.totalFee }
+    : {}),
   marketPrice,
-  metamaskFee: feeResults.metamaskFee,
+  ...(feeResults.metamaskFeeRate !== undefined
+    ? { metamaskFee: feeResults.metamaskFee }
+    : {}),
   metamaskFeeRate: feeResults.metamaskFeeRate,
   feeDiscountPercentage: feeResults.feeDiscountPercentage,
   estimatedPoints: feeResults.estimatedPoints,

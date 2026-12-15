@@ -4,6 +4,7 @@
  */
 
 import Engine from '../../app/core/Engine';
+import { getStreamManagerInstance } from '../../app/components/UI/Perps/providers/PerpsStreamManager';
 import { isStressEnabled, stressWrapMockImplementationSetters } from './stress';
 
 // Under `CV_FLAKINESS_STRESS=1` (the flakiness detection job's load mode),
@@ -408,9 +409,7 @@ jest.mock('../../app/core/Engine', () => {
         enableAccounts: jest.fn().mockResolvedValue(undefined),
         disableAccounts: jest.fn().mockResolvedValue(undefined),
         createOnChainTriggers: jest.fn().mockResolvedValue(undefined),
-        checkAccountsPresence: jest
-          .fn()
-          .mockResolvedValue({} as Record<string, boolean>),
+        checkAccountsPresence: jest.fn().mockResolvedValue({}),
       },
       NotificationServicesPushController: {
         state: { isPushEnabled: true, fcmToken: 'mock-fcm-token' },
@@ -668,6 +667,7 @@ jest.mock('../../app/core/Engine', () => {
         }),
         previewPositionModify: jest.fn().mockResolvedValue({ status: 'none' }),
         subscribeToPrices: jest.fn(() => () => undefined),
+        subscribeToFeeRates: jest.fn(() => () => undefined),
         subscribeToAvailableToTrade: jest.fn(
           (params: {
             symbol: string;
@@ -862,6 +862,45 @@ jest.mock('../../app/core/Engine/Engine.ts', () => {
   };
   return { __esModule: true, default: singleton };
 });
+
+// Component-view fee reads ride a deterministic fee-rates channel: the real
+// channel defers its controller read behind the connection manager, which
+// does not run in this harness. Swap the fee-rates channel for one that
+// bridges the read to the `calculateFees` stub, so tests that control
+// `calculateFees` — including a rejecting one — drive the fee display exactly
+// as the venue read would. Every other channel of the real stream manager
+// stays as built.
+const perpsStreamManager = getStreamManagerInstance() as unknown as {
+  feeRates: unknown;
+};
+perpsStreamManager.feeRates = {
+  subscribeToFeeRates: (params: {
+    symbol: string;
+    callback: (rates: {
+      symbol: string;
+      taker: unknown;
+      maker: unknown;
+    }) => void;
+    onError?: (error: Error) => void;
+  }) => {
+    void Promise.resolve()
+      .then(async () => {
+        const taker = await Engine.context.PerpsController.calculateFees({
+          symbol: params.symbol,
+          isMaker: false,
+          orderType: 'market',
+        });
+        const maker = await Engine.context.PerpsController.calculateFees({
+          symbol: params.symbol,
+          isMaker: true,
+          orderType: 'limit',
+        });
+        params.callback({ symbol: params.symbol, taker, maker });
+      })
+      .catch((error: Error) => params.onError?.(error));
+    return () => undefined;
+  },
+};
 
 // Native deterministic version for gating logic
 jest.mock('react-native-device-info', () => ({

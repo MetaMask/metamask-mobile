@@ -1,18 +1,11 @@
-import { useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useEffect, useRef, useState } from 'react';
 import {
   PERPS_CONSTANTS,
   type PerpsProviderType,
 } from '@metamask/perps-controller';
-import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
-import { selectSelectedAccountGroupEvmInternalAccount } from '../../../../selectors/multichainAccounts/accountTreeController';
-import {
-  FEE_QUOTE_MAX_ATTEMPTS,
-  FEE_QUOTE_RETRY_DELAY_MS,
-  waitForRetry,
-} from '../utils/feeQuoteRetry';
+import { getStreamManagerInstance } from '../providers/PerpsStreamManager';
 import {
   PERPS_DEFAULT_EXCHANGE_IDS,
   PERPS_EXCHANGE_FEE_SYMBOL,
@@ -34,91 +27,90 @@ export type PerpsExchangeFees = Partial<
 >;
 
 /**
- * Loads the maker and taker fee rate each default-exchange venue charges.
- * A venue whose quote fails after the bounded retries is logged and marked
- * unavailable, so its fee shows that explicit state rather than a missing
- * marker that reads as loading. The quotes are per account (each venue
- * prices the selected wallet's own tier), so a switch re-quotes every venue.
+ * Loads the maker and taker fee rate each default-exchange venue charges for
+ * the selected account, through core's fee-rates stream: one subscription per
+ * venue, re-read by core on the account's own fills, an account switch, a
+ * Rewards change or a trading-fee-grant expiry, with the last rates staying
+ * current while a re-read is in flight. A venue whose read fails before it
+ * ever quoted is marked unavailable — the fee is unknown, never zero — so the
+ * UI shows that explicit state rather than a missing marker that reads as
+ * loading.
  *
  * @returns Fee quotes keyed by venue, filled in as each venue responds.
  */
 export function usePerpsExchangeFees(): PerpsExchangeFees {
   const [fees, setFees] = useState<PerpsExchangeFees>({});
-  const evmAccount = useSelector(selectSelectedAccountGroupEvmInternalAccount);
-  const selectedAddress = evmAccount?.address;
+  // Venues whose unquoted failure has been logged, so core's re-read
+  // attempts do not turn into repeated error reports per venue.
+  const loggedUnquotedErrors = useRef(new Set<PerpsProviderType>());
 
   useEffect(() => {
     let cancelled = false;
 
-    // The quotes price the selected account, so a wallet switch must not
-    // keep showing the previous account's rates while the new quotes load.
-    setFees({});
-
-    const publishVenue = (
-      providerId: PerpsProviderType,
-      quote: PerpsExchangeFeeQuote,
-    ): void => {
-      if (cancelled) {
-        return;
-      }
-      setFees((previous) => ({ ...previous, [providerId]: quote }));
-    };
-
-    const quoteVenue = async (providerId: PerpsProviderType): Promise<void> => {
-      let lastError: unknown;
-      for (let attempt = 0; attempt < FEE_QUOTE_MAX_ATTEMPTS; attempt++) {
-        if (cancelled) {
-          return;
-        }
-        try {
-          const [maker, taker] = await Promise.all([
-            Engine.context.PerpsController.calculateFees({
-              orderType: 'market',
-              symbol: PERPS_EXCHANGE_FEE_SYMBOL,
-              providerId,
-              isMaker: true,
-            }),
-            Engine.context.PerpsController.calculateFees({
-              orderType: 'market',
-              symbol: PERPS_EXCHANGE_FEE_SYMBOL,
-              providerId,
-              isMaker: false,
-            }),
-          ]);
-          publishVenue(providerId, {
-            maker: maker.feeRate,
-            taker: taker.feeRate,
-          });
-          return;
-        } catch (error) {
-          lastError = error;
-          // A quote can fail while the venue's account or signer is still
-          // becoming ready; wait and try again within the bounded budget.
-          if (attempt + 1 < FEE_QUOTE_MAX_ATTEMPTS) {
-            await waitForRetry(FEE_QUOTE_RETRY_DELAY_MS);
+    const unsubscribes = PERPS_DEFAULT_EXCHANGE_IDS.map((providerId) =>
+      getStreamManagerInstance().feeRates.subscribeToFeeRates({
+        symbol: PERPS_EXCHANGE_FEE_SYMBOL,
+        providerId,
+        callback: (rates) => {
+          if (cancelled) {
+            return;
           }
-        }
-      }
-      Logger.error(ensureError(lastError, 'usePerpsExchangeFees.loadFees'), {
-        tags: { feature: PERPS_CONSTANTS.FeatureName },
-        context: {
-          name: 'usePerpsExchangeFees.loadFees',
-          data: { providerId },
+          if (rates === null) {
+            // The stream moved to another provider or account: the quoted
+            // rates belong to the previous context.
+            loggedUnquotedErrors.current.delete(providerId);
+            setFees((previous) => {
+              if (previous[providerId] === undefined) {
+                return previous;
+              }
+              const next = { ...previous };
+              delete next[providerId];
+              return next;
+            });
+            return;
+          }
+          loggedUnquotedErrors.current.delete(providerId);
+          setFees((previous) => ({
+            ...previous,
+            [providerId]: {
+              maker: rates.maker.feeRate,
+              taker: rates.taker.feeRate,
+            },
+          }));
         },
-      });
-      publishVenue(providerId, { unavailable: true });
-    };
+        onError: (error) => {
+          if (cancelled) {
+            return;
+          }
+          setFees((previous) => {
+            if (previous[providerId] !== undefined) {
+              // A quoted fee stays up (core keeps the last rates current
+              // while it re-reads), and an already unavailable venue stays
+              // unavailable.
+              return previous;
+            }
+            // Nothing quoted yet: the venue's fee is unknown, not zero.
+            return { ...previous, [providerId]: { unavailable: true } };
+          });
+          if (!loggedUnquotedErrors.current.has(providerId)) {
+            loggedUnquotedErrors.current.add(providerId);
+            Logger.error(ensureError(error, 'usePerpsExchangeFees.stream'), {
+              tags: { feature: PERPS_CONSTANTS.FeatureName },
+              context: {
+                name: 'usePerpsExchangeFees.stream',
+                data: { providerId },
+              },
+            });
+          }
+        },
+      }),
+    );
 
-    // Each venue publishes on its own: a fast venue must not wait for a
-    // slower venue's retry budget before its own fee shows.
-    PERPS_DEFAULT_EXCHANGE_IDS.forEach((providerId) => {
-      void quoteVenue(providerId);
-    });
-
-    return (): void => {
+    return () => {
       cancelled = true;
+      unsubscribes.forEach((unsubscribe) => unsubscribe());
     };
-  }, [selectedAddress]);
+  }, []);
 
   return fees;
 }
