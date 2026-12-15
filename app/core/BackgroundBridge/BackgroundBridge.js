@@ -37,8 +37,10 @@ import {
 } from '@metamask/multichain-api-middleware';
 
 import { createEngineStream } from '@metamask/json-rpc-middleware-stream';
-const createFilterMiddleware = require('@metamask/eth-json-rpc-filters');
-const createSubscriptionManager = require('@metamask/eth-json-rpc-filters/subscriptionManager');
+const {
+  createEthFilterMiddleware,
+  createSubscriptionMiddleware,
+} = require('@metamask/eth-json-rpc-filters');
 import { providerAsMiddleware } from '@metamask/eth-json-rpc-middleware';
 const pump = require('pump');
 // eslint-disable-next-line import-x/no-nodejs-modules
@@ -621,10 +623,10 @@ export class BackgroundBridge extends EventEmitter {
       );
 
     // create filter polyfill middleware
-    const filterMiddleware = createFilterMiddleware(proxyClient);
+    const filterMiddleware = createEthFilterMiddleware(proxyClient);
 
     // create subscription polyfill middleware
-    const subscriptionManager = createSubscriptionManager(proxyClient);
+    const subscriptionManager = createSubscriptionMiddleware(proxyClient);
     subscriptionManager.events.on('notification', (message) =>
       engine.emit('notification', message),
     );

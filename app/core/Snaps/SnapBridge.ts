@@ -4,10 +4,10 @@ import { Duplex } from 'stream';
 import pump from 'pump';
 
 import { JsonRpcEngine, JsonRpcMiddleware } from '@metamask/json-rpc-engine';
-// @ts-expect-error - No types declarations
-import createFilterMiddleware from '@metamask/eth-json-rpc-filters';
-// @ts-expect-error - No types declarations
-import createSubscriptionManager from '@metamask/eth-json-rpc-filters/subscriptionManager';
+import {
+  createEthFilterMiddleware,
+  createSubscriptionMiddleware,
+} from '@metamask/eth-json-rpc-filters';
 import {
   JsonRpcParams,
   Json,
@@ -123,9 +123,9 @@ export default class SnapBridge {
       this.#snapId,
     );
 
-    const filterMiddleware = createFilterMiddleware(proxy);
+    const filterMiddleware = createEthFilterMiddleware(proxy);
 
-    const subscriptionManager = createSubscriptionManager(proxy);
+    const subscriptionManager = createSubscriptionMiddleware(proxy);
     subscriptionManager.events.on('notification', (message: Json) =>
       engine.emit('notification', message),
     );

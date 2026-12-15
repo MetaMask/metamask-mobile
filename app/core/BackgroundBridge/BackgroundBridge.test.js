@@ -173,11 +173,13 @@ jest.mock('../../store', () => ({
 }));
 
 jest.mock('pump');
-jest.mock('@metamask/eth-json-rpc-filters');
-jest.mock('@metamask/eth-json-rpc-filters/subscriptionManager', () => () => ({
-  events: {
-    on: jest.fn(),
-  },
+jest.mock('@metamask/eth-json-rpc-filters', () => ({
+  createEthFilterMiddleware: jest.fn(),
+  createSubscriptionMiddleware: () => ({
+    events: {
+      on: jest.fn(),
+    },
+  }),
 }));
 
 function setupBackgroundBridge(url, isMMSDK = false) {
