@@ -105,7 +105,7 @@ const activationSetup: KalshiActivationSetup = {
 };
 
 const banner = (
-  setupGuard = { isBlocked: false, isSettled: true, guard: mockGuard },
+  setupGuard = { guard: mockGuard },
   activationStatus: KalshiActivationStatusRead = activeStatus,
 ) => (
   <GetStartedBanner

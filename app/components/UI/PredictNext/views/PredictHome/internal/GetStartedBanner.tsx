@@ -159,7 +159,7 @@ export const GetStartedBanner = ({
   setupGuard,
   activationStatus,
 }: {
-  setupGuard: Pick<VenueActionGuard, 'isBlocked' | 'isSettled' | 'guard'>;
+  setupGuard: Pick<VenueActionGuard, 'guard'>;
   /** Home's onboarding status read, which the activation card follows. */
   activationStatus: KalshiActivationStatusRead;
 }) => {

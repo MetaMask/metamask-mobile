@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
 import {
@@ -102,14 +102,14 @@ const ActivationCardContent = ({
   );
 };
 
-type SetupGuard = Pick<VenueActionGuard, 'isBlocked' | 'isSettled' | 'guard'>;
+type SetupGuard = Pick<VenueActionGuard, 'guard'>;
 
 interface KalshiWalletActivationCardProps {
   /** The activation's setup data. The card renders only once it is known. */
   setup: KalshiActivationSetup;
   /** Wallet activation is Account Setup: where the Venue is blocked, the
-   * card's action shows the unavailable sheet and the sheet never opens on
-   * its own. It opens on its own only once the block is settled. */
+   * card's action shows the unavailable sheet instead. Entering Home never
+   * opens the sheet; it opens only from the card's action. */
   setupGuard: SetupGuard;
   /** Home's onboarding status read. The card shows while it says
    * `approved`, and applies a confirmed activation to it. */
@@ -130,29 +130,12 @@ export const KalshiWalletActivationCard = ({
   const networkTier = useNetworkTier();
   const hardwareTier = getHardwareTier();
   const [open, setOpen] = useState(false);
-  const prompted = useRef(false);
-  // Prompt once per Home mount, and only for an approval Home found when it
-  // gained focus. An approval the poll finds mid-visit shows the card as the
-  // entry point without opening setup over what the user is doing. After
-  // "Not now" the card remains as the entry point, so returning to Home does
-  // not reopen the sheet.
-  const { isBlocked, isSettled, guard } = setupGuard;
-  useEffect(() => {
-    if (prompted.current) return;
-    if (status.source === 'poll') {
-      prompted.current = true;
-      return;
-    }
-    if (status.source !== 'focus' || !isSettled || isBlocked) return;
-    prompted.current = true;
-    setOpen(true);
-  }, [isBlocked, isSettled, status.source]);
   return (
     <ActivationCardContent
       setup={setup}
       open={open}
       setOpen={setOpen}
-      onOpenPress={() => guard('setup', () => setOpen(true))}
+      onOpenPress={() => setupGuard.guard('setup', () => setOpen(true))}
       networkTier={networkTier}
       hardwareTier={hardwareTier}
       onActivationConfirmed={status.confirmActive}
