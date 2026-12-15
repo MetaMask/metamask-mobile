@@ -1,5 +1,5 @@
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type ImageLoadEvent } from 'react-native';
 import { Skeleton } from '../../../../component-library/components-temp/Skeleton';
 
@@ -50,6 +50,12 @@ const SocialFeedGif: React.FC<SocialFeedGifProps> = ({
     (measured?.uri === uri ? measured.ratio : undefined) ??
     aspectRatioCache.get(uri) ??
     DEFAULT_ASPECT_RATIO;
+
+  useEffect(() => {
+    if (!visible) {
+      setSettledUri(null);
+    }
+  }, [visible]);
 
   const handleLoad = useCallback(
     (event: ImageLoadEvent) => {
