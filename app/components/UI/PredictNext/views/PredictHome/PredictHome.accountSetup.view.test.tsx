@@ -209,4 +209,45 @@ describe('PredictHome verification card analytics', () => {
       }),
     );
   });
+
+  it('holds the card with a placeholder until kyc-api first answers, reporting only the card', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    let answer: (step: string) => void = () => undefined;
+    refreshStep.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = renderHomeAt('terms', null);
+
+    await view.findByTestId(PredictHomeTestIds.GET_STARTED_BANNER_LOADING);
+    expect(
+      view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER),
+    ).not.toBeOnTheScreen();
+
+    await act(async () => {
+      engine.state = {
+        ...engine.state,
+        VendorOnboardingController: {
+          vendors: { kalshi: { step: { id: 'decision' }, status: 'pending' } },
+        },
+      };
+      view.store.dispatch(updateBgState({ key: 'VendorOnboardingController' }));
+      answer('decision');
+    });
+
+    await waitFor(() =>
+      expect(view.getByText('Verifying your identity')).toBeOnTheScreen(),
+    );
+    expect(
+      view.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_LOADING),
+    ).not.toBeOnTheScreen();
+    await waitFor(() => expect(setupEvents(trackEvent)).toHaveLength(1));
+    expect(setupEvents(trackEvent)[0].properties).toEqual(
+      expect.objectContaining({
+        status: 'prompted',
+        banner_state: 'verifying',
+      }),
+    );
+  });
 });

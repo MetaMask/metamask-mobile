@@ -4456,6 +4456,7 @@
       "open_section": "View {{title}}"
     },
     "get_started_banner": {
+      "loading_accessibility_label": "Checking your verification status",
       "get_started": {
         "title": "Get started in a few steps",
         "description": "Verify your identity and sign in with Kalshi to trade prediction markets.",
