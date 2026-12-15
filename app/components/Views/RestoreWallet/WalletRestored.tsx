@@ -54,8 +54,8 @@ const WalletRestored = () => {
     navigation.dispatch(StackActions.replace(Routes.ONBOARDING.LOGIN));
   }, [navigation]);
 
-  const onPressBackupSRP = useCallback(async (): Promise<void> => {
-    Linking.openURL(SRP_GUIDE_URL);
+  const onPressBackupSRP = useCallback((): void => {
+    void Linking.openURL(SRP_GUIDE_URL);
   }, []);
 
   const handleOnNext = useCallback((): void => {
@@ -67,7 +67,7 @@ const WalletRestored = () => {
         .addProperties({ ...deviceMetaData })
         .build(),
     );
-    finishWalletRestore();
+    void finishWalletRestore();
   }, [deviceMetaData, finishWalletRestore, trackEvent, createEventBuilder]);
 
   return (
