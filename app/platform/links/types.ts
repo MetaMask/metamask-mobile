@@ -23,6 +23,11 @@ type OpenLinkSheetWithoutWebviewOptions = OpenLinkCommonOptions & {
 
 type OpenLinkSheetWithWebviewOptions = OpenLinkCommonOptions & {
   mode: 'sheet';
+  /**
+   * Defaults to WebView. Only the initial URL is validated; redirects are not.
+   * SimpleWebview does not apply the dapp browser's phishing checks. Use it
+   * only for feature-approved destinations, or choose system or none.
+   */
   fallback?: 'webview';
   title?: string;
 };

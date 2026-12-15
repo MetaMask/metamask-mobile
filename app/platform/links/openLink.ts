@@ -192,7 +192,7 @@ export const rejectInFlight = (logContext?: string): OpenLinkResultRejected =>
 /**
  * Opens a link in the OS (`system`) or a native browser sheet (`sheet`).
  * The optional `onSheetDismissed` runs after native sheet dismissal only.
- * Always resolves; see the README for the contract.
+ * Always resolves to an opened, rejected, or failed result.
  */
 export async function runOpenLink(
   url: string,
