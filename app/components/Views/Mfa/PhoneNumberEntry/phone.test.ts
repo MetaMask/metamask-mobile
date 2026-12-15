@@ -7,6 +7,7 @@ import {
   matchesDialCode,
   getInitialPhone,
   getPhoneCountry,
+  hasOtherCountrysAreaCode,
   isValidNational,
   normalizeNational,
   parsePhoneInput,
@@ -88,6 +89,48 @@ describe('toPhoneNumberValue', () => {
       country: 'GB',
       national: '7911123456',
     });
+  });
+});
+
+describe('parsePhoneInput with isCountryLocked', () => {
+  it('drops a pasted +1 territory number instead of reading it as US', () => {
+    expect(parsePhoneInput('+1 809 555 1234', US, true)).toStrictEqual({
+      country: US,
+      digits: '',
+    });
+    expect(parsePhoneInput('+1 787 555 1234', US, true)).toStrictEqual({
+      country: US,
+      digits: '',
+    });
+  });
+
+  it('keeps a pasted US number', () => {
+    expect(parsePhoneInput('+1 415 555 2671', US, true)).toStrictEqual({
+      country: US,
+      digits: '4155552671',
+    });
+  });
+
+  it('drops a pasted number from another calling code', () => {
+    expect(parsePhoneInput('+44 7911 123456', US, true)).toStrictEqual({
+      country: US,
+      digits: '',
+    });
+  });
+});
+
+describe('hasOtherCountrysAreaCode', () => {
+  it('flags a US-format number whose area code belongs to a +1 territory', () => {
+    expect(hasOtherCountrysAreaCode('8095551234', US)).toBe(true);
+    expect(hasOtherCountrysAreaCode('7875551234', US)).toBe(true);
+  });
+
+  it('does not flag a US area code', () => {
+    expect(hasOtherCountrysAreaCode('4155552671', US)).toBe(false);
+  });
+
+  it('does not flag a country outside +1', () => {
+    expect(hasOtherCountrysAreaCode('7911123456', GB)).toBe(false);
   });
 });
 

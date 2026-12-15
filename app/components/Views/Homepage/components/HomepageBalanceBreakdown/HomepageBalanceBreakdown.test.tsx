@@ -36,6 +36,7 @@ import { createActiveABTestAssignment } from '../../../../../util/analytics/acti
 import { getHomepageBalanceColor } from './HomepageBalanceBreakdownHero';
 import { getSliceLabel } from './homepageBalanceBreakdown.constants';
 import { SLICE_ORDER } from '../../BalanceBreakdown/constants';
+import { collectiblesRoutes } from '../../../../UI/Collectibles/routeNames';
 
 const mockNavigate = jest.fn();
 const mockNavigateToMoneyHome = jest.fn();
@@ -218,6 +219,10 @@ const breakdown: BreakdownData = {
     perps: makeSlice('perps'),
     predict: makeSlice('predict'),
     defi: makeSlice('defi'),
+    collectibles: makeSlice('collectibles', {
+      valueFiat: 0,
+      percentOfTotal: 0,
+    }),
   },
 };
 
@@ -341,6 +346,7 @@ describe('HomepageBalanceBreakdown', () => {
       HomepageBalanceBreakdownTestIds.ROW('perps'),
       HomepageBalanceBreakdownTestIds.ROW('predict'),
       HomepageBalanceBreakdownTestIds.ROW('defi'),
+      HomepageBalanceBreakdownTestIds.ROW('collectibles'),
     ]);
     expect(getByTestId(HomepageBalanceBreakdownTestIds.APY)).toHaveTextContent(
       '4.1% APY',
@@ -456,6 +462,10 @@ describe('HomepageBalanceBreakdown', () => {
         perps: makeSlice('perps', emptySlice),
         predict: makeSlice('predict', emptySlice),
         defi: makeSlice('defi', emptySlice),
+        collectibles: makeSlice('collectibles', {
+          ...emptySlice,
+          isVisible: false,
+        }),
       },
     });
 
@@ -769,6 +779,9 @@ describe('HomepageBalanceBreakdown', () => {
       getByTestId(HomepageBalanceBreakdownTestIds.ROW('predict')),
     );
     fireEvent.press(getByTestId(HomepageBalanceBreakdownTestIds.ROW('defi')));
+    fireEvent.press(
+      getByTestId(HomepageBalanceBreakdownTestIds.ROW('collectibles')),
+    );
 
     expect(mockNavigateToMoneyHome).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -815,7 +828,11 @@ describe('HomepageBalanceBreakdown', () => {
         }),
       },
     );
-    expect(mockCreateEventBuilder).toHaveBeenCalledTimes(5);
+    expect(mockNavigate).toHaveBeenNthCalledWith(4, collectiblesRoutes.root, {
+      screen: collectiblesRoutes.home,
+      params: { tab: 'collection' },
+    });
+    expect(mockCreateEventBuilder).toHaveBeenCalledTimes(6);
     expect(mockCreateEventBuilder).toHaveBeenCalledWith(
       MetaMetricsEvents.HOME_VIEWED,
     );
@@ -853,8 +870,9 @@ describe('HomepageBalanceBreakdown', () => {
       { section_name: 'perpetuals', position: 2 },
       { section_name: 'predictions', position: 3 },
       { section_name: 'defi', position: 4 },
+      { section_name: 'collectibles', position: 5 },
     ]);
-    expect(mockTrackEvent).toHaveBeenCalledTimes(5);
+    expect(mockTrackEvent).toHaveBeenCalledTimes(6);
   });
 
   it('opens the Money geo-block sheet from the Money row when geo-ineligible', () => {

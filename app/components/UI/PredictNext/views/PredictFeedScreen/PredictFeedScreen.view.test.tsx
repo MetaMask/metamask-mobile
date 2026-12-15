@@ -1140,7 +1140,7 @@ describe('PredictFeedScreen', () => {
       ),
     ).toBeOnTheScreen();
     expect(within(propsCard).queryByText('Sports')).not.toBeOnTheScreen();
-    expect(within(propsCard).getByText('$1.5M')).toBeOnTheScreen();
+    expect(within(propsCard).getByText('$1.5M vol.')).toBeOnTheScreen();
   });
 
   it('shows a binary non-game Event as the default card with Yes and No rows', async () => {

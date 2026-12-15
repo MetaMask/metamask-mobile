@@ -148,21 +148,19 @@ describe('MetaMask Internal app', () => {
           script_name: builds[mirroredName].script_name ?? mirroredName,
         };
         const { MM_APP_VARIANT, ...internalEnv } = internalBuild.env ?? {};
-        const {
-          aws_secret: internalSecret,
-          ios_signing_from_environment: signingFromEnvironment,
-          ...internalSigning
-        } = internalBuild.signing ?? {};
+        const { aws_secret: internalSecret, ...internalSigning } =
+          internalBuild.signing ?? {};
         const { aws_secret: mirroredSecret, ...mirroredSigning } =
           mirroredBuild.signing ?? {};
 
         expect(MM_APP_VARIANT).toBe('internal');
         expect(internalEnv).toEqual(mirroredBuild.env);
         expect(internalSigning).toEqual(mirroredSigning);
-        // The internal iOS signing comes either from the GitHub Environment (mirrored
-        // build's secret) or from a dedicated internal secret, never neither.
-        expect(internalSecret === mirroredSecret).toBe(
-          signingFromEnvironment === true,
+        // metamask-mobile-internal-<signer>-signer holds the internal iOS profile and
+        // otherwise the same values as metamask-mobile-main-<signer>-signer.
+        expect(mirroredSecret).toMatch(/^metamask-mobile-main-\w+-signer$/);
+        expect(internalSecret).toBe(
+          String(mirroredSecret).replace('-main-', '-internal-'),
         );
         expect({ ...internalBuild, env: undefined, signing: undefined }).toEqual(
           { ...mirroredBuild, env: undefined, signing: undefined },
