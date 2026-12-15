@@ -299,7 +299,6 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
         <PerpsLimitPriceRow
           value={limitPriceInput.formattedLimitPrice.replace(/^\$/, '')}
           hasValue={hasLimitPriceValue}
-          error=""
           isEditing={isEditingLimitPrice}
           onPress={handleLimitPriceRowPress}
         />

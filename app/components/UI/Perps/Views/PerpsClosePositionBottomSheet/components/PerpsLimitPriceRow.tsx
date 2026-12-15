@@ -28,7 +28,6 @@ export interface PerpsLimitPriceRowProps {
   /** Numeric portion only; the row renders its own `$`. */
   value: string;
   hasValue: boolean;
-  error: string;
   /** Drives the caret, which sits after the digits once a price is entered. */
   isEditing: boolean;
   onPress: () => void;
@@ -42,19 +41,13 @@ export interface PerpsLimitPriceRowProps {
 const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
   value,
   hasValue,
-  error,
   isEditing,
   onPress,
 }) => {
   const tw = useTailwind();
   const cursorOpacity = useBlinkingCursor(isEditing);
 
-  let priceColor: TextColor = TextColor.TextMuted;
-  if (error) {
-    priceColor = TextColor.ErrorDefault;
-  } else if (hasValue) {
-    priceColor = TextColor.TextDefault;
-  }
+  const priceColor = hasValue ? TextColor.TextDefault : TextColor.TextMuted;
 
   const isEmptyInReview = !hasValue && !isEditing;
   const priceAnnouncement = isEmptyInReview
@@ -76,7 +69,7 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
     <>
       <TouchableOpacity
         accessibilityRole="button"
-        accessibilityLabel={error ? `${rowLabel}. ${error}` : rowLabel}
+        accessibilityLabel={rowLabel}
         onPress={onPress}
         hitSlop={LIMIT_PRICE_ROW_HIT_SLOP}
         testID={PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_ROW}
@@ -84,12 +77,12 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
         <Box className="h-8 flex-row items-center justify-between px-4">
           <Text
             variant={TextVariant.BodyMd}
-            color={error ? TextColor.ErrorDefault : TextColor.TextAlternative}
+            color={TextColor.TextAlternative}
             fontWeight={FontWeight.Medium}
             numberOfLines={1}
             className="mr-3 flex-1"
           >
-            {error || strings('perps.order.limit_price')}
+            {strings('perps.order.limit_price')}
           </Text>
 
           <Box
