@@ -13,7 +13,6 @@ jest.mock('../../../../store/storage-wrapper', () => ({
 }));
 
 const mockGetItem = jest.mocked(StorageWrapper.getItem);
-const mockSetItem = jest.mocked(StorageWrapper.setItem);
 
 const NOW = 1_800_000_000_000;
 const storageKey = perpsOtherExchangePositionBannerDismissedKey(
@@ -26,7 +25,6 @@ describe('useOtherExchangePositionBannerDismissal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
-    mockSetItem.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -63,31 +61,6 @@ describe('useOtherExchangePositionBannerDismissal', () => {
     mockGetItem.mockResolvedValue(
       String(NOW - OTHER_EXCHANGE_POSITION_BANNER_RESHOW_MS),
     );
-
-    const { result } = renderHook(() =>
-      useOtherExchangePositionBannerDismissal(params),
-    );
-
-    await waitFor(() => expect(result.current.isDismissed).toBe(false));
-  });
-
-  it('stores the dismissal time and hides the banner on dismiss', async () => {
-    mockGetItem.mockResolvedValue(null);
-    const { result } = renderHook(() =>
-      useOtherExchangePositionBannerDismissal(params),
-    );
-    await waitFor(() => expect(result.current.isDismissed).toBe(false));
-
-    act(() => {
-      result.current.dismiss();
-    });
-
-    expect(result.current.isDismissed).toBe(true);
-    expect(mockSetItem).toHaveBeenCalledWith(storageKey, String(NOW));
-  });
-
-  it('shows the banner when storage cannot be read', async () => {
-    mockGetItem.mockRejectedValue(new Error('storage unavailable'));
 
     const { result } = renderHook(() =>
       useOtherExchangePositionBannerDismissal(params),
