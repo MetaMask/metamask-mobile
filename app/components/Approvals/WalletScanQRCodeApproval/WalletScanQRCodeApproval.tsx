@@ -17,7 +17,7 @@ import useApprovalRequest from '../../Views/confirmations/hooks/useApprovalReque
 import {
   isExternalAppOrigin,
   isExternalAppRequestSource,
-} from '../../Views/confirmations/utils/origin';
+} from '../../../util/origin';
 import ApprovalModal from '../ApprovalModal';
 import { WalletScanQRCodeApprovalSelectorsIDs } from './WalletScanQRCodeApproval.testIds';
 
