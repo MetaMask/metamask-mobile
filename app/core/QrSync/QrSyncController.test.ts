@@ -3,9 +3,11 @@ import {
   type AccountTreeControllerImportStateAction,
 } from '@metamask/account-tree-controller';
 import type { KeyringControllerWithKeyringV2Action } from '@metamask/keyring-controller';
-import type {
-  IKeyManager,
-  SessionRequest,
+import {
+  ErrorCode,
+  SessionError,
+  type IKeyManager,
+  type SessionRequest,
 } from '@metamask/mobile-wallet-protocol-core';
 import { Messenger } from '@metamask/messenger';
 import type { WalletClient } from '@metamask/mobile-wallet-protocol-wallet-client';
@@ -35,7 +37,7 @@ jest.mock('@metamask/account-tree-controller', () => {
     ...actual,
     AccountTreeSnapshot: {
       ...actual.AccountTreeSnapshot,
-      deserialize: jest.fn((payload: unknown) => {
+      deserialize: jest.fn(async (payload: unknown) => {
         const typedPayload = payload as {
           version?: number;
           wallets?: {
@@ -86,6 +88,16 @@ jest.mock('../../multichain-accounts/AccountTreeInitService', () => ({
   __esModule: true,
   default: { initializeAccountTree: jest.fn().mockResolvedValue(undefined) },
 }));
+
+const mockReportQrSyncFailure = jest.fn();
+jest.mock('./qrSyncTelemetry', () => {
+  const actual = jest.requireActual('./qrSyncTelemetry');
+  return {
+    ...actual,
+    reportQrSyncFailure: (...args: unknown[]) =>
+      mockReportQrSyncFailure(...args),
+  };
+});
 
 const mockCreateQrSyncWalletClient =
   createQrSyncWalletClient as jest.MockedFunction<
@@ -270,7 +282,7 @@ const buildMockWalletClient = (
       listeners.get(event)?.delete(listener);
     }),
     connect: jest.fn().mockImplementation(async () => {
-      emit('display_otp', '123456', FIXED_NOW + 30_000);
+      emit('display_otp', '123456', Date.now() + 30_000);
 
       if (options.deferOtpAck) {
         await new Promise<void>((resolve) => {
@@ -550,8 +562,9 @@ describe('QrSyncController', () => {
       expect(controller.state.phase).toBe(QrSyncPhases.DISPLAYING_OTP);
       expect(controller.state.otp).toEqual({
         otp: '123456',
-        deadline: FIXED_NOW + 30_000,
+        deadline: expect.any(Number),
       });
+      expect(controller.state.otp?.deadline).toBeGreaterThan(Date.now());
       expect(walletClient.client.sendResponse).not.toHaveBeenCalled();
 
       walletClient.completeOtpHandshake();
@@ -747,6 +760,124 @@ describe('QrSyncController', () => {
         code: 'CHANNEL_DISCONNECTED',
         message: 'QR sync connection was lost.',
       });
+    });
+
+    it('keeps CHANNEL_DISCONNECTED when disconnect happens during OTP without MWP expiry', async () => {
+      const controller = buildController();
+      const walletClient = buildMockWalletClient({ deferOtpAck: true });
+
+      mockCreateQrSyncWalletClient.mockResolvedValue({
+        sessionId: VALID_SESSION_ID,
+        client: walletClient.client,
+      });
+
+      controller
+        .handleScannedQrPayload(buildValidScanPayload())
+        .catch(() => undefined);
+      await flushPromises();
+
+      expect(controller.state.phase).toBe(QrSyncPhases.DISPLAYING_OTP);
+
+      walletClient.emit('disconnected');
+      await flushPromises();
+
+      expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
+      expect(controller.state.error).toEqual({
+        code: 'CHANNEL_DISCONNECTED',
+        message: 'QR sync connection was lost.',
+      });
+    });
+
+    it('enters failed phase with OTP_EXPIRED when connect rejects with REQUEST_EXPIRED after OTP', async () => {
+      const controller = buildController();
+      let rejectConnect: ((error: Error) => void) | undefined;
+      const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+
+      const emit = (event: string, ...args: unknown[]) => {
+        listeners.get(event)?.forEach((listener) => {
+          listener(...args);
+        });
+      };
+
+      const client = {
+        on: jest.fn((event: string, listener: (...args: unknown[]) => void) => {
+          const eventListeners = listeners.get(event) ?? new Set();
+          eventListeners.add(listener);
+          listeners.set(event, eventListeners);
+        }),
+        off: jest.fn(),
+        connect: jest.fn().mockImplementation(async () => {
+          emit('display_otp', '123456', Date.now() + 30_000);
+          await new Promise<void>((_resolve, reject) => {
+            rejectConnect = reject;
+          });
+        }),
+        disconnect: jest.fn().mockResolvedValue(undefined),
+        sendResponse: jest.fn().mockResolvedValue(undefined),
+      } as unknown as jest.Mocked<WalletClient>;
+
+      mockCreateQrSyncWalletClient.mockResolvedValue({
+        sessionId: VALID_SESSION_ID,
+        client,
+      });
+
+      const scanPromise = controller.handleScannedQrPayload(
+        buildValidScanPayload(),
+      );
+      await flushPromises();
+
+      expect(controller.state.phase).toBe(QrSyncPhases.DISPLAYING_OTP);
+
+      const expiredError = new SessionError(
+        ErrorCode.REQUEST_EXPIRED,
+        'DApp did not acknowledge the handshake in time.',
+      );
+
+      // Wallet-client emits error then rethrows from connect — terminate once.
+      emit('error', expiredError);
+      await flushPromises();
+      rejectConnect?.(expiredError);
+      await scanPromise;
+      await flushPromises();
+
+      expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
+      expect(controller.state.error).toEqual({
+        code: 'OTP_EXPIRED',
+        message: 'QR sync verification code has expired.',
+      });
+      expect(mockReportQrSyncFailure).toHaveBeenCalledTimes(1);
+    });
+
+    it('enters failed phase with SESSION_EXPIRED when REQUEST_EXPIRED happens before OTP', async () => {
+      const controller = buildController();
+
+      mockCreateQrSyncWalletClient.mockResolvedValue({
+        sessionId: VALID_SESSION_ID,
+        client: {
+          on: jest.fn(),
+          off: jest.fn(),
+          connect: jest
+            .fn()
+            .mockRejectedValue(
+              new SessionError(
+                ErrorCode.REQUEST_EXPIRED,
+                'Session request expired',
+              ),
+            ),
+          disconnect: jest.fn().mockResolvedValue(undefined),
+          sendResponse: jest.fn().mockResolvedValue(undefined),
+        } as unknown as jest.Mocked<WalletClient>,
+      });
+
+      await controller.handleScannedQrPayload(buildValidScanPayload());
+      await flushPromises();
+
+      expect(controller.state.phase).toBe(QrSyncPhases.FAILED);
+      expect(controller.state.error).toEqual({
+        code: 'SESSION_EXPIRED',
+        message: 'QR sync session request has expired.',
+      });
+      expect(controller.state.otp).toBeNull();
     });
 
     it('ignores disconnect events after the session already completed', async () => {
