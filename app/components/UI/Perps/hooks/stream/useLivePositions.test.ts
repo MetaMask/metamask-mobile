@@ -2,6 +2,7 @@ import { renderHook, act, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { usePerpsLivePositions } from './usePerpsLivePositions';
 import { type Position, type PriceUpdate } from '@metamask/perps-controller';
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 
 let mockSelectedAddress = '0x1111111111111111111111111111111111111111';
 jest.mock('react-redux', () => ({
@@ -460,7 +461,7 @@ describe('usePerpsLivePositions', () => {
   });
 
   describe('Live prices', () => {
-    it('keeps the controller PnL, RoE and value when price updates arrive', async () => {
+    it('recomputes PnL, RoE and value at the live mark between controller pushes', async () => {
       let positionsCallback: (positions: Position[]) => void = jest.fn();
       let pricesCallback: (prices: Record<string, PriceUpdate>) => void =
         jest.fn();
@@ -507,11 +508,87 @@ describe('usePerpsLivePositions', () => {
       await waitFor(() => {
         expect(result.current.prices?.['BTC-PERP']?.price).toBe('52000');
       });
-      // The controller's position figures are used as delivered.
-      expect(result.current.positions[0]).toBe(position);
-      expect(result.current.positions[0].unrealizedPnl).toBe('1000');
-      expect(result.current.positions[0].returnOnEquity).toBe('20');
-      expect(result.current.positions[0].positionValue).toBe('50000');
+      // Core recomputePositionAtPrice: (52000 - 50000) * 1, 10x leverage.
+      expect(result.current.positions[0]).toMatchObject({
+        unrealizedPnl: '2000',
+        returnOnEquity: '0.4',
+        positionValue: '52000',
+        marginUsed: '5000',
+        liquidationPrice: '45000',
+      });
+    });
+
+    it('revalues each venue at its own mark when two venues hold the same symbol', () => {
+      // Arrange
+      const tickByVenue: Record<
+        string,
+        (prices: Record<string, PriceUpdate>) => void
+      > = {};
+      mockPositionsSubscribe.mockReturnValue(jest.fn());
+      mockPricesSubscribeToSymbols.mockImplementation((params) => {
+        tickByVenue[params.providerId] = params.callback;
+        return jest.fn();
+      });
+      mockChannelPositionsSnapshot = [
+        { ...mockPosition, providerId: 'hyperliquid' },
+        { ...mockPosition, providerId: 'lighter' },
+      ];
+      const tick = (price: string): Record<string, PriceUpdate> => ({
+        'BTC-PERP': {
+          symbol: 'BTC-PERP',
+          price,
+          markPrice: price,
+          timestamp: Date.now(),
+          isTradable: true,
+        },
+      });
+      const { result } = renderHook(() =>
+        usePerpsLivePositions({ useLivePnl: true }),
+      );
+
+      // Act
+      act(() => {
+        tickByVenue.hyperliquid(tick('52000'));
+        tickByVenue.lighter(tick('49000'));
+      });
+
+      // Assert
+      const subscribedVenues = new Set(
+        mockPricesSubscribeToSymbols.mock.calls.map(
+          ([params]) => params.providerId,
+        ),
+      );
+      expect(subscribedVenues).toEqual(new Set(['hyperliquid', 'lighter']));
+      expect(mockPricesSubscribeToSymbols).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbols: ['BTC-PERP'],
+          providerId: 'hyperliquid',
+        }),
+      );
+      expect(mockPricesSubscribeToSymbols).toHaveBeenCalledWith(
+        expect.objectContaining({
+          symbols: ['BTC-PERP'],
+          providerId: 'lighter',
+        }),
+      );
+      expect(
+        result.current.prices?.[buildVenueSymbolKey('BTC-PERP', 'hyperliquid')]
+          ?.markPrice,
+      ).toBe('52000');
+      expect(
+        result.current.prices?.[buildVenueSymbolKey('BTC-PERP', 'lighter')]
+          ?.markPrice,
+      ).toBe('49000');
+      expect(result.current.positions[0]).toMatchObject({
+        providerId: 'hyperliquid',
+        unrealizedPnl: '2000',
+        positionValue: '52000',
+      });
+      expect(result.current.positions[1]).toMatchObject({
+        providerId: 'lighter',
+        unrealizedPnl: '-1000',
+        positionValue: '49000',
+      });
     });
 
     it('unsubscribes on pause and does not reuse the old mark price on resume', () => {
@@ -700,9 +777,9 @@ describe('usePerpsLivePositions', () => {
         expect(result.current.prices?.['BTC-PERP']?.price).toBe('53000');
       });
       expect(result.current.prices?.['ETH-PERP']?.price).toBe('2200');
-      expect(result.current.positions).toEqual([btc, eth]);
-      expect(result.current.positions[0].unrealizedPnl).toBe('1000');
-      expect(result.current.positions[1].unrealizedPnl).toBe('1000');
+      // ETH stays revalued at its merged 2200 mark.
+      expect(result.current.positions[0].unrealizedPnl).toBe('3000');
+      expect(result.current.positions[1].unrealizedPnl).toBe('2000');
     });
   });
 

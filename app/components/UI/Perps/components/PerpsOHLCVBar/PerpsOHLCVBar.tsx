@@ -11,6 +11,11 @@ import type { PerpsOHLCVBarProps } from './PerpsOHLCVBar.types';
 import { strings } from '../../../../../../locales/i18n';
 import { Text, TextColor } from '@metamask/design-system-react-native';
 import { PerpsOHLCVBarSelectorsIDs } from '../../Perps.testIds';
+import { usePerpsLocale } from '../../hooks/usePerpsLocale';
+import {
+  getFormatters,
+  getLocaleLanguageCode,
+} from '../../../../hooks/useFormatters';
 
 /**
  * PerpsOHLCVBar Component
@@ -49,30 +54,26 @@ const PerpsOHLCVBar: React.FC<PerpsOHLCVBarProps> = ({
   testID,
 }) => {
   const { styles } = useStyles(createStyles, {});
+  const locale = usePerpsLocale();
 
-  // Format all values using memoization to prevent unnecessary recalculations
+  // Format all values using memoization to prevent unnecessary recalculations.
+  // The formatters are bound to `locale`, so a language switch reformats.
   const formattedValues = useMemo(() => {
+    const formatters = getFormatters(getLocaleLanguageCode(locale));
     // Format OHLC prices with universal price ranges
-    const formattedOpen = formatPerpsFiat(open, {
+    const priceOptions = {
       ranges: PRICE_RANGES_UNIVERSAL,
       stripTrailingZeros: true,
-    });
-    const formattedHigh = formatPerpsFiat(high, {
-      ranges: PRICE_RANGES_UNIVERSAL,
-      stripTrailingZeros: true,
-    });
-    const formattedLow = formatPerpsFiat(low, {
-      ranges: PRICE_RANGES_UNIVERSAL,
-      stripTrailingZeros: true,
-    });
-    const formattedClose = formatPerpsFiat(close, {
-      ranges: PRICE_RANGES_UNIVERSAL,
-      stripTrailingZeros: true,
-    });
+      formatters,
+    };
+    const formattedOpen = formatPerpsFiat(open, priceOptions);
+    const formattedHigh = formatPerpsFiat(high, priceOptions);
+    const formattedLow = formatPerpsFiat(low, priceOptions);
+    const formattedClose = formatPerpsFiat(close, priceOptions);
 
     // Candle volume is base-asset size (coins), not USD.
     const formattedVolume = volume
-      ? formatPerpsCompact(volume, { field: 'orderBookSize' })
+      ? formatPerpsCompact(volume, { field: 'orderBookSize', formatters })
       : null;
 
     return {
@@ -82,7 +83,7 @@ const PerpsOHLCVBar: React.FC<PerpsOHLCVBarProps> = ({
       close: formattedClose,
       volume: formattedVolume,
     };
-  }, [open, high, low, close, volume]);
+  }, [open, high, low, close, volume, locale]);
 
   return (
     <View style={styles.container} testID={testID}>

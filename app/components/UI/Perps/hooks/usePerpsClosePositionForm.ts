@@ -46,7 +46,6 @@ import { usePerpsAbandonOrderTracking } from './usePerpsAbandonOrderTracking';
 import { usePerpsCloseInFlight } from './usePerpsClosePosition';
 import { usePerpsEventTracking } from './usePerpsEventTracking';
 import { usePerpsMeasurement } from './usePerpsMeasurement';
-import { usePerpsMaxSlippage } from './usePerpsMaxSlippage';
 import { PerpsCacheInvalidator } from '../services/PerpsCacheInvalidator';
 import { MAX_PERPS_INPUT_DIGITS } from '../constants/perpsConfig';
 import {
@@ -336,13 +335,12 @@ export function usePerpsClosePositionForm(
   const effectiveOrderType: OrdinaryOrderType = isClosePositionLimitOrderEnabled
     ? orderType
     : 'market';
-  // Market closes use the saved max slippage, as the order form does; Core's
-  // ORDER_SLIPPAGE_CONFIG is only the default behind it.
-  const { maxSlippageBps, maxSlippageSource } = usePerpsMaxSlippage();
+  // Market closes keep Core's 300 bps default: the close sheet does not show
+  // the saved max slippage, so a tight saved value must not fail closes.
   const effectiveMaxSlippageBps =
     effectiveOrderType === 'limit'
       ? ORDER_SLIPPAGE_CONFIG.DefaultLimitSlippageBps
-      : maxSlippageBps;
+      : ORDER_SLIPPAGE_CONFIG.DefaultMarketSlippageBps;
 
   // Subscribe to real-time price with 1s debounce for position closing
   const priceData = usePerpsLivePrices({
@@ -872,7 +870,7 @@ export function usePerpsClosePositionForm(
         ...(effectiveOrderType === 'market'
           ? {
               maxSlippageBps: effectiveMaxSlippageBps,
-              maxSlippageSource,
+              maxSlippageSource: PERPS_EVENT_VALUE.MAX_SLIPPAGE_SOURCE.DEFAULT,
             }
           : {}),
       },
@@ -908,7 +906,6 @@ export function usePerpsClosePositionForm(
     routeSource,
     vipTier,
     effectiveMaxSlippageBps,
-    maxSlippageSource,
     priceData,
     position.symbol,
     closingValueString,

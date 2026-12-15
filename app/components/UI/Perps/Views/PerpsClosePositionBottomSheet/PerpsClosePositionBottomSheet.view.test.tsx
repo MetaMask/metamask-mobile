@@ -1,6 +1,6 @@
 /**
  * Component view tests for the close-position bottom sheet: app-language
- * formatting of the size and limit price draft, and the saved max slippage.
+ * formatting of the size and limit price draft, and the market close slippage.
  */
 import '../../../../../../tests/component-view/mocks';
 
@@ -161,7 +161,7 @@ describe('PerpsClosePositionBottomSheet', () => {
     ).toBe(`${strings('perps.order.limit_price')}, 2.600,50\u00a0$`);
   });
 
-  it('closes at the saved max slippage and reports it as user configured', async () => {
+  it('closes at the default 300 bps slippage even when a tighter value is saved', async () => {
     const closePosition = Engine.context.PerpsController
       .closePosition as jest.Mock;
     renderCloseSheet({ perpsControllerState: { maxSlippageBps: 150 } });
@@ -179,10 +179,10 @@ describe('PerpsClosePositionBottomSheet', () => {
       expect(closePosition).toHaveBeenCalledWith(
         expect.objectContaining({
           orderType: 'market',
-          maxSlippageBps: 150,
+          maxSlippageBps: 300,
           trackingData: expect.objectContaining({
-            maxSlippageBps: 150,
-            maxSlippageSource: 'user_configured',
+            maxSlippageBps: 300,
+            maxSlippageSource: 'default',
           }),
         }),
       );

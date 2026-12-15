@@ -875,7 +875,11 @@ const PerpsProPositionsPanel = ({
             <PerpsProPositionCard
               key={buildVenueSymbolKey(position.symbol, position.providerId)}
               position={position}
-              markPrice={positionPrices?.[position.symbol]?.markPrice}
+              markPrice={
+                positionPrices?.[
+                  buildVenueSymbolKey(position.symbol, position.providerId)
+                ]?.markPrice
+              }
               testID={getPerpsProPositionRowSelector(
                 position.symbol,
                 position.providerId,

@@ -27,6 +27,11 @@ jest.mock('../../utils/formatUtils', () => ({
   PRICE_RANGES_UNIVERSAL: [],
 }));
 
+let mockLocale = 'en-US';
+jest.mock('../../hooks/usePerpsLocale', () => ({
+  usePerpsLocale: () => mockLocale,
+}));
+
 describe('PerpsOHLCVBar', () => {
   const mockFormatPerpsFiat = formatPerpsFiat as jest.MockedFunction<
     typeof formatPerpsFiat
@@ -37,6 +42,7 @@ describe('PerpsOHLCVBar', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockLocale = 'en-US';
     mockFormatPerpsFiat.mockReturnValue('$1000.00');
     mockFormatPerpsCompact.mockReturnValue('1.2M');
   });
@@ -106,18 +112,22 @@ describe('PerpsOHLCVBar', () => {
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27750.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27890.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27680.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
       expect(mockFormatPerpsFiat).toHaveBeenCalledWith('27820.00', {
         ranges: PRICE_RANGES_UNIVERSAL,
         stripTrailingZeros: true,
+        formatters: expect.any(Object),
       });
     });
 
@@ -135,6 +145,7 @@ describe('PerpsOHLCVBar', () => {
 
       expect(mockFormatPerpsCompact).toHaveBeenCalledWith('1234567.89', {
         field: 'orderBookSize',
+        formatters: expect.any(Object),
       });
     });
 
@@ -204,6 +215,7 @@ describe('PerpsOHLCVBar', () => {
       expect(mockFormatPerpsFiat).toHaveBeenCalledTimes(4);
       expect(mockFormatPerpsCompact).toHaveBeenCalledWith('999999999999', {
         field: 'orderBookSize',
+        formatters: expect.any(Object),
       });
     });
 
@@ -231,6 +243,42 @@ describe('PerpsOHLCVBar', () => {
         '0.0012344',
         expect.any(Object),
       );
+    });
+  });
+
+  describe('Locale', () => {
+    it('reformats the same OHLC values when the app language changes', () => {
+      // Arrange
+      mockFormatPerpsFiat.mockImplementation(
+        (value, options) =>
+          options?.formatters?.formatNumber(Number(value)) ?? '',
+      );
+      const props = {
+        open: '1000.5',
+        high: '1100.5',
+        low: '900.5',
+        close: '1050.5',
+      };
+      const { getByTestId, rerender } = render(<PerpsOHLCVBar {...props} />);
+      expect(
+        getByTestId(PerpsOHLCVBarSelectorsIDs.OPEN_VALUE),
+      ).toHaveTextContent('1,000.5');
+      mockFormatPerpsFiat.mockClear();
+
+      // Act
+      mockLocale = 'de-DE';
+      rerender(<PerpsOHLCVBar {...props} />);
+
+      // Assert
+      expect(
+        getByTestId(PerpsOHLCVBarSelectorsIDs.OPEN_VALUE),
+      ).toHaveTextContent('1.000,5');
+      expect(mockFormatPerpsFiat.mock.calls.map(([value]) => value)).toEqual([
+        '1000.5',
+        '1100.5',
+        '900.5',
+        '1050.5',
+      ]);
     });
   });
 });

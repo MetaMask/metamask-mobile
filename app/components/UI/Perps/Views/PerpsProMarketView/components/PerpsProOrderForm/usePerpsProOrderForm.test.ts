@@ -4097,18 +4097,20 @@ describe('usePerpsProOrderForm', () => {
     });
   });
 
-  it('disables the slider for a pending fee and enables it for a quoted zero', () => {
+  it('disables the slider while the fee is pending', () => {
     mockTotalFeeRate = undefined;
     mockContextValue.isMaxAmountKnown = false;
     mockContextValue.maxPossibleAmount = 0;
-    const { result, rerender } = renderProForm();
+
+    const { result } = renderProForm();
 
     expect(result.current.sizeSlider.disabled).toBe(true);
+  });
 
+  it('enables the slider for a quoted zero fee', () => {
     mockTotalFeeRate = 0;
-    mockContextValue.isMaxAmountKnown = true;
-    mockContextValue.maxPossibleAmount = 1000;
-    rerender({});
+
+    const { result } = renderProForm();
 
     expect(result.current.sizeSlider.disabled).toBe(false);
   });
