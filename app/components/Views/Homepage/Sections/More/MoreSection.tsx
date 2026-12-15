@@ -12,7 +12,6 @@ import {
   SectionDivider,
   SectionHeader,
 } from '@metamask/design-system-react-native';
-import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { selectEvmChainId } from '../../../../../selectors/networkController';

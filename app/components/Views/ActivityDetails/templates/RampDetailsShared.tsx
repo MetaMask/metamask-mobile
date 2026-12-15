@@ -16,7 +16,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import Routes from '../../../../constants/navigation/Routes';
 import { ButtonIconSizes } from '../../../../component-library/components/Buttons/ButtonIcon';
 import { IconColor as LegacyIconColor } from '../../../../component-library/components/Icons/Icon';
 import type { Status, TokenAmount } from '../../../../util/activity-adapters';

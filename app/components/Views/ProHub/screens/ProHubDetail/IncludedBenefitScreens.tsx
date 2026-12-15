@@ -18,7 +18,6 @@ import {
   FontWeight,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import Routes from '../../../../../constants/navigation/Routes';
 import { METAMASK_SUPPORT_URL } from '../../../../../constants/urls';
 import ClipboardManager from '../../../../../core/ClipboardManager';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';

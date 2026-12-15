@@ -1,7 +1,6 @@
 import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import { useCallback, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
-import Routes from '../../../../constants/navigation/Routes';
 import Engine from '../../../../core/Engine';
 import type { AppNavigationProp } from '../../../../core/NavigationService/types';
 import { ensureError } from '../../../../util/errorUtils';

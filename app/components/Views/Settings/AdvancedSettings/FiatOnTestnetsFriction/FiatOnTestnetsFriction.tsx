@@ -21,7 +21,6 @@ import Text from '../../../../Base/Text';
 import { useDispatch } from 'react-redux';
 import { setShowFiatOnTestnets } from '../../../../../../app/actions/settings';
 import { FiatOnTestnetsBottomSheetSelectorsIDs } from './FiatOnTestnetsBottomSheet.testIds';
-import Routes from '../../../../../constants/navigation/Routes';
 
 const FiatOnTestnetsFriction = () => {
   const dispatch = useDispatch();

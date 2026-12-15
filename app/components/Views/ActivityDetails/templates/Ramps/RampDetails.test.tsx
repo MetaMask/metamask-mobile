@@ -8,7 +8,6 @@ import {
   FIAT_ORDER_PROVIDERS,
   FIAT_ORDER_STATES,
 } from '../../../../../constants/on-ramp';
-import Routes from '../../../../../constants/navigation/Routes';
 import { getProviderName } from '../../../../../reducers/fiatOrders';
 import type { FiatOrder } from '../../../../../reducers/fiatOrders/types';
 import {
