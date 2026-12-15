@@ -151,6 +151,7 @@ const render = (
     },
   });
 
+const HIDDEN = { includeHiddenElements: true };
 const copy = (key: string, field: 'title' | 'description' | 'action') =>
   strings(`predict_next.get_started_banner.${key}.${field}`);
 
@@ -199,7 +200,11 @@ describe('GetStartedBanner', () => {
     const screen = render();
 
     expect(screen.getByText(copy('get_started', 'title'))).toBeOnTheScreen();
-    expect(screen.getByText(copy('get_started', 'action'))).toBeOnTheScreen();
+    // The action shows inside the row but stays out of the accessibility tree,
+    // so the row is not announced as two buttons.
+    expect(
+      screen.getByText(copy('get_started', 'action'), HIDDEN),
+    ).toBeOnTheScreen();
   });
 
   it('opens Kalshi onboarding from the get-started card', () => {
@@ -279,7 +284,9 @@ describe('GetStartedBanner', () => {
 
       expect(screen.getByText(copy(copyKey, 'title'))).toBeOnTheScreen();
       expect(screen.getByText(copy(copyKey, 'description'))).toBeOnTheScreen();
-      expect(screen.getByText(copy(copyKey, 'action'))).toBeOnTheScreen();
+      expect(
+        screen.getByText(copy(copyKey, 'action'), HIDDEN),
+      ).toBeOnTheScreen();
       expect(
         screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
       ).toBeNull();

@@ -97,6 +97,7 @@ const renderCard = (
     />,
   );
 
+const HIDDEN = { includeHiddenElements: true };
 const COPY = {
   title: strings('predict_next.wallet_activation.card.title'),
   description: strings('predict_next.wallet_activation.card.description'),
@@ -125,12 +126,14 @@ describe('KalshiWalletActivationCard', () => {
     expect(view.getByTestId(TestIds.CARD)).toBeOnTheScreen();
     expect(view.getByText(COPY.title)).toBeOnTheScreen();
     expect(view.getByText(COPY.description)).toBeOnTheScreen();
-    expect(view.getByText(COPY.action)).toBeOnTheScreen();
+    expect(view.getByText(COPY.action, HIDDEN)).toBeOnTheScreen();
     // The description is the instruction, so the row's label carries it, with
     // the description's own period dropped rather than doubled.
     expect(view.getByTestId(TestIds.CARD).props.accessibilityLabel).toBe(
       `${COPY.title}. ${COPY.description.replace(/\.$/, '')}. ${COPY.action}`,
     );
+    // The action is part of the row's label, so it must not be a second button.
+    expect(view.getAllByRole('button')).toHaveLength(1);
   });
 
   it('has no close control, so it stays until the wallet is active', () => {

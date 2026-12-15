@@ -113,9 +113,16 @@ export const HomeBannerRow = ({
           {description}
         </Text>
         {actionLabel ? (
-          // The row is the one press target, so the button only shows the
-          // action and passes touches through to it.
-          <Box className="mt-2 self-start" pointerEvents="none">
+          // The row is the one press target: the button only shows the action
+          // and passes touches through, and stays out of the accessibility
+          // tree so the row is not announced as two buttons.
+          <Box
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            className="mt-2 self-start"
+            pointerEvents="none"
+          >
             <Button variant={ButtonVariant.Secondary} size={ButtonSize.Sm}>
               {actionLabel}
             </Button>
