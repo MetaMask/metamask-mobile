@@ -128,8 +128,6 @@ export type PerpsOrderRouteParams = {
    * loader inside a bottom sheet instead of a full-screen spinner.
    */
   forceBottomSheet?: boolean;
-  /** Allows the initial sheet-first Copy trade loader to be dismissed. */
-  dismissibleLoader?: boolean;
   /**
    * After submit, dismiss back to the presenting screen instead of opening
    * market details. The order still places and the same submitted / confirmed

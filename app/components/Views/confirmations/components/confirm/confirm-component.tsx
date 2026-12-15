@@ -126,8 +126,6 @@ export interface ConfirmationParams {
   loader?: ConfirmationLoader;
   maxValueMode?: boolean;
   forceBottomSheet?: boolean;
-  /** Lets a caller with no approval yet dismiss its loading sheet. */
-  dismissibleLoader?: boolean;
   /** Minimum sheet height as a screen percentage (1-100). Forced sheets default to 60. */
   bottomSheetHeightPercentage?: number;
   payWithOption?: PayWithOption;
@@ -230,37 +228,29 @@ export const Confirm = ({
 }: ConfirmProps) => {
   const { approvalRequest } = useApprovalRequest();
   const navigation = useNavigation<AppNavigationProp>();
-  const { forceBottomSheet, dismissibleLoader } =
-    useParams<ConfirmationParams>();
+  const { forceBottomSheet } = useParams<ConfirmationParams>();
 
   useEffect(() => {
     if (!approvalRequest) {
-      const options: NativeStackNavigationOptions = {
-        gestureEnabled: Boolean(dismissibleLoader),
-      };
+      // Keep the loading state in place until there is a request that can be rejected.
+      const options: NativeStackNavigationOptions = { gestureEnabled: false };
       navigation.setOptions(options);
     }
-  }, [approvalRequest, dismissibleLoader, navigation]);
+  }, [approvalRequest, navigation]);
 
   useEffect(() => {
     if (!approvalRequest) {
       const backHandlerSubscription = BackHandler.addEventListener(
         'hardwareBackPress',
-        () => {
-          if (dismissibleLoader) {
-            navigation.goBack();
-          }
-          // Without an approval there is nothing for the shared reject hook to
-          // cancel, so only explicitly dismissible loaders may leave here.
-          return true;
-        },
+        // Keep users on the loading state until there is an approval request that can be rejected.
+        () => true,
       );
 
       return () => {
         backHandlerSubscription.remove();
       };
     }
-  }, [approvalRequest, dismissibleLoader, navigation]);
+  }, [approvalRequest]);
 
   // Forced sheets stay mounted while their approval request is loading.
   if (!approvalRequest && !forceBottomSheet) {
@@ -284,7 +274,7 @@ function ConfirmInternal({
   const { approvalRequest } = useApprovalRequest();
   const navigation = useNavigation<AppNavigationProp>();
   const { isFullScreenConfirmation } = useFullScreenConfirmation();
-  const { forceBottomSheet, dismissibleLoader, bottomSheetHeightPercentage } =
+  const { forceBottomSheet, bottomSheetHeightPercentage } =
     useParams<ConfirmationParams>();
   const { height: screenHeight } = useSafeAreaFrame();
   const {
@@ -361,16 +351,8 @@ function ConfirmInternal({
 
   return (
     <BottomSheet
-      isInteractable={Boolean(approvalRequest ?? dismissibleLoader)}
-      onClose={() => {
-        if (approvalRequest) {
-          return onReject();
-        }
-        if (dismissibleLoader) {
-          navigation.goBack();
-        }
-        return undefined;
-      }}
+      isInteractable={Boolean(approvalRequest)}
+      onClose={() => onReject()}
       testID={ConfirmationUIType.MODAL}
       // eslint-disable-next-line tailwindcss/no-custom-classname
       className={

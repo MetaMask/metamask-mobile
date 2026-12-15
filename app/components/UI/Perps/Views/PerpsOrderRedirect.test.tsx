@@ -392,7 +392,6 @@ describe('PerpsOrderRedirect', () => {
           leverage: 8,
           useBottomSheet: true,
           forceBottomSheet: true,
-          dismissibleLoader: true,
           stayOnCurrentScreen: true,
         }),
       );
@@ -494,36 +493,6 @@ describe('PerpsOrderRedirect', () => {
       } finally {
         jest.useRealTimers();
       }
-    });
-
-    it('rejects a late approval after the loader is dismissed', async () => {
-      arrange(true);
-      let resolveDeposit:
-        | ((deposit: { result: Promise<string> }) => void)
-        | undefined;
-      mockDepositWithOrder.mockReturnValue(
-        new Promise((resolve) => {
-          resolveDeposit = resolve;
-        }),
-      );
-
-      render(<PerpsOrderRedirect />);
-      await waitFor(() => expect(mockDepositWithOrder).toHaveBeenCalled());
-      mockNavigationListeners.blur();
-      mockNavigationListeners.focus();
-
-      await act(async () => {
-        resolveDeposit?.({ result: Promise.resolve('transaction-id') });
-      });
-
-      expect(mockGoBack).toHaveBeenCalledTimes(1);
-      expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
-        'transaction-id',
-        expect.any(Error),
-        { ignoreMissing: true, logErrors: false },
-      );
-      expect(mockShowToast).not.toHaveBeenCalled();
-      expect(StackActions.popToTop).not.toHaveBeenCalled();
     });
 
     it('leaves once the sheet above it closes', () => {

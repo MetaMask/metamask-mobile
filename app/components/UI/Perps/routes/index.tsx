@@ -219,16 +219,9 @@ const PerpsConfirmScreen = () => {
 
   useEffect(() => {
     if (params?.useBottomSheet) {
-      navigation.setOptions({
-        gestureEnabled: Boolean(approvalRequest ?? params.dismissibleLoader),
-      });
+      navigation.setOptions({ gestureEnabled: Boolean(approvalRequest) });
     }
-  }, [
-    approvalRequest,
-    navigation,
-    params?.useBottomSheet,
-    params?.dismissibleLoader,
-  ]);
+  }, [approvalRequest, navigation, params?.useBottomSheet]);
 
   if (
     shouldRenderPerpsConfirmationLoader(params?.useBottomSheet, approvalRequest)
