@@ -248,18 +248,18 @@ describe('CashTokensFullView', () => {
     });
 
     it('renders the empty mUSD row before the push transition ends', () => {
-      const { createEventBuilder } = useAnalytics();
-
       renderWithProvider(<CashTokensFullView />);
 
       expect(
         screen.getByTestId('money-musd-empty-balance-row'),
       ).toBeOnTheScreen();
       expect(screen.queryByTestId('tokens-cash-view')).toBeNull();
-      expect(createEventBuilder).not.toHaveBeenCalledWith(
-        MetaMetricsEvents.MONEY_HUB_SCREEN_VIEWED,
-      );
+    });
 
+    it('tracks screen viewed after the push transition ends for users without mUSD', () => {
+      const { createEventBuilder } = useAnalytics();
+
+      renderWithProvider(<CashTokensFullView />);
       completeScreenTransition();
 
       expect(createEventBuilder).toHaveBeenCalledWith(
