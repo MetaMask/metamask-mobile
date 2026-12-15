@@ -22,6 +22,8 @@ import PerpsLoader from '../components/PerpsLoader';
 import Logger from '../../../../util/Logger';
 import { ensureError } from '../../../../util/errorUtils';
 import { PERPS_CONSTANTS, PERPS_EVENT_VALUE } from '@metamask/perps-controller';
+import { providerErrors } from '@metamask/rpc-errors';
+import Engine from '../../../../core/Engine';
 import { isVenueBalanceFunded } from '../utils/venueFunding';
 import type { PerpsNavigationParamList } from '../types/navigation';
 import { withPendingTransactionActiveAbTests } from '../../../../util/transactions/transaction-active-ab-test-attribution-registry';
@@ -32,8 +34,8 @@ import {
 
 type RouteParams = RouteProp<PerpsNavigationParamList, 'PerpsOrderRedirect'>;
 
-/** How long a sheet entry waits for the Perps websocket before giving up. */
-const SHEET_CONNECTION_TIMEOUT_MS = 15_000;
+/** How long a sheet entry waits for its approval before giving up. */
+const SHEET_ENTRY_TIMEOUT_MS = 15_000;
 
 /**
  * PerpsOrderRedirect
@@ -71,6 +73,7 @@ const PerpsOrderRedirect: React.FC = () => {
   const hasStartedRef = useRef(false);
   const hasBlurredRef = useRef(false);
   const hasOpenedSheetRef = useRef(false);
+  const hasSheetEntrySettledRef = useRef(false);
   // A sheet entry opens the confirmation sheet right away, with its own
   // loader, instead of waiting for the connection and the deposit transaction.
   // Lighter has no deposit transaction and keeps its balance order route.
@@ -85,6 +88,7 @@ const PerpsOrderRedirect: React.FC = () => {
       source: orderSource,
       useBottomSheet: true,
       forceBottomSheet: true,
+      ...(opensSheetFirst ? { dismissibleLoader: true } : {}),
       ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
       ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
       ...(isCopyTrade ? { isCopyTrade: true } : {}),
@@ -94,6 +98,7 @@ const PerpsOrderRedirect: React.FC = () => {
       asset,
       leverage,
       orderSource,
+      opensSheetFirst,
       stayOnCurrentScreen,
       copyTradeOrigin,
       isCopyTrade,
@@ -126,6 +131,11 @@ const PerpsOrderRedirect: React.FC = () => {
     });
     const unsubscribeFocus = navigation.addListener('focus', () => {
       if (hasBlurredRef.current) {
+        hasBlurredRef.current = false;
+        if (!hasSheetEntrySettledRef.current) {
+          hasSheetEntrySettledRef.current = true;
+          failPerpsTradeSheetInteractiveTrace('dismissed_before_interactive');
+        }
         navigation.goBack();
       }
     });
@@ -145,30 +155,41 @@ const PerpsOrderRedirect: React.FC = () => {
   }, [navigation]);
 
   useEffect(() => {
-    if (!stayOnCurrentScreen || isConnected) {
+    // Venue-balance entries keep their original connection-only timeout. The
+    // sheet-first entry instead gets one deadline for its entire preparation.
+    if (!stayOnCurrentScreen || (!opensSheetFirst && isConnected)) {
       return;
     }
     const timeoutId = setTimeout(() => {
-      if (hasStartedRef.current) {
+      if (opensSheetFirst) {
+        if (hasSheetEntrySettledRef.current) {
+          return;
+        }
+        hasSheetEntrySettledRef.current = true;
+        failPerpsTradeSheetInteractiveTrace('transaction_creation_timeout');
+      } else if (hasStartedRef.current) {
         return;
       }
       showToast(
         PerpsToastOptions.accountManagement.oneClickTrade.txCreationFailed,
       );
       dismissAfterFailure();
-    }, SHEET_CONNECTION_TIMEOUT_MS);
+    }, SHEET_ENTRY_TIMEOUT_MS);
     return () => clearTimeout(timeoutId);
   }, [
+    stayOnCurrentScreen,
+    opensSheetFirst,
     isConnected,
     dismissAfterFailure,
     showToast,
     PerpsToastOptions,
-    stayOnCurrentScreen,
   ]);
 
   useEffect(() => {
     // Wait for WebSocket to be ready
     if (!isConnected || !isInitialized) return;
+    // A dismissed or timed-out sheet must not start new transaction work.
+    if (hasSheetEntrySettledRef.current) return;
     // Prevent double execution
     if (hasStartedRef.current) return;
     hasStartedRef.current = true;
@@ -203,10 +224,22 @@ const PerpsOrderRedirect: React.FC = () => {
 
     const runDepositFlow = async (): Promise<void> => {
       try {
-        await withPendingTransactionActiveAbTests(
+        const deposit = await withPendingTransactionActiveAbTests(
           transactionActiveAbTests,
           async () => depositWithOrder(),
         );
+        if (hasSheetEntrySettledRef.current) {
+          // The loader was dismissed or timed out while the deposit was being
+          // prepared. Reject its late approval instead of leaving it pending.
+          const transactionId = await deposit.result;
+          Engine.rejectPendingApproval(
+            transactionId,
+            providerErrors.userRejectedRequest(),
+            { ignoreMissing: true, logErrors: false },
+          );
+          return;
+        }
+        hasSheetEntrySettledRef.current = true;
         Logger.log(
           '[PerpsOrderRedirect] depositWithOrder resolved, navigating to confirmation',
         );
@@ -222,6 +255,10 @@ const PerpsOrderRedirect: React.FC = () => {
           ),
         );
       } catch (error: unknown) {
+        if (hasSheetEntrySettledRef.current) {
+          return;
+        }
+        hasSheetEntrySettledRef.current = true;
         failPerpsTradeSheetInteractiveTrace('transaction_creation_failed');
         const err = ensureError(error, 'PerpsOrderRedirect.depositWithOrder');
         Logger.error(err, {

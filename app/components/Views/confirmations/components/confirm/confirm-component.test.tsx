@@ -681,6 +681,60 @@ describe('Confirm', () => {
     ).toBe(true);
   });
 
+  it('allows dismissing an explicitly dismissible loading sheet', () => {
+    useParamsMock.mockReturnValue({
+      forceBottomSheet: true,
+      dismissibleLoader: true,
+    });
+    const stateWithoutRequest = cloneDeep(typedSignV1ConfirmationState);
+    stateWithoutRequest.engine.backgroundState.ApprovalController = {
+      pendingApprovals: {},
+      pendingApprovalCount: 0,
+      approvalFlows: [],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any;
+
+    const { UNSAFE_getByType } = renderWithProvider(<Confirm />, {
+      state: stateWithoutRequest,
+    });
+    const sheet = UNSAFE_getByType(BottomSheet);
+
+    expect(sheet.props.isInteractable).toBe(true);
+    expect(mockSetOptions).toHaveBeenCalledWith({ gestureEnabled: true });
+
+    fireEvent(sheet, 'close');
+
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(mockOnReject).not.toHaveBeenCalled();
+  });
+
+  it('allows Android back for an explicitly dismissible loader', () => {
+    useParamsMock.mockReturnValue({
+      forceBottomSheet: true,
+      dismissibleLoader: true,
+    });
+    jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({
+      remove: jest.fn(),
+    });
+    const stateWithoutRequest = cloneDeep(typedSignV1ConfirmationState);
+    stateWithoutRequest.engine.backgroundState.ApprovalController = {
+      pendingApprovals: {},
+      pendingApprovalCount: 0,
+      approvalFlows: [],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any;
+
+    renderWithProvider(<Confirm />, { state: stateWithoutRequest });
+    const backHandlerCallback = jest.mocked(BackHandler.addEventListener).mock
+      .calls[0][1];
+
+    expect(
+      backHandlerCallback({ type: 'hardwareBackPress', timeStamp: 0 }),
+    ).toBe(true);
+    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1);
+    expect(mockOnReject).not.toHaveBeenCalled();
+  });
+
   it('displays alternate loader if specified', () => {
     useParamsMock.mockReturnValue({
       loader: ConfirmationLoader.CustomAmount,

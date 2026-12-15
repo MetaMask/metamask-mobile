@@ -10,6 +10,7 @@ import { usePerpsConnection } from '../hooks/usePerpsConnection';
 import { usePerpsTrading } from '../hooks/usePerpsTrading';
 import usePerpsToasts from '../hooks/usePerpsToasts';
 import Routes from '../../../../constants/navigation/Routes';
+import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import {
   failPerpsTradeSheetInteractiveTrace,
@@ -57,6 +58,10 @@ const MockPerpsLoader = jest.fn((_props: Record<string, unknown>) => null);
 jest.mock('../components/PerpsLoader', () => ({
   __esModule: true,
   default: (props: Record<string, unknown>) => MockPerpsLoader(props),
+}));
+
+jest.mock('../../../../core/Engine', () => ({
+  rejectPendingApproval: jest.fn(),
 }));
 
 jest.mock('../../../../util/Logger', () => ({
@@ -387,6 +392,7 @@ describe('PerpsOrderRedirect', () => {
           leverage: 8,
           useBottomSheet: true,
           forceBottomSheet: true,
+          dismissibleLoader: true,
           stayOnCurrentScreen: true,
         }),
       );
@@ -426,6 +432,98 @@ describe('PerpsOrderRedirect', () => {
       });
       expect(mockDispatch).toHaveBeenCalledWith({ type: 'POP_TO_TOP' });
       expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('dismisses the sheet when initialization stalls after connecting', () => {
+      jest.useFakeTimers();
+      try {
+        arrange(false);
+        mockUsePerpsConnection.mockReturnValue({
+          isConnected: true,
+          isInitialized: false,
+        } as never);
+
+        render(<PerpsOrderRedirect />);
+        act(() => {
+          jest.advanceTimersByTime(15_000);
+        });
+
+        expect(mockShowToast).toHaveBeenCalledWith(
+          mockToastOptions.accountManagement.oneClickTrade.txCreationFailed,
+        );
+        expect(mockDispatch).toHaveBeenCalledWith({ type: 'POP_TO_TOP' });
+        expect(mockDepositWithOrder).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('times out a stalled deposit and rejects its late approval', async () => {
+      jest.useFakeTimers();
+      try {
+        arrange(true);
+        let resolveDeposit:
+          | ((deposit: { result: Promise<string> }) => void)
+          | undefined;
+        mockDepositWithOrder.mockReturnValue(
+          new Promise((resolve) => {
+            resolveDeposit = resolve;
+          }),
+        );
+
+        render(<PerpsOrderRedirect />);
+        await act(async () => undefined);
+        expect(mockDepositWithOrder).toHaveBeenCalledTimes(1);
+
+        act(() => {
+          jest.advanceTimersByTime(15_000);
+        });
+        expect(mockShowToast).toHaveBeenCalledTimes(1);
+        expect(mockDispatch).toHaveBeenCalledWith({ type: 'POP_TO_TOP' });
+
+        await act(async () => {
+          resolveDeposit?.({ result: Promise.resolve('transaction-id') });
+        });
+
+        expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+          'transaction-id',
+          expect.any(Error),
+          { ignoreMissing: true, logErrors: false },
+        );
+        expect(mockShowToast).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('rejects a late approval after the loader is dismissed', async () => {
+      arrange(true);
+      let resolveDeposit:
+        | ((deposit: { result: Promise<string> }) => void)
+        | undefined;
+      mockDepositWithOrder.mockReturnValue(
+        new Promise((resolve) => {
+          resolveDeposit = resolve;
+        }),
+      );
+
+      render(<PerpsOrderRedirect />);
+      await waitFor(() => expect(mockDepositWithOrder).toHaveBeenCalled());
+      mockNavigationListeners.blur();
+      mockNavigationListeners.focus();
+
+      await act(async () => {
+        resolveDeposit?.({ result: Promise.resolve('transaction-id') });
+      });
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+        'transaction-id',
+        expect.any(Error),
+        { ignoreMissing: true, logErrors: false },
+      );
+      expect(mockShowToast).not.toHaveBeenCalled();
+      expect(StackActions.popToTop).not.toHaveBeenCalled();
     });
 
     it('leaves once the sheet above it closes', () => {
