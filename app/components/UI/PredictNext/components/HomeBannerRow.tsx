@@ -81,10 +81,12 @@ export const HomeBannerRow = ({
   const tw = useTailwind();
   const rowClasses =
     'flex-row items-start gap-4 rounded-xl bg-section px-4 py-3';
-  // One label for the whole row, so the instruction is read, not skipped.
-  const accessibilityLabel = actionLabel
-    ? `${title}. ${description}. ${actionLabel}`
-    : `${title}. ${description}`;
+  // One label for the whole row, so the instruction is read, not skipped. The
+  // parts already end in periods, so strip them before joining on '. '.
+  const accessibilityLabel = [title, description, actionLabel]
+    .filter((part): part is string => Boolean(part))
+    .map((part) => part.replace(/\.+$/, ''))
+    .join('. ');
 
   const content = (
     <>

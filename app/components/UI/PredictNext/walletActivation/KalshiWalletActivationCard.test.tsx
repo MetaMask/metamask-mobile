@@ -126,10 +126,11 @@ describe('KalshiWalletActivationCard', () => {
     expect(view.getByText(COPY.title)).toBeOnTheScreen();
     expect(view.getByText(COPY.description)).toBeOnTheScreen();
     expect(view.getByText(COPY.action)).toBeOnTheScreen();
-    // The description is the instruction, so the row's label carries it.
-    expect(
-      view.getByLabelText(`${COPY.title}. ${COPY.description}. ${COPY.action}`),
-    ).toBeOnTheScreen();
+    // The description is the instruction, so the row's label carries it, with
+    // the description's own period dropped rather than doubled.
+    expect(view.getByTestId(TestIds.CARD).props.accessibilityLabel).toBe(
+      `${COPY.title}. ${COPY.description.replace(/\.$/, '')}. ${COPY.action}`,
+    );
   });
 
   it('has no close control, so it stays until the wallet is active', () => {
