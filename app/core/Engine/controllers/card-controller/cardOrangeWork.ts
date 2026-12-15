@@ -17,7 +17,7 @@ export const CardOrangeWork = {
 export type CardOrangeWork =
   (typeof CardOrangeWork)[keyof typeof CardOrangeWork];
 
-/** card-api's decision for this client. A failed or stale read is null. */
+/** card-api closes all three decisions for an unsupported client version. */
 export interface CardOrangeServerAdmission {
   admitNewIntegrations: boolean;
   executeSwitches: boolean;

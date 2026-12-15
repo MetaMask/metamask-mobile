@@ -14,73 +14,73 @@ const openServer: CardOrangeServerAdmission = {
 
 describe('mayStartCardOrangeWork', () => {
   it('defers when card-api has not answered', () => {
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.NewLink,
-        server: null,
-      }),
-    ).toBe(false);
+    const allowed = mayStartCardOrangeWork({
+      work: CardOrangeWork.NewLink,
+      server: null,
+    });
+
+    expect(allowed).toBe(false);
   });
 
-  it('starts a new link only when admission is open', () => {
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.NewLink,
-        server: openServer,
-      }),
-    ).toBe(true);
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.Promotion,
-        server: { ...openServer, admitNewIntegrations: false },
-      }),
-    ).toBe(false);
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.PhysicalOrder,
-        server: { ...openServer, admitNewIntegrations: false },
-      }),
-    ).toBe(false);
+  it.each([
+    CardOrangeWork.NewLink,
+    CardOrangeWork.Promotion,
+    CardOrangeWork.PhysicalOrder,
+  ])('blocks %s when new integrations are closed', (work) => {
+    const server = { ...openServer, admitNewIntegrations: false };
+
+    const allowed = mayStartCardOrangeWork({ work, server });
+
+    expect(allowed).toBe(false);
   });
 
-  it('approves an existing card only after a confirmed checkout', () => {
-    expect(
-      mayStartCardOrangeWork({
+  it.each([
+    { subscriptionStatus: SUBSCRIPTION_STATUSES.provisional, expected: false },
+    { subscriptionStatus: SUBSCRIPTION_STATUSES.active, expected: true },
+    { subscriptionStatus: SUBSCRIPTION_STATUSES.trialing, expected: true },
+  ])(
+    'returns $expected for premium approval on a $subscriptionStatus checkout',
+    ({ subscriptionStatus, expected }) => {
+      const allowed = mayStartCardOrangeWork({
         work: CardOrangeWork.PremiumApproval,
         server: openServer,
-        subscriptionStatus: SUBSCRIPTION_STATUSES.provisional,
-      }),
-    ).toBe(false);
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.PremiumApproval,
-        server: openServer,
-        subscriptionStatus: SUBSCRIPTION_STATUSES.active,
-      }),
-    ).toBe(true);
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.PremiumApproval,
-        server: openServer,
-        subscriptionStatus: SUBSCRIPTION_STATUSES.trialing,
-      }),
-    ).toBe(true);
-  });
+        subscriptionStatus,
+      });
 
-  it('closes boost opt-in without closing linking', () => {
+      expect(allowed).toBe(expected);
+    },
+  );
+
+  it('blocks boost opt-in when only boost is closed', () => {
     const server = { ...openServer, acceptBoostOptIns: false };
 
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.BoostOptIn,
-        server,
-      }),
-    ).toBe(false);
-    expect(
-      mayStartCardOrangeWork({
-        work: CardOrangeWork.NewLink,
-        server,
-      }),
-    ).toBe(true);
+    const allowed = mayStartCardOrangeWork({
+      work: CardOrangeWork.BoostOptIn,
+      server,
+    });
+
+    expect(allowed).toBe(false);
+  });
+
+  it('allows new links when only boost is closed', () => {
+    const server = { ...openServer, acceptBoostOptIns: false };
+
+    const allowed = mayStartCardOrangeWork({
+      work: CardOrangeWork.NewLink,
+      server,
+    });
+
+    expect(allowed).toBe(true);
+  });
+
+  it('allows boost opt-in when new integrations are closed', () => {
+    const server = { ...openServer, admitNewIntegrations: false };
+
+    const allowed = mayStartCardOrangeWork({
+      work: CardOrangeWork.BoostOptIn,
+      server,
+    });
+
+    expect(allowed).toBe(true);
   });
 });

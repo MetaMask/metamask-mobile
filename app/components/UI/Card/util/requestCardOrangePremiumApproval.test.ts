@@ -2,6 +2,7 @@ import { SUBSCRIPTION_STATUSES } from '@metamask/subscription-controller';
 
 import Engine from '../../../../core/Engine';
 import { CardOrangeWork } from '../../../../core/Engine/controllers/card-controller/cardOrangeWork';
+import { flushPromises } from '../../../../util/test/utils';
 import {
   requestCardOrangePremiumApproval,
   resetCardOrangePremiumApprovalRequestsForTests,
@@ -18,16 +19,16 @@ jest.mock('../../../../core/Engine', () => ({
   },
 }));
 
-const resolveCardOrangeWork = Engine.context.CardController
-  .resolveCardOrangeWork as jest.Mock;
-
-const flushApproval = async (): Promise<void> => {
-  await resolveCardOrangeWork.mock.results[0]?.value;
-  await Promise.resolve();
-  await Promise.resolve();
-};
+const resolveCardOrangeWork = jest.mocked(
+  Engine.context.CardController.resolveCardOrangeWork,
+);
 
 describe('requestCardOrangePremiumApproval', () => {
+  const checkout = {
+    subscriptionId: 'sub-1',
+    status: SUBSCRIPTION_STATUSES.active,
+  };
+
   beforeEach(() => {
     resolveCardOrangeWork.mockReset();
     resolveCardOrangeWork.mockResolvedValue(false);
@@ -36,51 +37,45 @@ describe('requestCardOrangePremiumApproval', () => {
 
   it('does not ask Card before the checkout is confirmed', () => {
     requestCardOrangePremiumApproval({
-      subscriptionId: 'sub-1',
+      ...checkout,
       status: SUBSCRIPTION_STATUSES.provisional,
     });
 
     expect(resolveCardOrangeWork).not.toHaveBeenCalled();
   });
 
-  it('asks once for a confirmed checkout and can retry a refusal', async () => {
-    requestCardOrangePremiumApproval({
-      subscriptionId: 'sub-1',
-      status: SUBSCRIPTION_STATUSES.active,
-    });
-    requestCardOrangePremiumApproval({
-      subscriptionId: 'sub-1',
-      status: SUBSCRIPTION_STATUSES.active,
-    });
+  it('ignores a duplicate checkout while approval is pending', async () => {
+    requestCardOrangePremiumApproval(checkout);
+
+    requestCardOrangePremiumApproval(checkout);
+    await flushPromises();
 
     expect(resolveCardOrangeWork).toHaveBeenCalledTimes(1);
     expect(resolveCardOrangeWork).toHaveBeenCalledWith({
       work: CardOrangeWork.PremiumApproval,
       subscriptionStatus: SUBSCRIPTION_STATUSES.active,
     });
+  });
 
-    await flushApproval();
+  it('retries a refused approval on a later confirmed status', async () => {
+    requestCardOrangePremiumApproval(checkout);
+    await flushPromises();
+
     requestCardOrangePremiumApproval({
-      subscriptionId: 'sub-1',
+      ...checkout,
       status: SUBSCRIPTION_STATUSES.trialing,
     });
+    await flushPromises();
 
     expect(resolveCardOrangeWork).toHaveBeenCalledTimes(2);
   });
 
   it('does not ask again after Card admits the approval', async () => {
     resolveCardOrangeWork.mockResolvedValue(true);
+    requestCardOrangePremiumApproval(checkout);
+    await flushPromises();
 
-    requestCardOrangePremiumApproval({
-      subscriptionId: 'sub-1',
-      status: SUBSCRIPTION_STATUSES.active,
-    });
-    await flushApproval();
-
-    requestCardOrangePremiumApproval({
-      subscriptionId: 'sub-1',
-      status: SUBSCRIPTION_STATUSES.active,
-    });
+    requestCardOrangePremiumApproval(checkout);
 
     expect(resolveCardOrangeWork).toHaveBeenCalledTimes(1);
   });

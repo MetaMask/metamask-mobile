@@ -1141,8 +1141,8 @@ const cardOrangeVersionAllows = (flag: CardOrangeFlag): boolean => {
 /**
  * Whether this binary may start new Orange behavior for one card provider.
  *
- * Remote Orange and the Card flag both have to allow it. A provider omitted
- * from the flag, or any provider other than Immersve and Exodus, stays closed.
+ * Remote Orange and the Card flag must both allow the work. The Card flag
+ * must specify both Immersve and Baanx. Other providers stay closed.
  *
  * @param flags - Resolved remote flag bag.
  * @param providerId - Active card provider.

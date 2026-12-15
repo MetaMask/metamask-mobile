@@ -152,7 +152,9 @@ function buildMockMessenger(
 }
 
 function buildMockCardService(
-  overrides: Partial<{ getSupportedRegions: jest.Mock }> = {},
+  overrides: Partial<
+    Pick<CardService, 'getSupportedRegions' | 'getOrangeAdmission'>
+  > = {},
 ): CardService {
   return {
     getSupportedRegions: jest.fn(),
@@ -7117,9 +7119,11 @@ describe('CardController — sign-in resolution and migration', () => {
     };
 
     function buildOrangeController(
-      remoteFeatureFlags: Record<string, unknown>,
-      getOrangeAdmission: jest.Mock,
+      remoteFeatureFlags: Record<string, Json> = openFlags,
     ) {
+      const getOrangeAdmission: jest.MockedFunction<
+        CardService['getOrangeAdmission']
+      > = jest.fn();
       const messenger = buildMessengerWithEvmAccount();
       (messenger.call as jest.Mock).mockImplementation((action: string) => {
         if (action === 'AccountsController:getState') {
@@ -7148,53 +7152,64 @@ describe('CardController — sign-in resolution and migration', () => {
         ...hostOptions,
         messenger,
         providers: { baanx: buildMockProvider() },
-        cardService: {
-          getSupportedRegions: jest.fn(),
-          getOrangeAdmission,
-        } as unknown as CardService,
+        cardService: buildMockCardService({ getOrangeAdmission }),
         state: { activeProviderId: 'baanx' },
       });
-      return controller;
+      return { controller, getOrangeAdmission };
     }
 
     it('does not call card-api while the remote policy is closed', async () => {
-      const getOrangeAdmission = jest.fn();
-      const controller = buildOrangeController({}, getOrangeAdmission);
+      const { controller, getOrangeAdmission } = buildOrangeController({});
 
-      await expect(
-        controller.resolveCardOrangeWork({ work: 'new-link' }),
-      ).resolves.toBe(false);
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
       expect(getOrangeAdmission).not.toHaveBeenCalled();
     });
 
     it('defers the work when card-api does not answer', async () => {
-      const getOrangeAdmission = jest
-        .fn()
-        .mockRejectedValue(new Error('offline'));
-      const controller = buildOrangeController(openFlags, getOrangeAdmission);
+      const { controller, getOrangeAdmission } = buildOrangeController();
+      getOrangeAdmission.mockRejectedValue(new Error('offline'));
 
-      await expect(
-        controller.resolveCardOrangeWork({ work: 'new-link' }),
-      ).resolves.toBe(false);
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
+
+      expect(allowed).toBe(false);
       expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
     });
 
-    it('starts a new link when card-api admits it and skips a stale client', async () => {
-      const getOrangeAdmission = jest.fn().mockResolvedValue({
+    it('starts a new link when card-api admits it', async () => {
+      const { controller, getOrangeAdmission } = buildOrangeController();
+      getOrangeAdmission.mockResolvedValue({
         admitNewIntegrations: true,
         executeSwitches: false,
         acceptBoostOptIns: false,
       });
-      const controller = buildOrangeController(openFlags, getOrangeAdmission);
 
-      await expect(
-        controller.resolveCardOrangeWork({ work: 'new-link' }),
-      ).resolves.toBe(true);
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'new-link',
+      });
 
-      getOrangeAdmission.mockResolvedValue(null);
-      await expect(
-        controller.resolveCardOrangeWork({ work: 'promotion' }),
-      ).resolves.toBe(false);
+      expect(allowed).toBe(true);
+    });
+
+    it('skips promotions when card-api closes admission for an outdated client', async () => {
+      const { controller, getOrangeAdmission } = buildOrangeController();
+      getOrangeAdmission.mockResolvedValue({
+        admitNewIntegrations: false,
+        executeSwitches: false,
+        acceptBoostOptIns: false,
+      });
+
+      const allowed = await controller.resolveCardOrangeWork({
+        work: 'promotion',
+      });
+
+      expect(getOrangeAdmission).toHaveBeenCalledWith('baanx', 'jwt');
+      expect(allowed).toBe(false);
     });
   });
 });

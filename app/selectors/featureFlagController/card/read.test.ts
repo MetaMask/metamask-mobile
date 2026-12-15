@@ -1,3 +1,5 @@
+import type { FeatureFlags } from '@metamask/remote-feature-flag-controller';
+import type { Json } from '@metamask/utils';
 import { getVersion } from 'react-native-device-info';
 import { BASE_USDC_TOKEN_ADDRESS } from '../../../components/UI/Card/constants';
 import { validatedVersionGatedFeatureFlag } from '../../../util/remoteFeatureFlag';
@@ -1677,111 +1679,112 @@ describe('readCardOrangeAdmission', () => {
     }
   });
 
-  const flags = (
-    cardOrange: unknown,
-    orange: unknown = true,
-  ): Record<string, unknown> => ({
+  const flags = (cardOrange: Json, orange = true): FeatureFlags => ({
     subscriptionMoneyAccountOrangeEnabled: orange,
     [CARD_ORANGE_ENABLED_FLAG_KEY]: cardOrange,
   });
 
-  it('requires remote Orange, the Card flag, the native floor and the provider', () => {
-    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
-      true,
-    );
-    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'baanx')).toBe(
-      false,
-    );
+  it('keeps Baanx closed when only Immersve is enabled', () => {
+    const remoteFlags = flags(openCardOrangeFlag);
+
+    const allowed = readCardOrangeAdmission(remoteFlags, 'baanx');
+
+    expect(allowed).toBe(false);
   });
 
   it('stays closed when Orange is off, even if Card is on', () => {
-    expect(
-      readCardOrangeAdmission(flags(openCardOrangeFlag, false), 'immersve'),
-    ).toBe(false);
+    const remoteFlags = flags(openCardOrangeFlag, false);
+
+    const allowed = readCardOrangeAdmission(remoteFlags, IMMERSVE);
+
+    expect(allowed).toBe(false);
   });
 
   it('ignores the Subscriptions local override', () => {
     process.env.MM_PRO_SUBSCRIPTION_FLOW_ENABLED = 'true';
 
-    expect(
-      readCardOrangeAdmission(flags(openCardOrangeFlag, false), 'immersve'),
-    ).toBe(false);
-  });
-
-  it('accepts an equal native version and rejects an older one', () => {
-    mockGetVersion.mockReturnValue('10.0.0');
-    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
-      true,
+    const allowed = readCardOrangeAdmission(
+      flags(openCardOrangeFlag, false),
+      IMMERSVE,
     );
 
-    mockGetVersion.mockReturnValue('9.9.0');
-    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
-      false,
-    );
+    expect(allowed).toBe(false);
   });
 
-  it('accepts a newer native version', () => {
-    mockGetVersion.mockReturnValue('10.1.0');
-    expect(
-      readCardOrangeAdmission(
-        flags({ ...openCardOrangeFlag, minimumVersion: '10.0.0' }),
-        'immersve',
-      ),
-    ).toBe(true);
-  });
+  it.each([
+    { version: '9.9.0', expected: false },
+    { version: '10.0.0', expected: true },
+    { version: '10.1.0', expected: true },
+  ])(
+    'returns $expected for native version $version with a 10.0.0 floor',
+    ({ version, expected }) => {
+      mockGetVersion.mockReturnValue(version);
 
-  it('fails closed for a boolean, a missing flag, a bad version and a progressive miss', () => {
-    expect(readCardOrangeAdmission(flags(true), 'immersve')).toBe(false);
-    expect(
-      readCardOrangeAdmission(
-        { subscriptionMoneyAccountOrangeEnabled: true },
-        'immersve',
-      ),
-    ).toBe(false);
-    expect(
-      readCardOrangeAdmission(
-        flags({ ...openCardOrangeFlag, minimumVersion: 'not-a-version' }),
-        'immersve',
-      ),
-    ).toBe(false);
-    expect(
-      readCardOrangeAdmission(
-        flags([{ name: 'cohort', value: openCardOrangeFlag }]),
-        'immersve',
-      ),
-    ).toBe(false);
+      const allowed = readCardOrangeAdmission(
+        flags(openCardOrangeFlag),
+        IMMERSVE,
+      );
+
+      expect(allowed).toBe(expected);
+    },
+  );
+
+  it.each<[string, FeatureFlags]>([
+    ['a bare boolean', flags(true)],
+    ['a missing Card flag', { subscriptionMoneyAccountOrangeEnabled: true }],
+    ['a disabled Card flag', flags({ ...openCardOrangeFlag, enabled: false })],
+    [
+      'a malformed version',
+      flags({ ...openCardOrangeFlag, minimumVersion: 'not-a-version' }),
+    ],
+    [
+      'an unresolved rollout',
+      flags([{ name: 'cohort', value: openCardOrangeFlag }]),
+    ],
+  ])('fails closed for %s', (_, remoteFlags) => {
+    const allowed = readCardOrangeAdmission(remoteFlags, IMMERSVE);
+
+    expect(allowed).toBe(false);
   });
 
   it('reads a resolved progressive value', () => {
-    expect(
-      readCardOrangeAdmission(
-        flags({ name: 'treatment', value: openCardOrangeFlag }),
-        'immersve',
-      ),
-    ).toBe(true);
+    const remoteFlags = flags({ name: 'treatment', value: openCardOrangeFlag });
+
+    const allowed = readCardOrangeAdmission(remoteFlags, IMMERSVE);
+
+    expect(allowed).toBe(true);
   });
 
   it('fails closed when the version helper has no opinion', () => {
     mockVersionGate.mockReturnValue(undefined);
 
-    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'immersve')).toBe(
-      false,
+    const allowed = readCardOrangeAdmission(
+      flags(openCardOrangeFlag),
+      IMMERSVE,
     );
+
+    expect(allowed).toBe(false);
   });
 
   it('rejects an unknown provider', () => {
-    expect(readCardOrangeAdmission(flags(openCardOrangeFlag), 'other')).toBe(
-      false,
-    );
+    const remoteFlags = flags(openCardOrangeFlag);
+
+    const allowed = readCardOrangeAdmission(remoteFlags, 'other');
+
+    expect(allowed).toBe(false);
   });
 
   it('exposes both providers from the selector', () => {
-    expect(
-      selectCardOrangeEnabledByProvider.resultFunc(flags(openCardOrangeFlag)),
-    ).toEqual({ immersve: true, baanx: false });
-    expect(selectCardOrangeEnabledByProvider.resultFunc({})).toEqual({
-      immersve: false,
-      baanx: false,
-    });
+    const remoteFlags = flags(openCardOrangeFlag);
+
+    const providers = selectCardOrangeEnabledByProvider.resultFunc(remoteFlags);
+
+    expect(providers).toEqual({ immersve: true, baanx: false });
+  });
+
+  it('keeps both providers closed when the selector receives no flags', () => {
+    const providers = selectCardOrangeEnabledByProvider.resultFunc({});
+
+    expect(providers).toEqual({ immersve: false, baanx: false });
   });
 });
