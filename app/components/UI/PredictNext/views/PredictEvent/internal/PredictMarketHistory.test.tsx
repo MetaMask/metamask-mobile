@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import type {
   PredictDecimal,
   PredictEntityId,
@@ -9,7 +9,10 @@ import type {
 } from '../../../types';
 import { useMarketHistory } from '../../../hooks/useMarketHistory';
 import { createChartModel } from './chartModel';
-import { PredictMarketHistory } from './PredictMarketHistory';
+import {
+  PredictMarketHistory,
+  PredictTopMarketsHistory,
+} from './PredictMarketHistory';
 import { PredictMarketHistoryTestIds } from './PredictMarketHistory.testIds';
 
 /**
@@ -26,6 +29,11 @@ jest.mock('./chartModel', () => {
 
 jest.mock('../../../hooks/useMarketHistory', () => ({
   useMarketHistory: jest.fn(),
+}));
+
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: 812, scale: 2, fontScale: 1 }),
 }));
 
 const venueId = 'kalshi' as PredictVenueId;
@@ -129,4 +137,55 @@ describe('PredictMarketHistory chart paths', () => {
       buildsAfterLayout + 1,
     );
   });
+
+  it.each([
+    { marketCount: 2, showNames: true, fontSize: 28 },
+    { marketCount: 3, showNames: false, fontSize: 16 },
+  ])(
+    'renders endpoint labels for $marketCount Markets (names visible: $showNames)',
+    ({ marketCount, showNames, fontSize }) => {
+      const markets = Array.from({ length: marketCount }, (_, index) => ({
+        ...market,
+        id: `market-${index}` as PredictEntityId,
+        outcomes: [
+          {
+            ...market.outcomes[0],
+            label: `Candidate ${index}`,
+            askPrice: '0.55' as PredictDecimal,
+          },
+          market.outcomes[1],
+        ],
+      }));
+      const chartId = PredictMarketHistoryTestIds.CHART;
+      const view = render(
+        <PredictTopMarketsHistory venueId={venueId} markets={markets} />,
+      );
+
+      fireEvent(view.getByTestId(chartId), 'layout', {
+        nativeEvent: { layout: { width: 343, height: 150 } },
+      });
+
+      const baselines = markets.map(({ id }, index) => {
+        const label = view.queryByTestId(`${chartId}-label-${id}`);
+        const value = view.getByTestId(`${chartId}-value-${id}`);
+        expect(label !== null).toBe(showNames);
+        expect(Number(value.props.font.fontSize)).toBe(fontSize);
+        expect(view.getByTestId(chartId).props.accessibilityLabel).toContain(
+          `Candidate ${index} 55%`,
+        );
+        expect(
+          within(
+            view.getByTestId(PredictMarketHistoryTestIds.legendItem(id)),
+          ).getByText(`Candidate ${index}`),
+        ).toBeOnTheScreen();
+        return value.props.matrix[5] as number;
+      });
+      baselines.sort((a, b) => a - b);
+      expect(baselines[0]).toBeGreaterThan(fontSize);
+      expect(baselines.at(-1)).toBeLessThan(150);
+      baselines.slice(1).forEach((baseline, index) => {
+        expect(baseline - baselines[index]).toBeGreaterThan(fontSize);
+      });
+    },
+  );
 });
