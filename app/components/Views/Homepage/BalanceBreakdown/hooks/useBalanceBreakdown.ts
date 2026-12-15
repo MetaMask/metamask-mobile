@@ -154,7 +154,6 @@ export function useBalanceBreakdown(): BreakdownData {
       delta: computeAggregateHero24hDelta({
         totalFiat,
         tokensDelta: tokensSlice.delta,
-        collectiblesDelta: collectiblesSlice.delta,
         perpsFiatContribution,
         includePerpsContribution,
       }),
@@ -166,7 +165,6 @@ export function useBalanceBreakdown(): BreakdownData {
     totalFiat,
     userCurrency,
     tokensSlice.delta,
-    collectiblesSlice.delta,
     heroStatus,
     hasHeroErroredSlice,
     isHeroPartiallyLoaded,

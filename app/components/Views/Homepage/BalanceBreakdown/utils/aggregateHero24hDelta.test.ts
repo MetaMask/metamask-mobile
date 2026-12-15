@@ -29,26 +29,11 @@ describe('computeAggregateHero24hDelta', () => {
     expect(delta?.percent).toBeCloseTo(500 / prev);
   });
 
-  it('adds collectibles change to token change and recomputes percent', () => {
-    const totalFiat = 100_000;
-    const delta = computeAggregateHero24hDelta({
-      totalFiat,
-      tokensDelta: { amount: 100, percent: 0.001 },
-      collectiblesDelta: { amount: 50 },
-      perpsFiatContribution: 0,
-      includePerpsContribution: false,
-    });
-    expect(delta?.amount).toBe(150);
-    const prev = totalFiat - 150;
-    expect(delta?.percent).toBeCloseTo(150 / prev);
-  });
-
   it('adds perps change to token change and recomputes percent', () => {
     const totalFiat = 100_000;
     const delta = computeAggregateHero24hDelta({
       totalFiat,
       tokensDelta: { amount: 100, percent: 0.001 },
-      collectiblesDelta: undefined,
       perpsFiatContribution: 400,
       includePerpsContribution: true,
     });
