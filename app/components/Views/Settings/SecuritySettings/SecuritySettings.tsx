@@ -135,28 +135,24 @@ const Settings: React.FC = () => {
   const multichainWallets = useSelector(selectMultichainWallets);
 
   const unbackedUpWallets: { keyringId?: string; name?: string }[] = [];
+  const primaryWallet = multichainWallets[0];
+  const primaryKeyringId = primaryWallet?.id.replace(/^entropy:/, '');
   if (!seedphraseBackedUp) {
     unbackedUpWallets.push({
-      name: multichainWallets[0]?.metadata?.name,
+      name: primaryWallet?.metadata?.name,
     });
   }
-  const seenKeyringIds = new Set<string>();
   for (const wallet of multichainWallets) {
     const keyringId = wallet.id.replace(/^entropy:/, '');
     if (
+      keyringId !== primaryKeyringId &&
       Object.prototype.hasOwnProperty.call(srpBackupState ?? {}, keyringId) &&
       !srpBackupState?.[keyringId]
     ) {
-      seenKeyringIds.add(keyringId);
       unbackedUpWallets.push({
         keyringId,
         name: wallet.metadata?.name,
       });
-    }
-  }
-  for (const [keyringId, backedUp] of Object.entries(srpBackupState ?? {})) {
-    if (!backedUp && !seenKeyringIds.has(keyringId)) {
-      unbackedUpWallets.push({ keyringId });
     }
   }
 

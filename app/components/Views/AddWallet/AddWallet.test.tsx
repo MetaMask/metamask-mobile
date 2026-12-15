@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { StackActions, useNavigation } from '@react-navigation/native';
 
@@ -310,5 +311,57 @@ describe('AddWallet', () => {
     expect(mockTrackEvent).toHaveBeenCalledWith(
       MetaMetricsEvents.ADD_HARDWARE_WALLET,
     );
+  });
+
+  it('shows an error alert when creating a new wallet fails', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    mockCreateNewSecretRecoveryPhrase.mockRejectedValueOnce(
+      new Error('vault locked'),
+    );
+
+    renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.CREATE_WALLET_BUTTON));
+
+    await waitFor(() => {
+      expect(alertSpy).toHaveBeenCalledWith(
+        strings('multichain_accounts.create_wallet_error_title'),
+        strings('multichain_accounts.create_wallet_error_message'),
+      );
+    });
+    expect(mockedDispatch).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
+
+  it('does not dispatch navigation if unmounted while creating a wallet', async () => {
+    let resolveCreate: (value: {
+      address: string;
+      entropySource: string;
+      words: string[];
+    }) => void = () => undefined;
+    mockCreateNewSecretRecoveryPhrase.mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    const { unmount } = renderScreen(() => <AddWallet />, {
+      name: 'AddWallet',
+    });
+
+    fireEvent.press(screen.getByTestId(AddWalletTestIds.CREATE_WALLET_BUTTON));
+    unmount();
+
+    resolveCreate({
+      address: '0x123',
+      entropySource: 'keyring:2',
+      words: ['alpha', 'bravo', 'charlie'],
+    });
+
+    await Promise.resolve();
+    expect(mockedDispatch).not.toHaveBeenCalled();
   });
 });
