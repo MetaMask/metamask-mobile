@@ -1,12 +1,69 @@
 import { createSelector } from 'reselect';
 import { PreferencesState } from '@metamask/preferences-controller';
+import { Hex } from '@metamask/utils';
+import I18n from '../../locales/i18n';
 import { RootState } from '../reducers';
 import { selectEvmChainId } from './networkController';
 import { createDeepEqualSelector } from './util';
-import { Hex } from '@metamask/utils';
+
+const DEFAULT_LANGUAGE_CODE = 'en';
+const ISO_639_1_REGEX = /^[a-z]{2}$/;
+
+type PreferencesStateWithLocale = PreferencesState & {
+  currentLocale?: string;
+  preferences?: {
+    currentLocale?: string;
+  };
+};
+
+/**
+ * Normalizes a locale or language tag (e.g. `en_US`, `pt-BR`, `ZH-Hans`) to
+ * a lowercase ISO 639-1 two-letter language code (`en`, `pt`, `zh`).
+ * Returns `null` when the input does not start with a valid two-letter code.
+ */
+export const normalizeLanguageCode = (
+  locale: string | null | undefined,
+): string | null => {
+  if (typeof locale !== 'string') {
+    return null;
+  }
+  const primary = locale.trim().split(/[-_]/)[0]?.toLowerCase() ?? '';
+  return ISO_639_1_REGEX.test(primary) ? primary : null;
+};
 
 const selectPreferencesControllerState = (state: RootState) =>
   state.engine?.backgroundState?.PreferencesController;
+
+/**
+ * Selects the user's active locale from `PreferencesController`
+ * (`currentLocale` or `preferences.currentLocale`), falling back to the app's
+ * active i18n locale and finally `'en'`.
+ */
+export const selectCurrentLocale = createSelector(
+  selectPreferencesControllerState,
+  (preferencesControllerState: PreferencesState | undefined): string => {
+    const stateWithLocale = preferencesControllerState as
+      | PreferencesStateWithLocale
+      | undefined;
+    const locale =
+      stateWithLocale?.currentLocale ??
+      stateWithLocale?.preferences?.currentLocale ??
+      I18n?.locale;
+    return typeof locale === 'string' && locale.trim().length > 0
+      ? locale.trim()
+      : DEFAULT_LANGUAGE_CODE;
+  },
+);
+
+/**
+ * Selects the user's active language normalized to a lowercase ISO 639-1
+ * two-letter code (e.g. `en_US` -> `en`, `pt-BR` -> `pt`).
+ */
+export const selectUserLanguage = createSelector(
+  selectCurrentLocale,
+  (currentLocale: string): string =>
+    normalizeLanguageCode(currentLocale) ?? DEFAULT_LANGUAGE_CODE,
+);
 
 export const selectIpfsGateway = createSelector(
   selectPreferencesControllerState,

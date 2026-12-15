@@ -1649,10 +1649,17 @@ describe('SocialFeedPostShell', () => {
       translate.mockResolvedValue({ state: 'translationFailed' });
     });
 
-    it('offers translation when the Call language is missing or not English', () => {
-      renderShell(basePost({ sourceLanguage: null }), {
-        translationEnabled: true,
-      });
+    it('offers translation when the Call language differs from the user language', () => {
+      renderShell(
+        basePost({
+          sourceLanguage: null,
+          item: mockOpenPerpsFeedItem({
+            id: 'item-1',
+            comment: 'Bonjour tout le monde, très bonne position',
+          }),
+        }),
+        { translationEnabled: true },
+      );
 
       expect(screen.getByText('See translation')).toBeOnTheScreen();
     });
@@ -1664,12 +1671,12 @@ describe('SocialFeedPostShell', () => {
       expect(screen.getByText('Amazing position')).toBeOnTheScreen();
     });
 
-    it('offers translation for an English Call', () => {
+    it('hides translation for an English Call when the user language is English', () => {
       renderShell(basePost({ sourceLanguage: 'en' }), {
         translationEnabled: true,
       });
 
-      expect(screen.getByText('See translation')).toBeOnTheScreen();
+      expect(screen.queryByText('See translation')).toBeNull();
       expect(screen.getByText('Amazing position')).toBeOnTheScreen();
     });
 
@@ -1727,7 +1734,7 @@ describe('SocialFeedPostShell', () => {
       });
     });
 
-    it('keeps the original text and shows the translated label when the comment is already English', async () => {
+    it('keeps the original text and hides Translate when the backend determines the comment is already in the target language', async () => {
       translate.mockResolvedValue({
         state: 'translated',
         sourceLanguage: 'en',
@@ -1735,7 +1742,7 @@ describe('SocialFeedPostShell', () => {
       });
       renderShell(
         basePost({
-          sourceLanguage: null,
+          sourceLanguage: 'ko',
           item: mockOpenPerpsFeedItem({
             id: 'item-1',
             comment: 'Already English',
@@ -1747,7 +1754,7 @@ describe('SocialFeedPostShell', () => {
       fireEvent.press(screen.getByRole('button', { name: 'See translation' }));
 
       await waitFor(() => {
-        expect(screen.getByText('Translated to English')).toBeOnTheScreen();
+        expect(screen.queryByText('See translation')).toBeNull();
       });
       expect(screen.getByText('Already English')).toBeOnTheScreen();
       expect(screen.queryByText("Couldn't translate.")).toBeNull();

@@ -16,6 +16,9 @@ import {
   selectUseTransactionSimulations,
   selectPrivacyMode,
   selectIsTokenNetworkFilterEqualCurrentNetwork,
+  normalizeLanguageCode,
+  selectCurrentLocale,
+  selectUserLanguage,
 } from './preferencesController';
 
 describe('Preferences Selectors', () => {
@@ -160,6 +163,76 @@ describe('Preferences Selectors', () => {
       } as unknown as RootState);
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe('normalizeLanguageCode', () => {
+    it.each([
+      ['en', 'en'],
+      ['en_US', 'en'],
+      ['en-GB', 'en'],
+      ['pt-BR', 'pt'],
+      ['FR', 'fr'],
+      ['zh-Hans-CN', 'zh'],
+      ['  es_419  ', 'es'],
+    ])('normalizes %s to %s', (input, expected) => {
+      expect(normalizeLanguageCode(input)).toBe(expected);
+    });
+
+    it.each([null, undefined, '', '   ', '123', 'english', 'x'])(
+      'returns null for invalid locale %p',
+      (input) => {
+        expect(normalizeLanguageCode(input)).toBeNull();
+      },
+    );
+  });
+
+  describe('selectCurrentLocale and selectUserLanguage', () => {
+    it('reads and normalizes currentLocale from PreferencesController', () => {
+      const state = {
+        engine: {
+          backgroundState: {
+            PreferencesController: {
+              ...mockPreferencesState,
+              currentLocale: 'pt-BR',
+            },
+          },
+        },
+      } as unknown as RootState;
+
+      expect(selectCurrentLocale(state)).toBe('pt-BR');
+      expect(selectUserLanguage(state)).toBe('pt');
+    });
+
+    it('reads and normalizes preferences.currentLocale when nested', () => {
+      const state = {
+        engine: {
+          backgroundState: {
+            PreferencesController: {
+              ...mockPreferencesState,
+              preferences: { currentLocale: 'en_US' },
+            },
+          },
+        },
+      } as unknown as RootState;
+
+      expect(selectCurrentLocale(state)).toBe('en_US');
+      expect(selectUserLanguage(state)).toBe('en');
+    });
+
+    it('falls back to en when PreferencesController has no valid locale', () => {
+      const state = {
+        engine: {
+          backgroundState: {
+            PreferencesController: {
+              ...mockPreferencesState,
+              currentLocale: 'invalid-locale',
+            },
+          },
+        },
+      } as unknown as RootState;
+
+      expect(selectUserLanguage(state)).toBe('en');
     });
   });
 });
