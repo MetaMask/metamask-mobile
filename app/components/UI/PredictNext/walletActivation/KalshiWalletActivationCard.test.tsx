@@ -162,7 +162,9 @@ describe('KalshiWalletActivationCard', () => {
     fireEvent.press(view.getByTestId(TestIds.CARD));
     dismissSheet();
     mockSheet.mockClear();
+
     fireEvent.press(view.getByTestId(TestIds.CARD));
+
     expect(mockSheet).toHaveBeenCalledTimes(1);
   });
 
