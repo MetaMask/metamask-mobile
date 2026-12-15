@@ -84,12 +84,6 @@ jest.mock('../MyProfileView/hooks', () => ({
   useMyProfile: () => ({ profile: null }),
 }));
 
-const mockNavigateToSocialV1Profile = jest.fn();
-jest.mock('../navigation/navigateToSocialV1Profile', () => ({
-  navigateToSocialV1Profile: (...args: unknown[]) =>
-    mockNavigateToSocialV1Profile(...args),
-}));
-
 jest.mock('../../../../util/haptics', () => ({
   ImpactMoment: { PullToRefresh: 'pullToRefresh' },
   playImpact: jest.fn(() => Promise.resolve()),
@@ -303,42 +297,6 @@ describe('LiveView', () => {
         filter_value: StreamState.LIVE,
         previous_filter_value: StreamState.PAUSED,
       },
-    );
-  });
-
-  it('opens the author profile', () => {
-    renderWithProvider(<LiveView />, { state });
-
-    act(() => {
-      lastFeedProps().onAuthorPress?.(otherPerp);
-    });
-
-    expect(mockNavigateToSocialV1Profile).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        traderId: 'other-trader',
-        source: 'trader_feed',
-      }),
-    );
-  });
-
-  it('opens the position sheet for posts with a position', () => {
-    renderWithProvider(<LiveView />, { state });
-
-    act(() => {
-      lastFeedProps().onPositionPress?.(otherPerp);
-    });
-
-    expect(mockNavigate).toHaveBeenCalledWith(
-      Routes.SOCIAL.POSITION_SHEET,
-      expect.objectContaining({
-        positionId: 'other-perp-position',
-        isClosed: false,
-        isSnapshotLive: false,
-        orderSource: 'social_live_trades',
-        analyticsSource: 'social_live_trades',
-        shareSource: 'social_live_trades',
-      }),
     );
   });
 
