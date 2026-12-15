@@ -15,6 +15,7 @@ import reducer, {
   selectLimitOrderCostTolerance,
   setLimitOrderExpirationMinutes,
   selectLimitOrderExpirationMinutes,
+  setLimitOrderMarketComparison,
   setBridgeViewMode,
   selectBridgeViewMode,
   setSourceToken,
@@ -339,6 +340,51 @@ describe('bridge slice', () => {
 
       expect(state.limitOrderCostTolerance).toBe('0.5');
       expect(state.limitOrderExpirationMinutes).toBe(10080);
+    });
+  });
+
+  describe('setLimitOrderMarketComparison', () => {
+    it('keeps the stored comparison when the next object has the same values', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '1.00% below market',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '1.00% below market',
+          isNegative: true,
+        }),
+      );
+
+      expect(second.limitOrderMarketComparison).toBe(
+        first.limitOrderMarketComparison,
+      );
+    });
+
+    it('replaces the stored comparison when the label changes', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '1.00% below market',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '2.00% above market',
+          isNegative: false,
+        }),
+      );
+
+      expect(second.limitOrderMarketComparison).toEqual({
+        label: '2.00% above market',
+        isNegative: false,
+      });
     });
   });
 
