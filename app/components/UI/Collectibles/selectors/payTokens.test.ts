@@ -5,6 +5,10 @@ import reducer, {
 import { initialState as mockRootState } from '../../Bridge/_mocks_/initialState';
 import { selectSelectedSourceCaipChainIds } from './payTokens';
 
+jest.mock('react-native-device-info', () => ({
+  getVersion: () => '8.23.0',
+}));
+
 describe('selectSelectedSourceCaipChainIds', () => {
   it('returns selected EVM and Solana chains in CAIP format', () => {
     const solanaChainId = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
