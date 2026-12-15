@@ -46,12 +46,8 @@ import {
   recordFetchSample,
   startLatencyMonitoring,
 } from '../util/deviceCapability/latencyStore';
-import {
-  endpointMapService,
-  fetchWithEndpointMap,
-  setEndpointMapProbeFetch,
-  shouldUseEndpointMap,
-} from './EndpointMap';
+import { createEndpointMapFetch } from '@metamask/config-registry-controller/endpoint-map';
+import { endpointMapService, setEndpointMapProbeFetch } from './EndpointMap';
 
 /**
  * Single source of truth for startup prefetches.
@@ -221,20 +217,18 @@ function installProductionNitroFetch(): void {
     nitroFetch(url, probeInit),
   );
 
-  global.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    // Only hosts the China map replaces (CX hosts and mainnet.infura.io) take
-    // this path, and only while the feature is enabled. Everything else keeps
-    // the original synchronous path.
-    if (shouldUseEndpointMap(endpointMapService, input)) {
-      return fetchWithEndpointMap(
-        endpointMapService,
-        input,
-        init,
-        async (nextInput, nextInit) => sendRequest(nextInput, nextInit, input),
-      );
-    }
-    return sendRequest(input, init);
-  };
+  // Only hosts the China map replaces (CX hosts and mainnet.infura.io) take
+  // the endpoint map path, and only while the feature is enabled. Everything
+  // else keeps the original path.
+  global.fetch = createEndpointMapFetch<
+    RequestInfo | URL,
+    RequestInit | undefined,
+    Awaited<ReturnType<typeof nitroFetch>>
+  >(
+    endpointMapService,
+    async (nextInput, nextInit, originalInput) =>
+      await sendRequest(nextInput, nextInit, originalInput),
+  );
 
   // A map switch changes the transport path: timings measured on the old map
   // say nothing about the new one.

@@ -72,6 +72,7 @@ import { multichainTransactionsControllerInit } from './controllers/multichain-t
 import { multichainAccountServiceInit } from './controllers/multichain-account-service/multichain-account-service-init';
 import { snapAccountServiceInit } from './controllers/snap-account-service/snap-account-service-init';
 import { SnapKeyring } from '@metamask/eth-snap-keyring';
+import { syncEndpointMapWithConfigRegistry } from '@metamask/config-registry-controller';
 import {
   cronjobControllerInit,
   executionServiceInit,
@@ -892,27 +893,11 @@ export class Engine {
 
     // Keep the runtime China endpoint map in sync with periodic
     // ConfigRegistryController refreshes (post-unlock Client Config API polls).
-    let lastSyncedChinaEndpointMap =
-      configRegistryController.state.configs?.chinaEndpointMap ?? null;
-    if (lastSyncedChinaEndpointMap) {
-      endpointMapService.applyRemoteMap(lastSyncedChinaEndpointMap, {
-        etag: configRegistryController.state.chinaEndpointMapEtag ?? null,
-        persist: true,
-      });
-    }
-    this.controllerMessenger.subscribe(
-      'ConfigRegistryController:stateChanged',
-      (state) => {
-        const nextChinaMap = state.configs?.chinaEndpointMap ?? null;
-        if (nextChinaMap && nextChinaMap !== lastSyncedChinaEndpointMap) {
-          lastSyncedChinaEndpointMap = nextChinaMap;
-          endpointMapService.applyRemoteMap(nextChinaMap, {
-            etag: state.chinaEndpointMapEtag ?? null,
-            persist: true,
-          });
-        }
-      },
-    );
+    syncEndpointMapWithConfigRegistry({
+      endpointMapService,
+      messenger: this.controllerMessenger,
+      initialState: configRegistryController.state,
+    });
 
     this.configureControllersOnNetworkChange();
     this.handleVaultBackup();

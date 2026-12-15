@@ -5,324 +5,324 @@
   "probeUrl": "https://client-config.api.cx.metamask.io/v1/flags?client=mobile&distribution=main&environment=prod",
   "hosts": {
     "accounts.api.cx.metamask.io": {
-      "host": "accounts-api.din.dev",
+      "host": "accounts-cx.cirrusway.com",
       "enabled": true
     },
     "auth-service.api.cx.metamask.io": {
-      "host": "auth-service-api.din.dev",
+      "host": "auth-service-cx.cirrusway.com",
       "enabled": true
     },
     "authentication.api.cx.metamask.io": {
-      "host": "authentication-api.din.dev",
+      "host": "authentication-cx.cirrusway.com",
       "enabled": true
     },
     "bridge.api.cx.metamask.io": {
-      "host": "bridge-api.din.dev",
+      "host": "bridge-cx.cirrusway.com",
       "enabled": true
     },
     "card.api.cx.metamask.io": {
-      "host": "card-api.din.dev",
+      "host": "card-cx.cirrusway.com",
       "enabled": true
     },
     "chomp.api.cx.metamask.io": {
-      "host": "chomp-api.din.dev",
+      "host": "chomp-cx.cirrusway.com",
       "enabled": true
     },
     "claims.api.cx.metamask.io": {
-      "host": "claims-api.din.dev",
+      "host": "claims-cx.cirrusway.com",
       "enabled": true
     },
     "client-config.api.cx.metamask.io": {
-      "host": "client-config-api.din.dev",
+      "host": "client-config-cx.cirrusway.com",
       "enabled": true
     },
     "client-side-detection.api.cx.metamask.io": {
-      "host": "client-side-detection-api.din.dev",
+      "host": "client-side-detection-cx.cirrusway.com",
       "enabled": true
     },
     "compliance.api.cx.metamask.io": {
-      "host": "compliance-api.din.dev",
-      "enabled": true
+      "host": "compliance-cx.cirrusway.com",
+      "enabled": false
     },
     "dapp-scanning.api.cx.metamask.io": {
-      "host": "dapp-scanning-api.din.dev",
+      "host": "dapp-scanning-cx.cirrusway.com",
       "enabled": true
     },
     "defiadapters.api.cx.metamask.io": {
-      "host": "defiadapters-api.din.dev",
+      "host": "defiadapters-cx.cirrusway.com",
       "enabled": true
     },
     "digest.api.cx.metamask.io": {
-      "host": "digest-api.din.dev",
+      "host": "digest-cx.cirrusway.com",
       "enabled": true
     },
     "gas.api.cx.metamask.io": {
-      "host": "gas-api.din.dev",
+      "host": "gas-cx.cirrusway.com",
       "enabled": true
     },
     "gateway.api.cx.metamask.io": {
-      "host": "gateway-api.din.dev",
+      "host": "gateway-cx.cirrusway.com",
       "enabled": true
     },
     "geolocation.api.cx.metamask.io": {
-      "host": "geolocation-api.din.dev",
-      "enabled": true
+      "host": "geolocation-cx.cirrusway.com",
+      "enabled": false
     },
     "intents.api.cx.metamask.io": {
-      "host": "intents-api.din.dev",
+      "host": "intents-cx.cirrusway.com",
       "enabled": true
     },
     "kyc-api.api.cx.metamask.io": {
-      "host": "kyc-api.din.dev",
+      "host": "kyc-api-cx.cirrusway.com",
       "enabled": true
     },
     "metamask-sdk.api.cx.metamask.io": {
-      "host": "metamask-sdk-api.din.dev",
+      "host": "metamask-sdk-cx.cirrusway.com",
       "enabled": true
     },
     "mm-sdk-analytics.api.cx.metamask.io": {
-      "host": "mm-sdk-analytics-api.din.dev",
+      "host": "mm-sdk-analytics-cx.cirrusway.com",
       "enabled": true
     },
     "mm-sdk-relay.api.cx.metamask.io": {
-      "host": "mm-sdk-relay-api.din.dev",
+      "host": "mm-sdk-relay-cx.cirrusway.com",
       "enabled": true
     },
     "money.api.cx.metamask.io": {
-      "host": "money-api.din.dev",
+      "host": "money-cx.cirrusway.com",
       "enabled": true
     },
     "nft.api.cx.metamask.io": {
-      "host": "nft-api.din.dev",
+      "host": "nft-cx.cirrusway.com",
       "enabled": true
     },
     "notification.api.cx.metamask.io": {
-      "host": "notification-api.din.dev",
+      "host": "notification-cx.cirrusway.com",
       "enabled": true
     },
     "npm-ota.api.cx.metamask.io": {
-      "host": "npm-ota-api.din.dev",
+      "host": "npm-ota-cx.cirrusway.com",
       "enabled": true
     },
     "oidc.api.cx.metamask.io": {
-      "host": "oidc-api.din.dev",
+      "host": "oidc-cx.cirrusway.com",
       "enabled": true
     },
     "on-ramp.api.cx.metamask.io": {
-      "host": "on-ramp-api.din.dev",
+      "host": "on-ramp-cx.cirrusway.com",
       "enabled": true
     },
     "on-ramp-cache.api.cx.metamask.io": {
-      "host": "on-ramp-cache-api.din.dev",
+      "host": "on-ramp-cache-cx.cirrusway.com",
       "enabled": true
     },
     "on-ramp-content.api.cx.metamask.io": {
-      "host": "on-ramp-content-api.din.dev",
+      "host": "on-ramp-content-cx.cirrusway.com",
       "enabled": true
     },
     "perps.api.cx.metamask.io": {
-      "host": "perps-api.din.dev",
+      "host": "perps-cx.cirrusway.com",
       "enabled": true
     },
     "phishing-detection.api.cx.metamask.io": {
-      "host": "phishing-detection-api.din.dev",
+      "host": "phishing-detection-cx.cirrusway.com",
       "enabled": true
     },
     "portfolio.api.cx.metamask.io": {
-      "host": "portfolio-api.din.dev",
+      "host": "portfolio-cx.cirrusway.com",
       "enabled": true
     },
     "predict.api.cx.metamask.io": {
-      "host": "predict-api.din.dev",
+      "host": "predict-cx.cirrusway.com",
       "enabled": true
     },
     "price.api.cx.metamask.io": {
-      "host": "price-api.din.dev",
+      "host": "price-cx.cirrusway.com",
       "enabled": true
     },
     "price-alerts.api.cx.metamask.io": {
-      "host": "price-alerts-api.din.dev",
+      "host": "price-alerts-cx.cirrusway.com",
       "enabled": true
     },
     "profile.api.cx.metamask.io": {
-      "host": "profile-api.din.dev",
+      "host": "profile-cx.cirrusway.com",
       "enabled": true
     },
     "proxy.api.cx.metamask.io": {
-      "host": "proxy-api.din.dev",
+      "host": "proxy-cx.cirrusway.com",
       "enabled": true
     },
     "push.api.cx.metamask.io": {
-      "host": "push-api.din.dev",
+      "host": "push-cx.cirrusway.com",
       "enabled": true
     },
     "rewards.api.cx.metamask.io": {
-      "host": "rewards-api.din.dev",
+      "host": "rewards-cx.cirrusway.com",
       "enabled": true
     },
     "rewards-money.api.cx.metamask.io": {
-      "host": "rewards-money-api.din.dev",
+      "host": "rewards-money-cx.cirrusway.com",
       "enabled": true
     },
     "ruleset-engine.api.cx.metamask.io": {
-      "host": "ruleset-engine-api.din.dev",
+      "host": "ruleset-engine-cx.cirrusway.com",
       "enabled": true
     },
     "security-alerts.api.cx.metamask.io": {
-      "host": "security-alerts-api.din.dev",
+      "host": "security-alerts-cx.cirrusway.com",
       "enabled": true
     },
     "signature-insights.api.cx.metamask.io": {
-      "host": "signature-insights-api.din.dev",
+      "host": "signature-insights-cx.cirrusway.com",
       "enabled": true
     },
     "social.api.cx.metamask.io": {
-      "host": "social-api.din.dev",
+      "host": "social-cx.cirrusway.com",
       "enabled": true
     },
     "staking.api.cx.metamask.io": {
-      "host": "staking-api.din.dev",
+      "host": "staking-cx.cirrusway.com",
       "enabled": true
     },
     "static.cx.metamask.io": {
-      "host": "static.din.dev",
+      "host": "static-cx.cirrusway.com",
       "enabled": true
     },
     "subscription.api.cx.metamask.io": {
-      "host": "subscription-api.din.dev",
+      "host": "subscription-cx.cirrusway.com",
       "enabled": true
     },
     "swap.api.cx.metamask.io": {
-      "host": "swap-api.din.dev",
+      "host": "swap-cx.cirrusway.com",
       "enabled": true
     },
     "terminal.api.cx.metamask.io": {
-      "host": "terminal-api.din.dev",
+      "host": "terminal-cx.cirrusway.com",
       "enabled": true
     },
     "token.api.cx.metamask.io": {
-      "host": "token-api.din.dev",
+      "host": "token-cx.cirrusway.com",
       "enabled": true
     },
     "tokens.api.cx.metamask.io": {
-      "host": "tokens-api.din.dev",
+      "host": "tokens-cx.cirrusway.com",
       "enabled": true
     },
     "trigger.api.cx.metamask.io": {
-      "host": "trigger-api.din.dev",
+      "host": "trigger-cx.cirrusway.com",
       "enabled": true
     },
     "tx-sentinel-ethereum-mainnet.api.cx.metamask.io": {
-      "host": "tx-sentinel-ethereum-mainnet-api.din.dev",
+      "host": "tx-sentinel-ethereum-mainnet-cx.cirrusway.com",
       "enabled": true
     },
     "user-storage.api.cx.metamask.io": {
-      "host": "user-storage-api.din.dev",
+      "host": "user-storage-cx.cirrusway.com",
       "enabled": true
     },
     "mainnet.infura.io": {
-      "host": "mainnet-rpc.din.dev",
+      "host": "mainnet-rpc.cirrusway.com",
       "enabled": true
     },
     "linea-mainnet.infura.io": {
-      "host": "linea-mainnet-rpc.din.dev",
+      "host": "linea-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "arbitrum-mainnet.infura.io": {
-      "host": "arbitrum-mainnet-rpc.din.dev",
+      "host": "arbitrum-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "base-mainnet.infura.io": {
-      "host": "base-mainnet-rpc.din.dev",
+      "host": "base-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "optimism-mainnet.infura.io": {
-      "host": "optimism-mainnet-rpc.din.dev",
+      "host": "optimism-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "polygon-mainnet.infura.io": {
-      "host": "polygon-mainnet-rpc.din.dev",
+      "host": "polygon-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "avalanche-mainnet.infura.io": {
-      "host": "avalanche-mainnet-rpc.din.dev",
+      "host": "avalanche-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "bsc-mainnet.infura.io": {
-      "host": "bsc-mainnet-rpc.din.dev",
+      "host": "bsc-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "sei-mainnet.infura.io": {
-      "host": "sei-mainnet-rpc.din.dev",
+      "host": "sei-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "monad-mainnet.infura.io": {
-      "host": "monad-mainnet-rpc.din.dev",
+      "host": "monad-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "hyperevm-mainnet.infura.io": {
-      "host": "hyperevm-mainnet-rpc.din.dev",
+      "host": "hyperevm-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "zksync-mainnet.infura.io": {
-      "host": "zksync-mainnet-rpc.din.dev",
+      "host": "zksync-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "megaeth-mainnet.infura.io": {
-      "host": "megaeth-mainnet-rpc.din.dev",
+      "host": "megaeth-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "arc-mainnet.infura.io": {
-      "host": "arc-mainnet-rpc.din.dev",
+      "host": "arc-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "robinhood-mainnet.infura.io": {
-      "host": "robinhood-mainnet-rpc.din.dev",
+      "host": "robinhood-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "xdc-mainnet.infura.io": {
-      "host": "xdc-mainnet-rpc.din.dev",
+      "host": "xdc-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "palm-mainnet.infura.io": {
-      "host": "palm-mainnet-rpc.din.dev",
+      "host": "palm-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "bitcoin-mainnet.infura.io": {
-      "host": "bitcoin-mainnet-rpc.din.dev",
+      "host": "bitcoin-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "solana-mainnet.infura.io": {
-      "host": "solana-mainnet-rpc.din.dev",
+      "host": "solana-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "stellar-mainnet.infura.io": {
-      "host": "stellar-mainnet-rpc.din.dev",
+      "host": "stellar-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "tron-mainnet.infura.io": {
-      "host": "tron-mainnet-rpc.din.dev",
+      "host": "tron-mainnet-rpc.cirrusway.com",
       "enabled": false
     },
     "acl.execution.metamask.io": {
-      "host": "snaps-acl.din.dev",
+      "host": "acl-execution-mm.cirrusway.com",
       "enabled": true
     },
     "execution.metamask.io": {
-      "host": "snaps-execution.din.dev",
+      "host": "execution-mm.cirrusway.com",
       "enabled": true
     },
     "api.metaswap.codefi.network": {
-      "host": "metaswap-gas.din.dev",
-      "enabled": true
+      "host": "api-metaswap-codefi-network.cirrusway.com",
+      "enabled": false
     },
     "charting-assets.static.metamask.io": {
-      "host": "charting-assets.din.dev",
+      "host": "charting-assets-static-mm.cirrusway.com",
       "enabled": true
     },
     "developer.metamask.io": {
-      "host": "developer.din.dev",
-      "enabled": true
+      "host": "developer-mm.cirrusway.com",
+      "enabled": false
     }
   },
   "suffixRules": []

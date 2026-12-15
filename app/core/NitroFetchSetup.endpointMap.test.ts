@@ -32,9 +32,12 @@ jest.mock('./Engine/controllers/remote-feature-flag-controller/utils', () => ({
   getFeatureFlagAppEnvironment: jest.fn(() => 'production'),
 }));
 
+const BOOTSTRAP_URL =
+  'https://client-config-cx.cirrusway.com/v1/config/endpoint-map/china';
+
 // Build-time env vars are inlined by Babel, so tests can override them here.
 let mockEndpointMapEnv: Record<string, string | undefined> = {
-  edgeOneCxSuffix: '.cx.edge.example.com',
+  bootstrapUrl: BOOTSTRAP_URL,
 };
 
 jest.mock('./EndpointMap/config', () => ({
@@ -60,10 +63,10 @@ const FORGED = { a: ['104.18.32.47'], aaaa: ['2001::'] };
 const CLEAN = { a: ['104.18.32.47'], aaaa: ['2606:4700::6810:84e5'] };
 
 const PRICE_URL = 'https://price.api.cx.metamask.io/v3/spot-prices';
-const PRICE_URL_CHINA = 'https://price.api.cx.edge.example.com/v3/spot-prices';
+const PRICE_URL_CHINA = 'https://price-cx.cirrusway.com/v3/spot-prices';
 const PROBE_PATH = '/v1/flags?client=mobile&distribution=main&environment=prod';
 const PROBE_DEFAULT = `https://client-config.api.cx.metamask.io${PROBE_PATH}`;
-const PROBE_CHINA = `https://client-config.api.cx.edge.example.com${PROBE_PATH}`;
+const PROBE_CHINA = `https://client-config-cx.cirrusway.com${PROBE_PATH}`;
 
 const originalFetch = global.fetch;
 const resolveHost = jest.fn();
@@ -96,7 +99,7 @@ async function installWith(options: {
 describe('NitroFetchSetup — endpoint map enabled', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockEndpointMapEnv = { edgeOneCxSuffix: '.cx.edge.example.com' };
+    mockEndpointMapEnv = { bootstrapUrl: BOOTSTRAP_URL };
     (NativeModules as Record<string, unknown>).DnsResolver = { resolveHost };
   });
 
@@ -139,7 +142,7 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
   it('falls back to the China host when DNS is clean but the default host is unreachable', async () => {
     await installWith({
       dns: CLEAN,
-      reachable: ['https://price.api.cx.edge.example.com', PROBE_CHINA],
+      reachable: ['https://price-cx.cirrusway.com', PROBE_CHINA],
     });
 
     await global.fetch(PRICE_URL);
@@ -147,6 +150,18 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
     const requested = mockNitroFetch.mock.calls.map(([input]) => asUrl(input));
     expect(requested).toContain(PRICE_URL_CHINA);
     expect(requested).not.toContain(PRICE_URL);
+  });
+
+  it('uses the bundled China map without DNS detection when forced to china', async () => {
+    mockEndpointMapEnv = { force: 'china' };
+    await installWith({ dns: CLEAN });
+
+    await global.fetch(PRICE_URL);
+
+    const requested = mockNitroFetch.mock.calls.map(([input]) => asUrl(input));
+    expect(requested).toContain(PRICE_URL_CHINA);
+    expect(requested).not.toContain(PRICE_URL);
+    expect(resolveHost).not.toHaveBeenCalled();
   });
 
   it('sends requests to unmapped hosts synchronously and unchanged', async () => {
@@ -170,7 +185,7 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
     const call = mockNitroFetch.mock.calls.find(
       ([input]) =>
         asUrl(input) ===
-        'https://phishing-detection.api.cx.edge.example.com/v1/stalelist',
+        'https://phishing-detection-cx.cirrusway.com/v1/stalelist',
     );
     expect(call).toBeDefined();
     expect((call?.[1]?.headers as Headers).get('prefetchKey')).toBe(
@@ -189,11 +204,11 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
     });
 
     expect(mockPrefetchOnAppStart).toHaveBeenCalledWith(
-      `https://client-config.api.cx.edge.example.com/v1/flags?client=mobile&distribution=main&environment=production`,
+      `https://client-config-cx.cirrusway.com/v1/flags?client=mobile&distribution=main&environment=production`,
       { prefetchKey: 'feature-flags' },
     );
     expect(mockPrefetchOnAppStart).toHaveBeenCalledWith(
-      'https://phishing-detection.api.cx.edge.example.com/v1/stalelist',
+      'https://phishing-detection-cx.cirrusway.com/v1/stalelist',
       { prefetchKey: 'phishing-stalelist' },
     );
   });
@@ -211,11 +226,10 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
   });
 
   it('uses bundledChinaMap.json on cold start and refreshes from bootstrap URL when configured', async () => {
-    const bootstrapUrl =
-      'https://bootstrap.din.dev/v1/config/endpoint-map/china';
+    const bootstrapUrl = BOOTSTRAP_URL;
     mockEndpointMapEnv = {
       bootstrapUrl,
-      allowedDomains: 'din.dev',
+      allowedDomains: 'cirrusway.com',
     };
     mockGetItemSync.mockReturnValue(null);
     resolveHost.mockResolvedValue(FORGED);
@@ -232,7 +246,7 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
               enabled: true,
               hosts: {
                 'price.api.cx.metamask.io': {
-                  host: 'price-live.din.dev',
+                  host: 'price-live-cx.cirrusway.com',
                   enabled: true,
                 },
               },
@@ -253,13 +267,13 @@ describe('NitroFetchSetup — endpoint map enabled', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const requested = mockNitroFetch.mock.calls.map(([input]) => asUrl(input));
-    // Bundled fallback rewrites price.api.cx.metamask.io -> price-api.din.dev
-    // (or live refreshed price-live.din.dev) without any MM_EDGEONE_* env var.
+    // Bundled fallback rewrites price.api.cx.metamask.io -> price-cx.cirrusway.com
+    // (or the live refreshed price-live-cx.cirrusway.com).
     expect(
       requested.some(
         (u) =>
-          u === 'https://price-api.din.dev/v3/spot-prices' ||
-          u === 'https://price-live.din.dev/v3/spot-prices',
+          u === PRICE_URL_CHINA ||
+          u === 'https://price-live-cx.cirrusway.com/v3/spot-prices',
       ),
     ).toBe(true);
     expect(requested).not.toContain(PRICE_URL);

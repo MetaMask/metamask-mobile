@@ -1,4 +1,5 @@
 import {
+  buildEndpointMapConfig,
   EndpointMapService,
   type EndpointMapServiceDeps,
 } from '@metamask/config-registry-controller/endpoint-map';
@@ -8,8 +9,6 @@ import bundledChinaMap from './bundledChinaMap.json';
 import {
   PERSISTENCE_KEY,
   REMOTE_CACHE_PERSISTENCE_KEY,
-  buildEndpointMapConfig,
-  buildStaticOverrideRules,
   readEndpointMapEnv,
 } from './config';
 import { resolveHost } from './dnsResolver';
@@ -26,13 +25,10 @@ export function setEndpointMapProbeFetch(probeFetch: ProbeFetch): void {
   probeTransport = probeFetch;
 }
 
-const env = readEndpointMapEnv();
-
 /** App-wide endpoint map. Inert until `start()` and when the feature is off. */
 export const endpointMapService = new EndpointMapService({
-  config: buildEndpointMapConfig(env),
+  config: buildEndpointMapConfig(readEndpointMapEnv()),
   bundledRemoteMap: bundledChinaMap,
-  staticOverrideRules: buildStaticOverrideRules(env),
   resolveHost,
   probeFetch: async (url, init) =>
     (probeTransport ?? globalThis.fetch)(url, init),

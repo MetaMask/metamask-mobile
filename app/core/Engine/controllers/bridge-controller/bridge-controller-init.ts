@@ -26,29 +26,22 @@ import {
 } from '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';
 import { swapQuoteFetchTrace } from '../../../../components/UI/Bridge/utils/swapQuoteFetchTrace';
 import packageJSON from '../../../../../package.json';
-import {
-  endpointMapService,
-  fetchWithEndpointMap,
-  shouldUseEndpointMap,
-} from '../../../EndpointMap';
+import { createEndpointMapFetch } from '@metamask/config-registry-controller/endpoint-map';
+import { endpointMapService } from '../../../EndpointMap';
 
 const { version: clientVersion } = packageJSON;
 
 // expo/fetch is a separate transport from global.fetch, so it needs the
 // endpoint map gate and host rewrite of its own.
-const expoFetchWithEndpointMap = async (
-  urlString: string,
-  options: RequestInit,
-) =>
-  shouldUseEndpointMap(endpointMapService, urlString)
-    ? fetchWithEndpointMap(
-        endpointMapService,
-        urlString,
-        options,
-        async (nextUrl, nextOptions) =>
-          expoFetch(nextUrl.toString(), nextOptions),
-      )
-    : expoFetch(urlString, options);
+const expoFetchWithEndpointMap = createEndpointMapFetch<
+  string,
+  RequestInit,
+  Awaited<ReturnType<typeof expoFetch>>
+>(
+  endpointMapService,
+  async (nextUrl, nextOptions) =>
+    await expoFetch(nextUrl.toString(), nextOptions),
+);
 
 export const handleBridgeFetch = async (
   url: RequestInfo | URL,
