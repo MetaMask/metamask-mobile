@@ -14,6 +14,7 @@ import type {
   VerificationToken,
 } from '@metamask/profile-sync-controller/sdk';
 import Engine from '../../../../../core/Engine';
+import { updateBgState } from '../../../../../core/redux/slices/engine';
 import NavigationService from '../../../../../core/NavigationService';
 import Routes from '../../../../../constants/navigation/Routes';
 import { strings } from '../../../../../../locales/i18n';
@@ -288,6 +289,19 @@ describeForPlatforms('DeleteIdentityData view', () => {
       overrides: kalshiApprovedOverrides,
     };
 
+    const engineWithState = Engine as unknown as {
+      state: Record<string, unknown>;
+    };
+    let originalEngineState: Record<string, unknown>;
+
+    beforeEach(() => {
+      originalEngineState = engineWithState.state;
+    });
+
+    afterEach(() => {
+      engineWithState.state = originalEngineState;
+    });
+
     const alertTexts = () =>
       alertSpy.mock.calls.map(([title, message]) => [title, message]);
 
@@ -319,29 +333,17 @@ describeForPlatforms('DeleteIdentityData view', () => {
       ]);
     });
 
-    it('hides the section from a customer who has not got past the Kalshi terms', () => {
-      const { queryByTestId } = renderVbaDeleteIdentityData({
-        ...kalshiOnly,
-        overrides: {
-          engine: {
-            backgroundState: {
-              VendorOnboardingController: {
-                vendors: {
-                  kalshi: { step: { id: 'terms' }, status: 'none' },
-                },
-              },
-            },
-          },
-        },
-      });
-
-      expect(
-        queryByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
-      ).toBeNull();
-    });
-
     it('deletes the data, resets Kalshi onboarding and reports it', async () => {
       const screen = renderVbaDeleteIdentityData(kalshiOnly);
+      mockResetVendor.mockImplementation(() => {
+        engineWithState.state = {
+          ...engineWithState.state,
+          VendorOnboardingController: { vendors: {} },
+        };
+        screen.store.dispatch(
+          updateBgState({ key: 'VendorOnboardingController' }),
+        );
+      });
 
       await confirmAndSubmitEmailCode(screen);
 
@@ -357,6 +359,11 @@ describeForPlatforms('DeleteIdentityData view', () => {
         'Identity data deleted',
         'Your encrypted identity verification data has been deleted. You will need to verify again to use prediction markets.',
       ]);
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
+        ).not.toBeOnTheScreen();
+      });
     });
 
     it('leaves Kalshi onboarding as it was when deletion fails', async () => {
