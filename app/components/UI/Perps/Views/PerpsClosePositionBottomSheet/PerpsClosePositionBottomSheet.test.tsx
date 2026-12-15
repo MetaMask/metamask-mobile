@@ -941,6 +941,30 @@ describe('PerpsClosePositionBottomSheet', () => {
         ),
       ).toBeNull();
     });
+
+    it('clears limit price warnings from the footer when toggling back to Market', () => {
+      const utils = selectLimitAndEnterPrice('2900');
+      fireEvent.press(utils.getByText(strings('perps.deposit.done_button')));
+
+      expect(
+        utils.getByText(
+          strings('perps.order.limit_price_modal.limit_price_below'),
+        ),
+      ).toBeOnTheScreen();
+
+      toggleOrderType(utils);
+
+      expect(
+        utils.queryByText(
+          strings('perps.order.limit_price_modal.limit_price_below'),
+        ),
+      ).toBeNull();
+      expect(
+        utils.getByTestId(
+          PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER,
+        ),
+      ).toBeOnTheScreen();
+    });
   });
 
   describe('fee disclaimer', () => {

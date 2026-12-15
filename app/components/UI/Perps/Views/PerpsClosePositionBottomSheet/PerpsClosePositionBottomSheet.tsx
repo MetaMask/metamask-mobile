@@ -1,5 +1,5 @@
 import PerpsFeeCaption from '../../components/PerpsFeesDisplay/PerpsFeeCaption';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
@@ -34,6 +34,7 @@ import {
 import PerpsCloseTotals from './components/PerpsCloseTotals';
 import PerpsClosePositionSheetHeader from './components/PerpsClosePositionSheetHeader';
 import PerpsLimitPriceRow from './components/PerpsLimitPriceRow';
+import { usePerpsClosePositionSheetErrors } from './usePerpsClosePositionSheetErrors';
 
 /** One top-of-book button here, unlike the modal's separate bid and ask. */
 const LIMIT_PRESET_TEST_IDS = {
@@ -174,62 +175,13 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
     feeResults.originalMetamaskFeeRate,
   );
 
-  // Limit price errors only apply to limit closes. The input hook validates the
-  // stored price regardless of order type, so gate it here. Nothing is shown
-  // while the keypad is open: the message appears once the user stops typing.
-  // "Too far from market" blocks the close. "Above/below current price" does
-  // not, but both render in the message list above Close.
-  const limitPriceError =
-    effectiveOrderType === 'limit' ? limitPriceInput.error : '';
-  const limitPriceTooFarError = strings(
-    'perps.order.limit_price_modal.limit_price_too_far',
-  );
-  const isLimitPriceBandError = limitPriceError.startsWith(
-    limitPriceTooFarError,
-  );
-  const limitPriceDirectionError =
-    !isEditingLimitPrice && limitPriceError && !isLimitPriceBandError
-      ? limitPriceError
-      : '';
-
-  const displayedErrors = useMemo(() => {
-    // The amount display colors itself from this list, and the footer that
-    // renders it is hidden while the keypad is open. Keep limit-price errors
-    // out until typing stops, or the close amount flashes red on each digit.
-    // Direction warnings are not blocking, so they never join this list.
-    const withoutLimitPriceWhileEditing = isEditingLimitPrice
-      ? filteredErrors.filter(
-          (error) =>
-            error !== limitPriceError &&
-            !error.startsWith(limitPriceTooFarError),
-        )
-      : filteredErrors;
-
-    if (
-      !isEditingLimitPrice &&
-      isLimitPriceBandError &&
-      !withoutLimitPriceWhileEditing.includes(limitPriceError)
-    ) {
-      return [...withoutLimitPriceWhileEditing, limitPriceError];
-    }
-
-    return withoutLimitPriceWhileEditing;
-  }, [
-    filteredErrors,
+  const { displayedErrors, footerErrors } = usePerpsClosePositionSheetErrors({
+    effectiveOrderType,
     isEditingLimitPrice,
-    isLimitPriceBandError,
-    limitPriceError,
-    limitPriceTooFarError,
-  ]);
-
-  const footerErrors = useMemo(
-    () =>
-      limitPriceDirectionError &&
-      !displayedErrors.includes(limitPriceDirectionError)
-        ? [...displayedErrors, limitPriceDirectionError]
-        : displayedErrors,
-    [displayedErrors, limitPriceDirectionError],
-  );
+    filteredErrors,
+    exceedsMaxDeviation: limitPriceInput.exceedsMaxDeviation,
+    directionWarning: limitPriceInput.directionWarning,
+  });
 
   // `formatLimitPriceInput` already prefixes `$`, so the row keeps a
   // standalone `$` and shows only the numeric portion next to it.
