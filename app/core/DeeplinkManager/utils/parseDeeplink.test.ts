@@ -592,7 +592,7 @@ describe('parseDeeplink', () => {
       expect(mockHandleUniversalLinks).not.toHaveBeenCalled();
     });
 
-    it('does not intercept activity-details from non-push origins or universal links', async () => {
+    it('does not intercept metamask://activity-details from non-push origins', async () => {
       await parseDeeplink({
         deeplinkManager: instance,
         url: pushUrl,
@@ -601,9 +601,9 @@ describe('parseDeeplink', () => {
 
       expect(mockHandleWalletActivityPush).not.toHaveBeenCalled();
       expect(mockHandleUniversalLinks).toHaveBeenCalled();
+    });
 
-      mockHandleUniversalLinks.mockClear();
-
+    it('does not intercept https activity-details universal links from push origin', async () => {
       await parseDeeplink({
         deeplinkManager: instance,
         url: `https://link.metamask.io/activity-details${activityDetailsQuery}`,

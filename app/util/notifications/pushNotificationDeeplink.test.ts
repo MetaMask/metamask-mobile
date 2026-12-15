@@ -151,7 +151,7 @@ describe('extractPushNotificationDeeplink', () => {
       },
     },
     {
-      name: 'tx_hash is invalid',
+      name: 'tx_hash is shorter than 66 characters',
       data: {
         notification_type: 'wallet_activity',
         chain_id: '1',
@@ -168,6 +168,8 @@ describe('extractPushNotificationDeeplink', () => {
       },
     },
   ])('returns undefined when $name', ({ data }) => {
-    expect(extractPushNotificationDeeplink(data)).toBeUndefined();
+    const result = extractPushNotificationDeeplink(data);
+
+    expect(result).toBeUndefined();
   });
 });

@@ -132,7 +132,7 @@ describe('createActivityDetailsDeeplinkIntent', () => {
   it.each([
     { name: 'missing params', path: '' },
     {
-      name: 'invalid chainId',
+      name: 'zero chainId',
       path: `?chainId=eip155:0&txHash=${txHash}&accountAddress=${accountA.address}`,
     },
     {
@@ -144,7 +144,7 @@ describe('createActivityDetailsDeeplinkIntent', () => {
       path: `?chainId=solana:mainnet&txHash=${txHash}&accountAddress=${accountA.address}`,
     },
     {
-      name: 'invalid txHash',
+      name: 'short txHash',
       path: `?chainId=eip155:1&txHash=0x123&accountAddress=${accountA.address}`,
     },
     {
@@ -152,13 +152,15 @@ describe('createActivityDetailsDeeplinkIntent', () => {
       path: `?chainId=eip155:1&txHash=${txHash}`,
     },
     {
-      name: 'invalid accountAddress',
+      name: 'malformed accountAddress',
       path: `?chainId=eip155:1&txHash=${txHash}&accountAddress=not-an-address`,
     },
   ])('returns null for $name', ({ path }) => {
-    expect(
-      createActivityDetailsDeeplinkIntent({ activityDetailsPath: path }),
-    ).toBeNull();
+    const result = createActivityDetailsDeeplinkIntent({
+      activityDetailsPath: path,
+    });
+
+    expect(result).toBeNull();
   });
 
   describe('handleWalletActivityPush', () => {
@@ -203,10 +205,7 @@ describe('createActivityDetailsDeeplinkIntent', () => {
       });
     });
 
-    it('executes the intent in execute mode and cancels the trace if execution fails', async () => {
-      const failure = new Error('nav failed');
-      mockExecuteDeeplinkIntent.mockRejectedValueOnce(failure);
-
+    it('executes the resolved intent in execute mode', async () => {
       const result = handleWalletActivityPush({
         activityDetailsPath: `?chainId=eip155:1&txHash=${txHash}&accountAddress=${accountB.address}`,
         mode: 'execute',
@@ -217,7 +216,22 @@ describe('createActivityDetailsDeeplinkIntent', () => {
 
       expect(result).toBe(true);
       expect(handled).toHaveBeenCalledTimes(1);
-      expect(mockExecuteDeeplinkIntent).toHaveBeenCalled();
+      expect(mockExecuteDeeplinkIntent).toHaveBeenCalledTimes(1);
+      expect(mockCancelProcessed).not.toHaveBeenCalled();
+    });
+
+    it('cancels the processed trace when executeDeeplinkIntent rejects', async () => {
+      const failure = new Error('nav failed');
+      mockExecuteDeeplinkIntent.mockRejectedValueOnce(failure);
+
+      handleWalletActivityPush({
+        activityDetailsPath: `?chainId=eip155:1&txHash=${txHash}&accountAddress=${accountB.address}`,
+        mode: 'execute',
+        handled,
+        processedTraceToken: 9,
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
       expect(mockLoggerError).toHaveBeenCalledWith(
         failure,
         'DeepLinkManager: error in wallet activity push flow',
