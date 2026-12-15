@@ -10,7 +10,7 @@
  *   or `locales/` (excluding `*.test.*`, `*.spec.*`, and mocked `.svg`/`.png`/`.mp4`)
  * - Changes to Jest, Babel, TypeScript, Node, dependency, or shared test-harness files
  *   (`jest*.{js,ts,json}`, `babel*.{js,ts,json}`, `.babelrc`, `scripts/react-compiler.js`,
- *   `tsconfig*.json`, `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`,
+ *   `tsconfig*.json`, `coverage-thresholds.json`, `.nvmrc`, `package.json`, `yarn.lock`, `.yarn/patches/**`,
  *   `patches/**`, `app/util/test/**`, `app/util/testUtils/**`, `**\/__mocks__/**`)
  *
  * A failure to compute the diff (missing `HEAD^1` or `MERGE_GROUP_BASE_SHA`)
@@ -66,6 +66,7 @@ const FULL_SUITE_TRIGGER_PATTERNS = [
     pattern: /^scripts\/react-compiler\.(?:[cm]?js|ts)$/,
   },
   { label: 'tsconfig', pattern: /(?:^|\/)tsconfig[^/]*\.json$/i },
+  { label: 'coverage-thresholds.json', pattern: /^coverage-thresholds\.json$/ },
   { label: '.nvmrc', pattern: /^\.nvmrc$/ },
   { label: 'package.json', pattern: /(?:^|\/)package\.json$/ },
   { label: 'yarn.lock', pattern: /^yarn\.lock$/ },
