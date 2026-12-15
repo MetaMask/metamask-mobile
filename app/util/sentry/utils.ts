@@ -804,7 +804,7 @@ export async function setupSentry(
           getRemoteTraceSampleRate(name) ?? parentSampled ?? tracesSampleRate
         );
       },
-      profilesSampleRate: 1.0,
+      profilesSampleRate: isFullSampling ? 1.0 : 0.05,
       ignoreSpans: EXPECTED_USER_STORAGE_404_IGNORE_SPANS,
       beforeSend: (report) => {
         const expected = excludeExpectedErrors(report as SentryEvent);

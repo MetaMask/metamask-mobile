@@ -9,6 +9,7 @@ import {
   PerpsTraceNames,
   type PerpsAnalyticsEvent,
 } from '@metamask/perps-controller';
+import { LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES } from '@metamask/perps-controller/constants/lighterConfig';
 import { setMeasurement as setSentryMeasurement } from '@sentry/react-native';
 import {
   endTrace as endSharedTrace,
@@ -541,6 +542,8 @@ describe('createMobileClientConfig', () => {
     'MM_PERPS_LIGHTER_ACCOUNT_INDEX_TESTNET',
     'MM_PERPS_LIGHTER_API_KEY_INDEX',
     'MM_PERPS_LIGHTER_CHASE_TESTNET_PROBE',
+    'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET',
+    'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET',
   ] as const;
   const saved: Partial<Record<(typeof envVars)[number], string>> = {};
 
@@ -587,6 +590,8 @@ describe('createMobileClientConfig', () => {
           enabled: false,
           chaseTestnetProbe: false,
           accountIndexTestnet: undefined,
+          integratorAccountIndexMainnet: undefined,
+          integratorAccountIndexTestnet: undefined,
           apiKeyIndex: undefined,
         },
       },
@@ -693,9 +698,66 @@ describe('createMobileClientConfig', () => {
       enabled: false,
       chaseTestnetProbe: false,
       accountIndexTestnet: undefined,
+      integratorAccountIndexMainnet: undefined,
+      integratorAccountIndexTestnet: undefined,
       apiKeyIndex: undefined,
     });
   });
+
+  it('supplies MetaMask mainnet fee collector index without a testnet one', () => {
+    mockIsLighterProviderEnabled.mockReturnValue(true);
+
+    const config = createMobileClientConfig();
+
+    expect(config.providerCredentials?.lighter).toEqual(
+      expect.objectContaining({
+        integratorAccountIndexMainnet:
+          LIGHTER_FEE_COLLECTOR_ACCOUNT_INDEXES.mobile,
+        integratorAccountIndexTestnet: undefined,
+      }),
+    );
+  });
+
+  it('keeps the fee collector unset while Lighter is disabled', () => {
+    mockIsLighterProviderEnabled.mockReturnValue(false);
+    process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET = '768706';
+
+    const config = createMobileClientConfig();
+
+    expect(config.providerCredentials?.lighter).toEqual(
+      expect.objectContaining({
+        integratorAccountIndexMainnet: undefined,
+        integratorAccountIndexTestnet: undefined,
+      }),
+    );
+  });
+
+  it('prefers an explicit integrator index override on each network', () => {
+    mockIsLighterProviderEnabled.mockReturnValue(true);
+    process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET = '42';
+    process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_TESTNET = '43';
+
+    const config = createMobileClientConfig();
+
+    expect(config.providerCredentials?.lighter).toEqual(
+      expect.objectContaining({
+        integratorAccountIndexMainnet: 42,
+        integratorAccountIndexTestnet: 43,
+      }),
+    );
+  });
+
+  it.each(['abc', 'NaN', 'Infinity', '-1', '1.5', '0x08', ' '])(
+    'rejects malformed integrator account index %s instead of falling back',
+    (value) => {
+      mockIsLighterProviderEnabled.mockReturnValue(true);
+      process.env.MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET = value;
+
+      expect(() => createMobileClientConfig()).toThrow(
+        'MM_PERPS_LIGHTER_INTEGRATOR_ACCOUNT_INDEX_MAINNET',
+      );
+    },
+  );
 });
 
 describe('createMobileInfrastructure - terminalApi', () => {

@@ -565,7 +565,7 @@ const PredictHomeView = ({
   // keeps the plain header; LOW hardware already gets an opaque capsule fill
   // from the glass material. An unknown network keeps the glass.
   const isOffline = useNetworkTier() === 'NONE';
-  const isGlassHeader = isBrandRefresh && !isOffline;
+  const isGlassHeader = !isOffline;
   const { top: topInset } = useSafeAreaInsets();
   const { inset: headerInset, onLayout: handleHeaderLayout } =
     useHeaderGlassInset(isGlassHeader, topInset);
@@ -708,7 +708,7 @@ const PredictHomeView = ({
     summaryQuery.refetch().catch(() => undefined);
   }, [summaryQuery, trackFeedInteraction]);
   const withdrawResolution = usePredictWithdrawAvailable();
-  const headerVariant = isGlassHeader ? 'glass' : 'standard';
+  const portfolioVariant = isBrandRefresh && !isOffline ? 'glass' : 'standard';
   const openPositionCount =
     openPositions.status === 'ready' ? openPositions.count : undefined;
   const onAddFundsPress = canDeposit ? openDeposit : undefined;
@@ -734,7 +734,7 @@ const PredictHomeView = ({
         titleSectionHeight={titleSectionHeightSv}
         endAccessory={
           <HomeHeaderActions
-            variant={headerVariant}
+            variant={isGlassHeader ? 'glass' : 'standard'}
             onSearch={
               isVenueSearchSupported(capabilities) ? openSearch : undefined
             }
@@ -797,7 +797,7 @@ const PredictHomeView = ({
               />
               {portfolioMode === 'ready' ? (
                 <PortfolioActions
-                  variant={headerVariant}
+                  variant={portfolioVariant}
                   onPositionsPress={openPortfolio}
                   openPositionCount={openPositionCount}
                   onAddFundsPress={onAddFundsPress}
