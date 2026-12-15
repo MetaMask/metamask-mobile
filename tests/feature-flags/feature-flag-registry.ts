@@ -6544,17 +6544,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  tokenDetailsTechnicalIndicators: {
-    name: 'tokenDetailsTechnicalIndicators',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: true,
-      minimumVersion: '8.1.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
   tokenDetailsOhlcvWsIntegration: {
     name: 'tokenDetailsOhlcvWsIntegration',
     type: FeatureFlagType.Remote,
@@ -8735,25 +8724,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  perpsAdvancedChartEnabled: {
-    name: 'perpsAdvancedChartEnabled',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: false,
-    status: FeatureFlagStatus.Active,
-  },
-
-  perpsAdvancedChartEnabledV2: {
-    name: 'perpsAdvancedChartEnabledV2',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      enabled: true,
-      minimumVersion: '8.3.0',
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
   perpsPriceAlertsEnabled: {
     name: 'perpsPriceAlertsEnabled',
     type: FeatureFlagType.Remote,
@@ -8828,7 +8798,7 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
       enabled: true,
       minimumVersion: '8.3.0',
     },
-    status: FeatureFlagStatus.Active,
+    status: FeatureFlagStatus.Deprecated,
   },
 
   perpsRecentlyAddedEnabled: {
@@ -9434,6 +9404,76 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
           enabled: false,
           layout: 'UsBank',
           minimumVersion: '8.21.0',
+          regions: ['US'],
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
+  moneyMovementNeobankOfframpBrl: {
+    name: 'moneyMovementNeobankOfframpBrl',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'on',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+        value: {
+          currency: 'BRL',
+          enabled: true,
+          minimumVersion: '8.25.0',
+          regions: ['BR'],
+        },
+      },
+      {
+        name: 'off',
+        scope: {
+          type: 'threshold',
+          value: 1,
+        },
+        value: {
+          currency: 'BRL',
+          enabled: false,
+          minimumVersion: '8.25.0',
+          regions: ['BR'],
+        },
+      },
+    ],
+    status: FeatureFlagStatus.Active,
+  },
+
+  moneyMovementNeobankOfframpUsd: {
+    name: 'moneyMovementNeobankOfframpUsd',
+    type: FeatureFlagType.Remote,
+    inProd: true,
+    productionDefault: [
+      {
+        name: 'on',
+        scope: {
+          type: 'threshold',
+          value: 0,
+        },
+        value: {
+          currency: 'USD',
+          enabled: true,
+          minimumVersion: '8.25.0',
+          regions: ['US'],
+        },
+      },
+      {
+        name: 'off',
+        scope: {
+          type: 'threshold',
+          value: 1,
+        },
+        value: {
+          currency: 'USD',
+          enabled: false,
+          minimumVersion: '8.25.0',
           regions: ['US'],
         },
       },

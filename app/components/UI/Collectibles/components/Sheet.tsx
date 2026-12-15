@@ -1,17 +1,10 @@
 import React, { useImperativeHandle, useRef, type Ref } from 'react';
-import { Modal } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import {
-  BottomSheet,
-  type BottomSheetRef,
-} from '@metamask/design-system-react-native';
+import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import ModalSafeAreaProvider from '../../../../component-library/components-temp/ModalSafeAreaProvider';
-import { useBoolean } from '../../../hooks/useBoolean';
 
 export interface SheetRef {
   present: () => void;
-  dismiss: () => void;
+  dismiss: (onDismissed?: () => void) => void;
 }
 
 interface Props {
@@ -23,33 +16,32 @@ interface Props {
 
 export function Sheet({ ref, children, onDismiss, testID }: Props) {
   const { style } = useTailwind();
-  const bottomSheetRef = useRef<BottomSheetRef>(null);
-  const { value: isOpen, setTrue: present, setFalse: close } = useBoolean();
-  const dismiss = () => bottomSheetRef.current?.onCloseBottomSheet();
+  const sheetRef = useRef<TrueSheet>(null);
 
-  const handleClose = () => {
-    close();
-    onDismiss?.();
-  };
-
-  useImperativeHandle(ref, () => ({ present, dismiss }));
-
-  if (!isOpen) return null;
+  useImperativeHandle(
+    ref,
+    () => ({
+      present: () => {
+        void sheetRef.current?.present();
+      },
+      dismiss: (onDismissed) => {
+        void Promise.resolve(sheetRef.current?.dismiss()).then(onDismissed);
+      },
+    }),
+    [],
+  );
 
   return (
-    <Modal transparent statusBarTranslucent onRequestClose={dismiss}>
-      <ModalSafeAreaProvider>
-        <GestureHandlerRootView style={style('flex-1')}>
-          <BottomSheet
-            ref={bottomSheetRef}
-            goBack={handleClose}
-            keyboardAvoidingViewEnabled={false}
-            testID={testID}
-          >
-            {children}
-          </BottomSheet>
-        </GestureHandlerRootView>
-      </ModalSafeAreaProvider>
-    </Modal>
+    <TrueSheet
+      ref={sheetRef}
+      detents={['auto', 1]}
+      cornerRadius={24}
+      backgroundStyle={style('bg-elevated1')}
+      onDidDismiss={onDismiss}
+      testID={testID}
+      style={style('pb-4 pt-2')}
+    >
+      {children}
+    </TrueSheet>
   );
 }

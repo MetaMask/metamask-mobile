@@ -22,6 +22,7 @@ import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import { usePerpsLivePrices } from '../../hooks/stream';
 import { formatPercentage } from '../../utils/formatUtils';
 import { PerpsRecentlyViewedRailSelectorsIDs } from '../../Perps.testIds';
+import { buildVenueSymbolKey } from '../../providers/venueKeys';
 
 /** `source_section` value for market-details navigation and analytics originating from this rail. */
 export const RECENTLY_VIEWED_SOURCE_SECTION = 'recently_viewed';
@@ -139,7 +140,7 @@ const PerpsRecentlyViewedRail: React.FC<PerpsRecentlyViewedRailProps> = ({
         <Box flexDirection={BoxFlexDirection.Row} gap={3} className="px-4 pb-1">
           {visibleMarkets.map((market, index) => (
             <PerpsRecentlyViewedPill
-              key={market.symbol}
+              key={buildVenueSymbolKey(market.symbol, market.providerId)}
               market={market}
               index={index}
               onPress={handlePress}

@@ -127,6 +127,31 @@ describe('KalshiOnboardingClient', () => {
     );
   });
 
+  it('hands the status read signal to fetch', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { onboarded: true }));
+    const { client } = clientWith(fetchImpl);
+    const { signal } = new AbortController();
+
+    await client.getStatus({ signal });
+
+    const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(init.signal).toBe(signal);
+  });
+
+  it('sends nothing for a status read already aborted', async () => {
+    const fetchImpl = jest.fn();
+    const { client } = clientWith(fetchImpl);
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      client.getStatus({ signal: controller.signal }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('passes the linked balance through when the server reports it', async () => {
     const fetchImpl = jest
       .fn()

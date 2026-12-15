@@ -98,14 +98,14 @@ Code: `app/components/UI/Perps/Views/PerpsMarketDetailsRouter/PerpsMarketDetails
 
 ## PerpsHomeView
 
-Lite landing screen with positions, open orders, watchlist and recent activity.
+Lite landing screen with positions, open orders, watchlist and explore sections; the header Activity button opens the Activity screen.
 
-| Components                                                                                                                                                                                          | Hooks                                                                                                                                            |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PerpsMarketBalanceActions`, `PerpsCard`, `PerpsWatchlistMarkets`, `PerpsMarketTypeSection`, `PerpsRecentActivityList`; embedded `PerpsCloseAllPositionsView` and `PerpsCancelAllOrdersView` sheets | `usePerpsHomeData`, `usePerpsHomeActions`, `usePerpsNavigation`, `usePerpsHeaderEntryNavigation`, `usePerpsMeasurement`, `usePerpsEventTracking` |
+| Components                                                                                                                                                               | Hooks                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PerpsMarketBalanceActions`, `PerpsCard`, `PerpsWatchlistMarkets`, `PerpsMarketTypeSection`; embedded `PerpsCloseAllPositionsView` and `PerpsCancelAllOrdersView` sheets | `usePerpsHomeData`, `usePerpsHomeActions`, `usePerpsNavigation`, `usePerpsHeaderEntryNavigation`, `usePerpsMeasurement`, `usePerpsEventTracking` |
 
 - Enters from the Lite entry points above.
-- Leaves to `MARKET_DETAILS` (tap a market) and `MARKET_LIST`.
+- Leaves to `MARKET_DETAILS` (tap a market), `MARKET_LIST`, and the Activity screen (header Activity button).
 - Close all and cancel all open as embedded sheets, not routes.
 - Tracks a screen view with `screen_type` `perps_home` and the route `source`.
 
@@ -295,6 +295,7 @@ Code: `app/components/UI/Perps/Debug/HIP3DebugView.tsx`; `app/components/UI/Perp
 Behind `selectPerpsCrossMarginEnabledFlag`. With the flag off, cross positions keep the isolated presentation, except that the Pro position card always shows the venue's margin mode tag.
 
 - `usePerpsCrossMarginSummary` derives account ratio, maintenance margin, account leverage and cross margin usage from `AccountState.crossMarginSummary` and `spotCollateral` through Core `calculateAccountSummary`. The ratio tone is safe below 50%, warning up to 75% and danger above it (`CROSS_MARGIN_RATIO_*_THRESHOLD`).
+- Margin is per venue. In aggregated mode the totals carry no `crossMarginSummary`, so the hook reads `providerStates[venue].state` for its `providerId` option (the Pro market screens pass the market's venue) or, by default, the venue orders route to. While only one venue is loaded Core streams that venue's own account instead; the hook shows no figures when it belongs to another venue. Cross positions on other venues do not count as exposure. The hook returns the venue it used as `providerId`, and the balance sheet shows its name above the metrics when it lists several venues.
 - The hook throttles its account and positions streams to `CROSS_MARGIN_SUMMARY_THROTTLE_MS`. On `SLOW_CELLULAR` it slows them to 3 s, or 5 s on `LOW` hardware. A `null` tier keeps the default.
 - Perps Home and the wallet homepage Perps section show `PerpsCrossMarginRatioBanner` when the tone is warning or danger. On Home, the available balance opens `PerpsBalanceBottomSheet`. The Pro header wallet icon opens the same sheet, which lists the four metrics with a tooltip on each label.
 - The Pro order form estimates the liquidation price of a new Cross order with `estimateCrossLiquidationPrice`, on Hyperliquid only. TAT-4668 moves it to Core.
