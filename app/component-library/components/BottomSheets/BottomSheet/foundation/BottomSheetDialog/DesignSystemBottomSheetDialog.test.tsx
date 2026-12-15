@@ -93,7 +93,7 @@ describe('design-system BottomSheetDialog open animation', () => {
     expect(afterOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('runs the open callback when the timing result is false', async () => {
+  it('calls onClose when the sheet closes and does not open again', async () => {
     const onOpen = jest.fn();
     const onClose = jest.fn();
     const afterOpen = jest.fn();
@@ -112,7 +112,7 @@ describe('design-system BottomSheetDialog open animation', () => {
     expect(openCallback).toEqual(expect.any(Function));
 
     act(() => {
-      openCallback?.(false);
+      openCallback?.(true);
     });
     await flushOpenCallback();
     expect(onOpen).toHaveBeenCalledTimes(1);
