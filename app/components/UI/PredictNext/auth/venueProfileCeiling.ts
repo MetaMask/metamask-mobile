@@ -24,10 +24,9 @@ const INTENT_PATHS: Readonly<Record<VenueIntentName, string>> = {
   'funding.deposit': '/trade-api/v2/isv/deposit/crypto-addresses',
 };
 
-/** The `create_order.count` minimums this build renders and confirms: whole
- * contracts, and the venue's 0.01-contract granularity. Accepting both keeps
- * this build signing under a profile that still says "1" and under one that
- * lets a fractional Position below one contract be sold. */
+/** The `create_order.count` minimums this build renders and confirms: one
+ * contract and 0.01 contracts. Both allow hundredths. Only the lower
+ * minimum lets a fractional Position below one contract be sold. */
 const ORDER_COUNT_MINIMUMS: readonly string[] = ['1', '0.01'];
 
 const orderCountSource = (min: string): Source => ({
