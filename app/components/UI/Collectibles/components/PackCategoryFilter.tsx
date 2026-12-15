@@ -8,7 +8,6 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import type { PackCategory } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { packCategoryIcons } from '../Collectibles.constants';
 
 const allChipId = 'all';
 const categoryIconSize = 14;
@@ -42,41 +41,26 @@ export function PackCategoryFilter({
         {strings('collectibles.packs.all')}
       </FilterButton>
 
-      {categories.map((category) => {
-        const { id, iconUrl } = category;
-        // Older responses and snapshots can still use the bundled icon.
-        const CategoryIcon =
-          iconUrl === undefined ? packCategoryIcons[id] : undefined;
-
-        return (
-          <FilterButton
-            key={category.id}
-            value={category.id}
-            accessibilityState={{ selected: activeId === category.id }}
-            startAccessory={
-              iconUrl ? (
-                <SvgUri
-                  key={iconUrl}
-                  uri={iconUrl}
-                  width={categoryIconSize}
-                  height={categoryIconSize}
-                />
-              ) : (
-                CategoryIcon && (
-                  <CategoryIcon
-                    name={category.id}
-                    width={categoryIconSize}
-                    height={categoryIconSize}
-                  />
-                )
-              )
-            }
-            testID={collectiblesTestIds.packsCategoryChip(category.id)}
-          >
-            {category.name}
-          </FilterButton>
-        );
-      })}
+      {categories.map(({ id, name, iconUrl }) => (
+        <FilterButton
+          key={id}
+          value={id}
+          accessibilityState={{ selected: activeId === id }}
+          startAccessory={
+            iconUrl ? (
+              <SvgUri
+                key={iconUrl}
+                uri={iconUrl}
+                width={categoryIconSize}
+                height={categoryIconSize}
+              />
+            ) : undefined
+          }
+          testID={collectiblesTestIds.packsCategoryChip(id)}
+        >
+          {name}
+        </FilterButton>
+      ))}
     </FilterButtonGroup>
   );
 }

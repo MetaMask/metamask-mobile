@@ -54,19 +54,23 @@ describe('PackCategoryFilter', () => {
     expect(onSelect).toHaveBeenCalledWith('sports');
   });
 
-  it('renders unknown categories without an icon', () => {
+  it('renders the category label when the icon URL is missing', () => {
+    jest.mocked(SvgUri).mockClear();
+
     render(
       <PackCategoryFilter
-        categories={[{ id: 'custom', name: 'Custom' }]}
+        categories={[{ id: 'pokemon', name: 'Pokémon' }]}
         onSelect={jest.fn()}
       />,
     );
 
-    expect(screen.getByText('Custom')).toBeOnTheScreen();
+    expect(screen.getByText('Pokémon')).toBeOnTheScreen();
+    expect(SvgUri).not.toHaveBeenCalled();
   });
 
-  it('uses the API icon URL for a category without bundled artwork', () => {
+  it('uses the category icon URL from the API', () => {
     const iconUrl = 'https://example.com/packCategoryIcons/new-category.svg';
+    jest.mocked(SvgUri).mockClear();
 
     render(
       <PackCategoryFilter
