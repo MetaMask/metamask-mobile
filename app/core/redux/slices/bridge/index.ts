@@ -41,6 +41,7 @@ import {
   initialHardwareWalletsSwapsState,
 } from '../../../../components/UI/HardwareWallet/Swaps/HardwareWalletsSwaps.state';
 import { selectRemoteFeatureFlags } from '../../../../selectors/featureFlagController';
+import { createDeepEqualSelector } from '../../../../selectors/util';
 import { getTokenExchangeRate } from '../../../../components/UI/Bridge/utils/exchange-rates';
 import {
   getMultichainAssetsRatesControllerConversionRates,
@@ -856,6 +857,11 @@ export const selectSelectedSourceChainIds = createSelector(
     }
     return bridgeState.selectedSourceChainIds;
   },
+);
+
+export const selectSelectedSourceCaipChainIds = createDeepEqualSelector(
+  [selectSelectedSourceChainIds],
+  (chainIds) => chainIds.map((chainId) => formatChainIdToCaip(chainId)),
 );
 
 export const selectSelectedDestChainId = createSelector(

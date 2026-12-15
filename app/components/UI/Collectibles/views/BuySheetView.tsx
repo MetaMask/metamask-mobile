@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { shallowEqual, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
@@ -46,7 +46,7 @@ import { useBuyFlow } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
 import { usePayTokens } from '#app/hooks/usePayTokens';
-import { selectSelectedSourceChainIds } from '#app/core/redux/slices/bridge';
+import { selectSelectedSourceCaipChainIds } from '#app/core/redux/slices/bridge';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   return (
@@ -95,14 +95,7 @@ export function BuySheetView({
   const payWithRef = useRef<SheetRef>(null);
   const openPayWithModal = () => payWithRef.current?.present();
 
-  const sourceChainIds = useSelector(
-    selectSelectedSourceChainIds,
-    shallowEqual,
-  );
-  const allowedChainIds = useMemo(
-    () => sourceChainIds.map((chainId) => formatChainIdToCaip(chainId)),
-    [sourceChainIds],
-  );
+  const allowedChainIds = useSelector(selectSelectedSourceCaipChainIds);
   const payWithOptions = usePayTokens(allowedChainIds);
   const pickerOptions = useMemo(
     () => payWithOptions.map((token) => ({ ...token, id: getTokenKey(token) })),
