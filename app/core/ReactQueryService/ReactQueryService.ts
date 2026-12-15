@@ -45,6 +45,7 @@ export class ReactQueryService {
 
   #appStateSubscription?: NativeEventSubscription;
   #netInfoUnsubscribe?: () => void;
+  #initialized = false;
 
   constructor() {
     this.queryClient = createUIQueryClient(DATA_SERVICES, adapter, {
@@ -60,13 +61,23 @@ export class ReactQueryService {
       },
     });
 
-    // Persisted watchlist data must be in the cache before any surface mounts,
-    // so returning users render content on the first frame.
-    hydrateWatchlistQueryCache(this.queryClient);
-    startWatchlistQueryCachePersistence(this.queryClient);
-
     this.#subscribeToAppFocusState();
     this.#subscribeToOnlineState();
+  }
+
+  /**
+   * Restores persisted query data into the cache and starts writing it back.
+   * Kept out of the constructor so importing this module performs no storage
+   * I/O; callers must invoke it during app startup, before any surface mounts,
+   * so returning users render persisted content on the first frame.
+   */
+  initialize(): void {
+    if (this.#initialized) {
+      return;
+    }
+    this.#initialized = true;
+    hydrateWatchlistQueryCache(this.queryClient);
+    startWatchlistQueryCachePersistence(this.queryClient);
   }
 
   /**
@@ -110,6 +121,7 @@ export class ReactQueryService {
     this.#netInfoUnsubscribe = undefined;
 
     stopWatchlistQueryCachePersistence();
+    this.#initialized = false;
     this.queryClient.clear();
   }
 }

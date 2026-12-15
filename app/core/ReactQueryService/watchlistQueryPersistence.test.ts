@@ -41,7 +41,9 @@ const createStorage = (initial: string | null = null) => {
 const createQueryClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-const flushMicrotasks = () => Promise.resolve().then(() => undefined);
+const flushMicrotasks = async (): Promise<void> => {
+  await Promise.resolve();
+};
 
 describe('isPersistableWatchlistQueryKey', () => {
   it('accepts only account-scoped watchlist and suggested keys', () => {

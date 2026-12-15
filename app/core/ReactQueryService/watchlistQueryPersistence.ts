@@ -158,8 +158,7 @@ export const createWatchlistQueryCache = ({
         data: query.state.data,
         updatedAt:
           query.state.dataUpdatedAt ||
-          persistedUpdatedAt.get(JSON.stringify(query.queryKey)) ||
-          now(),
+          (persistedUpdatedAt.get(JSON.stringify(query.queryKey)) ?? now()),
       }));
   };
 
@@ -197,7 +196,9 @@ export const createWatchlistQueryCache = ({
       return;
     }
     scheduled = true;
-    Promise.resolve().then(() => write(queryClient));
+    Promise.resolve()
+      .then(() => write(queryClient))
+      .catch(() => undefined);
   };
 
   return {

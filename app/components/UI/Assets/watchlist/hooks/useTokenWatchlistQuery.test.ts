@@ -332,7 +332,7 @@ describe('useTokenWatchlistQuery', () => {
       version: 1,
     });
     mockedGetTokens.mockRejectedValue(new Error('offline'));
-    queryClient.invalidateQueries({
+    await queryClient.invalidateQueries({
       queryKey: tokenWatchlistQueryKeys.hydratedFor(mockAccountGroupId),
       exact: true,
     });
