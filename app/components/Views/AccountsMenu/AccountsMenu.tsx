@@ -401,36 +401,43 @@ const AccountsMenu = () => {
     arrowRightIcon
   );
 
-  const orangeRowEndAccessory = (
-    <Box className="flex-row items-center gap-2">
-      <Tag
-        severity={
-          isMembershipActive ? TagSeverity.Success : TagSeverity.Neutral
-        }
-        testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG}
-      >
-        {strings(
-          isMembershipActive
-            ? 'pro_hub.membership_status.active'
-            : 'pro_hub.membership_status.deactivated',
-        )}
-      </Tag>
-      {arrowRightIcon}
-    </Box>
+  const orangeRowEndAccessory = useMemo(
+    () => (
+      <Box className="flex-row items-center gap-2">
+        <Tag
+          severity={
+            isMembershipActive ? TagSeverity.Success : TagSeverity.Neutral
+          }
+          testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG}
+        >
+          {strings(
+            isMembershipActive
+              ? 'pro_hub.membership_status.active'
+              : 'pro_hub.membership_status.deactivated',
+          )}
+        </Tag>
+        {arrowRightIcon}
+      </Box>
+    ),
+    [isMembershipActive, arrowRightIcon],
   );
 
-  const supportRowEndAccessory = isMembershipActive ? (
-    <Box className="flex-row items-center gap-2">
-      <Tag
-        severity={TagSeverity.Success}
-        testID={AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG}
-      >
-        {strings('accounts_menu.priority')}
-      </Tag>
-      {arrowRightIcon}
-    </Box>
-  ) : (
-    arrowRightIcon
+  const supportRowEndAccessory = useMemo(
+    () =>
+      isMembershipActive ? (
+        <Box className="flex-row items-center gap-2">
+          <Tag
+            severity={TagSeverity.Success}
+            testID={AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG}
+          >
+            {strings('accounts_menu.priority')}
+          </Tag>
+          {arrowRightIcon}
+        </Box>
+      ) : (
+        arrowRightIcon
+      ),
+    [isMembershipActive, arrowRightIcon],
   );
 
   return (
@@ -506,6 +513,7 @@ const AccountsMenu = () => {
               <Image
                 source={orangeMenuBannerBackground}
                 resizeMode="stretch"
+                fadeDuration={0}
                 style={tw`absolute inset-0 size-full`}
               />
               <Box className="items-center justify-center gap-1.5 px-4">
@@ -541,6 +549,7 @@ const AccountsMenu = () => {
               <Image
                 source={orangeOrbIcon}
                 resizeMode="contain"
+                fadeDuration={0}
                 style={tw`size-6`}
               />
             }
