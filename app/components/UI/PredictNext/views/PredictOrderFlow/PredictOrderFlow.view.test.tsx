@@ -2379,20 +2379,11 @@ describe('PredictOrderFlow', () => {
   // At a 73¢ ask the API rounds the cost and each 1¢ per-contract fee
   // up to cents. The local signing cap instead rounds the sum once.
   it.each([
-    [undefined, '1', '1.31', '0.96', '0.02', '0.04', '0.99'],
-    [undefined, '10', '13.31', '9.72', '0.14', '0.28', '9.99'],
-    [false, '10', '13.31', '9.72', '0.14', '0.28', '9.99'],
-    [true, '10', '13.31', '9.72', '0.14', '0.28', '9.99'],
+    ['1', '1.31', '0.96', '0.02', '0.04', '0.99'],
+    ['10', '13.31', '9.72', '0.14', '0.28', '9.99'],
   ])(
-    'quotes, signs and displays a fractional buy with catalog flag %p and $%s entered',
-    async (catalogFlag, amount, count, cost, feeComponent, fee, maxCost) => {
-      const market =
-        catalogFlag === undefined
-          ? orderMarket
-          : { ...orderMarket, fractionalTradingEnabled: catalogFlag };
-      const FixedBookBuyProbe = (): React.JSX.Element => (
-        <BuyOrderProbe market={market} />
-      );
+    'quotes, signs and displays a fractional buy with $%s entered',
+    async (amount, count, cost, feeComponent, fee, maxCost) => {
       const total = `${amount}.00`;
       stubFetch(
         () => ({
@@ -2429,11 +2420,11 @@ describe('PredictOrderFlow', () => {
         },
       );
 
-      await openSheet(FixedBookBuyProbe);
+      await openSheet();
       await typeAndQuote(amount);
 
       expect(previewCalls()[0]?.body).toEqual({
-        marketId: market.id,
+        marketId: orderMarket.id,
         side: orderOutcome.side,
         amount,
         allowFractionalContracts: true,

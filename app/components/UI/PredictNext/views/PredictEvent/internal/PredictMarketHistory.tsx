@@ -36,6 +36,7 @@ import {
   type PredictMarketChartPoint,
   type PredictMarketChartSeries,
 } from './PredictMarketChart';
+import type { EndpointLabelStyle } from './chartModel';
 import { PredictMarketHistoryTestIds } from './PredictMarketHistory.testIds';
 import { useTrackEventInteraction } from './eventAnalytics';
 
@@ -115,6 +116,7 @@ interface MarketHistoryContentProps {
   isError: boolean;
   onRetry: () => void;
   legend?: React.ReactNode;
+  endpointLabelStyle?: EndpointLabelStyle;
 }
 
 const MarketHistoryContent = ({
@@ -126,6 +128,7 @@ const MarketHistoryContent = ({
   isError,
   onRetry,
   legend,
+  endpointLabelStyle,
 }: MarketHistoryContentProps) => {
   const trackInteraction = useTrackEventInteraction();
   const chartStateStyle = { height: PREDICT_MARKET_CHART_HEIGHT };
@@ -204,6 +207,7 @@ const MarketHistoryContent = ({
         <PredictMarketChart
           testID={PredictMarketHistoryTestIds.CHART}
           series={chartSeries}
+          endpointLabelStyle={endpointLabelStyle}
         />
       </Box>
     );
@@ -592,6 +596,7 @@ export const PredictTopMarketsHistory = ({
         charted.forEach(({ history }) => history.refetch());
       }}
       legend={<TopMarketsLegend series={series} />}
+      endpointLabelStyle={markets.length >= 3 ? 'value-only' : undefined}
     />
   );
 };
