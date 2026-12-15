@@ -587,13 +587,7 @@ describe('typed order price validation', () => {
       szDecimals: 3,
     });
 
-    expect(result).toEqual(
-      expect.objectContaining({
-        code: 'too_far',
-        min: expect.any(String),
-        max: expect.any(String),
-      }),
-    );
+    expect(result).toEqual({ code: 'too_far' });
   });
 
   it('leaves a limit inside the live band without a price issue', () => {

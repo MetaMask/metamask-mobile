@@ -8306,7 +8306,7 @@ describe('usePerpsProOrderForm', () => {
       mockValidation.fieldIssues = [
         {
           field: 'limitPrice',
-          issue: { code: 'too_far', min: '$150.00', max: '$60,000.00' },
+          issue: { code: 'too_far' },
         },
       ];
 

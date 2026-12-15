@@ -4,18 +4,13 @@ import {
   getTriggerDirection,
   isLimitExecutionOrderType,
   isTriggerOrderType,
-  PRICE_RANGES_UNIVERSAL,
   type OrderType,
   type TriggerDirection,
   type TriggerOrderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
 import { LIMIT_PRICE_CONFIG } from '../constants/perpsConfig';
-import { formatPerpsFiat } from './formatUtils';
-import {
-  getPriceDeviationBand,
-  isPriceOutsideDeviationBand,
-} from './orderUtils';
+import { isPriceOutsideDeviationBand } from './orderUtils';
 
 export type TriggerPriceValidationIssue =
   | { code: 'required' }
@@ -29,7 +24,7 @@ export type TriggerPriceValidationIssue =
 export type LimitPriceValidationIssue =
   | { code: 'required' }
   | { code: 'positive' }
-  | { code: 'too_far'; min: string; max: string };
+  | { code: 'too_far' };
 
 export type OrderFormFieldIssue =
   | {
@@ -234,17 +229,7 @@ export const getLimitPriceValidationIssue = ({
       LIMIT_PRICE_CONFIG.MaxDeviationFromMarket,
     )
   ) {
-    const band = getPriceDeviationBand(
-      midPrice,
-      LIMIT_PRICE_CONFIG.MaxDeviationFromMarket,
-    );
-    if (band) {
-      return {
-        code: 'too_far',
-        min: formatPerpsFiat(band.min, { ranges: PRICE_RANGES_UNIVERSAL }),
-        max: formatPerpsFiat(band.max, { ranges: PRICE_RANGES_UNIVERSAL }),
-      };
-    }
+    return { code: 'too_far' };
   }
 
   return undefined;
