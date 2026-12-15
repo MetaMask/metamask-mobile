@@ -19,94 +19,105 @@ import {
 } from '@metamask/keyring-api';
 import { sessionCapabilities } from '../RPCMethods/getSessionCapabilities';
 
-jest.mock('../Engine', () => ({
-  init: jest.fn(),
-  acceptPrivacyPolicy: jest.fn(),
-  rejectPrivacyPolicy: jest.fn(),
-  controllerMessenger: {
-    call: jest.fn().mockImplementation((method) => {
-      if (method === 'SelectedNetworkController:getNetworkClientIdForDomain') {
-        return 'mainnet';
-      }
-      if (method === 'NetworkController:getNetworkClientById') {
-        return {
-          configuration: {
-            chainId: '0x1',
-            ticker: 'ETH',
-          },
-        };
-      }
-      if (
-        method === 'AccountTreeController:getAccountsFromSelectedAccountGroup'
-      ) {
-        return [];
-      }
-      return undefined;
-    }),
-    subscribe: jest.fn(),
-    tryUnsubscribe: jest.fn(),
-    unsubscribe: jest.fn(),
-    delegate: jest.fn(),
-  },
-  context: {
-    AccountsController: {
-      name: 'AccountsController',
-      listAccounts: jest.fn(),
-      listMultichainAccounts: jest.fn(),
-      getSelectedAccount: jest.fn(),
-      getAccountByAddress: jest.fn(),
-    },
-    PermissionController: {
-      name: 'PermissionController',
-      createPermissionMiddleware: jest.fn(),
-      requestPermissions: jest.fn(),
-      getCaveat: jest.fn(),
-      updateCaveat: jest.fn(),
-      revokePermission: jest.fn(),
-      revokePermissions: jest.fn(),
-      getPermissions: jest.fn(),
-      hasPermissions: jest.fn(),
-      hasPermission: jest.fn(),
-      executeRestrictedMethod: jest.fn(),
-      state: {
-        subjects: {},
-      },
-    },
-    PreferencesController: {
-      state: {},
-    },
-    SelectedNetworkController: {
-      getProviderAndBlockTracker: jest.fn(),
-    },
-    KeyringController: {
-      setLocked: jest.fn(),
-      createNewVaultAndRestore: jest.fn(),
-      createNewVaultAndKeychain: jest.fn(),
-      isUnlocked: jest.fn().mockReturnValue(true),
-      state: {
-        vault: 'vault',
-      },
-    },
-    NetworkController: {
-      getNetworkConfigurationByChainId: jest.fn(),
-      getNetworkClientById: jest.fn(() => ({
+jest.mock('../Engine', () => {
+  const controllerMessengerCall = jest.fn().mockImplementation((method) => {
+    if (method === 'SelectedNetworkController:getNetworkClientIdForDomain') {
+      return 'mainnet';
+    }
+    if (method === 'NetworkController:getNetworkClientById') {
+      return {
         configuration: {
           chainId: '0x1',
           ticker: 'ETH',
         },
-      })),
-      findNetworkClientIdByChainId: jest.fn(),
+      };
+    }
+    if (
+      method === 'AccountTreeController:getAccountsFromSelectedAccountGroup'
+    ) {
+      return [];
+    }
+    return undefined;
+  });
+  return {
+    init: jest.fn(),
+    acceptPrivacyPolicy: jest.fn(),
+    rejectPrivacyPolicy: jest.fn(),
+    controllerMessenger: {
+      call: controllerMessengerCall,
+      subscribe: jest.fn(),
+      tryUnsubscribe: jest.fn(),
+      unsubscribe: jest.fn(),
+      // Mirror Messenger#delegate so child messengers created by the bridges
+      // route their delegated actions back to the mocked `call` above.
+      delegate: jest.fn(({ messenger, actions }) => {
+        actions.forEach((action) => {
+          messenger._internalRegisterDelegatedActionHandler(action, (...args) =>
+            controllerMessengerCall(action, ...args),
+          );
+        });
+      }),
     },
-    TransactionController: {
-      addTransaction: jest.fn(),
-      addTransactionBatch: jest.fn(),
-      isAtomicBatchSupported: jest.fn(),
+    context: {
+      AccountsController: {
+        name: 'AccountsController',
+        listAccounts: jest.fn(),
+        listMultichainAccounts: jest.fn(),
+        getSelectedAccount: jest.fn(),
+        getAccountByAddress: jest.fn(),
+      },
+      PermissionController: {
+        name: 'PermissionController',
+        createPermissionMiddleware: jest.fn(),
+        requestPermissions: jest.fn(),
+        getCaveat: jest.fn(),
+        updateCaveat: jest.fn(),
+        revokePermission: jest.fn(),
+        revokePermissions: jest.fn(),
+        getPermissions: jest.fn(),
+        hasPermissions: jest.fn(),
+        hasPermission: jest.fn(),
+        executeRestrictedMethod: jest.fn(),
+        state: {
+          subjects: {},
+        },
+      },
+      PreferencesController: {
+        state: {},
+      },
+      SelectedNetworkController: {
+        getProviderAndBlockTracker: jest.fn(),
+      },
+      KeyringController: {
+        setLocked: jest.fn(),
+        createNewVaultAndRestore: jest.fn(),
+        createNewVaultAndKeychain: jest.fn(),
+        isUnlocked: jest.fn().mockReturnValue(true),
+        state: {
+          vault: 'vault',
+        },
+      },
+      NetworkController: {
+        getNetworkConfigurationByChainId: jest.fn(),
+        getNetworkClientById: jest.fn(() => ({
+          configuration: {
+            chainId: '0x1',
+            ticker: 'ETH',
+          },
+        })),
+        findNetworkClientIdByChainId: jest.fn(),
+      },
+      TransactionController: {
+        addTransaction: jest.fn(),
+        addTransactionBatch: jest.fn(),
+        isAtomicBatchSupported: jest.fn(),
+      },
+      ApprovalController: {
+        addAndShowApprovalRequest: jest.fn(),
+      },
     },
-    ApprovalController: {
-      addAndShowApprovalRequest: jest.fn(),
-    },
-  },
-}));
+  };
+});
 
 jest.mock('../Permissions', () => ({
   ...jest.requireActual('../Permissions'),
@@ -2072,9 +2083,25 @@ describe('BackgroundBridge', () => {
       setupBackgroundBridge(url);
 
       expect(createMultichainApiMethodMiddleware).toHaveBeenCalled();
-      const options = createMultichainApiMethodMiddleware.mock.calls.at(-1)[0];
+      const [, hooks] = createMultichainApiMethodMiddleware.mock.calls.at(-1);
 
-      expect(options.getCapabilities).toBe(sessionCapabilities.getCapabilities);
+      expect(hooks.getCapabilities).toBe(sessionCapabilities.getCapabilities);
+    });
+
+    it('passes a multichain API method middleware messenger delegating from the engine root messenger', () => {
+      const url = 'https://www.mock.io';
+      setupBackgroundBridge(url);
+
+      const [messenger] = createMultichainApiMethodMiddleware.mock.calls.at(-1);
+
+      expect(messenger.getRegisteredActionTypes()).toStrictEqual(
+        expect.arrayContaining([
+          'MultichainRoutingService:handleRequest',
+          'PermissionController:requestPermissions',
+          'AnalyticsController:trackEvent',
+          'AccountTreeController:getAccountContextByAddress',
+        ]),
+      );
     });
   });
 
