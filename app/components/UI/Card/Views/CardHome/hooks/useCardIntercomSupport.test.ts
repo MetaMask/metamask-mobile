@@ -1,7 +1,6 @@
 import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import { renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import Routes from '../../../../../../constants/navigation/Routes';
 import { selectCardIntercomSupportEnabled } from '../../../../../../selectors/featureFlagController/card';
 import { appendCardSupportParams } from '../../../../../../util/support';
 import { getBetaSupportUrl } from '../../../../../../util/support/betaSupportUrl';
