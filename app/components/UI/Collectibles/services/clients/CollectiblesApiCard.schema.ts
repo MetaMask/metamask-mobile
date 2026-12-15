@@ -60,6 +60,8 @@ const catalogueCategoryStruct = struct({
   id: string(),
   name: string(),
   sortOrder: number(),
+  // Older API responses and saved snapshots can omit the icon.
+  iconUrl: optional(nullable(string())),
 });
 export type CatalogueCategory = Infer<typeof catalogueCategoryStruct>;
 

@@ -219,6 +219,7 @@ export interface PackCategories {
     id: string;
     label: string;
     iconKey: string | null;
+    iconUrl?: string | null;
     sortOrder: number;
   }[];
   categoryByPackType: Record<string, string>;

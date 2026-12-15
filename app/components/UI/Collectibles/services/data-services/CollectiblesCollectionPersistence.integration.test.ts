@@ -19,7 +19,12 @@ const NOW = Date.parse('2026-11-12T10:00:00.000Z');
 const NAMESPACE = 'CollectiblesApiDataService';
 const storageKey = (environment = ENVIRONMENT, address = ADDRESS): string =>
   `ownedCards:${environment}:${address}`;
-const pokemon = { id: 'pokemon', name: 'Pokémon', sortOrder: 1 };
+const pokemon = {
+  id: 'pokemon',
+  name: 'Pokémon',
+  sortOrder: 1,
+  iconUrl: 'https://example.com/packCategoryIcons/pokemon.svg',
+};
 const card = (externalId = 'owned-card') => ({
   ...fixture.card,
   categoryId: pokemon.id,

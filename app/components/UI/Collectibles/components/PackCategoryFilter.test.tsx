@@ -1,8 +1,14 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { SvgUri } from 'react-native-svg';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import { PackCategoryFilter } from '#app/components/UI/Collectibles/components/PackCategoryFilter';
+
+jest.mock('react-native-svg', () => ({
+  ...jest.requireActual('react-native-svg'),
+  SvgUri: jest.fn(() => null),
+}));
 
 const categories = [
   { id: 'pokemon', name: 'Pokémon' },
@@ -57,6 +63,21 @@ describe('PackCategoryFilter', () => {
     );
 
     expect(screen.getByText('Custom')).toBeOnTheScreen();
+  });
+
+  it('uses the API icon URL for a category without bundled artwork', () => {
+    const iconUrl = 'https://example.com/packCategoryIcons/new-category.svg';
+
+    render(
+      <PackCategoryFilter
+        categories={[{ id: 'new-category', name: 'New category', iconUrl }]}
+        onSelect={jest.fn()}
+      />,
+    );
+
+    expect(jest.mocked(SvgUri).mock.calls[0]?.[0]).toMatchObject({
+      uri: iconUrl,
+    });
   });
 
   it('reports no category when "All" is pressed', () => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { SvgUri } from 'react-native-svg';
 import {
   FilterButton,
   FilterButtonGroup,
@@ -42,7 +43,10 @@ export function PackCategoryFilter({
       </FilterButton>
 
       {categories.map((category) => {
-        const CategoryIcon = packCategoryIcons[category.id];
+        const { id, iconUrl } = category;
+        // Older responses and snapshots can still use the bundled icon.
+        const CategoryIcon =
+          iconUrl === undefined ? packCategoryIcons[id] : undefined;
 
         return (
           <FilterButton
@@ -50,12 +54,21 @@ export function PackCategoryFilter({
             value={category.id}
             accessibilityState={{ selected: activeId === category.id }}
             startAccessory={
-              CategoryIcon && (
-                <CategoryIcon
-                  name={category.id}
+              iconUrl ? (
+                <SvgUri
+                  key={iconUrl}
+                  uri={iconUrl}
                   width={categoryIconSize}
                   height={categoryIconSize}
                 />
+              ) : (
+                CategoryIcon && (
+                  <CategoryIcon
+                    name={category.id}
+                    width={categoryIconSize}
+                    height={categoryIconSize}
+                  />
+                )
               )
             }
             testID={collectiblesTestIds.packsCategoryChip(category.id)}
