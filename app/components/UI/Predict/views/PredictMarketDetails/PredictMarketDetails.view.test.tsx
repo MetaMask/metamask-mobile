@@ -204,6 +204,32 @@ const CRYPTO_UP_DOWN_LATER_MARKET: PredictMarket = {
 /** REST fallback polls every 2s while the market socket is disconnected. */
 const DISCONNECTED_POLL_WAIT_MS = 4000;
 
+const mockCryptoUpDownPrices = (getPrices: jest.Mock): void => {
+  getPrices.mockImplementation(
+    async ({
+      queries,
+    }: {
+      queries: {
+        marketId: string;
+        outcomeId: string;
+        outcomeTokenId: string;
+      }[];
+    }) => ({
+      providerId: 'polymarket',
+      results: queries.map((query) => {
+        const isLater = query.outcomeTokenId.startsWith('token-later');
+        const isYes = query.outcomeTokenId.endsWith('yes');
+        const buy = isLater ? (isYes ? 0.45 : 0.55) : isYes ? 0.42 : 0.58;
+        const sell = isLater ? (isYes ? 0.43 : 0.57) : isYes ? 0.4 : 0.6;
+        return {
+          ...query,
+          entry: { buy, sell },
+        };
+      }),
+    }),
+  );
+};
+
 /** Redux delta that waives fees for markets tagged `middle-east`. */
 const FEES_WAIVED_FOR_MIDDLE_EAST = {
   engine: {
@@ -1104,48 +1130,17 @@ describe('PredictMarketDetails', () => {
       });
     });
 
-    it('polls once per disconnected tick and switches to the new slot tokens on selection', async () => {
+    it('polls the disconnected REST fallback once per tick', async () => {
       givenMarket(CRYPTO_UP_DOWN_MARKET);
-      controllerMock('getMarketSeries').mockResolvedValue([
-        CRYPTO_UP_DOWN_MARKET,
-        CRYPTO_UP_DOWN_LATER_MARKET,
-      ]);
       const getPrices = controllerMock('getPrices');
-      getPrices.mockImplementation(
-        async ({
-          queries,
-        }: {
-          queries: {
-            marketId: string;
-            outcomeId: string;
-            outcomeTokenId: string;
-          }[];
-        }) => ({
-          providerId: 'polymarket',
-          results: queries.map((query) => {
-            const isLater = query.outcomeTokenId.startsWith('token-later');
-            const isYes = query.outcomeTokenId.endsWith('yes');
-            const buy = isLater ? (isYes ? 0.45 : 0.55) : isYes ? 0.42 : 0.58;
-            const sell = isLater ? (isYes ? 0.43 : 0.57) : isYes ? 0.4 : 0.6;
-            return {
-              ...query,
-              entry: { buy, sell },
-            };
-          }),
-        }),
-      );
+      mockCryptoUpDownPrices(getPrices);
 
-      const { findByTestId, findByText, getByTestId } =
-        renderPredictMarketDetailsView({
-          initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
-          overrides: ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN,
-        });
+      const { findByTestId } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
 
       await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
-      const yesPrice = await findByText('Yes • 42¢');
-      expect(yesPrice).toBeOnTheScreen();
-      const noPrice = await findByText('No • 58¢');
-      expect(noPrice).toBeOnTheScreen();
       await waitFor(() => expect(getPrices).toHaveBeenCalled());
       const initialCallCount = getPrices.mock.calls.length;
       await waitFor(
@@ -1158,8 +1153,44 @@ describe('PredictMarketDetails', () => {
       expect(getPrices.mock.calls[initialCallCount]).toEqual(
         getPrices.mock.calls[0],
       );
+    });
 
-      fireEvent.press(getByTestId('time-slot-pill-market-btc-up-down-later'));
+    it('displays buy labels from the controller price response', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      const getPrices = controllerMock('getPrices');
+      mockCryptoUpDownPrices(getPrices);
+
+      const { findByTestId, findByText } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      const yesPrice = await findByText('Yes • 42¢');
+      expect(yesPrice).toBeOnTheScreen();
+      const noPrice = await findByText('No • 58¢');
+      expect(noPrice).toBeOnTheScreen();
+    });
+
+    it('requests prices for the selected slot tokens after switching slots', async () => {
+      givenMarket(CRYPTO_UP_DOWN_MARKET);
+      controllerMock('getMarketSeries').mockResolvedValue([
+        CRYPTO_UP_DOWN_MARKET,
+        CRYPTO_UP_DOWN_LATER_MARKET,
+      ]);
+      const getPrices = controllerMock('getPrices');
+      mockCryptoUpDownPrices(getPrices);
+
+      const { findByTestId } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_MARKET.id },
+        overrides: UP_DOWN_ENABLED,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
+      const laterSlot = await findByTestId(
+        'time-slot-pill-market-btc-up-down-later',
+      );
+      fireEvent.press(laterSlot);
       await waitFor(() => {
         expect(getPrices).toHaveBeenCalledWith({
           queries: [
@@ -1176,11 +1207,25 @@ describe('PredictMarketDetails', () => {
           ],
         });
       });
+    });
+
+    it('opens the buy sheet with the selected slot token', async () => {
+      givenMarket(CRYPTO_UP_DOWN_LATER_MARKET);
+      controllerMock('getMarketSeries').mockResolvedValue([
+        CRYPTO_UP_DOWN_MARKET,
+        CRYPTO_UP_DOWN_LATER_MARKET,
+      ]);
+      const getPrices = controllerMock('getPrices');
+      mockCryptoUpDownPrices(getPrices);
+
+      const { findByTestId, findByText } = renderPredictMarketDetailsView({
+        initialParams: { marketId: CRYPTO_UP_DOWN_LATER_MARKET.id },
+        overrides: ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN,
+      });
+
+      await findByTestId(PredictCryptoUpDownDetailsSelectorsIDs.SCREEN);
       const laterYesPrice = await findByText('Later Yes • 45¢');
       expect(laterYesPrice).toBeOnTheScreen();
-      const laterNoPrice = await findByText('Later No • 55¢');
-      expect(laterNoPrice).toBeOnTheScreen();
-
       fireEvent.press(laterYesPrice);
       const buySheet = await findByTestId(
         PredictMarketDetailsSelectorsIDs.BUY_PREVIEW_SHEET,

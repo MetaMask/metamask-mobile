@@ -2076,7 +2076,28 @@ describe('PredictController', () => {
       });
     });
 
-    it('keeps an empty provider response empty and refetches after it settles', async () => {
+    it('shares an empty provider response across concurrent callers', async () => {
+      await withController(async ({ controller }) => {
+        const emptyResponse = {
+          providerId: POLYMARKET_PROVIDER_ID,
+          results: [],
+        };
+        const getPrices = mockGetPrices();
+        getPrices.mockResolvedValue(emptyResponse);
+        const queries = [createPriceQuery('token-1')];
+
+        const [firstResult, secondResult] = await Promise.all([
+          controller.getPrices({ queries }),
+          controller.getPrices({ queries }),
+        ]);
+
+        expect(firstResult).toEqual(emptyResponse);
+        expect(secondResult).toEqual(emptyResponse);
+        expect(getPrices).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('starts a new provider request after an empty response settles', async () => {
       await withController(async ({ controller }) => {
         const emptyResponse = {
           providerId: POLYMARKET_PROVIDER_ID,
@@ -2089,18 +2110,13 @@ describe('PredictController', () => {
           .mockResolvedValueOnce(recoveryResponse);
         const queries = [createPriceQuery('token-1')];
 
-        const [firstResult, secondResult] = await Promise.all([
-          controller.getPrices({ queries }),
-          controller.getPrices({ queries }),
-        ]);
-
-        expect(firstResult).toEqual(emptyResponse);
-        expect(secondResult).toEqual(emptyResponse);
-        expect(getPrices).toHaveBeenCalledTimes(1);
-
+        await expect(controller.getPrices({ queries })).resolves.toEqual(
+          emptyResponse,
+        );
         await expect(controller.getPrices({ queries })).resolves.toEqual(
           recoveryResponse,
         );
+
         expect(getPrices).toHaveBeenCalledTimes(2);
       });
     });
