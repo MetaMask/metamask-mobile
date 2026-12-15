@@ -1573,37 +1573,37 @@
       "id": "pokemon",
       "name": "Pokémon",
       "sortOrder": 1,
-      "iconUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/0fdd2fcc6ecc8f5e50b031fe7834534e6d206c60/assets/collectibles/packCategoryIcons/pokemon.svg"
+      "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/pokemon.svg"
     },
     {
       "id": "one-piece",
       "name": "One Piece",
       "sortOrder": 2,
-      "iconUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/0fdd2fcc6ecc8f5e50b031fe7834534e6d206c60/assets/collectibles/packCategoryIcons/one-piece.svg"
+      "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/one-piece.svg"
     },
     {
       "id": "riftbound",
       "name": "Riftbound",
       "sortOrder": 5,
-      "iconUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/0fdd2fcc6ecc8f5e50b031fe7834534e6d206c60/assets/collectibles/packCategoryIcons/riftbound.svg"
+      "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/riftbound.svg"
     },
     {
       "id": "baseball",
       "name": "Baseball",
       "sortOrder": 8,
-      "iconUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/0fdd2fcc6ecc8f5e50b031fe7834534e6d206c60/assets/collectibles/packCategoryIcons/baseball.svg"
+      "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/baseball.svg"
     },
     {
       "id": "basketball",
       "name": "Basketball",
       "sortOrder": 9,
-      "iconUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/0fdd2fcc6ecc8f5e50b031fe7834534e6d206c60/assets/collectibles/packCategoryIcons/basketball.svg"
+      "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/basketball.svg"
     },
     {
       "id": "football",
       "name": "Football",
       "sortOrder": 10,
-      "iconUrl": "https://raw.githubusercontent.com/MetaMask/metamask-mobile/0fdd2fcc6ecc8f5e50b031fe7834534e6d206c60/assets/collectibles/packCategoryIcons/football.svg"
+      "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/football.svg"
     }
   ]
 }

@@ -215,13 +215,7 @@ export interface WalletSummary {
   pokedexTotalCount: number;
 }
 export interface PackCategories {
-  categories: {
-    id: string;
-    label: string;
-    iconKey: string | null;
-    iconUrl?: string | null;
-    sortOrder: number;
-  }[];
+  categories: CatalogueCategory[];
   categoryByPackType: Record<string, string>;
 }
 export interface CardStats {

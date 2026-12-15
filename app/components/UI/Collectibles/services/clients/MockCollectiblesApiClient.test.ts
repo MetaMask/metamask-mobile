@@ -51,12 +51,10 @@ describe('MockCollectiblesApiClient', () => {
         catalogue.items.map(({ pack }) => [pack.packType, pack.categoryId]),
       ),
     );
-    expect(result.categories.map(({ id }) => id)).toEqual(
-      catalogue.categories.map(({ id }) => id),
-    );
+    expect(result.categories).toEqual(catalogue.categories);
     for (const { pack } of catalogue.items) {
       expect(result.categories).toContainEqual(
-        expect.objectContaining({ id: pack.categoryId, label: pack.category }),
+        expect.objectContaining({ id: pack.categoryId, name: pack.category }),
       );
     }
   });
