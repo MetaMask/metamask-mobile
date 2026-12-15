@@ -31,8 +31,8 @@ jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: mockBuyPacks, ...mockBuyState }),
 }));
 
-jest.mock('../hooks/useCollectiblesPayTokens', () => ({
-  useCollectiblesPayTokens: () => mockPayWithOptions,
+jest.mock('#app/hooks/usePayTokens', () => ({
+  usePayTokens: () => mockPayWithOptions,
 }));
 
 const mockOpenQuickBuy = jest.fn();

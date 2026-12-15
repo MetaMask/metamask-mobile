@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { shallowEqual, useSelector } from 'react-redux';
 import { Pressable } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
@@ -44,7 +45,8 @@ import { InlineInfo } from '../../InlineInfo/InlineInfo';
 import { useBuyFlow } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
-import { useCollectiblesPayTokens } from '../hooks/useCollectiblesPayTokens';
+import { usePayTokens } from '#app/hooks/usePayTokens';
+import { selectSelectedSourceChainIds } from '#app/core/redux/slices/bridge';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   return (
@@ -93,7 +95,11 @@ export function BuySheetView({
   const payWithRef = useRef<SheetRef>(null);
   const openPayWithModal = () => payWithRef.current?.present();
 
-  const payWithOptions = useCollectiblesPayTokens();
+  const sourceChainIds = useSelector(
+    selectSelectedSourceChainIds,
+    shallowEqual,
+  );
+  const payWithOptions = usePayTokens(sourceChainIds);
   const pickerOptions = useMemo(
     () => payWithOptions.map((token) => ({ ...token, id: getTokenKey(token) })),
     [payWithOptions],

@@ -1,12 +1,16 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import { isCaipChainId, isStrictHexString } from '@metamask/utils';
-import { selectSelectedSourceChainIds } from '../../../../core/redux/slices/bridge';
-import type { RootState } from '../../../../reducers';
-import { selectConfirmationAssetsWithBalanceByAccountGroupId } from '../../../Views/confirmations/selectors/assets';
+import {
+  isCaipChainId,
+  isStrictHexString,
+  type CaipChainId,
+  type Hex,
+} from '@metamask/utils';
+import type { RootState } from '../reducers';
+import { selectConfirmationAssetsWithBalanceByAccountGroupId } from '../components/Views/confirmations/selectors/assets';
 
-export function useCollectiblesPayTokens() {
+export function usePayTokens(allowedChainIds: readonly (Hex | CaipChainId)[]) {
   // MetaMask Pay uses these account assets before applying its EVM payment rules.
   const assets = useSelector((state: RootState) =>
     selectConfirmationAssetsWithBalanceByAccountGroupId(
@@ -15,11 +19,9 @@ export function useCollectiblesPayTokens() {
       'USD',
     ),
   );
-  const sourceChainIds = useSelector(selectSelectedSourceChainIds);
-
   return useMemo(() => {
-    const sourceChains = new Set(
-      sourceChainIds.map((chainId) => formatChainIdToCaip(chainId)),
+    const allowedChains = new Set(
+      allowedChainIds.map((chainId) => formatChainIdToCaip(chainId)),
     );
 
     return assets
@@ -30,7 +32,7 @@ export function useCollectiblesPayTokens() {
         if (
           !assetId ||
           (!isStrictHexString(chainId) && !isCaipChainId(chainId)) ||
-          !sourceChains.has(formatChainIdToCaip(chainId)) ||
+          !allowedChains.has(formatChainIdToCaip(chainId)) ||
           !(Number(balance) > 0) ||
           balanceInSelectedCurrencyAmount === undefined ||
           !Number.isFinite(balanceInSelectedCurrencyAmount)
@@ -52,5 +54,5 @@ export function useCollectiblesPayTokens() {
         ];
       })
       .sort((a, b) => b.tokenFiatAmount - a.tokenFiatAmount);
-  }, [assets, sourceChainIds]);
+  }, [assets, allowedChainIds]);
 }
