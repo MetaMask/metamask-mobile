@@ -26,7 +26,6 @@ import useClearConfirmationOnBackSwipe from '../../../hooks/ui/useClearConfirmat
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
-import { useTransactionPayBalance } from '../../../hooks/pay/useTransactionPayBalance';
 
 jest.mock('../../../context/alert-system-context');
 jest.mock('../../../context/confirmation-context');
@@ -40,7 +39,6 @@ jest.mock('../../../hooks/gas/usePredictWithdrawGasFeeToken');
 jest.mock('../../../hooks/pay/useTransactionPayToken');
 jest.mock('../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod');
 jest.mock('../../../hooks/pay/useIsMoneyAccountPaymentOverride');
-jest.mock('../../../hooks/pay/useTransactionPayBalance');
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -98,15 +96,10 @@ describe('CustomAmountConfirmButton', () => {
   const useIsMoneyAccountPaymentOverrideMock = jest.mocked(
     useIsMoneyAccountPaymentOverride,
   );
-  const useTransactionPayBalanceMock = jest.mocked(useTransactionPayBalance);
 
   beforeEach(() => {
     jest.resetAllMocks();
 
-    useTransactionPayBalanceMock.mockReturnValue({
-      balanceRaw: '1000',
-      balanceUsd: 1,
-    });
     useTransactionPayTokenMock.mockReturnValue({
       payToken: undefined,
     } as never);
@@ -142,6 +135,8 @@ describe('CustomAmountConfirmButton', () => {
       setIsHeadlessBuyInProgress: noop,
       setIsTransactionDataUpdating: noop,
       setIsTransactionValueUpdating: noop,
+      setLighterDepositError: noop,
+      setLighterProviderSync: noop,
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: noop,
     } as ReturnType<typeof useConfirmationContext>);
@@ -756,19 +751,5 @@ describe('CustomAmountConfirmButton', () => {
         view.getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
       ).toBeEnabled();
     });
-  });
-
-  it('disables button when pay balance is loading', () => {
-    useTransactionPayBalanceMock.mockReturnValue({
-      balanceRaw: '0',
-      balanceUsd: 0,
-      isLoading: true,
-    });
-
-    const { getByTestId } = render({});
-
-    expect(
-      getByTestId(ConfirmationFooterSelectorIDs.CONFIRM_BUTTON),
-    ).toBeDisabled();
   });
 });

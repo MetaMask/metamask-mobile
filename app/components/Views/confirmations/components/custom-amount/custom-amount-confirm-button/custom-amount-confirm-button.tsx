@@ -24,7 +24,6 @@ import { ConfirmationFooterSelectorIDs } from '../../../ConfirmationView.testIds
 import { CustomAmountStage } from '../../../hooks/custom-amount/useCustomAmountStage';
 import { useIsTransactionPayLoading } from '../../../hooks/pay/useTransactionPayData';
 import { usePredictWithdrawGasFeeToken } from '../../../hooks/gas/usePredictWithdrawGasFeeToken';
-import { useTransactionPayBalance } from '../../../hooks/pay/useTransactionPayBalance';
 import { useTransactionPayToken } from '../../../hooks/pay/useTransactionPayToken';
 import { useTransactionPaySelectedFiatPaymentMethod } from '../../../hooks/pay/useTransactionPaySelectedFiatPaymentMethod';
 import { useIsMoneyAccountPaymentOverride } from '../../../hooks/pay/useIsMoneyAccountPaymentOverride';
@@ -51,7 +50,6 @@ export function CustomAmountConfirmButton({
     useConfirmationContext();
   const { onConfirm } = useConfirmActions();
   const isPayLoading = useIsTransactionPayLoading();
-  const { isLoading: isPayBalanceLoading = false } = useTransactionPayBalance();
   // Keep confirm disabled, without an alert, until the Predict withdraw gas
   // fee token check settles, so the insufficient balance alert doesn't flash.
   const {
@@ -97,7 +95,6 @@ export function CustomAmountConfirmButton({
     stage !== CustomAmountStage.ShowTotals ||
     hasBlockingAlerts ||
     isPayLoading ||
-    isPayBalanceLoading ||
     isPredictWithdrawGasFeeTokenPending ||
     isHeadlessBuyInProgress;
 

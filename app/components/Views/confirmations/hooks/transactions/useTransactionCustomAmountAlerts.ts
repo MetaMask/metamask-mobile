@@ -18,7 +18,6 @@ const KEYBOARD_ALERTS: AlertKeys[] = [
   AlertKeys.LighterAccountLookupFailed,
   AlertKeys.LighterAccountLookupPending,
   AlertKeys.MMPayHardwareAccount,
-  AlertKeys.PayBalanceUnavailable,
   AlertKeys.PerpsDepositMinimum,
   AlertKeys.PredictDepositAccountUnsupported,
   AlertKeys.PredictDepositMinimum,

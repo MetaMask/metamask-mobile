@@ -616,6 +616,8 @@ describe('CustomAmountInfo', () => {
       setIsTransactionValueUpdating: noop,
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: noop,
+      setLighterDepositError: noop,
+      setLighterProviderSync: noop,
     } as ReturnType<typeof useConfirmationContext>);
 
     useAlertsMock.mockReturnValue({
@@ -3098,6 +3100,8 @@ describe('CustomAmountInfo', () => {
       setIsTransactionValueUpdating: noop,
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: noop,
+      setLighterDepositError: noop,
+      setLighterProviderSync: noop,
     } as ReturnType<typeof useConfirmationContext>);
 
     const { getByText } = render();
@@ -3127,6 +3131,8 @@ describe('CustomAmountInfo', () => {
       setIsTransactionValueUpdating: noop,
       isGasFeeModalVisible: false,
       setIsGasFeeModalVisible: noop,
+      setLighterDepositError: noop,
+      setLighterProviderSync: noop,
     } as ReturnType<typeof useConfirmationContext>);
 
     const { getByTestId } = render();

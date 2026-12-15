@@ -1,4 +1,3 @@
-import { type AccountState } from '@metamask/perps-controller';
 import {
   TransactionMeta,
   TransactionType,
@@ -11,7 +10,6 @@ import { renderHookWithProvider } from '../../../../../util/test/renderWithProvi
 import { usePredictBalance } from '../../../../UI/Predict/hooks/usePredictBalance';
 import { otherControllersMock } from '../../__mocks__/controllers/other-controllers-mock';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
-import { useLighterAccountState } from './useLighterAccountState';
 import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
 import { useTransactionPayBalance } from './useTransactionPayBalance';
 import { useTransactionPayToken } from './useTransactionPayToken';
@@ -20,7 +18,6 @@ jest.mock('../transactions/useTransactionMetadataRequest');
 jest.mock('../../../../UI/Predict/hooks/usePredictBalance');
 jest.mock('./usePayTokenAccountBalance');
 jest.mock('./useTransactionPayToken');
-jest.mock('./useLighterAccountState');
 
 const MONEY_ACCOUNT_ADDRESS_MOCK = '0xabc123';
 const MONEY_ACCOUNT_KEYRING_ID_MOCK = 'mock-money-keyring-id';
@@ -102,12 +99,6 @@ describe('useTransactionPayBalance', () => {
       data: 0,
     } as ReturnType<typeof usePredictBalance>);
 
-    jest.mocked(useLighterAccountState).mockReturnValue({
-      accountState: undefined,
-      error: undefined,
-      status: 'idle',
-    });
-
     // Reactive wallet balance backing the default (deposit) flow.
     usePayTokenAccountBalanceMock.mockReturnValue({
       balanceUsd: '25',
@@ -128,73 +119,70 @@ describe('useTransactionPayBalance', () => {
     mockTransaction({
       type: TransactionType.batch,
       nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
-      txParams: { from: '0xabc' },
-    });
-    jest.mocked(useLighterAccountState).mockReturnValue({
-      accountState: { withdrawableBalance: '5.570887' } as AccountState,
-      error: undefined,
-      status: 'ready',
     });
 
-    const { result } = runHook();
+    const { result } = runHook({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            perpsBalances: {
+              lighter: { withdrawableBalance: '5.570887' },
+            },
+          },
+        },
+      },
+    });
 
     expect(result.current).toStrictEqual({
       balanceRaw: '5570887',
       balanceUsd: 5.570887,
     });
-    expect(useLighterAccountState).toHaveBeenCalledWith({
-      address: '0xabc',
-      enabled: true,
-    });
   });
 
-  it('marks the Lighter balance as loading until PerpsController responds', () => {
+  it('returns zero for a Lighter withdraw when confirmed withdrawableBalance is absent', () => {
     mockTransaction({
       type: TransactionType.perpsLighterWithdraw,
     });
-    jest.mocked(useLighterAccountState).mockReturnValue({
-      accountState: undefined,
-      error: undefined,
-      status: 'loading',
-    });
 
-    const { result } = runHook();
+    const { result } = runHook({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            perpsBalances: {
+              lighter: { totalBalance: '5.570887' },
+            },
+          },
+        },
+      },
+    });
 
     expect(result.current).toStrictEqual({
       balanceRaw: '0',
       balanceUsd: 0,
-      isLoading: true,
     });
   });
 
-  it.each(['unavailable', 'error'] as const)(
-    'marks the Lighter balance as unavailable when Lighter state is %s',
-    (status) => {
-      mockTransaction({
-        type: TransactionType.perpsLighterWithdraw,
-      });
-      jest.mocked(useLighterAccountState).mockReturnValue({
-        accountState: undefined,
-        error: new Error(status),
-        status,
-      });
+  it('returns zero for a Lighter withdraw when transaction from does not match selected account', () => {
+    mockTransaction({
+      type: TransactionType.perpsLighterWithdraw,
+      txParams: { from: '0xdeadbeef' },
+    });
 
-      const { result } = runHook();
+    const { result } = runHook({
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            perpsBalances: {
+              lighter: { withdrawableBalance: '5.570887' },
+            },
+          },
+        },
+      },
+    });
 
-      expect(result.current).toStrictEqual({
-        balanceRaw: '0',
-        balanceUsd: 0,
-        isUnavailable: true,
-      });
-    },
-  );
-
-  it('does not enable the Lighter lookup for other flows', () => {
-    runHook();
-
-    expect(useLighterAccountState).toHaveBeenCalledWith({
-      address: undefined,
-      enabled: false,
+    expect(result.current).toStrictEqual({
+      balanceRaw: '0',
+      balanceUsd: 0,
     });
   });
 
@@ -284,24 +272,24 @@ describe('useTransactionPayBalance', () => {
     it('returns the Lighter withdrawable balance', () => {
       mockTransaction({
         type: TransactionType.perpsDeposit,
-        txParams: { from: '0xabc' },
       });
       mockPayTokenAssetId('lighter:mainnet/perps:usdc');
-      jest.mocked(useLighterAccountState).mockReturnValue({
-        accountState: { withdrawableBalance: '6.87305' } as AccountState,
-        error: undefined,
-        status: 'ready',
-      });
 
-      const { result } = runHook();
+      const { result } = runHook({
+        engine: {
+          backgroundState: {
+            PerpsController: {
+              perpsBalances: {
+                lighter: { withdrawableBalance: '6.87305' },
+              },
+            },
+          },
+        },
+      });
 
       expect(result.current).toStrictEqual({
         balanceRaw: '6873050',
         balanceUsd: 6.87305,
-      });
-      expect(useLighterAccountState).toHaveBeenCalledWith({
-        address: '0xabc',
-        enabled: true,
       });
     });
   });

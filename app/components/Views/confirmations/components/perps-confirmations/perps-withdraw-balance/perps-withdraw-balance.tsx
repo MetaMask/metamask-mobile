@@ -1,4 +1,6 @@
 import React from 'react';
+import { useSelector } from 'react-redux';
+import { InitializationState } from '@metamask/perps-controller';
 import {
   FontWeight,
   Text,
@@ -12,12 +14,17 @@ import {
 
 import { strings } from '../../../../../../../locales/i18n';
 import { useStyles } from '../../../../../../component-library/hooks';
+import { selectSelectedInternalAccountAddress } from '../../../../../../selectors/accountsController';
 import { Box } from '../../../../../UI/Box/Box';
 import { AlignItems } from '../../../../../UI/Box/box.types';
 import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
+import {
+  selectPerpsBalances,
+  selectPerpsExchangeAccountStatuses,
+  selectPerpsInitializationState,
+} from '../../../../../UI/Perps/selectors/perpsController';
 import useFiatFormatter from '../../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
 import { toPerpsFiatAmount } from '../../rows/usePerpsProviderBalance';
-import { useLighterAccountState } from '../../../hooks/pay/useLighterAccountState';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import styleSheet from './perps-withdraw-balance.styles';
 
@@ -49,13 +56,19 @@ function FormattedWithdrawableBalance({
   // toPerpsFiatAmount truncates (ROUND_DOWN) to 2 decimals so the displayed
   // balance matches the Max button value and never overstates what the user
   // can actually withdraw.
-  return <WithdrawableBalance formattedBalance={formatFiat(toPerpsFiatAmount(balance))} />;
+  return (
+    <WithdrawableBalance
+      formattedBalance={formatFiat(toPerpsFiatAmount(balance))}
+    />
+  );
 }
 
 function HyperliquidWithdrawBalance(): React.ReactElement {
   const { account } = usePerpsLiveAccount();
 
-  return <FormattedWithdrawableBalance balance={account?.withdrawableBalance} />;
+  return (
+    <FormattedWithdrawableBalance balance={account?.withdrawableBalance} />
+  );
 }
 
 function LighterWithdrawBalance({
@@ -63,16 +76,33 @@ function LighterWithdrawBalance({
 }: {
   address?: string;
 }): React.ReactElement {
-  const { accountState, status } = useLighterAccountState({
-    address,
-    enabled: true,
-  });
+  const perpsBalances = useSelector(selectPerpsBalances);
+  const exchangeAccountStatuses = useSelector(
+    selectPerpsExchangeAccountStatuses,
+  );
+  const initializationState = useSelector(selectPerpsInitializationState);
+  const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
 
-  if (status === 'loading' || status === 'idle') {
-    return <WithdrawableBalance formattedBalance="--" />;
+  const hasAddressMismatch = Boolean(
+    address &&
+      selectedAddress &&
+      address.toLowerCase() !== selectedAddress.toLowerCase(),
+  );
+  const lighterStatus = exchangeAccountStatuses.lighter;
+  const withdrawableBalance = hasAddressMismatch
+    ? undefined
+    : perpsBalances.lighter?.withdrawableBalance;
+
+  if (withdrawableBalance !== undefined) {
+    return <FormattedWithdrawableBalance balance={withdrawableBalance} />;
   }
 
-  if (status === 'unavailable' || status === 'error' || !accountState) {
+  if (
+    hasAddressMismatch ||
+    lighterStatus?.status === 'error' ||
+    lighterStatus?.status === 'ready' ||
+    initializationState === InitializationState.Failed
+  ) {
     return (
       <WithdrawableBalance
         formattedBalance={strings('transactions.unavailable')}
@@ -80,9 +110,7 @@ function LighterWithdrawBalance({
     );
   }
 
-  return (
-    <FormattedWithdrawableBalance balance={accountState.withdrawableBalance} />
-  );
+  return <WithdrawableBalance formattedBalance="--" />;
 }
 
 export function PerpsWithdrawBalance(): React.ReactElement {

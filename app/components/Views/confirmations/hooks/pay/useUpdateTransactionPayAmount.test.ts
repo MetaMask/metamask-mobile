@@ -1,33 +1,47 @@
-import { merge } from 'lodash';
-import { act } from '@testing-library/react-native';
+import React from 'react';
+import { Provider } from 'react-redux';
+import { act, renderHook } from '@testing-library/react-native';
 import {
+  InitializationState,
+  PERPS_ERROR_CODES,
+  type ExchangeAccountStatusState,
+} from '@metamask/perps-controller';
+import {
+  generateEIP7702BatchTransaction,
   type TransactionMeta,
   updateEIP7702BatchData,
 } from '@metamask/transaction-controller';
 import { TransactionPayRequiredToken } from '@metamask/transaction-pay-controller';
 import { Hex } from '@metamask/utils';
-import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
-import { useUpdateTransactionPayAmount } from './useUpdateTransactionPayAmount';
-import {
-  simpleSendTransactionControllerMock,
-  transactionIdMock,
-} from '../../__mocks__/controllers/transaction-controller-mock';
-import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
+import { merge } from 'lodash';
+
+import { strings } from '../../../../../../locales/i18n';
+import Engine from '../../../../../core/Engine';
+import configureStore from '../../../../../util/test/configureStore';
 import {
   otherControllersMock,
   tokenAddress2Mock,
 } from '../../__mocks__/controllers/other-controllers-mock';
+import { transactionApprovalControllerMock } from '../../__mocks__/controllers/approval-controller-mock';
+import {
+  simpleSendTransactionControllerMock,
+  transactionIdMock,
+} from '../../__mocks__/controllers/transaction-controller-mock';
+import {
+  ConfirmationContextProvider,
+  useConfirmationContext,
+} from '../../context/confirmation-context';
 import { getTransactionPayAmountCalls } from '../../external/types/transaction-pay-amount';
+import {
+  HYPERLIQUID_USDC_ASSET_ID,
+  LIGHTER_USDC_ASSET_ID,
+} from '../../utils/perps-balance-asset';
 import { memoizedGetTokenStandardAndDetails } from '../../utils/token';
 import { useTransactionAccountOverride } from '../transactions/useTransactionAccountOverride';
 import { useUpdateTokenAmount } from '../transactions/useUpdateTokenAmount';
 import { useTransactionPayRequiredTokens } from './useTransactionPayData';
 import { useTransactionPayToken } from './useTransactionPayToken';
-import {
-  HYPERLIQUID_USDC_ASSET_ID,
-  LIGHTER_USDC_ASSET_ID,
-} from '../../utils/perps-balance-asset';
-import Engine from '../../../../../core/Engine';
+import { useUpdateTransactionPayAmount } from './useUpdateTransactionPayAmount';
 
 jest.mock('@metamask/transaction-controller', () => ({
   CHAIN_IDS: {
@@ -40,8 +54,11 @@ jest.mock('@metamask/transaction-controller', () => ({
   },
   TransactionType: {
     perpsDeposit: 'perpsDeposit',
+    perpsLighterDeposit: 'perpsLighterDeposit',
+    perpsLighterDepositAndOrder: 'perpsLighterDepositAndOrder',
     perpsLighterWithdraw: 'perpsLighterWithdraw',
   },
+  generateEIP7702BatchTransaction: jest.fn(),
   hasTransactionType: (
     meta: { type?: string; nestedTransactions?: { type?: string }[] },
     types: string[],
@@ -59,6 +76,9 @@ jest.mock('../../../../../core/Engine', () => ({
     TransactionController: {
       updateTransactionMetadata: jest.fn(),
     },
+  },
+  controllerMessenger: {
+    call: jest.fn(),
   },
 }));
 jest.mock('../../external/types/transaction-pay-amount');
@@ -79,12 +99,14 @@ function mockPayTokenAssetId(assetId: string | undefined) {
 }
 
 const AMOUNT_MOCK = '1.23';
+const USER_ADDRESS_MOCK = '0x1111111111111111111111111111111111111111' as Hex;
 const TOKEN_ADDRESS_MOCK = '0xToken' as Hex;
+const USDC_ADDRESS_MOCK = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' as Hex;
+const BRIDGE_ADDRESS_MOCK = '0x3B4D794a66304F130a4Db8F2551B00702De546D2' as Hex;
 const BATCH_DATA_MOCK = '0xbatch' as Hex;
 const OVERRIDE_ADDRESS_MOCK =
   '0x1111111111111111111111111111111111111111' as Hex;
 
-// Money account deposits and withdrawals both re-encode two nested calls.
 const CALLS_MOCK = [
   { nestedTransactionIndex: 0, transactionData: '0xaaaa' as Hex },
   { nestedTransactionIndex: 1, transactionData: '0xbbbb' as Hex },
@@ -97,25 +119,61 @@ const requiredAssetMock = {
 };
 
 function runHook({
+  exchangeAccountStatuses = {
+    lighter: {
+      accountAddress: USER_ADDRESS_MOCK,
+      registered: false,
+      status: 'ready',
+      updatedAt: 1,
+    },
+  },
+  initializationState = InitializationState.Initialized,
   transactionMeta,
-}: { transactionMeta?: Partial<TransactionMeta> } = {}) {
-  return renderHookWithProvider(useUpdateTransactionPayAmount, {
-    state: merge(
-      {},
-      simpleSendTransactionControllerMock,
-      transactionApprovalControllerMock,
-      otherControllersMock,
-      transactionMeta
-        ? {
-            engine: {
-              backgroundState: {
-                TransactionController: { transactions: [transactionMeta] },
-              },
-            },
-          }
-        : {},
+}: {
+  exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+  initializationState?: InitializationState;
+  transactionMeta?: Partial<TransactionMeta>;
+} = {}) {
+  const state = merge(
+    {},
+    simpleSendTransactionControllerMock,
+    transactionApprovalControllerMock,
+    otherControllersMock,
+    {
+      engine: {
+        backgroundState: {
+          PerpsController: {
+            exchangeAccountStatuses,
+            initializationState,
+          },
+          ...(transactionMeta
+            ? { TransactionController: { transactions: [transactionMeta] } }
+            : {}),
+        },
+      },
+    },
+  );
+  const store = configureStore(state);
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+  require('../../../../../store')._updateMockState(state);
+
+  return {
+    ...renderHook(
+      () => ({
+        ...useUpdateTransactionPayAmount(),
+        context: useConfirmationContext(),
+      }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) =>
+          React.createElement(
+            Provider,
+            { store } as React.ComponentProps<typeof Provider>,
+            React.createElement(ConfirmationContextProvider, null, children),
+          ),
+      },
     ),
-  });
+    store,
+  };
 }
 
 /** Runs the metadata callback captured from `updateTransactionMetadata`. */
@@ -131,6 +189,10 @@ function applyMetadataCallback(meta: Partial<TransactionMeta>) {
 describe('useUpdateTransactionPayAmount', () => {
   const updateTransactionMetadataMock = jest.mocked(
     Engine.context.TransactionController.updateTransactionMetadata,
+  );
+  const controllerCallMock = jest.mocked(Engine.controllerMessenger.call);
+  const generateEIP7702BatchTransactionMock = jest.mocked(
+    generateEIP7702BatchTransaction,
   );
   const updateEIP7702BatchDataMock = jest.mocked(updateEIP7702BatchData);
   const getTransactionPayAmountCallsMock = jest.mocked(
@@ -153,6 +215,10 @@ describe('useUpdateTransactionPayAmount', () => {
 
     getTransactionPayAmountCallsMock.mockResolvedValue(CALLS_MOCK);
     memoizedGetTokenStandardAndDetailsMock.mockResolvedValue({});
+    generateEIP7702BatchTransactionMock.mockReturnValue({
+      data: BATCH_DATA_MOCK,
+      to: USER_ADDRESS_MOCK,
+    });
     updateEIP7702BatchDataMock.mockReturnValue({
       nestedTransactions: [],
       transactionData: BATCH_DATA_MOCK,
@@ -181,55 +247,368 @@ describe('useUpdateTransactionPayAmount', () => {
       expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
     });
 
-    describe('for a Lighter withdraw', () => {
-      const lighterWithdrawMeta = {
-        type: 'perpsLighterWithdraw',
-        requiredAssets: [requiredAssetMock],
+    describe('for a Lighter deposit', () => {
+      const draftMeta = {
+        id: transactionIdMock,
+        txParams: { from: USER_ADDRESS_MOCK, to: USER_ADDRESS_MOCK },
+        type: 'perpsLighterDeposit',
       } as unknown as Partial<TransactionMeta>;
 
-      it('subtracts the Lighter withdraw fee from the token amount update', async () => {
-        getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+      const accountCreationMeta = {
+        id: transactionIdMock,
+        nestedTransactions: [
+          { data: '0x095ea7b3', to: USDC_ADDRESS_MOCK, value: '0x0' },
+          { data: '0x8a857083', to: BRIDGE_ADDRESS_MOCK, value: '0x0' },
+        ],
+        requiredAssets: [
+          {
+            address: USDC_ADDRESS_MOCK,
+            amount: '0x989680',
+            standard: 'erc20',
+          },
+        ],
+        txParams: {
+          data: BATCH_DATA_MOCK,
+          from: USER_ADDRESS_MOCK,
+          to: USER_ADDRESS_MOCK,
+        },
+        type: 'perpsLighterDeposit',
+      } as unknown as Partial<TransactionMeta>;
 
-        const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
-        await act(async () => {
-          await result.current.updateTransactionPayAmount('10.5');
+      const existingAccountMeta = {
+        id: transactionIdMock,
+        requiredAssets: [
+          {
+            address: USDC_ADDRESS_MOCK,
+            amount: '0x989680',
+            assetId: LIGHTER_USDC_ASSET_ID,
+            standard: 'erc20',
+          },
+        ],
+        txParams: { from: USER_ADDRESS_MOCK, to: USER_ADDRESS_MOCK },
+        type: 'perpsLighterDeposit',
+      } as unknown as Partial<TransactionMeta>;
+
+      it('rebuilds a draft into an account-creation deposit when a valid amount is entered', async () => {
+        controllerCallMock.mockReturnValue({
+          calls: [
+            { data: '0x095ea7b3', to: USDC_ADDRESS_MOCK, value: '0x0' },
+            { data: '0x8a857083', to: BRIDGE_ADDRESS_MOCK, value: '0x0' },
+          ],
+          chainId: 'eip155:1',
+          kind: 'accountCreation',
+          requiredAsset: {
+            address: USDC_ADDRESS_MOCK,
+            amount: '0x4c4b40',
+            standard: 'erc20',
+          },
         });
 
-        expect(updateTokenAmountMock).toHaveBeenCalledWith('9.5');
+        const { result } = runHook({ transactionMeta: draftMeta });
+
+        let didCommit: boolean | undefined;
+        await act(async () => {
+          didCommit = await result.current.updateTransactionPayAmount('5');
+        });
+
+        expect(didCommit).toBe(true);
+        expect(controllerCallMock).toHaveBeenCalledWith(
+          'PerpsController:getDepositDescriptor',
+          {
+            accountAddress: USER_ADDRESS_MOCK,
+            accountExists: false,
+            amountUsdc: '5',
+            providerId: 'lighter',
+          },
+        );
+
+        const meta = applyMetadataCallback({
+          txParams: { from: USER_ADDRESS_MOCK },
+        });
+        expect(meta.isInternal).toBe(true);
+        expect(meta.nestedTransactions).toHaveLength(2);
+        expect(meta.txParams?.data).toBe(BATCH_DATA_MOCK);
+        expect(meta.requiredAssets).toStrictEqual([
+          {
+            address: USDC_ADDRESS_MOCK,
+            amount: '0x4c4b40',
+            standard: 'erc20',
+          },
+        ]);
       });
 
-      it('subtracts the Lighter withdraw fee from the committed required asset', async () => {
+      it('rebuilds a draft into an existing-account deposit when registered', async () => {
+        controllerCallMock.mockReturnValue({
+          calls: [],
+          chainId: 'eip155:1',
+          kind: 'existingAccount',
+          requiredAsset: {
+            address: USDC_ADDRESS_MOCK,
+            amount: '0x4c4b40',
+            assetId: LIGHTER_USDC_ASSET_ID,
+            standard: 'erc20',
+          },
+        });
+
+        const { result } = runHook({
+          exchangeAccountStatuses: {
+            lighter: {
+              accountAddress: USER_ADDRESS_MOCK,
+              registered: true,
+              status: 'ready',
+              updatedAt: 1,
+            },
+          },
+          transactionMeta: draftMeta,
+        });
+
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('5');
+        });
+
+        expect(controllerCallMock).toHaveBeenCalledWith(
+          'PerpsController:getDepositDescriptor',
+          {
+            accountAddress: USER_ADDRESS_MOCK,
+            accountExists: true,
+            amountUsdc: '5',
+            providerId: 'lighter',
+          },
+        );
+
+        const meta = applyMetadataCallback({
+          txParams: { from: USER_ADDRESS_MOCK },
+        });
+        expect(meta.nestedTransactions).toBeUndefined();
+        expect(meta.txParams?.data).toBeUndefined();
+        expect(meta.requiredAssets).toStrictEqual([
+          {
+            address: USDC_ADDRESS_MOCK,
+            amount: '0x4c4b40',
+            assetId: LIGHTER_USDC_ASSET_ID,
+            standard: 'erc20',
+          },
+        ]);
+      });
+
+      it('records lighterDepositError and rejects without modifying metadata when draft build rejects below-minimum input', async () => {
+        controllerCallMock.mockImplementation(() => {
+          throw new Error(PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID);
+        });
+
+        const { result } = runHook({ transactionMeta: draftMeta });
+
+        await act(async () => {
+          await expect(
+            result.current.updateTransactionPayAmount('0.5'),
+          ).rejects.toThrow(
+            strings('perps.errors.depositValidation.amountInvalid'),
+          );
+        });
+
+        expect(result.current.context.lighterDepositError).toStrictEqual({
+          errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
+          transactionId: transactionIdMock,
+        });
+        expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+      });
+
+      it('updates a built account-creation deposit via updateDepositAmount', async () => {
+        controllerCallMock.mockReturnValue({
+          amount: '0xb71b00',
+          matched: true,
+          updates: CALLS_MOCK,
+        });
+
+        const { result } = runHook({ transactionMeta: accountCreationMeta });
+
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('12');
+        });
+
+        expect(controllerCallMock).toHaveBeenCalledWith(
+          'PerpsController:updateDepositAmount',
+          {
+            accountAddress: USER_ADDRESS_MOCK,
+            amountUsdc: '12',
+            descriptorKind: 'accountCreation',
+            nestedCalls: [
+              { data: '0x095ea7b3', to: USDC_ADDRESS_MOCK, value: '0x0' },
+              { data: '0x8a857083', to: BRIDGE_ADDRESS_MOCK, value: '0x0' },
+            ],
+            providerId: 'lighter',
+          },
+        );
+
+        const meta = applyMetadataCallback({
+          requiredAssets: accountCreationMeta.requiredAssets,
+          txParams: { from: USER_ADDRESS_MOCK },
+        });
+        expect(meta.txParams?.data).toBe(BATCH_DATA_MOCK);
+        expect(meta.requiredAssets?.[0].amount).toBe('0xb71b00');
+      });
+
+      it('blocks confirmation on updateDepositAmount errorCode without falling back to old calldata', async () => {
+        controllerCallMock.mockReturnValue({
+          errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
+          matched: true,
+        });
+
+        const { result } = runHook({ transactionMeta: accountCreationMeta });
+
+        await act(async () => {
+          await expect(
+            result.current.updateTransactionPayAmount('0.5'),
+          ).rejects.toThrow(
+            strings('perps.errors.depositValidation.amountInvalid'),
+          );
+        });
+
+        expect(result.current.context.lighterDepositError).toStrictEqual({
+          errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
+          transactionId: transactionIdMock,
+        });
+        expect(updateTransactionMetadataMock).not.toHaveBeenCalled();
+      });
+
+      it('updates an existing-account deposit via updateDepositAmount without nested calls', async () => {
+        controllerCallMock.mockReturnValue({
+          amount: '0xb71b00',
+          matched: true,
+          updates: [],
+        });
+
+        const { result } = runHook({ transactionMeta: existingAccountMeta });
+
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('12');
+        });
+
+        expect(controllerCallMock).toHaveBeenCalledWith(
+          'PerpsController:updateDepositAmount',
+          {
+            accountAddress: USER_ADDRESS_MOCK,
+            amountUsdc: '12',
+            descriptorKind: 'existingAccount',
+            nestedCalls: [],
+            providerId: 'lighter',
+          },
+        );
+
+        const meta = applyMetadataCallback({
+          requiredAssets: existingAccountMeta.requiredAssets,
+          txParams: { from: USER_ADDRESS_MOCK },
+        });
+        expect(meta.requiredAssets?.[0].amount).toBe('0xb71b00');
+      });
+
+      it('resets a built deposit back to a draft descriptor with no calls when cleared to 0', async () => {
+        controllerCallMock.mockReturnValue({
+          calls: [],
+          chainId: 'eip155:1',
+          kind: 'draft',
+        });
+
+        const { result } = runHook({ transactionMeta: accountCreationMeta });
+
+        await act(async () => {
+          await result.current.updateTransactionPayAmount('0');
+        });
+
+        expect(controllerCallMock).toHaveBeenCalledWith(
+          'PerpsController:getDepositDescriptor',
+          {
+            accountAddress: USER_ADDRESS_MOCK,
+            accountExists: false,
+            amountUsdc: '0',
+            providerId: 'lighter',
+          },
+        );
+
+        const meta = applyMetadataCallback({
+          nestedTransactions: accountCreationMeta.nestedTransactions,
+          requiredAssets: accountCreationMeta.requiredAssets,
+          txParams: { data: BATCH_DATA_MOCK, from: USER_ADDRESS_MOCK },
+        });
+        expect(meta.nestedTransactions).toBeUndefined();
+        expect(meta.requiredAssets).toBeUndefined();
+        expect(meta.txParams?.data).toBeUndefined();
+        expect(result.current.context.lighterDepositError).toBeUndefined();
+      });
+    });
+
+    describe('for a Lighter withdraw', () => {
+      const lighterWithdrawMeta = {
+        requiredAssets: [requiredAssetMock],
+        type: 'perpsLighterWithdraw',
+      } as unknown as Partial<TransactionMeta>;
+
+      it('subtracts the Lighter withdraw fee and commits getWithdrawRequiredAsset', async () => {
+        controllerCallMock.mockReturnValue({
+          chainId: 'eip155:42161',
+          requiredAsset: {
+            address: TOKEN_ADDRESS_MOCK,
+            amount: '0x2206f0',
+            assetId: LIGHTER_USDC_ASSET_ID,
+            standard: 'erc20',
+          },
+        });
+
         const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
         await act(async () => {
           await result.current.updateTransactionPayAmount('3.23');
         });
 
-        expect(getTransactionPayAmountCallsMock).toHaveBeenCalledWith(
-          expect.anything(),
-          '2.23',
-          undefined,
+        expect(controllerCallMock).toHaveBeenCalledWith(
+          'PerpsController:getWithdrawRequiredAsset',
+          {
+            amountUsdc: '2.23',
+            providerId: 'lighter',
+            tokenAddress: TOKEN_ADDRESS_MOCK,
+          },
         );
 
         const meta = applyMetadataCallback({
-          txParams: { from: '0xabc' },
           requiredAssets: [requiredAssetMock],
+          txParams: { from: '0xabc' },
         });
 
-        // 2.23 at 6 decimals -> 2230000 -> 0x2206f0
-        expect(meta.requiredAssets?.[0].amount).toBe('0x2206f0');
+        expect(meta.requiredAssets).toStrictEqual([
+          {
+            address: TOKEN_ADDRESS_MOCK,
+            amount: '0x2206f0',
+            assetId: LIGHTER_USDC_ASSET_ID,
+            standard: 'erc20',
+          },
+        ]);
       });
 
       it.each(['0', '0.5', '1', ''])(
         'does not go below zero for an amount of "%s"',
         async (amount) => {
-          getTransactionPayAmountCallsMock.mockResolvedValue(undefined);
+          controllerCallMock.mockReturnValue({
+            chainId: 'eip155:42161',
+            requiredAsset: {
+              address: TOKEN_ADDRESS_MOCK,
+              amount: '0x0',
+              assetId: LIGHTER_USDC_ASSET_ID,
+              standard: 'erc20',
+            },
+          });
 
           const { result } = runHook({ transactionMeta: lighterWithdrawMeta });
           await act(async () => {
             await result.current.updateTransactionPayAmount(amount);
           });
 
-          expect(updateTokenAmountMock).toHaveBeenCalledWith('0');
+          expect(controllerCallMock).toHaveBeenCalledWith(
+            'PerpsController:getWithdrawRequiredAsset',
+            {
+              amountUsdc: '0',
+              providerId: 'lighter',
+              tokenAddress: TOKEN_ADDRESS_MOCK,
+            },
+          );
         },
       );
     });
@@ -316,12 +695,11 @@ describe('useUpdateTransactionPayAmount', () => {
       );
 
       const meta = applyMetadataCallback({
-        txParams: { from: '0xabc' as Hex },
+        txParams: { from: '0xabc' },
         requiredAssets: [requiredAssetMock],
       });
 
       expect(meta.txParams?.data).toBe(BATCH_DATA_MOCK);
-      // 1.23 at 6 decimals -> 1230000 -> 0x12c4b0
       expect(meta.requiredAssets).toStrictEqual([
         { ...requiredAssetMock, amount: '0x12c4b0' },
       ]);
@@ -329,7 +707,7 @@ describe('useUpdateTransactionPayAmount', () => {
 
     it('uses the call data directly when there is a single call', async () => {
       getTransactionPayAmountCallsMock.mockResolvedValue([
-        { nestedTransactionIndex: 0, transactionData: '0xsingle' as Hex },
+        { nestedTransactionIndex: 0, transactionData: '0xsingle' },
       ]);
 
       const { result } = runHook({
@@ -340,9 +718,9 @@ describe('useUpdateTransactionPayAmount', () => {
       });
 
       const meta = applyMetadataCallback({
-        txParams: { from: '0xabc' as Hex },
-        nestedTransactions: [{ to: '0xdef' as Hex, data: '0xold' as Hex }],
-      } as Partial<TransactionMeta>);
+        txParams: { from: '0xabc' },
+        nestedTransactions: [{ to: '0xdef', data: '0xold' }],
+      });
 
       expect(updateEIP7702BatchDataMock).not.toHaveBeenCalled();
       expect(meta.txParams?.data).toBe('0xsingle');
@@ -360,11 +738,10 @@ describe('useUpdateTransactionPayAmount', () => {
       });
 
       const meta = applyMetadataCallback({
-        txParams: { from: '0xabc' as Hex },
+        txParams: { from: '0xabc' },
         requiredAssets: [requiredAssetMock],
       });
 
-      // 1.0000005 floored to 6 decimals -> 1000000 -> 0xf4240
       expect(meta.requiredAssets?.[0].amount).toBe('0xf4240');
     });
 
@@ -454,7 +831,7 @@ describe('useUpdateTransactionPayAmount', () => {
       });
 
       const meta = applyMetadataCallback({
-        txParams: { from: '0xabc' as Hex },
+        txParams: { from: '0xabc' },
         requiredAssets: [requiredAssetMock],
       });
 
@@ -470,9 +847,9 @@ describe('useUpdateTransactionPayAmount', () => {
       });
 
       const meta = applyMetadataCallback({
-        txParams: { from: '0xabc' as Hex, gas: '0x1' as Hex },
-        gasLimitNoBuffer: '0x2' as Hex,
-        gasUsed: '0x3' as Hex,
+        txParams: { from: '0xabc', gas: '0x1' },
+        gasLimitNoBuffer: '0x2',
+        gasUsed: '0x3',
         securityAlertResponse: { result_type: 'Benign', reason: '' },
         simulationData: { tokenBalanceChanges: [] },
         simulationFails: { debug: {}, reason: 'test' },
@@ -495,7 +872,7 @@ describe('useUpdateTransactionPayAmount', () => {
       });
 
       const meta = applyMetadataCallback({
-        txParams: { from: '0xabc' as Hex },
+        txParams: { from: '0xabc' },
         revert: { gas: '0x1', simulation: {}, receipt: { status: '0x0' } },
       } as Partial<TransactionMeta>);
 
@@ -507,7 +884,7 @@ describe('useUpdateTransactionPayAmount', () => {
 
       const { result } = runHook({
         transactionMeta: {
-          requiredAssets: [{ ...requiredAssetMock, amount: '0x12c4b0' as Hex }],
+          requiredAssets: [{ ...requiredAssetMock, amount: '0x12c4b0' }],
         },
       });
 

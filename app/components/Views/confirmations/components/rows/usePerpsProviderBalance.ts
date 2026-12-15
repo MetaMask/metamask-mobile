@@ -1,13 +1,17 @@
 import { useMemo } from 'react';
 import { BigNumber } from 'bignumber.js';
 import { useSelector } from 'react-redux';
+import { InitializationState } from '@metamask/perps-controller';
 
 import { strings } from '../../../../../../locales/i18n';
 import { usePerpsLiveAccount } from '../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
-import { selectPerpsBalances } from '../../../../UI/Perps/selectors/perpsController';
+import {
+  selectPerpsBalances,
+  selectPerpsExchangeAccountStatuses,
+  selectPerpsInitializationState,
+} from '../../../../UI/Perps/selectors/perpsController';
 import { parseCurrencyString } from '../../../../UI/Perps/utils/formatUtils';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
-import { useLighterAccountState } from '../../hooks/pay/useLighterAccountState';
 
 export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
   new BigNumber(parseCurrencyString(balance ?? '')).decimalPlaces(
@@ -17,9 +21,8 @@ export const toPerpsFiatAmount = (balance: string | undefined): BigNumber =>
 
 /**
  * Hyperliquid uses the live perps account balance. Lighter uses the per-venue
- * balance the controller keeps in `perpsBalances`, falling back to
- * `PerpsController:getAccountState` when `perpsBalances` has no Lighter entry
- * (e.g. direct Hyperliquid mode). Both are formatted with the app-locale fiat
+ * balance and account status the controller keeps in `perpsBalances` and
+ * `exchangeAccountStatuses`. Both are formatted with the app-locale fiat
  * formatter so they match the other amounts on the screen.
  */
 export function usePerpsProviderBalance(): {
@@ -28,12 +31,13 @@ export function usePerpsProviderBalance(): {
 } {
   const { account } = usePerpsLiveAccount();
   const perpsBalances = useSelector(selectPerpsBalances);
+  const exchangeAccountStatuses = useSelector(
+    selectPerpsExchangeAccountStatuses,
+  );
+  const initializationState = useSelector(selectPerpsInitializationState);
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
-  const { accountState: lighterAccountState, status: lighterStatus } =
-    useLighterAccountState({
-      enabled: controllerLighterBalance === undefined,
-    });
+  const lighterStatus = exchangeAccountStatuses.lighter?.status;
   const hyperliquid = useMemo(
     () => formatFiat(toPerpsFiatAmount(account?.totalBalance)),
     [account?.totalBalance, formatFiat],
@@ -43,16 +47,20 @@ export function usePerpsProviderBalance(): {
       return formatFiat(toPerpsFiatAmount(controllerLighterBalance));
     }
 
-    if (lighterStatus === 'ready' && lighterAccountState) {
-      return formatFiat(toPerpsFiatAmount(lighterAccountState.totalBalance));
+    if (
+      lighterStatus === 'error' ||
+      initializationState === InitializationState.Failed
+    ) {
+      return strings('transactions.unavailable');
     }
 
-    if (lighterStatus === 'loading' || lighterStatus === 'idle') {
-      return '--';
-    }
-
-    return strings('transactions.unavailable');
-  }, [controllerLighterBalance, formatFiat, lighterAccountState, lighterStatus]);
+    return '--';
+  }, [
+    controllerLighterBalance,
+    formatFiat,
+    initializationState,
+    lighterStatus,
+  ]);
 
   return { hyperliquid, lighter };
 }

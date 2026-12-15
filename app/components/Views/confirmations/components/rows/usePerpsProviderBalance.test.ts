@@ -1,9 +1,11 @@
-import { type AccountState } from '@metamask/perps-controller';
+import {
+  InitializationState,
+  type ExchangeAccountStatusState,
+} from '@metamask/perps-controller';
 
 import I18n, { strings } from '../../../../../../locales/i18n';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
-import { useLighterAccountState } from '../../hooks/pay/useLighterAccountState';
 import { usePerpsProviderBalance } from './usePerpsProviderBalance';
 
 const ORIGINAL_LOCALE = I18n.locale;
@@ -12,13 +14,19 @@ const mockUsePerpsLiveAccount = jest.fn();
 jest.mock('../../../../UI/Perps/hooks/stream/usePerpsLiveAccount', () => ({
   usePerpsLiveAccount: () => mockUsePerpsLiveAccount(),
 }));
-jest.mock('../../hooks/pay/useLighterAccountState');
 
 function runHook(
   perpsBalances: Record<
     string,
     { lastUpdated: number; totalBalance: string; unrealizedPnl: string }
   >,
+  {
+    exchangeAccountStatuses = {},
+    initializationState = InitializationState.Initialized,
+  }: {
+    exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+    initializationState?: InitializationState;
+  } = {},
 ) {
   return renderHookWithProvider(() => usePerpsProviderBalance(), {
     state: {
@@ -27,6 +35,8 @@ function runHook(
           ...backgroundState,
           PerpsController: {
             ...backgroundState.PerpsController,
+            exchangeAccountStatuses,
+            initializationState,
             perpsBalances,
           },
         },
@@ -36,18 +46,11 @@ function runHook(
 }
 
 describe('usePerpsProviderBalance', () => {
-  const mockUseLighterAccountState = jest.mocked(useLighterAccountState);
-
   beforeEach(() => {
     jest.resetAllMocks();
     mockUsePerpsLiveAccount.mockReturnValue({
       account: { totalBalance: '50.389' },
       isInitialLoading: false,
-    });
-    mockUseLighterAccountState.mockReturnValue({
-      accountState: undefined,
-      error: undefined,
-      status: 'idle',
     });
   });
 
@@ -68,65 +71,44 @@ describe('usePerpsProviderBalance', () => {
     });
   });
 
-  it('uses the controller balance for Lighter without enabling the fallback', () => {
-    mockUseLighterAccountState.mockReturnValue({
-      accountState: { totalBalance: '7' } as AccountState,
-      error: undefined,
-      status: 'ready',
-    });
-
-    const { result } = runHook({
-      lighter: { lastUpdated: 1, totalBalance: '12.349', unrealizedPnl: '0' },
-    });
-
-    expect(result.current).toStrictEqual({
-      hyperliquid: '$50.38',
-      lighter: '$12.34',
-    });
-    expect(mockUseLighterAccountState).toHaveBeenCalledWith({
-      enabled: false,
-    });
-  });
-
-  it('falls back to PerpsController:getAccountState when perpsBalances has no Lighter entry', () => {
-    mockUseLighterAccountState.mockReturnValue({
-      accountState: { totalBalance: '7.579' } as AccountState,
-      error: undefined,
-      status: 'ready',
-    });
-
-    const { result } = runHook({});
-
-    expect(result.current.lighter).toBe('$7.57');
-    expect(mockUseLighterAccountState).toHaveBeenCalledWith({
-      enabled: true,
-    });
-  });
-
-  it('shows a loading placeholder instead of zero while the fallback balance loads', () => {
-    mockUseLighterAccountState.mockReturnValue({
-      accountState: undefined,
-      error: undefined,
-      status: 'loading',
-    });
-
-    const { result } = runHook({});
+  it('shows a loading placeholder instead of zero while the controller balance loads', () => {
+    const { result } = runHook(
+      {},
+      {
+        exchangeAccountStatuses: {
+          lighter: { accountAddress: '0xabc', status: 'loading' },
+        },
+      },
+    );
 
     expect(result.current.lighter).toBe('--');
   });
 
-  it.each(['unavailable', 'error'] as const)(
-    'shows Unavailable instead of zero when Lighter state is %s',
-    (status) => {
-      mockUseLighterAccountState.mockReturnValue({
-        accountState: undefined,
-        error: new Error(status),
-        status,
-      });
+  it('shows Unavailable instead of zero when Lighter status is error', () => {
+    const { result } = runHook(
+      {},
+      {
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: '0xabc',
+            error: 'PROVIDER_NOT_FOUND',
+            status: 'error',
+          },
+        },
+      },
+    );
 
-      const { result } = runHook({});
+    expect(result.current.lighter).toBe(strings('transactions.unavailable'));
+  });
 
-      expect(result.current.lighter).toBe(strings('transactions.unavailable'));
-    },
-  );
+  it('shows Unavailable when PerpsController initialization failed', () => {
+    const { result } = runHook(
+      {},
+      {
+        initializationState: InitializationState.Failed,
+      },
+    );
+
+    expect(result.current.lighter).toBe(strings('transactions.unavailable'));
+  });
 });

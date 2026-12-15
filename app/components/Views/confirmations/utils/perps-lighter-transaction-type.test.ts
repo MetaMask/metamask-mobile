@@ -1,8 +1,11 @@
 import { TransactionType } from '@metamask/transaction-controller';
 import {
   getPerpsWithdrawType,
+  isLighterPerpsDeposit,
+  isLighterPerpsTransaction,
   perpsProviderSelectionForType,
   perpsTransactionTypeForSelection,
+  toPerpsEvmCalls,
 } from './perps-lighter-transaction-type';
 
 describe('perpsTransactionTypeForSelection', () => {
@@ -137,5 +140,53 @@ describe('getPerpsWithdrawType', () => {
       }),
     ).toBeUndefined();
     expect(getPerpsWithdrawType(undefined)).toBeUndefined();
+  });
+});
+
+describe('isLighterPerpsDeposit', () => {
+  it.each([
+    [TransactionType.perpsLighterDeposit, true],
+    [TransactionType.perpsLighterDepositAndOrder, true],
+    [TransactionType.perpsDeposit, false],
+    [TransactionType.perpsLighterWithdraw, false],
+    [undefined, false],
+  ])('returns %s for %s', (type, expected) => {
+    expect(isLighterPerpsDeposit(type)).toBe(expected);
+  });
+});
+
+describe('isLighterPerpsTransaction', () => {
+  it('detects Lighter deposits, deposit-and-orders, and batch withdraws', () => {
+    expect(
+      isLighterPerpsTransaction({ type: TransactionType.perpsLighterDeposit }),
+    ).toBe(true);
+    expect(
+      isLighterPerpsTransaction({
+        type: TransactionType.perpsLighterDepositAndOrder,
+      }),
+    ).toBe(true);
+    expect(
+      isLighterPerpsTransaction({
+        type: TransactionType.batch,
+        nestedTransactions: [{ type: TransactionType.perpsLighterWithdraw }],
+      }),
+    ).toBe(true);
+    expect(
+      isLighterPerpsTransaction({ type: TransactionType.perpsDeposit }),
+    ).toBe(false);
+  });
+});
+
+describe('toPerpsEvmCalls', () => {
+  it('normalizes optional nested transaction fields into PerpsEvmCall objects', () => {
+    expect(
+      toPerpsEvmCalls([
+        { to: '0x1', data: '0x2' },
+        { to: '0x3', value: '0x4' },
+      ]),
+    ).toStrictEqual([
+      { to: '0x1', data: '0x2', value: '0x0' },
+      { to: '0x3', data: '0x', value: '0x4' },
+    ]);
   });
 });

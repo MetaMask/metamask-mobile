@@ -18610,7 +18610,7 @@
   },
   "app/components/Views/confirmations/hooks/pay/useUpdateTransactionPayAmount.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 13
+      "count": 1
     }
   },
   "app/components/Views/confirmations/hooks/pay/useUpdateTransactionPayAmount.ts": {

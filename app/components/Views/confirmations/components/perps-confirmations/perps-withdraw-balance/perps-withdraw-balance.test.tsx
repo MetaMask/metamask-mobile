@@ -1,12 +1,16 @@
 import React from 'react';
-import { type AccountState } from '@metamask/perps-controller';
+import {
+  InitializationState,
+  type ExchangeAccountStatusState,
+  type PerpsControllerState,
+} from '@metamask/perps-controller';
 import { TransactionType } from '@metamask/transaction-controller';
 
 import I18n, { strings } from '../../../../../../../locales/i18n';
+import { backgroundState } from '../../../../../../util/test/initial-root-state';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { useStyles } from '../../../../../../component-library/hooks';
 import { usePerpsLiveAccount } from '../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount';
-import { useLighterAccountState } from '../../../hooks/pay/useLighterAccountState';
 import { useTransactionMetadataRequest } from '../../../hooks/transactions/useTransactionMetadataRequest';
 import { PerpsWithdrawBalance } from './perps-withdraw-balance';
 
@@ -14,20 +18,63 @@ jest.mock('../../../../../../component-library/hooks', () => ({
   useStyles: jest.fn(),
 }));
 jest.mock('../../../../../UI/Perps/hooks/stream/usePerpsLiveAccount');
-jest.mock('../../../hooks/pay/useLighterAccountState');
 jest.mock('../../../hooks/transactions/useTransactionMetadataRequest');
 
 const mockUseStyles = jest.mocked(useStyles);
 const mockUsePerpsLiveAccount = jest.mocked(usePerpsLiveAccount);
-const mockUseLighterAccountState = jest.mocked(useLighterAccountState);
 const mockUseTransactionMetadataRequest = jest.mocked(
   useTransactionMetadataRequest,
 );
 
 const ORIGINAL_LOCALE = I18n.locale;
 
-function renderComponent() {
-  return renderWithProvider(<PerpsWithdrawBalance />);
+function renderComponent({
+  exchangeAccountStatuses = {},
+  initializationState = InitializationState.Initialized,
+  perpsBalances = {},
+}: {
+  exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+  initializationState?: InitializationState;
+  perpsBalances?: {
+    lighter?: Partial<
+      NonNullable<PerpsControllerState['perpsBalances']['lighter']>
+    >;
+  };
+} = {}) {
+  return renderWithProvider(<PerpsWithdrawBalance />, {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          AccountsController: {
+            ...backgroundState.AccountsController,
+            internalAccounts: {
+              selectedAccount: 'acc-1',
+              accounts: {
+                'acc-1': {
+                  address: '0xabc',
+                  id: 'acc-1',
+                  metadata: {
+                    name: 'Account 1',
+                    keyring: { type: 'HD Key Tree' },
+                  },
+                  options: {},
+                  methods: [],
+                  type: 'eip155:eoa',
+                },
+              },
+            },
+          },
+          PerpsController: {
+            ...backgroundState.PerpsController,
+            exchangeAccountStatuses,
+            initializationState,
+            perpsBalances,
+          },
+        },
+      },
+    },
+  });
 }
 
 describe('PerpsWithdrawBalance', () => {
@@ -50,11 +97,6 @@ describe('PerpsWithdrawBalance', () => {
       },
       isInitialLoading: false,
     } as never);
-    mockUseLighterAccountState.mockReturnValue({
-      accountState: undefined,
-      error: undefined,
-      status: 'idle',
-    });
   });
 
   afterEach(() => {
@@ -117,60 +159,100 @@ describe('PerpsWithdrawBalance', () => {
     beforeEach(() => {
       mockUseTransactionMetadataRequest.mockReturnValue({
         id: 'tx-1',
-        txParams: { from: '0xabc' },
         type: TransactionType.perpsLighterWithdraw,
       } as never);
     });
 
     it('renders the Lighter withdrawable balance instead of the Hyperliquid one', () => {
-      mockUseLighterAccountState.mockReturnValue({
-        accountState: { withdrawableBalance: '5.579' } as AccountState,
-        error: undefined,
-        status: 'ready',
+      const { getByText } = renderComponent({
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: '0xabc',
+            registered: true,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+        perpsBalances: {
+          lighter: { withdrawableBalance: '5.579' },
+        },
       });
-
-      const { getByText } = renderComponent();
 
       expect(
         getByText(`${strings('confirm.available_balance')}$5.57`),
       ).toBeOnTheScreen();
-      expect(mockUseLighterAccountState).toHaveBeenCalledWith({
-        address: '0xabc',
-        enabled: true,
-      });
     });
 
     it('renders a loading placeholder instead of zero until the Lighter balance loads', () => {
-      mockUseLighterAccountState.mockReturnValue({
-        accountState: undefined,
-        error: undefined,
-        status: 'loading',
+      const { getByText } = renderComponent({
+        exchangeAccountStatuses: {
+          lighter: { accountAddress: '0xabc', status: 'loading' },
+        },
       });
-
-      const { getByText } = renderComponent();
 
       expect(
         getByText(`${strings('confirm.available_balance')}--`),
       ).toBeOnTheScreen();
     });
 
-    it.each(['unavailable', 'error'] as const)(
-      'renders Unavailable instead of zero when Lighter state is %s',
-      (status) => {
-        mockUseLighterAccountState.mockReturnValue({
-          accountState: undefined,
-          error: new Error(status),
-          status,
-        });
+    it('renders Unavailable instead of zero when confirmed withdrawableBalance is absent', () => {
+      const { getByText } = renderComponent({
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: '0xabc',
+            registered: true,
+            status: 'ready',
+            updatedAt: 1,
+          },
+        },
+        perpsBalances: {
+          lighter: { totalBalance: '5.579' },
+        },
+      });
 
-        const { getByText } = renderComponent();
+      expect(
+        getByText(
+          `${strings('confirm.available_balance')}${strings('transactions.unavailable')}`,
+        ),
+      ).toBeOnTheScreen();
+    });
 
-        expect(
-          getByText(
-            `${strings('confirm.available_balance')}${strings('transactions.unavailable')}`,
-          ),
-        ).toBeOnTheScreen();
-      },
-    );
+    it('renders Unavailable instead of zero when Lighter status is error', () => {
+      const { getByText } = renderComponent({
+        exchangeAccountStatuses: {
+          lighter: {
+            accountAddress: '0xabc',
+            error: 'PROVIDER_NOT_FOUND',
+            status: 'error',
+          },
+        },
+      });
+
+      expect(
+        getByText(
+          `${strings('confirm.available_balance')}${strings('transactions.unavailable')}`,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('renders Unavailable when transaction from does not match selected account', () => {
+      mockUseTransactionMetadataRequest.mockReturnValue({
+        id: 'tx-1',
+        txParams: { from: '0x2222222222222222222222222222222222222222' },
+        type: TransactionType.perpsLighterWithdraw,
+      } as never);
+
+      const { getByText } = renderComponent({
+        perpsBalances: {
+          lighter: { withdrawableBalance: '5.579' },
+        },
+      });
+
+      expect(
+        getByText(
+          `${strings('confirm.available_balance')}${strings('transactions.unavailable')}`,
+        ),
+      ).toBeOnTheScreen();
+    });
   });
 });

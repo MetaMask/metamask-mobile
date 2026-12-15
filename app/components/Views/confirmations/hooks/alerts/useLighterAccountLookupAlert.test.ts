@@ -1,48 +1,107 @@
-import { PERPS_ERROR_CODES } from '@metamask/perps-controller';
-import { renderHook } from '@testing-library/react-native';
+import {
+  InitializationState,
+  PERPS_ERROR_CODES,
+  type ExchangeAccountStatusState,
+} from '@metamask/perps-controller';
+import { TransactionType } from '@metamask/transaction-controller';
 
 import { strings } from '../../../../../../locales/i18n';
+import { backgroundState } from '../../../../../util/test/initial-root-state';
+import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
+import { RowAlertKey } from '../../components/UI/info-row/alert-row/constants';
 import { AlertKeys } from '../../constants/alerts';
+import { useConfirmationContext } from '../../context/confirmation-context';
 import { Severity } from '../../types/alerts';
-import { useLighterAccountLookupState } from '../transactions/useSyncPerpsLighterTransactionType';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useLighterAccountLookupAlert } from './useLighterAccountLookupAlert';
 
 jest.mock('../transactions/useTransactionMetadataRequest');
-jest.mock('../transactions/useSyncPerpsLighterTransactionType', () => ({
-  useLighterAccountLookupState: jest.fn(),
-}));
+jest.mock('../../context/confirmation-context');
+
+const ADDRESS_MOCK = '0x1111111111111111111111111111111111111111';
+
+function runHook({
+  exchangeAccountStatuses = {},
+  initializationState = InitializationState.Initialized,
+  selectedAddress = ADDRESS_MOCK,
+}: {
+  exchangeAccountStatuses?: { lighter?: ExchangeAccountStatusState };
+  initializationState?: InitializationState;
+  selectedAddress?: string;
+} = {}) {
+  return renderHookWithProvider(() => useLighterAccountLookupAlert(), {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          AccountsController: {
+            ...backgroundState.AccountsController,
+            internalAccounts: {
+              selectedAccount: 'acc-1',
+              accounts: {
+                'acc-1': {
+                  address: selectedAddress,
+                  id: 'acc-1',
+                  metadata: {
+                    name: 'Account 1',
+                    keyring: { type: 'HD Key Tree' },
+                  },
+                  options: {},
+                  methods: [],
+                  type: 'eip155:eoa',
+                },
+              },
+            },
+          },
+          PerpsController: {
+            ...backgroundState.PerpsController,
+            exchangeAccountStatuses,
+            initializationState,
+          },
+        },
+      },
+    },
+  });
+}
 
 describe('useLighterAccountLookupAlert', () => {
   const mockUseTransactionMetadataRequest = jest.mocked(
     useTransactionMetadataRequest,
   );
-  const mockUseLighterAccountLookupState = jest.mocked(
-    useLighterAccountLookupState,
-  );
+  const mockUseConfirmationContext = jest.mocked(useConfirmationContext);
 
   beforeEach(() => {
     jest.resetAllMocks();
-    mockUseTransactionMetadataRequest.mockReturnValue({ id: 'tx-1' } as never);
-    mockUseLighterAccountLookupState.mockReturnValue({
-      error: undefined,
-      isPending: false,
-    });
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      id: 'tx-1',
+      txParams: { from: ADDRESS_MOCK },
+      type: TransactionType.perpsDeposit,
+    } as never);
+    mockUseConfirmationContext.mockReturnValue({
+      lighterDepositError: undefined,
+      lighterProviderSync: undefined,
+    } as unknown as ReturnType<typeof useConfirmationContext>);
   });
 
   it('returns no alerts when lookup is idle', () => {
-    const { result } = renderHook(() => useLighterAccountLookupAlert());
+    const { result } = runHook();
 
     expect(result.current).toStrictEqual([]);
   });
 
-  it('returns a blocking info alert while lookup is pending', () => {
-    mockUseLighterAccountLookupState.mockReturnValue({
-      error: undefined,
-      isPending: true,
-    });
+  it('returns a blocking info alert while exchangeAccountStatuses.lighter is loading', () => {
+    mockUseConfirmationContext.mockReturnValue({
+      lighterProviderSync: {
+        isSwitchingToLighter: true,
+        transactionId: 'tx-1',
+      },
+    } as unknown as ReturnType<typeof useConfirmationContext>);
 
-    const { result } = renderHook(() => useLighterAccountLookupAlert());
+    const { result } = runHook({
+      exchangeAccountStatuses: {
+        lighter: { accountAddress: ADDRESS_MOCK, status: 'loading' },
+      },
+    });
 
     expect(result.current).toStrictEqual([
       {
@@ -54,13 +113,23 @@ describe('useLighterAccountLookupAlert', () => {
     ]);
   });
 
-  it('returns a provider-unavailable danger alert on PROVIDER_NOT_FOUND', () => {
-    mockUseLighterAccountLookupState.mockReturnValue({
-      error: new Error(PERPS_ERROR_CODES.PROVIDER_NOT_FOUND),
-      isPending: false,
-    });
+  it('returns a provider-unavailable danger alert when exchangeAccountStatuses.lighter errors with PROVIDER_NOT_FOUND', () => {
+    mockUseConfirmationContext.mockReturnValue({
+      lighterProviderSync: {
+        isSwitchingToLighter: true,
+        transactionId: 'tx-1',
+      },
+    } as unknown as ReturnType<typeof useConfirmationContext>);
 
-    const { result } = renderHook(() => useLighterAccountLookupAlert());
+    const { result } = runHook({
+      exchangeAccountStatuses: {
+        lighter: {
+          accountAddress: ADDRESS_MOCK,
+          error: PERPS_ERROR_CODES.PROVIDER_NOT_FOUND,
+          status: 'error',
+        },
+      },
+    });
 
     expect(result.current).toStrictEqual([
       {
@@ -74,19 +143,48 @@ describe('useLighterAccountLookupAlert', () => {
     ]);
   });
 
-  it('returns a generic danger alert for unexpected lookup errors', () => {
-    mockUseLighterAccountLookupState.mockReturnValue({
-      error: new Error('network down'),
-      isPending: false,
-    });
+  it('returns a generic danger alert for unexpected sync errors', () => {
+    mockUseConfirmationContext.mockReturnValue({
+      lighterProviderSync: {
+        error: new Error('network down'),
+        isSwitchingToLighter: true,
+        transactionId: 'tx-1',
+      },
+    } as unknown as ReturnType<typeof useConfirmationContext>);
 
-    const { result } = renderHook(() => useLighterAccountLookupAlert());
+    const { result } = runHook();
 
     expect(result.current).toStrictEqual([
       {
         isBlocking: true,
         key: AlertKeys.LighterAccountLookupFailed,
         message: strings('alert_system.lighter_account_lookup_failed.message'),
+        severity: Severity.Danger,
+      },
+    ]);
+  });
+
+  it('returns a blocking danger alert when Lighter deposit amount validation fails', () => {
+    mockUseTransactionMetadataRequest.mockReturnValue({
+      id: 'tx-1',
+      txParams: { from: ADDRESS_MOCK },
+      type: TransactionType.perpsLighterDeposit,
+    } as never);
+    mockUseConfirmationContext.mockReturnValue({
+      lighterDepositError: {
+        errorCode: PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID,
+        transactionId: 'tx-1',
+      },
+    } as unknown as ReturnType<typeof useConfirmationContext>);
+
+    const { result } = runHook();
+
+    expect(result.current).toStrictEqual([
+      {
+        field: RowAlertKey.Amount,
+        isBlocking: true,
+        key: AlertKeys.PerpsDepositMinimum,
+        message: strings('perps.errors.depositValidation.amountInvalid'),
         severity: Severity.Danger,
       },
     ]);

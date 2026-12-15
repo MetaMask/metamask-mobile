@@ -315,24 +315,4 @@ describe('useTransactionCustomAmountAlerts', () => {
       runHook({ isKeyboardVisible: true }).result.current.alertMessage,
     ).toBe('Provider Lighter not available');
   });
-
-  it('surfaces PayBalanceUnavailable while keyboard is visible and before input changes', () => {
-    useAlertsMock.mockReturnValue({
-      alerts: [
-        {
-          ...ALERT_MOCK,
-          key: AlertKeys.PayBalanceUnavailable,
-          message: "We couldn't load your available balance.",
-          severity: Severity.Danger,
-        },
-      ],
-    } as AlertsContextParams);
-
-    expect(runHook().result.current.alertMessage).toBe(
-      "We couldn't load your available balance.",
-    );
-    expect(
-      runHook({ isKeyboardVisible: true }).result.current.alertMessage,
-    ).toBe("We couldn't load your available balance.");
-  });
 });

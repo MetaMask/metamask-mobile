@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { InitializationState } from '@metamask/perps-controller';
 import { TransactionType } from '@metamask/transaction-controller';
 
 import { strings } from '../../../../../../locales/i18n';
@@ -7,6 +8,8 @@ import { selectPerpsLighterProviderEnabledFlag } from '../../../../UI/Perps/sele
 import {
   selectPerpsAccountState,
   selectPerpsBalances,
+  selectPerpsExchangeAccountStatuses,
+  selectPerpsInitializationState,
 } from '../../../../UI/Perps/selectors/perpsController';
 import { isLighterProviderEnabled } from '../../../../UI/Perps/utils/lighterFeatureFlags';
 import useFiatFormatter from '../../../../UI/SimulationDetails/FiatDisplay/useFiatFormatter';
@@ -16,7 +19,6 @@ import {
   type PerpsProviderSelection,
 } from '../../utils/perps-lighter-transaction-type';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
-import { useLighterAccountState } from './useLighterAccountState';
 
 /**
  * Perps provider the open Perps withdraw can move its funds to, i.e. the
@@ -77,12 +79,13 @@ export function usePerpsTransferBalance(
 ): string | undefined {
   const accountState = useSelector(selectPerpsAccountState);
   const perpsBalances = useSelector(selectPerpsBalances);
+  const exchangeAccountStatuses = useSelector(
+    selectPerpsExchangeAccountStatuses,
+  );
+  const initializationState = useSelector(selectPerpsInitializationState);
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const controllerLighterBalance = perpsBalances.lighter?.totalBalance;
-  const { accountState: lighterAccountState, status: lighterStatus } =
-    useLighterAccountState({
-      enabled: provider === 'lighter' && controllerLighterBalance === undefined,
-    });
+  const lighterStatus = exchangeAccountStatuses.lighter?.status;
 
   return useMemo(() => {
     if (provider === 'hyperliquid') {
@@ -94,11 +97,10 @@ export function usePerpsTransferBalance(
         return formatFiat(toPerpsFiatAmount(controllerLighterBalance));
       }
 
-      if (lighterStatus === 'ready' && lighterAccountState) {
-        return formatFiat(toPerpsFiatAmount(lighterAccountState.totalBalance));
-      }
-
-      if (lighterStatus === 'unavailable') {
+      if (
+        lighterStatus === 'error' ||
+        initializationState === InitializationState.Failed
+      ) {
         return strings('transactions.unavailable');
       }
 
@@ -110,7 +112,7 @@ export function usePerpsTransferBalance(
     accountState?.totalBalance,
     controllerLighterBalance,
     formatFiat,
-    lighterAccountState,
+    initializationState,
     lighterStatus,
     provider,
   ]);

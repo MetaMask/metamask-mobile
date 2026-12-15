@@ -208,6 +208,10 @@ export const ERROR_CODE_TO_I18N_KEY: Record<PerpsErrorCode, string> = {
     'perps.errors.depositValidation.amountRequired',
   [PERPS_ERROR_CODES.DEPOSIT_AMOUNT_POSITIVE]:
     'perps.errors.depositValidation.amountPositive',
+  [PERPS_ERROR_CODES.DEPOSIT_AMOUNT_INVALID]:
+    'perps.errors.depositValidation.amountInvalid',
+  [PERPS_ERROR_CODES.DEPOSIT_INVALID_CALLDATA]:
+    'perps.errors.depositValidation.invalidCalldata',
   [PERPS_ERROR_CODES.DEPOSIT_MINIMUM_AMOUNT]: 'perps.errors.minimumDeposit',
   // Order validation errors
   [PERPS_ERROR_CODES.ORDER_COIN_REQUIRED]:

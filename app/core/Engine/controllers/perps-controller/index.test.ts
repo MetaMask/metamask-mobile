@@ -136,6 +136,7 @@ describe('perps controller init', () => {
       perpsAccess: null,
       isTestnet: true,
       accountState: null,
+      exchangeAccountStatuses: {},
       perpsBalances: {},
       depositInProgress: false,
       lastDepositTransactionId: null,

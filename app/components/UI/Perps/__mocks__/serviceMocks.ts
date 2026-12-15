@@ -128,6 +128,7 @@ export const createMockPerpsControllerState = (
   initializationError: null,
   initializationAttempts: 0,
   accountState: null,
+  exchangeAccountStatuses: {},
   perpsBalances: {},
   depositInProgress: false,
   lastDepositTransactionId: null,

@@ -15,6 +15,7 @@ import {
   selectPerpsDepositState,
   selectPerpsEligibility,
   selectPerpsNetwork,
+  selectPerpsExchangeAccountStatuses,
   selectIsFirstTimePerpsUser,
   selectPerpsInitializationState,
   selectPerpsPayWithToken,
@@ -1302,6 +1303,30 @@ describe('PerpsController Selectors', () => {
       expect(selectPerpsOrderBookPreferences(mockState)).toEqual(
         DEFAULT_ORDER_BOOK_PREFERENCES,
       );
+    });
+  });
+
+  describe('selectPerpsExchangeAccountStatuses', () => {
+    it('returns exchangeAccountStatuses from PerpsController state', () => {
+      const statuses = {
+        lighter: {
+          accountAddress: '0xabc',
+          registered: true,
+          status: 'ready',
+          updatedAt: 123,
+        },
+      };
+      const mockState = createMockState({
+        exchangeAccountStatuses: statuses,
+      });
+
+      expect(selectPerpsExchangeAccountStatuses(mockState)).toBe(statuses);
+    });
+
+    it('defaults to an empty object when exchangeAccountStatuses is missing', () => {
+      const mockState = createMockState({});
+
+      expect(selectPerpsExchangeAccountStatuses(mockState)).toEqual({});
     });
   });
 });

@@ -9,7 +9,11 @@ import { useSelector } from 'react-redux';
 import { MUSD_DECIMALS } from '../../../../UI/Earn/constants/musd';
 import { COLLATERAL_TOKEN_DECIMALS as PREDICT_TOKEN_DECIMALS } from '../../../../UI/Predict/providers/polymarket/constants';
 import { usePredictBalance as usePredictControllerBalance } from '../../../../UI/Predict/hooks/usePredictBalance';
-import { selectPerpsAccountState } from '../../../../UI/Perps/selectors/perpsController';
+import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
+import {
+  selectPerpsAccountState,
+  selectPerpsBalances,
+} from '../../../../UI/Perps/selectors/perpsController';
 import {
   getUsableMoneyAccountRedeemableRaw,
   selectMoneyAccountRedeemable,
@@ -17,7 +21,6 @@ import {
 import { RootState } from '../../../../../reducers';
 import { selectPrimaryMoneyAccount } from '../../../../../selectors/moneyAccountController';
 import { selectPaymentOverrideByTransactionId } from '../../../../../selectors/transactionPayController';
-import { useLighterAccountState } from './useLighterAccountState';
 import { getPerpsBalanceProvider } from '../../utils/perps-balance-asset';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { usePayTokenAccountBalance } from './usePayTokenAccountBalance';
@@ -37,10 +40,6 @@ export interface TransactionPayBalance {
   balanceRaw: string;
   /** Balance in the selected currency (USD by default). */
   balanceUsd: number;
-  /** True while the balance source is still initializing or loading. */
-  isLoading?: boolean;
-  /** True when the balance source is unavailable or failed to load. */
-  isUnavailable?: boolean;
 }
 
 /**
@@ -84,10 +83,7 @@ export function useTransactionPayBalance({
   ]);
   // A Perps deposit can be paid from the other Perps account's balance.
   const perpsSourceProvider = getPerpsBalanceProvider(payToken?.assetId);
-  const lighterBalance = useLighterBalance(
-    transactionMeta?.txParams?.from,
-    isLighterWithdraw || perpsSourceProvider === 'lighter',
-  );
+  const lighterBalance = useLighterBalance(transactionMeta?.txParams?.from);
   const predictBalance = usePredictBalance();
   const tokenBalance = useTokenBalance();
 
@@ -163,31 +159,26 @@ function usePerpsBalance(): TransactionPayBalance {
   };
 }
 
-function useLighterBalance(
-  address: string | undefined,
-  enabled: boolean,
-): TransactionPayBalance {
-  const { accountState, status } = useLighterAccountState({
-    address,
-    enabled,
-  });
+function useLighterBalance(address: string | undefined): TransactionPayBalance {
+  const perpsBalances = useSelector(selectPerpsBalances);
+  const selectedAddress = useSelector(selectSelectedInternalAccountAddress);
+  const hasAddressMismatch = Boolean(
+    address &&
+      selectedAddress &&
+      address.toLowerCase() !== selectedAddress.toLowerCase(),
+  );
+  const withdrawableBalance = hasAddressMismatch
+    ? undefined
+    : perpsBalances.lighter?.withdrawableBalance;
 
-  if (!enabled) {
+  if (!withdrawableBalance) {
     return ZERO;
-  }
-
-  if (status === 'loading' || status === 'idle') {
-    return { ...ZERO, isLoading: true };
-  }
-
-  if (status === 'unavailable' || status === 'error' || !accountState) {
-    return { ...ZERO, isUnavailable: true };
   }
 
   // Lighter balance is USDC, so USD equals the human balance 1:1.
   return {
-    balanceRaw: toRaw(accountState.withdrawableBalance, LIGHTER_TOKEN_DECIMALS),
-    balanceUsd: new BigNumber(accountState.withdrawableBalance).toNumber(),
+    balanceRaw: toRaw(withdrawableBalance, LIGHTER_TOKEN_DECIMALS),
+    balanceUsd: new BigNumber(withdrawableBalance).toNumber(),
   };
 }
 
