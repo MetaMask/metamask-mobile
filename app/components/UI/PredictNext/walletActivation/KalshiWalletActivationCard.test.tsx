@@ -95,7 +95,12 @@ jest.mock('./KalshiWalletActivationSheet', () => ({
   },
 }));
 
+// `isSettled` and `isBlocked` are not read by the card. They stay on the
+// fixture so a returning auto-open effect, which waited for a settled,
+// unblocked guard, would open the sheet and fail the mount tests.
 const openGuard = {
+  isSettled: true,
+  isBlocked: false,
   guard: (_: string, action: () => void) => action(),
 };
 const blockedGuard = { guard: jest.fn() };
@@ -110,7 +115,7 @@ const statusRead = (
 });
 
 const renderCard = (
-  setupGuard = openGuard,
+  setupGuard: Pick<typeof openGuard, 'guard'> = openGuard,
   status?: KalshiActivationStatus,
   source?: KalshiActivationReadSource,
 ): RenderResult =>
