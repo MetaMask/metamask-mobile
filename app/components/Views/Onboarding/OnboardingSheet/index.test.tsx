@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import OnboardingSheet from '.';
@@ -210,15 +211,14 @@ describe('OnboardingSheet', () => {
         const termsLink = getByTestId('terms-of-use-link');
         fireEvent.press(termsLink);
 
-        expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          ...expectedWebviewNavigation({
             url: AppConstants.URLS.TERMS_OF_USE_URL,
             title: strings('onboarding.terms_of_use'),
             hideShareButton: true,
             useGlassHeader: true,
-          },
-        });
+          }),
+        );
       });
 
       it('navigates to Privacy Notice when privacy link is pressed', () => {
@@ -227,15 +227,14 @@ describe('OnboardingSheet', () => {
         const privacyLink = getByTestId('privacy-notice-link');
         fireEvent.press(privacyLink);
 
-        expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          ...expectedWebviewNavigation({
             url: AppConstants.URLS.PRIVACY_NOTICE,
             title: strings('onboarding.privacy_notice'),
             hideShareButton: true,
             useGlassHeader: true,
-          },
-        });
+          }),
+        );
       });
     });
   });

@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import {
   Text,
@@ -83,13 +84,12 @@ const ImportPrivateKey = () => {
   }, []);
 
   const learnMore = () =>
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: isSRP ? IMPORT_WALLET_PRIVATE_KEY_URL : IMPORT_WALLET_GUIDE_URL,
         title: strings('drawer.metamask_support'),
-      },
-    });
+      }),
+    );
 
   const dismiss = () => {
     navigation.goBack();

@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../util/navigation/webviewNavigation';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import {
   Platform,
@@ -423,25 +424,23 @@ const ResetPassword = ({ navigation, route }: ResetPasswordProps) => {
   }, []);
 
   const learnMore = useCallback(() => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: isSeedlessOnboardingLoginFlow
           ? PASSWORD_GUIDE_URL
           : RESET_PASSWORD_GUIDE_URL,
         title: 'support.metamask.io',
-      },
-    });
+      }),
+    );
   }, [navigation, isSeedlessOnboardingLoginFlow]);
 
   const learnMoreSocialLogin = useCallback(() => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: RESET_PASSWORD_SOCIAL_LOGIN_URL,
         title: 'support.metamask.io',
-      },
-    });
+      }),
+    );
   }, [navigation]);
 
   const reauthenticateWithPassword = useCallback(() => {

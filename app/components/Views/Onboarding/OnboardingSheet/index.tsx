@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import React, { useCallback, useRef, useState } from 'react';
 import { strings } from '../../../../../locales/i18n';
 import { useTheme } from '../../../../util/theme';
@@ -112,15 +113,14 @@ const OnboardingSheet = ({
     (url: string, title: string) => {
       // Onboarding lives under OnboardingRootNav, which only registers the
       // parent `Webview` stack (not `SimpleWebview` at this level).
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url,
           title,
           hideShareButton: true,
           useGlassHeader: true,
-        },
-      });
+        }),
+      );
     },
     [navigation],
   );
