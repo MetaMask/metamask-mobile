@@ -125,6 +125,9 @@ const DEPENDENCIES_TO_TRANSPILE = [
   '@metamask/eth-json-rpc-middleware',
   '@metamask/eth-json-rpc-provider',
   '@metamask/eth-sig-util',
+  // ESM-only copies of `@metamask/eth-sig-util` 10.x that are nested under
+  // packages that do not depend on 11.x yet.
+  '@metamask/[^/]+/node_modules/@metamask/eth-sig-util',
   '@metamask/delegation-controller',
   '@metamask/delegation-core',
   '@metamask/delegation-deployments',
