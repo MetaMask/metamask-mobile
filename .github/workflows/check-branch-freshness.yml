@@ -45,9 +45,12 @@ jobs:
     name: Sync branch freshness status
     if: >-
       github.event_name != 'merge_group' && (
-        github.event_name != 'pull_request' ||
-        github.event.action != 'edited' ||
-        github.event.changes.base != null
+        github.event_name != 'pull_request' || (
+          !github.event.pull_request.draft && (
+            github.event.action != 'edited' ||
+            github.event.changes.base != null
+          )
+        )
       )
     runs-on: ubuntu-latest
     timeout-minutes: 15
