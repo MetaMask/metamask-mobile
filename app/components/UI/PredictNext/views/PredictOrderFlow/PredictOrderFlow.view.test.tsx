@@ -3109,6 +3109,116 @@ describe('PredictOrderFlow', () => {
       expect(commitCalls()).toHaveLength(1);
     }, 30000);
 
+    it('announces the outcome once when Keep checking itself finds the Order not filled', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const resolved = composeObservedOrderService();
+      const reads = stubInProgressCommit();
+
+      await buyOrder();
+      const keepChecking = await screen.findByTestId(
+        PredictOrderFlowTestIds.KEEP_CHECKING,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      reads.next = { body: makeUnresolvedReceipt('not_filled') };
+      fireEvent.press(keepChecking);
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_NOT_FILLED,
+        {},
+        SHEET_LOAD,
+      );
+      await waitFor(() =>
+        expect(announce).toHaveBeenCalledWith(
+          strings('predict_next.order_receipt.not_filled_title'),
+        ),
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(resolved).toEqual([
+        expect.objectContaining({ presented: true }),
+      ]);
+    }, 30000);
+
+    it('announces only the result of a retry after a failed check', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const reads = stubInProgressCommit();
+      reads.next = { status: 500, body: {} };
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_FAILED,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      reads.next = { body: makeUnresolvedReceipt('pending') };
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_UNCHANGED,
+        {},
+        SHEET_LOAD,
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_unchanged_just_now'),
+      );
+    }, 30000);
+
+    it('announces the failure once when a retry after a failed check fails again', async () => {
+      const announce = jest.spyOn(
+        AccessibilityInfo,
+        'announceForAccessibility',
+      );
+      const reads = stubInProgressCommit();
+      reads.next = { status: 500, body: {} };
+
+      await buyOrder();
+      fireEvent.press(
+        await screen.findByTestId(
+          PredictOrderFlowTestIds.KEEP_CHECKING,
+          {},
+          SHEET_LOAD,
+        ),
+      );
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.CHECK_FAILED,
+        {},
+        SHEET_LOAD,
+      );
+      announce.mockClear();
+      fireEvent.press(
+        screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+      );
+
+      await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(
+          screen.getByTestId(PredictOrderFlowTestIds.KEEP_CHECKING),
+        ).toBeEnabled(),
+      );
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        strings('predict_next.order_receipt.check_failed'),
+      );
+    }, 30000);
+
     it('shows a not-filled outcome the background observation finds in the open sheet, not as a toast', async () => {
       const resolved = composeObservedOrderService();
       const reads = stubInProgressCommit();

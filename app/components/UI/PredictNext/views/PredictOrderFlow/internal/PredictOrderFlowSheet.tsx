@@ -80,6 +80,7 @@ import {
   OrderNotPlacedOutcome,
   OrderReceiptOutcome,
   OrderReconcilingOutcome,
+  getReceiptTitle,
   type OrderCheckStatus,
 } from './OrderReceiptOutcome';
 import { OrderSummaryRows } from './OrderSummaryRows';
@@ -290,18 +291,38 @@ export const PredictOrderFlowSheet = ({
       testID: PredictOrderFlowTestIds.CHECK_UNCHANGED,
     };
   }
-  let announcement = visibleCommitErrorMessage ?? checkFailureMessage;
-  if (isReconciling && !checkFailureMessage) {
-    announcement = strings('predict_next.order_receipt.reconciling_title');
-  } else if (phase === 'not_placed') {
-    announcement = strings('predict_next.order_notification.not_placed_title');
-  }
+  const announcement =
+    phase === 'not_placed'
+      ? strings('predict_next.order_notification.not_placed_title')
+      : visibleCommitErrorMessage;
 
   useEffect(() => {
     if (announcement) {
       AccessibilityInfo.announceForAccessibility(announcement);
     }
   }, [announcement]);
+
+  // The reconciling title is spoken once on entry, and the outcome once when
+  // it arrives: the open sheet suppresses the completion toast, so this is
+  // the only place a screen reader user hears it. Each manual check
+  // announces its own result in handleKeepChecking.
+  const wasReconcilingRef = useRef(false);
+  useEffect(() => {
+    const wasReconciling = wasReconcilingRef.current;
+    wasReconcilingRef.current = isReconciling;
+    if (isReconciling && !wasReconciling) {
+      AccessibilityInfo.announceForAccessibility(
+        strings('predict_next.order_receipt.reconciling_title'),
+      );
+    } else if (
+      !isReconciling &&
+      wasReconciling &&
+      phase === 'receipt' &&
+      receipt
+    ) {
+      AccessibilityInfo.announceForAccessibility(getReceiptTitle(receipt));
+    }
+  }, [isReconciling, phase, receipt]);
 
   useEffect((): (() => void) | undefined => {
     if (lastCheckedAt === undefined) {
@@ -869,6 +890,9 @@ export const PredictOrderFlowSheet = ({
         releasePresentationRef.current
       ) {
         setManualCheck({ kind: 'failed' });
+        AccessibilityInfo.announceForAccessibility(
+          strings('predict_next.order_receipt.check_failed'),
+        );
       }
     } finally {
       setIsRechecking(false);

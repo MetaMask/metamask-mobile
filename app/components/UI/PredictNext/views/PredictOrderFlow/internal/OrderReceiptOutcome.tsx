@@ -37,6 +37,38 @@ const StatusIcon = ({ iconName, color, background }: StatusIconProps) => (
   </Box>
 );
 
+/** The heading of a resolved receipt, also announced when an unresolved
+ * Order reaches it. Unresolved statuses share the reconciling title. */
+export const getReceiptTitle = (receipt: PredictOrderReceipt): string => {
+  const isSell = receipt.action === 'sell';
+  switch (receipt.status) {
+    case 'filled':
+      return strings(
+        isSell
+          ? 'predict_next.order_receipt.sell_filled_title'
+          : 'predict_next.order_receipt.filled_title',
+      );
+    case 'partially_filled':
+      return strings(
+        isSell
+          ? 'predict_next.order_receipt.sell_partial_title'
+          : 'predict_next.order_receipt.partial_title',
+      );
+    case 'not_filled':
+      return strings('predict_next.order_receipt.not_filled_title');
+    case 'rejected':
+      return strings('predict_next.order_receipt.rejected_title');
+    case 'needs_manual_review':
+      return strings('predict_next.order_receipt.needs_review_title');
+    case 'pending':
+    case 'submitted':
+    case 'reconciliation_required':
+      return strings('predict_next.order_receipt.reconciling_title');
+  }
+  const unhandledStatus: never = receipt.status;
+  throw new Error(`Unhandled Predict order receipt status: ${unhandledStatus}`);
+};
+
 /** The execution values the Venue reported, rendered only when reported.
  * Fill fields are projected as fixed-point decimal strings, identical
  * across actions; only the spend and proceeds rows are action-specific. */
@@ -316,15 +348,7 @@ export const OrderReceiptOutcome = ({
             background="bg-success-muted"
           />
           <Text variant={TextVariant.HeadingSm}>
-            {strings(
-              isPartial
-                ? isSell
-                  ? 'predict_next.order_receipt.sell_partial_title'
-                  : 'predict_next.order_receipt.partial_title'
-                : isSell
-                  ? 'predict_next.order_receipt.sell_filled_title'
-                  : 'predict_next.order_receipt.filled_title',
-            )}
+            {getReceiptTitle(receipt)}
           </Text>
           {isPartial && (
             <Text
@@ -386,7 +410,7 @@ export const OrderReceiptOutcome = ({
             background="bg-warning-muted"
           />
           <Text variant={TextVariant.HeadingSm}>
-            {strings('predict_next.order_receipt.not_filled_title')}
+            {getReceiptTitle(receipt)}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
@@ -424,7 +448,7 @@ export const OrderReceiptOutcome = ({
             background="bg-error-muted"
           />
           <Text variant={TextVariant.HeadingSm}>
-            {strings('predict_next.order_receipt.rejected_title')}
+            {getReceiptTitle(receipt)}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
@@ -467,7 +491,7 @@ export const OrderReceiptOutcome = ({
             accessibilityRole="header"
             testID={PredictOrderFlowTestIds.RECEIPT_NEEDS_REVIEW_TITLE}
           >
-            {strings('predict_next.order_receipt.needs_review_title')}
+            {getReceiptTitle(receipt)}
           </Text>
           <Text
             variant={TextVariant.BodyMd}
