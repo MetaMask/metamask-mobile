@@ -84,14 +84,16 @@ describe('SyncFailure', () => {
     ).toBeOnTheScreen();
   });
 
-  it('renders connection-lost copy for SESSION_EXPIRED sync-ready failures', () => {
+  it('renders QR-expired copy for SESSION_EXPIRED', () => {
     const { getByText } = renderSyncFailure('SESSION_EXPIRED');
 
     expect(
-      getByText(strings('app_settings.add_device.connection_lost_title')),
+      getByText(strings('app_settings.add_device.scanner.expired_qr_title')),
     ).toBeOnTheScreen();
     expect(
-      getByText(strings('app_settings.add_device.connection_lost_description')),
+      getByText(
+        strings('app_settings.add_device.scanner.expired_qr_description'),
+      ),
     ).toBeOnTheScreen();
   });
 

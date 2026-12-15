@@ -23,6 +23,10 @@ const OTP_EXPIRED_ERROR_CODES: ReadonlySet<QrSyncErrorCode> = new Set([
   'OTP_EXPIRED',
 ]);
 
+const SESSION_EXPIRED_ERROR_CODES: ReadonlySet<QrSyncErrorCode> = new Set([
+  'SESSION_EXPIRED',
+]);
+
 interface SyncFailureProps {
   onBack: () => void;
   onTryAgain: () => void;
@@ -43,21 +47,33 @@ const SyncFailure = ({
     error?.code !== undefined && CANCELED_ERROR_CODES.has(error.code);
   const isOtpExpired =
     error?.code !== undefined && OTP_EXPIRED_ERROR_CODES.has(error.code);
+  const isSessionExpired =
+    error?.code !== undefined && SESSION_EXPIRED_ERROR_CODES.has(error.code);
 
   const title = isOtpExpired
     ? strings('app_settings.add_device.verification_code_expired_title')
-    : isCanceled
-      ? strings('app_settings.add_device.extension_cancelled_title')
-      : strings('app_settings.add_device.connection_lost_title');
+    : isSessionExpired
+      ? strings('app_settings.add_device.scanner.expired_qr_title')
+      : isCanceled
+        ? strings('app_settings.add_device.extension_cancelled_title')
+        : strings('app_settings.add_device.connection_lost_title');
   const description = isOtpExpired
     ? strings('app_settings.add_device.verification_code_expired')
-    : isCanceled
-      ? strings('app_settings.add_device.extension_cancelled_description')
-      : strings('app_settings.add_device.connection_lost_description');
+    : isSessionExpired
+      ? strings('app_settings.add_device.scanner.expired_qr_description')
+      : isCanceled
+        ? strings('app_settings.add_device.extension_cancelled_description')
+        : strings('app_settings.add_device.connection_lost_description');
 
   const handleTryAgain = useCallback(() => {
     onTryAgain();
   }, [onTryAgain]);
+
+  const primaryButtonLabel = isOtpExpired
+    ? strings('app_settings.add_device.verification_code_expired_button')
+    : isSessionExpired
+      ? strings('app_settings.add_device.scanner.try_again')
+      : strings('app_settings.add_device.extension_cancelled_button');
 
   return (
     <SafeAreaView
@@ -91,11 +107,7 @@ const SyncFailure = ({
       <FooterGlass
         className="py-2"
         primaryButtonProps={{
-          children: isOtpExpired
-            ? strings(
-                'app_settings.add_device.verification_code_expired_button',
-              )
-            : strings('app_settings.add_device.extension_cancelled_button'),
+          children: primaryButtonLabel,
           onPress: handleTryAgain,
           testID: AddDeviceToWalletTestIds.SYNC_FAILURE_TRY_AGAIN,
         }}
