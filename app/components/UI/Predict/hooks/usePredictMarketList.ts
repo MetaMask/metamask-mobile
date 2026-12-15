@@ -6,6 +6,7 @@ import {
   subscribePolymarketEdgeBlocked,
 } from '../providers/polymarket/edgeBlock';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { reportPredictError } from '../utils/predictErrorHandler';
 import { filterStandaloneMarkets } from '../utils/feed';
@@ -67,9 +68,10 @@ export const usePredictMarketList = (
     subscribePolymarketEdgeBlocked,
     isPolymarketUnavailable,
   );
+  const paused = usePredictEdgeBlocked();
   const queryResult = useInfiniteQuery({
     ...predictQueries.marketList.options(params),
-    enabled: enabled && !unavailable,
+    enabled: enabled && !paused,
   });
   const { refetch } = queryResult;
   // Predict home's Try again must retry the probe, not a blocked data read.

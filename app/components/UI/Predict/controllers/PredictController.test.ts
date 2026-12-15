@@ -73,7 +73,7 @@ import {
 jest.mock('../providers/polymarket/PolymarketProvider');
 let mockUnlocked = true;
 let mockPendingLock = false;
-let mockStoreChanged: () => void;
+let mockStoreChanged: (() => void) | undefined;
 jest.mock('../../../../core/redux', () => ({
   store: {
     getState: () => ({
@@ -385,6 +385,9 @@ describe('PredictController', () => {
   }
 
   beforeEach(() => {
+    mockUnlocked = true;
+    mockPendingLock = false;
+    mockStoreChanged = undefined;
     jest.clearAllMocks();
 
     // Create mock PolymarketProvider with required methods
@@ -479,8 +482,6 @@ describe('PredictController', () => {
   });
 
   afterEach(() => {
-    mockUnlocked = true;
-    mockPendingLock = false;
     resetPolymarketEdgeBlockedForTesting();
     jest.clearAllMocks();
   });
@@ -3515,7 +3516,7 @@ describe('PredictController', () => {
       await withController(async ({ controller }) => {
         expect(mockPolymarketProvider.isEligible).not.toHaveBeenCalled();
         mockUnlocked = true;
-        mockStoreChanged();
+        mockStoreChanged?.();
         expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(1);
         await controller.refreshEligibility();
         controller.destroy();

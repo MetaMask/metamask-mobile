@@ -6,6 +6,7 @@ import {
   PolymarketEdgeBlockedError,
   PolymarketUnavailableError,
   setPolymarketUnavailable,
+  setPredictWalletLocked,
   resetPolymarketEdgeBlockedForTesting,
 } from '../providers/polymarket/edgeBlock';
 import { usePredictMarketList } from './usePredictMarketList';
@@ -58,7 +59,7 @@ const createWrapper = () => {
   const Wrapper = ({ children }: { children: React.ReactNode }) =>
     React.createElement(QueryClientProvider, { client: queryClient }, children);
 
-  return { Wrapper };
+  return { Wrapper, queryClient };
 };
 
 describe('usePredictMarketList', () => {
@@ -68,6 +69,25 @@ describe('usePredictMarketList', () => {
   });
 
   afterEach(resetPolymarketEdgeBlockedForTesting);
+
+  it('defers a stale market list refresh until the wallet unlocks', async () => {
+    const { Wrapper, queryClient } = createWrapper();
+    mockListMarkets.mockResolvedValueOnce(createPage(['cached']));
+    const { result } = renderHook(() => usePredictMarketList(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.markets).toHaveLength(1));
+
+    act(() => setPredictWalletLocked(true));
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+    expect(mockListMarkets).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toBeNull();
+
+    act(() => setPredictWalletLocked(false));
+    await waitFor(() => expect(mockListMarkets).toHaveBeenCalledTimes(2));
+  });
 
   it('retries eligibility instead of refetching a warm list during an outage', async () => {
     const { Wrapper } = createWrapper();
