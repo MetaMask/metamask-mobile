@@ -1,6 +1,6 @@
 import React, { type RefObject } from 'react';
 import { BottomSheetHeader } from '@metamask/design-system-react-native';
-import { Sheet, type SheetRef } from '../Sheet/Sheet';
+import { Sheet, type SheetRef } from '../Collectibles/components/Sheet';
 import { TokenPickerList, type PayWithOption } from './TokenPickerList';
 
 interface Props {

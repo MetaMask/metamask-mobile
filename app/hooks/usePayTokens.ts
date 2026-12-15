@@ -14,7 +14,7 @@ const selectSelectedSourceCaipChainIds = createDeepEqualSelector(
 
 export function usePayTokens() {
   const allowedChainIds = useSelector(selectSelectedSourceCaipChainIds);
-  // MetaMask Pay uses these account assets before applying its EVM payment rules.
+  // Price balances in the same currency as the pack totals and funds check.
   const assets = useSelector((state: RootState) =>
     selectConfirmationAssetsWithBalanceByAccountGroupId(
       state,
@@ -27,16 +27,22 @@ export function usePayTokens() {
 
     return assets
       .flatMap((asset) => {
-        const { assetId, chainId, balance, balanceInSelectedCurrencyAmount } =
-          asset;
+        const {
+          assetId,
+          chainId,
+          balance,
+          balanceInSelectedCurrencyAmount: balanceUsd,
+        } = asset;
+        const tokenBalance = Number(balance);
 
         if (
           !assetId ||
           (!isStrictHexString(chainId) && !isCaipChainId(chainId)) ||
           !allowedChains.has(formatChainIdToCaip(chainId)) ||
-          !(Number(balance) > 0) ||
-          balanceInSelectedCurrencyAmount === undefined ||
-          !Number.isFinite(balanceInSelectedCurrencyAmount)
+          !Number.isFinite(tokenBalance) ||
+          tokenBalance <= 0 ||
+          balanceUsd === undefined ||
+          !Number.isFinite(balanceUsd)
         ) {
           return [];
         }
@@ -50,7 +56,7 @@ export function usePayTokens() {
             image: asset.image,
             name: asset.name,
             symbol: asset.symbol,
-            tokenFiatAmount: balanceInSelectedCurrencyAmount,
+            tokenFiatAmount: balanceUsd,
           },
         ];
       })

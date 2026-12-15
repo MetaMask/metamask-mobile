@@ -38,7 +38,7 @@ import { getTokenKey } from '../../QuickBuy/tokenKey';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { PayWithModal } from '../../PayWith/PayWithModal';
-import type { SheetRef } from '../../Sheet/Sheet';
+import type { SheetRef } from '../components/Sheet';
 import { usdcSolana, usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
 import { useBuyFlow } from '../hooks/useBuyFlow';
