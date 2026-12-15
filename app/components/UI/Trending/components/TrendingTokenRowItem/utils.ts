@@ -108,7 +108,7 @@ export function formatMarketCap(
 /**
  * Formats market cap and volume as a combined string
  * Shows dash for zero values
- * @param marketCap - Market capitalization, already in `currencyCode`
+ * @param marketCap - Market capitalization, shown as is. Only the Trending API converts it to `currencyCode`; search, RWA and watchlist caps are USD.
  * @param usdVolume - Trading volume in USD, as the API returns it
  * @param currencyCode - ISO 4217 currency code (e.g. 'USD', 'EUR'). Defaults to 'USD'.
  * @param usdToCurrencyRate - Units of `currencyCode` per US dollar. Without it the volume stays in USD and is labelled as USD.

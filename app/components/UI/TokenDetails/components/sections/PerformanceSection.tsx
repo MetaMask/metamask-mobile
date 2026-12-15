@@ -29,17 +29,14 @@ interface PerformanceCellProps {
 
 const formatPerformanceValue = (value: number): string => {
   if (Math.abs(value) >= COMPACT_PERCENT_THRESHOLD) {
-    const { formatNumber } = getFormatters();
-    const compactValue = formatNumber(Math.abs(value), {
+    const compactPercent = getFormatters().formatNumber(Math.abs(value) / 100, {
+      style: 'percent',
       notation: 'compact',
       maximumFractionDigits: 1,
     });
-    // Percent + compact together come out 100x too small on iOS (client-utils
-    // Hermes fallback skips the percent scale), so wrap a plain compact number
-    // in the app language's percent pattern instead. The sign goes in front so
-    // Turkish reads `+%12,3 Mn`, like the smaller cells (`+%5,25`).
-    const sign = value < 0 ? '-' : '+';
-    return `${sign}${formatNumber(0.01, { style: 'percent' }).replace('1', compactValue)}`;
+    // Sign in front, since Turkish compact puts it after `%` (`%+12,3 Mn`)
+    // while the smaller cells read `+%5,25`.
+    return `${value < 0 ? '-' : '+'}${compactPercent}`;
   }
   return formatSignedPercent(value);
 };
