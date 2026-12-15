@@ -13,7 +13,11 @@ import { useAccountsBalance } from './hooks';
 import { useTheme } from '../../../../util/theme';
 import { createStyle } from './styles';
 import AccountDetails from '../AccountDetails';
-import { Button, ButtonVariant } from '@metamask/design-system-react-native';
+import {
+  Box,
+  Button,
+  ButtonVariant,
+} from '@metamask/design-system-react-native';
 import { selectProviderConfig } from '../../../../selectors/networkController';
 import { AccountSelectorSelectorsIDs } from './AccountSelector.testIds';
 import { toFormattedAddress } from '../../../../util/address';
@@ -153,12 +157,11 @@ const AccountSelector = (props: ISelectQRAccountsProps) => {
           {<Icon name={'chevron-right'} color={colors.primary.default} />}
         </TouchableOpacity>
       </View>
-      <View style={styles.bottom}>
+      <Box className="gap-4" style={styles.bottom}>
         <Button
           variant={ButtonVariant.Primary}
           isFullWidth
           isDisabled={checkedAccounts.size < 1}
-          className="mt-4"
           onPress={() => onUnlock([...checkedAccounts])}
         >
           {strings('account_selector.unlock')}
@@ -166,13 +169,12 @@ const AccountSelector = (props: ISelectQRAccountsProps) => {
         <Button
           variant={ButtonVariant.Tertiary}
           isFullWidth
-          className="mt-4"
           onPress={onForget}
           testID={AccountSelectorSelectorsIDs.FORGET_BUTTON}
         >
           {strings('account_selector.forget')}
         </Button>
-      </View>
+      </Box>
     </View>
   );
 };
