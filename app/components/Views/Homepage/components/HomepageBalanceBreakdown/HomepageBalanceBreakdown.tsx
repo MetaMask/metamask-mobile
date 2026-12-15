@@ -51,7 +51,10 @@ const HomepageBalanceBreakdown = ({
 
     return (
       slice.isVisible &&
-      (key === 'money' || hasBalance || slice.status === 'error')
+      (key === 'money' ||
+        key === 'collectibles' ||
+        hasBalance ||
+        slice.status === 'error')
     );
   });
 

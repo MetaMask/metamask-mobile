@@ -118,11 +118,6 @@
       "count": 1
     }
   },
-  "app/component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListFooter/AccountListFooter.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/MultichainAccountSelectorList.tsx": {
     "typescript/no-floating-promises": {
       "count": 2
@@ -3938,7 +3933,7 @@
   },
   "app/components/UI/DeleteWalletModal/index.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/DeleteWalletModal/index.tsx": {
@@ -4773,19 +4768,11 @@
     }
   },
   "app/components/UI/Identity/BackupAndSyncToggle/BackupAndSyncToggle.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/UI/Identity/ConfirmTurnOnBackupAndSyncModal/ConfirmTurnOnBackupAndSyncModal.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/UI/KYC/Views/EmailAdapter.tsx": {
@@ -5879,7 +5866,7 @@
   },
   "app/components/UI/Perps/Views/PerpsMarketDetailsView/PerpsMarketDetailsView.tsx": {
     "typescript/no-misused-promises": {
-      "count": 11
+      "count": 10
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 3
@@ -5926,7 +5913,7 @@
   },
   "app/components/UI/Perps/Views/PerpsModeSelectionView/PerpsModeSelectionView.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 6
+      "count": 4
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderBookView/PerpsOrderBookView.test.tsx": {
@@ -6067,12 +6054,12 @@
   },
   "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProChartPanel.test.tsx": {
     "react-hooks/rules-of-hooks": {
-      "count": 2
+      "count": 1
     }
   },
   "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProChartPanel.tsx": {
     "typescript/no-misused-promises": {
-      "count": 3
+      "count": 2
     }
   },
   "app/components/UI/Perps/Views/PerpsProMarketView/components/PerpsProOrderBookConfigSheet.tsx": {
@@ -6218,7 +6205,7 @@
   },
   "app/components/UI/Perps/Views/PerpsTPSLView/PerpsTPSLView.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 11
@@ -6429,9 +6416,6 @@
   },
   "app/components/UI/Perps/components/PerpsChartFullscreenModal/PerpsChartFullscreenModal.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/prefer-optional-chain": {
       "count": 1
     }
   },
@@ -7470,9 +7454,6 @@
     }
   },
   "app/components/UI/Perps/hooks/usePerpsTransactionHistory.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     },
@@ -9359,11 +9340,6 @@
     },
     "typescript/promise-function-async": {
       "count": 10
-    }
-  },
-  "app/components/UI/PredictNext/views/PredictEvent/internal/EventHeaders.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 2
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventMarketList.view.test.tsx": {
@@ -14331,11 +14307,6 @@
       "count": 1
     }
   },
-  "app/components/Views/AndroidBackHandler/index.tsx": {
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "app/components/Views/Asset/ActivityHeader.styles.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -14540,9 +14511,6 @@
     }
   },
   "app/components/Views/EditAccountName/EditAccountName.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -14578,11 +14546,6 @@
   "app/components/Views/Homepage/BalanceBreakdown/hooks/slices/usePerpsSlice.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
-    }
-  },
-  "app/components/Views/Homepage/BalanceBreakdown/hooks/useBalanceBreakdown.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 32
     }
   },
   "app/components/Views/Homepage/Homepage.test.tsx": {
@@ -15769,11 +15732,6 @@
       "count": 1
     }
   },
-  "app/components/Views/ProtectWalletMandatoryModal/ProtectWalletMandatoryModal.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/ProtectWalletMandatoryModal/ProtectWalletMandatoryModal.tsx": {
     "typescript/unbound-method": {
       "count": 1
@@ -15817,11 +15775,6 @@
       "count": 3
     },
     "typescript/unbound-method": {
-      "count": 2
-    }
-  },
-  "app/components/Views/QRScanner/useQrScannerCameraPermission.ts": {
-    "typescript/no-floating-promises": {
       "count": 2
     }
   },
@@ -16524,40 +16477,6 @@
       "count": 2
     }
   },
-  "app/components/Views/SocialLeaderboard/FeedView/FeedView.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/FeedView/hooks/traderFeedQueries.ts": {
-    "typescript/promise-function-async": {
-      "count": 3
-    }
-  },
-  "app/components/Views/SocialLeaderboard/FeedView/hooks/useFeedNow.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/FeedView/hooks/useTraderFeed.test.ts": {
-    "typescript/no-base-to-string": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/FeedView/hooks/useTraderFeed.ts": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 1
-    },
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/FollowConnectionsView/FollowConnectionsView.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -16897,14 +16816,6 @@
       "count": 1
     }
   },
-  "app/components/Views/SocialLeaderboard/SocialV0View/SocialV0View.test.tsx": {
-    "react-hooks/rules-of-hooks": {
-      "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
   "app/components/Views/SocialLeaderboard/SocialV1View/SocialV1View.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 6
@@ -16939,25 +16850,6 @@
   },
   "app/components/Views/SocialLeaderboard/SocialV1View/feed/utils/rankFeedHotTokens.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 2
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    },
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TopTradersView/TopTradersView.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 4
-    },
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
@@ -17086,38 +16978,6 @@
   },
   "app/components/Views/SocialLeaderboard/TraderPreviewSheet/useSocialPreviewReferralOffer.ts": {
     "typescript/prefer-nullish-coalescing": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/TraderProfileView.test.tsx": {
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/TraderProfileView.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    },
-    "typescript/no-misused-promises": {
-      "count": 2
-    },
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "typescript/prefer-nullish-coalescing": {
-      "count": 2
-    },
-    "typescript/promise-function-async": {
-      "count": 2
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/TraderProfileView.view.test.tsx": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/Views/SocialLeaderboard/TraderProfileView/components/ProfileHeader.tsx": {
-    "typescript/no-floating-promises": {
       "count": 1
     }
   },
@@ -17829,11 +17689,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/components/custom-amount/custom-amount-buy/custom-amount-buy.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/components/custom-amount/custom-amount-confirm-button/custom-amount-confirm-button.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -17857,14 +17712,6 @@
   "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 7
-    },
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/components/footer/footer.tsx": {
@@ -17931,11 +17778,6 @@
   "app/components/Views/confirmations/components/info/contract-interaction/contract-interaction.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.styles.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.test.tsx": {
@@ -19870,7 +19712,7 @@
   },
   "app/core/DeeplinkManager/handlers/__tests__/handleEthereumUrl.test.ts": {
     "typescript/no-floating-promises": {
-      "count": 11
+      "count": 9
     }
   },
   "app/core/DeeplinkManager/handlers/__tests__/handleUniversalLink.test.ts": {
@@ -19982,7 +19824,7 @@
   },
   "app/core/DeeplinkManager/handlers/legacy/handleApproveUrl.ts": {
     "typescript/no-floating-promises": {
-      "count": 2
+      "count": 1
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
@@ -21255,9 +21097,6 @@
   "app/core/QrSync/QrSyncController.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 5
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/core/QrSync/QrSyncController.ts": {

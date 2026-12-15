@@ -15,7 +15,6 @@ export const mockedPerpsFeatureFlagsEnabledState: Record<
   perpsFeedbackEnabled: mockEnabledPerpsLDFlag,
   perpsDefaultPayTokenWhenNoBalanceEnabled: mockEnabledPerpsLDFlag,
   perpsCompetitionBannerEnabled: mockEnabledPerpsLDFlag,
-  perpsAdvancedChartEnabledV2: mockEnabledPerpsLDFlag,
   perpsWatchlistV2Enabled: mockEnabledPerpsLDFlag,
   perpsProModeEnabled: mockEnabledPerpsLDFlag,
   perpsMobileTwap: mockEnabledPerpsLDFlag,

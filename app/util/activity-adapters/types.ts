@@ -9,7 +9,10 @@ import type {
   PerpsOrderKind,
   TokenAmount as ClientUtilsTokenAmount,
 } from '@metamask/client-utils';
-import type { TriggerOrderType } from '@metamask/perps-controller';
+import type {
+  PerpsProviderType,
+  TriggerOrderType,
+} from '@metamask/perps-controller';
 import type { CaipChainId } from '@metamask/utils';
 
 export type {
@@ -203,6 +206,8 @@ type ActivityDataExtras<ActivityType> = ActivityType extends 'predictionSettled'
 interface ActivityDataExtrasCommon {
   fees?: ActivityFee[];
   perpsTriggerOrderType?: TriggerOrderType;
+  /** Perps venue the row came from; drives the venue badge on the row avatar. */
+  perpsProviderId?: PerpsProviderType;
 }
 
 type ActivityItemForKind<T, Kind extends ActivityKind> = T extends {

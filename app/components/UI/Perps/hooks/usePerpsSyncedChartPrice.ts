@@ -10,7 +10,6 @@ import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
 export interface UsePerpsSyncedChartPriceParams {
   symbol: string;
   interval: CandlePeriod;
-  isAdvancedChartEnabled: boolean;
   marketContextKey?: string;
   isMarketContextReady?: boolean;
   /** Exchange the candles (and so the price) come from; default exchange when omitted. */
@@ -37,13 +36,12 @@ export interface UsePerpsSyncedChartPriceResult {
  * Shared Lite/Pro source of truth for the market-detail display price.
  *
  * Last candle close is the baseline so the header and chart price line stay
- * in sync. When the Advanced Chart is enabled and reporting, its latest bar
+ * in sync. When the Advanced Chart is reporting, its latest bar
  * close is preferred (same merge as `PerpsMarketDetailsView`).
  */
 export function usePerpsSyncedChartPrice({
   symbol,
   interval,
-  isAdvancedChartEnabled,
   marketContextKey = '',
   isMarketContextReady = true,
   providerId,
@@ -108,9 +106,7 @@ export function usePerpsSyncedChartPrice({
       : undefined;
 
   const syncedChartCurrentPrice =
-    isAdvancedChartEnabled && advancedChartCurrentPrice !== undefined
-      ? advancedChartCurrentPrice
-      : chartCurrentPrice;
+    advancedChartCurrentPrice ?? chartCurrentPrice;
 
   return {
     candleData,
