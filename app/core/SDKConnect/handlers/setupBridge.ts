@@ -1,5 +1,6 @@
 import AppConstants from '../../AppConstants';
 import BackgroundBridge from '../../BackgroundBridge/BackgroundBridge';
+import { TransportType as BridgeTransportType } from '../../RPC/BaseBridge';
 import getRpcMethodMiddleware, {
   RPCMethodsMiddleParameters,
 } from '../../RPCMethods/RPCMethodMiddleware';
@@ -69,10 +70,9 @@ export const setupBridge = ({
 
   const backgroundBridge = new BackgroundBridge({
     webview: null,
-    isMMSDK: true,
+    transportType: BridgeTransportType.SdkV1,
     channelId: connection.channelId,
     url: selfReportedUrl,
-    isRemoteConn: true,
     // TODO: Replace "any" with type
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     sendMessage: (msg: any) => {

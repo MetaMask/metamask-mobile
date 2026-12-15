@@ -35,6 +35,7 @@ import Device from '../../util/device';
 import Logger from '../../util/Logger';
 import { addTransaction } from '../../util/transaction-controller';
 import BackgroundBridge from '../BackgroundBridge/BackgroundBridge';
+import { TransportType as BridgeTransportType } from '../RPC/BaseBridge';
 import { Minimizer } from '../NativeModules';
 import { getPermittedCaipChainIds } from '../Permissions';
 import { INTERNAL_ORIGINS } from '../../constants/transaction';
@@ -166,7 +167,7 @@ class WalletConnect2Session {
     this.backgroundBridge = backgroundBridgeFactory.create({
       webview: null,
       url,
-      isWalletConnect: true,
+      transportType: BridgeTransportType.WalletConnect,
       channelId,
       wcRequestActions: {
         approveRequest: this.approveRequest.bind(this),
@@ -207,10 +208,8 @@ class WalletConnect2Session {
           tabId: '',
           isWalletConnect: true,
         }),
-      isMMSDK: false,
       isMainFrame: true,
       getApprovedHosts: undefined,
-      isRemoteConn: false,
       sendMessage: undefined,
     });
 

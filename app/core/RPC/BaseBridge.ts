@@ -32,16 +32,29 @@ type RpcOptions = NonNullable<
 >;
 type CreateEngines = NonNullable<RpcOptions['createEngines']>;
 type RpcConnection = Parameters<CreateEngines>[0];
+export enum TransportType {
+  /** A dapp in the in-app browser, or a Snap. */
+  Browser = 'browser',
+  /** A dapp connected over WalletConnect. */
+  WalletConnect = 'walletconnect',
+  /** A dapp connected over the MetaMask SDK, v1. */
+  SdkV1 = 'sdk-v1',
+  /** A dapp connected over the MetaMask SDK, v2. */
+  SdkV2 = 'sdk-v2',
+}
+
 type InjectedEngines = ReturnType<CreateEngines>;
 
 type BaseBridgeOptions = {
   connectionStream: Duplex;
+  transportType: TransportType;
   subjectType: SubjectType;
   origin: string;
   getRPCMethodMiddleware: GetRPCMethodMiddleware;
 };
 
 export class BaseBridge extends EventEmitter {
+  transportType: TransportType;
   eip1193Engine: JsonRpcEngine;
   caipEngine: JsonRpcEngine;
 
@@ -49,12 +62,14 @@ export class BaseBridge extends EventEmitter {
 
   constructor({
     origin,
+    transportType,
     subjectType,
     connectionStream,
     getRPCMethodMiddleware,
   }: BaseBridgeOptions) {
     super();
 
+    this.transportType = transportType;
     this.#getRPCMethodMiddleware = getRPCMethodMiddleware;
 
     const wallet = Engine.wallet;

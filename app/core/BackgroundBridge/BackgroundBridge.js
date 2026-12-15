@@ -95,7 +95,7 @@ import createDupeReqFilterStream from './createDupeReqFilterStream';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
 import { createWalletSnapPermissionMiddleware } from '@metamask/snaps-rpc-methods';
 import { getAddTransactionSendCallExtraOptions } from '../../util/tempo/tempo-tx-utils';
-import { BaseBridge } from '../RPC/BaseBridge';
+import { BaseBridge, TransportType } from '../RPC/BaseBridge';
 
 const legacyNetworkId = () => {
   const { networksMetadata, selectedNetworkClientId } =
@@ -109,34 +109,52 @@ const legacyNetworkId = () => {
     : networkId;
 };
 
+const createPort = ({
+  transportType,
+  webviewRef,
+  isMainFrame,
+  sendMessage,
+  wcRequestActions,
+}) => {
+  switch (transportType) {
+    case TransportType.WalletConnect:
+      return new WalletConnectPort(wcRequestActions);
+    case TransportType.SdkV1:
+    case TransportType.SdkV2:
+      return new RemotePort(sendMessage);
+    case TransportType.Browser:
+      return new Port(webviewRef, isMainFrame);
+  }
+};
+
 export class BackgroundBridge extends BaseBridge {
   constructor({
     webview,
     url,
     getRpcMethodMiddleware,
     isMainFrame,
-    isRemoteConn,
+    transportType,
     sendMessage,
-    isWalletConnect,
     wcRequestActions,
     getApprovedHosts,
-    isMMSDK,
-    sdkVersion = 'v1',
     channelId,
   }) {
     const origin = new URL(url).origin;
     const webviewRef = webview && webview.current;
 
-    const port = isRemoteConn
-      ? new RemotePort(sendMessage)
-      : isWalletConnect
-        ? new WalletConnectPort(wcRequestActions)
-        : new Port(webviewRef, isMainFrame);
+    const port = createPort({
+      transportType,
+      webviewRef,
+      isMainFrame,
+      sendMessage,
+      wcRequestActions,
+    });
 
     super({
-      origin: isWalletConnect || isMMSDK ? channelId : origin,
+      origin: transportType === TransportType.Browser ? origin : channelId,
       connectionStream: new MobilePortStream(port, url),
       subjectType: SubjectType.Website,
+      transportType,
       getRPCMethodMiddleware: () =>
         getRpcMethodMiddleware({
           hostname: origin,
@@ -150,10 +168,6 @@ export class BackgroundBridge extends BaseBridge {
 
     // TODO - When WalletConnect and MMSDK uses the Permission System, URL does not apply in all conditions anymore since hosts may not originate from web. This will need to change!
     this.isMainFrame = isMainFrame;
-    this.isWalletConnect = isWalletConnect;
-    this.isMMSDK = isMMSDK;
-    this.sdkVersion = sdkVersion;
-    this.isRemoteConn = isRemoteConn;
     this._webviewRef = webviewRef;
     this.disconnected = false;
     this.getApprovedHosts = getApprovedHosts;
@@ -220,8 +234,7 @@ export class BackgroundBridge extends BaseBridge {
       this.onUnlock,
     );
 
-    // Enable multichain functionality for all connections except for WalletConnect and MMSDK v1.
-    if (!(this.isMMSDK && this.sdkVersion === 'v1') && !this.isWalletConnect) {
+    if (this.isMultichainEnabled) {
       this.multichainSubscriptionManager = new MultichainSubscriptionManager({
         getNetworkClientById:
           Engine.context.NetworkController.getNetworkClientById.bind(
@@ -266,11 +279,11 @@ export class BackgroundBridge extends BaseBridge {
     // Ensures the inpage provider receives a message indiciating background liveliness
     // so that messages sent before BackgroundBridge's EIP-1193 JSON-RPC pipeline was
     // fully initialized can be retried
-    if (!this.isRemoteConn && !this.isWalletConnect) {
+    if (this.transportType === TransportType.Browser) {
       this.notifyChainChanged();
     }
 
-    if (this.isRemoteConn) {
+    if (this.isSdk) {
       const memState = this.getState();
       const selectedAddress = memState.selectedAddress;
       this.notifyChainChanged();
@@ -278,15 +291,32 @@ export class BackgroundBridge extends BaseBridge {
     }
   }
 
+  get isSdk() {
+    return (
+      this.transportType === TransportType.SdkV1 ||
+      this.transportType === TransportType.SdkV2
+    );
+  }
+
+  // Multichain is enabled for all connections except WalletConnect and SDK v1.
+  get isMultichainEnabled() {
+    return (
+      this.transportType === TransportType.Browser ||
+      this.transportType === TransportType.SdkV2
+    );
+  }
+
   get channelIdOrOrigin() {
-    return this.isWalletConnect || this.isMMSDK ? this.channelId : this.origin;
+    return this.transportType === TransportType.Browser
+      ? this.origin
+      : this.channelId;
   }
 
   onUnlock = () => {
     // TODO UNSUBSCRIBE EVENT INSTEAD
     if (this.disconnected) return;
 
-    if (this.isRemoteConn) {
+    if (this.isSdk) {
       // Not sending the lock event in case of a remote connection as this is handled correctly already by the SDK
       // In case we want to send, use new structure
 
@@ -303,7 +333,7 @@ export class BackgroundBridge extends BaseBridge {
     // TODO UNSUBSCRIBE EVENT INSTEAD
     if (this.disconnected) return;
 
-    if (this.isRemoteConn) {
+    if (this.isSdk) {
       // Not sending the lock event in case of a remote connection as this is handled correctly already by the SDK
       // In case we want to send, use new structure
 
@@ -382,7 +412,7 @@ export class BackgroundBridge extends BaseBridge {
     try {
       let approvedAccounts = [];
       DevLogger.log(
-        `notifySelectedAddressChanged: ${selectedAddress} channelId=${this.channelId} wc=${this.isWalletConnect} url=${this.url}`,
+        `notifySelectedAddressChanged: ${selectedAddress} channelId=${this.channelId} transport=${this.transportType} url=${this.url}`,
       );
       approvedAccounts = getPermittedAccounts(this.channelIdOrOrigin);
 
@@ -401,7 +431,7 @@ export class BackgroundBridge extends BaseBridge {
         ];
 
         DevLogger.log(
-          `notifySelectedAddressChanged: ${selectedAddress} channelId=${this.channelId} wc=${this.isWalletConnect} url=${this.url}`,
+          `notifySelectedAddressChanged: ${selectedAddress} channelId=${this.channelId} transport=${this.transportType} url=${this.url}`,
           { approvedAccounts },
         );
         this.sendNotificationEip1193({
@@ -437,7 +467,7 @@ export class BackgroundBridge extends BaseBridge {
       await this.notifyChainChanged(publicState);
     }
     // WalletConnect now relies exclusively on AccountTreeController:selectedAccountGroupChange.
-    if (this.isRemoteConn) {
+    if (this.isSdk) {
       const accountControllerSelectedAddress = toFormattedAddress(
         Engine.context.AccountsController.getSelectedAccount().address,
       );
@@ -469,8 +499,7 @@ export class BackgroundBridge extends BaseBridge {
 
   onMessage = (msg) => {
     if (
-      !this.isWalletConnect &&
-      !this.isMMSDK &&
+      this.transportType === TransportType.Browser &&
       !isSameOrigin(msg.origin, this.origin)
     ) {
       console.warn(
@@ -519,7 +548,7 @@ export class BackgroundBridge extends BaseBridge {
       this._handlePermissionControllerStateChange,
     );
 
-    if (!(this.isMMSDK && this.sdkVersion === 'v1') && !this.isWalletConnect) {
+    if (this.isMultichainEnabled) {
       controllerMessenger.tryUnsubscribe(
         `${PermissionController.name}:stateChange`,
         this.handleCaipSessionScopeChanges,
@@ -632,7 +661,7 @@ export class BackgroundBridge extends BaseBridge {
     engine.push(createTracingMiddleware());
 
     // These Snaps RPC methods are disabled in WalletConnect and SDK for now
-    if (this.isMMSDK || this.isWalletConnect) {
+    if (this.transportType !== TransportType.Browser) {
       engine.push((req, _res, next, end) => {
         if (['wallet_snap'].includes(req.method)) {
           return end(
@@ -644,7 +673,7 @@ export class BackgroundBridge extends BaseBridge {
     }
 
     // The Snaps middleware is disabled in WalletConnect and SDK for now.
-    if (!this.isMMSDK && !this.isWalletConnect) {
+    if (this.transportType === TransportType.Browser) {
       engine.push(
         snapMethodMiddlewareBuilder(
           Engine.controllerMessenger,
@@ -807,7 +836,7 @@ export class BackgroundBridge extends BaseBridge {
               // For remote transports (WalletConnect / SDK v1 / MetaMask
               // Connect) the request origin is self-reported by the dapp and
               // unverifiable, so it must never influence the security scan.
-              this.isWalletConnect || this.isRemoteConn || this.isMMSDK
+              this.transportType !== TransportType.Browser
                 ? { ...request, origin: undefined }
                 : request,
               {

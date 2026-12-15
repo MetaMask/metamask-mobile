@@ -29,6 +29,7 @@ import DaimoPayService, {
 } from '../../services/DaimoPayService';
 import { DaimoPayModalSelectors } from './DaimoPayModal.testIds';
 import BackgroundBridge from '../../../../../core/BackgroundBridge/BackgroundBridge';
+import { TransportType } from '../../../../../core/RPC/BaseBridge';
 import EntryScriptWeb3 from '../../../../../core/EntryScriptWeb3';
 import { getRpcMethodMiddleware } from '../../../../../core/RPCMethods/RPCMethodMiddleware';
 import { SPA_urlChangeListener } from '../../../../../util/browserScripts';
@@ -254,6 +255,7 @@ const DaimoPayModal: React.FC = () => {
         // @ts-expect-error - BackgroundBridge is a JS file without proper types
         const newBridge = new BackgroundBridge({
           webview: webViewRef,
+          transportType: TransportType.Browser,
           url,
           getRpcMethodMiddleware: ({
             getProviderState,

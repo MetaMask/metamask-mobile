@@ -7,7 +7,7 @@ import { SnapId } from '@metamask/snaps-sdk';
 
 import Engine from '../Engine/Engine';
 import { RPCMethodsMiddleParameters } from '../RPCMethods/RPCMethodMiddleware';
-import { BaseBridge } from '../RPC/BaseBridge';
+import { BaseBridge, TransportType } from '../RPC/BaseBridge';
 
 /**
  * Type definition for the GetRPCMethodMiddleware function.
@@ -42,6 +42,7 @@ export default class SnapBridge extends BaseBridge {
       connectionStream,
       origin: snapId,
       subjectType: SubjectType.Snap,
+      transportType: TransportType.Browser,
       getRPCMethodMiddleware: ({ hostname }) =>
         getRPCMethodMiddleware({
           hostname,
