@@ -2168,10 +2168,11 @@ describe('QrScanner', () => {
         });
 
         await waitFor(() => {
-          expect(screen.getByText('Connection failed')).toBeOnTheScreen();
+          expect(screen.getByText("Couldn't start camera")).toBeOnTheScreen();
           expect(screen.getByText('Try again')).toBeOnTheScreen();
         });
         expect(mockGoBack).not.toHaveBeenCalled();
+        expect(screen.queryByText('Connection failed')).toBeNull();
         expect(reportQrSyncFailure).toHaveBeenCalledWith(cameraError, {
           surface: 'scanner',
           operation: 'camera_error',

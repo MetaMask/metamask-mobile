@@ -7081,6 +7081,8 @@
         "expired_qr_description": "Generate a new QR code on your extension and scan it again within 60 seconds.",
         "connection_failed_title": "Connection failed",
         "connection_failed_description": "We couldn't connect to your extension. Try scanning again.",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "Try again",
         "permission_title": "Turn on camera access",
         "permission_description": "To scan a QR code, you'll need to give MetaMask camera access from your device's settings menu.",

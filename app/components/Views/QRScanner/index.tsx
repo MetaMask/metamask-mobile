@@ -83,6 +83,7 @@ const ADD_DEVICE_ERROR_STATES = new Set<AddDeviceScannerUiState>([
   AddDeviceScannerUiState.InvalidQr,
   AddDeviceScannerUiState.ExpiredQr,
   AddDeviceScannerUiState.ConnectionFailed,
+  AddDeviceScannerUiState.CameraError,
 ]);
 
 const frameImage = require('../../../images/frame.png'); // eslint-disable-line import-x/no-commonjs
@@ -841,7 +842,7 @@ const QRScanner = ({
         });
         shouldReadBarCodeRef.current = false;
         setIsCameraActive(false);
-        setAddDeviceScannerUiState(AddDeviceScannerUiState.ConnectionFailed);
+        setAddDeviceScannerUiState(AddDeviceScannerUiState.CameraError);
         return;
       }
 
