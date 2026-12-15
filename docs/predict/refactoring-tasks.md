@@ -93,7 +93,7 @@ These tasks are prerequisites for other work and have the highest impact on main
 
 - **Files**:
   - `app/components/Nav/App/ControllerEventToastBridge/ControllerEventToastBridge.tsx` (current global event bridge)
-  - `app/components/Nav/App/App.tsx` (mounts `ControllerEventToastBridge` and `ToasterOverlay`)
+  - `app/components/Nav/App/App.tsx` (mounts `ControllerEventToastBridge` and `Toaster`)
   - `app/components/UI/Predict/hooks/usePredictToastRegistrations.tsx`
   - `app/components/UI/PredictNext/notifications/usePredictOrderToastRegistrations.ts`
   - `app/components/UI/PredictNext/notifications/usePredictDepositToastRegistrations.ts`

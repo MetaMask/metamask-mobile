@@ -118,11 +118,6 @@
       "count": 1
     }
   },
-  "app/component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/AccountListFooter/AccountListFooter.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/component-library/components-temp/MultichainAccounts/MultichainAccountSelectorList/MultichainAccountSelectorList.tsx": {
     "typescript/no-floating-promises": {
       "count": 2
@@ -3938,7 +3933,7 @@
   },
   "app/components/UI/DeleteWalletModal/index.test.tsx": {
     "typescript/promise-function-async": {
-      "count": 3
+      "count": 1
     }
   },
   "app/components/UI/DeleteWalletModal/index.tsx": {
@@ -4773,19 +4768,11 @@
     }
   },
   "app/components/UI/Identity/BackupAndSyncToggle/BackupAndSyncToggle.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 2
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     },
     "typescript/unbound-method": {
       "count": 2
-    }
-  },
-  "app/components/UI/Identity/ConfirmTurnOnBackupAndSyncModal/ConfirmTurnOnBackupAndSyncModal.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/UI/KYC/Views/EmailAdapter.tsx": {
@@ -5926,7 +5913,7 @@
   },
   "app/components/UI/Perps/Views/PerpsModeSelectionView/PerpsModeSelectionView.view.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 6
+      "count": 4
     }
   },
   "app/components/UI/Perps/Views/PerpsOrderBookView/PerpsOrderBookView.test.tsx": {
@@ -6218,7 +6205,7 @@
   },
   "app/components/UI/Perps/Views/PerpsTPSLView/PerpsTPSLView.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 11
@@ -9353,11 +9340,6 @@
     },
     "typescript/promise-function-async": {
       "count": 10
-    }
-  },
-  "app/components/UI/PredictNext/views/PredictEvent/internal/EventHeaders.tsx": {
-    "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 2
     }
   },
   "app/components/UI/PredictNext/views/PredictEvent/internal/EventMarketList.view.test.tsx": {
@@ -14331,11 +14313,6 @@
       "count": 1
     }
   },
-  "app/components/Views/AndroidBackHandler/index.tsx": {
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    }
-  },
   "app/components/Views/Asset/ActivityHeader.styles.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 1
@@ -14540,9 +14517,6 @@
     }
   },
   "app/components/Views/EditAccountName/EditAccountName.tsx": {
-    "typescript/no-misused-promises": {
-      "count": 1
-    },
     "typescript/unbound-method": {
       "count": 2
     }
@@ -15761,11 +15735,6 @@
   },
   "app/components/Views/ProSubscription/utils/waitForMembershipTopUp.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
-  "app/components/Views/ProtectWalletMandatoryModal/ProtectWalletMandatoryModal.test.tsx": {
-    "typescript/promise-function-async": {
       "count": 1
     }
   },
@@ -17726,11 +17695,6 @@
       "count": 1
     }
   },
-  "app/components/Views/confirmations/components/custom-amount/custom-amount-buy/custom-amount-buy.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/components/custom-amount/custom-amount-confirm-button/custom-amount-confirm-button.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
@@ -17754,14 +17718,6 @@
   "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/components/developer/confirmations-developer-options/confirmations-developer-options.tsx": {
-    "typescript/no-floating-promises": {
-      "count": 7
-    },
-    "typescript/no-misused-promises": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/components/footer/footer.tsx": {
@@ -17828,11 +17784,6 @@
   "app/components/Views/confirmations/components/info/contract-interaction/contract-interaction.test.tsx": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 2
-    }
-  },
-  "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.styles.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.test.tsx": {
@@ -21152,9 +21103,6 @@
   "app/core/QrSync/QrSyncController.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 5
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/core/QrSync/QrSyncController.ts": {
