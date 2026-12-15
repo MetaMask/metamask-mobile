@@ -12,6 +12,8 @@ ignores:
   - '@lavamoat/allow-scripts'
   - '@lavamoat/git-safe-dependencies'
   - 'babel-plugin-inline-import'
+  # @sentry/react-native 8.28.1 depends on this exact copy. The direct pin keeps it aligned with @sentry/core.
+  - '@sentry/react'
   # These dependencies are needed for react-compiler - https://react.dev/learn/react-compiler#using-react-compiler-with-react-17-or-18
   - 'react-compiler-runtime'
   # This is used on the patch for TokenRatesController of Assets controllers, for we to be able to use the last version of it
