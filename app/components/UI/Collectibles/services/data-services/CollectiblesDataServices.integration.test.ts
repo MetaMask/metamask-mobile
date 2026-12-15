@@ -3,6 +3,7 @@ import { InfiniteQueryObserver, onlineManager } from '@tanstack/query-core';
 import { Messenger } from '@metamask/messenger';
 import { createUIQueryClient } from '@metamask/react-data-query';
 import { createDeferredPromise } from '@metamask/utils';
+import { HttpError } from '@metamask/controller-utils';
 import { CollectiblesApiDataService } from './CollectiblesApiDataService';
 import { collectiblesQueryKeys } from './collectiblesQueryKeys';
 import { MockCollectiblesApiClient } from '../clients/MockCollectiblesApiClient';
@@ -52,6 +53,83 @@ describe('Collectibles data service integration', () => {
     });
     return { ...clients, api, ui };
   };
+
+  it('refreshes Epic intervals through the Messenger query bridge on invalidation', async () => {
+    const { ui, collectiblesApi } = setup();
+    const request = { packType: 'pack_partner:pokemon_25', limit: 20 };
+    const key = collectiblesQueryKeys.api(
+      'getPackTypeEpicIntervals',
+      'devnet:public',
+      request,
+    );
+    const read = jest.spyOn(collectiblesApi, 'getPackTypeEpicIntervals');
+    const initial = await ui.query<
+      Awaited<
+        ReturnType<CollectiblesApiDataService['getPackTypeEpicIntervals']>
+      >
+    >({ queryKey: key });
+    const changed = { items: [] };
+    read.mockResolvedValue(changed);
+
+    await ui.invalidateQueries({ queryKey: key });
+    const result = await ui.query({ queryKey: key });
+
+    expect(initial.items.map(({ status }) => status)).toEqual([
+      'ongoing',
+      'completed',
+    ]);
+    expect(result).toEqual(changed);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenLastCalledWith(request);
+  });
+
+  it.each([
+    { packType: 'pack_partner:pokemon_25', limit: 1 },
+    { packType: 'pack_partner:pokemon_50', limit: 20 },
+  ])('isolates Epic interval cache entries for %j', async (otherRequest) => {
+    const { api, collectiblesApi } = setup();
+    const request = { packType: 'pack_partner:pokemon_25', limit: 20 };
+    const read = jest.spyOn(collectiblesApi, 'getPackTypeEpicIntervals');
+
+    await api.getPackTypeEpicIntervals('devnet:public', request);
+    await api.getPackTypeEpicIntervals('devnet:public', request);
+    await api.getPackTypeEpicIntervals('devnet:public', otherRequest);
+
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenLastCalledWith(otherRequest);
+  });
+
+  it('retries a transient Epic interval read failure through the shared read policy', async () => {
+    const { api, collectiblesApi } = setup();
+    const expected = { items: [] };
+    const read = jest
+      .spyOn(collectiblesApi, 'getPackTypeEpicIntervals')
+      .mockRejectedValueOnce(new HttpError(503, 'Temporarily unavailable'))
+      .mockResolvedValue(expected);
+
+    const result = await api.getPackTypeEpicIntervals('devnet:public', {
+      packType: 'pack_partner:pokemon_25',
+    });
+
+    expect(result).toEqual(expected);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('propagates rejected Epic interval reads without retrying HTTP 400', async () => {
+    const { api, collectiblesApi } = setup();
+    const failure = new HttpError(400, 'Limit out of range');
+    const read = jest
+      .spyOn(collectiblesApi, 'getPackTypeEpicIntervals')
+      .mockRejectedValue(failure);
+
+    const result = api.getPackTypeEpicIntervals('devnet:public', {
+      packType: 'pack_partner:pokemon_25',
+      limit: 101,
+    });
+
+    await expect(result).rejects.toBe(failure);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
 
   it('reports a lost connection instead of pausing background reads indefinitely', async () => {
     const { collectiblesApi, api } = setup();

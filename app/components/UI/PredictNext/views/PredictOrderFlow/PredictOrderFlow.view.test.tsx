@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Linking, StyleSheet } from 'react-native';
+import InAppBrowser from 'react-native-inappbrowser-reborn';
 import { Text, Button } from '@metamask/design-system-react-native';
 
 import { strings } from '../../../../../../locales/i18n';
@@ -1638,7 +1639,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '20',
-      allowFractionalContracts: false,
+      allowFractionalContracts: true,
       // Phone-generated per quote; the preview stores it as `client_order_id`.
       idempotencyKey: expect.any(String),
     });
@@ -1732,7 +1733,7 @@ describe('PredictOrderFlow', () => {
       marketId: 'KXTEST-26-A',
       side: 'yes',
       amount: '5',
-      allowFractionalContracts: false,
+      allowFractionalContracts: true,
       idempotencyKey: expect.any(String),
     });
   });
@@ -1804,7 +1805,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '10',
-        allowFractionalContracts: false,
+        allowFractionalContracts: true,
         idempotencyKey: expect.any(String),
       });
       expect(
@@ -1830,7 +1831,7 @@ describe('PredictOrderFlow', () => {
         marketId: 'KXTEST-26-A',
         side: 'yes',
         amount: '25',
-        allowFractionalContracts: false,
+        allowFractionalContracts: true,
         idempotencyKey: expect.any(String),
       });
     });
@@ -2336,86 +2337,136 @@ describe('PredictOrderFlow', () => {
     });
   }, 30000);
 
-  describe('a fractional quote', () => {
-    const FractionalBuyProbe = () => (
-      <BuyOrderProbe
-        market={{ ...orderMarket, fractionalTradingEnabled: true }}
-      />
-    );
-
-    /** The predict-api quote for $20 at 46.51¢ (va-mmcx-predict-api#120):
-     * 41.22 contracts when the preview asks for fractions, else 41. A
-     * `staleContracts` quote ignores the preview's ask. */
-    const buyQuote = async (
-      Component: React.ComponentType,
-      staleContracts?: number,
-    ) => {
-      stubFetch((url, init) => {
-        const ask =
-          PREVIEW_URL.test(String(url)) && typeof init?.body === 'string'
-            ? (JSON.parse(init.body) as { allowFractionalContracts?: boolean })
-            : {};
-        return {
+  // At a 73¢ ask the API rounds the cost and each 1¢ per-contract fee
+  // up to cents. The local signing cap instead rounds the sum once.
+  it.each([
+    [undefined, '1', '1.31', '0.96', '0.02', '0.04', '0.99'],
+    [undefined, '10', '13.31', '9.72', '0.14', '0.28', '9.99'],
+    [false, '10', '13.31', '9.72', '0.14', '0.28', '9.99'],
+    [true, '10', '13.31', '9.72', '0.14', '0.28', '9.99'],
+  ])(
+    'quotes, signs and displays a fractional buy with catalog flag %p and $%s entered',
+    async (catalogFlag, amount, count, cost, feeComponent, fee, maxCost) => {
+      const market =
+        catalogFlag === undefined
+          ? orderMarket
+          : { ...orderMarket, fractionalTradingEnabled: catalogFlag };
+      const FixedBookBuyProbe = (): React.JSX.Element => (
+        <BuyOrderProbe market={market} />
+      );
+      const total = `${amount}.00`;
+      stubFetch(
+        () => ({
           body: makePreview({
-            estimatedContracts:
-              staleContracts ??
-              (ask.allowFractionalContracts === true ? 41.22 : 41),
+            requestedAmount: total,
+            orderAmount: cost,
+            estimatedContracts: Number(count),
+            averagePrice: '0.7300',
+            limitPrice: '0.7300',
+            fee,
+            feeBreakdown: [
+              { source: 'venue', amount: feeComponent },
+              { source: 'metamask', amount: feeComponent },
+            ],
+            totalDebit: total,
+            potentialPayout: count,
+            potentialProfit: amount === '1' ? '0.31' : '3.31',
           }),
-        };
+        }),
+        {
+          commit: () => ({
+            body: makeReceipt({
+              requestedMaxSpend: total,
+              quotedContracts: Number(count),
+              filledContracts: count,
+              actualSpend: cost,
+              averageFillPrice: '0.7300',
+              fee,
+              chargedFee: fee,
+              actualDebit: total,
+              payoutExposure: count,
+            }),
+          }),
+        },
+      );
+
+      await openSheet(FixedBookBuyProbe);
+      await typeAndQuote(amount);
+
+      expect(previewCalls()[0]?.body).toEqual({
+        marketId: market.id,
+        side: orderOutcome.side,
+        amount,
+        allowFractionalContracts: true,
+        idempotencyKey: expect.any(String),
       });
-      await openSheet(Component);
-      await typeAndQuote('20');
-      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
-    };
-
-    it('shows the quoted hundredths of a contract in Price details', async () => {
-      stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.22 }) }));
-      await openSheet(FractionalBuyProbe);
-      await typeAndQuote('20');
-
-      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.TO_WIN));
-
+      const toWin = screen.getByTestId(PredictOrderFlowTestIds.TO_WIN);
+      expect(toWin).toHaveTextContent(`To win $${count}`, { exact: true });
+      fireEvent.press(toWin);
+      const details = within(
+        screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN),
+      );
       expect(
-        within(screen.getByTestId(PredictOrderFlowTestIds.BREAKDOWN)).getByText(
-          '~41.22 shares at 46.5¢ each. Final amount may vary based on order book availability.',
+        details.getByText(
+          `~${count} shares at 73¢ each. Final amount may vary based on order book availability.`,
         ),
       ).toBeOnTheScreen();
-    });
-
-    it('asks for fractions and signs the quoted hundredths on a fractional Market', async () => {
-      await buyQuote(FractionalBuyProbe);
-      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
-
-      expect(previewCalls()[0]?.body).toMatchObject({
-        allowFractionalContracts: true,
-      });
-      // 2000 cents / (46.51 + 2) cents per contract is 41.228..., so 41.22.
-      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.22' });
-    }, 30000);
-
-    it('asks for whole contracts and signs them on a whole-only Market', async () => {
-      await buyQuote(BuyProbe);
-      await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED);
-
-      expect(previewCalls()[0]?.body).toMatchObject({
-        allowFractionalContracts: false,
-      });
-      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
-    }, 30000);
-
-    it('floors a stale fractional quote on a whole-only Market, which the commit route refuses', async () => {
-      await buyQuote(BuyProbe, 41.5);
-
-      await screen.findByTestId(PredictOrderFlowTestIds.EXPIRED);
-      expect(previewCalls()[0]?.body).toMatchObject({
-        allowFractionalContracts: false,
-      });
-      expect(commitCalls()[0]?.body).toMatchObject({ count: '41.00' });
       expect(
-        screen.queryByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED),
-      ).toBeNull();
-    }, 30000);
-  });
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_ORDER_AMOUNT),
+      ).toHaveTextContent(`$${cost}`);
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_METAMASK_FEE),
+      ).toHaveTextContent(`$${feeComponent}`);
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_EXCHANGE_FEE),
+      ).toHaveTextContent(`$${feeComponent}`);
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.DETAILS_TOTAL),
+      ).toHaveTextContent(`$${total}`);
+      expect(
+        details.getByTestId(PredictOrderFlowTestIds.MAX_COST),
+      ).toHaveTextContent(`$${maxCost}`);
+      fireEvent.press(
+        details.getByTestId(PredictOrderFlowTestIds.BREAKDOWN_CLOSE),
+      );
+      fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
+
+      const receipt = within(
+        await screen.findByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED),
+      );
+      expect(commitCalls()[0]?.body).toMatchObject({
+        count,
+        price: '0.7300',
+        reduce_only: false,
+      });
+      expect(
+        receipt.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
+      ).toHaveTextContent(count, { exact: true });
+      expect(
+        receipt.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
+      ).toHaveTextContent(`$${count}`, { exact: true });
+      expect(
+        receipt.getByTestId(PredictOrderFlowTestIds.FEE),
+      ).toHaveTextContent(`$${fee}`, { exact: true });
+      expect(
+        receipt.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+      ).toHaveTextContent(`$${total}`, { exact: true });
+    },
+    30000,
+  );
+
+  it('keeps an over-quote within the signed spend even when the commit route refuses the lower count', async () => {
+    stubFetch(() => ({ body: makePreview({ estimatedContracts: 41.5 }) }));
+
+    await buyOrder();
+    await screen.findByTestId(PredictOrderFlowTestIds.EXPIRED);
+
+    // The 46.51¢ limit plus a 2¢ fee ceiling covers 41.22, not 41.50.
+    expect(commitCalls()[0]?.body).toMatchObject({ count: '41.22' });
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.RECEIPT_FILLED),
+    ).toBeNull();
+  }, 30000);
 
   it('refuses a Buy after the reviewed preview is revoked by the service lifecycle', async () => {
     stubFetch(() => ({ body: makePreview() }));
@@ -2794,29 +2845,64 @@ describe('PredictOrderFlow', () => {
 
   it('renders a fractional partial Fill with an exact remainder', async () => {
     // 12.5 - 7.29 in floating point is 5.209999999999999.
-    stubFetch(() => ({ body: makePreview() }), {
-      commit: () => ({
-        body: makeReceipt({
-          status: 'partially_filled',
-          quotedContracts: 12.5,
-          filledContracts: '7.29',
-          actualSpend: '3.54',
-          averageFillPrice: '0.4855',
-          fee: '0.15',
-          payoutExposure: '7.29',
+    stubFetch(
+      () => ({
+        body: makePreview({
+          estimatedContracts: 12.5,
+          orderAmount: '6.07',
+          averagePrice: '0.4855',
+          limitPrice: '0.4855',
+          fee: '0.26',
+          feeBreakdown: [
+            { source: 'venue', amount: '0.13' },
+            { source: 'metamask', amount: '0.13' },
+          ],
+          totalDebit: '6.33',
+          potentialPayout: '12.50',
+          potentialProfit: '6.17',
         }),
       }),
-    });
+      {
+        commit: () => ({
+          body: makeReceipt({
+            status: 'partially_filled',
+            quotedContracts: 12.5,
+            filledContracts: '7.29',
+            actualSpend: '3.54',
+            averageFillPrice: '0.4855',
+            fee: '0.15',
+            chargedFee: '0.15',
+            actualDebit: '3.69',
+            payoutExposure: '7.29',
+          }),
+        }),
+      },
+    );
 
     await buyOrder();
 
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.REMAINDER),
+      ).toHaveTextContent(/7\.29 of 12\.5 shares filled/);
+      expect(
+        screen.getByText(/remaining 5\.21 were canceled/),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
+      ).toHaveTextContent('7.29');
+    });
     expect(
-      await screen.findByTestId(PredictOrderFlowTestIds.REMAINDER),
-    ).toHaveTextContent(/7\.29 of 12\.5 shares filled/);
-    expect(screen.getByText(/remaining 5\.21 were canceled/)).toBeOnTheScreen();
+      screen.getByTestId(PredictOrderFlowTestIds.PAYOUT_EXPOSURE),
+    ).toHaveTextContent('$7.29', { exact: true });
+    expect(screen.getByTestId(PredictOrderFlowTestIds.FEE)).toHaveTextContent(
+      '$0.15',
+      { exact: true },
+    );
     expect(
-      screen.getByTestId(PredictOrderFlowTestIds.FILLED_CONTRACTS),
-    ).toHaveTextContent('7.29');
+      screen.getByTestId(PredictOrderFlowTestIds.ACTUAL_SPEND),
+    ).toHaveTextContent('$3.69', { exact: true });
+    expect(commitCalls()[0]?.body).toMatchObject({ count: '12.50' });
   }, 30000);
 
   it('renders a zero Fill with the Order-not-filled treatment and a re-quote', async () => {
@@ -3399,9 +3485,17 @@ describe('PredictOrderFlow', () => {
     expect(screen.queryByTestId(PredictOrderFlowTestIds.REVIEW)).toBeNull();
   }, 30000);
 
-  it('links the backend-owned terms URL when the venue publishes one', async () => {
+  it('opens the backend-owned terms URL in the in-app browser when the venue publishes one', async () => {
     stubBalance({ termsUrl: 'https://kalshi.com/regulatory/agreement' });
+    jest.spyOn(InAppBrowser, 'isAvailable').mockResolvedValue(true);
+    const open = jest
+      .spyOn(InAppBrowser, 'open')
+      .mockResolvedValue({ type: 'cancel' });
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    // testSetup replaces Linking.openURL with a shared jest.fn, so spyOn
+    // returns that same mock and restoreAllMocks keeps its calls. Clear them,
+    // or another test's Learn more press is counted here.
+    openURL.mockClear();
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
@@ -3409,9 +3503,15 @@ describe('PredictOrderFlow', () => {
 
     fireEvent.press(await screen.findByText('Learn more'));
 
-    expect(openURL).toHaveBeenCalledWith(
-      'https://kalshi.com/regulatory/agreement',
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        'https://kalshi.com/regulatory/agreement',
+      ),
     );
+    expect(openURL).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+    ).toBeOnTheScreen();
   });
 
   it('renders no terms link when the venue publishes none, and survives open failures', async () => {
@@ -3431,7 +3531,13 @@ describe('PredictOrderFlow', () => {
 
   it('does not break the Order flow when the terms URL fails to open', async () => {
     stubBalance({ termsUrl: 'https://kalshi.com/regulatory/agreement' });
-    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('cannot open'));
+    jest.spyOn(InAppBrowser, 'isAvailable').mockResolvedValue(true);
+    jest
+      .spyOn(InAppBrowser, 'open')
+      .mockRejectedValue(new Error('browser unavailable'));
+    const openURL = jest
+      .spyOn(Linking, 'openURL')
+      .mockRejectedValue(new Error('cannot open'));
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
@@ -3439,6 +3545,13 @@ describe('PredictOrderFlow', () => {
 
     fireEvent.press(await screen.findByText('Learn more'));
 
+    // The in-app failure falls back to Linking, which fails too; both are
+    // only logged.
+    await waitFor(() =>
+      expect(openURL).toHaveBeenCalledWith(
+        'https://kalshi.com/regulatory/agreement',
+      ),
+    );
     expect(
       screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
     ).toBeOnTheScreen();
