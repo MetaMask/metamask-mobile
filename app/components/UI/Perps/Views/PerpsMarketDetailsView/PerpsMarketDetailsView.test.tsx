@@ -2785,9 +2785,6 @@ describe('PerpsMarketDetailsView', () => {
         if (selector === mockSelectPerpsEligibility) {
           return true;
         }
-        if (selector === selectPerpsAdvancedChartEnabledFlag) {
-          return true;
-        }
         if (selector === selectPerpsRelatedMarketsEnabledFlag) {
           return false;
         }
