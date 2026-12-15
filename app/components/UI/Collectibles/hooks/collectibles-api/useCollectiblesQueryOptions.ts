@@ -1,5 +1,4 @@
 import { useSelector } from 'react-redux';
-import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { selectIsUnlocked } from '../../../../../selectors/keyringController';
 
 /**
@@ -9,9 +8,8 @@ import { selectIsUnlocked } from '../../../../../selectors/keyringController';
  */
 export function useCollectiblesQueryOptions(enabled = true) {
   const isUnlocked = useSelector(selectIsUnlocked);
-  const isOnline = useNetworkTier() !== 'NONE';
   return {
-    enabled: enabled && isUnlocked && isOnline,
+    enabled: enabled && isUnlocked,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   };

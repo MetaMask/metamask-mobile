@@ -5,5 +5,9 @@ import { useCollectiblesQueryOptions } from './useCollectiblesQueryOptions';
 export function useWalletCards(address: string, { enabled = true } = {}) {
   const options = useCollectiblesQueryOptions(enabled);
 
-  return useQuery({ ...walletCardsQuery({ address }), ...options });
+  return useQuery({
+    ...walletCardsQuery({ address }),
+    ...options,
+    networkMode: 'always',
+  });
 }

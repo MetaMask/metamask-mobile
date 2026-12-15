@@ -4,7 +4,7 @@
 factory from `services/data-services/collectiblesQueryKeys.ts` and return its
 result unchanged. The factories own every query key, so the data service,
 invalidation and hooks share one definition. Add a hook when a screen reads the
-endpoint. `useCollectiblesQueryOptions` pauses reads while locked or offline and
+endpoint. `useCollectiblesQueryOptions` pauses reads while locked and
 disables focus/reconnect refetches to avoid requesting a bearer token before React
 processes an auto-lock.
 
@@ -24,7 +24,7 @@ The current API returns indexed openings; the generic hook adds no filtering.
 `pullCount` excludes both Epic boundaries; consecutive Epics have a zero count.
 An empty list means no Epic baseline was observed. Counts and ordering come from
 the API; the hook does not calculate odds or intervals. Unknown network quality
-allows reads; offline or explicitly disabled queries do not fetch. Polling is disabled by
+allows reads; explicitly disabled queries do not fetch. Polling is disabled by
 default; screens can supply `refetchInterval` or explicitly refresh. Queries and
 polling pause while the wallet is locked.
 

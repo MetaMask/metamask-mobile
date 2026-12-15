@@ -109,14 +109,6 @@ it('shows the cached catalogue when the screen mounts again', async () => {
   expect(result.current.data).toEqual({ items: [], nextCursor: null });
 });
 
-it('does not read while offline', () => {
-  jest.mocked(useNetworkTier).mockReturnValue('NONE');
-
-  setup(() => usePackTypes());
-
-  expect(read).not.toHaveBeenCalled();
-});
-
 describe.each([
   { name: 'usePackTypes', useRead: () => usePackTypes() },
   {
