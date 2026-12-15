@@ -1,4 +1,8 @@
-import bannersReducer, { BannersState, dismissBanner } from './index';
+import bannersReducer, {
+  BannersState,
+  dismissBanner,
+  restoreBanner,
+} from './index';
 import { Action } from '@reduxjs/toolkit';
 
 interface RehydrateAction extends Action<'persist/REHYDRATE'> {
@@ -66,6 +70,29 @@ describe('bannersReducer', () => {
       expect(finalState).toEqual({
         dismissedBanners: [bannerId1, bannerId2],
       });
+    });
+
+    it('removes only the restored banner id from dismissedBanners', () => {
+      const state: BannersState = {
+        dismissedBanners: ['test-banner-1', 'test-banner-2'],
+      };
+
+      expect(bannersReducer(state, restoreBanner('test-banner-1')))
+        .toMatchInlineSnapshot(`
+        {
+          "dismissedBanners": [
+            "test-banner-2",
+          ],
+        }
+      `);
+    });
+
+    it('leaves dismissedBanners unchanged when restoring an id that was never dismissed', () => {
+      const state: BannersState = { dismissedBanners: ['test-banner-1'] };
+
+      expect(bannersReducer(state, restoreBanner('test-banner-2'))).toEqual(
+        state,
+      );
     });
 
     describe('REHYDRATE action', () => {

@@ -417,6 +417,131 @@ describe('GetStartedBanner', () => {
     expect(screen.getByText(copy('verified', 'title'))).toBeOnTheScreen();
   });
 
+  describe('after the verified card was closed', () => {
+    const VERIFIED_DISMISSAL = 'predict-kalshi-kyc-verified';
+
+    const renderWithClosedVerified = (
+      kalshi?: {
+        status: KycStepStatus;
+        reasons?: string[];
+        step?: KycStepObject;
+      },
+      dismissedBanners: string[] = [VERIFIED_DISMISSAL],
+    ) =>
+      renderWithProvider(
+        <GetStartedBanner setupGuard={{ guard: mockGuard }} />,
+        {
+          state: {
+            banners: { dismissedBanners },
+            engine: {
+              backgroundState: {
+                VendorOnboardingController: {
+                  vendors: kalshi ? { kalshi: { reasons: [], ...kalshi } } : {},
+                },
+              },
+            },
+          },
+        },
+      );
+
+    it('still shows every other state, so the user can redo KYC', () => {
+      const cards = [
+        undefined,
+        { status: 'none', step: { id: 'mfa' } },
+        { status: 'none', step: { id: 'kalshi_phone_link' } },
+        { status: 'retry', reasons: ['edd_required'] },
+        { status: 'retry', reasons: ['selfie_required'] },
+        { status: 'pending' },
+        { status: 'rejected' },
+      ].map((kalshi) => {
+        const screen = renderWithClosedVerified(
+          kalshi as Parameters<typeof renderWithClosedVerified>[0],
+        );
+        const text = visibleText(screen.toJSON());
+        screen.unmount();
+        return text;
+      });
+
+      expect(cards).toMatchInlineSnapshot(`
+[
+  [
+    "Get started in a few steps",
+    "Verify your identity and sign in with Kalshi to trade prediction markets.",
+    "Get started",
+  ],
+  [
+    "Get started in a few steps",
+    "Verify your identity and sign in with Kalshi to trade prediction markets.",
+    "Get started",
+  ],
+  [
+    "Finish verifying your identity",
+    "Pick up where you left off. Kalshi still needs a few details from you.",
+    "Continue",
+  ],
+  [
+    "Kalshi needs to confirm it’s still you",
+    "Confirm your identity to keep trading. It takes a few minutes.",
+    "Continue",
+  ],
+  [
+    "One more step to verify",
+    "Take a quick selfie to finish verifying.",
+    "Continue",
+  ],
+  [
+    "Verifying your identity",
+    "We’re reviewing your details. We’ll let you know when the check is complete.",
+  ],
+  [
+    "Kalshi couldn’t verify your identity",
+    "You can’t trade prediction markets right now. Contact Kalshi support for help.",
+  ],
+]
+`);
+    });
+
+    it('forgets the closed verified card once Kalshi reports another state', () => {
+      const screen = renderWithClosedVerified(undefined, [
+        'other-banner',
+        VERIFIED_DISMISSAL,
+      ]);
+
+      expect(screen.store.getState().banners.dismissedBanners).toEqual([
+        'other-banner',
+      ]);
+    });
+
+    it('keeps the verified card closed while Kalshi still reports it', () => {
+      const screen = renderWithClosedVerified({ status: 'approved' });
+
+      expect(screen.toJSON()).toBeNull();
+      expect(screen.store.getState().banners.dismissedBanners).toEqual([
+        VERIFIED_DISMISSAL,
+      ]);
+    });
+
+    it('shows the verified card again when the user is verified after a reset', () => {
+      const afterReset = renderWithClosedVerified(undefined);
+      const { banners } = afterReset.store.getState();
+      afterReset.unmount();
+
+      const verifiedAgain = renderWithClosedVerified(
+        { status: 'approved' },
+        banners.dismissedBanners,
+      );
+
+      expect(
+        verifiedAgain.getByText(copy('verified', 'title')),
+      ).toBeOnTheScreen();
+      expect(
+        verifiedAgain.getByTestId(
+          PredictHomeTestIds.GET_STARTED_BANNER_DISMISS,
+        ),
+      ).toBeOnTheScreen();
+    });
+  });
+
   it('logs, and still shows, when kyc-api cannot be reached', async () => {
     refreshStep.mockRejectedValue(new Error('offline'));
     const screen = render();

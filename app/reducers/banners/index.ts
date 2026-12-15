@@ -24,6 +24,11 @@ const bannersSlice = createSlice({
         state.dismissedBanners.push(action.payload);
       }
     },
+    restoreBanner: (state, action: PayloadAction<string>) => {
+      state.dismissedBanners = state.dismissedBanners.filter(
+        (id) => id !== action.payload,
+      );
+    },
   },
   extraReducers: (builder) => {
     builder.addCase('persist/REHYDRATE', (state, action: RehydrateAction) => {
@@ -40,5 +45,5 @@ const bannersSlice = createSlice({
   },
 });
 
-export const { dismissBanner } = bannersSlice.actions;
+export const { dismissBanner, restoreBanner } = bannersSlice.actions;
 export default bannersSlice.reducer;

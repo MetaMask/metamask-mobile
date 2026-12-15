@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { useEffect, type ReactNode } from 'react';
 import { Image, Pressable } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
@@ -22,7 +22,10 @@ import {
   type KalshiBannerState,
   useKalshiBannerState,
 } from '../../../../KYC/Kalshi/kalshiBannerState';
-import { dismissBanner } from '../../../../../../reducers/banners';
+import {
+  dismissBanner,
+  restoreBanner,
+} from '../../../../../../reducers/banners';
 import { selectDismissedBanners } from '../../../../../../selectors/banner';
 import VerifiedCheckAnimation from '../../../../KYC/components/VerifiedCheckAnimation';
 import MoneyVbaHomeCardHeroAnimation from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
@@ -76,6 +79,8 @@ const noop = () => undefined;
 /** The id a closed banner state is kept under in the persisted `banners` slice. */
 const getDismissedBannerId = (state: KalshiBannerState): string =>
   `predict-kalshi-kyc-${state}`;
+
+const VERIFIED_DISMISSED_BANNER_ID = getDismissedBannerId('verified');
 
 /**
  * The green verified tick, from `VerifiedCheckAnimation`. The tick and its
@@ -313,6 +318,17 @@ export const GetStartedBanner = ({
     !config.isDismissible ||
     !dismissedBanners.includes(getDismissedBannerId(bannerState));
   const analytics = useVerificationCardAnalytics(bannerState, isShown);
+  // A closed verified card applies to that verification only. Once Kalshi
+  // reports anything else (identity data deleted, wallet reset, a step-up),
+  // the next verification shows the card again.
+  const hasClosedVerified = dismissedBanners.includes(
+    VERIFIED_DISMISSED_BANNER_ID,
+  );
+  useEffect(() => {
+    if (bannerState !== 'verified' && hasClosedVerified) {
+      dispatch(restoreBanner(VERIFIED_DISMISSED_BANNER_ID));
+    }
+  }, [bannerState, hasClosedVerified, dispatch]);
 
   if (!isShown) {
     return null;

@@ -1,5 +1,6 @@
 import '../../../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import type { VendorOnboardingControllerState } from '@metamask/kyc-controller';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
 import {
@@ -9,7 +10,10 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { findTrackedEvent } from '../../../../../../tests/component-view/helpers/analytics';
 import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
-import { createComponentViewQueryClient } from '../../../../../../tests/component-view/render';
+import {
+  createComponentViewQueryClient,
+  getRouteProbeTestId,
+} from '../../../../../../tests/component-view/render';
 import {
   PREDICT_KALSHI_KEYRING_ID,
   renderPredictNext,
@@ -18,6 +22,7 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { recordKalshiOnboardingStatus } from '../../accountReadiness';
 import { KALSHI_VENUE_ID } from '../../adapters/remote/KalshiRemoteAdapter';
+import { PredictNextRoutes } from '../../navigation/routes';
 import { portfolioQueries } from '../../queries/portfolioQueries';
 import { PredictHomeTestIds as Ids } from './PredictHome.testIds';
 
@@ -247,6 +252,82 @@ describe('Predict Home account readiness', () => {
     ).not.toBeOnTheScreen();
     expectNoBalanceOrActions(view);
     expectNoPortfolioReads();
+  });
+
+  describe('after the verified card was closed', () => {
+    type KalshiVendorState =
+      VendorOnboardingControllerState['vendors']['kalshi'];
+
+    const readKalshi = (
+      view: ReturnType<typeof renderPredictNext>,
+    ): KalshiVendorState =>
+      view.store.getState().engine.backgroundState.VendorOnboardingController
+        .vendors.kalshi;
+
+    const publishKalshi = (
+      view: ReturnType<typeof renderPredictNext>,
+      kalshi?: KalshiVendorState,
+    ): void => {
+      const kyc = createEngineStateHarness(
+        view.store,
+        'VendorOnboardingController',
+      );
+      const onboardingState =
+        view.store.getState().engine.backgroundState.VendorOnboardingController;
+      const { kalshi: _previous, ...otherVendors } = onboardingState.vendors;
+      try {
+        act(() =>
+          kyc.publish({
+            ...onboardingState,
+            vendors: kalshi ? { ...otherVendors, kalshi } : otherVendors,
+          }),
+        );
+      } finally {
+        kyc.cleanup();
+      }
+    };
+
+    const renderAfterClosingVerified = async () => {
+      const view = renderPredictNext(undefined, {
+        kalshiAccount: { ...APPROVED, onboardingStatus: 'approved' },
+      });
+      await view.findByText('Identity verified');
+      fireEvent.press(view.getByTestId(Ids.GET_STARTED_BANNER_DISMISS));
+      expect(view.queryByTestId(Ids.GET_STARTED_BANNER)).not.toBeOnTheScreen();
+      return view;
+    };
+
+    it('offers KYC again once the Kalshi onboarding is reset', async () => {
+      const view = await renderAfterClosingVerified();
+
+      publishKalshi(view);
+
+      await view.findByText('Get started in a few steps');
+      fireEvent.press(view.getByTestId(Ids.GET_STARTED_BANNER));
+      await waitFor(() =>
+        expect(
+          view.getByTestId(
+            getRouteProbeTestId(PredictNextRoutes.KALSHI_ONBOARDING),
+          ),
+        ).toBeOnTheScreen(),
+      );
+    });
+
+    it('shows the verified card again when the user is verified after a reset', async () => {
+      const view = await renderAfterClosingVerified();
+      const verified = readKalshi(view);
+
+      publishKalshi(view);
+      await view.findByText('Get started in a few steps');
+      publishKalshi(view, verified);
+
+      await waitFor(() =>
+        expect(
+          view.getByTestId(Ids.GET_STARTED_BANNER_DISMISS),
+        ).toBeOnTheScreen(),
+      );
+      expect(view.getByText('Identity verified')).toBeOnTheScreen();
+    });
   });
 
   it('retries the account status read after a failure instead of retrying the balance', async () => {
