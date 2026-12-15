@@ -45,8 +45,8 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetworkTier,
 }));
 
-jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: mockPayWithOptions }),
+jest.mock('#app/hooks/usePayTokens', () => ({
+  usePayTokens: () => mockPayWithOptions,
 }));
 
 jest.mock('../../primitives/Image', () => ({

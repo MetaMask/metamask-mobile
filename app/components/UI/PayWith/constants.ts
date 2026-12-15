@@ -11,5 +11,4 @@ export const usdcSolana: BridgeToken = {
   name: 'USD Coin',
   decimals: 6,
   chainId: SolScope.Mainnet,
-  tokenFiatAmount: 0,
 };

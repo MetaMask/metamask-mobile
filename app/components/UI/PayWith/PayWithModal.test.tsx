@@ -13,7 +13,7 @@ const mockToken = {
   chainId: '0x1',
   decimals: 6,
   balance: '100',
-  tokenFiatAmount: 100,
+  balanceFiat: '$100',
 } satisfies PayWithOption;
 
 jest.mock('#app/components/UI/Collectibles/components/Sheet', () => ({

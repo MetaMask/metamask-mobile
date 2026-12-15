@@ -10,7 +10,6 @@ interface Props {
   selectedOptionId: string | null;
   onSelect: (id: string) => void;
   onDismiss?: () => void;
-  currency?: string;
 }
 
 export function PayWithModal({
@@ -20,7 +19,6 @@ export function PayWithModal({
   selectedOptionId,
   onSelect,
   onDismiss,
-  currency,
 }: Props) {
   const close = () => ref.current?.dismiss();
 
@@ -34,7 +32,6 @@ export function PayWithModal({
       <BottomSheetHeader onClose={close}>{title}</BottomSheetHeader>
 
       <TokenPickerList
-        currency={currency}
         options={options}
         selectedOptionId={selectedOptionId}
         onSelect={handleSelect}

@@ -23,6 +23,7 @@ jest.mocked(ListItemSelect).mockImplementation((props) => (
     accessibilityState={{ selected: props.isSelected ?? false }}
   >
     <Text>{props.title as string}</Text>
+    <Text>{props.value}</Text>
   </Pressable>
 ));
 
@@ -33,7 +34,6 @@ jest.mock('../QuickBuy/components/QuickBuyTokenIcon', () => ({
 
 jest.mock('../../hooks/useFormatters', () => ({
   useFormatters: () => ({
-    formatCurrency: (v: number) => `$${v}`,
     formatToken: (v: number, s: string) => `${v} ${s}`,
   }),
 }));
@@ -47,7 +47,7 @@ const makeToken = (symbol: string) =>
     chainId: '0x1',
     decimals: 18,
     balance: '10',
-    tokenFiatAmount: 100,
+    balanceFiat: 'CA$100',
   }) satisfies PayWithOption;
 
 const usdc = makeToken('USDC');
@@ -66,6 +66,7 @@ describe('TokenPickerList', () => {
 
     expect(screen.getByText('USDC Token')).toBeOnTheScreen();
     expect(screen.getByText('ETH Token')).toBeOnTheScreen();
+    expect(screen.getAllByText('CA$100')).toHaveLength(2);
   });
 
   it('marks the selected token', () => {
