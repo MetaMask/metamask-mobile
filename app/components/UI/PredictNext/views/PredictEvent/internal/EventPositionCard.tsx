@@ -20,6 +20,7 @@ import {
 import {
   formatAskPrice,
   formatPercentValue,
+  formatPriceCents,
   getAskPricePercent,
 } from '../../../events/shared/formatting';
 import { isOutcomeTradeable } from '../../../events/shared/tradeable';
@@ -119,7 +120,7 @@ export const getPositionHoldingText = (
     return undefined;
   }
   const shares = formatSharesAmount(position.shares);
-  const averagePriceText = formatAskPrice(position.averagePrice);
+  const averagePriceText = formatPriceCents(position.averagePrice);
   return averagePriceText === undefined
     ? strings('predict_next.event.position.holding_shares', { shares })
     : strings('predict_next.event.position.holding', {

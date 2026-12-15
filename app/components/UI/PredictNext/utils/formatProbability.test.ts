@@ -15,4 +15,10 @@ describe('formatProbability', () => {
     expect(formatProbabilityPercent('0' as PredictDecimal)).toBe('0%');
     expect(formatProbabilityPercent('1' as PredictDecimal)).toBe('100%');
   });
+
+  it('returns a dash for non-finite probabilities', () => {
+    expect(formatProbabilityPercent('NaN' as PredictDecimal)).toBe('–');
+    expect(formatProbabilityPercent('Infinity' as PredictDecimal)).toBe('–');
+    expect(formatProbabilityPercent(Number.NEGATIVE_INFINITY)).toBe('–');
+  });
 });

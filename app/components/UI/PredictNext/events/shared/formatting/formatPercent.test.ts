@@ -18,6 +18,12 @@ describe('formatPercent', () => {
   it('omits a missing percent', () => {
     expect(formatPercent()).toBeUndefined();
   });
+
+  it('omits non-finite percents', () => {
+    expect(formatPercent(Number.NaN)).toBeUndefined();
+    expect(formatPercent(Number.POSITIVE_INFINITY)).toBeUndefined();
+    expect(formatPercent(Number.NEGATIVE_INFINITY)).toBeUndefined();
+  });
 });
 
 describe('formatPercentValue', () => {
@@ -25,5 +31,11 @@ describe('formatPercentValue', () => {
     expect(formatPercentValue(42.4)).toBe('42');
     expect(formatPercentValue(0.3)).toBe('<1');
     expect(formatPercentValue(99.9)).toBe('>99');
+  });
+
+  it('omits non-finite percents', () => {
+    expect(formatPercentValue(Number.NaN)).toBeUndefined();
+    expect(formatPercentValue(Number.POSITIVE_INFINITY)).toBeUndefined();
+    expect(formatPercentValue(Number.NEGATIVE_INFINITY)).toBeUndefined();
   });
 });

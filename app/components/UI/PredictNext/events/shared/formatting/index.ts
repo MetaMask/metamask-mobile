@@ -3,6 +3,7 @@ export { formatAskPricePercent } from './formatAskPricePercent';
 export { formatEventCategory } from './formatEventCategory';
 export { formatPercent, formatPercentValue } from './formatPercent';
 export { formatMarketGroupOption } from './formatMarketGroupOption';
+export { formatPriceCents } from './formatPriceCents';
 export {
   formatThresholdLine,
   formatThresholdTitle,

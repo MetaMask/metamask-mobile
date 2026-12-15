@@ -3,7 +3,7 @@
  * extremes distinct from a certain outcome (<1, >99).
  */
 export const formatPercentValue = (percent?: number): string | undefined => {
-  if (percent === undefined) {
+  if (percent === undefined || !Number.isFinite(percent)) {
     return undefined;
   }
   if (percent > 0 && percent < 1) {

@@ -2302,6 +2302,22 @@ describe('EventMarketList', () => {
       ).toHaveTextContent('Buy 43¢');
     });
 
+    it('shows an executed average price of 1 as 100¢ in the holding label', async () => {
+      const event = makePredictNextCompositeGameEvent();
+      const [market] = event.markets;
+      const position = makePredictNextPosition({
+        marketId: market.id,
+        averagePrice: '1',
+      });
+      const { view } = await renderPositions(event, [position]);
+
+      expect(
+        cardOf(view, position).getByLabelText(
+          new RegExp(`${formatSharesAmount(position.shares)} shares at 100¢`),
+        ),
+      ).toBeOnTheScreen();
+    });
+
     it('keeps a sub-cent ask open in the chance and Buy', async () => {
       const event = makePredictNextCompositeGameEvent();
       const [market] = event.markets;

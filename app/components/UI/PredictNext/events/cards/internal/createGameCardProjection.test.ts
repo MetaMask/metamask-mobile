@@ -391,6 +391,23 @@ describe('createGameCardProjection', () => {
     expect(result.firstTeamProbabilityPercent).toBeUndefined();
   });
 
+  it.each([
+    ['away', '1', '0.53'],
+    ['away', '0.47', '1'],
+  ])(
+    'omits first Team probability when a Team has the empty-book Ask Price (%s ask %s, home ask %s)',
+    (_, awayAsk, homeAsk) => {
+      const event = createEvent([
+        createMarket('away', 'away', awayAsk),
+        createMarket('home', 'home', homeAsk),
+      ]);
+
+      const result = createGameCardProjection(event, game);
+
+      expect(result.firstTeamProbabilityPercent).toBeUndefined();
+    },
+  );
+
   it('projects the away Team first when the Game sends no Team order', () => {
     const event = createEvent([
       createMarket('away', 'away', '0.25'),
