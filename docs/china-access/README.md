@@ -89,6 +89,7 @@ or `MM_ENDPOINT_MAP_FORCE=china` is set.
 | Variable                          | Purpose                                                                                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `MM_ENDPOINT_MAP_BOOTSTRAP_URL`   | China-reachable Client Config API URL serving `/v1/config/endpoint-map/china` (`https://client-config-cx.cirrusway.com/v1/config/endpoint-map/china`). |
+| `MM_ENDPOINT_MAP_STUB_REMOTE`     | `true` serves `bundledChinaMap.json` for `/v1/config/endpoint-map/*` refreshes (QA only; use while the Client Config API route is not live).           |
 | `MM_ENDPOINT_MAP_ALLOWED_DOMAINS` | Comma-separated allowlist of MetaMask-owned target domains (default: `cirrusway.com`). Remote targets outside this list are rejected.                  |
 | `MM_ENDPOINT_MAP_PROBE_URL`       | Known-good anonymous URL on the default map that returns 200 on both maps. Default: the client-config flags URL.                                       |
 | `MM_ENDPOINT_MAP_DISABLED`        | `true` forces the default map (build-time kill switch).                                                                                                |
@@ -98,6 +99,22 @@ or `MM_ENDPOINT_MAP_FORCE=china` is set.
 Babel inlines `process.env` at build time, so these are build constants.
 `MM_ENDPOINT_MAP_BOOTSTRAP_URL` is not wired into `builds.yml` yet, because the
 Client Config API `/v1/config/endpoint-map/china` route is pending rollout.
+
+### Local testing without the Client Config API
+
+Until `client-config-cx.cirrusway.com` serves `/v1/config/endpoint-map/china`,
+enable the bundled stub so remote refresh does not wait on a failing HTTP call:
+
+```bash
+export MM_ENDPOINT_MAP_BOOTSTRAP_URL="https://client-config-cx.cirrusway.com/v1/config/endpoint-map/china"
+export MM_ENDPOINT_MAP_STUB_REMOTE="true"
+export MM_ENDPOINT_MAP_FORCE="china"          # optional: skip DNS detection
+export MM_ENDPOINT_MAP_REQUEST_LOG="true"     # optional: log rewrites
+```
+
+Cold start still loads `bundledChinaMap.json` (or a prior remote cache). With
+`MM_ENDPOINT_MAP_STUB_REMOTE=true`, background refresh applies that same
+bundled payload as if the API returned 200.
 
 ## Open items
 

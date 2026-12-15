@@ -19,3 +19,14 @@ export function readEndpointMapEnv(): EndpointMapEnv {
     force: process.env.MM_ENDPOINT_MAP_FORCE,
   };
 }
+
+/**
+ * When true, remote `/v1/config/endpoint-map/*` fetches return the bundled
+ * China map snapshot instead of hitting the Client Config API. Temporary QA
+ * aid until that route is live; keep off in production builds.
+ *
+ * @returns Whether the local remote-map stub is enabled for this build.
+ */
+export function isEndpointMapRemoteStubEnabled(): boolean {
+  return process.env.MM_ENDPOINT_MAP_STUB_REMOTE === 'true';
+}
