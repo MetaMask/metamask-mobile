@@ -9965,9 +9965,6 @@
     }
   },
   "app/components/UI/Ramp/Aggregator/orderProcessor/aggregator.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    },
     "typescript/prefer-nullish-coalescing": {
       "count": 1
     }
