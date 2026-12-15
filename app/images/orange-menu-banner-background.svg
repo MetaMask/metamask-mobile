@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="361" height="80" viewBox="0 0 361 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g transform="translate(361, 0) scale(-1, 1)">
+<path id="background" d="M4.1005 48.1005L31.8995 75.8995C34.525 78.525 38.0859 80 41.799 80H347C354.732 80 361 73.732 361 66L361 41.799C361 38.086 359.525 34.525 356.899 31.8995L329.1 4.10051C326.475 1.475 322.914 0 319.201 0L14 1.34607e-05C6.26801 1.37954e-05 0 6.26802 0 14V38.201C0 41.914 1.47499 45.475 4.1005 48.1005Z" fill="url(#paint0_linear_orange_banner)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_orange_banner" x1="361" y1="80" x2="40" y2="-10" gradientUnits="userSpaceOnUse">
+<stop stop-color="#B9F302"/>
+<stop offset="0.48" stop-color="#FA4B00"/>
+<stop offset="1" stop-color="#FF783D"/>
+</linearGradient>
+</defs>
+</svg>
