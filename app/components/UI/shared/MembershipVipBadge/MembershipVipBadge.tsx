@@ -38,23 +38,27 @@ interface MembershipVipBadgeProps {
   hasProEntitlement?: boolean;
 }
 
+export const MembershipMemberBadge: React.FC<{ testID?: string }> = ({
+  testID = MembershipVipBadgeSelectorsIDs.MEMBER_BADGE,
+}) => (
+  <RewardsDiscountBadge
+    testID={testID}
+    startIcon={
+      <Image source={foxIcon} style={styles.foxIcon} resizeMode="contain" />
+    }
+    label={strings('rewards.pro_member_badge_label')}
+    borderColors={MEMBER_BORDER_COLORS}
+    labelStyle={styles.memberLabel}
+  />
+);
+
 const MembershipVipBadge: React.FC<MembershipVipBadgeProps> = ({
   hasProEntitlement = false,
 }) => {
   const vipTier = useVipTier();
 
   if (hasProEntitlement) {
-    return (
-      <RewardsDiscountBadge
-        testID={MembershipVipBadgeSelectorsIDs.MEMBER_BADGE}
-        startIcon={
-          <Image source={foxIcon} style={styles.foxIcon} resizeMode="contain" />
-        }
-        label={strings('rewards.pro_member_badge_label')}
-        borderColors={MEMBER_BORDER_COLORS}
-        labelStyle={styles.memberLabel}
-      />
-    );
+    return <MembershipMemberBadge />;
   }
 
   if (vipTier) {

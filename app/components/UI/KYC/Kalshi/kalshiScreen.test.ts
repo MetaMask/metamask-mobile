@@ -11,6 +11,7 @@ describe('deriveKalshiScreen', () => {
     ['mfa', 'confirm'],
     ['terms', 'terms'],
     ['kalshi_email_link', 'email'],
+    ['kalshi_mfa_challenge', 'vendorMfa'],
     ['kalshi_phone_link', 'phone'],
     ['sumsub', 'sumsub'],
     ['error', 'error'],
@@ -31,6 +32,7 @@ describe('deriveKalshiScreen', () => {
   it.each([
     ['approved', 'done'],
     ['rejected', 'rejected'],
+    ['retry', 'sumsub'],
     ['pending', 'waiting'],
     ['none', 'waiting'],
   ] as const)('shows a %s decision as the %s page', (status, expected) => {

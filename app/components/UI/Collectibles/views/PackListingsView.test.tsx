@@ -4,11 +4,26 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
+import { collectiblesRoutes } from '#app/components/UI/Collectibles/routeNames';
 import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
 import { buildPacksCatalog } from '#app/components/UI/Collectibles/utils/packsCatalog';
 import { PackListingsView } from '#app/components/UI/Collectibles/views/PackListingsView';
 
 let mockCatalog: ReturnType<typeof buildPacksCatalog> & { isLoading: boolean };
+const mockUsePackType = jest.fn();
+const mockNavigate = jest.fn();
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
+  () => ({
+    usePackType: (packType: string) => mockUsePackType(packType),
+  }),
+);
+
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+}));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => mockCatalog,
@@ -42,7 +57,6 @@ const categories = [
   { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
   { id: 'one-piece', name: 'One Piece', sortOrder: 2 },
   { id: 'watches', name: 'Watches', sortOrder: 3 },
-  { id: 'riftbound', name: 'Riftbound', sortOrder: 4 },
 ];
 
 function loadedCatalog() {
@@ -52,12 +66,8 @@ function loadedCatalog() {
 function catalogWithoutWatches() {
   return {
     ...buildPacksCatalog(
-      items.map((packItem) =>
-        packItem.pack.categoryId === 'watches'
-          ? { ...packItem, pack: { ...packItem.pack, availableCount: 0 } }
-          : packItem,
-      ),
-      categories,
+      items.filter(({ pack }) => pack.categoryId !== 'watches'),
+      categories.filter(({ id }) => id !== 'watches'),
     ),
     isLoading: false,
   };
@@ -95,6 +105,32 @@ describe('PackListingsView', () => {
       screen.getByText(strings('collectibles.packs.all')),
     ).toBeOnTheScreen();
     expect(screen.getByTestId(collectiblesTestIds.packsGrid)).toBeOnTheScreen();
+  });
+
+  it('opens the buy sheet from a pack price button', async () => {
+    mockUsePackType.mockReturnValue({ data: undefined, isPending: true });
+    renderWithProvider(<PackListingsView />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsTileBuy('pokemon-25')),
+    );
+
+    expect(
+      await screen.findByTestId(collectiblesTestIds.buySheetSkeleton),
+    ).toBeOnTheScreen();
+    expect(mockUsePackType).toHaveBeenCalledWith('pokemon-25');
+  });
+
+  it('opens the pack details from a pack tile', () => {
+    renderWithProvider(<PackListingsView />);
+
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsTileDetail('pokemon-25')),
+    );
+
+    expect(mockNavigate).toHaveBeenCalledWith(collectiblesRoutes.packDetail, {
+      packType: 'pokemon-25',
+    });
   });
 
   it('reads pack count and "Lowest price" by default', () => {
@@ -150,7 +186,7 @@ describe('PackListingsView', () => {
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
   });
 
-  it('falls back to "All" when the selected category loses its last pack', () => {
+  it('falls back to "All" when the selected category is removed from the API menu', () => {
     const { rerender } = renderWithProvider(<PackListingsView />);
     fireEvent.press(
       screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
@@ -166,6 +202,31 @@ describe('PackListingsView', () => {
       screen.getByTestId(collectiblesTestIds.packsCategoryChip('all')),
     ).toBeSelected();
     expect(shownPackCodes()).toHaveLength(mockCatalog.packs.length);
+  });
+
+  it('keeps the selected category with an empty grid when its last pack sells out and the API menu still includes it', () => {
+    const { rerender } = renderWithProvider(<PackListingsView />);
+    fireEvent.press(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
+    );
+
+    mockCatalog = {
+      ...buildPacksCatalog(
+        items.map((entry) =>
+          entry.pack.categoryId === 'watches'
+            ? { ...entry, pack: { ...entry.pack, availableCount: 0 } }
+            : entry,
+        ),
+        categories,
+      ),
+      isLoading: false,
+    };
+    rerender(<PackListingsView />);
+
+    expect(
+      screen.getByTestId(collectiblesTestIds.packsCategoryChip('watches')),
+    ).toBeSelected();
+    expect(shownPackCodes()).toEqual([]);
   });
 
   it('shows skeletons while loading', () => {

@@ -60,7 +60,6 @@ import {
   RouteProp,
   useNavigation,
   useFocusEffect,
-  CommonActions,
   StackActions,
 } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -381,30 +380,19 @@ const PerpsMarketListView = ({
         };
 
         if (replaceOnSelect) {
-          // Header slide-up picker: dismiss this list and replace the stale
-          // MARKET_DETAILS beneath it so Back does not return to the prior market.
-          navigation.dispatch((state) => {
-            const routes = state.routes.slice(0, -1);
-            if (
-              routes[routes.length - 1]?.name === Routes.PERPS.MARKET_DETAILS
-            ) {
-              routes.pop();
-            }
-            return CommonActions.reset({
-              ...state,
-              index: routes.length,
-              routes: [
-                ...routes,
-                {
-                  name: Routes.PERPS.MARKET_DETAILS,
-                  params: preserveHomeDroppedFromHistory(detailsParams, {
-                    index: state.index,
-                    routes: state.routes,
-                  }),
-                },
-              ],
-            });
-          });
+          // Header slide-up picker: pop back to the MARKET_DETAILS beneath this
+          // list and hand it the picked market. popTo keeps that entry's key, so
+          // the mounted screen is reused (no remount) and Back does not return
+          // to the prior market. With no details beneath, it replaces this list.
+          navigation.dispatch(
+            StackActions.popTo(
+              Routes.PERPS.MARKET_DETAILS,
+              preserveHomeDroppedFromHistory(
+                detailsParams,
+                navigation.getState(),
+              ),
+            ),
+          );
           return;
         }
 

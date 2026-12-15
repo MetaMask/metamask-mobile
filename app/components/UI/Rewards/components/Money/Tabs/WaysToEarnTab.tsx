@@ -20,12 +20,10 @@ import type { AppNavigationProp } from '../../../../../../core/NavigationService
 import Routes from '../../../../../../constants/navigation/Routes';
 import type { RootState } from '../../../../../../reducers';
 import {
-  isCopyTradingOnly,
-  refereeMoneySections,
   selectEarningsSummaryEntry,
   selectReferralMeEntry,
   selectReferralMeLocalizedText,
-  type MoneyDashboardPersona,
+  usesCopyTradingEmptyActivity,
 } from '../../../../../../reducers/rewardsMoney/selectors';
 import { selectIsSocialV1Enabled } from '../../../../../../selectors/featureFlagController/socialV1';
 import { selectRewardsSubscriptionId } from '../../../../../../selectors/rewards';
@@ -337,7 +335,6 @@ type NextStepRowKey = EarnActionRowKey | typeof NEXT_STEP_CAMPAIGN_KEY;
 
 interface WaysToEarnTabProps {
   profileId: string;
-  persona: MoneyDashboardPersona;
   /** Opens the share code sheet the dashboard owns. */
   onOpenShareCode: () => void;
   /** Switches the dashboard to its Campaigns tab. */
@@ -346,7 +343,6 @@ interface WaysToEarnTabProps {
 
 const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
   profileId,
-  persona,
   onOpenShareCode,
   onOpenCampaigns,
 }) => {
@@ -374,12 +370,12 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     referralMe?.referral_code,
     referralMe?.referral_code_status,
   );
-  const copyTradingOnly = isCopyTradingOnly(roles);
+  const socialEnabled = useSelector(selectIsSocialV1Enabled);
+  const copyTradingOnly = usesCopyTradingEmptyActivity(roles, socialEnabled);
   const { openComposer } = useOpenSocialPostComposer();
   const openComposerPress = useCallback(() => {
     openComposer();
   }, [openComposer]);
-  const socialEnabled = useSelector(selectIsSocialV1Enabled);
   const {
     categorizedCampaigns: { active: activeCampaigns },
   } = useRewardCampaigns();
@@ -565,12 +561,9 @@ const WaysToEarnTab: React.FC<WaysToEarnTabProps> = ({
     campaignRows = [optInActionRow(localizedText)];
   }
   const nextStepRows: EarnActionRow<NextStepRowKey>[] = [
-    ...earnActionRows(
-      persona,
-      localizedText,
-      refereeMoneySections(roles),
-      socialEnabled,
-    ).filter((row) => row.key !== 'referrals' || canShareCode),
+    ...earnActionRows(roles ?? [], localizedText, socialEnabled).filter(
+      (row) => row.key !== 'referrals' || canShareCode,
+    ),
     ...campaignRows,
   ];
 

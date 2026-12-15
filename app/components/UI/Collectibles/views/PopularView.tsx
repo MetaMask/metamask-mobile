@@ -4,6 +4,7 @@ import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../locales/i18n';
 import { View } from '../../primitives/View';
 import { EpicHuntSection } from '../components/EpicHuntSection';
+import { GreatestHitsSection } from '../components/GreatestHitsSection';
 import { PackCarousel } from '../components/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 
@@ -19,6 +20,7 @@ export function PopularView() {
         <PackCarousel />
       </View>
       <EpicHuntSection />
+      <GreatestHitsSection />
     </ScrollView>
   );
 }

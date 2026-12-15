@@ -16,6 +16,7 @@ import {
 } from '@metamask/design-system-react-native';
 import type { CampaignLeaderboardEntry } from '../../../../../core/Engine/controllers/rewards-controller/types';
 import { strings } from '../../../../../../locales/i18n';
+import { formatNumber } from '../../utils/formatUtils';
 import Routes from '../../../../../constants/navigation/Routes';
 import RewardsErrorBanner from '../RewardsErrorBanner';
 import {
@@ -219,7 +220,7 @@ const OndoLeaderboard: React.FC<CampaignLeaderboardProps> = ({
                   {strings(
                     'rewards.ondo_campaign_leaderboard.total_participants',
                     {
-                      count: totalParticipants.toLocaleString(),
+                      count: formatNumber(totalParticipants),
                     },
                   )}
                 </Text>

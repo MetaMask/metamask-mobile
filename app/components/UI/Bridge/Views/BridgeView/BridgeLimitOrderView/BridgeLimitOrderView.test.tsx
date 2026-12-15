@@ -190,11 +190,13 @@ jest.mock('../../../../../../hooks/useNetworkTier', () => ({
 }));
 
 const mockNavigate = jest.fn();
+const mockUseIsFocused = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
     ...actualNav,
+    useIsFocused: () => mockUseIsFocused(),
     useNavigation: () => ({
       navigate: mockNavigate,
     }),
@@ -551,6 +553,7 @@ describe('BridgeLimitOrderView', () => {
     mockSourceAmount = '';
     mockHardwareTier = 'HIGH';
     mockNetworkTier = 'WIFI';
+    mockUseIsFocused.mockReturnValue(true);
     mockInitialLimitOrdersTab = OrdersTabKey.OpenOrders;
     mockOrdersActiveTab = undefined;
 
@@ -1486,6 +1489,18 @@ describe('BridgeLimitOrderView', () => {
       });
     },
   );
+
+  it('does not poll either orders query while the screen is hidden', () => {
+    mockUseIsFocused.mockReturnValue(false);
+
+    renderLimitOrderView();
+
+    const calls = jest.mocked(useLimitOrders).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    calls.forEach(([params]) => {
+      expect(params.refetchInterval).toBeUndefined();
+    });
+  });
 
   describe('limit price loading', () => {
     it.each([true, false])(
