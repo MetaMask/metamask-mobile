@@ -11,6 +11,10 @@ on:
 
 permissions: {}
 
+# The pull request and merge queue jobs below are pass-throughs: they post
+# success on the head SHA without comparing against main, so they never run
+# the freshness script. Only the scheduled sweep evaluates freshness, so a PR
+# that goes stale between sweeps can stay green until the next one.
 jobs:
   pull-request-freshness:
     name: Pass branch freshness for pull request
