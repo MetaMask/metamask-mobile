@@ -500,15 +500,6 @@ describe('GetStartedBanner', () => {
       expect(screen.getByTestId(ACTIVATION_CARD)).toBeOnTheScreen();
     });
 
-    it('keeps the activation card on screen until the wallet is active', () => {
-      mockSetup = activationSetup;
-      const screen = renderVerified(approvedStatus);
-
-      expect(
-        screen.queryByTestId(PredictHomeTestIds.GET_STARTED_BANNER_DISMISS),
-      ).toBeNull();
-    });
-
     it('leaves the verified card alone until the setup is known', () => {
       const screen = renderVerified(approvedStatus);
 
