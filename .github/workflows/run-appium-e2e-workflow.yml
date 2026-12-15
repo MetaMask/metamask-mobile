@@ -50,11 +50,6 @@ on:
         required: false
         type: string
         default: 'e2e'
-      runner_provider:
-        description: 'Runner provider (namespace or current)'
-        required: false
-        type: string
-        default: 'namespace'
       android-tag:
         description: >-
           Android system image tag. Stays on `default` (AOSP): `google_apis` is
@@ -105,10 +100,6 @@ permissions:
 jobs:
   test-appium-mobile:
     name: ${{ inputs.test-suite-name }}
-    # iOS Appium smoke is not put on low-priority: those runners are often
-    # preempted around ~15m wall-clock, which kills the Playwright step before
-    # reports/logs upload (and before shards that no longer fail-fast can finish).
-    #
     # Android moves to `android-e2e`, off the `android-build` profile it used to
     # share with Gradle. Both are ubuntu-24.04 / 16x32 with the same 90 GB cache
     # volume, so this is a no-op on shape — the point is to be able to size the
@@ -126,14 +117,8 @@ jobs:
     # which pins it explicitly in build-ios-e2e.yml.
     runs-on: >-
       ${{
-        inputs.runner_provider == 'namespace' &&
-        (inputs.platform == 'ios' && 'namespace-profile-metamask-ios-e2e' ||
-         'namespace-profile-metamask-android-e2e') ||
-        (inputs.platform == 'ios' &&
-          fromJSON('["ghcr.io/cirruslabs/macos-runner:tahoe"]')) ||
-        (startsWith(github.base_ref, 'release/') &&
-          fromJSON('["ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg"]') ||
-          fromJSON('["ghcr.io/cirruslabs/ubuntu-runner-amd64:24.04-lg", "low-priority"]'))
+        inputs.platform == 'ios' && 'namespace-profile-metamask-ios-e2e' ||
+        'namespace-profile-metamask-android-e2e'
       }}
     env:
       ANDROID_AVD_NAME: appium_smoke_avd
@@ -154,11 +139,6 @@ jobs:
     steps:
       - name: Checkout (Namespace)
         uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
-        if: ${{ inputs.runner_provider == 'namespace' }}
-
-      - name: Checkout
-        uses: actions/checkout@v6
-        if: ${{ inputs.runner_provider != 'namespace' }}
 
       - name: Setup Node for shard selection
         uses: actions/setup-node@v6
@@ -190,7 +170,7 @@ jobs:
         with:
           name: playwright-json-report-${{ inputs.test-suite-name }}
           path: ./previous-playwright-json/
-          runner-provider: ${{ inputs.runner_provider }}
+          runner-provider: namespace
 
       - name: Select specs for this shard (timing bin-pack)
         id: select-specs
@@ -224,7 +204,7 @@ jobs:
       # and commit last-write-wins, so concurrent shards clobber a primed
       # snapshot. Golden AVDs arrive via workflow artifact from the prime job.
       - name: Configure Namespace cache (Android)
-        if: ${{ inputs.runner_provider == 'namespace' && inputs.platform == 'android' && steps.select-specs.outputs.spec_count != '0' }}
+        if: ${{ inputs.platform == 'android' && steps.select-specs.outputs.spec_count != '0' }}
         uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
         with:
           path: |
@@ -236,7 +216,7 @@ jobs:
       # No `cache: cocoapods`: this job passes skip-pod-install=true, so it
       # never runs pod install.
       - name: Configure Namespace cache (iOS)
-        if: ${{ inputs.runner_provider == 'namespace' && inputs.platform == 'ios' && steps.select-specs.outputs.spec_count != '0' }}
+        if: ${{ inputs.platform == 'ios' && steps.select-specs.outputs.spec_count != '0' }}
         uses: namespacelabs/nscloud-cache-action@15799a6b54e5765f85b2aac25b3f0df43ed571c0 # v1
         with:
           path: |
@@ -258,7 +238,7 @@ jobs:
           android-device: pixel_5
           configure-keystores: 'false'
           install-foundry: 'true'
-          runner_provider: ${{ inputs.runner_provider }}
+          runner_provider: namespace
 
       # Fingerprint for cache key + isGoldenSnapshotUsable (clears on error).
       - name: Resolve Android golden snapshot fingerprint
@@ -309,7 +289,7 @@ jobs:
           install-foundry: 'true'
           skip-pod-install: 'true'
           install-applesimutils: 'false'
-          runner_provider: ${{ inputs.runner_provider }}
+          runner_provider: namespace
 
       - name: Cache static ffmpeg
         if: ${{ inputs.platform == 'ios' && steps.select-specs.outputs.spec_count != '0' }}
@@ -344,18 +324,17 @@ jobs:
           fi
 
       - name: Download Android build artifacts (Namespace)
-        if: ${{ inputs.platform == 'android' && inputs.runner_provider == 'namespace' && steps.select-specs.outputs.spec_count != '0' }}
+        if: ${{ inputs.platform == 'android' && steps.select-specs.outputs.spec_count != '0' }}
         id: download-android-apk-namespace
         continue-on-error: true
         uses: namespace-actions/download-artifact@7cbad919e4b0e09f17e9d6311a444ff002992b5b # v2.0.1
         with:
           name: ${{ inputs.build_type }}-${{ inputs.metamask_environment }}-release.apk
           path: ${{ steps.android-artifacts.outputs.apk-target-path }}
-      - name: Download Android build artifacts (GitHub — build may be on Cirrus)
+      - name: Download Android build artifacts (GitHub fallback)
         if: >-
           ${{
             inputs.platform == 'android' &&
-            inputs.runner_provider == 'namespace' &&
             steps.select-specs.outputs.spec_count != '0' &&
             steps.download-android-apk-namespace.outcome != 'success'
           }}
@@ -363,15 +342,9 @@ jobs:
         with:
           name: ${{ inputs.build_type }}-${{ inputs.metamask_environment }}-release.apk
           path: ${{ steps.android-artifacts.outputs.apk-target-path }}
-      - name: Download Android build artifacts (current)
-        if: ${{ inputs.platform == 'android' && inputs.runner_provider != 'namespace' && steps.select-specs.outputs.spec_count != '0' }}
-        uses: actions/download-artifact@v7
-        with:
-          name: ${{ inputs.build_type }}-${{ inputs.metamask_environment }}-release.apk
-          path: ${{ steps.android-artifacts.outputs.apk-target-path }}
 
       - name: Download iOS build artifacts (Namespace)
-        if: ${{ inputs.platform == 'ios' && inputs.runner_provider == 'namespace' && steps.select-specs.outputs.spec_count != '0' }}
+        if: ${{ inputs.platform == 'ios' && steps.select-specs.outputs.spec_count != '0' }}
         id: download-ios-app-namespace
         continue-on-error: true
         uses: namespace-actions/download-artifact@7cbad919e4b0e09f17e9d6311a444ff002992b5b # v2.0.1
@@ -385,7 +358,6 @@ jobs:
         if: >-
           ${{
             inputs.platform == 'ios' &&
-            inputs.runner_provider == 'namespace' &&
             steps.select-specs.outputs.spec_count != '0' &&
             steps.download-ios-app-namespace.outcome != 'success'
           }}
@@ -394,20 +366,13 @@ jobs:
           BUILD_TYPE: ${{ inputs.build_type }}
           METAMASK_ENVIRONMENT: ${{ inputs.metamask_environment }}
         run: rm -rf "artifacts/${BUILD_TYPE}-${METAMASK_ENVIRONMENT}-MetaMask.app"
-      - name: Download iOS build artifacts (GitHub — build may be on Cirrus)
+      - name: Download iOS build artifacts (GitHub fallback)
         if: >-
           ${{
             inputs.platform == 'ios' &&
-            inputs.runner_provider == 'namespace' &&
             steps.select-specs.outputs.spec_count != '0' &&
             steps.download-ios-app-namespace.outcome != 'success'
           }}
-        uses: actions/download-artifact@v7
-        with:
-          name: ${{ inputs.build_type }}-${{ inputs.metamask_environment }}-MetaMask.app
-          path: artifacts/${{ inputs.build_type }}-${{ inputs.metamask_environment }}-MetaMask.app
-      - name: Download iOS build artifacts (current)
-        if: ${{ inputs.platform == 'ios' && inputs.runner_provider != 'namespace' && steps.select-specs.outputs.spec_count != '0' }}
         uses: actions/download-artifact@v7
         with:
           name: ${{ inputs.build_type }}-${{ inputs.metamask_environment }}-MetaMask.app
@@ -652,7 +617,7 @@ jobs:
           path: tests/test-reports/appium-smoke-report/${{ inputs.test-suite-name }}/
           if-no-files-found: ignore
           retention-days: 7
-          runner-provider: ${{ inputs.runner_provider }}
+          runner-provider: namespace
 
       - name: Upload Playwright JSON report (artifact stores)
         # Fixed inner filename (playwright-report.json) for github-tools playwright-test-health-report;
@@ -666,7 +631,7 @@ jobs:
           path: tests/test-reports/playwright-json/
           if-no-files-found: ignore
           retention-days: 7
-          runner-provider: ${{ inputs.runner_provider }}
+          runner-provider: namespace
 
       - name: Upload Appium phase timings (artifact stores)
         if: ${{ always() && steps.select-specs.outputs.spec_count != '0' }}
@@ -676,7 +641,7 @@ jobs:
           path: tests/test-reports/appium-timings/
           if-no-files-found: ignore
           retention-days: 7
-          runner-provider: ${{ inputs.runner_provider }}
+          runner-provider: namespace
 
       - name: Upload failure screen recordings (artifact stores)
         if: ${{ always() && (steps.run-tests-android.outcome == 'failure' || steps.run-tests-ios.outcome == 'failure') }}
@@ -686,7 +651,7 @@ jobs:
           path: tests/test-reports/appium-smoke-videos/${{ inputs.test-suite-name }}/
           if-no-files-found: ignore
           retention-days: 7
-          runner-provider: ${{ inputs.runner_provider }}
+          runner-provider: namespace
 
       - name: Publish test results to GitHub Checks
         if: ${{ always() && steps.select-specs.outputs.spec_count != '0' }}
