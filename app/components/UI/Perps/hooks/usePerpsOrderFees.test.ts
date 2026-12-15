@@ -17,8 +17,16 @@ import {
   type PerpsFeeSource,
 } from '@metamask/perps-controller';
 import { applyFeeResolution } from '@metamask/perps-controller/utils/subscriptionFeeWaiver';
+import { formatCombinedFeePercentage } from '../utils/feeDiscount';
 
 jest.mock('./usePerpsTrading');
+
+// Retry delays are policy, not a subject of these tests: collapse them so
+// the bounded retry settles inside the default test timeout.
+jest.mock('../utils/feeQuoteRetry', () => ({
+  ...jest.requireActual('../utils/feeQuoteRetry'),
+  FEE_QUOTE_RETRY_DELAY_MS: 0,
+}));
 
 // Import existing mocks
 import {
@@ -506,7 +514,7 @@ describe('usePerpsOrderFees', () => {
       expect(result.current.protocolFeeRate).toBeUndefined();
     });
 
-    it('should fall back to default fee rate on error', async () => {
+    it('keeps the fee unavailable instead of a zero when the quote fails', async () => {
       mockCalculateFees.mockRejectedValue(new Error('Network error'));
 
       const { result } = renderHook(
@@ -523,8 +531,9 @@ describe('usePerpsOrderFees', () => {
       });
 
       expect(result.current.error).toBe('Network error');
-      expect(result.current.protocolFeeRate).toBe(0); // No fallback - error state
-      expect(result.current.protocolFee).toBe(0); // 100000 * 0
+      expect(result.current.protocolFeeRate).toBeUndefined(); // unknown, never a zero
+      expect(result.current.metamaskFeeRate).toBeUndefined();
+      expect(result.current.totalFeeRate).toBeUndefined();
     });
 
     it('should handle non-Error rejection', async () => {
@@ -544,7 +553,102 @@ describe('usePerpsOrderFees', () => {
       });
 
       expect(result.current.error).toBe('Failed to fetch fees');
-      expect(result.current.protocolFeeRate).toBe(0); // No fallback - error state
+      expect(result.current.protocolFeeRate).toBeUndefined(); // unknown, never a zero
+    });
+
+    it('stops at the bounded attempt budget and settles unavailable', async () => {
+      mockCalculateFees.mockRejectedValue(
+        new Error('Lighter fee quote unavailable'),
+      );
+
+      const { result } = renderHook(
+        () =>
+          usePerpsOrderFees({
+            orderType: 'market',
+            amount: '100000',
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      await waitFor(() => {
+        expect(result.current.isLoadingMetamaskFee).toBe(false);
+      });
+
+      expect(mockCalculateFees).toHaveBeenCalledTimes(3);
+      expect(result.current.error).toBe('Lighter fee quote unavailable');
+      expect(result.current.protocolFeeRate).toBeUndefined();
+      expect(result.current.metamaskFeeRate).toBeUndefined();
+      expect(result.current.totalFeeRate).toBeUndefined();
+      expect(result.current.takerFeeRate).toBeUndefined();
+      expect(result.current.makerFeeRate).toBeUndefined();
+    });
+
+    it('retries the quote and recovers when the venue becomes ready', async () => {
+      mockCalculateFees
+        .mockRejectedValueOnce(new Error('Lighter fee quote unavailable'))
+        .mockResolvedValueOnce({
+          feeRate: 0.00105,
+          protocolFeeRate: 0.00005,
+          metamaskFeeRate: 0.001,
+          chargesMetamaskBuilderFee: true,
+        });
+
+      const { result } = renderHook(
+        () =>
+          usePerpsOrderFees({
+            orderType: 'market',
+            amount: '100000',
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      await waitFor(() => {
+        expect(result.current.isLoadingMetamaskFee).toBe(false);
+      });
+
+      expect(mockCalculateFees).toHaveBeenCalledTimes(2);
+      expect(result.current.error).toBeNull();
+      expect(result.current.protocolFeeRate).toBe(0.00005);
+      expect(result.current.metamaskFeeRate).toBe(0.001);
+      expect(result.current.totalFeeRate).toBeCloseTo(0.00105);
+    });
+
+    it('prices the Lighter integrator fee into the combined caption rate', async () => {
+      // A MetaMask-tier Lighter quote: the account's venue taker fee plus the
+      // 10 bps MetaMask integrator fee, the shape calculateFees resolves.
+      mockCalculateFees.mockResolvedValue({
+        feeRate: 0.00105,
+        protocolFeeRate: 0.00005,
+        metamaskFeeRate: 0.001,
+        chargesMetamaskBuilderFee: true,
+        feeSource: 'default',
+        metamaskFeeDiscountBips: 0,
+        undiscountedMetamaskFeeRate: 0.001,
+      });
+
+      const { result } = renderHook(
+        () =>
+          usePerpsOrderFees({
+            orderType: 'market',
+            amount: '100000',
+            providerId: 'lighter',
+          }),
+        { wrapper: createWrapper() },
+      );
+
+      await waitFor(() => {
+        expect(result.current.isLoadingMetamaskFee).toBe(false);
+      });
+
+      expect(result.current.protocolFeeRate).toBe(0.00005);
+      expect(result.current.metamaskFeeRate).toBe(0.001);
+      expect(result.current.totalFeeRate).toBeCloseTo(0.00105);
+      expect(
+        formatCombinedFeePercentage(
+          result.current.protocolFeeRate,
+          result.current.metamaskFeeRate,
+        ),
+      ).toBe('0.105');
     });
 
     it('should handle zero amount', async () => {
@@ -2127,10 +2231,11 @@ describe('usePerpsOrderFees - Enhanced Error Handling', () => {
         expect(result.current.isLoadingMetamaskFee).toBe(false);
       });
 
-      // Assert - All fees should be reset on core calculation error
+      // Assert - The failed quote stays unavailable instead of a zero
       expect(result.current.error).toBe('Core calculation failed');
-      expect(result.current.protocolFeeRate).toBe(0);
-      expect(result.current.metamaskFeeRate).toBe(0);
+      expect(result.current.protocolFeeRate).toBeUndefined();
+      expect(result.current.metamaskFeeRate).toBeUndefined();
+      expect(result.current.totalFeeRate).toBeUndefined();
       expect(result.current.totalFee).toBe(0);
       expect(result.current.estimatedPoints).toBeUndefined();
     });

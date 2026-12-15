@@ -949,6 +949,15 @@ describe('PerpsTradeScreen errors', () => {
     ).not.toBeOnTheScreen();
   });
 
+  it('names the unavailable fee instead of dropping the caption when the quote did not resolve', () => {
+    render(<PerpsTradeScreen {...defaultProps} feePercentage={undefined} />);
+
+    expect(
+      screen.getByTestId(PerpsTradeSheetSelectorsIDs.FEE_TEXT),
+    ).toHaveTextContent('Fee unavailable');
+    expect(screen.queryByText(/Includes .*% fee/)).not.toBeOnTheScreen();
+  });
+
   it('shows the limit price row for a limit order', () => {
     render(
       <PerpsTradeScreen

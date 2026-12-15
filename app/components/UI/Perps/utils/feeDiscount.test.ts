@@ -147,6 +147,13 @@ describe('formatCombinedFeePercentage', () => {
     expect(formatCombinedFeePercentage(0.00043, 0.0002)).toBe('0.063');
   });
 
+  it('adds the Lighter integrator fee to the account venue fee', () => {
+    // A MetaMask-tier Lighter quote: the account's venue taker fee (0.5 bps)
+    // plus the 10 bps MetaMask integrator fee, the shape calculateFees
+    // resolves for the trade-sheet caption.
+    expect(formatCombinedFeePercentage(0.00005, 0.001)).toBe('0.105');
+  });
+
   it('includes a confirmed zero rate in the total', () => {
     expect(formatCombinedFeePercentage(0, 0.0002)).toBe('0.020');
     expect(formatCombinedFeePercentage(0.00043, 0)).toBe('0.043');
@@ -162,6 +169,14 @@ describe('formatCombinedFeePercentage', () => {
 
   it('returns undefined when the confirmed rates sum to zero', () => {
     expect(formatCombinedFeePercentage(0, 0)).toBeUndefined();
+  });
+
+  it('keeps a failed Lighter quote unavailable instead of showing a zero', () => {
+    // The hook clears a failed quote to undefined rates; the caption
+    // disappears and the unavailable label shows — a zero protocol rate with
+    // a real MetaMask fee would still render, which is the distinction this
+    // guard preserves.
+    expect(formatCombinedFeePercentage(undefined, 0.001)).toBeUndefined();
   });
 
   it.each([

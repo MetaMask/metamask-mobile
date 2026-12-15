@@ -11,6 +11,9 @@ import {
   ButtonSize,
   ButtonVariant,
   SectionDivider,
+  Text,
+  TextColor,
+  TextVariant,
 } from '@metamask/design-system-react-native';
 import { type OrdinaryOrderType } from '@metamask/perps-controller';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -307,7 +310,18 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
               testID={PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER}
               className="pt-2"
             />
-          ) : null}
+          ) : (
+            // A quote that did not resolve is an unknown fee, not a free
+            // one: name the state instead of dropping the caption.
+            <Text
+              variant={TextVariant.BodyXs}
+              color={TextColor.TextAlternative}
+              testID={PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER}
+              className="pt-2 text-center"
+            >
+              {strings('perps.trade_sheet.fee_unavailable')}
+            </Text>
+          )}
         </>
       )}
 

@@ -900,18 +900,18 @@ describe('PerpsClosePositionBottomSheet', () => {
       ).toBeNull();
     });
 
-    it('omits the fee rate when no fee rates are available', () => {
+    it('shows the unavailable fee label when no fee rates are available', () => {
       usePerpsOrderFeesMock.mockReturnValue({
         ...defaultPerpsOrderFeesMock,
         protocolFeeRate: undefined,
         metamaskFeeRate: undefined,
       });
 
-      const { queryByTestId } = renderSheet();
+      const { getByTestId } = renderSheet();
 
       expect(
-        queryByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
-      ).toBeNull();
+        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
+      ).toHaveTextContent(strings('perps.trade_sheet.fee_unavailable'));
     });
 
     it('shows the VIP badge when the fee discount is active', () => {

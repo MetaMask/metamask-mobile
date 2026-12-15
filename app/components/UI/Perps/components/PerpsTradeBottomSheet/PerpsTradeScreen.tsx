@@ -1094,7 +1094,19 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
                 feeDiscountKind={feeDiscountKind}
                 testID={PerpsTradeSheetSelectorsIDs.FEE_TEXT}
               />
-            ) : null}
+            ) : (
+              // A quote that did not resolve is an unknown fee, not a free
+              // one: name the state instead of dropping the caption, which
+              // would read as a fee that is simply not shown.
+              <Text
+                variant={TextVariant.BodyXs}
+                color={TextColor.TextAlternative}
+                testID={PerpsTradeSheetSelectorsIDs.FEE_TEXT}
+                className="self-center"
+              >
+                {strings('perps.trade_sheet.fee_unavailable')}
+              </Text>
+            )}
           </Box>
         </Box>
       ) : null}

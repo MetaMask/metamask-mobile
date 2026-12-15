@@ -26,6 +26,11 @@ import {
 } from '@metamask/perps-controller';
 import { usePerpsTrading } from './usePerpsTrading';
 import { determineMakerStatus } from '../utils/orderUtils';
+import {
+  FEE_QUOTE_MAX_ATTEMPTS,
+  FEE_QUOTE_RETRY_DELAY_MS,
+  waitForRetry,
+} from '../utils/feeQuoteRetry';
 
 // Enhanced cache for points calculation - stores everything needed to calculate locally
 let pointsCalculationCache: {
@@ -439,10 +444,14 @@ export function usePerpsOrderFees({
     if (errorMessage) {
       setError(errorMessage);
     }
-    setProtocolFeeRate(0);
-    setMetamaskFeeRate(0);
-    setOriginalMetamaskFeeRate(0);
-    setTotalFeeRate(0);
+    // A failed quote is an unknown fee, not a free one: the rates stay
+    // undefined — the same unavailable state a quote that reports no rates
+    // produces — so the UI shows its explicit unavailable display instead
+    // of pricing the order at a misleading $0.00 fee.
+    setProtocolFeeRate(undefined);
+    setMetamaskFeeRate(undefined);
+    setOriginalMetamaskFeeRate(undefined);
+    setTotalFeeRate(undefined);
     setFeeDiscountPercentage(undefined);
     setFeeSource(undefined);
     setEstimatedPoints(undefined);
@@ -455,9 +464,10 @@ export function usePerpsOrderFees({
   useEffect(() => {
     let isComponentMounted = true;
 
-    const fetchAllFeeData = async () => {
+    const fetchAllFeeData = async (): Promise<
+      { status: 'settled' } | { status: 'failed'; error: unknown }
+    > => {
       try {
-        setIsLoadingFees(true);
         setError(null);
 
         // Step 1: Get core fees from provider
@@ -469,16 +479,18 @@ export function usePerpsOrderFees({
           ...(providerId !== undefined ? { providerId } : {}),
         });
 
-        if (!isComponentMounted) return;
+        if (!isComponentMounted) return { status: 'settled' };
 
         // Step 2: Check if rates are available (not undefined)
-        // Undefined means error/unavailable state - UI will display "--" fallback
+        // Undefined means the venue could not quote this account's fee: the
+        // unknown fee is kept unavailable, never a zero, and the UI shows
+        // its explicit unavailable display.
         if (
           coreFeesResult.metamaskFeeRate === undefined ||
           coreFeesResult.protocolFeeRate === undefined
         ) {
-          // Rates unavailable - set all states to undefined for UI fallback display
-          // UI will show FALLBACK_DATA_DISPLAY ('--') instead of misleading $0
+          // Rates unavailable - set all states to undefined for the
+          // unavailable display instead of a misleading $0
           updateFeeState(
             undefined,
             undefined,
@@ -487,7 +499,7 @@ export function usePerpsOrderFees({
             undefined,
             undefined,
           );
-          return;
+          return { status: 'settled' };
         }
 
         // calculateFees returns the charged rate and its presentation fields as
@@ -517,7 +529,7 @@ export function usePerpsOrderFees({
               ...(providerId !== undefined ? { providerId } : {}),
             });
 
-            if (!isComponentMounted) return;
+            if (!isComponentMounted) return { status: 'settled' };
 
             const otherSideRate =
               otherSideResult.protocolFeeRate !== undefined &&
@@ -566,7 +578,7 @@ export function usePerpsOrderFees({
           );
         }
 
-        if (!isComponentMounted) return;
+        if (!isComponentMounted) return { status: 'settled' };
 
         // Step 5: Update all state with actual values (all rates are defined)
         updateFeeState(
@@ -580,22 +592,49 @@ export function usePerpsOrderFees({
           takerRate,
           makerRate,
         );
+        return { status: 'settled' };
       } catch (fetchError) {
-        if (isComponentMounted) {
-          const errorMessage =
-            fetchError instanceof Error
-              ? fetchError.message
-              : 'Failed to fetch fees';
-          clearFeeState(errorMessage);
-        }
-      } finally {
-        if (isComponentMounted) {
-          setIsLoadingFees(false);
-        }
+        // The quote can fail while the venue's account or signer is still
+        // becoming ready. Leave the state as it stands and let the bounded
+        // retry below re-quote; only an exhausted budget settles into the
+        // explicit unavailable state.
+        return { status: 'failed', error: fetchError };
       }
     };
 
-    fetchAllFeeData();
+    const runWithRetries = async () => {
+      setIsLoadingFees(true);
+      let lastError: unknown = null;
+      let settled = false;
+      for (
+        let attempt = 0;
+        attempt < FEE_QUOTE_MAX_ATTEMPTS && !settled;
+        attempt++
+      ) {
+        if (!isComponentMounted) return;
+        const outcome = await fetchAllFeeData();
+        if (!isComponentMounted) return;
+        if (outcome.status === 'settled') {
+          settled = true;
+          break;
+        }
+        lastError = outcome.error;
+        if (attempt + 1 < FEE_QUOTE_MAX_ATTEMPTS) {
+          await waitForRetry(FEE_QUOTE_RETRY_DELAY_MS);
+        }
+      }
+      if (!isComponentMounted) return;
+      if (!settled) {
+        clearFeeState(
+          lastError instanceof Error
+            ? lastError.message
+            : 'Failed to fetch fees',
+        );
+      }
+      setIsLoadingFees(false);
+    };
+
+    runWithRetries();
 
     return () => {
       isComponentMounted = false;
