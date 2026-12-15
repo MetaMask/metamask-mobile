@@ -1,6 +1,4 @@
 import React from 'react';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   FontWeight,
   Skeleton,
@@ -13,9 +11,10 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { View } from '../../primitives/View';
-import { rarityColors } from '../Collectibles.constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { CardRarityGlow } from './CardRarityGlow';
 import type { ApiCard } from '../services/clients/CollectiblesApiCard.schema';
+import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { Slab } from './Slab';
 
 type CardDetailsData = Pick<
@@ -32,29 +31,6 @@ type CardDetailsData = Pick<
   | 'backImageUrl'
   | 'backThumbnailUrl'
 >;
-
-function CardRarityGlow({ rarity }: { rarity: keyof typeof rarityColors }) {
-  const { style } = useTailwind();
-  const color = rarityColors[rarity];
-
-  return (
-    <Svg
-      width="100%"
-      height="100%"
-      style={style('absolute inset-0')}
-      pointerEvents="none"
-    >
-      <Defs>
-        <RadialGradient id="slabGlow" cx="45%" cy="48%" rx="44%" ry="47%">
-          <Stop offset="0" stopColor={color} stopOpacity={0.55} />
-          <Stop offset="0.55" stopColor={color} stopOpacity={0.26} />
-          <Stop offset="1" stopColor={color} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#slabGlow)" />
-    </Svg>
-  );
-}
 
 interface CardStat {
   label: string;
@@ -93,7 +69,13 @@ export function CardStats({ stats }: Props) {
   );
 }
 
-export function CardDetails({ card }: { card: CardDetailsData }) {
+export function CardDetails({
+  card,
+  isSold,
+}: {
+  card: CardDetailsData;
+  isSold?: boolean;
+}) {
   const { formatCurrency } = useFormatters();
   const hardware = getHardwareTier();
   const network = useNetworkTier();
@@ -123,11 +105,11 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
   const marketValue =
     card.insuredValue == null
       ? undefined
-      : formatCurrency(Number(card.insuredValue) / 1e6, 'USD');
+      : formatCurrency(usdFromBaseUnits(card.insuredValue), 'USD');
 
   return (
     <View className="items-center">
-      {card.rarity && <CardRarityGlow rarity={card.rarity} />}
+      {card.rarity && <CardRarityGlow rarity={card.rarity} variant="center" />}
       <View className="z-10 w-full items-center pb-4">
         <Slab
           key={JSON.stringify([slabUri, backUri])}
@@ -135,6 +117,7 @@ export function CardDetails({ card }: { card: CardDetailsData }) {
           backUri={backUri}
           name={name}
           allowMotion={hardware !== 'LOW'}
+          isSold={isSold}
         />
       </View>
       <View className="items-center gap-1.5">

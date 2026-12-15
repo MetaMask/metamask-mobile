@@ -1,10 +1,16 @@
 import type { AnalyticsEventProperties } from '@metamask/analytics-controller';
 import type { Json } from '@metamask/utils';
-import { PredictEventValues } from '../../Predict/constants/eventNames';
 import type {
   PredictConfiguredVenue,
   PredictImplementation,
 } from '../implementation/types';
+import { PredictEventValues } from './eventVocabulary';
+
+/** Properties that identify Predict's native trade funnel. */
+export const PREDICT_TRADE_FUNNEL_PROPERTIES = {
+  trade_type: 'Predict',
+  implementation_type: 'native',
+} as const;
 
 /** Venues an event may name. The schema rejects any other value. */
 export const PREDICT_ANALYTICS_VENUES = [

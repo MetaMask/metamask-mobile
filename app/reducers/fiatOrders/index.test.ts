@@ -1,8 +1,8 @@
-import { Order } from '@consensys/on-ramp-sdk';
 import {
+  Order,
   AggregatorNetwork,
   OrderOrderTypeEnum,
-} from '@consensys/on-ramp-sdk/dist/API';
+} from '@metamask/money-mvmt-sdk';
 import {
   MOCK_CREDIT_DEBIT_CARD,
   MOCK_USDC_TOKEN,

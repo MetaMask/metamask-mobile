@@ -1,11 +1,15 @@
 import { useCallback } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useMoneyHomeNavigation } from '../../../../UI/Money/hooks/useMoneyHomeNavigation';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { usePredictEntryActions } from '../../../../UI/PredictNext';
 import { usePerpsNavigationHandlers } from '../../Sections/Perpetuals/hooks/usePerpsNavigationHandlers';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '../../../../UI/Collectibles/routeNames';
 import type { SliceKey } from '../../BalanceBreakdown/types';
 import { useHomepageScrollContext } from '../../context/HomepageScrollContext';
 import { HOMEPAGE_BALANCE_BREAKDOWN_ENTRY_POINT } from '../../abTestConfig';
@@ -21,6 +25,7 @@ const BALANCE_BREAKDOWN_SECTION_NAMES: Record<SliceKey, string> = {
   perps: 'perpetuals',
   predict: 'predictions',
   defi: 'defi',
+  collectibles: 'collectibles',
 };
 
 interface UseHomepageBalanceBreakdownNavigationArgs {
@@ -39,17 +44,14 @@ export function useHomepageBalanceBreakdownNavigation({
   const { trackEvent, createEventBuilder } = useAnalytics();
   const { openPredict } = usePredictEntryActions();
 
-  const openSlice = useCallback(
-    (key: SliceKey, position: number) => {
-      const analyticsContext = createNavigationAnalyticsContext(
-        NavigationAnalyticsAttribution.HomepageBalanceBreakdown,
-      );
+  const trackRowTapped = useCallback(
+    (sectionName: string, position: number) => {
       trackEvent(
         createEventBuilder(MetaMetricsEvents.HOME_VIEWED)
           .addProperties({
             interaction_type: 'balance_breakdown_row_tapped',
             location: 'home',
-            section_name: BALANCE_BREAKDOWN_SECTION_NAMES[key],
+            section_name: sectionName,
             position,
             entry_point: entryPoint,
             app_session_id: appSessionId,
@@ -57,6 +59,25 @@ export function useHomepageBalanceBreakdownNavigation({
           })
           .build(),
       );
+    },
+    [appSessionId, createEventBuilder, entryPoint, trackEvent, visitId],
+  );
+
+  /** Rewards is not a balance slice, so it has its own row and handler. */
+  const openRewards = useCallback(
+    (position: number) => {
+      trackRowTapped('rewards', position);
+      navigation.navigate(Routes.REWARDS_VIEW);
+    },
+    [navigation, trackRowTapped],
+  );
+
+  const openSlice = useCallback(
+    (key: SliceKey, position: number) => {
+      const analyticsContext = createNavigationAnalyticsContext(
+        NavigationAnalyticsAttribution.HomepageBalanceBreakdown,
+      );
+      trackRowTapped(BALANCE_BREAKDOWN_SECTION_NAMES[key], position);
 
       switch (key) {
         case 'money':
@@ -82,21 +103,26 @@ export function useHomepageBalanceBreakdownNavigation({
             analyticsContext,
           });
           break;
+        case 'collectibles':
+          (navigation as NavigationProp<CollectiblesParamList>).navigate(
+            collectiblesRoutes.root,
+            {
+              screen: collectiblesRoutes.home,
+              params: { tab: 'collection' },
+            },
+          );
+          break;
       }
     },
     [
-      createEventBuilder,
-      entryPoint,
-      appSessionId,
       navigateToPerpsHome,
       navigateToMoneyHome,
       navigation,
       openPredict,
-      trackEvent,
+      trackRowTapped,
       transactionActiveAbTests,
-      visitId,
     ],
   );
 
-  return { openSlice };
+  return { openSlice, openRewards };
 }

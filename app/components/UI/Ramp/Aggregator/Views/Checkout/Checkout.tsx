@@ -4,8 +4,7 @@ import { parseUrl } from 'query-string';
 import { WebView, WebViewNavigation } from '@metamask/react-native-webview';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
-import { Provider } from '@consensys/on-ramp-sdk';
-import { OrderOrderTypeEnum } from '@consensys/on-ramp-sdk/dist/API';
+import { Provider, OrderOrderTypeEnum } from '@metamask/money-mvmt-sdk';
 import { useRampSDK, SDK } from '../../sdk';
 import {
   addFiatCustomIdData,

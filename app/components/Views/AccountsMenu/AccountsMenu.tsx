@@ -1,15 +1,18 @@
 import React, { useCallback, useMemo } from 'react';
-import { ScrollView, Alert } from 'react-native';
+import { ScrollView, Alert, Image, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { BatchSellMetricsLocation } from '@metamask/bridge-controller';
 import type { AppNavigationProp } from '../../../core/NavigationService/types';
 import {
+  FontWeight,
   Icon,
   IconName,
   IconSize,
   IconColor,
+  Tag,
+  TagSeverity,
   TextColor,
   TextVariant,
   Text,
@@ -61,6 +64,9 @@ import { selectSelectedInternalAccountAddress } from '../../../selectors/account
 import { isHardwareAccount } from '../../../util/address';
 import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
 import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
+import orangeMenuBannerBackground from '../../../images/orange-menu-banner-background.png';
+import orangeOrbIcon from '../../../images/orange-orb-icon.png';
+import OrangeWordmark from '../../../images/orange-wordmark.svg';
 
 const AccountsMenu = () => {
   const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
@@ -98,6 +104,8 @@ const AccountsMenu = () => {
   } = useCardUkMigrationState();
   const {
     showOrangeEntry,
+    isMember,
+    isMembershipActive,
     label: orangeLabel,
     onPress: onPressOrange,
   } = useMetamaskOrangeEntry();
@@ -393,6 +401,45 @@ const AccountsMenu = () => {
     arrowRightIcon
   );
 
+  const orangeRowEndAccessory = useMemo(
+    () => (
+      <Box className="flex-row items-center gap-2">
+        <Tag
+          severity={
+            isMembershipActive ? TagSeverity.Success : TagSeverity.Neutral
+          }
+          testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE_STATUS_TAG}
+        >
+          {strings(
+            isMembershipActive
+              ? 'pro_hub.membership_status.active'
+              : 'pro_hub.membership_status.deactivated',
+          )}
+        </Tag>
+        {arrowRightIcon}
+      </Box>
+    ),
+    [isMembershipActive, arrowRightIcon],
+  );
+
+  const supportRowEndAccessory = useMemo(
+    () =>
+      isMembershipActive ? (
+        <Box className="flex-row items-center gap-2">
+          <Tag
+            severity={TagSeverity.Success}
+            testID={AccountsMenuSelectorsIDs.SUPPORT_PRIORITY_TAG}
+          >
+            {strings('accounts_menu.priority')}
+          </Tag>
+          {arrowRightIcon}
+        </Box>
+      ) : (
+        arrowRightIcon
+      ),
+    [isMembershipActive, arrowRightIcon],
+  );
+
   return (
     <SafeAreaView
       edges={{ bottom: 'additive' }}
@@ -453,6 +500,40 @@ const AccountsMenu = () => {
           </Box>
         </Box>
 
+        {/* MetaMask Orange Join Banner */}
+        {showOrangeEntry && !isMember ? (
+          <Box className="px-4 pb-3 pt-1">
+            <Pressable
+              onPress={onPressOrange}
+              accessibilityRole="button"
+              accessibilityLabel={`${orangeLabel}. ${strings('accounts_menu.orange_banner_subtitle')}`}
+              testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
+              style={tw`relative h-20 w-full items-center justify-center overflow-hidden`}
+            >
+              <Image
+                source={orangeMenuBannerBackground}
+                resizeMode="stretch"
+                fadeDuration={0}
+                style={tw`absolute inset-0 size-full`}
+              />
+              <Box className="items-center justify-center gap-1.5 px-4">
+                <OrangeWordmark
+                  name="orange-wordmark"
+                  width={171}
+                  height={14}
+                />
+                <Text
+                  variant={TextVariant.BodyXs}
+                  fontWeight={FontWeight.Medium}
+                  className="text-center text-black"
+                >
+                  {strings('accounts_menu.orange_banner_subtitle')}
+                </Text>
+              </Box>
+            </Pressable>
+          </Box>
+        ) : null}
+
         {/* Notifications Row */}
         {isNotificationsFeatureEnabled() && (
           <ActionListItem
@@ -466,13 +547,18 @@ const AccountsMenu = () => {
           />
         )}
 
-        {showOrangeEntry ? (
+        {showOrangeEntry && isMember ? (
           <ActionListItem
             startAccessory={
-              <Icon name={IconName.MetamaskFoxOutline} size={IconSize.Lg} />
+              <Image
+                source={orangeOrbIcon}
+                resizeMode="cover"
+                fadeDuration={0}
+                style={tw`size-6 rounded-full`}
+              />
             }
             label={orangeLabel}
-            endAccessory={arrowRightIcon}
+            endAccessory={orangeRowEndAccessory}
             onPress={onPressOrange}
             testID={AccountsMenuSelectorsIDs.METAMASK_ORANGE}
           />
@@ -564,6 +650,7 @@ const AccountsMenu = () => {
         <ActionListItem
           startAccessory={<Icon name={IconName.Sms} size={IconSize.Lg} />}
           label={strings('app_settings.contact_support')}
+          endAccessory={supportRowEndAccessory}
           onPress={onPressSupport}
           testID={AccountsMenuSelectorsIDs.SUPPORT}
         />

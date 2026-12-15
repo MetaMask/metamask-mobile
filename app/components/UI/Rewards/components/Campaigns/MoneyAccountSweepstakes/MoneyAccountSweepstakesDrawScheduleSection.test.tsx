@@ -47,6 +47,7 @@ jest.mock('../../../hooks/useGetMoneyAccountSweepstakesPrizePool', () => ({
 }));
 
 jest.mock('../../../utils/formatUtils', () => ({
+  formatNumber: (value: number) => String(value),
   formatUsd: (value: number) =>
     `$${Number(value).toLocaleString('en-US', {
       minimumFractionDigits: 2,

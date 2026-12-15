@@ -54,7 +54,7 @@ import {
   getRegistrationIdentifiers,
   isSameIdentifier,
   resolveSiweIdentifier,
-  type CubistIdentifierChangeResult,
+  type EscrowIdentifierChangeResult,
   type MfaRecoverySetupResult,
   type MfaRecoveryStatus,
 } from './recovery-setup';
@@ -191,7 +191,7 @@ export class MfaRecoveryService {
     return getMfaRecoveryStatus(this.#seedlessState());
   }
 
-  /** The passkey Cubist has enrolled for the WebAuthn `credentialId`, if any. */
+  /** The passkey the escrow has enrolled for the WebAuthn `credentialId`, if any. */
   async findEnrolledPasskeyIdentifier(
     credentialId: string,
   ): Promise<Identifier | undefined> {
@@ -204,7 +204,7 @@ export class MfaRecoveryService {
     );
   }
 
-  /** The trusted passkeys Auth approved that Cubist does not have enrolled yet. */
+  /** The trusted passkeys Auth approved that the escrow does not have enrolled yet. */
   async getUnenrolledPasskeyIdentifiers(): Promise<Identifier[]> {
     const { identifiers, authIdentifiers } = await this.#messenger.call(
       'MfaRecoveryController:getIdentifiers',
@@ -555,7 +555,7 @@ export class MfaRecoveryService {
   /**
    * Prepares the unlocked social wallet for passwordless recovery: registers
    * one Recovery Secret for SIWE, Auth's social identifier, and any trusted
-   * passkeys Auth approved, then seals the vault with it. An existing Cubist
+   * passkeys Auth approved, then seals the vault with it. An existing escrow
    * registration is read with SIWE, never overwritten. The current password
    * still unlocks the wallet. Does nothing when the vault is already sealed.
    * The caller must verify the user first.
@@ -626,7 +626,7 @@ export class MfaRecoveryService {
       try {
         if (epoch > 0) {
           // A previous attempt already stored the secret. Registering again asks
-          // for version 1, which Cubist rejects. Reconcile any newly trusted
+          // for version 1, which the escrow rejects. Reconcile any newly trusted
           // identifiers (such as a passkey enrolled since that attempt) before
           // sealing the vault.
           Logger.log('MfaRecovery setup: reading existing secret', { epoch });
@@ -677,13 +677,13 @@ export class MfaRecoveryService {
   }
 
   /**
-   * Adds identifiers to Cubist in one update and returns one result per
-   * addition. Cubist may hold several passkeys but one identifier of each
+   * Adds identifiers to the escrow in one update and returns one result per
+   * addition. The escrow may hold several passkeys but one identifier of each
    * other type. The caller must verify the user first.
    */
   async addIdentifiers(
     additions: readonly Identifier[],
-  ): Promise<CubistIdentifierChangeResult[]> {
+  ): Promise<EscrowIdentifierChangeResult[]> {
     if (additions.length === 0) {
       return [];
     }
@@ -691,7 +691,7 @@ export class MfaRecoveryService {
       withIdentifiersAdded(current, additions),
     );
     return additions.map(
-      (identifier): CubistIdentifierChangeResult => ({
+      (identifier): EscrowIdentifierChangeResult => ({
         identifierType: identifier.type,
         change: 'added',
         epoch,
@@ -700,12 +700,12 @@ export class MfaRecoveryService {
   }
 
   /**
-   * Removes one enrolled identifier, keeping at least two in Cubist. The
+   * Removes one enrolled identifier, keeping at least two in the escrow. The
    * caller must verify the user first.
    */
   async removeIdentifier(
     target: Identifier,
-  ): Promise<CubistIdentifierChangeResult> {
+  ): Promise<EscrowIdentifierChangeResult> {
     const epoch = await this.#changeIdentifiers((current) =>
       withIdentifierRemoved(current, target),
     );
@@ -714,7 +714,7 @@ export class MfaRecoveryService {
 
   /**
    * Refuses a secret that is not the one this device registered. A record in
-   * Cubist this device did not write could have come from a compromised Auth
+   * the escrow this device did not write could have come from a compromised Auth
    * API, and sealing the vault with it would hand that party the key.
    *
    * @throws {MfaRecoveryControllerError} `recovery_registered_elsewhere` when

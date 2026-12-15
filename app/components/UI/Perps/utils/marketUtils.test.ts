@@ -16,7 +16,6 @@ import {
   getAssetIconUrl,
   getAssetIconUrls,
   getSuggestedWatchlistMarkets,
-  marketRowVenueBadgeProvider,
   matchesPerpsProvider,
   resolvePerpsIconSymbol,
   shouldSubscribeToMarketRowPrices,
@@ -449,26 +448,6 @@ describe('marketUtils', () => {
       expect(resolvePerpsIconSymbol('ETH', { providerId: 'lighter' })).toBe(
         'ETH',
       );
-    });
-  });
-
-  describe('marketRowVenueBadgeProvider', () => {
-    const lighterOnly = {
-      providerId: 'lighter' as const,
-      venues: [{ providerId: 'lighter' as const }],
-    };
-    const shared = {
-      providerId: 'hyperliquid' as const,
-      venues: [
-        { providerId: 'hyperliquid' as const },
-        { providerId: 'lighter' as const },
-      ],
-    };
-
-    it('badges a single-venue row only while both providers are selected', () => {
-      expect(marketRowVenueBadgeProvider(lighterOnly, 2)).toBe('lighter');
-      expect(marketRowVenueBadgeProvider(lighterOnly, 1)).toBeUndefined();
-      expect(marketRowVenueBadgeProvider(shared, 2)).toBeUndefined();
     });
   });
 

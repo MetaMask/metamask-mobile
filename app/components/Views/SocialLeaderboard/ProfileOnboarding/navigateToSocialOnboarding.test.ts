@@ -10,7 +10,6 @@ import {
   SocialOnboardingVariant,
 } from './abTestConfig';
 import {
-  hasSocialGateSheet,
   navigateToSocialOnboarding,
   shouldOpenSocialGateSheet,
 } from './navigateToSocialOnboarding';
@@ -44,26 +43,20 @@ describe('navigateToSocialOnboarding', () => {
     jest.restoreAllMocks();
   });
 
-  describe('hasSocialGateSheet', () => {
-    it.each([
-      [OnboardingTrigger.FOLLOW, true],
-      [OnboardingTrigger.REACT, true],
-      [OnboardingTrigger.COPY_TRADE, true],
-      [OnboardingTrigger.POST_COMPOSER, false],
-      [OnboardingTrigger.POSITION_TRADE, false],
-      [OnboardingTrigger.MODERATION, false],
-      [OnboardingTrigger.MY_PROFILE_AVATAR, false],
-      [OnboardingTrigger.TRADER_PREVIEW_JOIN, false],
-      [OnboardingTrigger.DEEPLINK, false],
-      [OnboardingTrigger.TAB_ENTRY, false],
-    ])('for %s is %s', (trigger, expected) => {
-      expect(hasSocialGateSheet(trigger)).toBe(expected);
-    });
-  });
-
   describe('shouldOpenSocialGateSheet', () => {
-    it('is true for a designed trigger in the contextual sheet variant', () => {
-      expect(shouldOpenSocialGateSheet(OnboardingTrigger.FOLLOW)).toBe(true);
+    it.each([
+      OnboardingTrigger.FOLLOW,
+      OnboardingTrigger.REACT,
+      OnboardingTrigger.COPY_TRADE,
+      OnboardingTrigger.POST_COMPOSER,
+      OnboardingTrigger.POSITION_TRADE,
+      OnboardingTrigger.MODERATION,
+      OnboardingTrigger.MY_PROFILE_AVATAR,
+      OnboardingTrigger.TRADER_PREVIEW_JOIN,
+      OnboardingTrigger.DEEPLINK,
+      OnboardingTrigger.TAB_ENTRY,
+    ])('is true for %s in the contextual sheet variant', (trigger) => {
+      expect(shouldOpenSocialGateSheet(trigger)).toBe(true);
     });
 
     it.each([
@@ -75,12 +68,6 @@ describe('navigateToSocialOnboarding', () => {
       assignVariant(variant);
 
       expect(shouldOpenSocialGateSheet(OnboardingTrigger.FOLLOW)).toBe(false);
-    });
-
-    it('is false for a trigger without a designed sheet', () => {
-      expect(shouldOpenSocialGateSheet(OnboardingTrigger.POST_COMPOSER)).toBe(
-        false,
-      );
     });
 
     it('is false when the app store is not available', () => {
@@ -118,14 +105,13 @@ describe('navigateToSocialOnboarding', () => {
       });
     });
 
-    it('opens onboarding directly for a trigger without a designed sheet', () => {
+    it('opens the gate sheet for other triggers like post composer and my profile avatar', () => {
       navigateToSocialOnboarding(navigate, {
-        trigger: OnboardingTrigger.POST_COMPOSER,
-        targetUsername: 'hyeon',
+        trigger: OnboardingTrigger.MY_PROFILE_AVATAR,
       });
 
-      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE_ONBOARDING, {
-        trigger: OnboardingTrigger.POST_COMPOSER,
+      expect(navigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE_GATE_SHEET, {
+        trigger: OnboardingTrigger.MY_PROFILE_AVATAR,
       });
     });
 

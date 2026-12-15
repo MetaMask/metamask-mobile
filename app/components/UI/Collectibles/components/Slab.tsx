@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -12,12 +12,22 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { Skeleton } from '@metamask/design-system-react-native';
+import {
+  FontFamily,
+  Skeleton,
+  Text,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useSlabRevealFlip } from '../hooks/useSlabRevealFlip';
 import { Image } from '../../primitives/Image';
 import { View } from '../../primitives/View';
+
+const styles = StyleSheet.create({
+  grayscale: { filter: [{ grayscale: 1 }] },
+  saturationBlend: { mixBlendMode: 'saturation' },
+});
 
 const slabHeightToWidth = 1.692;
 const slabCornerRadiusRatio = 0.03;
@@ -36,6 +46,7 @@ function slabSize(viewportWidth: number, viewportHeight: number) {
 function SlabFace({
   uri,
   isBack,
+  isSold,
   onLoad,
   onError,
   cornerRadius,
@@ -43,6 +54,7 @@ function SlabFace({
 }: {
   uri?: string;
   isBack?: boolean;
+  isSold?: boolean;
   onLoad?: () => void;
   onError?: () => void;
   cornerRadius: number;
@@ -58,6 +70,7 @@ function SlabFace({
       style={[
         tw.style('absolute inset-0', { backfaceVisibility: 'hidden' }),
         { borderRadius: cornerRadius },
+        isSold ? styles.grayscale : undefined,
         faceRotateYDeg
           ? { transform: [{ rotateY: faceRotateYDeg }] }
           : undefined,
@@ -96,7 +109,37 @@ function SlabFace({
           }
         />
       )}
+      {/* iOS ignores the grayscale filter, so a neutral saturation blend drops the color instead. */}
+      {isSold && Platform.OS === 'ios' && (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 bg-background-default"
+          style={styles.saturationBlend}
+          testID={collectiblesTestIds.slabGrayscale}
+        />
+      )}
+      {isSold && <SoldRibbon />}
     </Animated.View>
+  );
+}
+
+function SoldRibbon() {
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute inset-0 overflow-hidden rounded-xl"
+      testID={collectiblesTestIds.soldRibbon}
+    >
+      <View className="absolute -left-16 top-8 h-12 w-56 -rotate-45 items-center justify-center bg-accent01-normal">
+        <Text
+          variant={TextVariant.DisplayLg}
+          fontFamily={FontFamily.Hero}
+          className="uppercase text-accent01-dark"
+        >
+          {strings('collectibles.sold_card.sold')}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -105,11 +148,13 @@ export function Slab({
   backUri,
   name,
   allowMotion,
+  isSold,
 }: {
   uri?: string;
   backUri?: string;
   name: string;
   allowMotion?: boolean;
+  isSold?: boolean;
 }) {
   const tw = useTailwind();
   const [isFrontLoaded, setIsFrontLoaded] = useState(false);
@@ -267,6 +312,7 @@ export function Slab({
       >
         <SlabFace
           uri={uri}
+          isSold={isSold}
           cornerRadius={cornerRadius}
           onLoad={() => setIsFrontLoaded(true)}
           onError={() => setIsFrontLoaded(false)}
@@ -275,6 +321,7 @@ export function Slab({
           <SlabFace
             uri={hasRequestedBack ? backUri : undefined}
             isBack
+            isSold={isSold}
             cornerRadius={cornerRadius}
             faceRotateYDeg="180deg"
           />

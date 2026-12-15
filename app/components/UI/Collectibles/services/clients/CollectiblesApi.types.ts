@@ -1,5 +1,6 @@
 import type {
   ApiCard,
+  CatalogueCategory,
   WalletCards,
   WalletCardBalance,
 } from './CollectiblesApiCard.schema';
@@ -88,10 +89,20 @@ export interface IndexedPack {
   turbo: boolean | null;
   enrichmentStatus: 'pending' | 'complete' | null;
 }
-export interface PackInsights {
-  openedLast7d: number;
-  pulledSinceLastEpic: number | null;
-  rarityCounts24h: RarityCounts;
+
+/** Ordinary openings between Epics; both Epic boundaries are excluded. */
+export type CollectiblesEpicInterval = {
+  startPackId: string;
+  startOpenedAt: string;
+  pullCount: number;
+} & (
+  | { status: 'ongoing'; endPackId: null; endOpenedAt: null }
+  | { status: 'completed'; endPackId: string; endOpenedAt: string }
+);
+
+/** Newest first, including the ongoing interval. Empty until an Epic is observed. */
+export interface CollectiblesEpicIntervals {
+  items: CollectiblesEpicInterval[];
 }
 
 /** Filters on the displayed name and MetaMask category ID, combined when both are supplied. */
@@ -100,20 +111,17 @@ export interface CollectiblesListFilters {
   category?: string;
 }
 
-export type PackCatalogueRequest = CollectiblesListFilters & {
-  sort?: 'featured' | 'price' | 'openedCount' | 'volume' | 'epicRatio';
-  order?: 'asc' | 'desc';
-} & (
-    | { window?: '24h' | '7d' | '30d'; from?: never; to?: never }
-    | { window?: never; from: string; to: string }
-  );
+export type PackCatalogueWindow =
+  | { window?: '24h' | '7d' | '30d'; from?: never; to?: never }
+  | { window?: never; from: string; to: string };
 
-export interface CatalogueCategory {
-  id: string;
-  name: string;
-  /** MetaMask popularity rank, lowest first: Pokémon first, Others last. */
-  sortOrder: number;
-}
+export type PackCatalogueRequest = CollectiblesListFilters &
+  PackCatalogueWindow & {
+    sort?: 'featured' | 'price' | 'openedCount' | 'volume' | 'epicRatio';
+    order?: 'asc' | 'desc';
+  };
+
+export type { CatalogueCategory };
 
 /** Price band of one rarity, in base units. */
 export interface ApiTierRange {
@@ -121,8 +129,9 @@ export interface ApiTierRange {
   end: BaseUnits;
 }
 
-/** One ranked pack type exactly as `GET /v1/pack-types` returns it. */
+/** Product details shared by the catalogue and the individual pack-type endpoint. */
 export interface ApiCataloguePack {
+  code: string;
   /** Settlement asset, including the chain, in CAIP-19 format. */
   assetId: string;
   imageUrl?: string | null;
@@ -145,6 +154,9 @@ export interface ApiCataloguePack {
   packType: string;
   categoryId: string;
   category: string;
+}
+
+export interface CataloguePackStats {
   openedCount: number;
   volumeUsd: BaseUnits | null;
   epicDelta: number | null;
@@ -152,11 +164,19 @@ export interface ApiCataloguePack {
   pulledSinceLastEpic: number | null;
 }
 
+/** Activity for one pack type, including the resolved interval and fixed-window counters. */
+export interface PackInsights extends CataloguePackStats {
+  from: string;
+  to: string;
+  openedLast7d: number;
+  rarityCounts24h: RarityCounts;
+}
+
 /** `GET /v1/pack-types` response. */
 export interface ApiPackCatalogue {
   from: string;
   to: string;
-  items: ApiCataloguePack[];
+  items: { pack: ApiCataloguePack; stats: CataloguePackStats }[];
   categories: CatalogueCategory[];
 }
 
@@ -195,12 +215,7 @@ export interface WalletSummary {
   pokedexTotalCount: number;
 }
 export interface PackCategories {
-  categories: {
-    id: string;
-    label: string;
-    iconKey: string | null;
-    sortOrder: number;
-  }[];
+  categories: CatalogueCategory[];
   categoryByPackType: Record<string, string>;
 }
 export interface CardStats {
@@ -253,6 +268,12 @@ export interface PackPartnerReceipt {
   memo: string;
 }
 
+/** Read one wallet receipt by operation ID or page through its pending receipts. */
+type WalletReceiptQuery = { wallet: string; status?: 'pending' } & (
+  | { operationId: string; cursor?: never }
+  | { operationId?: never; cursor?: string }
+);
+
 export type PackOpeningReceipt = { packId: string } & (
   | { status: 'pending' }
   | { status: 'refunded' }
@@ -279,10 +300,7 @@ export interface CollectiblesApiClient {
     operationId: string;
     signedTransaction: string;
   }): Promise<PackPartnerReceipt>;
-  transactions(request: {
-    wallet: string;
-    operationId: string;
-  }): Promise<{ items: PackPartnerReceipt[]; nextCursor: string | null }>;
+  transactions(request: WalletReceiptQuery): Promise<Page<PackPartnerReceipt>>;
   open(packId: string): Promise<PackOpeningReceipt>;
   opening(packId: string): Promise<PackOpeningReceipt>;
 
@@ -304,8 +322,18 @@ export interface CollectiblesApiClient {
    * in the API wire format (base units).
    */
   getPackTypes(request: PackCatalogueRequest): Promise<ApiPackCatalogue>;
+  /** GET /v1/pack-types/{packType}. The same product details as catalogue items. */
+  getPackType(request: { packType: string }): Promise<ApiCataloguePack>;
   /** GET /v1/pack-types/{packType}/stats */
-  getPackTypeStats(request: { packType: string }): Promise<PackInsights>;
+  getPackTypeStats(
+    request: { packType: string } & PackCatalogueWindow,
+  ): Promise<PackInsights>;
+  /** GET /v1/pack-types/{packType}/epic-intervals */
+  getPackTypeEpicIntervals(request: {
+    packType: string;
+    /** Maximum intervals, including the ongoing one; API default 20, range 1–100. */
+    limit?: number;
+  }): Promise<CollectiblesEpicIntervals>;
   /** GET /v1/packs */
   getPacks(
     request: OpenedPacksRequest,

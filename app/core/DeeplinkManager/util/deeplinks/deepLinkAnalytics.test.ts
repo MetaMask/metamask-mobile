@@ -589,6 +589,14 @@ describe('deepLinkAnalytics', () => {
         DeepLinkRoute.SOCIAL_TRADER,
       ],
       [
+        'https://link.metamask.io/social/post/81fe2047-87cc-460e-ad3e-d1768d34e165?traderId=trader-1',
+        DeepLinkRoute.SOCIAL_POST_PAGE,
+      ],
+      [
+        'https://link.metamask.io/social/post/decision/extra',
+        DeepLinkRoute.TOP_TRADERS,
+      ],
+      [
         'https://link.metamask.io/social/profile/position?positionId=position-1',
         DeepLinkRoute.SOCIAL_TRADER_POSITION,
       ],

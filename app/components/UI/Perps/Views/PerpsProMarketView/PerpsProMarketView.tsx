@@ -52,6 +52,9 @@ import { useMinimumOrderAmount, usePerpsMarketData } from '../../hooks';
 import { usePerpsLiveAccount } from '../../hooks/stream';
 import { usePerpsChartInteractions } from '../../hooks/usePerpsChartInteractions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
+import { usePerpsCrossMarginTierTracking } from '../../hooks/usePerpsCrossMarginTierTracking';
+import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
+import { getCrossMarginSummaryProperties } from '../../utils/crossMarginAnalytics';
 import { usePerpsEventTracking } from '../../hooks/usePerpsEventTracking';
 import {
   type PerpsMarketDetailSectionState,
@@ -71,17 +74,14 @@ import {
   usePerpsOrderContext,
 } from '../../contexts/PerpsOrderContext';
 import { selectPerpsChartPreferredCandlePeriod } from '../../selectors/chartPreferences';
-import {
-  selectPerpsAdvancedChartEnabledFlag,
-  selectPerpsServiceInterruptionBannerEnabledFlag,
-} from '../../selectors/featureFlags';
+import { selectPerpsServiceInterruptionBannerEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsSelectedAccountAddress } from '../../selectors/selectedAccountAddress';
 import { selectPerpsProvider } from '../../selectors/perpsController';
 import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
 import type { PerpsStackParamList } from '../../types/navigation';
 import {
   getPerpsChartAnalyticsProperties,
-  getPerpsChartLibrary,
+  PERPS_CONFIGURED_CHART_LIBRARY,
 } from '../../utils/chartAnalytics';
 import PerpsProChartPanel from './components/PerpsProChartPanel';
 import PerpsMarketHeader, {
@@ -442,9 +442,6 @@ const PerpsProMarketView = ({
   const selectedCandlePeriod = useSelector(
     selectPerpsChartPreferredCandlePeriod,
   );
-  const isAdvancedChartEnabled = useSelector(
-    selectPerpsAdvancedChartEnabledFlag,
-  );
   const isServiceInterruptionBannerEnabled = useSelector(
     selectPerpsServiceInterruptionBannerEnabledFlag,
   );
@@ -452,7 +449,7 @@ const PerpsProMarketView = ({
     edgeInsets,
     isServiceInterruptionBannerEnabled,
   );
-  const configuredChartLibrary = getPerpsChartLibrary(isAdvancedChartEnabled);
+  const configuredChartLibrary = PERPS_CONFIGURED_CHART_LIBRARY;
   const [effectiveChartLibrary, setEffectiveChartLibrary] = useState(
     configuredChartLibrary,
   );
@@ -486,7 +483,6 @@ const PerpsProMarketView = ({
   } = usePerpsSyncedChartPrice({
     symbol: market?.symbol || '',
     interval: selectedCandlePeriod,
-    isAdvancedChartEnabled,
     marketContextKey,
     isMarketContextReady,
     providerId: market?.providerId,
@@ -496,14 +492,43 @@ const PerpsProMarketView = ({
     isInitialLoading: isLoadingAccount,
     deliveryRevision: accountDeliveryRevision = 0,
   } = usePerpsLiveAccount();
-  const { tone: crossMarginTone } = usePerpsCrossMarginSummary();
-
-  const handleWalletPress = useCallback(() => {
-    setIsBalanceSheetVisible(true);
-  }, []);
+  const {
+    tone: crossMarginTone,
+    accountRatio: crossMarginRatio,
+    accountLeverage: crossAccountLeverage,
+  } = usePerpsCrossMarginSummary({ providerId: market?.providerId });
+  // The header badges the wallet button only for an alert tier.
+  const healthChipTier = getCrossMarginRatioAlert(crossMarginTone);
+  const healthChipProperties = useMemo(
+    () => ({
+      [PERPS_EVENT_PROPERTY.RATIO_TIER]: healthChipTier,
+      ...getCrossMarginSummaryProperties({
+        accountRatio: crossMarginRatio,
+        accountLeverage: crossAccountLeverage,
+      }),
+    }),
+    [crossAccountLeverage, crossMarginRatio, healthChipTier],
+  );
+  usePerpsCrossMarginTierTracking({
+    interactionType:
+      PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_HEALTH_CHIP_SHOWN,
+    tier: healthChipTier,
+    properties: healthChipProperties,
+  });
 
   const appNavigation = useNavigation<AppNavigationProp>();
   const { track } = usePerpsEventTracking();
+
+  const handleWalletPress = useCallback(() => {
+    setIsBalanceSheetVisible(true);
+    if (healthChipTier) {
+      track(MetaMetricsEvents.PERPS_UI_INTERACTION, {
+        [PERPS_EVENT_PROPERTY.INTERACTION_TYPE]:
+          PERPS_EVENT_VALUE.INTERACTION_TYPE.MARGIN_HEALTH_CHIP_TAPPED,
+        ...healthChipProperties,
+      });
+    }
+  }, [healthChipProperties, healthChipTier, track]);
 
   const handleHistoryPress = useCallback(() => {
     appNavigation.navigate(Routes.PERPS.ACTIVITY, {
@@ -567,7 +592,6 @@ const PerpsProMarketView = ({
       asset: market?.symbol,
       chartAnalyticsProperties,
       chartErrorMessage: 'Chart rendering error in Pro market view',
-      isAdvancedChartEnabled,
       onAdvancedChartError: handleAdvancedChartError,
     });
 
@@ -749,8 +773,6 @@ const PerpsProMarketView = ({
             symbol={market.symbol}
             providerId={market.providerId}
             selectedCandlePeriod={selectedCandlePeriod}
-            isAdvancedChartEnabled={isAdvancedChartEnabled}
-            configuredChartLibrary={configuredChartLibrary}
             effectiveChartLibrary={effectiveChartLibrary}
             marketContextKey={marketContextKey}
             chartContextKey={chartContextKey}
@@ -865,6 +887,7 @@ const PerpsProMarketView = ({
         isVisible={isBalanceSheetVisible}
         onClose={handleBalanceSheetClose}
         buttonLocation={PERPS_EVENT_VALUE.BUTTON_LOCATION.PERP_MARKET_DETAILS}
+        providerId={market?.providerId}
       />
     </View>
   );

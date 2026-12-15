@@ -6,10 +6,9 @@ import { hasCompletedPerpsModeSelection } from './perpsModeSelectionStorage';
  * Where the Lite/Pro chooser was opened from. Drives post-selection navigation.
  *
  * - `trade`: first-entry chooser from the Trade menu
- * - `home`: Perps home header toggle
  * - `market`: Lite/Pro market header pill
  */
-export type PerpsModeSelectionEntry = 'trade' | 'home' | 'market';
+export type PerpsModeSelectionEntry = 'trade' | 'market';
 
 export interface PerpsModeSelectionRouteParams {
   entry?: PerpsModeSelectionEntry;

@@ -189,6 +189,7 @@ const ProfileGateSheet = () => {
           <Text
             variant={TextVariant.BodyMd}
             color={TextColor.TextAlternative}
+            className="text-center"
             testID={ProfileGateSheetSelectorsIDs.DESCRIPTION}
           >
             {description}
@@ -218,6 +219,7 @@ const ProfileGateSheet = () => {
           </Box>
           <SocialTermsFootnote
             onOpenTerms={handleOpenTerms}
+            className="text-center"
             testID={ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE}
             linkTestID={ProfileGateSheetSelectorsIDs.TERMS_FOOTNOTE_LINK}
             privacyNotice={

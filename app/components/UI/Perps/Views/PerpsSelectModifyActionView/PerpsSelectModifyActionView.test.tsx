@@ -1,10 +1,21 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import PerpsSelectModifyActionView from './PerpsSelectModifyActionView';
 import { type Position } from '@metamask/perps-controller';
 
-let mockRouteParams: { position?: Position } = {};
+let mockRouteParams: {
+  position?: Position;
+  source?: string;
+  stayOnCurrentScreen?: boolean;
+} = {};
 const mockGoBack = jest.fn();
+const mockListeners: Record<string, (() => void)[]> = {};
+const mockAddListener = jest.fn((event: string, listener: () => void) => {
+  (mockListeners[event] ??= []).push(listener);
+  return jest.fn();
+});
+const mockSheetClose = jest.fn();
+const routeOrderOptions = { onSettled: expect.any(Function) };
 const mockNavigateToOrder = jest.fn();
 const mockNavigateToClosePosition = jest.fn();
 const mockOnCloseBottomSheet = jest.fn((callback?: () => void) => callback?.());
@@ -15,6 +26,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({
     navigate: jest.fn(),
     goBack: mockGoBack,
+    addListener: mockAddListener,
   }),
   useRoute: () => ({
     params: mockRouteParams,
@@ -37,12 +49,14 @@ jest.mock(
     function MockPerpsModifyActionSheet({
       onClose,
       onActionSelect,
+      pendingAction,
       position,
       testID,
       sheetRef,
     }: {
       onClose: () => void;
       onActionSelect: (action: string) => void;
+      pendingAction?: string;
       position?: Position;
       testID?: string;
       sheetRef?: React.RefObject<{
@@ -57,7 +71,10 @@ jest.mock(
       if (sheetRef) {
         sheetRef.current = {
           onOpenBottomSheet: jest.fn(),
+          // Like the design-system sheet: reports the close, then runs the callback.
           onCloseBottomSheet: (callback?: () => void) => {
+            mockSheetClose();
+            onClose();
             callback?.();
           },
         };
@@ -72,6 +89,12 @@ jest.mock(
             Text,
             { testID: 'position-symbol' },
             position.symbol,
+          ),
+        pendingAction &&
+          ReactModule.createElement(
+            Text,
+            { testID: 'pending-action' },
+            pendingAction,
           ),
         ReactModule.createElement(
           TouchableOpacity,
@@ -131,6 +154,7 @@ describe('PerpsSelectModifyActionView', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    Object.keys(mockListeners).forEach((event) => delete mockListeners[event]);
     mockRouteParams = { position: mockLongPosition };
   });
 
@@ -180,28 +204,16 @@ describe('PerpsSelectModifyActionView', () => {
 
     fireEvent.press(screen.getByTestId('add-to-position'));
 
-    expect(mockNavigateToOrder).toHaveBeenCalledWith({
-      direction: 'long',
-      asset: 'ETH',
-      providerId: 'lighter',
-      existingPosition: mockLongPosition,
-      hideTPSL: true,
-      source: 'position_screen',
-    });
-  });
-
-  it('forwards the bottom-sheet treatment when adding to a position', () => {
-    render(
-      <PerpsSelectModifyActionView
-        position={mockLongPosition}
-        useBottomSheet
-      />,
-    );
-
-    fireEvent.press(screen.getByTestId('add-to-position'));
-
     expect(mockNavigateToOrder).toHaveBeenCalledWith(
-      expect.objectContaining({ useBottomSheet: true }),
+      {
+        direction: 'long',
+        asset: 'ETH',
+        providerId: 'lighter',
+        existingPosition: mockLongPosition,
+        hideTPSL: true,
+        source: 'position_screen',
+      },
+      routeOrderOptions,
     );
   });
 
@@ -210,14 +222,17 @@ describe('PerpsSelectModifyActionView', () => {
 
     fireEvent.press(screen.getByTestId('add-to-position'));
 
-    expect(mockNavigateToOrder).toHaveBeenCalledWith({
-      direction: 'short',
-      asset: 'ETH',
-      providerId: 'lighter',
-      existingPosition: mockShortPosition,
-      hideTPSL: true,
-      source: 'position_screen',
-    });
+    expect(mockNavigateToOrder).toHaveBeenCalledWith(
+      {
+        direction: 'short',
+        asset: 'ETH',
+        providerId: 'lighter',
+        existingPosition: mockShortPosition,
+        hideTPSL: true,
+        source: 'position_screen',
+      },
+      routeOrderOptions,
+    );
   });
 
   it('navigates to close position when reduce_position is selected', () => {
@@ -254,14 +269,17 @@ describe('PerpsSelectModifyActionView', () => {
 
     fireEvent.press(screen.getByTestId('flip-position'));
 
-    expect(mockNavigateToOrder).toHaveBeenCalledWith({
-      direction: 'short',
-      asset: 'ETH',
-      providerId: 'lighter',
-      amount: '2.5',
-      leverage: 10,
-      source: 'position_screen',
-    });
+    expect(mockNavigateToOrder).toHaveBeenCalledWith(
+      {
+        direction: 'short',
+        asset: 'ETH',
+        providerId: 'lighter',
+        amount: '2.5',
+        leverage: 10,
+        source: 'position_screen',
+      },
+      routeOrderOptions,
+    );
   });
 
   it('navigates to order with opposite direction when flip_position is selected without callback (short)', () => {
@@ -269,14 +287,17 @@ describe('PerpsSelectModifyActionView', () => {
 
     fireEvent.press(screen.getByTestId('flip-position'));
 
-    expect(mockNavigateToOrder).toHaveBeenCalledWith({
-      direction: 'long',
-      asset: 'ETH',
-      providerId: 'lighter',
-      amount: '2.5',
-      leverage: 10,
-      source: 'position_screen',
-    });
+    expect(mockNavigateToOrder).toHaveBeenCalledWith(
+      {
+        direction: 'long',
+        asset: 'ETH',
+        providerId: 'lighter',
+        amount: '2.5',
+        leverage: 10,
+        source: 'position_screen',
+      },
+      routeOrderOptions,
+    );
   });
 
   it('does not navigate when position is not available', () => {
@@ -296,12 +317,163 @@ describe('PerpsSelectModifyActionView', () => {
     expect(mockGoBack).toHaveBeenCalled();
   });
 
-  it('calls goBack after action is selected without external sheetRef', () => {
-    render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+  describe('as a route', () => {
+    const emit = (event: 'blur' | 'focus') =>
+      act(() => mockListeners[event]?.forEach((listener) => listener()));
 
-    fireEvent.press(screen.getByTestId('add-to-position'));
+    it.each(['add-to-position', 'reduce-position', 'flip-position'])(
+      'does not go back after %s, which would pop the whole modal stack',
+      (testId) => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
 
-    expect(mockGoBack).toHaveBeenCalled();
+        fireEvent.press(screen.getByTestId(testId));
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+        expect(mockSheetClose).not.toHaveBeenCalled();
+      },
+    );
+
+    it('hides without going back once the next screen covers it', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+      emit('blur');
+
+      expect(mockSheetClose).toHaveBeenCalledTimes(1);
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('goes back once when shown again after that screen closes', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('reduce-position'));
+      emit('blur');
+      emit('focus');
+      emit('focus');
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays when blurred or focused without having picked an action', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      emit('blur');
+      emit('focus');
+
+      expect(mockSheetClose).not.toHaveBeenCalled();
+      expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('forwards stayOnCurrentScreen to add and flip orders', () => {
+      mockRouteParams = {
+        position: mockLongPosition,
+        stayOnCurrentScreen: true,
+      };
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ stayOnCurrentScreen: true }),
+        routeOrderOptions,
+      );
+    });
+
+    it('ignores a second action while the first is opening', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledTimes(1);
+    });
+
+    describe('while the order is being prepared', () => {
+      const settleOrder = (opened: boolean): void => {
+        act(() => {
+          mockNavigateToOrder.mock.calls[0][1].onSettled(opened);
+        });
+      };
+
+      it('shows the picked action as pending', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+
+        expect(screen.getByTestId('pending-action')).toHaveTextContent(
+          'add_to_position',
+        );
+      });
+
+      it('clears the pending action once the order fails to open', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+        settleOrder(false);
+
+        expect(screen.queryByTestId('pending-action')).not.toBeOnTheScreen();
+      });
+
+      it('clears the pending action once the next screen covers it', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+        settleOrder(true);
+        emit('blur');
+
+        expect(screen.queryByTestId('pending-action')).not.toBeOnTheScreen();
+      });
+
+      it('lets the user pick again after the order fails to open', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+        settleOrder(false);
+        fireEvent.press(screen.getByTestId('flip-position'));
+
+        expect(mockNavigateToOrder).toHaveBeenCalledTimes(2);
+        expect(mockGoBack).not.toHaveBeenCalled();
+      });
+
+      it('waits for the outcome when dismissed, then goes back once if it fails', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+        fireEvent.press(screen.getByTestId('close-button'));
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+
+        settleOrder(false);
+
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+      });
+
+      it('leaves after the opened order screen closes when dismissed meanwhile', () => {
+        render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+        fireEvent.press(screen.getByTestId('add-to-position'));
+        fireEvent.press(screen.getByTestId('close-button'));
+        settleOrder(true);
+        emit('blur');
+
+        expect(mockGoBack).not.toHaveBeenCalled();
+        // The dismissed sheet already hid itself.
+        expect(mockSheetClose).not.toHaveBeenCalled();
+
+        emit('focus');
+
+        expect(mockGoBack).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('goes back once when the sheet reports its close twice', () => {
+      render(<PerpsSelectModifyActionView position={mockLongPosition} />);
+
+      fireEvent.press(screen.getByTestId('close-button'));
+      fireEvent.press(screen.getByTestId('close-button'));
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('calls onClose callback when close button is pressed with external sheetRef', () => {
@@ -350,13 +522,92 @@ describe('PerpsSelectModifyActionView', () => {
 
     fireEvent.press(screen.getByTestId('add-to-position'));
 
-    expect(mockNavigateToOrder).toHaveBeenCalledWith({
-      direction: 'long',
-      asset: 'ETH',
-      providerId: 'lighter',
-      existingPosition: mockLongPosition,
-      hideTPSL: true,
-      source: 'position_screen',
+    expect(mockNavigateToOrder).toHaveBeenCalledWith(
+      {
+        direction: 'long',
+        asset: 'ETH',
+        providerId: 'lighter',
+        existingPosition: mockLongPosition,
+        hideTPSL: true,
+        source: 'position_screen',
+      },
+      routeOrderOptions,
+    );
+  });
+
+  describe('source route param', () => {
+    beforeEach(() => {
+      mockRouteParams = { position: mockLongPosition, source: 'trader_feed' };
+    });
+
+    it('forwards the source when adding to a position', () => {
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'trader_feed' }),
+        routeOrderOptions,
+      );
+    });
+
+    it('forwards the source when reducing a position', () => {
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('reduce-position'));
+
+      expect(mockNavigateToClosePosition).toHaveBeenCalledWith(
+        mockLongPosition,
+        'trader_feed',
+        expect.any(Object),
+      );
+    });
+
+    it('never shows a pending action when mounted inline', () => {
+      render(
+        <PerpsSelectModifyActionView
+          position={mockLongPosition}
+          sheetRef={{ current: null }}
+        />,
+      );
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(screen.queryByTestId('pending-action')).not.toBeOnTheScreen();
+    });
+
+    it('ignores the host screen params when mounted inline', () => {
+      mockRouteParams = {
+        position: mockLongPosition,
+        source: 'perp_markets',
+        stayOnCurrentScreen: true,
+      };
+      render(
+        <PerpsSelectModifyActionView
+          position={mockLongPosition}
+          sheetRef={{ current: null }}
+        />,
+      );
+
+      fireEvent.press(screen.getByTestId('add-to-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.not.objectContaining({ stayOnCurrentScreen: true }),
+      );
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ source: 'position_screen' }),
+      );
+    });
+
+    it('forwards the source when flipping a position', () => {
+      render(<PerpsSelectModifyActionView />);
+
+      fireEvent.press(screen.getByTestId('flip-position'));
+
+      expect(mockNavigateToOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ direction: 'short', source: 'trader_feed' }),
+        routeOrderOptions,
+      );
     });
   });
 });
