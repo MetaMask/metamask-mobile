@@ -39,12 +39,14 @@ describe('classifyApiCall', () => {
     ['GET', 'ocsp.digicert.com/', 200, 'os'],
     ['GET', 'captive.apple.com/hotspot-detect.html', 200, 'os'],
 
-    // Proxy tunnel entries (CONNECT or authority-only status 0 with no path separator)
+    // Proxy tunnel entries (CONNECT or bare host:port status 0 with no path separator)
     ['CONNECT', 'price.api.cx.metamask.io:443', 200, 'proxy_tunnel'],
     ['CONNECT', 'mainnet.infura.io:443', 0, 'proxy_tunnel'],
     ['GET', 'price.api.cx.metamask.io:443', 0, 'proxy_tunnel'],
 
-    // Status-0 failures on root-path RPC URLs must NOT be misclassified as proxy_tunnel
+    // Status-0 failures on origin-only / root-path RPC URLs must NOT be misclassified as proxy_tunnel
+    ['POST', 'polygon-rpc.com', 0, 'app'],
+    ['POST', 'cloudflare-eth.com', 0, 'app'],
     ['POST', 'polygon-rpc.com/', 0, 'app'],
     ['POST', 'api.mainnet-beta.solana.com/', 0, 'snap'],
 

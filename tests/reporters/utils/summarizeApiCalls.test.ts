@@ -176,7 +176,7 @@ describe('summarizeApiCalls', () => {
     ]);
   });
 
-  it('does not count proxy tunnel entries as failures', () => {
+  it('does not count proxy tunnel entries as failures, while counting status-0 RPC failures', () => {
     const summary = summarizeApiCalls([
       {
         method: 'CONNECT',
@@ -184,21 +184,24 @@ describe('summarizeApiCalls', () => {
         status: 0,
       },
       { method: 'GET', url: 'https://price.api.cx.metamask.io:443', status: 0 },
+      { method: 'POST', url: 'polygon-rpc.com', status: 0 },
+      { method: 'POST', url: 'https://cloudflare-eth.com', status: 0 },
+      { method: 'POST', url: 'https://polygon-rpc.com/', status: 0 },
       okCall('https://price.api.cx.metamask.io/v2/spot-prices'),
     ]);
 
     if (summary?.status !== 'captured') {
       throw new Error('Expected a captured summary');
     }
-    expect(summary.total).toBe(3);
-    expect(summary.failed).toBe(0);
+    expect(summary.total).toBe(6);
+    expect(summary.failed).toBe(3);
     expect(summary.app).toEqual({
-      total: 1,
-      unique: 1,
+      total: 4,
+      unique: 4,
       duplicates: 0,
-      failed: 0,
+      failed: 3,
     });
-    expect(summary.byKind).toEqual({ proxy_tunnel: 2, app: 1 });
+    expect(summary.byKind).toEqual({ proxy_tunnel: 2, app: 4 });
   });
 
   it('records every endpoint by default so endpoint counts sum to total', () => {

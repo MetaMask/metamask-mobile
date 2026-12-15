@@ -185,8 +185,9 @@ export function classifyApiCall(
   const hostWithPort = authority.slice(authority.lastIndexOf('@') + 1);
   const [host, port] = hostWithPort.toLowerCase().split(':');
   const hasPathSeparator = sanitizedUrl.includes('/');
+  const isBareHostWithPort = !hasPathSeparator && Boolean(port);
 
-  if (normalizedMethod === 'CONNECT' || (status === 0 && !hasPathSeparator)) {
+  if (normalizedMethod === 'CONNECT' || (status === 0 && isBareHostWithPort)) {
     return 'proxy_tunnel';
   }
 

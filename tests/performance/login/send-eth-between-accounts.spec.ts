@@ -1,4 +1,5 @@
 import { test } from '../../framework/fixtures/playwright';
+import { Assertions } from '../../framework';
 import TimerHelper from '../../framework/TimerHelper';
 import { Performance, System } from '../../tags.performance.js';
 import { loginToAppPlaywright } from '../../flows/wallet.flow';
@@ -23,35 +24,39 @@ test.describe(`${Performance} ${System}`, () => {
       await enableHermesAppProfiling();
 
       const openSendTimer = new TimerHelper(
-        'Send tap → ETH selected',
+        'Send tap → ETH token visible',
         undefined,
         currentDeviceDetails.platform,
       );
+      await WalletView.tapWalletSendButton();
       await openSendTimer.measure(async () => {
-        await WalletView.tapWalletSendButton();
-        await SendView.selectEthereumToken();
+        await Assertions.expectElementToBeVisible(SendView.ethTokenAssetButton);
       });
+
+      await SendView.selectEthereumToken();
+      await SendView.enterAmountViaNumpad('0.00001');
+      await SendView.pressContinueButton();
+      await SendView.inputRecipientAddress(RECIPIENT_ADDRESS);
 
       const reviewSendTimer = new TimerHelper(
-        'Amount and recipient → Send review',
+        'Review tap → Confirmation screen',
         undefined,
         currentDeviceDetails.platform,
       );
+      await SendView.pressReviewButton();
       await reviewSendTimer.measure(async () => {
-        await SendView.enterAmountViaNumpad('0.00001');
-        await SendView.pressContinueButton();
-        await SendView.inputRecipientAddress(RECIPIENT_ADDRESS);
-        await SendView.pressReviewButton();
+        await FooterActions.waitForConfirmButton();
       });
 
+      await FooterActions.tapConfirmButton();
+      await TabBarComponent.tapActivity();
+
       const confirmSendTimer = new TimerHelper(
-        'Confirm tap → Transaction confirmed',
+        'Activity open → Transaction confirmed',
         undefined,
         currentDeviceDetails.platform,
       );
       await confirmSendTimer.measure(async () => {
-        await FooterActions.tapConfirmButton();
-        await TabBarComponent.tapActivity();
         await ActivitiesView.waitForTransactionConfirmed();
       });
 
