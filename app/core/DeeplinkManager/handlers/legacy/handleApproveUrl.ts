@@ -1,4 +1,3 @@
-import { getNetworkTypeById } from '../../../../util/networks';
 import { generateApprovalData } from '../../../../util/transactions';
 import { ParseOutput } from 'eth-url-parser';
 import { strings } from '../../../../../locales/i18n';
@@ -31,11 +30,17 @@ async function handleApproveUrl({
   const { parameters, target_address, chain_id } = ethUrl;
   const { AccountsController, NetworkController } = Engine.context;
 
-  if (chain_id) {
-    const newNetworkType = getNetworkTypeById(chain_id);
-    // @ts-expect-error TODO: Consolidate the network types used here with the controller-utils types
-    NetworkController.setProviderType(newNetworkType);
-  }
+  // The approval runs on the requested chain through its network client, so
+  // the wallet's selected network must not change. The lookup throws when the
+  // chain is not in the wallet, before anything else happens.
+  const { selectedNetworkClientId } = NetworkController.state;
+  const chainId = chain_id
+    ? toHexOrFallback(chain_id)
+    : NetworkController.getNetworkClientById(selectedNetworkClientId)
+        .configuration.chainId;
+  const networkClientId = chain_id
+    ? NetworkController.findNetworkClientIdByChainId(chainId)
+    : selectedNetworkClientId;
 
   const uint256Number = Number(parameters?.uint256);
 
@@ -46,10 +51,7 @@ async function handleApproveUrl({
 
   const value = uint256Number.toString(16);
 
-  const spenderAddress = await getAddress(
-    parameters?.address || '',
-    (chain_id && toHexOrFallback(chain_id)) as string,
-  );
+  const spenderAddress = await getAddress(parameters?.address || '', chainId);
 
   if (!spenderAddress) {
     NotificationManager.showSimpleNotification({
@@ -70,10 +72,6 @@ async function handleApproveUrl({
     value: '0x0',
     data: generateApprovalData({ spender: spenderAddress, value }),
   };
-
-  const chainId = toHexOrFallback(chain_id as string);
-  const networkClientId =
-    NetworkController.findNetworkClientIdByChainId(chainId);
 
   const securityAlertResponse = validateWithPPOM({
     txParams,

@@ -11,7 +11,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import type { ListedPack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { FlameCounter } from './FlameCounter';

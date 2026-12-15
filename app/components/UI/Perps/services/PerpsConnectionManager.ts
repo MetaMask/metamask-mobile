@@ -2099,13 +2099,6 @@ class PerpsConnectionManagerClass {
   }
 
   /**
-   * Check if the manager is currently connecting
-   */
-  isCurrentlyConnecting(): boolean {
-    return this.isConnecting;
-  }
-
-  /**
    * Clear unified account cache for a specific address
    * Useful for debugging or allowing user to retry after rejecting signature
    * Note: This only clears unified account state, preserving builder fee and referral states
