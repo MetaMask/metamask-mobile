@@ -12,7 +12,6 @@ import { createUIQueryClient } from '@metamask/react-data-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '../../../hooks/useFormatters';
-import { usdcSolana } from '#app/components/UI/PayWith/constants';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { mockRevealedCard } from '../mocks/revealedCard';
 import { collectiblesRoutes, type CardParams } from '../routeNames';
@@ -23,7 +22,6 @@ const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
 const mockPopTo = jest.fn();
 const mockGetRevealedCard = jest.fn();
-const mockPayWithOptions = [{ ...usdcSolana, balance: '932.97' }];
 let mockParams: CardParams | undefined;
 let mockNetworkTier: 'NONE' | 'SLOW_CELLULAR' | null;
 
@@ -45,8 +43,8 @@ jest.mock('../../../../hooks/useNetworkTier', () => ({
   useNetworkTier: () => mockNetworkTier,
 }));
 
-jest.mock('#app/hooks/usePayTokens', () => ({
-  usePayTokens: () => mockPayWithOptions,
+jest.mock('../hooks/usePackSettlementBalance', () => ({
+  usePackSettlementBalance: () => 932970000n,
 }));
 
 jest.mock('../../primitives/Image', () => ({

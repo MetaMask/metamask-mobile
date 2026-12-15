@@ -25,6 +25,7 @@ function BuySheetContent({ packType, onClose }: ContentProps) {
   if (pack) {
     return (
       <BuySheetView
+        pack={pack}
         name={pack.name}
         priceUsd={usdFromBaseUnits(pack.price)}
         buybackPercent={pack.instantBuybackPercent}

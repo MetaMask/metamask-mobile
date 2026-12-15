@@ -72,22 +72,8 @@ jest.mock(
   }),
 );
 
-jest.mock('#app/hooks/usePayTokens', () => ({
-  usePayTokens: () => [
-    {
-      ...jest.requireActual('#app/components/UI/PayWith/constants').usdcSolana,
-      tokenFiatAmount: 10000,
-    },
-  ],
-}));
-
-jest.mock('../hooks/useBuyFlow', () => ({
-  ...jest.requireActual('../hooks/useBuyFlow'),
-  usePackPayBalanceUsd: () => 10000,
-}));
-
-jest.mock('#app/components/UI/PayWith/PayWithModal', () => ({
-  PayWithModal: () => null,
+jest.mock('../hooks/usePackSettlementBalance', () => ({
+  usePackSettlementBalance: () => 10000000000n,
 }));
 
 jest.mock('#app/components/UI/Collectibles/hooks/useCollectionCards', () => ({

@@ -1,7 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
-import type { BridgeToken } from '#app/components/UI/Bridge/types';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { getFormatters } from '#app/components/hooks/useFormatters';
@@ -9,22 +8,14 @@ import { createPackTypeItem } from '#app/components/UI/Collectibles/testUtils/pa
 import { catalogPackFrom } from '#app/components/UI/Collectibles/utils/packTypes';
 import devnetFixture from '#app/components/UI/Collectibles/services/clients/fixtures/devnet.json';
 import { BuySheetView } from '#app/components/UI/Collectibles/views/BuySheetView';
-import { usdcSolana } from '#app/components/UI/PayWith/constants';
+import {
+  usdcSolana,
+  usdcSolanaAssetId,
+} from '#app/components/UI/PayWith/constants';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 
-const { formatCurrency: mockFormatCurrency } = getFormatters();
-
-const mockPayWithToken = {
-  symbol: 'USDC',
-  name: 'USD Coin',
-  address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-  decimals: 6,
-  chainId: '0x1' as const,
-  balance: '100.5',
-  tokenFiatAmount: 600,
-};
-
-let mockPayWithOptions: BridgeToken[] = [mockPayWithToken];
+const { formatToken } = getFormatters();
+let mockSettlementBalance: bigint | undefined = 600000000n;
 
 const mockBuyPacks = jest.fn();
 let mockBuyState = { isPending: false, isError: false };
@@ -33,28 +24,8 @@ jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: mockBuyPacks, ...mockBuyState }),
 }));
 
-jest.mock('#app/hooks/usePayTokens', () => ({
-  usePayTokens: () =>
-    mockPayWithOptions.map((token) => ({
-      ...token,
-      balanceFiat:
-        token.balanceFiat ??
-        (token.tokenFiatAmount === undefined
-          ? undefined
-          : mockFormatCurrency(token.tokenFiatAmount, 'USD')),
-    })),
-}));
-
-jest.mock('../hooks/useBuyFlow', () => ({
-  ...jest.requireActual('../hooks/useBuyFlow'),
-  usePackPayBalanceUsd: (token?: BridgeToken) =>
-    token
-      ? mockPayWithOptions.find(
-          (option) =>
-            option.address === token.address &&
-            option.chainId === token.chainId,
-        )?.tokenFiatAmount
-      : 0,
+jest.mock('../hooks/usePackSettlementBalance', () => ({
+  usePackSettlementBalance: () => mockSettlementBalance,
 }));
 
 const mockOpenQuickBuy = jest.fn();
@@ -69,17 +40,18 @@ jest.mock('#app/components/UI/QuickBuy/QuickBuySheetHost', () => ({
   }),
 }));
 
-jest.mock('#app/components/UI/PayWith/PayWithModal', () => ({
-  PayWithModal: () => null,
-}));
+const packItem = createPackTypeItem({
+  price: '25000000',
+  assetId: usdcSolanaAssetId,
+});
+const cataloguePack = packItem.pack;
+const pack = catalogPackFrom(packItem);
+const { instantBuybackPercent } = cataloguePack;
 
-const pack = catalogPackFrom(createPackTypeItem({ price: '25000000' }));
-const { instantBuybackPercent } = devnetFixture.catalogue.items[0].pack;
-const formatCurrency = mockFormatCurrency;
 describe('BuySheetView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockPayWithOptions = [mockPayWithToken];
+    mockSettlementBalance = 600000000n;
     mockBuyState = { isPending: false, isError: false };
     mockQuickBuySheet = null;
   });
@@ -87,6 +59,7 @@ describe('BuySheetView', () => {
   it('shows the pack name as the title', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -100,6 +73,7 @@ describe('BuySheetView', () => {
   it('labels the button for one pack by default', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -117,6 +91,7 @@ describe('BuySheetView', () => {
   it('updates the button label with the chosen quantity', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -142,48 +117,10 @@ describe('BuySheetView', () => {
     ).toBeSelected();
   });
 
-  it('auto-selects the highest-balance token by default', () => {
+  it('shows the direct Solana USDC balance', () => {
     render(
       <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.pay_with_balance', {
-          symbol: mockPayWithToken.symbol,
-          balance: formatCurrency(mockPayWithToken.tokenFiatAmount, 'USD'),
-        }),
-      ),
-    ).toBeOnTheScreen();
-  });
-
-  it('auto-selects USDC on Solana over a higher-balance token', () => {
-    const heldUsdcSolana = {
-      symbol: 'USDC',
-      name: 'USD Coin',
-      address:
-        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
-      decimals: 6,
-      chainId: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' as const,
-      balance: '50',
-      tokenFiatAmount: 50,
-    };
-    // ETH has higher balance but Solana USDC should still be preferred
-    const ethToken = {
-      ...mockPayWithToken,
-      symbol: 'ETH',
-      name: 'Ethereum',
-      tokenFiatAmount: 600,
-    };
-    mockPayWithOptions = [ethToken, heldUsdcSolana];
-
-    render(
-      <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -195,7 +132,7 @@ describe('BuySheetView', () => {
       screen.getByText(
         strings('collectibles.buy_sheet.pay_with_balance', {
           symbol: 'USDC',
-          balance: formatCurrency(50, 'USD'),
+          balance: '600.00',
         }),
       ),
     ).toBeOnTheScreen();
@@ -204,6 +141,7 @@ describe('BuySheetView', () => {
   it('turns skip reveals on when switched', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -229,6 +167,7 @@ describe('BuySheetView', () => {
   it('updates the button label when + is pressed', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -248,6 +187,7 @@ describe('BuySheetView', () => {
   it('updates the stepper label when a chip is pressed', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -272,6 +212,7 @@ describe('BuySheetView', () => {
   it('selects the 20 packs chip at the cap', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -295,6 +236,7 @@ describe('BuySheetView', () => {
   it('does not select the 10 packs chip at the cap', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -316,15 +258,10 @@ describe('BuySheetView', () => {
   });
 
   it('offers Add Funds when the selected USDC on Solana balance is insufficient', () => {
-    mockPayWithOptions = [
-      {
-        ...mockPayWithToken,
-        ...usdcSolana,
-        tokenFiatAmount: pack.priceUsd - 1,
-      },
-    ];
+    mockSettlementBalance = BigInt(cataloguePack.priceAmount) - 1000000n;
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -340,43 +277,19 @@ describe('BuySheetView', () => {
     expect(
       screen.getByText(
         strings('collectibles.buy_sheet.add_funds_shortfall', {
-          amount: formatCurrency(1, 'USD'),
+          amount: formatToken(1, 'USDC', { maximumFractionDigits: 6 }),
         }),
       ),
     ).toBeOnTheScreen();
   });
 
-  it('shows Insufficient funds and prompts to switch when a non-Solana token is short', () => {
-    mockPayWithOptions = [
-      { ...mockPayWithToken, tokenFiatAmount: pack.priceUsd - 1 },
-    ];
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      strings('collectibles.buy_sheet.switch_to_usdc_solana'),
-    );
-    expect(
-      screen.getByRole('button', {
-        name: strings('collectibles.buy_sheet.insufficient_funds'),
-      }),
-    ).toBeDisabled();
-  });
-
-  it('shows the wallet currency while comparing funds against the USD pack total', () => {
-    const balanceFiat = formatCurrency(pack.priceUsd + 1, 'CAD');
-    mockPayWithOptions = [
-      { ...mockPayWithToken, balanceFiat, tokenFiatAmount: pack.priceUsd - 1 },
-    ];
+  it('does not offer mainnet QuickBuy for a devnet settlement', () => {
+    const { assetId } = devnetFixture.catalogue.items[0].pack;
+    mockSettlementBalance = 0n;
 
     render(
       <BuySheetView
+        pack={{ ...cataloguePack, assetId }}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -385,24 +298,18 @@ describe('BuySheetView', () => {
     );
 
     expect(
-      screen.getByText(
-        strings('collectibles.buy_sheet.pay_with_balance', {
-          symbol: mockPayWithToken.symbol,
-          balance: balanceFiat,
-        }),
-      ),
-    ).toBeOnTheScreen();
-    expect(
       screen.getByRole('button', {
         name: strings('collectibles.buy_sheet.insufficient_funds'),
       }),
     ).toBeDisabled();
+    expect(mockOpenQuickBuy).not.toHaveBeenCalled();
   });
 
-  it('defaults to USDC on Solana with a $0 balance when no token is held', () => {
-    mockPayWithOptions = [];
+  it('shows a zero USDC balance and Add funds when the account holds no USDC', () => {
+    mockSettlementBalance = 0n;
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -414,7 +321,7 @@ describe('BuySheetView', () => {
       screen.getByText(
         strings('collectibles.buy_sheet.pay_with_balance', {
           symbol: 'USDC',
-          balance: formatCurrency(0, 'USD'),
+          balance: '0.00',
         }),
       ),
     ).toBeOnTheScreen();
@@ -426,15 +333,10 @@ describe('BuySheetView', () => {
   });
 
   it('tops up USDC on Solana when adding funds', () => {
-    mockPayWithOptions = [
-      {
-        ...mockPayWithToken,
-        ...usdcSolana,
-        tokenFiatAmount: pack.priceUsd - 1,
-      },
-    ];
+    mockSettlementBalance = BigInt(cataloguePack.priceAmount) - 1000000n;
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -465,6 +367,7 @@ describe('BuySheetView', () => {
 
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -480,6 +383,7 @@ describe('BuySheetView', () => {
 
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -492,38 +396,27 @@ describe('BuySheetView', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the No fees chip only when paying with USDC on Solana', () => {
+  it('shows the No fees chip for a Solana pack settlement', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
         onDismiss={jest.fn()}
       />,
     );
-    expect(
-      screen.queryByText(strings('collectibles.buy_sheet.no_fees')),
-    ).toBeNull();
 
-    mockPayWithOptions = [{ ...mockPayWithToken, ...usdcSolana }];
-    screen.unmount();
-    render(
-      <BuySheetView
-        name={pack.name}
-        priceUsd={pack.priceUsd}
-        buybackPercent={instantBuybackPercent}
-        onDismiss={jest.fn()}
-      />,
-    );
     expect(
       screen.getByText(strings('collectibles.buy_sheet.no_fees')),
     ).toBeOnTheScreen();
   });
 
   it('shows a dash and disables the button when the balance is unknown', () => {
-    mockPayWithOptions = [{ ...mockPayWithToken, tokenFiatAmount: undefined }];
+    mockSettlementBalance = undefined;
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -550,6 +443,7 @@ describe('BuySheetView', () => {
     mockBuyState = { isPending: true, isError: false };
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -568,6 +462,7 @@ describe('BuySheetView', () => {
     mockBuyState = { isPending: false, isError: true };
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         buybackPercent={instantBuybackPercent}
@@ -588,6 +483,7 @@ describe('BuySheetView', () => {
   it('shows a plain auto-buyback label when the rate is unknown', () => {
     render(
       <BuySheetView
+        pack={cataloguePack}
         name={pack.name}
         priceUsd={pack.priceUsd}
         onDismiss={jest.fn()}
