@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../../util/navigation/webviewNavigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -139,10 +140,9 @@ export const TransactionProtection = () => {
   // article and terms URLs are available.
   const openHelpCenter = useCallback(
     (title: string) => {
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: { url: METAMASK_SUPPORT_URL, title },
-      });
+      navigation.navigate(
+        ...createWebviewNavDetails({ url: METAMASK_SUPPORT_URL, title }),
+      );
     },
     [navigation],
   );

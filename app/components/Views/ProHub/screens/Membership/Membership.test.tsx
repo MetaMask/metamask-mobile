@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
@@ -519,15 +520,14 @@ describe('Membership', () => {
       await waitFor(() =>
         expect(mockGetBillingPortalUrl).toHaveBeenCalledTimes(1),
       );
-      expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
           url: BILLING_PORTAL_URL,
           title: strings('pro_hub.membership.invoices'),
           hideShareButton: true,
           useGlassHeader: true,
-        },
-      });
+        }),
+      );
       expect(queryByTestId(MembershipTestIds.INVOICES_ERROR)).toBeNull();
     });
 

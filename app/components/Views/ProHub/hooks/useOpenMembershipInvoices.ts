@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import { useCallback, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import Routes from '../../../../constants/navigation/Routes';
@@ -94,15 +95,14 @@ export function useOpenMembershipInvoices(): UseOpenMembershipInvoicesResult {
       }
 
       try {
-        navigation.navigate(Routes.WEBVIEW.MAIN, {
-          screen: Routes.WEBVIEW.SIMPLE,
-          params: {
+        navigation.navigate(
+          ...createWebviewNavDetails({
             url,
             title: strings('pro_hub.membership.invoices'),
             hideShareButton: true,
             useGlassHeader: true,
-          },
-        });
+          }),
+        );
       } catch (error) {
         Logger.error(
           ensureError(error, 'useOpenMembershipInvoices.openBillingPortal'),

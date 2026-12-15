@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import renderWithProvider from '../../../util/test/renderWithProvider';
@@ -30,14 +31,13 @@ describe('TermsAndConditions', () => {
       screen.getByTestId(TermsAndConditionsSelectorsIDs.ACCEPT_BUTTON),
     );
 
-    expect(navigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(navigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: AppConstants.URLS.TERMS_AND_CONDITIONS,
         title: strings('terms_and_conditions.title'),
         hideShareButton: true,
         useGlassHeader: true,
-      },
-    });
+      }),
+    );
   });
 });
