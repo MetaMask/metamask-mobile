@@ -39,6 +39,13 @@ allows reads; offline or explicitly disabled queries do not fetch. Polling is di
 default; screens can supply `refetchInterval` or explicitly refresh. Queries and
 polling pause while the wallet is locked.
 
+`useCollectiblesWalletCards(address, filters)` returns matching `items` plus the
+wallet's unfiltered `totalInsuredValue` and `categories`. Categories use the pack
+catalogue's order and include only categories represented in the wallet. Older
+offline snapshots retain their cards and balance and show an empty category list
+until the next online refresh. Packs and Collection pass the category `iconUrl`
+through to the filter chips. Categories without a URL render a text-only chip.
+
 `providers/pack-partner/hooks/` exposes current operations and purchase commands,
 without localized feedback or toasts.
 

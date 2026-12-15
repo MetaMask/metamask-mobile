@@ -9209,28 +9209,6 @@ export const FEATURE_FLAG_REGISTRY: Record<string, FeatureFlagRegistryEntry> = {
     status: FeatureFlagStatus.Active,
   },
 
-  perpsTAT4021AbtestPerpsHeaderMarketList: {
-    name: 'perpsTAT4021AbtestPerpsHeaderMarketList',
-    type: FeatureFlagType.Remote,
-    inProd: true,
-    productionDefault: {
-      versions: {
-        '8.20.0': [
-          {
-            scope: {
-              type: 'threshold',
-              value: 1,
-            },
-            thresholdName: 'treatment — full rollout',
-            thresholdVersion: 2,
-            value: 'treatment',
-          },
-        ],
-      },
-    },
-    status: FeatureFlagStatus.Active,
-  },
-
   predictDisablePolymarketV2Markets: {
     name: 'predictDisablePolymarketV2Markets',
     type: FeatureFlagType.Remote,

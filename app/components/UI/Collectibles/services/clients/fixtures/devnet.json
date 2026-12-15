@@ -770,8 +770,8 @@
         "pack": {
           "packType": "pack_partner:lorcana_50",
           "external_id": "lorcana_50",
-          "categoryId": "lorcana",
-          "category": "Lorcana",
+          "categoryId": "disney-lorcana",
+          "category": "Disney Lorcana",
           "code": "lorcana_50",
           "name": "Lorcana 50 Pack",
           "shortName": "Lorcana 50",
@@ -821,8 +821,8 @@
         "pack": {
           "packType": "pack_partner:lorcana_100",
           "external_id": "lorcana_100",
-          "categoryId": "lorcana",
-          "category": "Lorcana",
+          "categoryId": "disney-lorcana",
+          "category": "Disney Lorcana",
           "code": "lorcana_100",
           "name": "Lorcana 100 Pack",
           "shortName": "Lorcana 100",
@@ -924,32 +924,38 @@
       {
         "id": "pokemon",
         "name": "Pokémon",
-        "sortOrder": 1
+        "sortOrder": 1,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/pokemon.svg"
       },
       {
         "id": "one-piece",
         "name": "One Piece",
-        "sortOrder": 2
+        "sortOrder": 2,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/one-piece.svg"
       },
       {
         "id": "dragon-ball-z",
         "name": "Dragon Ball Z",
-        "sortOrder": 3
+        "sortOrder": 3,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/dragon-ball-z.svg"
       },
       {
         "id": "sports",
         "name": "Sports",
-        "sortOrder": 4
+        "sortOrder": 4,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/sports.svg"
       },
       {
-        "id": "lorcana",
-        "name": "Lorcana",
-        "sortOrder": 5
+        "id": "disney-lorcana",
+        "name": "Disney Lorcana",
+        "sortOrder": 5,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/disney-lorcana.svg"
       },
       {
         "id": "riftbound",
         "name": "Riftbound",
-        "sortOrder": 6
+        "sortOrder": 6,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/riftbound.svg"
       }
     ],
     "from": "2026-11-19T19:08:03.882Z",
@@ -1469,39 +1475,39 @@
     "categories": [
       {
         "id": "pokemon",
-        "label": "Pokémon",
-        "iconKey": "pokemon",
-        "sortOrder": 1
+        "name": "Pokémon",
+        "sortOrder": 1,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/pokemon.svg"
       },
       {
         "id": "one-piece",
-        "label": "One Piece",
-        "iconKey": "one-piece",
-        "sortOrder": 2
+        "name": "One Piece",
+        "sortOrder": 2,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/one-piece.svg"
       },
       {
         "id": "dragon-ball-z",
-        "label": "Dragon Ball Z",
-        "iconKey": "dragon-ball-z",
-        "sortOrder": 3
+        "name": "Dragon Ball Z",
+        "sortOrder": 3,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/dragon-ball-z.svg"
       },
       {
         "id": "sports",
-        "label": "Sports",
-        "iconKey": "sports",
-        "sortOrder": 4
+        "name": "Sports",
+        "sortOrder": 4,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/sports.svg"
       },
       {
-        "id": "lorcana",
-        "label": "Lorcana",
-        "iconKey": "lorcana",
-        "sortOrder": 5
+        "id": "disney-lorcana",
+        "name": "Disney Lorcana",
+        "sortOrder": 5,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/disney-lorcana.svg"
       },
       {
         "id": "riftbound",
-        "label": "Riftbound",
-        "iconKey": "riftbound",
-        "sortOrder": 6
+        "name": "Riftbound",
+        "sortOrder": 6,
+        "iconUrl": "https://static.cx.metamask.io/collectibles/packCategoryIcons/riftbound.svg"
       }
     ],
     "categoryByPackType": {
@@ -1520,8 +1526,8 @@
       "pack_partner:sports_25": "sports",
       "pack_partner:sports_50": "sports",
       "pack_partner:sports_100": "sports",
-      "pack_partner:lorcana_50": "lorcana",
-      "pack_partner:lorcana_100": "lorcana",
+      "pack_partner:lorcana_50": "disney-lorcana",
+      "pack_partner:lorcana_100": "disney-lorcana",
       "pack_partner:riftbound_50": "riftbound"
     }
   }

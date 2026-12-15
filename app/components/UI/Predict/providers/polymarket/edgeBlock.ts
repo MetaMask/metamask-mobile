@@ -117,6 +117,73 @@ export const markPolymarketEdgeBlocked = (): void => {
 export const isPolymarketEdgeBlocked = (): boolean =>
   edgeBlockedUntil > Date.now();
 
+// Unlike a regional block, a failed probe never expires into permission to
+// send data requests. Only a definitive geoblock response can reopen the gate.
+let unavailableUntilRetry: number | undefined;
+let firstCheck: Promise<void> | undefined;
+let finishFirstCheck: (() => void) | undefined;
+let walletLocked = false;
+
+export const pendingPolymarketCheck = (): Promise<void> | undefined =>
+  firstCheck;
+
+// Do not race the initial probe with homepage reads on a slow connection.
+export const beginPolymarketSession = (): void => {
+  finishFirstCheck?.();
+  firstCheck = new Promise((resolve) => {
+    finishFirstCheck = resolve;
+  });
+  unavailableUntilRetry = undefined;
+  listeners.forEach((listener) => listener());
+};
+
+export const isPolymarketUnavailable = (): boolean =>
+  unavailableUntilRetry !== undefined;
+export const canRetryPolymarket = (): boolean =>
+  unavailableUntilRetry !== undefined && Date.now() >= unavailableUntilRetry;
+export const isPredictWalletLocked = (): boolean => walletLocked;
+// HTTP reads wait for the first probe in fetchWithTimeout. Only sockets
+// must defer connecting; a pending probe isn't an error for the UI.
+export const arePolymarketReadsBlocked = (): boolean =>
+  walletLocked || isPolymarketUnavailable() || isPolymarketEdgeBlocked();
+export const arePolymarketRequestsPaused = (): boolean =>
+  firstCheck !== undefined || arePolymarketReadsBlocked();
+
+export const setPredictWalletLocked = (locked: boolean): void => {
+  if (locked !== walletLocked) {
+    walletLocked = locked;
+    listeners.forEach((listener) => listener());
+  }
+};
+
+export const setPolymarketUnavailable = (unavailable: boolean): void => {
+  const changed =
+    firstCheck !== undefined || unavailable !== isPolymarketUnavailable();
+  finishFirstCheck?.();
+  finishFirstCheck = undefined;
+  firstCheck = undefined;
+  unavailableUntilRetry = unavailable ? Date.now() + 3 * 60_000 : undefined;
+  if (changed) {
+    listeners.forEach((listener) => listener());
+  }
+};
+
+export class PolymarketUnavailableError extends Error {
+  constructor() {
+    super('Polymarket requests paused');
+    this.name = 'PolymarketUnavailableError';
+  }
+}
+
+export const polymarketPauseError = (): Error =>
+  isPolymarketEdgeBlocked() && !isPolymarketUnavailable()
+    ? new PolymarketEdgeBlockedError(POLYMARKET_EDGE_BLOCK_STATUS)
+    : new PolymarketUnavailableError();
+
+export const isPolymarketPauseError = (error: unknown): boolean =>
+  isPolymarketEdgeBlockedError(error) ||
+  error instanceof PolymarketUnavailableError;
+
 /**
  * Subscribes to the block state. Also re-arms the expiry timer when a live
  * block has none, so a lapse notifies subscribers.
@@ -146,5 +213,10 @@ export const resetPolymarketEdgeBlockedForTesting = (): void => {
     expiryTimer = null;
   }
   edgeBlockedUntil = 0;
+  unavailableUntilRetry = undefined;
+  walletLocked = false;
+  finishFirstCheck?.();
+  finishFirstCheck = undefined;
+  firstCheck = undefined;
   listeners.clear();
 };
