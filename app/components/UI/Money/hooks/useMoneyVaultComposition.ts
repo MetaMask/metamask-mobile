@@ -48,13 +48,16 @@ export const useMoneyVaultComposition = ({
       return;
     }
 
-    await queryClient.invalidateQueries({
-      queryKey: [
-        MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
-        normalizedVaultAddress,
-        { chainId },
-      ],
-    });
+    await queryClient.invalidateQueries(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
+          normalizedVaultAddress,
+          { chainId },
+        ],
+      },
+      { throwOnError: true },
+    );
   }, [chainId, normalizedVaultAddress, queryClient]);
 
   const { refetch: _refetch, ...queryState } = queryResult;

@@ -57,13 +57,16 @@ export const useMoneyHistoricalEarnings = ({
       return;
     }
 
-    await queryClient.invalidateQueries({
-      queryKey: [
-        MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
-        normalizedAddress,
-        { chainId },
-      ],
-    });
+    await queryClient.invalidateQueries(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+          normalizedAddress,
+          { chainId },
+        ],
+      },
+      { throwOnError: true },
+    );
   }, [chainId, normalizedAddress, queryClient]);
 
   // Strip `refetch` — it only bypasses the UI cache; the service-side cache

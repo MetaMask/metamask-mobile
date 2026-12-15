@@ -126,13 +126,16 @@ describe('useMoneyHistoricalEarnings', () => {
       await result.current.refresh();
     });
 
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: [
-        MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
-        MOCK_ADDRESS.toLowerCase(),
-        { chainId: MOCK_CHAIN_ID },
-      ],
-    });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_INTEREST_HISTORY,
+          MOCK_ADDRESS.toLowerCase(),
+          { chainId: MOCK_CHAIN_ID },
+        ],
+      },
+      { throwOnError: true },
+    );
     expect(result.current).not.toHaveProperty('refetch');
   });
 

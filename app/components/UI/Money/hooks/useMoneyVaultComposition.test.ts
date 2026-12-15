@@ -118,13 +118,16 @@ describe('useMoneyVaultComposition', () => {
       await result.current.refresh();
     });
 
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: [
-        MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
-        VAULT_CONFIG.boringVault.toLowerCase(),
-        { chainId: 143 },
-      ],
-    });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_VAULT_COMPOSITION,
+          VAULT_CONFIG.boringVault.toLowerCase(),
+          { chainId: 143 },
+        ],
+      },
+      { throwOnError: true },
+    );
     expect(result.current).not.toHaveProperty('refetch');
   });
 

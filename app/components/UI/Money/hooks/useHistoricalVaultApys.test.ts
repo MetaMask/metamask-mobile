@@ -123,15 +123,18 @@ describe('useHistoricalVaultApys', () => {
       await result.current.refresh();
     });
 
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: [
-        MoneyAccountApiDataServiceQueryKeys.FETCH_APY_HISTORY,
-        {
-          chainId: 143,
-          vaultAddress: VAULT_CONFIG.boringVault.toLowerCase(),
-        },
-      ],
-    });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_APY_HISTORY,
+          {
+            chainId: 143,
+            vaultAddress: VAULT_CONFIG.boringVault.toLowerCase(),
+          },
+        ],
+      },
+      { throwOnError: true },
+    );
     expect(result.current).not.toHaveProperty('refetch');
   });
 

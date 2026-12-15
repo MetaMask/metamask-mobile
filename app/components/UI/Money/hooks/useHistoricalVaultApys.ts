@@ -50,15 +50,18 @@ export const useHistoricalVaultApys = ({
       return;
     }
 
-    await queryClient.invalidateQueries({
-      queryKey: [
-        MoneyAccountApiDataServiceQueryKeys.FETCH_APY_HISTORY,
-        {
-          chainId,
-          vaultAddress: normalizedVaultAddress,
-        },
-      ],
-    });
+    await queryClient.invalidateQueries(
+      {
+        queryKey: [
+          MoneyAccountApiDataServiceQueryKeys.FETCH_APY_HISTORY,
+          {
+            chainId,
+            vaultAddress: normalizedVaultAddress,
+          },
+        ],
+      },
+      { throwOnError: true },
+    );
   }, [chainId, normalizedVaultAddress, queryClient]);
 
   const { refetch: _refetch, ...queryState } = queryResult;
