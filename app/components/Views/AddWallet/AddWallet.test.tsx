@@ -205,10 +205,12 @@ describe('AddWallet', () => {
 
     await waitFor(() => {
       expect(mockCreateNewSecretRecoveryPhrase).toHaveBeenCalledTimes(1);
-      // AddWallet is replaced by the backup flow without passing plaintext
-      // seedPhrase in route params (ManualBackupStep1 exports by keyringId).
+      // AddWallet is replaced by the backup flow so the backup screens don't
+      // stack on top of this entry screen, passing the newly generated words so
+      // ManualBackupStep1 skips the password prompt.
       expect(mockedDispatch).toHaveBeenCalledWith(
         StackActions.replace(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
+          seedPhrase: ['alpha', 'bravo', 'charlie'],
           keyringId: 'keyring:2',
           isNewWallet: true,
         }),

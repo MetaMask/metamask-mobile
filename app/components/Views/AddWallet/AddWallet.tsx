@@ -87,7 +87,7 @@ const AddWallet = () => {
     isCreatingWalletRef.current = true;
     setIsCreatingWallet(true);
     try {
-      const { entropySource } = await createNewSecretRecoveryPhrase();
+      const { words, entropySource } = await createNewSecretRecoveryPhrase();
       if (!isMountedRef.current) {
         return;
       }
@@ -97,6 +97,7 @@ const AddWallet = () => {
       // of this screen, and avoids the double transition of pushing onto it.
       navigation.dispatch(
         StackActions.replace(Routes.SET_PASSWORD_FLOW.MANUAL_BACKUP_STEP_1, {
+          seedPhrase: words,
           keyringId: entropySource,
           isNewWallet: true,
         }),
