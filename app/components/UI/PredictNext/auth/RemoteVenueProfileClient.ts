@@ -1,8 +1,5 @@
 import { VENUE_PROFILE_REGISTRY_URL } from './venueProfileRegistryUrl';
-import {
-  buildPredictApiHeaders,
-  type AnalyticsEnabledGetter,
-} from '../utils/predictApiHeaders';
+import { buildPredictClientHeaders } from '../utils/predictApiHeaders';
 
 /** Hard ceiling on one profile or revocation body, matching predict-api. */
 export const VENUE_PROFILE_MAX_BYTES = 64 * 1024;
@@ -60,21 +57,17 @@ export class RemoteVenueProfileClient {
   readonly #baseUrl: URL;
   readonly #clientVersion: string;
   readonly #clientPlatform: string;
-  readonly #getAnalyticsEnabled: AnalyticsEnabledGetter;
   readonly #fetch: typeof fetch;
 
   constructor({
     baseUrl = VENUE_PROFILE_REGISTRY_URL,
     clientVersion,
     clientPlatform,
-    getAnalyticsEnabled,
     fetch: fetchFn = global.fetch,
   }: {
     baseUrl?: string;
     clientVersion: string;
     clientPlatform: string;
-    /** Read at request time for `x-metamask-analyticsenabled`. */
-    getAnalyticsEnabled: AnalyticsEnabledGetter;
     fetch?: typeof fetch;
   }) {
     const url = new URL(baseUrl);
@@ -86,7 +79,6 @@ export class RemoteVenueProfileClient {
     this.#baseUrl = url;
     this.#clientVersion = clientVersion;
     this.#clientPlatform = clientPlatform;
-    this.#getAnalyticsEnabled = getAnalyticsEnabled;
     this.#fetch = fetchFn;
   }
 
@@ -145,10 +137,9 @@ export class RemoteVenueProfileClient {
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          ...buildPredictApiHeaders({
+          ...buildPredictClientHeaders({
             clientVersion: this.#clientVersion,
             clientPlatform: this.#clientPlatform,
-            getAnalyticsEnabled: this.#getAnalyticsEnabled,
           }),
           ...(etag ? { 'If-None-Match': etag } : {}),
         },

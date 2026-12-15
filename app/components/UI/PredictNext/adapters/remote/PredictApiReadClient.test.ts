@@ -1174,48 +1174,54 @@ describe('PredictApiReadClient', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('sends the signed body bytes verbatim with the envelope header', async () => {
-      const signOperation = jest.fn().mockResolvedValue(SIGNED_OPERATION);
-      client = new PredictApiReadClient({
-        baseUrl: 'https://predict.example/api/',
-        clientVersion: '7.0.0',
-        clientPlatform: 'ios',
-        getAnalyticsEnabled: () => false,
-        fetch: fetchMock,
-        getBearerToken: async () => 'secret-token',
-        signOperation,
-      });
-      fetchMock.mockResolvedValueOnce(
-        createResponse({ json: { ok: true, orderId: 'o-1' } }),
-      );
+    it.each([
+      { enabled: false, analyticsHeader: 'false' },
+      { enabled: true, analyticsHeader: 'true' },
+    ])(
+      'sends the signed body bytes verbatim with analytics header $analyticsHeader',
+      async ({ enabled, analyticsHeader }) => {
+        const signOperation = jest.fn().mockResolvedValue(SIGNED_OPERATION);
+        client = new PredictApiReadClient({
+          baseUrl: 'https://predict.example/api/',
+          clientVersion: '7.0.0',
+          clientPlatform: 'ios',
+          getAnalyticsEnabled: () => enabled,
+          fetch: fetchMock,
+          getBearerToken: async () => 'secret-token',
+          signOperation,
+        });
+        fetchMock.mockResolvedValueOnce(
+          createResponse({ json: { ok: true, orderId: 'o-1' } }),
+        );
 
-      await expect(
-        client.commitOrder(venueId, { previewId }, undefined, signing),
-      ).resolves.toEqual({ ok: true, orderId: 'o-1' });
+        await expect(
+          client.commitOrder(venueId, { previewId }, undefined, signing),
+        ).resolves.toEqual({ ok: true, orderId: 'o-1' });
 
-      expect(signOperation).toHaveBeenCalledTimes(1);
-      expect(signOperation).toHaveBeenCalledWith('order.place', signing);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      // The Preview reference rides in the path; the body is the signed
-      // create_order bytes alone.
-      expect(fetchMock).toHaveBeenCalledWith(
-        `https://predict.example/api/v1/venues/kalshi/orders/${previewId}/commit`,
-        expect.objectContaining({
-          method: 'POST',
-          // The envelope's content-digest pins these bytes: never re-stringified.
-          body: SIGNED_OPERATION.body,
-        }),
-      );
-      const headers = (fetchMock.mock.calls[0][1] as RequestInit)
-        .headers as Record<string, string>;
-      expect(headers['Venue-Authorization']).toBe(
-        SIGNED_OPERATION.header.value,
-      );
-      // The API records the platform on the commit's Trade record.
-      expect(headers['x-metamask-clientplatform']).toBe('ios');
-      // The analytics header travels beside the signature, never inside it.
-      expect(headers['x-metamask-analyticsenabled']).toBe('false');
-    });
+        expect(signOperation).toHaveBeenCalledTimes(1);
+        expect(signOperation).toHaveBeenCalledWith('order.place', signing);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        // The Preview reference rides in the path; the body is the signed
+        // create_order bytes alone.
+        expect(fetchMock).toHaveBeenCalledWith(
+          `https://predict.example/api/v1/venues/kalshi/orders/${previewId}/commit`,
+          expect.objectContaining({
+            method: 'POST',
+            // The envelope's content-digest pins these bytes: never re-stringified.
+            body: SIGNED_OPERATION.body,
+          }),
+        );
+        const headers = (fetchMock.mock.calls[0][1] as RequestInit)
+          .headers as Record<string, string>;
+        expect(headers['Venue-Authorization']).toBe(
+          SIGNED_OPERATION.header.value,
+        );
+        // The API records the platform on the commit's Trade record.
+        expect(headers['x-metamask-clientplatform']).toBe('ios');
+        // The analytics header travels beside the signature, never inside it.
+        expect(headers['x-metamask-analyticsenabled']).toBe(analyticsHeader);
+      },
+    );
 
     it('fails before HTTP when no bearer token is available', async () => {
       client = new PredictApiReadClient({

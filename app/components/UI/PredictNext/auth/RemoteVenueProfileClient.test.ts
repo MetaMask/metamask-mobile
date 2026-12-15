@@ -24,14 +24,10 @@ const response = (
     },
   }) as unknown as Response;
 
-const makeClient = (
-  fetchImpl: FetchImpl,
-  getAnalyticsEnabled: () => boolean = () => false,
-): RemoteVenueProfileClient =>
+const makeClient = (fetchImpl: FetchImpl): RemoteVenueProfileClient =>
   new RemoteVenueProfileClient({
     clientVersion: '7.60.0',
     clientPlatform: 'ios',
-    getAnalyticsEnabled,
     fetch: fetchImpl as typeof fetch,
   });
 
@@ -48,7 +44,7 @@ const reason = async (promise: Promise<unknown>): Promise<string> => {
 };
 
 describe('RemoteVenueProfileClient', () => {
-  it('reads the revoked path and sends the mobile handshake headers', async () => {
+  it('sends only the base client headers and Accept to the registry revoked path', async () => {
     const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
       async () =>
         response('{"id":"kalshi-demo-signing","revokedVersions":[]}', {
@@ -69,72 +65,12 @@ describe('RemoteVenueProfileClient', () => {
     expect(url).toBe(
       'https://client-config.api.cx.metamask.io/v1/config/predict/venue-profiles/kalshi-demo-signing/revoked',
     );
-    expect(init?.headers).toMatchObject({
+    expect(init?.headers).toStrictEqual({
       Accept: 'application/json',
       'x-metamask-clientproduct': 'metamask-mobile',
       'x-metamask-clientversion': '7.60.0',
       'x-metamask-clientplatform': 'ios',
-      'x-metamask-analyticsenabled': 'false',
     });
-  });
-
-  it('sends true when analytics is enabled', async () => {
-    const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
-      async () => response('{}'),
-    );
-
-    await makeClient(fetchMock, () => true).fetchRevoked({ id: 'p' });
-
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
-      'x-metamask-analyticsenabled': 'true',
-    });
-  });
-
-  it('sends false when analytics is disabled', async () => {
-    const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
-      async () => response('{}'),
-    );
-
-    await makeClient(fetchMock, () => false).fetchRevoked({ id: 'p' });
-
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
-      'x-metamask-analyticsenabled': 'false',
-    });
-  });
-
-  it('sends false when reading the analytics setting throws', async () => {
-    const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
-      async () => response('{}'),
-    );
-
-    await makeClient(fetchMock, () => {
-      throw new Error('analytics state unavailable');
-    }).fetchRevoked({ id: 'p' });
-
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
-      'x-metamask-analyticsenabled': 'false',
-    });
-  });
-
-  it('reads the analytics setting for each request', async () => {
-    let enabled = false;
-    const getAnalyticsEnabled = jest.fn(() => enabled);
-    const fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(
-      async () => response('{}'),
-    );
-    const client = makeClient(fetchMock, getAnalyticsEnabled);
-
-    await client.fetchRevoked({ id: 'p' });
-    enabled = true;
-    await client.fetchRevoked({ id: 'p' });
-
-    expect(fetchMock.mock.calls[0][1]?.headers).toMatchObject({
-      'x-metamask-analyticsenabled': 'false',
-    });
-    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({
-      'x-metamask-analyticsenabled': 'true',
-    });
-    expect(getAnalyticsEnabled).toHaveBeenCalledTimes(2);
   });
 
   it('sends If-None-Match and reports 304 without a body', async () => {
@@ -183,7 +119,6 @@ describe('RemoteVenueProfileClient', () => {
         baseUrl,
         clientVersion: '7.60.0',
         clientPlatform: 'ios',
-        getAnalyticsEnabled: () => false,
         fetch: fetchMock as typeof fetch,
       });
 

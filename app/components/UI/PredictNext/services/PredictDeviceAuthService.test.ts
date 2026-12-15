@@ -151,7 +151,6 @@ const installRefreshableVenueProfileFixture = () => {
   const client = new RemoteVenueProfileClient({
     clientVersion: 'test',
     clientPlatform: 'ios',
-    getAnalyticsEnabled: () => false,
     fetch: jest.fn(),
   });
   const fetchRevoked = jest.spyOn(client, 'fetchRevoked').mockResolvedValue({

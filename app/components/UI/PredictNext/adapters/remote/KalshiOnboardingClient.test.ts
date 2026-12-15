@@ -315,6 +315,25 @@ describe('KalshiOnboardingClient', () => {
     },
   );
 
+  it('sends the analytics header as true on a signed activation POST when enabled', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValueOnce(json(200, { intentStatus: 'ACTIVATED' }));
+    const { client } = clientWith(fetchImpl, {
+      getAnalyticsEnabled: () => true,
+    });
+
+    await client.activate('0xabc', 'base', KEY);
+
+    expect(sent(fetchImpl, 0)).toMatchObject({
+      method: 'POST',
+      headers: {
+        [AUTH_HEADER]: expect.any(String),
+        'x-metamask-analyticsenabled': 'true',
+      },
+    });
+  });
+
   it('covers the GET component list without body components', async () => {
     const fetchImpl = jest
       .fn()

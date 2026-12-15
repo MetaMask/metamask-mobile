@@ -33,7 +33,7 @@ describe('default venue profile resolver', () => {
     Platform.OS = jestPlatform;
   });
 
-  it('passes the platform and a request-time analytics getter to both Predict API clients', async () => {
+  it('passes the platform to both clients and the analytics getter only to the Predict API client', async () => {
     jest.mocked(analytics.isEnabled).mockReset().mockReturnValue(false);
 
     await refreshVenueProfile(true);
@@ -46,17 +46,14 @@ describe('default venue profile resolver', () => {
       expect.objectContaining({ clientPlatform: 'android' }),
     );
 
-    const remoteOptions = jest.mocked(RemoteVenueProfileClient).mock
-      .calls[0][0] as { getAnalyticsEnabled: () => boolean };
-    const readOptions = jest.mocked(PredictApiReadClient).mock.calls[0][0] as {
-      getAnalyticsEnabled: () => boolean;
-    };
+    const [[remoteOptions]] = jest.mocked(RemoteVenueProfileClient).mock.calls;
+    const [[readOptions]] = jest.mocked(PredictApiReadClient).mock.calls;
+    expect(remoteOptions).not.toHaveProperty('getAnalyticsEnabled');
+
     jest.mocked(analytics.isEnabled).mockReturnValue(true);
-    expect(remoteOptions.getAnalyticsEnabled()).toBe(true);
     expect(readOptions.getAnalyticsEnabled()).toBe(true);
     jest.mocked(analytics.isEnabled).mockReturnValue(false);
-    expect(remoteOptions.getAnalyticsEnabled()).toBe(false);
     expect(readOptions.getAnalyticsEnabled()).toBe(false);
-    expect(analytics.isEnabled).toHaveBeenCalledTimes(4);
+    expect(analytics.isEnabled).toHaveBeenCalledTimes(2);
   });
 });

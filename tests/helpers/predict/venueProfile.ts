@@ -55,7 +55,6 @@ export const installVenueProfileFixture = (
         baseUrl: 'https://registry.example/',
         clientVersion: 'test',
         clientPlatform: 'ios',
-        getAnalyticsEnabled: () => false,
         fetch: fetchFixture,
       }),
     store: new VenueProfileStore({

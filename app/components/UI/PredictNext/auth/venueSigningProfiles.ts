@@ -1022,7 +1022,6 @@ const getDefaultResolver = (): VenueProfileResolver => {
             baseUrl: registryUrl,
             clientVersion: packageJSON.version,
             clientPlatform: Platform.OS,
-            getAnalyticsEnabled: () => analytics.isEnabled(),
             fetch: globalThis.fetch.bind(globalThis),
           })
         : undefined,

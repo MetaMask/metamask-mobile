@@ -5,11 +5,24 @@ export type AnalyticsEnabledGetter = () => boolean;
 export const PREDICT_API_ANALYTICS_ENABLED_HEADER =
   'x-metamask-analyticsenabled';
 
-export interface PredictApiHeadersOptions {
+interface PredictClientHeadersOptions {
   clientVersion: string;
   clientPlatform: string;
+}
+
+export interface PredictApiHeadersOptions extends PredictClientHeadersOptions {
   getAnalyticsEnabled: AnalyticsEnabledGetter;
 }
+
+/** Client identification headers shared by the Predict API and venue registry. */
+export const buildPredictClientHeaders = ({
+  clientVersion,
+  clientPlatform,
+}: PredictClientHeadersOptions): Record<string, string> => ({
+  'x-metamask-clientproduct': 'metamask-mobile',
+  'x-metamask-clientversion': clientVersion,
+  'x-metamask-clientplatform': clientPlatform,
+});
 
 /** Reads the setting; any error or non-true value reports false. */
 const readAnalyticsEnabled = (
@@ -33,9 +46,7 @@ export const buildPredictApiHeaders = ({
   clientPlatform,
   getAnalyticsEnabled,
 }: PredictApiHeadersOptions): Record<string, string> => ({
-  'x-metamask-clientproduct': 'metamask-mobile',
-  'x-metamask-clientversion': clientVersion,
-  'x-metamask-clientplatform': clientPlatform,
+  ...buildPredictClientHeaders({ clientVersion, clientPlatform }),
   [PREDICT_API_ANALYTICS_ENABLED_HEADER]: readAnalyticsEnabled(
     getAnalyticsEnabled,
   )
