@@ -51,6 +51,10 @@ describe('extractPushNotificationData', () => {
 });
 
 describe('extractPushNotificationDeeplink', () => {
+  const validTxHash = `0x${'aB'.repeat(32)}`;
+  const validAddress = `0x${'cD'.repeat(20)}`;
+  const expectedWalletActivityUrl = `metamask://activity-details?chainId=${encodeURIComponent('eip155:137')}&txHash=${encodeURIComponent(validTxHash.toLowerCase())}&accountAddress=${encodeURIComponent(validAddress.toLowerCase())}`;
+
   it('extracts a flat RNFirebase deeplink', () => {
     const data = {
       deeplink: 'https://link.metamask.io/rewards',
@@ -80,5 +84,90 @@ describe('extractPushNotificationDeeplink', () => {
     const result = extractPushNotificationDeeplink(data);
 
     expect(result).toBeUndefined();
+  });
+
+  it('builds a push-only activity-details deeplink for flat wallet_activity payloads', () => {
+    const result = extractPushNotificationDeeplink({
+      notification_type: 'wallet_activity',
+      chain_id: '137',
+      tx_hash: validTxHash,
+      notified_address: validAddress,
+    });
+
+    expect(result).toBe(expectedWalletActivityUrl);
+  });
+
+  it('builds a push-only activity-details deeplink from serialized Notifee data', () => {
+    const result = extractPushNotificationDeeplink({
+      dataStr: JSON.stringify({
+        notification_type: 'wallet_activity',
+        chain_id: '137',
+        tx_hash: validTxHash,
+        notified_address: validAddress,
+      }),
+    });
+
+    expect(result).toBe(expectedWalletActivityUrl);
+  });
+
+  it('prefers an explicit deeplink over wallet_activity fields when both exist', () => {
+    const result = extractPushNotificationDeeplink({
+      deeplink: 'https://link.metamask.io/rewards',
+      notification_type: 'wallet_activity',
+      chain_id: '1',
+      tx_hash: validTxHash,
+      notified_address: validAddress,
+    });
+
+    expect(result).toBe('https://link.metamask.io/rewards');
+  });
+
+  it.each([
+    {
+      name: 'notification_type is not wallet_activity',
+      data: {
+        notification_type: 'perps',
+        chain_id: '1',
+        tx_hash: validTxHash,
+        notified_address: validAddress,
+      },
+    },
+    {
+      name: 'chain_id is zero',
+      data: {
+        notification_type: 'wallet_activity',
+        chain_id: '0',
+        tx_hash: validTxHash,
+        notified_address: validAddress,
+      },
+    },
+    {
+      name: 'chain_id is hex',
+      data: {
+        notification_type: 'wallet_activity',
+        chain_id: '0x1',
+        tx_hash: validTxHash,
+        notified_address: validAddress,
+      },
+    },
+    {
+      name: 'tx_hash is invalid',
+      data: {
+        notification_type: 'wallet_activity',
+        chain_id: '1',
+        tx_hash: '0x1234',
+        notified_address: validAddress,
+      },
+    },
+    {
+      name: 'notified_address is missing',
+      data: {
+        notification_type: 'wallet_activity',
+        chain_id: '1',
+        tx_hash: validTxHash,
+      },
+    },
+  ])('returns undefined when $name', ({ data }) => {
+    expect(extractPushNotificationDeeplink(data)).toBeUndefined();
   });
 });
