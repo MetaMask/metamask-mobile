@@ -634,7 +634,9 @@ export function usePerpsOrderFees({
       setIsLoadingFees(false);
     };
 
-    runWithRetries();
+    // The quote loop runs in the background of the render; unmount stops it
+    // through the mounted flag above.
+    void runWithRetries();
 
     return () => {
       isComponentMounted = false;

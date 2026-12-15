@@ -7253,11 +7253,6 @@
       "count": 7
     }
   },
-  "app/components/UI/Perps/hooks/usePerpsOrderFees.ts": {
-    "typescript/no-floating-promises": {
-      "count": 1
-    }
-  },
   "app/components/UI/Perps/hooks/usePerpsOrderFills.test.ts": {
     "typescript/no-floating-promises": {
       "count": 2
