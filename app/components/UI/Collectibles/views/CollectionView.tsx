@@ -65,10 +65,7 @@ export function CollectionView({ jumpTo }: Props) {
 
   const [query, setQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>();
-  const heldCategories = categories.filter((category) =>
-    (cards ?? []).some((card) => card.categoryId === category.id),
-  );
-  const activeCategoryId = heldCategories.some(
+  const activeCategoryId = categories.some(
     (category) => category.id === selectedCategoryId,
   )
     ? selectedCategoryId
@@ -157,13 +154,13 @@ export function CollectionView({ jumpTo }: Props) {
           onPressClearButton={() => setQuery('')}
           inputProps={{ testID: collectiblesTestIds.collectionSearch }}
         />
-        {heldCategories.length === 0 ? filterButton : null}
+        {categories.length === 0 ? filterButton : null}
       </View>
 
-      {heldCategories.length > 0 ? (
+      {categories.length > 0 ? (
         <View className="flex-row items-center gap-2">
           <PackCategoryFilter
-            categories={heldCategories}
+            categories={categories}
             selectedId={activeCategoryId}
             onSelect={setSelectedCategoryId}
           />
