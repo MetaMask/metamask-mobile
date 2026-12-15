@@ -32,14 +32,9 @@ export const MOCK_PRO_HUB_STATS: ProHubStats = {
   musdBackRate: 3,
 };
 
-// TODO: replace with real data once the membership endpoint reports savings
-// by product. Money comes from the live interest query. Card uses the same
-// mock as the hub row.
+// Card earnings use the same mock as the hub row until cashback data is available.
 export const MOCK_BENEFIT_EARNINGS = {
   card: MOCK_PRO_HUB_STATS.musdBack,
-  swaps: '$0.00',
-  perps: '$0.00',
-  predict: '$0.00',
 } as const;
 
 // TODO: replace with real data. Interest earned this month on Money, and card
