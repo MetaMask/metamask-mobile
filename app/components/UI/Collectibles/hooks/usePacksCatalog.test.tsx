@@ -100,7 +100,6 @@ describe('usePacksCatalog', () => {
       packs: [],
       categories: [],
       isLoading: false,
-      isUnavailable: true,
     });
   });
 });

@@ -60,7 +60,6 @@ import {
   homeCarouselPacksLimit,
 } from '../Collectibles.constants';
 import Routes from '../../../../constants/navigation/Routes';
-import { ErrorState } from './ErrorState';
 import { ArtworkFallback } from './ArtworkFallback';
 
 export const slotRatio = 0.62;
@@ -413,21 +412,13 @@ function PackCarouselSkeleton() {
 }
 
 export function PackCarousel() {
-  const {
-    data: packs,
-    isLoading,
-    refetch,
-  } = useHomePacks({
+  const { data: packs, isLoading } = useHomePacks({
     availableOnly: true,
     limit: homeCarouselPacksLimit,
   });
 
   if (isLoading) {
     return <PackCarouselSkeleton />;
-  }
-
-  if (!packs) {
-    return <ErrorState onRetry={refetch} />;
   }
 
   if (!packs?.length) {

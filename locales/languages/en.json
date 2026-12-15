@@ -6162,8 +6162,8 @@
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
       "buying": "Buying…",
-      "purchase_failed": "We couldn't complete your purchase. Please try again.",
-      "pack_unavailable": "This pack isn't available right now.",
+      "purchase_failed": "Your pack didn't open.",
+      "pack_unavailable": "We couldn't load this pack.",
       "age_disclaimer": "You must be 18 or older to purchase",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
       "purchase_pending": "Your purchase is still processing. Check its status to continue.",
@@ -6179,8 +6179,7 @@
       "price_details_packs_detail": "{{count}} pack at {{price}} each",
       "price_details_bridge_fee": "Bridge fee",
       "price_details_bridge_fee_detail": "Fee for converting your payment to USDC on Solana",
-      "price_details_bridge_fee_free": "Free",
-      "balance_unavailable": "We couldn't load your balance right now."
+      "price_details_bridge_fee_free": "Free"
     },
     "pack_detail": {
       "stats": "Pack stats",
@@ -6188,7 +6187,8 @@
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
       "info_provided_by": "All information provided by",
-      "unavailable": "This pack isn't available right now."
+      "unavailable": "This pack isn't available right now.",
+      "open_pack": "Open pack"
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6206,10 +6206,9 @@
       "keep_card": "Keep card",
       "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
-      "load_error": "We couldn't load your card. Try again.",
+      "load_error": "We couldn't load your card.",
       "card_safe": "Your card is safe in your collection.",
-      "retry": "Try again",
-      "offline": "You're offline. Reconnect to load your card."
+      "retry": "Try again"
     },
     "sold_card": {
       "sold": "Sold",
@@ -6232,8 +6231,7 @@
       "open_price": "Open · {{price}}",
       "open_pack_price": "Open {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
-      "empty": "No packs available right now",
-      "load_error": "We couldn't load packs. Check your connection and try again."
+      "empty": "No packs available right now"
     },
     "carousel": {
       "powered_by": "Powered by",
@@ -6267,11 +6265,13 @@
       "card_label": "{{name}}, {{value}}",
       "buyback_hours": "Buyback · {{count}}h left",
       "buyback_minutes": "Buyback · {{count}}m left",
-      "empty": "No cards in your collection yet",
+      "empty": "Start your collection",
+      "empty_description": "Cards you open show up here.",
       "browse_packs": "Browse packs",
-      "no_results": "No cards found",
-      "error": "Couldn't load your cards. Try again later.",
-      "no_solana_account": "Add a Solana account to start collecting."
+      "no_results": "No cards match “{{query}}”",
+      "no_results_description": "Try a different search.",
+      "clear_search": "Clear search",
+      "error": "Couldn't load your cards. Try again later."
     }
   },
   "collectible": {

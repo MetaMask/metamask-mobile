@@ -82,22 +82,15 @@ describe('CollectiblesSection', () => {
     expect(screen.getByTestId(collectiblesTestIds.skeleton)).toBeOnTheScreen();
   });
 
-  it('shows the error state instead of skeletons when the read is off with no packs', () => {
+  it('shows the empty placeholder instead of skeletons when the read is off with no packs', () => {
     mockQuery = {
       ...mockQuery,
       data: undefined,
       isPending: true,
       isLoading: false,
-      refetch: jest.fn().mockResolvedValue(undefined),
     };
     renderSection();
-    fireEvent.press(
-      screen.getByRole('button', { name: strings('collectibles.retry') }),
-    );
-    expect(
-      screen.getByText(strings('collectibles.packs.load_error')),
-    ).toBeOnTheScreen();
-    expect(mockQuery.refetch).toHaveBeenCalled();
+    expect(screen.getByTestId(collectiblesTestIds.empty)).toBeOnTheScreen();
     expect(
       screen.queryByTestId(collectiblesTestIds.skeleton),
     ).not.toBeOnTheScreen();
@@ -105,7 +98,7 @@ describe('CollectiblesSection', () => {
 
   it.each([
     ['there are no packs', { data: [] }],
-    ['the query fails', { data: [], isError: true }],
+    ['the query fails', { data: undefined, isError: true }],
   ])('shows the empty placeholder when %s', (_, state) => {
     mockQuery = { ...mockQuery, ...state };
     renderSection();

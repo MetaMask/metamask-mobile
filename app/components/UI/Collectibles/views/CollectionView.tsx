@@ -28,6 +28,7 @@ import {
 import { PackCategoryFilter } from '../components/PackCategoryFilter';
 import { CardTile } from '../components/CardTile';
 import { CollectionSkeleton } from '../components/CollectionSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { View } from '../../primitives/View';
 
 interface Props {
@@ -39,14 +40,10 @@ const keyExtractor = (card: CollectiblesCard) => card.cardId;
 function getEmptyMessage(
   cards: CollectiblesCard[] | undefined,
   isError: boolean,
-  needsSolanaAccount?: boolean,
+  query: string,
 ) {
-  if (needsSolanaAccount) {
-    return strings('collectibles.collection.no_solana_account');
-  }
-
   if (cards?.length) {
-    return strings('collectibles.collection.no_results');
+    return strings('collectibles.collection.no_results', { query });
   }
 
   if (isError) {
@@ -64,8 +61,6 @@ export function CollectionView({ jumpTo }: Props) {
     categories = [],
     isPending,
     isError,
-    needsSolanaAccount,
-    refetch,
   } = useCollectionCards();
 
   const now = useCurrentTime(minuteMs);
@@ -88,7 +83,7 @@ export function CollectionView({ jumpTo }: Props) {
   const value = cards
     ? formatCurrency(getCollectionValue(cards), 'USD')
     : strings('collectibles.collection.no_value');
-  const emptyMessage = getEmptyMessage(cards, isError, needsSolanaAccount);
+  const emptyMessage = getEmptyMessage(cards, isError, query);
   const filterButton = (
     <ButtonIcon
       iconName={IconName.Customize}
@@ -106,18 +101,15 @@ export function CollectionView({ jumpTo }: Props) {
   );
 
   function renderEmpty() {
-    if (needsSolanaAccount) {
-      return (
-        <TabEmptyState description={emptyMessage} className="px-6 py-10" />
-      );
-    }
-
     if (cards?.length) {
       return (
-        <TabEmptyState
-          description={emptyMessage}
-          className="px-6 py-10"
-          testID={collectiblesTestIds.collectionNoResults}
+        <EmptyState
+          title={emptyMessage}
+          description={strings(
+            'collectibles.collection.no_results_description',
+          )}
+          actionLabel={strings('collectibles.collection.clear_search')}
+          onAction={() => setQuery('')}
         />
       );
     }
@@ -126,10 +118,6 @@ export function CollectionView({ jumpTo }: Props) {
       return (
         <TabEmptyState
           description={emptyMessage}
-          actionButtonText={strings('collectibles.retry')}
-          onAction={() => {
-            refetch().catch(() => undefined);
-          }}
           className="px-6 py-10"
           testID={collectiblesTestIds.collectionError}
         />
@@ -137,12 +125,12 @@ export function CollectionView({ jumpTo }: Props) {
     }
 
     return (
-      <TabEmptyState
-        description={emptyMessage}
-        actionButtonText={strings('collectibles.collection.browse_packs')}
+      <EmptyState
+        icon={IconName.Image}
+        title={emptyMessage}
+        description={strings('collectibles.collection.empty_description')}
+        actionLabel={strings('collectibles.collection.browse_packs')}
         onAction={() => jumpTo?.('packs')}
-        className="px-6 py-10"
-        testID={collectiblesTestIds.collectionEmpty}
       />
     );
   }

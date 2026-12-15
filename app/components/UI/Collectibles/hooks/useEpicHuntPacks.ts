@@ -10,11 +10,7 @@ import { homePackFrom, isPackAvailable } from '../utils/packTypes';
 
 export function useEpicHuntPacks() {
   const { formatNumber } = useFormatters();
-  const {
-    data: catalogue,
-    isLoading,
-    refetch,
-  } = usePackTypes(epicHuntPackTypesRequest);
+  const { data: catalogue, isLoading } = usePackTypes(epicHuntPackTypesRequest);
 
   const data: EpicHuntPack[] = (catalogue?.items ?? [])
     .flatMap((item) => {
@@ -41,5 +37,5 @@ export function useEpicHuntPacks() {
     })
     .slice(0, homeCarouselPacksLimit);
 
-  return { data, isLoading, isUnavailable: !catalogue && !isLoading, refetch };
+  return { data, isLoading };
 }

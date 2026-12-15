@@ -15,7 +15,6 @@ export function useCollectionCards() {
   return {
     ...query,
     data: hasAccount ? query.data?.items : [],
-    needsSolanaAccount: !hasAccount,
     categories: hasAccount ? (query.data?.categories ?? []) : [],
     isPending: hasAccount ? query.isPending : false,
     isError: hasAccount ? query.isError : false,

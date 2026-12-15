@@ -14,8 +14,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   Box,
+  Button,
   ButtonIcon,
   ButtonIconSize,
+  ButtonSize,
+  ButtonVariant,
   IconName,
   Skeleton,
   TabEmptyState,
@@ -49,7 +52,6 @@ import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
 import { featuredPackTypesRequest } from '../Collectibles.constants';
 import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
 import type { HomePack } from '../types/packs';
-import { ErrorState } from '../components/ErrorState';
 import {
   collectiblesRoutes,
   type CollectiblesStackParamList,
@@ -224,7 +226,7 @@ export function PackDetail() {
       >
     >();
 
-  const { data: packs, isLoading, refetch } = useHomePacks();
+  const { data: packs, isLoading } = useHomePacks();
   const hasPack = packs?.some(({ code }) => code === params.packType);
 
   return (
@@ -255,19 +257,32 @@ export function PackDetail() {
 
         {!packs?.length && isLoading && <PackDetailSkeleton />}
 
-        {!packs && !isLoading && <ErrorState onRetry={refetch} />}
-
-        {packs && !hasPack && (
+        {!packs?.length && !isLoading && (
           <TabEmptyState
             className="mt-16 px-4"
-            description={strings(
-              packs.length
-                ? 'collectibles.pack_detail.unavailable'
-                : 'collectibles.home.empty',
-            )}
+            description={strings('collectibles.home.empty')}
             testID={collectiblesTestIds.packDetailEmpty}
           />
         )}
+
+        {packs?.length && !hasPack ? (
+          <View className="gap-2 p-4">
+            <Button
+              variant={ButtonVariant.Primary}
+              size={ButtonSize.Lg}
+              isFullWidth
+              isDisabled
+            >
+              {strings('collectibles.pack_detail.open_pack')}
+            </Button>
+            <Text
+              variant={TextVariant.BodySm}
+              color={TextColor.TextAlternative}
+            >
+              {strings('collectibles.pack_detail.unavailable')}
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

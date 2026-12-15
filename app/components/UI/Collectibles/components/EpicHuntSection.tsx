@@ -20,7 +20,6 @@ import { FlameCounter } from './FlameCounter';
 import type { SheetRef } from './Sheet';
 import { LandingSection } from './LandingSection';
 import { PackTile } from './PackTile';
-import { ErrorState } from './ErrorState';
 
 function EpicHuntPackTile({
   pack,
@@ -72,7 +71,7 @@ function EpicHuntPackTile({
 }
 
 export function EpicHuntSection() {
-  const { data: packs, isLoading, isUnavailable, refetch } = useEpicHuntPacks();
+  const { data: packs, isLoading } = useEpicHuntPacks();
 
   const infoSheetRef = useRef<SheetRef>(null);
   const openInfo = () => infoSheetRef.current?.present();
@@ -109,8 +108,6 @@ export function EpicHuntSection() {
         <CollectiblesCarousel packs={packs} renderItem={renderItem} />
       ) : isLoading ? (
         <CollectiblesCarouselSkeleton />
-      ) : isUnavailable ? (
-        <ErrorState onRetry={refetch} />
       ) : (
         <CollectiblesCarouselEmpty />
       )}

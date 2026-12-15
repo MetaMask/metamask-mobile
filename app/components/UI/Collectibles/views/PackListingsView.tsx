@@ -25,13 +25,11 @@ import { PackListingTile } from '../components/PackListingTile';
 import { PackListingsSkeleton } from '../components/PackListingsSkeleton';
 import { BuySheet } from '../routes/BuySheet';
 import type { SheetRef } from '../components/Sheet';
-import { ErrorState } from '../components/ErrorState';
 
 const keyExtractor = (pack: ListedPack) => pack.code;
 
 export function PackListingsView() {
-  const { packs, categories, isLoading, isUnavailable, refetch } =
-    usePacksCatalog();
+  const { packs, categories, isLoading } = usePacksCatalog();
   const navigation = useNavigation<NavigationProp<CollectiblesParamList>>();
   const buySheetRef = useRef<SheetRef>(null);
   const [buyPackType, setBuyPackType] = useState<string>();
@@ -48,7 +46,7 @@ export function PackListingsView() {
     ? packs.filter((pack) => pack.categoryId === activeCategoryId)
     : packs;
 
-  const isEmpty = !isLoading && !isUnavailable && !packs.length;
+  const isEmpty = !isLoading && !packs.length;
 
   useAnnounce(isEmpty, strings('collectibles.packs.empty'));
 
@@ -73,10 +71,6 @@ export function PackListingsView() {
 
   if (isLoading) {
     return <PackListingsSkeleton />;
-  }
-
-  if (isUnavailable) {
-    return <ErrorState onRetry={refetch} />;
   }
 
   if (isEmpty) {
