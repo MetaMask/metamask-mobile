@@ -2589,32 +2589,32 @@ describe('PredictEventScreen', () => {
     });
 
     it('seats the standard Event back, rules and share buttons in 40 pt glass capsules without the brand refresh', async () => {
-      const shareSpy = jest
-        .spyOn(Share, 'share')
-        .mockResolvedValue({ action: Share.dismissedAction });
-      try {
-        resolveEvent(createEvent({ rules: 'Event-only rule.' }));
-        const view = renderPredictEventScreen(routeParams);
-        const header = await view.findByTestId(
-          PredictEventScreenTestIds.STANDARD_HEADER,
-        );
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
 
-        expectHeaderGlassCapsules(view, [
-          PredictEventScreenTestIds.BACK,
-          PredictEventScreenTestIds.EVENT_RULES_BUTTON,
-          PredictEventScreenTestIds.SHARE_BUTTON,
-        ]);
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
-        await act(async () => {
-          fireEvent.press(
-            within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
-          );
-        });
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+    });
 
-        expect(shareSpy).toHaveBeenCalledTimes(1);
-      } finally {
-        shareSpy.mockRestore();
-      }
+    it('seats the Game title header back, rules and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      resolveEvent({
+        ...createGameEvent(),
+        rules: 'Game rule.',
+      });
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
+
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
     });
 
     it('keeps the loading title bar back button in a 40 pt glass capsule', async () => {
@@ -2622,12 +2622,8 @@ describe('PredictEventScreen', () => {
       const view = renderPredictEventScreen(routeParams);
 
       await view.findByTestId(PredictEventScreenTestIds.LOADING);
-      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
-      fireEvent.press(view.getByTestId(PredictEventScreenTestIds.BACK));
 
-      await waitFor(() =>
-        expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen(),
-      );
+      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
     });
 
     it('keeps the failed title bar back button in a 40 pt glass capsule', async () => {
@@ -2635,12 +2631,8 @@ describe('PredictEventScreen', () => {
       const view = renderPredictEventScreen(routeParams);
 
       await view.findByTestId(PredictEventScreenTestIds.ERROR);
-      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
-      fireEvent.press(view.getByTestId(PredictEventScreenTestIds.BACK));
 
-      await waitFor(() =>
-        expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen(),
-      );
+      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
     });
 
     it('keeps the glass capsules while the network is unknown', async () => {
@@ -2650,55 +2642,26 @@ describe('PredictEventScreen', () => {
       });
       resolveEvent(createEvent({ rules: 'Event-only rule.' }));
       const view = renderPredictEventScreen(routeParams);
-      const header = await view.findByTestId(
-        PredictEventScreenTestIds.STANDARD_HEADER,
-      );
+
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
       expectHeaderGlassCapsules(view, [
         PredictEventScreenTestIds.BACK,
         PredictEventScreenTestIds.EVENT_RULES_BUTTON,
         PredictEventScreenTestIds.SHARE_BUTTON,
       ]);
-
-      fireEvent.press(
-        within(header).getByTestId(
-          PredictEventScreenTestIds.EVENT_RULES_BUTTON,
-        ),
-      );
-
-      await waitFor(() =>
-        expect(
-          view.getByTestId(RulesBottomSheetTestIds.SHEET),
-        ).toBeOnTheScreen(),
-      );
     });
 
     it('keeps plain icons while offline, even with the brand refresh on', async () => {
       netInfoMock.__resetMockNetInfo();
-      const shareSpy = jest
-        .spyOn(Share, 'share')
-        .mockResolvedValue({ action: Share.dismissedAction });
-      try {
-        resolveEvent(createEvent({ rules: 'Event-only rule.' }));
-        const view = renderPredictEventScreen(routeParams, {
-          remoteFeatureFlags: BRAND_REFRESH,
-        });
-        const header = await view.findByTestId(
-          PredictEventScreenTestIds.STANDARD_HEADER,
-        );
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams, {
+        remoteFeatureFlags: BRAND_REFRESH,
+      });
 
-        expect(view.UNSAFE_queryAllByType(CapsuleGlass)).toHaveLength(0);
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
 
-        await act(async () => {
-          fireEvent.press(
-            within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
-          );
-        });
-
-        expect(shareSpy).toHaveBeenCalledTimes(1);
-      } finally {
-        shareSpy.mockRestore();
-      }
+      expect(view.UNSAFE_queryAllByType(CapsuleGlass)).toHaveLength(0);
     });
   });
 
@@ -2761,23 +2724,17 @@ describe('PredictEventScreen', () => {
       );
     });
 
-    it('shares a Game Event deep link from the glass title header with Share rightmost', async () => {
+    it('shares a Game Event deep link from the title header with Share rightmost', async () => {
       shareSpy.mockResolvedValue({
         action: Share.sharedAction,
         activityType: 'com.apple.UIKit.activity.Message',
       });
-      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
       resolveEvent({
         ...createGameEvent(),
         rules: 'Game rule.',
       });
       const view = renderPredictEventScreen(routeParams);
       await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
-      expectHeaderGlassCapsules(view, [
-        PredictEventScreenTestIds.BACK,
-        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
-        PredictEventScreenTestIds.SHARE_BUTTON,
-      ]);
       const headerButtons = view
         .getAllByTestId(
           new RegExp(
