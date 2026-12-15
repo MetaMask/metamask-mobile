@@ -10998,20 +10998,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/money-account-utils@npm:^2.2.1":
-  version: 2.2.1
-  resolution: "@metamask/money-account-utils@npm:2.2.1"
-  dependencies:
-    "@ethersproject/abi": "npm:^5.7.0"
-    "@ethersproject/abstract-provider": "npm:^5.8.0"
-    "@ethersproject/contracts": "npm:^5.7.0"
-    "@metamask/transaction-controller": "npm:^74.0.0"
-    "@metamask/utils": "npm:^12.0.1"
-  checksum: 10/670732f873c204b1d54bca5e20e34d0fc86d4e98bd192a3bd94fe79c0519c1d5d9753c9705827fc792876d0c3dc52d37a4807fe7d9fd915f9b4cab6348f0ae8a
-  languageName: node
-  linkType: hard
-
-"@metamask/money-account-utils@npm:^2.3.0":
+"@metamask/money-account-utils@npm:^2.2.1, @metamask/money-account-utils@npm:^2.3.0":
   version: 2.3.0
   resolution: "@metamask/money-account-utils@npm:2.3.0"
   dependencies:
