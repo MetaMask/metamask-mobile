@@ -699,6 +699,25 @@ class PerpsProMarketView {
     });
   }
 
+  /**
+   * Hierarchy-only close poll for mark-price / SL / TP waits.
+   * Do not call `tapPositionsTab` here — a 45s Positions-tab scroll inside
+   * `waitForCloseAfterPricePush` burns the outer budget before re-enqueue.
+   */
+  async expectPositionRowGone(
+    symbol: string,
+    providerId?: string,
+    timeout = 1500,
+  ): Promise<void> {
+    await Assertions.expectElementToNotExist(
+      this.positionRow(symbol, providerId),
+      {
+        description: `Pro position row for ${symbol} should be gone`,
+        timeout,
+      },
+    );
+  }
+
   async expectPositionRowNotVisible(
     symbol: string,
     providerId?: string,
