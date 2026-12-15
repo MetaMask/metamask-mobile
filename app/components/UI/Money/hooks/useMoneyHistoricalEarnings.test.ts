@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@metamask/react-data-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { selectMoneyAccountVaultConfig } from '../../../../selectors/featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import { MoneyAccountApiDataServiceQueryKeys } from '../queryKeys';
@@ -12,8 +13,11 @@ jest.mock('react-redux', () => ({
 }));
 
 const mockInvalidateQueries = jest.fn().mockResolvedValue(undefined);
-jest.mock('@tanstack/react-query', () => ({
+jest.mock('@metamask/react-data-query', () => ({
   useQuery: jest.fn(),
+}));
+
+jest.mock('@tanstack/react-query', () => ({
   useQueryClient: jest.fn(),
 }));
 
@@ -56,7 +60,7 @@ describe('useMoneyHistoricalEarnings', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     setSelectors();
-    mockUseQuery.mockReturnValue({} as never);
+    mockUseQuery.mockReturnValue({ refetch: jest.fn() } as never);
     mockUseQueryClient.mockReturnValue({
       invalidateQueries: mockInvalidateQueries,
     } as never);
@@ -77,12 +81,14 @@ describe('useMoneyHistoricalEarnings', () => {
     );
   });
 
-  it('keeps earnings fresh for 15 minutes without retrying at the UI layer', () => {
+  it('delegates freshness and retries to the data service', () => {
     renderHook(() => useMoneyHistoricalEarnings());
 
-    expect(mockUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ staleTime: 15 * 60 * 1000, retry: false }),
-    );
+    const queryOptions = mockUseQuery.mock.calls[0][0];
+
+    expect(queryOptions).not.toHaveProperty('queryFn');
+    expect(queryOptions).not.toHaveProperty('staleTime');
+    expect(queryOptions).not.toHaveProperty('retry');
   });
 
   it('combines account readiness with the enabled option', () => {
@@ -126,8 +132,8 @@ describe('useMoneyHistoricalEarnings', () => {
         MOCK_ADDRESS.toLowerCase(),
         { chainId: MOCK_CHAIN_ID },
       ],
-      refetchType: 'all',
     });
+    expect(result.current).not.toHaveProperty('refetch');
   });
 
   it('does not invalidate caches when the account address is unavailable', async () => {

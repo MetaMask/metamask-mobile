@@ -236,7 +236,7 @@ const ApyTab = ({
     data,
     isError,
     isLoading,
-    refetch: refetchHistoricalVaultApys,
+    refresh: refreshHistoricalVaultApys,
   } = useHistoricalVaultApys();
   const [selectedRange, setSelectedRange] =
     useState<MoneyVaultApysChartRange>(DEFAULT_APY_RANGE);
@@ -299,17 +299,15 @@ const ApyTab = ({
       button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
       label_key: 'money.earnings.apy_retry',
     });
-    refetchHistoricalVaultApys({ throwOnError: true }).catch(
-      (error: unknown) => {
-        const retryError =
-          error instanceof Error ? error : new Error(String(error));
-        Logger.error(
-          retryError,
-          '[ApyTab] Failed to refetch historical vault APYs',
-        );
-      },
-    );
-  }, [refetchHistoricalVaultApys, trackButtonClicked]);
+    refreshHistoricalVaultApys().catch((error: unknown) => {
+      const retryError =
+        error instanceof Error ? error : new Error(String(error));
+      Logger.error(
+        retryError,
+        '[ApyTab] Failed to refetch historical vault APYs',
+      );
+    });
+  }, [refreshHistoricalVaultApys, trackButtonClicked]);
 
   const renderApyContent = (): React.ReactElement | null => {
     if (isLoading) {

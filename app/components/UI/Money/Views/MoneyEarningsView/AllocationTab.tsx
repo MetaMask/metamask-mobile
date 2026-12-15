@@ -27,6 +27,7 @@ import { buildAllocationDetailsModel } from './components/AllocationDetails/Allo
 import MoneyVaultCompositionChart from './components/MoneyVaultCompositionChart';
 import MoneyVaultCompositionMarketsTable from './components/MoneyVaultCompositionMarketsTable';
 import { MoneyEarningsViewTestIds } from './MoneyEarningsView.testIds';
+import Logger from '../../../../../util/Logger';
 
 export const setAllocationScrollEnabled = (
   scrollView: Pick<ScrollView, 'setNativeProps'> | null,
@@ -58,7 +59,7 @@ const AllocationTab = ({
     data: vaultCompositionData,
     isLoading: isCompositionLoading,
     isError,
-    refetch,
+    refresh: refreshVaultComposition,
   } = useMoneyVaultComposition();
   const { data: historicalApyData, isLoading: isApyLoading } =
     useHistoricalVaultApys();
@@ -91,8 +92,13 @@ const AllocationTab = ({
       button_intent: MONEY_BUTTON_INTENTS.REFRESH_DATA,
       label_key: 'money.earnings.allocation_retry',
     });
-    void refetch();
-  }, [refetch, trackButtonClicked]);
+    refreshVaultComposition().catch((error: unknown) => {
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        '[AllocationTab] Failed to refetch vault composition',
+      );
+    });
+  }, [refreshVaultComposition, trackButtonClicked]);
 
   const renderContent = (): React.ReactElement => {
     if (isError || (!vaultCompositionData && !isCompositionLoading)) {
