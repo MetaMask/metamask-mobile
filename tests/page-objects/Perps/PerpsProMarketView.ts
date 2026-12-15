@@ -6,7 +6,6 @@ import { getDriver } from '../../framework/AppiumUtilities';
 import { PlatformDetector } from '../../framework/PlatformLocator';
 import {
   getPerpsProOrderRowSelector,
-  getPerpsProPositionRowSelector,
   PerpsModeSelectionBottomSheetSelectorsIDs,
   PerpsModeToggleSelectorsIDs,
   PerpsOrderTypeBottomSheetSelectorsIDs,
@@ -14,6 +13,7 @@ import {
   PerpsProOrderFormSelectorsIDs,
 } from '../../../app/components/UI/Perps/Perps.testIds';
 import { type AppiumElement } from '../../framework';
+import { getPerpsProPositionRowMatcher } from './positionRowMatcher';
 
 class PerpsProMarketView {
   // ── Container ──────────────────────────────────────────────────────────────
@@ -142,19 +142,35 @@ class PerpsProMarketView {
     );
   }
 
-  positionRow(symbol: string): Promise<AppiumElement> {
-    return Matchers.getElementByID(getPerpsProPositionRowSelector(symbol));
-  }
-
-  positionCloseButton(symbol: string): Promise<AppiumElement> {
+  positionRow(symbol: string, providerId?: string): Promise<AppiumElement> {
     return Matchers.getElementByID(
-      `${getPerpsProPositionRowSelector(symbol)}-${PerpsProMarketViewSelectorsIDs.POSITION_CLOSE}`,
+      getPerpsProPositionRowMatcher(symbol, providerId),
     );
   }
 
-  positionEditTpslButton(symbol: string): Promise<AppiumElement> {
+  positionCloseButton(
+    symbol: string,
+    providerId?: string,
+  ): Promise<AppiumElement> {
     return Matchers.getElementByID(
-      `${getPerpsProPositionRowSelector(symbol)}-${PerpsProMarketViewSelectorsIDs.POSITION_EDIT_TPSL}`,
+      getPerpsProPositionRowMatcher(
+        symbol,
+        providerId,
+        PerpsProMarketViewSelectorsIDs.POSITION_CLOSE,
+      ),
+    );
+  }
+
+  positionEditTpslButton(
+    symbol: string,
+    providerId?: string,
+  ): Promise<AppiumElement> {
+    return Matchers.getElementByID(
+      getPerpsProPositionRowMatcher(
+        symbol,
+        providerId,
+        PerpsProMarketViewSelectorsIDs.POSITION_EDIT_TPSL,
+      ),
     );
   }
 
@@ -599,37 +615,50 @@ class PerpsProMarketView {
 
   // ── Position panel actions ─────────────────────────────────────────────────
 
-  async waitForPositionRow(symbol: string, timeout = 60000): Promise<void> {
+  async waitForPositionRow(
+    symbol: string,
+    timeout = 60000,
+    providerId?: string,
+  ): Promise<void> {
     await Utilities.executeWithRetry(
       async () => {
         await this.tapPositionsTab();
         await this.scrollUntilVisible(
-          this.positionRow(symbol),
+          this.positionRow(symbol, providerId),
           `Pro position row for ${symbol}`,
           8000,
         );
-        await Assertions.expectElementToBeVisible(this.positionRow(symbol), {
-          description: `Pro position row for ${symbol}`,
-          timeout: 3000,
-        });
+        await Assertions.expectElementToBeVisible(
+          this.positionRow(symbol, providerId),
+          {
+            description: `Pro position row for ${symbol}`,
+            timeout: 3000,
+          },
+        );
       },
       { interval: 1000, timeout },
     );
   }
 
-  async expectPositionRowVisible(symbol: string): Promise<void> {
+  async expectPositionRowVisible(
+    symbol: string,
+    providerId?: string,
+  ): Promise<void> {
     // After Orders-tab verification the panel may be off-screen again (form
     // re-layout / toast). Scroll to the Positions tab, select it, then scroll
     // until the position row itself is on screen.
     await this.tapPositionsTab();
     await this.scrollUntilVisible(
-      this.positionRow(symbol),
+      this.positionRow(symbol, providerId),
       `Pro position row for ${symbol}`,
     );
-    await Assertions.expectElementToBeVisible(this.positionRow(symbol), {
-      description: `Pro position row for ${symbol}`,
-      timeout: 10000,
-    });
+    await Assertions.expectElementToBeVisible(
+      this.positionRow(symbol, providerId),
+      {
+        description: `Pro position row for ${symbol}`,
+        timeout: 10000,
+      },
+    );
   }
 
   /**
@@ -670,23 +699,51 @@ class PerpsProMarketView {
     });
   }
 
-  async expectPositionRowNotVisible(symbol: string): Promise<void> {
+  /**
+   * Hierarchy-only close poll for mark-price / SL / TP waits.
+   * Do not call `tapPositionsTab` here — a 45s Positions-tab scroll inside
+   * `waitForCloseAfterPricePush` burns the outer budget before re-enqueue.
+   */
+  async expectPositionRowGone(
+    symbol: string,
+    providerId?: string,
+    timeout = 1500,
+  ): Promise<void> {
+    await Assertions.expectElementToNotExist(
+      this.positionRow(symbol, providerId),
+      {
+        description: `Pro position row for ${symbol} should be gone`,
+        timeout,
+      },
+    );
+  }
+
+  async expectPositionRowNotVisible(
+    symbol: string,
+    providerId?: string,
+  ): Promise<void> {
     await this.tapPositionsTab();
     await this.revealPositionsPanel();
-    await Assertions.expectElementToNotExist(this.positionRow(symbol), {
-      description: `Pro position row for ${symbol} should not be visible`,
-      timeout: 10000,
-    });
+    await Assertions.expectElementToNotExist(
+      this.positionRow(symbol, providerId),
+      {
+        description: `Pro position row for ${symbol} should not be visible`,
+        timeout: 10000,
+      },
+    );
   }
 
   /**
    * Taps the Close (X) button directly on the position row card.
    * Navigates to the Close Position screen.
    */
-  async tapPositionCloseButton(symbol: string): Promise<void> {
+  async tapPositionCloseButton(
+    symbol: string,
+    providerId?: string,
+  ): Promise<void> {
     await this.tapPositionsTab();
     await this.scrollUntilVisible(
-      this.positionRow(symbol),
+      this.positionRow(symbol, providerId),
       `Pro position row for ${symbol}`,
     );
     await Gestures.waitAndTap(
@@ -702,10 +759,13 @@ class PerpsProMarketView {
   /**
    * Taps Edit TP/SL on the position row to open the Auto close sheet.
    */
-  async tapPositionEditTpslButton(symbol: string): Promise<void> {
+  async tapPositionEditTpslButton(
+    symbol: string,
+    providerId?: string,
+  ): Promise<void> {
     await this.tapPositionsTab();
     await this.scrollUntilVisible(
-      this.positionRow(symbol),
+      this.positionRow(symbol, providerId),
       `Pro position row for ${symbol}`,
     );
     await Gestures.waitAndTap(

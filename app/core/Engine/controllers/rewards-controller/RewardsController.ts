@@ -21,6 +21,7 @@ import {
   type RewardDto,
   type CampaignDto,
   type CampaignParticipantStatusDto,
+  type CampaignOptInBatchResult,
   type CampaignLeaderboardDto,
   type CampaignLeaderboardPositionDto,
   type OndoGmPortfolioDto,
@@ -112,6 +113,7 @@ import {
   InvalidTimestampError,
   AccountAlreadyRegisteredError,
   SeasonNotFoundError,
+  CampaignOptInError,
   MAX_PERPS_TRADING_FEE_GRANT_BIPS,
 } from './services/rewards-data-service';
 import { sortAccounts } from './utils/sortAccounts';
@@ -4298,7 +4300,7 @@ export class RewardsController extends BaseController<
     campaignIds: string[],
     subscriptionId: string,
     profileUsername?: string,
-  ): Promise<Record<string, CampaignParticipantStatusDto>> {
+  ): Promise<Record<string, CampaignOptInBatchResult>> {
     if (!this.isRewardsFeatureEnabled()) {
       return Object.fromEntries(
         campaignIds.map((campaignId) => [
@@ -4319,7 +4321,7 @@ export class RewardsController extends BaseController<
       participantCount: 0,
     };
 
-    const results: Record<string, CampaignParticipantStatusDto> = {};
+    const results: Record<string, CampaignOptInBatchResult> = {};
     const newlyOptedInIds: string[] = [];
 
     for (const campaignId of campaignIds) {
@@ -4330,7 +4332,7 @@ export class RewardsController extends BaseController<
       const wasAlreadyOptedIn =
         this.state.campaignParticipantStatus[key]?.optedIn === true;
 
-      let result: CampaignParticipantStatusDto = failedStatus;
+      let result: CampaignOptInBatchResult = failedStatus;
 
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
@@ -4369,6 +4371,17 @@ export class RewardsController extends BaseController<
             error,
           );
           result = failedStatus;
+
+          // A 400 is a refusal the API will repeat (the social profile
+          // already joined, none is set up), so retrying cannot change it.
+          // Keep why it was refused so the caller can tell the user.
+          if (error instanceof CampaignOptInError && error.status === 400) {
+            result = {
+              ...failedStatus,
+              refusal: { status: error.status, code: error.code },
+            };
+            break;
+          }
         }
 
         if (attempt < maxAttempts - 1) {

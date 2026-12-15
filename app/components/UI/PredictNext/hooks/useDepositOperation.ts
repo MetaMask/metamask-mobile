@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import Engine from '../../../../core/Engine';
+import { isOneTimeDepositNotice, isOpenDeposit } from '../funding';
 import type { PredictFundingServiceDepositStatusReportedEvent } from '../services/PredictFundingService';
 import type { PredictDepositOperation, PredictVenueId } from '../types';
-
-const isOpenDeposit = (deposit: PredictDepositOperation): boolean =>
-  deposit.status === 'awaiting_transfer' ||
-  deposit.status === 'processing' ||
-  deposit.status === 'under_review';
-
-const isOneTimeNotice = (deposit: PredictDepositOperation): boolean =>
-  deposit.status === 'failed' || deposit.status === 'cancelled';
 
 /**
  * Follows one deposit operation, seeded with the deposit the screen submitted.
@@ -100,7 +93,7 @@ export const useDepositOperation = (
       : initial;
   const isOpen = isOpenDeposit(deposit);
   const noticeToAcknowledge =
-    isFocused && isOneTimeNotice(deposit) ? deposit.operationId : null;
+    isFocused && isOneTimeDepositNotice(deposit) ? deposit.operationId : null;
 
   useEffect(() => {
     if (!isFocused || !isOpen) {

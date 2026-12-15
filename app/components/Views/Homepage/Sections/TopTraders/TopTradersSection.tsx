@@ -23,7 +23,6 @@ import {
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
 import { selectHasSocialV1Access } from '../../../../../selectors/featureFlagController/socialV1';
@@ -337,26 +336,16 @@ const TopTradersSection = forwardRef<
   const handleTraderPress = useCallback(
     (traderId: string, traderName: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      if (isSocialV1) {
-        navigateToSocialV1Profile(navigation, {
-          traderId,
-          traderName,
-          traderAddress: trader?.address,
-          traderAvatarUri: trader?.avatarUri,
-          source,
-          traderRank: trader?.rank,
-        });
-        return;
-      }
-      navigation.navigate(Routes.SOCIAL.PROFILE, {
+      navigateToSocialV1Profile(navigation, {
         traderId,
         traderName,
         traderAddress: trader?.address,
+        traderAvatarUri: trader?.avatarUri,
         source,
         traderRank: trader?.rank,
       });
     },
-    [isSocialV1, navigation, traders, source],
+    [navigation, traders, source],
   );
 
   const handleFollowPress = useCallback(

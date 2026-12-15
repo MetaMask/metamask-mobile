@@ -1,11 +1,9 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { Pressable } from 'react-native';
 import {
   BottomSheet,
-  BottomSheetFooter,
   type BottomSheetRef,
   Box,
-  ButtonSize,
   FontWeight,
   RadioButton,
   Tag,
@@ -52,8 +50,8 @@ const TRADE_ON_SHEET_LOGO_SIZE = 40;
  * "Trade on" sheet: pick which exchange this order goes to.
  * One row per venue listing the market — venue mark, name with a
  * max-leverage tag (and a Default tag on the saved default), and a
- * radio — plus a Save button. Saving applies to this
- * order only; the default provider is changed in settings, not here.
+ * radio. Tapping a row applies the venue to this order and closes the
+ * sheet; the default provider is changed in settings, not here.
  */
 const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
   selectedProviderId,
@@ -67,23 +65,19 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
   const sheetRef = useRef<BottomSheetRef>(null);
   const tw = useTailwind();
 
-  // Radio selection is a draft until Save applies it.
-  const [draftProviderId, setDraftProviderId] =
-    useState<PerpsProviderType>(selectedProviderId);
-  const isUnchanged = draftProviderId === selectedProviderId;
-
   const handleClose = useCallback(() => {
     sheetRef.current?.onCloseBottomSheet();
   }, []);
 
-  const handleSave = useCallback(() => {
-    if (isUnchanged) {
+  const handleSelect = useCallback(
+    (providerId: PerpsProviderType) => {
+      if (providerId !== selectedProviderId) {
+        onSelect(providerId);
+      }
       sheetRef.current?.onCloseBottomSheet();
-      return;
-    }
-    onSelect(draftProviderId);
-    sheetRef.current?.onCloseBottomSheet();
-  }, [draftProviderId, isUnchanged, onSelect]);
+    },
+    [onSelect, selectedProviderId],
+  );
 
   return (
     <BottomSheet ref={sheetRef} onClose={onClose} testID={testID}>
@@ -96,7 +90,7 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
       >
         {strings('perps.trade_on.title')}
       </BottomSheetHeaderGlass>
-      <Box accessible={false} className="px-4 pb-3">
+      <Box accessible={false} className="px-4 pb-6">
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
@@ -112,7 +106,7 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
           {venues.map((venue) => {
             const providerId =
               venue.providerId ?? PROVIDER_CONFIG.DefaultProvider;
-            const isSelected = providerId === draftProviderId;
+            const isSelected = providerId === selectedProviderId;
             const leverageLabel = venue.maxLeverage
               ? `${venue.maxLeverage} ${strings('perps.trade_on.max_leverage')}`
               : undefined;
@@ -135,7 +129,7 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
                 accessibilityState={{ checked: isSelected }}
                 accessibilityLabel={accessibilityLabel}
                 testID={rowTestID}
-                onPress={() => setDraftProviderId(providerId)}
+                onPress={() => handleSelect(providerId)}
                 style={({ pressed }) =>
                   tw.style(
                     'flex-row items-center gap-4 rounded-2xl bg-muted p-4',
@@ -173,7 +167,7 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
                 </Box>
                 <RadioButton
                   isChecked={isSelected}
-                  onPress={() => setDraftProviderId(providerId)}
+                  onPress={() => handleSelect(providerId)}
                   testID={`${rowTestID}-radio`}
                 />
               </Pressable>
@@ -181,16 +175,6 @@ const PerpsTradeOnSheet: React.FC<PerpsTradeOnSheetProps> = ({
           })}
         </Box>
       </Box>
-      <BottomSheetFooter
-        className="pt-2"
-        primaryButtonProps={{
-          children: strings('perps.selection_sheet.save'),
-          onPress: handleSave,
-          size: ButtonSize.Lg,
-          isDisabled: isUnchanged,
-          testID: `${PerpsTradeOnSelectorsIDs.SHEET}-save`,
-        }}
-      />
     </BottomSheet>
   );
 };

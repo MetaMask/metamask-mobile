@@ -45,6 +45,21 @@ export function isHip3Filter(
 }
 
 /**
+ * Crypto bucket: a non-HIP-3 market whose `marketType` is `crypto` or unset.
+ * `!isHip3` alone is not enough: Lighter rows never set `isHip3` but carry a
+ * `marketType` (stock, commodity, ...) that must keep them out of Crypto.
+ */
+export function isCryptoMarket(
+  market: Pick<PerpsMarketData, 'isHip3' | 'marketType'>,
+): boolean {
+  return (
+    !market.isHip3 &&
+    (market.marketType === undefined ||
+      market.marketType === MarketCategory.CryptoCurrency)
+  );
+}
+
+/**
  * Non-HIP-3 market tagged `memecoin`. Overlaps Crypto by design.
  * Local because Core `matchesCategory` also matches HIP-3 crypto.
  */
@@ -67,7 +82,7 @@ export function normalizeFilterKey(filter: string): string {
  * Filters markets by the active product category filter.
  *
  * - `'all'`: no filtering.
- * - `'crypto'`: non-HIP3 markets (main DEX).
+ * - `'crypto'`: non-HIP3 markets typed `crypto` or untyped (see {@link isCryptoMarket}).
  * - `'memecoin'`: non-HIP3 markets carrying the `'memecoin'` tag. Overlaps
  * with `'crypto'` by design — memecoins appear under both pills.
  * - `'new'`: uncategorized HIP-3 markets flagged as new.
@@ -84,7 +99,7 @@ export function filterMarketsByCategory<
   }
 
   if (filter === 'crypto') {
-    return markets.filter((market) => !market.isHip3);
+    return markets.filter(isCryptoMarket);
   }
 
   if (filter === MarketCategory.Memecoin) {

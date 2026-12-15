@@ -17,6 +17,26 @@ The Snap remains responsible for transaction signing guards.
 HTTP responses. Mock responses are static, with signing disabled. Social remains
 a separate client and is implemented in the remainder branch.
 
+## Temporary mock artwork
+
+The 18 pack images in `fixtures/devnet.json` use public raw GitHub URLs pinned
+to Mobile commit `d07880b76c3d3c36f4f1950068c236656db409a3` on
+`0xEdouardEth/collectibles-assets-preview`. That branch copies the assets from
+[collectibles-assets PR #1](https://github.com/MetaMask/collectibles-assets/pull/1)
+and must remain unmerged; the assets are not included in the Mobile build.
+Keep the preview branch while fixtures reference it. Once CDN publication is
+ready, restore `https://static.cx.metamask.io/collectibles/packs/pack_partner/`
+in those fixture URLs. Production API responses retain their CDN `imageUrl`;
+Mobile displays the URL it receives without deriving a path.
+
+The static catalogue contains 18 packs across Pokémon, One Piece, Dragon Ball Z,
+Sports, Lorcana and Riftbound. The first three entries retain the original devnet
+examples; the additional entries are illustrative UI data, not live partner odds
+or quotes. Catalogue, detail, statistics and category reads share this fixture.
+`usePackTypes` exposes the same catalogue through the data service; no mock data
+is generated in hooks. Mock requests remain static rather than simulating server
+filtering or ranking.
+
 ## Validation
 
 Run `yarn jest -c jest.config.integration.js --runInBand --watchman=false

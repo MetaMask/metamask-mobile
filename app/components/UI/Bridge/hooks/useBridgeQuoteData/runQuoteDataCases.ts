@@ -1107,19 +1107,47 @@ export const runQuoteDataCases = ({
       expect(result.current.formattedQuoteData?.slippage).toBe('Auto');
     });
 
-    it('formats slippage as a percent when slippage is set', () => {
+    it.each([
+      { slippage: '2', expected: '2%' },
+      { slippage: '0.5', expected: '0.5%' },
+      { slippage: '0.125', expected: '0.125%' },
+      { slippage: '0.005', expected: '0.005%' },
+    ])(
+      'formats a set slippage of $slippage as $expected',
+      ({ slippage, expected }) => {
+        selectBridgeQuotes.mockImplementation(() => ({
+          ...defaultSelectBridgeQuotesResults,
+          recommendedQuote: mockQuoteWithMetadata,
+        }));
+
+        const { result } = renderUseBridgeQuoteData(
+          createBridgeTestState({
+            bridgeReducerOverrides: { slippage },
+          }),
+        );
+
+        expect(result.current.formattedQuoteData?.slippage).toBe(expected);
+      },
+    );
+
+    it('formats a price impact below 0.01% as "<0.01%"', () => {
       selectBridgeQuotes.mockImplementation(() => ({
         ...defaultSelectBridgeQuotesResults,
-        recommendedQuote: mockQuoteWithMetadata,
+        recommendedQuote: {
+          ...mockQuoteWithMetadata,
+          quote: {
+            ...mockQuoteWithMetadata.quote,
+            priceData: {
+              ...mockQuoteWithMetadata.quote.priceData,
+              priceImpact: { amount: '0.00004' },
+            },
+          },
+        },
       }));
 
-      const { result } = renderUseBridgeQuoteData(
-        createBridgeTestState({
-          bridgeReducerOverrides: { slippage: '2' },
-        }),
-      );
+      const { result } = renderUseBridgeQuoteData(createBridgeTestState({}));
 
-      expect(result.current.formattedQuoteData?.slippage).toBe('2%');
+      expect(result.current.formattedQuoteData?.priceImpact).toBe('<0.01%');
     });
 
     it('omits formatted priceImpact when quote priceData is missing', () => {

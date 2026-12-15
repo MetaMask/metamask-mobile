@@ -279,3 +279,14 @@ export const getMembershipBannerModel = (
 
   return UNAVAILABLE_MODEL;
 };
+
+/**
+ * Returns true when the member still has active access (Active or FreeTrial).
+ * A period-end cancellation that can still be resumed reports Active.
+ * All other states report Inactive / Deactivated.
+ */
+export const isActiveMembershipStatus = (
+  model: MembershipBannerModel,
+): boolean =>
+  model.statusKind === MembershipStatusKind.Active ||
+  model.statusKind === MembershipStatusKind.FreeTrial;
