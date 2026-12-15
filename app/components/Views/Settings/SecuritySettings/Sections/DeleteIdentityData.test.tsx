@@ -129,22 +129,25 @@ describe('DeleteIdentityData', () => {
       'both',
       'identity_verification.delete_section_description_both',
     ],
-  ])('renders the section for %s', (_name, customer, descriptionKey) => {
-    const { getByText, getByTestId } = arrange(customer);
+  ] as const)(
+    'renders the section for %s',
+    (_name, customer, descriptionKey) => {
+      const { getByText, getByTestId } = arrange(customer);
 
-    expect(
-      getByText(strings('identity_verification.delete_section_title')),
-    ).toBeOnTheScreen();
-    expect(getByText(strings(descriptionKey))).toBeOnTheScreen();
-    expect(
-      getByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
-    ).toBeOnTheScreen();
-  });
+      expect(
+        getByText(strings('identity_verification.delete_section_title')),
+      ).toBeOnTheScreen();
+      expect(getByText(strings(descriptionKey))).toBeOnTheScreen();
+      expect(
+        getByTestId(SECURITY_SETTINGS_DELETE_IDENTITY_DATA_BUTTON),
+      ).toBeOnTheScreen();
+    },
+  );
 
   it.each([
     ['a customer with neither', 'none'],
     ['a customer with a session while the feature flag is off', 'flagOff'],
-  ])('renders nothing for %s', (_name, customer) => {
+  ] as const)('renders nothing for %s', (_name, customer) => {
     const { queryByText } = arrange(customer);
 
     expect(
