@@ -29,14 +29,14 @@ import {
 } from '../MembershipBanner/MembershipBanner.utils';
 
 const ORANGE_HERO_GRADIENT_COLORS = [
-  commonColors.orangeHubHeroCream,
+  commonColors.orangeHubHeroPeach,
+  commonColors.orangeHubHeroAmber,
   commonColors.orangeHubHeroGold,
-  commonColors.orangeHubHeroTangerine,
-  commonColors.orangeHubHeroOrange,
+  commonColors.orangeHubHeroSand,
 ];
-const ORANGE_HERO_GRADIENT_LOCATIONS = [0, 0.35, 0.7, 1];
-const ORANGE_HERO_GRADIENT_START = { x: 0.3, y: 0 };
-const ORANGE_HERO_GRADIENT_END = { x: 0.7, y: 1 };
+const ORANGE_HERO_GRADIENT_LOCATIONS = [0, 0.35, 0.6, 1];
+const ORANGE_HERO_GRADIENT_START = { x: 0, y: 0.4 };
+const ORANGE_HERO_GRADIENT_END = { x: 1, y: 0.6 };
 
 interface MembershipHeroProps {
   /** Formatted membership value, such as `+$192.34`. */

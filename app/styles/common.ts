@@ -49,10 +49,10 @@ export const colors = {
   // MetaMask Orange Pro Hub brand colors — not in the shared
   // design-token palette. Sourced from Figma (Orange Hub 1705-41563).
   orangeHubBackgroundDark: '#28001A',
-  orangeHubHeroCream: '#FFE4B5',
-  orangeHubHeroGold: '#F8C468',
-  orangeHubHeroTangerine: '#FF8547',
-  orangeHubHeroOrange: '#FF5A14',
+  orangeHubHeroPeach: '#F9A87B',
+  orangeHubHeroAmber: '#ECB14E',
+  orangeHubHeroGold: '#E8C55C',
+  orangeHubHeroSand: '#F0C183',
 };
 
 export const onboardingCarouselColors: Record<
