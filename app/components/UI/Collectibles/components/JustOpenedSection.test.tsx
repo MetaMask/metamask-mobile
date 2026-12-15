@@ -1,4 +1,5 @@
 import React from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { AccessibilityInfo, type NativeScrollEvent } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
@@ -8,6 +9,10 @@ import { useJustOpened } from '../hooks/presentation/useJustOpened';
 import { JustOpenedSection } from './JustOpenedSection';
 
 jest.mock('../hooks/presentation/useJustOpened');
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: jest.fn(),
+}));
 
 // Narrow wiring contract: queue/timing uses the real hook's fake-clock tests;
 // content and navigation use the real hooks in JustOpenedSection.view.test.tsx.
@@ -23,6 +28,7 @@ const scroll = (
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
+  jest.mocked(useIsFocused).mockReturnValue(true);
   useOpeningsMock.mockReturnValue({
     data: [createOpening()],
     isPending: false,
@@ -116,12 +122,31 @@ it('resumes insertion after a touch is cancelled at the start', async () => {
   expect(resume).toHaveBeenCalledTimes(1);
 });
 
-it('unmounts the feed when its tab becomes inactive', () => {
-  const { rerender } = renderWithProvider(<JustOpenedSection />);
-  useOpeningsMock.mockClear();
+it.each([
+  { reason: 'tab change', isActive: false, focused: true },
+  { reason: 'route blur', isActive: true, focused: false },
+])(
+  'keeps the list mounted and suspends the feed on $reason',
+  async ({ isActive, focused }) => {
+    await renderFeed();
+    const list = screen.getByTestId(collectiblesTestIds.justOpenedList);
 
-  rerender(<JustOpenedSection isActive={false} />);
+    jest.mocked(useIsFocused).mockReturnValue(focused);
+    screen.rerender(<JustOpenedSection isActive={isActive} />);
 
-  expect(screen.queryByTestId(collectiblesTestIds.justOpenedList)).toBeNull();
-  expect(useOpeningsMock).not.toHaveBeenCalled();
-});
+    expect(screen.getByTestId(collectiblesTestIds.justOpenedList)).toBe(list);
+    expect(useOpeningsMock).toHaveBeenLastCalledWith(
+      {},
+      expect.objectContaining({ enabled: false }),
+    );
+
+    jest.mocked(useIsFocused).mockReturnValue(true);
+    screen.rerender(<JustOpenedSection />);
+
+    expect(screen.getByTestId(collectiblesTestIds.justOpenedList)).toBe(list);
+    expect(useOpeningsMock).toHaveBeenLastCalledWith(
+      {},
+      expect.objectContaining({ enabled: true }),
+    );
+  },
+);

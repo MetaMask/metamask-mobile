@@ -24,7 +24,12 @@ import { LandingSection } from './LandingSection';
 import { packTileWidth } from './PackTile';
 
 /** Present the existing bounded queue; scrolling pauses insertion, never polling. */
-const JustOpenedFeed = (): React.JSX.Element => {
+export const JustOpenedSection = ({
+  isActive = true,
+}: Readonly<{
+  isActive?: boolean;
+}>): React.JSX.Element => {
+  const focused = useIsFocused();
   const navigation =
     useNavigation<NativeStackNavigationProp<CollectiblesStackParamList>>();
   const hardware = getHardwareTier();
@@ -55,6 +60,8 @@ const JustOpenedFeed = (): React.JSX.Element => {
   const { data, pause, resume } = useJustOpened(
     {},
     {
+      // All Collectibles tabs share a route, so focus alone cannot identify Popular.
+      enabled: isActive && focused,
       pollIntervalMs: network === 'SLOW_CELLULAR' ? slowPollIntervalMs : 1_000,
       pauseInsertion: screenReaderEnabled,
     },
@@ -126,15 +133,4 @@ const JustOpenedFeed = (): React.JSX.Element => {
       )}
     </LandingSection>
   );
-};
-
-/** Remount on return so the initial snapshot replaces the previous visit's queue. */
-export const JustOpenedSection = ({
-  isActive = true,
-}: Readonly<{
-  isActive?: boolean;
-}>): React.JSX.Element | null => {
-  // All Collectibles tabs share one route, so isActive stops polling when Popular is hidden.
-  const focused = useIsFocused();
-  return isActive && focused ? <JustOpenedFeed /> : null;
 };

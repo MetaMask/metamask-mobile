@@ -84,8 +84,9 @@ active to keep focus on the same card. `refresh` requests a snapshot immediately
 Consumers can override `listLimit`, `pollIntervalMs` and `insertIntervalMs` independently.
 Disabled, locked, background and offline states stop reads and insertions.
 
-`JustOpenedSection` sits above Greatest Hits and reuses `CardTile`. Leaving the
-Popular tab or navigating away unmounts its feed; returning loads a fresh snapshot.
+`JustOpenedSection` sits above Greatest Hits and reuses `CardTile`. When Popular
+is hidden or the route loses focus, `enabled: isActive && focused` stops polling
+and insertions. Keeping the list mounted preserves its scroll position and queue.
 Just opened and Greatest Hits both use `CollectiblesCarouselSkeleton` while
 loading and render `CardTile` at `packTileWidth` once loaded.
 Slow cellular links poll every five seconds (ten on LOW hardware); other/unknown
