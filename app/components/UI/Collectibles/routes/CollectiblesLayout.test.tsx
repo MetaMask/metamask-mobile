@@ -72,16 +72,13 @@ jest.mock(
   }),
 );
 
-jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({
-    options: [
-      {
-        ...jest.requireActual('#app/components/UI/PayWith/constants')
-          .usdcSolana,
-        tokenFiatAmount: 10000,
-      },
-    ],
-  }),
+jest.mock('../hooks/useCollectiblesPayTokens', () => ({
+  useCollectiblesPayTokens: () => [
+    {
+      ...jest.requireActual('#app/components/UI/PayWith/constants').usdcSolana,
+      tokenFiatAmount: 10000,
+    },
+  ],
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({

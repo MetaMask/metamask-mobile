@@ -8,9 +8,9 @@ import {
 import type { BridgeToken } from '../Bridge/types';
 import QuickBuyTokenIcon from '../QuickBuy/components/QuickBuyTokenIcon';
 import { useFormatters } from '../../hooks/useFormatters';
-import { usePayWithTokens } from '../QuickBuy/hooks/usePayWithTokens';
 
 interface Props {
+  tokens: readonly BridgeToken[];
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
   // EVM: contract address; non-EVM: CAIP-19 asset ID (stored in BridgeToken.address)
@@ -18,15 +18,15 @@ interface Props {
 }
 
 export function TokenPickerList({
+  tokens,
   selectedToken,
   onSelect,
   allowedMethods,
 }: Props) {
-  const { options } = usePayWithTokens();
   const { formatCurrency, formatToken } = useFormatters();
   const displayTokens = allowedMethods
-    ? options.filter((t) => allowedMethods.includes(t.address))
-    : options;
+    ? tokens.filter((t) => allowedMethods.includes(t.address))
+    : tokens;
 
   return (
     <ScrollView>

@@ -48,29 +48,32 @@ const makeToken = (symbol: string): BridgeToken => ({
   tokenFiatAmount: 100,
 });
 
-const USDC = makeToken('USDC');
-const ETH = makeToken('ETH');
-
-let mockTokens: BridgeToken[] = [];
-
-jest.mock('../QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: mockTokens }),
-}));
+const usdc = makeToken('USDC');
+const eth = makeToken('ETH');
+const tokens = [usdc, eth];
 
 describe('TokenPickerList', () => {
-  beforeEach(() => {
-    mockTokens = [USDC, ETH];
-  });
-
   it('renders a row for each token', () => {
-    render(<TokenPickerList selectedToken={null} onSelect={jest.fn()} />);
+    render(
+      <TokenPickerList
+        tokens={tokens}
+        selectedToken={null}
+        onSelect={jest.fn()}
+      />,
+    );
 
     expect(screen.getByText('USDC Token')).toBeOnTheScreen();
     expect(screen.getByText('ETH Token')).toBeOnTheScreen();
   });
 
   it('marks the selected token', () => {
-    render(<TokenPickerList selectedToken={USDC} onSelect={jest.fn()} />);
+    render(
+      <TokenPickerList
+        tokens={tokens}
+        selectedToken={usdc}
+        onSelect={jest.fn()}
+      />,
+    );
 
     expect(screen.getByTestId('row-USDC Token')).toBeSelected();
     expect(screen.getByTestId('row-ETH Token')).not.toBeSelected();
@@ -78,16 +81,23 @@ describe('TokenPickerList', () => {
 
   it('calls onSelect with the pressed token', () => {
     const onSelect = jest.fn();
-    render(<TokenPickerList selectedToken={null} onSelect={onSelect} />);
+    render(
+      <TokenPickerList
+        tokens={tokens}
+        selectedToken={null}
+        onSelect={onSelect}
+      />,
+    );
 
     fireEvent.press(screen.getByTestId('row-ETH Token'));
 
-    expect(onSelect).toHaveBeenCalledWith(ETH);
+    expect(onSelect).toHaveBeenCalledWith(eth);
   });
 
   it('filters to tokens in allowedMethods', () => {
     render(
       <TokenPickerList
+        tokens={tokens}
         selectedToken={null}
         onSelect={jest.fn()}
         allowedMethods={['0xUSDC']}

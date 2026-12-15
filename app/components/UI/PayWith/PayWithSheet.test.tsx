@@ -40,6 +40,7 @@ describe('PayWithSheet', () => {
     render(
       <PayWithSheet
         ref={createRef()}
+        tokens={[mockToken]}
         selectedToken={null}
         onSelect={jest.fn()}
       />,
@@ -54,7 +55,14 @@ describe('PayWithSheet', () => {
     const ref = createRef();
     const onSelect = jest.fn();
 
-    render(<PayWithSheet ref={ref} selectedToken={null} onSelect={onSelect} />);
+    render(
+      <PayWithSheet
+        ref={ref}
+        tokens={[mockToken]}
+        selectedToken={null}
+        onSelect={onSelect}
+      />,
+    );
 
     fireEvent.press(screen.getByTestId('pick-token'));
 

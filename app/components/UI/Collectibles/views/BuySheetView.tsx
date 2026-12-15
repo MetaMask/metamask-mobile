@@ -35,7 +35,6 @@ import type { BridgeToken } from '../../Bridge/types';
 import { QuantityStepper } from '../../QuantityStepper/QuantityStepper';
 import type { QuickBuySheetSource } from '../../QuickBuy/analytics';
 import { getTokenKey } from '../../QuickBuy/tokenKey';
-import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { PayWithSheet } from '../../PayWith/PayWithSheet';
@@ -45,6 +44,7 @@ import { InlineInfo } from '../../InlineInfo/InlineInfo';
 import { useBuyFlow } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
+import { useCollectiblesPayTokens } from '../hooks/useCollectiblesPayTokens';
 
 function selectDefaultPayToken(options: BridgeToken[]) {
   return (
@@ -93,7 +93,7 @@ export function BuySheetView({
   const payWithRef = useRef<SheetRef>(null);
   const openPayWithSheet = () => payWithRef.current?.present();
 
-  const { options: payWithOptions } = usePayWithTokens();
+  const payWithOptions = useCollectiblesPayTokens();
   const { openQuickBuy, quickBuySheet, isQuickBuyOpen } = useQuickBuySheet();
 
   const payToken =
@@ -413,6 +413,7 @@ export function BuySheetView({
 
       <PayWithSheet
         ref={payWithRef}
+        tokens={payWithOptions}
         selectedToken={payToken}
         onSelect={(token) => setChosenTokenKey(getTokenKey(token))}
       />

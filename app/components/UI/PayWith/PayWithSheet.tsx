@@ -7,11 +7,12 @@ import { TokenPickerList } from './TokenPickerList';
 
 interface Props {
   ref: RefObject<SheetRef | null>;
+  tokens: readonly BridgeToken[];
   selectedToken: BridgeToken | null;
   onSelect: (token: BridgeToken) => void;
 }
 
-export function PayWithSheet({ ref, selectedToken, onSelect }: Props) {
+export function PayWithSheet({ ref, tokens, selectedToken, onSelect }: Props) {
   const close = () => ref.current?.dismiss();
 
   const handleSelect = (token: BridgeToken) => {
@@ -25,7 +26,11 @@ export function PayWithSheet({ ref, selectedToken, onSelect }: Props) {
         {strings('collectibles.buy_sheet.pay_with')}
       </BottomSheetHeader>
 
-      <TokenPickerList selectedToken={selectedToken} onSelect={handleSelect} />
+      <TokenPickerList
+        tokens={tokens}
+        selectedToken={selectedToken}
+        onSelect={handleSelect}
+      />
     </Sheet>
   );
 }
