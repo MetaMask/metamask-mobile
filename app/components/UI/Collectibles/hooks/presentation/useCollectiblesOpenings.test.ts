@@ -1,7 +1,7 @@
 import { createEngineStateHarness } from '../../../../../../tests/component-view/helpers/createEngineStateHarness';
 import { createOpening } from '../../testUtils/packPartnerFixtures';
 import { AppState, type AppStateStatus } from 'react-native';
-import { act, waitFor } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import { createUIQueryClient } from '@metamask/react-data-query';
 import { __setMockNetInfo } from '../../../../../__mocks__/@react-native-community/netinfo';
 import { collectiblesQueryScope } from '../../services/data-services/collectiblesQueryScope';
@@ -68,7 +68,9 @@ const loaded = async (
   options?: CollectiblesOpeningsOptions,
 ): Promise<ReturnType<typeof renderFeed>> => {
   const hook = renderFeed(filters, options);
-  await waitFor(() => expect(hook.result.current.data).toBeDefined());
+  // Flush query notifications without advancing the polling clock.
+  await advance(0);
+  expect(hook.result.current.data).toBeDefined();
   return hook;
 };
 
@@ -274,7 +276,8 @@ describe('useCollectiblesOpenings polling contract', () => {
 
     props.filters = { packType: 'b' };
     rerender({});
-    await waitFor(() => expect(result.current.data).toEqual(wins(9)));
+    await advance(0);
+    expect(result.current.data).toEqual(wins(9));
 
     expect(result.current.isPaused).toBe(false);
     expect(result.current.pendingCount).toBe(0);
@@ -314,7 +317,7 @@ describe('useCollectiblesOpenings polling contract', () => {
 
   it('continues polling when connectivity is unknown', async () => {
     const { rerender } = await loaded();
-    __setMockNetInfo({ type: 'unknown', isInternetReachable: null });
+    act(() => __setMockNetInfo({ type: 'unknown', isInternetReachable: null }));
     rerender({});
 
     await advance(1000);
@@ -331,11 +334,13 @@ describe('useCollectiblesOpenings polling contract', () => {
         }),
     );
     const { props, rerender, result } = renderFeed({ packType: 'old' });
-    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    await advance(0);
+    expect(read).toHaveBeenCalledTimes(1);
     props.filters = { packType: 'new' };
     read.mockResolvedValue(wins(9));
     rerender({});
-    await waitFor(() => expect(result.current.data).toEqual(wins(9)));
+    await advance(0);
+    expect(result.current.data).toEqual(wins(9));
 
     await act(async () => resolveOld(wins(1)));
     await advance(2_000);
@@ -444,7 +449,8 @@ describe('useCollectiblesOpenings polling contract', () => {
     read.mockResolvedValue(wins(3, 2, 1));
 
     act(() => result.current.refresh());
-    await waitFor(() => expect(result.current.pendingCount).toBe(1));
+    await advance(0);
+    expect(result.current.pendingCount).toBe(1);
 
     expect(read).toHaveBeenCalledTimes(2);
     expect(result.current.data).toEqual(wins(2, 1));
@@ -460,7 +466,8 @@ describe('useCollectiblesOpenings polling contract', () => {
     });
     expect(second.result.current.data).toBeUndefined();
     expect(second.result.current.isPending).toBe(true);
-    await waitFor(() => expect(second.result.current.data).toEqual(wins(9, 8)));
+    await advance(0);
+    expect(second.result.current.data).toEqual(wins(9, 8));
 
     expect(second.result.current.pendingCount).toBe(0);
   });
@@ -473,7 +480,8 @@ describe('useCollectiblesOpenings polling contract', () => {
     const second = renderHookWithQueryClient(() => useCollectiblesOpenings(), {
       queryClient: first.queryClient,
     });
-    await waitFor(() => expect(second.result.current.isError).toBe(true));
+    await advance(0);
+    expect(second.result.current.isError).toBe(true);
 
     expect(second.result.current.data).toBeUndefined();
     expect(second.result.current.isPending).toBe(false);
