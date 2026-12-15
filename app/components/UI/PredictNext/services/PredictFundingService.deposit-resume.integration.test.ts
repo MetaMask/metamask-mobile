@@ -443,6 +443,7 @@ describe('PredictFundingService deposit resume across service restart', () => {
       baseUrl: 'https://api.predict.test',
       clientVersion: '1.0.0',
       clientPlatform: 'ios',
+      getAnalyticsEnabled: () => false,
       getBearerToken: async () =>
         await new Promise<string>((resolve) => {
           resolveToken = resolve;
