@@ -71,7 +71,12 @@ test.describe(`${Performance} ${PerformancePreps}`, () => {
         );
       });
 
-      await PerpsDepositView.expectLoaded(20_000);
+      // Deposit prefill can open Add funds in Review stage with the keypad
+      // collapsed and a prefilled amount (e.g. 50% of USDC balance). Open the
+      // keypad and clear any prefilled value outside timed spans; opening the
+      // keypad also unmounts the prefill quote/fee before we request a $10 quote.
+      await PerpsDepositView.ensureKeypadOpen(20_000);
+      await PerpsDepositView.clearAmountIfPrefilled();
       // Hyperliquid requires a $10 minimum deposit (@metamask/perps-controller
       // validateDepositParams); $1 triggers no_pay_token_quotes. Keep within
       // the funded test account's ~$14 USDC balance.
