@@ -1489,7 +1489,7 @@ describe('Transaction Pay Utils', () => {
       ).toBe(false);
     });
 
-    it('returns true for unpriced ERC-20 transfer calldata and false once priced', () => {
+    it('returns true when ERC-20 transfer calldata has no priced requiredToken', () => {
       const txMeta = buildTransactionMetaMock({
         txParams: {
           data: TOKEN_TRANSFER_DATA_MOCK.replace(';', ''),
@@ -1504,6 +1504,16 @@ describe('Transaction Pay Utils', () => {
           transactionMeta: txMeta,
         }),
       ).toBe(true);
+    });
+
+    it('returns false when ERC-20 transfer calldata matches a priced requiredToken', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: {
+          data: TOKEN_TRANSFER_DATA_MOCK.replace(';', ''),
+          from: '0x1234',
+          to: TO_MOCK,
+        },
+      });
 
       expect(
         hasUnpricedRequiredAsset({
@@ -1513,7 +1523,7 @@ describe('Transaction Pay Utils', () => {
       ).toBe(false);
     });
 
-    it('checks nativeUsdRate for native value transfers when requiredTokens is empty', () => {
+    it('returns true for native value transfer when nativeUsdRate and requiredTokens are missing', () => {
       const txMeta = buildTransactionMetaMock({
         txParams: { from: '0x1234', value: '0x1' },
       });
@@ -1525,6 +1535,12 @@ describe('Transaction Pay Utils', () => {
           transactionMeta: txMeta,
         }),
       ).toBe(true);
+    });
+
+    it('returns false for native value transfer when nativeUsdRate is positive', () => {
+      const txMeta = buildTransactionMetaMock({
+        txParams: { from: '0x1234', value: '0x1' },
+      });
 
       expect(
         hasUnpricedRequiredAsset({
@@ -1536,7 +1552,7 @@ describe('Transaction Pay Utils', () => {
     });
   });
 
-  describe('network fee helpers', () => {
+  describe('getNetworkFeeUsdBN', () => {
     function buildTotalsMock(
       overrides: {
         sourceNetworkUsd?: string;
@@ -1568,80 +1584,122 @@ describe('Transaction Pay Utils', () => {
       };
     }
 
+    it('sums source and target network fees in USD', () => {
+      const result = getNetworkFeeUsdBN(
+        buildTotalsMock({
+          sourceNetworkUsd: '0.20',
+          targetNetworkUsd: '0.03',
+        }),
+      );
+
+      expect(result?.toNumber()).toBeCloseTo(0.23);
+    });
+
+    it('returns undefined when totals are missing', () => {
+      expect(getNetworkFeeUsdBN(undefined)).toBeUndefined();
+    });
+
+    it('returns undefined when sourceNetwork fee is missing', () => {
+      expect(
+        getNetworkFeeUsdBN(buildTotalsMock({ targetNetworkUsd: '0' })),
+      ).toBeUndefined();
+    });
+
+    it('returns undefined when targetNetwork fee is missing', () => {
+      expect(
+        getNetworkFeeUsdBN(buildTotalsMock({ sourceNetworkUsd: '0' })),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('isNetworkFeeUnavailable', () => {
     function setupUnavailable(
       overrides: Partial<Parameters<typeof isNetworkFeeUnavailable>[0]> = {},
     ): boolean {
+      const totals: TransactionPayTotals = {
+        estimatedDuration: 30,
+        fees: {
+          metaMask: { fiat: '0', usd: '0' },
+          provider: { fiat: '0', usd: '0' },
+          sourceNetwork: {
+            estimate: { fiat: '0', human: '0', raw: '0', usd: '0' },
+            max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+          },
+          targetNetwork: { fiat: '0', usd: '0' },
+        },
+        sourceAmount: { fiat: '0', human: '0', raw: '0', usd: '0' },
+        targetAmount: { fiat: '0', usd: '0' },
+        total: { fiat: '0', usd: '0' },
+      };
+
       return isNetworkFeeUnavailable({
         hasQuotes: false,
         hasSourceAmounts: false,
         isFiatPayment: false,
         paidByMetaMask: false,
-        totals: buildTotalsMock({
-          sourceNetworkUsd: '0',
-          targetNetworkUsd: '0',
-        }),
+        totals,
         transactionMeta: buildTransactionMetaMock(),
         ...overrides,
       });
     }
 
-    it('getNetworkFeeUsdBN sums source and target network fees and returns undefined when either is missing', () => {
-      expect(
-        getNetworkFeeUsdBN(
-          buildTotalsMock({
-            sourceNetworkUsd: '0.20',
-            targetNetworkUsd: '0.03',
-          }),
-        )?.toNumber(),
-      ).toBeCloseTo(0.23);
-
-      expect(getNetworkFeeUsdBN(undefined)).toBeUndefined();
-      expect(
-        getNetworkFeeUsdBN(buildTotalsMock({ targetNetworkUsd: '0' })),
-      ).toBeUndefined();
-      expect(
-        getNetworkFeeUsdBN(buildTotalsMock({ sourceNetworkUsd: '0' })),
-      ).toBeUndefined();
+    it('returns true on a direct route when network fee is zero', () => {
+      expect(setupUnavailable()).toBe(true);
     });
 
-    it('isNetworkFeeUnavailable returns true on a direct route when network fee is zero or missing', () => {
-      expect(setupUnavailable()).toBe(true);
+    it('returns true when totals are undefined', () => {
       expect(setupUnavailable({ totals: undefined })).toBe(true);
     });
 
-    it('isNetworkFeeUnavailable returns false on a direct route when network fee is positive', () => {
-      expect(
-        setupUnavailable({
-          totals: buildTotalsMock({
-            sourceNetworkUsd: '0.20',
-            targetNetworkUsd: '0',
-          }),
-        }),
-      ).toBe(false);
+    it('returns false on a direct route when network fee is positive', () => {
+      const result = setupUnavailable({
+        totals: {
+          estimatedDuration: 30,
+          fees: {
+            metaMask: { fiat: '0', usd: '0' },
+            provider: { fiat: '0', usd: '0' },
+            sourceNetwork: {
+              estimate: { fiat: '0', human: '0', raw: '0', usd: '0.20' },
+              max: { fiat: '0', human: '0', raw: '0', usd: '0' },
+            },
+            targetNetwork: { fiat: '0', usd: '0' },
+          },
+          sourceAmount: { fiat: '0', human: '0', raw: '0', usd: '0' },
+          targetAmount: { fiat: '0', usd: '0' },
+          total: { fiat: '0', usd: '0' },
+        },
+      });
+
+      expect(result).toBe(false);
     });
 
-    it('isNetworkFeeUnavailable returns false for quoted, fiat, paidByMetaMask, or unsourced sponsored flows', () => {
-      expect(setupUnavailable({ hasQuotes: true })).toBe(false);
-      expect(setupUnavailable({ isFiatPayment: true })).toBe(false);
-      expect(setupUnavailable({ paidByMetaMask: true })).toBe(false);
-      expect(
-        setupUnavailable({
-          transactionMeta: buildTransactionMetaMock({
-            isGasFeeSponsored: true,
-          }),
-        }),
-      ).toBe(false);
+    it.each([
+      { label: 'quoted', overrides: { hasQuotes: true } },
+      { label: 'fiat', overrides: { isFiatPayment: true } },
+      { label: 'paidByMetaMask', overrides: { paidByMetaMask: true } },
+    ])('returns false for $label flows', ({ overrides }) => {
+      expect(setupUnavailable(overrides)).toBe(false);
     });
 
-    it('isNetworkFeeUnavailable returns true when gas is sponsored with source amounts and fee is zero on a direct route', () => {
-      expect(
-        setupUnavailable({
-          hasSourceAmounts: true,
-          transactionMeta: buildTransactionMetaMock({
-            isGasFeeSponsored: true,
-          }),
+    it('returns false when gas is sponsored without source amounts', () => {
+      const result = setupUnavailable({
+        transactionMeta: buildTransactionMetaMock({
+          isGasFeeSponsored: true,
         }),
-      ).toBe(true);
+      });
+
+      expect(result).toBe(false);
+    });
+
+    it('returns true when gas is sponsored with source amounts and fee is zero on a direct route', () => {
+      const result = setupUnavailable({
+        hasSourceAmounts: true,
+        transactionMeta: buildTransactionMetaMock({
+          isGasFeeSponsored: true,
+        }),
+      });
+
+      expect(result).toBe(true);
     });
   });
 });

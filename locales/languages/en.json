@@ -11682,7 +11682,6 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
-    "unknown": "Unknown",
     "pay_with_bottom_sheet": {
       "title": "Pay with",
       "receive_title": "Receive",

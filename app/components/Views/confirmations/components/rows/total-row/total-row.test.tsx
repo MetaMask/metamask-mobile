@@ -20,11 +20,12 @@ import {
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { useTransactionPayWithdraw } from '../../../hooks/pay/useTransactionPayWithdraw';
 import {
+  TransactionPayQuote,
   TransactionPayStrategy,
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { TransactionType } from '@metamask/transaction-controller';
-import { Hex } from '@metamask/utils';
+import { Hex, Json } from '@metamask/utils';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
 import { MoneyMusdInfoSheetTestIds } from '../../modals/money-musd-info-sheet';
 import { TotalRow } from './total-row';
@@ -133,9 +134,9 @@ describe('TotalRow', () => {
     jest.clearAllMocks();
 
     useTransactionPayTotalsMock.mockReturnValue(createTotalsMock());
-    useTransactionPayQuotesMock.mockReturnValue([{}] as unknown as ReturnType<
-      typeof useTransactionPayQuotes
-    >);
+    useTransactionPayQuotesMock.mockReturnValue([
+      { strategy: TransactionPayStrategy.Relay } as TransactionPayQuote<Json>,
+    ]);
     useTransactionPaySourceAmountsMock.mockReturnValue([]);
     useTransactionPayFiatPaymentMock.mockReturnValue(undefined);
 
@@ -275,11 +276,13 @@ describe('TotalRow', () => {
     });
 
     it('renders the receive row for plain predict deposits that stay input-based', () => {
-      useTransactionPayTotalsMock.mockReturnValue({
-        isInputBased: true,
-        total: { usd: '100', fiat: '100' },
-        targetAmount: { usd: '99.38', fiat: '99.38' },
-      } as unknown as TransactionPayTotals);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          isInputBased: true,
+          targetAmount: { fiat: '99.38', usd: '99.38' },
+          total: { fiat: '100', usd: '100' },
+        }),
+      );
 
       const { getByTestId, getByText, queryByTestId } = render({
         type: TransactionType.predictDeposit,
@@ -377,10 +380,12 @@ describe('TotalRow', () => {
         isWithdraw: true,
         canSelectWithdrawToken: true,
       });
-      useTransactionPayTotalsMock.mockReturnValue({
-        total: { usd: '123.456' },
-        targetAmount: { usd: '0', fiat: '0' },
-      } as unknown as TransactionPayTotals);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          targetAmount: { fiat: '0', usd: '0' },
+          total: { fiat: '123.456', usd: '123.456' },
+        }),
+      );
 
       const { getByText } = render();
 
@@ -395,10 +400,12 @@ describe('TotalRow', () => {
         canSelectWithdrawToken: true,
       });
       // A no-op quote is excluded from totals, so targetAmount stays at 0.
-      useTransactionPayTotalsMock.mockReturnValue({
-        total: { usd: '123.456' },
-        targetAmount: { usd: '0', fiat: '0' },
-      } as unknown as TransactionPayTotals);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          targetAmount: { fiat: '0', usd: '0' },
+          total: { fiat: '123.456', usd: '123.456' },
+        }),
+      );
       useTransactionPayRequiredTokensMock.mockReturnValue([
         { amountUsd: '27.51', skipIfBalance: false },
       ] as unknown as ReturnType<typeof useTransactionPayRequiredTokens>);
@@ -473,10 +480,12 @@ describe('TotalRow', () => {
     });
 
     it('prefers the quote-derived target amount when one is available', () => {
-      useTransactionPayTotalsMock.mockReturnValue({
-        total: { usd: '123.456' },
-        targetAmount: { usd: '99.38', fiat: '99.38' },
-      } as unknown as TransactionPayTotals);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          targetAmount: { fiat: '99.38', usd: '99.38' },
+          total: { fiat: '123.456', usd: '123.456' },
+        }),
+      );
       useTransactionPayQuotesRawMock.mockReturnValue([
         { strategy: TransactionPayStrategy.None },
         { strategy: TransactionPayStrategy.Relay },
@@ -492,11 +501,13 @@ describe('TotalRow', () => {
   describe('moneyAccountDeposit receive row', () => {
     it("renders You'll receive with two decimals and opens confirmation-local MoneyMusdInfoSheet on press for subsidized moneyAccountDeposit", () => {
       useIsPaidByMetaMaskMock.mockReturnValue(true);
-      useTransactionPayTotalsMock.mockReturnValue({
-        isInputBased: false,
-        total: { usd: '100' },
-        targetAmount: { usd: '100', fiat: '100' },
-      } as unknown as TransactionPayTotals);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          isInputBased: false,
+          targetAmount: { fiat: '100', usd: '100' },
+          total: { fiat: '100', usd: '100' },
+        }),
+      );
 
       const { getByTestId, getByText, queryByTestId } = render({
         type: TransactionType.moneyAccountDeposit,
@@ -520,10 +531,12 @@ describe('TotalRow', () => {
 
     it('falls back to requiredTokens amountUsd when targetAmount is zero on subsidized moneyAccountDeposit', () => {
       useIsPaidByMetaMaskMock.mockReturnValue(true);
-      useTransactionPayTotalsMock.mockReturnValue({
-        total: { usd: '100' },
-        targetAmount: { usd: '0', fiat: '0' },
-      } as unknown as TransactionPayTotals);
+      useTransactionPayTotalsMock.mockReturnValue(
+        createTotalsMock({
+          targetAmount: { fiat: '0', usd: '0' },
+          total: { fiat: '100', usd: '100' },
+        }),
+      );
       useTransactionPayRequiredTokensMock.mockReturnValue([
         { amountUsd: '100', skipIfBalance: false },
       ] as unknown as ReturnType<typeof useTransactionPayRequiredTokens>);
@@ -551,10 +564,12 @@ describe('TotalRow', () => {
 
       try {
         useIsPaidByMetaMaskMock.mockReturnValue(true);
-        useTransactionPayTotalsMock.mockReturnValue({
-          total: { usd: '1000' },
-          targetAmount: { usd: '1000', fiat: '1000' },
-        } as unknown as TransactionPayTotals);
+        useTransactionPayTotalsMock.mockReturnValue(
+          createTotalsMock({
+            targetAmount: { fiat: '1000', usd: '1000' },
+            total: { fiat: '1000', usd: '1000' },
+          }),
+        );
 
         const { getByTestId } = render({
           type: TransactionType.moneyAccountDeposit,
@@ -582,7 +597,7 @@ describe('TotalRow', () => {
     const USDC_MAINNET_ADDRESS =
       '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' as Hex;
 
-    it('renders Unknown instead of $0 when a non-zero required asset has no fiat rate', () => {
+    it('hides the row instead of rendering $0 or Unknown when a non-zero required asset has no fiat rate', () => {
       useTransactionPayTotalsMock.mockReturnValue(
         createTotalsMock({
           total: { fiat: '0', usd: '0' },
@@ -590,7 +605,7 @@ describe('TotalRow', () => {
       );
       useTransactionPayRequiredTokensMock.mockReturnValue([]);
 
-      const { getByText, queryByText } = render({
+      const { queryByTestId, queryByText } = render({
         requiredAssets: [
           {
             address: USDC_MAINNET_ADDRESS,
@@ -600,11 +615,12 @@ describe('TotalRow', () => {
         ],
       });
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
-      expect(queryByText('$0')).not.toBeOnTheScreen();
+      expect(queryByTestId('total-row')).toBeNull();
+      expect(queryByText('$0')).toBeNull();
+      expect(queryByText('Unknown')).toBeNull();
     });
 
-    it('renders Unknown instead of fee-only total when a non-zero required asset has no fiat rate', () => {
+    it('hides the row instead of rendering fee-only total when a non-zero required asset has no fiat rate', () => {
       useTransactionPayTotalsMock.mockReturnValue(
         createTotalsMock({
           fees: {
@@ -621,7 +637,7 @@ describe('TotalRow', () => {
       );
       useTransactionPayRequiredTokensMock.mockReturnValue([]);
 
-      const { getByText, queryByText } = render({
+      const { queryByTestId, queryByText } = render({
         requiredAssets: [
           {
             address: USDC_MAINNET_ADDRESS,
@@ -631,11 +647,11 @@ describe('TotalRow', () => {
         ],
       });
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
-      expect(queryByText('$0.50')).not.toBeOnTheScreen();
+      expect(queryByTestId('total-row')).toBeNull();
+      expect(queryByText('$0.50')).toBeNull();
     });
 
-    it('renders Unknown on ReceiveRow for a no-op route when a non-zero required asset has no fiat rate', () => {
+    it('hides ReceiveRow for a no-op route when a non-zero required asset has no fiat rate', () => {
       useTransactionPayIsMaxAmountMock.mockReturnValue(true);
       useTransactionPayQuotesRawMock.mockReturnValue([
         { strategy: TransactionPayStrategy.None },
@@ -648,7 +664,7 @@ describe('TotalRow', () => {
       );
       useTransactionPayRequiredTokensMock.mockReturnValue([]);
 
-      const { getByText, queryByText } = render({
+      const { queryByTestId, queryByText } = render({
         requiredAssets: [
           {
             address: USDC_MAINNET_ADDRESS,
@@ -658,19 +674,19 @@ describe('TotalRow', () => {
         ],
       });
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
-      expect(queryByText('$0')).not.toBeOnTheScreen();
+      expect(queryByTestId('receive-row')).toBeNull();
+      expect(queryByText('$0')).toBeNull();
     });
 
-    it('renders Unknown when totals are unavailable and not loading', () => {
+    it('hides the row when totals are unavailable and not loading', () => {
       useTransactionPayTotalsMock.mockReturnValue(undefined);
 
-      const { getByText } = render();
+      const { queryByTestId } = render();
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByTestId('total-row')).toBeNull();
     });
 
-    it('renders Unknown instead of the asset total on a direct route when network fees are zero', () => {
+    it('hides the row instead of rendering the asset total on a direct route when network fees are zero', () => {
       useTransactionPayQuotesMock.mockReturnValue([]);
       useTransactionPayTotalsMock.mockReturnValue(
         createTotalsMock({
@@ -678,32 +694,47 @@ describe('TotalRow', () => {
         }),
       );
 
-      const { getByText, queryByText } = render();
+      const { queryByTestId, queryByText } = render();
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
-      expect(queryByText('$10')).not.toBeOnTheScreen();
+      expect(queryByTestId('total-row')).toBeNull();
+      expect(queryByText('$10')).toBeNull();
     });
 
-    it('renders Unknown when network fee fields are missing on totals', () => {
+    it('hides ReceiveRow on a direct route when network fees are zero', () => {
+      useTransactionPayIsMaxAmountMock.mockReturnValue(true);
+      useTransactionPayQuotesMock.mockReturnValue([]);
       useTransactionPayTotalsMock.mockReturnValue(
         createTotalsMock({
-          fees: {
-            metaMask: { fiat: '0', usd: '0' },
-            provider: { fiat: '0', usd: '0' },
-            sourceNetwork: {
-              estimate: {},
-              max: {},
-            },
-            targetNetwork: { fiat: '0', usd: '0' },
-          } as unknown as TransactionPayTotals['fees'],
+          targetAmount: { fiat: '10', usd: '10' },
           total: { fiat: '10', usd: '10' },
         }),
       );
 
-      const { getByText, queryByText } = render();
+      const { queryByTestId, queryByText } = render();
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
-      expect(queryByText('$10')).not.toBeOnTheScreen();
+      expect(queryByTestId('receive-row')).toBeNull();
+      expect(queryByText('$10')).toBeNull();
+    });
+
+    it('hides the row when network fee fields are missing on totals', () => {
+      const totals = createTotalsMock({ total: { fiat: '10', usd: '10' } });
+      Reflect.deleteProperty(totals.fees.sourceNetwork.estimate, 'usd');
+      useTransactionPayTotalsMock.mockReturnValue(totals);
+
+      const { queryByTestId, queryByText } = render();
+
+      expect(queryByTestId('total-row')).toBeNull();
+      expect(queryByText('$10')).toBeNull();
+    });
+
+    it('renders skeleton while loading even when totals are unavailable', () => {
+      useIsTransactionPayLoadingMock.mockReturnValue(true);
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionPayTotalsMock.mockReturnValue(undefined);
+
+      const { getByTestId } = render();
+
+      expect(getByTestId('total-row-skeleton')).toBeOnTheScreen();
     });
 
     it('renders the total on a direct route when a non-zero network fee is present', () => {

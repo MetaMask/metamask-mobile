@@ -556,8 +556,8 @@ export function getNetworkFeeUsdBN(
 }
 
 /**
- * Whether the network fee is unavailable and should display as unknown rather
- * than `$0` or a fee-excluding total.
+ * Whether the network fee is unavailable and the route cannot display a valid
+ * fee or total.
  */
 export function isNetworkFeeUnavailable({
   hasQuotes,

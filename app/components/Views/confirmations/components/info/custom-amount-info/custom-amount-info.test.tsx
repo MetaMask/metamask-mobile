@@ -35,6 +35,7 @@ import {
   useIsTransactionPayQuoteLoading,
   useTransactionPayQuotesRaw,
   useTransactionPayQuotesLastUpdated,
+  useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
 import { strings } from '../../../../../../../locales/i18n';
 import { Hex } from '@metamask/utils';
@@ -485,6 +486,7 @@ describe('CustomAmountInfo', () => {
   const useTransactionPayPrimaryRequiredTokenMock = jest.mocked(
     useTransactionPayPrimaryRequiredToken,
   );
+  const useTransactionPayTotalsMock = jest.mocked(useTransactionPayTotals);
 
   const useTransactionCustomAmountAlertsMock = jest.mocked(
     useTransactionCustomAmountAlerts,
@@ -635,6 +637,21 @@ describe('CustomAmountInfo', () => {
     useTransactionPayPrimaryRequiredTokenMock.mockReturnValue({
       amountRaw: '1000',
     } as ReturnType<typeof useTransactionPayPrimaryRequiredToken>);
+    useTransactionPayTotalsMock.mockReturnValue({
+      estimatedDuration: 30,
+      fees: {
+        metaMask: { fiat: '0', usd: '0' },
+        provider: { fiat: '0', usd: '0' },
+        sourceNetwork: {
+          estimate: { fiat: '0.20', human: '0.20', raw: '1', usd: '0.20' },
+          max: { fiat: '0.20', human: '0.20', raw: '1', usd: '0.20' },
+        },
+        targetNetwork: { fiat: '0', usd: '0' },
+      },
+      sourceAmount: { fiat: '10', human: '10', raw: '1000', usd: '10' },
+      targetAmount: { fiat: '10', usd: '10' },
+      total: { fiat: '10.20', usd: '10.20' },
+    });
     useTokenFiatRatesMock.mockReturnValue([1, 1]);
     useTransactionMetadataRequestMock.mockReturnValue({
       type: TransactionType.contractInteraction,

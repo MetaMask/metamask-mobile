@@ -1,5 +1,4 @@
 import React from 'react';
-import { strings } from '../../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
 import { merge } from 'lodash';
 import { simpleSendTransactionControllerMock } from '../../../__mocks__/controllers/transaction-controller-mock';
@@ -18,12 +17,13 @@ import {
   useIsTransactionPayLoading,
   useTransactionPayFiatPayment,
   useTransactionPayQuotes,
+  useTransactionPayRequiredTokens,
   useTransactionPaySourceAmounts,
   useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { otherControllersMock } from '../../../__mocks__/controllers/other-controllers-mock';
-import { Json } from '@metamask/utils';
+import { Hex, Json } from '@metamask/utils';
 import { TokenIcon, TokenIconVariant } from '../../token-icon';
 
 jest.mock('../../../hooks/pay/useTransactionPayData');
@@ -56,6 +56,7 @@ function render(
   options: {
     isGasFeeSponsored?: boolean;
     nestedTypes?: TransactionType[];
+    requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
     type?: TransactionType;
   } = {},
 ) {
@@ -69,7 +70,9 @@ function render(
   const tx = (
     state.engine.backgroundState
       .TransactionController as TransactionControllerState
-  ).transactions[0];
+  ).transactions[0] as TransactionControllerState['transactions'][number] & {
+    requiredAssets?: { address: Hex; amount: Hex; standard: string }[];
+  };
 
   tx.type = options.type ?? TransactionType.perpsDeposit;
 
@@ -79,6 +82,10 @@ function render(
 
   if (options.isGasFeeSponsored !== undefined) {
     tx.isGasFeeSponsored = options.isGasFeeSponsored;
+  }
+
+  if (options.requiredAssets) {
+    tx.requiredAssets = options.requiredAssets;
   }
 
   return renderWithProvider(<BridgeFeeRow />, { state });
@@ -122,6 +129,8 @@ describe('BridgeFeeRow', () => {
     ]);
 
     useTransactionPaySourceAmountsMock.mockReturnValue([]);
+
+    jest.mocked(useTransactionPayRequiredTokens).mockReturnValue([]);
 
     useIsPaidByMetaMaskMock.mockReturnValue(false);
 
@@ -429,9 +438,7 @@ describe('BridgeFeeRow', () => {
       });
 
       expect(queryByText('Paid by MetaMask')).toBeNull();
-      // feeTotalUsd useMemo returns '' when totals?.fees is falsy; here fees
-      // exist so we render the $ Text with the formatted zero total.
-      expect(queryByTestId('transaction-fee')).toBeOnTheScreen();
+      expect(queryByTestId('bridge-fee-row')).toBeNull();
     });
 
     it('renders paid by MetaMask when metaMask.usd is undefined and other fees are zero', () => {
@@ -679,7 +686,7 @@ describe('BridgeFeeRow', () => {
       expect(tokenIconMock).not.toHaveBeenCalled();
     });
 
-    it('is absent when the network fee is unavailable', async () => {
+    it('is absent when the network fee is unavailable', () => {
       useTransactionTotalsMock.mockReturnValue({
         fees: {
           provider: { usd: '1.00' },
@@ -689,12 +696,9 @@ describe('BridgeFeeRow', () => {
         },
       } as TransactionPayTotals);
 
-      const { getByTestId } = render();
+      const { queryByTestId } = render();
 
-      await act(async () => {
-        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
-      });
-
+      expect(queryByTestId('bridge-fee-row')).toBeNull();
       expect(tokenIconMock).not.toHaveBeenCalled();
     });
 
@@ -719,7 +723,7 @@ describe('BridgeFeeRow', () => {
     });
   });
 
-  describe('unavailable network fee', () => {
+  describe('unavailable network fee or token rate', () => {
     const zeroFeesTotals = {
       fees: {
         provider: { usd: '0' },
@@ -729,17 +733,18 @@ describe('BridgeFeeRow', () => {
       },
     } as TransactionPayTotals;
 
-    it('renders Unknown instead of $0 when there are no executable quotes and fees are zero', () => {
+    it('hides the row instead of rendering $0 or Unknown when there are no executable quotes and fees are zero', () => {
       useTransactionPayQuotesMock.mockReturnValue([]);
       useTransactionTotalsMock.mockReturnValue(zeroFeesTotals);
 
-      const { getByText, queryByText } = render();
+      const { queryByTestId, queryByText } = render();
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
-      expect(queryByText('$0')).not.toBeOnTheScreen();
+      expect(queryByTestId('bridge-fee-row')).toBeNull();
+      expect(queryByText('$0')).toBeNull();
+      expect(queryByText('Unknown')).toBeNull();
     });
 
-    it('renders Unknown when there are no executable quotes and network fee is zero despite other fees', () => {
+    it('hides the row when there are no executable quotes and network fee is zero despite other fees', () => {
       useTransactionPayQuotesMock.mockReturnValue([]);
       useTransactionTotalsMock.mockReturnValue({
         fees: {
@@ -750,13 +755,13 @@ describe('BridgeFeeRow', () => {
         },
       } as TransactionPayTotals);
 
-      const { getByText, queryByText } = render();
+      const { queryByTestId, queryByText } = render();
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
-      expect(queryByText('$1')).not.toBeOnTheScreen();
+      expect(queryByTestId('bridge-fee-row')).toBeNull();
+      expect(queryByText('$1')).toBeNull();
     });
 
-    it('renders Unknown when sourceNetwork estimate is missing', () => {
+    it('hides the row when sourceNetwork estimate is missing', () => {
       useTransactionTotalsMock.mockReturnValue({
         fees: {
           provider: { usd: '1.00' },
@@ -766,39 +771,54 @@ describe('BridgeFeeRow', () => {
         },
       } as TransactionPayTotals);
 
-      const { getByTestId } = render();
+      const { queryByTestId } = render();
 
-      expect(getByTestId('transaction-fee')).toHaveTextContent(
-        strings('confirm.unknown'),
-      );
+      expect(queryByTestId('bridge-fee-row')).toBeNull();
+      expect(queryByTestId('transaction-fee')).toBeNull();
     });
 
-    it('renders Unknown when totals are unavailable and not loading', () => {
+    it('hides the row when totals are unavailable and not loading', () => {
       useTransactionPayQuotesMock.mockReturnValue([]);
       useTransactionTotalsMock.mockReturnValue(undefined);
 
-      const { getByText } = render();
+      const { queryByTestId } = render();
 
-      expect(getByText(strings('confirm.unknown'))).toBeOnTheScreen();
+      expect(queryByTestId('bridge-fee-row')).toBeNull();
     });
 
-    it('renders Unknown in tooltip when network fee is unavailable', async () => {
+    it('hides the row when a non-zero required asset lacks a fiat rate', () => {
+      useTransactionPayQuotesMock.mockReturnValue([]);
       useTransactionTotalsMock.mockReturnValue({
         fees: {
-          provider: { usd: '1.00' },
-          sourceNetwork: { estimate: {} },
-          targetNetwork: {},
-          metaMask: { usd: '0', fiat: '0' },
+          metaMask: { fiat: '0', usd: '0' },
+          provider: { usd: '0' },
+          sourceNetwork: { estimate: { usd: '0.20' } },
+          targetNetwork: { usd: '0' },
         },
       } as TransactionPayTotals);
 
-      const { getAllByText, getByTestId } = render();
-
-      await act(async () => {
-        fireEvent.press(getByTestId('info-row-tooltip-open-btn'));
+      const { queryByTestId, queryByText } = render({
+        requiredAssets: [
+          {
+            address: SOURCE_TOKEN_ADDRESS_MOCK,
+            amount: '0x989680',
+            standard: 'erc20',
+          },
+        ],
       });
 
-      expect(getAllByText(strings('confirm.unknown'))[1]).toBeOnTheScreen();
+      expect(queryByTestId('bridge-fee-row')).toBeNull();
+      expect(queryByText('$0.20')).toBeNull();
+    });
+
+    it('renders skeleton while loading even when totals are unavailable', () => {
+      useIsTransactionPayLoadingMock.mockReturnValue(true);
+      useTransactionPayQuotesMock.mockReturnValue([]);
+      useTransactionTotalsMock.mockReturnValue(undefined);
+
+      const { getByTestId } = render();
+
+      expect(getByTestId('bridge-fee-row-skeleton')).toBeOnTheScreen();
     });
   });
 });

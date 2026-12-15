@@ -18,14 +18,22 @@ import {
   useTransactionPayQuoteError,
   useTransactionPayQuotesRaw,
   useTransactionPayRequiredTokens,
+  useTransactionPaySourceAmounts,
+  useTransactionPayTotals,
 } from '../pay/useTransactionPayData';
 import {
   TransactionPayQuote,
   TransactionPayRequiredToken,
+  TransactionPayStrategy,
+  TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
 import { useTransactionMetadataRequest } from '../transactions/useTransactionMetadataRequest';
 import { useTransactionPayWithdraw } from '../pay/useTransactionPayWithdraw';
-import { TransactionType } from '@metamask/transaction-controller';
+import {
+  TransactionMeta,
+  TransactionStatus,
+  TransactionType,
+} from '@metamask/transaction-controller';
 import { buildPaymentTokenMock } from '../../__mocks__/pay-token.mock';
 
 jest.mock('../pay/useTransactionPayToken');
@@ -94,6 +102,8 @@ describe('useNoPayTokenQuotesAlert', () => {
     jest.mocked(useTransactionPayFiatPayment).mockReturnValue(undefined);
     jest.mocked(useTransactionPayIsMaxAmount).mockReturnValue(false);
     jest.mocked(useTransactionPayQuoteError).mockReturnValue(undefined);
+    jest.mocked(useTransactionPaySourceAmounts).mockReturnValue([]);
+    jest.mocked(useTransactionPayTotals).mockReturnValue(undefined);
   });
 
   it('returns alert if pay token selected and no quotes available', () => {
@@ -632,6 +642,292 @@ describe('useNoPayTokenQuotesAlert', () => {
           skipIfBalance: false,
         } as TransactionPayRequiredToken,
       ]);
+
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual([]);
+    });
+  });
+
+  describe('direct route unavailable', () => {
+    const NATIVE_TOKEN_ADDRESS =
+      '0x0000000000000000000000000000000000000000' as Hex;
+
+    function createDirectRouteTotals(
+      networkFeeUsd = '0.25',
+    ): TransactionPayTotals {
+      return {
+        estimatedDuration: 0,
+        fees: {
+          metaMask: { fiat: '0', usd: '0' },
+          provider: { fiat: '0', usd: '0' },
+          sourceNetwork: {
+            estimate: {
+              fiat: networkFeeUsd,
+              human: networkFeeUsd,
+              raw: '1',
+              usd: networkFeeUsd,
+            },
+            max: {
+              fiat: networkFeeUsd,
+              human: networkFeeUsd,
+              raw: '1',
+              usd: networkFeeUsd,
+            },
+          },
+          targetNetwork: { fiat: '0', usd: '0' },
+        },
+        sourceAmount: { fiat: '10', human: '10', raw: '10000', usd: '10' },
+        targetAmount: { fiat: '10', usd: '10' },
+        total: { fiat: '10.25', usd: '10.25' },
+      };
+    }
+
+    function createDirectRouteMetadata(
+      overrides: Partial<TransactionMeta> = {},
+    ): TransactionMeta {
+      return {
+        chainId: CHAIN_ID_MOCK,
+        id: 'tx-direct-route',
+        networkClientId: 'mainnet',
+        requiredAssets: [
+          {
+            address: ADDRESS_MOCK,
+            amount: '0x2710',
+            standard: 'erc20',
+          },
+        ],
+        status: TransactionStatus.unapproved,
+        time: 0,
+        txParams: { from: ADDRESS_MOCK },
+        type: TransactionType.moneyAccountDeposit,
+        ...overrides,
+      };
+    }
+
+    beforeEach(() => {
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: buildPaymentTokenMock({
+          address: ADDRESS_MOCK,
+          chainId: CHAIN_ID_MOCK,
+        }),
+      } as ReturnType<typeof useTransactionPayToken>);
+      useTransactionPayQuotesRawMock.mockReturnValue([
+        {
+          strategy: TransactionPayStrategy.None,
+        } as TransactionPayQuote<Json>,
+      ]);
+      useTransactionPayRequiredTokensMock.mockReturnValue([
+        {
+          address: ADDRESS_MOCK,
+          amountRaw: '10000',
+          amountUsd: '10',
+          chainId: CHAIN_ID_MOCK,
+          skipIfBalance: false,
+        } as TransactionPayRequiredToken,
+      ]);
+      jest
+        .mocked(useTransactionPayTotals)
+        .mockReturnValue(createDirectRouteTotals());
+      jest
+        .mocked(useTransactionMetadataRequest)
+        .mockReturnValue(createDirectRouteMetadata());
+    });
+
+    it('returns no alerts on a direct no-op route when network fee and token rate are available', () => {
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual([]);
+    });
+
+    it('returns blocking alert on a direct no-op route when totals are missing', () => {
+      jest.mocked(useTransactionPayTotals).mockReturnValue(undefined);
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual([
+        expect.objectContaining({
+          field: RowAlertKey.PayWith,
+          isBlocking: true,
+          key: AlertKeys.NoPayTokenQuotes,
+          message: strings('alert_system.no_pay_token_quotes.message'),
+          severity: Severity.Danger,
+          title: strings('alert_system.no_pay_token_quotes.title'),
+        }),
+      ]);
+    });
+
+    it('returns blocking alert on a direct no-op route when network fees are zero', () => {
+      jest
+        .mocked(useTransactionPayTotals)
+        .mockReturnValue(createDirectRouteTotals('0'));
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual([
+        expect.objectContaining({
+          isBlocking: true,
+          key: AlertKeys.NoPayTokenQuotes,
+          severity: Severity.Danger,
+        }),
+      ]);
+    });
+
+    it('returns blocking alert on a direct no-op route when an ERC-20 required asset has no fiat rate', () => {
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual([
+        expect.objectContaining({
+          isBlocking: true,
+          key: AlertKeys.NoPayTokenQuotes,
+          severity: Severity.Danger,
+        }),
+      ]);
+    });
+
+    it('returns blocking alert on a direct no-op route when a native required asset has no USD rate', () => {
+      useTransactionPayRequiredTokensMock.mockReturnValue([]);
+      jest.mocked(useTransactionMetadataRequest).mockReturnValue(
+        createDirectRouteMetadata({
+          chainId: '0x1',
+          requiredAssets: [
+            {
+              address: NATIVE_TOKEN_ADDRESS,
+              amount: '0x2710',
+              standard: 'native',
+            },
+          ],
+        }),
+      );
+
+      const state = merge(cloneDeep(STATE_MOCK), {
+        engine: {
+          backgroundState: {
+            AssetsController: {},
+            CurrencyRateController: { currencyRates: {} },
+            NetworkController: {},
+          },
+        },
+      });
+
+      const { result } = renderHookWithProvider(useNoPayTokenQuotesAlert, {
+        state,
+      });
+
+      expect(result.current).toEqual([
+        expect.objectContaining({
+          isBlocking: true,
+          key: AlertKeys.NoPayTokenQuotes,
+          severity: Severity.Danger,
+        }),
+      ]);
+    });
+
+    it('returns blocking alert for post-quote Max direct withdraw when network fees are missing', () => {
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: undefined,
+      } as ReturnType<typeof useTransactionPayToken>);
+      useTransactionPayIsPostQuoteMock.mockReturnValue(true);
+      jest.mocked(useTransactionPayIsMaxAmount).mockReturnValue(true);
+      useTransactionPayWithdrawMock.mockReturnValue({
+        canSelectWithdrawToken: true,
+        isWithdraw: true,
+      });
+      useTransactionPayQuotesRawMock.mockReturnValue([]);
+      useTransactionPayRequiredTokensMock.mockReturnValue([
+        {
+          address: ADDRESS_MOCK,
+          amountRaw: '0',
+          amountUsd: '10',
+          chainId: CHAIN_ID_MOCK,
+          skipIfBalance: false,
+        } as TransactionPayRequiredToken,
+      ]);
+      jest
+        .mocked(useTransactionPayTotals)
+        .mockReturnValue(createDirectRouteTotals('0'));
+      jest.mocked(useTransactionMetadataRequest).mockReturnValue(
+        createDirectRouteMetadata({
+          requiredAssets: undefined,
+          type: TransactionType.perpsWithdraw,
+        }),
+      );
+
+      const { result } = runHook();
+
+      expect(result.current).toEqual([
+        expect.objectContaining({
+          isBlocking: true,
+          key: AlertKeys.NoPayTokenQuotes,
+          severity: Severity.Danger,
+        }),
+      ]);
+    });
+
+    it('returns no alerts on a direct route while quotes are loading', () => {
+      useIsTransactionPayLoadingMock.mockReturnValue(true);
+      jest.mocked(useTransactionPayTotals).mockReturnValue(undefined);
+
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual([]);
+    });
+
+    it('returns no alerts for moneyAccountDeposit when Max is set before amountRaw or requiredAssets is positive', () => {
+      jest.mocked(useTransactionPayIsMaxAmount).mockReturnValue(true);
+      useTransactionPayRequiredTokensMock.mockReturnValue([
+        {
+          address: ADDRESS_MOCK,
+          amountRaw: '0',
+          chainId: CHAIN_ID_MOCK,
+          skipIfBalance: false,
+        } as TransactionPayRequiredToken,
+      ]);
+      jest
+        .mocked(useTransactionPayTotals)
+        .mockReturnValue(createDirectRouteTotals('0'));
+      jest.mocked(useTransactionMetadataRequest).mockReturnValue(
+        createDirectRouteMetadata({
+          requiredAssets: undefined,
+        }),
+      );
+
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual([]);
+    });
+
+    it('returns no alerts when withdraw token selection is disabled even if fees are missing', () => {
+      useTransactionPayTokenMock.mockReturnValue({
+        payToken: undefined,
+      } as ReturnType<typeof useTransactionPayToken>);
+      useTransactionPayWithdrawMock.mockReturnValue({
+        canSelectWithdrawToken: false,
+        isWithdraw: true,
+      });
+      jest
+        .mocked(useTransactionPayTotals)
+        .mockReturnValue(createDirectRouteTotals('0'));
+      jest.mocked(useTransactionMetadataRequest).mockReturnValue(
+        createDirectRouteMetadata({
+          type: TransactionType.predictWithdraw,
+        }),
+      );
+
+      const { result } = runHook();
+
+      expect(result.current).toStrictEqual([]);
+    });
+
+    it('returns no alerts for non-Pay transactions even when direct-route totals are missing', () => {
+      jest.mocked(useTransactionPayTotals).mockReturnValue(undefined);
+      jest.mocked(useTransactionMetadataRequest).mockReturnValue(
+        createDirectRouteMetadata({
+          type: TransactionType.simpleSend,
+        }),
+      );
 
       const { result } = runHook();
 

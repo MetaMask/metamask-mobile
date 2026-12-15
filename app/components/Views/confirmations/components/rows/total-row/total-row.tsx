@@ -2,28 +2,18 @@ import React, { useCallback, useMemo, useState } from 'react';
 import InfoRow from '../../UI/info-row';
 import { strings } from '../../../../../../../locales/i18n';
 import { Pressable, View } from 'react-native';
-import { type Hex } from '@metamask/utils';
 import { BigNumber } from 'bignumber.js';
 import { hasTransactionType } from '@metamask/transaction-controller';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useSelector } from 'react-redux';
 import {
   useIsTransactionPayLoading,
-  useTransactionPayFiatPayment,
   useTransactionPayIsMaxAmount,
-  useTransactionPayQuotes,
   useTransactionPayQuotesRaw,
   useTransactionPayRequiredTokens,
-  useTransactionPaySourceAmounts,
   useTransactionPayTotals,
 } from '../../../hooks/pay/useTransactionPayData';
 import { isNoOpQuote } from '../../../../../../selectors/transactionPayController';
-import { selectUSDConversionRateByChainId } from '../../../../../../selectors/currencyRateController';
-import { type RootState } from '../../../../../../reducers';
-import {
-  hasUnpricedRequiredAsset,
-  isNetworkFeeUnavailable,
-} from '../../../utils/transaction-pay';
+import { useIsDirectRouteUnavailable } from '../../../hooks/pay/useIsDirectRouteUnavailable';
 import { useIsPaidByMetaMask } from '../../../hooks/pay/useIsPaidByMetaMask';
 import { useTransactionPayWithdraw } from '../../../hooks/pay/useTransactionPayWithdraw';
 import { isTransactionPayWithdraw } from '../../../utils/transaction';
@@ -75,16 +65,6 @@ export function TotalRow() {
   return <TotalFeesRow />;
 }
 
-function useNativeUsdRate(chainId: Hex | undefined): number | null | undefined {
-  return useSelector((state: RootState) =>
-    chainId &&
-    state.engine?.backgroundState?.AssetsController &&
-    state.engine?.backgroundState?.NetworkController
-      ? selectUSDConversionRateByChainId(state, chainId)
-      : undefined,
-  );
-}
-
 /**
  * Displays the total cost for deposit/payment transactions.
  */
@@ -92,43 +72,18 @@ function TotalFeesRow() {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const isLoading = useIsTransactionPayLoading();
   const totals = useTransactionPayTotals();
-  const quotes = useTransactionPayQuotes();
-  const sourceAmounts = useTransactionPaySourceAmounts();
-  const paidByMetaMask = useIsPaidByMetaMask();
-  const requiredTokens = useTransactionPayRequiredTokens();
-  const fiatPayment = useTransactionPayFiatPayment();
-  const transactionMeta = useTransactionMetadataRequest();
-  const nativeUsdRate = useNativeUsdRate(transactionMeta?.chainId);
+  const { isUnavailable } = useIsDirectRouteUnavailable();
   const { isHeadlessBuyInProgress } = useConfirmationContext();
-
-  const isFiatPayment = Boolean(fiatPayment?.selectedPaymentMethodId);
-  const hasMissingTokenRate =
-    !isFiatPayment &&
-    hasUnpricedRequiredAsset({
-      nativeUsdRate,
-      requiredTokens,
-      transactionMeta,
-    });
-  const isFeeUnavailable = isNetworkFeeUnavailable({
-    hasQuotes: Boolean(quotes?.length),
-    hasSourceAmounts: Boolean(sourceAmounts?.length),
-    isFiatPayment,
-    paidByMetaMask,
-    totals,
-    transactionMeta,
-  });
-
-  const totalUsd = useMemo(() => {
-    if (hasMissingTokenRate || isFeeUnavailable || !totals?.total) {
-      return strings('confirm.unknown');
-    }
-
-    return formatFiat(new BigNumber(totals.total.usd));
-  }, [formatFiat, hasMissingTokenRate, isFeeUnavailable, totals]);
 
   if (isLoading) {
     return <InfoRowSkeleton testId="total-row-skeleton" />;
   }
+
+  if (isUnavailable || !totals?.total) {
+    return null;
+  }
+
+  const totalUsd = formatFiat(new BigNumber(totals.total.usd));
 
   const textColor = isHeadlessBuyInProgress
     ? TextColor.TextMuted
@@ -178,18 +133,12 @@ function ReceiveRow({
   const totals = useTransactionPayTotals();
   const requiredTokens = useTransactionPayRequiredTokens();
   const rawQuotes = useTransactionPayQuotesRaw();
-  const transactionMeta = useTransactionMetadataRequest();
-  const nativeUsdRate = useNativeUsdRate(transactionMeta?.chainId);
+  const { isUnavailable } = useIsDirectRouteUnavailable();
 
   const isNoOpRoute = (rawQuotes ?? []).some(isNoOpQuote);
   const requiredAmountUsd = (requiredTokens ?? []).find(
     (token) => !token.skipIfBalance,
   )?.amountUsd;
-  const hasMissingTokenRate = hasUnpricedRequiredAsset({
-    nativeUsdRate,
-    requiredTokens,
-    transactionMeta,
-  });
 
   const receiveBn = useMemo(() => {
     const targetAmountUsd = totals?.targetAmount?.usd;
@@ -216,18 +165,6 @@ function ReceiveRow({
     totals?.targetAmount?.usd,
   ]);
 
-  const isUnknownReceive =
-    !receiveBn?.gt(0) &&
-    (isNoOpRoute || isMoneyAccountDeposit) &&
-    hasMissingTokenRate;
-
-  const receiveUsd = useMemo(() => {
-    if (isUnknownReceive) {
-      return strings('confirm.unknown');
-    }
-    return receiveBn == null ? '' : formatFiat(receiveBn);
-  }, [formatFiat, isUnknownReceive, receiveBn]);
-
   const receiveSheetUsd = useMemo(
     () => (receiveBn == null ? '' : formatSheetFiat(receiveBn)),
     [formatSheetFiat, receiveBn],
@@ -248,12 +185,17 @@ function ReceiveRow({
     return <InfoRowSkeleton testId="receive-row-skeleton" />;
   }
 
+  if (isUnavailable || receiveBn == null) {
+    return null;
+  }
+
+  const receiveUsd = formatFiat(receiveBn);
   const labelText = strings('confirm.label.you_receive');
 
   return (
     <View testID="receive-row">
       <InfoRow label={labelText} rowVariant={InfoRowVariant.Small}>
-        {isMoneyAccountDeposit && receiveUsd && !isUnknownReceive ? (
+        {isMoneyAccountDeposit && receiveUsd ? (
           <Pressable
             onPress={handleReceivePress}
             accessibilityRole="button"
