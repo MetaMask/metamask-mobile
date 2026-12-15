@@ -191,7 +191,10 @@ export const PredictMarketChart = ({
   };
   const accessibilityValues =
     model?.displayedSeries
-      .map((entry) => `${entry.label} ${getShownValue(entry)}`)
+      .map(
+        (entry) =>
+          `${entry.accessibilityLabel ?? entry.label} ${getShownValue(entry)}`,
+      )
       .join(', ') ?? '';
   const clipId = `${idPrefix}-plot-clip`;
   const fadeId = `${idPrefix}-edge-fade`;

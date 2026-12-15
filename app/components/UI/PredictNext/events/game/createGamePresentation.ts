@@ -62,12 +62,31 @@ export const getEventGame = (event: PredictEvent): PredictGame | undefined =>
 const getStatusLabel = (status: PredictGameStatus) =>
   strings(`predict.game_status.${STATUS_KEYS[status]}`);
 
-/**
- * A Team's short label: its abbreviation, else its first three letters. A
- * blank abbreviation counts as missing, so the label is never empty.
- */
-export const getTeamAbbreviation = (team: PredictTeam): string =>
-  (team.abbreviation?.trim() || team.name.slice(0, 3)).toUpperCase();
+const shortLabel = (team: PredictTeam): string =>
+  (team.abbreviation?.trim() || team.name.trim().slice(0, 3)).toUpperCase();
+
+/** Prefer the supplied abbreviation. Use initials when both Teams would show the same prefix. */
+export const getTeamAbbreviation = (
+  team: PredictTeam,
+  opponent?: PredictTeam,
+): string => {
+  const label = shortLabel(team);
+  if (
+    team.abbreviation?.trim() ||
+    !opponent ||
+    label !== shortLabel(opponent)
+  ) {
+    return label;
+  }
+  const words = team.name.trim().split(/\s+/);
+  return words.length > 1
+    ? words
+        .map((word) => word[0])
+        .join('')
+        .slice(0, 4)
+        .toUpperCase()
+    : label;
+};
 
 const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
@@ -176,11 +195,11 @@ export const createGamePresentation = (
   teams: {
     away: {
       team: game.awayTeam,
-      abbreviation: getTeamAbbreviation(game.awayTeam),
+      abbreviation: getTeamAbbreviation(game.awayTeam, game.homeTeam),
     },
     home: {
       team: game.homeTeam,
-      abbreviation: getTeamAbbreviation(game.homeTeam),
+      abbreviation: getTeamAbbreviation(game.homeTeam, game.awayTeam),
     },
   },
   status: {

@@ -102,7 +102,7 @@ describe('getTeamAbbreviation', () => {
 
   it('falls back to the first three letters of the name for a blank abbreviation', () => {
     const result = getTeamAbbreviation({
-      name: 'Carolina Panthers',
+      name: '  Carolina Panthers',
       abbreviation: '  ',
     });
 

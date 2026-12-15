@@ -10,6 +10,7 @@ export interface ChartPoint {
 export interface ChartSeries {
   id: string;
   label: string;
+  accessibilityLabel?: string;
   color: string;
   data: readonly ChartPoint[];
   /**
