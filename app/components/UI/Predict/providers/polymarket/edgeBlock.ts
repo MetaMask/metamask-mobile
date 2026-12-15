@@ -142,11 +142,12 @@ export const isPolymarketUnavailable = (): boolean =>
 export const canRetryPolymarket = (): boolean =>
   unavailableUntilRetry !== undefined && Date.now() >= unavailableUntilRetry;
 export const isPredictWalletLocked = (): boolean => walletLocked;
+// HTTP reads wait for the first probe in fetchWithTimeout. Only sockets
+// must defer connecting; a pending probe isn't an error for the UI.
+export const arePolymarketReadsBlocked = (): boolean =>
+  walletLocked || isPolymarketUnavailable() || isPolymarketEdgeBlocked();
 export const arePolymarketRequestsPaused = (): boolean =>
-  walletLocked ||
-  firstCheck !== undefined ||
-  isPolymarketUnavailable() ||
-  isPolymarketEdgeBlocked();
+  firstCheck !== undefined || arePolymarketReadsBlocked();
 
 export const setPredictWalletLocked = (locked: boolean): void => {
   if (locked !== walletLocked) {

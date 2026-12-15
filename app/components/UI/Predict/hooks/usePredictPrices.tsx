@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Engine from '../../../../core/Engine';
 import Logger from '../../../../util/Logger';
 import {
-  arePolymarketRequestsPaused,
+  arePolymarketReadsBlocked,
   isPolymarketPauseError,
 } from '../providers/polymarket/edgeBlock';
 import { usePredictEdgeBlocked } from './usePredictEdgeBlocked';
@@ -89,7 +89,7 @@ export const usePredictPrices = (
 
     // After an edge block every further /prices request would fail the same
     // way, so polling stops until the block expires.
-    if (!enabled || arePolymarketRequestsPaused()) {
+    if (!enabled || arePolymarketReadsBlocked()) {
       return;
     }
 
@@ -165,11 +165,7 @@ export const usePredictPrices = (
         isFetchInFlightRef.current = false;
         setIsFetching(false);
         const currentPollingInterval = pollingIntervalRef.current;
-        if (
-          currentPollingInterval &&
-          enabled &&
-          !arePolymarketRequestsPaused()
-        ) {
+        if (currentPollingInterval && enabled && !arePolymarketReadsBlocked()) {
           pollingTimeoutRef.current = setTimeout(() => {
             pollingTimeoutRef.current = null;
             void fetchPrices();

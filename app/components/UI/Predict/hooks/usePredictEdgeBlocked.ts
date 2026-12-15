@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import {
-  arePolymarketRequestsPaused,
+  arePolymarketReadsBlocked,
   subscribePolymarketEdgeBlocked,
 } from '../providers/polymarket/edgeBlock';
 
@@ -8,6 +8,6 @@ import {
 export const usePredictEdgeBlocked = (): boolean =>
   useSyncExternalStore(
     subscribePolymarketEdgeBlocked,
-    arePolymarketRequestsPaused,
-    arePolymarketRequestsPaused,
+    arePolymarketReadsBlocked,
+    arePolymarketReadsBlocked,
   );

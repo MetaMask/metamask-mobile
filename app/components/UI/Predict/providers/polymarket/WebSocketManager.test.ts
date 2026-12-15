@@ -3128,6 +3128,21 @@ describe('WebSocketManager', () => {
   });
 
   describe('PolyBolt crypto prices', () => {
+    it('defers PolyBolt subscriptions until the outage clears', () => {
+      const manager = WebSocketManager.getInstance();
+      setPolymarketUnavailable(true);
+      manager.useCryptoFeed({
+        mode: 'polybolt',
+        credentials: { apiKey: 'key', secret: 'secret', passphrase: 'pass' },
+      });
+      manager.subscribeToCryptoPrices(['btc/usd'], jest.fn());
+      expect(mockWebSocketInstances).toHaveLength(0);
+      setPolymarketUnavailable(false);
+      appStateCallback?.('active');
+      expect(mockWebSocketInstances.map((socket) => socket.url)).toEqual([
+        'wss://ws-live-v2.polymarket.com/ws',
+      ]);
+    });
     it('subscribes with btcusd and reports the caller symbol', () => {
       const manager = WebSocketManager.getInstance();
       const callback = jest.fn();

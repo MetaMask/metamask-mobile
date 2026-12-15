@@ -12,7 +12,7 @@ import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { PREDICT_CONSTANTS } from '../constants/errors';
 import { reportPredictError } from '../utils/predictErrorHandler';
 import {
-  arePolymarketRequestsPaused,
+  arePolymarketReadsBlocked,
   isPolymarketPauseError,
   polymarketPauseError,
 } from '../providers/polymarket/edgeBlock';
@@ -102,7 +102,7 @@ export const usePredictMarketData = (
           return;
         }
 
-        if (arePolymarketRequestsPaused()) {
+        if (arePolymarketReadsBlocked()) {
           setError(polymarketPauseError().message);
           if (!isLoadMore) {
             setMarketData([]);

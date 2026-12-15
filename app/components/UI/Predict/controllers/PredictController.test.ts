@@ -3510,50 +3510,58 @@ describe('PredictController', () => {
   });
 
   describe('refreshEligibility', () => {
-    it('waits for unlock and keeps a failed check latched until a later foreground succeeds', async () => {
+    it('defers the first check until unlock', async () => {
       mockUnlocked = false;
-      const listener = jest.spyOn(AppState, 'addEventListener');
-      jest.useFakeTimers({ now: 1000 });
-      mockPolymarketProvider.isEligible
-        .mockRejectedValueOnce(new Error('no response'))
-        .mockResolvedValue({ isEligible: true, country: 'PT' });
-      try {
-        await withController(async ({ controller }) => {
-          const change = listener.mock.calls.at(-1)?.[1] as (
-            state: AppStateStatus,
-          ) => void;
-          expect(mockPolymarketProvider.isEligible).not.toHaveBeenCalled();
-          mockUnlocked = true;
-          mockStoreChanged();
-          expect(arePolymarketRequestsPaused()).toBe(true);
-          await controller.refreshEligibility();
-          expect(arePolymarketRequestsPaused()).toBe(true);
-          change('background');
-          change('active');
-          expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(1);
-          jest.setSystemTime(181_000);
-          change('background');
-          mockPendingLock = true;
-          change('active');
-          expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(1);
-          mockUnlocked = false;
-          mockStoreChanged();
-          mockPendingLock = false;
-          change('active');
-          expect(arePolymarketRequestsPaused()).toBe(true);
-          mockUnlocked = true;
-          mockStoreChanged();
-          expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(2);
-          expect(arePolymarketRequestsPaused()).toBe(true);
-          await controller.refreshEligibility();
-          expect(arePolymarketRequestsPaused()).toBe(false);
-          controller.destroy();
-        });
-      } finally {
-        listener.mockRestore();
-        jest.useRealTimers();
-      }
+      await withController(async ({ controller }) => {
+        expect(mockPolymarketProvider.isEligible).not.toHaveBeenCalled();
+        mockUnlocked = true;
+        mockStoreChanged();
+        expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(1);
+        await controller.refreshEligibility();
+        controller.destroy();
+      });
     });
+
+    it.each([
+      { elapsed: 60_000, pendingLock: false, attempts: 1 },
+      { elapsed: 180_000, pendingLock: true, attempts: 1 },
+      { elapsed: 180_000, pendingLock: false, attempts: 2 },
+    ])(
+      'makes $attempts probe(s) after $elapsed ms with pendingLock=$pendingLock',
+      async ({ elapsed, pendingLock, attempts }) => {
+        const listener = jest
+          .spyOn(AppState, 'addEventListener')
+          .mockReturnValue({ remove: jest.fn() });
+        jest.useFakeTimers({ now: 1000 });
+        mockPolymarketProvider.isEligible
+          .mockRejectedValueOnce(new Error('no response'))
+          .mockResolvedValue({ isEligible: true, country: 'PT' });
+        try {
+          await withController(async ({ controller }) => {
+            const change = listener.mock.calls.at(-1)?.[1] as (
+              state: AppStateStatus,
+            ) => void;
+            await controller.refreshEligibility();
+            change('background');
+            jest.setSystemTime(1000 + elapsed);
+            mockPendingLock = pendingLock;
+            change('active');
+            expect(mockPolymarketProvider.isEligible).toHaveBeenCalledTimes(
+              attempts,
+            );
+            expect(arePolymarketRequestsPaused()).toBe(true);
+            if (attempts === 2) {
+              await controller.refreshEligibility();
+              expect(arePolymarketRequestsPaused()).toBe(false);
+            }
+            controller.destroy();
+          });
+        } finally {
+          listener.mockRestore();
+          jest.useRealTimers();
+        }
+      },
+    );
     it('update eligibility for all providers successfully', async () => {
       await withController(async ({ controller }) => {
         await controller.refreshEligibility();
