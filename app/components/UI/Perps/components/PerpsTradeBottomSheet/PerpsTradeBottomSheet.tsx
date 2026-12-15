@@ -3,8 +3,10 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  BoxJustifyContent,
   Skeleton,
   Text,
+  TextColor,
   TextVariant,
   type BottomSheetRef,
 } from '@metamask/design-system-react-native';
@@ -32,6 +34,7 @@ import { AnimationDuration } from '@metamask/design-tokens';
 import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../../util/deviceCapability';
 import { PerpsTradeSheetSelectorsIDs } from '../../Perps.testIds';
+import { strings } from '../../../../../../locales/i18n';
 
 export type PerpsTradeSheetScreen =
   | 'trade'
@@ -210,13 +213,44 @@ export const PerpsTradeSheetFrame: React.FC<{
   );
 };
 
+interface PerpsTradeSheetPlaceholderRowProps {
+  label: string;
+  valueWidth: number;
+  pauseAnimation: boolean;
+}
+
+const PerpsTradeSheetPlaceholderRow: React.FC<
+  PerpsTradeSheetPlaceholderRowProps
+> = ({ label, valueWidth, pauseAnimation }) => (
+  <Box
+    accessible={false}
+    flexDirection={BoxFlexDirection.Row}
+    alignItems={BoxAlignItems.Center}
+    justifyContent={BoxJustifyContent.Between}
+    gap={4}
+    className="min-h-10"
+  >
+    <Text variant={TextVariant.BodySm} color={TextColor.TextAlternative}>
+      {label}
+    </Text>
+    <Skeleton
+      width={valueWidth}
+      height={20}
+      className="rounded"
+      autoPlay={!pauseAnimation}
+    />
+  </Box>
+);
+
 /**
  * Skeleton stand-in for the trade content while it mounts, sized to the last
- * trade content laid out.
+ * trade content laid out. Approval-backed orders can also keep the known form
+ * labels visible so only the pending values look unavailable.
  */
 export const PerpsTradeSheetPlaceholder: React.FC<{
   onLayout?: () => void;
-}> = ({ onLayout }) => {
+  showOrderRows?: boolean;
+}> = ({ onLayout, showOrderRows = false }) => {
   const hardwareTier = getHardwareTier();
   const networkTier = useNetworkTier();
   const prefersReducedMotion = useReducedMotion();
@@ -249,11 +283,55 @@ export const PerpsTradeSheetPlaceholder: React.FC<{
         <Skeleton className="h-10 w-28 rounded-lg" {...motionProps} />
       </Box>
       <Skeleton className="h-2 w-full rounded-full" {...motionProps} />
-      <Box gap={4}>
-        <Skeleton className="h-4 w-full rounded" {...motionProps} />
-        <Skeleton className="h-4 w-full rounded" {...motionProps} />
-        <Skeleton className="h-4 w-full rounded" {...motionProps} />
-      </Box>
+      {showOrderRows ? (
+        <>
+          <Box accessible={false}>
+            <PerpsTradeSheetPlaceholderRow
+              label={strings('perps.order.leverage')}
+              valueWidth={40}
+              pauseAnimation={pauseSkeleton}
+            />
+            <PerpsTradeSheetPlaceholderRow
+              label={strings('perps.auto_close.title')}
+              valueWidth={96}
+              pauseAnimation={pauseSkeleton}
+            />
+            <PerpsTradeSheetPlaceholderRow
+              label={strings('confirm.label.pay_with')}
+              valueWidth={128}
+              pauseAnimation={pauseSkeleton}
+            />
+            <PerpsTradeSheetPlaceholderRow
+              label={strings('perps.order.margin')}
+              valueWidth={64}
+              pauseAnimation={pauseSkeleton}
+            />
+            <PerpsTradeSheetPlaceholderRow
+              label={strings('perps.order.liquidation_price')}
+              valueWidth={112}
+              pauseAnimation={pauseSkeleton}
+            />
+          </Box>
+          <Box
+            accessible={false}
+            paddingTop={2}
+            gap={2}
+            className="border-t border-muted"
+          >
+            <Skeleton className="h-12 w-full rounded-lg" {...motionProps} />
+            <Skeleton
+              className="h-3 w-28 self-center rounded"
+              {...motionProps}
+            />
+          </Box>
+        </>
+      ) : (
+        <Box gap={4}>
+          <Skeleton className="h-4 w-full rounded" {...motionProps} />
+          <Skeleton className="h-4 w-full rounded" {...motionProps} />
+          <Skeleton className="h-4 w-full rounded" {...motionProps} />
+        </Box>
+      )}
     </Box>
   );
 };

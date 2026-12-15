@@ -3055,9 +3055,12 @@ const PerpsOrderViewForm: React.FC<{ openStartTime?: number }> = ({
  * for the whole order form, then mounts the form into the sheet on the next
  * frame while the slide runs on the UI thread.
  */
-const PerpsOrderSheet: React.FC = () => {
+const PerpsOrderSheet: React.FC<{ waitForApproval?: boolean }> = ({
+  waitForApproval = false,
+}) => {
   const [openStartTime] = useState(getPerformanceTimestamp);
   const [isFormMounted, setIsFormMounted] = useState(false);
+  const shouldRenderForm = isFormMounted && !waitForApproval;
   const navigation = useNavigation();
   const { onReject } = useConfirmReject();
   const isVenueBalanceOrder = isVenueBalanceFunded(useOrderVenueId());
@@ -3068,9 +3071,9 @@ const PerpsOrderSheet: React.FC = () => {
 
   useEffect(() => {
     onRejectRef.current = onReject;
-    isFormMountedRef.current = isFormMounted;
+    isFormMountedRef.current = shouldRenderForm;
     isVenueBalanceOrderRef.current = isVenueBalanceOrder;
-  }, [isFormMounted, onReject, isVenueBalanceOrder]);
+  }, [shouldRenderForm, onReject, isVenueBalanceOrder]);
 
   // The form rejects the pending order approval when it unmounts. Leaving
   // before it mounted must still reject it.
@@ -3109,15 +3112,20 @@ const PerpsOrderSheet: React.FC = () => {
 
   return (
     <PerpsTradeSheetFrame onCloseBeforeContent={handleCloseBeforeForm}>
-      {isFormMounted ? (
+      {shouldRenderForm ? (
         <PerpsOrderViewForm openStartTime={openStartTime} />
       ) : (
-        <PerpsTradeSheetPlaceholder onLayout={handlePlaceholderLayout} />
+        <PerpsTradeSheetPlaceholder
+          onLayout={handlePlaceholderLayout}
+          showOrderRows={waitForApproval}
+        />
       )}
     </PerpsTradeSheetFrame>
   );
 };
 
-const PerpsOrderView: React.FC = () => <PerpsOrderSheet />;
+const PerpsOrderView: React.FC<{ waitForApproval?: boolean }> = ({
+  waitForApproval,
+}) => <PerpsOrderSheet waitForApproval={waitForApproval} />;
 
 export default PerpsOrderView;

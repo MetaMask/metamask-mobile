@@ -90,6 +90,7 @@ const PerpsOrderRedirect: React.FC = () => {
       useBottomSheet: true,
       forceBottomSheet: true,
       ...(opensSheetFirst ? { loader: ConfirmationLoader.PerpsOrder } : {}),
+      ...(opensSheetFirst ? { dismissibleLoader: true } : {}),
       ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
       ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
       ...(isCopyTrade ? { isCopyTrade: true } : {}),
@@ -132,6 +133,11 @@ const PerpsOrderRedirect: React.FC = () => {
     });
     const unsubscribeFocus = navigation.addListener('focus', () => {
       if (hasBlurredRef.current) {
+        hasBlurredRef.current = false;
+        if (!hasSheetEntrySettledRef.current) {
+          hasSheetEntrySettledRef.current = true;
+          failPerpsTradeSheetInteractiveTrace('dismissed_before_interactive');
+        }
         navigation.goBack();
       }
     });
@@ -184,7 +190,7 @@ const PerpsOrderRedirect: React.FC = () => {
   useEffect(() => {
     // Wait for WebSocket to be ready
     if (!isConnected || !isInitialized) return;
-    // A timed-out sheet must not start new transaction work.
+    // A dismissed or timed-out sheet must not start new transaction work.
     if (hasSheetEntrySettledRef.current) return;
     // Prevent double execution
     if (hasStartedRef.current) return;
@@ -225,7 +231,7 @@ const PerpsOrderRedirect: React.FC = () => {
           async () => depositWithOrder(),
         );
         if (hasSheetEntrySettledRef.current) {
-          // Reject an approval created after the loader timed out.
+          // Reject an approval created after the loader was dismissed or timed out.
           const transactionId = await deposit.result;
           Engine.rejectPendingApproval(
             transactionId,
