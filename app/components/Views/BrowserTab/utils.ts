@@ -133,6 +133,117 @@ export const isHttpPageUrl = (url: string): boolean => {
 };
 
 /**
+ * An http(s) load starting at another origin than the live bridge's
+ * disconnects it. Compares with the live bridge, not the committed page, so
+ * overlapping navigations disconnect the bridge that is actually live.
+ */
+export const shouldDisconnectBridgeOnLoadStart = (
+  loadUrl: string,
+  liveBridgeUrl: string | undefined,
+): boolean =>
+  isHttpPageUrl(loadUrl) &&
+  Boolean(liveBridgeUrl) &&
+  !isSameOrigin(loadUrl, liveBridgeUrl as string);
+
+/**
+ * The origin to bind once a load passes the phishing check, or `undefined` to
+ * keep a live bridge of that origin. A remounted WebView leaves the live
+ * bridge's port dead, so it is rebound.
+ */
+export const getBridgeOriginForAllowedLoad = ({
+  loadUrl,
+  liveBridgeUrl,
+  webViewRemounted,
+}: {
+  loadUrl: string;
+  liveBridgeUrl: string | undefined;
+  webViewRemounted: boolean;
+}): string | undefined => {
+  if (!isHttpPageUrl(loadUrl)) {
+    return undefined;
+  }
+  const { origin } = new URLParse(loadUrl);
+  if (!origin) {
+    return undefined;
+  }
+  if (
+    liveBridgeUrl &&
+    isSameOrigin(liveBridgeUrl, origin) &&
+    !webViewRemounted
+  ) {
+    return undefined;
+  }
+  return origin;
+};
+
+/**
+ * A committed page keeps a bridge already bound to its origin when the load
+ * started, so in-flight provider traffic survives commit.
+ */
+export const shouldBindBridgeOnCommit = (
+  committedOrigin: string,
+  liveBridgeUrl: string | undefined,
+): boolean => !liveBridgeUrl || !isSameOrigin(liveBridgeUrl, committedOrigin);
+
+/**
+ * Back/forward to an http(s) page of another origin replaces the live bridge
+ * before the document-URL handshake.
+ */
+export const shouldRebindBridgeOnBackForward = (
+  nextUrl: string,
+  liveBridgeUrl: string | undefined,
+): boolean =>
+  isHttpPageUrl(nextUrl) &&
+  Boolean(liveBridgeUrl) &&
+  !isSameOrigin(nextUrl, liveBridgeUrl as string);
+
+/**
+ * Commits URLs reported only through `onNavigationStateChange`: Android
+ * History API changes and cross-origin `location.href` updates without
+ * `onLoadEnd`.
+ */
+export const shouldCommitOnNavigationStateChange = ({
+  loading,
+  url,
+  resolvedUrl,
+}: {
+  loading: boolean;
+  url: string | undefined;
+  resolvedUrl: string;
+}): boolean =>
+  !loading &&
+  Boolean(url) &&
+  url !== resolvedUrl &&
+  Boolean(new URLParse(url as string).origin);
+
+/**
+ * The frame URL is the origin passed with a provider message. Returns
+ * `undefined` to drop the message while a load of another origin than the live
+ * bridge's is in flight, or when the frame is not an http(s) page.
+ */
+export const getProviderMessageOrigin = ({
+  frameUrl,
+  loadingUrl,
+  liveBridgeUrl,
+}: {
+  frameUrl: string;
+  loadingUrl: string;
+  liveBridgeUrl: string | undefined;
+}): string | undefined => {
+  if (
+    isHttpPageUrl(loadingUrl) &&
+    liveBridgeUrl &&
+    !isSameOrigin(loadingUrl, liveBridgeUrl)
+  ) {
+    return undefined;
+  }
+  if (!isHttpPageUrl(frameUrl)) {
+    return undefined;
+  }
+  return frameUrl;
+};
+
+/**
  * Returns the origin a transaction deeplink opened from the browser is
  * attributed to. Only a request from the top frame of a resolved page, with no
  * cross-origin navigation in flight, gets that page's origin. Anything else
