@@ -192,6 +192,16 @@
       "prettier --write"
     ]
   },
+  "previewBuilds": {
+    "@metamask/account-tree-controller": {
+      "type": "non-breaking",
+      "previewVersion": "11.2.0-preview-dc1ab410a"
+    },
+    "@metamask/multichain-account-service": {
+      "type": "non-breaking",
+      "previewVersion": "14.1.0-preview-dc1ab410a"
+    }
+  },
   "resolutions": {
     "@metamask/seedless-onboarding-controller": "13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",
