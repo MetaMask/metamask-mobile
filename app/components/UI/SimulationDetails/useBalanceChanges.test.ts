@@ -277,6 +277,28 @@ describe('useBalanceChanges', () => {
       expect(result.current.value[0].amount.toString()).toBe('-0.017');
     });
 
+    it('uses fiat rates as USD rates when the selected currency is USD', async () => {
+      mockSelectCurrentCurrency.mockReturnValue('usd');
+      const { result, unmount } = setupHook([
+        {
+          ...dummyBalanceChange,
+          difference: DIFFERENCE_1_MOCK,
+          isDecrease: true,
+          address: ERC20_TOKEN_ADDRESS_1_MOCK,
+          standard: SimulationTokenStandard.erc20,
+        },
+      ]);
+
+      await waitFor(() => {
+        expect(result.current.value).toHaveLength(1);
+      });
+      const [change] = result.current.value;
+      unmount();
+
+      expect(change.fiatAmount).toBe(-0.051);
+      expect(change.usdAmount).toBe(-0.051);
+    });
+
     it('returns balance, tokenSymbol if previous values are defined', async () => {
       const { result } = setupHook([
         {
