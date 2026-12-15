@@ -8,13 +8,52 @@ jest.mock('../../locales/i18n', () => ({
 
 jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
 
+jest.mock('react-native-device-info', () => ({
+  getVersion: jest.fn().mockReturnValue('8.25.0'),
+}));
+
+const mockRemoteFeatureFlags: Record<string, unknown> = {};
+
+jest.mock('../core/redux', () => ({
+  __esModule: true,
+  default: {
+    store: {
+      getState: () => ({
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: mockRemoteFeatureFlags,
+            },
+          },
+        },
+      }),
+      subscribe: jest.fn(),
+    },
+  },
+}));
+
 import I18n from '../../locales/i18n';
 import { getLocales, type Locale } from 'expo-localization';
 import { AppState } from 'react-native';
-import { getFormattingLocale, subscribeToDeviceRegionChanges } from './locale';
+import ReduxService from '../core/redux';
+import {
+  getFormattingLocale,
+  subscribeToFormattingLocaleChanges,
+} from './locale';
 
 const mockI18n = jest.mocked(I18n);
 const mockGetLocales = jest.mocked(getLocales);
+
+function mockRegionFormattingFlag(enabled: boolean) {
+  mockRemoteFeatureFlags.mobileRegionFormatting = {
+    enabled,
+    minimumVersion: '8.25.0',
+  };
+}
+
+function getOnStoreChange() {
+  return jest.mocked(ReduxService.store.subscribe).mock.calls[0]?.[0];
+}
 
 const getOnAppStateChange = () =>
   jest
@@ -24,6 +63,7 @@ const getOnAppStateChange = () =>
 describe('getFormattingLocale', () => {
   beforeEach(() => {
     mockI18n.locale = 'en';
+    mockRegionFormattingFlag(true);
     // Clear the cached device region
     getOnAppStateChange()?.('active');
   });
@@ -129,12 +169,19 @@ describe('getFormattingLocale', () => {
 
     Object.assign(mockI18n, { translations });
   });
+
+  it('uses the app language only when the flag is off', () => {
+    mockRegionFormattingFlag(false);
+    mockGetLocales.mockReturnValue([makeLocale('de-DE')]);
+
+    expect(getFormattingLocale()).toBe('en');
+  });
 });
 
-describe('subscribeToDeviceRegionChanges', () => {
+describe('subscribeToFormattingLocaleChanges', () => {
   it('notifies subscribers when the app returns to the foreground', () => {
     const listener = jest.fn();
-    const unsubscribe = subscribeToDeviceRegionChanges(listener);
+    const unsubscribe = subscribeToFormattingLocaleChanges(listener);
 
     getOnAppStateChange()?.('active');
 
@@ -144,11 +191,25 @@ describe('subscribeToDeviceRegionChanges', () => {
 
   it('stops notifying after unsubscribe', () => {
     const listener = jest.fn();
-    const unsubscribe = subscribeToDeviceRegionChanges(listener);
+    const unsubscribe = subscribeToFormattingLocaleChanges(listener);
     unsubscribe();
 
     getOnAppStateChange()?.('active');
 
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('notifies subscribers only when the flag changes', () => {
+    mockRegionFormattingFlag(true);
+    getFormattingLocale();
+    const listener = jest.fn();
+    const unsubscribe = subscribeToFormattingLocaleChanges(listener);
+
+    getOnStoreChange()?.();
+    mockRegionFormattingFlag(false);
+    getOnStoreChange()?.();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
   });
 });

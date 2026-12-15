@@ -8,6 +8,33 @@ jest.mock('../../../locales/i18n', () => ({
 
 jest.mock('expo-localization', () => ({ getLocales: jest.fn() }));
 
+jest.mock('react-native-device-info', () => ({
+  getVersion: jest.fn().mockReturnValue('8.25.0'),
+}));
+
+jest.mock('../../core/redux', () => ({
+  __esModule: true,
+  default: {
+    store: {
+      getState: () => ({
+        engine: {
+          backgroundState: {
+            RemoteFeatureFlagController: {
+              remoteFeatureFlags: {
+                mobileRegionFormatting: {
+                  enabled: true,
+                  minimumVersion: '8.25.0',
+                },
+              },
+            },
+          },
+        },
+      }),
+      subscribe: jest.fn(),
+    },
+  },
+}));
+
 import { act, renderHook } from '@testing-library/react-hooks';
 import { getAppLocale, useFormatters } from './useFormatters';
 import I18n from '../../../locales/i18n';

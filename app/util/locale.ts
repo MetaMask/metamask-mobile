@@ -1,10 +1,20 @@
 import { AppState } from 'react-native';
 import { getLocales } from 'expo-localization';
 import I18n from '../../locales/i18n';
+import ReduxService from '../core/redux';
+import type { ReduxStore } from '../core/redux/types';
+import type { RootState } from '../reducers';
+import { selectRemoteFeatureFlags } from '../selectors/featureFlagController';
+import { validatedVersionGatedFeatureFlag } from './remoteFeatureFlag';
 
 let cachedDeviceRegion: string | null | undefined;
-const regionListeners = new Set<() => void>();
+const listeners = new Set<() => void>();
 let appStateListenerRegistered = false;
+let storeListenerRegistered = false;
+
+function notifyListeners() {
+  listeners.forEach((listener) => listener());
+}
 
 function ensureAppStateListenerRegistered() {
   if (appStateListenerRegistered) {
@@ -13,10 +23,52 @@ function ensureAppStateListenerRegistered() {
   AppState.addEventListener('change', (state) => {
     if (state === 'active') {
       cachedDeviceRegion = undefined;
-      regionListeners.forEach((listener) => listener());
+      notifyListeners();
     }
   });
   appStateListenerRegistered = true;
+}
+
+function selectMobileRegionFormattingEnabled(state: RootState) {
+  return (
+    validatedVersionGatedFeatureFlag(
+      selectRemoteFeatureFlags(state).mobileRegionFormatting,
+    ) ?? false
+  );
+}
+
+// Remote flags can arrive after launch, so tell listeners when the flag flips
+function ensureStoreListenerRegistered(store: ReduxStore) {
+  if (storeListenerRegistered) {
+    return;
+  }
+  let enabled = selectMobileRegionFormattingEnabled(store.getState());
+  store.subscribe(() => {
+    const nextEnabled = selectMobileRegionFormattingEnabled(store.getState());
+    if (nextEnabled !== enabled) {
+      enabled = nextEnabled;
+      notifyListeners();
+    }
+  });
+  storeListenerRegistered = true;
+}
+
+// Same as getHapticGateOptions: the store doesn't exist yet early in startup
+function getStore() {
+  try {
+    return ReduxService.store;
+  } catch {
+    return undefined;
+  }
+}
+
+function isRegionFormattingEnabled() {
+  const store = getStore();
+  if (!store) {
+    return false;
+  }
+  ensureStoreListenerRegistered(store);
+  return selectMobileRegionFormattingEnabled(store.getState());
 }
 
 function getDeviceRegion(): string | null {
@@ -29,11 +81,11 @@ function getDeviceRegion(): string | null {
 }
 
 // Language changes need no event: Main remounts the navigator when I18n.locale changes
-export function subscribeToDeviceRegionChanges(listener: () => void) {
+export function subscribeToFormattingLocaleChanges(listener: () => void) {
   ensureAppStateListenerRegistered();
-  regionListeners.add(listener);
+  listeners.add(listener);
   return () => {
-    regionListeners.delete(listener);
+    listeners.delete(listener);
   };
 }
 
@@ -81,5 +133,10 @@ function resolveFormattingLocale(
 }
 
 export function getFormattingLocale() {
-  return resolveFormattingLocale(getResolvedAppLanguage(), getDeviceRegion());
+  const appLanguage = getResolvedAppLanguage();
+  // Flag off: language only, as before region formatting
+  if (!isRegionFormattingEnabled()) {
+    return appLanguage;
+  }
+  return resolveFormattingLocale(appLanguage, getDeviceRegion());
 }

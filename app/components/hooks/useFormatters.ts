@@ -24,7 +24,7 @@ const formattersByLocale = new Map<string, Formatters>();
  * Returns formatters memoized per locale. Safe to call outside React; prefer
  * {@link useFormatters} in components.
  *
- * @param locale - Defaults to the app language with the device region ("en-DE").
+ * @param locale - Defaults to the app language, plus the device region when mobileRegionFormatting is on ("en-DE").
  */
 export function getFormatters(
   locale: string = getFormattingLocale(),

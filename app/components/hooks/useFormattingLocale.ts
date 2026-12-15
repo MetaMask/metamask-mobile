@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import {
   getFormattingLocale,
-  subscribeToDeviceRegionChanges,
+  subscribeToFormattingLocaleChanges,
 } from '../../util/locale';
 
-// App language combined with the device region, e.g. "en-DE".
+// App language, plus the device region when mobileRegionFormatting is on, e.g. "en-DE".
 export function useFormattingLocale() {
   return useSyncExternalStore(
-    subscribeToDeviceRegionChanges,
+    subscribeToFormattingLocaleChanges,
     getFormattingLocale,
   );
 }
