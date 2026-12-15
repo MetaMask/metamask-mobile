@@ -558,6 +558,24 @@ describe('PredictMarketChart', () => {
       },
     );
 
+    it('keeps the plot width when hidden Market names are much longer', () => {
+      const { renderChart, series, view } = setupCompactChart(null);
+      const originalPath = view.getByTestId('market-chart-line-a').props.d;
+      // At font scale 2 each name is about 250px wide, wide enough to shrink
+      // the plot if the gutter measured names it never draws, but not so wide
+      // that the chart itself stops rendering.
+      const longNamedSeries = series.map((entry) => ({
+        ...entry,
+        label: 'Candidate Name',
+      }));
+
+      view.rerender(renderChart(longNamedSeries));
+
+      expect(view.getByTestId('market-chart-line-a').props.d).toBe(
+        originalPath,
+      );
+    });
+
     it('announces the timestamp, Market names, and scrubbed values', () => {
       const { chart, view, width } = setupCompactChart(null);
 
