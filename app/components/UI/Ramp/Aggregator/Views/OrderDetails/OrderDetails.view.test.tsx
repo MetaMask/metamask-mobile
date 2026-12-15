@@ -129,4 +129,32 @@ describe('Aggregator OrderDetails — provider removed (TRAM-3417)', () => {
     ).toHaveTextContent(PROVIDER_REMOVED_DESCRIPTION);
     expect(requests()).toBe(0);
   });
+
+  it('hides "Continue order" and shows "Start new order" for a removed-provider sell order', async () => {
+    mockRampAggregatorOrder(ORDER_ID, providerRemovedBody);
+    const { getByText, queryByText } = renderAggregatorOrderDetailsView({
+      orders: [
+        buildPendingOrder({
+          orderType: OrderOrderTypeEnum.Sell,
+          state: FIAT_ORDER_STATES.CREATED,
+          providerRemoved: true,
+          statusDescription: PROVIDER_REMOVED_DESCRIPTION,
+        }),
+      ],
+      orderId: ORDER_ID,
+    });
+
+    await act(async () => undefined);
+
+    expect(
+      queryByText(
+        strings('fiat_on_ramp_aggregator.order_details.continue_order'),
+      ),
+    ).not.toBeOnTheScreen();
+    expect(
+      getByText(
+        strings('fiat_on_ramp_aggregator.order_details.start_new_order'),
+      ),
+    ).toBeOnTheScreen();
+  });
 });

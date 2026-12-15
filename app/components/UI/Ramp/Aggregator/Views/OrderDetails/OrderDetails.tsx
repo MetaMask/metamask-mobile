@@ -304,6 +304,7 @@ const OrderDetails = () => {
           <ScreenLayout.Content>
             {order.orderType === OrderOrderTypeEnum.Sell &&
             !order.sellTxHash &&
+            !order.providerRemoved &&
             order.state === FIAT_ORDER_STATES.CREATED ? (
               <Row>
                 <Button
@@ -318,18 +319,19 @@ const OrderDetails = () => {
               </Row>
             ) : null}
 
-            {order.state !== FIAT_ORDER_STATES.CREATED &&
-              order.state !== FIAT_ORDER_STATES.PENDING && (
-                <Button
-                  size={ButtonSize.Lg}
-                  onPress={handleMakeAnotherPurchase}
-                  label={strings(
-                    'fiat_on_ramp_aggregator.order_details.start_new_order',
-                  )}
-                  variant={ButtonVariants.Primary}
-                  width={ButtonWidthTypes.Full}
-                />
-              )}
+            {(Boolean(order.providerRemoved) ||
+              (order.state !== FIAT_ORDER_STATES.CREATED &&
+                order.state !== FIAT_ORDER_STATES.PENDING)) && (
+              <Button
+                size={ButtonSize.Lg}
+                onPress={handleMakeAnotherPurchase}
+                label={strings(
+                  'fiat_on_ramp_aggregator.order_details.start_new_order',
+                )}
+                variant={ButtonVariants.Primary}
+                width={ButtonWidthTypes.Full}
+              />
+            )}
           </ScreenLayout.Content>
         </ScreenLayout.Footer>
       </ScrollView>
