@@ -56,6 +56,18 @@ const createStyles = (theme: Theme) =>
       width: '100%',
       top: -40,
     },
+    requesterLabel: {
+      position: 'absolute',
+      bottom: '100%',
+      width: '100%',
+      paddingHorizontal: 16,
+      paddingBottom: 16,
+    },
+    requesterLabelText: {
+      ...(theme.typography.sBodyMDMedium as TextStyle),
+      color: theme.brandColors.white,
+      textAlign: 'center',
+    },
     cameraNotAvailableContainer: {
       justifyContent: 'center',
       alignItems: 'center',

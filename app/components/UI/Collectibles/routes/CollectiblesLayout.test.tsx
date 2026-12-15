@@ -59,9 +59,16 @@ jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
 }));
 
 jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/useOpenedPacks',
+  '#app/components/UI/Collectibles/hooks/presentation/useJustOpened',
   () => ({
-    useOpenedPacks: () => ({ data: undefined, isLoading: true }),
+    useJustOpened: (): { data: undefined } => ({ data: undefined }),
+  }),
+);
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPacks',
+  () => ({
+    useCollectiblesPacks: () => ({ data: undefined, isLoading: true }),
   }),
 );
 

@@ -129,9 +129,16 @@ jest.mock('../QRScanner', () => jest.fn(() => null));
 const MockQRScanner = jest.requireMock('../QRScanner') as jest.Mock;
 jest.mock('../AddDeviceToWallet/DeviceAdded', () => {
   const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  return () =>
-    ReactActual.createElement(View, { testID: 'device-added-loader-screen' });
+  const { View, TouchableOpacity } = jest.requireActual('react-native');
+  return ({ onCancel }: { onCancel?: () => void }) =>
+    ReactActual.createElement(
+      View,
+      { testID: 'device-added-loader-screen' },
+      ReactActual.createElement(TouchableOpacity, {
+        testID: 'device-added-cancel',
+        onPress: onCancel,
+      }),
+    );
 });
 
 jest.mock('../AddDeviceToWallet/SyncFailure', () => {
@@ -267,6 +274,26 @@ describe('QRTabSwitcher', () => {
     consoleWarnSpy.mockRestore();
   });
 
+  it('passes the origin and requester name to the scanner', () => {
+    (useRoute as jest.Mock).mockReturnValue({
+      params: {
+        onScanError: jest.fn(),
+        onScanSuccess: jest.fn(),
+        origin: 'dapp-request',
+        requesterName: 'example.com',
+      },
+    });
+
+    renderWithQrSyncState({});
+
+    expect(MockQRScanner.mock.calls.at(-1)?.[0]).toStrictEqual(
+      expect.objectContaining({
+        origin: 'dapp-request',
+        requesterName: 'example.com',
+      }),
+    );
+  });
+
   it('renders scanner interface without tab controls', () => {
     (useRoute as jest.Mock).mockReturnValue({
       params: {
@@ -346,6 +373,21 @@ describe('QRTabSwitcher', () => {
     });
 
     fireEvent.press(UNSAFE_getByType(ButtonIcon));
+
+    await waitFor(() => {
+      expect(mockCancelSession).toHaveBeenCalledTimes(1);
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('cancels and navigates back on one press from the waiting screen', async () => {
+    const { getByTestId } = renderAddDeviceFlow({
+      phase: QrSyncPhases.AWAITING_SYNC_READY,
+    });
+
+    expect(getByTestId('device-added-loader-screen')).toBeOnTheScreen();
+
+    fireEvent.press(getByTestId('device-added-cancel'));
 
     await waitFor(() => {
       expect(mockCancelSession).toHaveBeenCalledTimes(1);

@@ -179,11 +179,6 @@
       "count": 1
     }
   },
-  "app/components/UI/CollectibleOverview/index.js": {
-    "@metamask/design-tokens/spacing-grid": {
-      "count": 3
-    }
-  },
   "app/components/UI/ConnectHeader/index.tsx": {
     "@metamask/design-tokens/spacing-grid": {
       "count": 2
