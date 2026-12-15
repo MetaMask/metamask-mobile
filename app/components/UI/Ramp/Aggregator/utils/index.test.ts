@@ -2,14 +2,13 @@ import {
   Order,
   QuoteResponse,
   SellQuoteResponse,
-} from '@consensys/on-ramp-sdk';
-import {
   AggregatorNetwork,
   CryptoCurrency,
   OrderOrderTypeEnum,
   Provider,
   QuoteSortMetadata,
-} from '@consensys/on-ramp-sdk/dist/API';
+  QuoteSortBy,
+} from '@metamask/money-mvmt-sdk';
 import {
   timeToDescription,
   TimeDescriptions,
@@ -31,7 +30,6 @@ import {
 } from '.';
 import { FIAT_ORDER_STATES } from '../../../../../constants/on-ramp';
 import { FiatOrder, RampType } from '../../../../../reducers/fiatOrders/types';
-import { QuoteSortBy } from '@consensys/on-ramp-sdk/dist/IOnRampSdk';
 // eslint-disable-next-line import-x/no-namespace
 import * as IntlModule from '../../../../../util/intl';
 

@@ -29,11 +29,16 @@ interface MoneyActionButtonRowProps {
 }
 
 const styles = StyleSheet.create({
+  slot: {
+    flex: 1,
+  },
   buttonContainer: {
     flex: 1,
     overflow: 'hidden',
   },
 });
+
+const BUTTON_CLASS_NAME = 'min-w-0 py-3';
 
 const MoneyActionButtonRow = ({
   add,
@@ -47,38 +52,44 @@ const MoneyActionButtonRow = ({
     className="gap-2 px-4 pb-2 pt-8"
     testID={MoneyActionButtonRowTestIds.CONTAINER}
   >
-    <MainActionButtonGlass
-      iconName={IconName.Add}
-      label={strings('money.action.add')}
-      onPress={add.onPress}
-      isDisabled={add.disabled}
-      testID={MoneyActionButtonRowTestIds.ADD_BUTTON}
-      className="py-3"
-      containerStyle={styles.buttonContainer}
-      isGlass={isGlass}
-    />
-    <MainActionButtonGlass
-      iconName={IconName.Arrow2UpRight}
-      label={strings('money.action.move')}
-      onPress={transfer.onPress}
-      isDisabled={transfer.disabled}
-      testID={MoneyActionButtonRowTestIds.TRANSFER_BUTTON}
-      className="py-3"
-      containerStyle={styles.buttonContainer}
-      isGlass={isGlass}
-    />
-    <MainActionButtonGlass
-      iconName={IconName.Card}
-      label={strings('money.action.card')}
-      onPress={card.onPress}
-      isDisabled={card.disabled}
-      testID={MoneyActionButtonRowTestIds.CARD_BUTTON}
-      className="py-3"
-      containerStyle={styles.buttonContainer}
-      isGlass={isGlass}
-    />
+    <Box style={styles.slot}>
+      <MainActionButtonGlass
+        iconName={IconName.Add}
+        label={strings('money.action.add')}
+        onPress={add.onPress}
+        isDisabled={add.disabled}
+        testID={MoneyActionButtonRowTestIds.ADD_BUTTON}
+        className={BUTTON_CLASS_NAME}
+        containerStyle={styles.buttonContainer}
+        isGlass={isGlass}
+      />
+    </Box>
+    <Box style={styles.slot}>
+      <MainActionButtonGlass
+        iconName={IconName.Arrow2UpRight}
+        label={strings('money.action.move')}
+        onPress={transfer.onPress}
+        isDisabled={transfer.disabled}
+        testID={MoneyActionButtonRowTestIds.TRANSFER_BUTTON}
+        className={BUTTON_CLASS_NAME}
+        containerStyle={styles.buttonContainer}
+        isGlass={isGlass}
+      />
+    </Box>
+    <Box style={styles.slot}>
+      <MainActionButtonGlass
+        iconName={IconName.Card}
+        label={strings('money.action.card')}
+        onPress={card.onPress}
+        isDisabled={card.disabled}
+        testID={MoneyActionButtonRowTestIds.CARD_BUTTON}
+        className={BUTTON_CLASS_NAME}
+        containerStyle={styles.buttonContainer}
+        isGlass={isGlass}
+      />
+    </Box>
     {details ? (
-      <Box className="flex-1">
+      <Box style={styles.slot}>
         <MainActionButtonGlass
           iconName={IconName.Bank}
           label={strings('money.action.details')}
@@ -92,7 +103,7 @@ const MoneyActionButtonRow = ({
           onPress={details.onPress}
           isDisabled={details.disabled}
           testID={MoneyActionButtonRowTestIds.DETAILS_BUTTON}
-          className="py-3"
+          className={BUTTON_CLASS_NAME}
           containerStyle={styles.buttonContainer}
           isGlass={isGlass}
         />

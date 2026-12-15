@@ -43,8 +43,11 @@ const TRANSACTION_TYPE_TO_RAMP_SURFACE: Partial<
 export function useFiatConfirm() {
   const transactionMetadata = useTransactionMetadataRequest();
   const fiatPayment = useTransactionPayFiatPayment();
-  const { setIsHeadlessBuyInProgress, setHeadlessBuyError } =
-    useConfirmationContext();
+  const {
+    setHeadlessBuyError,
+    setIsConfirmationSubmitting,
+    setIsHeadlessBuyInProgress,
+  } = useConfirmationContext();
   const { startHeadlessBuy } = useHeadlessBuy();
   const totals = useTransactionPayTotals();
 
@@ -58,6 +61,7 @@ export function useFiatConfirm() {
     const amountFiat = Number(fiatPayment?.amountFiat);
 
     if (!rampsQuote || !assetId || !amountFiat) {
+      setIsConfirmationSubmitting(false);
       log('Fiat payment missing required data', {
         hasQuote: Boolean(rampsQuote),
         assetId,
@@ -72,6 +76,7 @@ export function useFiatConfirm() {
       setIsHeadlessBuyInProgress(false);
 
       if (!transactionMetadata?.id) {
+        setIsConfirmationSubmitting(false);
         log('Fiat test funding source missing transaction metadata');
         return;
       }
@@ -87,6 +92,7 @@ export function useFiatConfirm() {
     }
 
     setIsHeadlessBuyInProgress(true);
+    let orderCreated = false;
 
     // Fee-on-top: the on-ramp adds its provider fee on top of what we request,
     // so subtract that fee from the total to get the amount to buy. The user is
@@ -116,6 +122,7 @@ export function useFiatConfirm() {
             if (!transactionMetadata?.id) {
               return;
             }
+            orderCreated = true;
             Engine.context.TransactionPayController.updateFiatPayment({
               transactionId: transactionMetadata.id,
               callback: (fp) => {
@@ -124,6 +131,9 @@ export function useFiatConfirm() {
             });
           },
           onError: (error: HeadlessBuyError) => {
+            if (!orderCreated) {
+              setIsConfirmationSubmitting(false);
+            }
             setIsHeadlessBuyInProgress(false);
             setHeadlessBuyError(
               error.message ??
@@ -131,6 +141,9 @@ export function useFiatConfirm() {
             );
           },
           onClose: () => {
+            if (!orderCreated) {
+              setIsConfirmationSubmitting(false);
+            }
             setIsHeadlessBuyInProgress(false);
             setHeadlessBuyError(undefined);
           },
@@ -140,6 +153,7 @@ export function useFiatConfirm() {
       // Defense in depth: the real startHeadlessBuy reports via onError and
       // does not throw, but mocks or future callers that throw would still
       // leave the preparing spinner on without this catch.
+      setIsConfirmationSubmitting(false);
       setIsHeadlessBuyInProgress(false);
       setHeadlessBuyError(
         error instanceof Error
@@ -150,10 +164,11 @@ export function useFiatConfirm() {
   }, [
     fiatTestOptions?.testFundingSource,
     fiatPayment,
-    totals,
     setHeadlessBuyError,
+    setIsConfirmationSubmitting,
     setIsHeadlessBuyInProgress,
     startHeadlessBuy,
+    totals,
     transactionMetadata?.id,
     transactionMetadata?.txParams?.from,
     transactionMetadata?.type,

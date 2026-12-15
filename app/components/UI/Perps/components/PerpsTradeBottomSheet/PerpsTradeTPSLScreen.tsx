@@ -31,19 +31,14 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  StyleSheet,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type TextInput,
-} from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
 import Keypad from '../../../../Base/Keypad';
 import { TP_SL_VIEW_CONFIG } from '../../constants/perpsConfig';
 import { usePerpsTPSLForm } from '../../hooks/usePerpsTPSLForm';
+import { useScrollSectionIntoView } from '../../hooks/useScrollSectionIntoView';
 import {
   formatLiquidationDistance,
   formatPerpsFiat,
@@ -232,8 +227,8 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
     stopLossPrice: null,
     stopLossPercentage: null,
   });
-  const scrollViewRef = useRef<ScrollView>(null);
-  const scrollOffsetRef = useRef(0);
+  const { scrollViewRef, onScroll, scrollToSection } =
+    useScrollSectionIntoView();
   const takeProfitSectionRef = useRef<View>(null);
   const stopLossSectionRef = useRef<View>(null);
   // A limit order can reach this screen before its price is set, so fall back
@@ -453,50 +448,18 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
     ],
   );
 
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
-    },
-    [],
-  );
-
   // The keypad shrinks the scroll viewport, so keep the focused section — and
   // the validation message underneath it — inside what is left.
-  const scrollSectionIntoView = useCallback((input: TPSLInput) => {
-    const section =
-      input === 'takeProfitPrice' || input === 'takeProfitPercentage'
-        ? takeProfitSectionRef.current
-        : stopLossSectionRef.current;
-    const scrollView = scrollViewRef.current;
-    if (!section || !scrollView) {
-      return;
-    }
-
-    section.measureInWindow((_x, sectionY, _width, sectionHeight) => {
-      (scrollView as unknown as View).measureInWindow(
-        (_viewX, viewY, _viewWidth, viewHeight) => {
-          const margin = 16;
-          const sectionBottom = sectionY + sectionHeight;
-          const visibleBottom = viewY + viewHeight - margin;
-          const visibleTop = viewY + margin;
-
-          let delta = 0;
-          if (sectionBottom > visibleBottom) {
-            delta = sectionBottom - visibleBottom;
-          } else if (sectionY < visibleTop) {
-            delta = sectionY - visibleTop;
-          }
-
-          if (Math.abs(delta) > 1) {
-            scrollView.scrollTo({
-              y: Math.max(0, scrollOffsetRef.current + delta),
-              animated: true,
-            });
-          }
-        },
+  const scrollSectionIntoView = useCallback(
+    (input: TPSLInput) => {
+      scrollToSection(
+        input === 'takeProfitPrice' || input === 'takeProfitPercentage'
+          ? takeProfitSectionRef.current
+          : stopLossSectionRef.current,
       );
-    });
-  }, []);
+    },
+    [scrollToSection],
+  );
 
   // Runs after the keypad mounts and after a validation message changes the
   // section height.
@@ -608,7 +571,7 @@ const PerpsTradeTPSLScreen: React.FC<PerpsTradeTPSLScreenProps> = ({
       <ScrollView
         ref={scrollViewRef}
         style={styles.scrollView}
-        onScroll={handleScroll}
+        onScroll={onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

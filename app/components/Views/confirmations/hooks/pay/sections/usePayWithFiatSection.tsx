@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
-import { PaymentType } from '@consensys/on-ramp-sdk/dist/API';
+import { PaymentType } from '@metamask/money-mvmt-sdk';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../../../../locales/i18n';
 import PaymentMethodIcon from '../../../../../UI/Ramp/Aggregator/components/PaymentMethodIcon';
