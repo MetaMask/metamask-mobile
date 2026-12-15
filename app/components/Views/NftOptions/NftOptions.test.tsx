@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import { Alert } from 'react-native';
@@ -155,12 +156,11 @@ describe('NftOptions', () => {
     fireEvent.press(getByText('View on OpenSea'));
 
     expect(mockDismissModal).toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://opensea.io/assets/ethereum/${mockCollectible.address}/${mockCollectible.tokenId}`,
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to OpenSea testnets URL on Sepolia', () => {
@@ -169,12 +169,11 @@ describe('NftOptions', () => {
     const { getByText } = render(<NftOptions />);
     fireEvent.press(getByText('View on OpenSea'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://testnets.opensea.io/assets/sepolia/${mockCollectible.address}/${mockCollectible.tokenId}`,
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to OpenSea with matic path on Polygon', () => {
@@ -183,12 +182,11 @@ describe('NftOptions', () => {
     const { getByText } = render(<NftOptions />);
     fireEvent.press(getByText('View on OpenSea'));
 
-    expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://opensea.io/assets/matic/${mockCollectible.address}/${mockCollectible.tokenId}`,
-      },
-    });
+      }),
+    );
   });
 
   it('removes NFT and shows alert when remove option is pressed', () => {

@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { ActivityIndicator } from 'react-native';
 import AddCustomToken from './AddCustomToken';
@@ -388,10 +389,12 @@ describe('AddCustomToken', () => {
         ),
       );
 
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: { url: 'https://etherscan.io', title: 'Etherscan' },
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({
+          url: 'https://etherscan.io',
+          title: 'Etherscan',
+        }),
+      );
     });
 
     it('passes undefined when the network has no block explorer', async () => {
@@ -409,10 +412,9 @@ describe('AddCustomToken', () => {
         ),
       );
 
-      expect(mockNavigate).toHaveBeenCalledWith('Webview', {
-        screen: 'SimpleWebview',
-        params: { url: undefined, title: undefined },
-      });
+      expect(mockNavigate).toHaveBeenCalledWith(
+        ...expectedWebviewNavigation({ url: undefined, title: undefined }),
+      );
     });
   });
 

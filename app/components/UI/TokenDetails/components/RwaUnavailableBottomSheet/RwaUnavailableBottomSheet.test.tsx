@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { InteractionManager } from 'react-native';
@@ -172,12 +173,9 @@ describe('RwaUnavailableBottomSheet', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith(
-      'Webview',
-      expect.objectContaining({
-        screen: 'SimpleWebview',
-        params: expect.objectContaining({
-          url: 'https://docs.ondo.finance/ondo-global-markets/eligibility',
-        }),
+      ...expectedWebviewNavigation({
+        url: 'https://docs.ondo.finance/ondo-global-markets/eligibility',
+        title: 'See Ondo eligibility requirements',
       }),
     );
   });

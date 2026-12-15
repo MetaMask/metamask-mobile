@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import type { TransactionMeta } from '@metamask/transaction-controller';
@@ -139,13 +140,12 @@ describe('PredictDetails', () => {
     expect(getByText('Place another prediction')).toBeOnTheScreen();
 
     fireEvent.press(getByText('View on Polymarket'));
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         title: 'Polymarket',
         url: 'https://polymarket.com/event/broncos-afc-west',
-      },
-    });
+      }),
+    );
   });
 
   it('renders cashed out activity with prediction context instead of an amount header', () => {
