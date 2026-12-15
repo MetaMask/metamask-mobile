@@ -139,6 +139,7 @@ export function AddJourneyModal({ open, onClose, onCreated }: AddJourneyModalPro
                 <datalist id="existing-skills">
                   <option value="kalshi-kyc-visual-testing" />
                   <option value="kalshi-kyc-linking-visual-testing" />
+                  <option value="kalshi-kyc-step-up-visual-testing" />
                 </datalist>
               </div>
 

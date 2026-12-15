@@ -42,7 +42,8 @@ export async function GET(request: Request) {
          case skill
            when 'kalshi-kyc-visual-testing' then 1
            when 'kalshi-kyc-linking-visual-testing' then 2
-           else 3
+           when 'kalshi-kyc-step-up-visual-testing' then 3
+           else 4
          end asc,
          coalesce(skill, 'zzz') asc,
          display_order asc,
