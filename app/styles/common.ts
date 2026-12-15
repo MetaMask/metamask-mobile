@@ -46,9 +46,13 @@ export const colors = {
   rewardsMemberOrange: '#F58C40',
   rewardsMemberOrangeTransparent: '#F58C4000',
   rewardsMemberLabel: '#D97326',
-  // MetaMask Orange Pro Hub brand background color — not in the shared
+  // MetaMask Orange Pro Hub brand colors — not in the shared
   // design-token palette. Sourced from Figma (Orange Hub 1705-41563).
   orangeHubBackgroundDark: '#28001A',
+  orangeHubHeroCream: '#FFE4B5',
+  orangeHubHeroGold: '#F8C468',
+  orangeHubHeroTangerine: '#FF8547',
+  orangeHubHeroOrange: '#FF5A14',
 };
 
 export const onboardingCarouselColors: Record<

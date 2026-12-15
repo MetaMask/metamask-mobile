@@ -1,6 +1,7 @@
 import MaskedView from '@react-native-masked-view/masked-view';
 import React from 'react';
-import { Image, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {
   Box,
   BoxAlignItems,
@@ -20,12 +21,22 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-import orangeHeroTextFill from '../../../../../images/orange-hero-text-fill.png';
+import { colors as commonColors } from '../../../../../styles/common';
 import { ProHubTestIds } from '../../ProHub.testIds';
 import {
   isActiveMembershipStatus,
   type MembershipBannerModel,
 } from '../MembershipBanner/MembershipBanner.utils';
+
+const ORANGE_HERO_GRADIENT_COLORS = [
+  commonColors.orangeHubHeroCream,
+  commonColors.orangeHubHeroGold,
+  commonColors.orangeHubHeroTangerine,
+  commonColors.orangeHubHeroOrange,
+];
+const ORANGE_HERO_GRADIENT_LOCATIONS = [0, 0.35, 0.7, 1];
+const ORANGE_HERO_GRADIENT_START = { x: 0.3, y: 0 };
+const ORANGE_HERO_GRADIENT_END = { x: 0.7, y: 1 };
 
 interface MembershipHeroProps {
   /** Formatted membership value, such as `+$192.34`. */
@@ -40,13 +51,7 @@ interface MembershipHeroProps {
 
 const styles = StyleSheet.create({
   link: { alignSelf: 'flex-start' },
-  maskedText: { alignSelf: 'flex-start' },
-  fillContainer: { position: 'relative' },
-  fillImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
-  },
+  maskedView: { width: '100%' },
   hiddenText: { opacity: 0 },
   heroDisplayText: { fontSize: 60, lineHeight: 60 },
 });
@@ -130,15 +135,13 @@ const MembershipHero = ({
             ) : null}
           </Box>
           <Box className="mt-2">
-            <MaskedView maskElement={earningsMask} style={styles.maskedText}>
-              <Box style={styles.fillContainer}>
-                <Image
-                  source={orangeHeroTextFill}
-                  resizeMode="cover"
-                  fadeDuration={0}
-                  style={styles.fillImage}
-                  accessible={false}
-                />
+            <MaskedView maskElement={earningsMask} style={styles.maskedView}>
+              <LinearGradient
+                colors={ORANGE_HERO_GRADIENT_COLORS}
+                locations={ORANGE_HERO_GRADIENT_LOCATIONS}
+                start={ORANGE_HERO_GRADIENT_START}
+                end={ORANGE_HERO_GRADIENT_END}
+              >
                 <SensitiveText
                   variant={TextVariant.AmountDisplayLg}
                   fontFamily={FontFamily.Hero}
@@ -151,20 +154,18 @@ const MembershipHero = ({
                 >
                   {amount}
                 </SensitiveText>
-              </Box>
+              </LinearGradient>
             </MaskedView>
           </Box>
         </>
       ) : (
-        <MaskedView maskElement={welcomeMask} style={styles.maskedText}>
-          <Box style={styles.fillContainer}>
-            <Image
-              source={orangeHeroTextFill}
-              resizeMode="cover"
-              fadeDuration={0}
-              style={styles.fillImage}
-              accessible={false}
-            />
+        <MaskedView maskElement={welcomeMask} style={styles.maskedView}>
+          <LinearGradient
+            colors={ORANGE_HERO_GRADIENT_COLORS}
+            locations={ORANGE_HERO_GRADIENT_LOCATIONS}
+            start={ORANGE_HERO_GRADIENT_START}
+            end={ORANGE_HERO_GRADIENT_END}
+          >
             <Text
               variant={TextVariant.AmountDisplayLg}
               fontFamily={FontFamily.Hero}
@@ -175,7 +176,7 @@ const MembershipHero = ({
             >
               {strings('pro_hub.welcome_title')}
             </Text>
-          </Box>
+          </LinearGradient>
         </MaskedView>
       )}
       <Pressable
