@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import render from '#app/util/test/renderWithProvider';
 import { strings } from '../../../../../locales/i18n';
 import { GreatestHitsSection } from '#app/components/UI/Collectibles/components/GreatestHitsSection';
@@ -15,9 +15,9 @@ const card = {
 };
 
 jest.mock(
-  '#app/components/UI/Collectibles/hooks/collectibles-api/useOpenedPacks',
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPacks',
   () => ({
-    useOpenedPacks: () => ({
+    useCollectiblesPacks: () => ({
       data: [{ card }, { card }],
       isLoading: false,
     }),
@@ -30,8 +30,16 @@ const cardButtonName = strings('collectibles.collection.card_label', {
 });
 
 describe('GreatestHitsSection', () => {
-  it('shows the card with its value and grade', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('shows the card with its value and grade', async () => {
+    jest.useFakeTimers();
     render(<GreatestHitsSection />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(0);
+    });
 
     expect(
       screen.getByText(strings('collectibles.landing.greatest_hits')),
