@@ -5,7 +5,8 @@ import {
   TransactionType,
   hasTransactionType,
 } from '@metamask/transaction-controller';
-import { uniq } from 'lodash';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../constants/predict-transactions';
+import uniq from 'lodash/uniq';
 import { Hex } from '@metamask/utils';
 import { BridgeHistoryItem } from '@metamask/bridge-status-controller';
 import { AddressBookControllerState } from '@metamask/address-book-controller';
@@ -14,7 +15,7 @@ import { decodeErc20Transfer } from '../transactions/erc20-transfer';
 export const PAY_TYPES = [
   TransactionType.moneyAccountDeposit,
   TransactionType.perpsDeposit,
-  TransactionType.predictDeposit,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
 ];
 
 /**

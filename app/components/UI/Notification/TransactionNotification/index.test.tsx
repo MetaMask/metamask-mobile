@@ -1,17 +1,19 @@
 import React from 'react';
-import { fireEvent } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import {
   TransactionStatus,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import TransactionNotification from './index';
+import TransactionNotification, { DECODE_FALLBACK_MS } from './index';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../util/test/initial-root-state';
 import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../../core/NavigationService';
 import { selectLocalActivityItemsByIdentifier } from '../../../../selectors/activity';
+import decodeTransaction from '../../TransactionElement/utils';
+import { strings } from '../../../../../locales/i18n';
 import { mapTransactionToActivityItem } from '../../Transactions/AssetDetailsActivityListItem.utils';
-import { BaseNotificationTestIds } from '../../../../component-library/components-temp/BaseNotification/BaseNotification.testIds';
 
 const mockNavigate = jest.fn();
 
@@ -60,39 +62,56 @@ const createTransaction = (
 
 const renderTransactionNotification = (
   transaction: TransactionMeta = createTransaction(),
+  smartTransactions: { txHash: string }[] = [],
+  initialStatus = 'success',
 ) => {
   const onDismissComplete = jest.fn();
-  const view = renderWithProvider(
+  const renderElement = (status: string) => (
     <TransactionNotification
       currentNotification={{
         id: 'notification-1',
-        status: 'success',
+        status,
         transaction: { id: TRANSACTION_ID, nonce: '721' },
       }}
       onClose={jest.fn()}
       onDismissComplete={onDismissComplete}
-      dismissDuration={5000}
-    />,
-    {
-      state: {
-        engine: {
-          backgroundState: {
-            ...backgroundState,
-            TransactionController: {
-              ...backgroundState.TransactionController,
-              transactions: [transaction],
+    />
+  );
+  const view = renderWithProvider(renderElement(initialStatus), {
+    state: {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          TransactionController: {
+            ...backgroundState.TransactionController,
+            transactions: [transaction],
+          },
+          SmartTransactionsController: {
+            smartTransactionsState: {
+              smartTransactions: {
+                '0x1': smartTransactions,
+              },
             },
           },
         },
       },
     },
-  );
-  return { ...view, onDismissComplete };
+  });
+  const rerenderWithStatus = (status: string) =>
+    view.rerender(renderElement(status));
+  return { ...view, onDismissComplete, rerenderWithStatus };
 };
 
-const pressNotification = async (
-  findByTestId: ReturnType<typeof renderWithProvider>['findByTestId'],
-) => fireEvent.press(await findByTestId(BaseNotificationTestIds.CONTAINER));
+const mockToast = jest.mocked(toast);
+
+const lastToastOptions = () => mockToast.mock.calls.at(-1)?.[0] ?? {};
+
+const pressNotification = async () => {
+  await waitFor(() => expect(mockToast).toHaveBeenCalled());
+  act(() => {
+    lastToastOptions().titleProps?.onPress?.({} as never);
+  });
+};
 
 describe('TransactionNotification', () => {
   beforeEach(() => {
@@ -108,10 +127,79 @@ describe('TransactionNotification', () => {
     );
   });
 
-  it('opens the redesigned activity details and dismisses the toast when pressed', async () => {
-    const { findByTestId, onDismissComplete } = renderTransactionNotification();
+  it('shows the transaction as a toast titled by its decoded key', async () => {
+    jest
+      .mocked(decodeTransaction)
+      .mockResolvedValueOnce([{ notificationKey: 'Decoded title' }, {}]);
 
-    await pressNotification(findByTestId);
+    renderTransactionNotification();
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1));
+    expect(lastToastOptions()).toMatchObject({
+      title: 'Decoded title',
+      hasNoTimeout: false,
+      severity: ToastSeverity.Success,
+    });
+  });
+
+  it('shows the toast when the transaction is not found', async () => {
+    renderTransactionNotification(createTransaction({ id: 'another-tx' }));
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1));
+  });
+
+  it('does not show a submitted notification for a smart transaction', async () => {
+    renderTransactionNotification(
+      createTransaction({ status: TransactionStatus.submitted }),
+      [{ txHash: TRANSACTION_HASH }],
+    );
+
+    await waitFor(() => expect(decodeTransaction).toHaveBeenCalled());
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fails', async () => Promise.reject(new Error('boom'))],
+    ['never finishes', async () => new Promise<never>(() => null)],
+  ])('shows the status title when decoding %s', async (_label, decode) => {
+    jest.mocked(decodeTransaction).mockImplementationOnce(decode);
+
+    renderTransactionNotification();
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledTimes(1), {
+      timeout: DECODE_FALLBACK_MS * 2,
+    });
+    expect(lastToastOptions().title).toBe(
+      strings('notifications.success_title', { nonce: 721 }),
+    );
+  });
+
+  it('ignores a decode that finishes after a newer one', async () => {
+    let resolvePendingDecode: (value: object[]) => void = () => undefined;
+    jest
+      .mocked(decodeTransaction)
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolvePendingDecode = resolve;
+        }),
+      )
+      .mockResolvedValue([{ notificationKey: 'Confirmed' }, {}]);
+    const view = renderTransactionNotification(undefined, [], 'pending');
+
+    view.rerenderWithStatus('success');
+    await waitFor(() => expect(lastToastOptions().title).toBe('Confirmed'));
+    await act(async () => {
+      resolvePendingDecode([{ notificationKey: 'Pending' }, {}]);
+    });
+
+    expect(lastToastOptions().title).toBe('Confirmed');
+    expect(toast.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('opens the redesigned activity details and dismisses the toast when pressed', async () => {
+    const { onDismissComplete } = renderTransactionNotification();
+
+    await pressNotification();
 
     expect(onDismissComplete).toHaveBeenCalledTimes(1);
     expect(mockNavigate).toHaveBeenCalledTimes(2);
@@ -147,10 +235,9 @@ describe('TransactionNotification', () => {
     'does not navigate again when %s is already open',
     async (_label, name, params) => {
       mockGetCurrentRoute.mockReturnValue({ key: 'details', name, params });
-      const { findByTestId, onDismissComplete } =
-        renderTransactionNotification();
+      const { onDismissComplete } = renderTransactionNotification();
 
-      await pressNotification(findByTestId);
+      await pressNotification();
 
       expect(onDismissComplete).toHaveBeenCalledTimes(1);
       expect(mockNavigate).not.toHaveBeenCalled();
@@ -163,9 +250,9 @@ describe('TransactionNotification', () => {
       name: Routes.ACTIVITY_DETAILS,
       params: { chainId: 'eip155:59144', txIdentifier: '0xdef' },
     });
-    const { findByTestId } = renderTransactionNotification();
+    renderTransactionNotification();
 
-    await pressNotification(findByTestId);
+    await pressNotification();
 
     expect(mockNavigate).toHaveBeenNthCalledWith(2, Routes.ACTIVITY_DETAILS, {
       chainId: 'eip155:59144',
@@ -175,9 +262,9 @@ describe('TransactionNotification', () => {
 
   it('falls back to the confirmations details when the redesigned screen cannot resolve the transaction', async () => {
     mockSelectLocalActivityItemsByIdentifier.mockReturnValue(new Map());
-    const { findByTestId } = renderTransactionNotification();
+    renderTransactionNotification();
 
-    await pressNotification(findByTestId);
+    await pressNotification();
 
     expect(mockNavigate).toHaveBeenNthCalledWith(
       2,
@@ -189,11 +276,9 @@ describe('TransactionNotification', () => {
   });
 
   it('falls back to the confirmations details without throwing when the chain id is malformed', async () => {
-    const { findByTestId } = renderTransactionNotification(
-      createTransaction({ chainId: '0xzz' }),
-    );
+    renderTransactionNotification(createTransaction({ chainId: '0xzz' }));
 
-    await pressNotification(findByTestId);
+    await pressNotification();
 
     expect(mockNavigate).toHaveBeenNthCalledWith(
       2,

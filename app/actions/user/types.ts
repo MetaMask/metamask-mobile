@@ -13,6 +13,8 @@ export enum UserActionType {
   PASSWORD_UNSET = 'PASSWORD_UNSET',
   SEEDPHRASE_BACKED_UP = 'SEEDPHRASE_BACKED_UP',
   SEEDPHRASE_NOT_BACKED_UP = 'SEEDPHRASE_NOT_BACKED_UP',
+  SRP_BACKED_UP = 'SRP_BACKED_UP',
+  SRP_NOT_BACKED_UP = 'SRP_NOT_BACKED_UP',
   BACK_UP_SEEDPHRASE_VISIBLE = 'BACK_UP_SEEDPHRASE_VISIBLE',
   BACK_UP_SEEDPHRASE_NOT_VISIBLE = 'BACK_UP_SEEDPHRASE_NOT_VISIBLE',
   PROTECT_MODAL_VISIBLE = 'PROTECT_MODAL_VISIBLE',
@@ -29,8 +31,8 @@ export enum UserActionType {
   SET_MUSD_CONVERSION_EDUCATION_SEEN = 'SET_MUSD_CONVERSION_EDUCATION_SEEN',
   SET_MUSD_CONVERSION_ASSET_DETAIL_CTA_SEEN = 'SET_MUSD_CONVERSION_ASSET_DETAIL_CTA_SEEN',
   CLEAR_MUSD_CONVERSION_ASSET_DETAIL_CTAS_SEEN = 'CLEAR_MUSD_CONVERSION_ASSET_DETAIL_CTAS_SEEN',
-  SET_MONEY_ONBOARDING_SEEN = 'SET_MONEY_ONBOARDING_SEEN',
   SET_MONEY_SPLASH_SEEN = 'SET_MONEY_SPLASH_SEEN',
+  SET_VBA_SPLASH_SEEN = 'SET_VBA_SPLASH_SEEN',
   SET_MONEY_EARN_BANNER_DISMISSED = 'SET_MONEY_EARN_BANNER_DISMISSED',
   CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS = 'CLEAR_MONEY_EARN_BANNER_DISMISSED_TOKENS',
   SET_TOKEN_OVERVIEW_CHART_TYPE = 'SET_TOKEN_OVERVIEW_CHART_TYPE',
@@ -41,6 +43,7 @@ export enum UserActionType {
   SET_PENDING_APP_INSTALL = 'SET_PENDING_APP_INSTALL',
   CLEAR_PENDING_APP_INSTALL = 'CLEAR_PENDING_APP_INSTALL',
   SET_BRIDGE_LIMIT_TAB_SEEN = 'SET_BRIDGE_LIMIT_TAB_SEEN',
+  SET_BRIDGE_RECURRING_TAB_SEEN = 'SET_BRIDGE_RECURRING_TAB_SEEN',
 }
 
 // User actions
@@ -62,6 +65,14 @@ export type SeedphraseBackedUpAction =
 
 export type SeedphraseNotBackedUpAction =
   Action<UserActionType.SEEDPHRASE_NOT_BACKED_UP>;
+
+export type SrpBackedUpAction = Action<UserActionType.SRP_BACKED_UP> & {
+  payload: { keyringId: string };
+};
+
+export type SrpNotBackedUpAction = Action<UserActionType.SRP_NOT_BACKED_UP> & {
+  payload: { keyringId: string };
+};
 
 export type BackUpSeedphraseVisibleAction =
   Action<UserActionType.BACK_UP_SEEDPHRASE_VISIBLE>;
@@ -122,13 +133,13 @@ export type SetMusdConversionAssetDetailCtaSeenAction =
 export type ClearMusdConversionAssetDetailCtasSeenAction =
   Action<UserActionType.CLEAR_MUSD_CONVERSION_ASSET_DETAIL_CTAS_SEEN>;
 
-export type SetMoneyOnboardingSeenAction =
-  Action<UserActionType.SET_MONEY_ONBOARDING_SEEN> & {
+export type SetMoneySplashSeenAction =
+  Action<UserActionType.SET_MONEY_SPLASH_SEEN> & {
     payload: { seen: boolean };
   };
 
-export type SetMoneySplashSeenAction =
-  Action<UserActionType.SET_MONEY_SPLASH_SEEN> & {
+export type SetVbaSplashSeenAction =
+  Action<UserActionType.SET_VBA_SPLASH_SEEN> & {
     payload: { seen: boolean };
   };
 
@@ -174,6 +185,9 @@ export type ClearPendingAppInstallAction =
 export type SetBridgeLimitTabSeenAction =
   Action<UserActionType.SET_BRIDGE_LIMIT_TAB_SEEN>;
 
+export type SetBridgeRecurringTabSeenAction =
+  Action<UserActionType.SET_BRIDGE_RECURRING_TAB_SEEN>;
+
 /**
  * User actions union type
  */
@@ -186,6 +200,8 @@ export type UserAction =
   | PasswordUnsetAction
   | SeedphraseBackedUpAction
   | SeedphraseNotBackedUpAction
+  | SrpBackedUpAction
+  | SrpNotBackedUpAction
   | BackUpSeedphraseVisibleAction
   | BackUpSeedphraseNotVisibleAction
   | ProtectModalVisibleAction
@@ -202,8 +218,8 @@ export type UserAction =
   | SetMusdConversionEducationSeenAction
   | SetMusdConversionAssetDetailCtaSeenAction
   | ClearMusdConversionAssetDetailCtasSeenAction
-  | SetMoneyOnboardingSeenAction
   | SetMoneySplashSeenAction
+  | SetVbaSplashSeenAction
   | SetMoneyEarnBannerDismissedAction
   | ClearMoneyEarnBannerDismissedTokensAction
   | SetTokenOverviewChartTypeAction
@@ -213,4 +229,5 @@ export type UserAction =
   | SetAppInstallEventFiredAction
   | SetPendingAppInstallAction
   | ClearPendingAppInstallAction
-  | SetBridgeLimitTabSeenAction;
+  | SetBridgeLimitTabSeenAction
+  | SetBridgeRecurringTabSeenAction;

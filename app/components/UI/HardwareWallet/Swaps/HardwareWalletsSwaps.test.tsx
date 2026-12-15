@@ -17,10 +17,13 @@ import {
 } from './HardwareWalletsSwaps.state';
 import { HardwareWalletsSwaps } from './HardwareWalletsSwaps';
 import { HardwareWalletsSwapsSelectorsIDs } from './HardwareWalletsSwaps.testIds';
+import { BridgeEntryPoint } from './flowStrategy';
+import { BRIDGE_QUOTE_RESPONSE_MIGRATION_PHASE } from '../../../../constants/bridge';
 import { HardwareWalletType } from '@metamask/hw-wallet-sdk';
 import { selectSourceWalletAddress } from '../../../../selectors/bridge';
 import { updateHardwareWalletsSwaps } from '../../../../core/redux/slices/bridge';
 import type { BridgeToken } from '../../../../components/UI/Bridge/types';
+import type { QuoteParams } from '../../Bridge/providers/SwapQuotesProvider/utils';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -67,15 +70,25 @@ jest.mock('./useHwBatchSignTracker', () => ({
 }));
 
 const mockSubmitBridgeTx = jest.fn();
+const mockUseSubmitBridgeTx = jest.fn(() => ({
+  submitBridgeTx: mockSubmitBridgeTx,
+}));
 jest.mock('../../../../util/bridge/hooks/useSubmitBridgeTx', () => ({
   __esModule: true,
-  default: () => ({ submitBridgeTx: mockSubmitBridgeTx }),
+  default: () => mockUseSubmitBridgeTx(),
 }));
 
 const WALLET_ADDRESS = '0x1234567890abcdef1234567890abcdef12345678';
 jest.mock('../../../../selectors/bridge', () => ({
   ...jest.requireActual('../../../../selectors/bridge'),
   selectSourceWalletAddress: jest.fn(),
+}));
+let mockBridgeQuoteParams: QuoteParams = {};
+const mockUseBridgeSession = jest.fn(() => ({
+  quoteParams: mockBridgeQuoteParams,
+}));
+jest.mock('../../Bridge/hooks/useBridgeSession', () => ({
+  useBridgeSession: (): { quoteParams: QuoteParams } => mockUseBridgeSession(),
 }));
 
 const mockEnsureDeviceReady = jest.fn();
@@ -112,9 +125,12 @@ jest.mock('../../../../core/HardwareWallet', () => ({
 
 jest.mock('../../../../core/HardwareWallet/helpers', () => ({
   getDeviceIdForAddress: jest.fn().mockResolvedValue('ledger-device-id'),
-  // Re-export anything else the component tree might import from helpers
   getHardwareWalletTypeForAddress: jest.fn().mockReturnValue('ledger'),
   getHardwareWalletTypeName: jest.fn().mockReturnValue('Ledger'),
+  // Keep the real rule under test here.
+  requiresBlindSigningForTransaction: jest.requireActual(
+    '../../../../core/HardwareWallet/helpers',
+  ).requiresBlindSigningForTransaction,
 }));
 
 jest.mock('../../../../core/Ledger/Ledger', () => ({
@@ -130,13 +146,25 @@ jest.mock('../../../../core/Engine', () => ({
     unsubscribe: jest.fn(),
   },
   acceptPendingApproval: jest.fn().mockResolvedValue(undefined),
-  context: { BridgeController: { resetState: jest.fn() } },
+  context: {
+    BridgeController: { resetState: jest.fn() },
+    BridgeStatusController: {
+      submitTx: jest.fn(),
+      submitIntent: jest.fn(),
+    },
+  },
 }));
 const mockAccept = (
   jest.requireMock('../../../../core/Engine') as {
     acceptPendingApproval: jest.Mock;
   }
 ).acceptPendingApproval;
+const {
+  context: { BridgeStatusController: mockBridgeStatusController },
+} = jest.requireMock('../../../../core/Engine');
+const mockEngineSubmitTx: jest.Mock = mockBridgeStatusController.submitTx;
+const mockEngineSubmitIntent: jest.Mock =
+  mockBridgeStatusController.submitIntent;
 
 const MOCK_APPROVAL_REQUEST = {
   id: 'test-approval-id',
@@ -216,13 +244,6 @@ const renderScreen = (
   renderWithProvider(<HardwareWalletsSwaps />, {
     state: {
       bridge: {
-        sourceAmount: SOURCE_AMOUNT,
-        sourceToken: {
-          address: '0x15d34AAf54267DB7D7c367839Aaf71A00a2C6A65',
-          symbol: SOURCE_TOKEN_SYMBOL,
-          decimals: 6,
-          chainId: '0x1',
-        },
         hardwareWalletsSwaps: {
           ...defaultBridgeState,
           ...hardwareWalletsSwaps,
@@ -246,25 +267,51 @@ const DEST_TOKEN: BridgeToken = {
   chainId: '0x1',
 };
 
-// Parametrized store for the swap-title tests; overrides select the store
-// shape (same-chain swap, cross-chain bridge, or locked-quote).
-type BridgeStoreOverrides = Partial<
+// Parametrized session/quote state for the swap-title tests; overrides select
+// the shape (same-chain swap, cross-chain bridge, or locked-quote).
+type BridgeSessionOverrides = Partial<
   Record<'sourceAmount' | 'destAmount', string | undefined> &
     Record<'sourceToken' | 'destToken', BridgeToken>
 >;
 
 const renderWithDestToken = (
   hw: Partial<HardwareWalletsSwapsState>,
-  overrides: BridgeStoreOverrides = {},
-) =>
-  renderWithProvider(<HardwareWalletsSwaps />, {
+  overrides: BridgeSessionOverrides = {},
+): ReturnType<typeof renderWithProvider> => {
+  const sourceAmount =
+    'sourceAmount' in overrides ? overrides.sourceAmount : SOURCE_AMOUNT;
+  const sourceToken =
+    'sourceToken' in overrides ? overrides.sourceToken : SOURCE_TOKEN;
+  const destToken = 'destToken' in overrides ? overrides.destToken : DEST_TOKEN;
+  const destAmount =
+    'destAmount' in overrides ? overrides.destAmount : DEST_AMOUNT;
+
+  mockBridgeQuoteParams = {
+    ...mockBridgeQuoteParams,
+    srcAmount: sourceAmount,
+    srcToken: sourceToken,
+    destToken,
+  };
+  if (
+    destAmount !== undefined &&
+    mockRouteParams.submissionParams &&
+    !mockRouteParams.submissionParams.postTradeModalParams
+  ) {
+    mockRouteParams.submissionParams = {
+      ...mockRouteParams.submissionParams,
+      quoteResponse: {
+        ...mockRouteParams.submissionParams.quoteResponse,
+        quote: {
+          ...mockRouteParams.submissionParams.quoteResponse.quote,
+          dest: { normalizedAmount: destAmount },
+        },
+      },
+    };
+  }
+
+  return renderWithProvider(<HardwareWalletsSwaps />, {
     state: {
       bridge: {
-        sourceAmount: SOURCE_AMOUNT,
-        sourceToken: SOURCE_TOKEN,
-        destAmount: DEST_AMOUNT,
-        destToken: DEST_TOKEN,
-        ...overrides,
         hardwareWalletsSwaps: {
           ...defaultBridgeState,
           ...hw,
@@ -272,6 +319,7 @@ const renderWithDestToken = (
       },
     },
   });
+};
 
 // Same-chain swap store: dest token on the SAME chainId as the source token.
 const renderSwapScreen = (hw: Partial<HardwareWalletsSwapsState>) =>
@@ -357,6 +405,21 @@ function dispatchRejection(store: any) {
 
 function getBridgeStatus(store: any) {
   return store.getState().bridge.hardwareWalletsSwaps.status;
+}
+
+/** Renders the screen, waits for the mount submit, then dispatches a rejection. */
+async function renderAndReject(): Promise<
+  Pick<ReturnType<typeof renderScreen>, 'getByTestId' | 'store'>
+> {
+  const { getByTestId, store } = renderScreen({});
+  await waitFor(() => {
+    expect(mockSubmitBridgeTx).toHaveBeenCalledTimes(1);
+  });
+  await act(async () => dispatchRejection(store));
+  await waitFor(() => {
+    expect(getBridgeStatus(store)).toBe(HardwareWalletsSwapsStatus.Rejected);
+  });
+  return { getByTestId, store };
 }
 
 async function flushPromises() {
@@ -504,13 +567,25 @@ describe('HardwareWalletsSwaps', () => {
     __resetRiveMocks();
     mockHardwareWalletState.walletType = null;
     mockHardwareWalletState.pendingScanRequest = null;
+    mockApprovalRequestValue = MOCK_APPROVAL_REQUEST;
     mockIsFocused = true;
+    mockBridgeQuoteParams = {
+      srcAmount: SOURCE_AMOUNT,
+      srcToken: SOURCE_TOKEN,
+      destToken: undefined,
+      walletAddress: WALLET_ADDRESS,
+    };
     jest.mocked(selectSourceWalletAddress).mockReturnValue(WALLET_ADDRESS);
+    mockUseBridgeSession.mockImplementation(() => ({
+      quoteParams: mockBridgeQuoteParams,
+    }));
     Object.keys(mockRouteParams).forEach((key) => delete mockRouteParams[key]);
     mockRouteSubmissionParams();
     mockEnsureDeviceReady.mockResolvedValue(true);
     mockGetDeviceId.mockResolvedValue('ledger-device-id');
     mockSubmitBridgeTx.mockReturnValue(new Promise(() => undefined));
+    mockEngineSubmitTx.mockReturnValue(new Promise(() => undefined));
+    mockEngineSubmitIntent.mockReturnValue(new Promise(() => undefined));
     mockConnectionState.status = 'disconnected';
   });
 
@@ -910,9 +985,15 @@ describe('HardwareWalletsSwaps', () => {
     it('retries in place on try again after rejection dispatch', async () => {
       const { getByTestId, store } = renderScreen({});
 
-      await flushPromises();
+      await waitFor(() => {
+        expect(mockSubmitBridgeTx).toHaveBeenCalledTimes(1);
+      });
       await act(async () => dispatchRejection(store));
-      await flushPromises();
+      await waitFor(() => {
+        expect(getBridgeStatus(store)).toBe(
+          HardwareWalletsSwapsStatus.Rejected,
+        );
+      });
 
       await act(async () => {
         fireEvent.press(
@@ -922,6 +1003,40 @@ describe('HardwareWalletsSwaps', () => {
 
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(getBridgeStatus(store)).toBe(HardwareWalletsSwapsStatus.Waiting);
+    });
+
+    it('re-checks blind signing before resubmitting on try again', async () => {
+      const { getByTestId } = await renderAndReject();
+      mockEnsureDeviceReady.mockClear();
+      mockSubmitBridgeTx.mockClear();
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(HardwareWalletsSwapsSelectorsIDs.TRY_AGAIN_BUTTON),
+        );
+      });
+      await waitFor(() => {
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: true,
+        });
+      });
+      await waitFor(() => {
+        expect(mockSubmitBridgeTx).toHaveBeenCalledWith(MOCK_SUBMISSION_PARAMS);
+      });
+    });
+
+    it('does not resubmit on try again when blind signing check fails', async () => {
+      const { getByTestId, store } = await renderAndReject();
+      mockEnsureDeviceReady.mockResolvedValue(false);
+      mockSubmitBridgeTx.mockClear();
+      await act(async () => {
+        fireEvent.press(
+          getByTestId(HardwareWalletsSwapsSelectorsIDs.TRY_AGAIN_BUTTON),
+        );
+      });
+      await waitFor(() => {
+        expect(getBridgeStatus(store)).toBe(HardwareWalletsSwapsStatus.Failed);
+      });
+      expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
     });
   });
 
@@ -951,6 +1066,11 @@ describe('HardwareWalletsSwaps', () => {
 
       expect(getBridgeStatus(store)).toBe(HardwareWalletsSwapsStatus.Waiting);
       await waitFor(() => {
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: true,
+        });
+      });
+      await waitFor(() => {
         expect(mockSubmitBridgeTx).toHaveBeenCalledWith(MOCK_SUBMISSION_PARAMS);
       });
       expect(mockSubmitBridgeTx).toHaveBeenCalledTimes(1);
@@ -958,11 +1078,16 @@ describe('HardwareWalletsSwaps', () => {
   });
 
   describe('submission', () => {
-    it('submits bridge transaction on mount', async () => {
+    it('checks blind signing before submitting bridge transaction on mount', async () => {
       mockRouteSubmissionParams();
 
       renderScreen({});
 
+      await waitFor(() => {
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: true,
+        });
+      });
       await waitFor(() => {
         expect(mockSubmitBridgeTx).toHaveBeenCalledWith(MOCK_SUBMISSION_PARAMS);
       });
@@ -1020,7 +1145,9 @@ describe('HardwareWalletsSwaps', () => {
       });
 
       mockSubmitBridgeTx.mockClear();
-      await flushPromises();
+      await act(async () => {
+        await Promise.resolve();
+      });
 
       expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
     });
@@ -1045,8 +1172,9 @@ describe('HardwareWalletsSwaps', () => {
       },
       {
         name: 'no wallet address',
-        setup: () =>
-          jest.mocked(selectSourceWalletAddress).mockReturnValue(undefined),
+        setup: (): void => {
+          mockBridgeQuoteParams.walletAddress = undefined;
+        },
       },
       {
         name: 'submitBridgeTx throws',
@@ -1070,8 +1198,12 @@ describe('HardwareWalletsSwaps', () => {
         steps: [rejectedApprovalStep, defaultSteps[1]],
       });
 
-      await flushPromises();
+      // Initial submit only runs from Waiting — Rejected skips mount submit.
+      await act(async () => {
+        await Promise.resolve();
+      });
 
+      expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
       expect(getBridgeStatus(store)).toBe(HardwareWalletsSwapsStatus.Rejected);
     });
   });
@@ -1088,7 +1220,9 @@ describe('HardwareWalletsSwaps', () => {
       );
       const { store } = renderScreen({});
 
-      await flushPromises();
+      await waitFor(() => {
+        expect(mockSubmitBridgeTx).toHaveBeenCalledTimes(1);
+      });
       mockIsFocused = true;
       await act(async () => signAllSteps(store));
       expect(mockNavigate).not.toHaveBeenCalled();
@@ -1127,9 +1261,15 @@ describe('HardwareWalletsSwaps', () => {
         .mockResolvedValueOnce({ id: 'tx-id', hash: '0xabc' });
       const { getByTestId, store } = renderScreen({});
 
-      await flushPromises();
+      await waitFor(() => {
+        expect(mockSubmitBridgeTx).toHaveBeenCalledTimes(1);
+      });
       await act(async () => dispatchRejection(store));
-      await flushPromises();
+      await waitFor(() => {
+        expect(getBridgeStatus(store)).toBe(
+          HardwareWalletsSwapsStatus.Rejected,
+        );
+      });
 
       await act(async () => {
         fireEvent.press(
@@ -1297,7 +1437,9 @@ describe('HardwareWalletsSwaps', () => {
           },
         );
       });
-      // Bridge submit must NOT have fired in send mode.
+      // Bridge session and submit hooks must NOT be invoked in send mode.
+      expect(mockUseBridgeSession).not.toHaveBeenCalled();
+      expect(mockUseSubmitBridgeTx).not.toHaveBeenCalled();
       expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
     });
 
@@ -1338,6 +1480,195 @@ describe('HardwareWalletsSwaps', () => {
         expect(getBridgeStatus(store)).toBe(HardwareWalletsSwapsStatus.Failed);
       });
       expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
+    });
+
+    it('requires blind signing on submit for tokenMethodTransfer sends', async () => {
+      preparedTxMeta.type = 'tokenMethodTransfer';
+      try {
+        setSendRouteParams({ withApproval: true });
+
+        renderSendScreen({});
+
+        await waitFor(() => {
+          expect(mockAccept).toHaveBeenCalled();
+        });
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: true,
+        });
+      } finally {
+        preparedTxMeta.type = 'simpleSend';
+      }
+    });
+
+    it('does not require blind signing on submit for simpleSend', async () => {
+      const { batchTransactions } = preparedTxMeta;
+      delete preparedTxMeta.batchTransactions;
+      try {
+        setSendRouteParams({ withApproval: true });
+
+        renderSendScreen({});
+
+        await waitFor(() => {
+          expect(mockAccept).toHaveBeenCalled();
+        });
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: false,
+        });
+      } finally {
+        preparedTxMeta.batchTransactions = batchTransactions;
+      }
+    });
+
+    it('requires blind signing on submit for simpleSend carrying calldata', async () => {
+      preparedTxMeta.txParams.data = '0x123456';
+      try {
+        setSendRouteParams({ withApproval: true });
+
+        renderSendScreen({});
+
+        await waitFor(() => {
+          expect(mockAccept).toHaveBeenCalled();
+        });
+        expect(mockEnsureDeviceReady).toHaveBeenCalledWith('ledger-device-id', {
+          requireBlindSigning: true,
+        });
+      } finally {
+        preparedTxMeta.txParams.data = '0x';
+      }
+    });
+  });
+
+  describe('quick buy flow', () => {
+    const renderQuickBuyScreen = (
+      hw: Partial<HardwareWalletsSwapsState> = {},
+      bridgeStateOverrides: Record<string, unknown> = {},
+    ): ReturnType<typeof renderWithProvider> =>
+      renderWithProvider(<HardwareWalletsSwaps />, {
+        state: {
+          bridge: {
+            isGasIncludedSTXSendBundleSupported: true,
+            ...bridgeStateOverrides,
+            hardwareWalletsSwaps: {
+              ...defaultBridgeState,
+              ...hw,
+            },
+          },
+        },
+      });
+
+    beforeEach(() => {
+      mockRouteParams.bridgeEntryPoint = BridgeEntryPoint.QuickBuy;
+      mockRouteSubmissionParamsWithLockedDest();
+    });
+
+    it('submits via BridgeStatusController.submitTx without calling BridgeSessionProvider hooks', async () => {
+      mockUseBridgeSession.mockImplementation(() => {
+        throw new Error(
+          'useBridgeSession must be used within BridgeSessionProvider',
+        );
+      });
+
+      const { getByText } = renderQuickBuyScreen({
+        currentStep: 1,
+        steps: [step(Approval, Signed), step(Transaction, StepWaiting)],
+      });
+
+      expect(
+        getByText(
+          `Swap ${LOCKED_SOURCE_AMOUNT} USDC for ${LOCKED_DEST_AMOUNT} USDT`,
+        ),
+      ).toBeDefined();
+
+      await waitFor(() => {
+        expect(mockEngineSubmitTx).toHaveBeenCalledWith({
+          accountAddress: WALLET_ADDRESS,
+          quoteResponses: [mockRouteParams.submissionParams.quoteResponse],
+          isStxEnabled: true,
+          tokenSecurityTypeDestination: null,
+          inputPrimaryDenomination: 'token_amount',
+          migrationPhase: BRIDGE_QUOTE_RESPONSE_MIGRATION_PHASE,
+        });
+      });
+      expect(mockUseBridgeSession).not.toHaveBeenCalled();
+      expect(mockUseSubmitBridgeTx).not.toHaveBeenCalled();
+      expect(mockSubmitBridgeTx).not.toHaveBeenCalled();
+    });
+
+    it('submits intent quotes via BridgeStatusController.submitIntent', async () => {
+      const intentQuoteResponse = {
+        quote: { srcChainId: 1, intent: { protocol: 'cowswap' } },
+      } as any;
+      mockRouteParams.submissionParams = {
+        ...mockRouteParams.submissionParams,
+        quoteResponse: intentQuoteResponse,
+      };
+
+      renderQuickBuyScreen({});
+
+      await waitFor(() => {
+        expect(mockEngineSubmitIntent).toHaveBeenCalledWith({
+          quoteResponse: intentQuoteResponse,
+          accountAddress: WALLET_ADDRESS,
+          location: undefined,
+          abTests: undefined,
+          activeAbTests: undefined,
+          tokenSecurityTypeDestination: null,
+          inputPrimaryDenomination: 'token_amount',
+          quotesReceivedContext: undefined,
+          migrationPhase: BRIDGE_QUOTE_RESPONSE_MIGRATION_PHASE,
+        });
+      });
+      expect(mockEngineSubmitTx).not.toHaveBeenCalled();
+      expect(mockUseBridgeSession).not.toHaveBeenCalled();
+      expect(mockUseSubmitBridgeTx).not.toHaveBeenCalled();
+    });
+
+    it('submits cleanly when postTradeModalParams are absent', async () => {
+      mockRouteSubmissionParams();
+
+      renderQuickBuyScreen({
+        currentStep: 1,
+        steps: [step(Approval, Signed), step(Transaction, StepWaiting)],
+      });
+
+      await waitFor(() => {
+        expect(mockEngineSubmitTx).toHaveBeenCalledWith(
+          expect.objectContaining({
+            accountAddress: WALLET_ADDRESS,
+            quoteResponses: [MOCK_SUBMISSION_PARAMS.quoteResponse],
+            tokenSecurityTypeDestination: null,
+          }),
+        );
+      });
+      expect(mockUseBridgeSession).not.toHaveBeenCalled();
+      expect(mockUseSubmitBridgeTx).not.toHaveBeenCalled();
+    });
+
+    it('navigates back on cancel without calling bridge session hooks', () => {
+      const { getByTestId } = renderQuickBuyScreen({});
+
+      fireEvent.press(
+        getByTestId(HardwareWalletsSwapsSelectorsIDs.CANCEL_BUTTON),
+      );
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalledWith(Routes.BRIDGE.BRIDGE_VIEW);
+      expect(mockUseBridgeSession).not.toHaveBeenCalled();
+    });
+
+    it('keeps Send adapter precedence when both flow=send and bridgeEntryPoint=quickBuy are set', async () => {
+      setSendRouteParams({ withGasToken: true, withApproval: true });
+      mockRouteParams.bridgeEntryPoint = BridgeEntryPoint.QuickBuy;
+
+      renderSendScreen({});
+
+      await waitFor(() => {
+        expect(mockAccept).toHaveBeenCalledTimes(1);
+      });
+      expect(mockUseBridgeSession).not.toHaveBeenCalled();
+      expect(mockUseSubmitBridgeTx).not.toHaveBeenCalled();
+      expect(mockEngineSubmitTx).not.toHaveBeenCalled();
+      expect(mockEngineSubmitIntent).not.toHaveBeenCalled();
     });
   });
 });

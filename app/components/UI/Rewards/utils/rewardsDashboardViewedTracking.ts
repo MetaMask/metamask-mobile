@@ -55,7 +55,7 @@ export const buildRewardsDashboardViewedProperties = ({
 }: {
   dashboard: RewardsDashboardKindValue;
   hasSubscription: boolean;
-  referralMe?: Pick<ReferralMeDto, 'roles' | 'ui_variant'> | null;
+  referralMe?: Pick<ReferralMeDto, 'roles'> | null;
 }): RewardsDashboardViewedProperties => {
   const properties: RewardsDashboardViewedProperties = {
     dashboard,
@@ -93,7 +93,7 @@ export const trackRewardsDashboardViewed = (
   input: {
     dashboard: RewardsDashboardKindValue;
     hasSubscription: boolean;
-    referralMe?: Pick<ReferralMeDto, 'roles' | 'ui_variant'> | null;
+    referralMe?: Pick<ReferralMeDto, 'roles'> | null;
   },
 ): void => {
   analytics.trackEvent(

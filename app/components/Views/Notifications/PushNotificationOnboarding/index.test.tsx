@@ -308,7 +308,7 @@ describe('PushNotificationOnboarding', () => {
     expect(mockOnComplete).not.toHaveBeenCalled();
   });
 
-  it('requests OS permission, grants marketing consent, and starts background setup with push when Yes is pressed', async () => {
+  it('requests OS permission, leaves marketing consent untouched, and starts background setup with push when Yes is pressed', async () => {
     mockRequestPushPermission.mockResolvedValue(true);
     const { getByTestId } = renderPushNotificationOnboarding();
 
@@ -318,8 +318,11 @@ describe('PushNotificationOnboarding', () => {
       expect(mockOnComplete).toHaveBeenCalledWith('engage');
     });
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      false,
+    );
     expect(mockDismissPrePrompt).toHaveBeenCalledTimes(1);
     expect(mockTrackPrePromptButtonClicked).toHaveBeenCalledWith(
       'push_permission',
@@ -336,8 +339,24 @@ describe('PushNotificationOnboarding', () => {
       mockEnableNotificationsInBackground.mock.invocationCallOrder[0],
     );
     expect(mockOnUserAnswered.mock.invocationCallOrder[0]).toBeLessThan(
-      mockEnableMarketingConsent.mock.invocationCallOrder[0],
+      mockEnableNotificationsInBackground.mock.invocationCallOrder[0],
     );
+  });
+
+  it('passes existing marketing consent when push permission Yes is pressed', async () => {
+    const { getByTestId } = renderWithProvider(
+      buildOnboarding({ nativeOsPermissionEnabled: true }),
+      { state: { security: { dataCollectionForMarketing: true } } },
+    );
+
+    fireEvent.press(getByTestId('mock-push-permission-yes'));
+
+    await waitFor(() => {
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+        true,
+        true,
+      );
+    });
   });
 
   it('starts background setup without push when OS permission is denied', async () => {
@@ -349,8 +368,11 @@ describe('PushNotificationOnboarding', () => {
       expect(mockOnComplete).toHaveBeenCalledWith('engage');
     });
     expect(mockRequestPushPermission).toHaveBeenCalledTimes(1);
-    expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(false);
+    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      false,
+      false,
+    );
     expect(mockTrackOsPromptResponse).toHaveBeenCalledWith(
       'push_permission',
       'denied',
@@ -371,12 +393,15 @@ describe('PushNotificationOnboarding', () => {
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
-      expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
+      expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
       expect(mockRequestPushPermission).not.toHaveBeenCalled();
       expect(mockTrackOsPromptShown).not.toHaveBeenCalled();
       expect(mockTrackOsPromptResponse).not.toHaveBeenCalled();
       expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(false);
-      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(false);
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+        false,
+        false,
+      );
       expectNotificationsOffToast();
     },
   );
@@ -412,7 +437,7 @@ describe('PushNotificationOnboarding', () => {
       expect(mockTrackOsPromptResponse).not.toHaveBeenCalled();
     });
 
-    it('still grants marketing consent and initializes preferences without push', async () => {
+    it('initializes preferences without push and leaves marketing consent untouched', async () => {
       const { getByTestId } = renderPushNotificationOnboarding();
 
       fireEvent.press(getByTestId('mock-push-permission-yes'));
@@ -420,8 +445,11 @@ describe('PushNotificationOnboarding', () => {
       await waitFor(() => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
-      expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
-      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(false);
+      expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+        false,
+        false,
+      );
       expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(false);
     });
 
@@ -447,7 +475,10 @@ describe('PushNotificationOnboarding', () => {
         expect(mockOnComplete).toHaveBeenCalledWith('engage');
       });
       expect(mockRequestPushNotificationsPermission).not.toHaveBeenCalled();
-      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+      expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+        true,
+        false,
+      );
       expectNotificationsOnToast();
     });
 
@@ -509,7 +540,10 @@ describe('PushNotificationOnboarding', () => {
       expect(mockOnComplete).toHaveBeenCalledWith('engage');
     });
     expect(mockDismissPrePrompt).toHaveBeenCalledTimes(1);
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      false,
+    );
   });
 
   it('does not reopen an answered sheet when home returns during the permission request', async () => {
@@ -536,7 +570,10 @@ describe('PushNotificationOnboarding', () => {
     expect(mockOnComplete).not.toHaveBeenCalled();
     finish(true);
     await waitFor(() => expect(mockOnComplete).toHaveBeenCalledWith('engage'));
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      false,
+    );
   });
 
   it('skips the OS permission request when native push is already enabled', async () => {
@@ -553,8 +590,11 @@ describe('PushNotificationOnboarding', () => {
     expect(mockTrackOsPromptShown).not.toHaveBeenCalled();
     expect(mockTrackOsPromptResponse).not.toHaveBeenCalled();
     expect(mockIdentifyPushNotificationsEnabled).toHaveBeenCalledWith(true);
-    expect(mockEnableMarketingConsent).toHaveBeenCalledTimes(1);
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    expect(mockEnableMarketingConsent).not.toHaveBeenCalled();
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      false,
+    );
     expectNotificationsOnToast();
   });
 
@@ -600,7 +640,10 @@ describe('PushNotificationOnboarding', () => {
 
     fireEvent.press(getByTestId('mock-marketing-consent-confirm'));
 
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(true);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      true,
+      true,
+    );
   });
 
   it('does not register push when confirming the marketing prompt without OS permission', () => {
@@ -612,7 +655,10 @@ describe('PushNotificationOnboarding', () => {
     fireEvent.press(getByTestId('mock-marketing-consent-confirm'));
 
     // Preferences are still initialized, only push registration is skipped.
-    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(false);
+    expect(mockEnableNotificationsInBackground).toHaveBeenCalledWith(
+      false,
+      true,
+    );
   });
 
   it('does not enable marketing notifications when the marketing prompt is skipped', () => {

@@ -6,7 +6,9 @@ import {
   useSocialScreenAnalytics,
 } from '../../Views/SocialLeaderboard/analytics';
 import type {
+  SocialBlockedHandler,
   SocialBlockedReason,
+  SocialCopyTradeAnalyticsProperties,
   SocialEventSource,
   SocialPositionAnalyticsProperties,
   SocialScreenName,
@@ -43,17 +45,25 @@ export const socialFeedTracksLocation = (
   location?: SocialSurfaceLocation,
 ): boolean => location != null && FEED_TRACKING[location] != null;
 
+/** The screen a feed location reports its interactions from, if it tracks. */
+export const socialFeedScreenFor = (
+  location?: SocialSurfaceLocation,
+): SocialScreenName | undefined =>
+  location != null ? FEED_TRACKING[location]?.screen : undefined;
+
 interface SocialFeedTracking {
   onCopyTradeInteraction?: (
-    position: SocialPositionAnalyticsProperties,
+    position: SocialCopyTradeAnalyticsProperties,
   ) => void;
   onCopyTradeBlocked?: (
     position: SocialPositionAnalyticsProperties,
     reason: SocialBlockedReason,
   ) => void;
+  onActionBlocked?: SocialBlockedHandler;
   onReactionInteraction?: (
     action: 'added' | 'removed',
     emotion: string,
+    subject?: { post_id?: string; author_trader_id?: string },
   ) => void;
   onReactionPickerOpened?: () => void;
   onAuthorTap?: (position: SocialPositionAnalyticsProperties) => void;

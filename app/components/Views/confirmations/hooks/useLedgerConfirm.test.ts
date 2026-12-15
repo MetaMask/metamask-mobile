@@ -1,4 +1,4 @@
-import { renderHook, act } from '@testing-library/react-native';
+import { renderHook, act, waitFor } from '@testing-library/react-native';
 import {
   TransactionStatus,
   type TransactionMeta,
@@ -102,7 +102,7 @@ describe('useLedgerConfirm', () => {
       await result.current.onConfirm();
     });
 
-    expect(mockEnsureDeviceReady).toHaveBeenCalledWith('device-123');
+    expect(mockEnsureDeviceReady).toHaveBeenCalledWith('device-123', undefined);
     expect(mockSetPendingOperationAddress).toHaveBeenNthCalledWith(
       1,
       defaultOptions.fromAddress,
@@ -430,7 +430,7 @@ describe('useLedgerConfirm', () => {
       await result.current.onConfirm();
     });
 
-    expect(mockEnsureDeviceReady).toHaveBeenCalledWith(undefined);
+    expect(mockEnsureDeviceReady).toHaveBeenCalledWith(undefined, undefined);
     expect(executeApproval).toHaveBeenCalledTimes(1);
   });
 
@@ -479,11 +479,76 @@ describe('useLedgerConfirm', () => {
     expect(onReject).toHaveBeenCalledTimes(1);
   });
 
+  describe('frame timing of the reject', () => {
+    let frames: ((time: number) => void)[];
+    let requestAnimationFrameSpy: jest.SpiedFunction<
+      typeof requestAnimationFrame
+    >;
+
+    beforeEach(() => {
+      frames = [];
+      requestAnimationFrameSpy = jest
+        .spyOn(global, 'requestAnimationFrame')
+        .mockImplementation((callback) => {
+          frames.push(callback);
+          return frames.length;
+        });
+    });
+
+    afterEach(() => {
+      requestAnimationFrameSpy.mockRestore();
+    });
+
+    const runNextFrame = (): void => {
+      const callback = frames.shift();
+      callback?.(0);
+    };
+
+    it('rejects two frames after a signing failure', async () => {
+      executeApproval.mockRejectedValueOnce(new Error('signing failed'));
+      const { result } = renderHook(() => useLedgerConfirm(defaultOptions));
+
+      let confirmation: Promise<void> = Promise.resolve();
+      act(() => {
+        confirmation = result.current.onConfirm();
+      });
+      await waitFor(() => expect(frames).toHaveLength(1));
+
+      expect(mockHideAwaitingConfirmation).toHaveBeenCalledTimes(1);
+      expect(onReject).not.toHaveBeenCalled();
+
+      runNextFrame();
+      expect(frames).toHaveLength(1);
+      expect(onReject).not.toHaveBeenCalled();
+
+      await act(async () => {
+        runNextFrame();
+        await confirmation;
+      });
+
+      expect(onReject).toHaveBeenCalledTimes(1);
+      expect(mockSetPendingOperationAddress).toHaveBeenLastCalledWith(null);
+    });
+
+    it('rejects without waiting when the device is not ready', async () => {
+      mockEnsureDeviceReady.mockResolvedValue(false);
+      const { result } = renderHook(() => useLedgerConfirm(defaultOptions));
+
+      await act(async () => {
+        await result.current.onConfirm();
+      });
+
+      expect(onReject).toHaveBeenCalledTimes(1);
+      expect(frames).toHaveLength(0);
+    });
+  });
+
   it('rejects only once when cancellation callback fires after error', async () => {
+    let capturedCancelCb: (() => void) | undefined;
     executeApproval.mockRejectedValueOnce(new Error('fail'));
     mockShowAwaitingConfirmation.mockImplementation(
       (_type: string, cancelCb: () => void) => {
-        setTimeout(cancelCb, 0);
+        capturedCancelCb = cancelCb;
       },
     );
 
@@ -493,6 +558,37 @@ describe('useLedgerConfirm', () => {
       await result.current.onConfirm();
     });
 
+    act(() => {
+      capturedCancelCb?.();
+    });
+
     expect(onReject).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes ensureDeviceReadyOptions to ensureDeviceReady', async () => {
+    const options = { requireBlindSigning: false };
+
+    const { result } = renderHook(() =>
+      useLedgerConfirm({
+        ...defaultOptions,
+        ensureDeviceReadyOptions: options,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.onConfirm();
+    });
+
+    expect(mockEnsureDeviceReady).toHaveBeenCalledWith('device-123', options);
+  });
+
+  it('passes undefined options when ensureDeviceReadyOptions not provided', async () => {
+    const { result } = renderHook(() => useLedgerConfirm(defaultOptions));
+
+    await act(async () => {
+      await result.current.onConfirm();
+    });
+
+    expect(mockEnsureDeviceReady).toHaveBeenCalledWith('device-123', undefined);
   });
 });

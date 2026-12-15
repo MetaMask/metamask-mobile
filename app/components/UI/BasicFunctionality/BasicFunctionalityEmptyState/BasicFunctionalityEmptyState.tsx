@@ -35,12 +35,12 @@ const BasicFunctionalityEmptyState = ({
   return (
     <Box
       testID="basic-functionality-empty-state"
-      twClassName="flex-col justify-center items-center gap-3 flex-1"
+      className="flex-1 flex-col items-center justify-center gap-3"
     >
-      <Box twClassName="flex-col w-[337px] items-stretch">
+      <Box className="w-[337px] flex-col items-stretch">
         {iconName && (
           <Box
-            twClassName="items-center mb-4"
+            className="mb-4 items-center"
             testID="basic-functionality-empty-state-icon-container"
           >
             <Icon
@@ -52,19 +52,19 @@ const BasicFunctionalityEmptyState = ({
         )}
         <Text
           variant={TextVariant.HeadingSm}
-          twClassName="text-default text-center self-stretch mb-2"
+          className="mb-2 self-stretch text-center text-default"
         >
           {title || strings('trending.basic_functionality_disabled_title')}
         </Text>
         <Text
           variant={TextVariant.BodyMd}
-          twClassName="text-alternative text-center self-stretch font-medium"
+          className="self-stretch text-center font-medium text-alternative"
         >
           {strings('trending.basic_functionality_disabled_description')}
         </Text>
         <Button
           variant={ButtonVariant.Primary}
-          twClassName="self-stretch mt-6"
+          className="mt-6 self-stretch"
           onPress={handleEnableBasicFunctionality}
         >
           {strings('trending.enable_basic_functionality')}

@@ -117,6 +117,12 @@ export const createMockPerpsControllerState = (
   overrides: Partial<PerpsControllerState> = {},
 ): PerpsControllerState => ({
   activeProvider: 'hyperliquid',
+  defaultProvider: 'hyperliquid',
+  effectiveProvider: null,
+  hasExplicitDefaultProviderSelection: false,
+  hasExplicitProviderSelection: false,
+  hasMigratedToMultiProvider: false,
+  perpsAccess: null,
   isTestnet: false,
   initializationState: 'initialized' as InitializationState,
   initializationError: null,

@@ -74,11 +74,11 @@ const HomepageBalanceBreakdownHero = ({
       accessibilityLabel={accessibilityLabel}
       contentWrapperProps={{
         testID: HomepageBalanceBreakdownTestIds.HERO_CONTENT,
-        twClassName: 'w-full flex-col items-start gap-1',
+        className: 'w-full flex-col items-start gap-1',
       }}
       onPress={togglePrivacy}
       testID={HomepageBalanceBreakdownTestIds.HERO}
-      twClassName="mx-4 h-auto self-stretch flex-col items-start justify-start overflow-visible rounded-none bg-transparent p-0"
+      className="mx-4 h-auto flex-col items-start justify-start self-stretch overflow-visible rounded-none bg-transparent p-0"
     >
       <Animated.View style={animatedBalanceStyle}>
         {privacyMode ? (
@@ -110,7 +110,7 @@ const HomepageBalanceBreakdownHero = ({
           <Box
             alignItems={BoxAlignItems.Center}
             flexDirection={BoxFlexDirection.Row}
-            twClassName="gap-1.5"
+            className="gap-1.5"
           >
             <SensitiveText
               color={deltaColor}

@@ -1,5 +1,7 @@
 # E2E Testing Architecture and Framework
 
+> Bugbot reviews with a condensed copy of these rules in [`tests/.cursor/BUGBOT.md`](../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 > **⚠️ ESSENTIAL:** Read [E2E Testing Overview](../../docs/readme/e2e-testing.md) for complete setup guide
 
 - [E2E Framework Structure](#e2e-framework-structure)
@@ -177,12 +179,12 @@ describe(SmokeE2E('Feature Name'), () => {
 ```typescript
 import { Mockttp } from 'mockttp';
 import { setupRemoteFeatureFlagsMock } from '../../api-mocking/helpers/remoteFeatureFlagsHelper';
-import { confirmationsRedesignedFeatureFlags } from '../../api-mocking/mock-responses/feature-flags-mocks';
+import { confirmationFeatureFlags } from '../../api-mocking/mock-responses/feature-flags-mocks';
 
 const testSpecificMock = async (mockServer: Mockttp) => {
   await setupRemoteFeatureFlagsMock(
     mockServer,
-    Object.assign({}, ...confirmationsRedesignedFeatureFlags),
+    Object.assign({}, ...confirmationFeatureFlags),
   );
 };
 
@@ -336,6 +338,6 @@ await Utilities.executeWithRetry(
 | Tool                      | Type              | Current use          | When to use                                                                                                         | Notes and Limitations                                                                                                                                                                                                              |
 | ------------------------- | ----------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Component View Tests      | White box testing | UI integration tests | - When following a full user flow is not needed <br> - When we want to test individual component and view rendering | - Does **not** require builds <br> - Low cost (faster runtime) <br> - Fast feedback loop                                                                                                                                           |
-| Appium smoke (Playwright) | Black box testing | E2E                  | - Smoke / user-flow coverage <br> - PR and CI smoke (`tests/smoke-appium/`)                                         | - Uses `main-e2e` builds and Playwright fixture <br> - See [appium-smoke-testing.md](./appium-smoke-testing.md) <br> - Page objects use `Gestures` / `Assertions` / `Matchers`                                    |
+| Appium smoke (Playwright) | Black box testing | E2E                  | - Smoke / user-flow coverage <br> - PR and CI smoke (`tests/smoke-appium/`)                                         | - Uses `main-e2e` builds and Playwright fixture <br> - See [appium-smoke-testing.md](./appium-smoke-testing.md) <br> - Page objects use `Gestures` / `Assertions` / `Matchers`                                                     |
 | Maestro                   | Black box testing | TBD                  | TBD                                                                                                                 | - **Still in experimentation phase (!)** <br> - Struggles with deeply nested elements <br> - YAML based spec files <br> - Allows runs with local builds <br> - Can run on real devices (cloud) but can't be used with real devices |
 | Appium (WDIO / cloud)     | Black box testing | Performance tests    | - When we want to test user flows as an end user <br> - When we want to measure and report performance stats        | - High cost <br> - Struggles with deeply nested elements <br> - Uses a cloud provider for real device testing <br> - Separate from Appium smoke / Playwright path                                                                  |

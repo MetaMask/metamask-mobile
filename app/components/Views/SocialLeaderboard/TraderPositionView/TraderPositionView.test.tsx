@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { playImpact, ImpactMoment } from '../../../../util/haptics';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { MetaMetricsEvents } from '../../../../core/Analytics';
@@ -19,7 +20,7 @@ import Share from 'react-native-share';
 import { handleFetch } from '@metamask/controller-utils';
 import ClipboardManager from '../../../../core/ClipboardManager';
 import Routes from '../../../../constants/navigation/Routes';
-import { isSocialV1Treatment } from '../Onboarding/socialLeaderboardOnboardingNavigation';
+import { strings } from '../../../../../locales/i18n';
 
 jest.mock('react-native-share', () => ({
   __esModule: true,
@@ -28,13 +29,6 @@ jest.mock('react-native-share', () => ({
   },
 }));
 jest.mock('../terms/socialTermsAcceptance');
-jest.mock('../Onboarding/socialLeaderboardOnboardingNavigation', () => ({
-  ...jest.requireActual('../Onboarding/socialLeaderboardOnboardingNavigation'),
-  isSocialV1Treatment: jest.fn(() => false),
-}));
-
-const mockIsSocialV1Treatment = jest.mocked(isSocialV1Treatment);
-
 const mockGoBack = jest.fn();
 const mockNavigate = jest.fn();
 const mockGetAssetImageUrl = jest.fn();
@@ -139,6 +133,14 @@ jest.mock('@metamask/controller-utils', () => ({
 jest.mock('../../../../core/ClipboardManager', () => ({
   setString: jest.fn().mockResolvedValue(undefined),
 }));
+
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+  };
+});
 
 // Pressing buy mounts TraderPositionQuickBuy (`QuickBuy.Root`). Jest's global mock
 // for design-system `BottomSheet` (see app/util/test/testSetup.js) can mount
@@ -333,6 +335,28 @@ jest.mock(
   }),
 );
 
+const mockHasSocialV1Access = jest.fn(() => false);
+jest.mock('../../../../selectors/featureFlagController/socialV1', () => ({
+  ...jest.requireActual('../../../../selectors/featureFlagController/socialV1'),
+  selectHasSocialV1Access: () => mockHasSocialV1Access(),
+}));
+
+const mockEnsureSocialTermsAccepted = jest.fn(
+  (_gate: unknown, _onAccepted?: () => void) => true,
+);
+jest.mock('../terms/useSocialTermsGate', () => ({
+  useSocialTermsGate: () => ({
+    ensureSocialTermsAccepted: mockEnsureSocialTermsAccepted,
+  }),
+}));
+
+const mockEnsureSocialProfileOnboarding = jest.fn(() => true);
+jest.mock('../hooks/useRequireSocialProfileOnboarding', () => ({
+  useRequireSocialProfileOnboarding: () => ({
+    ensureSocialProfileOnboarding: mockEnsureSocialProfileOnboarding,
+  }),
+}));
+
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
 
@@ -372,7 +396,9 @@ const makePerpAdapterBars = () =>
 describe('TraderPositionView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockIsSocialV1Treatment.mockReturnValue(false);
+    mockHasSocialV1Access.mockReturnValue(false);
+    mockEnsureSocialTermsAccepted.mockReturnValue(true);
+    mockEnsureSocialProfileOnboarding.mockReturnValue(true);
     mockUseSocialPerpsChartAdapter.mockReturnValue({
       ohlcvData: makePerpAdapterBars(),
       realtimeBar: undefined,
@@ -686,23 +712,7 @@ describe('TraderPositionView', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('navigates to the trader profile when the trader name is pressed', () => {
-    renderWithProvider(<TraderPositionView />, { state: mockState });
-
-    fireEvent.press(
-      screen.getByTestId(TraderPositionViewSelectorsIDs.TRADER_NAME_LINK),
-    );
-
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.SOCIAL.PROFILE, {
-      traderId: 'trader-1',
-      traderName: 'trader1',
-    });
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-
-  it('navigates to the V1 profile when Social V1 treatment is on', () => {
-    mockIsSocialV1Treatment.mockReturnValue(true);
-
+  it('navigates to the V1 profile when the trader name is pressed', () => {
     renderWithProvider(<TraderPositionView />, { state: mockState });
 
     fireEvent.press(
@@ -981,6 +991,45 @@ describe('TraderPositionView', () => {
       // Perps has no long/short preselect on the market page, so the single
       // Trade CTA lands the user on that market's Perps page with a minimal
       // market object — it never opens the spot QuickBuy sheet.
+      expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
+        screen: Routes.PERPS.MARKET_DETAILS,
+        params: {
+          market: { symbol: 'ETH', name: 'ETH' },
+          source: 'social_leaderboard',
+        },
+      });
+    });
+
+    it('opens profile onboarding instead of the Perps market without a linked social wallet in Social V1', () => {
+      mockHasSocialV1Access.mockReturnValue(true);
+      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+
+      renderWithProvider(<TraderPositionView />, { state: mockState });
+      fireEvent.press(
+        screen.getByTestId(TraderPositionViewSelectorsIDs.TRADE_BUTTON),
+      );
+
+      expect(mockEnsureSocialProfileOnboarding).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        expect.anything(),
+      );
+    });
+
+    it('opens the Perps market once the Social terms are accepted in Social V1', () => {
+      mockHasSocialV1Access.mockReturnValue(true);
+      mockEnsureSocialTermsAccepted.mockReturnValueOnce(false);
+
+      renderWithProvider(<TraderPositionView />, { state: mockState });
+      fireEvent.press(
+        screen.getByTestId(TraderPositionViewSelectorsIDs.TRADE_BUTTON),
+      );
+      expect(mockNavigate).not.toHaveBeenCalledWith(
+        Routes.PERPS.ROOT,
+        expect.anything(),
+      );
+      act(() => mockEnsureSocialTermsAccepted.mock.calls[0][1]?.());
+
       expect(mockNavigate).toHaveBeenCalledWith(Routes.PERPS.ROOT, {
         screen: Routes.PERPS.MARKET_DETAILS,
         params: {
@@ -1459,6 +1508,12 @@ describe('TraderPositionView', () => {
       expect(ClipboardManager.setString).toHaveBeenCalledWith(
         '0x1234567890123456789012345678901234567890',
       );
+    });
+    expect(toast).toHaveBeenCalledWith({
+      title: strings('detected_tokens.address_copied_to_clipboard'),
+      severity: ToastSeverity.Success,
+      hasNoTimeout: false,
+      showCloseButton: false,
     });
   });
 

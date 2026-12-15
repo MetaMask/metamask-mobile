@@ -1,4 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
+import cryptoUpDownLiveFeed from '../contracts/v1/fixtures/crypto-up-down-live-feed.json';
+import { fullGameMoneylineMetadata } from '../contracts/v1/fixtures/fullGameMoneyline';
+import { parsePredictFeed } from '../contracts/v1/marketData';
 import type { PredictGameLive, PredictQuote } from '../contracts/v1/liveData';
 import { PREDICT_LIVE_DATA_SERVICE_NAME } from '../services/PredictLiveDataService';
 import type {
@@ -6,6 +9,7 @@ import type {
   PredictEntityId,
   PredictEvent,
   PredictMarket,
+  PredictOutcome,
   PredictTimestamp,
   PredictVenueId,
 } from '../types';
@@ -47,6 +51,18 @@ const makeMarket = (id: string): PredictMarket => ({
     { id: `${id}:no` as PredictEntityId, side: 'no', label: 'No' },
   ],
 });
+
+const makeMoneylineMarket = (
+  id: string,
+  gameSelection: 'away' | 'home',
+): PredictMarket => {
+  const market = makeMarket(id);
+  return {
+    ...market,
+    ...fullGameMoneylineMetadata(),
+    outcomes: [{ ...market.outcomes[0], gameSelection }, market.outcomes[1]],
+  };
+};
 
 const makeEvent = (id: string, withGame = true): PredictEvent => ({
   venueId,
@@ -113,26 +129,8 @@ describe('getPresentMarketIds', () => {
   });
 
   it('lists only card-visible Markets when the scope is card', () => {
-    const away = {
-      ...makeMarket('card-away'),
-      outcomes: [
-        {
-          ...makeMarket('card-away').outcomes[0],
-          gameSelection: 'away' as const,
-        },
-        makeMarket('card-away').outcomes[1],
-      ],
-    } as PredictMarket;
-    const home = {
-      ...makeMarket('card-home'),
-      outcomes: [
-        {
-          ...makeMarket('card-home').outcomes[0],
-          gameSelection: 'home' as const,
-        },
-        makeMarket('card-home').outcomes[1],
-      ],
-    } as PredictMarket;
+    const away = makeMoneylineMarket('card-away', 'away');
+    const home = makeMoneylineMarket('card-home', 'home');
     const spread = makeMarket('card-spread');
     const gameEvent: PredictEvent = {
       ...eventA,
@@ -740,26 +738,8 @@ describe('useEventsWithLiveData', () => {
   });
 
   it('keeps only card-visible quotes when marketScope is card', () => {
-    const away = {
-      ...makeMarket('live-away'),
-      outcomes: [
-        {
-          ...makeMarket('live-away').outcomes[0],
-          gameSelection: 'away' as const,
-        },
-        makeMarket('live-away').outcomes[1],
-      ],
-    } as PredictMarket;
-    const home = {
-      ...makeMarket('live-home'),
-      outcomes: [
-        {
-          ...makeMarket('live-home').outcomes[0],
-          gameSelection: 'home' as const,
-        },
-        makeMarket('live-home').outcomes[1],
-      ],
-    } as PredictMarket;
+    const away = makeMoneylineMarket('live-away', 'away');
+    const home = makeMoneylineMarket('live-home', 'home');
     const spread = makeMarket('live-spread');
     const gameEvent: PredictEvent = {
       ...eventA,
@@ -792,6 +772,81 @@ describe('useEventsWithLiveData', () => {
 
     expect(result.current[0].markets[0].outcomes[0].askPrice).toBe('0.61');
     expect(result.current[0].markets[2]).toBe(spread);
+  });
+
+  it('watches the next Up/Down window after a hand-over and prices it from its quote, then from a Feed read', () => {
+    const [closedWindow] = parsePredictFeed(cryptoUpDownLiveFeed).events;
+    const [closedMarket] = closedWindow.markets;
+    const nextId = 'KXBTC15M-26NOV261830' as PredictEntityId;
+    const nextMarketId = 'KXBTC15M-26NOV261830-30' as PredictEntityId;
+    const nextOutcome = (
+      outcome: PredictOutcome,
+      askPrice: PredictDecimal | undefined,
+    ): PredictOutcome => ({
+      ...outcome,
+      id: `${nextMarketId}:${outcome.side}` as PredictEntityId,
+      bidPrice: undefined,
+      askPrice,
+    });
+    const nextWindow = (askPrice?: PredictDecimal): PredictEvent => ({
+      ...closedWindow,
+      id: nextId,
+      markets: [
+        {
+          ...closedMarket,
+          id: nextMarketId,
+          outcomes: [
+            nextOutcome(closedMarket.outcomes[0], askPrice),
+            nextOutcome(closedMarket.outcomes[1], askPrice),
+          ],
+        },
+      ],
+    });
+    const { result, rerender } = renderHook(
+      ({ events }: { events: readonly PredictEvent[] }) =>
+        useEventsWithLiveData(venueId, events, { marketScope: 'card' }),
+      { initialProps: { events: [closedWindow] } },
+    );
+
+    // The Feed hands over a window read before its Market had prices.
+    rerender({ events: [nextWindow()] });
+
+    expect(watchCalls()).toEqual([
+      [WATCH, venueId, [closedWindow.id]],
+      [WATCH, venueId, [nextId]],
+    ]);
+    expect(unwatchCalls()).toEqual([[UNWATCH, venueId, [closedWindow.id]]]);
+    expect(result.current[0].markets[0].outcomes[0].askPrice).toBeUndefined();
+
+    // A Feed read with prices shows them while no quote has arrived.
+    rerender({ events: [nextWindow('0.52' as PredictDecimal)] });
+    expect(result.current[0].markets[0].outcomes[0].askPrice).toBe('0.52');
+
+    const onQuote = listeners().get(
+      `${PREDICT_LIVE_DATA_SERVICE_NAME}:quoteUpdated`,
+    ) as (quote: PredictQuote) => void;
+    act(() => {
+      onQuote({
+        venueId,
+        marketId: nextMarketId,
+        outcomes: [
+          {
+            id: `${nextMarketId}:yes` as PredictEntityId,
+            side: 'yes',
+            askPrice: '0.55' as PredictDecimal,
+          },
+          {
+            id: `${nextMarketId}:no` as PredictEntityId,
+            side: 'no',
+            askPrice: '0.46' as PredictDecimal,
+          },
+        ],
+        updatedAt: '2026-11-26T23:15:20.000Z' as PredictTimestamp,
+      });
+    });
+
+    expect(result.current[0].markets[0].outcomes[0].askPrice).toBe('0.55');
+    expect(result.current[0].markets[0].outcomes[1].askPrice).toBe('0.46');
   });
 
   it('keeps an Event that a quote did not touch', () => {

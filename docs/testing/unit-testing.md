@@ -2,6 +2,8 @@ Reference: [MetaMask Unit Testing Guidelines](https://github.com/MetaMask/contri
 
 # Unit Testing Guidelines
 
+> Bugbot reviews with a condensed copy of these rules in [`.cursor/BUGBOT.md`](../../.cursor/BUGBOT.md). When you change a rule here, update that copy in the same PR.
+
 ## Test Naming Rules
 
 - **NEVER use "should" in test names** - this is a hard rule with zero exceptions
@@ -136,7 +138,6 @@ fireEvent.press(closeButton);
 
 1. **Check TypeScript types** - Look at the component's props interface for props ending in `Props`
 2. **Check component source** - Search for `Props` suffix patterns
-3. **Check Storybook** - Component stories demonstrate these props
 
 ```tsx
 // Example: BottomSheetHeader TypeScript interface shows:

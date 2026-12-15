@@ -1,4 +1,4 @@
-import { Order } from '@consensys/on-ramp-sdk';
+import { Order } from '@metamask/money-mvmt-sdk';
 import { FiatOrder } from '../../../../../reducers/fiatOrders';
 import {
   aggregatorOrderToFiatOrder,

@@ -5,17 +5,26 @@ import {
 } from '../../../../selectors/featureFlagController';
 import { resolveABTestAssignment } from '../../../../util/abTest';
 
-export const FIRST_QUOTE_FLUSH_AB_KEY = 'swapsSWAPS5043AbtestFirstQuoteFlush';
+export const IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY =
+  'swapsSWAPS5347AbtestImmediateFirstQuoteFetch';
+export const YIELD_AFTER_FIRST_QUOTE_AB_KEY =
+  'swapsSWAPS5348AbtestYieldAfterFirstQuote';
+export const CONNECTION_WARMUP_AB_KEY = 'swapsAbtestConnectionWarmup';
+export const SELECT_ASSET_INPUT_CACHE_AB_KEY =
+  'swapsAbtestSelectAssetInputCache';
 
-export enum FirstQuoteFlushVariant {
+export enum FirstQuoteAbTestVariant {
   Control = 'control',
   Treatment = 'treatment',
 }
 
-export const selectFirstQuoteFlushVariant = (state: RootState): string =>
+export const selectFirstQuoteAbTestVariant = (
+  state: RootState,
+  flagKey: string,
+): string =>
   resolveABTestAssignment(
     selectRemoteFeatureFlags(state),
-    FIRST_QUOTE_FLUSH_AB_KEY,
-    Object.values(FirstQuoteFlushVariant),
+    flagKey,
+    Object.values(FirstQuoteAbTestVariant),
     selectFeatureFlagThresholdGroups(state),
   ).variantName;

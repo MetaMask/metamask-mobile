@@ -9,9 +9,13 @@ class AddWalletView {
     return Matchers.getElementByID(AddWalletTestIds.SCREEN);
   }
 
-  get linkMetaMaskExtensionButton(): Promise<AppiumElement> {
+  get importWalletButton(): Promise<AppiumElement> {
+    return Matchers.getElementByID(AddWalletTestIds.IMPORT_WALLET_BUTTON);
+  }
+
+  get importFromExtensionButton(): Promise<AppiumElement> {
     return Matchers.getElementByID(
-      AddWalletTestIds.LINK_METAMASK_EXTENSION_BUTTON,
+      AddWalletTestIds.IMPORT_FROM_EXTENSION_BUTTON,
     );
   }
 
@@ -23,8 +27,12 @@ class AddWalletView {
   }
 
   async tapLinkMetaMaskExtension(): Promise<void> {
-    await Gestures.waitAndTap(this.linkMetaMaskExtensionButton, {
-      elemDescription: 'Link MetaMask extension button',
+    await Gestures.waitAndTap(this.importWalletButton, {
+      elemDescription: 'Import wallet button',
+      timeout: 15_000,
+    });
+    await Gestures.waitAndTap(this.importFromExtensionButton, {
+      elemDescription: 'Import from MetaMask extension button',
       timeout: 15_000,
     });
   }

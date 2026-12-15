@@ -1,15 +1,22 @@
 import {
+  hasTransactionType,
   TransactionMeta,
   TransactionType,
 } from '@metamask/transaction-controller';
+import { TransactionPayStrategy } from '@metamask/transaction-pay-controller';
 import { Hex } from '@metamask/utils';
 import {
   isMusdOnMoneyAccountChain,
   isMusdToken,
 } from '../../Earn/constants/musd';
+import {
+  isMoneyDepositTransaction,
+  isMoneyWithdrawTransaction,
+} from './moneyAccountUsage';
 import { store } from '../../../../store';
 import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
 import type { MoneyAccountDepositIntent } from '../hooks/useMoneyAccount';
+import { resolveLocalBridgeHistoryItem } from '../../../../util/bridge/money-operations';
 
 /**
  * Returns the first nested transaction matching a given TransactionType,
@@ -24,10 +31,31 @@ export const nestedTxWithType = (
   );
 
 export const isMoneyDepositTx = (transactionMeta: TransactionMeta) =>
-  transactionMeta.type === TransactionType.moneyAccountDeposit ||
-  Boolean(
-    nestedTxWithType(transactionMeta, TransactionType.moneyAccountDeposit),
-  );
+  isMoneyDepositTransaction(transactionMeta);
+
+/**
+ * True when the transaction is a Pro subscription top-up: a Money deposit
+ * typed `membershipSubscription` so the subscription service can match it.
+ * Its deposit call is not typed `moneyAccountDeposit`, so `isMoneyDepositTx`
+ * does not see it.
+ */
+export const isMembershipTopUpTx = (transactionMeta: TransactionMeta) =>
+  hasTransactionType(transactionMeta, [TransactionType.membershipSubscription]);
+
+/**
+ * True when a Money deposit is funded by a fiat on-ramp (e.g. a card). Fiat
+ * order metadata appears only once an order exists, so the pay strategy is
+ * also checked.
+ */
+export const isFiatMoneyDeposit = (
+  transactionMeta: TransactionMeta,
+): boolean => {
+  if (!isMoneyDepositTx(transactionMeta)) {
+    return false;
+  }
+  const { fiat, strategy } = transactionMeta.metamaskPay ?? {};
+  return Boolean(fiat) || strategy === TransactionPayStrategy.Fiat;
+};
 
 /**
  * Derives the funding method of a Money account deposit from the transaction's
@@ -39,7 +67,7 @@ export const isMoneyDepositTx = (transactionMeta: TransactionMeta) =>
 export const resolveMoneyDepositIntent = (
   transactionMeta: TransactionMeta,
 ): MoneyAccountDepositIntent => {
-  if (transactionMeta.metamaskPay?.fiat) {
+  if (isFiatMoneyDeposit(transactionMeta)) {
     return 'card';
   }
   if (isMusdToken(transactionMeta.metamaskPay?.tokenAddress)) {
@@ -49,10 +77,7 @@ export const resolveMoneyDepositIntent = (
 };
 
 export const isMoneyWithdrawTx = (transactionMeta: TransactionMeta) =>
-  transactionMeta.type === TransactionType.moneyAccountWithdraw ||
-  Boolean(
-    nestedTxWithType(transactionMeta, TransactionType.moneyAccountWithdraw),
-  );
+  isMoneyWithdrawTransaction(transactionMeta);
 
 /**
  * True when a Money Account withdrawal lands as mUSD (single-row hero and
@@ -152,11 +177,8 @@ const effectiveServiceType = (
     ...PERPS_PREDICT_DEPOSIT_TYPES,
     ...PERPS_PREDICT_WITHDRAW_TYPES,
   ];
-  if (
-    transactionMeta.type &&
-    serviceTypes.includes(transactionMeta.type as TransactionType)
-  ) {
-    return transactionMeta.type as TransactionType;
+  if (transactionMeta.type && serviceTypes.includes(transactionMeta.type)) {
+    return transactionMeta.type;
   }
   return transactionMeta.nestedTransactions?.find(
     (nested) => nested.type && serviceTypes.includes(nested.type),
@@ -172,7 +194,7 @@ const effectiveServiceType = (
 const isMusdMoneyPayToken = (transactionMeta: TransactionMeta): boolean =>
   isMusdOnMoneyAccountChain(
     transactionMeta.metamaskPay?.tokenAddress,
-    transactionMeta.metamaskPay?.chainId as Hex | undefined,
+    transactionMeta.metamaskPay?.chainId,
   );
 
 /**
@@ -248,9 +270,12 @@ export const getMMPayChainIds = (
   transactionMeta: TransactionMeta,
 ): { sourceChainId: Hex | undefined; destinationChainId: Hex | undefined } => {
   const local = transactionMeta.chainId;
-  const pay = transactionMeta.metamaskPay?.chainId as Hex | undefined;
+  const pay = transactionMeta.metamaskPay?.chainId;
 
   return transactionMeta.metamaskPay?.isPostQuote
     ? { sourceChainId: local, destinationChainId: pay }
     : { sourceChainId: pay ?? local, destinationChainId: local };
 };
+
+export const isBridgeActivity = (transactionMeta: TransactionMeta): boolean =>
+  Boolean(resolveLocalBridgeHistoryItem(transactionMeta));

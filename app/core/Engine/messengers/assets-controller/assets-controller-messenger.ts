@@ -80,6 +80,17 @@ export function getAssetsControllerMessenger(
       'AccountTreeController:isInitialized',
       'ClientController:getState',
       'KeyringController:isUnlocked',
+      // assets-controller@20.4.x: AUS custom-token sync (get/set/import/hide)
+      'AuthenticatedUserStorageService:getUserAssets',
+      'AuthenticatedUserStorageService:setUserAssets',
+      'AuthenticatedUserStorageService:importTokens',
+      'AuthenticatedUserStorageService:hideTokens',
+      // PriceDataSource subscribes the held-asset set. Without these, the stream
+      // reports itself unavailable and every price stays on the poll.
+      'MarketStatsService:subscribe',
+      'MarketStatsService:unsubscribe',
+      'MarketStatsService:getSubscriptions',
+      'MarketStatsService:getChainStatuses',
     ],
     events: [...ASSETS_CONTROLLER_DELEGATED_EVENTS],
     messenger,

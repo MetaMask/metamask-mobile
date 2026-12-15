@@ -190,11 +190,13 @@ jest.mock('../../../../../../hooks/useNetworkTier', () => ({
 }));
 
 const mockNavigate = jest.fn();
+const mockUseIsFocused = jest.fn();
 
 jest.mock('@react-navigation/native', () => {
   const actualNav = jest.requireActual('@react-navigation/native');
   return {
     ...actualNav,
+    useIsFocused: () => mockUseIsFocused(),
     useNavigation: () => ({
       navigate: mockNavigate,
     }),
@@ -448,6 +450,7 @@ function buildSwapInputsMock() {
       handleFocus: jest.fn(),
       handleSelectionChange: jest.fn(),
       canToggle: false,
+      fiatRate: undefined,
       handleToggle: jest.fn(),
       inputPrefix: undefined,
       secondaryValue: undefined,
@@ -550,6 +553,7 @@ describe('BridgeLimitOrderView', () => {
     mockSourceAmount = '';
     mockHardwareTier = 'HIGH';
     mockNetworkTier = 'WIFI';
+    mockUseIsFocused.mockReturnValue(true);
     mockInitialLimitOrdersTab = OrdersTabKey.OpenOrders;
     mockOrdersActiveTab = undefined;
 
@@ -565,6 +569,8 @@ describe('BridgeLimitOrderView', () => {
     jest.mocked(useHasMissingAssetsPriceData).mockReturnValue(false);
     jest.mocked(useIsHardwareWalletForBridge).mockReturnValue(false);
     jest.mocked(useLimitOrderMinAmount).mockReturnValue({
+      formattedMinAmountInSelectedCurrency: '$50.00',
+      hasError: false,
       minAmountUsd: 50,
       isBelowMinAmount: false,
     });
@@ -776,6 +782,8 @@ describe('BridgeLimitOrderView', () => {
     mockIsAmountFocused = true;
     mockSourceAmount = '0.001';
     jest.mocked(useLimitOrderMinAmount).mockReturnValue({
+      formattedMinAmountInSelectedCurrency: '€40.00',
+      hasError: false,
       minAmountUsd: 50,
       isBelowMinAmount: true,
     });
@@ -789,8 +797,28 @@ describe('BridgeLimitOrderView', () => {
     expect(
       getByTestId(BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD),
     ).toHaveTextContent(
-      strings('bridge.limit.min_order_amount', { amount: '50' }),
+      strings('bridge.limit.min_order_amount', { amount: '€40.00' }),
     );
+  });
+
+  it('fails closed when the minimum cannot be validated', () => {
+    mockIsAmountFocused = true;
+    mockSourceAmount = '2';
+    jest.mocked(useLimitOrderMinAmount).mockReturnValue({
+      formattedMinAmountInSelectedCurrency: undefined,
+      hasError: true,
+      minAmountUsd: 50,
+      isBelowMinAmount: false,
+    });
+
+    const { getByTestId } = renderLimitOrderView();
+    const confirmButton = getByTestId(
+      BridgeViewSelectorsIDs.CONFIRM_BUTTON_KEYPAD,
+    );
+    fireEvent.press(confirmButton);
+
+    expect(confirmButton.props.accessibilityState?.disabled).toBe(true);
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('checks the source token and amount against the minimum', () => {
@@ -806,6 +834,8 @@ describe('BridgeLimitOrderView', () => {
 
   it('disables the footer confirm button and shows the minimum when the amount is below it', () => {
     jest.mocked(useLimitOrderMinAmount).mockReturnValue({
+      formattedMinAmountInSelectedCurrency: '£1.00',
+      hasError: false,
       minAmountUsd: 1,
       isBelowMinAmount: true,
     });
@@ -815,7 +845,9 @@ describe('BridgeLimitOrderView', () => {
     expect(mockBridgeLimitOrderFooterView).toHaveBeenLastCalledWith(
       expect.objectContaining({
         ctaDisabled: true,
-        ctaLabel: strings('bridge.limit.min_order_amount', { amount: '1' }),
+        ctaLabel: strings('bridge.limit.min_order_amount', {
+          amount: '£1.00',
+        }),
       }),
     );
   });
@@ -1457,6 +1489,18 @@ describe('BridgeLimitOrderView', () => {
       });
     },
   );
+
+  it('does not poll either orders query while the screen is hidden', () => {
+    mockUseIsFocused.mockReturnValue(false);
+
+    renderLimitOrderView();
+
+    const calls = jest.mocked(useLimitOrders).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    calls.forEach(([params]) => {
+      expect(params.refetchInterval).toBeUndefined();
+    });
+  });
 
   describe('limit price loading', () => {
     it.each([true, false])(

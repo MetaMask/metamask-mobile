@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import Engine from '../../../../core/Engine';
 import { DevLogger } from '../../../../core/SDKConnect/utils/DevLogger';
 import { GetBalanceParams } from '../providers/types';
+import { shouldRetryPredictQuery } from './retry';
 
 /**
  * Query key factory for Predict balance queries.
@@ -27,6 +28,5 @@ export const predictBalanceOptions = ({ address = '' }: GetBalanceParams) =>
       return balance;
     },
     staleTime: 10_000,
-    retry: (failureCount, error) =>
-      !error.message.includes('timed out') && failureCount < 2,
+    retry: shouldRetryPredictQuery,
   });

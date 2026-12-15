@@ -1,6 +1,5 @@
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
-import { strings } from '../../../../../../locales/i18n';
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import LimitOrderCostToleranceInfoSheet from './LimitOrderCostToleranceInfoSheet';
 import { LimitOrderCostToleranceInfoSheetSelectorsIDs } from './LimitOrderCostToleranceInfoSheet.testIds';
@@ -38,14 +37,16 @@ describe('LimitOrderCostToleranceInfoSheet', () => {
     jest.clearAllMocks();
   });
 
-  it('renders the price tolerance body', () => {
+  it('includes the MetaMask fee in the price tolerance body', () => {
     const { getByTestId } = renderWithProvider(
       <LimitOrderCostToleranceInfoSheet goBack={jest.fn()} />,
     );
 
     expect(
       getByTestId(LimitOrderCostToleranceInfoSheetSelectorsIDs.BODY),
-    ).toHaveTextContent(strings('bridge.cost_tolerance_tooltip_content'));
+    ).toHaveTextContent(
+      'Includes slippage, price impact, network fees, and MetaMask fee.',
+    );
   });
 
   it('goes back when the header close button is pressed', () => {

@@ -72,14 +72,15 @@ E2E for live data is impractical (timing-dependent, needs real WS); rely on inte
 
 ## Session / config
 
-| Use case                                    |  U  | CV  |   I   |  E2E  | Coverage notes                                                                                            |
-| ------------------------------------------- | :-: | :-: | :---: | :---: | --------------------------------------------------------------------------------------------------------- |
-| Initialize provider on login                |     |     | **✓** |   ✓   | I: real init with mocked SDK, assert ready state. E2E: real keychain read on cold start.                  |
-| Toggle testnet ↔ mainnet                   |     |     | **✓** | **✓** | I: state transition. E2E: native re-init across SecureKeychain scope change.                              |
-| Switch active provider (HyperLiquid ↔ MYX) |     |     | **✓** |       | I: routing logic, both providers exist in harness.                                                        |
-| Quote a grant-backed Hyperliquid fee        |     |     | **✓** |       | I: real Core fee resolver and provider pricing with the Mobile grant callback mocked at its I/O boundary. |
-| Approve builder fee                         |     |     | **✓** |       | I: one-time approval flow.                                                                                |
-| Set referrer code                           |     |     | **✓** |       | I: referrer state update.                                                                                 |
+| Use case                                    |  U  | CV  |   I   |  E2E  | Coverage notes                                                                                                                  |
+| ------------------------------------------- | :-: | :-: | :---: | :---: | ------------------------------------------------------------------------------------------------------------------------------- |
+| Initialize provider on login                |     |     | **✓** |   ✓   | I: real init with mocked SDK, assert ready state. E2E: real keychain read on cold start.                                        |
+| Toggle testnet ↔ mainnet                   |     |     | **✓** | **✓** | I: state transition. E2E: native re-init across SecureKeychain scope change.                                                    |
+| Switch active provider (HyperLiquid ↔ MYX) |     |     | **✓** |       | I: routing logic, both providers exist in harness.                                                                              |
+| Quote a grant-backed Hyperliquid fee        |     |     | **✓** |       | I: real Core fee resolver and provider pricing with the Mobile grant callback mocked at its I/O boundary.                       |
+| Reload a pre-upgrade saved leverage         |     |     | **✓** |       | I: real controller migrates symbol-keyed `tradeConfigurations` and `selectTradeConfiguration` still returns the saved leverage. |
+| Approve builder fee                         |     |     | **✓** |       | I: one-time approval flow.                                                                                                      |
+| Set referrer code                           |     |     | **✓** |       | I: referrer state update.                                                                                                       |
 
 ## Lighter recovery
 
@@ -151,7 +152,7 @@ Where a use case fits multiple rules, pick the one with the **cheapest sufficien
 
 - **Snapshot tests** — out of scope; team killed them previously for reasons that still apply.
 - **Hook-level integration as a default** — Shape B exists, but it is not the default for every flow. Use it when hook wiring or the `TradingService` -> provider seam is part of the risk; use Shape A when a direct provider/service call is sufficient.
-- **Visual regression / Storybook** — orthogonal; if it gets adopted, it owns "did the rendered pixels change?" and CV continues to own "did the structure render correctly?"
+- **Visual regression** — orthogonal; if it gets adopted, it owns "did the rendered pixels change?" and CV continues to own "did the structure render correctly?"
 
 ## Bounded testnet Lighter Chase
 

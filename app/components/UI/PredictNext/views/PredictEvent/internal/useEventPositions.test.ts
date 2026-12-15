@@ -7,6 +7,7 @@ import {
 import type { usePositions } from '../../../hooks/usePositions';
 import { PORTFOLIO_PAGE_LIMIT } from '../../../queries/portfolioQueries';
 import type {
+  PredictDecimal,
   PredictEvent,
   PredictPosition,
   PredictVenueId,
@@ -53,10 +54,10 @@ const makePositionsQuery = (
   fetchNextPage: jest.fn(),
 });
 
-const renderEventPositions = (event: PredictEvent) =>
+const renderEventPositions = (event: PredictEvent, includeResolved = false) =>
   renderHook(
     ({ event: currentEvent }: { event: PredictEvent }) =>
-      useEventPositions(currentEvent),
+      useEventPositions(currentEvent, includeResolved),
     { initialProps: { event } },
   );
 
@@ -148,6 +149,39 @@ describe('useEventPositions', () => {
     const { result } = renderEventPositions(event);
 
     expect(result.current).toEqual([]);
+  });
+
+  it('keeps claimable and settled holdings when the caller asks for them', () => {
+    const event = makePredictNextMultiMarketEvent();
+    const open = makePredictNextPosition({ marketId: event.markets[0].id });
+    const claimable = makePredictNextPosition({
+      marketId: event.markets[1].id,
+      status: 'claimable',
+    });
+    const settled = makePredictNextPosition({
+      marketId: event.markets[2].id,
+      status: 'settled',
+    });
+    mockUsePositions.mockReturnValue(
+      makePositionsQuery(event, [[open, claimable], [settled]]),
+    );
+
+    const { result } = renderEventPositions(event, true);
+
+    expect(result.current).toEqual([open, claimable, settled]);
+  });
+
+  it('shows the latest status of a holding that resolved', () => {
+    const event = makePredictNextMultiMarketEvent();
+    const open = makePredictNextPosition({ marketId: event.markets[0].id });
+    const settled = makePredictNextPosition({ ...open, status: 'settled' });
+    mockUsePositions.mockReturnValue(
+      makePositionsQuery(event, [[open], [settled]]),
+    );
+
+    const { result } = renderEventPositions(event, true);
+
+    expect(result.current).toEqual([settled]);
   });
 
   it('reprojects the same cached holdings when Event Market membership changes', () => {
@@ -252,6 +286,31 @@ describe('useEventPositions', () => {
     expect(holdings).toEqual([position]);
 
     rerender({ event: { ...event, title: 'Updated Event title' } });
+
+    expect(result.current).toBe(holdings);
+  });
+
+  it('preserves the holdings reference across live quote updates when Event Market IDs are unchanged', () => {
+    const event = makePredictNextMultiMarketEvent();
+    const position = makePredictNextPosition({ marketId: event.markets[0].id });
+    const query = makePositionsQuery(event, [[position]]);
+    mockUsePositions.mockImplementation(() => ({ ...query }));
+    const { result, rerender } = renderEventPositions(event);
+    const holdings = result.current;
+    expect(holdings).toEqual([position]);
+
+    const quotedMarkets = event.markets.map((market, index) =>
+      index === 0
+        ? {
+            ...market,
+            outcomes: [
+              { ...market.outcomes[0], askPrice: '0.73' as PredictDecimal },
+              market.outcomes[1],
+            ] as const,
+          }
+        : market,
+    );
+    rerender({ event: { ...event, markets: quotedMarkets } });
 
     expect(result.current).toBe(holdings);
   });

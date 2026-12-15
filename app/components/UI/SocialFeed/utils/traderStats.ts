@@ -65,6 +65,44 @@ export function traderCohortEmoji(
   return cohort ? LEADERBOARD_COHORT_LEADING_EMOJI[cohort] : undefined;
 }
 
+/** 30-day P&L label, or `null` when the API did not report it. */
+function pnl30dLabel(author: SocialV1FeedAuthor): string | null {
+  if (author.pnl30d == null || !Number.isFinite(author.pnl30d)) {
+    return null;
+  }
+  return strings('social_leaderboard.feed.trader_stats.pnl_30d', {
+    // "P&L" already names the value, so a winning trader reads `$50K`
+    // rather than `+$50K`. A loss keeps its sign, where it carries meaning.
+    pnl:
+      author.pnl30d < 0
+        ? formatSignedAbbreviatedUsd(author.pnl30d)
+        : formatAbbreviatedUsd(author.pnl30d),
+  });
+}
+
+/** Follower label, or `null` when there are no followers to show. */
+function followersLabel(author: SocialV1FeedAuthor): string | null {
+  if (author.followerCount == null || author.followerCount <= 0) {
+    return null;
+  }
+  return strings('social_leaderboard.feed.trader_stats.followers', {
+    count: formatAbbreviatedCount(author.followerCount),
+  });
+}
+
+/** Win-rate label, or `null` when the API did not report it. */
+function winRateLabel(author: SocialV1FeedAuthor): string | null {
+  if (author.winRatePercent == null) {
+    return null;
+  }
+  return strings('social_leaderboard.feed.trader_stats.win_rate', {
+    winRate: formatPercent(author.winRatePercent, {
+      showSign: false,
+      decimals: 0,
+    }),
+  });
+}
+
 /**
  * The stat line under a trader's name, as an ordered list the header rotates
  * through: 30-day PnL, followers, then win rate.
@@ -74,39 +112,22 @@ export function traderCohortEmoji(
  * as a one-item list, which the rotator renders as a static label.
  */
 export function buildTraderStatLabels(author: SocialV1FeedAuthor): string[] {
-  const labels: string[] = [];
+  return [
+    pnl30dLabel(author),
+    followersLabel(author),
+    winRateLabel(author),
+  ].filter((label): label is string => label !== null);
+}
 
-  if (author.pnl30d != null && Number.isFinite(author.pnl30d)) {
-    labels.push(
-      strings('social_leaderboard.feed.trader_stats.pnl_30d', {
-        // "P&L" already names the value, so a winning trader reads `$50K`
-        // rather than `+$50K`. A loss keeps its sign, where it carries meaning.
-        pnl:
-          author.pnl30d < 0
-            ? formatSignedAbbreviatedUsd(author.pnl30d)
-            : formatAbbreviatedUsd(author.pnl30d),
-      }),
-    );
-  }
-
-  if (author.followerCount != null && author.followerCount > 0) {
-    labels.push(
-      strings('social_leaderboard.feed.trader_stats.followers', {
-        count: formatAbbreviatedCount(author.followerCount),
-      }),
-    );
-  }
-
-  if (author.winRatePercent != null) {
-    labels.push(
-      strings('social_leaderboard.feed.trader_stats.win_rate', {
-        winRate: formatPercent(author.winRatePercent, {
-          showSign: false,
-          decimals: 0,
-        }),
-      }),
-    );
-  }
-
-  return labels;
+/**
+ * The stats shown together on one static line for the Live tab: win rate,
+ * then 30-day P&L. Followers are left off to keep the line short. Missing
+ * stats are left out, and the result is empty when the trader has neither.
+ */
+export function buildInlineTraderStatLabels(
+  author: SocialV1FeedAuthor,
+): string[] {
+  return [winRateLabel(author), pnl30dLabel(author)].filter(
+    (label): label is string => label !== null,
+  );
 }

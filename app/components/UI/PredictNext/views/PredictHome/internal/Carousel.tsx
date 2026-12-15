@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ViewabilityConfig } from 'react-native';
 import { Box, BoxBorderColor } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -6,7 +12,6 @@ import { FlashList, ListRenderItem, ViewToken } from '@shopify/flash-list';
 
 /** Default space between cards. */
 const DEFAULT_GAP = 12;
-const CARD_HEIGHT = 220;
 const SKELETON_PLACEHOLDER_COUNT = 3;
 /** A card is the active page once at least half of it is on screen. */
 const DEFAULT_VIEWABILITY_CONFIG: ViewabilityConfig = {
@@ -49,6 +54,8 @@ export interface CarouselProps<T> {
    * @default { itemVisiblePercentThreshold: 50 }
    */
   viewabilityConfig?: ViewabilityConfig;
+  /** Called when the user pages to another card, with its index. */
+  onPageChange?: (page: number) => void;
   testID?: string;
 }
 
@@ -70,10 +77,21 @@ export function Carousel<T>({
   gap = DEFAULT_GAP,
   renderFooter,
   viewabilityConfig = DEFAULT_VIEWABILITY_CONFIG,
+  onPageChange,
   testID,
 }: CarouselProps<T>) {
   const tw = useTailwind();
   const [visiblePage, setVisiblePage] = useState(0);
+  const [prevIsLoading, setPrevIsLoading] = useState(isLoading);
+  const visiblePageRef = useRef(0);
+
+  if (isLoading !== prevIsLoading) {
+    setPrevIsLoading(isLoading);
+    setVisiblePage(0);
+  }
+  useEffect(() => {
+    visiblePageRef.current = 0;
+  }, [isLoading]);
 
   const skeletonData = useMemo(
     () => Array.from<T | undefined>({ length: skeletonCount }),
@@ -84,53 +102,86 @@ export function Carousel<T>({
   // A slot is one card and the gap after it; the last card has no gap.
   const slotWidth = cardWidth + gap;
 
+  const onPageChangeRef = useRef(onPageChange);
+  onPageChangeRef.current = onPageChange;
+  // Skeletons are not pages: a swipe over them reports nothing.
+  const isLoadingRef = useRef(isLoading);
+  isLoadingRef.current = isLoading;
   const handleViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<T | undefined>[] }) => {
       const indices = viewableItems
         .filter((token) => token.isViewable && token.index !== null)
         .map((token) => token.index as number);
-      if (indices.length > 0) setVisiblePage(Math.min(...indices));
+      if (indices.length === 0) return;
+      const page = Math.min(...indices);
+      setVisiblePage(page);
+      if (isLoadingRef.current) return;
+      if (page !== visiblePageRef.current) {
+        visiblePageRef.current = page;
+        onPageChangeRef.current?.(page);
+      }
     },
     [],
   );
 
   const totalPages = displayData.length;
   const activePage = Math.max(0, Math.min(visiblePage, totalPages - 1));
+  const contentContainerStyle = useMemo(() => tw.style('px-4'), [tw]);
+  const itemSlotStyle = useMemo(
+    () => tw.style({ width: slotWidth, paddingRight: gap }),
+    [tw, slotWidth, gap],
+  );
+  const lastSlotStyle = useMemo(
+    () => tw.style({ width: cardWidth }),
+    [tw, cardWidth],
+  );
+
+  const renderCell = useCallback<ListRenderItem<T | undefined>>(
+    ({ item, index }) => {
+      const isLastItem = index === totalPages - 1;
+      return (
+        <Box
+          borderColor={BoxBorderColor.BorderDefault}
+          style={isLastItem ? lastSlotStyle : itemSlotStyle}
+          className="overflow-hidden rounded-[20px]"
+          testID={`${idPrefix}-card-${index}`}
+        >
+          {isLoading ? (
+            <Skeleton />
+          ) : (
+            renderItem({
+              item: item as T,
+              index,
+              target: 'Cell',
+            })
+          )}
+        </Box>
+      );
+    },
+    [
+      idPrefix,
+      isLoading,
+      itemSlotStyle,
+      lastSlotStyle,
+      renderItem,
+      Skeleton,
+      totalPages,
+    ],
+  );
+
+  const keyExtractor = useCallback(
+    (_: T | undefined, index: number) =>
+      isLoading ? `${idPrefix}-skeleton-${index}` : `${idPrefix}-${index}`,
+    [idPrefix, isLoading],
+  );
 
   const list = (
     <FlashList
+      key={isLoading ? 'loading' : 'loaded'}
       data={displayData}
-      renderItem={({ item, index }) => {
-        const isLastItem = index === displayData.length - 1;
-        return (
-          <Box
-            borderColor={BoxBorderColor.BorderDefault}
-            style={tw.style({
-              width: isLastItem ? cardWidth : slotWidth,
-              minHeight: CARD_HEIGHT,
-              ...(isLastItem ? {} : { paddingRight: gap }),
-            })}
-            twClassName="rounded-2xl overflow-hidden"
-            testID={`${idPrefix}-card-${index}`}
-          >
-            {isLoading ? (
-              <Skeleton />
-            ) : (
-              renderItem({
-                item: item as T,
-                index,
-                target: 'Cell',
-              })
-            )}
-          </Box>
-        );
-      }}
-      contentContainerStyle={tw.style('px-4')}
-      keyExtractor={
-        isLoading
-          ? (_, index) => `${idPrefix}-skeleton-${index}`
-          : (_, index) => `${idPrefix}-${index}`
-      }
+      renderItem={renderCell}
+      contentContainerStyle={contentContainerStyle}
+      keyExtractor={keyExtractor}
       horizontal
       pagingEnabled={false}
       showsHorizontalScrollIndicator={false}

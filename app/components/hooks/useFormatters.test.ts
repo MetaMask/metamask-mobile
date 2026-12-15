@@ -1,10 +1,10 @@
 import { renderHook } from '@testing-library/react-hooks';
-import { useFormatters } from './useFormatters';
+import { getAppLocale, useFormatters } from './useFormatters';
 import I18n from '../../../locales/i18n';
 
 jest.mock('../../../locales/i18n', () => ({
   __esModule: true,
-  default: { locale: 'en' },
+  default: { locale: 'en', translations: { en: {}, de: {} } },
 }));
 
 const mockI18n = jest.mocked(I18n);
@@ -37,5 +37,25 @@ describe('useFormatters', () => {
         expect(formatted).not.toContain('US$');
       },
     );
+  });
+
+  describe('getAppLocale', () => {
+    it.each([
+      ['de-DE', 'de-DE'],
+      ['en-GB', 'en-GB'],
+      ['fa-IR', 'en'],
+      ['ar', 'en'],
+    ])('returns %s as %s', (locale, expected) => {
+      mockI18n.locale = locale;
+
+      expect(getAppLocale()).toBe(expected);
+    });
+
+    it('formats in English when the app has no translation for the device language', () => {
+      mockI18n.locale = 'fa-IR';
+      const { result } = renderHook(() => useFormatters());
+
+      expect(result.current.formatCurrency(1234.5, 'USD')).toBe('$1,234.50');
+    });
   });
 });

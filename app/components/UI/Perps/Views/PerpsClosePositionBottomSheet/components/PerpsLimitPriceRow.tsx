@@ -81,13 +81,13 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
         hitSlop={LIMIT_PRICE_ROW_HIT_SLOP}
         testID={PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_ROW}
       >
-        <Box twClassName="flex-row items-center justify-between px-4 h-8">
+        <Box className="h-8 flex-row items-center justify-between px-4">
           <Text
             variant={TextVariant.BodyMd}
             color={error ? TextColor.ErrorDefault : TextColor.TextAlternative}
             fontWeight={FontWeight.Medium}
             numberOfLines={1}
-            twClassName="flex-1 mr-3"
+            className="mr-3 flex-1"
           >
             {error || strings('perps.order.limit_price')}
           </Text>
@@ -95,7 +95,7 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            twClassName="gap-0.5"
+            className="gap-0.5"
           >
             {isEmptyInReview ? (
               <>
@@ -113,7 +113,7 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
                   name={IconName.ArrowRight}
                   size={IconSize.Sm}
                   color={IconColor.IconDefault}
-                  twClassName="pt-0.5"
+                  className="pt-0.5"
                 />
               </>
             ) : (
@@ -142,7 +142,7 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
                     name={IconName.ArrowRight}
                     size={IconSize.Sm}
                     color={IconColor.IconDefault}
-                    twClassName="pt-0.5"
+                    className="pt-0.5"
                   />
                 ) : null}
               </>

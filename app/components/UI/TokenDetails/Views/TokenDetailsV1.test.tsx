@@ -40,7 +40,7 @@ import { useSocialFeed } from '../../SocialFeed';
 import { mapFeedItem } from '../../SocialFeed/utils/mapFeedItem';
 import { TOKEN_HOLDERS_FIXTURE } from '../components/tabs/holders/tokenHolders.fixture';
 import type { SocialV1FeedPost } from '../../SocialFeed/types';
-import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
+import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import { useAnalytics } from '../../../hooks/useAnalytics/useAnalytics';
 import { createMockUseAnalyticsHook } from '../../../../util/test/analyticsMock';
 import { AnalyticsEventBuilder } from '../../../../util/analytics/AnalyticsEventBuilder';
@@ -90,7 +90,7 @@ const mockSelectors = ({
   };
 
   useSelector.mockImplementation((selector: unknown) => {
-    if (selector === selectSocialLeaderboardEnabled) {
+    if (selector === selectIsSocialV1Enabled) {
       return socialEnabled;
     }
     if (selector === selectMemecoinTdpV1TabConfigOrder) {
@@ -148,6 +148,10 @@ const withHolders = (overrides: Record<string, unknown> = {}) => {
 };
 
 jest.mock('../../SocialFeed', () => {
+  const { Pressable: FeedPressable } = jest.requireActual('react-native');
+  const { mockOpenSpotFeedItem } = jest.requireActual(
+    '../../SocialFeed/mocks/socialV1Feed.mock',
+  );
   const useSocialFeedMock = jest.fn((_source: unknown) => ({
     posts: [],
     isLoading: false,
@@ -159,32 +163,18 @@ jest.mock('../../SocialFeed', () => {
   }));
   return {
     useSocialFeed: useSocialFeedMock,
-    SocialFeed: () => null,
-    SocialFeedSurfaceProvider: ({ children }: { children?: React.ReactNode }) =>
-      children ?? null,
-    SocialV1FeedPostList: () => null,
-    SocialFeedPostShell: () => null,
-    SocialFeedSkeleton: () => null,
-    SocialFeedEmpty: () => null,
-    SocialFeedError: () => null,
-  };
-});
-
-jest.mock('../components/tabs/TokenDetailsFeed', () => {
-  const { Pressable: FeedPressable } = jest.requireActual('react-native');
-  const { useSocialFeed: useFeed } = jest.requireMock('../../SocialFeed');
-  const { mockOpenSpotFeedItem } = jest.requireActual(
-    '../../SocialFeed/mocks/socialV1Feed.mock',
-  );
-  return {
-    TokenDetailsFeed: ({
-      source,
+    SocialFeed: ({
+      scope,
+      chains,
+      assetIds,
       onCopyTrade,
     }: {
-      source: { kind: 'token'; assetId: string };
+      scope: string;
+      chains?: string[];
+      assetIds?: string[];
       onCopyTrade?: (item: unknown, commentId?: string) => void;
     }) => {
-      useFeed(source);
+      useSocialFeedMock({ scope, chains, assetIds });
       return (
         <FeedPressable
           testID="mock-feed-copy-trade"
@@ -209,8 +199,39 @@ jest.mock('../components/tabs/TokenDetailsFeed', () => {
         />
       );
     },
+    SocialEntryOptionsProvider: ({
+      children,
+    }: {
+      children?: React.ReactNode;
+    }) => children ?? null,
+    SocialFeedSurfaceProvider: ({ children }: { children?: React.ReactNode }) =>
+      children ?? null,
+    SocialV1FeedPostList: () => null,
+    SocialFeedPostShell: () => null,
+    SocialFeedSkeleton: () => null,
+    SocialFeedEmpty: () => null,
+    SocialFeedError: () => null,
   };
 });
+
+jest.mock(
+  '../../../Views/SocialLeaderboard/hooks/useSocialFeedPostNavigation',
+  () => ({
+    useSocialFeedPostNavigation: () => ({
+      onAuthorPress: jest.fn(),
+      onPositionPress: jest.fn(),
+    }),
+  }),
+);
+
+jest.mock('../../../Views/SocialLeaderboard/MyProfileView/hooks', () => ({
+  useMyProfile: () => ({
+    profile: null,
+    isLoading: false,
+    error: null,
+    refresh: jest.fn(),
+  }),
+}));
 
 const mockQuickBuyRoot = jest.fn((_props: Record<string, unknown>) => null);
 jest.mock('../../QuickBuy', () => ({
@@ -247,6 +268,12 @@ jest.mock('../hooks/useTokenPrice', () => ({
 // React Query, which the real hook needs a provider for.
 jest.mock('../hooks/useTokenMarketData', () => ({
   useTokenMarketData: () => ({ marketData: null, isLoading: false }),
+}));
+
+// The live quote reads the query cache. No case here asserts a streamed price.
+jest.mock('../../../../hooks/assets/market-stats', () => ({
+  useMarketStats: () => [],
+  readLiveQuotes: () => [],
 }));
 
 const mockUseTokenAssetDetails = jest.fn(() => ({
@@ -1323,6 +1350,31 @@ describe('TokenDetailsV1', () => {
       expect(getByText('feed:false')).toBeTruthy();
     });
 
+    it('keeps Feed and Holders on a stablecoin symbol', () => {
+      mockSelectors({
+        socialEnabled: true,
+        tabConfigOrder: ['feed', 'holders', 'overview', 'security'],
+      });
+      withHolders();
+
+      const { getAllByTestId, getByText } = render(
+        <TokenDetailsV1
+          token={{ ...baseToken, symbol: 'USDC' }}
+          variant={TokenDetailsVariant.Memecoin}
+        />,
+      );
+
+      expect(
+        getAllByTestId(TAB_BUTTON_TEST_IDS).map((tab) => tab.props.testID),
+      ).toStrictEqual([
+        'token-details-v1-tab-feed',
+        'token-details-v1-tab-holders',
+        'token-details-v1-tab-overview',
+        'token-details-v1-tab-security',
+      ]);
+      expect(getByText('feed:true')).toBeTruthy();
+    });
+
     it('never renders a tab the config leaves out', () => {
       mockSelectors({
         socialEnabled: true,
@@ -1559,8 +1611,9 @@ describe('TokenDetailsV1', () => {
     fireEvent.press(getByTestId('token-details-v1-tab-feed'));
 
     expect(mockUseSocialFeed).toHaveBeenCalledWith({
-      kind: 'token',
-      assetId: 'eip155:1/erc20:0x6982508145454Ce325dDbE47a25d4ec3d2311933',
+      scope: 'all',
+      chains: ['eip155:1'],
+      assetIds: ['eip155:1/erc20:0x6982508145454Ce325dDbE47a25d4ec3d2311933'],
     });
   });
 
@@ -1585,7 +1638,7 @@ describe('TokenDetailsV1', () => {
           tokenName: 'PEPE',
           chain: 'eip155:1',
         },
-        copyTradeOrigin: { commentId: 'comment-1' },
+        copyTradeOrigin: { commentId: 'comment-1', authorId: 'v1-trader-frog' },
         initialTradeMode: 'buy',
         analyticsContext: {
           source: 'trader_feed',

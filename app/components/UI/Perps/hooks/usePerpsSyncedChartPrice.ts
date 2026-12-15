@@ -3,15 +3,17 @@ import {
   CandlePeriod,
   TimeDuration,
   type CandleData,
+  type PerpsProviderType,
 } from '@metamask/perps-controller';
 import { usePerpsLiveCandles } from './stream/usePerpsLiveCandles';
 
 export interface UsePerpsSyncedChartPriceParams {
   symbol: string;
   interval: CandlePeriod;
-  isAdvancedChartEnabled: boolean;
   marketContextKey?: string;
   isMarketContextReady?: boolean;
+  /** Exchange the candles (and so the price) come from; default exchange when omitted. */
+  providerId?: PerpsProviderType;
 }
 
 export interface UsePerpsSyncedChartPriceResult {
@@ -34,15 +36,15 @@ export interface UsePerpsSyncedChartPriceResult {
  * Shared Lite/Pro source of truth for the market-detail display price.
  *
  * Last candle close is the baseline so the header and chart price line stay
- * in sync. When the Advanced Chart is enabled and reporting, its latest bar
+ * in sync. When the Advanced Chart is reporting, its latest bar
  * close is preferred (same merge as `PerpsMarketDetailsView`).
  */
 export function usePerpsSyncedChartPrice({
   symbol,
   interval,
-  isAdvancedChartEnabled,
   marketContextKey = '',
   isMarketContextReady = true,
+  providerId,
 }: UsePerpsSyncedChartPriceParams): UsePerpsSyncedChartPriceResult {
   const {
     candleData,
@@ -57,6 +59,7 @@ export function usePerpsSyncedChartPrice({
     throttleMs: 1000,
     resetKey: marketContextKey,
     enabled: isMarketContextReady,
+    providerId,
   });
 
   const chartCurrentPrice = useMemo(() => {
@@ -75,6 +78,7 @@ export function usePerpsSyncedChartPrice({
     symbol: string;
     interval: CandlePeriod;
     marketContextKey: string;
+    providerId: PerpsProviderType | undefined;
     price: number;
   }>();
 
@@ -83,24 +87,26 @@ export function usePerpsSyncedChartPrice({
       setAdvancedChartPriceState(
         price === undefined
           ? undefined
-          : { symbol, interval, marketContextKey, price },
+          : { symbol, interval, marketContextKey, providerId, price },
       );
     },
-    [interval, marketContextKey, symbol],
+    [interval, marketContextKey, providerId, symbol],
   );
 
+  // Includes providerId so a Trade on switch for the same symbol doesn't
+  // keep showing the previous exchange's last Advanced Chart price until
+  // the newly remounted chart reports its own latest bar close.
   const advancedChartCurrentPrice =
     advancedChartPriceState?.symbol === symbol &&
     advancedChartPriceState.interval === interval &&
     advancedChartPriceState.marketContextKey === marketContextKey &&
+    advancedChartPriceState.providerId === providerId &&
     isMarketContextReady
       ? advancedChartPriceState.price
       : undefined;
 
   const syncedChartCurrentPrice =
-    isAdvancedChartEnabled && advancedChartCurrentPrice !== undefined
-      ? advancedChartCurrentPrice
-      : chartCurrentPrice;
+    advancedChartCurrentPrice ?? chartCurrentPrice;
 
   return {
     candleData,

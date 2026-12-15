@@ -18,6 +18,7 @@ export interface TraderPositionHeaderProps {
   traderImageUrl?: string;
   traderAddress?: string;
   traderProfileId?: string;
+  isTraderVerified?: boolean;
   onBack: () => void;
   onTraderPress: () => void;
   onShare?: () => void;
@@ -33,6 +34,7 @@ const TraderPositionHeader: React.FC<TraderPositionHeaderProps> = ({
   traderImageUrl,
   traderAddress,
   traderProfileId,
+  isTraderVerified,
   onBack,
   onTraderPress,
   onShare,
@@ -45,9 +47,9 @@ const TraderPositionHeader: React.FC<TraderPositionHeaderProps> = ({
     flexDirection={BoxFlexDirection.Row}
     alignItems={BoxAlignItems.Center}
     justifyContent={BoxJustifyContent.Between}
-    twClassName="px-2 py-2"
+    className="p-2"
   >
-    <Box twClassName="w-10">
+    <Box className="w-10">
       <ButtonIcon
         iconName={IconName.ArrowLeft}
         size={ButtonIconSize.Md}
@@ -60,11 +62,12 @@ const TraderPositionHeader: React.FC<TraderPositionHeaderProps> = ({
       traderImageUrl={traderImageUrl}
       traderAddress={traderAddress}
       traderProfileId={traderProfileId}
+      isVerified={isTraderVerified}
       variant="nav"
       onPress={onTraderPress}
       testID={traderNameTestID}
     />
-    <Box twClassName="w-10" alignItems={BoxAlignItems.End}>
+    <Box className="w-10" alignItems={BoxAlignItems.End}>
       {onShare && isSharing ? (
         <ShareButtonSpinner
           testID={TraderPositionViewSelectorsIDs.SHARE_SPINNER}

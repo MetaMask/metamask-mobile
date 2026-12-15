@@ -1,6 +1,11 @@
 import NavigationService from '../../../../core/NavigationService';
 import Routes from '../../../../constants/navigation/Routes';
-import type { SocialEventSource } from '../analytics/socialEvents';
+import {
+  SocialEvent,
+  type SocialComposerEntry,
+  type SocialEventSource,
+  type SocialPostTrigger,
+} from '../analytics/socialEvents';
 import type {
   SocialPostComposerViewParams,
   SocialPostPerpsPreview,
@@ -12,11 +17,20 @@ export const buildSpotPostTradeComposerParams = ({
   chain,
   preview,
   analyticsSource,
+  postTrigger,
+  spotComposerEntry = SocialEvent.ComposerEntry.POST_TRADE_SPOT,
+  shareId,
 }: {
   transactionHash: string;
   chain: string;
   preview: SocialPostTradePreview;
   analyticsSource?: SocialEventSource;
+  postTrigger: SocialPostTrigger;
+  spotComposerEntry?: Extract<
+    SocialComposerEntry,
+    'post_trade_spot' | 'post_trade_swap'
+  >;
+  shareId?: string;
 }): SocialPostComposerViewParams => ({
   tradeInFlight: {
     transactionHash,
@@ -24,17 +38,24 @@ export const buildSpotPostTradeComposerParams = ({
     tokenAddress: preview.tokenAddress,
   },
   preview,
+  spotComposerEntry,
+  postTrigger,
   ...(analyticsSource ? { analyticsSource } : {}),
+  ...(shareId ? { shareId } : {}),
 });
 
 export const buildPerpsPostTradeComposerParams = ({
   orderId,
   preview,
   analyticsSource,
+  postTrigger,
+  shareId,
 }: {
   orderId: string;
   preview: SocialPostPerpsPreview;
   analyticsSource?: SocialEventSource;
+  postTrigger: SocialPostTrigger;
+  shareId?: string;
 }): SocialPostComposerViewParams => ({
   tradeInFlight: {
     orderId,
@@ -42,7 +63,9 @@ export const buildPerpsPostTradeComposerParams = ({
     tokenAddress: preview.tokenAddress,
   },
   preview,
+  postTrigger,
   ...(analyticsSource ? { analyticsSource } : {}),
+  ...(shareId ? { shareId } : {}),
 });
 
 export const openPostTradeComposer = (
