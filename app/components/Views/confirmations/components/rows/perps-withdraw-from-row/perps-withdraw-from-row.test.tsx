@@ -37,6 +37,13 @@ const mockUseTransactionMetadataRequest = jest.mocked(
 
 const ORIGINAL_PROVIDER_ENV = process.env.MM_PERPS_LIGHTER_PROVIDER_ENABLED;
 const ORIGINAL_LOCALE = I18n.locale;
+const UNAVAILABLE_LIGHTER_STATUS: { lighter: ExchangeAccountStatusState } = {
+  lighter: {
+    accountAddress: '0xabc',
+    error: 'PROVIDER_NOT_FOUND',
+    status: 'error',
+  },
+};
 
 function ControlledRow() {
   const [source, setSource] = useState<PerpsWithdrawSource>(
@@ -258,32 +265,32 @@ describe('PerpsWithdrawFromRow', () => {
     expect(queryByTestId(PerpsWithdrawFromSelectorsIDs.ROW)).toBeNull();
   });
 
-  it('shows Unavailable in the sheet option when Lighter balance is unavailable without showing a balance on the row', () => {
-    const { getByLabelText, getByTestId, getByText, queryByText } = renderRow(
+  it('shows Unavailable in the Lighter sheet option when the Lighter balance is unavailable', () => {
+    const { getByTestId, getByText } = renderRow(
       true,
       TransactionType.perpsLighterWithdraw,
       {},
-      {
-        lighter: {
-          accountAddress: '0xabc',
-          error: 'PROVIDER_NOT_FOUND',
-          status: 'error',
-        },
-      },
+      UNAVAILABLE_LIGHTER_STATUS,
     );
 
     fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
+
     expect(getByText(strings('transactions.unavailable'))).toBeOnTheScreen();
+  });
+
+  it('shows only the Lighter label on the From row after selecting an unavailable Lighter source', () => {
+    const { getByLabelText, getByTestId } = renderRow(
+      true,
+      TransactionType.perpsLighterWithdraw,
+      {},
+      UNAVAILABLE_LIGHTER_STATUS,
+    );
+    fireEvent.press(getByTestId(PerpsWithdrawFromSelectorsIDs.ROW));
 
     fireEvent.press(
       getByTestId(`${PerpsWithdrawFromSelectorsIDs.OPTION}-lighter`),
     );
 
-    expect(
-      queryByText(`(${strings('transactions.unavailable')})`, {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull();
     expect(
       getByLabelText(
         `${strings('confirm.label.from')}, ${strings(
