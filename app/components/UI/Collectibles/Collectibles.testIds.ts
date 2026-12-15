@@ -12,6 +12,8 @@ export const collectiblesTestIds = {
   landingHero: 'collectibles-landing-hero',
   landingSection: (name: string) => `collectibles-landing-section-${name}`,
   popularView: 'collectibles-popular-view',
+  justOpenedList: 'collectibles-just-opened-list',
+  openingTile: (packId: string) => `collectibles-opening-${packId}`,
   packCarousel: 'collectibles-pack-carousel',
   packCarouselCarousel: 'collectibles-pack-carousel-carousel',
   packCarouselName: 'collectibles-pack-carousel-name',

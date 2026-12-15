@@ -14,6 +14,12 @@ export interface UsePerpsSyncedChartPriceParams {
   isMarketContextReady?: boolean;
   /** Exchange the candles (and so the price) come from; default exchange when omitted. */
   providerId?: PerpsProviderType;
+  /**
+   * Live price (e.g. the focused price stream) shown only until the first
+   * candle or Advanced Chart bar is available, so the header does not wait on
+   * the candle fetch. Candles take over as soon as they arrive.
+   */
+  fallbackPrice?: number;
 }
 
 export interface UsePerpsSyncedChartPriceResult {
@@ -24,7 +30,7 @@ export interface UsePerpsSyncedChartPriceResult {
   /**
    * Price shown in the market header, summary, and chart current-price line.
    * Advanced Chart latest-bar close when that chart is reporting, otherwise
-   * the last candle close.
+   * the last candle close, otherwise `fallbackPrice` until candles load.
    */
   syncedChartCurrentPrice: number;
   setAdvancedChartCurrentPrice: (price: number | undefined) => void;
@@ -45,6 +51,7 @@ export function usePerpsSyncedChartPrice({
   marketContextKey = '',
   isMarketContextReady = true,
   providerId,
+  fallbackPrice,
 }: UsePerpsSyncedChartPriceParams): UsePerpsSyncedChartPriceResult {
   const {
     candleData,
@@ -105,8 +112,12 @@ export function usePerpsSyncedChartPrice({
       ? advancedChartPriceState.price
       : undefined;
 
+  const livePrice =
+    isMarketContextReady && fallbackPrice && fallbackPrice > 0
+      ? fallbackPrice
+      : 0;
   const syncedChartCurrentPrice =
-    advancedChartCurrentPrice ?? chartCurrentPrice;
+    advancedChartCurrentPrice ?? (chartCurrentPrice || livePrice);
 
   return {
     candleData,

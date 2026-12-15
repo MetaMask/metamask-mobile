@@ -12,7 +12,7 @@ import {
   renderHookWithQueryClient,
   createTestState,
 } from '../../testUtils/renderPackPartnerHook';
-import { useOpenedPacks } from './useOpenedPacks';
+import { useCollectiblesPacks } from './useCollectiblesPacks';
 import { usePackType } from './usePackType';
 import { usePackTypes } from './usePackTypes';
 
@@ -54,7 +54,7 @@ it('forwards every public packs filter', async () => {
     to: '2026-11-08T00:00:00Z',
   } as const;
 
-  const { result } = setup(() => useOpenedPacks(request));
+  const { result } = setup(() => useCollectiblesPacks(request));
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(read).toHaveBeenCalledWith(
@@ -65,7 +65,9 @@ it('forwards every public packs filter', async () => {
 });
 
 it('does not request a disabled read', () => {
-  setup(() => useOpenedPacks({ sort: 'insuredValue' }, { enabled: false }));
+  setup(() =>
+    useCollectiblesPacks({ sort: 'insuredValue' }, { enabled: false }),
+  );
 
   expect(read).not.toHaveBeenCalled();
 });
@@ -121,7 +123,7 @@ describe.each([
     name: 'usePackType',
     useRead: () => usePackType('pack_partner:pokemon_25'),
   },
-  { name: 'useOpenedPacks', useRead: () => useOpenedPacks({}) },
+  { name: 'useCollectiblesPacks', useRead: () => useCollectiblesPacks({}) },
 ])('$name authenticated lifecycle', ({ useRead }) => {
   it('waits for unlock before requesting data', async () => {
     const { result, store } = setup<UseQueryResult<unknown>>(useRead, false);

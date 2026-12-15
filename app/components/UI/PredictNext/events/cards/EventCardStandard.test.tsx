@@ -1113,7 +1113,7 @@ describe('EventCardStandard trending', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it.each([undefined, '0'])(
+    it.each([undefined, '0', '1'])(
       'shows a disabled neutral "-" pill and price unavailable label when Ask Price is %p',
       async (askPrice) => {
         const album = albumOfTheYear();
@@ -1177,6 +1177,40 @@ describe('EventCardStandard trending', () => {
         within(screen.getByTestId(rowTestId(EILISH))).getByText('Second'),
       ).toBeOnTheScreen();
     });
+
+    it.each([
+      ['0.003', '<1%'],
+      ['0.999', '>99%'],
+    ])(
+      'keeps a sub-cent or near-one yes Ask Price of %s open as %s',
+      (askPrice, expected) => {
+        const album = albumOfTheYear();
+        const [swift, ...others] = album.markets;
+
+        renderCard({
+          event: {
+            ...album,
+            markets: [
+              {
+                ...swift,
+                outcomes: [
+                  {
+                    ...swift.outcomes[0],
+                    askPrice: askPrice as PredictDecimal,
+                  },
+                  swift.outcomes[1],
+                ],
+              },
+              ...others,
+            ],
+          },
+        });
+
+        expect(screen.getByTestId(priceTestId(SWIFT))).toHaveTextContent(
+          expected,
+        );
+      },
+    );
 
     it('prices each row in the shared 64x40 green quote pill', () => {
       renderCard({ onOrder: jest.fn() });
