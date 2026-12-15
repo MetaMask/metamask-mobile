@@ -6,6 +6,7 @@ import {
   ContentVariant,
   ListItemSelect,
 } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import type { CaipAssetType } from '@metamask/utils';
 import type { RootState } from '../../../reducers';
 import {
@@ -30,6 +31,7 @@ export function TokenPickerList({
   allowedMethods,
   scrollableRef,
 }: Props) {
+  const { style } = useTailwind();
   const options = useSelector(
     (state: RootState) => tokens ?? selectWalletPayTokens(state),
   );
@@ -39,7 +41,7 @@ export function TokenPickerList({
     : options;
 
   return (
-    <ScrollView ref={scrollableRef}>
+    <ScrollView ref={scrollableRef} style={style('flex-1')}>
       {displayTokens.map((token) => (
         <ListItemSelect
           key={token.id}

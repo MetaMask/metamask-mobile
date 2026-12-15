@@ -53,7 +53,7 @@ export function Sheet({
       backgroundStyle={style('bg-elevated1')}
       onDidDismiss={onDismiss}
       testID={testID}
-      style={style('pb-4 pt-2')}
+      style={style(scrollableRef ? 'flex-1 pb-4 pt-2' : 'pb-4 pt-2')}
     >
       {children}
     </TrueSheet>

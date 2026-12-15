@@ -1,6 +1,7 @@
 import React, { useRef, type RefObject } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { BottomSheetHeader } from '@metamask/design-system-react-native';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { strings } from '../../../../locales/i18n';
 import type { Asset } from '@metamask/assets-controller';
 import type { CaipAssetType } from '@metamask/utils';
@@ -21,6 +22,7 @@ export function PayWithSheet({
   selectedAssetId,
   onSelect,
 }: Props) {
+  const { style } = useTailwind();
   const scrollableRef = useRef<ScrollView>(null);
   const close = () => ref.current?.dismiss();
 
@@ -31,16 +33,18 @@ export function PayWithSheet({
 
   return (
     <Sheet ref={ref} detents={[0.5, 1]} scrollableRef={scrollableRef}>
-      <BottomSheetHeader onClose={close}>
-        {strings('collectibles.buy_sheet.pay_with')}
-      </BottomSheetHeader>
+      <View style={style('flex-1')}>
+        <BottomSheetHeader onClose={close}>
+          {strings('collectibles.buy_sheet.pay_with')}
+        </BottomSheetHeader>
 
-      <TokenPickerList
-        tokens={tokens}
-        selectedAssetId={selectedAssetId}
-        onSelect={handleSelect}
-        scrollableRef={scrollableRef}
-      />
+        <TokenPickerList
+          tokens={tokens}
+          selectedAssetId={selectedAssetId}
+          onSelect={handleSelect}
+          scrollableRef={scrollableRef}
+        />
+      </View>
     </Sheet>
   );
 }
