@@ -14,7 +14,7 @@ rollout and shape detail: [`STRATEGY.md`](STRATEGY.md).
 
 ## Marketing consent wiring
 
-There is no core `MarketingConsentController` package mobile can consume yet.
+There is no core `MarketingConsentSyncService` package mobile can consume yet.
 The consent wiring mobile main runs today couples four surfaces: the Redux
 `security.dataCollectionForMarketing` preference, the `AnalyticsController`
 consent state machine (`optedInToMarketing` / `marketingConsentDecisionMade`),
@@ -47,4 +47,4 @@ marketing opt-in sync. The production glue between the first two is the
 | OAuthService HTTP details beyond the consent endpoint (login, token refresh)                 | Unit — `app/core/OAuthService/OAuthService.test.ts`                                         |
 | `withMobileAnalyticsControllerState` rehydration normalization (MMKV analyticsId preference) | Unit — `app/core/Engine/wallet-init/instance-options/analytics-controller.test.ts`          |
 | Consent prompts during onboarding (OptinMetrics / ExperienceEnhancer screens)                | CV — existing screen tests                                                                  |
-| A future core `MarketingConsentController` + AUS-backed remote consent record                | Pending migration — re-point this harness at the core controller when mobile can consume it |
+| A future core `MarketingConsentSyncService` + AUS-backed remote consent record                | Pending migration — re-point this harness at the core controller when mobile can consume it |

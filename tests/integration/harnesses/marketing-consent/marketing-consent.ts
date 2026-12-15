@@ -2,7 +2,7 @@
  * Marketing-consent integration-test harness.
  *
  * Runs the real client marketing-consent wiring mobile main uses today. There
- * is no core `MarketingConsentController` package mobile can consume yet: the
+ * is no core `MarketingConsentSyncService` package mobile can consume yet: the
  * consent state machine lives in `@metamask/analytics-controller`
  * (`optInToMarketing` / `optOutOfMarketing` / `resetMarketingConsentDecision`),
  * the remote write lives in `OAuthService`, and the app couples them through
@@ -48,7 +48,7 @@
  *     consent flows)
  * ─────────────────────────────────────────────────────────────────────────
  *
- * NOT WIRED (pending the core MarketingConsentController / AUS migration):
+ * NOT WIRED (pending the core MarketingConsentSyncService / AUS migration):
  *   - There is no remote "user storage" consent record in mobile main yet —
  *     the only remote consent surface is the auth-server marketing opt-in
  *     endpoint exercised here.
@@ -108,6 +108,8 @@ import type { AnalyticsHelper } from '../../../../app/util/analytics/analytics';
 
 type WatchMarketingAttributionOnConsentChange =
   (typeof import('../../../../app/store/sagas/marketingAttribution'))['watchMarketingAttributionOnConsentChange'];
+type WatchMarketingAttributionOnControllerConsent =
+  (typeof import('../../../../app/store/sagas/marketingAttribution'))['watchMarketingAttributionOnControllerConsent'];
 type BackfillSocialLoginMarketingConsentSaga =
   (typeof import('../../../../app/store/sagas/backfillSocialLoginMarketingConsent'))['backfillSocialLoginMarketingConsentSaga'];
 
@@ -398,6 +400,7 @@ export async function buildMarketingConsentHarness(
   // --- Fresh app analytics singleton + sagas for this build ---------------
   let freshAnalytics!: AnalyticsHelper;
   let consentWatcher!: WatchMarketingAttributionOnConsentChange;
+  let controllerConsentWatcher!: WatchMarketingAttributionOnControllerConsent;
   let backfillSaga!: BackfillSocialLoginMarketingConsentSaga;
 
   await jest.isolateModulesAsync(async () => {
@@ -409,14 +412,18 @@ export async function buildMarketingConsentHarness(
     const backfillSagaModule = require('../../../../app/store/sagas/backfillSocialLoginMarketingConsent');
     freshAnalytics = analyticsModule.analytics;
     consentWatcher = consentSagaModule.watchMarketingAttributionOnConsentChange;
+    controllerConsentWatcher =
+      consentSagaModule.watchMarketingAttributionOnControllerConsent;
     backfillSaga = backfillSagaModule.backfillSocialLoginMarketingConsentSaga;
   });
 
   mockStoreHolder.store = reduxStore as unknown as MarketingConsentStore;
 
-  // The production rootSaga mounts this watcher; the harness mounts the real
-  // one on this build's store so consent writes flow redux → controller.
+  // The production rootSaga mounts these watchers; the harness mounts the real
+  // ones on this build's store so consent writes flow redux → controller and
+  // opt-outs clear attribution when AnalyticsController updates.
   sagaMiddleware.run(consentWatcher);
+  sagaMiddleware.run(controllerConsentWatcher);
 
   const marketingOptInCalls = () =>
     (fetchMock.mock.calls as unknown as [string, RequestInit?][]).reduce(

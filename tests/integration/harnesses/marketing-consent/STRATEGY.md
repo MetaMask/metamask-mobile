@@ -16,7 +16,7 @@ Redux state sync (`updateBgState`).
 
 ## What is and isn't wired
 
-There is **no core `MarketingConsentController` package mobile can consume
+There is **no core `MarketingConsentSyncService` package mobile can consume
 yet** (nothing under `@metamask/*` ships one; mobile's consent state machine
 lives in `@metamask/analytics-controller`). The harness therefore wires the
 real client consent chain:
@@ -27,7 +27,7 @@ real client consent chain:
   attribution clearing); the `backfillSocialLoginMarketingConsent` saga; the
   real `security` / `engine` / `attribution` / `onboarding` reducers with the
   real selectors; the real `OAuthService` marketing opt-in sync.
-- **Pending migration** — a core `MarketingConsentController` and an AUS /
+- **Pending migration** — a core `MarketingConsentSyncService` and an AUS /
   user-storage remote consent record. Mobile main's only remote consent
   surface today is the auth-server marketing opt-in endpoint; when the core
   controller lands, this harness should be re-pointed at it and the remote
@@ -112,7 +112,7 @@ boundary in the consent flows.
 
 ## Optional follow-on (not in current matrix)
 
-- Re-point the harness at the core `MarketingConsentController` when mobile
+- Re-point the harness at the core `MarketingConsentSyncService` when mobile
   can consume it, and extend the remote coverage to the AUS-backed consent
   record.
 - `resetMarketingConsentDecision` driven from wallet reset / account deletion
