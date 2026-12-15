@@ -35,22 +35,16 @@ const eagerOverridePaths = [
   'app/components/Nav/App/App',
   'app/components/Nav/App/index',
   'app/components/Nav/Main',
-  'app/components/UI/Predict',
   'app/components/UI/QRHardware',
-  'app/core/Multichain',
-  'app/components/UI/Rewards/utils',
-  'app/core/SDKConnect',
   'app/core/WalletConnect',
   'app/util/support',
   'app/components/UI/Ramp/Aggregator/hooks',
   'app/lib/ppom/ppom-util',
-  'app/selectors/featureFlagController',
 ];
 
 // `.ts`/`.tsx` basenames of files directly under `app/core/` that keep eager
 // imports.
 const eagerAppCoreFiles = [
-  'AppStateEventListener',
   'RPCMethods/networkChecker.util',
 ];
 
