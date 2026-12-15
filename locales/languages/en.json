@@ -4337,7 +4337,7 @@
       "card": {
         "title": "Set up withdrawals",
         "description": "Your account is now verified. Select your withdrawal wallet to complete setup and start trading.",
-        "action": "Set up"
+        "action": "Select"
       },
       "sheet": {
         "title": "Withdrawal wallet",

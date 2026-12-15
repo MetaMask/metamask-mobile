@@ -111,7 +111,7 @@ describe('KalshiWalletActivationCard', () => {
         'Your account is now verified. Select your withdrawal wallet to complete setup and start trading.',
       ),
     ).toBeOnTheScreen();
-    expect(view.getByText('Set up')).toBeOnTheScreen();
+    expect(view.getByText('Select')).toBeOnTheScreen();
   });
 
   it('has no close control, so it stays until the wallet is active', () => {
