@@ -2508,10 +2508,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       )}
 
       {/* More Candle Periods Bottom Sheet - Rendered at root level */}
-      {/* Remount on market change so a draft cannot carry into another market. */}
       {isTradeOnSheetVisible ? (
         <PerpsTradeOnSheet
-          key={routeMarket?.symbol}
           selectedProviderId={tradeVenueId}
           defaultProviderId={defaultProvider}
           venues={tradeOnVenues}

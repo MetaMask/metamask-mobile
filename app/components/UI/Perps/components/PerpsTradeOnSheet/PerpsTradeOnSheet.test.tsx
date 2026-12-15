@@ -23,7 +23,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
         'Select an exchange for this order. To set a default for all orders, go to settings.',
       'perps.trade_on.max_leverage': 'max',
       'perps.trade_on.default_tag': 'Default',
-      'perps.selection_sheet.save': 'Save',
     };
     if (params && key === 'perps.trade_on.accessibility_label') {
       return `Trade on ${String(params.venue)}`;
@@ -38,8 +37,6 @@ jest.mock('../../../../../../locales/i18n', () => ({
 const OPTION_PREFIX: string = PerpsTradeOnSelectorsIDs.SHEET_OPTION;
 const HYPERLIQUID = `${OPTION_PREFIX}-hyperliquid`;
 const LIGHTER = `${OPTION_PREFIX}-lighter`;
-const SAVE = `${String(PerpsTradeOnSelectorsIDs.SHEET)}-save`;
-
 const venue = (
   providerId: PerpsProviderType,
   overrides: Partial<PerpsMarketData> = {},
@@ -123,31 +120,20 @@ describe('PerpsTradeOnSheet', () => {
     );
   });
 
-  it('disables Save until the selection changes', () => {
-    renderSheet();
-
-    expect(screen.getByTestId(SAVE)).toBeDisabled();
-
-    fireEvent.press(screen.getByTestId(LIGHTER));
-
-    expect(screen.getByTestId(SAVE)).not.toBeDisabled();
-  });
-
-  it('drafts a radio tap without applying it', () => {
+  it('applies a tapped venue immediately', () => {
     renderSheet();
 
     fireEvent.press(screen.getByTestId(LIGHTER));
-
-    expect(mockOnSelect).not.toHaveBeenCalled();
-  });
-
-  it('applies the drafted venue on Save', () => {
-    renderSheet();
-
-    fireEvent.press(screen.getByTestId(LIGHTER));
-    fireEvent.press(screen.getByTestId(SAVE));
 
     expect(mockOnSelect).toHaveBeenCalledWith('lighter');
+  });
+
+  it('does not re-apply the already selected venue', () => {
+    renderSheet();
+
+    fireEvent.press(screen.getByTestId(HYPERLIQUID));
+
+    expect(mockOnSelect).not.toHaveBeenCalled();
   });
 });
 
