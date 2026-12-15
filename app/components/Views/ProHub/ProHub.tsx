@@ -49,6 +49,7 @@ import { MembershipAlertAction } from './components/MembershipBanner/MembershipB
 import { useMembershipBannerModel } from './hooks/useMembershipBannerModel';
 import { useResumeMembership } from './hooks/useResumeMembership';
 import { useOpenMembershipAddFunds } from './hooks/useOpenMembershipAddFunds';
+import { useProHubCardEarnings } from './hooks/useProHubCardEarnings';
 import { useProHubTotalEarnings } from './hooks/useProHubTotalEarnings';
 import { useProHubDeviceProfile } from './hooks/useProHubDeviceProfile';
 import { useProHubRefresh } from './hooks/useProHubRefresh';
@@ -123,6 +124,7 @@ const ProHub = () => {
   const showUnlockMoreValue = isAnnual || __DEV__;
   const { amount: totalInterest, isLoading: isEarningsLoading } =
     useProHubTotalEarnings();
+  const { amount: cardEarnings } = useProHubCardEarnings();
   const { ratePercentFormatted, rate, vaultRateQuery } =
     useMoneyPremiumVaultRate();
   const positions = vaultRateQuery.data?.positions;
@@ -169,7 +171,7 @@ const ProHub = () => {
     moneyStatus = strings('pro_hub.money_card.start_earning');
     moneyStatusTone = 'primary';
   }
-  const hasCardEarnings = hasPositiveEarnings(MOCK_PRO_HUB_STATS.musdBack);
+  const hasCardEarnings = hasPositiveEarnings(cardEarnings);
   // The card allowance is $1,000 on a monthly plan and $12,000 on an annual plan.
   const cardAvailable = strings('pro_hub.member_pricing.available_currency', {
     amount: formatWholeUsd(
@@ -183,7 +185,7 @@ const ProHub = () => {
     cardTrailing = strings('pro_hub.musd_back_locked');
   } else if (hasCardEarnings) {
     cardTrailing = strings('pro_hub.your_benefits.earned', {
-      amount: formatSignedEarnings(MOCK_PRO_HUB_STATS.musdBack),
+      amount: formatSignedEarnings(cardEarnings),
     });
   }
   // Same settled flag as the Orange row. Access can already be Subscriber
