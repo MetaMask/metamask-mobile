@@ -101,13 +101,17 @@ export const PredictMarketChart = ({
     fontScale,
     endpointLabelStyle,
     labels: series.map((entry) => entry.label),
-    values: series.flatMap((entry) => {
-      if (entry.endValue === null) {
-        return [NO_END_VALUE];
-      }
-      const value = entry.endValue ?? entry.data.at(-1)?.value;
-      return value === undefined ? [] : [formatValue(value)];
-    }),
+    values: [
+      // Scrubbed probabilities can reach 100% even when live labels are shorter.
+      ...(endpointLabelStyle === 'value-only' ? [formatValue(1)] : []),
+      ...series.flatMap((entry) => {
+        if (entry.endValue === null) {
+          return [NO_END_VALUE];
+        }
+        const value = entry.endValue ?? entry.data.at(-1)?.value;
+        return value === undefined ? [] : [formatValue(value)];
+      }),
+    ],
   });
   const baseModel = useMemo(
     () =>
