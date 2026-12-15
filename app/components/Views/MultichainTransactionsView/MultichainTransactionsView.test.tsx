@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { FlashList } from '@shopify/flash-list';
 import { StyleSheet, type GestureResponderEvent } from 'react-native';
@@ -636,10 +637,11 @@ describe('MultichainTransactionsView', () => {
         url: 'https://solscan.io/account/testaddress',
       }),
     );
-    expect(mockNavigation.navigate).toHaveBeenCalledWith('Webview', {
-      screen: 'SimpleWebview',
-      params: { url: 'https://solscan.io/account/testaddress' },
-    });
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
+        url: 'https://solscan.io/account/testaddress',
+      }),
+    );
   });
 
   it('moves the refresh spinner below a floating header', () => {
