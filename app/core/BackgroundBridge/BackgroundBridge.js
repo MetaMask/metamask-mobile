@@ -95,6 +95,7 @@ import createDupeReqFilterStream from './createDupeReqFilterStream';
 import { asLegacyMiddleware } from '@metamask/json-rpc-engine/v2';
 import { createWalletSnapPermissionMiddleware } from '@metamask/snaps-rpc-methods';
 import { getAddTransactionSendCallExtraOptions } from '../../util/tempo/tempo-tx-utils';
+import { BaseBridge } from '../RPC/BaseBridge';
 
 const legacyNetworkId = () => {
   const { networksMetadata, selectedNetworkClientId } =
@@ -108,7 +109,7 @@ const legacyNetworkId = () => {
     : networkId;
 };
 
-export class BackgroundBridge extends EventEmitter {
+export class BackgroundBridge extends BaseBridge {
   constructor({
     webview,
     url,
@@ -123,27 +124,42 @@ export class BackgroundBridge extends EventEmitter {
     sdkVersion = 'v1',
     channelId,
   }) {
-    super();
+    const origin = new URL(url).origin;
+    const webviewRef = webview && webview.current;
+
+    const port = isRemoteConn
+      ? new RemotePort(sendMessage)
+      : isWalletConnect
+        ? new WalletConnectPort(wcRequestActions)
+        : new Port(webviewRef, isMainFrame);
+
+    super({
+      origin: isWalletConnect || isMMSDK ? channelId : origin,
+      connectionStream: new MobilePortStream(port, url),
+      subjectType: SubjectType.Website,
+      getRPCMethodMiddleware: () =>
+        getRpcMethodMiddleware({
+          hostname: origin,
+          getProviderState: (...args) => this.getProviderState(...args),
+        }),
+    });
+
     this.url = url;
-    this.origin = new URL(url).origin;
+    this.origin = origin;
+    this.port = port;
+
     // TODO - When WalletConnect and MMSDK uses the Permission System, URL does not apply in all conditions anymore since hosts may not originate from web. This will need to change!
     this.isMainFrame = isMainFrame;
     this.isWalletConnect = isWalletConnect;
     this.isMMSDK = isMMSDK;
     this.sdkVersion = sdkVersion;
     this.isRemoteConn = isRemoteConn;
-    this._webviewRef = webview && webview.current;
+    this._webviewRef = webviewRef;
     this.disconnected = false;
     this.getApprovedHosts = getApprovedHosts;
     this.channelId = channelId;
     this.deprecatedNetworkVersions = {};
     this.createMiddleware = getRpcMethodMiddleware;
-
-    this.port = isRemoteConn
-      ? new RemotePort(sendMessage)
-      : this.isWalletConnect
-        ? new WalletConnectPort(wcRequestActions)
-        : new Port(this._webviewRef, isMainFrame);
 
     this.engine = null;
     this.multichainEngine = null;
@@ -176,16 +192,6 @@ export class BackgroundBridge extends EventEmitter {
     // This will only be used for WalletConnect for now
     this.addressSent = toFormattedAddress(
       Engine.context.AccountsController.getSelectedAccount().address,
-    );
-
-    const portStream = new MobilePortStream(this.port, url);
-    // setup multiplexing
-    const mux = setupMultiplex(portStream);
-    // connect features
-    this.setupProviderConnectionEip1193(
-      mux.createStream(
-        isWalletConnect ? 'walletconnect-provider' : 'metamask-provider',
-      ),
     );
 
     Engine.controllerMessenger.subscribe(
@@ -620,25 +626,7 @@ export class BackgroundBridge extends EventEmitter {
         origin,
       );
 
-    // create filter polyfill middleware
-    const filterMiddleware = createFilterMiddleware(proxyClient);
-
-    // create subscription polyfill middleware
-    const subscriptionManager = createSubscriptionManager(proxyClient);
-    subscriptionManager.events.on('notification', (message) =>
-      engine.emit('notification', message),
-    );
-
-    // metadata
-    engine.push(createOriginMiddleware({ origin }));
-    engine.push(createSelectedNetworkMiddleware(Engine.controllerMessenger));
     engine.push(createLoggerMiddleware({ origin }));
-    // filter and subscription polyfills
-    engine.push(filterMiddleware);
-    engine.push(subscriptionManager.middleware);
-
-    // Handle unsupported RPC Methods
-    engine.push(createUnsupportedMethodMiddleware());
 
     // Sentry tracing middleware
     engine.push(createTracingMiddleware());
@@ -693,8 +681,6 @@ export class BackgroundBridge extends EventEmitter {
 
     engine.push(createSanitizationMiddleware());
 
-    // forward to metamask primary provider
-    engine.push(providerAsMiddleware(proxyClient.provider));
     return engine;
   }
 
@@ -709,11 +695,6 @@ export class BackgroundBridge extends EventEmitter {
 
     const engine = new JsonRpcEngine();
 
-    // Append origin to each request
-    engine.push(createOriginMiddleware({ origin }));
-
-    engine.push(createLoggerMiddleware({ origin }));
-
     engine.push((req, _res, next, end) => {
       if (
         ![
@@ -727,69 +708,6 @@ export class BackgroundBridge extends EventEmitter {
       }
       return next();
     });
-
-    engine.push(multichainMethodCallValidatorMiddleware);
-
-    engine.push(
-      createMultichainApiMethodMiddleware({
-        findNetworkClientIdByChainId:
-          NetworkController.findNetworkClientIdByChainId.bind(
-            NetworkController,
-          ),
-        listAccounts: AccountsController.listAccounts.bind(AccountsController),
-        requestPermissionsForOrigin: (requestedPermissions, options = {}) =>
-          PermissionController.requestPermissions(
-            { origin },
-            requestedPermissions,
-            options,
-          ),
-        getCaveatForOrigin: PermissionController.getCaveat.bind(
-          PermissionController,
-          origin,
-        ),
-        updateCaveat: PermissionController.updateCaveat.bind(
-          PermissionController,
-          origin,
-        ),
-        getSelectedNetworkClientId: () =>
-          NetworkController.state.selectedNetworkClientId,
-        revokePermissionForOrigin: PermissionController.revokePermission.bind(
-          PermissionController,
-          origin,
-        ),
-
-        getNonEvmSupportedMethods: this.getNonEvmSupportedMethods.bind(this),
-        isNonEvmScopeSupported: Engine.controllerMessenger.call.bind(
-          Engine.controllerMessenger,
-          'MultichainRoutingService:isSupportedScope',
-        ),
-        handleNonEvmRequestForOrigin: (params) =>
-          Engine.controllerMessenger.call(
-            'MultichainRoutingService:handleRequest',
-            {
-              ...params,
-              origin: this.origin,
-            },
-          ),
-        getNonEvmAccountAddresses: Engine.controllerMessenger.call.bind(
-          Engine.controllerMessenger,
-          'MultichainRoutingService:getSupportedAccounts',
-        ),
-        sortAccountIdsByLastSelected: sortMultichainAccountsByLastSelected,
-        trackSessionCreatedEvent: () => undefined,
-        getCapabilities: sessionCapabilities.getCapabilities,
-      }),
-    );
-
-    engine.push(
-      createUnsupportedMethodMiddleware(
-        new Set([
-          ...UNSUPPORTED_RPC_METHODS,
-          'eth_requestAccounts',
-          'eth_accounts',
-        ]),
-      ),
-    );
 
     try {
       const caip25Caveat = PermissionController.getCaveat(
@@ -844,14 +762,6 @@ export class BackgroundBridge extends EventEmitter {
     );
 
     engine.push(this.createEip5792Middleware());
-
-    engine.push(async (req, res, _next, end) => {
-      const { provider } = NetworkController.getNetworkClientById(
-        req.networkClientId,
-      );
-      res.result = await provider.request(req);
-      return end();
-    });
 
     return engine;
   }

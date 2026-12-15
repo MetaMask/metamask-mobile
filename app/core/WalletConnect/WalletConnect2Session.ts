@@ -810,7 +810,7 @@ class WalletConnect2Session {
 
     if (method === 'eth_signTypedData') {
       this.backgroundBridge.onMessage({
-        name: 'walletconnect-provider',
+        name: 'metamask-provider',
         data: {
           id: requestEvent.id,
           topic: requestEvent.topic,
@@ -823,7 +823,7 @@ class WalletConnect2Session {
     }
 
     this.backgroundBridge.onMessage({
-      name: 'walletconnect-provider',
+      name: 'metamask-provider',
       data: {
         id: requestEvent.id,
         topic: requestEvent.topic,

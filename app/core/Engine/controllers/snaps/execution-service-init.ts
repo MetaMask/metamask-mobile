@@ -57,7 +57,8 @@ export const executionServiceInit: MessengerClientInitFunction<
         }),
     });
 
-    bridge.setupProviderConnection();
+    // TODO: Connection is now set up by the BaseBridge constructor.
+    // bridge.setupProviderConnection();
   };
 
   return {
