@@ -1,6 +1,5 @@
 import React, { useRef, isValidElement, useCallback } from 'react';
 import {
-  HeaderStandard,
   Box,
   Text,
   TextVariant,
@@ -17,8 +16,12 @@ import { strings } from '../../../../locales/i18n';
 
 import { TooltipModalRouteParams } from './ToolTipModal.types';
 import { useParams } from '../../../util/navigation/navUtils';
+import HeaderStandardGlass from '../../../component-library/components-temp/HeaderStandardGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../selectors/featureFlagController/glassHeaders';
 
 const TooltipModal = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const {
     tooltip,
     title,
@@ -44,13 +47,15 @@ const TooltipModal = () => {
 
   return (
     <BottomSheet ref={bottomSheetRef}>
-      <HeaderStandard
+      <HeaderStandardGlass
+        isFloating={false}
+        isGlass={isGlassHeader}
         title={title}
         onClose={onCloseModal}
         testID="tooltip-modal-header"
         closeButtonProps={{ testID: 'tooltip-modal-close' }}
       />
-      <Box twClassName="px-4">
+      <Box className="px-4">
         {isValidElement(tooltip) ? (
           tooltip
         ) : (
@@ -65,7 +70,7 @@ const TooltipModal = () => {
           children: buttonText ?? strings('browser.got_it'),
           onPress: handleGotItPress,
         }}
-        twClassName="px-4 pt-6"
+        className="px-4 pt-6"
         style={tw.style({ paddingBottom: footerText ? 0 : insets.bottom })}
       />
       {footerText && (

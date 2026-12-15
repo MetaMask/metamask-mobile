@@ -2,34 +2,20 @@ import Routes from '../../../../constants/navigation/Routes';
 import NavigationService from '../../../NavigationService';
 import ReactQueryService from '../../../ReactQueryService';
 import DevLogger from '../../../SDKConnect/utils/DevLogger';
-import {
-  getFollowTradingHomeRoute,
-  isSocialV1Treatment,
-  popToSocialTab,
-} from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
-import { ensureSocialTermsAccepted } from '../../../../components/Views/SocialLeaderboard/terms/socialTermsAcceptance';
+import { popToSocialTab } from '../../../../components/Views/SocialLeaderboard/Onboarding/socialLeaderboardOnboardingNavigation';
 import {
   parseSocialNotificationDeeplinkParams,
   trackSocialNotificationClick,
 } from './socialNotificationDeeplink';
+import { openSharedPositionOnProfile } from './socialPositionSheetDeeplink';
+import { openSocialTraderPreviewIfNotJoined } from '../../../../components/Views/SocialLeaderboard/TraderPreviewSheet/openSocialTraderPreview';
 
 interface HandleSocialTraderPositionUrlParams {
   actionPath: string;
 }
 
 const navigateToFallback = () => {
-  if (isSocialV1Treatment()) {
-    if (!ensureSocialTermsAccepted(NavigationService.navigation.navigate)) {
-      return;
-    }
-    popToSocialTab(NavigationService.navigation);
-    return;
-  }
-  NavigationService.navigation.navigate(
-    getFollowTradingHomeRoute(),
-    undefined,
-    { pop: true },
-  );
+  popToSocialTab(NavigationService.navigation);
 };
 
 const logPositionQueryInvalidationError = (invalidationError: unknown) => {
@@ -40,7 +26,9 @@ const logPositionQueryInvalidationError = (invalidationError: unknown) => {
 };
 
 /**
- * Handles notification-approved TraderPosition deeplinks.
+ * Handles TraderPosition deeplinks. On Social V1, a shared link opens the
+ * position sheet on the trader's profile; a notification still opens the
+ * position screen.
  *
  * Supported URL formats:
  * - https://link.metamask.io/social/profile/position?positionId=<positionId>&traderId=<traderId>&deduplication_id=<deduplicationId>&notification_subtype=<notificationSubtype>&notification_template_variant=<variant>
@@ -104,11 +92,20 @@ export const handleSocialTraderPositionUrl = ({
 
     const openedFromNotification = notificationSubtype !== undefined;
 
-    const isV1Treatment = isSocialV1Treatment();
+    // A shared link from someone who has not joined Social previews the
+    // trader first. A notification only reaches Social members.
     if (
-      isV1Treatment &&
-      !ensureSocialTermsAccepted(NavigationService.navigation.navigate)
+      !openedFromNotification &&
+      openSocialTraderPreviewIfNotJoined(NavigationService.navigation, {
+        kind: 'position',
+        traderId,
+        positionId,
+      })
     ) {
+      return;
+    }
+    if (!openedFromNotification) {
+      openSharedPositionOnProfile(positionId, traderId);
       return;
     }
     NavigationService.navigation.navigate(Routes.SOCIAL.POSITION, {
@@ -118,7 +115,7 @@ export const handleSocialTraderPositionUrl = ({
       originalEntryPoint: openedFromNotification ? 'notification' : 'deep_link',
       notificationSubtype,
       notificationTemplateVariant,
-      isSocialV1: isV1Treatment,
+      isSocialV1: true,
     });
   } catch (error) {
     DevLogger.log(

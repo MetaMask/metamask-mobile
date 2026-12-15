@@ -6,6 +6,10 @@ export const SocialProfileOnboardingSelectorsIDs = {
   PROGRESS: 'social-profile-onboarding-progress',
   INTRO: 'social-profile-onboarding-intro',
   INTRO_TITLE: 'social-profile-onboarding-intro-title',
+  INTRO_TITLE_SLOT: 'social-profile-onboarding-intro-title-slot',
+  INTRO_TITLE_SIZER: 'social-profile-onboarding-intro-title-sizer',
+  INTRO_TITLE_INCOMING: 'social-profile-onboarding-intro-title-incoming',
+  INTRO_TITLE_OUTGOING: 'social-profile-onboarding-intro-title-outgoing',
   INTRO_ANIMATION: 'social-profile-onboarding-intro-animation',
   INTRO_FALLBACK: 'social-profile-onboarding-intro-fallback',
   CONNECT_X_BUTTON: 'social-profile-onboarding-connect-x-button',
@@ -53,4 +57,18 @@ export const SocialProfileOnboardingSelectorsIDs = {
   LETS_GO_BUTTON: 'social-profile-onboarding-lets-go-button',
   RETRY_CREATE_BUTTON: 'social-profile-onboarding-retry-create-button',
   CONNECT_X_ERROR: 'social-profile-onboarding-connect-x-error',
+  USE_X_PROFILE_BUTTON: 'social-profile-onboarding-use-x-profile-button',
+  TERMS_FOOTNOTE: 'social-profile-onboarding-terms-footnote',
+  TERMS_FOOTNOTE_LINK: 'social-profile-onboarding-terms-footnote-link',
+  TERMS_FOOTNOTE_PRIVACY_LINK:
+    'social-profile-onboarding-terms-footnote-privacy-link',
+  VERIFYING_ACCOUNTS: 'social-profile-onboarding-verifying-accounts',
+  VERIFICATION_ERROR: 'social-profile-onboarding-verification-error',
+  VERIFICATION_ERROR_MESSAGE:
+    'social-profile-onboarding-verification-error-message',
+  VERIFICATION_RETRY_BUTTON:
+    'social-profile-onboarding-verification-retry-button',
+  INTRO_PRIVACY_NOTICE: 'social-profile-onboarding-intro-privacy-notice',
+  INTRO_PRIVACY_NOTICE_LINK:
+    'social-profile-onboarding-intro-privacy-notice-link',
 } as const;

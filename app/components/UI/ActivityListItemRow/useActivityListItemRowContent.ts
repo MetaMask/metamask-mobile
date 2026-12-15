@@ -534,7 +534,7 @@ function resolveCoreContent(
           ? 'Received'
           : 'Sent';
       const pendingLabel = isMoneyDeposit
-        ? strings('money.transaction.depositing')
+        ? strings('money.transaction.adding')
         : item.type === 'receive'
           ? 'Receiving'
           : 'Sending';
@@ -544,7 +544,7 @@ function resolveCoreContent(
           ? 'Receive failed'
           : 'Send failed';
       const cancelledLabel = isMoneyDeposit
-        ? 'Deposit cancelled'
+        ? 'Funding cancelled'
         : item.type === 'receive'
           ? 'Receive cancelled'
           : 'Send cancelled';
@@ -1193,7 +1193,7 @@ export function useActivityListItemRowContent(
     bridgeHistoryItem,
     counterpartyName,
     isMoneyAccountCounterparty,
-    cachedEvmTransaction?.transactionProtocol,
+    cachedEvmTransaction?.tx.transactionProtocol,
   );
 
   let basePrimaryToken: TokenAmount | undefined;
@@ -1320,6 +1320,11 @@ export function useActivityListItemRowContent(
       ? item.data.sourceToken?.symbol
       : undefined
     : undefined;
+  const perpsProviderId = isPerpsMarketAvatarKind(item.type)
+    ? 'perpsProviderId' in item.data
+      ? item.data.perpsProviderId
+      : undefined
+    : undefined;
   const predictIconUrl =
     isPredictTradeKind(item.type) &&
     'icon' in item.data &&
@@ -1341,6 +1346,7 @@ export function useActivityListItemRowContent(
     avatarTokens,
     avatarIconUrl: predictIconUrl,
     perpsMarketSymbol,
+    perpsProviderId,
     primaryToken,
     secondaryToken,
     primaryAmount,

@@ -6,46 +6,27 @@ import Routes from '../../../../constants/navigation/Routes';
 import { strings } from '../../../../../locales/i18n';
 import { MoneyPostOnboardingRedirectType } from '../types/navigation';
 import { selectMoneyEntryContext } from '../selectors/entry';
-import { getMoneyEntryDecision } from '../navigation/moneyEntryDecision';
+import {
+  getMoneyEntryDecision,
+  type MoneyEntryContext,
+} from '../navigation/moneyEntryDecision';
 import {
   useMoneyAccountDeposit,
   type InitiateDepositOptions,
 } from './useMoneyAccount';
 import type { TrackMoneyEntry } from './useMoneyNavigation.types';
 
-interface NavigateToMoneyDepositOptions extends InitiateDepositOptions {
-  /**
-   * Skips the onboarding redirect when continuing a deposit after onboarding.
-   */
-  isPostOnboardingContinuation?: boolean;
+export interface NavigateToMoneyDepositOptions extends InitiateDepositOptions {
   track?: TrackMoneyEntry;
 }
 
-/**
- * Provides gated deposit navigation separately from `useMoneyHomeNavigation`.
- *
- * `useMoneyAccountDeposit` uses `useConfirmNavigation`, which subscribes to transaction
- * state to manage pending confirmations. Keeping this dependency isolated
- * prevents home-only navigation consumers, including tab bars, from
- * re-rendering whenever transaction state changes.
- */
-export const useMoneyDepositNavigation = () => {
+const useDepositNavigation = (entryContext: MoneyEntryContext) => {
   const navigation = useNavigation<AppNavigationProp>();
-  const entryContext = useSelector(selectMoneyEntryContext);
   const { initiateDeposit } = useMoneyAccountDeposit();
 
   const navigateToMoneyDeposit = useCallback(
-    async ({
-      isPostOnboardingContinuation = false,
-      track,
-      ...options
-    }: NavigateToMoneyDepositOptions = {}) => {
-      const decision = getMoneyEntryDecision('deposit', {
-        ...entryContext,
-        isOnboardingRedirectNeeded:
-          !isPostOnboardingContinuation &&
-          entryContext.isOnboardingRedirectNeeded,
-      });
+    async ({ track, ...options }: NavigateToMoneyDepositOptions = {}) => {
+      const decision = getMoneyEntryDecision('deposit', entryContext);
 
       track?.({
         redirect_target: decision.redirect_target,
@@ -69,15 +50,20 @@ export const useMoneyDepositNavigation = () => {
         return;
       }
 
-      if (decision.destination === 'onboarding') {
-        const { preferredPaymentToken, autoSelectFiatPayment, intent } =
-          options;
-        navigation.navigate(Routes.MONEY.ONBOARDING, {
+      if (decision.destination === 'splash') {
+        const {
+          preferredPaymentToken,
+          autoSelectFiatPayment,
+          intent,
+          launchedFrom,
+        } = options;
+        navigation.navigate(Routes.MONEY.SPLASH, {
           postOnboardingRedirect: {
             type: MoneyPostOnboardingRedirectType.DEPOSIT,
             preferredPaymentToken,
             autoSelectFiatPayment,
             intent,
+            ...(launchedFrom ? { launchedFrom } : {}),
           },
         });
         return;
@@ -90,3 +76,12 @@ export const useMoneyDepositNavigation = () => {
 
   return { navigateToMoneyDeposit };
 };
+
+/**
+ * `useMoneyAccountDeposit` uses `useConfirmNavigation`, which subscribes to
+ * transaction state to manage pending confirmations. Keeping this dependency
+ * isolated prevents home-only navigation consumers, including tab bars, from
+ * re-rendering whenever transaction state changes.
+ */
+export const useMoneyDepositNavigation = () =>
+  useDepositNavigation(useSelector(selectMoneyEntryContext));

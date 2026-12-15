@@ -39,8 +39,9 @@ export function getFailoverUrlsForInfuraNetwork(
 /**
  * Failover URLs for each chain that has them configured, keyed by chain ID.
  * This is the single source of truth for RPC failover: it is passed to
- * `NetworkController` as the `failoverUrls` constructor option (which applies
- * it to every RPC endpoint of the chain) and read by the network details UI.
+ * `NetworkController` as the `failoverUrls` constructor option (core applies
+ * those URLs only to endpoints whose hostname ends with `.infura.io`) and read
+ * by the network details UI.
  *
  * @returns Failover URLs keyed by chain ID.
  */
@@ -507,6 +508,7 @@ export const NETWORK_CHAIN_ID: {
   readonly GNOSIS: '0x64';
   readonly ZERO_G: '0x4115';
   readonly SOMNIA: '0x13a7';
+  readonly ETHEREUM_CLASSIC_MAINNET: '0x3d';
 } & typeof CHAIN_IDS = {
   FLARE_MAINNET: '0xe',
   SONGBIRD_TESTNET: '0x13',
@@ -559,6 +561,7 @@ export const NETWORK_CHAIN_ID: {
   ROBINHOOD_CHAIN: '0x1237',
   ZERO_G: '0x4115',
   SOMNIA: '0x13a7',
+  ETHEREUM_CLASSIC_MAINNET: '0x3d',
   ...CHAIN_IDS,
 };
 
@@ -619,4 +622,5 @@ export const CustomNetworkImgMapping: Record<Hex, string> = {
   [NETWORK_CHAIN_ID.ROBINHOOD_CHAIN]: require('../../images/robinhood.png'),
   [NETWORK_CHAIN_ID.ZERO_G]: require('../../images/0g-mainnet-logo.png'),
   [NETWORK_CHAIN_ID.SOMNIA]: require('../../images/somnia.png'),
+  [NETWORK_CHAIN_ID.ETHEREUM_CLASSIC_MAINNET]: require('../../images/ethereum-classic.png'),
 };

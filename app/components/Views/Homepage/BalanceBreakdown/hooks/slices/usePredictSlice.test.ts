@@ -22,7 +22,10 @@ const renderSlice = (
   {
     available = true,
     toUserCurrency = double,
-  }: { available?: boolean; toUserCurrency?: FiatConverter } = {},
+  }: {
+    available?: boolean;
+    toUserCurrency?: FiatConverter;
+  } = {},
 ) => {
   mockUsePredictAvailability.mockReturnValue(available);
   mockUsePredictPortfolioValue.mockReturnValue(value);
@@ -45,11 +48,15 @@ describe('usePredictSlice', () => {
     });
   });
 
-  it('keeps a ready zero value ready', () => {
+  it('keeps a zero value ready when the user is not restricted', () => {
     const slice = renderSlice({ status: 'ready', valueUsd: 0 });
 
-    expect(slice.status).toBe('ready');
-    expect(slice.valueFiat).toBe(0);
+    expect(slice).toEqual({
+      key: 'predict',
+      isVisible: true,
+      status: 'ready',
+      valueFiat: 0,
+    });
   });
 
   it.each([

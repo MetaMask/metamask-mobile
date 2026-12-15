@@ -145,6 +145,7 @@ const SUPPORTED_ACTIONS = {
   PRIVACY: ACTIONS.PRIVACY,
   NOTIFICATIONS_SETTINGS: ACTIONS.NOTIFICATIONS_SETTINGS,
   MONEY_ACCOUNT_DEPOSIT: ACTIONS.MONEY_ACCOUNT_DEPOSIT,
+  KYC: ACTIONS.KYC,
   // MetaMask SDK specific actions
   ANDROID_SDK: ACTIONS.ANDROID_SDK,
   CONNECT: ACTIONS.CONNECT,
@@ -189,6 +190,7 @@ const WHITELISTED_ACTIONS: SUPPORTED_ACTIONS[] = [
   SUPPORTED_ACTIONS.ON_RAMP,
   SUPPORTED_ACTIONS.MONEY,
   SUPPORTED_ACTIONS.MONEY_ACCOUNT_DEPOSIT,
+  SUPPORTED_ACTIONS.KYC,
   SUPPORTED_ACTIONS.ASSET,
   SUPPORTED_ACTIONS.NOTIFICATIONS_SETTINGS,
 ];
@@ -363,6 +365,8 @@ const resolveUniversalLinkRoute = (
         return DeepLinkRoute.SOCIAL_TRADER_POSITION;
       case 'trader':
         return DeepLinkRoute.SOCIAL_TRADER;
+      case 'post-page':
+        return DeepLinkRoute.SOCIAL_POST_PAGE;
       default:
         return DeepLinkRoute.TOP_TRADERS;
     }
@@ -380,6 +384,7 @@ async function handleUniversalLink({
   browserCallBack,
   url,
   source,
+  isColdStart,
   mode = 'execute',
 }: {
   instance: DeeplinkManager;
@@ -388,6 +393,7 @@ async function handleUniversalLink({
   browserCallBack?: (url: string) => void;
   url: string;
   source: string;
+  isColdStart?: boolean;
   mode?: DeeplinkParseMode;
 }): Promise<boolean | DeeplinkIntent | null | void> {
   const validatedUrl = new URL(url);
@@ -889,6 +895,7 @@ async function handleUniversalLink({
     case SUPPORTED_ACTIONS.SOCIAL: {
       handleSocialUrl({
         actionPath: actionBasedRampPath,
+        isColdStart,
       });
       break;
     }
@@ -918,6 +925,12 @@ async function handleUniversalLink({
     }
     case SUPPORTED_ACTIONS.MONEY: {
       handleMoney({ moneyPath: actionBasedRampPath });
+      break;
+    }
+    case SUPPORTED_ACTIONS.KYC: {
+      // The session id is not read yet. The Money account screen resumes the
+      // latest Iron KYC session.
+      handleMoney({ moneyPath: '?screen=account' });
       break;
     }
     case SUPPORTED_ACTIONS.PRIVACY: {

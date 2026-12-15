@@ -969,16 +969,7 @@ jest.mock('@metamask/design-system-react-native', () => {
 
   const BottomSheet = React.forwardRef(
     (
-      {
-        children,
-        onClose,
-        onOpen,
-        goBack,
-        style,
-        twClassName: _twClassName,
-        testID,
-        accessibilityLabel,
-      },
+      { children, onClose, onOpen, goBack, style, testID, accessibilityLabel },
       ref,
     ) => {
       React.useImperativeHandle(ref, () => ({
@@ -1015,7 +1006,6 @@ jest.mock('@metamask/design-system-react-native', () => {
       PropTypes.array,
       PropTypes.number,
     ]),
-    twClassName: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
     testID: PropTypes.string,
     accessibilityLabel: PropTypes.string,
   };
@@ -1023,6 +1013,11 @@ jest.mock('@metamask/design-system-react-native', () => {
   return {
     ...actual,
     BottomSheet,
+    // toast() throws unless <Toaster /> is mounted. Unit tests do not mount
+    // App's Toaster, so stub the imperative API on the module mock above.
+    toast: Object.assign(jest.fn(), {
+      dismiss: jest.fn(),
+    }),
   };
 });
 
@@ -1161,6 +1156,11 @@ global.crypto = {
   },
 };
 
+if (!window.crypto.subtle) {
+  // eslint-disable-next-line n/global-require
+  window.crypto.subtle = require('crypto').webcrypto.subtle;
+}
+
 // Mock Sentry to prevent initialization issues in tests
 jest.mock('@sentry/react-native', () => ({
   // Core methods
@@ -1202,6 +1202,7 @@ jest.mock('@sentry/react-native', () => ({
     name: 'ReactNavigation',
     registerNavigationContainer: jest.fn(),
   })),
+  spotlightIntegration: jest.fn(() => ({ name: 'Spotlight' })),
 
   // User feedback
   lastEventId: jest.fn(),

@@ -9,7 +9,6 @@ import {
 } from '@react-navigation/native';
 import {
   BottomSheet,
-  BottomSheetHeader,
   Box,
   HeaderStandard,
   type BottomSheetRef,
@@ -24,6 +23,9 @@ import TotpSetupStep from './steps/TotpSetupStep';
 import CodeStep from './steps/CodeStep';
 import PasskeyStep from './steps/PasskeyStep';
 import FailureStep from './steps/FailureStep';
+import BottomSheetHeaderGlass from '../../../../component-library/components-temp/BottomSheetHeaderGlass';
+import { useSelector } from 'react-redux';
+import { selectGlassHeadersEnabled } from '../../../../selectors/featureFlagController/glassHeaders';
 
 /**
  * Full-screen modal for MFA flows. While on the stack it shows the running
@@ -32,6 +34,7 @@ import FailureStep from './steps/FailureStep';
  * opens a new modal.
  */
 const MfaFlowHost = () => {
+  const isGlassHeader = useSelector(selectGlassHeadersEnabled) === true;
   const tw = useTailwind();
   const sheetRef = useRef<BottomSheetRef>(null);
   const navigation = useNavigation();
@@ -62,12 +65,11 @@ const MfaFlowHost = () => {
     [navigation, flow],
   );
 
-  // Android's back button goes back like the header's: a setup code returns
-  // to its setup; anywhere else, leaving the screen cancels the flow.
-  const isSetupCode =
-    state?.step.name === 'otp' && state.step.purpose === 'setup';
+  // Android's back button goes back like the header's: to the setup or
+  // picker behind a code; anywhere else, leaving the screen cancels the flow.
+  const canGoBack = state?.canGoBack ?? false;
   useEffect(() => {
-    if (!flow || !isSetupCode) {
+    if (!flow || !canGoBack) {
       return undefined;
     }
     const subscription = BackHandler.addEventListener(
@@ -78,7 +80,7 @@ const MfaFlowHost = () => {
       },
     );
     return () => subscription.remove();
-  }, [flow, isSetupCode]);
+  }, [flow, canGoBack]);
 
   useEffect(() => {
     if (isOnStack && !isRunning) {
@@ -96,11 +98,8 @@ const MfaFlowHost = () => {
 
   const { step } = state;
   const cancel = () => flow.dispatch({ type: 'cancel' });
-  // Enrollment codes have their setup screen behind them.
   const goBack = () =>
-    flow.dispatch({
-      type: step.name === 'otp' && step.purpose === 'setup' ? 'back' : 'cancel',
-    });
+    flow.dispatch({ type: state.canGoBack ? 'back' : 'cancel' });
   const shared = {
     state,
     reason: flow.reason,
@@ -125,7 +124,7 @@ const MfaFlowHost = () => {
         return <FailureStep key={stepKey} {...shared} step={step} />;
       default:
         return (
-          <Box twClassName="flex-1 items-center justify-center">
+          <Box className="flex-1 items-center justify-center">
             <ActivityIndicator />
           </Box>
         );
@@ -140,7 +139,8 @@ const MfaFlowHost = () => {
         onClose={cancel}
         testID={`${MfaFlowSelectorsIDs.CONTAINER}-${step.name}`}
       >
-        <BottomSheetHeader
+        <BottomSheetHeaderGlass
+          isGlass={isGlassHeader}
           onClose={() => sheetRef.current?.onCloseBottomSheet()}
           closeButtonProps={{ testID: MfaFlowSelectorsIDs.CLOSE_BUTTON }}
         />

@@ -299,8 +299,157 @@ function summarizeTimingSamples(samples, p = SHARD_TIMING_PERCENTILE) {
   return timings;
 }
 
+/**
+ * Parses an Appium phase-timings artifact name into E2E dimensions.
+ *
+ * @param {string} artifactName
+ * @returns {{
+ *   platform: 'android'|'ios',
+ *   suiteTag: string,
+ * } | null}
+ */
+function getAppiumTimingsArtifactDimensions(artifactName) {
+  const match = artifactName.match(
+    /^appium-timings-appium-(.+)-(android|ios)-smoke-\d+$/,
+  );
+  if (!match) return null;
+
+  return {
+    platform: match[2],
+    suiteTag: match[1].replace(/-/g, '_'),
+  };
+}
+
+/**
+ * Normalizes a PhaseTimer phase name into a flat metric key segment.
+ *
+ * @param {string} phase
+ * @returns {string}
+ */
+function normalizePhaseKey(phase) {
+  return String(phase)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+/**
+ * Aggregates Appium phase-timing suite payloads into flat numeric metrics
+ * suitable for `qa-stats.json` (Grafana time series).
+ *
+ * Emits per-platform `<platform>_<phase>_avg_ms`, `<platform>_<phase>_p95_ms`,
+ * `<platform>_<suiteTag>_test_body_{avg,p95}_ms`,
+ * `<platform>_session_creation_{avg,p95}_ms`, `<platform>_tests_timed`, and
+ * `<platform>_session_reuse_pct`. Skipped tests are excluded: they record no
+ * phases and no session, so they would otherwise skew counts and reuse rate.
+ *
+ * @param {Array<{ platform: 'android'|'ios', suiteTag?: string, payload: { tests?: Array<{ outcome?: string, phases?: Record<string, number>, meta?: Record<string, unknown> }> } }>} suitePayloads
+ * @returns {Record<string, number>}
+ */
+function aggregatePhaseTimingsForQaStats(suitePayloads) {
+  const phaseBuckets = new Map();
+  const suiteTestBodyBuckets = new Map();
+  const testCounts = new Map();
+  const sessionReuse = new Map();
+
+  for (const { platform, suiteTag, payload } of suitePayloads ?? []) {
+    if (!platform || !Array.isArray(payload?.tests)) continue;
+    const normalizedSuite = suiteTag ? normalizePhaseKey(suiteTag) : '';
+    for (const test of payload.tests) {
+      const outcome = test?.outcome ?? test?.meta?.outcome;
+      if (outcome === 'skipped') continue;
+
+      testCounts.set(platform, (testCounts.get(platform) ?? 0) + 1);
+
+      if (typeof test?.meta?.sessionReused === 'boolean') {
+        const stats = sessionReuse.get(platform) ?? { known: 0, reused: 0 };
+        stats.known += 1;
+        if (test.meta.sessionReused) stats.reused += 1;
+        sessionReuse.set(platform, stats);
+      }
+
+      const timings = { ...(test?.phases ?? {}) };
+      const sessionCreationMs = test?.meta?.sessionCreationMs;
+      // deviceProvider is worker-scoped and keeps the last creation time, so
+      // reused sessions report a stale value. Only fresh creations count.
+      if (
+        test?.meta?.sessionReused !== true &&
+        typeof sessionCreationMs === 'number' &&
+        sessionCreationMs > 0
+      ) {
+        timings.session_creation = sessionCreationMs;
+      }
+
+      for (const [phase, ms] of Object.entries(timings)) {
+        if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) continue;
+        const normalized = normalizePhaseKey(phase);
+        if (!normalized) continue;
+        const key = `${platform}::${normalized}`;
+        const bucket = phaseBuckets.get(key) ?? [];
+        bucket.push(ms);
+        phaseBuckets.set(key, bucket);
+
+        if (normalized === 'test_body' && normalizedSuite) {
+          const suiteKey = `${platform}::${normalizedSuite}`;
+          const suiteBucket = suiteTestBodyBuckets.get(suiteKey) ?? [];
+          suiteBucket.push(ms);
+          suiteTestBodyBuckets.set(suiteKey, suiteBucket);
+        }
+      }
+    }
+  }
+
+  const result = {};
+
+  for (const platform of [...testCounts.keys()].sort()) {
+    result[`${platform}_tests_timed`] = testCounts.get(platform);
+    const reuse = sessionReuse.get(platform);
+    if (reuse && reuse.known > 0) {
+      result[`${platform}_session_reuse_pct`] =
+        Math.round((reuse.reused / reuse.known) * 1000) / 10;
+    }
+  }
+
+  for (const key of [...phaseBuckets.keys()].sort()) {
+    const values = phaseBuckets.get(key);
+    const [platform, phase] = key.split('::');
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    const avg = sum / values.length;
+    const sorted = [...values].sort((a, b) => a - b);
+    const p95Index = Math.min(
+      sorted.length - 1,
+      Math.max(0, Math.ceil(0.95 * sorted.length) - 1),
+    );
+    const p95 = sorted[p95Index];
+
+    result[`${platform}_${phase}_avg_ms`] = Math.round(avg);
+    result[`${platform}_${phase}_p95_ms`] = Math.round(p95);
+  }
+
+  for (const key of [...suiteTestBodyBuckets.keys()].sort()) {
+    const values = suiteTestBodyBuckets.get(key);
+    const [platform, suite] = key.split('::');
+    const sum = values.reduce((acc, v) => acc + v, 0);
+    const avg = sum / values.length;
+    const sorted = [...values].sort((a, b) => a - b);
+    const p95Index = Math.min(
+      sorted.length - 1,
+      Math.max(0, Math.ceil(0.95 * sorted.length) - 1),
+    );
+    const p95 = sorted[p95Index];
+
+    result[`${platform}_${suite}_test_body_avg_ms`] = Math.round(avg);
+    result[`${platform}_${suite}_test_body_p95_ms`] = Math.round(p95);
+  }
+
+  return result;
+}
+
 export {
   getE2EArtifactDimensions,
+  getAppiumTimingsArtifactDimensions,
+  normalizePhaseKey,
+  aggregatePhaseTimingsForQaStats,
   countExecutedTestsFromPlaywrightJson,
   normalizeSpecPath,
   aggregateTimingsFromPlaywrightJson,

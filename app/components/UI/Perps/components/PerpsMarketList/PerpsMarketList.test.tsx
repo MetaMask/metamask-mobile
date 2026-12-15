@@ -16,6 +16,8 @@ const mockFlashListProps: Record<string, unknown>[] = [];
 // scroll-to-top behavior driven by `scrollResetKey`/`filterKey` without
 // depending on FlatList's own (unrelated) scroll implementation.
 const mockScrollToOffset = jest.fn();
+const mockGetFirstItemOffset = jest.fn(() => 0);
+const mockGetAbsoluteLastScrollOffset = jest.fn(() => 0);
 
 // Tracks how many times a market row is mounted, used to prove that changing
 // the filter re-renders rows without tearing them down (no remount).
@@ -42,6 +44,8 @@ jest.mock('@shopify/flash-list', () => {
         mockFlashListProps.push(props);
         ReactActual.useImperativeHandle(ref, () => ({
           scrollToOffset: mockScrollToOffset,
+          getFirstItemOffset: mockGetFirstItemOffset,
+          getAbsoluteLastScrollOffset: mockGetAbsoluteLastScrollOffset,
         }));
         return ReactActual.createElement(FlatList, props);
       },
@@ -67,11 +71,13 @@ jest.mock('../PerpsMarketRowItem', () => {
     onPress,
     iconSize,
     displayMetric,
+    venueProviderId,
   }: {
     market: PerpsMarketData;
     onPress: (market: PerpsMarketData) => void;
     iconSize?: number;
     displayMetric?: SortField;
+    venueProviderId?: string;
   }) {
     ReactActual.useEffect(() => {
       mockRowMountCount.value += 1;
@@ -88,6 +94,9 @@ jest.mock('../PerpsMarketRowItem', () => {
         <Text>{market.name}</Text>
         {iconSize && <Text testID="icon-size">{iconSize}</Text>}
         {displayMetric && <Text testID="display-metric">{displayMetric}</Text>}
+        {venueProviderId && (
+          <Text testID={`venue-${market.symbol}`}>{venueProviderId}</Text>
+        )}
       </TouchableOpacity>
     );
   };
@@ -240,6 +249,65 @@ describe('PerpsMarketList', () => {
       expect(screen.getByTestId('perps-market-list-empty')).toBeOnTheScreen();
     });
 
+    it('renders emptyComponent instead of the default message when markets is empty', () => {
+      render(
+        <PerpsMarketList
+          markets={[]}
+          onMarketPress={mockOnMarketPress}
+          stickyHeader={<View testID="sticky" />}
+          emptyComponent={<View testID="custom-empty" />}
+        />,
+      );
+
+      expect(screen.getByTestId('custom-empty')).toBeOnTheScreen();
+      expect(screen.queryByTestId('perps-market-list-empty')).toBeNull();
+    });
+
+    it('does not remount the empty state when the emptyComponent element is recreated', () => {
+      let emptyMountCount = 0;
+      const CustomEmpty = (): React.ReactElement => {
+        React.useEffect(() => {
+          emptyMountCount += 1;
+        }, []);
+        return <View testID="custom-empty" />;
+      };
+
+      const { rerender } = render(
+        <PerpsMarketList
+          markets={[]}
+          onMarketPress={mockOnMarketPress}
+          stickyHeader={<View testID="sticky" />}
+          emptyComponent={<CustomEmpty />}
+        />,
+      );
+
+      expect(emptyMountCount).toBe(1);
+
+      rerender(
+        <PerpsMarketList
+          markets={[]}
+          onMarketPress={mockOnMarketPress}
+          stickyHeader={<View testID="sticky" />}
+          emptyComponent={<CustomEmpty />}
+        />,
+      );
+
+      expect(screen.getByTestId('custom-empty')).toBeOnTheScreen();
+      expect(emptyMountCount).toBe(1);
+    });
+
+    it('renders the default message when no emptyComponent is provided', () => {
+      render(
+        <PerpsMarketList
+          markets={[]}
+          onMarketPress={mockOnMarketPress}
+          stickyHeader={<View testID="sticky" />}
+        />,
+      );
+
+      expect(screen.getByTestId('perps-market-list-empty')).toBeOnTheScreen();
+    });
+
     it('does not render FlashList when empty and no list header is provided', () => {
       render(
         <PerpsMarketList markets={[]} onMarketPress={mockOnMarketPress} />,
@@ -324,6 +392,37 @@ describe('PerpsMarketList', () => {
   });
 
   describe('Props Configuration', () => {
+    it('passes the venue badge provider to every row', () => {
+      render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+          venueBadgeProviderId="lighter"
+        />,
+      );
+
+      mockMarkets.forEach((market) => {
+        expect(screen.getByTestId(`venue-${market.symbol}`)).toHaveTextContent(
+          'lighter',
+        );
+      });
+    });
+
+    it('shows no venue badge on any row when no provider is given', () => {
+      render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+        />,
+      );
+
+      mockMarkets.forEach((market) => {
+        expect(
+          screen.queryByTestId(`venue-${market.symbol}`),
+        ).not.toBeOnTheScreen();
+      });
+    });
+
     it('passes iconSize to market rows', () => {
       render(
         <PerpsMarketList
@@ -711,6 +810,28 @@ describe('PerpsMarketList', () => {
   });
 
   describe('Filter changes (no remount)', () => {
+    it('passes the venue badge provider via extraData so rows re-render when it changes', () => {
+      const { rerender } = render(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+        />,
+      );
+
+      rerender(
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+          venueBadgeProviderId="lighter"
+        />,
+      );
+
+      const lastProps = mockFlashListProps[mockFlashListProps.length - 1];
+      expect(lastProps.extraData).toEqual(
+        expect.objectContaining({ venueBadgeProviderId: 'lighter' }),
+      );
+    });
+
     it('passes filterKey via extraData instead of keying the FlashList', () => {
       render(
         <PerpsMarketList
@@ -721,7 +842,9 @@ describe('PerpsMarketList', () => {
       );
 
       const lastProps = mockFlashListProps[mockFlashListProps.length - 1];
-      expect(lastProps.extraData).toBe('perps');
+      expect(lastProps.extraData).toEqual(
+        expect.objectContaining({ filterKey: 'perps' }),
+      );
       // `key` is consumed by React and must never be forwarded as a prop here.
       expect(lastProps.key).toBeUndefined();
     });
@@ -894,6 +1017,58 @@ describe('PerpsMarketList', () => {
       expect(mockScrollToOffset).toHaveBeenCalledWith({
         offset: 0,
         animated: true,
+      });
+    });
+    describe('keepHeaderHiddenOnReset', () => {
+      const renderSticky = (filterKey: string) => (
+        <PerpsMarketList
+          markets={mockMarkets}
+          onMarketPress={mockOnMarketPress}
+          stickyHeader={<View testID="sticky" />}
+          keepHeaderHiddenOnReset
+          filterKey={filterKey}
+        />
+      );
+
+      it('scrolls to the list header height when scrolled past it', () => {
+        mockGetFirstItemOffset.mockReturnValue(300);
+        mockGetAbsoluteLastScrollOffset.mockReturnValue(900);
+        const { rerender } = render(renderSticky('all'));
+
+        rerender(renderSticky('crypto'));
+
+        expect(mockScrollToOffset).toHaveBeenCalledTimes(1);
+        expect(mockScrollToOffset).toHaveBeenCalledWith({
+          offset: 300,
+          animated: true,
+        });
+      });
+
+      it('does not scroll when the sticky header appears without a filter change', () => {
+        mockGetFirstItemOffset.mockReturnValue(300);
+        mockGetAbsoluteLastScrollOffset.mockReturnValue(900);
+        const { rerender } = render(
+          <PerpsMarketList
+            markets={mockMarkets}
+            onMarketPress={mockOnMarketPress}
+            keepHeaderHiddenOnReset
+            filterKey="all"
+          />,
+        );
+
+        rerender(renderSticky('all'));
+
+        expect(mockScrollToOffset).not.toHaveBeenCalled();
+      });
+
+      it('does not scroll when the list header is still visible', () => {
+        mockGetFirstItemOffset.mockReturnValue(300);
+        mockGetAbsoluteLastScrollOffset.mockReturnValue(100);
+        const { rerender } = render(renderSticky('all'));
+
+        rerender(renderSticky('crypto'));
+
+        expect(mockScrollToOffset).not.toHaveBeenCalled();
       });
     });
   });

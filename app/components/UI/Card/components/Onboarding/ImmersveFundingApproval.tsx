@@ -142,7 +142,7 @@ const ReadOnlyAccountRow = ({
         />
       ) : undefined
     }
-    twClassName="p-4 h-auto"
+    className="h-auto p-4"
     testID="immersve-funding-approval-account-row"
   />
 );
@@ -157,6 +157,7 @@ const useMoneyAccountFundingApprove = ({
   confirmLinkInBackground: (options: {
     delegationAmountHuman: string;
     entrypoint: CardEntryPoint;
+    showSuccessToast?: boolean;
   }) => Promise<boolean>;
   refresh: () => Promise<unknown>;
   setIsSettling: (settling: boolean) => void;
@@ -171,6 +172,9 @@ const useMoneyAccountFundingApprove = ({
         entrypoint: isReapprove
           ? CardEntryPoint.CARD_HOME_MONEY_ACCOUNT_CARD
           : CardEntryPoint.SIGN_UP,
+        // A re-approve is for a card that already exists, so "ready to use"
+        // is true. A first approval still has to create the card.
+        showSuccessToast: isReapprove,
       });
       if (!linked) {
         setIsSettling(false);
@@ -223,7 +227,7 @@ const ReadOnlyTokenRow = () => (
         />
       </BadgeWrapper>
     }
-    twClassName="p-4 h-auto"
+    className="h-auto p-4"
     testID="immersve-funding-approval-token-row"
   />
 );
@@ -456,7 +460,7 @@ const ImmersveFundingApproval = () => {
     if (nextAction.type === 'active') {
       setIsSettling(false);
       if (!hasCreatedCard.current) {
-        handleCreateCard();
+        void handleCreateCard();
       }
     } else if (nextAction.type !== 'funding') {
       // Defensive fallback (resume/regression edge case) — this screen is only
@@ -483,7 +487,7 @@ const ImmersveFundingApproval = () => {
         .build(),
     );
     if (!isReapprove && nextAction?.type === 'active') {
-      handleCreateCard();
+      void handleCreateCard();
     } else {
       runApprove();
     }
@@ -522,7 +526,7 @@ const ImmersveFundingApproval = () => {
         headerMode={headerMode}
         formFields={
           <Box
-            twClassName="flex-1 justify-center items-center gap-4"
+            className="flex-1 items-center justify-center gap-4"
             testID="immersve-funding-approval-loading"
           >
             <Spinner
@@ -532,7 +536,7 @@ const ImmersveFundingApproval = () => {
             <Text
               variant={TextVariant.BodyMd}
               color={TextColor.TextAlternative}
-              twClassName="text-center"
+              className="text-center"
             >
               {strings(
                 'card.card_onboarding.immersve_funding_approval.helper_text',
@@ -588,7 +592,7 @@ const ImmersveFundingApproval = () => {
         <>
           <Card
             testID="immersve-funding-approval-summary"
-            twClassName="p-0 overflow-hidden"
+            className="overflow-hidden p-0"
           >
             {isMoneyAccountMode ? (
               <MoneyAccountRow testID="immersve-funding-approval-account-row" />

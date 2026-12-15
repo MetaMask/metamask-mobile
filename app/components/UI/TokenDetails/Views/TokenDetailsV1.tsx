@@ -16,7 +16,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,22 +45,9 @@ import {
   selectCurrencyRates,
   selectCurrentCurrency,
 } from '../../../../selectors/currencyRateController';
-import { selectSocialLeaderboardEnabled } from '../../../../selectors/featureFlagController/socialLeaderboard';
-import { selectTokenDetailsTechnicalIndicatorsEnabled } from '../../../../selectors/featureFlagController/tokenDetailsTechnicalIndicators';
-import type { CopyTradeOrigin } from '../../../../util/social/copyTradeIntent';
+import { selectIsSocialV1Enabled } from '../../../../selectors/featureFlagController/socialV1';
 import Price from '../../AssetOverview/Price/Price';
-import {
-  QuickBuy,
-  TOP_TRADERS_QUICK_BUY_FEATURES,
-  type QuickBuyTarget,
-  type QuickBuyTradeMode,
-} from '../../QuickBuy';
-import {
-  PostTradeShareOwner,
-  usePostTradeShareReopen,
-} from '../../../Views/SocialLeaderboard/PostTradeShareBottomSheet';
-import type { SocialV1FeedItem } from '../../SocialFeed/types';
-import { chainNameToId } from '../../SocialFeed/utils/chainMapping';
+import { useTokenDetailsFeedCopyTrade } from '../hooks/useTokenDetailsFeedCopyTrade';
 import PriceChartContext, {
   PriceChartProvider,
 } from '../../AssetOverview/PriceChart/PriceChart.context';
@@ -109,6 +96,10 @@ import { getTdpAnalyticsBase } from '../analytics/getTdpAnalyticsBase';
 import { useLivePriceHeaderDescription } from '../hooks/useLivePriceHeaderDescription';
 import { useTokenCaipAssetId } from '../hooks/useTokenCaipAssetId';
 import { useTokenPrice } from '../hooks/useTokenPrice';
+import {
+  readLiveQuotes,
+  useMarketStats,
+} from '../../../../hooks/assets/market-stats';
 import { useElapsedTime } from '../hooks/useElapsedTime';
 import { useSecurityFacts } from '../hooks/useSecurityFacts';
 import { useTokenSecurityQuery } from '../../Tokens/hooks/useTokenSecurityQuery';
@@ -157,29 +148,18 @@ const TokenDetailsV1TabPlaceholder = ({
   <Box
     flexDirection={BoxFlexDirection.Column}
     alignItems={BoxAlignItems.Center}
-    twClassName="py-8"
+    className="py-8"
     testID={`${TokenDetailsIds.tabPanelPrefix}-${tab}`}
   >
     <Text
       variant={TextVariant.BodyMd}
       color={TextColor.TextAlternative}
-      twClassName="text-center"
+      className="text-center"
     >
       {strings('token_details_v1.tab_placeholder')}
     </Text>
   </Box>
 );
-
-/**
- * Room kept at the end of the page for the sticky footer.
- *
- * The footer is a design-system `BottomSheetDialog`, positioned `absolute
- * inset-0` rather than laid out, so it covers the end of the scroll instead
- * of shortening it. Without this the last screenful of a tab sits under the
- * footer, and a short tab -- a token with a handful of holders -- has no
- * scroll range to lift it clear, so the page reads as unscrollable.
- */
-const STICKY_FOOTER_RESERVED_HEIGHT = 190;
 
 /** Shown when the remote tab config and the runtime gates between them leave nothing. */
 const FALLBACK_TAB: TokenDetailsV1TabKey = 'overview';
@@ -207,9 +187,6 @@ const styleSheet = (params: { theme: Theme }) => {
       top: 0,
       left: 0,
       right: 0,
-    },
-    scrollContent: {
-      paddingBottom: STICKY_FOOTER_RESERVED_HEIGHT,
     },
   });
 };
@@ -272,7 +249,6 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
 }) => {
   const { styles } = useStyles(styleSheet, {});
   const navigation = useNavigation<AppNavigationProp>();
-  const isFocused = useIsFocused();
   const { trackEvent, createEventBuilder } = useAnalytics();
   const shareSheetRef = useRef<ShareTokenBottomSheetControllerRef>(null);
 
@@ -435,17 +411,28 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
   );
   const evmMultiChainCurrencyRates = useSelector(selectCurrencyRates);
 
+  const quotedPrice = useTokenPrice({ token });
+  const [liveQuote] = useMarketStats((quotes) =>
+    readLiveQuotes(quotes, [caip19AssetId ?? undefined]),
+  );
+  const currentPrice = liveQuote?.price ?? quotedPrice.currentPrice;
+  let { priceDiff, comparePrice } = quotedPrice;
+  if (
+    liveQuote?.pricePercentChange1d !== undefined &&
+    quotedPrice.timePeriod === '1d' &&
+    currentPrice > 0
+  ) {
+    comparePrice = currentPrice / (1 + liveQuote.pricePercentChange1d / 100);
+    priceDiff = currentPrice - comparePrice;
+  }
   const {
-    currentPrice,
-    priceDiff,
-    comparePrice,
     prices,
     isLoading: isPriceLoading,
     timePeriod,
     setTimePeriod,
     currentCurrency,
     hasInsufficientCoverage,
-  } = useTokenPrice({ token });
+  } = quotedPrice;
 
   const { description: headerDescription, onScrollOffset } =
     useLivePriceHeaderDescription({ currentPrice, currentCurrency });
@@ -510,62 +497,22 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     },
     [handleTabBarLayout, onTabBarOffsetY],
   );
+  const [footerHeight, setFooterHeight] = useState(0);
+  const handleFooterLayout = useCallback((height: number) => {
+    setFooterHeight((current) => (current === height ? current : height));
+  }, []);
   const tabContentStyle = useMemo(() => {
-    const minHeight =
-      viewportHeight - tabBarHeight - STICKY_FOOTER_RESERVED_HEIGHT;
+    const minHeight = viewportHeight - tabBarHeight - footerHeight;
     return {
       minHeight: Number.isFinite(minHeight) ? Math.max(0, minHeight) : 0,
     };
-  }, [viewportHeight, tabBarHeight]);
+  }, [viewportHeight, tabBarHeight, footerHeight]);
 
-  const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
-  const isTechnicalIndicatorsEnabled = useSelector(
-    selectTokenDetailsTechnicalIndicatorsEnabled,
-  );
+  const socialEnabled = useSelector(selectIsSocialV1Enabled);
   const showSocialTabs = socialEnabled && Boolean(caip19AssetId);
 
-  const [copyTrade, setCopyTrade] = useState<{
-    target: QuickBuyTarget;
-    copyTradeOrigin?: CopyTradeOrigin;
-    tradeMode?: QuickBuyTradeMode;
-  } | null>(null);
-  const handleFeedCopyTrade = useCallback(
-    (item: SocialV1FeedItem, commentId?: string) => {
-      if (item.variant !== 'spotOpen' && item.variant !== 'spotShare') {
-        return;
-      }
-      const chain = chainNameToId(item.asset.avatar.chain);
-      const tokenAddress = item.asset.avatar.tokenAddress.trim();
-      if (!chain || !tokenAddress) {
-        return;
-      }
-      setCopyTrade({
-        target: {
-          tokenAddress,
-          tokenSymbol: item.asset.symbol,
-          tokenName: item.asset.name ?? item.asset.symbol,
-          chain,
-        },
-        copyTradeOrigin: commentId ? { commentId } : undefined,
-      });
-    },
-    [],
-  );
-  const closeCopyTrade = useCallback(() => setCopyTrade(null), []);
-  const handlePostTradeShareReopen = useCallback(
-    (
-      target: QuickBuyTarget,
-      copyTradeOrigin?: CopyTradeOrigin,
-      tradeMode?: QuickBuyTradeMode,
-    ) => {
-      setCopyTrade({ target, copyTradeOrigin, tradeMode });
-    },
-    [],
-  );
-  usePostTradeShareReopen(
-    handlePostTradeShareReopen,
-    isFocused ? PostTradeShareOwner.tokenDetails : undefined,
-  );
+  const { handleFeedCopyTrade, feedCopyTradeSheet } =
+    useTokenDetailsFeedCopyTrade();
   // Reads the same query the tab itself renders from: identical key, so
   // react-query serves both from one fetch rather than requesting twice.
   const {
@@ -633,36 +580,13 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
     setFeedIsEmpty((current) => (current === isEmpty ? current : isEmpty));
   }, []);
   const isEmptyFeed = activeTab === 'feed' && feedIsEmpty;
-  const [balanceFooterHeight, setBalanceFooterHeight] = useState(0);
-  const handleBalanceFooterLayout = useCallback((height: number) => {
-    setBalanceFooterHeight((current) =>
-      current === height ? current : height,
-    );
-  }, []);
-  const emptyFeedBottomPadding = hasBalanceValue
-    ? balanceFooterHeight + 48
-    : 48;
-  const scrollContentStyle = useMemo(() => {
-    if (!isGlassHeader) {
-      return isEmptyFeed
-        ? [styles.scrollContent, { paddingBottom: emptyFeedBottomPadding }]
-        : styles.scrollContent;
-    }
-
-    return [
-      styles.scrollContent,
-      {
-        paddingTop: headerInset,
-        ...(isEmptyFeed ? { paddingBottom: emptyFeedBottomPadding } : {}),
-      },
-    ];
-  }, [
-    emptyFeedBottomPadding,
-    headerInset,
-    isGlassHeader,
-    isEmptyFeed,
-    styles.scrollContent,
-  ]);
+  const scrollContentStyle = useMemo(
+    () => ({
+      paddingBottom: isEmptyFeed ? footerHeight + 48 : footerHeight,
+      ...(isGlassHeader ? { paddingTop: headerInset } : {}),
+    }),
+    [footerHeight, headerInset, isGlassHeader, isEmptyFeed],
+  );
 
   useEffect(() => {
     if (!visibleTabs.includes(activeTab)) {
@@ -918,7 +842,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                   >
                     <Price.Header showPeriodLabel={false} />
 
-                    <Box twClassName="px-4">
+                    <Box className="px-4">
                       <SecuritySocialSection
                         securityVerdict={securityFacts.verdict}
                         securityRiskCount={securityFacts.risks.length}
@@ -932,11 +856,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
                       />
                     </Box>
                     {/* The interval bar above the chart adds 8px of its own top padding. */}
-                    <Box
-                      twClassName={
-                        isTechnicalIndicatorsEnabled ? 'pt-4 pb-2' : 'py-4'
-                      }
-                    >
+                    <Box className="pb-2 pt-4">
                       <StatBar
                         variant={variant}
                         stats={tokenStats}
@@ -1019,7 +939,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
           // Measured on the first layout. Attaching this only after the feed
           // is known empty misses that layout, leaves the height at 0, and the
           // create-post button stays under the position bar.
-          onFooterLayout={handleBalanceFooterLayout}
+          onFooterLayout={handleFooterLayout}
         />
 
         {/* Both sheets sit outside the ScrollView on purpose: the design
@@ -1049,17 +969,7 @@ export const TokenDetailsV1: React.FC<TokenDetailsV1Props> = ({
           />
         )}
 
-        <QuickBuy.Root
-          isVisible={copyTrade !== null}
-          target={copyTrade?.target ?? null}
-          onClose={closeCopyTrade}
-          features={TOP_TRADERS_QUICK_BUY_FEATURES}
-          initialTradeMode={copyTrade?.tradeMode ?? 'buy'}
-          analyticsContext={{ source: 'trader_feed' }}
-          copyTradeOrigin={copyTrade?.copyTradeOrigin}
-          postTradeShare
-          postTradeShareOwner={PostTradeShareOwner.tokenDetails}
-        />
+        {feedCopyTradeSheet}
       </View>
     </PriceChartProvider>
   );

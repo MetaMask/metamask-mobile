@@ -1,4 +1,4 @@
-import { useContext, useMemo } from 'react';
+import { useCallback, useContext, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import {
   filterMarketsByQuery,
@@ -8,6 +8,7 @@ import {
   type SortOptionId,
 } from '@metamask/perps-controller';
 import { isEquityAsset } from '../../../../UI/Perps/utils/marketHours';
+import { isCryptoMarket } from '../../../../UI/Perps/utils/marketCategoryMapping';
 import { usePerpsMarkets } from '../../../../UI/Perps/hooks';
 import type { PerpsMarketDataWithVolumeNumber } from '../../../../UI/Perps/hooks/usePerpsMarkets';
 import { PerpsConnectionContext } from '../../../../UI/Perps/providers/PerpsConnectionProvider';
@@ -24,7 +25,7 @@ export type { PerpsFeedItem } from '../../../../UI/Perps/types/perpsFeedTypes';
 
 const EMPTY_WATCHLIST_SYMBOLS: string[] = [];
 
-export type PerpsVariant = 'all' | 'crypto' | 'rwa' | 'macro';
+export type PerpsVariant = 'all' | 'crypto' | 'rwa';
 export type PerpsPriceChangeDirection = 'gainers' | 'losers';
 
 interface UsePerpsFeedOptions {
@@ -44,6 +45,7 @@ interface UsePerpsFeedOptions {
 export interface UsePerpsFeedResult {
   data: PerpsFeedItem[];
   isLoading: boolean;
+  error: string | null;
   refetch: () => Promise<void>;
   /** The sort option ID that matches this feed's sort order — pass to `navigateToPerpsMarketList` so the market list opens consistently sorted. */
   defaultSortOptionId: SortOptionId;
@@ -58,7 +60,6 @@ export const PERPS_VARIANT_SORT_OPTION: Record<PerpsVariant, SortOptionId> = {
   all: 'priceChange',
   crypto: 'priceChange',
   rwa: 'priceChange',
-  macro: 'volume',
 };
 
 export const PERPS_PRICE_CHANGE_SORT_DIRECTION: Record<
@@ -98,19 +99,13 @@ const filterByVariant = (
 ): PerpsMarketData[] => {
   switch (variant) {
     case 'crypto':
-      return markets.filter((m) => !m.isHip3);
+      return markets.filter(isCryptoMarket);
     case 'rwa':
       return markets.filter(
         (m) =>
           isEquityAsset(m.marketType) ||
           m.marketType === MarketCategory.Commodity ||
           m.marketType === MarketCategory.Forex,
-      );
-    case 'macro':
-      return markets.filter(
-        (m) =>
-          isEquityAsset(m.marketType) ||
-          m.marketType === MarketCategory.Commodity,
       );
     case 'all':
     default:
@@ -152,14 +147,23 @@ export const usePerpsFeed = ({
   const {
     markets,
     isLoading,
-    refresh: refetch,
+    error,
+    refresh: refreshMarkets,
     isRefreshing,
   } = usePerpsMarkets({ skipInitialFetch });
+  const connectionError = connectionContext?.error ?? null;
+  const reconnectWithNewContext = connectionContext?.reconnectWithNewContext;
+  const refetch = useCallback(async () => {
+    if (connectionError && reconnectWithNewContext) {
+      await reconnectWithNewContext({ force: true });
+    }
+    await refreshMarkets();
+  }, [connectionError, reconnectWithNewContext, refreshMarkets]);
 
   useFeedRefresh(refresh, refetch);
 
   const filtered = useMemo<PerpsMarketData[]>(() => {
-    if (connectionContext?.error) return [];
+    if (connectionError) return [];
     const subset = filterByVariant(markets, variant);
     const sortFn = SORT_FNS[PERPS_VARIANT_SORT_OPTION[variant]];
     if (!query) {
@@ -167,11 +171,9 @@ export const usePerpsFeed = ({
     }
     const queryFiltered = filterMarketsByQuery(subset, query);
     const fused = fuseSearch(queryFiltered, query, PERPS_FUSE_OPTIONS);
-    // Preserve Fuse.js relevance ordering for variants that sort by price change
-    // (the relevance signal is more useful than a metric sort during search).
-    // Macro sorts by volume even in search results, consistent with its feed order.
-    return variant === 'macro' ? [...fused].sort(sortFn) : fused;
-  }, [connectionContext?.error, markets, variant, query]);
+    // Preserve Fuse.js relevance ordering (more useful than a metric sort during search).
+    return fused;
+  }, [connectionError, markets, variant, query]);
 
   // Only visible carousel tiles need sparklines. Preserve trends to avoid candle requests.
   const sparklineMarkets = useMemo(
@@ -195,7 +197,8 @@ export const usePerpsFeed = ({
 
   return {
     data,
-    isLoading: connectionContext?.error ? false : isLoading || isRefreshing,
+    isLoading: connectionError ? false : isLoading || isRefreshing,
+    error: connectionError ?? error,
     refetch,
     defaultSortOptionId: PERPS_VARIANT_SORT_OPTION[variant],
   };

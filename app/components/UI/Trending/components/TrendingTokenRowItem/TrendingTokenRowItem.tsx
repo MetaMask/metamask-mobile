@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
+import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
   getTrendingTokenRowAddButtonTestId,
   getTrendingTokenRowItemTestId,
@@ -96,6 +97,8 @@ interface TrendingTokenRowItemProps {
   testIdInstanceKey?: string;
   /** Optional trailing action button rendered on the right of the row. */
   endAction?: QuickActionButton;
+  /** Optional utility classes applied to the interactive row root. */
+  className?: string;
   /**
    * Subtitle layout. `marketStats` is market cap and volume.
    * `search` is the token symbol and market cap.
@@ -144,6 +147,7 @@ export const getAssetNavigationParams = (
       : undefined,
     isNative: isNativeToken,
     isETH: isNativeToken && hexChainId === '0x1',
+    isStaked: false,
     isFromTrending: true,
     source,
     rwaData: token.rwaData,
@@ -164,9 +168,11 @@ const TrendingTokenRowItem = ({
   onCardPress,
   testIdInstanceKey,
   endAction,
+  className,
   subtitle: subtitleVariant = 'marketStats',
 }: TrendingTokenRowItemProps) => {
   const { styles } = useStyles(styleSheet, {});
+  const tw = useTailwind();
   const currentCurrency = useSelector(selectCurrentCurrency) || 'usd';
 
   const caipChainId = useMemo(
@@ -221,20 +227,25 @@ const TrendingTokenRowItem = ({
     await defaultOnPress();
   }, [onPress, onCardPress, token, defaultOnPress]);
 
+  const rowClassName = className ?? '';
+
   const rowTestId = testIdInstanceKey
     ? getTrendingTokenRowItemTestId(`${testIdInstanceKey}-${token.assetId}`)
     : getTrendingTokenRowItemTestId(token.assetId);
 
   return (
     <TouchableOpacity
-      style={styles.container}
+      style={[
+        styles.container,
+        rowClassName ? tw.style(rowClassName) : undefined,
+      ]}
       onPress={handlePress}
       testID={rowTestId}
     >
       <BadgeWrapper
         position={BadgeWrapperPosition.BottomRight}
         badge={
-          <BadgeNetwork src={networkBadgeImageSource} twClassName="h-5 w-5" />
+          <BadgeNetwork src={networkBadgeImageSource} className="size-5" />
         }
       >
         <TrendingTokenLogo
@@ -301,7 +312,7 @@ const TrendingTokenRowItem = ({
           onPress={() => endAction.onPress(token)}
           accessibilityLabel={strings('token_watchlist.add_to_watchlist')}
           testID={getTrendingTokenRowAddButtonTestId(token.assetId)}
-          twClassName="self-center"
+          className="self-center"
         />
       )}
       {endAction?.type === 'quick-trade' && (
@@ -321,7 +332,7 @@ const TrendingTokenRowItem = ({
           <Icon
             name={IconName.Flash}
             size={IconSize.Md}
-            twClassName="text-icon-default"
+            className="text-icon-default"
           />
         </Pressable>
       )}

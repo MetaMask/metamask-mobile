@@ -1,5 +1,5 @@
-import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import React, { useCallback } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
@@ -11,25 +11,20 @@ import {
   ButtonIconSize,
   ButtonIcon,
   FontWeight,
-  Icon,
-  IconColor,
   IconName,
-  IconSize,
   Text,
-  TextButton,
   TextColor,
   TextVariant,
 } from '@metamask/design-system-react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
 import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
+import { MONEY_VAULT_POLL_INTERVAL_MS } from '../../constants/polling';
+import { useIsScreenFocused } from '../../../../../hooks/useIsScreenFocused';
+import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
+import { useNetworkTier } from '../../../../../hooks/useNetworkTier';
+import { MONEY_VAULT_POLL_DEADLINE } from '../../utils/moneyPolling';
 import { selectMoneyNoFeeDepositTokens } from '../../selectors/featureFlags';
 import { formatNoFeeTokenBullets } from '../../utils/depositFaqTokens';
 import AppConstants from '../../../../../core/AppConstants';
@@ -44,105 +39,32 @@ import {
   SCREEN_NAMES,
 } from '../../constants/moneyEvents';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
+import { MoneyFaqList } from '../../components/MoneyFaqList/MoneyFaqList';
 
 const localStyles = StyleSheet.create({
   safeArea: { flex: 1 },
   headerSpacer: { width: 40 },
 });
 
-const SectionDivider = () => <Box twClassName="h-px bg-border-muted my-5" />;
-const FaqDivider = () => <Box twClassName="h-px bg-border-muted" />;
-
-const FAQ_KEYS = [
-  'faq_q1',
-  'faq_q2',
-  'faq_q3',
-  'faq_q4',
-  'faq_q5',
-  'faq_q6',
-  'faq_q7',
-  'faq_q8',
-  'faq_q9',
-  'faq_q10',
-] as const;
-
-const ANIMATION_DURATION = 200;
-
-const FaqItem = ({
-  question,
-  answer,
-  link,
-  testID,
-}: {
-  question: string;
-  answer: string;
-  link?: { label: string; testID: string; onPress: () => void };
-  testID: string;
-}) => {
-  const [expanded, setExpanded] = useState(false);
-  const rotation = useSharedValue(0);
-
-  const animatedArrowStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotation.value}deg` }],
-  }));
-
-  const handlePress = useCallback(() => {
-    setExpanded((prev) => {
-      rotation.value = withTiming(prev ? 0 : 180, {
-        duration: ANIMATION_DURATION,
-        easing: Easing.out(Easing.ease),
-      });
-      return !prev;
-    });
-  }, [rotation]);
-
-  return (
-    <Pressable onPress={handlePress} testID={testID}>
-      <Box twClassName="py-5 px-4">
-        <Box
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Between}
-          twClassName="gap-2"
-        >
-          <Box twClassName="flex-1">
-            <Text variant={TextVariant.HeadingSm} fontWeight={FontWeight.Bold}>
-              {question}
-            </Text>
-          </Box>
-          <Animated.View style={animatedArrowStyle}>
-            <Icon
-              name={IconName.ArrowDown}
-              size={IconSize.Md}
-              color={IconColor.IconDefault}
-            />
-          </Animated.View>
-        </Box>
-        {expanded && (
-          <Box twClassName="mt-3">
-            <Text
-              variant={TextVariant.BodyMd}
-              color={TextColor.TextAlternative}
-            >
-              {answer}
-              {link && (
-                <TextButton onPress={link.onPress} testID={link.testID}>
-                  {link.label}
-                </TextButton>
-              )}
-            </Text>
-          </Box>
-        )}
-      </Box>
-    </Pressable>
-  );
-};
+const SectionDivider = () => <Box className="my-5 h-px bg-border-muted" />;
 
 const MoneyHowItWorksView = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const insets = useSafeAreaInsets();
   const { colors: themeColors } = useTheme();
-  const { apyPercent } = useMoneyVaultApy();
+  const isFocused = useIsScreenFocused();
+  const isTabSelected = React.useContext(TabSelectionContext);
+  const networkTier = useNetworkTier();
+  const refetchInterval =
+    !isFocused || isTabSelected === false || networkTier === 'NONE'
+      ? false
+      : isTabSelected
+        ? MONEY_VAULT_POLL_DEADLINE
+        : MONEY_VAULT_POLL_INTERVAL_MS;
+  const { apyPercent } = useMoneyVaultApy({
+    baseVaultRefetchInterval: refetchInterval,
+    positionsRefetchInterval: refetchInterval,
+  });
 
   const noFeeTokens = useSelector(selectMoneyNoFeeDepositTokens);
   const tokenBullets = formatNoFeeTokenBullets(noFeeTokens);
@@ -177,14 +99,14 @@ const MoneyHowItWorksView = () => {
           backgroundColor: themeColors.background.default,
         },
       ]}
-      twClassName="flex-1"
+      className="flex-1"
       testID={MoneyHowItWorksViewTestIds.CONTAINER}
     >
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="px-1 py-2"
+        className="px-1 py-2"
       >
         <ButtonIcon
           iconName={IconName.ArrowLeft}
@@ -204,7 +126,7 @@ const MoneyHowItWorksView = () => {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         testID={MoneyHowItWorksViewTestIds.SCROLL_VIEW}
       >
-        <Box twClassName="px-4 pt-6 pb-3 gap-3">
+        <Box className="gap-3 px-4 pb-3 pt-6">
           <Text
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}
@@ -239,7 +161,7 @@ const MoneyHowItWorksView = () => {
 
         <SectionDivider />
 
-        <Box twClassName="py-5 px-4">
+        <Box className="px-4 py-5">
           <Text
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}
@@ -249,37 +171,17 @@ const MoneyHowItWorksView = () => {
           </Text>
         </Box>
 
-        {FAQ_KEYS.map((key, index) => {
-          const number = index + 1;
-          return (
-            <React.Fragment key={key}>
-              {index > 0 && <FaqDivider />}
-              <FaqItem
-                question={strings(`money.how_it_works_page.${key}`, {
-                  percentage: apyPercent,
-                })}
-                answer={strings(`money.how_it_works_page.faq_a${number}`, {
-                  percentage: apyPercent,
-                  tokenBullets,
-                })}
-                link={
-                  number === 4
-                    ? {
-                        label: strings('money.how_it_works_page.faq_a4_link'),
-                        testID: MoneyHowItWorksViewTestIds.FAQ_LINK,
-                        onPress: handleCardFeesPress,
-                      }
-                    : undefined
-                }
-                testID={MoneyHowItWorksViewTestIds.FAQ_ITEM(number)}
-              />
-            </React.Fragment>
-          );
-        })}
+        <MoneyFaqList
+          apyPercent={apyPercent}
+          tokenBullets={tokenBullets}
+          onCardFeesPress={handleCardFeesPress}
+          itemTestId={MoneyHowItWorksViewTestIds.FAQ_ITEM}
+          linkTestId={MoneyHowItWorksViewTestIds.FAQ_LINK}
+        />
 
         <SectionDivider />
 
-        <Box twClassName="py-5 px-4 gap-3">
+        <Box className="gap-3 px-4 py-5">
           <Text
             variant={TextVariant.HeadingMd}
             fontWeight={FontWeight.Bold}

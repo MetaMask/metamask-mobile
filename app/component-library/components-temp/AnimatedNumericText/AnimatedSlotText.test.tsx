@@ -39,6 +39,15 @@ describe('AnimatedSlotText', () => {
     expect(getByText(' available')).toBeOnTheScreen();
   });
 
+  it('gives the rolling digits equal widths so a suffix after them does not overlap', () => {
+    const { getByText } = render(<AnimatedSlotText value={'14,14 $US'} />);
+
+    expect(getByText('14,14')).toHaveStyle({ fontVariant: ['tabular-nums'] });
+    expect(getByText(' $US')).not.toHaveStyle({
+      fontVariant: ['tabular-nums'],
+    });
+  });
+
   it('renders the latest formatted value', () => {
     const { rerender, getByText } = render(
       <AnimatedSlotText value="$123.45" />,

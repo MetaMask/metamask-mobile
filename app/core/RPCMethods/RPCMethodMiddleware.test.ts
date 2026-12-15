@@ -21,7 +21,10 @@ import {
   checkActiveAccountAndChainId,
   getRpcMethodMiddleware,
   getRpcMethodMiddlewareHooks,
+  SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
 } from './RPCMethodMiddleware';
+import Routes from '../../constants/navigation/Routes';
+import type { ScanSuccess } from '../../components/Views/QRTabSwitcher';
 import {
   Caveat,
   CaveatSpecificationConstraint,
@@ -37,7 +40,7 @@ import {
 import PPOMUtil from '../../lib/ppom/ppom-util';
 import { backgroundState } from '../../util/test/initial-root-state';
 import { Store } from 'redux';
-import { RootState } from 'app/reducers';
+import { RootState } from '../../reducers';
 import { addTransaction } from '../../util/transaction-controller';
 import {
   Messenger,
@@ -46,14 +49,14 @@ import {
 } from '@metamask/messenger';
 import {
   PermissionKeys,
-  getCaveatSpecifications,
-  getPermissionSpecifications,
   unrestrictedMethods,
 } from '../Permissions/specifications';
 import { EthAccountType, EthMethod } from '@metamask/keyring-api';
 import { ProviderConfig } from '../../selectors/networkController';
 import {
+  caip25CaveatBuilder,
   Caip25CaveatType,
+  caip25EndowmentBuilder,
   Caip25EndowmentPermissionName,
   getCaip25PermissionFromLegacyPermissions,
   requestPermittedChainsPermissionIncremental,
@@ -465,14 +468,17 @@ describe('getRpcMethodMiddleware', () => {
         namespace: 'PermissionController',
         parent: rootMessenger,
       }),
-      caveatSpecifications: getCaveatSpecifications({
-        listAccounts: mockListAccounts,
-        findNetworkClientIdByChainId: jest.fn(),
-        isNonEvmScopeSupported: jest.fn(),
-        getNonEvmAccountAddresses: jest.fn(),
-      }),
+      caveatSpecifications: {
+        [Caip25CaveatType]: caip25CaveatBuilder({
+          listAccounts: mockListAccounts,
+          findNetworkClientIdByChainId: jest.fn(),
+          isNonEvmScopeSupported: jest.fn(),
+          getNonEvmAccountAddresses: jest.fn(),
+        }),
+      },
       permissionSpecifications: {
-        ...getPermissionSpecifications(),
+        [caip25EndowmentBuilder.targetName]:
+          caip25EndowmentBuilder.specificationBuilder({}),
       },
       unrestrictedMethods,
     });
@@ -1623,6 +1629,212 @@ describe('getRpcMethodMiddleware', () => {
     });
   });
 
+  describe('wallet_scanQRCode', () => {
+    const testMnemonic =
+      'test test test test test test test test test test test junk';
+    const testPrivateKey = 'a'.repeat(64);
+    const mockNavigate = jest.fn();
+
+    // The scanner passes a raw string for unclassified content, which
+    // `QRTabSwitcherParams` does not model.
+    interface ScannerRouteParams {
+      onScanSuccess: (data: ScanSuccess | string, content?: string) => void;
+      onScanError: (error: string) => void;
+    }
+
+    /**
+     * Send `wallet_scanQRCode` with a navigation mock that runs `scan` against
+     * the QR scanner route params, standing in for the user's scan.
+     *
+     * @param scan - Receives the scanner route params and calls one of its callbacks.
+     * @param options - Options.
+     * @param options.params - Request params, e.g. a regex pattern.
+     * @param options.middlewareOptions - Base middleware options.
+     * @returns The JSON-RPC response.
+     */
+    async function sendScanRequest(
+      scan: (routeParams: ScannerRouteParams) => void,
+      {
+        params,
+        middlewareOptions = getMinimalOptions(),
+      }: {
+        params?: JsonRpcParams;
+        middlewareOptions?: ReturnType<typeof getMinimalOptions>;
+      } = {},
+    ) {
+      mockNavigate.mockImplementation(
+        (_route: string, routeParams: ScannerRouteParams) => scan(routeParams),
+      );
+      const middleware = getRpcMethodMiddleware({
+        ...middlewareOptions,
+        hostname: hostMock,
+        navigation: { navigate: mockNavigate },
+      });
+      return await callMiddleware({
+        middleware,
+        request: {
+          jsonrpc,
+          id: 1,
+          method: 'wallet_scanQRCode',
+          ...(params ? { params } : {}),
+        },
+      });
+    }
+
+    it('opens the QR scanner', async () => {
+      await sendScanRequest(({ onScanSuccess }) => onScanSuccess('hello'));
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        Routes.QR_TAB_SWITCHER,
+        expect.objectContaining({
+          onScanSuccess: expect.any(Function),
+          onScanError: expect.any(Function),
+        }),
+      );
+    });
+
+    it('resolves with the raw scanned string', async () => {
+      const response = await sendScanRequest(({ onScanSuccess }) =>
+        onScanSuccess('hello world', 'hello world'),
+      );
+
+      assertIsJsonRpcSuccess(response);
+      expect(response.result).toBe('hello world');
+    });
+
+    it('resolves with the address string for an address QR code', async () => {
+      const response = await sendScanRequest(({ onScanSuccess }) =>
+        onScanSuccess({ target_address: addressMock }, addressMock),
+      );
+
+      assertIsJsonRpcSuccess(response);
+      expect(response.result).toBe(addressMock);
+    });
+
+    it('rejects an invalid address', async () => {
+      const invalidAddress = '0x1234';
+
+      const response = await sendScanRequest(({ onScanSuccess }) =>
+        onScanSuccess(
+          { target_address: invalidAddress, action: 'send-eth' },
+          invalidAddress,
+        ),
+      );
+
+      expect((response as JsonRpcFailure).error).toStrictEqual(
+        expect.objectContaining({
+          code: rpcErrors.internal().code,
+          message: 'INVALID_ETHEREUM_ADDRESS',
+          data: invalidAddress,
+        }),
+      );
+      expect((response as JsonRpcSuccess<Json>).result).toBeUndefined();
+    });
+
+    it.each([
+      ['a seed object', { seed: testMnemonic }, testMnemonic],
+      ['a private key object', { private_key: testPrivateKey }, testPrivateKey],
+      [
+        'a WalletConnect URI object',
+        { walletConnectURI: 'wc:abc@2?relay-protocol=irn' },
+        'wc:abc@2?relay-protocol=irn',
+      ],
+      ['a raw Secret Recovery Phrase', testMnemonic, testMnemonic],
+      ['a raw private key', testPrivateKey, testPrivateKey],
+      [
+        'a raw 0x-prefixed private key',
+        `0x${testPrivateKey}`,
+        `0x${testPrivateKey}`,
+      ],
+      [
+        'an unclassified object whose content is a Secret Recovery Phrase',
+        {},
+        testMnemonic,
+      ],
+    ])(
+      'refuses %s without revealing it',
+      async (_description, data: ScanSuccess | string, content: string) => {
+        const response = await sendScanRequest(({ onScanSuccess }) =>
+          onScanSuccess(data, content),
+        );
+
+        expect((response as JsonRpcFailure).error).toStrictEqual(
+          expect.objectContaining({
+            code: rpcErrors.invalidInput().code,
+            message: SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
+          }),
+        );
+        expect((response as JsonRpcSuccess<Json>).result).toBeUndefined();
+        expect(JSON.stringify(response)).not.toContain(content);
+      },
+    );
+
+    it('refuses secrets for WalletConnect requests', async () => {
+      const response = await sendScanRequest(
+        ({ onScanSuccess }) =>
+          onScanSuccess({ seed: testMnemonic }, testMnemonic),
+        { middlewareOptions: getMinimalWalletConnectOptions() },
+      );
+
+      expect((response as JsonRpcFailure).error.message).toBe(
+        SCAN_QR_CODE_SENSITIVE_CONTENT_MESSAGE,
+      );
+      expect(JSON.stringify(response)).not.toContain(testMnemonic);
+    });
+
+    it('applies the requested pattern to the raw scanned string', async () => {
+      const ethereumUri = `ethereum:${addressMock}`;
+
+      const response = await sendScanRequest(
+        ({ onScanSuccess }) =>
+          onScanSuccess({ target_address: addressMock }, ethereumUri),
+        { params: ['^ethereum:'] },
+      );
+
+      assertIsJsonRpcSuccess(response);
+      expect(response.result).toBe(addressMock);
+    });
+
+    it('rejects a scan that does not match the requested pattern', async () => {
+      const response = await sendScanRequest(
+        ({ onScanSuccess }) => onScanSuccess('goodbye', 'goodbye'),
+        { params: ['^hello'] },
+      );
+
+      expect((response as JsonRpcFailure).error).toStrictEqual(
+        expect.objectContaining({
+          code: rpcErrors.internal().code,
+          message: 'NO_REGEX_MATCH',
+          data: 'goodbye',
+        }),
+      );
+      expect((response as JsonRpcSuccess<Json>).result).toBeUndefined();
+    });
+
+    it('rejects with userRejectedRequest when the user closes the scanner', async () => {
+      const response = await sendScanRequest(({ onScanError }) =>
+        onScanError('USER_CANCELLED'),
+      );
+
+      expect((response as JsonRpcFailure).error.code).toBe(
+        providerErrors.userRejectedRequest().code,
+      );
+    });
+
+    it('rejects with an internal error for other scanner errors', async () => {
+      const response = await sendScanRequest(({ onScanError }) =>
+        onScanError('Camera not available'),
+      );
+
+      expect((response as JsonRpcFailure).error).toStrictEqual(
+        expect.objectContaining({
+          code: rpcErrors.internal().code,
+          message: 'Camera not available',
+        }),
+      );
+    });
+  });
+
   describe('personal_sign', () => {
     async function sendRequest() {
       const { middleware } = setupSignature();
@@ -2230,29 +2442,12 @@ describe('getRpcMethodMiddlewareHooks', () => {
         caveatType: Caip25CaveatType,
       };
 
-      MockEngine.context.PermissionController.getCaveat.mockImplementation(
-        () => {
-          throw new PermissionDoesNotExistError(testOrigin, params.target);
-        },
+      MockEngine.context.PermissionController.getCaveat.mockReturnValue(
+        undefined,
       );
 
       const result = hooks.getCaveat(params);
       expect(result).toBeUndefined();
-    });
-
-    it('should propagate unexpected errors', () => {
-      const params = {
-        target: Caip25EndowmentPermissionName,
-        caveatType: Caip25CaveatType,
-      };
-
-      MockEngine.context.PermissionController.getCaveat.mockImplementation(
-        () => {
-          throw new Error('Unexpected error');
-        },
-      );
-
-      expect(() => hooks.getCaveat(params)).toThrow('Unexpected error');
     });
   });
 

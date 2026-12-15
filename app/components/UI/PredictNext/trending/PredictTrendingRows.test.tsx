@@ -10,7 +10,10 @@ import { toNextTrendingMarket } from './internal/nextMarkets';
 import { makeKalshiEvent } from './trendingHooks.testUtils';
 import { PredictTrendingMarketCard } from './PredictTrendingMarketCard';
 import { PredictTrendingSearchRow } from './PredictTrendingSearchRow';
-import { getPredictTrendingMarketAnalyticsProperties } from './getPredictTrendingMarketAnalyticsProperties';
+import {
+  getPredictTrendingMarketAnalyticsProperties,
+  getPredictTrendingMarketVenueProperties,
+} from './getPredictTrendingMarketAnalyticsProperties';
 
 jest.mock('../../Predict/components/PredictMarket', () => {
   const { Pressable, Text } = jest.requireActual('react-native');
@@ -136,5 +139,42 @@ describe('getPredictTrendingMarketAnalyticsProperties', () => {
       market_id: 'kxnfl-1',
       market_title: 'Chiefs vs Bills',
     });
+  });
+});
+
+describe('getPredictTrendingMarketVenueProperties', () => {
+  it("reports a next Venue Event's served venue, next, and its id and title", () => {
+    const market = toNextTrendingMarket(
+      makeKalshiEvent('kxnfl-1', 'Chiefs vs Bills'),
+    );
+
+    const result = getPredictTrendingMarketVenueProperties(market);
+
+    expect(result).toStrictEqual({
+      venue: 'kalshi',
+      predict_implementation: 'next',
+      event_id: 'kxnfl-1',
+      event_title: 'Chiefs vs Bills',
+    });
+  });
+
+  it('reports polymarket and legacy for a market Polymarket served', () => {
+    const market = toTrendingMarket({
+      ...LEGACY_MARKET,
+      providerId: 'polymarket',
+    });
+
+    const result = getPredictTrendingMarketVenueProperties(market);
+
+    expect(result).toStrictEqual({
+      venue: 'polymarket',
+      predict_implementation: 'legacy',
+    });
+  });
+
+  it('reports nothing for a legacy market without a known provider', () => {
+    const result = getPredictTrendingMarketVenueProperties(MARKET);
+
+    expect(result).toStrictEqual({});
   });
 });

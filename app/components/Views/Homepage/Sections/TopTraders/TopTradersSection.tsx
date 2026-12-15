@@ -14,13 +14,18 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { FlatList, View, type ViewToken } from 'react-native';
+import {
+  FlatList,
+  View,
+  type ListRenderItemInfo,
+  type ViewToken,
+} from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
-import Routes from '../../../../../constants/navigation/Routes';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { selectSocialLeaderboardEnabled } from '../../../../../selectors/featureFlagController/socialLeaderboard';
+import { selectHasSocialV1Access } from '../../../../../selectors/featureFlagController/socialV1';
 import ErrorState from '../../components/ErrorState';
 import ViewMoreCard from '../../components/ViewMoreCard';
 import useHomeViewedEvent, {
@@ -30,8 +35,8 @@ import useSectionViewportVisible from '../../hooks/useSectionViewportVisible';
 import { useSectionPerformance } from '../../hooks/useSectionPerformance';
 import { SectionRefreshHandle } from '../../types';
 import { TopTraderCard, TopTraderCardSkeleton } from './components';
-import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import { TOP_TRADER_CARD_WIDTH } from './components/TopTraderCard';
+import { TopTradersSectionSelectorsIDs } from './TopTradersSection.testIds';
 import {
   DEFAULT_LEADERBOARD_SORT,
   DEFAULT_TIMEFRAME,
@@ -47,22 +52,12 @@ import { navigateToSocialLeaderboard } from '../../../SocialLeaderboard/Onboardi
 import { navigateToSocialV1Profile } from '../../../SocialLeaderboard/navigation/navigateToSocialV1Profile';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { rankTradersByMetric } from '../../../SocialLeaderboard/TopTradersView/traderMetric';
-import {
-  LEADERBOARD_LANDING_FEED_AB_KEY,
-  LEADERBOARD_LANDING_FEED_VARIANTS,
-  // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-} from '../../../SocialLeaderboard/SocialV0View/abTestConfig';
-import {
-  SOCIAL_V1_AB_KEY,
-  SOCIAL_V1_VARIANTS,
-  // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
-} from '../../../SocialLeaderboard/SocialV1View/abTestConfig';
-import { useABTest } from '../../../../../hooks/useABTest';
 // eslint-disable-next-line import-x/no-restricted-paths -- TODO(ADR-0020): route-isolation backlog
 import { WalletViewSelectorsIDs } from '../../../Wallet/WalletView.testIds';
 
 const HOME_TRADER_DISPLAY_COUNT = 10;
 const HOME_TRADER_FETCH_LIMIT = 50;
+const TOP_TRADER_CARD_WIDTH_CLASS = `w-[${TOP_TRADER_CARD_WIDTH}px]`;
 const SKELETON_KEYS = Array.from(
   { length: HOME_TRADER_DISPLAY_COUNT },
   (_, i) => `home-trader-skeleton-${i}`,
@@ -77,9 +72,95 @@ type TopTradersCarouselItem =
   | { kind: 'view_more' };
 
 interface TopTradersSectionProps {
-  sectionIndex: number;
-  totalSectionsLoaded: number;
+  /** Homepage-only; omit when rendered elsewhere (e.g. Explore). */
+  sectionIndex?: number;
+  totalSectionsLoaded?: number;
+  /** Analytics source for navigation and follow events. */
+  source?: 'home_carousel' | 'explore_perps' | 'explore_crypto';
+  /** Whether visible trader profiles are prefetched. Defaults to true. */
+  prefetchProfiles?: boolean;
+  chains?: string[];
 }
+
+interface TopTradersCarouselProps {
+  showSkeletons: boolean;
+  carouselData: TopTradersCarouselItem[];
+  onViewMore: () => void;
+  onFollowPress: (traderId: string) => Promise<void>;
+  onTraderPress: (traderId: string, traderName: string) => void;
+  onViewableItemsChanged: (info: {
+    viewableItems: ViewToken<TopTradersCarouselItem>[];
+  }) => void;
+}
+
+const TopTradersCarousel = ({
+  showSkeletons,
+  carouselData,
+  onViewMore,
+  onFollowPress,
+  onTraderPress,
+  onViewableItemsChanged,
+}: TopTradersCarouselProps) => {
+  const tw = useTailwind();
+
+  const renderCarouselItem = useCallback(
+    ({ item }: ListRenderItemInfo<TopTradersCarouselItem>) => {
+      if (item.kind === 'view_more') {
+        return (
+          <ViewMoreCard
+            onPress={onViewMore}
+            className={`${TOP_TRADER_CARD_WIDTH_CLASS} self-stretch`}
+            testID={TopTradersSectionSelectorsIDs.VIEW_MORE_CARD}
+          />
+        );
+      }
+
+      return (
+        <TopTraderCard
+          trader={item.trader}
+          onFollowPress={onFollowPress}
+          onTraderPress={onTraderPress}
+        />
+      );
+    },
+    [onFollowPress, onTraderPress, onViewMore],
+  );
+
+  const keyExtractor = useCallback(
+    (item: TopTradersCarouselItem) =>
+      item.kind === 'view_more' ? 'view-more' : item.trader.id,
+    [],
+  );
+
+  if (showSkeletons) {
+    return (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={tw.style('px-4 gap-3')}
+        testID={TopTradersSectionSelectorsIDs.CAROUSEL}
+      >
+        {SKELETON_KEYS.map((key) => (
+          <TopTraderCardSkeleton key={key} />
+        ))}
+      </ScrollView>
+    );
+  }
+
+  return (
+    <FlatList
+      horizontal
+      data={carouselData}
+      renderItem={renderCarouselItem}
+      keyExtractor={keyExtractor}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={tw.style('px-4 gap-3 items-stretch')}
+      testID={TopTradersSectionSelectorsIDs.CAROUSEL}
+      viewabilityConfig={viewabilityConfig}
+      onViewableItemsChanged={onViewableItemsChanged}
+    />
+  );
+};
 
 /**
  * TopTradersSection -- Social leaderboard entry point on the homepage.
@@ -91,11 +172,24 @@ interface TopTradersSectionProps {
 const TopTradersSection = forwardRef<
   SectionRefreshHandle,
   TopTradersSectionProps
->(({ sectionIndex, totalSectionsLoaded }, ref) => {
+>((props, ref) => {
+  const {
+    sectionIndex,
+    totalSectionsLoaded,
+    source = 'home_carousel',
+    prefetchProfiles = true,
+    chains = SPOT_CHAINS,
+  } = props;
   const sectionViewRef = useRef<View>(null);
-  const { followWithSetup } = useFollowWithNotificationSetup();
+  const isSocialV1 = useSelector(selectHasSocialV1Access);
+  const { followWithSetup } = useFollowWithNotificationSetup({
+    // A literal, not `SocialEvent.Screen.HOME_TOP_TRADERS`: importing the
+    // Social analytics here would add another route-isolation exception.
+    screenName: 'home_top_traders',
+    requireSocialTerms: isSocialV1,
+    requireSocialProfile: isSocialV1,
+  });
   const navigation = useNavigation<AppNavigationProp>();
-  const tw = useTailwind();
   const isEnabled = useSelector(selectSocialLeaderboardEnabled);
   const title = strings('homepage.sections.top_traders');
   const [visibleTraderIds, setVisibleTraderIds] = useState<string[]>([]);
@@ -114,21 +208,26 @@ const TopTradersSection = forwardRef<
     }
   }, [hasEverBeenVisible, isSectionVisible]);
 
+  // Off the homepage there is no scroll context: skip homepage analytics and fetch right away.
+  const isHomepageContext = sectionIndex !== undefined;
+
   // Keep the query warm after its first reveal. A continuous visibility gate
   // would re-enable this stale query and refetch whenever the user scrolls back.
-  const hasRequestedTraders = isSectionVisible || hasEverBeenVisible;
+  const hasRequestedTraders =
+    !isHomepageContext || isSectionVisible || hasEverBeenVisible;
 
   const {
     traders: allTraders,
     isLoading,
     isFetching,
     hasFetched,
+    cacheState,
     error,
     refresh,
     toggleFollow,
   } = useTopTraders({
     limit: HOME_TRADER_FETCH_LIMIT,
-    chains: SPOT_CHAINS,
+    chains,
     sort: DEFAULT_LEADERBOARD_SORT,
     timeframe: DEFAULT_TIMEFRAME,
     enabled: isEnabled && hasRequestedTraders,
@@ -175,28 +274,37 @@ const TopTradersSection = forwardRef<
   const sectionMountsVisibleRoot = isEnabled && !isEmpty;
 
   const { onLayout: homeViewedOnLayout } = useHomeViewedEvent({
-    sectionRef: sectionMountsVisibleRoot ? sectionViewRef : null,
+    sectionRef:
+      isHomepageContext && sectionMountsVisibleRoot ? sectionViewRef : null,
     isLoading,
     sectionName: HomeSectionNames.TOP_TRADERS,
-    sectionIndex,
-    totalSectionsLoaded,
+    sectionIndex: sectionIndex ?? 0,
+    totalSectionsLoaded: totalSectionsLoaded ?? 0,
     isEmpty: traders.length === 0,
     itemCount: traders.length,
   });
 
   usePrefetchTraderProfiles(visibleTraderIds, {
-    enabled: isEnabled && hasTraders,
-    isSectionVisible,
+    enabled: isEnabled && hasTraders && prefetchProfiles,
+    isSectionVisible: isSectionVisible || !isHomepageContext,
   });
 
   const handleSectionLayout = useCallback(() => {
-    homeViewedOnLayout();
+    if (isHomepageContext) homeViewedOnLayout();
     sectionVisibleOnLayout();
-  }, [homeViewedOnLayout, sectionVisibleOnLayout]);
+  }, [isHomepageContext, homeViewedOnLayout, sectionVisibleOnLayout]);
 
   useSectionPerformance({
     sectionId: HomeSectionNames.TOP_TRADERS,
-    contentReady: !isLoading && hasTraders,
+    // Do not complete TTC for the idle offscreen placeholder. A settled empty
+    // response or rendered trader rows is valid content for the metric, but an
+    // uncached disabled query is neither content nor a completed request.
+    contentReady: hasTraders || (hasFetched && !isInFlight),
+    demandStarted:
+      hasRequestedTraders &&
+      (hasTraders || hasFetched || (isLoading && isFetching)),
+    cacheState,
+    contentStateForTrace: showError ? 'error' : undefined,
     // Exclude error renders from the empty bucket so Sentry doesn't conflate
     // visible error states (which render the retry UI) with truly empty
     // sections. Without this, a fetch error with no cached traders would be
@@ -205,10 +313,7 @@ const TopTradersSection = forwardRef<
     // React Query v4 reports isLoading=true for an uncached disabled query.
     // Require active fetching so offscreen dwell is not counted as fetch time.
     isLoading: isLoading && isFetching,
-    // Disable telemetry once we render the error UI so the in-flight TTC and
-    // data-fetch spans get closed via the hook's cleanup instead of remaining
-    // open until the user navigates away.
-    enabled: isEnabled && !showError,
+    enabled: isEnabled && isHomepageContext,
   });
 
   const carouselData = useMemo((): TopTradersCarouselItem[] => {
@@ -224,73 +329,42 @@ const TopTradersSection = forwardRef<
     return items;
   }, [traders, showViewMore]);
 
-  // TSA-1042: where this entry point lands inside Follow Trading. Exposure is
-  // emitted by the destination once it receives these params, so rendering the
-  // homepage carousel does not count a user as exposed.
-  const { variant: bundleVariant } = useABTest(
-    SOCIAL_V1_AB_KEY,
-    SOCIAL_V1_VARIANTS,
-    { trackExposure: false },
-  );
-  const { variant: landingVariant } = useABTest(
-    LEADERBOARD_LANDING_FEED_AB_KEY,
-    LEADERBOARD_LANDING_FEED_VARIANTS,
-    { trackExposure: false },
-  );
-
   const handleViewAll = useCallback(() => {
-    if (bundleVariant.useSocialV1) {
-      navigateToSocialLeaderboard(navigation.navigate, {
-        source: 'home_carousel',
-      });
-      return;
-    }
-    navigateToSocialLeaderboard(navigation.navigate, {
-      source: 'home_carousel',
-      landingTab: landingVariant.landingTab,
-      landingFeedAudience: landingVariant.landingFeedAudience,
-    });
-  }, [navigation, bundleVariant, landingVariant]);
+    navigateToSocialLeaderboard(navigation.navigate, { source });
+  }, [navigation, source]);
 
   const handleTraderPress = useCallback(
     (traderId: string, traderName: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      if (bundleVariant.useSocialV1) {
-        navigateToSocialV1Profile(navigation, {
-          traderId,
-          traderName,
-          traderAddress: trader?.address,
-          traderAvatarUri: trader?.avatarUri,
-          source: 'home_carousel',
-          traderRank: trader?.rank,
-        });
-        return;
-      }
-      navigation.navigate(Routes.SOCIAL.PROFILE, {
+      navigateToSocialV1Profile(navigation, {
         traderId,
         traderName,
         traderAddress: trader?.address,
-        source: 'home_carousel',
+        traderAvatarUri: trader?.avatarUri,
+        source,
         traderRank: trader?.rank,
       });
     },
-    [bundleVariant.useSocialV1, navigation, traders],
+    [navigation, traders, source],
   );
 
   const handleFollowPress = useCallback(
     async (traderId: string) => {
       const trader = traders.find((t) => t.id === traderId);
-      await followWithSetup(trader?.isFollowing ?? false, () =>
-        toggleFollow(traderId, {
-          source: 'home_carousel',
-          traderAddress: trader?.address ?? '',
-          traderUsername: trader?.username,
-          traderRank: trader?.rank,
-          traderAvatarUri: trader?.avatarUri,
-        }),
+      await followWithSetup(
+        trader?.isFollowing ?? false,
+        () =>
+          toggleFollow(traderId, {
+            source,
+            traderAddress: trader?.address ?? '',
+            traderUsername: trader?.username,
+            traderRank: trader?.rank,
+            traderAvatarUri: trader?.avatarUri,
+          }),
+        trader?.username,
       );
     },
-    [traders, toggleFollow, followWithSetup],
+    [traders, toggleFollow, followWithSetup, source],
   );
 
   const onViewableItemsChanged = useRef(
@@ -312,35 +386,6 @@ const TopTradersSection = forwardRef<
     },
   ).current;
 
-  const renderCarouselItem = useCallback(
-    ({ item }: { item: TopTradersCarouselItem }) => {
-      if (item.kind === 'view_more') {
-        return (
-          <ViewMoreCard
-            onPress={handleViewAll}
-            twClassName={`w-[${TOP_TRADER_CARD_WIDTH}px] self-stretch`}
-            testID={TopTradersSectionSelectorsIDs.VIEW_MORE_CARD}
-          />
-        );
-      }
-
-      return (
-        <TopTraderCard
-          trader={item.trader}
-          onFollowPress={handleFollowPress}
-          onTraderPress={handleTraderPress}
-        />
-      );
-    },
-    [handleFollowPress, handleTraderPress, handleViewAll],
-  );
-
-  const keyExtractor = useCallback(
-    (item: TopTradersCarouselItem) =>
-      item.kind === 'view_more' ? 'view-more' : item.trader.id,
-    [],
-  );
-
   if (!isEnabled || isEmpty) {
     return null;
   }
@@ -353,7 +398,7 @@ const TopTradersSection = forwardRef<
         testID={TopTradersSectionSelectorsIDs.ROOT}
       >
         <Box paddingBottom={3}>
-          <SectionDivider />
+          {isHomepageContext && <SectionDivider />}
           <SectionHeader
             title={title}
             isInteractive
@@ -381,7 +426,7 @@ const TopTradersSection = forwardRef<
         testID={TopTradersSectionSelectorsIDs.ROOT}
       >
         <Box paddingBottom={3}>
-          <SectionDivider />
+          {isHomepageContext && <SectionDivider />}
           <SectionHeader
             title={title}
             isInteractive
@@ -391,30 +436,14 @@ const TopTradersSection = forwardRef<
             )}
           />
           <Box paddingTop={3}>
-            {showSkeletons ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={tw.style('px-4 gap-3')}
-                testID={TopTradersSectionSelectorsIDs.CAROUSEL}
-              >
-                {SKELETON_KEYS.map((key) => (
-                  <TopTraderCardSkeleton key={key} />
-                ))}
-              </ScrollView>
-            ) : (
-              <FlatList
-                horizontal
-                data={carouselData}
-                renderItem={renderCarouselItem}
-                keyExtractor={keyExtractor}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={tw.style('px-4 gap-3 items-stretch')}
-                testID={TopTradersSectionSelectorsIDs.CAROUSEL}
-                viewabilityConfig={viewabilityConfig}
-                onViewableItemsChanged={onViewableItemsChanged}
-              />
-            )}
+            <TopTradersCarousel
+              showSkeletons={showSkeletons}
+              carouselData={carouselData}
+              onViewMore={handleViewAll}
+              onFollowPress={handleFollowPress}
+              onTraderPress={handleTraderPress}
+              onViewableItemsChanged={onViewableItemsChanged}
+            />
           </Box>
         </Box>
       </View>

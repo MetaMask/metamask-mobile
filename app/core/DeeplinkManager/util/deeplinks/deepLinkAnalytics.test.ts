@@ -206,22 +206,7 @@ describe('deepLinkAnalytics', () => {
       expect(result.crypto_amount).toBe('0.1');
     });
 
-    it('extracts previewToken for home route', () => {
-      const urlParamsWithPreviewToken = {
-        ...mockUrlParams,
-        previewToken: 'test-preview-token-123',
-      };
-      const homeResult = extractSensitiveProperties(
-        DeepLinkRoute.HOME,
-        urlParamsWithPreviewToken,
-      );
-
-      expect(homeResult.previewToken).toBe('test-preview-token-123');
-      expect(homeResult.from).toBeUndefined();
-      expect(homeResult.to).toBeUndefined();
-    });
-
-    it('returns empty object for home route without previewToken', () => {
+    it('returns empty object for home route', () => {
       const homeResult = extractSensitiveProperties(
         DeepLinkRoute.HOME,
         mockUrlParams,
@@ -500,6 +485,11 @@ describe('deepLinkAnalytics', () => {
       expect(result).toBe(DeepLinkRoute.MONEY);
     });
 
+    it('maps KYC action to the Money route', () => {
+      const result = mapSupportedActionToRoute(ACTIONS.KYC);
+      expect(result).toBe(DeepLinkRoute.MONEY);
+    });
+
     it('maps Money account deposit action to its dedicated route', () => {
       const result = mapSupportedActionToRoute(ACTIONS.MONEY_ACCOUNT_DEPOSIT);
       expect(result).toBe(DeepLinkRoute.MONEY_ACCOUNT_DEPOSIT);
@@ -599,6 +589,14 @@ describe('deepLinkAnalytics', () => {
         DeepLinkRoute.SOCIAL_TRADER,
       ],
       [
+        'https://link.metamask.io/social/post/81fe2047-87cc-460e-ad3e-d1768d34e165?traderId=trader-1',
+        DeepLinkRoute.SOCIAL_POST_PAGE,
+      ],
+      [
+        'https://link.metamask.io/social/post/decision/extra',
+        DeepLinkRoute.TOP_TRADERS,
+      ],
+      [
         'https://link.metamask.io/social/profile/position?positionId=position-1',
         DeepLinkRoute.SOCIAL_TRADER_POSITION,
       ],
@@ -639,6 +637,13 @@ describe('deepLinkAnalytics', () => {
 
     it('extract money route', () => {
       const result = extractRouteFromUrl('https://link.metamask.io/money');
+      expect(result).toBe(DeepLinkRoute.MONEY);
+    });
+
+    it('extracts a KYC session link as the Money route', () => {
+      const result = extractRouteFromUrl(
+        'https://link.metamask.io/kyc?sessionId=fd45a61a-0795-454b-98ed-24d005dba30d',
+      );
       expect(result).toBe(DeepLinkRoute.MONEY);
     });
 
@@ -734,13 +739,14 @@ describe('deepLinkAnalytics', () => {
       });
     });
 
-    it('includes referral code for rewards route', async () => {
+    it('omits a legacy referral query from Deep Link Used', async () => {
       mockDetectAppInstallation.mockResolvedValue(true);
-
       const context: DeepLinkAnalyticsContext = {
         url: 'https://link.metamask.io/rewards?referral=ABC123',
         route: DeepLinkRoute.REWARDS,
-        urlParams: { referral: 'ABC123' },
+        urlParams: {
+          referral: 'ABC123',
+        } as Partial<DeeplinkUrlParams>,
         signatureStatus: SignatureStatus.MISSING,
         interstitialShown: false,
         interstitialDisabled: false,
@@ -748,9 +754,9 @@ describe('deepLinkAnalytics', () => {
 
       const result = (await createDeepLinkUsedEventBuilder(context)).build();
 
-      expect(result.properties.referral).toBe('ABC123');
+      expect(result.properties).not.toHaveProperty('referral');
       expect(result.properties).not.toHaveProperty('referral_code');
-      expect(result.sensitiveProperties).toEqual({});
+      expect(result.sensitiveProperties).not.toHaveProperty('referral');
     });
 
     it('reports the normalized money referral code from ref', async () => {
@@ -769,6 +775,23 @@ describe('deepLinkAnalytics', () => {
 
       expect(result.properties.referral_code).toBe('KOL123');
       expect(result.properties).not.toHaveProperty('referral');
+    });
+
+    it('reports a hyphenated money referral code without its hyphens', async () => {
+      mockDetectAppInstallation.mockResolvedValue(true);
+
+      const context: DeepLinkAnalyticsContext = {
+        url: 'https://link.metamask.io/home?ref=data-nerd',
+        route: DeepLinkRoute.HOME,
+        urlParams: { ref: 'data-nerd' },
+        signatureStatus: SignatureStatus.MISSING,
+        interstitialShown: false,
+        interstitialDisabled: false,
+      };
+
+      const result = (await createDeepLinkUsedEventBuilder(context)).build();
+
+      expect(result.properties.referral_code).toBe('DATANERD');
     });
 
     it('omits the money referral code when ref is malformed', async () => {

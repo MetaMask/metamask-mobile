@@ -1,26 +1,32 @@
 import React from 'react';
 import { ActivityIndicator } from 'react-native';
 import {
-  ButtonHero,
-  ButtonHeroSize,
+  Button,
+  ButtonVariant,
+  ButtonSize,
   Text,
   TextVariant,
   TextColor,
   Box,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
+import { useTheme } from '../../../../../util/theme';
+import { useFormatters } from '../../../../hooks/useFormatters';
 import BoxGlass from '../../../../../component-library/components-temp/BoxGlass';
 
 import SensitiveText, {
   SensitiveTextLength,
 } from '../../../../../component-library/components/Texts/SensitiveText';
-import { TextVariant as ComponentTextVariant } from '../../../../../component-library/components/Texts/Text/Text.types';
+import {
+  TextVariant as ComponentTextVariant,
+  TextColor as ComponentTextColor,
+} from '../../../../../component-library/components/Texts/Text/Text.types';
 import { PredictClaimButtonProps } from './PredictActionButtons.types';
 import { PREDICT_CLAIM_BUTTON_TEST_IDS } from './PredictClaimButton.testIds';
 
 const LoadingContent = () => (
-  <Box twClassName="flex-row items-center gap-1">
-    <ActivityIndicator color="white" size="small" />
+  <Box className="flex-row items-center gap-1">
+    <ActivityIndicator color={useTheme().colors.primary.inverse} size="small" />
     <Text variant={TextVariant.BodyMd} color={TextColor.PrimaryInverse}>
       {strings('predict.claiming_text')}
     </Text>
@@ -38,7 +44,7 @@ const AmountLabel = ({
     return (
       <SensitiveText
         variant={ComponentTextVariant.BodyMD}
-        color="white"
+        color={ComponentTextColor.Inverse}
         isHidden={isHidden}
         length={SensitiveTextLength.Medium}
       >
@@ -63,6 +69,7 @@ const PredictClaimButton: React.FC<PredictClaimButtonProps> = ({
   isGlass = false,
   testID = PREDICT_CLAIM_BUTTON_TEST_IDS.PREDICT_CLAIM_BUTTON,
 }) => {
+  const { formatNumber } = useFormatters();
   const isDisabled = disabled || isLoading;
 
   const withGlass = (button: React.ReactElement) =>
@@ -76,8 +83,9 @@ const PredictClaimButton: React.FC<PredictClaimButtonProps> = ({
 
   if (amount === undefined) {
     return withGlass(
-      <ButtonHero
-        size={ButtonHeroSize.Lg}
+      <Button
+        variant={ButtonVariant.Primary}
+        size={ButtonSize.Lg}
         onPress={onPress}
         isDisabled={isDisabled}
         testID={testID}
@@ -88,17 +96,22 @@ const PredictClaimButton: React.FC<PredictClaimButtonProps> = ({
         ) : (
           strings('predict.claim_winnings_text')
         )}
-      </ButtonHero>,
+      </Button>,
     );
   }
 
+  // The translation places the `$`, so only the number is localized here.
   const amountLabel = strings('predict.claim_amount_text', {
-    amount: amount.toFixed(2),
+    amount: formatNumber(Number(amount.toFixed(2)), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }),
   });
 
   return withGlass(
-    <ButtonHero
-      size={ButtonHeroSize.Lg}
+    <Button
+      variant={ButtonVariant.Primary}
+      size={ButtonSize.Lg}
       onPress={onPress}
       isDisabled={isDisabled}
       testID={testID}
@@ -109,7 +122,7 @@ const PredictClaimButton: React.FC<PredictClaimButtonProps> = ({
       ) : (
         <AmountLabel label={amountLabel} isHidden={isHidden} />
       )}
-    </ButtonHero>,
+    </Button>,
   );
 };
 

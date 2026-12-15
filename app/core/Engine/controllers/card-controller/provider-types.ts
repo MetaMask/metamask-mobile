@@ -1,4 +1,5 @@
 import type { CaipChainId, Json } from '@metamask/utils';
+import type { ImmersveFundingSourceType } from '../../../../selectors/featureFlagController/card/types';
 import {
   CardStatus,
   CardType,
@@ -172,6 +173,8 @@ export interface CardAuthTokens {
   cardholderAccountId?: string;
   accountAddress?: string;
   keyringId?: string;
+  /** MetaMask profile the session was signed in under (card-link bearer `sub`). */
+  profileId?: string;
 }
 
 export type AuthTokenValidity = 'valid' | 'needs_refresh' | 'expired';
@@ -304,6 +307,11 @@ export interface CardFundingAsset {
   externalId?: number;
   delegationContract?: string;
   assumeUsdParity?: boolean;
+  /**
+   * Immersve funding channel source. Set only by ImmersveProvider, from the
+   * channel that matches the funding source's own id.
+   */
+  fundingSourceType?: ImmersveFundingSourceType;
 }
 
 // -- Card Details --
@@ -328,6 +336,17 @@ export interface CardSecureViewParams {
 export interface CardSecureView {
   url: string;
   token: string;
+}
+
+/**
+ * Result of POST /v1/card/details/token.
+ * `hostedPageUrl` and `imageUrl` share one single-use token when both are set,
+ * so callers open only the hosted page.
+ */
+export interface CardDetailsView {
+  token: string;
+  imageUrl?: string;
+  hostedPageUrl?: string;
 }
 
 export interface CardSensitiveDetails {
@@ -364,6 +383,8 @@ export type CardAlertType =
   | 'card_provisioning'
   /** Cardholder zeroed their on-chain allowance; the card needs re-approval. */
   | 'allowance_revoked'
+  /** Cardholder has a card, but Immersve asks them to verify their identity again. */
+  | 'kyc_action_required'
   | 'close_to_spending_limit'
   | 'limited_allowance';
 
@@ -413,6 +434,8 @@ export interface CardHomeData {
   actions: CardAction[];
   delegationSettings: DelegationSettingsResponse | null;
   externalWalletPriority?: CardWalletExternalPriorityResponse[];
+  /** Region for support routing. Not account.countryOfResidence, which drives residency geo-blocking. */
+  supportRegion?: string | null;
 }
 
 export function emptyCardHomeData(): CardHomeData {
@@ -426,6 +449,7 @@ export function emptyCardHomeData(): CardHomeData {
     alerts: [],
     actions: [],
     delegationSettings: null,
+    supportRegion: null,
   };
 }
 
@@ -573,8 +597,7 @@ export type CardPrerequisiteStatus =
   | 'action-required'
   | 'pending'
   | 'ok'
-  | 'blocked'
-  | 'kyc_check_failed';
+  | 'blocked';
 
 export type CardKycCtaHint =
   | 'KYC_NOT_STARTED'
@@ -754,7 +777,7 @@ export interface ICardProvider {
   getCardDetailsView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,
-  ): Promise<CardSecureView>;
+  ): Promise<CardDetailsView>;
   getCardPinView?(
     tokens: CardAuthTokens,
     params: CardSecureViewParams,
@@ -873,6 +896,4 @@ export interface ICardProvider {
     id: string,
     tokens: CardAuthTokens,
   ): Promise<CardTransactionDetails>;
-
-  getOnChainAssets?(address: string): Promise<CardHomeData>;
 }

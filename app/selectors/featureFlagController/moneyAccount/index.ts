@@ -38,8 +38,8 @@ export const selectMoneyAccountWithdrawEnabledFlag = createSelector(
 
 /**
  * LaunchDarkly key: `money-movement-neobank`.
- * Client Config camelCases kebab-case keys before the app reads them, same as
- * `tokenDetailsTechnicalIndicators`. This is the key in `remoteFeatureFlags`.
+ * Client Config camelCases kebab-case keys before the app reads them. This is
+ * the key in `remoteFeatureFlags`.
  */
 export const MONEY_MOVEMENT_NEOBANK_FLAG_KEY = 'moneyMovementNeobank' as const;
 
@@ -50,6 +50,18 @@ export const MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY =
 /** LaunchDarkly key: `money-movement-neobank-usd`. */
 export const MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY =
   'moneyMovementNeobankUsd' as const;
+
+/** LaunchDarkly key: `money-movement-neobank-eur`. */
+export const MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY =
+  'moneyMovementNeobankEur' as const;
+
+/** LaunchDarkly key: `money-movement-neobank-offramp-usd`. */
+export const MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY =
+  'moneyMovementNeobankOfframpUsd' as const;
+
+/** LaunchDarkly key: `money-movement-neobank-offramp-brl`. */
+export const MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY =
+  'moneyMovementNeobankOfframpBrl' as const;
 
 interface MoneyMovementNeobankFlag extends VersionGatedFeatureFlag {
   chooseCurrency?: unknown;
@@ -229,6 +241,32 @@ export const selectNeobankMarkets = createSelector(
         remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY],
         'USD',
       ),
+      readNeobankMarket(
+        remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY],
+        'EUR',
+      ),
+    ].filter((market): market is VbaMarket => market !== undefined),
+);
+
+/**
+ * Open bank withdrawal (off-ramp) markets, one flag per payout currency, read
+ * the same way as `selectNeobankMarkets`. Kept apart from the deposit flags so
+ * each market can open withdrawals on its own date.
+ *
+ * @returns The open withdrawal markets, BRL first.
+ */
+export const selectNeobankOfframpMarkets = createSelector(
+  selectRemoteFeatureFlags,
+  (remoteFeatureFlags): VbaMarket[] =>
+    [
+      readNeobankMarket(
+        remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY],
+        'BRL',
+      ),
+      readNeobankMarket(
+        remoteFeatureFlags?.[MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY],
+        'USD',
+      ),
     ].filter((market): market is VbaMarket => market !== undefined),
 );
 
@@ -269,9 +307,6 @@ export const selectProSubscriptionEnabled = createSelector(
   },
 );
 
-export const MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY =
-  'moneyEnableOnboardingStepperAnimation' as const;
-
 export const MONEY_ACCOUNT_DEPOSIT_QUOTE_PIPELINE_FLAG_KEY =
   'moneyAccountDepositQuotePipeline' as const;
 
@@ -286,15 +321,6 @@ export const selectMoneyAccountDepositQuotePipelineEnabled = createSelector(
       localOverrideEnabled ||
       (validatedVersionGatedFeatureFlag(remoteFlag) ?? false)
     );
-  },
-);
-
-export const selectMoneyOnboardingStepperAnimationEnabled = createSelector(
-  selectRemoteFeatureFlags,
-  (remoteFeatureFlags): boolean => {
-    const remoteFlag =
-      remoteFeatureFlags?.[MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY];
-    return validatedVersionGatedFeatureFlag(remoteFlag) ?? false;
   },
 );
 
@@ -317,10 +343,9 @@ export const DEV_VAULT_CONFIG: MoneyAccountVaultConfig = {
 export const getMoneyAccountVaultConfig = (
   remoteFeatureFlags: Record<string, unknown> | undefined,
 ): MoneyAccountVaultConfig | undefined => {
-  const remoteConfig =
-    remoteFeatureFlags?.moneyAccountVaultConfig as unknown as
-      | MoneyAccountVaultConfig
-      | undefined;
+  const remoteConfig = remoteFeatureFlags?.moneyAccountVaultConfig as
+    | MoneyAccountVaultConfig
+    | undefined;
   if (remoteConfig) {
     return remoteConfig;
   }

@@ -317,6 +317,7 @@ function mockApiActivity(
     loadMore: mockLoadMore,
     isLoadingMore: false,
     isLoading: false,
+    isValuationSettling: false,
     error: false,
     refetch: mockRefetch,
     ...overrides,
@@ -819,6 +820,22 @@ describe('MoneyActivityView', () => {
 
     fireEvent.press(getByTestId(MoneyActivityViewTestIds.FILTER_PURCHASES));
     expect(getByTestId(REFUND_ROW_TEST_ID)).toBeOnTheScreen();
+  });
+
+  describe('safe area', () => {
+    it('pads the end of the list by the bottom safe-area inset', () => {
+      mockApiActivity({
+        activity: [CARD_TX],
+        hasMore: false,
+        isComplete: true,
+      });
+
+      const { getByTestId } = renderWithProvider(<MoneyActivityView />);
+
+      expect(
+        getByTestId(MoneyActivityViewTestIds.LIST).props.contentContainerStyle,
+      ).toEqual({ paddingBottom: 34 });
+    });
   });
 
   describe('infinite scroll', () => {

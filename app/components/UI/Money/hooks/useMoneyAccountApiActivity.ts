@@ -1,6 +1,11 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { toChecksumHexAddress } from '@metamask/controller-utils';
 import type { V1AccountTransactionsResponse } from '@metamask/core-backend';
 import { apiClient } from '../../../../core/apiClient';
@@ -10,19 +15,33 @@ import {
   TraceName,
   TraceOperation,
 } from '../../../../util/trace';
-import { selectPrimaryMoneyAccount } from '../../../../selectors/moneyAccountController';
-import { selectMoneyCardActivityCashbackMultisendContracts } from '../selectors/featureFlags';
+import { selectMoneyAccountDisplayAddress } from '../../../../selectors/moneyAccountLifecycleController';
+import {
+  selectMoneyAccountPremiumVaultConfig,
+  selectMoneyAccountVaultConfig,
+} from '../../../../selectors/featureFlagController/moneyAccount';
+import {
+  selectMoneyCardActivityCashbackMultisendContracts,
+  selectMoneyEnableHistoricalVaultShareValuationsFlag,
+} from '../selectors/featureFlags';
 import { MUSD_MONEY_ACCOUNT_CHAIN_IDS } from '../../Earn/constants/musd';
 import { MINUTE } from '../../../../constants/time';
 import type { AccountsApiActivity } from '../types/moneyActivity';
 import {
   oldestRawActivityTime,
   parseAccountsApiActivity,
+  type VaultShareToken,
 } from '../utils/accountsApi';
 import {
   readCachedFirstPage,
   writeCachedFirstPage,
 } from '../utils/moneyActivityCache';
+import { useMoneyActivityValuations } from './useMoneyActivityValuations';
+
+interface UseMoneyAccountApiActivityOptions {
+  enabled?: boolean;
+  refetchIntervalMs?: number | false;
+}
 
 export interface UseMoneyAccountApiActivityResult {
   activity: AccountsApiActivity[];
@@ -46,12 +65,15 @@ export interface UseMoneyAccountApiActivityResult {
   /** True while a follow-up (non-initial) page is being fetched. */
   isLoadingMore: boolean;
   isLoading: boolean;
+  isValuationSettling: boolean;
   error: boolean;
   refetch: () => void;
 }
 
 const EMPTY_ACTIVITY: AccountsApiActivity[] = [];
 const EMPTY_PAGES: V1AccountTransactionsResponse[] = [];
+const EMPTY_PAGE_ACTIVITY: AccountsApiActivity[][] = [];
+const EMPTY_VAULT_SHARE_TOKENS: VaultShareToken[] = [];
 
 const ACCOUNT_ACTIVITY_QUERY_OPTIONS = {
   chainIds: MUSD_MONEY_ACCOUNT_CHAIN_IDS,
@@ -69,14 +91,42 @@ const ACCOUNT_ACTIVITY_QUERY_OPTIONS = {
  * scrolled. The `watermark` tells the consumer how far down the merged list is
  * complete and safe to display.
  */
-export function useMoneyAccountApiActivity(): UseMoneyAccountApiActivityResult {
-  const primaryMoneyAccount = useSelector(selectPrimaryMoneyAccount);
+export function useMoneyAccountApiActivity({
+  enabled: callerEnabled = true,
+  refetchIntervalMs = false,
+}: UseMoneyAccountApiActivityOptions = {}): UseMoneyAccountApiActivityResult {
+  const rawAddress = useSelector(selectMoneyAccountDisplayAddress);
   const cashbackMultisendContracts = useSelector(
     selectMoneyCardActivityCashbackMultisendContracts,
   );
-  const rawAddress = primaryMoneyAccount?.address;
+  const standardVault = useSelector(selectMoneyAccountVaultConfig);
+  const premiumVault = useSelector(selectMoneyAccountPremiumVaultConfig);
+  const historicalValuationsEnabled = useSelector(
+    selectMoneyEnableHistoricalVaultShareValuationsFlag,
+  );
+  const vaultShareTokens = useMemo(() => {
+    if (!historicalValuationsEnabled) {
+      return EMPTY_VAULT_SHARE_TOKENS;
+    }
+
+    const tokens: VaultShareToken[] = [];
+    if (standardVault) {
+      tokens.push({
+        chainId: standardVault.chainId,
+        address: standardVault.boringVault,
+      });
+    }
+    if (premiumVault) {
+      tokens.push({
+        chainId: premiumVault.chainId,
+        address: premiumVault.boringVault,
+      });
+    }
+    return tokens;
+  }, [historicalValuationsEnabled, premiumVault, standardVault]);
   const moneyAddress = rawAddress ? toChecksumHexAddress(rawAddress) : '';
-  const enabled = moneyAddress !== '';
+  const enabled = moneyAddress !== '' && callerEnabled;
+  const isFocused = useIsFocused();
 
   // Reuse the client's query key (cursor-free) so all pages share one cache
   // entry and the home preview and full list don't refetch each other's pages.
@@ -84,6 +134,11 @@ export function useMoneyAccountApiActivity(): UseMoneyAccountApiActivityResult {
     moneyAddress,
     ACCOUNT_ACTIVITY_QUERY_OPTIONS,
   );
+  const queryClient = useQueryClient();
+  const queryKeyRef = useRef(queryOptions.queryKey);
+  queryKeyRef.current = queryOptions.queryKey;
+  const moneyAddressRef = useRef(moneyAddress);
+  moneyAddressRef.current = moneyAddress;
 
   // `initialDataUpdatedAt` carries the write time, so the `staleTime` below
   // still decides whether a background refetch runs — the freshness policy is
@@ -144,23 +199,98 @@ export function useMoneyAccountApiActivity(): UseMoneyAccountApiActivityResult {
     initialDataUpdatedAt: cachedFirstPage?.cachedAt,
   });
 
+  useEffect(() => {
+    // Only poll while the activity surface is on screen; a background poll would
+    // keep writing the cache and query state for a list nobody is looking at.
+    if (!enabled || !refetchIntervalMs || !isFocused) {
+      return undefined;
+    }
+    const pollFirstPage = async () => {
+      const polledAddress = moneyAddress;
+      try {
+        const page = await apiClient.accounts.fetchV1AccountTransactions(
+          polledAddress,
+          ACCOUNT_ACTIVITY_QUERY_OPTIONS,
+        );
+        if (moneyAddressRef.current !== polledAddress) {
+          return;
+        }
+        writeCachedFirstPage(polledAddress, page);
+        queryClient.setQueryData<InfiniteData<V1AccountTransactionsResponse>>(
+          queryKeyRef.current,
+          (oldData) => {
+            if (!oldData || oldData.pages.length === 0) {
+              return oldData;
+            }
+            const oldFirstPage = oldData.pages[0];
+            const existingHashes = new Set(
+              (oldFirstPage.data ?? []).map((row) => row.hash?.toLowerCase()),
+            );
+            const newRows = (page.data ?? []).filter(
+              (row) => row.hash && !existingHashes.has(row.hash.toLowerCase()),
+            );
+            const mergedFirstPage =
+              newRows.length > 0
+                ? {
+                    ...oldFirstPage,
+                    data: [...newRows, ...(oldFirstPage.data ?? [])],
+                  }
+                : oldFirstPage;
+            return {
+              ...oldData,
+              pages: [mergedFirstPage, ...oldData.pages.slice(1)],
+            };
+          },
+        );
+      } catch {
+        // The main query owns the error surface; keep the last page on a miss.
+      }
+    };
+    const intervalId = setInterval(() => {
+      void pollFirstPage();
+    }, refetchIntervalMs);
+    return () => clearInterval(intervalId);
+  }, [enabled, isFocused, moneyAddress, queryClient, refetchIntervalMs]);
+
   const pages = query.data?.pages ?? EMPTY_PAGES;
 
+  const pageActivities = useMemo(
+    () =>
+      pages.length === 0
+        ? EMPTY_PAGE_ACTIVITY
+        : pages.map((page) =>
+            parseAccountsApiActivity(
+              page,
+              moneyAddress,
+              cashbackMultisendContracts,
+              vaultShareTokens,
+            ),
+          ),
+    [pages, moneyAddress, cashbackMultisendContracts, vaultShareTokens],
+  );
+
+  const { getDisplayAmount, isSettling: isValuationSettling } =
+    useMoneyActivityValuations({
+      pageActivities,
+      moneyAddress,
+      vaultShareTokens,
+      enabled: Boolean(historicalValuationsEnabled && enabled),
+    });
+
   const activity = useMemo(() => {
-    if (pages.length === 0) {
+    if (pageActivities.length === 0) {
       return EMPTY_ACTIVITY;
     }
     // Dedupe across page boundaries: if the API cursor is ever inclusive (the
     // last row of one page repeated as the first of the next), the duplicate
     // would otherwise render twice and collide on the list's `id` key.
     const seen = new Set<string>();
-    return pages
-      .flatMap((page) =>
-        parseAccountsApiActivity(
-          page,
-          moneyAddress,
-          cashbackMultisendContracts,
-        ),
+    return pageActivities
+      .flatMap((rows) =>
+        rows.map((row): AccountsApiActivity => {
+          const displayAmount = getDisplayAmount(row);
+          return displayAmount ? { ...row, displayAmount } : row;
+        }),
       )
       .filter((row) => {
         const key = `${row.kind}:${row.hash.toLowerCase()}`;
@@ -170,7 +300,7 @@ export function useMoneyAccountApiActivity(): UseMoneyAccountApiActivityResult {
         seen.add(key);
         return true;
       });
-  }, [pages, moneyAddress, cashbackMultisendContracts]);
+  }, [pageActivities, getDisplayAmount]);
 
   // "Complete" means no further pages will arrive, so the merged list can be
   // shown in full. This happens if:
@@ -191,7 +321,7 @@ export function useMoneyAccountApiActivity(): UseMoneyAccountApiActivityResult {
   // the failed request in a loop. Recovery is via the explicit `refetch`.
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage && !isError) {
-      fetchNextPage();
+      void fetchNextPage();
     }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, isError]);
 
@@ -204,6 +334,7 @@ export function useMoneyAccountApiActivity(): UseMoneyAccountApiActivityResult {
     loadMore,
     isLoadingMore: isFetchingNextPage,
     isLoading: query.isLoading,
+    isValuationSettling,
     error: query.isError,
     refetch: query.refetch,
   };

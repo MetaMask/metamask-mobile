@@ -1,6 +1,6 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
 import { mockOpenPerpsFeedItem } from '../mocks/socialV1Feed.mock';
 import {
@@ -8,6 +8,7 @@ import {
   type TranslateCommentResult,
 } from '../translateComment';
 import type { SocialV1FeedPost } from '../types';
+import { KLIPY_STATIC_GIF_EXAMPLE } from '../utils/klipyGifComment';
 import SocialFeedPostTranslation from './SocialFeedPostTranslation';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
 
@@ -208,5 +209,138 @@ describe('SocialFeedPostTranslation', () => {
 
     expect(screen.queryByText('See less')).not.toBeOnTheScreen();
     expect(screen.getByText('A newer comment').props.numberOfLines).toBe(4);
+  });
+
+  it('returns to the original caption and reuses the English text', async () => {
+    mockTranslateComment.mockResolvedValue({
+      state: 'translated',
+      sourceLanguage: 'ko',
+      translations: { en: 'Translated comment' },
+    });
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    renderTranslation(createPost());
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Translated comment')).toBeOnTheScreen();
+    });
+    expect(screen.getByText('See original')).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledWith(
+      'Translated comment Translated to English',
+    );
+
+    fireEvent.press(
+      screen.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.SEE_ORIGINAL}-post-1`,
+      ),
+    );
+
+    expect(screen.getByText('Original comment')).toBeOnTheScreen();
+    expect(screen.queryByText('Translated comment')).not.toBeOnTheScreen();
+    expect(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    ).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledWith('Original comment');
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+
+    expect(screen.getByText('Translated comment')).toBeOnTheScreen();
+    expect(screen.getByText('See original')).toBeOnTheScreen();
+    expect(mockTranslateComment).toHaveBeenCalledTimes(1);
+    announce.mockRestore();
+  });
+
+  it('keeps the status line when the translation matches the caption', async () => {
+    mockTranslateComment.mockResolvedValue({
+      state: 'translated',
+      sourceLanguage: 'en',
+      translations: { en: 'Original comment' },
+    });
+    renderTranslation(createPost({ sourceLanguage: 'en' }));
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Translated to English')).toBeOnTheScreen();
+    });
+    expect(screen.queryByText('See original')).not.toBeOnTheScreen();
+    expect(screen.getByText('Original comment')).toBeOnTheScreen();
+  });
+
+  it('strips a Klipy GIF URL from a cached multi-line translation', () => {
+    renderTranslation(
+      createPost({
+        translations: {
+          en: `First line\nSecond line\n${KLIPY_STATIC_GIF_EXAMPLE}`,
+        },
+      }),
+    );
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+
+    expect(screen.getByText('First line\nSecond line')).toBeOnTheScreen();
+    expect(
+      screen.queryByText(new RegExp(KLIPY_STATIC_GIF_EXAMPLE)),
+    ).not.toBeOnTheScreen();
+    expect(mockTranslateComment).not.toHaveBeenCalled();
+  });
+
+  it('strips a Klipy GIF URL from a fetched multi-line translation', async () => {
+    mockTranslateComment.mockResolvedValue({
+      state: 'translated',
+      sourceLanguage: 'zh',
+      translations: {
+        en: `First line\nSecond line\n${KLIPY_STATIC_GIF_EXAMPLE}`,
+      },
+    });
+    renderTranslation(createPost());
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('First line\nSecond line')).toBeOnTheScreen();
+    });
+    expect(
+      screen.queryByText(new RegExp(KLIPY_STATIC_GIF_EXAMPLE)),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('treats a fetched translation that is only a Klipy URL as failed', async () => {
+    mockTranslateComment.mockResolvedValue({
+      state: 'translated',
+      sourceLanguage: 'zh',
+      translations: {
+        en: `${KLIPY_STATIC_GIF_EXAMPLE}\n${KLIPY_STATIC_GIF_EXAMPLE}`,
+      },
+    });
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    renderTranslation(createPost());
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATION_RETRY}-post-1`,
+        ),
+      ).toBeOnTheScreen();
+    });
+    expect(screen.getByText('Original comment')).toBeOnTheScreen();
+    expect(screen.queryByText('Translated to English')).not.toBeOnTheScreen();
+    expect(announce).toHaveBeenLastCalledWith("Couldn't translate.");
+    announce.mockRestore();
   });
 });

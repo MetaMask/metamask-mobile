@@ -1,20 +1,25 @@
+import Clipboard from '@react-native-clipboard/clipboard';
 import { Platform } from 'react-native';
 import Share from 'react-native-share';
 import { SOCIAL_SHARE_OPEN_GRAPH_IMAGE_URL } from './socialShareOpenGraph';
 import {
   buildSocialLongShareUrl,
+  buildSocialPostDeeplink,
   buildSocialTraderDeeplink,
   buildSocialTraderPositionDeeplink,
   buildSocialTraderPositionShareContent,
   buildSocialTraderShareContent,
+  copySocialPostLink,
   createSocialBranchShortUrl,
   resolveSocialShareImageUrl,
+  shareSocialPost,
   shareSocialProfile,
   shareSocialTraderPosition,
   toSocialBranchDeeplinkPath,
   withSocialShareMarker,
 } from './socialTraderDeeplink';
 import type { SocialOgImageRequest } from './socialOgImageService';
+import { withSocialSharePromoCode } from './socialSharePromoCode';
 import { rewriteBranchUri } from '../../../../core/DeeplinkManager/DeeplinkManager';
 
 const mockCreateBranchUniversalObject = jest.fn();
@@ -28,6 +33,18 @@ jest.mock('./socialOgImageService', () => ({
   getSocialOgDefaultImageUrl: () =>
     'https://social.test/api/v1/og-images/default.jpg',
 }));
+
+const mockResolveSocialSharePromoCode = jest.fn();
+
+jest.mock('./socialSharePromoCode', () => ({
+  ...jest.requireActual('./socialSharePromoCode'),
+  resolveSocialSharePromoCode: () => mockResolveSocialSharePromoCode(),
+}));
+
+beforeEach(() => {
+  mockResolveSocialSharePromoCode.mockReset();
+  mockResolveSocialSharePromoCode.mockResolvedValue(undefined);
+});
 
 jest.mock('react-native-branch', () => ({
   __esModule: true,
@@ -45,7 +62,7 @@ jest.mock('react-native-share', () => ({
 }));
 
 const flush = async () => {
-  for (let step = 0; step < 10; step += 1) {
+  for (let step = 0; step < 20; step += 1) {
     await Promise.resolve();
   }
 };
@@ -72,14 +89,24 @@ describe('buildSocialTraderPositionDeeplink', () => {
   });
 });
 
+describe('buildSocialPostDeeplink', () => {
+  it('uses the comment id as one path segment and puts the trader in the query', () => {
+    const url = buildSocialPostDeeplink('comment/With?Case', 'trader/1');
+
+    expect(url).toBe(
+      'https://link.metamask.io/social/post/comment%2FWith%3FCase?traderId=trader%2F1',
+    );
+  });
+});
+
 describe('buildSocialTraderPositionShareContent', () => {
   const positionUrl =
     'https://link.metamask.io/social/profile/position?positionId=position-1&traderId=trader-1';
 
-  it('puts the position URL in message and url on iOS', () => {
+  it('shares the position URL only as the url on iOS', () => {
     expect(
       buildSocialTraderPositionShareContent('position-1', 'trader-1', 'ios'),
-    ).toEqual({ message: positionUrl, url: positionUrl });
+    ).toEqual({ url: positionUrl });
   });
 
   it('shares the position URL as the message on Android', () => {
@@ -94,9 +121,8 @@ describe('buildSocialTraderPositionShareContent', () => {
 });
 
 describe('buildSocialTraderShareContent', () => {
-  it('puts the profile URL in message and url on iOS', () => {
+  it('shares the profile URL only as the url on iOS', () => {
     expect(buildSocialTraderShareContent('trader-1', 'ios')).toEqual({
-      message: PROFILE_URL,
       url: PROFILE_URL,
     });
   });
@@ -157,6 +183,49 @@ const mockShortLink = (url: string | Promise<{ url: string }>) => {
   return { generateShortUrl, release };
 };
 
+describe('shared post links', () => {
+  beforeEach(() => {
+    mockCreateBranchUniversalObject.mockReset();
+    jest.mocked(Clipboard.setString).mockClear();
+    jest.mocked(Share.open).mockReset();
+  });
+
+  it('copies the same marked Branch URL as the native share sheet', async () => {
+    jest.mocked(Share.open).mockResolvedValue({ success: true, message: '' });
+    const shareBranch = mockShortLink(shortUrl);
+    const copyBranch = mockShortLink(shortUrl);
+    const route = 'social/post/comment-1?traderId=trader-1';
+
+    await shareSocialPost('comment-1', 'trader-1');
+    const copied = await copySocialPostLink('comment-1', 'trader-1');
+
+    expect(copied).toBe(true);
+    expect(Clipboard.setString).toHaveBeenCalledWith(sharedShortUrl);
+    expect(Share.open).toHaveBeenCalledTimes(1);
+    expect(Share.open).toHaveBeenCalledWith({
+      [Platform.OS === 'ios' ? 'url' : 'message']: sharedShortUrl,
+      failOnCancel: false,
+    });
+    for (const branch of [shareBranch, copyBranch]) {
+      expect(branch.generateShortUrl).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ $deeplink_path: route }),
+      );
+    }
+  });
+
+  it('copies the canonical post URL when Branch returns no usable short link', async () => {
+    mockShortLink('not a url');
+
+    await copySocialPostLink('comment-1', 'trader-1');
+
+    expect(Clipboard.setString).toHaveBeenCalledWith(
+      'https://link.metamask.io/social/post/comment-1?traderId=trader-1&share=1',
+    );
+    expect(Share.open).not.toHaveBeenCalled();
+  });
+});
+
 describe('toSocialBranchDeeplinkPath', () => {
   it('keeps the route ids on the path', () => {
     expect(
@@ -177,6 +246,40 @@ describe('toSocialBranchDeeplinkPath', () => {
         $deeplink_path: toSocialBranchDeeplinkPath(canonicalUrl),
       }),
     ).toBe(canonicalUrl);
+  });
+
+  it('round-trips a single post through the Branch rewrite', () => {
+    const canonicalUrl = buildSocialPostDeeplink(
+      'b624115c-6302-4c03-9029-28c7f608e602',
+      'trader-1',
+    );
+
+    const opened = rewriteBranchUri(
+      'https://metamask-alternate.app.link/AbCdEf',
+      {
+        '+clicked_branch_link': true,
+        $deeplink_path: toSocialBranchDeeplinkPath(canonicalUrl),
+      },
+    );
+
+    expect(opened).toBe(canonicalUrl);
+  });
+
+  it('carries ref through rewriteBranchUri so the opened link has the promo code', () => {
+    const canonicalUrl = withSocialSharePromoCode(
+      buildSocialTraderDeeplink('trader-1'),
+      '8F3A21',
+    );
+    const opened = rewriteBranchUri(
+      'https://metamask-alternate.app.link/AbCdEf',
+      {
+        '+clicked_branch_link': true,
+        $deeplink_path: toSocialBranchDeeplinkPath(canonicalUrl),
+      },
+    );
+
+    expect(opened).toBe(canonicalUrl);
+    expect(new URL(opened as string).searchParams.get('ref')).toBe('8F3A21');
   });
 });
 
@@ -307,7 +410,6 @@ describe('OS share completion', () => {
     await flush();
 
     expect(openShare).toHaveBeenCalledWith({
-      message: sharedShortUrl,
       url: sharedShortUrl,
       failOnCancel: false,
     });
@@ -502,6 +604,69 @@ describe('share with a generated card', () => {
       message: sharedShortUrl,
       failOnCancel: false,
     });
+  });
+
+  it('puts the sharer promo code on the card and as ref on the short link', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    mockResolveSocialSharePromoCode.mockResolvedValueOnce('8F3A21');
+    mockCreateSocialOgImage.mockResolvedValueOnce(GENERATED_CARD_URL);
+    const { generateShortUrl } = mockShortLink(shortUrl);
+    const buildRequest = jest.fn(async () => tradeRequest);
+
+    shareSocialTraderPosition(
+      'position-1',
+      'trader-1',
+      undefined,
+      { title: 'title', description: 'description' },
+      buildRequest,
+    );
+    await flush();
+
+    const deeplinkPath =
+      'social/profile/position?positionId=position-1&traderId=trader-1&ref=8F3A21';
+    expect(buildRequest).toHaveBeenCalledWith({ promoCode: '8F3A21' });
+    expect(mockCreateBranchUniversalObject).toHaveBeenCalledWith(
+      deeplinkPath,
+      expect.anything(),
+    );
+    expect(generateShortUrl).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ $deeplink_path: deeplinkPath }),
+    );
+    expect(openShare).toHaveBeenCalledWith({
+      message: sharedShortUrl,
+      failOnCancel: false,
+    });
+  });
+
+  it('adds ref to the canonical link when Branch fails', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    mockResolveSocialSharePromoCode.mockResolvedValueOnce('8F3A21');
+    mockCreateBranchUniversalObject.mockRejectedValueOnce(new Error('down'));
+
+    shareSocialProfile('trader-1', undefined, profilePreview);
+    await flush();
+
+    expect(openShare).toHaveBeenCalledWith({
+      message: `${PROFILE_URL}&ref=8F3A21&share=1`,
+      failOnCancel: false,
+    });
+  });
+
+  it('shares without ref and builds the card without a code when the sharer has none', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    mockCreateSocialOgImage.mockResolvedValueOnce(GENERATED_CARD_URL);
+    mockShortLink(shortUrl);
+    const buildRequest = jest.fn(async () => tradeRequest);
+
+    shareSocialProfile('trader-1', undefined, profilePreview, buildRequest);
+    await flush();
+
+    expect(buildRequest).toHaveBeenCalledWith({ promoCode: undefined });
+    expect(mockCreateBranchUniversalObject).toHaveBeenCalledWith(
+      'social/profile?traderId=trader-1',
+      expect.anything(),
+    );
   });
 
   it('keeps the brand image when no card builder is passed', async () => {

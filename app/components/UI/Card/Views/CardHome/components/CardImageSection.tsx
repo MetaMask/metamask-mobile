@@ -15,6 +15,7 @@ interface CardImageSectionProps {
   isLoading: boolean;
   isCardDetailsLoading: boolean;
   cardDetailsImageUrl: string | null;
+  cardDetailsHostedPageUrl: string | null;
   isCardDetailsImageLoading: boolean;
   onImageLoad: () => void;
   onImageError: () => void;
@@ -28,6 +29,7 @@ const CardImageSection = ({
   isLoading,
   isCardDetailsLoading,
   cardDetailsImageUrl,
+  cardDetailsHostedPageUrl,
   isCardDetailsImageLoading,
   onImageLoad,
   onImageError,
@@ -41,7 +43,7 @@ const CardImageSection = ({
   if (isLoading || isCardDetailsLoading) {
     return (
       <Box
-        twClassName="w-full rounded-xl overflow-hidden"
+        className="w-full overflow-hidden rounded-xl"
         style={{ aspectRatio: 851 / 540 }}
       >
         <Skeleton
@@ -51,7 +53,7 @@ const CardImageSection = ({
           testID={
             isCardDetailsLoading
               ? CardHomeSelectors.CARD_DETAILS_IMAGE_SKELETON
-              : undefined
+              : CardHomeSelectors.CARD_IMAGE_SKELETON
           }
         />
       </Box>
@@ -61,6 +63,7 @@ const CardImageSection = ({
   const secureDetails = (
     <CardSecureDetailsView
       cardDetailsImageUrl={cardDetailsImageUrl}
+      cardDetailsHostedPageUrl={cardDetailsHostedPageUrl}
       isCardDetailsImageLoading={isCardDetailsImageLoading}
       onImageLoad={onImageLoad}
       onImageError={onImageError}
@@ -69,7 +72,7 @@ const CardImageSection = ({
     />
   );
 
-  if (cardSensitiveDetails || cardDetailsImageUrl) {
+  if (cardSensitiveDetails ?? cardDetailsImageUrl ?? cardDetailsHostedPageUrl) {
     return secureDetails;
   }
 

@@ -8,7 +8,7 @@
 // Subsequent phases extend the unions:
 //   Phase 2 — SET_OHLCV_DATA, REALTIME_UPDATE, SET_CHART_TYPE, CROSSHAIR_MOVE,
 //             CHART_INTERACTED
-//   Phase 3 — ADD_INDICATOR, REMOVE_INDICATOR, SET_MA_VISIBILITY,
+//   Phase 3 — ADD_INDICATOR, REMOVE_INDICATOR,
 //             TOGGLE_VOLUME, SET_SUB_PANE_LAYOUT, INDICATOR_ADDED,
 //             INDICATOR_REMOVED, LEGEND_RENDERED
 //   Phase 5 — SET_TRADE_MARKERS, PULSE_TRADE_MARKER, FOCUS_TIME (inbound),
@@ -28,11 +28,11 @@ export type InboundMessage =
   | SetChartTypeMessage
   | AddIndicatorMessage
   | RemoveIndicatorMessage
-  | SetMAVisibilityMessage
   | ToggleVolumeMessage
   | SetSubPaneLayoutMessage
   | SetPositionLinesMessage
   | SetTradeMarkersMessage
+  | SetAvatarMarkersMessage
   | PulseTradeMarkerMessage
   | FocusTimeMessage
   | FetchOlderBarsResponseMessage;
@@ -122,11 +122,6 @@ export interface RemoveIndicatorMessage {
   payload: { name: string };
 }
 
-export interface SetMAVisibilityMessage {
-  type: 'SET_MA_VISIBILITY';
-  payload: { visible: string[] };
-}
-
 export interface ToggleVolumeMessage {
   type: 'TOGGLE_VOLUME';
   payload: { visible: boolean; volumeOverlay?: boolean };
@@ -148,6 +143,11 @@ export interface TradeMarker {
   time: number;
   intent: 'enter' | 'exit';
   price?: number;
+  /**
+   * Optional one-letter label (e.g. 'B' / 'S'). Labelled markers are drawn as
+   * pills above the candle; unlabelled ones as circles on the line.
+   */
+  label?: string;
 }
 
 export interface SetTradeMarkersMessage {
@@ -158,6 +158,35 @@ export interface SetTradeMarkersMessage {
 export interface SetTradeMarkersPayload {
   /** Full marker set; RN sends every trade, not just the visible window. */
   markers: TradeMarker[] | null;
+}
+
+/**
+ * Followed-trader avatar marker (ASSETS-4102), one per trade. Mirrors
+ * `AvatarMarker` in AdvancedChart.types.ts; shares id/time/intent with
+ * {@link TradeMarker}.
+ */
+export interface AvatarMarker {
+  id: TradeMarker['id'];
+  time: TradeMarker['time'];
+  intent: TradeMarker['intent'];
+  /** Trader rank by position size (0 = biggest). Lowest rank is drawn. */
+  rank?: number;
+  /** Key into {@link SetAvatarMarkersPayload.avatars}. */
+  avatarUrl?: string;
+  /** Used for the initials fallback. */
+  traderName?: string;
+}
+
+export interface SetAvatarMarkersMessage {
+  type: 'SET_AVATAR_MARKERS';
+  payload: SetAvatarMarkersPayload;
+}
+
+export interface SetAvatarMarkersPayload {
+  /** Full marker set; null or empty clears. */
+  markers: AvatarMarker[] | null;
+  /** `avatarUrl` -> resolved `data:` URI. Missing keys render initials. */
+  avatars?: Record<string, string> | null;
 }
 
 export interface PulseTradeMarkerMessage {
@@ -252,6 +281,7 @@ export type OutboundMessageType =
   | 'INDICATOR_REMOVED'
   | 'LEGEND_RENDERED'
   | 'TRADE_MARKER_PRESSED'
+  | 'AVATAR_MARKER_PRESSED'
   | 'FETCH_OLDER_BARS_REQUEST'
   | 'ERROR'
   | 'DEBUG';
@@ -262,7 +292,10 @@ export interface ChartReadyPayload {
 }
 
 export interface ChartLayoutSettledPayload {
-  // Same as ChartReadyPayload.
+  /** Open time of the first bar on screen (Unix ms). */
+  visibleFromMs?: number;
+  /** End of the last bar on screen (Unix ms, inclusive). */
+  visibleToMs?: number;
 }
 
 export interface ChartTradingViewClickedPayload {
@@ -323,6 +356,11 @@ export interface TradeMarkerPressedPayload {
   id: string;
 }
 
+export interface AvatarMarkerPressedPayload {
+  /** Ids of every trade on the tapped candle (stringified marker ids). */
+  ids: string[];
+}
+
 export interface OutboundPayloads {
   CHART_READY: ChartReadyPayload;
   CHART_LAYOUT_SETTLED: ChartLayoutSettledPayload;
@@ -334,13 +372,11 @@ export interface OutboundPayloads {
   INDICATOR_REMOVED: IndicatorRemovedPayload;
   LEGEND_RENDERED: LegendRenderedPayload;
   TRADE_MARKER_PRESSED: TradeMarkerPressedPayload;
+  AVATAR_MARKER_PRESSED: AvatarMarkerPressedPayload;
   FETCH_OLDER_BARS_REQUEST: FetchOlderBarsRequestPayload;
   ERROR: ErrorPayload;
   DEBUG: DebugPayload;
 }
-
-/** Re-export for callers writing Phase 3 handlers. */
-export type { IndicatorName } from '../core/types';
 
 /** Helper for messages/handler.ts — narrows InboundMessage by type tag. */
 export type InboundMessageOf<T extends InboundMessageType> = Extract<

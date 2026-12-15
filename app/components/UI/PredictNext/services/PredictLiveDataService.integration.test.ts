@@ -4,8 +4,10 @@ import {
   type PredictNextIntegrationHarness,
 } from '../../../../../tests/integration/harnesses/predict-next';
 import { PREDICT_LIVE_DATA_DISCONNECT_LINGER_MS } from '../adapters/remote/PredictLiveDataClient';
-import { type PredictEntityId } from '../types';
+import { fullGameMoneylineMetadata } from '../contracts/v1/fixtures/fullGameMoneyline';
+import { type PredictEntityId, type PredictFeedId } from '../types';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
+import { MARKET_DATA_EVENT_STALE_TIME } from '../queries/marketDataQueries';
 
 const id = (value: string) => value as PredictEntityId;
 
@@ -145,8 +147,31 @@ describe('PredictNext live-data subscriptions', () => {
   });
 
   afterEach(() => {
+    harnesses.forEach((harness) =>
+      harness.sockets.forEach((socket) =>
+        expect(socket.violations).toEqual([]),
+      ),
+    );
     harnesses.splice(0).forEach((harness) => harness.destroy());
     jest.useRealTimers();
+  });
+
+  it('authenticates with the bearer token in the first frame, not the URL', async () => {
+    const harness = buildHarness();
+
+    watch(harness, 'event-1');
+    await settle();
+    const socket = harness.sockets[0];
+    socket.open();
+
+    expect(socket.url).not.toContain('token');
+    expect(socket.auth).toEqual([{ type: 'auth', token: 'test-bearer-token' }]);
+    expect(socket.sent).toEqual([]);
+
+    socket.welcome();
+    await settle();
+
+    expect(socket.subscribedIds('market')).toEqual(marketIds('event-1'));
   });
 
   it('subscribes and unsubscribes Feed cards as they scroll in and out', async () => {
@@ -380,6 +405,80 @@ describe('PredictNext live-data subscriptions', () => {
     expect(harness.liveDataService.watchedEventIds).toEqual([id('props')]);
   });
 
+  it('subscribes a Market a REST refresh added while the Event Screen keeps the Event watched', async () => {
+    const growing = {
+      venueId: 'kalshi',
+      id: 'growing',
+      title: 'Growing',
+      markets: [market('g-m1')],
+    };
+    const harness = createPredictNextIntegrationHarness((url) => {
+      if (url.includes('/events/growing')) {
+        return { body: growing };
+      }
+      const match = /\/events\/([^/?]+)/u.exec(url);
+      const event = match
+        ? feedEvents[match[1] as keyof typeof feedEvents]
+        : undefined;
+      return event ? { body: event } : { status: 404 };
+    });
+    harnesses.push(harness);
+    const visible = (...ids: string[]) => ({
+      marketScope: { type: 'visible' as const, marketIds: ids.map(id) },
+    });
+    const watchVisible = (...ids: string[]) =>
+      harness.messenger.call(
+        'PredictLiveDataService:watchEvents',
+        KALSHI_VENUE_ID,
+        [id('growing')],
+        visible(...ids),
+      );
+    const unwatchVisible = (...ids: string[]) =>
+      harness.messenger.call(
+        'PredictLiveDataService:unwatchEvents',
+        KALSHI_VENUE_ID,
+        [id('growing')],
+        visible(...ids),
+      );
+
+    watchVisible('g-m1');
+    const socket = await openAndWelcome(harness);
+    await settle();
+    expect(socket.subscribedIds('market')).toEqual(['g-m1']);
+
+    // The Event goes stale and the screen's REST refresh now lists g-m2.
+    growing.markets = [market('g-m1'), market('g-m2')];
+    jest.advanceTimersByTime(MARKET_DATA_EVENT_STALE_TIME + 1);
+    const refreshed = await harness.messenger.call(
+      'PredictMarketDataService:getEvent',
+      KALSHI_VENUE_ID,
+      id('growing'),
+    );
+    expect(refreshed.markets.map(({ id: marketId }) => marketId)).toEqual([
+      'g-m1',
+      'g-m2',
+    ]);
+
+    // The screen re-scopes to show g-m2: the new list is watched before the
+    // old one is released, so the Event never loses its last watcher.
+    watchVisible('g-m1', 'g-m2');
+    unwatchVisible('g-m1');
+    await settle();
+
+    expect(socket.subscribedIds('market')).toEqual(['g-m1', 'g-m2']);
+    expect(socket.sent.filter((frame) => frame.type === 'unsubscribe')).toEqual(
+      [],
+    );
+    expect(harness.liveDataService.watchedEventIds).toEqual([id('growing')]);
+
+    // A Market of another Event is still dropped after the re-read.
+    watchVisible('g-m1', 'g-m2', 'e1-m1');
+    unwatchVisible('g-m1', 'g-m2');
+    await settle();
+
+    expect(socket.subscribedIds('market')).toEqual(['g-m1', 'g-m2']);
+  });
+
   it('drops the connection in the background and resubscribes the visible set on foreground', async () => {
     const harness = buildHarness();
 
@@ -405,5 +504,318 @@ describe('PredictNext live-data subscriptions', () => {
       ...marketIds('event-1'),
     ]);
     expect(second.subscribedIds('game')).toEqual(['live-game']);
+  });
+
+  it('reuses Feed and Search Event snapshots for card watches without firing per-Event detail reads', async () => {
+    const moneylineMarket = (
+      marketId: string,
+      gameSelection: 'away' | 'home',
+    ) => ({
+      ...market(marketId),
+      ...fullGameMoneylineMetadata(),
+      outcomes: [
+        {
+          id: `${marketId}:yes`,
+          side: 'yes',
+          label: gameSelection === 'away' ? 'Away' : 'Home',
+          askPrice: '0.42',
+          gameSelection,
+        },
+        { id: `${marketId}:no`, side: 'no', label: 'No', askPrice: '0.61' },
+      ],
+    });
+    const feedGame = {
+      venueId: 'kalshi',
+      id: 'feed-game',
+      title: 'Away at Home',
+      ...game('in_progress', '2026-09-08T11:00:00.000Z'),
+      markets: [
+        moneylineMarket('fg-away', 'away'),
+        moneylineMarket('fg-home', 'home'),
+      ],
+    };
+    const detailGame = {
+      ...feedGame,
+      markets: [...feedGame.markets, market('fg-spread'), market('fg-total')],
+    };
+    const searchEvent = {
+      venueId: 'kalshi',
+      id: 'search-props',
+      title: 'Search Props',
+      markets: ['sp-m1', 'sp-m2', 'sp-m3', 'sp-m4'].map(market),
+    };
+    const feedId = 'sports-football-nfl-games' as PredictFeedId;
+    const harness = createPredictNextIntegrationHarness((url) => {
+      if (url.includes(`/feeds/${feedId}`)) {
+        return {
+          body: {
+            venueId: 'kalshi',
+            id: feedId,
+            title: 'NFL Games',
+            events: [feedGame, feedEvents.props],
+          },
+        };
+      }
+      if (url.includes('/search?')) {
+        return {
+          body: {
+            venueId: 'kalshi',
+            events: [searchEvent],
+          },
+        };
+      }
+      if (url.includes('/events/feed-game')) {
+        return { body: detailGame };
+      }
+      return { status: 404 };
+    });
+    harnesses.push(harness);
+
+    await harness.messenger.call(
+      'PredictMarketDataService:getFeed',
+      KALSHI_VENUE_ID,
+      feedId,
+      { limit: 20 },
+    );
+    await harness.messenger.call(
+      'PredictMarketDataService:searchEvents',
+      KALSHI_VENUE_ID,
+      { q: 'props', limit: 20 },
+    );
+
+    const urlOf = (input: RequestInfo | URL): string => {
+      if (typeof input === 'string') {
+        return input;
+      }
+      return input instanceof URL ? input.toString() : input.url;
+    };
+    const requestedUrls = () =>
+      harness.fetchMock.mock.calls.map(([input]) => urlOf(input));
+    const eventDetailRequests = () =>
+      requestedUrls().filter((url) => url.includes('/events/'));
+
+    // Watching cards from the Feed and Search subscribes immediately without
+    // issuing per-Event GET /events/{id} detail requests.
+    harness.messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [id('feed-game'), id('props'), id('search-props')],
+      { marketScope: 'card' },
+    );
+    const socket = await openAndWelcome(harness);
+    await settle();
+
+    expect(eventDetailRequests()).toEqual([]);
+    expect(socket.subscribedIds('market')).toEqual([
+      'fg-away',
+      'fg-home',
+      'p-m1',
+      'p-m2',
+      'p-m3',
+      'sp-m1',
+      'sp-m2',
+      'sp-m3',
+    ]);
+    expect(socket.subscribedIds('game')).toEqual(['feed-game']);
+
+    // Opening the Event Screen still fetches the full composed detail Event
+    // (including sibling Spread/Total Markets that the Feed omitted).
+    const fullDetail = await harness.messenger.call(
+      'PredictMarketDataService:getEvent',
+      KALSHI_VENUE_ID,
+      id('feed-game'),
+    );
+    expect(fullDetail.markets.map(({ id: marketId }) => marketId)).toEqual([
+      'fg-away',
+      'fg-home',
+      'fg-spread',
+      'fg-total',
+    ]);
+    expect(eventDetailRequests()).toHaveLength(1);
+
+    // Joining with a visible scope that names a composed Market upgrades the
+    // subscription using the cached detail Event with no extra HTTP call.
+    harness.messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [id('feed-game')],
+      {
+        marketScope: {
+          type: 'visible',
+          marketIds: [id('fg-away'), id('fg-spread')],
+        },
+      },
+    );
+    await settle();
+
+    expect(eventDetailRequests()).toHaveLength(1);
+    expect(socket.subscribedIds('market')).toEqual([
+      'fg-away',
+      'fg-home',
+      'p-m1',
+      'p-m2',
+      'p-m3',
+      'sp-m1',
+      'sp-m2',
+      'sp-m3',
+      'fg-spread',
+    ]);
+  });
+
+  it('upgrades a Feed-seeded card watch to the full detail Event when an all watcher joins', async () => {
+    const moneylineMarket = (
+      marketId: string,
+      gameSelection: 'away' | 'home',
+    ) => ({
+      ...market(marketId),
+      ...fullGameMoneylineMetadata(),
+      outcomes: [
+        {
+          id: `${marketId}:yes`,
+          side: 'yes',
+          label: gameSelection === 'away' ? 'Away' : 'Home',
+          askPrice: '0.42',
+          gameSelection,
+        },
+        { id: `${marketId}:no`, side: 'no', label: 'No', askPrice: '0.61' },
+      ],
+    });
+    const feedGame = {
+      venueId: 'kalshi',
+      id: 'feed-game',
+      title: 'Away at Home',
+      ...game('in_progress', '2026-09-08T11:00:00.000Z'),
+      markets: [
+        moneylineMarket('fg-away', 'away'),
+        moneylineMarket('fg-home', 'home'),
+      ],
+    };
+    const detailGame = {
+      ...feedGame,
+      markets: [...feedGame.markets, market('fg-spread'), market('fg-total')],
+    };
+    const feedId = 'sports-football-nfl-games' as PredictFeedId;
+    const harness = createPredictNextIntegrationHarness((url) => {
+      if (url.includes(`/feeds/${feedId}`)) {
+        return {
+          body: {
+            venueId: 'kalshi',
+            id: feedId,
+            title: 'NFL Games',
+            events: [feedGame],
+          },
+        };
+      }
+      if (url.includes('/events/feed-game')) {
+        return { body: detailGame };
+      }
+      return { status: 404 };
+    });
+    harnesses.push(harness);
+
+    await harness.messenger.call(
+      'PredictMarketDataService:getFeed',
+      KALSHI_VENUE_ID,
+      feedId,
+      { limit: 20 },
+    );
+
+    harness.messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [id('feed-game')],
+      { marketScope: 'card' },
+    );
+    const socket = await openAndWelcome(harness);
+    await settle();
+
+    const eventDetailRequests = () =>
+      harness.fetchMock.mock.calls
+        .map(([input]) => {
+          if (typeof input === 'string') {
+            return input;
+          }
+          return input instanceof URL ? input.toString() : input.url;
+        })
+        .filter((url) => url.includes('/events/'));
+
+    expect(eventDetailRequests()).toHaveLength(0);
+    expect(socket.subscribedIds('market')).toEqual(['fg-away', 'fg-home']);
+
+    watch(harness, 'feed-game');
+    await settle();
+
+    expect(eventDetailRequests()).toHaveLength(1);
+    expect(socket.subscribedIds('market')).toEqual([
+      'fg-away',
+      'fg-home',
+      'fg-spread',
+      'fg-total',
+    ]);
+  });
+
+  it('fails closed on a warm Feed card watch with an open socket when the bearer token is missing', async () => {
+    const feedId = 'sports-football-nfl-games' as PredictFeedId;
+    const cardA = {
+      venueId: 'kalshi',
+      id: 'card-a',
+      title: 'Card A',
+      markets: [market('m-a')],
+    };
+    const cardB = {
+      venueId: 'kalshi',
+      id: 'card-b',
+      title: 'Card B',
+      markets: [market('m-b')],
+    };
+    const harness = createPredictNextIntegrationHarness((url) => {
+      if (url.includes(`/feeds/${feedId}`)) {
+        return {
+          body: {
+            venueId: 'kalshi',
+            id: feedId,
+            title: 'NFL Games',
+            events: [cardA, cardB],
+          },
+        };
+      }
+      return { status: 404 };
+    });
+    harnesses.push(harness);
+
+    await harness.messenger.call(
+      'PredictMarketDataService:getFeed',
+      KALSHI_VENUE_ID,
+      feedId,
+      { limit: 20 },
+    );
+
+    // Watch card A first so the live-data socket opens and completes welcome.
+    harness.messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [id('card-a')],
+      { marketScope: 'card' },
+    );
+    const socket = await openAndWelcome(harness);
+    await settle();
+    expect(socket.subscribedIds('market')).toEqual(['m-a']);
+
+    // Session loses its bearer token while the socket is still open.
+    harness.getBearerTokenMock.mockClear();
+    harness.getBearerTokenMock.mockResolvedValue(undefined);
+    const fetchCallsBefore = harness.fetchMock.mock.calls.length;
+
+    harness.messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [id('card-b')],
+      { marketScope: 'card' },
+    );
+    await settle();
+
+    expect(harness.getBearerTokenMock).toHaveBeenCalledTimes(1);
+    expect(harness.fetchMock.mock.calls).toHaveLength(fetchCallsBefore);
+    expect(socket.subscribedIds('market')).toEqual(['m-a']);
   });
 });

@@ -144,16 +144,25 @@ export class MetaMaskMobileSessionManager implements ISessionManager {
       };
 
       try {
-        // Writes <artifactsDir>/<sessionId>/session.json.
+        // Writes <artifactsDir>/<sessionId>/session.json. Core passes
+        // `artifactsDir` from MM_ARTIFACTS_DIR or the workflow context config.
         await writeSessionMetadata(
-          this.workflowContext?.config?.artifactsDir ?? DEFAULT_ARTIFACTS_DIR,
+          input.artifactsDir ??
+            this.workflowContext?.config?.artifactsDir ??
+            DEFAULT_ARTIFACTS_DIR,
           this.sessionMetadata,
         );
       } catch {
         // Non-blocking: launch succeeds even when metadata persistence fails.
       }
 
-      return { sessionId, extensionId: resolved.appId, state };
+      return {
+        sessionId,
+        extensionId: resolved.appId,
+        state,
+        metroPort: resolved.metroPort,
+        deviceId: resolved.deviceId,
+      };
     } catch (error) {
       const launchError = this.toLaunchError(error, requestedPlatform);
       try {

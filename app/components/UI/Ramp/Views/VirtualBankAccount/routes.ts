@@ -9,6 +9,7 @@ import Routes from '../../../../../constants/navigation/Routes';
 import type { NavigationBranchState } from '../../../../../core/DeeplinkManager/utils/resetToHomeNav';
 
 export const VbaOnboardingRoutes = {
+  SPLASH: 'VbaSplash',
   VENDOR_TERMS: 'VbaVendorTerms',
   LOADING: 'VbaOnboardingLoading',
   EMAIL: 'VbaEmail',
@@ -25,6 +26,7 @@ export const VbaOnboardingRoutes = {
 // React Navigation param lists must remain type aliases for strict route keys.
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
 export type VbaOnboardingParamList = {
+  [VbaOnboardingRoutes.SPLASH]: undefined;
   VbaVendorTerms: undefined;
   VbaOnboardingLoading: { source?: string } | undefined;
   VbaEmail: undefined;
@@ -62,7 +64,8 @@ export interface VbaOnboardingRootParams {
 
 /**
  * Main stack state that opens onboarding on its loading screen above Money
- * home, the same two-route shape `openAsOnlyOnboardingRoute` keeps.
+ * home. `openAsOnlyOnboardingRoute` keeps this shape when Money home is the
+ * caller, and also keeps the screens under a deeper caller, such as Card home.
  */
 export const getVbaOnboardingResumeState = (
   source: string,

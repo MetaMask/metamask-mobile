@@ -1,11 +1,14 @@
+import React, { useState } from 'react';
 import { fireEvent } from '@testing-library/react-native';
-import { TouchableOpacity } from 'react-native';
+import { Pressable, TouchableOpacity } from 'react-native';
 import { ReactTestInstance } from 'react-test-renderer';
 import { Icon, IconName } from '@metamask/design-system-react-native';
 import { renderScreen } from '../../../util/test/renderWithProvider';
 import QrScanner from './';
 import { backgroundState } from '../../../util/test/initial-root-state';
 import ClipboardManager from '../../../core/ClipboardManager';
+import type { AssetsControllerState } from '@metamask/assets-controller';
+import type { CaipAssetType } from '@metamask/utils';
 
 const initialState = {
   engine: {
@@ -193,6 +196,20 @@ jest.mock('../../../util/navigation/navUtils', () => ({
   useParams: jest.fn(() => mockUseParamsValues),
 }));
 
+const RerenderHarness = (): React.ReactElement => {
+  const [, setTick] = useState(0);
+
+  return React.createElement(
+    React.Fragment,
+    null,
+    React.createElement(Pressable, {
+      testID: 'force-rerender',
+      onPress: () => setTick((tick) => tick + 1),
+    }),
+    React.createElement(QrScanner),
+  );
+};
+
 describe('NftDetails', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -238,6 +255,60 @@ describe('NftDetails', () => {
 
     expect(queryByText('Price')).not.toBeOnTheScreen();
     expect(queryByText('Attributes')).not.toBeOnTheScreen();
+  });
+
+  it('shows the floor price in USD when there is no conversion rate', () => {
+    const { getByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+
+    expect(getByText('$1,206.43')).toBeOnTheScreen();
+  });
+
+  it('converts the floor price to the selected currency', () => {
+    const nativeEthAssetId = 'eip155:1/slip44:60';
+    const selectedCurrency: AssetsControllerState['selectedCurrency'] = 'eur';
+    const ethInfo: AssetsControllerState['assetsInfo'][CaipAssetType] = {
+      type: 'native',
+      symbol: 'ETH',
+      name: 'Ether',
+      decimals: 18,
+    };
+    const ethPrice: AssetsControllerState['assetsPrice'][CaipAssetType] = {
+      assetPriceType: 'fungible',
+      price: 2000,
+      usdPrice: 3000,
+      lastUpdated: Date.now(),
+    };
+    const state = {
+      engine: {
+        backgroundState: {
+          ...backgroundState,
+          AssetsController: {
+            ...backgroundState.AssetsController,
+            selectedCurrency,
+            assetsInfo: {
+              ...backgroundState.AssetsController?.assetsInfo,
+              [nativeEthAssetId]: ethInfo,
+            },
+            assetsPrice: {
+              ...backgroundState.AssetsController?.assetsPrice,
+              [nativeEthAssetId]: ethPrice,
+            },
+          },
+        },
+      },
+    };
+
+    const { getByText } = renderScreen(
+      QrScanner,
+      { name: 'NftDetails' },
+      { state },
+    );
+
+    expect(getByText('€800.00')).toBeOnTheScreen();
   });
 
   it('copies the contract address when its copy icon is pressed', () => {
@@ -346,5 +417,53 @@ describe('NftDetails', () => {
     // Verify source is not included when not provided
     const callArgs = mockTrackEvent.mock.calls[0][0];
     expect(callArgs.properties).not.toHaveProperty('source');
+  });
+
+  it('tracks NFT details opened once across re-renders', () => {
+    mockUseParamsValues = {
+      collectible: TEST_COLLECTIBLE,
+      source: 'mobile-nft-list',
+    };
+
+    const { getByTestId } = renderScreen(
+      RerenderHarness,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+
+    fireEvent.press(getByTestId('force-rerender'));
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks NFT details opened again when the source changes', () => {
+    mockUseParamsValues = {
+      collectible: TEST_COLLECTIBLE,
+      source: 'mobile-nft-list',
+    };
+
+    const { getByTestId } = renderScreen(
+      RerenderHarness,
+      { name: 'NftDetails' },
+      { state: initialState },
+    );
+
+    mockUseParamsValues = {
+      collectible: TEST_COLLECTIBLE,
+      source: 'mobile-nft-list-page',
+    };
+    fireEvent.press(getByTestId('force-rerender'));
+
+    expect(mockTrackEvent).toHaveBeenCalledTimes(2);
+    expect(mockTrackEvent).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        properties: expect.objectContaining({
+          chain_id: '1',
+          source: 'mobile-nft-list-page',
+        }),
+      }),
+    );
   });
 });

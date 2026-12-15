@@ -22,7 +22,11 @@ import {
   getVisiblePendingNewCount,
   mergeRealtimeFeedItem,
   mergeRealtimeRows,
+  pinRealtimeRows,
   rememberEvictedRevision,
+  rememberWindowEvictedRevisions,
+  SOCIAL_FEED_EVICTED_LEDGER_SIZE,
+  SOCIAL_FEED_WINDOW_EVICTED_SIZE,
   shouldDeferPendingNewRow,
   toRealtimeEventPost,
   toSocialFeedRow,
@@ -354,16 +358,57 @@ describe('socialFeedRealtime', () => {
     rememberEvictedRevision(ledger, 'pos-0', 3);
     rememberEvictedRevision(ledger, 'pos-0', 2);
     const keptRevision = ledger.get('pos-0');
-    for (let index = 1; index <= SOCIAL_FEED_REALTIME_BUFFER_SIZE; index++) {
+    for (let index = 1; index <= SOCIAL_FEED_EVICTED_LEDGER_SIZE; index++) {
       rememberEvictedRevision(ledger, `pos-${index}`, index);
     }
 
     expect(keptRevision).toBe(3);
     expect(ledger.has('pos-0')).toBe(false);
-    expect(ledger.get(`pos-${SOCIAL_FEED_REALTIME_BUFFER_SIZE}`)).toBe(
-      SOCIAL_FEED_REALTIME_BUFFER_SIZE,
+    expect(ledger.get(`pos-${SOCIAL_FEED_EVICTED_LEDGER_SIZE}`)).toBe(
+      SOCIAL_FEED_EVICTED_LEDGER_SIZE,
     );
-    expect(ledger.size).toBe(SOCIAL_FEED_REALTIME_BUFFER_SIZE);
+    expect(ledger.size).toBe(SOCIAL_FEED_EVICTED_LEDGER_SIZE);
+  });
+
+  it('keeps window-evicted posts when a later socket write hits the shared ledger', () => {
+    const ledger = new Map<string, number>();
+    const dropped = Array.from(
+      { length: SOCIAL_FEED_WINDOW_EVICTED_SIZE },
+      (_, index) => ({
+        feedItemId: `window-${index}`,
+        revision: index + 1,
+      }),
+    );
+    rememberWindowEvictedRevisions(ledger, dropped);
+
+    // The socket path uses the default cap. It must not shrink the window
+    // entries the previous write just recorded.
+    rememberEvictedRevision(ledger, 'window-0', 99);
+
+    expect(ledger.size).toBe(SOCIAL_FEED_WINDOW_EVICTED_SIZE);
+    expect(ledger.get('window-0')).toBe(99);
+    expect(ledger.get(`window-${SOCIAL_FEED_WINDOW_EVICTED_SIZE - 1}`)).toBe(
+      SOCIAL_FEED_WINDOW_EVICTED_SIZE,
+    );
+  });
+
+  it('keeps the newest window-evicted posts when a full page is dropped', () => {
+    const ledger = new Map<string, number>();
+    const dropped = Array.from(
+      { length: SOCIAL_FEED_WINDOW_EVICTED_SIZE + 5 },
+      (_, index) => ({
+        feedItemId: `pos-${index}`,
+        revision: index + 1,
+      }),
+    );
+
+    rememberWindowEvictedRevisions(ledger, dropped);
+
+    // Newest-first input is remembered oldest-first. The shared ledger holds
+    // a window plus the socket buffer, so one page of 35 fits in full.
+    expect(ledger.size).toBe(dropped.length);
+    expect(ledger.get('pos-0')).toBe(1);
+    expect(ledger.get(`pos-${dropped.length - 1}`)).toBe(dropped.length);
   });
 
   it('maps an event to the post it would render as', () => {
@@ -668,6 +713,202 @@ describe('socialFeedRealtime', () => {
 
       expect(merged).toHaveLength(1);
       expect(merged[0]?.revision).toBe(2);
+    });
+  });
+
+  describe('pinRealtimeRows', () => {
+    const NO_SERVER_ROWS = new Set<string>();
+    const rowAt = (
+      feedItemId: string,
+      sortTimestamp: number,
+    ): SocialFeedRow => ({
+      ...buildSocketRow(buildEvent({ feedItemId })),
+      sortTimestamp,
+    });
+    const order = (rows: SocialFeedRow[]): [string, number][] =>
+      rows.map((row) => [row.feedItemId, row.sortTimestamp]);
+
+    it('keeps own keys on the first placement', () => {
+      const rows = [rowAt('pos-b', 200), rowAt('pos-a', 100)];
+
+      const pinned = pinRealtimeRows(rows, new Map(), NO_SERVER_ROWS);
+
+      expect(order(pinned.rows)).toEqual([
+        ['pos-b', 200],
+        ['pos-a', 100],
+      ]);
+      expect([...pinned.placed]).toEqual([
+        ['pos-b', 200],
+        ['pos-a', 100],
+      ]);
+    });
+
+    it('keeps a shown row in place when its key moves forward', () => {
+      const placed = new Map([
+        ['pos-b', 200],
+        ['pos-a', 100],
+      ]);
+
+      const pinned = pinRealtimeRows(
+        [rowAt('pos-a', 300), rowAt('pos-b', 200)],
+        placed,
+        NO_SERVER_ROWS,
+      );
+
+      expect(order(pinned.rows)).toEqual([
+        ['pos-b', 200],
+        ['pos-a', 100],
+      ]);
+    });
+
+    it('raises a late row that would land between shown rows above the top', () => {
+      const placed = new Map([
+        ['pos-c', 300],
+        ['pos-a', 100],
+      ]);
+
+      const pinned = pinRealtimeRows(
+        [rowAt('pos-c', 300), rowAt('pos-b', 200), rowAt('pos-a', 100)],
+        placed,
+        NO_SERVER_ROWS,
+      );
+
+      expect(order(pinned.rows)).toEqual([
+        ['pos-b', 301],
+        ['pos-c', 300],
+        ['pos-a', 100],
+      ]);
+      expect(pinned.placed.get('pos-b')).toBe(301);
+    });
+
+    it('raises several late rows above the top in their own order', () => {
+      const placed = new Map([['pos-top', 500]]);
+
+      const pinned = pinRealtimeRows(
+        [
+          rowAt('pos-newer', 520),
+          rowAt('pos-top', 500),
+          rowAt('pos-late', 500),
+          rowAt('pos-later', 510),
+        ],
+        placed,
+        NO_SERVER_ROWS,
+      );
+
+      expect(order(pinned.rows)).toEqual([
+        ['pos-newer', 520],
+        ['pos-later', 510],
+        ['pos-late', 501],
+        ['pos-top', 500],
+      ]);
+    });
+
+    it('keeps own keys for rows older than everything shown', () => {
+      const placed = new Map([['pos-shown', 500]]);
+      const older = rowAt('pos-older', 100);
+
+      const pinned = pinRealtimeRows(
+        [rowAt('pos-shown', 500), older],
+        placed,
+        NO_SERVER_ROWS,
+      );
+
+      expect(pinned.rows[1]).toBe(older);
+    });
+
+    it('puts a next-page server row newer than shown rows below the bottom', () => {
+      const placed = new Map([
+        ['pos-c', 300],
+        ['pos-a', 100],
+      ]);
+
+      const pinned = pinRealtimeRows(
+        [
+          rowAt('pos-c', 300),
+          rowAt('pos-page-new', 200),
+          rowAt('pos-a', 100),
+          rowAt('pos-page-old', 50),
+        ],
+        placed,
+        new Set(['pos-c', 'pos-a', 'pos-page-new', 'pos-page-old']),
+      );
+
+      expect(order(pinned.rows)).toEqual([
+        ['pos-c', 300],
+        ['pos-a', 100],
+        ['pos-page-new', 99],
+        ['pos-page-old', 50],
+      ]);
+    });
+
+    it('raises a server row newer than every shown row above the top', () => {
+      const placed = new Map([['pos-a', 100]]);
+
+      const pinned = pinRealtimeRows(
+        [rowAt('pos-fresh', 400), rowAt('pos-a', 100)],
+        placed,
+        new Set(['pos-fresh', 'pos-a']),
+      );
+
+      expect(order(pinned.rows)).toEqual([
+        ['pos-fresh', 400],
+        ['pos-a', 100],
+      ]);
+    });
+
+    it('raises a late socket row above the top beside server rows', () => {
+      const placed = new Map([
+        ['pos-c', 300],
+        ['pos-a', 100],
+      ]);
+
+      const pinned = pinRealtimeRows(
+        [rowAt('pos-c', 300), rowAt('pos-socket', 200), rowAt('pos-a', 100)],
+        placed,
+        new Set(['pos-c', 'pos-a']),
+      );
+
+      expect(order(pinned.rows)).toEqual([
+        ['pos-socket', 301],
+        ['pos-c', 300],
+        ['pos-a', 100],
+      ]);
+    });
+
+    it('forgets rows no longer present', () => {
+      const placed = new Map([
+        ['pos-gone', 900],
+        ['pos-a', 100],
+      ]);
+
+      const pinned = pinRealtimeRows(
+        [rowAt('pos-a', 100)],
+        placed,
+        NO_SERVER_ROWS,
+      );
+
+      expect([...pinned.placed]).toEqual([['pos-a', 100]]);
+    });
+
+    it('returns the same placement when pinned again', () => {
+      const rows = [
+        rowAt('pos-c', 300),
+        rowAt('pos-b', 200),
+        rowAt('pos-a', 100),
+      ];
+      const first = pinRealtimeRows(
+        rows,
+        new Map([
+          ['pos-c', 300],
+          ['pos-a', 100],
+        ]),
+        NO_SERVER_ROWS,
+      );
+
+      const second = pinRealtimeRows(rows, first.placed, NO_SERVER_ROWS);
+
+      expect(order(second.rows)).toEqual(order(first.rows));
+      expect(second.placed).toEqual(first.placed);
     });
   });
 

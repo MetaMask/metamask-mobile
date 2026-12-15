@@ -18,6 +18,7 @@ import {
   useTransactionPayTotals,
   useTransactionPayIsMaxAmount,
   useTransactionPayIsPostQuote,
+  useTransactionPayIsTrueExactOutput,
   useTransactionPayFiatPayment,
 } from './useTransactionPayData';
 import { cloneDeep, merge } from 'lodash';
@@ -198,6 +199,28 @@ describe('useTransactionPayData', () => {
       renderHookWithProvider(useTransactionPayIsPostQuote, {
         state: updatedState,
       }).result.current,
+    ).toBe(false);
+  });
+
+  it('returns isTrueExactOutput as true when set', () => {
+    const updatedState = cloneDeep(state);
+    merge(
+      updatedState.engine.backgroundState.TransactionPayController
+        .transactionData[transactionIdMock],
+      { isTrueExactOutput: true },
+    );
+
+    expect(
+      renderHookWithProvider(useTransactionPayIsTrueExactOutput, {
+        state: updatedState,
+      }).result.current,
+    ).toBe(true);
+  });
+
+  it('returns isTrueExactOutput as false when not set', () => {
+    expect(
+      renderHookWithProvider(useTransactionPayIsTrueExactOutput, { state })
+        .result.current,
     ).toBe(false);
   });
 

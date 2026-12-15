@@ -4,7 +4,10 @@ import type { PredictVenueId } from '../../../types';
 import type { PredictActivityItemsResult } from '../../usePredictActivityItems';
 import { mapActivityEntry } from './mapActivityEntry';
 import { useNextActivity } from './useNextActivity';
-import { getVenueActivityChainId } from './venueActivityChainId';
+import {
+  getVenueActivityChainId,
+  getVenueFundingChainId,
+} from './venueActivityChainId';
 
 const PREDICTION_KINDS: ReadonlySet<ActivityListItem['type']> = new Set([
   'predictionsAddFunds',
@@ -33,6 +36,7 @@ export const useNextActivityItems = ({
   enabled: boolean;
 }): PredictActivityItemsResult => {
   const chainId = getVenueActivityChainId(venueId);
+  const fundingChainId = getVenueFundingChainId(venueId);
   const isEnabled = enabled && chainId !== undefined;
   const {
     data,
@@ -71,12 +75,15 @@ export const useNextActivityItems = ({
     await fetchNextPage();
   }, [fetchNextPage, hasNextPage, isEnabled, isFetchingNextPage]);
 
-  // Funding is a wallet transaction, never canonical Activity, so a Predict
-  // row on another chain belongs to another Venue.
+  // Funding is a wallet transaction, never canonical Activity: a deposit on
+  // the Venue's funding chain is the Venue's own. Any other Predict row on
+  // another chain belongs to another Venue.
   const isInactiveVenueItem = useCallback(
     (item: ActivityListItem) =>
-      PREDICTION_KINDS.has(item.type) && item.chainId !== chainId,
-    [chainId],
+      PREDICTION_KINDS.has(item.type) &&
+      item.chainId !== chainId &&
+      !(item.type === 'predictionsAddFunds' && item.chainId === fundingChainId),
+    [chainId, fundingChainId],
   );
 
   return {

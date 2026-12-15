@@ -8,6 +8,7 @@ import DeeplinkManager from '../../../core/DeeplinkManager/DeeplinkManager';
 import Routes from '../../../constants/navigation/Routes';
 import { strings } from '../../../../locales/i18n';
 import { navigateWithDetails } from '../../../util/navigation/navUtils';
+import { showImportPrivateKeyErrorAlert } from '../../../util/importPrivateKeyError';
 import { EVENT_NAME } from '../../../core/Analytics/MetaMetrics.events';
 import { useAnalytics } from '../useAnalytics/useAnalytics';
 
@@ -39,15 +40,23 @@ export function useQRScanner(): { openQRScanner: () => void } {
               text: strings('wallet.yes'),
               onPress: async () => {
                 try {
-                  await Authentication.importAccountFromPrivateKey(privateKey);
-                  navigation.navigate('ImportPrivateKeyView', {
-                    screen: 'ImportPrivateKeySuccess',
-                  });
-                } catch {
-                  Alert.alert(
-                    strings('import_private_key.error_title'),
-                    strings('import_private_key.error_message'),
-                  );
+                  const isImported =
+                    await Authentication.importAccountFromPrivateKey(
+                      privateKey,
+                    );
+                  if (isImported) {
+                    navigation.navigate('ImportPrivateKeyView', {
+                      screen: 'ImportPrivateKeySuccess',
+                    });
+                  } else {
+                    // `false` means the seedless password is outdated; surface the
+                    // modal explicitly instead of relying on a state change.
+                    await Authentication.checkAndShowSeedlessPasswordOutdatedModal(
+                      true,
+                    );
+                  }
+                } catch (error) {
+                  showImportPrivateKeyErrorAlert(error);
                 }
               },
             },

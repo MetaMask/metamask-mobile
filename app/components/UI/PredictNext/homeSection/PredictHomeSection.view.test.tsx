@@ -244,6 +244,12 @@ const celticsPosition = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   });
 
+/** The visit entry of a press on the Homepage positions layout. */
+const POSITIONS_ENTRY = {
+  entryPoint: 'homepage_positions',
+  attributionSource: 'organic',
+};
+
 describe('PredictHomeSection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -645,6 +651,7 @@ describe('PredictHomeSection', () => {
           eventId: 'KXNBAGAME-26MAY12-LALBOS',
           titleSnapshot: 'Lakers vs Celtics',
         },
+        predictEntry: POSITIONS_ENTRY,
       });
     });
 
@@ -663,7 +670,10 @@ describe('PredictHomeSection', () => {
             ).props.children,
           ),
         ),
-      ).toEqual({ screen: PredictNextRoutes.HOME });
+      ).toEqual({
+        screen: PredictNextRoutes.HOME,
+        predictEntry: POSITIONS_ENTRY,
+      });
     });
   });
 
@@ -708,7 +718,7 @@ describe('PredictHomeSection', () => {
               }),
           } as Response;
         }
-        if (path.endsWith('/orders/commit')) {
+        if (/\/orders\/[^/]+\/commit$/u.test(path)) {
           return {
             ok: true,
             status: 200,
@@ -723,6 +733,19 @@ describe('PredictHomeSection', () => {
             ok: true,
             status: 200,
             json: async () => positionsBody,
+          } as Response;
+        }
+        // The Summary's available balance is the Balance route's value.
+        if (path.includes('/venues/kalshi/balance')) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              venueId: 'kalshi',
+              currency: 'USD',
+              available: (summaryBody as { availableBalance: string })
+                .availableBalance,
+            }),
           } as Response;
         }
         if (path.includes('/venues/kalshi/portfolio/summary')) {
@@ -780,6 +803,9 @@ describe('PredictHomeSection', () => {
         unrealizedPnlPercent: '9.09',
       });
       await act(async () => {
+        // Real elapsed time between the pre-trade read and the receipt, so
+        // the refreshed snapshot's dataUpdatedAt is strictly newer — the
+        // property the UI cache's hydration applies.
         await new Promise((resolve) => setTimeout(resolve, 10));
         const preview = await trading.orderService.requestQuote(
           'kalshi' as PredictVenueId,
@@ -788,11 +814,17 @@ describe('PredictHomeSection', () => {
             marketId: 'KXNBAGAME-26MAY12-LALBOS-LAL' as PredictEntityId,
             side: 'yes',
             contracts: '70' as never,
+            idempotencyKey: 'c4d5e6f0-1111-4222-8333-444455556666',
           },
+        );
+        await trading.orderService.reviewPreview(
+          'kalshi' as PredictVenueId,
+          preview.previewId,
         );
         await trading.orderService.commitPreview(
           'kalshi' as PredictVenueId,
           preview.previewId,
+          { kind: 'user-approved' },
         );
       });
 

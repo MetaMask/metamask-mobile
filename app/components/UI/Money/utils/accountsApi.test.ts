@@ -4,6 +4,8 @@ const MONEY_ADDRESS = '0xbF4bC559f929cE3994Ba12D71d564737357bC8C2';
 const SETTLEMENT_ADDRESS = '0x8dFE562Cbb4E93D5029f39DA26BB6B501a8d1D3e';
 const REWARDER_ADDRESS = '0xfe80eea4249a1f01095d35e0cf4f37367976a9f0';
 const CASHBACK_MULTISEND_TO = '0xC7f1b2228fbf28451c7bf791C4f610111f0f32cb';
+const STANDARD_VAULT_ADDRESS = '0x1111111111111111111111111111111111111111';
+const PREMIUM_VAULT_ADDRESS = '0x2222222222222222222222222222222222222222';
 
 const cardPaymentRow = {
   hash: '0x2b45bda071d8feff265c541e251a5e035e5f55270f8ad288dcd80f6740793847',
@@ -136,6 +138,90 @@ describe('parseAccountsApiActivity', () => {
         receivedFrom: REWARDER_ADDRESS,
       },
     ]);
+  });
+
+  it.each([
+    ['standard vmUSD', STANDARD_VAULT_ADDRESS],
+    ['premium pvmUSD', PREMIUM_VAULT_ADDRESS],
+  ])(
+    'maps %s cashback when the share token is configured',
+    (_label, address) => {
+      const response = {
+        data: [
+          {
+            ...cashbackRow,
+            valueTransfers: [
+              {
+                ...cashbackRow.valueTransfers[0],
+                contractAddress: address,
+                symbol: 'vmUSD',
+              },
+            ],
+          },
+        ],
+      };
+
+      const result = parseAccountsApiActivity(
+        response,
+        MONEY_ADDRESS,
+        [],
+        [
+          { chainId: '0x8f', address: STANDARD_VAULT_ADDRESS },
+          { chainId: '0x8f', address: PREMIUM_VAULT_ADDRESS },
+        ],
+      );
+
+      expect(result).toEqual([
+        expect.objectContaining({
+          kind: 'cashback',
+          token: expect.objectContaining({ address, decimals: 6 }),
+        }),
+      ]);
+    },
+  );
+
+  it('drops share cashback when its token is not configured', () => {
+    const response = {
+      data: [
+        {
+          ...cashbackRow,
+          valueTransfers: [
+            {
+              ...cashbackRow.valueTransfers[0],
+              contractAddress: STANDARD_VAULT_ADDRESS,
+              symbol: 'vmUSD',
+            },
+          ],
+        },
+      ],
+    };
+
+    const result = parseAccountsApiActivity(
+      response,
+      MONEY_ADDRESS,
+      [],
+      [{ chainId: '0x1', address: STANDARD_VAULT_ADDRESS }],
+    );
+
+    expect(result).toEqual([]);
+  });
+
+  it('retains a valid block number and omits an invalid one', () => {
+    const response = {
+      data: [
+        { ...cardPaymentRow, blockNumber: 123 },
+        {
+          ...cardPaymentRow,
+          hash: '0x1111111111111111111111111111111111111111111111111111111111111111',
+          blockNumber: -1,
+        },
+      ],
+    };
+
+    const result = parseAccountsApiActivity(response, MONEY_ADDRESS);
+
+    expect(result[0]).toMatchObject({ blockNumber: 123 });
+    expect(result[1]).not.toHaveProperty('blockNumber');
   });
 
   it('parses card and cashback rows from the same response, in input order', () => {
@@ -296,6 +382,36 @@ describe('parseAccountsApiActivity', () => {
 
     expect(cashback.amount).toBe('999454');
     expect(cashback.token.symbol).toBe('mUSD');
+  });
+
+  it('classifies unclassified multisend share cashback only for configured vaults', () => {
+    const row = {
+      ...unclassifiedCashbackRow,
+      valueTransfers: [
+        {
+          ...unclassifiedCashbackRow.valueTransfers[0],
+          contractAddress: STANDARD_VAULT_ADDRESS,
+          symbol: 'vmUSD',
+        },
+      ],
+    };
+
+    expect(parseAccountsApiActivity({ data: [row] }, MONEY_ADDRESS)).toEqual(
+      [],
+    );
+    expect(
+      parseAccountsApiActivity(
+        { data: [row] },
+        MONEY_ADDRESS,
+        [CASHBACK_MULTISEND_TO],
+        [{ chainId: '0x8f', address: STANDARD_VAULT_ADDRESS }],
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'cashback',
+        token: expect.objectContaining({ address: STANDARD_VAULT_ADDRESS }),
+      }),
+    ]);
   });
 
   it('uses the provided cashback multisend contract list instead of defaults', () => {
@@ -475,6 +591,90 @@ describe('parseAccountsApiActivity', () => {
       expect(result).toEqual([]);
     },
   );
+
+  it('parses a subscription payment row (outbound pvmUSD to treasury)', () => {
+    const treasury = '0x15dac0bc513d89d54dd14f476e4bcb4cd7eed2ea';
+    const response = {
+      data: [
+        {
+          hash: '0x018b2a3568976e0adfd8eb93087ef57b57a85976964c08f5c1f70c1568008287',
+          timestamp: '2026-12-10T06:51:43.000Z',
+          chainId: 143,
+          from: '0xb4827a2a066cd2ef88560efdf063dd05c6c41cc7',
+          to: '0xdb9b1e94b5b69df7e401ddbede43491141047db3',
+          transactionType: 'METAMASK_SUBSCRIPTION_PAYMENT',
+          valueTransfers: [
+            {
+              contractAddress: '0xbfec8c2b1ccea3931a1363e4cac27352c1c908b7',
+              symbol: 'pvmUSD',
+              decimal: 6,
+              from: MONEY_ADDRESS,
+              to: treasury,
+              amount: '4974563',
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseAccountsApiActivity(response, MONEY_ADDRESS)).toEqual([
+      {
+        kind: 'subscription',
+        hash: '0x018b2a3568976e0adfd8eb93087ef57b57a85976964c08f5c1f70c1568008287',
+        time: new Date('2026-12-10T06:51:43.000Z').getTime(),
+        chainId: '0x8f',
+        token: {
+          address: '0xbfec8c2b1ccea3931a1363e4cac27352c1c908b7',
+          symbol: 'pvmUSD',
+          decimals: 6,
+        },
+        amount: '4974563',
+        paidTo: treasury,
+      },
+    ]);
+  });
+
+  it('parses a subscription refund row (inbound mUSD from treasury)', () => {
+    const treasury = '0x15dac0bc513d89d54dd14f476e4bcb4cd7eed2ea';
+    const response = {
+      data: [
+        {
+          hash: '0x9999999999999999999999999999999999999999999999999999999999999999',
+          timestamp: '2026-12-10T07:00:00.000Z',
+          chainId: 143,
+          from: treasury,
+          to: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+          transactionType: 'METAMASK_SUBSCRIPTION_PAYMENT',
+          valueTransfers: [
+            {
+              contractAddress: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+              symbol: 'mUSD',
+              decimal: 6,
+              from: treasury,
+              to: MONEY_ADDRESS,
+              amount: '4990000',
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(parseAccountsApiActivity(response, MONEY_ADDRESS)).toEqual([
+      {
+        kind: 'subscription_refund',
+        hash: '0x9999999999999999999999999999999999999999999999999999999999999999',
+        time: new Date('2026-12-10T07:00:00.000Z').getTime(),
+        chainId: '0x8f',
+        token: {
+          address: '0xaca92e438df0b2401ff60da7e4337b687a2435da',
+          symbol: 'mUSD',
+          decimals: 6,
+        },
+        amount: '4990000',
+        receivedFrom: treasury,
+      },
+    ]);
+  });
 });
 
 describe('oldestRawActivityTime', () => {

@@ -268,6 +268,22 @@ prebuild_android(){
 	fi
 }
 
+# MM_APP_VARIANT=internal packages the MetaMask Internal app (builds.yml *-internal builds).
+# It has no local debug variant, so it is built in CI only.
+checkAppVariant(){
+	if [ -z "$MM_APP_VARIANT" ] ; then
+		return
+	fi
+	if [ "$IS_LOCAL" = true ] ; then
+		printError "MM_APP_VARIANT '${MM_APP_VARIANT}' is CI-only. Unset it for local builds."
+		exit 1
+	fi
+	if [ "$MM_APP_VARIANT" != "internal" ] ; then
+		printError "MM_APP_VARIANT '${MM_APP_VARIANT}' is not recognized! Only internal is supported"
+		exit 1
+	fi
+}
+
 # Builds and installs the Main APK for local development
 buildAndroidMainLocal(){
 	prebuild_android
@@ -295,21 +311,22 @@ buildIosFlaskLocal(){
 }
 
 # Generates the iOS binary for the given scheme and configuration
+# Optional second argument overrides CONFIGURATION (e.g. Release-Internal for the MetaMask-Internal scheme)
 generateIosBinary() {
 	scheme="$1"
-	configuration="${CONFIGURATION:-"Release"}"
+	configuration="${2:-${CONFIGURATION:-"Release"}}"
 
 	# Check if configuration is valid
-	if [ "$configuration" != "Debug" ] && [ "$configuration" != "Release" ] ; then
+	if [ "$configuration" != "Debug" ] && [ "$configuration" != "Release" ] && [ "$configuration" != "Release-Internal" ] ; then
 		# Configuration is not recognized
-		echo "Configuration $configuration is not recognized! Only Debug and Release are supported"
+		echo "Configuration $configuration is not recognized! Only Debug, Release, and Release-Internal are supported"
 		exit 1
 	fi
 
 	# Check if scheme is valid
-	if [ "$scheme" != "MetaMask" ] && [ "$scheme" != "MetaMask-Flask" ] ; then
+	if [ "$scheme" != "MetaMask" ] && [ "$scheme" != "MetaMask-Flask" ] && [ "$scheme" != "MetaMask-Internal" ] ; then
 		# Scheme is not recognized
-		echo "Scheme $scheme is not recognized! Only MetaMask, and MetaMask-Flask are supported"
+		echo "Scheme $scheme is not recognized! Only MetaMask, MetaMask-Flask, and MetaMask-Internal are supported"
 		exit 1
 	fi
 
@@ -328,6 +345,12 @@ generateIosBinary() {
 		else
 			exportOptionsPlist="MetaMask/IosExportOptionsMetaMaskFlaskRelease.plist"
 		fi
+	elif [ "$scheme" = "MetaMask-Internal" ] ; then
+		if [ "$profile" = "development" ] ; then
+			echo "PROFILE=development is not supported for MetaMask-Internal; only App Store (TestFlight) signing is configured"
+			exit 1
+		fi
+		exportOptionsPlist="MetaMask/IosExportOptionsMetaMaskInternalRelease.plist"
 	fi
 
 	echo "exportOptionsPlist: $exportOptionsPlist"
@@ -357,6 +380,16 @@ generateIosBinary() {
 				"CODE_SIGN_IDENTITY=Apple Development"
 			)
 			echo "Overriding signing: using development certificate and profile for Release archive"
+		fi
+
+		# CI passes the UUID of the profile it installed, so the profile can be renamed
+		# in the Apple Developer portal without editing the Xcode project.
+		if [ "$scheme" = "MetaMask-Internal" ] && [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
+			archiveOverrides=("PROVISIONING_PROFILE_SPECIFIER=$IOS_PROVISIONING_PROFILE_UUID")
+			exportOptionsPlist="$(mktemp -d)/IosExportOptionsMetaMaskInternalRelease.plist"
+			cp MetaMask/IosExportOptionsMetaMaskInternalRelease.plist "$exportOptionsPlist"
+			/usr/libexec/PlistBuddy -c "Set :provisioningProfiles:io.metamask.MetaMask-Internal $IOS_PROVISIONING_PROFILE_UUID" "$exportOptionsPlist"
+			echo "Overriding signing: using provisioning profile $IOS_PROVISIONING_PROFILE_UUID"
 		fi
 
 		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}"
@@ -399,9 +432,9 @@ generateAndroidBinary() {
 	fi
 
 	# Check if flavor is valid
-	if [ "$flavor" != "Prod" ] && [ "$flavor" != "Flask" ] ; then
+	if [ "$flavor" != "Prod" ] && [ "$flavor" != "Flask" ] && [ "$flavor" != "Internal" ] ; then
 		# Flavor is not recognized
-		echo "Flavor $flavor is not recognized! Only Prod, Flask are supported"
+		echo "Flavor $flavor is not recognized! Only Prod, Flask, Internal are supported"
 		exit 1
 	fi
 
@@ -497,9 +530,9 @@ createEnvFile() {
 	esac
 	local build_name="${build_type}-${normalized_env}"
 
-	# Read env + secret keys from builds.yml (single source of truth).
-	# Any env var set in the shell (from builds.yml, workflow, or feature flags)
-	# that matches a key in builds.yml will be written to .env.
+	# Read env keys from builds.yml. Any env var set in the shell (from builds.yml,
+	# workflow, or feature flags) that matches a key in builds.yml will be written to .env.
+	# Secrets stay out of .env: the workflow step already has them in its environment.
 	local builds_yml_keys
 	builds_yml_keys=$(node -e "
 		const yaml = require('js-yaml');
@@ -507,11 +540,7 @@ createEnvFile() {
 		const config = yaml.load(fs.readFileSync('${__DIRNAME__}/../builds.yml', 'utf8'));
 		const build = config.builds['${build_name}'];
 		if (!build) { console.error('Build not found: ${build_name}'); process.exit(1); }
-		const keys = new Set([
-			...Object.keys(build.env || {}),
-			...Object.keys(build.secrets || {}),
-		]);
-		keys.forEach(k => console.log(k));
+		Object.keys(build.env || {}).forEach(k => console.log(k));
 	")
 
 	if [ $? -ne 0 ]; then
@@ -519,18 +548,12 @@ createEnvFile() {
 		return 1
 	fi
 
-	# Create .env file and export to GITHUB_ENV
 	> .env
 	local exported_count=0
 	while IFS= read -r var; do
 		if [ -n "${!var+x}" ]; then
 			value="${!var}"
 			echo "${var}=${value}" >> .env
-
-			if [ -n "${GITHUB_ENV:-}" ]; then
-				echo "${var}=${value}" >> "$GITHUB_ENV"
-			fi
-
 			exported_count=$((exported_count + 1))
 		fi
 	done <<< "$builds_yml_keys"
@@ -603,6 +626,11 @@ buildExpoUpdate() {
 	# Run platforms based on OTA_PUSH_PLATFORM environment variable (default: all)
 	# Run sequentially to avoid LavaMoat lockdown serializer conflicts
 	# when bundling multiple platforms simultaneously
+	#
+	# --clear-cache is required: Babel inlines process.env (secrets included) at
+	# transform time, and Expo CLI disables Metro's resetCache unless --clear is
+	# passed. The transform cache is not keyed on env, so a cache written by any
+	# earlier bundle without the secrets would otherwise ship them as undefined.
 	OTA_PUSH_PLATFORM="${OTA_PUSH_PLATFORM:-all}"
 	
 	# Track exit codes to ensure failures propagate
@@ -616,7 +644,9 @@ buildExpoUpdate() {
 			--channel "${EXPO_CHANNEL}" \
 			--private-key-path "./keys/private-key.pem" \
 			--message "${UPDATE_MESSAGE}" \
-			--non-interactive
+			--non-interactive \
+			--clear-cache \
+			--emit-metadata
 		ios_exit_code=$?
 		
 		if [ $ios_exit_code -ne 0 ]; then
@@ -631,7 +661,9 @@ buildExpoUpdate() {
 			--channel "${EXPO_CHANNEL}" \
 			--private-key-path "./keys/private-key.pem" \
 			--message "${UPDATE_MESSAGE}" \
-			--non-interactive
+			--non-interactive \
+			--clear-cache \
+			--emit-metadata
 		android_exit_code=$?
 		
 		if [ $android_exit_code -ne 0 ]; then
@@ -655,6 +687,7 @@ buildExpoUpdate() {
 buildAndroid() {
 	echo "Build Android $METAMASK_BUILD_TYPE started..."
 	if [ "$METAMASK_BUILD_TYPE" == "main" ] ; then
+		checkAppVariant
 		if [ "$IS_LOCAL" = true ] ; then
 			buildAndroidMainLocal
 		else
@@ -663,7 +696,11 @@ buildAndroid() {
 			# Go to android directory
 			cd android
 			# Generate Android binary
-			generateAndroidBinary "Prod"
+			if [ "$MM_APP_VARIANT" = "internal" ] ; then
+				generateAndroidBinary "Internal"
+			else
+				generateAndroidBinary "Prod"
+			fi
 		fi
 	elif [ "$METAMASK_BUILD_TYPE" == "flask" ] ; then
 		if [ "$IS_LOCAL" = true ] ; then
@@ -685,6 +722,7 @@ buildAndroid() {
 buildIos() {
 	echo "Build iOS $METAMASK_BUILD_TYPE started..."
 	if [ "$METAMASK_BUILD_TYPE" == "main" ] ; then
+		checkAppVariant
 		if [ "$IS_LOCAL" = true ] ; then
 			buildIosMainLocal
 		else
@@ -693,7 +731,11 @@ buildIos() {
 			# Go to ios directory
 			cd ios
 			# Generate iOS binary
-			generateIosBinary "MetaMask"
+			if [ "$MM_APP_VARIANT" = "internal" ] ; then
+				generateIosBinary "MetaMask-Internal" "Release-Internal"
+			else
+				generateIosBinary "MetaMask"
+			fi
 		fi
 	elif [ "$METAMASK_BUILD_TYPE" == "flask" ] ; then
 		if [ "$IS_LOCAL" = true ] ; then

@@ -366,6 +366,21 @@ describe('TokenWarningModal', () => {
   });
 
   describe('handleProceed', () => {
+    it('calls onProceed instead of the Bridge quote checks and confirm when provided', async () => {
+      const onProceed = jest.fn().mockResolvedValue(undefined);
+      mockUseParams.mockReturnValue({ ...defaultWarningParams, onProceed });
+
+      const { getByTestId } = renderModal();
+      fireEvent.press(getByTestId('footer-secondary-button'));
+
+      await waitFor(() => {
+        expect(onProceed).toHaveBeenCalledTimes(1);
+      });
+      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockUseBridgeQuoteData).not.toHaveBeenCalled();
+      expect(mockUseBridgeConfirm).not.toHaveBeenCalled();
+    });
+
     it('calls confirmBridge when price impact is below threshold', async () => {
       const { getByTestId } = renderModal();
       fireEvent.press(getByTestId('footer-secondary-button'));
@@ -504,6 +519,106 @@ describe('TokenWarningModal', () => {
       });
 
       resolveConfirm();
+    });
+
+    it.each([SecurityDataType.Warning, SecurityDataType.Malicious])(
+      'disables Proceed for a %s token when the quote has expired',
+      (warningType) => {
+        mockUseParams.mockReturnValue({ ...defaultWarningParams, warningType });
+        mockUseBridgeQuoteData.mockReturnValue({
+          ...defaultBridgeQuoteData,
+          activeQuote: mockActiveQuote,
+          needsNewQuote: true,
+        });
+
+        const { getByTestId } = renderModal();
+        fireEvent.press(getByTestId('footer-secondary-button'));
+
+        expect(getByTestId('footer-secondary-button')).toBeDisabled();
+        expect(mockConfirmBridge).not.toHaveBeenCalled();
+        expect(mockReplace).not.toHaveBeenCalled();
+      },
+    );
+
+    it('disables Proceed when there is no active quote', () => {
+      mockUseBridgeQuoteData.mockReturnValue(defaultBridgeQuoteData);
+
+      const { getByTestId } = renderModal();
+      fireEvent.press(getByTestId('footer-secondary-button'));
+
+      expect(getByTestId('footer-secondary-button')).toBeDisabled();
+      expect(mockConfirmBridge).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('transactionActiveAbTests', () => {
+    const abTests = [
+      {
+        key: 'testAbFlag',
+        value: 'treatment',
+        key_value_pair: 'testAbFlag=treatment',
+      },
+    ];
+
+    beforeEach(() => {
+      mockUseParams.mockReturnValue({
+        ...defaultWarningParams,
+        transactionActiveAbTests: abTests,
+      });
+    });
+
+    it('passes them from route params to useBridgeConfirm', () => {
+      renderModal();
+
+      expect(mockUseBridgeConfirm).toHaveBeenCalledWith({
+        activeQuote: mockActiveQuote,
+        location: MetaMetricsSwapsEventSource.MainView,
+        transactionActiveAbTests: abTests,
+      });
+    });
+
+    it('forwards them when handing off to MissingPriceModal', async () => {
+      mockUseBridgeQuoteData.mockReturnValue({
+        ...defaultBridgeQuoteData,
+        activeQuote: {
+          quote: { priceData: undefined },
+        } as unknown as QuoteResponse,
+      });
+
+      const { getByTestId } = renderModal();
+      fireEvent.press(getByTestId('footer-secondary-button'));
+
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith(
+          Routes.BRIDGE.MODALS.MISSING_PRICE_MODAL,
+          {
+            location: MetaMetricsSwapsEventSource.MainView,
+            transactionActiveAbTests: abTests,
+          },
+        );
+      });
+    });
+
+    it('forwards them when handing off to PriceImpactModal', async () => {
+      mockUseBridgeQuoteData.mockReturnValue({
+        ...defaultBridgeQuoteData,
+        activeQuote: mockActiveQuote,
+        shouldShowPriceImpactError: true,
+      });
+
+      const { getByTestId } = renderModal();
+      fireEvent.press(getByTestId('footer-secondary-button'));
+
+      await waitFor(() => {
+        expect(mockReplace).toHaveBeenCalledWith(
+          Routes.BRIDGE.MODALS.PRICE_IMPACT_MODAL,
+          {
+            type: PriceImpactModalType.Execution,
+            location: MetaMetricsSwapsEventSource.MainView,
+            transactionActiveAbTests: abTests,
+          },
+        );
+      });
     });
   });
 });

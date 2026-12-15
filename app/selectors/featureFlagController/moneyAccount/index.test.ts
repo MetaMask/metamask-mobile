@@ -6,15 +6,17 @@ import {
   selectMoneyAccountDepositQuotePipelineEnabled,
   selectMoneyMovementNeobank,
   selectNeobankMarkets,
+  selectNeobankOfframpMarkets,
   isVbaGeoBypassEnabled,
-  selectMoneyOnboardingStepperAnimationEnabled,
   selectProSubscriptionEnabled,
   SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY,
   MONEY_ACCOUNT_DEPOSIT_QUOTE_PIPELINE_FLAG_KEY,
-  MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY,
   MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY,
+  MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY,
   DEV_VAULT_CONFIG,
 } from './index';
 import type { Json } from '@metamask/utils';
@@ -276,6 +278,12 @@ describe('Money Account feature flag selectors', () => {
       currency: 'USD',
       regions: ['US'],
     };
+    const eurFlagOn = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+      currency: 'EUR',
+      regions: ['DE'],
+    };
 
     it('returns each open market with normalized regions', () => {
       const result = selectNeobankMarkets.resultFunc({
@@ -287,6 +295,14 @@ describe('Money Account feature flag selectors', () => {
         { currency: 'BRL', regions: ['BR'] },
         { currency: 'USD', regions: ['US'] },
       ]);
+    });
+
+    it('opens the EUR market from its own flag', () => {
+      const result = selectNeobankMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_EUR_FLAG_KEY]: eurFlagOn,
+      });
+
+      expect(result).toEqual([{ currency: 'EUR', regions: ['DE'] }]);
     });
 
     it('puts BRL before USD even when both open markets list the same country', () => {
@@ -334,6 +350,92 @@ describe('Money Account feature flag selectors', () => {
       expect(
         selectNeobankMarkets.resultFunc({
           [MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY]: flag as Json,
+        }),
+      ).toEqual([]);
+    });
+  });
+
+  describe('selectNeobankOfframpMarkets', () => {
+    const brlOfframpOn = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+      currency: 'BRL',
+      regions: ['br'],
+    };
+    const usdOfframpOn = {
+      enabled: true,
+      minimumVersion: '0.0.0',
+      currency: 'USD',
+      regions: ['US'],
+    };
+
+    it('reads the camelCase keys Client Config stores for the off-ramp flags', () => {
+      expect(MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY).toBe(
+        'moneyMovementNeobankOfframpBrl',
+      );
+      expect(MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY).toBe(
+        'moneyMovementNeobankOfframpUsd',
+      );
+    });
+
+    it('returns both markets when both off-ramp flags are open', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: {
+          name: 'on',
+          value: usdOfframpOn,
+        },
+      });
+
+      expect(result).toEqual([
+        { currency: 'BRL', regions: ['BR'] },
+        { currency: 'USD', regions: ['US'] },
+      ]);
+    });
+
+    it('opens USD alone when BRL is closed', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: {
+          ...brlOfframpOn,
+          enabled: false,
+        },
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: usdOfframpOn,
+      });
+
+      expect(result).toEqual([{ currency: 'USD', regions: ['US'] }]);
+    });
+
+    it('opens BRL alone when USD is closed', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: {
+          ...usdOfframpOn,
+          minimumVersion: '999.0.0',
+        },
+      });
+
+      expect(result).toEqual([{ currency: 'BRL', regions: ['BR'] }]);
+    });
+
+    it('stays closed when only the deposit flags are open', () => {
+      const result = selectNeobankOfframpMarkets.resultFunc({
+        [MONEY_MOVEMENT_NEOBANK_BRL_FLAG_KEY]: brlOfframpOn,
+        [MONEY_MOVEMENT_NEOBANK_USD_FLAG_KEY]: usdOfframpOn,
+      });
+
+      expect(result).toEqual([]);
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['disabled', { ...usdOfframpOn, enabled: false }],
+      ['too old', { ...usdOfframpOn, minimumVersion: '999.0.0' }],
+      ['for another currency', { ...usdOfframpOn, currency: 'BRL' }],
+      ['without regions', { ...usdOfframpOn, regions: [] }],
+    ])('leaves out an off-ramp flag that is %s', (_label, flag) => {
+      expect(
+        selectNeobankOfframpMarkets.resultFunc({
+          [MONEY_MOVEMENT_NEOBANK_OFFRAMP_USD_FLAG_KEY]: flag as Json,
         }),
       ).toEqual([]);
     });
@@ -524,55 +626,6 @@ describe('Money Account feature flag selectors', () => {
           [SUBSCRIPTION_MONEY_ACCOUNT_ORANGE_ENABLED_FLAG_KEY]: 'not-a-flag',
         }),
       ).toBe(false);
-    });
-  });
-
-  describe('selectMoneyOnboardingStepperAnimationEnabled', () => {
-    it('exposes the client-config flag key for registry alignment', () => {
-      expect(MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY).toBe(
-        'moneyEnableOnboardingStepperAnimation',
-      );
-    });
-
-    it('returns true when enabled and the minimum version passes', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc({
-        [MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY]: {
-          enabled: true,
-          minimumVersion: '0.0.0',
-        },
-      });
-
-      expect(result).toBe(true);
-    });
-
-    it('returns false when enabled is false', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc({
-        [MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY]: {
-          enabled: false,
-          minimumVersion: '0.0.0',
-        },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the minimum version requirement fails', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc({
-        [MONEY_ENABLE_ONBOARDING_STEPPER_ANIMATION_FLAG_KEY]: {
-          enabled: true,
-          minimumVersion: '999.0.0',
-        },
-      });
-
-      expect(result).toBe(false);
-    });
-
-    it('returns false when the flag is absent (safe default)', () => {
-      const result = selectMoneyOnboardingStepperAnimationEnabled.resultFunc(
-        {},
-      );
-
-      expect(result).toBe(false);
     });
   });
 

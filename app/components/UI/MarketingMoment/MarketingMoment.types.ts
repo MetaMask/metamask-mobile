@@ -33,10 +33,15 @@ export interface MarketingMomentProps {
   title?: ReactNode;
   /**
    * Props spread onto `MarketingMomentTitle` when `title` is a string.
-   * The template sets `w-full text-center`. `twClassName` and `style` are
+   * The template sets `w-full text-center`. `className` and `style` are
    * applied after that.
    */
   titleProps?: Partial<TextProps>;
+  /**
+   * Replaces the copy block's default `mt-12`. The title, description, and
+   * children stay in that block.
+   */
+  copyClassName?: string;
   /**
    * Supporting copy under the title. Strings render in the body `Text`; any
    * other node replaces it.
@@ -66,7 +71,7 @@ export interface MarketingMomentProps {
    * horizontal padding; callers override alignment and padding here.
    * `className` is merged onto the box layout classes.
    */
-  artworkWrapperProps?: Omit<BoxProps, 'children' | 'twClassName'> & {
+  artworkWrapperProps?: Omit<BoxProps, 'children'> & {
     className?: string;
   };
   /**
@@ -89,6 +94,8 @@ export interface MarketingMomentProps {
    * is transparent when provided.
    */
   background?: ReactNode;
+  /** Delay between each entering element. Defaults to `AnimationDuration.Quickly`. */
+  enterStepMs?: number;
   /**
    * Forces a color theme for the copy and actions. Use `Theme.Dark` on a dark
    * brand background.

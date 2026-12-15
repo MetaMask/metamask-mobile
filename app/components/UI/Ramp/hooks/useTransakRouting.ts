@@ -41,6 +41,7 @@ import { selectTokens } from '../../../../selectors/rampsController';
 import useRampAccountAddress from './useRampAccountAddress';
 import { isHttpUnauthorized } from '../utils/isHttpUnauthorized';
 import { parseUserFacingError } from '../utils/parseUserFacingError';
+import { MICA_FORM_ROUTES, MICA_FORM_TYPES } from '../utils/micaForms';
 import { useRampsOrders } from './useRampsOrders';
 import {
   closeSession,
@@ -368,22 +369,17 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
           throw error;
         }
         if (headlessSessionId) {
-          // Infra failure during the limits check: emit the HEADLESS failure
-          // event (TRAM-3623 §7) before failSession closes the session.
-          emitHeadlessOrderFailed(error, quote);
-          failSession(headlessSessionId, error);
+          // Infra failure during the limits check: rethrow so terminal callers
+          // (HeadlessHost via .catch or nativeFlowError) emit RAMPS_ORDER_FAILED,
+          // fail the session, and dismiss the modal, while non-terminal callers
+          // (EnterAddress) keep the session alive without emitting a terminal
+          // failure event.
           throw error;
         }
         Logger.error(error as Error, 'Failed to check user limits');
       }
     },
-    [
-      getUserLimits,
-      fiatCurrency,
-      effectivePaymentMethodId,
-      headlessSessionId,
-      emitHeadlessOrderFailed,
-    ],
+    [getUserLimits, fiatCurrency, effectivePaymentMethodId, headlessSessionId],
   );
 
   const navigateToVerifyIdentityCallback = useCallback(
@@ -973,6 +969,20 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
             );
             const formsRequired = additionalRequirements?.formsRequired || [];
 
+            const micaFormType = MICA_FORM_TYPES.find((type) =>
+              formsRequired.some((f) => f.type === type),
+            );
+            const micaForm = formsRequired.find((f) => f.type === micaFormType);
+            if (micaFormType && micaForm) {
+              navigation.navigate(MICA_FORM_ROUTES[micaFormType], {
+                quote,
+                quoteId: quote.quoteId,
+                metadata: micaForm.metadata ?? {},
+                ...baseRouteParams,
+              });
+              return;
+            }
+
             const purposeOfUsageForm = formsRequired.find(
               (f) => f.type === 'PURPOSE_OF_USAGE',
             );
@@ -984,9 +994,13 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 ]);
                 await routeAfterAuthentication(quote, amount, depth + 1);
               } else {
+                // Throw instead of returning: a silent return resolves
+                // `continueWithQuote`, leaving a headless session live with
+                // nothing left to complete or fail it.
                 Logger.error(
                   new Error(`Submit of purpose depth exceeded: ${depth}`),
                 );
+                throw new Error(strings('deposit.buildQuote.unexpectedError'));
               }
               return;
             }
@@ -1011,8 +1025,8 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
 
               navigateToAdditionalVerificationCallback({
                 quote,
-                kycUrl: metadata.kycUrl,
-                workFlowRunId: metadata.workFlowRunId,
+                kycUrl: metadata.kycUrl ?? '',
+                workFlowRunId: metadata.workFlowRunId ?? '',
                 amount,
               });
               return;
@@ -1051,7 +1065,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
                 headlessSessionId: hid,
                 amount: resolvedAmount,
                 currency: quote.fiatCurrency || fiatCurrency || undefined,
-                assetId: selectedToken?.assetId,
+                assetId: headlessAssetId ?? selectedToken?.assetId,
               }),
             );
           } else {
@@ -1066,6 +1080,7 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
       navigation,
       baseRouteParams,
       fiatCurrency,
+      headlessAssetId,
       selectedToken?.assetId,
       getKycRequirement,
       getAdditionalRequirements,

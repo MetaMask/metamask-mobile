@@ -3,6 +3,8 @@ import {
   addCurrencySymbol,
   renderFromTokenMinimalUnit,
 } from '../../../../../util/number';
+import { isCryptoDisplayCurrency } from '../../../../../util/isCryptoDisplayCurrency';
+import { getFormatters } from '../../../../hooks/useFormatters';
 import { EarnTokenDetails } from '../../types/lending.types';
 import { TOKENS_REQUIRING_ALLOWANCE_RESET } from '../../constants/token';
 
@@ -39,16 +41,25 @@ export const getEstimatedAnnualRewards = (
     !Number.isNaN(estimatedAnnualRewardsDecimal) &&
     estimatedAnnualRewardsTokenMinimalUnit !== '0'
   ) {
-    // Show cents ($0.50) for small amounts. Otherwise round up to nearest dollar ($2).
-    const numDecimalPlacesToShow = estimatedAnnualRewardsDecimal > 1 ? 0 : 2;
+    // Below 1 keep the currency's own decimals ($0.50, ¥0); above, round up to a whole amount ($2.30 → $3).
+    const isWholeAmount = estimatedAnnualRewardsDecimal > 1;
+    const numDecimalPlacesToShow = isWholeAmount ? 0 : 2;
 
-    estimatedAnnualRewardsFormatted = `${addCurrencySymbol(
-      new BigNumber(estimatedAnnualRewardsDecimal).toFixed(
-        numDecimalPlacesToShow,
-        BigNumber.ROUND_UP,
-      ),
-      currentCurrency,
-    )}`;
+    const roundedRewards = new BigNumber(estimatedAnnualRewardsDecimal)
+      .decimalPlaces(numDecimalPlacesToShow, BigNumber.ROUND_UP)
+      .toNumber();
+    estimatedAnnualRewardsFormatted = isCryptoDisplayCurrency(currentCurrency)
+      ? addCurrencySymbol(
+          roundedRewards.toFixed(numDecimalPlacesToShow),
+          currentCurrency,
+        )
+      : getFormatters().formatCurrency(
+          roundedRewards,
+          currentCurrency.toUpperCase(),
+          isWholeAmount
+            ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+            : undefined,
+        );
     estimatedAnnualRewardsTokenFormatted =
       renderFromTokenMinimalUnit(
         estimatedAnnualRewardsTokenMinimalUnit,

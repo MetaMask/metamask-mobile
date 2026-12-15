@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useSelector } from 'react-redux';
 import { type Hex } from '@metamask/utils';
 import { selectPendingTradeConfiguration } from '@metamask/perps-controller';
 import Engine from '../../../../../core/Engine';
@@ -7,12 +8,27 @@ import { useIsMoneyAccountPaymentOverride } from '../../../../Views/confirmation
 import { useTransactionPayToken } from '../../../../Views/confirmations/hooks/pay/useTransactionPayToken';
 import { usePerpsPayWithToken } from '../../hooks/useIsPerpsBalanceSelected';
 import { useDefaultPayWithTokenWhenNoPerpsBalance } from '../../hooks/useDefaultPayWithTokenWhenNoPerpsBalance';
+import { selectEvmAssetIdEncoder } from '../../../../../selectors/assets/assets-controller';
+import { isSameAssetId } from '../../../../../util/transactions/payment-token';
 
-export function useInitPerpsPaymentToken(initialAsset: string) {
+/**
+ * Seeds the Perps pay-with token for an order. Pass `disabled` for orders
+ * funded from the venue balance (no deposit), which must neither apply a wallet
+ * token nor reset the user's saved selection.
+ *
+ * @param initialAsset - Asset the order is for.
+ * @param options - Hook options.
+ * @param options.disabled - Skip every side effect.
+ */
+export function useInitPerpsPaymentToken(
+  initialAsset: string,
+  { disabled = false }: { disabled?: boolean } = {},
+) {
   const { payToken, setPayToken } = useTransactionPayToken();
+  const encodeAssetId = useSelector(selectEvmAssetIdEncoder);
   const selectedPaymentToken = usePerpsPayWithToken();
   const defaultPayTokenWhenNoPerpsBalance =
-    useDefaultPayWithTokenWhenNoPerpsBalance();
+    useDefaultPayWithTokenWhenNoPerpsBalance(initialAsset);
   // Paying from the Money Account owns the pay token (mUSD on Monad). Letting
   // the allowlist default run would overwrite it and silently switch the
   // funding source back to the EOA.
@@ -32,15 +48,16 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
     appliedPendingTokenRef.current = undefined;
   }
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (disabled) return undefined;
+    return () => {
       Engine.context.PerpsController?.setSelectedPaymentToken?.(null);
-    },
-    [initialAsset],
-  );
+    };
+  }, [initialAsset, disabled]);
 
   useEffect(() => {
     if (
+      disabled ||
       isMoneyAccountSelected ||
       pendingConfigSelectedPaymentToken != null ||
       appliedPendingTokenRef.current != null
@@ -54,8 +71,10 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
         chainId: defaultToken.chainId,
       };
       setPayToken({
-        address: defaultToken.address as Hex,
-        chainId: defaultToken.chainId as Hex,
+        assetId: encodeAssetId({
+          address: defaultToken.address as Hex,
+          chainId: defaultToken.chainId as Hex,
+        }),
       });
       Engine.context.PerpsController?.setSelectedPaymentToken?.({
         description: defaultToken.description,
@@ -70,14 +89,21 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
     appliedPendingTokenRef.current = null;
     Engine.context.PerpsController?.setSelectedPaymentToken?.(null);
   }, [
+    disabled,
     isMoneyAccountSelected,
     pendingConfigSelectedPaymentToken,
     defaultPayTokenWhenNoPerpsBalance,
+    encodeAssetId,
     setPayToken,
   ]);
 
   useEffect(() => {
-    if (isMoneyAccountSelected || !pendingConfigSelectedPaymentToken) return;
+    if (
+      disabled ||
+      isMoneyAccountSelected ||
+      !pendingConfigSelectedPaymentToken
+    )
+      return;
 
     const pendingAddr = pendingConfigSelectedPaymentToken.address;
     const pendingChainId = pendingConfigSelectedPaymentToken.chainId;
@@ -94,16 +120,17 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
       chainId: pendingChainId,
     };
 
+    const pendingAssetId = encodeAssetId({
+      address: pendingAddr as Hex,
+      chainId: pendingChainId as Hex,
+    });
+
     if (
-      payToken?.address !== pendingAddr ||
-      payToken?.chainId !== pendingChainId ||
+      !isSameAssetId(payToken?.assetId, pendingAssetId) ||
       selectedPaymentToken?.address !== pendingAddr ||
       selectedPaymentToken?.chainId !== pendingChainId
     ) {
-      setPayToken({
-        address: pendingAddr as Hex,
-        chainId: pendingChainId as Hex,
-      });
+      setPayToken({ assetId: pendingAssetId });
 
       Engine.context.PerpsController?.setSelectedPaymentToken?.({
         description: pendingConfigSelectedPaymentToken.description,
@@ -112,10 +139,12 @@ export function useInitPerpsPaymentToken(initialAsset: string) {
       });
     }
   }, [
+    disabled,
     initialAsset,
     isMoneyAccountSelected,
     payToken,
     pendingConfigSelectedPaymentToken,
+    encodeAssetId,
     setPayToken,
     selectedPaymentToken,
   ]);

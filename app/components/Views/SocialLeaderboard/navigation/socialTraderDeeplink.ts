@@ -1,9 +1,11 @@
+import Clipboard from '@react-native-clipboard/clipboard';
 import { Platform } from 'react-native';
 import branch from 'react-native-branch';
 import Share from 'react-native-share';
 import { ACTIONS, PROTOCOLS } from '../../../../constants/deeplinks';
 import AppConstants from '../../../../core/AppConstants';
 import {
+  SOCIAL_POST_SUBPATH,
   SOCIAL_PROFILE_POSITION_SUBPATH,
   SOCIAL_PROFILE_SUBPATH,
 } from '../../../../core/DeeplinkManager/util/deeplinks/socialDeeplinkPath';
@@ -14,12 +16,17 @@ import {
   type SocialOgImageRequest,
 } from './socialOgImageService';
 import { logSocialOgShare } from './socialOgShareLog';
+import {
+  resolveSocialSharePromoCode,
+  withSocialSharePromoCode,
+} from './socialSharePromoCode';
 import type { SocialLinkOpenGraph } from './socialShareOpenGraph';
 
 const SHORT_LINK_TIMEOUT_MS = 8000;
 const OG_IMAGE_TIMEOUT_MS = 6000;
 const PROFILE_DEEPLINK_PATH = `${ACTIONS.SOCIAL}/${SOCIAL_PROFILE_SUBPATH}`;
 const POSITION_DEEPLINK_PATH = `${ACTIONS.SOCIAL}/${SOCIAL_PROFILE_POSITION_SUBPATH}`;
+const POST_DEEPLINK_PATH = `${ACTIONS.SOCIAL}/${SOCIAL_POST_SUBPATH}`;
 type SocialShareLinkMode = 'long' | 'branch-short';
 
 /**
@@ -38,14 +45,20 @@ export const SOCIAL_SHARE_LINK_MODE = 'branch-short' as SocialShareLinkMode;
 let shareGeneration = 0;
 let activeShareAbort: AbortController | undefined;
 
+/** Share-time values the card body gets from the share flow, not the screen. */
+export interface SocialShareCardContext {
+  /** The sharer's referral code. Absent when they have none. */
+  promoCode?: string;
+}
+
 /**
  * Builds the card body only once the user has tapped share. Resolve to
  * `undefined` when the screen lacks a required field; the generic card is
  * rendered instead.
  */
-export type BuildSocialOgImageRequest = () => Promise<
-  SocialOgImageRequest | undefined
->;
+export type BuildSocialOgImageRequest = (
+  context: SocialShareCardContext,
+) => Promise<SocialOgImageRequest | undefined>;
 
 /**
  * Universal link for a trader profile. The same URL opens Social V0 or V1
@@ -62,18 +75,19 @@ export const buildSocialTraderDeeplink = (traderId: string): string => {
   return url.toString();
 };
 
+/** The link, in exactly one of `message` or `url`. */
+export type SocialShareContent = { message: string } | { url: string };
+
 /**
- * iOS `Share.share` gives other apps `url`, but the sheet's Copy action
- * copies `message` and ignores `url` when `message` is absent. The link has
- * to be in both fields. Android has no `url` field and shares `message`.
+ * `react-native-share` hands iOS `message` and `url` as separate items, so
+ * passing both shares the link twice. iOS gets `url`, which keeps the link
+ * preview and still works with Copy. Android shares `message` as the text.
  */
 const toShareContent = (
   sharedUrl: string,
   os: typeof Platform.OS,
-): { message: string; url?: string } =>
-  os === 'ios'
-    ? { message: sharedUrl, url: sharedUrl }
-    : { message: sharedUrl };
+): SocialShareContent =>
+  os === 'ios' ? { url: sharedUrl } : { message: sharedUrl };
 
 /**
  * Universal link for a trader position. The same URL opens the shared
@@ -91,25 +105,36 @@ export const buildSocialTraderPositionDeeplink = (
   return url.toString();
 };
 
+/** Universal link for a post, keyed by its published comment ID. */
+export const buildSocialPostDeeplink = (
+  commentId: string,
+  traderId: string,
+): string => {
+  const url = new URL(
+    `${PROTOCOLS.HTTPS}://${AppConstants.MM_IO_UNIVERSAL_LINK_HOST}/${POST_DEEPLINK_PATH}/${encodeURIComponent(commentId)}`,
+  );
+  url.searchParams.set('traderId', traderId);
+  return url.toString();
+};
+
 /**
- * Share payload for a trader profile. iOS puts the URL in both `message`
- * and `url`; Android shares it as the message text.
+ * Share payload for a trader profile. iOS shares the URL as `url`; Android
+ * shares it as the message text.
  */
 export const buildSocialTraderShareContent = (
   traderId: string,
   os: typeof Platform.OS = Platform.OS,
-): { message: string; url?: string } =>
+): SocialShareContent =>
   toShareContent(buildSocialTraderDeeplink(traderId), os);
 
 /**
- * Share payload for a trader position. Same iOS message/url split as a
- * profile, because both go through `Share.share`.
+ * Share payload for a trader position. Same iOS / Android split as a profile.
  */
 export const buildSocialTraderPositionShareContent = (
   positionId: string,
   traderId: string,
   os: typeof Platform.OS = Platform.OS,
-): { message: string; url?: string } =>
+): SocialShareContent =>
   toShareContent(buildSocialTraderPositionDeeplink(positionId, traderId), os);
 
 /**
@@ -311,13 +336,12 @@ const didCompleteNativeShare = (result: {
 }): boolean => result.success === true && result.dismissedAction !== true;
 
 const openShareSheet = (
-  content: { message: string; url?: string },
+  content: SocialShareContent,
   onShared?: () => void,
 ): void => {
   logSocialOgShare('Opening share sheet', content);
   Share.open({
-    message: content.message,
-    ...(content.url ? { url: content.url } : {}),
+    ...content,
     failOnCancel: false,
   })
     .then((result) => {
@@ -343,6 +367,7 @@ export const resolveSocialShareImageUrl = async (
   buildRequest: BuildSocialOgImageRequest,
   signal?: AbortSignal,
   timeoutMs: number = OG_IMAGE_TIMEOUT_MS,
+  context: SocialShareCardContext = {},
 ): Promise<string> => {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -350,7 +375,7 @@ export const resolveSocialShareImageUrl = async (
   logSocialOgShare('Resolving card image', { timeoutMs });
   try {
     const work = (async () => {
-      const built = await buildRequest();
+      const built = await buildRequest(context);
       const request = built ?? { kind: 'generic' as const };
       logSocialOgShare(
         built
@@ -397,39 +422,48 @@ export const toSocialBranchDeeplinkPath = (canonicalUrl: string): string => {
   return `${url.pathname.replace(/^\//, '')}${url.search}`;
 };
 
-const shareLink = (
-  canonicalUrl: string,
+const deliverSocialShareLink = async (
+  routeUrl: string,
   openGraph: SocialLinkOpenGraph | undefined,
-  onShared?: () => void,
+  onLinkReady: (url: string) => void,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> => {
+): Promise<boolean> => {
   const generation = ++shareGeneration;
   activeShareAbort?.abort();
   const controller = new AbortController();
   activeShareAbort = controller;
   const isCurrent = () => generation === shareGeneration;
-  const deeplinkPath = toSocialBranchDeeplinkPath(canonicalUrl);
   logSocialOgShare('Share started', {
     generation,
-    canonicalUrl,
-    deeplinkPath,
+    routeUrl,
     linkMode: SOCIAL_SHARE_LINK_MODE,
     openGraph,
     hasCardBuilder: Boolean(buildOgImageRequest),
   });
 
   return (async () => {
+    const promoCode = await resolveSocialSharePromoCode();
+    if (!isCurrent()) {
+      logSocialOgShare('Share superseded after the promo code step', {
+        generation,
+      });
+      return false;
+    }
+    const canonicalUrl = withSocialSharePromoCode(routeUrl, promoCode);
+    const deeplinkPath = toSocialBranchDeeplinkPath(canonicalUrl);
     let preview = openGraph;
     if (openGraph && buildOgImageRequest) {
       const imageUrl = await resolveSocialShareImageUrl(
         buildOgImageRequest,
         controller.signal,
+        undefined,
+        { promoCode },
       );
       if (!isCurrent()) {
         logSocialOgShare('Share superseded after the card step', {
           generation,
         });
-        return;
+        return false;
       }
       preview = { ...openGraph, imageUrl };
     } else if (!openGraph) {
@@ -439,6 +473,8 @@ const shareLink = (
     }
     logSocialOgShare('Preview ready for link generation', {
       generation,
+      canonicalUrl,
+      deeplinkPath,
       linkMode: SOCIAL_SHARE_LINK_MODE,
       preview,
     });
@@ -457,32 +493,48 @@ const shareLink = (
         generation,
         sharedUrl,
       });
-      return;
+      return false;
     }
-    openShareSheet(toShareContent(sharedUrl, Platform.OS), onShared);
+    onLinkReady(sharedUrl);
+    return true;
   })().catch((error: unknown) => {
     logSocialOgShare('Share flow threw', {
       generation,
       error: error instanceof Error ? error.message : String(error),
     });
+    return false;
   });
 };
+
+const shareLink = async (
+  routeUrl: string,
+  openGraph: SocialLinkOpenGraph | undefined,
+  onShared?: () => void,
+  buildOgImageRequest?: BuildSocialOgImageRequest,
+): Promise<boolean> =>
+  deliverSocialShareLink(
+    routeUrl,
+    openGraph,
+    (url) => openShareSheet(toShareContent(url, Platform.OS), onShared),
+    buildOgImageRequest,
+  );
 
 /**
  * Opens the native share sheet with the configured link type for the profile.
  * Pass `buildOgImageRequest` to use a server-rendered card as the preview
  * image instead of the brand image on `openGraph`.
  *
- * Resolves once the share sheet opens, or when the share ends without one
- * (a newer share replaced it, or it failed). Never rejects. Use it to show
- * progress while the card renders and the link is created.
+ * Resolves `true` once the native share sheet has been requested, or `false`
+ * when the share ended without one (a newer share replaced it, or it failed).
+ * Never rejects. Use it to show progress while the card renders and the link
+ * is created.
  */
 export const shareSocialProfile = (
   traderId: string,
   onShared?: () => void,
   openGraph?: SocialLinkOpenGraph,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> =>
+): Promise<boolean> =>
   shareLink(
     buildSocialTraderDeeplink(traderId),
     openGraph,
@@ -495,8 +547,8 @@ export const shareSocialProfile = (
  * Pass `buildOgImageRequest` to use a server-rendered card as the preview
  * image instead of the brand image on `openGraph`.
  *
- * Resolves once the share sheet opens, or when the share ends without one.
- * Never rejects. See {@link shareSocialProfile}.
+ * Resolves `true` once the native share sheet has been requested, or `false`
+ * when the share ended without one. Never rejects. See {@link shareSocialProfile}.
  */
 export const shareSocialTraderPosition = (
   positionId: string,
@@ -504,10 +556,39 @@ export const shareSocialTraderPosition = (
   onShared?: () => void,
   openGraph?: SocialLinkOpenGraph,
   buildOgImageRequest?: BuildSocialOgImageRequest,
-): Promise<void> =>
+): Promise<boolean> =>
   shareLink(
     buildSocialTraderPositionDeeplink(positionId, traderId),
     openGraph,
     onShared,
+    buildOgImageRequest,
+  );
+
+/** Shares the single-post link using the same flow as position shares. */
+export const shareSocialPost = async (
+  commentId: string,
+  traderId: string,
+  onShared?: () => void,
+  openGraph?: SocialLinkOpenGraph,
+  buildOgImageRequest?: BuildSocialOgImageRequest,
+): Promise<boolean> =>
+  shareLink(
+    buildSocialPostDeeplink(commentId, traderId),
+    openGraph,
+    onShared,
+    buildOgImageRequest,
+  );
+
+/** Copies the same post link the native share sheet would receive. */
+export const copySocialPostLink = async (
+  commentId: string,
+  traderId: string,
+  openGraph?: SocialLinkOpenGraph,
+  buildOgImageRequest?: BuildSocialOgImageRequest,
+): Promise<boolean> =>
+  deliverSocialShareLink(
+    buildSocialPostDeeplink(commentId, traderId),
+    openGraph,
+    (url) => Clipboard.setString(url),
     buildOgImageRequest,
   );

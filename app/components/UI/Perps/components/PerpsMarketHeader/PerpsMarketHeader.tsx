@@ -1,7 +1,11 @@
 import {
+  BadgeWrapper,
+  BadgeWrapperPosition,
+  BadgeWrapperPositionAnchorShape,
   Box,
   BoxAlignItems,
   BoxFlexDirection,
+  BoxJustifyContent,
   ButtonIcon,
   ButtonIconSize,
   FontWeight,
@@ -24,7 +28,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { strings } from '../../../../../../locales/i18n';
 import { ImpactMoment, useHaptics } from '../../../../../util/haptics';
-import { PERPS_COLLATERAL_SYMBOL } from '../../constants/perpsConfig';
+import {
+  PERPS_COLLATERAL_SYMBOL,
+  PROVIDER_CONFIG,
+} from '../../constants/perpsConfig';
+import { usePerpsProvider } from '../../hooks/usePerpsProvider';
 import LivePriceHeader from '../LivePriceDisplay/LivePriceHeader';
 import PerpsMarketIdentity from '../PerpsMarketIdentity';
 import PerpsModeToggle from '../PerpsModeToggle';
@@ -33,12 +41,26 @@ import CapsuleGlass from '../../../../../component-library/components-temp/Capsu
 import HeaderGlass from '../../../../../component-library/components-temp/HeaderGlass';
 import { selectPerpsBrandRefreshEnabled } from '../../../../../selectors/featureFlagController/perpsBrandRefresh';
 import { usePerpsLivePrices } from '../../hooks/stream';
+import { getCrossMarginRatioAlert } from '../../utils/crossMarginSummary';
 import {
   PERPS_MARKET_HEADER_HEIGHT,
   type PerpsMarketHeaderProps,
 } from './PerpsMarketHeader.types';
 
 export { PERPS_MARKET_HEADER_HEIGHT };
+
+/**
+ * Cross margin risk badge on the wallet button. The "!" is the non-colour cue.
+ * The spoken name is the Figma label for the metric.
+ */
+const WALLET_RISK_BADGE = {
+  warning: {
+    backgroundClassName: 'bg-warning-default',
+  },
+  danger: {
+    backgroundClassName: 'bg-error-default',
+  },
+} as const;
 
 const COMPACT_PRICE_ENTER_OFFSET_PX = 8;
 const SUBTITLE_CROSSFADE_HEIGHT = 20;
@@ -57,6 +79,10 @@ const styles = StyleSheet.create({
   },
   sizer: {
     opacity: 0,
+  },
+  walletRiskBadgeText: {
+    fontSize: 10,
+    lineHeight: 12,
   },
 });
 
@@ -90,14 +116,14 @@ const PerpsMarketHeaderCompactPrice = ({
 }: {
   symbol: string;
   currentPrice: number;
-  percentChange24h?: number;
+  percentChange24h?: number | null;
   testIDPrice?: string;
   testIDChange?: string;
 }) => (
   <LivePriceHeader
     symbol={symbol}
     currentPrice={currentPrice}
-    percentChange24h={percentChange24h}
+    percentChange24h={percentChange24h ?? null}
     testIDPrice={testIDPrice}
     testIDChange={testIDChange}
   />
@@ -118,12 +144,14 @@ const PerpsMarketHeader = ({
   showMarketIdentity = true,
   endAccessory,
   onWalletPress,
+  walletRiskTone,
   onFavoritePress,
   isFavorite = false,
   mode,
   onModeChange,
   enableHaptics = false,
   enableModeHaptics = false,
+  providerId,
   scrollY,
   priceSectionHeight,
   currentPrice: currentPriceOverride,
@@ -131,6 +159,10 @@ const PerpsMarketHeader = ({
 }: PerpsMarketHeaderProps) => {
   const { playImpact, playSelection } = useHaptics();
   const isBrandRefresh = useSelector(selectPerpsBrandRefreshEnabled) === true;
+  const { isMultiProviderEnabled } = usePerpsProvider();
+  const badgeProviderId = isMultiProviderEnabled
+    ? (providerId ?? market.providerId ?? PROVIDER_CONFIG.DefaultProvider)
+    : undefined;
   const shouldEnableModeHaptics = enableModeHaptics || enableHaptics;
   const fallbackScrollY = useSharedValue(0);
   const fallbackPriceSectionHeight = useSharedValue(0);
@@ -202,6 +234,7 @@ const PerpsMarketHeader = ({
   }));
 
   const livePrices = usePerpsLivePrices({
+    providerId: market.providerId,
     symbols: [market.symbol],
     throttleMs: 1000,
   });
@@ -227,7 +260,7 @@ const PerpsMarketHeader = ({
         <PerpsMarketHeaderCompactPrice
           symbol={market.symbol}
           currentPrice={currentPrice}
-          percentChange24h={percentChange24h}
+          percentChange24h={percentChange24h ?? null}
           testIDPrice=""
           testIDChange=""
         />
@@ -242,7 +275,7 @@ const PerpsMarketHeader = ({
         <PerpsMarketHeaderCompactPrice
           symbol={market.symbol}
           currentPrice={currentPrice}
-          percentChange24h={percentChange24h}
+          percentChange24h={percentChange24h ?? null}
           testIDPrice={testIDs.headerPrice}
           testIDChange={testIDs.headerPriceChange}
         />
@@ -250,16 +283,66 @@ const PerpsMarketHeader = ({
     </Box>
   );
 
+  const walletRiskAlert = getCrossMarginRatioAlert(walletRiskTone);
+  const walletRiskBadge = walletRiskAlert
+    ? WALLET_RISK_BADGE[walletRiskAlert]
+    : undefined;
+
   const iconButtons = [
     onWalletPress ? (
-      <ButtonIcon
+      <BadgeWrapper
         key="wallet"
-        iconName={IconName.Wallet}
-        size={ButtonIconSize.Md}
-        onPress={handleWalletPress}
-        accessibilityLabel={strings('perps.market_details.wallet')}
-        testID={testIDs.walletButton}
-      />
+        // The wrapper pins itself to the top of the row. Center it with the star.
+        className="self-center"
+        testID={
+          testIDs.walletButton ? `${testIDs.walletButton}-wrapper` : undefined
+        }
+        position={BadgeWrapperPosition.TopRight}
+        positionAnchorShape={BadgeWrapperPositionAnchorShape.Circular}
+        // Pull the badge in so it hugs the wallet glyph's top-right corner and
+        // stays inside the capsule instead of straddling its top edge.
+        positionXOffset={-6}
+        positionYOffset={8}
+        badge={
+          walletRiskBadge ? (
+            <Box
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              alignItems={BoxAlignItems.Center}
+              justifyContent={BoxJustifyContent.Center}
+              className={`size-3 rounded-full ${walletRiskBadge.backgroundClassName}`}
+              testID={
+                testIDs.walletButton
+                  ? `${testIDs.walletButton}-risk-badge`
+                  : undefined
+              }
+            >
+              <Text
+                variant={TextVariant.BodyXs}
+                fontWeight={FontWeight.Bold}
+                color={TextColor.PrimaryInverse}
+                style={styles.walletRiskBadgeText}
+              >
+                !
+              </Text>
+            </Box>
+          ) : null
+        }
+      >
+        <ButtonIcon
+          iconName={IconName.Wallet}
+          size={ButtonIconSize.Md}
+          onPress={handleWalletPress}
+          accessibilityLabel={
+            walletRiskBadge
+              ? `${strings('perps.market_details.wallet')}, ${strings(
+                  'perps.crossMarginSummary.account_ratio',
+                )}`
+              : strings('perps.market_details.wallet')
+          }
+          testID={testIDs.walletButton}
+        />
+      </BadgeWrapper>
     ) : null,
     onFavoritePress ? (
       <ButtonIcon
@@ -283,12 +366,12 @@ const PerpsMarketHeader = ({
       <Box
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
-        twClassName="gap-2"
+        className="gap-2"
       >
         {/* On glass the icons share one capsule, as on the home header. */}
         {isBrandRefresh && iconButtons.length > 0 ? (
           <CapsuleGlass
-            twClassName="gap-1 px-1"
+            className="gap-1 px-1.5"
             testID={`${testIDs.container}-actions-capsule`}
           >
             {iconButtons}
@@ -299,7 +382,6 @@ const PerpsMarketHeader = ({
         {onModeChange && mode ? (
           <PerpsModeToggle
             mode={mode}
-            variant="active"
             onChange={onModeChange}
             enableHaptics={shouldEnableModeHaptics}
             isCapsule={isBrandRefresh}
@@ -314,7 +396,7 @@ const PerpsMarketHeader = ({
       testID={testIDs.container}
       style={styles.container}
       // The glass backdrop replaces the solid background.
-      twClassName={isBrandRefresh ? 'px-4' : 'bg-default px-4'}
+      className={isBrandRefresh ? 'px-4' : 'bg-default px-4'}
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={2}
@@ -329,12 +411,15 @@ const PerpsMarketHeader = ({
         />
       ) : null}
 
-      <Box twClassName="flex-1">
+      <Box className="flex-1">
         {showMarketIdentity ? (
           <PerpsMarketIdentity
             symbol={market.symbol}
             name={market.name}
             maxLeverage={market.maxLeverage}
+            providerId={badgeProviderId}
+            marketKey={market.marketKey}
+            iconProviderId={market.providerId}
             size={32}
             gap={2}
             onPress={onIdentityPress ? handleIdentityPress : undefined}

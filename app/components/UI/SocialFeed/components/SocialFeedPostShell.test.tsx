@@ -1,9 +1,17 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { Position } from '@metamask/social-controllers';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import Routes from '../../../../constants/navigation/Routes';
 import renderWithProvider from '../../../../util/test/renderWithProvider';
+import { TRADER_STAT_ROTATION_MS } from '../utils/traderStats';
 import { SOCIAL_FEED_COPY_TRADE_GEO_BLOCK_TEST_ID } from '../hooks/useCopyTradeToPerps';
 import { reactToComment, removeCommentReaction } from '../commentReactionApi';
 import { translateComment } from '../translateComment';
@@ -14,17 +22,40 @@ import {
 } from '../mocks/socialV1Feed.mock';
 import type { SocialV1FeedPost } from '../types';
 import { SocialFeedSurfaceProvider } from '../SocialFeedSurface';
+import {
+  clearPendingReactionResume,
+  resumePendingReaction,
+  setPendingReactionResume,
+  takePendingReactionResume,
+} from '../reactionResume';
 import SocialFeedPostShell from './SocialFeedPostShell';
 import { SocialFeedPostShellSelectorsIDs } from './SocialFeedPostShell.testIds';
+import { SocialFeedWindowOffsetContext } from './SocialFeedWindowOffsetContext';
 import { ReactionPickerBalloonSelectorsIDs } from './ReactionPickerBalloon.testIds';
-import { playSelection } from '../../../../util/haptics';
+import { SocialCopyCountInfoSheetSelectorsIDs } from './SocialCopyCountInfoSheet.testIds';
+import {
+  ImpactMoment,
+  playImpact,
+  playSelection,
+} from '../../../../util/haptics';
 import { getHardwareTier } from '../../../../util/deviceCapability';
 import {
   REACTION_EMOJI_BURST_PARTICLE_TEST_ID,
   REACTION_EMOJI_BURST_TEST_ID,
 } from './ReactionEmojiBurst';
+import { shareSocialPost } from '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink';
 
 jest.mock('../../../../util/haptics');
+
+jest.mock(
+  '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink',
+  () => ({
+    ...jest.requireActual(
+      '../../../Views/SocialLeaderboard/navigation/socialTraderDeeplink',
+    ),
+    shareSocialPost: jest.fn().mockResolvedValue(true),
+  }),
+);
 
 jest.mock('../../../../util/deviceCapability', () => ({
   ...jest.requireActual('../../../../util/deviceCapability'),
@@ -52,7 +83,24 @@ jest.mock(
   },
 );
 
-jest.mock('../../../Views/SocialLeaderboard/terms/socialTermsAcceptance');
+const mockEnsureSocialTermsAccepted = jest.fn<
+  boolean,
+  [unknown, { onAccepted?: () => void }?]
+>(() => true);
+const mockHasPendingSocialEntry = jest.fn<boolean, []>(() => false);
+jest.mock(
+  '../../../Views/SocialLeaderboard/terms/socialTermsAcceptance',
+  () => ({
+    ...jest.requireActual(
+      '../../../Views/SocialLeaderboard/terms/__mocks__/socialTermsAcceptance',
+    ),
+    ensureSocialTermsAccepted: (
+      navigate: unknown,
+      options?: { onAccepted?: () => void },
+    ) => mockEnsureSocialTermsAccepted(navigate, options),
+    hasPendingSocialEntry: () => mockHasPendingSocialEntry(),
+  }),
+);
 
 jest.mock('../../../../util/social/useSocialProfileId', () => ({
   useSocialProfileId: () => ({
@@ -62,11 +110,11 @@ jest.mock('../../../../util/social/useSocialProfileId', () => ({
 }));
 
 jest.mock('react-native-device-info', () => ({
-  getModel: () => Promise.resolve('iPhone 12'),
-  getApplicationName: () => Promise.resolve('applicationName'),
+  getModel: async () => 'iPhone 12',
+  getApplicationName: async () => 'applicationName',
   getVersion: jest.fn(() => '99.0.0'),
   getSystemVersion: () => '14.5',
-  getBuildNumber: () => Promise.resolve('500'),
+  getBuildNumber: async () => '500',
   hasNotch: () => true,
   getBrand: () => 'Apple',
   getTotalMemorySync: () => 4 * 1024 ** 3,
@@ -197,8 +245,9 @@ const renderShell = (
     onAuthorPress?: (post: SocialV1FeedPost) => void;
     onCopyTrade?: (item: SocialV1FeedPost['item'], commentId?: string) => void;
     onPositionPress?: (post: SocialV1FeedPost) => void;
-    requireSocialProfile?: boolean;
     showCopyTrade?: boolean;
+    allowShare?: boolean;
+    gifVisible?: boolean;
     /** `null` renders with no surface provider, so invented values stay hidden. */
     showMockedFields?: boolean | null;
     /** Feed surface. Sets the Perps order source for that tab. */
@@ -209,6 +258,8 @@ const renderShell = (
       | 'my_profile';
     /** Turns on `aiSocialCommentTranslation` for this render. */
     translationEnabled?: boolean;
+    /** Provides `SocialFeedWindowOffsetContext`, as a Social V1 pager page does. */
+    windowOffsetY?: number;
   },
 ) => {
   const queryClient = new QueryClient({
@@ -217,17 +268,25 @@ const renderShell = (
   const showMockedFields =
     options && 'showMockedFields' in options ? options.showMockedFields : true;
   const renderTree = (currentPost: SocialV1FeedPost) => {
-    const shell = (
+    const postShell = (
       <SocialFeedPostShell
         post={currentPost}
-        requireSocialTerms
-        requireSocialProfile={options?.requireSocialProfile}
         onAuthorPress={options?.onAuthorPress}
         onPositionPress={options?.onPositionPress}
         onCopyTrade={options?.onCopyTrade}
         showCopyTrade={options?.showCopyTrade}
+        allowShare={options?.allowShare}
+        gifVisible={options?.gifVisible}
       />
     );
+    const shell =
+      options?.windowOffsetY === undefined ? (
+        postShell
+      ) : (
+        <SocialFeedWindowOffsetContext.Provider value={options.windowOffsetY}>
+          {postShell}
+        </SocialFeedWindowOffsetContext.Provider>
+      );
     return (
       <QueryClientProvider client={queryClient}>
         {showMockedFields === null ? (
@@ -290,6 +349,9 @@ describe('SocialFeedPostShell', () => {
     jest.clearAllMocks();
     mockGetHardwareTier.mockReturnValue('HIGH');
     mockEnsureSocialProfileOnboarding.mockReturnValue(true);
+    mockEnsureSocialTermsAccepted.mockReturnValue(true);
+    mockHasPendingSocialEntry.mockReturnValue(false);
+    clearPendingReactionResume();
     jest.spyOn(View.prototype, 'measureInWindow').mockImplementation((cb) => {
       cb(20, 100, 40, 24);
     });
@@ -309,6 +371,14 @@ describe('SocialFeedPostShell', () => {
     expect(
       screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
     ).toBeOnTheScreen();
+    await waitFor(
+      () => {
+        expect(
+          screen.getByTestId(ReactionPickerBalloonSelectorsIDs.STRIP),
+        ).toHaveProp('scrollEnabled', true);
+      },
+      { timeout: 5000 },
+    );
 
     fireEvent.press(
       screen.getByTestId(`${ReactionPickerBalloonSelectorsIDs.EMOJI}-🔥`),
@@ -321,6 +391,77 @@ describe('SocialFeedPostShell', () => {
         screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.CHIP}-post-1-🔥`),
       ).toBeOnTheScreen();
     });
+  });
+
+  it('anchors the picker to the reaction row, not the add button', () => {
+    jest
+      .spyOn(View.prototype, 'measureInWindow')
+      .mockImplementation(function measure(this: unknown, cb) {
+        const testID = (this as { props?: { testID?: string } }).props?.testID;
+        if (
+          testID === `${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-post-1`
+        ) {
+          cb(16, 300, 200, 40);
+          return;
+        }
+        cb(200, 320, 36, 36);
+      });
+
+    renderShell(basePost());
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.REACTIONS}-post-1`),
+    );
+
+    expect(
+      screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+    ).toHaveStyle({ left: 16 });
+  });
+
+  it.each([
+    ['outside a pager page', undefined, 300],
+    ['on an iOS pager page that starts below the safe area', 62, 362],
+  ])(
+    'opens the picker at the reaction row window position %s',
+    (_label, windowOffsetY, expectedTop) => {
+      jest
+        .spyOn(View.prototype, 'measureInWindow')
+        .mockImplementation(function measure(this: unknown, cb) {
+          const testID = (this as { props?: { testID?: string } }).props
+            ?.testID;
+          if (
+            testID === `${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-post-1`
+          ) {
+            cb(16, 300, 200, 40);
+            return;
+          }
+          cb(200, 320, 36, 36);
+        });
+
+      renderShell(basePost(), { windowOffsetY });
+
+      fireEvent.press(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.REACTIONS}-post-1`,
+        ),
+      );
+
+      expect(
+        screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).toHaveStyle({ top: expectedTop });
+    },
+  );
+
+  it('plays a light impact when the reaction tray opens', () => {
+    renderShell(basePost({ reactions: [] }));
+
+    fireEvent.press(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.REACTIONS}-post-1`),
+    );
+
+    expect(playImpact).toHaveBeenCalledTimes(1);
+    expect(playImpact).toHaveBeenCalledWith(ImpactMoment.SecondaryCTA);
+    expect(playSelection).not.toHaveBeenCalled();
   });
 
   it('navigates to profile onboarding instead of opening the picker without a linked wallet', () => {
@@ -339,6 +480,62 @@ describe('SocialFeedPostShell', () => {
     expect(
       screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
     ).not.toBeOnTheScreen();
+    expect(playImpact).not.toHaveBeenCalled();
+  });
+
+  describe('resuming the picker after onboarding', () => {
+    const pressAddReaction = () =>
+      fireEvent.press(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.REACTIONS}-post-1`,
+        ),
+      );
+
+    it('opens the picker only once for one tap', () => {
+      mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+      renderShell(basePost({ reactions: [] }));
+      pressAddReaction();
+
+      act(() => {
+        resumePendingReaction();
+      });
+      const resumedAgain = resumePendingReaction();
+
+      expect(resumedAgain).toBe(false);
+      expect(playImpact).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the picker on mount when onboarding already finished', () => {
+      setPendingReactionResume('post-1');
+
+      renderShell(basePost({ reactions: [] }));
+
+      expect(
+        screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).toBeOnTheScreen();
+    });
+
+    it('leaves the tap for onboarding to resume while onboarding is still open', () => {
+      setPendingReactionResume('post-1');
+      mockHasPendingSocialEntry.mockReturnValue(true);
+
+      renderShell(basePost({ reactions: [] }));
+
+      expect(
+        screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).not.toBeOnTheScreen();
+      expect(takePendingReactionResume('post-1')).toBe(true);
+    });
+
+    it('does not open the picker for a tap on another post', () => {
+      setPendingReactionResume('another-post');
+
+      renderShell(basePost({ reactions: [] }));
+
+      expect(
+        screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).not.toBeOnTheScreen();
+    });
   });
 
   it('does not change an existing reaction without a linked wallet', async () => {
@@ -362,7 +559,7 @@ describe('SocialFeedPostShell', () => {
     expect(jest.mocked(removeCommentReaction)).not.toHaveBeenCalled();
   });
 
-  it('closes the balloon when the scrim is pressed', () => {
+  it('closes the balloon when the scrim is pressed', async () => {
     renderShell(basePost({ reactions: [] }));
 
     fireEvent.press(
@@ -372,13 +569,26 @@ describe('SocialFeedPostShell', () => {
       screen.getByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
     ).toBeOnTheScreen();
 
+    await waitFor(
+      () => {
+        expect(
+          screen.getByTestId(ReactionPickerBalloonSelectorsIDs.STRIP),
+        ).toHaveProp('scrollEnabled', true);
+      },
+      { timeout: 5000 },
+    );
     fireEvent.press(
       screen.getByTestId(ReactionPickerBalloonSelectorsIDs.SCRIM),
     );
 
-    expect(
-      screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
-    ).toBeNull();
+    await waitFor(
+      () => {
+        expect(
+          screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+        ).toBeNull();
+      },
+      { timeout: 5000 },
+    );
   });
 
   it('renders the author, comment, position card, and engagement row', () => {
@@ -427,7 +637,7 @@ describe('SocialFeedPostShell', () => {
 
     expect(
       screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.TIMESTAMP}-post-1`),
-    ).toHaveTextContent('7 min ago');
+    ).toHaveTextContent('7m ago');
   });
 
   it('omits the stat line for a trader with no stats', () => {
@@ -436,6 +646,40 @@ describe('SocialFeedPostShell', () => {
     expect(
       screen.queryByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
     ).toBeNull();
+  });
+
+  describe('trader stat line by surface', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('shows every stat inline and static on the live tab', () => {
+      renderShell(basePost(), { location: 'social_live' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS * 3);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('92% win rate·$50K P&L (30d)', { exact: true });
+    });
+
+    it('keeps rotating the stat on the trending tab', () => {
+      renderShell(basePost(), { location: 'social_trending' });
+
+      act(() => {
+        jest.advanceTimersByTime(TRADER_STAT_ROTATION_MS);
+      });
+
+      expect(
+        screen.getByTestId(SocialFeedPostShellSelectorsIDs.TRADER_STAT),
+      ).toHaveTextContent('17.2K followers');
+    });
   });
 
   it('omits optional chrome when comment or gif are absent', () => {
@@ -474,6 +718,17 @@ describe('SocialFeedPostShell', () => {
     expect(
       screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.GIF}-post-1`),
     ).toBeOnTheScreen();
+  });
+
+  it('drops the decoded gif while the row is off screen', () => {
+    renderShell(basePost({ gifUri: 'https://media.test/cat.gif' }), {
+      gifVisible: false,
+    });
+
+    expect(
+      screen.getByTestId(`${SocialFeedPostShellSelectorsIDs.GIF}-post-1`).props
+        .source,
+    ).toBeUndefined();
   });
 
   it('shows the add-reaction button and no zero when the Call has no reactions', () => {
@@ -580,6 +835,69 @@ describe('SocialFeedPostShell', () => {
       });
     });
 
+    it('plays a selection haptic when an existing chip is pressed', async () => {
+      renderShell(basePost());
+
+      fireEvent.press(screen.getByTestId(chipTestId));
+
+      expect(playSelection).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(screen.getByTestId(chipTestId)).toHaveProp(
+          'accessibilityState',
+          {
+            selected: true,
+          },
+        );
+      });
+    });
+
+    it('plays a selection haptic when the reader removes their chip', async () => {
+      jest.mocked(removeCommentReaction).mockResolvedValueOnce({
+        reactions: [{ emotion: '🔥', count: 1 }],
+        userReaction: null,
+      });
+      renderShell(
+        basePost({
+          reactions: [{ emotion: '🔥', count: 2 }],
+          userReaction: '🔥',
+        }),
+      );
+
+      fireEvent.press(screen.getByTestId(chipTestId));
+
+      expect(playSelection).toHaveBeenCalledTimes(1);
+      await waitFor(() => {
+        expect(screen.getByTestId(chipTestId)).toHaveProp(
+          'accessibilityState',
+          {
+            selected: false,
+          },
+        );
+      });
+    });
+
+    it('stays quiet when profile onboarding blocks the chip', () => {
+      mockEnsureSocialProfileOnboarding.mockReturnValueOnce(false);
+      renderShell(basePost());
+
+      fireEvent.press(screen.getByTestId(chipTestId));
+
+      expect(playSelection).not.toHaveBeenCalled();
+      expect(reactToComment).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when a chip is pressed while a reaction is in flight', () => {
+      jest
+        .mocked(reactToComment)
+        .mockImplementationOnce(() => new Promise(() => undefined));
+      renderShell(basePost());
+
+      fireEvent.press(screen.getByTestId(chipTestId));
+      fireEvent.press(screen.getByTestId(chipTestId));
+
+      expect(playSelection).toHaveBeenCalledTimes(1);
+    });
+
     it('removes the reader from their own chip when it is pressed', async () => {
       jest.mocked(removeCommentReaction).mockResolvedValueOnce({
         reactions: [{ emotion: '🔥', count: 1 }],
@@ -601,6 +919,46 @@ describe('SocialFeedPostShell', () => {
     });
   });
 
+  describe('reaction order', () => {
+    const chipId = (emotion: string) =>
+      `${SocialFeedPostShellSelectorsIDs.CHIP}-post-1-${emotion}`;
+
+    it('does not restack chips after the reader reacts', async () => {
+      jest.mocked(reactToComment).mockResolvedValueOnce({
+        reactions: [
+          { emotion: '💀', count: 6 },
+          { emotion: '🔥', count: 5 },
+          { emotion: '❤️', count: 3 },
+          { emotion: '😂', count: 1 },
+          { emotion: '👀', count: 1 },
+        ],
+        userReaction: '💀',
+      });
+      renderShell(
+        basePost({
+          reactions: [
+            { emotion: '🔥', count: 5 },
+            { emotion: '❤️', count: 3 },
+            { emotion: '💀', count: 2 },
+            { emotion: '😂', count: 1 },
+            { emotion: '👀', count: 1 },
+          ],
+          userReaction: null,
+        }),
+      );
+
+      fireEvent.press(screen.getByTestId(chipId('💀')));
+
+      await waitFor(() => {
+        expect(screen.getByTestId(chipId('💀'))).toHaveTextContent('💀6');
+      });
+      const order = screen
+        .getAllByTestId(new RegExp(`^${SocialFeedPostShellSelectorsIDs.CHIP}`))
+        .map((chip) => chip.props.testID);
+      expect(order).toStrictEqual(['🔥', '❤️', '💀', '😂', '👀'].map(chipId));
+    });
+  });
+
   describe('copies count', () => {
     const copiesTestId = `${SocialFeedPostShellSelectorsIDs.COPIES}-post-1`;
 
@@ -608,6 +966,14 @@ describe('SocialFeedPostShell', () => {
       renderShell(basePost({ copyCount: 3 }));
 
       expect(screen.getByTestId(copiesTestId)).toHaveTextContent('3');
+    });
+
+    it('announces the count to screen readers, not just the sheet title', () => {
+      renderShell(basePost({ copyCount: 3 }));
+
+      expect(screen.getByLabelText('3 times copied')).toBe(
+        screen.getByTestId(copiesTestId),
+      );
     });
 
     it('shows a reported zero', () => {
@@ -671,13 +1037,39 @@ describe('SocialFeedPostShell', () => {
       expect(screen.queryByTestId(copiesTestId)).toBeNull();
     });
 
-    it('does not open the reaction picker when the count is pressed', () => {
+    it('explains the count when it is pressed, without opening the reaction picker', () => {
       renderShell(basePost({ copyCount: 3 }));
 
       fireEvent.press(screen.getByTestId(copiesTestId));
 
       expect(
+        screen.getByTestId(SocialCopyCountInfoSheetSelectorsIDs.SHEET),
+      ).toBeOnTheScreen();
+      expect(
         screen.queryByTestId(ReactionPickerBalloonSelectorsIDs.BALLOON),
+      ).toBeNull();
+    });
+
+    it('explains a reported zero when it is pressed', () => {
+      renderShell(basePost({ copyCount: 0 }));
+
+      fireEvent.press(screen.getByTestId(copiesTestId));
+
+      expect(
+        screen.getByTestId(SocialCopyCountInfoSheetSelectorsIDs.SHEET),
+      ).toBeOnTheScreen();
+    });
+
+    it('closes the explainer from its close button', () => {
+      renderShell(basePost({ copyCount: 3 }));
+      fireEvent.press(screen.getByTestId(copiesTestId));
+
+      fireEvent.press(
+        screen.getByTestId(SocialCopyCountInfoSheetSelectorsIDs.CLOSE_BUTTON),
+      );
+
+      expect(
+        screen.queryByTestId(SocialCopyCountInfoSheetSelectorsIDs.SHEET),
       ).toBeNull();
     });
   });
@@ -715,6 +1107,167 @@ describe('SocialFeedPostShell', () => {
     ).toBe('https://cdn.test/alice.png');
   });
 
+  describe('inline share', () => {
+    const shareTestId = `${SocialFeedPostShellSelectorsIDs.SHARE}-post-1`;
+    const copiesTestId = `${SocialFeedPostShellSelectorsIDs.COPIES}-post-1`;
+
+    beforeEach(() => {
+      jest.mocked(shareSocialPost).mockClear();
+    });
+
+    it('shows Share beside the copies count on a published post', () => {
+      renderShell(basePost({ copyCount: 3 }));
+
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+      expect(screen.getByTestId(copiesTestId)).toHaveTextContent('3');
+    });
+
+    it('shows Share when the API sent no copy count', () => {
+      renderShell(basePost());
+
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
+    it('omits the trailing group when Share is in the reactions row and there is no copy count', () => {
+      renderShell(basePost());
+
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+        ),
+      ).toBeNull();
+    });
+
+    it('puts Share outside the copy-count group on a trade-only card, so Share leads the footer', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          copyCount: 3,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      const trailingGroup = screen.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+      );
+
+      expect(within(trailingGroup).getByTestId(copiesTestId)).toBeOnTheScreen();
+      expect(within(trailingGroup).queryByTestId(shareTestId)).toBeNull();
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
+    it('shows Share alone on a trade-only card with no copy count, with no copy-count group', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRAILING_GROUP}-post-1`,
+        ),
+      ).toBeNull();
+    });
+
+    it('hides Share on a pending post', () => {
+      renderShell(basePost({ isPending: true }));
+
+      expect(screen.queryByTestId(shareTestId)).toBeNull();
+    });
+
+    it('hides Share when the feed does not allow sharing', () => {
+      renderShell(basePost(), { allowShare: false });
+
+      expect(screen.queryByTestId(shareTestId)).toBeNull();
+    });
+
+    it('places Share in the reactions row, beside the add-reaction button', () => {
+      renderShell(basePost({ copyCount: 3 }));
+
+      const reactionRow = screen.getByTestId(
+        `${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-post-1`,
+      );
+
+      expect(within(reactionRow).getByTestId(shareTestId)).toBeOnTheScreen();
+      expect(
+        within(reactionRow).getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.REACTIONS}-post-1`,
+        ),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps Share on a trade-only card, which has no reactions row', () => {
+      renderShell(
+        basePost({
+          commentId: undefined,
+          copyCount: 3,
+          position: { positionId: 'position-1' } as Position,
+        }),
+      );
+
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.REACTION_ROW}-post-1`,
+        ),
+      ).toBeNull();
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
+    it('swaps Share for a spinner while the share prepares, then restores Share', async () => {
+      let finishShare: (opened: boolean) => void = () => undefined;
+      jest.mocked(shareSocialPost).mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finishShare = resolve;
+          }),
+      );
+      renderShell(basePost());
+
+      fireEvent.press(screen.getByTestId(shareTestId));
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(
+            `${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-post-1`,
+          ),
+        ).toBeOnTheScreen();
+      });
+      expect(screen.queryByTestId(shareTestId)).toBeNull();
+
+      await act(async () => {
+        finishShare(true);
+      });
+
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(
+            `${SocialFeedPostShellSelectorsIDs.SHARE_SPINNER}-post-1`,
+          ),
+        ).toBeNull();
+      });
+      expect(screen.getByTestId(shareTestId)).toBeOnTheScreen();
+    });
+
+    it('shares the post when Share is pressed', async () => {
+      renderShell(basePost());
+
+      fireEvent.press(screen.getByTestId(shareTestId));
+
+      await waitFor(() => {
+        expect(shareSocialPost).toHaveBeenCalledWith(
+          'comment-1',
+          expect.any(String),
+          expect.any(Function),
+          expect.anything(),
+          expect.any(Function),
+        );
+      });
+    });
+  });
+
   describe('author identity press', () => {
     it('calls onAuthorPress when the identity is pressed', () => {
       const onAuthorPress = jest.fn();
@@ -729,6 +1282,23 @@ describe('SocialFeedPostShell', () => {
 
       expect(onAuthorPress).toHaveBeenCalledTimes(1);
       expect(onAuthorPress).toHaveBeenCalledWith(post);
+    });
+
+    it('opens the author without a linked wallet or accepted terms', () => {
+      mockEnsureSocialTermsAccepted.mockReturnValue(false);
+      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+      const onAuthorPress = jest.fn();
+      const post = basePost();
+      renderShell(post, { onAuthorPress });
+
+      fireEvent.press(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.IDENTITY_PRESS}-post-1`,
+        ),
+      );
+
+      expect(onAuthorPress).toHaveBeenCalledWith(post);
+      expect(mockEnsureSocialTermsAccepted).not.toHaveBeenCalled();
     });
 
     it('does not wrap the identity in a pressable when onAuthorPress is omitted', () => {
@@ -755,6 +1325,24 @@ describe('SocialFeedPostShell', () => {
       );
 
       expect(onPositionPress).toHaveBeenCalledWith(post);
+    });
+
+    it('opens the position without a linked wallet or accepted terms', () => {
+      mockEnsureSocialTermsAccepted.mockReturnValue(false);
+      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
+      const onPositionPress = jest.fn();
+      const post = basePost();
+      renderShell(post, { onPositionPress });
+
+      fireEvent.press(
+        screen.getByTestId(
+          `${SocialFeedPostShellSelectorsIDs.POSITION_PRESS}-post-1`,
+        ),
+      );
+
+      expect(onPositionPress).toHaveBeenCalledWith(post);
+      expect(mockEnsureSocialTermsAccepted).not.toHaveBeenCalled();
+      expect(mockEnsureSocialProfileOnboarding).not.toHaveBeenCalled();
     });
 
     it('keeps copy trade on its own press inside a pressable card', async () => {
@@ -834,6 +1422,24 @@ describe('SocialFeedPostShell', () => {
       mockSelectPerpsEligibility.mockReturnValue(true);
     });
 
+    it('opens the perps order once the Social terms are accepted', async () => {
+      mockEnsureSocialTermsAccepted.mockReturnValueOnce(false);
+      renderShell(basePost());
+
+      fireEvent.press(
+        screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+      mockEnsureSocialTermsAccepted.mock.calls[0][1]?.onAccepted?.();
+
+      await waitFor(() => {
+        expect(mockNavigate).toHaveBeenCalledWith(
+          Routes.PERPS.MODALS.ROOT,
+          expect.anything(),
+        );
+      });
+    });
+
     it('opens a trending-feed perps order with the trending source', async () => {
       renderShell(basePost(), { location: 'social_trending' });
 
@@ -845,7 +1451,10 @@ describe('SocialFeedPostShell', () => {
         expect(mockNavigate).toHaveBeenCalledWith(
           Routes.PERPS.MODALS.ROOT,
           expect.objectContaining({
-            params: expect.objectContaining({ source: 'social_trending' }),
+            params: expect.objectContaining({
+              source: 'social_trending',
+              isCopyTrade: true,
+            }),
           }),
         );
       });
@@ -866,9 +1475,12 @@ describe('SocialFeedPostShell', () => {
             screen: Routes.PERPS.ORDER_REDIRECT,
             params: expect.objectContaining({
               source: 'trader_feed',
-              useBottomSheet: true,
               stayOnCurrentScreen: true,
-              copyTradeOrigin: { commentId: 'comment-1', asset: 'BTC' },
+              copyTradeOrigin: {
+                commentId: 'comment-1',
+                asset: 'BTC',
+                authorId: 'v1-trader-doji',
+              },
             }),
           }),
         );
@@ -891,9 +1503,13 @@ describe('SocialFeedPostShell', () => {
             asset: 'BTC',
             leverage: 40,
             source: 'trader_feed',
-            useBottomSheet: true,
             stayOnCurrentScreen: true,
-            copyTradeOrigin: { commentId: 'comment-1', asset: 'BTC' },
+            isCopyTrade: true,
+            copyTradeOrigin: {
+              commentId: 'comment-1',
+              asset: 'BTC',
+              authorId: 'v1-trader-doji',
+            },
           },
         });
       });
@@ -955,7 +1571,7 @@ describe('SocialFeedPostShell', () => {
         return false;
       });
 
-      renderShell(basePost(), { requireSocialProfile: true });
+      renderShell(basePost());
       fireEvent.press(
         screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
       );
@@ -969,24 +1585,6 @@ describe('SocialFeedPostShell', () => {
       );
     });
 
-    it('copies a trade without a linked wallet when the profile gate is off', async () => {
-      mockEnsureSocialProfileOnboarding.mockReturnValue(false);
-
-      renderShell(basePost());
-      fireEvent.press(
-        screen.getByTestId('social-feed-position-card-copy-trade-item-1'),
-      );
-
-      await waitFor(() => {
-        expect(mockNavigate).toHaveBeenCalledWith(
-          Routes.PERPS.MODALS.ROOT,
-          expect.objectContaining({
-            screen: Routes.PERPS.ORDER_REDIRECT,
-          }),
-        );
-      });
-    });
-
     it('forwards a spot copy only after the linked wallet gate passes', () => {
       mockEnsureSocialProfileOnboarding.mockImplementation(() => {
         mockNavigate(Routes.SOCIAL.PROFILE_ONBOARDING);
@@ -995,10 +1593,7 @@ describe('SocialFeedPostShell', () => {
       const onCopyTrade = jest.fn();
       const item = mockOpenSpotFeedItem({ id: 'item-spot' });
 
-      renderShell(basePost({ item }), {
-        onCopyTrade,
-        requireSocialProfile: true,
-      });
+      renderShell(basePost({ item }), { onCopyTrade });
       fireEvent.press(
         screen.getByTestId('social-feed-position-card-copy-trade-item-spot'),
       );
@@ -1120,7 +1715,7 @@ describe('SocialFeedPostShell', () => {
           screen.getByText('This content is in Korean.'),
         ).toBeOnTheScreen();
       });
-      expect(screen.getByText('Translated to English')).toBeOnTheScreen();
+      expect(screen.getByText('See original')).toBeOnTheScreen();
       expect(announce).toHaveBeenCalledWith(
         'This content is in Korean. Translated to English',
       );

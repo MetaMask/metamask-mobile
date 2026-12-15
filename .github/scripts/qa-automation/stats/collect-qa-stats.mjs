@@ -50,6 +50,8 @@ import { fileURLToPath } from 'url';
 
 import {
   getE2EArtifactDimensions,
+  getAppiumTimingsArtifactDimensions,
+  aggregatePhaseTimingsForQaStats,
   countExecutedTestsFromPlaywrightJson,
   aggregateTimingsFromPlaywrightJson,
   countSkips,
@@ -102,8 +104,19 @@ const PATTERN_PERF_SPEC_FILE = /\.spec\.js$/;
 let _runId = null;
 let _artifactList = null;
 
-/** Successful `push`/`schedule` ci.yml runs on main, newest first. */
-async function listRecentSuccessfulCiRuns() {
+let _successfulCiRunsPromise = null;
+
+/**
+ * Successful `push`/`schedule` ci.yml runs on main, newest first.
+ * Memoized: several collectors (Playwright counts, timings, phase timings,
+ * platform fallback) ask for the same list in one process.
+ */
+function listRecentSuccessfulCiRuns() {
+  _successfulCiRunsPromise ??= fetchRecentSuccessfulCiRuns();
+  return _successfulCiRunsPromise;
+}
+
+async function fetchRecentSuccessfulCiRuns() {
   const headers = {
     Authorization: `Bearer ${GITHUB_TOKEN}`,
     Accept: 'application/vnd.github+json',
@@ -186,7 +199,17 @@ async function getArtifactList() {
   return _artifactList;
 }
 
-async function listRunArtifacts(runId) {
+const _runArtifactsPromises = new Map();
+
+/** Memoized per run ID: the same run's artifact list is read more than once. */
+function listRunArtifacts(runId) {
+  if (!_runArtifactsPromises.has(runId)) {
+    _runArtifactsPromises.set(runId, fetchRunArtifacts(runId));
+  }
+  return _runArtifactsPromises.get(runId);
+}
+
+async function fetchRunArtifacts(runId) {
   const artifacts = [];
   let page = 1;
 
@@ -946,7 +969,11 @@ const PLATFORM_FALLBACK_EVENT = { android: 'push', ios: 'schedule' };
  * selected run lacks a platform, pull it from the newest successful run of the
  * event that runs that platform.
  */
-async function findFallbackPlatformArtifacts(platform) {
+async function findFallbackPlatformArtifacts(
+  platform,
+  parseDims = getE2EArtifactDimensions,
+  label = 'e2e_test_times',
+) {
   const defaultRunId = await getRunId();
   const runs = (await listRecentSuccessfulCiRuns())
     .filter((r) => String(r.id) !== defaultRunId && r.event === PLATFORM_FALLBACK_EVENT[platform])
@@ -956,18 +983,18 @@ async function findFallbackPlatformArtifacts(platform) {
     const runId = String(run.id);
     const artifacts = await listRunArtifacts(runId);
     const matching = artifacts
-      .map((a) => ({ artifact: a, dims: getE2EArtifactDimensions(a.name) }))
+      .map((a) => ({ artifact: a, dims: parseDims(a.name) }))
       .filter(({ dims }) => dims?.platform === platform);
     if (matching.length > 0) {
       console.log(
-        `[e2e_test_times] no ${platform} Appium reports on the selected run; ` +
+        `[${label}] no ${platform} Appium artifacts on the selected run; ` +
           `using ${matching.length} from ci run #${run.run_number} (id=${runId}, event=${run.event})`,
       );
       return matching.map((m) => ({ ...m, source: { runId, artifacts } }));
     }
   }
   console.warn(
-    `[e2e_test_times] no ${platform} Appium reports in the last ${runs.length} fallback run(s)`,
+    `[${label}] no ${platform} Appium artifacts in the last ${runs.length} fallback run(s)`,
   );
   return [];
 }
@@ -1107,6 +1134,64 @@ async function collectE2ETestTimes() {
       `publishing p75 across ${Object.keys(samples).length} retained spec history entries`,
   );
   return { timings, samples, sources };
+}
+
+/**
+ * Collects granular Appium PhaseTimer timings (`appium-timings-*` artifacts)
+ * into flat per-platform avg/p95 ms metrics for Grafana.
+ */
+async function collectE2EPhaseTimings() {
+  const artifacts = await getArtifactList();
+  const timingArtifacts = artifacts
+    .map((a) => ({
+      artifact: a,
+      dims: getAppiumTimingsArtifactDimensions(a.name),
+      source: null,
+    }))
+    .filter(({ dims }) => dims);
+
+  for (const platform of ['android', 'ios']) {
+    if (!timingArtifacts.some(({ dims }) => dims.platform === platform)) {
+      timingArtifacts.push(
+        ...(await findFallbackPlatformArtifacts(
+          platform,
+          getAppiumTimingsArtifactDimensions,
+          'e2e_phase_timings',
+        )),
+      );
+    }
+  }
+
+  console.log(
+    `[e2e_phase_timings] found ${timingArtifacts.length} Appium phase-timing artifact(s)`,
+  );
+  if (timingArtifacts.length === 0) return {};
+
+  const suitePayloads = [];
+  for (const { artifact, dims, source } of timingArtifacts) {
+    const destDir = await downloadArtifact(artifact.name, source);
+    const jsonFiles = await walkFiles(destDir, (name) => name.endsWith('.json'));
+    for (const file of jsonFiles) {
+      try {
+        const payload = JSON.parse(await readFile(file, 'utf8'));
+        suitePayloads.push({
+          platform: dims.platform,
+          suiteTag: dims.suiteTag,
+          payload,
+        });
+      } catch (err) {
+        console.warn(
+          `[e2e_phase_timings] skipping invalid JSON ${file}: ${err.message}`,
+        );
+      }
+    }
+  }
+
+  const result = aggregatePhaseTimingsForQaStats(suitePayloads);
+  console.log(
+    `[e2e_phase_timings] aggregated ${Object.keys(result).length} metric(s) from ${suitePayloads.length} suite file(s)`,
+  );
+  return result;
 }
 
 const MAX_PREVIOUS_QA_STATS_ZIP_BYTES = 50 * 1024 * 1024;
@@ -1327,6 +1412,8 @@ async function collectPerformanceTestCounts() {
 // ---------------------------------------------------------------------------
 
 const FF_REPORT_PATH = 'tests/artifacts/feature-flag-coverage-report.json';
+const ROUTE_COVERAGE_REPORT_PATH =
+  'tests/test-results/route-coverage-report.json';
 
 async function collectFeatureFlagCoverage() {
   console.log('[feature_flags] running coverage report via tsx...');
@@ -1350,6 +1437,39 @@ async function collectFeatureFlagCoverage() {
 }
 
 // ---------------------------------------------------------------------------
+// Route page-object coverage
+// Delegates to the checked-in route coverage report (single source of truth).
+// Requires `yarn install` in the workflow so tsx is available.
+// ---------------------------------------------------------------------------
+
+async function collectRoutePageObjectCoverage() {
+  console.log('[route_coverage] running route coverage report via tsx...');
+  execSync('yarn test:e2e:route-coverage', { stdio: 'pipe' });
+
+  const report = JSON.parse(
+    await readFile(ROUTE_COVERAGE_REPORT_PATH, 'utf8'),
+  );
+  const { summary } = report;
+
+  console.log(
+    `[route_coverage] total: ${summary.totalRoutes}, ` +
+      `covered: ${summary.withPageObject}, ` +
+      `coverage: ${summary.coveragePercentage}%`,
+  );
+
+  return {
+    total_routes: summary.totalRoutes,
+    covered_routes: summary.withPageObject,
+    uncovered_screen_routes: summary.withoutPageObject,
+    not_screen_routes: summary.notAScreen,
+    unregistered_routes: summary.unregistered,
+    stale_registry_entries: summary.staleEntries,
+    coverage_percentage: summary.coveragePercentage,
+    aliased_route_values: report.aliasedRoutes.length,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1366,9 +1486,11 @@ async function main() {
     { namespace: 'integration', collect: collectIntegrationTestCount },
     { namespace: 'e2e', collect: collectE2ECounts },
     { namespace: 'e2e_test_times', collect: collectE2ETestTimes },
+    { namespace: 'e2e_phase_timings', collect: collectE2EPhaseTimings },
     { namespace: 'metametrics', collect: collectMetametricsQaStats },
     { namespace: 'performance', collect: collectPerformanceTestCounts },
     { namespace: 'feature_flags', collect: collectFeatureFlagCoverage },
+    { namespace: 'route_coverage', collect: collectRoutePageObjectCoverage },
   ];
 
   for (const { namespace, collect } of collectors) {

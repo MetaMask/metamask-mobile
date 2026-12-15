@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -7,13 +7,11 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   Text,
   TextColor,
   TextVariant,
+  toast,
+  ToastSeverity,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 
@@ -21,13 +19,10 @@ import type { AppNavigationProp } from '../../../../core/NavigationService/types
 import { strings } from '../../../../../locales/i18n';
 import { useXAuth } from '../../../../hooks/useXAuth';
 import { CommonSelectorsIDs } from '../../../../util/Common.testIds';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../component-library/components/Toast';
 import { ManageProfileSelectorsIDs } from './ManageProfile.testIds';
 import ProfileAvatar from './ProfileAvatar';
 import DisconnectXAccountSheet from './DisconnectXAccountSheet';
+import { getXAccountDisconnectError } from './xAccountDisconnectError';
 import { useManageProfileAnalytics } from '../../../../hooks/useManageProfileAnalytics';
 import { useSelector } from 'react-redux';
 import HeaderStandardGlass from '../../../../component-library/components-temp/HeaderStandardGlass';
@@ -51,7 +46,6 @@ const ManageProfileXAccount = () => {
     disconnect,
     refresh,
   } = useXAuth();
-  const { toastRef } = useContext(ToastContext);
   const trackProfileEdited = useManageProfileAnalytics();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // `pending` is set by the sheet's confirm so a screen that is merely
@@ -101,29 +95,15 @@ const ManageProfileXAccount = () => {
       // `profile_edited` event as the other editors. Tracked here because this
       // screen owns the confirmed disconnect, and only on success.
       trackProfileEdited();
-      // The toast is hosted by the global ToastContext, so it survives the
+      // The toast is hosted by the global Toaster, so it survives the
       // navigation back to Manage profile.
-      toastRef?.current?.showToast({
-        variant: ToastVariants.Plain,
-        labelOptions: [
-          {
-            label: strings('manage_profile.x_account_disconnect_success'),
-            isBold: true,
-          },
-        ],
-        startAccessory: (
-          <Box twClassName="self-start pt-1">
-            <Icon
-              name={IconName.Confirmation}
-              size={IconSize.Lg}
-              color={IconColor.SuccessDefault}
-              testID={
-                ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SUCCESS_ICON
-              }
-            />
-          </Box>
-        ),
-        hasNoTimeout: false,
+      toast({
+        severity: ToastSeverity.Success,
+        title: strings('manage_profile.x_account_disconnect_success'),
+        iconAlertProps: {
+          testID: ManageProfileSelectorsIDs.X_ACCOUNT_DISCONNECT_SUCCESS_ICON,
+        },
+        showCloseButton: false,
       });
     }
     navigation.goBack();
@@ -133,7 +113,6 @@ const ManageProfileXAccount = () => {
     isConnected,
     isDisconnecting,
     navigation,
-    toastRef,
     trackProfileEdited,
   ]);
 
@@ -169,7 +148,8 @@ const ManageProfileXAccount = () => {
 
   const disconnectErrorMessage =
     disconnectPhase === 'pending' && disconnectError && !isDisconnecting
-      ? strings('manage_profile.x_account_disconnect_error')
+      ? (getXAccountDisconnectError(disconnectError) ??
+        strings('manage_profile.x_account_disconnect_error'))
       : null;
 
   const username = xProfile?.username;
@@ -193,7 +173,7 @@ const ManageProfileXAccount = () => {
       />
       <Box
         alignItems={BoxAlignItems.Center}
-        twClassName="flex-1 px-6 pt-8"
+        className="flex-1 px-6 pt-8"
         gap={3}
       >
         <ProfileAvatar
@@ -212,12 +192,12 @@ const ManageProfileXAccount = () => {
         <Text
           variant={TextVariant.BodyMd}
           color={TextColor.TextAlternative}
-          twClassName="text-center"
+          className="text-center"
         >
           {strings('manage_profile.x_account_disconnect_body')}
         </Text>
       </Box>
-      <Box twClassName="px-4 pb-4">
+      <Box className="px-4 pb-4">
         <Button
           variant={ButtonVariant.Primary}
           isDanger

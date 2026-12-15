@@ -106,6 +106,25 @@ const isBullish = ({
 }: Pick<PositionCardHeaderProps, 'direction' | 'side'>): boolean =>
   direction ? direction === 'long' : side !== 'sell';
 
+export const POSITION_CARD_HEADER_PLACEHOLDER_TEST_ID =
+  'position-card-header-placeholder';
+
+/**
+ * Holds a line's height while its figure is not priced yet, so the card is as
+ * tall before prices load as after.
+ */
+const LinePlaceholder: React.FC<{ variant: TextVariant }> = ({ variant }) => (
+  <Text
+    variant={variant}
+    fontWeight={FontWeight.Medium}
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+    testID={POSITION_CARD_HEADER_PLACEHOLDER_TEST_ID}
+  >
+    {' '}
+  </Text>
+);
+
 const OpenHeader: React.FC<PositionCardHeaderProps> = (props) => {
   const {
     avatar,
@@ -130,11 +149,11 @@ const OpenHeader: React.FC<PositionCardHeaderProps> = (props) => {
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
       gap={3}
-      twClassName="w-full min-w-0"
+      className="w-full min-w-0"
       testID={props.testID}
     >
       <PositionTokenAvatar position={avatar} size={AvatarTokenSize.Md} />
-      <Box twClassName="flex-1 min-w-0">
+      <Box className="min-w-0 flex-1">
         <Box
           flexDirection={BoxFlexDirection.Row}
           alignItems={BoxAlignItems.Center}
@@ -146,12 +165,12 @@ const OpenHeader: React.FC<PositionCardHeaderProps> = (props) => {
             fontWeight={FontWeight.Medium}
             color={TextColor.TextDefault}
             numberOfLines={1}
-            twClassName="shrink"
+            className="shrink"
           >
             {symbol}
           </Text>
           {tagLabel ? (
-            <Tag severity={tagSeverity} twClassName="shrink-0">
+            <Tag severity={tagSeverity} className="shrink-0">
               {tagLabel}
             </Tag>
           ) : null}
@@ -176,12 +195,15 @@ const OpenHeader: React.FC<PositionCardHeaderProps> = (props) => {
             {subtitleLabel}
           </Text>
         ) : null}
+        {subtitleLabel ? null : (
+          <LinePlaceholder variant={TextVariant.BodyXs} />
+        )}
       </Box>
       {/* Capped rather than free-growing: a six-figure P&L would otherwise take
         the row and squeeze the symbol it belongs to down to an ellipsis. */}
       <Box
         alignItems={BoxAlignItems.End}
-        twClassName="shrink-0 max-w-[45%] min-w-0"
+        className="min-w-0 max-w-[45%] shrink-0"
       >
         {/* Glyph row, not the slot reel: AnimatedSlotText sizes each digit to a
             `0` but measures the real glyphs. Inter digits are proportional, so a
@@ -203,12 +225,15 @@ const OpenHeader: React.FC<PositionCardHeaderProps> = (props) => {
           <Text
             variant={TextVariant.BodySm}
             fontWeight={FontWeight.Medium}
-            twClassName={pnlClassName(isPnlPositive)}
+            className={pnlClassName(isPnlPositive)}
             numberOfLines={1}
           >
             {pnlValueLabel}
           </Text>
         ) : null}
+        {pnlValueLabel ? null : (
+          <LinePlaceholder variant={TextVariant.BodySm} />
+        )}
         {pnlLabel && live ? (
           <AnimatedNumericText
             animated={!live.reduceMotion}
@@ -224,12 +249,13 @@ const OpenHeader: React.FC<PositionCardHeaderProps> = (props) => {
           <Text
             variant={TextVariant.BodyXs}
             fontWeight={FontWeight.Medium}
-            twClassName={pnlClassName(isPnlPositive)}
+            className={pnlClassName(isPnlPositive)}
             numberOfLines={1}
           >
             {pnlLabel}
           </Text>
         ) : null}
+        {pnlLabel ? null : <LinePlaceholder variant={TextVariant.BodyXs} />}
       </Box>
     </Box>
   );

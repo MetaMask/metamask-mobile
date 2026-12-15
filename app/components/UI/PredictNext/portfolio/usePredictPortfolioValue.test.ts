@@ -3,6 +3,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import { usePredictPortfolio } from '../../Predict/hooks/usePredictPortfolio';
 import {
+  markPolymarketEdgeBlocked,
+  resetPolymarketEdgeBlockedForTesting,
+} from '../../Predict/providers/polymarket/edgeBlock';
+import {
   PredictPositionStatus,
   type PredictPosition,
 } from '../../Predict/types';
@@ -69,9 +73,12 @@ jest.mock(
   }),
 );
 
+let mockReduxState: unknown;
+
 jest.mock('react-redux', () => ({
   ...jest.requireActual('react-redux'),
-  useSelector: (selector: () => unknown) => selector(),
+  useSelector: (selector: (state: unknown) => unknown) =>
+    selector(mockReduxState),
 }));
 
 jest.mock('../availability', () => ({ usePredictAvailability: jest.fn() }));
@@ -175,9 +182,15 @@ const expectNothingRead = () => {
 describe('usePredictPortfolioValue', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetPolymarketEdgeBlockedForTesting();
+    mockReduxState = undefined;
     mockGetBalance.mockResolvedValue(12.5);
     mockGetPositions.mockResolvedValue(POSITIONS);
     mockEnsurePolygonNetworkExists.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    resetPolymarketEdgeBlockedForTesting();
   });
 
   describe('while the legacy implementation is active', () => {
@@ -287,6 +300,41 @@ describe('usePredictPortfolioValue', () => {
         ],
         wrapper: createWrapper(),
       });
+    });
+
+    it('keeps a zero Kalshi balance ready and Kalshi errors as error regardless of Polymarket restriction', async () => {
+      mockReduxState = {
+        engine: {
+          backgroundState: {
+            PredictController: {
+              eligibility: { status: 'ineligible', country: 'US' },
+            },
+          },
+        },
+      };
+      markPolymarketEdgeBlocked();
+      givenPredict({ venue: KALSHI });
+      mockMessengerCall.mockResolvedValue({
+        ...KALSHI_SUMMARY,
+        totalValue: '0',
+      });
+
+      const { result } = renderHook(() => usePredictPortfolioValue(), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() =>
+        expect(result.current).toEqual({ status: 'ready', valueUsd: 0 }),
+      );
+
+      mockMessengerCall.mockRejectedValue(new Error('Summary failed'));
+      const errorHook = renderHook(() => usePredictPortfolioValue(), {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() =>
+        expect(errorHook.result.current).toEqual({ status: 'error' }),
+      );
     });
   });
 
