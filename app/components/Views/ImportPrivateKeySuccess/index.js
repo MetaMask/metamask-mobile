@@ -5,7 +5,6 @@ import {
   Text,
   View,
   StyleSheet,
-  InteractionManager,
   BackHandler,
 } from 'react-native';
 import PropTypes from 'prop-types';
@@ -13,6 +12,7 @@ import { fontStyles } from '../../../styles/common';
 import Icon from 'react-native-vector-icons/Ionicons';
 import MaterialIcon from 'react-native-vector-icons/MaterialIcons';
 import { strings } from '../../../../locales/i18n';
+import { bindHardwareBackAfterEnter } from '../../../util/navigation/bindHardwareBackAfterEnter';
 import Device from '../../../util/device';
 import { ScreenshotDeterrent } from '../../UI/ScreenshotDeterrent';
 import { ThemeContext, mockTheme } from '../../../util/theme';
@@ -77,6 +77,7 @@ const createStyles = (colors) =>
  */
 class ImportPrivateKeySuccess extends PureComponent {
   backHandlerSubscription = null;
+  releaseHardwareBack = null;
 
   static propTypes = {
     /**
@@ -86,23 +87,33 @@ class ImportPrivateKeySuccess extends PureComponent {
   };
 
   componentDidMount = () => {
-    InteractionManager.runAfterInteractions(() => {
-      this.backHandlerSubscription = BackHandler.addEventListener(
-        'hardwareBackPress',
-        this.handleBackPress,
-      );
-    });
+    const { navigation } = this.props;
+    const canListen =
+      navigation &&
+      typeof navigation.addListener === 'function' &&
+      typeof navigation.isFocused === 'function';
+
+    this.releaseHardwareBack = bindHardwareBackAfterEnter(
+      canListen ? navigation : undefined,
+      () => {
+        this.backHandlerSubscription = BackHandler.addEventListener(
+          'hardwareBackPress',
+          this.handleBackPress,
+        );
+        return this.backHandlerSubscription;
+      },
+    );
   };
 
   componentWillUnmount = () => {
-    InteractionManager.runAfterInteractions(() => {
-      this.backHandlerSubscription?.remove?.();
-      this.backHandlerSubscription = null;
-    });
+    this.releaseHardwareBack?.();
+    this.releaseHardwareBack = null;
+    this.backHandlerSubscription = null;
   };
 
   handleBackPress = () => {
-    this.props.navigation.popToTop();
+    this.dismiss();
+    return true;
   };
 
   dismiss = () => {

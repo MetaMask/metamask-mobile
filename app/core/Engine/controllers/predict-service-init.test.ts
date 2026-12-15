@@ -681,6 +681,22 @@ describe('Predict service initialization', () => {
       ...update,
       observedAtByField: { status: update.observedAt },
     });
+
+    const cardEventId = 'KXNFLGAME-26SEP08DALPHI' as PredictEntityId;
+    messenger.call(
+      'PredictLiveDataService:watchEvents',
+      KALSHI_VENUE_ID,
+      [cardEventId],
+      { marketScope: 'card' },
+    );
+    await Promise.resolve();
+
+    expect(initCall).toHaveBeenCalledWith(
+      'PredictMarketDataService:getEvent',
+      KALSHI_VENUE_ID,
+      cardEventId,
+      { allowListSnapshot: true },
+    );
     controller.destroy();
   });
 

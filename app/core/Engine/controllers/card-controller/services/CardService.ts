@@ -1,4 +1,5 @@
 import { create, isAxiosError, type AxiosInstance } from 'axios';
+import { validate as isUuid } from 'uuid';
 import Logger from '../../../../../util/Logger';
 import { CardProviderIds, type CardProviderId } from '../provider-types';
 import type { CardClientInfo, CardLink, CardLinkWriteBody } from '../types';
@@ -8,6 +9,7 @@ import type { CardApiSupportedRegionsResponse } from './card-supported-regions.t
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 const CARD_LINKS_PATH = '/v1/card/links';
+const BAANX_REGISTRATION_PATH = `${CARD_LINKS_PATH}/baanx/registration`;
 
 export const CARD_LINK_CLIENT_NOT_ALLOWED = 'CARD_LINK_CLIENT_NOT_ALLOWED';
 
@@ -60,7 +62,7 @@ const toCardLink = (item: unknown): CardLink | null => {
 
 interface CardServiceRequest {
   path: string;
-  method: 'GET' | 'PUT';
+  method: 'GET' | 'PUT' | 'POST';
   bearerToken?: string;
   body?: unknown;
   withClientHeaders?: boolean;
@@ -141,6 +143,24 @@ export class CardService {
       body,
       withClientHeaders: true,
     });
+  }
+
+  async postBaanxRegistration(bearerToken: string): Promise<string> {
+    const data = await this.request<{ userExternalId?: unknown } | null>({
+      path: BAANX_REGISTRATION_PATH,
+      method: 'POST',
+      bearerToken,
+      withClientHeaders: true,
+    });
+    const reference = data?.userExternalId;
+    if (typeof reference !== 'string' || !isUuid(reference)) {
+      throw new CardApiError(
+        200,
+        BAANX_REGISTRATION_PATH,
+        'Expected a registration reference',
+      );
+    }
+    return reference;
   }
 
   private buildHeaders({

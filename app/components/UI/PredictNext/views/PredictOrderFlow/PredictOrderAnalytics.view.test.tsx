@@ -416,6 +416,26 @@ describe('Predict Order analytics', () => {
     );
   }, 30000);
 
+  it('sends a dollar quick chip as preset_usd_25 on the amount it set', async () => {
+    // The preview must echo the chip's $25, or the sheet reads it as invalid.
+    stubRoutes({ ...makeBuyPreview(), requestedAmount: '25.00' });
+    renderApp();
+
+    fireEvent.press(await screen.findByTestId(BUY_BUTTON));
+    await screen.findByTestId(PredictOrderFlowTestIds.SHEET);
+    fireEvent.press(
+      screen.getByTestId(PredictOrderFlowTestIds.QUICK_AMOUNT('25')),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId(PredictOrderFlowTestIds.REVIEW)).toBeEnabled(),
+    );
+
+    await waitFor(() => expect(withStatus('preview_viewed')).toHaveLength(1));
+    expect(withStatus('preview_viewed')[0]).toMatchObject({
+      amount_entry_method: 'preset_usd_25',
+    });
+  });
+
   it('sends a Cash Out as order_action sell, with proceeds and the fraction sold', async () => {
     stubRoutes(makePredictNextSellPreview({ requestedContracts: 75 }), {
       body: makePredictNextSellReceipt(),

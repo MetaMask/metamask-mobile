@@ -12,7 +12,10 @@ import type {
   CollectiblesQueryOptions,
 } from './collectiblesApiQuery.types';
 
-/** Full API response. Only unfiltered holdings use the complete offline snapshot. */
+/**
+ * Filters apply to items only. Balance and ordered categories cover the whole
+ * wallet. Only unfiltered holdings use the complete offline snapshot.
+ */
 export function useCollectiblesWalletCards(
   address: string,
   filters: CollectiblesListFilters = {},

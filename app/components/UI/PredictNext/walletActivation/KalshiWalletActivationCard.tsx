@@ -33,7 +33,7 @@ import type { VenueActionGuard } from '../venueRestrictions';
 import { createKalshiActivationClient } from './createKalshiActivationClient';
 import type { KalshiPayoutDestinationMode } from './kalshiPayoutDestination';
 import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
-import { useKalshiActivationStatus } from './useKalshiActivationStatus';
+import type { KalshiActivationStatusRead } from './useKalshiActivationStatus';
 import { useKalshiWalletActivation } from './useKalshiWalletActivation';
 import { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
@@ -48,7 +48,7 @@ const ActivationCardContent = ({
   onOpenPress,
   networkTier,
   hardwareTier,
-  refresh,
+  onActivationConfirmed,
 }: {
   client: KalshiOnboardingClient;
   walletAddress: string;
@@ -59,7 +59,8 @@ const ActivationCardContent = ({
   onOpenPress: () => void;
   networkTier: NetworkTier | null;
   hardwareTier: HardwareTier | null;
-  refresh: () => void;
+  /** Applies the activation the flow confirmed to Home's status. */
+  onActivationConfirmed: () => void;
 }) => {
   const activation = useKalshiWalletActivation({
     client,
@@ -87,16 +88,17 @@ const ActivationCardContent = ({
         });
       }
       // Keep the sheet on its done step until the user closes it. When it is
-      // already closed, refresh so the card disappears now.
+      // already closed, apply the confirmed activation so the card goes now.
+      // The flow's own poll saw `active`; no second read decides it.
       if (!open) {
-        refresh();
+        onActivationConfirmed();
       }
     },
   });
   const handleDismiss = () => {
     setOpen(false);
     if (activation.state.step === 'done') {
-      refresh();
+      onActivationConfirmed();
     }
   };
   const shownAddress =
@@ -134,11 +136,15 @@ interface KalshiWalletActivationCardProps {
    * card's action shows the unavailable sheet instead. Entering Home never
    * opens the sheet; it opens only from the card's action. */
   setupGuard: SetupGuard;
+  /** Home's onboarding status read. The card shows while it says
+   * `approved`, and applies a confirmed activation to it. */
+  activationStatus: KalshiActivationStatusRead;
 }
 
 const KalshiCard = ({
   venueId,
   setupGuard,
+  activationStatus: status,
 }: KalshiWalletActivationCardProps) => {
   const config = useSelector(selectPredictConfig);
   const signedIn = useSelector(selectIsSignedIn);
@@ -170,7 +176,6 @@ const KalshiCard = ({
     () => (enabled ? createKalshiActivationClient() : undefined),
     [enabled],
   );
-  const status = useKalshiActivationStatus({ client, enabled });
   if (!client || !walletAddress || !mode || status.status !== 'approved')
     return null;
   return (
@@ -186,7 +191,7 @@ const KalshiCard = ({
       onOpenPress={() => setupGuard.guard('setup', () => setOpen(true))}
       networkTier={networkTier}
       hardwareTier={hardwareTier}
-      refresh={status.refresh}
+      onActivationConfirmed={status.confirmActive}
     />
   );
 };
@@ -194,7 +199,12 @@ const KalshiCard = ({
 export const KalshiWalletActivationCard = ({
   venueId,
   setupGuard,
+  activationStatus,
 }: KalshiWalletActivationCardProps) =>
   venueId === KALSHI_VENUE_ID ? (
-    <KalshiCard venueId={venueId} setupGuard={setupGuard} />
+    <KalshiCard
+      venueId={venueId}
+      setupGuard={setupGuard}
+      activationStatus={activationStatus}
+    />
   ) : null;

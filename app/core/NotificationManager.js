@@ -18,6 +18,7 @@ import {
   TransactionStatus,
   TransactionType,
 } from '@metamask/transaction-controller';
+import { PREDICT_DEPOSIT_TYPES } from '../constants/predict-transactions';
 import { endTrace, trace, TraceName } from '../util/trace';
 import { hasTransactionType } from '../components/Views/confirmations/utils/transaction';
 import TransactionTypes from './TransactionTypes';
@@ -32,9 +33,7 @@ export const SKIP_NOTIFICATION_TRANSACTION_TYPES = [
   TransactionType.perpsDeposit,
   TransactionType.perpsDepositAndOrder,
   TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictDepositAndOrder,
-  TransactionType.predictKalshiDeposit,
+  ...PREDICT_DEPOSIT_TYPES,
   TransactionType.predictClaim,
   TransactionType.predictWithdraw,
 ];

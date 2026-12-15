@@ -3,6 +3,8 @@ jest.mock('../utils', () => ({
   encodeErc1155Approve: jest.fn(({ spender }) => `setApproval:${spender}`),
 }));
 
+import { ethers } from 'ethers';
+import { encodeApprove } from '../utils';
 import { compileRequirementTransactions } from './compileRequirementTransactions';
 import type { V2AllowanceRequirement } from './v2AllowanceRequirements';
 
@@ -35,5 +37,9 @@ describe('compileRequirementTransactions', () => {
         value: '0',
       },
     ]);
+    expect(encodeApprove).toHaveBeenCalledWith({
+      spender: '0x2000000000000000000000000000000000000000',
+      amount: ethers.constants.MaxUint256.toBigInt(),
+    });
   });
 });
