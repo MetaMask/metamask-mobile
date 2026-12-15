@@ -544,6 +544,21 @@ describe('AccountListFooter', () => {
       expect(frames).toHaveLength(1);
     });
 
+    it('shows a disabled adding state when the footer returns before the frame', () => {
+      holdFrames();
+      const props = {
+        walletId: mockWalletId,
+        onAccountCreated: jest.fn(),
+      };
+      const { getByText, rerender } = render(<AccountListFooter {...props} />);
+
+      fireEvent.press(getByText('Add account'));
+      rerender(<AccountListFooter {...props} visible={false} />);
+      rerender(<AccountListFooter {...props} />);
+
+      expect(getByText('Adding account...')).toBeDisabled();
+    });
+
     it('creates once for the original wallet when its footer disappears before the frame', async () => {
       const frames = holdFrames();
       const onAccountCreated = jest.fn();
@@ -554,9 +569,6 @@ describe('AccountListFooter', () => {
       const { getByText, rerender } = render(<AccountListFooter {...props} />);
 
       fireEvent.press(getByText('Add account'));
-      rerender(<AccountListFooter {...props} visible={false} />);
-      rerender(<AccountListFooter {...props} />);
-      expect(getByText('Adding account...')).toBeDisabled();
       rerender(<AccountListFooter {...props} visible={false} />);
       await act(async () => {
         frames[0]?.(0);
