@@ -226,6 +226,40 @@ const breakdown: BreakdownData = {
   },
 };
 
+const mockSettledZeroPortfolioTreatment = () => {
+  mockShowFundingList = true;
+  jest.mocked(useBalanceBreakdown).mockReturnValue({
+    ...breakdown,
+    hero: {
+      ...breakdown.hero,
+      totalFiat: 0,
+      status: 'ready',
+      isPartiallyLoaded: false,
+      hasErroredSlice: false,
+    },
+    slices: {
+      ...breakdown.slices,
+      money: makeSlice('money', { valueFiat: 0, percentOfTotal: 0 }),
+      tokens: makeSlice('tokens', { valueFiat: 0, percentOfTotal: 0 }),
+      perps: makeSlice('perps', {
+        valueFiat: 0,
+        percentOfTotal: 0,
+        isVisible: false,
+      }),
+      predict: makeSlice('predict', {
+        valueFiat: 0,
+        percentOfTotal: 0,
+        isVisible: false,
+      }),
+      defi: makeSlice('defi', {
+        valueFiat: 0,
+        percentOfTotal: 0,
+        isVisible: false,
+      }),
+    },
+  });
+};
+
 describe('getHomepageBalanceColor', () => {
   it('returns muted text while the aggregate is partially loaded', () => {
     const color = getHomepageBalanceColor(true);
@@ -1023,37 +1057,7 @@ describe('HomepageBalanceBreakdown', () => {
   });
 
   it('hides action children for zero-balance funding-list treatment', () => {
-    mockShowFundingList = true;
-    jest.mocked(useBalanceBreakdown).mockReturnValue({
-      ...breakdown,
-      hero: {
-        ...breakdown.hero,
-        totalFiat: 0,
-        status: 'ready',
-        isPartiallyLoaded: false,
-        hasErroredSlice: false,
-      },
-      slices: {
-        ...breakdown.slices,
-        money: makeSlice('money', { valueFiat: 0, percentOfTotal: 0 }),
-        tokens: makeSlice('tokens', { valueFiat: 0, percentOfTotal: 0 }),
-        perps: makeSlice('perps', {
-          valueFiat: 0,
-          percentOfTotal: 0,
-          isVisible: false,
-        }),
-        predict: makeSlice('predict', {
-          valueFiat: 0,
-          percentOfTotal: 0,
-          isVisible: false,
-        }),
-        defi: makeSlice('defi', {
-          valueFiat: 0,
-          percentOfTotal: 0,
-          isVisible: false,
-        }),
-      },
-    });
+    mockSettledZeroPortfolioTreatment();
 
     const { queryByTestId } = render(
       <HomepageBalanceBreakdown>
@@ -1065,37 +1069,7 @@ describe('HomepageBalanceBreakdown', () => {
   });
 
   it('hides Money rows for zero-balance funding-list treatment', () => {
-    mockShowFundingList = true;
-    jest.mocked(useBalanceBreakdown).mockReturnValue({
-      ...breakdown,
-      hero: {
-        ...breakdown.hero,
-        totalFiat: 0,
-        status: 'ready',
-        isPartiallyLoaded: false,
-        hasErroredSlice: false,
-      },
-      slices: {
-        ...breakdown.slices,
-        money: makeSlice('money', { valueFiat: 0, percentOfTotal: 0 }),
-        tokens: makeSlice('tokens', { valueFiat: 0, percentOfTotal: 0 }),
-        perps: makeSlice('perps', {
-          valueFiat: 0,
-          percentOfTotal: 0,
-          isVisible: false,
-        }),
-        predict: makeSlice('predict', {
-          valueFiat: 0,
-          percentOfTotal: 0,
-          isVisible: false,
-        }),
-        defi: makeSlice('defi', {
-          valueFiat: 0,
-          percentOfTotal: 0,
-          isVisible: false,
-        }),
-      },
-    });
+    mockSettledZeroPortfolioTreatment();
 
     const { queryByTestId } = render(<HomepageBalanceBreakdown />);
 
