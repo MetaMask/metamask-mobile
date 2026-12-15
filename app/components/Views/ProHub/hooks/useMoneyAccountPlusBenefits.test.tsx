@@ -256,6 +256,33 @@ describe('useMoneyAccountPlusBenefits', () => {
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Loading);
   });
 
+  it('exposes lifetime waived fees from a stored benefits snapshot', () => {
+    const benefits: SubscriptionBenefitsState = {
+      ...BENEFITS,
+      swaps: { ...BENEFITS.swaps, lifetimeWaivedFeeMicroUsd: 1_200_000 },
+      perps: { ...BENEFITS.perps, lifetimeWaivedFeeMicroUsd: 800_000 },
+      predict: { ...BENEFITS.predict, lifetimeWaivedFeeMicroUsd: 250_000 },
+    };
+
+    const { result } = renderBenefits(createState({ benefits }));
+
+    expect(result.current.lifetimeEarnings).toEqual({
+      swaps: 1_200_000,
+      perps: 800_000,
+      predict: 250_000,
+    });
+  });
+
+  it('uses zero for missing lifetime waived fees', () => {
+    const { result } = renderBenefits(createState({ benefits: BENEFITS }));
+
+    expect(result.current.lifetimeEarnings).toEqual({
+      swaps: 0,
+      perps: 0,
+      predict: 0,
+    });
+  });
+
   it('hides the section without fetching for an entitled past_due subscriber with a persisted snapshot', () => {
     const { result } = renderBenefits(
       createState({
@@ -267,6 +294,11 @@ describe('useMoneyAccountPlusBenefits', () => {
     expect(mockGetBenefits).not.toHaveBeenCalled();
     expect(result.current.status).toBe(MoneyAccountPlusBenefitsStatus.Empty);
     expect(result.current.items).toEqual([]);
+    expect(result.current.lifetimeEarnings).toEqual({
+      swaps: 0,
+      perps: 0,
+      predict: 0,
+    });
     expect(result.current.resetsOn).toBeUndefined();
   });
 
@@ -309,6 +341,41 @@ describe('useMoneyAccountPlusBenefits', () => {
       );
     },
   );
+
+  it('exposes lifetime waived fees from a paused response instead of stored benefits', async () => {
+    const pausedBenefits = {
+      ...PAUSED_BENEFITS_RESPONSE,
+      products: {
+        swaps: {
+          ...PAUSED_BENEFITS_RESPONSE.products.swaps,
+          lifetimeWaivedFeeMicroUsd: 1_200_000,
+        },
+        perps: {
+          ...PAUSED_BENEFITS_RESPONSE.products.perps,
+          lifetimeWaivedFeeMicroUsd: 800_000,
+        },
+        predict: {
+          ...PAUSED_BENEFITS_RESPONSE.products.predict,
+          lifetimeWaivedFeeMicroUsd: 250_000,
+        },
+      },
+    };
+    mockGetPausedBenefits.mockResolvedValue(pausedBenefits);
+
+    const { result } = renderBenefits(
+      createState({
+        benefits: BENEFITS,
+        subscriptionStatus: SUBSCRIPTION_STATUSES.paused,
+      }),
+    );
+    await waitFor(() => expect(result.current.benefitsPaused).toBe(true));
+
+    expect(result.current.lifetimeEarnings).toEqual({
+      swaps: 1_200_000,
+      perps: 800_000,
+      predict: 250_000,
+    });
+  });
 
   it('hides member pricing when a paused membership has no benefit window', async () => {
     mockGetPausedBenefits.mockResolvedValue({

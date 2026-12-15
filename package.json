@@ -192,6 +192,12 @@
       "prettier --write"
     ]
   },
+  "previewBuilds": {
+    "@metamask/subscription-controller": {
+      "type": "non-breaking",
+      "previewVersion": "19.0.0-preview-3bdb3d4"
+    }
+  },
   "resolutions": {
     "@metamask/seedless-onboarding-controller": "13.0.0",
     "uniffi-bindgen-react-native": "0.31.0-2",
