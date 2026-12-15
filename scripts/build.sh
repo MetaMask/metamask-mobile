@@ -593,6 +593,11 @@ buildExpoUpdate() {
 	# Run platforms based on OTA_PUSH_PLATFORM environment variable (default: all)
 	# Run sequentially to avoid LavaMoat lockdown serializer conflicts
 	# when bundling multiple platforms simultaneously
+	#
+	# --clear-cache is required: Babel inlines process.env (secrets included) at
+	# transform time, and Expo CLI disables Metro's resetCache unless --clear is
+	# passed. The transform cache is not keyed on env, so a cache written by any
+	# earlier bundle without the secrets would otherwise ship them as undefined.
 	OTA_PUSH_PLATFORM="${OTA_PUSH_PLATFORM:-all}"
 	
 	# Track exit codes to ensure failures propagate
@@ -607,6 +612,7 @@ buildExpoUpdate() {
 			--private-key-path "./keys/private-key.pem" \
 			--message "${UPDATE_MESSAGE}" \
 			--non-interactive \
+			--clear-cache \
 			--emit-metadata
 		ios_exit_code=$?
 		
@@ -623,6 +629,7 @@ buildExpoUpdate() {
 			--private-key-path "./keys/private-key.pem" \
 			--message "${UPDATE_MESSAGE}" \
 			--non-interactive \
+			--clear-cache \
 			--emit-metadata
 		android_exit_code=$?
 		
