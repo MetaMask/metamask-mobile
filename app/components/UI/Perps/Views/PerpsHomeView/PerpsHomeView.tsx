@@ -1242,7 +1242,7 @@ const PerpsHomeView = () => {
           iconName={IconName.Setting}
           size={ButtonIconSize.Md}
           onPress={handleSettingsPress}
-          accessibilityLabel="Settings"
+          accessibilityLabel={strings('perps.settings.title')}
           testID={PerpsHomeViewSelectorsIDs.SETTINGS_BUTTON}
           className={headerIconClassName}
           hitSlop={headerIconHitSlop}

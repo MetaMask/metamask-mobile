@@ -162,6 +162,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   isVisible,
   onClose,
   buttonLocation,
+  providerId,
   testID = PerpsBalanceBottomSheetSelectorsIDs.CONTAINER,
 }) => {
   const bottomSheetRef = useRef<BottomSheetRef>(null);
@@ -186,11 +187,11 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   );
   // With two or more venues reporting, the sheet is the per-exchange breakdown:
   // each row carries its own deposit and withdraw, so the combined available,
-  // unrealized P&L, cross margin summary and the Add funds / Withdraw footer
-  // are intentionally not drawn. TAT-4415 scopes this as the "simple version"
-  // and defers a cross-margin-aware design to TAT-4410, because a single
-  // account ratio across venues would mislead (margin is per venue). One venue,
-  // or Lighter off, keeps the full single-pool sheet below.
+  // unrealized P&L and the Add funds / Withdraw footer are intentionally not
+  // drawn. Margin is per venue, so the cross margin summary shows one venue's
+  // metrics (`providerId`, else the order venue) under that venue's name, never
+  // a combined ratio. One venue, or Lighter off, keeps the full single-pool
+  // sheet below.
   const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
   const {
     hasCrossExposure,
@@ -199,7 +200,8 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     accountLeverage,
     crossMarginUsage,
     tone,
-  } = usePerpsCrossMarginSummary({ enabled: isVisible });
+    providerId: summaryProviderId,
+  } = usePerpsCrossMarginSummary({ enabled: isVisible, providerId });
   const [activeTooltip, setActiveTooltip] =
     useState<PerpsCrossMarginSummaryTooltipKey | null>(null);
   const closeTooltip = useCallback(() => setActiveTooltip(null), []);
@@ -416,13 +418,18 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
               </Box>
             ) : null}
 
-            {!showVenueBreakdown && hasCrossExposure && (
+            {hasCrossExposure && (
               <PerpsCrossMarginSummary
                 accountRatio={accountRatio}
                 maintenanceMargin={maintenanceMargin}
                 accountLeverage={accountLeverage}
                 crossMarginUsage={crossMarginUsage}
                 accountRatioTone={tone}
+                venueName={
+                  showVenueBreakdown && isPerpsVenueId(summaryProviderId)
+                    ? PROVIDER_DISPLAY_INFO[summaryProviderId].name
+                    : undefined
+                }
                 privacyMode={privacyMode}
                 onInfoPress={handleInfoPress}
               />

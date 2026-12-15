@@ -10,7 +10,7 @@ import { updateBgState } from '../../../../../core/redux/slices/engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { KalshiOtpLayoutSelectorsIDs } from '../../../KYC/Kalshi/KalshiOtpLayout';
 import type { PredictConfig } from '../../config/predictConfig';
-import { resetKalshiOnboardingStatusForTesting } from '../../analytics/accountReadiness';
+import { resetKalshiOnboardingStatusForTesting } from '../../accountReadiness';
 import { resetLastPredictAccountReadinessForTesting } from '../../analytics/accountReadinessChange';
 import { resetPredictAccountSetupForTesting } from '../../analytics/accountSetup';
 import { resetPredictSessionForTesting } from '../../analytics/predictSession';
@@ -83,6 +83,7 @@ describe('PredictHome verification card analytics', () => {
   // rendered, and its account_readiness comes from the one shared mapping.
   it.each([
     ['terms', null, 'get_started', 'setup_required', []],
+    ['mfa', 'none', 'get_started', 'setup_required', []],
     ['kalshi_phone_link', 'none', 'need_more_info', 'setup_in_progress', []],
     [
       'sumsub',

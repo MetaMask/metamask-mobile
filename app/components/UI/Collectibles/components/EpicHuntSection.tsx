@@ -7,7 +7,7 @@ import { gaugeRatioThresholds } from '../Collectibles.constants';
 import type { EpicHuntPack } from '../types/packs';
 import { useEpicHuntPacks } from '../hooks/useEpicHuntPacks';
 import { useFormatters } from '../../../hooks/useFormatters';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { Pressable } from '../../primitives/Pressable';
 import {
   CollectiblesCarousel,

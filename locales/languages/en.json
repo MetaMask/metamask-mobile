@@ -1414,7 +1414,7 @@
     },
     "kalshi_phone_entry": {
       "title": "Verify your phone number",
-      "description": "Kalshi will text a 6-digit code to this number.",
+      "description": "Kalshi will text a 6-digit code to this number. US numbers only.",
       "send_code": "Send code"
     },
     "kalshi_phone_code": {
@@ -1429,12 +1429,13 @@
     "kalshi_vendor_mfa_code": {
       "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
       "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
-      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account."
+      "description_authenticator_app": "Open your authenticator app and enter the 6-digit code for Kalshi.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+      "authenticator_app_code_incorrect": "That code is wrong or has expired. Check your authenticator app and try again."
     },
     "kalshi_vendor_mfa_unsupported": {
       "title": "This sign-in method isn’t supported yet",
-      "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account."
     },
     "kalshi_continue_on_kalshi": {
       "title": "Finish setting up on Kalshi",
@@ -1525,32 +1526,39 @@
       "send_code": "Send code",
       "verify_phone": "Verify phone",
       "use_another_number": "Use another number",
-      "sumsub_retry_title": "Verify your ID to keep trading",
-      "sumsub_retry_body": "Kalshi needs to confirm your identity before you can continue. It takes a few minutes.",
       "not_now": "Not now",
       "status_screen": {
         "titles": {
           "one_more_step": "One more step to verify",
-          "fix_details": "Let’s fix a few details",
+          "check_details": "Check your details",
+          "generic": "Let’s finish verifying",
+          "list": "Let’s fix a few things",
+          "step_up": "Kalshi needs to confirm it’s still you",
           "rejected": "We can’t verify your identity"
         },
         "bodies": {
-          "generic_retry": "Something didn’t go through. Start verification again.",
-          "document_required": "Upload a photo of your ID to finish verifying.",
-          "selfie_required": "Complete a face scan to finish verifying.",
-          "document_or_selfie_required": "Add your ID or complete a face scan to finish verifying.",
-          "poa_required": "Upload proof of address to finish verifying.",
-          "document_resubmit": "Retake the photo of your ID to finish verifying.",
-          "selfie_resubmit": "Redo your face scan to finish verifying.",
-          "poa_resubmit": "Upload a new proof of address to finish verifying.",
-          "invalid_phone": "Check your phone number to finish verifying.",
-          "invalid_address": "Check your home address to finish verifying.",
+          "identity": "Take a photo of your ID and a selfie to finish verifying.",
+          "identity_again": "Retake the photo of your ID and your selfie to finish verifying.",
+          "selfie": "Take a quick selfie to finish verifying.",
+          "selfie_again": "Take your selfie again to finish verifying.",
+          "details_address": "Check your home address and enter it again. PO boxes aren’t accepted.",
+          "details_ssn": "Check your Social Security number and enter it again.",
+          "details_name": "Check your legal name and enter it again.",
+          "details_date_of_birth": "Check your date of birth and enter it again.",
+          "details_multiple": "Check these details and enter them again.",
+          "generic": "We need you to redo part of the check.",
+          "list": "Kalshi needs these before you can finish verifying.",
           "rejected": "You can’t use this feature right now."
         },
+        "items": {
+          "identity": "ID and selfie",
+          "selfie": "Selfie",
+          "address": "Home address",
+          "ssn": "Social Security number",
+          "name": "Legal name",
+          "date_of_birth": "Date of birth"
+        },
         "actions": {
-          "redo_face_scan": "Redo face scan",
-          "check_details": "Check details",
-          "upload_document": "Upload document",
           "got_it": "Got it"
         }
       },
@@ -2456,6 +2464,23 @@
   "perps": {
     "basic_functionality_disabled_title": "Perps is not available",
     "title": "Perps",
+    "settings": {
+      "title": "Settings",
+      "save": "Save",
+      "preferences": "Preferences",
+      "default_exchange": "Default exchange",
+      "default_exchange_description": "Set a default exchange for all orders. You can change it anytime in settings.",
+      "select_default_exchange": "Select default exchange",
+      "markets": "Markets",
+      "fee": "Fee",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
+      "max_leverage": "Max leverage",
+      "open_interest": "Open interest",
+      "volume_24h": "24h volume",
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
+    },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."
     },
@@ -3331,12 +3356,8 @@
       "take_profit_short": "Take profit",
       "stop_loss_long": "Stop loss",
       "stop_loss_short": "Stop loss",
-      "trigger_price_placeholder": "Trigger price",
       "profit_percent_placeholder": "Profit",
       "loss_percent_placeholder": "Loss",
-      "profit_roe_placeholder": "% Profit",
-      "loss_roe_placeholder": "% Loss",
-      "gain_roe_placeholder": "% Gain",
       "toggle_take_profit_sign": "Toggle take profit return sign",
       "toggle_stop_loss_sign": "Toggle stop loss return sign",
       "usd_label": "$",
@@ -3350,8 +3371,6 @@
       "above": "above",
       "below": "below",
       "done": "Done",
-      "cancel": "Cancel",
-      "set": "Set",
       "clear": "Clear",
       "expected_profit": "Expected profit: {{amount}}",
       "expected_loss": "Expected loss: {{amount}}"
@@ -3476,6 +3495,9 @@
       "historyFailed": "We couldn't load your activity history. Try again.",
       "historyUnsupported": "Activity history isn't available for this account.",
       "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
+      "integratorApprovalRequired": "Approve MetaMask's trading fee on Lighter before placing this order, then try again.",
+      "integratorApprovalSlotsFull": "Your Lighter account has reached its limit of approved integrators. Revoke an unused approval in Lighter before trying again.",
+      "integratorFeeRejected": "The trading fee on this order was rejected. Refresh your account and try again.",
       "ordersFailed": "We couldn't load your orders. Try again.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "This order is no longer open. It may have already been filled or cancelled.",
@@ -3899,9 +3921,6 @@
       "description": "Discover how perpetual trading works and how to get started",
       "cta": "Learn more"
     },
-    "settings": {
-      "title": "Settings"
-    },
     "support": {
       "title": "Contact support",
       "description": "Contact MetaMask Support for assistance"
@@ -4155,7 +4174,7 @@
         "no_transactions": "No {{type}} transactions yet. Your trading history will appear here"
       }
     },
-    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Powered by {{source}}. Price chart powered by",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "Order Book",
       "bids": "Bids",
@@ -4352,6 +4371,10 @@
       "description": "Unable to load your available balance.",
       "retry": "Try again"
     },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
+    },
     "unavailable_in_region": "Not available in your region",
     "venue_unavailable": {
       "title": "Unavailable in your region",
@@ -4435,64 +4458,34 @@
         "description": "Pick up where you left off. Kalshi still needs a few details from you.",
         "action": "Continue"
       },
-      "retry_edd": {
-        "title": "One more step to verify",
-        "description": "Something didn’t go through. Start verification again.",
-        "action": "Try again"
-      },
-      "retry_document_required": {
-        "title": "One more step to verify",
-        "description": "Upload a photo of your ID to finish verifying.",
+      "retry_step_up": {
+        "title": "Kalshi needs to confirm it’s still you",
+        "description": "Confirm your identity to keep trading. It takes a few minutes.",
         "action": "Continue"
       },
-      "retry_selfie_required": {
+      "retry_identity": {
         "title": "One more step to verify",
-        "description": "Complete a face scan to finish verifying.",
+        "description": "Take a photo of your ID and a selfie to finish verifying.",
         "action": "Continue"
       },
-      "retry_document_or_selfie_required": {
+      "retry_selfie": {
         "title": "One more step to verify",
-        "description": "Add your ID or complete a face scan to finish verifying.",
+        "description": "Take a quick selfie to finish verifying.",
         "action": "Continue"
       },
-      "retry_poa_required": {
-        "title": "One more step to verify",
-        "description": "Upload proof of address to finish verifying.",
-        "action": "Upload document"
+      "retry_details": {
+        "title": "Check your details",
+        "description": "Kalshi couldn’t verify some of your details. Check them and enter them again.",
+        "action": "Continue"
       },
-      "retry_document_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Retake the photo of your ID to finish verifying.",
-        "action": "Try again"
+      "retry_generic": {
+        "title": "Let’s finish verifying",
+        "description": "We need you to redo part of the check.",
+        "action": "Continue"
       },
-      "retry_selfie_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Redo your face scan to finish verifying.",
-        "action": "Redo face scan"
-      },
-      "retry_poa_resubmit": {
-        "title": "Let’s fix a few details",
-        "description": "Upload a new proof of address to finish verifying.",
-        "action": "Upload document"
-      },
-      "retry_invalid_phone": {
-        "title": "Let’s fix a few details",
-        "description": "Check your phone number to finish verifying.",
-        "action": "Check details"
-      },
-      "retry_invalid_address": {
-        "title": "Let’s fix a few details",
-        "description": "Check your home address to finish verifying.",
-        "action": "Check details"
-      },
-      "retry_other": {
-        "title": "Let’s fix a few details",
-        "description": "Something didn’t go through. Start verification again.",
-        "action": "Try again"
-      },
-      "retry_multiple": {
-        "title": "Let’s fix a few details",
-        "description": "{{count}} things need another look.",
+      "retry_list": {
+        "title": "Let’s fix a few things",
+        "description": "Kalshi needs a few things before you can finish verifying.",
         "action": "Continue"
       },
       "verifying": {
@@ -4570,7 +4563,6 @@
       "view_all_markets": "View all {{count}} markets",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Closes {{date}}",
-      "card_volume": "${{volume}}",
       "market_layout": {
         "markets": "Markets",
         "moneyline": "Moneyline",
@@ -7080,6 +7072,8 @@
         "expired_qr_description": "Generate a new QR code on your extension and scan it again within 60 seconds.",
         "connection_failed_title": "Connection failed",
         "connection_failed_description": "We couldn't connect to your extension. Try scanning again.",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "Try again",
         "permission_title": "Turn on camera access",
         "permission_description": "To scan a QR code, you'll need to give MetaMask camera access from your device's settings menu.",
@@ -7100,7 +7094,9 @@
       "import_failed_description": "Something went wrong while adding the account from your extension. Try again.",
       "import_failed_button": "Close",
       "verification_code_expires_in": "Expires in {{time}}",
-      "verification_code_expired": "Code expired. Start again with a new QR code.",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "1 account imported",
         "accounts_title": "{{count}} accounts imported",
@@ -14217,6 +14213,11 @@
       "opting_in": "Opting in...",
       "opted_in": "You're opted in to this campaign",
       "opt_in_error": "Failed to opt in. Try again.",
+      "opt_in_error_social_profile_already_joined": "This social profile has already joined this campaign with another account, so it can't join again.",
+      "opt_in_error_social_profile_required": "Set up a social profile with a username to join this campaign.",
+      "opt_in_error_social_profile_ambiguous": "Several social profiles are linked to your wallets, so we can't tell which one to use.",
+      "opt_in_error_social_profile_unavailable": "We couldn't check your social profile right now. Try again in a moment.",
+      "opt_in_error_subscription_deleted": "Your Rewards account was deleted, so it can't join this campaign.",
       "join_campaign": "Join the campaign",
       "competition_closed_title": "Competition no longer open",
       "competition_closed_description": "Sorry, this competition is no longer open to join. You can follow the leaderboard below and check back for future campaigns.",
