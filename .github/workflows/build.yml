@@ -290,11 +290,6 @@ jobs:
       # Must match setup-node-modules.yml's CACHE_GENERATION; the two compose the same cache key.
       CACHE_GENERATION: v2
     steps:
-      # TEMP PROBE (do not merge): report whether OIDC env is present. Prints status only.
-      - name: TEMP OIDC probe (build)
-        run: |
-          if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then echo "ACTIONS_ID_TOKEN_REQUEST_URL: set"; else echo "ACTIONS_ID_TOKEN_REQUEST_URL: unset"; fi
-          if [ -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ]; then echo "ACTIONS_ID_TOKEN_REQUEST_TOKEN: set"; else echo "ACTIONS_ID_TOKEN_REQUEST_TOKEN: unset"; fi
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         with:
           ref: ${{ inputs.source_branch }}
@@ -847,11 +842,6 @@ jobs:
           vars.NAMESPACE_RUNNER_PROVIDER || 'current'
         }}
     steps:
-      # TEMP PROBE (do not merge): report whether OIDC env is present. Prints status only.
-      - name: TEMP OIDC probe (sign)
-        run: |
-          if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then echo "ACTIONS_ID_TOKEN_REQUEST_URL: set"; else echo "ACTIONS_ID_TOKEN_REQUEST_URL: unset"; fi
-          if [ -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ]; then echo "ACTIONS_ID_TOKEN_REQUEST_TOKEN: set"; else echo "ACTIONS_ID_TOKEN_REQUEST_TOKEN: unset"; fi
       # Check out ONLY the trusted run ref (github.sha), never inputs.source_branch.
       - uses: namespacelabs/nscloud-checkout-action@938f5d2d403d6224d9a0c0dc559b1dae09c2ede4 # v8.1.1
         if: ${{ env.RESOLVED_RUNNER_PROVIDER == 'namespace' }}
