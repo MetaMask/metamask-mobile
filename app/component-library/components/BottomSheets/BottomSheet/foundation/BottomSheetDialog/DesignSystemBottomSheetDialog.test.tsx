@@ -31,6 +31,18 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
+// The dialog schedules onOpen through queueMicrotask. Call it inline so the
+// assertion does not depend on which microtasks the shard has already flushed.
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual('react-native-worklets');
+  return {
+    ...actual,
+    scheduleOnRN: (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => {
+      fn(...args);
+    },
+  };
+});
+
 async function flushOpenCallback() {
   await act(async () => {
     await Promise.resolve();
