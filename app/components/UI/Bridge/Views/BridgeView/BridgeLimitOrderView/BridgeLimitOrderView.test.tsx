@@ -1550,6 +1550,10 @@ describe('BridgeLimitOrderView', () => {
     beforeEach(() => {
       mockRefreshOpenOrders.mockResolvedValue(undefined);
       mockRefreshHistory.mockResolvedValue(undefined);
+      // Offline forces the native RefreshControl fallback, which is the
+      // contract these tests exercise; the Fox gate itself is covered by the
+      // PullToRefresh primitive tests.
+      mockNetworkTier = 'NONE';
     });
 
     it('refreshes the open orders while their tab is selected', async () => {
@@ -1584,7 +1588,7 @@ describe('BridgeLimitOrderView', () => {
       );
       const { UNSAFE_getByType } = renderLimitOrderView();
 
-      act(() => {
+      await act(async () => {
         fireEvent(UNSAFE_getByType(RefreshControl), 'refresh');
       });
 
