@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../../../../../util/test/expectedWebviewNavigation';
 import React from 'react';
 import { fireEvent } from '@testing-library/react-native';
 import {
@@ -153,13 +154,12 @@ describe('SourceHashSummaryLine', () => {
 
     fireEvent.press(getByTestId('block-explorer-button'));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: 'https://explorer.example',
         title: 'Explorer',
-      },
-    });
+      }),
+    );
   });
 
   it('renders predict-withdraw title with pUSD and target network', () => {

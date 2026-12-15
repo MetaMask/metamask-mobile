@@ -1,3 +1,4 @@
+import { expectedWebviewNavigation } from '../../util/test/expectedWebviewNavigation';
 import { RpcEndpointType } from '@metamask/network-controller';
 import { useNavigation } from '@react-navigation/native';
 import Routes from '../../constants/navigation/Routes';
@@ -49,12 +50,11 @@ describe('useBlockExplorer', () => {
     const { toBlockExplorer } = result.current;
     const address = '0x1234567890abcdef';
     toBlockExplorer(address);
-    expect(useNavigation().navigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(useNavigation().navigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://goerli.lineascan.build/address/${address}`,
-      },
-    });
+      }),
+    );
   });
 
   it('navigates to the correct block explorer for RPC provider', () => {
@@ -62,12 +62,11 @@ describe('useBlockExplorer', () => {
     const { toBlockExplorer } = result.current;
     const address = '0x1234567890abcdef';
     toBlockExplorer(address);
-    expect(useNavigation().navigate).toHaveBeenCalledWith(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: {
+    expect(useNavigation().navigate).toHaveBeenCalledWith(
+      ...expectedWebviewNavigation({
         url: `https://goerli.lineascan.build/address/${address}`,
-      },
-    });
+      }),
+    );
   });
 
   describe('Popular networks support', () => {

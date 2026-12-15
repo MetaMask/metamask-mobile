@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../../../util/navigation/webviewNavigation';
 import React, { useCallback } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../../core/NavigationService/types';
@@ -64,10 +65,9 @@ export function TransactionSummaryLine({
       url: explorerTxUrl,
     });
 
-    navigation.navigate(Routes.WEBVIEW.MAIN, {
-      screen: Routes.WEBVIEW.SIMPLE,
-      params: { url: explorerTxUrl, title: explorerName },
-    });
+    navigation.navigate(
+      ...createWebviewNavDetails({ url: explorerTxUrl, title: explorerName }),
+    );
   }, [
     createEventBuilder,
     explorerName,

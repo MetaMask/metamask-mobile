@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../util/navigation/webviewNavigation';
 import { useCallback } from 'react';
 import { RPC } from '../../constants/network';
 import {
@@ -215,12 +216,11 @@ const useBlockExplorer = (chainId?: string) => {
         return;
       }
 
-      navigation.navigate(Routes.WEBVIEW.MAIN, {
-        screen: Routes.WEBVIEW.SIMPLE,
-        params: {
+      navigation.navigate(
+        ...createWebviewNavDetails({
           url: accountLink,
-        },
-      });
+        }),
+      );
     },
     [navigation, getBlockExplorerUrl],
   );

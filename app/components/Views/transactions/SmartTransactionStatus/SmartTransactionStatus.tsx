@@ -1,3 +1,4 @@
+import { createWebviewNavDetails } from '../../../../util/navigation/webviewNavigation';
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Hex } from '@metamask/utils';
@@ -342,12 +343,11 @@ const SmartTransactionStatus = ({
   const txUrl = getPortfolioStxLink(chainId, uuid);
 
   const onViewTransaction = () => {
-    navigation.navigate('Webview', {
-      screen: 'SimpleWebview',
-      params: {
+    navigation.navigate(
+      ...createWebviewNavDetails({
         url: txUrl,
-      },
-    });
+      }),
+    );
     // Close SmartTransactionStatus
     onConfirm();
   };
