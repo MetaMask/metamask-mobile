@@ -3135,7 +3135,24 @@ describe('PredictOrderFlow', () => {
       expect(commitCalls()).toHaveLength(1);
     }, 30000);
 
-    it('stays open on a tap outside the sheet while the Order is unresolved, and closes from Done', async () => {
+    it('stays open on a tap outside the sheet while the Order is unresolved', async () => {
+      composeObservedOrderService();
+      stubInProgressCommit();
+
+      await buyOrder();
+      await screen.findByTestId(
+        PredictOrderFlowTestIds.RECEIPT_RECONCILING,
+        {},
+        SHEET_LOAD,
+      );
+      pressBackdrop();
+
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
+      ).toBeOnTheScreen();
+    }, 30000);
+
+    it('hands an unresolved Order to the completion notification when Done closes the sheet', async () => {
       const resolved = composeObservedOrderService();
       const reads = stubInProgressCommit();
 
@@ -3145,10 +3162,6 @@ describe('PredictOrderFlow', () => {
         {},
         SHEET_LOAD,
       );
-      pressBackdrop();
-      expect(
-        screen.getByTestId(PredictOrderFlowTestIds.RECEIPT_RECONCILING),
-      ).toBeOnTheScreen();
 
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.DONE));
       await waitFor(() =>

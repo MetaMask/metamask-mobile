@@ -160,7 +160,7 @@ export const OrderReconcilingOutcome = ({
       color={TextColor.TextAlternative}
       className="text-center"
     >
-      {strings('predict_next.order_receipt.reconciling_description')}
+      {strings('predict_next.order_receipt.reconciling_sheet_description')}
     </Text>
     {checkStatus ? (
       <Text
