@@ -1,6 +1,9 @@
 import '../../../../../../tests/component-view/mocks';
 import { lightTheme } from '@metamask/design-tokens';
-import { ToastSeverity } from '@metamask/design-system-react-native';
+import {
+  ButtonIcon,
+  ToastSeverity,
+} from '@metamask/design-system-react-native';
 import {
   composePredictNextOrderService,
   composePredictNextPortfolioTrading,
@@ -32,6 +35,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { fullGameMoneylineMetadata } from '../../contracts/v1/fixtures/fullGameMoneyline';
 import { MoneylineMarketGroupCardTestIds } from '../../events/markets/MoneylineMarketGroupCard.testIds';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
@@ -173,8 +177,11 @@ const createGameEvent = (
 
 const GAME_MONEYLINE_KEY = 'moneyline';
 
-const createGameEventWithTeamMarkets = () => {
-  const gameEvent = createGameEvent();
+const createGameEventWithTeamMarkets = (
+  overrides: Parameters<typeof createGameEvent>[0] = {},
+) => {
+  const gameEvent = createGameEvent(overrides);
+  const { homeTeam, awayTeam } = overrides;
   const baseMarket = {
     ...gameEvent.markets[0],
     ...fullGameMoneylineMetadata(GAME_MONEYLINE_KEY),
@@ -186,7 +193,7 @@ const createGameEventWithTeamMarkets = () => {
       {
         ...baseMarket.outcomes[0],
         id: 'away-yes' as PredictEntityId,
-        label: 'Arizona Cardinals',
+        label: awayTeam?.name ?? 'Arizona Cardinals',
         askPrice: '0.47' as PredictDecimal,
         gameSelection: 'away' as const,
       },
@@ -200,7 +207,7 @@ const createGameEventWithTeamMarkets = () => {
       {
         ...baseMarket.outcomes[0],
         id: 'home-yes' as PredictEntityId,
-        label: 'Carolina Panthers',
+        label: homeTeam?.name ?? 'Carolina Panthers',
         askPrice: '0.53' as PredictDecimal,
         gameSelection: 'home' as const,
       },
@@ -209,7 +216,11 @@ const createGameEventWithTeamMarkets = () => {
   };
 
   return {
-    event: { ...gameEvent, markets: [awayMarket, homeMarket] },
+    event: {
+      ...gameEvent,
+      title: `${awayMarket.outcomes[0].label} vs ${homeMarket.outcomes[0].label}`,
+      markets: [awayMarket, homeMarket],
+    },
     awayMarket,
     homeMarket,
   };
@@ -217,6 +228,28 @@ const createGameEventWithTeamMarkets = () => {
 
 const messengerCall = Engine.controllerMessenger.call as unknown as jest.Mock;
 const netInfoMock = NetInfo as unknown as typeof NetInfoMock;
+
+/** Asserts the header buttons sit in the shared 40 pt glass capsules. */
+const expectHeaderGlassCapsules = (
+  view: ReturnType<typeof renderPredictEventScreen>,
+  buttonIds: string[],
+) => {
+  const capsules = view.UNSAFE_getAllByType(CapsuleGlass);
+  expect(capsules).toHaveLength(buttonIds.length);
+  expect(
+    capsules.map((capsule) => capsule.findByType(ButtonIcon).props.testID),
+  ).toEqual(expect.arrayContaining(buttonIds));
+  for (const capsule of capsules) {
+    const surface = capsule.findAll(
+      (node) =>
+        typeof node.type === 'string' &&
+        StyleSheet.flatten(node.props.style)?.width === 40 &&
+        StyleSheet.flatten(node.props.style)?.height === 40,
+    );
+    expect(surface).toHaveLength(1);
+    expect(surface[0]).toHaveStyle({ width: 40, height: 40 });
+  }
+};
 
 const expectMessengerCalledWith = (...prefix: unknown[]) => {
   expect(messengerCall.mock.calls).toEqual(
@@ -347,6 +380,7 @@ describe('PredictEventScreen', () => {
 
   afterEach(() => {
     focusManager.setFocused(undefined);
+    netInfoMock.__resetMockNetInfo();
   });
 
   it('keeps the route title visible while the immutable Event loads', async () => {
@@ -967,7 +1001,7 @@ describe('PredictEventScreen', () => {
     // The API serves complementary series per market; each line ends at its
     // own market's latest point.
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 42%/),
+      view.getByLabelText(/Carolina Panthers 42%, Arizona Cardinals 42%/),
     ).toBeOnTheScreen();
     expect(messengerCall.mock.calls).toEqual(
       expect.arrayContaining([
@@ -1010,12 +1044,18 @@ describe('PredictEventScreen', () => {
     });
 
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
+      view.getByLabelText(/Carolina Panthers 42%, Arizona Cardinals 58%/),
     ).toBeOnTheScreen();
   });
 
   it('plots both Team lines when Game Selections share one Market', async () => {
-    const { event, homeMarket } = createGameEventWithTeamMarkets();
+    const { event, homeMarket, awayMarket } = createGameEventWithTeamMarkets({
+      awayTeam: {
+        ...createGameEvent().sports?.game?.awayTeam,
+        name: 'Fresno St.',
+        abbreviation: 'FRES',
+      },
+    });
     const sharedMarket = {
       ...homeMarket,
       id: 'moneyline' as PredictEntityId,
@@ -1028,6 +1068,7 @@ describe('PredictEventScreen', () => {
         {
           ...homeMarket.outcomes[1],
           id: 'away-no' as PredictEntityId,
+          label: awayMarket.outcomes[0].label,
           side: 'no' as const,
           gameSelection: 'away' as const,
         },
@@ -1052,8 +1093,55 @@ describe('PredictEventScreen', () => {
       ),
     ).toBeOnTheScreen();
     expect(
-      view.getByLabelText(/Panthers 42%, Cardinals 58%/),
+      view.getByLabelText(/Carolina Panthers 42%, Fresno St. 58%/),
     ).toBeOnTheScreen();
+    // react-native-svg stores the text on the nested TSpan's content prop.
+    expect(
+      within(chart)
+        .getByTestId(PredictMarketHistoryTestIds.chartLabel('away-no'))
+        .findByProps({ content: 'FRES' }),
+    ).toBeTruthy();
+  });
+
+  it('distinguishes teams with the same fallback abbreviation in the chart and header', async () => {
+    const { event } = createGameEventWithTeamMarkets({
+      homeTeam: { name: 'Los Angeles Lakers' },
+      awayTeam: { name: 'Los Angeles Clippers' },
+    });
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams);
+    const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { width: 343, height: 250 } },
+    });
+
+    expect(
+      view.getByLabelText(/Los Angeles Lakers 42%, Los Angeles Clippers 42%/),
+    ).toBeOnTheScreen();
+    for (const [selection, abbreviation] of [
+      ['home', 'LAL'],
+      ['away', 'LAC'],
+    ] as const) {
+      expect(
+        view.getByTestId(PredictEventScreenTestIds.teamAbbreviation(selection)),
+      ).toHaveTextContent(abbreviation);
+      expect(
+        view.getByTestId(
+          MoneylineMarketGroupCardTestIds.logoFallback(
+            GAME_MONEYLINE_KEY,
+            `${selection}-market`,
+          ),
+          HIDDEN,
+        ),
+      ).toHaveTextContent(abbreviation);
+      expect(
+        within(chart)
+          .getByTestId(
+            PredictMarketHistoryTestIds.chartLabel(`${selection}-yes`),
+          )
+          .findByProps({ content: abbreviation }),
+      ).toBeTruthy();
+    }
   });
 
   it('omits a Team chart line whose history has fewer than two points', async () => {
@@ -2578,6 +2666,96 @@ describe('PredictEventScreen', () => {
     );
   });
 
+  describe('header glass', () => {
+    const BRAND_REFRESH = {
+      predictBrandRefresh: {
+        enabled: true,
+        featureVersion: '1.0.0',
+        minimumVersion: '0.0.1',
+      },
+    };
+
+    beforeEach(() => {
+      netInfoMock.__setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+    });
+
+    it('seats the standard Event back, rules and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+    });
+
+    it('seats the Game title header back, rules and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      resolveEvent({
+        ...createGameEvent(),
+        rules: 'Game rule.',
+      });
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.GAME_HEADER);
+
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+    });
+
+    it('keeps the loading title bar back button in a 40 pt glass capsule', async () => {
+      messengerCall.mockReturnValue(new Promise(() => undefined));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.LOADING);
+
+      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
+    });
+
+    it('keeps the failed title bar back button in a 40 pt glass capsule', async () => {
+      messengerCall.mockRejectedValueOnce(new Error('transport failed'));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.ERROR);
+
+      expectHeaderGlassCapsules(view, [PredictEventScreenTestIds.BACK]);
+    });
+
+    it('keeps the glass capsules while the network is unknown', async () => {
+      netInfoMock.__setMockNetInfo({
+        type: 'unknown',
+        isInternetReachable: null,
+      });
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams);
+
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+
+      expectHeaderGlassCapsules(view, [
+        PredictEventScreenTestIds.BACK,
+        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
+        PredictEventScreenTestIds.SHARE_BUTTON,
+      ]);
+    });
+
+    it('keeps plain icons while offline, even with the brand refresh on', async () => {
+      netInfoMock.__resetMockNetInfo();
+      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
+      const view = renderPredictEventScreen(routeParams, {
+        remoteFeatureFlags: BRAND_REFRESH,
+      });
+
+      await view.findByTestId(PredictEventScreenTestIds.STANDARD_HEADER);
+
+      expect(view.UNSAFE_queryAllByType(CapsuleGlass)).toHaveLength(0);
+    });
+  });
+
   describe('header share action', () => {
     let shareSpy: jest.SpyInstance;
 
@@ -2676,50 +2854,6 @@ describe('PredictEventScreen', () => {
         {},
       );
       expect(view.showToast).not.toHaveBeenCalled();
-    });
-
-    it('places Share rightmost in the glass header when brand refresh is enabled', async () => {
-      shareSpy.mockResolvedValue({ action: Share.dismissedAction });
-      resolveEvent(createEvent({ rules: 'Event-only rule.' }));
-      const view = renderPredictEventScreen(routeParams, {
-        remoteFeatureFlags: {
-          predictBrandRefresh: {
-            enabled: true,
-            featureVersion: '1.0.0',
-            minimumVersion: '0.0.1',
-          },
-        },
-      });
-      const header = await view.findByTestId(
-        PredictEventScreenTestIds.STANDARD_HEADER,
-      );
-      const headerButtons = within(header)
-        .getAllByTestId(
-          new RegExp(
-            `^(${PredictEventScreenTestIds.EVENT_RULES_BUTTON}|${PredictEventScreenTestIds.SHARE_BUTTON})$`,
-          ),
-        )
-        .map((node) => node.props.testID);
-      const expectedUrl = buildPredictEventShareUrl(venueId, eventId);
-
-      expect(headerButtons).toEqual([
-        PredictEventScreenTestIds.EVENT_RULES_BUTTON,
-        PredictEventScreenTestIds.SHARE_BUTTON,
-      ]);
-
-      await act(async () => {
-        fireEvent.press(
-          within(header).getByTestId(PredictEventScreenTestIds.SHARE_BUTTON),
-        );
-      });
-
-      expect(shareSpy).toHaveBeenCalledWith(
-        {
-          url: expectedUrl,
-          message: 'Check out this prediction market on MetaMask',
-        },
-        {},
-      );
     });
 
     it('ignores a rejected native share sheet without showing a toast', async () => {
