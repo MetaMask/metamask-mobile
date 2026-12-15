@@ -203,3 +203,68 @@ describe('index topic frames', () => {
     expect(frame).toBeUndefined();
   });
 });
+
+describe('game frames with a tennis block', () => {
+  const tennisFrame = {
+    type: 'game',
+    game: {
+      venueId: 'kalshi',
+      eventId: 'KXITFMATCH-26DEC15SMIJON',
+      type: 'tennis_tournament_singles',
+      status: 'in_progress',
+      score: { home: '1', away: '1' },
+      tennis: {
+        tour: 'ITF',
+        tournamentName: 'M25 Monastir',
+        round: 'Quarterfinal',
+        bestOf: 3,
+        sets: [
+          { home: 7, away: 6, homeTiebreak: 7, awayTiebreak: 4 },
+          { home: 3, away: 6 },
+          { home: 2, away: 1 },
+        ],
+        currentGame: { home: '40', away: 'AD' },
+        server: 'home',
+        seed: { home: 2 },
+      },
+      observedAt: '2026-12-15T15:32:10Z',
+    },
+  };
+
+  it('parses the tennis block of a game frame', () => {
+    expect(parsePredictLiveDataServerFrame(tennisFrame)).toEqual(tennisFrame);
+  });
+
+  it('reads numeric strings and numbers for counts and points', () => {
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: {
+        ...tennisFrame.game,
+        tennis: {
+          bestOf: '5',
+          sets: [{ home: '6', away: '4' }],
+          currentGame: { home: 15, away: 0 },
+        },
+      },
+    });
+
+    expect(frame?.type === 'game' && frame.game.tennis).toEqual({
+      bestOf: 5,
+      sets: [{ home: 6, away: 4 }],
+      currentGame: { home: '15', away: '0' },
+    });
+  });
+
+  it('drops a malformed tennis block and keeps the rest of the frame', () => {
+    const frame = parsePredictLiveDataServerFrame({
+      ...tennisFrame,
+      game: { ...tennisFrame.game, tennis: { sets: 'none', server: 'net' } },
+    });
+
+    expect(frame).toMatchObject({
+      type: 'game',
+      game: { status: 'in_progress', score: { home: '1', away: '1' } },
+    });
+    expect(frame?.type === 'game' && frame.game.tennis).toBeUndefined();
+  });
+});

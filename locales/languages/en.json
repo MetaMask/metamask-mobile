@@ -4403,6 +4403,7 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "tennis": "Tennis",
       "finance": "Finance",
       "politics": "Politics",
       "culture": "Culture",
@@ -4583,7 +4584,18 @@
         "q1": "1st quarter",
         "q2": "2nd quarter",
         "q3": "3rd quarter",
-        "q4": "4th quarter"
+        "q4": "4th quarter",
+        "match_lines": "Match lines",
+        "sets": "Sets",
+        "games": "Games",
+        "match_winner": "Match winner"
+      },
+      "tennis": {
+        "serving": "serving",
+        "seed_accessibility_label": "seed {{seed}}",
+        "sets_won_accessibility_label": "{{count}} sets won",
+        "games_accessibility_label": "games per set {{games}}",
+        "points_accessibility_label": "{{points}} in the current game"
       },
       "position": {
         "title": "{{side}} · {{name}}",

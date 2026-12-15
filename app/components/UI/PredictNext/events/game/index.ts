@@ -30,3 +30,11 @@ export {
   type MatchupSlot,
 } from './shouldMirrorTeamLogo';
 export { getReadableQuoteColors, useGameTeamColors } from './useGameTeamColors';
+export {
+  TENNIS_SPORT_ID,
+  getEventTeamLogoVariant,
+  getTennisSetCells,
+  getTennisTournamentLabel,
+  isTennisEvent,
+  type TennisSetCell,
+} from './tennis';
