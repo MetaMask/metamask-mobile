@@ -711,7 +711,7 @@ jobs:
 
       # Signed builds hand off an unsigned xcarchive to the trusted `sign` job.
       - name: Upload unsigned iOS xcarchive for signing
-        if: matrix.platform == 'ios' && needs.prepare.outputs.signing_aws_role != '' && (env.IS_SIM_BUILD != 'true' || env.IS_DEVICE_BUILD == 'true')
+        if: matrix.platform == 'ios' && needs.prepare.outputs.signing_aws_role != '' && (needs.prepare.outputs.is_sim_build != 'true' || needs.prepare.outputs.is_device_build == 'true')
         uses: actions/upload-artifact@v7
         with:
           name: ios-unsigned-xcarchive-${{ inputs.build_name }}
