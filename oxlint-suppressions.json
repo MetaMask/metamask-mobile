@@ -6205,7 +6205,7 @@
   },
   "app/components/UI/Perps/Views/PerpsTPSLView/PerpsTPSLView.tsx": {
     "typescript/no-unnecessary-boolean-literal-compare": {
-      "count": 5
+      "count": 4
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 11
@@ -17761,11 +17761,6 @@
       "count": 2
     }
   },
-  "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.styles.test.ts": {
-    "typescript/no-unnecessary-type-assertion": {
-      "count": 1
-    }
-  },
   "app/components/Views/confirmations/components/info/custom-amount-info/custom-amount-info.test.tsx": {
     "react-hooks/rules-of-hooks": {
       "count": 1
@@ -21083,9 +21078,6 @@
   "app/core/QrSync/QrSyncController.test.ts": {
     "typescript/no-unnecessary-type-assertion": {
       "count": 5
-    },
-    "typescript/promise-function-async": {
-      "count": 1
     }
   },
   "app/core/QrSync/QrSyncController.ts": {
