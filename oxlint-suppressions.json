@@ -1161,7 +1161,7 @@
   },
   "app/components/UI/Bridge/Views/BridgeView/BridgeLimitOrderView/index.tsx": {
     "typescript/no-misused-promises": {
-      "count": 3
+      "count": 2
     },
     "typescript/promise-function-async": {
       "count": 2
