@@ -17,9 +17,9 @@ const mockAddProperties = jest.fn<{ build: typeof mockBuild }, [JsonMap]>(
   (_properties) => ({ build: mockBuild }),
 );
 
-import {
-  getCapturedCallbacks,
-  resetCapturedCallbacks,
+import type {
+  getCapturedCallbacks as GetCapturedCallbacks,
+  resetCapturedCallbacks as ResetCapturedCallbacks,
 } from '../../../__mocks__/react-native-vision-camera';
 
 jest.mock('../../../components/hooks/useAnalytics/useAnalytics', () => ({
@@ -59,6 +59,11 @@ jest.mock('../../../../locales/i18n', () => ({
 }));
 
 jest.mock('react-native-vision-camera');
+
+const { getCapturedCallbacks, resetCapturedCallbacks } = jest.requireMock<{
+  getCapturedCallbacks: typeof GetCapturedCallbacks;
+  resetCapturedCallbacks: typeof ResetCapturedCallbacks;
+}>('react-native-vision-camera');
 
 jest.mock('react-native-modal', () => {
   const { View } = jest.requireActual('react-native');

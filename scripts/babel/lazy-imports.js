@@ -33,7 +33,6 @@ const eagerModuleNames = ['api-notifications', 'notification-config-cache'];
 // lazily transformed.
 const eagerOverridePaths = [
   'app/components/Nav/Main',
-  'app/components/UI/QRHardware',
   'app/core/WalletConnect',
   'app/util/support',
   'app/components/UI/Ramp/Aggregator/hooks',
