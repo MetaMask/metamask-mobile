@@ -10,7 +10,7 @@ interface RecordRunModalProps {
   journeys: JourneyItem[];
   defaultJourneyId?: string | null;
   onClose: () => void;
-  onCreated: (runs: TestRunDetail[]) => void;
+  onCreated: (runs: TestRunDetail[], notice?: string | null) => void;
 }
 
 export function RecordRunModal({
@@ -104,6 +104,7 @@ export function RecordRunModal({
       const data = (await res.json()) as {
         run?: TestRunDetail;
         runs?: TestRunDetail[];
+        notice?: string;
         error?: string;
       };
       const created = data.runs ?? (data.run ? [data.run] : []);
@@ -111,7 +112,7 @@ export function RecordRunModal({
         setError(data.error ?? "Failed to record test run.");
         return;
       }
-      onCreated(created);
+      onCreated(created, data.notice ?? null);
       onClose();
     } catch {
       setError("Network error while recording test run.");

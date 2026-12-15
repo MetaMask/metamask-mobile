@@ -41,6 +41,7 @@ export function DashboardClient() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [skillFilter, setSkillFilter] = useState("all");
@@ -158,7 +159,8 @@ export function DashboardClient() {
     }
   };
 
-  const handleRunsCreated = async (runs: TestRunDetail[]) => {
+  const handleRunsCreated = async (runs: TestRunDetail[], notice?: string | null) => {
+    setUploadNotice(notice ?? null);
     await loadDashboard();
     if (runs.length > 0) {
       setSelectedJourneyId(runs[0].journeyId);
@@ -322,6 +324,20 @@ export function DashboardClient() {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
         </section>
+
+        {uploadNotice && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 flex items-center justify-between gap-4">
+            <span>{uploadNotice}</span>
+            <button
+              type="button"
+              onClick={() => setUploadNotice(null)}
+              className="rounded-lg p-1 text-amber-700 hover:bg-amber-100"
+              aria-label="Dismiss notice"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between gap-4">

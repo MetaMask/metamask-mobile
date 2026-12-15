@@ -157,16 +157,27 @@ export async function POST(request: Request) {
       : [];
   const skillByJourneyId = new Map(existingJourneys.map((j) => [j.id, j.skill ?? null]));
 
-  const missing = journeyIds.filter((id) => !skillByJourneyId.has(id));
-  if (missing.length > 0) {
+  const validStories = validated.stories.filter((s) => skillByJourneyId.has(s.journeyId));
+  const ignored = Array.from(
+    new Set(
+      validated.stories
+        .filter((s) => !skillByJourneyId.has(s.journeyId))
+        .map((s) => s.journeyId),
+    ),
+  );
+
+  if (validStories.length === 0 && ignored.length > 0) {
     return Response.json(
-      { error: `Unknown journeyId(s): ${missing.join(", ")}` },
+      {
+        error: `No recognized stories found in this upload. Retired or unknown story IDs: ${ignored.join(", ")}`,
+        ignored,
+      },
       { status: 404, headers: PRIVATE_NO_STORE },
     );
   }
 
   const createdRuns = [];
-  for (const story of validated.stories) {
+  for (const story of validStories) {
     const run = await insertRunRow(
       story,
       defaultReporter,
@@ -177,12 +188,19 @@ export async function POST(request: Request) {
     createdRuns.push(run);
   }
 
+  const notice =
+    ignored.length > 0
+      ? `Saved ${createdRuns.length} ${createdRuns.length === 1 ? "story" : "stories"}. Ignored ${ignored.length} retired or unknown ${ignored.length === 1 ? "ID" : "IDs"}: ${ignored.join(", ")}.`
+      : null;
+
   return Response.json(
     {
       runId: sharedRunId,
       skill: validated.skill,
       runs: createdRuns,
       skipped: validated.skippedJourneyIds,
+      ignored,
+      ...(notice ? { notice } : {}),
       ...(createdRuns[0] ? { run: createdRuns[0] } : {}),
     },
     { status: 201, headers: PRIVATE_NO_STORE },
