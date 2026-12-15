@@ -4,6 +4,7 @@ const VALID_RUN_STATUSES = new Set<RunStatus>(["passed", "failed", "blocked"]);
 const VALID_STEP_STATUSES = new Set<StepStatus>(["passed", "failed", "blocked", "skipped"]);
 const VALID_LOG_LEVELS = new Set<LogLevel>(["error", "warn", "info", "debug"]);
 const VALID_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const UNSAFE_SCHEME_PATTERN = /^\s*(javascript|data|vbscript|file):/i;
 
 export const MAX_RUN_BODY_BYTES = 512 * 1024;
 export const MAX_JOURNEY_BODY_BYTES = 64 * 1024;
@@ -39,6 +40,48 @@ function asOptionalNonNegInt(value: unknown, max = 86_400_000): number | null {
   const num = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(num) || num < 0 || num > max) return null;
   return Math.round(num);
+}
+
+function normalizeRunStatus(value: unknown): RunStatus | null {
+  if (typeof value !== "string") return null;
+  const s = value.trim().toLowerCase();
+  if (s === "pass" || s === "ok" || s === "success") return "passed";
+  if (s === "fail" || s === "error") return "failed";
+  if (s === "block") return "blocked";
+  return VALID_RUN_STATUSES.has(s as RunStatus) ? (s as RunStatus) : null;
+}
+
+function normalizeStepStatus(value: unknown): StepStatus | null {
+  if (value === undefined || value === null || value === "") return "passed";
+  if (typeof value !== "string") return null;
+  const s = value.trim().toLowerCase();
+  if (s === "pass" || s === "ok" || s === "success") return "passed";
+  if (s === "fail" || s === "error") return "failed";
+  if (s === "block") return "blocked";
+  if (s === "skip") return "skipped";
+  return VALID_STEP_STATUSES.has(s as StepStatus) ? (s as StepStatus) : null;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function extractArray(value: unknown, keys: string[]): unknown[] | null {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) return value;
+  if (isPlainObject(value)) {
+    const combined: unknown[] = [];
+    let foundArray = false;
+    for (const key of keys) {
+      const candidate = value[key];
+      if (Array.isArray(candidate)) {
+        combined.push(...candidate);
+        foundArray = true;
+      }
+    }
+    return foundArray ? combined : [];
+  }
+  return null;
 }
 
 export async function readJsonBodyWithLimit(
@@ -150,11 +193,10 @@ export function validateRunInput(
     return { ok: false, error: "journeyId is required" };
   }
 
-  const rawStatus = typeof body.status === "string" ? body.status.trim().toLowerCase() : "";
-  if (!VALID_RUN_STATUSES.has(rawStatus as RunStatus)) {
+  const status = normalizeRunStatus(body.status);
+  if (!status) {
     return { ok: false, error: "status must be one of: passed, failed, blocked" };
   }
-  const status = rawStatus as RunStatus;
 
   const summary = asTrimmedString(body.summary, 2000);
   if (!summary) return { ok: false, error: "summary is required" };
@@ -184,9 +226,10 @@ export function validateRunInput(
     agentSessionUrl = rawAgentUrl.trim();
   }
 
-  const rawSteps = body.steps ?? body.steps_json ?? [];
-  if (!Array.isArray(rawSteps)) {
-    return { ok: false, error: "steps must be an array" };
+  // Normalize steps (accepts array, wrapped object, or omitted/null)
+  const rawSteps = extractArray(body.steps ?? body.steps_json, ["steps", "items", "checkpoints"]);
+  if (rawSteps === null) {
+    return { ok: false, error: "steps must be an array or object" };
   }
   if (rawSteps.length > 100) {
     return { ok: false, error: "steps cannot exceed 100 entries" };
@@ -194,46 +237,80 @@ export function validateRunInput(
   const steps: StepCheckpoint[] = [];
   for (let i = 0; i < rawSteps.length; i++) {
     const item = rawSteps[i];
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
+    if (!isPlainObject(item)) {
       return { ok: false, error: `steps[${i}] must be an object` };
     }
-    const rec = item as Record<string, unknown>;
-    const name = asTrimmedString(rec.name, 300);
-    if (!name) return { ok: false, error: `steps[${i}].name is required` };
-    const st = typeof rec.status === "string" ? rec.status.trim().toLowerCase() : "passed";
-    if (!VALID_STEP_STATUSES.has(st as StepStatus)) {
+    const name =
+      asTrimmedString(item.name ?? item.title ?? item.id, 300) ?? `Step ${i + 1}`;
+    const st = normalizeStepStatus(item.status);
+    if (!st) {
       return {
         ok: false,
         error: `steps[${i}].status must be one of: passed, failed, blocked, skipped`,
       };
     }
-    const rawScreenshot = rec.screenshotUrl ?? rec.screenshot_url;
+
+    const explicitScreenshotUrl = item.screenshotUrl ?? item.screenshot_url;
     let screenshotUrl: string | undefined;
-    if (rawScreenshot !== undefined && rawScreenshot !== null && rawScreenshot !== "") {
-      if (!isSafeHttpUrl(rawScreenshot)) {
+    if (
+      explicitScreenshotUrl !== undefined &&
+      explicitScreenshotUrl !== null &&
+      explicitScreenshotUrl !== ""
+    ) {
+      if (!isSafeHttpUrl(explicitScreenshotUrl)) {
         return {
           ok: false,
           error: `steps[${i}].screenshotUrl must be a valid http:// or https:// URL`,
         };
       }
-      screenshotUrl = rawScreenshot.trim();
+      screenshotUrl = explicitScreenshotUrl.trim();
     }
-    const indexVal = asOptionalNonNegInt(rec.index, 1000) ?? i + 1;
-    const stepDuration = asOptionalNonNegInt(rec.durationMs ?? rec.duration_ms);
-    const note = asOptionalString(rec.note, 2000) ?? undefined;
+
+    const localArtifacts: string[] = [];
+    const fallbackCandidates: unknown[] = [];
+    if (item.screenshot !== undefined) fallbackCandidates.push(item.screenshot);
+    if (Array.isArray(item.screenshots)) fallbackCandidates.push(...item.screenshots);
+
+    for (const candidate of fallbackCandidates) {
+      if (typeof candidate !== "string") continue;
+      const trimmed: string = candidate.trim();
+      if (!trimmed || UNSAFE_SCHEME_PATTERN.test(trimmed)) continue;
+      if (isSafeHttpUrl(trimmed)) {
+        screenshotUrl ??= trimmed;
+      } else {
+        localArtifacts.push(candidate.trim().slice(0, 300));
+      }
+    }
+
+    const indexVal = asOptionalNonNegInt(item.index, 1000) ?? i + 1;
+    const stepDuration = asOptionalNonNegInt(item.durationMs ?? item.duration_ms);
+    const baseNote = asOptionalString(item.note ?? item.notes ?? item.description, 2000);
+    const artifactNote =
+      localArtifacts.length > 0 ? `Artifacts: ${localArtifacts.join(", ")}` : null;
+    const note = [baseNote, artifactNote].filter(Boolean).join("\n") || undefined;
+
     steps.push({
       index: indexVal,
       name,
-      status: st as StepStatus,
-      ...(note ? { note } : {}),
+      status: st,
+      ...(note ? { note: note.slice(0, 2000) } : {}),
       ...(stepDuration !== null ? { durationMs: stepDuration } : {}),
       ...(screenshotUrl ? { screenshotUrl } : {}),
     });
   }
 
-  const rawNetwork = body.network ?? body.network_json ?? [];
-  if (!Array.isArray(rawNetwork)) {
-    return { ok: false, error: "network must be an array" };
+  // Normalize network (accepts array, wrapped/summary object, or omitted/null)
+  const rawNetworkField = body.network ?? body.network_json;
+  const rawNetwork = extractArray(rawNetworkField, [
+    "requests",
+    "calls",
+    "entries",
+    "items",
+    "failed",
+    "errors",
+  ]);
+  if (rawNetwork === null) {
+    return { ok: false, error: "network must be an array or object" };
   }
   if (rawNetwork.length > 500) {
     return { ok: false, error: "network cannot exceed 500 entries" };
@@ -241,18 +318,24 @@ export function validateRunInput(
   const network: NetworkEntry[] = [];
   for (let i = 0; i < rawNetwork.length; i++) {
     const item = rawNetwork[i];
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed) {
+        network.push({ method: "GET", url: trimmed.slice(0, 2048), status: 0 });
+      }
+      continue;
+    }
+    if (!isPlainObject(item)) {
       return { ok: false, error: `network[${i}] must be an object` };
     }
-    const rec = item as Record<string, unknown>;
-    const method = (asOptionalString(rec.method, 16) ?? "GET").toUpperCase();
-    const url = asTrimmedString(rec.url ?? rec.path, 2048);
+    const method = (asOptionalString(item.method, 16) ?? "GET").toUpperCase();
+    const url = asTrimmedString(item.url ?? item.path ?? item.endpoint, 2048);
     if (!url) return { ok: false, error: `network[${i}].url is required` };
-    const statusNum = asOptionalNonNegInt(rec.status, 999) ?? 0;
-    const dur = asOptionalNonNegInt(rec.durationMs ?? rec.duration_ms);
-    const requestBody = asOptionalString(rec.requestBody ?? rec.request_body, 16000) ?? undefined;
-    const responseBody = asOptionalString(rec.responseBody ?? rec.response_body, 16000) ?? undefined;
-    const timestamp = asOptionalString(rec.timestamp, 64) ?? undefined;
+    const statusNum = asOptionalNonNegInt(item.status ?? item.statusCode, 999) ?? 0;
+    const dur = asOptionalNonNegInt(item.durationMs ?? item.duration_ms);
+    const requestBody = asOptionalString(item.requestBody ?? item.request_body, 16000) ?? undefined;
+    const responseBody = asOptionalString(item.responseBody ?? item.response_body, 16000) ?? undefined;
+    const timestamp = asOptionalString(item.timestamp, 64) ?? undefined;
     network.push({
       method,
       url,
@@ -264,27 +347,70 @@ export function validateRunInput(
     });
   }
 
-  const rawLogs = body.logs ?? body.logs_json ?? [];
-  if (!Array.isArray(rawLogs)) {
-    return { ok: false, error: "logs must be an array" };
+  // Normalize logs (accepts array, wrapped/summary object, top-level errors, or omitted/null)
+  const rawLogsField = body.logs ?? body.logs_json;
+  const normalizedLogInputs: Array<{ item: unknown; defaultLevel: LogLevel }> = [];
+
+  if (rawLogsField === undefined || rawLogsField === null) {
+    // empty
+  } else if (Array.isArray(rawLogsField)) {
+    for (const item of rawLogsField) {
+      normalizedLogInputs.push({ item, defaultLevel: "info" });
+    }
+  } else if (isPlainObject(rawLogsField)) {
+    const bucketMap: Array<{ keys: string[]; level: LogLevel }> = [
+      { keys: ["entries", "items", "logs"], level: "info" },
+      { keys: ["errors"], level: "error" },
+      { keys: ["warnings", "warns"], level: "warn" },
+      { keys: ["info"], level: "info" },
+      { keys: ["debug"], level: "debug" },
+    ];
+    for (const bucket of bucketMap) {
+      for (const key of bucket.keys) {
+        const arr = rawLogsField[key];
+        if (Array.isArray(arr)) {
+          for (const item of arr) {
+            normalizedLogInputs.push({ item, defaultLevel: bucket.level });
+          }
+        }
+      }
+    }
+  } else {
+    return { ok: false, error: "logs must be an array or object" };
   }
-  if (rawLogs.length > 1000) {
+
+  if (Array.isArray(body.errors)) {
+    for (const item of body.errors) {
+      normalizedLogInputs.push({ item, defaultLevel: "error" });
+    }
+  }
+
+  if (normalizedLogInputs.length > 1000) {
     return { ok: false, error: "logs cannot exceed 1000 entries" };
   }
+
   const logs: LogEntry[] = [];
-  for (let i = 0; i < rawLogs.length; i++) {
-    const item = rawLogs[i];
-    if (!item || typeof item !== "object" || Array.isArray(item)) {
+  for (let i = 0; i < normalizedLogInputs.length; i++) {
+    const { item, defaultLevel } = normalizedLogInputs[i];
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed) {
+        logs.push({ level: defaultLevel, message: trimmed.slice(0, 4000) });
+      }
+      continue;
+    }
+    if (!isPlainObject(item)) {
       return { ok: false, error: `logs[${i}] must be an object` };
     }
-    const rec = item as Record<string, unknown>;
-    const lvl = typeof rec.level === "string" ? rec.level.trim().toLowerCase() : "info";
-    const level: LogLevel = VALID_LOG_LEVELS.has(lvl as LogLevel) ? (lvl as LogLevel) : "info";
-    const message = asTrimmedString(rec.message, 4000);
+    const lvl = typeof item.level === "string" ? item.level.trim().toLowerCase() : defaultLevel;
+    const level: LogLevel = VALID_LOG_LEVELS.has(lvl as LogLevel)
+      ? (lvl as LogLevel)
+      : defaultLevel;
+    const message = asTrimmedString(item.message ?? item.msg ?? item.text ?? item.error, 4000);
     if (!message) return { ok: false, error: `logs[${i}].message is required` };
-    const timestamp = asOptionalString(rec.timestamp, 64) ?? undefined;
-    const source = asOptionalString(rec.source, 120) ?? undefined;
-    const stack = asOptionalString(rec.stack, 8000) ?? undefined;
+    const timestamp = asOptionalString(item.timestamp, 64) ?? undefined;
+    const source = asOptionalString(item.source, 120) ?? undefined;
+    const stack = asOptionalString(item.stack, 8000) ?? undefined;
     logs.push({
       level,
       message,
