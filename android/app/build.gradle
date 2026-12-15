@@ -363,14 +363,17 @@ android {
             dimension "version"
             applicationId "io.metamask"
             applicationIdSuffix ".internal"
-            def env = System.getenv("METAMASK_ENVIRONMENT")
+            // Skipped when CI splits compile from sign (see prod/flask flavors).
+            if (System.getenv("SKIP_SIGNING") != "true") {
+              def env = System.getenv("METAMASK_ENVIRONMENT")
 
-            if (env == 'exp') {
-                signingConfig signingConfigs.mainExp
-            } else if (env == 'beta') {
-                signingConfig signingConfigs.mainBeta
-            } else {
-                signingConfig signingConfigs.mainRc
+              if (env == 'exp') {
+                  signingConfig signingConfigs.mainExp
+              } else if (env == 'beta') {
+                  signingConfig signingConfigs.mainBeta
+              } else {
+                  signingConfig signingConfigs.mainRc
+              }
             }
           }
           flask {
