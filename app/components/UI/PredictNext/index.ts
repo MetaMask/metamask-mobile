@@ -92,4 +92,3 @@ export {
   type PredictSearchResultRowProps,
   type PredictSearchResults,
 } from './searchResults';
-export { clearRecordedKalshiOnboardingStatus } from './accountReadiness';

@@ -1,4 +1,3 @@
-import { clearRecordedKalshiOnboardingStatus } from '../../PredictNext';
 import {
   getKalshiEmailCodeSentAt,
   markKalshiEmailCodeSent,
@@ -15,17 +14,13 @@ jest.mock('../../../../core/Engine', () => ({
   },
 }));
 
-jest.mock('../../PredictNext', () => ({
-  clearRecordedKalshiOnboardingStatus: jest.fn(),
-}));
-
 describe('resetKalshiKycState', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockReset.mockReset();
   });
 
-  it('resets the Kalshi vendor and forgets the in-memory Kalshi reads', () => {
+  it('resets the Kalshi vendor and forgets the email code timestamp', () => {
     markKalshiEmailCodeSent(1_000);
 
     resetKalshiKycState();
@@ -33,11 +28,8 @@ describe('resetKalshiKycState', () => {
     expect({
       resetCalls: mockReset.mock.calls,
       emailCodeSentAt: getKalshiEmailCodeSentAt(),
-      clearedRecordedStatus: jest.mocked(clearRecordedKalshiOnboardingStatus)
-        .mock.calls.length,
     }).toMatchInlineSnapshot(`
 {
-  "clearedRecordedStatus": 1,
   "emailCodeSentAt": undefined,
   "resetCalls": [
     [

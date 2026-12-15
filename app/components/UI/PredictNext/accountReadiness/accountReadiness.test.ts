@@ -9,7 +9,6 @@ import {
   type KalshiOnboardingState,
 } from '../contracts/v1/onboarding';
 import {
-  clearRecordedKalshiOnboardingStatus,
   getKalshiAccountReadiness,
   getKalshiOnboardingStateFromKyc,
   getKalshiOnboardingStatusSnapshot,
@@ -160,31 +159,6 @@ describe('recorded Kalshi onboarding status', () => {
       undefined,
     );
     expect(getRecordedKalshiOnboardingStatus(OWNER)).toBe('active');
-  });
-
-  it('forgets the recorded state and notifies listeners when cleared', () => {
-    recordKalshiOnboardingStatus(OWNER, 'active');
-    const listener = jest.fn();
-    const unsubscribe = subscribeToKalshiOnboardingStatus(listener);
-
-    clearRecordedKalshiOnboardingStatus();
-
-    expect({
-      recorded: getRecordedKalshiOnboardingStatus(OWNER),
-      snapshot: getKalshiOnboardingStatusSnapshot(),
-      listenerCalls: listener.mock.calls.length,
-    }).toMatchInlineSnapshot(`
-{
-  "listenerCalls": 1,
-  "recorded": undefined,
-  "snapshot": {
-    "owner": undefined,
-    "read": "idle",
-    "state": undefined,
-  },
-}
-`);
-    unsubscribe();
   });
 
   it('does not store an answer without a primary keyring', () => {

@@ -1,5 +1,4 @@
 export {
-  clearRecordedKalshiOnboardingStatus,
   getKalshiAccountReadiness,
   getKalshiOnboardingStateFromKyc,
   getKalshiOnboardingStatusSnapshot,
