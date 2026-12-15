@@ -16,7 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { formatRelativeTime, formatShortDateTime } from "@/lib/format";
+import { buildSkillAgentPrompt, formatRelativeTime, formatShortDateTime } from "@/lib/format";
 import type { DashboardSummary, JourneyItem, JourneysResponse, TestRunDetail } from "@/lib/types";
 import { AddJourneyModal } from "./AddJourneyModal";
 import { JourneyDetailDrawer } from "./JourneyDetailDrawer";
@@ -44,7 +44,7 @@ export function DashboardClient() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [platformFilter, setPlatformFilter] = useState("all");
 
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedSkill, setCopiedSkill] = useState<string | null>(null);
   const [selectedJourneyId, setSelectedJourneyId] = useState<string | null>(null);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
 
@@ -153,21 +153,34 @@ export function DashboardClient() {
     [journeys, selectedJourneyId],
   );
 
-  const handleCopyPrompt = async (e: React.MouseEvent, journey: JourneyItem) => {
-    e.stopPropagation();
+  const allStoryIdsBySkill = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const j of journeys) {
+      const key = j.skill ?? "Unassigned";
+      const list = map.get(key);
+      if (list) list.push(j.id);
+      else map.set(key, [j.id]);
+    }
+    return map;
+  }, [journeys]);
+
+  const handleCopySkillPrompt = async (skill: string) => {
+    const storyIds = allStoryIdsBySkill.get(skill) ?? [];
     try {
-      await navigator.clipboard.writeText(journey.promptTemplate);
-      setCopiedId(journey.id);
-      setTimeout(() => setCopiedId((prev) => (prev === journey.id ? null : prev)), 1800);
+      await navigator.clipboard.writeText(buildSkillAgentPrompt(skill, storyIds));
+      setCopiedSkill(skill);
+      setTimeout(() => setCopiedSkill((prev) => (prev === skill ? null : prev)), 1800);
     } catch {
       // ignore clipboard error
     }
   };
 
-  const handleRunCreated = async (run: TestRunDetail) => {
+  const handleRunsCreated = async (runs: TestRunDetail[]) => {
     await loadDashboard();
-    setSelectedJourneyId(run.journeyId);
-    setSelectedRunId(run.id);
+    if (runs.length > 0) {
+      setSelectedJourneyId(runs[0].journeyId);
+      setSelectedRunId(runs[0].id);
+    }
   };
 
   const handleJourneyCreated = async (journey: JourneyItem) => {
@@ -399,13 +412,30 @@ export function DashboardClient() {
                     </span>
                     <span className="text-xs font-medium text-slate-500">{group.subtitle}</span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/20">
                       {group.passedCount}/{group.items.length} passed
                     </span>
                     <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-500 ring-1 ring-slate-200">
                       {group.items.length} {group.items.length === 1 ? "story" : "stories"}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopySkillPrompt(group.skill)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors"
+                    >
+                      {copiedSkill === group.skill ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5 text-slate-500" />
+                          Copy Agent Prompt
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
 
@@ -473,24 +503,6 @@ export function DashboardClient() {
                         <div className="w-24">
                           <HistoryDots runs={journey.recentRuns} />
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => void handleCopyPrompt(e, journey)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors"
-                        >
-                          {copiedId === journey.id ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-emerald-600" />
-                              Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5 text-slate-500" />
-                              Copy Agent Prompt
-                            </>
-                          )}
-                        </button>
                       </div>
                     </div>
                   ))}
@@ -521,7 +533,7 @@ export function DashboardClient() {
         journeys={journeys}
         defaultJourneyId={recordDefaultJourneyId}
         onClose={() => setRecordModalOpen(false)}
-        onCreated={handleRunCreated}
+        onCreated={handleRunsCreated}
       />
 
       <AddJourneyModal

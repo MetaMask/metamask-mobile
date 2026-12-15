@@ -6,7 +6,7 @@ const VALID_LOG_LEVELS = new Set<LogLevel>(["error", "warn", "info", "debug"]);
 const VALID_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const UNSAFE_SCHEME_PATTERN = /^\s*(javascript|data|vbscript|file):/i;
 
-export const MAX_RUN_BODY_BYTES = 512 * 1024;
+export const MAX_RUN_BODY_BYTES = 1024 * 1024;
 export const MAX_JOURNEY_BODY_BYTES = 64 * 1024;
 
 export function isSafeHttpUrl(value: unknown): value is string {
@@ -40,6 +40,12 @@ function asOptionalNonNegInt(value: unknown, max = 86_400_000): number | null {
   const num = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(num) || num < 0 || num > max) return null;
   return Math.round(num);
+}
+
+function isNotRunStatus(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const s = value.trim().toLowerCase();
+  return s === "not-run" || s === "not_run" || s === "not run" || s === "skipped";
 }
 
 function normalizeRunStatus(value: unknown): RunStatus | null {
@@ -92,15 +98,42 @@ export async function readJsonBodyWithLimit(
   if (contentLength && Number(contentLength) > maxBytes) {
     return { ok: false, status: 413, error: `Request body exceeds ${maxBytes} bytes limit` };
   }
+
   let text: string;
   try {
-    text = await request.text();
+    if (request.body) {
+      const reader = request.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => undefined);
+            return { ok: false, status: 413, error: `Request body exceeds ${maxBytes} bytes limit` };
+          }
+          chunks.push(value);
+        }
+      }
+      const merged = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      text = new TextDecoder().decode(merged);
+    } else {
+      text = await request.text();
+      if (new TextEncoder().encode(text).byteLength > maxBytes) {
+        return { ok: false, status: 413, error: `Request body exceeds ${maxBytes} bytes limit` };
+      }
+    }
   } catch {
     return { ok: false, status: 400, error: "Unable to read request body" };
   }
-  if (new TextEncoder().encode(text).byteLength > maxBytes) {
-    return { ok: false, status: 413, error: `Request body exceeds ${maxBytes} bytes limit` };
-  }
+
   try {
     const parsed: unknown = JSON.parse(text);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -168,6 +201,8 @@ export function validateJourneyInput(
 export interface ValidatedRunInput {
   id: string | null;
   journeyId: string;
+  skill: string | null;
+  skillRunId: string | null;
   status: RunStatus;
   summary: string;
   platform: string;
@@ -196,6 +231,9 @@ export function validateRunInput(
     return { ok: false, error: "journeyId is required" };
   }
 
+  const skill = asOptionalString(body.skill, 120);
+  const skillRunId = asOptionalString(body.skillRunId ?? body.skill_run_id ?? body.runId ?? body.run_id, 120);
+
   const status = normalizeRunStatus(body.status);
   if (!status) {
     return { ok: false, error: "status must be one of: passed, failed, blocked" };
@@ -212,10 +250,10 @@ export function validateRunInput(
   const reportedBy = asOptionalString(body.reportedBy ?? body.reported_by, 120);
 
   let ranAt: string | null = null;
-  const rawRanAt = body.ranAt ?? body.ran_at;
+  const rawRanAt = body.ranAt ?? body.ran_at ?? body.createdAt ?? body.created_at;
   if (rawRanAt !== undefined && rawRanAt !== null && rawRanAt !== "") {
     if (typeof rawRanAt !== "string" || Number.isNaN(Date.parse(rawRanAt))) {
-      return { ok: false, error: "ranAt must be a valid ISO-8601 timestamp" };
+      return { ok: false, error: "ranAt/createdAt must be a valid ISO-8601 timestamp" };
     }
     ranAt = new Date(rawRanAt).toISOString();
   }
@@ -229,7 +267,6 @@ export function validateRunInput(
     agentSessionUrl = rawAgentUrl.trim();
   }
 
-  // Normalize steps (accepts array, wrapped object, or omitted/null)
   const rawSteps = extractArray(body.steps ?? body.steps_json, ["steps", "items", "checkpoints"]);
   if (rawSteps === null) {
     return { ok: false, error: "steps must be an array or object" };
@@ -302,7 +339,33 @@ export function validateRunInput(
     });
   }
 
-  // Normalize network (accepts array, wrapped/summary object, or omitted/null)
+  // Optional story-level screenshots array
+  if (Array.isArray(body.screenshots) && body.screenshots.length > 0) {
+    const storyUrls: string[] = [];
+    const storyArtifacts: string[] = [];
+    for (const entry of body.screenshots.slice(0, 50)) {
+      if (typeof entry !== "string") continue;
+      const trimmed = entry.trim();
+      if (!trimmed || UNSAFE_SCHEME_PATTERN.test(trimmed)) continue;
+      if (isSafeHttpUrl(trimmed)) {
+        storyUrls.push(trimmed);
+      } else {
+        storyArtifacts.push(entry.trim().slice(0, 300));
+      }
+    }
+    if (steps.length === 0 && (storyUrls.length > 0 || storyArtifacts.length > 0)) {
+      steps.push({
+        index: 1,
+        name: "Captured screenshots",
+        status,
+        ...(storyUrls[0] ? { screenshotUrl: storyUrls[0] } : {}),
+        ...(storyArtifacts.length > 0
+          ? { note: `Artifacts: ${storyArtifacts.join(", ")}`.slice(0, 2000) }
+          : {}),
+      });
+    }
+  }
+
   const rawNetworkField = body.network ?? body.network_json;
   const rawNetwork = extractArray(rawNetworkField, [
     "requests",
@@ -350,7 +413,6 @@ export function validateRunInput(
     });
   }
 
-  // Normalize logs (accepts array, wrapped/summary object, top-level errors, or omitted/null)
   const rawLogsField = body.logs ?? body.logs_json;
   const normalizedLogInputs: Array<{ item: unknown; defaultLevel: LogLevel }> = [];
 
@@ -428,6 +490,8 @@ export function validateRunInput(
     value: {
       id,
       journeyId,
+      skill,
+      skillRunId,
       status,
       summary,
       platform,
@@ -442,5 +506,95 @@ export function validateRunInput(
       agentSessionUrl,
       reportedBy,
     },
+  };
+}
+
+export type ValidatedRunPayload =
+  | { ok: true; kind: "single"; value: ValidatedRunInput }
+  | {
+      ok: true;
+      kind: "skill_batch";
+      skill: string | null;
+      runId: string | null;
+      createdAt: string | null;
+      stories: ValidatedRunInput[];
+      skippedJourneyIds: string[];
+    }
+  | { ok: false; error: string };
+
+export function validateRunPayload(body: Record<string, unknown>): ValidatedRunPayload {
+  if (!("stories" in body)) {
+    const single = validateRunInput(body);
+    if (!single.ok) return single;
+    return { ok: true, kind: "single", value: single.value };
+  }
+
+  if (!Array.isArray(body.stories)) {
+    return { ok: false, error: "stories must be an array" };
+  }
+  if (body.stories.length === 0) {
+    return { ok: false, error: "stories must contain at least one story" };
+  }
+  if (body.stories.length > 50) {
+    return { ok: false, error: "stories cannot exceed 50 entries per skill run" };
+  }
+
+  const skill = asOptionalString(body.skill, 120);
+  const runId = asOptionalString(body.runId ?? body.run_id ?? body.skillRunId ?? body.skill_run_id, 120);
+
+  let createdAt: string | null = null;
+  const rawCreatedAt = body.createdAt ?? body.created_at ?? body.ranAt ?? body.ran_at;
+  if (rawCreatedAt !== undefined && rawCreatedAt !== null && rawCreatedAt !== "") {
+    if (typeof rawCreatedAt !== "string" || Number.isNaN(Date.parse(rawCreatedAt))) {
+      return { ok: false, error: "createdAt must be a valid ISO-8601 timestamp" };
+    }
+    createdAt = new Date(rawCreatedAt).toISOString();
+  }
+
+  const stories: ValidatedRunInput[] = [];
+  const skippedJourneyIds: string[] = [];
+
+  for (let i = 0; i < body.stories.length; i++) {
+    const rawStory = body.stories[i];
+    if (!isPlainObject(rawStory)) {
+      return { ok: false, error: `stories[${i}] must be an object` };
+    }
+    const jId = asTrimmedString(rawStory.journeyId ?? rawStory.journey_id, 64);
+    if (!jId || !VALID_ID_PATTERN.test(jId)) {
+      return { ok: false, error: `stories[${i}].journeyId is required` };
+    }
+    if (isNotRunStatus(rawStory.status)) {
+      skippedJourneyIds.push(jId);
+      continue;
+    }
+
+    const merged: Record<string, unknown> = {
+      platform: body.platform,
+      theme: body.theme,
+      environment: body.environment,
+      buildRef: body.buildRef ?? body.build_ref,
+      agentSessionUrl: body.agentSessionUrl ?? body.agent_session_url,
+      reportedBy: body.reportedBy ?? body.reported_by,
+      ...rawStory,
+      skill: rawStory.skill ?? skill,
+      skillRunId: runId,
+      ranAt: rawStory.ranAt ?? rawStory.ran_at ?? createdAt,
+    };
+
+    const validated = validateRunInput(merged);
+    if (!validated.ok) {
+      return { ok: false, error: `stories[${i}] (${jId}): ${validated.error}` };
+    }
+    stories.push(validated.value);
+  }
+
+  return {
+    ok: true,
+    kind: "skill_batch",
+    skill,
+    runId,
+    createdAt,
+    stories,
+    skippedJourneyIds,
   };
 }

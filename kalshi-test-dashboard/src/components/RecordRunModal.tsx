@@ -2,7 +2,7 @@
 
 import { Code2, FileInput, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { buildSampleRunPayload } from "@/lib/format";
+import { buildSampleSkillRunPayload } from "@/lib/format";
 import type { JourneyItem, RunStatus, TestRunDetail } from "@/lib/types";
 
 interface RecordRunModalProps {
@@ -10,7 +10,7 @@ interface RecordRunModalProps {
   journeys: JourneyItem[];
   defaultJourneyId?: string | null;
   onClose: () => void;
-  onCreated: (run: TestRunDetail) => void;
+  onCreated: (runs: TestRunDetail[]) => void;
 }
 
 export function RecordRunModal({
@@ -22,7 +22,7 @@ export function RecordRunModal({
 }: RecordRunModalProps) {
   const initialJourneyId = defaultJourneyId || journeys[0]?.id || "UKYC-NEW-1";
   const [mode, setMode] = useState<"json" | "form">("json");
-  const [jsonText, setJsonText] = useState(() => buildSampleRunPayload(initialJourneyId));
+  const [jsonText, setJsonText] = useState(() => buildSampleSkillRunPayload());
 
   const [journeyId, setJourneyId] = useState(initialJourneyId);
   const [status, setStatus] = useState<RunStatus>("passed");
@@ -40,9 +40,19 @@ export function RecordRunModal({
 
   useEffect(() => {
     if (!open) return;
-    const targetId = defaultJourneyId || journeys[0]?.id || "UKYC-NEW-1";
+    const target = journeys.find((j) => j.id === defaultJourneyId) ?? journeys[0];
+    const targetId = target?.id ?? "UKYC-NEW-1";
+    const targetSkill = target?.skill ?? "kalshi-kyc-visual-testing";
+    const skillStoryIds = journeys
+      .filter((j) => (j.skill ?? "Unassigned") === targetSkill)
+      .map((j) => j.id);
     setJourneyId(targetId);
-    setJsonText(buildSampleRunPayload(targetId));
+    setJsonText(
+      buildSampleSkillRunPayload(
+        targetSkill,
+        skillStoryIds.length > 0 ? skillStoryIds : [targetId],
+      ),
+    );
     setError(null);
   }, [open, defaultJourneyId, journeys]);
 
@@ -91,12 +101,17 @@ export function RecordRunModal({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json()) as { run?: TestRunDetail; error?: string };
-      if (!res.ok || !data.run) {
+      const data = (await res.json()) as {
+        run?: TestRunDetail;
+        runs?: TestRunDetail[];
+        error?: string;
+      };
+      const created = data.runs ?? (data.run ? [data.run] : []);
+      if (!res.ok) {
         setError(data.error ?? "Failed to record test run.");
         return;
       }
-      onCreated(data.run);
+      onCreated(created);
       onClose();
     } catch {
       setError("Network error while recording test run.");
@@ -158,7 +173,14 @@ export function RecordRunModal({
           {mode === "json" && (
             <button
               type="button"
-              onClick={() => setJsonText(buildSampleRunPayload(journeyId))}
+              onClick={() => {
+                const target = journeys.find((j) => j.id === journeyId) ?? journeys[0];
+                const skill = target?.skill ?? "kalshi-kyc-visual-testing";
+                const ids = journeys
+                  .filter((j) => (j.skill ?? "Unassigned") === skill)
+                  .map((j) => j.id);
+                setJsonText(buildSampleSkillRunPayload(skill, ids.length > 0 ? ids : [journeyId]));
+              }}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
             >
               <Sparkles className="h-3.5 w-3.5 text-amber-500" />

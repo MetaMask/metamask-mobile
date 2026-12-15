@@ -25,7 +25,7 @@ export async function GET(
   }
 
   const rows = await sql<DbRunRow>(
-    `select id, journey_id, status, summary, platform, theme, environment,
+    `select id, journey_id, skill, skill_run_id, status, summary, platform, theme, environment,
             build_ref, duration_ms, ran_at, steps_json, network_json, logs_json,
             agent_session_url, reported_by
      from test_runs

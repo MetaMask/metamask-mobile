@@ -46,6 +46,77 @@ export function isSafeDisplayUrl(value: string | null | undefined): value is str
   }
 }
 
+export function buildSkillAgentPrompt(skill: string, storyIds: string[]): string {
+  const list = storyIds.join(", ");
+  return `Run the ${skill} skill on iOS light mode and report results for every story under it (${list}) in a single JSON results file using the POST /api/runs skill-run contract: {"skill":"${skill}","runId":"<unique-id>","createdAt":"<ISO-8601>","stories":[{"journeyId":"<ID>","status":"passed|failed|blocked|not-run","summary":"...","steps":[],"network":[],"logs":[],"screenshots":[]}]}. Mark any story not reached as "blocked" with a reason in "summary" (or omit it), then POST that single file to https://kalshi-test-dashboard.apps.grok.bot/api/runs (or paste it into Record / Import Run).`;
+}
+
+export function buildSampleSkillRunPayload(
+  skill = "kalshi-kyc-linking-visual-testing",
+  storyIds: string[] = ["UKYC-LNK-7", "UKYC-LNK-5"],
+): string {
+  const now = new Date().toISOString();
+  const [firstId = "UKYC-LNK-7", secondId = "UKYC-LNK-5"] = storyIds;
+  return JSON.stringify(
+    {
+      skill,
+      runId: `${skill}-${now.slice(0, 10)}-01`,
+      createdAt: now,
+      platform: "ios",
+      theme: "light",
+      environment: "uat",
+      stories: [
+        {
+          journeyId: firstId,
+          status: "passed",
+          summary: "Completed story checkpoints with zero unexpected errors.",
+          steps: [
+            {
+              index: 1,
+              name: "Reach phone OTP screen and navigate back",
+              status: "passed",
+              durationMs: 4200,
+              note: "Verified unlinked state after leaving without entering code.",
+            },
+          ],
+          network: [
+            {
+              method: "POST",
+              url: "https://uat.kalshi.metamask.io/v1/kyc/start",
+              status: 200,
+              durationMs: 280,
+            },
+          ],
+          logs: [
+            {
+              level: "info",
+              timestamp: now,
+              source: "KalshiKYC",
+              message: "Unlinked state verified",
+            },
+          ],
+          screenshots: [],
+        },
+        ...(secondId && secondId !== firstId
+          ? [
+              {
+                journeyId: secondId,
+                status: "blocked",
+                summary: "Did not reach step because previous check stopped early.",
+                steps: [],
+                network: [],
+                logs: [],
+                screenshots: [],
+              },
+            ]
+          : []),
+      ],
+    },
+    null,
+    2,
+  );
+}
+
 export function buildSampleRunPayload(journeyId = "UKYC-NEW-1"): string {
   return JSON.stringify(
     {
@@ -66,32 +137,6 @@ export function buildSampleRunPayload(journeyId = "UKYC-NEW-1"): string {
           durationMs: 3200,
           note: "Card rendered cleanly in light mode.",
         },
-        {
-          index: 2,
-          name: "Complete 3-step identity, partners, and Kalshi terms",
-          status: "passed",
-          durationMs: 9100,
-          note: "All consent checkboxes enabled Agree and continue.",
-        },
-        {
-          index: 3,
-          name: "Enter 6-digit email verification code",
-          status: "passed",
-          durationMs: 7400,
-        },
-        {
-          index: 4,
-          name: "Verify phone number via SMS code",
-          status: "passed",
-          durationMs: 11200,
-        },
-        {
-          index: 5,
-          name: "Submit Sumsub approved test trigger and verify final state",
-          status: "passed",
-          durationMs: 17300,
-          note: "Identity verified card and Add funds CTA verified.",
-        },
       ],
       network: [
         {
@@ -99,20 +144,6 @@ export function buildSampleRunPayload(journeyId = "UKYC-NEW-1"): string {
           url: "https://uat.kalshi.metamask.io/v1/kyc/start",
           status: 200,
           durationMs: 312,
-          responseBody: "{\"sessionId\":\"kyc_uat_8831\",\"status\":\"started\"}",
-        },
-        {
-          method: "POST",
-          url: "https://uat.kalshi.metamask.io/v1/kyc/email-otp/verify",
-          status: 200,
-          durationMs: 245,
-        },
-        {
-          method: "GET",
-          url: "https://uat.kalshi.metamask.io/v1/kyc/status",
-          status: 200,
-          durationMs: 184,
-          responseBody: "{\"status\":\"approved\",\"canFund\":true}",
         },
       ],
       logs: [

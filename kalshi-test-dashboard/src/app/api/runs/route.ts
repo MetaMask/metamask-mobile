@@ -7,7 +7,12 @@ import {
   viewerDisplayName,
 } from "@/lib/api-helpers";
 import { sql } from "@/lib/db";
-import { MAX_RUN_BODY_BYTES, readJsonBodyWithLimit, validateRunInput } from "@/lib/validation";
+import {
+  MAX_RUN_BODY_BYTES,
+  readJsonBodyWithLimit,
+  type ValidatedRunInput,
+  validateRunPayload,
+} from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +28,7 @@ export async function GET(request: Request) {
   const rows =
     journeyId !== ""
       ? await sql<DbRunRow>(
-          `select id, journey_id, status, summary, platform, theme, environment,
+          `select id, journey_id, skill, skill_run_id, status, summary, platform, theme, environment,
                   build_ref, duration_ms, ran_at, steps_json, network_json, logs_json,
                   agent_session_url, reported_by
            from test_runs
@@ -33,7 +38,7 @@ export async function GET(request: Request) {
           [journeyId, limit],
         )
       : await sql<DbRunRow>(
-          `select id, journey_id, status, summary, platform, theme, environment,
+          `select id, journey_id, skill, skill_run_id, status, summary, platform, theme, environment,
                   build_ref, duration_ms, ran_at, steps_json, network_json, logs_json,
                   agent_session_url, reported_by
            from test_runs
@@ -48,54 +53,34 @@ export async function GET(request: Request) {
   );
 }
 
-export async function POST(request: Request) {
-  const auth = await authenticateRequest(request);
-  if (!auth.ok) return auth.response;
-
-  const bodyResult = await readJsonBodyWithLimit(request, MAX_RUN_BODY_BYTES);
-  if (!bodyResult.ok) {
-    return Response.json(
-      { error: bodyResult.error },
-      { status: bodyResult.status, headers: PRIVATE_NO_STORE },
-    );
-  }
-
-  const validated = validateRunInput(bodyResult.data);
-  if (!validated.ok) {
-    return Response.json(
-      { error: validated.error },
-      { status: 400, headers: PRIVATE_NO_STORE },
-    );
-  }
-
-  const input = validated.value;
-  const journeyExists = await sql<{ id: string }>("select id from journeys where id = $1", [
-    input.journeyId,
-  ]);
-  if (journeyExists.length === 0) {
-    return Response.json(
-      { error: `Journey '${input.journeyId}' not found` },
-      { status: 404, headers: PRIVATE_NO_STORE },
-    );
-  }
-
+async function insertRunRow(
+  input: ValidatedRunInput,
+  defaultReportedBy: string,
+  fallbackSkill: string | null,
+  sharedSkillRunId: string | null,
+  sharedRanAt: string | null,
+) {
   const runId = input.id ?? `run-${randomUUID()}`;
-  const ranAt = input.ranAt ?? new Date().toISOString();
-  const reportedBy = input.reportedBy ?? viewerDisplayName(auth.identity);
+  const ranAt = input.ranAt ?? sharedRanAt ?? new Date().toISOString();
+  const reportedBy = input.reportedBy ?? defaultReportedBy;
+  const skill = input.skill ?? fallbackSkill;
+  const skillRunId = input.skillRunId ?? sharedSkillRunId;
 
   const inserted = await sql<DbRunRow>(
     `insert into test_runs (
-      id, journey_id, status, summary, platform, theme, environment,
+      id, journey_id, skill, skill_run_id, status, summary, platform, theme, environment,
       build_ref, duration_ms, ran_at, steps_json, network_json, logs_json,
       agent_session_url, reported_by
     )
-    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13::jsonb, $14, $15)
-    returning id, journey_id, status, summary, platform, theme, environment,
+    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15::jsonb, $16, $17)
+    returning id, journey_id, skill, skill_run_id, status, summary, platform, theme, environment,
               build_ref, duration_ms, ran_at, steps_json, network_json, logs_json,
               agent_session_url, reported_by`,
     [
       runId,
       input.journeyId,
+      skill,
+      skillRunId,
       input.status,
       input.summary,
       input.platform,
@@ -111,9 +96,95 @@ export async function POST(request: Request) {
       reportedBy,
     ],
   );
+  return mapRunDetail(inserted[0]);
+}
+
+export async function POST(request: Request) {
+  const auth = await authenticateRequest(request);
+  if (!auth.ok) return auth.response;
+
+  const bodyResult = await readJsonBodyWithLimit(request, MAX_RUN_BODY_BYTES);
+  if (!bodyResult.ok) {
+    return Response.json(
+      { error: bodyResult.error },
+      { status: bodyResult.status, headers: PRIVATE_NO_STORE },
+    );
+  }
+
+  const validated = validateRunPayload(bodyResult.data);
+  if (!validated.ok) {
+    return Response.json(
+      { error: validated.error },
+      { status: 400, headers: PRIVATE_NO_STORE },
+    );
+  }
+
+  const defaultReporter = viewerDisplayName(auth.identity);
+
+  if (validated.kind === "single") {
+    const input = validated.value;
+    const journeyRows = await sql<{ id: string; skill: string | null }>(
+      "select id, skill from journeys where id = $1",
+      [input.journeyId],
+    );
+    if (journeyRows.length === 0) {
+      return Response.json(
+        { error: `Journey '${input.journeyId}' not found` },
+        { status: 404, headers: PRIVATE_NO_STORE },
+      );
+    }
+    const run = await insertRunRow(
+      input,
+      defaultReporter,
+      journeyRows[0].skill ?? null,
+      input.skillRunId,
+      null,
+    );
+    return Response.json({ run }, { status: 201, headers: PRIVATE_NO_STORE });
+  }
+
+  // Skill batch mode
+  const sharedRunId = validated.runId ?? `skillrun-${randomUUID()}`;
+  const sharedRanAt = validated.createdAt ?? new Date().toISOString();
+
+  const journeyIds = Array.from(new Set(validated.stories.map((s) => s.journeyId)));
+  const existingJourneys =
+    journeyIds.length > 0
+      ? await sql<{ id: string; skill: string | null }>(
+          "select id, skill from journeys where id = any($1::text[])",
+          [journeyIds],
+        )
+      : [];
+  const skillByJourneyId = new Map(existingJourneys.map((j) => [j.id, j.skill ?? null]));
+
+  const missing = journeyIds.filter((id) => !skillByJourneyId.has(id));
+  if (missing.length > 0) {
+    return Response.json(
+      { error: `Unknown journeyId(s): ${missing.join(", ")}` },
+      { status: 404, headers: PRIVATE_NO_STORE },
+    );
+  }
+
+  const createdRuns = [];
+  for (const story of validated.stories) {
+    const run = await insertRunRow(
+      story,
+      defaultReporter,
+      validated.skill ?? skillByJourneyId.get(story.journeyId) ?? null,
+      sharedRunId,
+      sharedRanAt,
+    );
+    createdRuns.push(run);
+  }
 
   return Response.json(
-    { run: mapRunDetail(inserted[0]) },
+    {
+      runId: sharedRunId,
+      skill: validated.skill,
+      runs: createdRuns,
+      skipped: validated.skippedJourneyIds,
+      ...(createdRuns[0] ? { run: createdRuns[0] } : {}),
+    },
     { status: 201, headers: PRIVATE_NO_STORE },
   );
 }

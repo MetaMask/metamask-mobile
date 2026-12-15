@@ -38,6 +38,8 @@ export function viewerDisplayName(identity: VerifiedIdentity): string {
 export interface DbRunRow {
   id: string;
   journey_id: string;
+  skill?: string | null;
+  skill_run_id?: string | null;
   status: string;
   summary: string;
   platform: string;
@@ -81,6 +83,8 @@ export function mapRunBrief(row: DbRunRow): TestRunBrief {
   return {
     id: row.id,
     journeyId: row.journey_id,
+    skill: row.skill ?? null,
+    skillRunId: row.skill_run_id ?? null,
     status: normalizeStatus(row.status),
     summary: row.summary,
     platform: row.platform,

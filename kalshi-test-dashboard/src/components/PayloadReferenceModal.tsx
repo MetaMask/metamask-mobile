@@ -2,14 +2,17 @@
 
 import { Check, Copy, X } from "lucide-react";
 import { useState } from "react";
-import { buildSampleRunPayload } from "@/lib/format";
+import { buildSampleSkillRunPayload } from "@/lib/format";
 
 interface PayloadReferenceModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-const EXAMPLE_JSON = buildSampleRunPayload("UKYC-NEW-1");
+const EXAMPLE_JSON = buildSampleSkillRunPayload("kalshi-kyc-linking-visual-testing", [
+  "UKYC-LNK-7",
+  "UKYC-LNK-5",
+]);
 
 export function PayloadReferenceModal({ open, onClose }: PayloadReferenceModalProps) {
   const [copied, setCopied] = useState(false);
@@ -39,8 +42,8 @@ export function PayloadReferenceModal({ open, onClose }: PayloadReferenceModalPr
           <div>
             <h2 className="text-base font-semibold text-slate-900">Agent Payload Reference</h2>
             <p className="text-xs text-slate-500">
-              Exact JSON schema accepted by{" "}
-              <code className="font-mono font-semibold text-slate-800">POST /api/runs</code>
+              Skill-run batch contract accepted by{" "}
+              <code className="font-mono font-semibold text-slate-800">POST /api/runs</code> (single-journey payloads also supported)
             </p>
           </div>
           <button
@@ -65,49 +68,38 @@ export function PayloadReferenceModal({ open, onClose }: PayloadReferenceModalPr
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 <tr>
-                  <td className="px-3.5 py-2 font-mono font-semibold">journeyId</td>
-                  <td className="px-3.5 py-2 font-mono">string (req)</td>
-                  <td className="px-3.5 py-2">Existing journey ID, e.g. UKYC-NEW-1</td>
+                  <td className="px-3.5 py-2 font-mono font-semibold">skill</td>
+                  <td className="px-3.5 py-2 font-mono">string</td>
+                  <td className="px-3.5 py-2">Skill name, e.g. kalshi-kyc-linking-visual-testing</td>
                 </tr>
                 <tr>
-                  <td className="px-3.5 py-2 font-mono font-semibold">status</td>
-                  <td className="px-3.5 py-2 font-mono">enum (req)</td>
-                  <td className="px-3.5 py-2">&quot;passed&quot; | &quot;failed&quot; | &quot;blocked&quot;</td>
+                  <td className="px-3.5 py-2 font-mono font-semibold">runId</td>
+                  <td className="px-3.5 py-2 font-mono">string</td>
+                  <td className="px-3.5 py-2">Unique ID shared by every story row in this skill run</td>
                 </tr>
                 <tr>
-                  <td className="px-3.5 py-2 font-mono font-semibold">summary</td>
-                  <td className="px-3.5 py-2 font-mono">string (req)</td>
-                  <td className="px-3.5 py-2">Short outcome shown on dashboard row &amp; header</td>
+                  <td className="px-3.5 py-2 font-mono font-semibold">createdAt</td>
+                  <td className="px-3.5 py-2 font-mono">ISO-8601</td>
+                  <td className="px-3.5 py-2">Timestamp applied to each story run (defaults to now)</td>
+                </tr>
+                <tr>
+                  <td className="px-3.5 py-2 font-mono font-semibold">stories[]</td>
+                  <td className="px-3.5 py-2 font-mono">StoryRun[] (req)</td>
+                  <td className="px-3.5 py-2">
+                    Each item has journeyId, status (passed|failed|blocked|not-run), summary, steps[], network[], logs[], screenshots[]
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-3.5 py-2 font-mono">unreached stories</td>
+                  <td className="px-3.5 py-2 font-mono">blocked / omitted</td>
+                  <td className="px-3.5 py-2">
+                    Mark as blocked with a reason in summary, or omit / use not-run to leave unchanged
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-3.5 py-2 font-mono">platform / theme / environment</td>
                   <td className="px-3.5 py-2 font-mono">string</td>
-                  <td className="px-3.5 py-2">Defaults: &quot;ios&quot;, &quot;light&quot;, &quot;uat&quot;</td>
-                </tr>
-                <tr>
-                  <td className="px-3.5 py-2 font-mono">buildRef / durationMs / ranAt</td>
-                  <td className="px-3.5 py-2 font-mono">string / int / ISO</td>
-                  <td className="px-3.5 py-2">Optional build tag, runtime in ms, ISO timestamp</td>
-                </tr>
-                <tr>
-                  <td className="px-3.5 py-2 font-mono">steps[]</td>
-                  <td className="px-3.5 py-2 font-mono">StepCheckpoint[]</td>
-                  <td className="px-3.5 py-2">index, name, status, note?, durationMs?, screenshotUrl?</td>
-                </tr>
-                <tr>
-                  <td className="px-3.5 py-2 font-mono">network[]</td>
-                  <td className="px-3.5 py-2 font-mono">NetworkEntry[]</td>
-                  <td className="px-3.5 py-2">method, url, status, durationMs?, requestBody?, responseBody?</td>
-                </tr>
-                <tr>
-                  <td className="px-3.5 py-2 font-mono">logs[]</td>
-                  <td className="px-3.5 py-2 font-mono">LogEntry[]</td>
-                  <td className="px-3.5 py-2">level (error|warn|info|debug), message, timestamp?, source?, stack?</td>
-                </tr>
-                <tr>
-                  <td className="px-3.5 py-2 font-mono">agentSessionUrl / reportedBy</td>
-                  <td className="px-3.5 py-2 font-mono">https URL / string</td>
-                  <td className="px-3.5 py-2">Defaults reportedBy to signed-in viewer or API key name</td>
+                  <td className="px-3.5 py-2">Optional top-level or per-story defaults: ios, light, uat</td>
                 </tr>
               </tbody>
             </table>
@@ -116,7 +108,7 @@ export function PayloadReferenceModal({ open, onClose }: PayloadReferenceModalPr
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Example Payload
+                Example Skill-Run Payload
               </span>
               <button
                 type="button"

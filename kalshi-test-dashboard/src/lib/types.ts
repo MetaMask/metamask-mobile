@@ -33,6 +33,8 @@ export interface LogEntry {
 export interface TestRunBrief {
   id: string;
   journeyId: string;
+  skill: string | null;
+  skillRunId: string | null;
   status: RunStatus;
   summary: string;
   platform: string;

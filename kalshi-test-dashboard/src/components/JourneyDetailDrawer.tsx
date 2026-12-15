@@ -298,6 +298,11 @@ export function JourneyDetailDrawer({
             <p className="mt-2.5 text-sm text-slate-800 leading-relaxed">{activeRun.summary}</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
               {activeRun.reportedBy && <span>Reported by {activeRun.reportedBy}</span>}
+              {activeRun.skillRunId && (
+                <span className="font-mono text-[11px] text-indigo-600">
+                  skill run: {activeRun.skillRunId}
+                </span>
+              )}
               <span className="font-mono text-[11px] text-slate-400">id: {activeRun.id}</span>
               {isSafeDisplayUrl(activeRun.agentSessionUrl) && (
                 <a
