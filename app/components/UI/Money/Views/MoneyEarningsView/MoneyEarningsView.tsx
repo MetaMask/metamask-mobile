@@ -161,6 +161,9 @@ const MoneyEarningsView = (): React.ReactElement => {
           <Spinner
             testID={MoneyEarningsViewTestIds.VAULT_LOADING_SPINNER}
             spinnerIconProps={{ size: IconSize.Lg }}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={strings('money.earnings.loading_earnings')}
           />
         </Box>
       ) : (

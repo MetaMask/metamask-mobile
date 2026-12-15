@@ -290,9 +290,15 @@ describe('MoneyEarningsView', () => {
     expect(
       getByTestId(MoneyEarningsViewTestIds.VAULT_LOADING),
     ).toBeOnTheScreen();
-    expect(
-      getByTestId(MoneyEarningsViewTestIds.VAULT_LOADING_SPINNER),
-    ).toBeOnTheScreen();
+    const loadingSpinner = getByTestId(
+      MoneyEarningsViewTestIds.VAULT_LOADING_SPINNER,
+    );
+    expect(loadingSpinner).toBeOnTheScreen();
+    expect(loadingSpinner.props.accessible).toBe(true);
+    expect(loadingSpinner.props.accessibilityRole).toBe('progressbar');
+    expect(loadingSpinner.props.accessibilityLabel).toBe(
+      strings('money.earnings.loading_earnings'),
+    );
     expect(
       queryByTestId(MoneyEarningsViewTestIds.TAB_EARNINGS),
     ).not.toBeOnTheScreen();
