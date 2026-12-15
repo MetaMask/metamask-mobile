@@ -54,6 +54,11 @@ import { useTheme } from '../../../../../../util/theme';
 import { decodeEvmAssetId } from '../../../../../../util/transactions/payment-token';
 import { useTokenWithBalance } from '../../../hooks/tokens/useTokenWithBalance';
 
+interface FeeToken {
+  address: Hex;
+  chainId: Hex;
+}
+
 export function BridgeFeeRow() {
   const transactionMetadata = useTransactionMetadataOrThrow();
   const isLoading = useIsTransactionPayLoading();
@@ -334,11 +339,6 @@ function Tooltip({
       transactionMeta={transactionMeta}
     />
   );
-}
-
-interface FeeToken {
-  address: Hex;
-  chainId: Hex;
 }
 
 /**
