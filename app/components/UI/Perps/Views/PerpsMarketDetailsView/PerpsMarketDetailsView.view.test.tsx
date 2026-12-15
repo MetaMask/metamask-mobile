@@ -310,13 +310,11 @@ describe('PerpsMarketDetailsView', () => {
       fireEvent.press(
         screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
       );
-      fireEvent.press(
-        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
-      );
 
       await waitFor(() =>
         expect(screen.queryByText('at trade[XYZ]')).toBeNull(),
       );
+      expect(screen.queryByTestId(PerpsTradeOnSelectorsIDs.SHEET)).toBeNull();
     });
 
     it('keeps analytics on the routed market when the picked exchange trades it under another symbol', async () => {
@@ -349,11 +347,6 @@ describe('PerpsMarketDetailsView', () => {
         fireEvent.press(
           await screen.findByTestId(PerpsTradeOnSelectorsIDs.ROW),
         );
-        fireEvent.press(
-          screen.getByTestId(
-            `${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`,
-          ),
-        );
         const screenViews = (): unknown[][] =>
           trackEventSpy.mock.calls.filter(
             ([event]) =>
@@ -362,7 +355,9 @@ describe('PerpsMarketDetailsView', () => {
           );
         const viewsBeforePick = screenViews().length;
         fireEvent.press(
-          screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
+          screen.getByTestId(
+            `${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`,
+          ),
         );
 
         await waitFor(() =>
@@ -429,9 +424,6 @@ describe('PerpsMarketDetailsView', () => {
 
       fireEvent.press(
         screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET_OPTION}-lighter`),
-      );
-      fireEvent.press(
-        screen.getByTestId(`${PerpsTradeOnSelectorsIDs.SHEET}-save`),
       );
 
       expect(

@@ -15,6 +15,7 @@ import {
   getTokenTransferData,
   hasNonZeroRequiredAsset,
   hasUnpricedRequiredAsset,
+  isEvmRequiredToken,
   isMatchingPayToken,
   isNetworkFeeUnavailable,
   isTokenBlocked,
@@ -35,7 +36,7 @@ import {
   TransactionPayRequiredToken,
   TransactionPayTotals,
 } from '@metamask/transaction-pay-controller';
-import { Hex } from '@metamask/utils';
+import { CaipAssetType, Hex } from '@metamask/utils';
 import type {
   BlockedTokensListConfig,
   BlockedTokensConfig,
@@ -187,7 +188,40 @@ describe('Transaction Pay Utils', () => {
     });
   });
 
+  describe('isEvmRequiredToken', () => {
+    it.each([
+      ['a token without an asset ID', undefined, true],
+      [
+        'an EVM asset ID',
+        'eip155:42161/erc20:0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+        true,
+      ],
+      ['a Lighter balance', 'lighter:mainnet/perps:usdc', true],
+      ['a Hyperliquid balance', 'hyperliq:mainnet/perps:usdc', true],
+      [
+        'a Solana asset ID',
+        'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp/token:EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        false,
+      ],
+    ])('returns whether %s is an EVM token', (_name, assetId, expected) => {
+      expect(
+        isEvmRequiredToken({ assetId: assetId as CaipAssetType | undefined }),
+      ).toBe(expected);
+    });
+  });
+
   describe('getTokenAddress', () => {
+    it('ignores the stand-in address of a non-EVM required asset', () => {
+      const transactionMeta = {
+        requiredAssets: [
+          { address: '0xabc', assetId: 'solana:mainnet/token:abc' },
+        ],
+        txParams: { to: '0x123' },
+      } as unknown as TransactionMeta;
+
+      expect(getTokenAddress(transactionMeta)).toBe('0x123');
+    });
+
     it('returns token address from nested token transfer', () => {
       const transactionMeta = {
         txParams: {
