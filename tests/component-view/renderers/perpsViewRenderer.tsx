@@ -47,8 +47,7 @@ import PerpsMarketListView from '../../../app/components/UI/Perps/Views/PerpsMar
 import PerpsSelectModifyActionView from '../../../app/components/UI/Perps/Views/PerpsSelectModifyActionView/PerpsSelectModifyActionView';
 import PerpsPositionsView from '../../../app/components/UI/Perps/Views/PerpsPositionsView/PerpsPositionsView';
 import PerpsHomeView from '../../../app/components/UI/Perps/Views/PerpsHomeView/PerpsHomeView';
-import PerpsClosePositionView from '../../../app/components/UI/Perps/Views/PerpsClosePositionView/PerpsClosePositionView';
-import PerpsClosePositionRouter from '../../../app/components/UI/Perps/Views/PerpsClosePositionRouter/PerpsClosePositionRouter';
+import PerpsSettingsView from '../../../app/components/UI/Perps/Views/PerpsSettingsView/PerpsSettingsView';
 import PerpsOrderBookView from '../../../app/components/UI/Perps/Views/PerpsOrderBookView/PerpsOrderBookView';
 import PerpsWithdrawView from '../../../app/components/UI/Perps/Views/PerpsWithdrawView/PerpsWithdrawView';
 import PerpsTransactionsView from '../../../app/components/UI/Perps/Views/PerpsTransactionsView/PerpsTransactionsView';
@@ -64,7 +63,6 @@ import {
 import { usePerpsChaseOrders } from '../../../app/components/UI/Perps/hooks/usePerpsChaseOrders';
 import PerpsCancelAllOrdersView from '../../../app/components/UI/Perps/Views/PerpsCancelAllOrdersView/PerpsCancelAllOrdersView';
 import PerpsCloseAllPositionsView from '../../../app/components/UI/Perps/Views/PerpsCloseAllPositionsView/PerpsCloseAllPositionsView';
-import PerpsSelectAdjustMarginActionView from '../../../app/components/UI/Perps/Views/PerpsSelectAdjustMarginActionView/PerpsSelectAdjustMarginActionView';
 import PerpsTooltipView from '../../../app/components/UI/Perps/Views/PerpsTooltipView/PerpsTooltipView';
 import PerpsCrossMarginWarningBottomSheet from '../../../app/components/UI/Perps/components/PerpsCrossMarginWarningBottomSheet/PerpsCrossMarginWarningBottomSheet';
 import {
@@ -1207,57 +1205,12 @@ export function renderPerpsHomeView(options: RenderPerpsViewOptions = {}) {
 }
 
 /**
- * Renders PerpsClosePositionView. Use in PerpsClosePositionView.view.test.tsx.
+ * Renders PerpsSettingsView. Use in PerpsSettingsView.view.test.tsx.
  */
-export function renderPerpsClosePositionView(
-  options: {
-    overrides?: DeepPartial<RootState>;
-    initialParams?: Record<string, unknown>;
-    streamOverrides?: PerpsStreamOverrides;
-    includeToasts?: boolean;
-    crossMarginEnabled?: boolean;
-    extraRoutes?: PerpsExtraRoute[];
-  } = {},
-) {
-  const position = options.initialParams?.position ?? defaultPositionForViews;
-  return renderPerpsView(
-    PerpsClosePositionView as unknown as React.ComponentType,
-    Routes.PERPS.CLOSE_POSITION,
-    {
-      ...options,
-      initialParams: { ...options.initialParams, position },
-      streamOverrides: {
-        positions: [position],
-        ...options.streamOverrides,
-      },
-    },
-  );
-}
-
-/**
- * Renders PerpsClosePositionRouter. Use in PerpsClosePositionRouter.view.test.tsx.
- */
-export function renderPerpsClosePositionRouter(
-  options: {
-    overrides?: DeepPartial<RootState>;
-    initialParams?: Record<string, unknown>;
-    streamOverrides?: PerpsStreamOverrides;
-    crossMarginEnabled?: boolean;
-  } = {},
-) {
-  const position = options.initialParams?.position ?? defaultPositionForViews;
-  return renderPerpsView(
-    PerpsClosePositionRouter as unknown as React.ComponentType,
-    Routes.PERPS.CLOSE_POSITION,
-    {
-      ...options,
-      initialParams: { ...options.initialParams, position },
-      streamOverrides: {
-        positions: [position],
-        ...options.streamOverrides,
-      },
-    },
-  );
+export function renderPerpsSettingsView(
+  options: RenderPerpsViewOptions = {},
+): ReturnType<typeof renderPerpsView> {
+  return renderPerpsView(PerpsSettingsView, Routes.PERPS.SETTINGS, options);
 }
 
 /** Default market for PerpsOrderBookView. */
@@ -1351,33 +1304,21 @@ const defaultTPSLParams = {
 };
 
 /**
- * Hoisted so the sheet arm keeps a stable component identity across renders
- * rather than remounting on every call.
- */
-const PerpsTPSLSheetView = () => <PerpsTPSLView variant="sheet" />;
-
-/**
- * Renders PerpsTPSLView. Use in PerpsTPSLView.view.test.tsx.
- *
- * `variant` selects the A/B arm: omit it for the full-screen control, or pass
- * `sheet` for the bottom-sheet treatment.
+ * Renders PerpsTPSLView (the bottom sheet). Use in PerpsTPSLView.view.test.tsx.
  */
 export function renderPerpsTPSLView(
   options: {
     overrides?: DeepPartial<RootState>;
     initialParams?: Record<string, unknown>;
     streamOverrides?: PerpsStreamOverrides;
-    variant?: 'screen' | 'sheet';
   } = {},
 ) {
   const initialParams = {
     ...defaultTPSLParams,
     ...options.initialParams,
   };
-  const Component =
-    options.variant === 'sheet' ? PerpsTPSLSheetView : PerpsTPSLView;
   return renderPerpsView(
-    Component as unknown as React.ComponentType,
+    PerpsTPSLView as unknown as React.ComponentType,
     Routes.PERPS.TPSL,
     { ...options, initialParams, streamOverrides: options.streamOverrides },
   );
@@ -1478,23 +1419,6 @@ export function renderPerpsCloseAllPositionsView(
     PerpsCloseAllPositionsView as unknown as React.ComponentType,
     Routes.PERPS.MODALS.CLOSE_ALL_POSITIONS,
     options,
-  );
-}
-
-/**
- * Renders PerpsSelectAdjustMarginActionView. Use in PerpsSelectAdjustMarginActionView.view.test.tsx.
- */
-export function renderPerpsSelectAdjustMarginActionView(
-  options: RenderPerpsViewOptions = {},
-) {
-  const initialParams = {
-    position: defaultPositionForViews,
-    ...options.initialParams,
-  };
-  return renderPerpsView(
-    PerpsSelectAdjustMarginActionView as unknown as React.ComponentType,
-    Routes.PERPS.SELECT_ADJUST_MARGIN_ACTION,
-    { ...options, initialParams },
   );
 }
 

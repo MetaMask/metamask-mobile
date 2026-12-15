@@ -1,5 +1,4 @@
 import React, { type ReactNode } from 'react';
-import type { useLinkProps } from '@react-navigation/native';
 import {
   Button,
   Text,
@@ -10,6 +9,7 @@ import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import type { HomePack } from '../types/packs';
 import { collectiblesTestIds } from '../Collectibles.testIds';
+import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { PackArt } from './PackArt';
 
@@ -20,7 +20,8 @@ interface Props {
   width?: number;
   badge?: ReactNode;
   caption?: string;
-  ctaLink?: ReturnType<typeof useLinkProps>;
+  onPress?: () => void;
+  onBuyPress?: () => void;
 }
 
 export function PackTile({
@@ -28,10 +29,13 @@ export function PackTile({
   width = packTileWidth,
   badge,
   caption,
-  ctaLink,
+  onPress,
+  onBuyPress,
 }: Props) {
   const { formatCurrency } = useFormatters();
-  const priceLabel = formatCurrency(pack.priceUsd, 'USD');
+  const priceLabel = formatCurrency(pack.priceUsd, 'USD', {
+    maximumFractionDigits: 0,
+  });
 
   return (
     <View
@@ -39,14 +43,24 @@ export function PackTile({
       style={{ width }}
       testID={collectiblesTestIds.tile(pack.code)}
     >
-      <PackArt
-        code={pack.code}
-        imageUrl={pack.imageUrl}
-        imageContentFit={pack.imageContentFit}
-        className="p-3"
-        artClassName="h-[276px]"
-        badge={badge}
-      />
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={pack.name}
+          disabled={!onPress}
+          pressedClassName="opacity-70"
+          onPress={onPress}
+        >
+          <PackArt
+            code={pack.code}
+            imageUrl={pack.imageUrl}
+            imageContentFit={pack.imageContentFit}
+            className="p-3"
+            artClassName="h-[276px]"
+          />
+        </Pressable>
+        {badge && <View className="absolute left-2 top-2">{badge}</View>}
+      </View>
 
       <View className="gap-2">
         <View>
@@ -63,9 +77,9 @@ export function PackTile({
           ) : null}
         </View>
 
-        {ctaLink && (
+        {onBuyPress && (
           <Button
-            {...ctaLink}
+            onPress={onBuyPress}
             variant="secondary"
             size="sm"
             isFullWidth

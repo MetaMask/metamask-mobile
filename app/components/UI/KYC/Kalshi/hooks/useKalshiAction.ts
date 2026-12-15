@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { KycApiError } from '@metamask/kyc-controller';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import { strings } from '../../../../../../locales/i18n';
-import { describeKalshiError, shouldRefreshAfter } from '../kalshiErrors';
+import { describeKalshiError, isStepStale } from '../kalshiErrors';
 import { logKalshiError, refreshKalshiStep } from '../kalshiFlow';
 
 /**
@@ -60,7 +60,7 @@ export const useKalshiAction = (): KalshiAction => {
           return;
         }
         logKalshiError(caught);
-        if (shouldRefreshAfter(caught)) {
+        if (isStepStale(caught)) {
           await refreshKalshiStep();
           return;
         }

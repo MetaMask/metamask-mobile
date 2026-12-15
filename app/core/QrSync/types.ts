@@ -50,7 +50,8 @@ export interface QrSyncOffer {
  * - `CHANNEL_DISCONNECTED` — MWP session lost or unavailable while in progress
  * - `INVALID_PAYLOAD` — scan payload, wire message, or import data failed validation
  * - `UNSUPPORTED_VERSION` — peer message uses an unsupported protocol version
- * - `SESSION_EXPIRED` — scanned session request or sync-ready deadline has expired
+ * - `SESSION_EXPIRED` — sync-ready payload deadline has expired
+ * - `OTP_EXPIRED` — MWP handshake / verification code timed out (`REQUEST_EXPIRED`)
  * - `SYNC_REJECTED` — extension explicitly rejected the sync (peer-originated)
  * - `SYNC_FAILED` — unexpected runtime or wallet-client failure during an active session
  */
@@ -60,6 +61,7 @@ export const QrSyncErrorCodes = {
   INVALID_PAYLOAD: 'INVALID_PAYLOAD',
   UNSUPPORTED_VERSION: 'UNSUPPORTED_VERSION',
   SESSION_EXPIRED: 'SESSION_EXPIRED',
+  OTP_EXPIRED: 'OTP_EXPIRED',
   SYNC_REJECTED: 'SYNC_REJECTED',
   SYNC_FAILED: 'SYNC_FAILED',
   UNKNOWN_ERROR: 'UNKNOWN_ERROR',

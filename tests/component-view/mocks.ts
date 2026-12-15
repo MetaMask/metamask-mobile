@@ -33,6 +33,13 @@ jest.mock('../../app/core/Engine', () => {
     acceptPendingApproval: jest.fn().mockResolvedValue(undefined),
     rejectPendingApproval: jest.fn().mockResolvedValue(undefined),
     context: {
+      ApprovalController: {
+        // View tests seed pending approvals through `seedEngineTransactions`
+        // and the Perps prewarm, so a request is always considered pending.
+        // `rejectRequest` stays a no-op unless a renderer seeds its own stub.
+        hasRequest: jest.fn().mockReturnValue(true),
+        rejectRequest: jest.fn(),
+      },
       KeyringController: {
         state: {
           keyrings: [],
@@ -116,6 +123,7 @@ jest.mock('../../app/core/Engine', () => {
         state: {
           securityAlertsEnabled: true,
         },
+        setAdvancedGasFee: jest.fn(),
         setDismissSmartAccountSuggestionEnabled: jest.fn(),
         setSmartTransactionsOptInStatus: jest.fn(),
         setTokenNetworkFilter() {
@@ -461,6 +469,7 @@ jest.mock('../../app/core/Engine', () => {
         addTransactionBatch: jest.fn().mockResolvedValue({}),
         getTransactions: jest.fn().mockReturnValue([]),
         updateEditableParams: jest.fn(),
+        updateTransactionGasFees: jest.fn(),
         updateIncomingTransactions: jest.fn().mockResolvedValue(undefined),
         getNonceLock: jest
           .fn()

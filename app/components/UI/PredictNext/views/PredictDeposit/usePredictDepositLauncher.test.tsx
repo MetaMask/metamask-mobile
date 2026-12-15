@@ -36,6 +36,7 @@ import {
 import {
   makePayDepositTx,
   preparePayDepositTestPlan,
+  PAY_DEPOSIT,
   PAY_TRANSACTION_ID,
 } from '../../funding/payDeposit/payDeposit.testUtils';
 import {
@@ -311,6 +312,17 @@ describe('usePredictDepositLauncher', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest
+      .mocked(Engine.controllerMessenger.call)
+      .mockImplementation(async (...[action]: [string, ...unknown[]]) => {
+        if (action === 'PredictFundingService:getDeposit') {
+          return PAY_DEPOSIT;
+        }
+        if (action === 'PredictFundingService:cancelDeposit') {
+          return { ...PAY_DEPOSIT, status: 'cancelled', next: null };
+        }
+        return undefined;
+      });
     clearPayDepositSessions();
     mockRejectRequest.mockReset();
     mockFindNetwork.mockReset().mockReturnValue('base-mainnet');

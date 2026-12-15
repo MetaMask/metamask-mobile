@@ -73,6 +73,17 @@ describe('PerpsSelectRow', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('omits the inline balance and balance accessibility text when balance is undefined', () => {
+    const { getByLabelText, getByText, queryByText } = setup({
+      balance: undefined,
+    });
+
+    expect(getByText('From')).toBeOnTheScreen();
+    expect(getByLabelText('From, Hyperliquid balance')).toBeOnTheScreen();
+    expect(getByText('Hyperliquid balance')).toBeOnTheScreen();
+    expect(queryByText(/\(/, { includeHiddenElements: true })).toBeNull();
+  });
+
   it.each([
     ['hyperliquid', 'Hyperliquid balance', '$50.38'],
     ['lighter', 'Lighter balance', '$12.34'],

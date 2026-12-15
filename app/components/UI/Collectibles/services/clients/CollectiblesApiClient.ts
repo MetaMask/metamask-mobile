@@ -37,6 +37,10 @@ export function createCollectiblesApiHttpClient(
       read(`pack-types/${encodeURIComponent(packType)}`),
     getPackTypeStats: async ({ packType, ...query }) =>
       read(`pack-types/${encodeURIComponent(packType)}/stats`, { query }),
+    getPackTypeEpicIntervals: async ({ packType, limit }) =>
+      read(`pack-types/${encodeURIComponent(packType)}/epic-intervals`, {
+        query: { limit },
+      }),
     getPacks: async (query) => read('packs', { query: { ...query } }),
     getPackCategories: async () => read('pack-categories'),
     getCardStats: async ({ cardId }) =>

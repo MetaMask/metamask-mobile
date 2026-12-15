@@ -4054,7 +4054,7 @@
         "no_transactions": "Chưa có giao dịch {{type}} nào. Lịch sử giao dịch của bạn sẽ hiển thị tại đây"
       }
     },
-    "risk_disclaimer": "Hợp đồng vĩnh cửu tiềm ẩn rất nhiều rủi ro và bạn có thể đột ngột mất toàn bộ khoản đầu tư của mình mà không được báo trước. Bạn tự chịu hoàn toàn cho rủi ro khi giao dịch. Được cung cấp bởi {{source}}. Biểu đồ giá được cung cấp bởi",
+    "risk_disclaimer": "Hợp đồng vĩnh cửu tiềm ẩn rất nhiều rủi ro và bạn có thể đột ngột mất toàn bộ khoản đầu tư của mình mà không được báo trước. Bạn tự chịu hoàn toàn cho rủi ro khi giao dịch. Biểu đồ giá được cung cấp bởi",
     "order_book": {
       "title": "Sổ lệnh",
       "bids": "Lệnh mua",
@@ -10592,7 +10592,6 @@
     "your_balance": "Số dư của bạn",
     "apy_label": "APY {{percentage}}%",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Cao cấp",
     "apy_upgrading_pill": "Đang nâng cấp lên APY Cao cấp",
     "apy_downgrading_pill": "Đang chuyển sang APY tiêu chuẩn",
     "balance_unavailable": "Số dư không khả dụng",
