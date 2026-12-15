@@ -1,11 +1,15 @@
 import { useCallback } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import Routes from '../../../../../constants/navigation/Routes';
 import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { useMoneyHomeNavigation } from '../../../../UI/Money/hooks/useMoneyHomeNavigation';
 import { useAnalytics } from '../../../../hooks/useAnalytics/useAnalytics';
 import { usePredictEntryActions } from '../../../../UI/PredictNext';
 import { usePerpsNavigationHandlers } from '../../Sections/Perpetuals/hooks/usePerpsNavigationHandlers';
+import {
+  collectiblesRoutes,
+  type CollectiblesParamList,
+} from '../../../../UI/Collectibles/routeNames';
 import type { SliceKey } from '../../BalanceBreakdown/types';
 import { useHomepageScrollContext } from '../../context/HomepageScrollContext';
 import { HOMEPAGE_BALANCE_BREAKDOWN_ENTRY_POINT } from '../../abTestConfig';
@@ -21,6 +25,7 @@ const BALANCE_BREAKDOWN_SECTION_NAMES: Record<SliceKey, string> = {
   perps: 'perpetuals',
   predict: 'predictions',
   defi: 'defi',
+  collectibles: 'collectibles',
 };
 
 interface UseHomepageBalanceBreakdownNavigationArgs {
@@ -97,6 +102,15 @@ export function useHomepageBalanceBreakdownNavigation({
           navigation.navigate(Routes.WALLET.DEFI_FULL_VIEW, {
             analyticsContext,
           });
+          break;
+        case 'collectibles':
+          (navigation as NavigationProp<CollectiblesParamList>).navigate(
+            collectiblesRoutes.root,
+            {
+              screen: collectiblesRoutes.home,
+              params: { tab: 'collection' },
+            },
+          );
           break;
       }
     },

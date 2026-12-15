@@ -37,6 +37,9 @@ const flow = Engine.context.VendorOnboardingController as unknown as Record<
 >;
 
 const SMS: KycMfaChallengeStepMetadata = { method: 'sms', hint: '0126' };
+const AUTHENTICATOR_APP: KycMfaChallengeStepMetadata = {
+  method: 'authenticator-app',
+};
 
 const render = (
   metadata?: KycMfaChallengeStepMetadata,
@@ -221,31 +224,116 @@ describe('VendorMfaStep', () => {
     `);
   });
 
-  it('stops with a message and no code boxes for methods Kalshi sends nothing for', async () => {
-    const pages: Record<string, string[]> = {};
-    for (const method of ['authenticator-app', 'passkey']) {
-      const screen = render({ method });
-      await settle();
-      expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
-      expect(screen.queryByText('Resend code')).toBeNull();
-      pages[method] = visibleText(screen);
-      screen.unmount();
-    }
+  it('shows the authenticator app code screen with no resend button when the challenge uses an authenticator app', async () => {
+    flow.sendVendorMfaOtp.mockResolvedValue({
+      id: 'kalshi_mfa_challenge',
+      metadata: AUTHENTICATOR_APP,
+    });
+
+    const screen = render();
+    await settle();
+    receiveMetadata(screen, AUTHENTICATOR_APP);
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON)).toBeNull();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Open your authenticator app and enter the 6-digit code for Kalshi.",
+        "Paste",
+      ]
+    `);
+  });
+
+  it('shows an authenticator app challenge already in metadata without sending again', async () => {
+    const screen = render(AUTHENTICATOR_APP);
+    await settle();
 
     expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
-    expect(pages).toMatchInlineSnapshot(`
-      {
-        "authenticator-app": [
-          "This sign-in method isn’t supported yet",
-          "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-          "Back",
-        ],
-        "passkey": [
-          "This sign-in method isn’t supported yet",
-          "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-          "Back",
-        ],
-      }
+    expect(screen.queryByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON)).toBeNull();
+  });
+
+  it('verifies an authenticator app code', async () => {
+    const screen = render(AUTHENTICATOR_APP);
+    await settle();
+
+    typeCode(screen, '654321');
+
+    await waitFor(() =>
+      expect(flow.verifyVendorMfaOtp).toHaveBeenCalledWith({
+        vendor: 'kalshi',
+        code: '654321',
+      }),
+    );
+    expect(flow.verifyVendorMfaOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['otp_incorrect', 'otp_expired'])(
+    'shows the authenticator app error message without mentioning Resend code on %s',
+    async (code) => {
+      flow.verifyVendorMfaOtp.mockRejectedValue(
+        new KycApiError(400, code, code),
+      );
+      const screen = render(AUTHENTICATOR_APP);
+      await settle();
+
+      typeCode(screen, '000000');
+
+      await waitFor(() =>
+        expect(screen.getByTestId(MfaFlowSelectorsIDs.ERROR)).toBeOnTheScreen(),
+      );
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Enter Kalshi's verification code",
+          "Open your authenticator app and enter the 6-digit code for Kalshi.",
+          "That code is wrong or has expired. Check your authenticator app and try again.",
+          "Paste",
+        ]
+      `);
+      expect(flow.refreshStep).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns to the authenticator app code screen without a resent notice after restarting a conflicted link', async () => {
+    flow.verifyVendorMfaOtp.mockRejectedValueOnce(
+      new KycApiError(409, 'conflict', 'vendor_account_conflict'),
+    );
+    flow.sendVendorMfaOtp.mockResolvedValueOnce({
+      id: 'kalshi_mfa_challenge',
+      metadata: AUTHENTICATOR_APP,
+    });
+    const screen = render(AUTHENTICATOR_APP);
+    await settle();
+
+    typeCode(screen, '123456');
+    fireEvent.press(await screen.findByText('Start again'));
+    await settle();
+
+    expect(flow.sendVendorMfaOtp).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON)).toBeNull();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "Enter Kalshi's verification code",
+        "Open your authenticator app and enter the 6-digit code for Kalshi.",
+        "Paste",
+      ]
+    `);
+  });
+
+  it('stops with a message and no code boxes for unsupported sign-in methods', async () => {
+    const screen = render({ method: 'passkey' });
+    await settle();
+
+    expect(screen.queryByTestId(MfaFlowSelectorsIDs.CODE_INPUT)).toBeNull();
+    expect(screen.queryByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON)).toBeNull();
+    expect(flow.sendVendorMfaOtp).not.toHaveBeenCalled();
+    expect(visibleText(screen)).toMatchInlineSnapshot(`
+      [
+        "This sign-in method isn’t supported yet",
+        "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account.",
+        "Back",
+      ]
     `);
   });
 
@@ -484,7 +572,7 @@ describe('VendorMfaStep', () => {
   });
 
   it('leaves the flow from a stop message', async () => {
-    const screen = render({ method: 'authenticator-app' });
+    const screen = render({ method: 'passkey' });
     await settle();
 
     fireEvent.press(screen.getByText('Back'));
