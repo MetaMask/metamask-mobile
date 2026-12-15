@@ -4054,7 +4054,7 @@
         "no_transactions": "暂无 {{type}} 交易记录。您的交易历史将在此处显示"
       }
     },
-    "risk_disclaimer": "永续合约交易存在很大风险，您可能会在毫无预警的情况下瞬间损失全部投资。交易风险完全由您自行承担。市场数据由 {{source}} 提供。价格图表技术支持来自",
+    "risk_disclaimer": "永续合约交易存在很大风险，您可能会在毫无预警的情况下瞬间损失全部投资。交易风险完全由您自行承担。价格图表技术支持来自",
     "order_book": {
       "title": "订单簿",
       "bids": "买单",
@@ -10592,7 +10592,6 @@
     "your_balance": "您的余额",
     "apy_label": "{{percentage}}% 年化收益率",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "正在升级至 Premium 年化收益率",
     "apy_downgrading_pill": "正在切换至标准年化收益率",
     "balance_unavailable": "余额不可用",

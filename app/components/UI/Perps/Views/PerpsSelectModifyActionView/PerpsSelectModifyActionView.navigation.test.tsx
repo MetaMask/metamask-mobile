@@ -117,7 +117,6 @@ const Feed = () => {
           screen: Routes.PERPS.SELECT_MODIFY_ACTION,
           params: {
             position: lighterPosition,
-            useBottomSheet: true,
             stayOnCurrentScreen: true,
           },
         })

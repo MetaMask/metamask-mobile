@@ -28,22 +28,22 @@ import HeaderStandardGlass from '../../../../component-library/components-temp/H
 import { useFormatters } from '../../../hooks/useFormatters';
 import { useNetworkTier } from '../../../../hooks/useNetworkTier';
 import { getHardwareTier } from '../../../../util/deviceCapability';
-import { CapsuleGlass } from '../../primitives/CapsuleGlass';
+import CapsuleGlass from '../../../../component-library/components-temp/CapsuleGlass';
 import { View } from '../../primitives/View';
 import { CardStats } from '../components/CardDetails';
 import {
   PackCarouselItem,
   carouselKeyFrom,
   configurePanGesture,
-  packIndexFromProgress,
   packWheelItemStyle,
   slotRatio,
   springAnimation,
+  useCarouselIndex,
 } from '../components/PackCarousel';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useHomePacks } from '../hooks/useHomePacks';
 import { usePackTypes } from '../hooks/collectibles-api/usePackTypes';
-import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
+import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
 import { featuredPackTypesRequest } from '../Collectibles.constants';
@@ -72,7 +72,7 @@ function PackDetailSkeleton() {
 
 function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
   const { formatCurrency, formatNumber } = useFormatters();
-  const { data: topOpenings } = useOpenedPacks(
+  const { data: topOpenings } = useCollectiblesPacks(
     topOpeningRequest(cataloguePack?.packType ?? ''),
     { enabled: Boolean(cataloguePack) },
   );
@@ -136,6 +136,9 @@ function PackDetailContent({
   );
   const pack = packs[selectedIndex];
   const selectIndex = (index: number) => setSelectedCode(packs[index].code);
+
+  const progress = useCarouselIndex(packs.length, selectIndex);
+
   const cataloguePack = catalogue?.items.find(
     (item) => item.pack.packType === pack.code,
   )?.pack;
@@ -180,9 +183,7 @@ function PackDetailContent({
         itemAnimation={animateItem}
         animation={springAnimation}
         onSnapToItem={selectIndex}
-        onProgressChange={(progress) =>
-          selectIndex(packIndexFromProgress(progress, packs.length))
-        }
+        progress={progress}
         onConfigurePanGesture={configurePanGesture}
         style={tw.style('h-[440px] w-full')}
       />

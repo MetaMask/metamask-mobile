@@ -8,13 +8,7 @@ import {
   PERPS_EVENT_VALUE,
   PerpsMode,
 } from '@metamask/perps-controller';
-import React, {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import Routes from '../../../../../constants/navigation/Routes';
@@ -69,16 +63,7 @@ const PerpsModeSelectionView: React.FC = () => {
   const { mode: selectedMode, setMode } = usePerpsMode();
   const isProModeEnabled = useSelector(selectPerpsProModeEnabledFlag);
   const lastViewedMarketSymbol = useSelector(selectPerpsLastViewedMarketSymbol);
-  const [trackProEntryExposure, setTrackProEntryExposure] = useState(false);
-  const [pendingProEntry, setPendingProEntry] = useState<PerpsMode | null>(
-    null,
-  );
-  // Keep this above the leave effect. useABTest emits Experiment Viewed from
-  // an effect, and effects run in hook order, so exposure lands before the
-  // sheet unmounts.
-  const { getProSwitchTarget } = usePerpsHeaderEntryNavigation({
-    trackExposure: trackProEntryExposure,
-  });
+  const { getProSwitchTarget } = usePerpsHeaderEntryNavigation();
 
   const hasSelectedRef = useRef(false);
   const dismissEmittedRef = useRef(false);
@@ -160,15 +145,6 @@ const PerpsModeSelectionView: React.FC = () => {
     [continueAfterSelection, entry, navigation],
   );
 
-  const hasLeftAfterProEntryRef = useRef(false);
-  useEffect(() => {
-    if (pendingProEntry === null || hasLeftAfterProEntryRef.current) {
-      return;
-    }
-    hasLeftAfterProEntryRef.current = true;
-    leaveChooserAfterSelection(pendingProEntry);
-  }, [leaveChooserAfterSelection, pendingProEntry]);
-
   const continueAsPreselectedIfNeeded = useCallback(() => {
     if (
       entry !== 'trade' ||
@@ -209,8 +185,6 @@ const PerpsModeSelectionView: React.FC = () => {
   const handleSelect = useCallback(
     async (mode: PerpsMode) => {
       hasSelectedRef.current = true;
-      const shouldTrackProEntry =
-        mode === PerpsMode.Pro && isProModeEnabled && entry === 'trade';
       setMode(mode);
       await markPerpsModeSelectionCompleted();
 
@@ -222,24 +196,9 @@ const PerpsModeSelectionView: React.FC = () => {
         entry,
       });
 
-      if (shouldTrackProEntry) {
-        // Arm exposure and leave on the next effect flush. Navigating in this
-        // turn unmounts the sheet before useABTest can emit Experiment Viewed.
-        setTrackProEntryExposure(true);
-        setPendingProEntry(mode);
-        return;
-      }
-
       leaveChooserAfterSelection(mode);
     },
-    [
-      entry,
-      isProModeEnabled,
-      leaveChooserAfterSelection,
-      setMode,
-      source,
-      track,
-    ],
+    [entry, leaveChooserAfterSelection, setMode, source, track],
   );
 
   return (

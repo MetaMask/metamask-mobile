@@ -25,6 +25,7 @@ import {
 } from '../../utils/earningsSummaryTotals';
 import {
   formatMusdBaseUnits,
+  formatNumber,
   formatRewardsRelativeDay,
   formatRewardsRelativeTime,
 } from '../../utils/formatUtils';
@@ -39,7 +40,9 @@ function copiedTimesLabel(
   if (copiedTimes === null || copiedTimes === 1) {
     return localizedText.copiedOnce;
   }
-  return localizedText.copiedTimes.split('{count}').join(String(copiedTimes));
+  return localizedText.copiedTimes
+    .split('{count}')
+    .join(formatNumber(copiedTimes));
 }
 
 export const PerformanceCommissionRow: React.FC<{

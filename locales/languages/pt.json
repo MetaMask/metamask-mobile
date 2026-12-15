@@ -4054,7 +4054,7 @@
         "no_transactions": "Ainda não há transações do tipo {{type}}. Seu histórico de operações de trading aparecerá aqui"
       }
     },
-    "risk_disclaimer": "Contratos perpétuos são altamente arriscados, e você pode repentinamente e sem aviso prévio perder todo o seu investimento. Você negocia inteiramente por sua conta e risco. Fornecido por {{source}}. Gráfico de preços fornecido por",
+    "risk_disclaimer": "Contratos perpétuos são altamente arriscados, e você pode repentinamente e sem aviso prévio perder todo o seu investimento. Você negocia inteiramente por sua conta e risco. Gráfico de preços fornecido por",
     "order_book": {
       "title": "Livro de ordens",
       "bids": "Lances",
@@ -10592,7 +10592,6 @@
     "your_balance": "Seu saldo",
     "apy_label": "{{percentage}}% APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Atualizando para APY Premium",
     "apy_downgrading_pill": "Alterando para APY padrão",
     "balance_unavailable": "Saldo indisponível",
