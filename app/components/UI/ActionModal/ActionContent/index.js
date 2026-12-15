@@ -81,7 +81,7 @@ export default function ActionContent({
 }) {
   const theme = useTheme();
   const styles = createStyles(theme);
-  const buttonClassName = verticalButtons ? 'my-2' : 'm-2 flex-1';
+  const buttonClassName = verticalButtons ? 'm-2 self-stretch' : 'm-2 flex-1';
 
   return (
     <View style={[styles.viewWrapper, viewWrapperStyle]}>
@@ -103,7 +103,6 @@ export default function ActionContent({
               isDisabled={cancelButtonDisabled}
               testID={cancelTestID}
               onPress={onCancelPress}
-              isFullWidth={verticalButtons}
               className={buttonClassName}
             >
               {cancelText}
@@ -115,7 +114,6 @@ export default function ActionContent({
               isDisabled={confirmDisabled}
               testID={confirmTestID}
               onPress={onConfirmPress}
-              isFullWidth={verticalButtons}
               className={buttonClassName}
             >
               {confirmText}
