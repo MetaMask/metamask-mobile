@@ -1429,12 +1429,13 @@
     "kalshi_vendor_mfa_code": {
       "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
       "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
-      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account."
+      "description_authenticator_app": "Open your authenticator app and enter the 6-digit code for Kalshi.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+      "authenticator_app_code_incorrect": "That code is wrong or has expired. Check your authenticator app and try again."
     },
     "kalshi_vendor_mfa_unsupported": {
       "title": "This sign-in method isn’t supported yet",
-      "authenticator_app": "This Kalshi account signs in with an authenticator app, which MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account.",
-      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text or email codes, then come back to link your account."
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account."
     },
     "kalshi_continue_on_kalshi": {
       "title": "Finish setting up on Kalshi",

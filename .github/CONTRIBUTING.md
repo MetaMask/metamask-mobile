@@ -28,9 +28,10 @@ When you're done with your project / bugfix / feature and ready to submit a PR, 
 
 iOS and Android jobs (native builds, repacks, e2e, Appium, TestFlight upload and Android BrowserStack/TestMu upload) always run on Namespace runners (`namespace-profile-*`). There is no fallback fleet for them.
 
-Linux jobs (lint, unit, integration, upload and summary jobs) can be moved between Namespace and GitHub-hosted runners by editing repository-level Actions variables, with no code change, no revert and no redeploy.
+Linux jobs can be moved between Namespace and GitHub-hosted runners by editing repository-level Actions variables, with no code change, no revert and no redeploy.
 
-- `NAMESPACE_RUNNER_LINUX` — the Linux jobs.
+- `NAMESPACE_RUNNER_JEST` — the `ci.yml` Jest jobs: `prepare-ci-js-deps`, unit, component view and integration tests, component view flakiness detection, the coverage merge and SonarCloud. Unset means `current` (`ubuntu-latest`); `NAMESPACE_RUNNER_PROVIDER` does not apply.
+- `NAMESPACE_RUNNER_LINUX` — every other provider-aware Linux job (in `ci.yml`, `lint:tsc` and the bundle-size jobs; elsewhere, upload and summary jobs).
 - `NAMESPACE_RUNNER_PROVIDER` — fallback when `NAMESPACE_RUNNER_LINUX` is unset. It does not override it.
 
 Accepted values:
@@ -41,7 +42,7 @@ Accepted values:
 Resolution order, highest priority first:
 
 1. The `runner_provider` workflow input, when it is set to something other than `inherit`. This is a per-run override.
-2. `NAMESPACE_RUNNER_LINUX`.
+2. `NAMESPACE_RUNNER_LINUX`, or `NAMESPACE_RUNNER_JEST` for the Jest jobs (which then skip step 3).
 3. `NAMESPACE_RUNNER_PROVIDER`.
 4. `current`.
 
@@ -53,11 +54,12 @@ OTA (`eas-update-platform.yml`) and iOS BrowserStack upload follow `NAMESPACE_RU
 
 The scheduled arm64 E2E APK build (`build-android-arm64-scheduled.yml`) dual-uploads the release APK to both GitHub Actions and Namespace artifact stores, which keeps the local-repro `gh run download` path working.
 
-Short jobs that read no Namespace cache or artifact stay on `ubuntu-latest` on purpose and do not follow `NAMESPACE_RUNNER_LINUX`. GitHub-hosted runners are free for this public repository. In `ci.yml` these are `native-build-fingerprint`, `check-diff`, `dedupe`, `git-safe-dependencies`, `lint-shards`, the `scripts` entries other than `lint:tsc`, `smart-e2e-contract-tests`, `dependency-audit`, `check-workflows`, `related-tests-shadow`, `smart-e2e-selection`, `prepare-e2e-timings`, `sonar-cloud-quality-gate-status`, `cleanup-ci-js-deps`, `check-all-jobs-pass`, and `log-merge-group-failure`; `get-requirements.yml` too. Jobs that share the Namespace cache volume or artifact store (`prepare-ci-js-deps` and the Jest shards, the bundle-size jobs, `merge-unit-and-component-view-tests`, `sonar-cloud`) must move together.
+Short jobs that read no Namespace cache or artifact stay on `ubuntu-latest` on purpose and do not follow `NAMESPACE_RUNNER_LINUX`. GitHub-hosted runners are free for this public repository. In `ci.yml` these are `native-build-fingerprint`, `check-diff`, `dedupe`, `git-safe-dependencies`, `lint-shards`, the `scripts` entries other than `lint:tsc`, `smart-e2e-contract-tests`, `dependency-audit`, `check-workflows`, `related-tests-shadow`, `smart-e2e-selection`, `prepare-e2e-timings`, `sonar-cloud-quality-gate-status`, `cleanup-ci-js-deps`, `check-all-jobs-pass`, and `log-merge-group-failure`; `get-requirements.yml` too. The Jest jobs follow `NAMESPACE_RUNNER_JEST` instead and switch fleets together (see above). The bundle-size jobs share the Namespace cache volume and artifact store, so they must move together.
 
 #### Rolling back
 
 - Generic Linux CI jobs back to `ubuntu-latest`: set `NAMESPACE_RUNNER_LINUX=current`.
+- Jest jobs back to Namespace: set `NAMESPACE_RUNNER_JEST=namespace`.
 - A single run, without touching any variable: dispatch the workflow with `runner_provider=current`.
 
 In-flight runs are unaffected; the next run picks up the new value.
