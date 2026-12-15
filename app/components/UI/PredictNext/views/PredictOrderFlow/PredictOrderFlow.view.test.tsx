@@ -639,8 +639,11 @@ describe('PredictOrderFlow', () => {
   });
 
   /** Opens the sheet and waits for the Venue's capabilities to admit it. */
-  const openSheet = async (Component: React.ComponentType = BuyProbe) => {
-    renderProbe(Component);
+  const openSheet = async (
+    Component: React.ComponentType = BuyProbe,
+    options?: Parameters<typeof renderPredictOrderFlow>[1],
+  ) => {
+    renderPredictOrderFlow(Component, options);
     fireEvent.press(screen.getByTestId(PROBE_BUTTON));
     await screen.findByTestId(PredictOrderFlowTestIds.SHEET, {}, SHEET_LOAD);
   };
@@ -1198,10 +1201,45 @@ describe('PredictOrderFlow', () => {
     ).toHaveTextContent(/^Yes · Rhamondre Stevenson · 40\+/);
   });
 
-  it('shows the Predictions balance on the Pay with row', async () => {
+  it('keeps the sign-in prompt visible instead of starting a quote when signed out', async () => {
+    await openSheet(BuyProbe, { isSignedIn: false });
+
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.PAY_WITH),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.REVIEW),
+    ).not.toBeOnTheScreen();
+
+    typeAmount('20');
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.AMOUNT_INPUT),
+      ).toHaveTextContent('$20'),
+    );
+    // A pending quote replaces this prompt with a skeleton immediately,
+    // before the debounced preview request reaches the network.
+    expect(screen.getByText('Sign in to get a quote.')).toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.PAY_WITH),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.REVIEW),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(PredictOrderFlowTestIds.REFRESH),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('shows the Predictions balance and enables Buy after a quote when signed in', async () => {
     stubFetch(() => ({ body: makePreview() }));
 
     await openSheet();
+    await typeAndQuote('20');
+    expect(
+      screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+    ).toHaveTextContent('Buy');
     await waitFor(() =>
       expect(
         screen.getByTestId(PredictOrderFlowTestIds.PAY_WITH),
@@ -2241,6 +2279,7 @@ describe('PredictOrderFlow', () => {
     );
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
     const view = renderPredictRoot({
+      isSignedIn: true,
       predictConfig: {
         enabled: true,
         venues: { polymarket: { enabled: true }, kalshi: { enabled: true } },
@@ -3594,6 +3633,17 @@ describe('PredictOrderFlow', () => {
       await quoteSellOrder(count);
       fireEvent.press(screen.getByTestId(PredictOrderFlowTestIds.REVIEW));
     };
+
+    it('keeps the partial-fill notice and Cash out button when signed out', async () => {
+      await openSheet(SellProbe, { isSignedIn: false });
+
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(PredictOrderFlowTestIds.REVIEW),
+      ).toHaveTextContent('Cash out');
+    });
 
     it('renders the held-quantity context with the bid priced in cents', async () => {
       stubEchoingSellPreview();
