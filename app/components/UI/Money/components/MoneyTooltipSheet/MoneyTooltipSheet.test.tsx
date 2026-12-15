@@ -6,8 +6,8 @@ import { strings } from '../../../../../../locales/i18n';
 import { BOTTOM_SHEET_NAMES } from '../../constants/moneyEvents';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import { useParams } from '../../../../../util/navigation/navUtils';
-import MoneyVaultFeeSheet from './MoneyVaultFeeSheet';
-import { MoneyVaultFeeSheetTestIds } from './MoneyVaultFeeSheet.testIds';
+import MoneyTooltipSheet from './MoneyTooltipSheet';
+import { MoneyTooltipSheetTestIds } from './MoneyTooltipSheet.testIds';
 
 const mockGoBack = jest.fn();
 const mockOnCloseBottomSheet = jest.fn();
@@ -63,7 +63,7 @@ jest.mock('@metamask/design-system-react-native', () => {
   };
 });
 
-describe('MoneyVaultFeeSheet', () => {
+describe('MoneyTooltipSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.mocked(useMoneyAnalytics).mockReturnValue({
@@ -86,21 +86,28 @@ describe('MoneyVaultFeeSheet', () => {
         'money.earnings.allocation_details.performance_fee_description',
       bottomSheetName: BOTTOM_SHEET_NAMES.MONEY_VAULT_PERFORMANCE_FEE_SHEET,
     },
+    {
+      variant: 'incentives' as const,
+      titleKey: 'money.earnings.allocation_details.incentives_rate',
+      descriptionKey:
+        'money.earnings.allocation_details.incentives_rate_description',
+      bottomSheetName: BOTTOM_SHEET_NAMES.MONEY_VAULT_INCENTIVES_RATE_SHEET,
+    },
   ])(
-    'renders and tracks the $variant fee variant',
+    'renders and tracks the $variant tooltip variant',
     ({ variant, titleKey, descriptionKey, bottomSheetName }) => {
       jest.mocked(useParams).mockReturnValue({ variant });
 
-      const { getByTestId } = renderWithProvider(<MoneyVaultFeeSheet />);
+      const { getByTestId } = renderWithProvider(<MoneyTooltipSheet />);
 
-      expect(getByTestId(MoneyVaultFeeSheetTestIds.TITLE)).toHaveTextContent(
+      expect(getByTestId(MoneyTooltipSheetTestIds.TITLE)).toHaveTextContent(
         strings(titleKey),
       );
       expect(
-        getByTestId(MoneyVaultFeeSheetTestIds.DESCRIPTION),
+        getByTestId(MoneyTooltipSheetTestIds.DESCRIPTION),
       ).toHaveTextContent(strings(descriptionKey));
       expect(
-        getByTestId(MoneyVaultFeeSheetTestIds.GOT_IT_BUTTON),
+        getByTestId(MoneyTooltipSheetTestIds.GOT_IT_BUTTON),
       ).toHaveTextContent(
         strings('money.earnings.allocation_details.fee_tooltip_got_it'),
       );
@@ -113,9 +120,9 @@ describe('MoneyVaultFeeSheet', () => {
 
   it('closes the sheet on acknowledgement', () => {
     jest.mocked(useParams).mockReturnValue({ variant: 'platform' });
-    const { getByTestId } = renderWithProvider(<MoneyVaultFeeSheet />);
+    const { getByTestId } = renderWithProvider(<MoneyTooltipSheet />);
 
-    fireEvent.press(getByTestId(MoneyVaultFeeSheetTestIds.GOT_IT_BUTTON));
+    fireEvent.press(getByTestId(MoneyTooltipSheetTestIds.GOT_IT_BUTTON));
 
     expect(mockOnCloseBottomSheet).toHaveBeenCalledTimes(1);
     expect(mockGoBack).not.toHaveBeenCalled();
@@ -123,7 +130,7 @@ describe('MoneyVaultFeeSheet', () => {
 
   it('navigates back when dismissed', () => {
     jest.mocked(useParams).mockReturnValue({ variant: 'performance' });
-    const { getByTestId } = renderWithProvider(<MoneyVaultFeeSheet />);
+    const { getByTestId } = renderWithProvider(<MoneyTooltipSheet />);
 
     fireEvent.press(getByTestId(MOCK_BOTTOM_SHEET_DISMISS));
 

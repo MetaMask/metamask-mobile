@@ -66,16 +66,17 @@ const AllocationDetails = ({
   const { colors } = useTheme();
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const { trackTooltipClicked } = useMoneyAnalytics();
+  const { trackTooltipClicked } = useMoneyAnalytics({
+    component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+  });
   const handlePlatformFeePress = useCallback(() => {
     trackTooltipClicked({
       tooltip_name: MONEY_TOOLTIP_NAMES.VAULT_PLATFORM_FEE,
       tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
-      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+      screen: Routes.MONEY.MODALS.TOOLTIP_SHEET,
       params: { variant: 'platform' },
     });
   }, [navigation, trackTooltipClicked]);
@@ -87,7 +88,7 @@ const AllocationDetails = ({
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+      screen: Routes.MONEY.MODALS.TOOLTIP_SHEET,
       params: { variant: 'performance' },
     });
   }, [navigation, trackTooltipClicked]);
@@ -99,7 +100,7 @@ const AllocationDetails = ({
     });
 
     navigation.navigate(Routes.MONEY.MODALS.ROOT, {
-      screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+      screen: Routes.MONEY.MODALS.TOOLTIP_SHEET,
       params: { variant: 'incentives' },
     });
   }, [navigation, trackTooltipClicked]);

@@ -1526,6 +1526,10 @@ describe('MoneyEarningsView', () => {
         feeKey: 'performance-fee',
         variant: 'performance',
       },
+      {
+        feeKey: 'incentives-rate',
+        variant: 'incentives',
+      },
     ])(
       'opens the $feeKey tooltip sheet on press',
       async ({ feeKey, variant }) => {
@@ -1555,7 +1559,7 @@ describe('MoneyEarningsView', () => {
         await expect(
           findRouteParams(findByTestId, Routes.MONEY.MODALS.ROOT),
         ).resolves.toEqual({
-          screen: Routes.MONEY.MODALS.VAULT_FEE_SHEET,
+          screen: Routes.MONEY.MODALS.TOOLTIP_SHEET,
           params: { variant },
         });
       },

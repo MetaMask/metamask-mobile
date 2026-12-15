@@ -105,13 +105,13 @@ export interface MoneyAddMoneySheetParams {
   launchedFrom?: ConfirmationLaunchSource;
 }
 
-export type MoneyVaultFeeSheetVariant =
+export type MoneyTooltipSheetVariant =
   | 'platform'
   | 'performance'
   | 'incentives';
 
-export interface MoneyVaultFeeSheetParams {
-  variant: MoneyVaultFeeSheetVariant;
+export interface MoneyTooltipSheetParams {
+  variant: MoneyTooltipSheetVariant;
 }
 
 /**
@@ -136,7 +136,7 @@ export type MoneyModalsNavigationParamList = {
   MoneyBalanceInfoSheet: undefined;
   MoneyLinkCardSheet: { entrypoint?: string } | undefined;
   MoneyEarnCryptoInfoSheet: { showMoneyHomeCta?: boolean } | undefined;
-  MoneyVaultFeeSheet: MoneyVaultFeeSheetParams;
+  MoneyTooltipSheet: MoneyTooltipSheetParams;
   MoneyGeoBlockSheet: undefined;
   MoneyMfaPromptSheet: undefined;
   MoneyMfaEnabledSheet: undefined;

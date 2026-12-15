@@ -20,13 +20,13 @@ import { BOTTOM_SHEET_NAMES } from '../../constants/moneyEvents';
 import useMountEffect from '../../hooks/useMountEffect';
 import { useMoneyAnalytics } from '../../hooks/useMoneyAnalytics';
 import type {
-  MoneyVaultFeeSheetParams,
-  MoneyVaultFeeSheetVariant,
+  MoneyTooltipSheetParams,
+  MoneyTooltipSheetVariant,
 } from '../../types/navigation';
-import { MoneyVaultFeeSheetTestIds } from './MoneyVaultFeeSheet.testIds';
+import { MoneyTooltipSheetTestIds } from './MoneyTooltipSheet.testIds';
 
 const VARIANT_CONFIG: Record<
-  MoneyVaultFeeSheetVariant,
+  MoneyTooltipSheetVariant,
   {
     titleKey: string;
     descriptionKey: string;
@@ -53,11 +53,12 @@ const VARIANT_CONFIG: Record<
   },
 };
 
-const MoneyVaultFeeSheet = (): React.ReactElement => {
+/** Generic tooltip sheet for simply displaying a title and description */
+const MoneyTooltipSheet = (): React.ReactElement => {
   const sheetRef = useRef<BottomSheetRef>(null);
   const isGlassHeader = useSelector(selectGlassHeadersEnabled);
   const navigation = useNavigation<AppNavigationProp>();
-  const { variant } = useParams<MoneyVaultFeeSheetParams>();
+  const { variant } = useParams<MoneyTooltipSheetParams>();
   const config = VARIANT_CONFIG[variant];
 
   const { trackBottomSheetViewed } = useMoneyAnalytics({
@@ -78,12 +79,12 @@ const MoneyVaultFeeSheet = (): React.ReactElement => {
     <BottomSheet
       ref={sheetRef}
       goBack={handleGoBack}
-      testID={MoneyVaultFeeSheetTestIds.CONTAINER}
+      testID={MoneyTooltipSheetTestIds.CONTAINER}
     >
       <BottomSheetHeaderGlass isGlass={isGlassHeader}>
         <Text
           accessibilityRole="header"
-          testID={MoneyVaultFeeSheetTestIds.TITLE}
+          testID={MoneyTooltipSheetTestIds.TITLE}
           variant={TextVariant.HeadingSm}
         >
           {strings(config.titleKey)}
@@ -92,7 +93,7 @@ const MoneyVaultFeeSheet = (): React.ReactElement => {
       <Box className="px-4 pb-4">
         <Text
           color={TextColor.TextAlternative}
-          testID={MoneyVaultFeeSheetTestIds.DESCRIPTION}
+          testID={MoneyTooltipSheetTestIds.DESCRIPTION}
           variant={TextVariant.BodyMd}
         >
           {strings(config.descriptionKey)}
@@ -106,11 +107,11 @@ const MoneyVaultFeeSheet = (): React.ReactElement => {
           ),
           onPress: handleGotItPress,
           size: ButtonSize.Lg,
-          testID: MoneyVaultFeeSheetTestIds.GOT_IT_BUTTON,
+          testID: MoneyTooltipSheetTestIds.GOT_IT_BUTTON,
         }}
       />
     </BottomSheet>
   );
 };
 
-export default MoneyVaultFeeSheet;
+export default MoneyTooltipSheet;

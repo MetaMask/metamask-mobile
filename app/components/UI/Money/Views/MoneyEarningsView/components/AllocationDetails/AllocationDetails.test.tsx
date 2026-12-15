@@ -201,6 +201,14 @@ describe('AllocationDetails', () => {
     expect(getAllByType(Skeleton)).toHaveLength(3);
   });
 
+  it('configures the allocation component for analytics', () => {
+    renderAllocationDetails();
+
+    expect(useMoneyAnalytics).toHaveBeenCalledWith({
+      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
+    });
+  });
+
   it.each([
     {
       feeKey: 'platform-fee',
@@ -210,6 +218,10 @@ describe('AllocationDetails', () => {
       feeKey: 'performance-fee',
       tooltipName: MONEY_TOOLTIP_NAMES.VAULT_PERFORMANCE_FEE,
     },
+    {
+      feeKey: 'incentives-rate',
+      tooltipName: MONEY_TOOLTIP_NAMES.VAULT_INCENTIVES_RATE,
+    },
   ])('tracks the $feeKey tooltip press', ({ feeKey, tooltipName }) => {
     const { getByTestId } = renderAllocationDetails();
 
@@ -218,7 +230,6 @@ describe('AllocationDetails', () => {
     expect(mockTrackTooltipClicked).toHaveBeenCalledWith({
       tooltip_name: tooltipName,
       tooltip_type: MONEY_TOOLTIP_TYPES.INFO,
-      component_name: COMPONENT_NAMES.MONEY_EARNINGS_VIEW_TAB_ALLOCATION,
     });
   });
 });
