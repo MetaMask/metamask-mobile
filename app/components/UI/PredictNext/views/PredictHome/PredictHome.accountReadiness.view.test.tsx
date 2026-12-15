@@ -179,7 +179,6 @@ describe('Predict Home account readiness', () => {
   ] as const)(
     'shows the balance and portfolio actions for %s when the account holds funds',
     async (_, kalshiAccount) => {
-      const trackEvent = jest.spyOn(analytics, 'trackEvent');
       configurePredictNextFeeds({ summary: makePredictNextSummary() });
 
       const view = renderPredictNext(false, { kalshiAccount });
@@ -189,7 +188,6 @@ describe('Predict Home account readiness', () => {
           '$168.13',
         ),
       );
-      await expectHomeViewed(trackEvent, 'ready');
       expect(view.getByTestId(Ids.POSITIONS)).toBeOnTheScreen();
       expect(view.getByTestId(Ids.ADD_FUNDS)).toBeOnTheScreen();
       expect(view.getByTestId(Ids.WITHDRAW)).toBeOnTheScreen();
@@ -199,14 +197,71 @@ describe('Predict Home account readiness', () => {
     },
   );
 
-  it('keeps the balance and actions hidden when the Summary of an unready account fails', async () => {
-    configurePredictNextFeeds({ summary: new Error('No venue session') });
+  it('reports a ready balance on Home Viewed for an unready account with a cached funded Summary', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const queryClient = createComponentViewQueryClient();
+    queryClient.setQueryData(
+      portfolioQueries.getPortfolioSummary(KALSHI_VENUE_ID).queryKey,
+      makePredictNextSummary(),
+    );
+
+    const view = renderPredictNext(false, {
+      queryClient,
+      kalshiAccount: { step: 'terms', status: null },
+    });
+
+    await expectHomeViewed(trackEvent, 'ready');
+    expect(view.getByTestId(Ids.BALANCE_AMOUNT)).toHaveTextContent('$168.13');
+    expect(view.getByTestId(Ids.ACTIONS)).toBeOnTheScreen();
+  });
+
+  it('waits for the Summary of an unready account before reporting Home Viewed', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    let resolveSummary: (summary: unknown) => void = () => undefined;
+    const fixture = messengerCall.getMockImplementation();
+    messengerCall.mockImplementation((action: string, ...args: unknown[]) =>
+      action === READ_SUMMARY
+        ? new Promise((resolve) => {
+            resolveSummary = resolve;
+          })
+        : fixture?.(action, ...args),
+    );
 
     const view = renderPredictNext(false, {
       kalshiAccount: { step: 'terms', status: null },
     });
 
-    await waitFor(() => expect(readActions(READ_SUMMARY)).toHaveLength(1));
+    // The feeds have settled: an NFL event row is on screen.
+    await view.findByTestId(Ids.event('kalshi', 'nfl-1'));
+    expect(readActions(READ_SUMMARY)).toHaveLength(1);
+    expect(
+      findTrackedEvent(
+        trackEvent,
+        MetaMetricsEvents.PREDICT_HOME_VIEWED.category,
+      ),
+    ).toBeUndefined();
+
+    await act(async () => resolveSummary(makePredictNextSummary()));
+
+    await expectHomeViewed(trackEvent, 'ready');
+  });
+
+  it('keeps the balance and actions hidden when the Summary of an unready account fails', async () => {
+    configurePredictNextFeeds({ summary: new Error('No venue session') });
+    const queryClient = createComponentViewQueryClient();
+    const summaryKey =
+      portfolioQueries.getPortfolioSummary(KALSHI_VENUE_ID).queryKey;
+
+    const view = renderPredictNext(false, {
+      queryClient,
+      kalshiAccount: { step: 'terms', status: null },
+    });
+
+    await waitFor(() =>
+      expect(queryClient.getQueryState(summaryKey)?.status).toBe('error'),
+    );
+    // Let the query observer re-render Home with the failure.
+    await act(async () => undefined);
     expect(view.getByTestId(Ids.GET_STARTED_BANNER)).toBeOnTheScreen();
     expectNoBalanceOrActions(view);
     expectNoPositionsRead();

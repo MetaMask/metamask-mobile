@@ -634,8 +634,17 @@ const PredictHomeView = ({
 
   // Predict Home Viewed: on each focus, once the catalog and the section
   // reads have settled, so sections_rendered says what the user saw.
+  // For an account that is not ready, the Summary decides whether it holds
+  // funds and so what the balance slot shows: wait for its read, unless it is
+  // paused offline.
+  const isFundsCheckInFlight =
+    portfolioMode !== 'ready' &&
+    summaryQuery.isPending &&
+    summaryQuery.fetchStatus === 'fetching';
   const isHomeSettled =
-    capabilities.status !== 'loading' && reads.every((read) => !read.isLoading);
+    capabilities.status !== 'loading' &&
+    reads.every((read) => !read.isLoading) &&
+    !isFundsCheckInFlight;
   const hasCategories = useMemo(
     () => resolveHomeCategories(capabilities).length > 0,
     [capabilities],
