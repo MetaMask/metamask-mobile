@@ -57,7 +57,6 @@ const categories = [
   { id: 'pokemon', name: 'Pokémon', sortOrder: 1 },
   { id: 'one-piece', name: 'One Piece', sortOrder: 2 },
   { id: 'watches', name: 'Watches', sortOrder: 3 },
-  { id: 'riftbound', name: 'Riftbound', sortOrder: 4 },
 ];
 
 function loadedCatalog() {
@@ -67,12 +66,8 @@ function loadedCatalog() {
 function catalogWithoutWatches() {
   return {
     ...buildPacksCatalog(
-      items.map((packItem) =>
-        packItem.pack.categoryId === 'watches'
-          ? { ...packItem, pack: { ...packItem.pack, availableCount: 0 } }
-          : packItem,
-      ),
-      categories,
+      items.filter(({ pack }) => pack.categoryId !== 'watches'),
+      categories.filter(({ id }) => id !== 'watches'),
     ),
     isLoading: false,
   };
