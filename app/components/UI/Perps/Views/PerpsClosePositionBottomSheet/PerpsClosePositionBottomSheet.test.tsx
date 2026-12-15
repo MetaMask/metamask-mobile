@@ -947,6 +947,9 @@ describe('PerpsClosePositionBottomSheet', () => {
     it('shows why Close is disabled when the position is below the minimum', () => {
       const mustCloseFullError = strings(
         'perps.close_position.must_close_full_below_minimum',
+        {
+          minimum: '10',
+        },
       );
       usePerpsClosePositionValidationMock.mockReturnValue({
         ...defaultPerpsClosePositionValidationMock,

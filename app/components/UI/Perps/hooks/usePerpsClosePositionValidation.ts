@@ -177,7 +177,9 @@ export function usePerpsClosePositionValidation(
       // Special case: if the total position is below minimum, user must close 100%
       if (isPartialClose && positionValue < minimumOrderAmount) {
         errors.push(
-          strings('perps.close_position.must_close_full_below_minimum'),
+          strings('perps.close_position.must_close_full_below_minimum', {
+            minimum: minimumOrderAmount.toString(),
+          }),
         );
       }
       // Check minimum for partial closes (not for 100% closes)
