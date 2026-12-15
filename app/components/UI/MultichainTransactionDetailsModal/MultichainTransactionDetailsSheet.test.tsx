@@ -6,7 +6,6 @@ import { backgroundState } from '../../../util/test/initial-root-state';
 import MultichainTransactionDetailsSheet from './MultichainTransactionDetailsSheet';
 import type { MultichainTransactionDisplayData } from '../../hooks/useMultichainTransactionDisplay';
 import type { Transaction } from '@metamask/keyring-api';
-import Routes from '../../../constants/navigation/Routes';
 
 jest.mock('../../../util/analytics/externalLinkTracking', () => ({
   ...jest.requireActual('../../../util/analytics/externalLinkTracking'),

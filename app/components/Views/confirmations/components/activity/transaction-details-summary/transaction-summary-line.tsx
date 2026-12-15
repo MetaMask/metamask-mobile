@@ -6,7 +6,6 @@ import { TransactionMeta } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import I18n from '../../../../../../../locales/i18n';
 import { IconName } from '../../../../../../component-library/components/Icons/Icon';
-import Routes from '../../../../../../constants/navigation/Routes';
 import { getIntlDateTimeFormatter } from '../../../../../../util/intl';
 import { useMultichainBlockExplorerTxUrl } from '../../../../../UI/Bridge/hooks/useMultichainBlockExplorerTxUrl';
 import { ProgressListItem } from '../../progress-list';

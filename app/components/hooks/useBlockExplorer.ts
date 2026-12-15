@@ -19,7 +19,6 @@ import {
   selectNetworkConfigurations,
   selectProviderConfig,
 } from '../../selectors/networkController';
-import Routes from '../../constants/navigation/Routes';
 import {
   MAINNET_BLOCK_EXPLORER,
   LINEA_MAINNET_BLOCK_EXPLORER,

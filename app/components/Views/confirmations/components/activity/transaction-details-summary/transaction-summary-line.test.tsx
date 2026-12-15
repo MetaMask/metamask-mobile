@@ -7,7 +7,6 @@ import {
 } from '@metamask/transaction-controller';
 import { Hex } from '@metamask/utils';
 import renderWithProvider from '../../../../../../util/test/renderWithProvider';
-import Routes from '../../../../../../constants/navigation/Routes';
 import { useMultichainBlockExplorerTxUrl } from '../../../../../UI/Bridge/hooks/useMultichainBlockExplorerTxUrl';
 import { TransactionSummaryLine } from './transaction-summary-line';
 import { useAnalytics } from '../../../../../hooks/useAnalytics/useAnalytics';
