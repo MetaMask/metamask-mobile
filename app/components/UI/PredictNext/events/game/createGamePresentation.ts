@@ -68,14 +68,10 @@ const shortLabel = (team: PredictTeam): string =>
 /** Prefer the supplied abbreviation. Use initials when both Teams would show the same prefix. */
 export const getTeamAbbreviation = (
   team: PredictTeam,
-  opponent?: PredictTeam,
+  opponent: PredictTeam,
 ): string => {
   const label = shortLabel(team);
-  if (
-    team.abbreviation?.trim() ||
-    !opponent ||
-    label !== shortLabel(opponent)
-  ) {
+  if (team.abbreviation?.trim() || label !== shortLabel(opponent)) {
     return label;
   }
   const words = team.name.trim().split(/\s+/);
@@ -187,20 +183,24 @@ const getStatusLine = (
   return { label: getStatusLabel(game.status), metadata };
 };
 
+/** Pair each Team with the same short label wherever the Game appears. */
+export const getGameTeamPresentation = (
+  game: PredictGame,
+  selection: GameSelection,
+): GameTeamPresentation => {
+  const team = selection === 'home' ? game.homeTeam : game.awayTeam;
+  const opponent = selection === 'home' ? game.awayTeam : game.homeTeam;
+  return { team, abbreviation: getTeamAbbreviation(team, opponent) };
+};
+
 /** Projects Game Teams and status lines for cards and the Event Screen. */
 export const createGamePresentation = (
   event: PredictEvent,
   game: PredictGame,
 ): GamePresentation => ({
   teams: {
-    away: {
-      team: game.awayTeam,
-      abbreviation: getTeamAbbreviation(game.awayTeam, game.homeTeam),
-    },
-    home: {
-      team: game.homeTeam,
-      abbreviation: getTeamAbbreviation(game.homeTeam, game.awayTeam),
-    },
+    away: getGameTeamPresentation(game, 'away'),
+    home: getGameTeamPresentation(game, 'home'),
   },
   status: {
     compact: getStatusLine(game, event.startsAt, 'compact'),

@@ -1099,6 +1099,15 @@ describe('PredictEventScreen', () => {
         view.getByTestId(PredictEventScreenTestIds.teamAbbreviation(selection)),
       ).toHaveTextContent(abbreviation);
       expect(
+        view.getByTestId(
+          MoneylineMarketGroupCardTestIds.logoFallback(
+            GAME_MONEYLINE_KEY,
+            `${selection}-market`,
+          ),
+          HIDDEN,
+        ),
+      ).toHaveTextContent(abbreviation);
+      expect(
         within(chart)
           .getByTestId(
             PredictMarketHistoryTestIds.chartLabel(`${selection}-yes`),
