@@ -392,6 +392,13 @@ generateIosBinary() {
 			echo "Overriding signing: using provisioning profile $IOS_PROVISIONING_PROFILE_UUID"
 		fi
 
+		# MetaMask Internal shows its environment on the icon (AppIcon-Internal-<environment>).
+		# The suffix is a custom setting so Pods resource bundles don't look for the icon set.
+		if [ "$scheme" = "MetaMask-Internal" ] && [ -d "MetaMask/Images.xcassets/AppIcon-Internal-$METAMASK_ENVIRONMENT.appiconset" ]; then
+			archiveOverrides+=("MM_INTERNAL_APP_ICON_SUFFIX=-$METAMASK_ENVIRONMENT")
+			echo "Using app icon AppIcon-Internal-$METAMASK_ENVIRONMENT"
+		fi
+
 		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}"
 		echo "Generating ipa for $scheme"
 		xcodebuild -exportArchive -archivePath build/$scheme.xcarchive -exportPath build/output -exportOptionsPlist $exportOptionsPlist
