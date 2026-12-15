@@ -914,6 +914,21 @@ describe('PerpsClosePositionBottomSheet', () => {
       ).toHaveTextContent(strings('perps.trade_sheet.fee_unavailable'));
     });
 
+    it('keeps the fee line blank while the quote is still loading', () => {
+      usePerpsOrderFeesMock.mockReturnValue({
+        ...defaultPerpsOrderFeesMock,
+        protocolFeeRate: undefined,
+        metamaskFeeRate: undefined,
+        isLoadingMetamaskFee: true,
+      });
+
+      const { queryByTestId } = renderSheet();
+
+      expect(
+        queryByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
+      ).toBeNull();
+    });
+
     it('renders a confirmed zero fee as zero instead of the unavailable label', () => {
       // A Lighter Standard-tier account with 0 maker / 0 taker fees quotes a
       // real zero: the caption renders it, it does not degrade to the
@@ -953,6 +968,38 @@ describe('PerpsClosePositionBottomSheet', () => {
       expect(
         getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON),
       ).toBeEnabled();
+    });
+
+    it('stays enabled when the fee quote settled as unavailable', () => {
+      // A failed fee quote must never block closing the position: the
+      // risk-reducing action proceeds and the caption names the state.
+      usePerpsOrderFeesMock.mockReturnValue({
+        ...defaultPerpsOrderFeesMock,
+        protocolFeeRate: undefined,
+        metamaskFeeRate: undefined,
+        isLoadingMetamaskFee: false,
+      });
+
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON),
+      ).toBeEnabled();
+    });
+
+    it('is disabled while the fee quote is still loading', () => {
+      usePerpsOrderFeesMock.mockReturnValue({
+        ...defaultPerpsOrderFeesMock,
+        protocolFeeRate: undefined,
+        metamaskFeeRate: undefined,
+        isLoadingMetamaskFee: true,
+      });
+
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON),
+      ).toBeDisabled();
     });
 
     it('is disabled while the limit price is empty', () => {

@@ -206,4 +206,51 @@ describe('usePerpsExchangeFees', () => {
       }),
     );
   });
+
+  it('publishes each venue as its quote lands instead of waiting for the slowest', async () => {
+    // Lighter's quote never settles within the test: its retry budget must
+    // not hold the Hyperliquid quote hostage.
+    calculateFees.mockImplementation(
+      async ({ providerId }: { providerId: string }) =>
+        providerId === PROVIDER_CONFIG.LighterProvider
+          ? new Promise(() => undefined)
+          : { feeRate: 0.00045 },
+    );
+
+    const { result } = renderHook(() => usePerpsExchangeFees());
+
+    await waitFor(() =>
+      expect(result.current[PROVIDER_CONFIG.DefaultProvider]).toEqual({
+        maker: 0.00045,
+        taker: 0.00045,
+      }),
+    );
+    expect(result.current[PROVIDER_CONFIG.LighterProvider]).toBeUndefined();
+  });
+
+  it('clears the previous account quotes when the selected account changes', async () => {
+    calculateFees.mockResolvedValue({ feeRate: 0.00045 });
+
+    const { result, rerender } = renderHook((props: void) =>
+      usePerpsExchangeFees(),
+    );
+
+    await waitFor(() =>
+      expect(result.current[PROVIDER_CONFIG.LighterProvider]).toEqual({
+        maker: 0.00045,
+        taker: 0.00045,
+      }),
+    );
+
+    // The new account's quotes are still in flight: the previous account's
+    // rates must not keep rendering under the new wallet.
+    calculateFees.mockImplementation(async () => new Promise(() => undefined));
+    selectedAddress = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    rerender(undefined);
+
+    await waitFor(() => {
+      expect(result.current[PROVIDER_CONFIG.LighterProvider]).toBeUndefined();
+      expect(result.current[PROVIDER_CONFIG.DefaultProvider]).toBeUndefined();
+    });
+  });
 });

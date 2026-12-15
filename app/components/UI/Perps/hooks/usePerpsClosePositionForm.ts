@@ -600,6 +600,13 @@ export function usePerpsClosePositionForm(
       : undefined,
   });
 
+  // The close waits for a fee quote only while one can still arrive. A quote
+  // that settled as unavailable must never block closing the position — the
+  // risk-reducing action — so the CTA re-enables, the analytics fee falls
+  // back to the computed 0, and the caption names the unavailable state.
+  const isFeeQuotePending =
+    feeResults.isLoadingMetamaskFee && feeResults.totalFeeRate === undefined;
+
   // Simple boolean calculation for rewards state
   const hasValidAmount = useMemo(
     () => closePercentage > 0 && closingValue > 0,
@@ -770,8 +777,10 @@ export function usePerpsClosePositionForm(
       isCloseInFlight ||
       isPositionGone ||
       // Core tracking takes a numeric fee, so wait for the quote instead of
-      // reporting an unknown fee as 0. A quoted 0 rate still submits.
-      feeResults.totalFeeRate === undefined
+      // reporting an unknown fee as 0. A quoted 0 rate still submits, and a
+      // quote that settled as unavailable must not block the close: the
+      // tracked fee falls back to the computed 0.
+      isFeeQuotePending
     ) {
       return;
     }
@@ -880,11 +889,11 @@ export function usePerpsClosePositionForm(
     isCloseInFlight,
     isClosing,
     isPositionGone,
+    isFeeQuotePending,
     limitPrice,
     handleClosePosition,
     livePosition,
     feeResults.totalFee,
-    feeResults.totalFeeRate,
     feeResults.metamaskFeeRate,
     feeResults.feeDiscountPercentage,
     feeResults.metamaskFee,
@@ -1115,7 +1124,7 @@ export function usePerpsClosePositionForm(
     isClosing ||
     isCloseInFlight ||
     isPositionGone ||
-    feeResults.totalFeeRate === undefined ||
+    isFeeQuotePending ||
     (effectiveOrderType === 'limit' &&
       (!limitPrice || Number.parseFloat(limitPrice) <= 0)) ||
     (effectiveOrderType === 'market' && closePercentage === 0) ||

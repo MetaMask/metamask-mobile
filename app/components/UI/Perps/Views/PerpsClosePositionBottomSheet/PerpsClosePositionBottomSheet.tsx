@@ -310,9 +310,12 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
               testID={PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER}
               className="pt-2"
             />
-          ) : (
+          ) : !feeResults.isLoadingMetamaskFee ? (
             // A quote that did not resolve is an unknown fee, not a free
-            // one: name the state instead of dropping the caption.
+            // one: name the state instead of dropping the caption. While the
+            // quote is still loading — including its bounded retries — the
+            // line stays blank rather than calling a pending quote a
+            // failure.
             <Text
               variant={TextVariant.BodyXs}
               color={TextColor.TextAlternative}
@@ -321,7 +324,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
             >
               {strings('perps.trade_sheet.fee_unavailable')}
             </Text>
-          )}
+          ) : null}
         </>
       )}
 

@@ -50,13 +50,25 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
   useEffect(() => {
     let cancelled = false;
 
-    const quoteVenue = async (
+    // The quotes price the selected account, so a wallet switch must not
+    // keep showing the previous account's rates while the new quotes load.
+    setFees({});
+
+    const publishVenue = (
       providerId: PerpsProviderType,
-    ): Promise<PerpsExchangeFeeQuote> => {
+      quote: PerpsExchangeFeeQuote,
+    ): void => {
+      if (cancelled) {
+        return;
+      }
+      setFees((previous) => ({ ...previous, [providerId]: quote }));
+    };
+
+    const quoteVenue = async (providerId: PerpsProviderType): Promise<void> => {
       let lastError: unknown;
       for (let attempt = 0; attempt < FEE_QUOTE_MAX_ATTEMPTS; attempt++) {
         if (cancelled) {
-          return {};
+          return;
         }
         try {
           const [maker, taker] = await Promise.all([
@@ -73,7 +85,11 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
               isMaker: false,
             }),
           ]);
-          return { maker: maker.feeRate, taker: taker.feeRate };
+          publishVenue(providerId, {
+            maker: maker.feeRate,
+            taker: taker.feeRate,
+          });
+          return;
         } catch (error) {
           lastError = error;
           // A quote can fail while the venue's account or signer is still
@@ -90,23 +106,14 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
           data: { providerId },
         },
       });
-      return { unavailable: true };
+      publishVenue(providerId, { unavailable: true });
     };
 
-    const loadFees = async (): Promise<void> => {
-      const quotes = await Promise.all(
-        PERPS_DEFAULT_EXCHANGE_IDS.map(
-          async (providerId) =>
-            [providerId, await quoteVenue(providerId)] as const,
-        ),
-      );
-
-      if (!cancelled) {
-        setFees(Object.fromEntries(quotes) as PerpsExchangeFees);
-      }
-    };
-
-    loadFees().catch(() => undefined);
+    // Each venue publishes on its own: a fast venue must not wait for a
+    // slower venue's retry budget before its own fee shows.
+    PERPS_DEFAULT_EXCHANGE_IDS.forEach((providerId) => {
+      void quoteVenue(providerId);
+    });
 
     return (): void => {
       cancelled = true;
