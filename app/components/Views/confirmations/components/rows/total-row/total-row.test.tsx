@@ -788,6 +788,21 @@ describe('TotalRow', () => {
       expect(getByText('$10')).toBeOnTheScreen();
     });
 
+    it('renders the row for legacy withdraw flows without Pay totals', () => {
+      useTransactionPayQuotesMock.mockReturnValue(undefined);
+      useTransactionPayTotalsMock.mockReturnValue(undefined);
+      useTransactionPayWithdrawMock.mockReturnValue({
+        canSelectWithdrawToken: false,
+        isWithdraw: true,
+      });
+
+      const { getByTestId } = render({
+        type: TransactionType.predictWithdraw,
+      });
+
+      expect(getByTestId('total-row')).toBeOnTheScreen();
+    });
+
     it('renders the total when paid by MetaMask on a withdraw flow with zero network fee', () => {
       useTransactionPayQuotesMock.mockReturnValue([]);
       useTransactionPayWithdrawMock.mockReturnValue({

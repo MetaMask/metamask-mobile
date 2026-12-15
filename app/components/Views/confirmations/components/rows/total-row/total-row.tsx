@@ -72,6 +72,7 @@ function TotalFeesRow() {
   const formatFiat = useFiatFormatter({ currency: 'usd' });
   const isLoading = useIsTransactionPayLoading();
   const totals = useTransactionPayTotals();
+  const { canSelectWithdrawToken, isWithdraw } = useTransactionPayWithdraw();
   const { isUnavailable } = useIsDirectRouteUnavailable();
   const { isHeadlessBuyInProgress } = useConfirmationContext();
 
@@ -79,11 +80,16 @@ function TotalFeesRow() {
     return <InfoRowSkeleton testId="total-row-skeleton" />;
   }
 
-  if (isUnavailable || !totals?.total) {
+  // Legacy withdraw (`disablePay`) flows mount TotalRow without Pay totals.
+  const isPayDisabledWithdraw = isWithdraw && !canSelectWithdrawToken;
+
+  if (!isPayDisabledWithdraw && (isUnavailable || !totals?.total)) {
     return null;
   }
 
-  const totalUsd = formatFiat(new BigNumber(totals.total.usd));
+  const totalUsd = totals?.total
+    ? formatFiat(new BigNumber(totals.total.usd))
+    : '';
 
   const textColor = isHeadlessBuyInProgress
     ? TextColor.TextMuted
