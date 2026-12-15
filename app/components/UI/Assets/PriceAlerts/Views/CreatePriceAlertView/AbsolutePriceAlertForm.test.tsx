@@ -665,7 +665,7 @@ describe('AbsolutePriceAlertForm', () => {
 
     expect(
       screen.getByTestId(CreatePriceAlertTestIds.TARGET_PRICE_INPUT),
-    ).toHaveTextContent('$2647.3');
+    ).toHaveTextContent('$2,647.3');
   });
 
   it('rejects a second decimal when typing an ETH target in perps mode', () => {
@@ -687,6 +687,6 @@ describe('AbsolutePriceAlertForm', () => {
 
     expect(
       screen.getByTestId(CreatePriceAlertTestIds.TARGET_PRICE_INPUT),
-    ).toHaveTextContent('$2406.6');
+    ).toHaveTextContent('$2,406.6');
   });
 });
