@@ -26,11 +26,11 @@ const SWAP_HORIZONTAL_PATH =
 const SWAP_HORIZONTAL_OFFSET = { x: 1.3333, y: 2.6667 };
 
 /** Default rendered size in px for the Perps swap glyphs. */
-export const PERPS_SWAP_ICON_DEFAULT_SIZE = 14;
+export const PERPS_SWAP_ICON_DEFAULT_SIZE = 16;
 
 export interface PerpsSwapIconProps {
   direction: 'vertical' | 'horizontal';
-  /** Rendered width/height in px. Defaults to `PERPS_SWAP_ICON_DEFAULT_SIZE` (14). */
+  /** Rendered width/height in px. Defaults to `PERPS_SWAP_ICON_DEFAULT_SIZE` (16). */
   size?: number;
   /** Fill colour. Defaults to the theme's default icon colour. */
   color?: string;

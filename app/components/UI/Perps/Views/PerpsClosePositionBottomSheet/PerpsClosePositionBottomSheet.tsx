@@ -230,7 +230,7 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
         displayToggleTestID={
           PerpsClosePositionBottomSheetSelectorsIDs.AMOUNT_DISPLAY_TOGGLE
         }
-        displayToggleIcon={<PerpsSwapIcon direction="vertical" />}
+        displayToggleIcon={<PerpsSwapIcon direction="vertical" size={14} />}
         className="py-8"
       />
 

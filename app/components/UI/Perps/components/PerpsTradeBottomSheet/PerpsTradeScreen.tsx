@@ -626,7 +626,7 @@ const PerpsTradeScreen: React.FC<PerpsTradeScreenProps> = ({
             displayToggleTestID={PerpsTradeSheetSelectorsIDs.AMOUNT_TOGGLE}
             // Figma uses the Material swap glyph here, which MMDS does not
             // publish; other Trade-sheet-style callers keep the MMDS icon.
-            displayToggleIcon={<PerpsSwapIcon direction="vertical" />}
+            displayToggleIcon={<PerpsSwapIcon direction="vertical" size={14} />}
             isActive={isInputFocused}
             isLoading={isAmountLoading}
             hasError={hasAmountError}
