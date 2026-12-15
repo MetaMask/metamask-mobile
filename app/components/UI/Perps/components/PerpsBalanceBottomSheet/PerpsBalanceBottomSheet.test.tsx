@@ -138,12 +138,26 @@ describe('PerpsBalanceBottomSheet', () => {
       returnOnEquity: '5.5',
     };
     Object.assign(mockCrossMarginSummary, {
+      providerId: 'hyperliquid',
       hasCrossExposure: false,
       accountRatio: undefined,
       maintenanceMargin: undefined,
       accountLeverage: undefined,
       crossMarginUsage: undefined,
     });
+  });
+
+  it('leaves the cross margin metrics unlabeled with a single venue', () => {
+    Object.assign(mockCrossMarginSummary, { hasCrossExposure: true });
+
+    const { getByTestId, queryByTestId } = renderSheet();
+
+    expect(
+      getByTestId(PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_SUMMARY),
+    ).toBeOnTheScreen();
+    expect(
+      queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.CROSS_MARGIN_VENUE),
+    ).not.toBeOnTheScreen();
   });
 
   it('renders nothing when not visible', () => {

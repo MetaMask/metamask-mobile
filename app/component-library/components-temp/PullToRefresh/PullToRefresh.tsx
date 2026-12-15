@@ -75,6 +75,11 @@ const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
   (props, ref) => {
     const scrollContext = useContext(PullToRefreshScrollContext);
     const animatedScrollRef = useAnimatedRef<ScrollView>();
+    // An external scroll value can be driven by a caller's scroll worklet.
+    const ScrollComponent =
+      scrollContext && !scrollContext.internalScrollY
+        ? Animated.ScrollView
+        : ScrollView;
 
     // Track scroll offset directly on the UI thread when the caller does not
     // supply an external Reanimated `scrollY` shared value. This avoids JS
@@ -100,12 +105,12 @@ const PullToRefreshScrollComponent = forwardRef<ScrollView, ScrollViewProps>(
     );
 
     if (!scrollContext?.scrollViewNativeGesture) {
-      return <ScrollView ref={mergedRef} {...props} />;
+      return <ScrollComponent ref={mergedRef} {...props} />;
     }
 
     return (
       <GestureDetector gesture={scrollContext.scrollViewNativeGesture}>
-        <ScrollView ref={mergedRef} {...props} />
+        <ScrollComponent ref={mergedRef} {...props} />
       </GestureDetector>
     );
   },
@@ -406,7 +411,18 @@ const PullToRefresh = ({
         const result = onRefresh();
         if (result) {
           announceRefreshStart();
-          const finish = () => finishAttempt(attempt);
+          const finish = () => {
+            if (activeRefreshRef.current !== attempt) {
+              return;
+            }
+            if (previousRefreshingRef.current) {
+              finishAttempt(attempt);
+            } else {
+              // A fast refresh may batch the caller's busy and outcome updates.
+              // Reconcile after commit so the announcement sees that outcome.
+              setControlledAttempt(attempt);
+            }
+          };
           result.then(finish, finish);
           return;
         }

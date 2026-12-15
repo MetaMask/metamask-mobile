@@ -151,6 +151,12 @@ interface ResolvedEventSubscription {
   /** Market ids currently held upstream for this Event, in subscribe order. */
   marketIds: readonly PredictEntityId[];
   watchGame: boolean;
+  /**
+   * False when resolved with `allowListSnapshot` for a `card`-only watch:
+   * a Feed Game Event may omit sibling Markets that a later `all` or `visible`
+   * watcher needs from the full detail read.
+   */
+  isFullEvent: boolean;
 }
 
 interface EventSubscriptionEntry {
@@ -196,9 +202,20 @@ const totalWatchers = (entry: EventSubscriptionEntry): number =>
 const visibleIdsOf = (scope: LiveMarketScope): readonly PredictEntityId[] =>
   typeof scope === 'string' ? [] : [...new Set(scope.marketIds)];
 
+export interface ResolveEventOptions {
+  /**
+   * True when only `card` watchers hold the Event, so a fresh Feed or Search
+   * snapshot is enough without issuing a per-Event detail read.
+   */
+  allowListSnapshot?: boolean;
+}
+
 export interface LiveEventSubscriptionsOptions {
   /** Cached REST Event read; the Event's `markets[].id` are what get subscribed. */
-  resolveEvent: (eventId: PredictEntityId) => Promise<PredictEvent>;
+  resolveEvent: (
+    eventId: PredictEntityId,
+    options?: ResolveEventOptions,
+  ) => Promise<PredictEvent>;
   subscribe: (
     topic: PredictLiveDataTopic,
     ids: readonly PredictEntityId[],
@@ -341,6 +358,12 @@ export class LiveEventSubscriptions {
       if (totalWatchers(entry) > 0) {
         if (entry.resolved) {
           this.#syncMarkets(entry, entry.resolved);
+          if (
+            entry.watchers.all === 0 &&
+            this.#unknownVisibleIds(entry, entry.resolved).length === 0
+          ) {
+            this.#clearResolveRetry(entry);
+          }
         }
         return;
       }
@@ -369,7 +392,12 @@ export class LiveEventSubscriptions {
   #resolve(eventId: PredictEntityId, entry: EventSubscriptionEntry): void {
     this.#clearResolveRetry(entry);
     entry.resolving = true;
-    this.#resolveEvent(eventId).then(
+    const allowListSnapshot =
+      entry.watchers.all === 0 && entry.watchers.visible === 0;
+    const request = allowListSnapshot
+      ? this.#resolveEvent(eventId, { allowListSnapshot: true })
+      : this.#resolveEvent(eventId);
+    request.then(
       (event) => {
         entry.resolving = false;
         // Released, or replaced by a later watch cycle, while resolving.
@@ -383,14 +411,16 @@ export class LiveEventSubscriptions {
           event,
           marketIds: [],
           watchGame,
+          isFullEvent: !allowListSnapshot,
         };
         entry.resolved = resolved;
         this.#syncMarkets(entry, resolved);
         if (watchGame) {
           this.#subscribe('game', [eventId]);
-          return;
+        } else {
+          this.#armGameWindowTimer(eventId, entry, event);
         }
-        this.#armGameWindowTimer(eventId, entry, event);
+        this.#refreshMembership(eventId, entry, resolved);
       },
       (error: unknown) => {
         entry.resolving = false;
@@ -435,13 +465,18 @@ export class LiveEventSubscriptions {
       entry.resolveRetryTimer = undefined;
       if (
         this.#entries.get(eventId) !== entry ||
-        entry.resolved ||
         entry.resolving ||
         totalWatchers(entry) === 0
       ) {
         return;
       }
-      this.#resolve(eventId, entry);
+      if (!entry.resolved) {
+        this.#resolve(eventId, entry);
+        return;
+      }
+      if (!entry.refreshing) {
+        this.#refreshMembership(eventId, entry, entry.resolved);
+      }
     }, at - now);
   }
 
@@ -597,14 +632,16 @@ export class LiveEventSubscriptions {
     entry: EventSubscriptionEntry,
     resolved: ResolvedEventSubscription,
   ): void {
+    const needsFullForAll = !resolved.isFullEvent && entry.watchers.all > 0;
     const unknownIds = this.#unknownVisibleIds(entry, resolved);
-    if (unknownIds.length === 0) {
+    if (!needsFullForAll && unknownIds.length === 0) {
       return;
     }
     if (entry.refreshing) {
       entry.refreshAgain = true;
       return;
     }
+    this.#clearResolveRetry(entry);
     entry.refreshing = true;
     entry.refreshAgain = false;
     // Whether the read still applies: the Event was not released or
@@ -621,6 +658,8 @@ export class LiveEventSubscriptions {
           return;
         }
         resolved.event = event;
+        resolved.isFullEvent = true;
+        entry.resolveFailures = 0;
         const known = new Set(event.markets.map(({ id }) => id));
         unknownIds.forEach((marketId) => {
           if (!known.has(marketId) && entry.visibleMarketIds.has(marketId)) {
@@ -628,6 +667,15 @@ export class LiveEventSubscriptions {
           }
         });
         this.#syncMarkets(entry, resolved);
+        if (!resolved.watchGame) {
+          if (shouldWatchGame(event, this.#now())) {
+            this.#clearGameWindowTimer(entry);
+            resolved.watchGame = true;
+            this.#subscribe('game', [eventId]);
+          } else {
+            this.#armGameWindowTimer(eventId, entry, event);
+          }
+        }
         if (entry.refreshAgain) {
           this.#refreshMembership(eventId, entry, resolved);
         }
@@ -643,6 +691,14 @@ export class LiveEventSubscriptions {
           eventId,
           error instanceof Error ? error.message : error,
         );
+        if (
+          !resolved.isFullEvent &&
+          (entry.watchers.all > 0 ||
+            this.#unknownVisibleIds(entry, resolved).length > 0) &&
+          isRetryablePredictError(error)
+        ) {
+          this.#scheduleResolveRetry(eventId, entry);
+        }
       },
     );
   }

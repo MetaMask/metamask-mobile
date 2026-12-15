@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { Alert } from '../../types/alerts';
 import { useInsufficientPayTokenBalanceAlert } from './useInsufficientPayTokenBalanceAlert';
 import { useFiatBuyLimitAlert } from './useFiatBuyLimitAlert';
-import { useTransactionDepositLimitAlert } from './useTransactionDepositLimitAlert';
 import { useAccountNoFundsAlert } from './useAccountNoFundsAlert';
 import { useLighterDepositMinimumAlert } from './useLighterDepositMinimumAlert';
 import { useLighterWithdrawMinimumAlert } from './useLighterWithdrawMinimumAlert';
@@ -20,10 +19,6 @@ export function usePendingAmountAlerts({
   });
 
   const fiatBuyLimitAlert = useFiatBuyLimitAlert({
-    pendingAmount: pendingFiatAmount,
-  });
-
-  const depositLimitAlert = useTransactionDepositLimitAlert({
     pendingAmount: pendingFiatAmount,
   });
 
@@ -47,7 +42,6 @@ export function usePendingAmountAlerts({
     () => [
       ...insufficientTokenFundsAlert,
       ...fiatBuyLimitAlert,
-      ...depositLimitAlert,
       ...lighterDepositMinimumAlert,
       ...predictMinimumAlert,
       ...lighterWithdrawMinimumAlert,
@@ -56,7 +50,6 @@ export function usePendingAmountAlerts({
     [
       insufficientTokenFundsAlert,
       fiatBuyLimitAlert,
-      depositLimitAlert,
       lighterDepositMinimumAlert,
       predictMinimumAlert,
       lighterWithdrawMinimumAlert,

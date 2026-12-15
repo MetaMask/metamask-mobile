@@ -4,6 +4,7 @@ import Engine from '../../../../core/Engine';
 import { selectRewardsSubscriptionId } from '../../../../selectors/rewards';
 import { selectProfileControllerProfile } from '../../../../selectors/profileController';
 import { setCampaignParticipantStatus } from '../../../../reducers/rewards';
+import { getCampaignOptInErrorMessage } from '../utils/campaignOptInErrorMessage';
 import type { CampaignParticipantStatusDto } from '../../../../core/Engine/controllers/rewards-controller/types';
 
 export interface UseOptInToCampaignResult {
@@ -62,9 +63,7 @@ export const useOptInToCampaign = (): UseOptInToCampaignResult => {
         );
         return result;
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Opt-in failed';
-        setOptInError(message);
+        setOptInError(getCampaignOptInErrorMessage(error));
         throw error;
       } finally {
         setIsOptingIn(false);

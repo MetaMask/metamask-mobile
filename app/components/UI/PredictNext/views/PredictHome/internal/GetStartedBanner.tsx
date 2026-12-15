@@ -1,7 +1,8 @@
-import React, { useState, type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import { Image, Pressable } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   Box,
   Button,
@@ -21,6 +22,8 @@ import {
   type KalshiBannerState,
   useKalshiBannerState,
 } from '../../../../KYC/Kalshi/kalshiBannerState';
+import { dismissBanner } from '../../../../../../reducers/banners';
+import { selectDismissedBanners } from '../../../../../../selectors/banner';
 import VerifiedCheckAnimation from '../../../../KYC/components/VerifiedCheckAnimation';
 import MoneyVbaHomeCardHeroAnimation from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardHeroAnimation';
 import { MONEY_VBA_HOME_CARD_CONFIG } from '../../../../Money/components/MoneyVbaHomeCard/MoneyVbaHomeCardConfig';
@@ -70,6 +73,10 @@ const VERIFIED_CHECK_HEIGHT = 107;
 
 const noop = () => undefined;
 
+/** The id a closed banner state is kept under in the persisted `banners` slice. */
+const getDismissedBannerId = (state: KalshiBannerState): string =>
+  `predict-kalshi-kyc-${state}`;
+
 /**
  * The green verified tick, from `VerifiedCheckAnimation`. The tick and its
  * Rive view are drawn at 140×107 and scaled as one into the 72pt slot, so the
@@ -97,7 +104,7 @@ const VerifiedArt = () => {
 /**
  * Per state: the art, the copy key (no action key means no button) and what
  * the banner allows. Only the states the flow continues from are pressable.
- * Only the final states (can't verify, verified) can be dismissed.
+ * Only the verified state can be dismissed.
  */
 const retryBannerConfig = (copyKey: string) => ({
   art: IDENTITY_ART,
@@ -114,7 +121,7 @@ const BANNER_STATE_CONFIG: Record<
     copyKey: string;
     hasAction: boolean;
     isPressable: boolean;
-    isDismissible: boolean;
+    isDismissible?: boolean;
   }
 > = {
   getStarted: {
@@ -131,20 +138,12 @@ const BANNER_STATE_CONFIG: Record<
     isPressable: true,
     isDismissible: false,
   },
-  retryEdd: retryBannerConfig('retry_edd'),
-  retryDocumentRequired: retryBannerConfig('retry_document_required'),
-  retrySelfieRequired: retryBannerConfig('retry_selfie_required'),
-  retryDocumentOrSelfieRequired: retryBannerConfig(
-    'retry_document_or_selfie_required',
-  ),
-  retryPoaRequired: retryBannerConfig('retry_poa_required'),
-  retryDocumentResubmit: retryBannerConfig('retry_document_resubmit'),
-  retrySelfieResubmit: retryBannerConfig('retry_selfie_resubmit'),
-  retryPoaResubmit: retryBannerConfig('retry_poa_resubmit'),
-  retryInvalidPhone: retryBannerConfig('retry_invalid_phone'),
-  retryInvalidAddress: retryBannerConfig('retry_invalid_address'),
-  retryOther: retryBannerConfig('retry_other'),
-  retryMultiple: retryBannerConfig('retry_multiple'),
+  retryStepUp: retryBannerConfig('retry_step_up'),
+  retryIdentity: retryBannerConfig('retry_identity'),
+  retrySelfie: retryBannerConfig('retry_selfie'),
+  retryDetails: retryBannerConfig('retry_details'),
+  retryGeneric: retryBannerConfig('retry_generic'),
+  retryList: retryBannerConfig('retry_list'),
   verifying: {
     art: IDENTITY_ART,
     copyKey: 'verifying',
@@ -156,9 +155,8 @@ const BANNER_STATE_CONFIG: Record<
     art: CANT_VERIFY_ART,
     copyKey: 'cant_verify',
     hasAction: false,
-    // Final rejection: dismiss only, no CTA.
+    // Final rejection: no CTA, and not dismissible.
     isPressable: false,
-    isDismissible: true,
   },
   verified: {
     art: <VerifiedArt />,
@@ -169,6 +167,19 @@ const BANNER_STATE_CONFIG: Record<
     isDismissible: true,
   },
 };
+
+/**
+ * The retry banners that already say what to redo, so the tap goes straight to
+ * SumSub. The list banner only counts the groups, so its tap keeps the retry
+ * screen that names them.
+ */
+const SKIP_RETRY_SCREEN_STATES: ReadonlySet<KalshiBannerState> = new Set([
+  'retryStepUp',
+  'retryIdentity',
+  'retrySelfie',
+  'retryDetails',
+  'retryGeneric',
+]);
 
 interface BannerRowProps {
   /** Decorative art for the 72pt slot. The slot is left out when it is missing. */
@@ -276,9 +287,9 @@ const BannerRow = ({
 /**
  * Home's banner for the user's Kalshi account. It follows the vendor status
  * and retry reasons kyc-api reports: it invites the user in, resumes the flow,
- * shows granular retry prompts, shows when the review is pending, that Kalshi
- * can't verify them, or that their identity is verified. The last two can be
- * closed.
+ * says what a retry or step-up needs, shows when the review is pending, that
+ * Kalshi can't verify them, or that their identity is verified. Only the
+ * verified card can be closed.
  *
  * Asks kyc-api each time the screen gains focus, so a user who finished on
  * another device, before a reinstall, or in the onboarding flow sees where
@@ -290,31 +301,35 @@ export const GetStartedBanner = ({
 }: {
   setupGuard: Pick<VenueActionGuard, 'guard'>;
 }) => {
-  const { state: bannerState, reasonCount } = useKalshiBannerState();
+  const bannerState = useKalshiBannerState();
   const navigation =
     useNavigation<NativeStackNavigationProp<PredictNextStackParamList>>();
-  // The banner the user closed on this visit. It stays hidden while kyc-api
-  // reports the same state, and comes back if the state changes.
-  const [dismissedState, setDismissedState] =
-    useState<KalshiBannerState | null>(null);
-  const isShown = bannerState !== dismissedState;
+  const dispatch = useDispatch();
+  // A closed state stays hidden on later visits and after a restart, and a
+  // different state kyc-api reports still shows.
+  const dismissedBanners = useSelector(selectDismissedBanners);
+  const config = BANNER_STATE_CONFIG[bannerState];
+  const isShown =
+    !config.isDismissible ||
+    !dismissedBanners.includes(getDismissedBannerId(bannerState));
   const analytics = useVerificationCardAnalytics(bannerState, isShown);
 
   if (!isShown) {
     return null;
   }
 
-  const config = BANNER_STATE_CONFIG[bannerState];
   const copyPath = `predict_next.get_started_banner.${config.copyKey}`;
-  const description =
-    bannerState === 'retryMultiple'
-      ? strings(`${copyPath}.description`, { count: reasonCount ?? 0 })
-      : strings(`${copyPath}.description`);
   // `started` rides the guarded action, so a user the Venue blocks never sends
   // it: that path shows the unavailable sheet and sends `Predict Blocked`
   // instead, and no onboarding follows to report a `returned`.
   const openOnboarding = () => {
     analytics.trackStarted();
+    if (SKIP_RETRY_SCREEN_STATES.has(bannerState)) {
+      navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING, {
+        skipRetryScreen: true,
+      });
+      return;
+    }
     navigation.navigate(PredictNextRoutes.KALSHI_ONBOARDING);
   };
   const handlePress = () => setupGuard.guard('setup', openOnboarding);
@@ -323,14 +338,14 @@ export const GetStartedBanner = ({
     <BannerRow
       art={config.art}
       title={strings(`${copyPath}.title`)}
-      description={description}
+      description={strings(`${copyPath}.description`)}
       actionLabel={config.hasAction ? strings(`${copyPath}.action`) : undefined}
       onPress={config.isPressable ? handlePress : undefined}
       onDismiss={
         config.isDismissible
           ? () => {
               analytics.trackDismissed();
-              setDismissedState(bannerState);
+              dispatch(dismissBanner(getDismissedBannerId(bannerState)));
             }
           : undefined
       }
