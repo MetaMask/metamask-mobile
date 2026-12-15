@@ -40,6 +40,11 @@ export type CashbackPanelStatus =
    * Looks claimable; tapping explains why it can't be claimed right now.
    */
   | 'unclaimable'
+  /**
+   * Nothing is claimable yet, but pending, held or blocked mUSD exists.
+   * The pill shows that amount; tapping explains why it can't be claimed.
+   */
+  | 'notYetClaimable'
   | 'setupMoneyAccount'
   | 'setupFunding'
   | 'unavailable';
@@ -74,6 +79,8 @@ export const getCashbackSublabel = ({
     case 'unclaimable':
       // Destination is only shown in the payout toast, never in the panel.
       return strings('card.card_home.cashback_panel.ready');
+    case 'notYetClaimable':
+      return strings('card.card_home.cashback_panel.not_yet_claimable');
     case 'belowMinimum':
       return strings('card.card_home.cashback_panel.keep_spending');
     case 'claiming':
@@ -183,6 +190,7 @@ export const CashbackPill = ({
   if (
     status === 'claimable' ||
     status === 'unclaimable' ||
+    status === 'notYetClaimable' ||
     status === 'claiming'
   ) {
     const isClaiming = status === 'claiming';

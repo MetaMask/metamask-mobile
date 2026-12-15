@@ -30,6 +30,10 @@ describe('CashbackPanel', () => {
     ['accruing', strings('card.card_home.cashback_panel.zero')],
     ['claimable', strings('card.card_home.cashback_panel.ready')],
     ['unclaimable', strings('card.card_home.cashback_panel.ready')],
+    [
+      'notYetClaimable',
+      strings('card.card_home.cashback_panel.not_yet_claimable'),
+    ],
     ['belowMinimum', 'Keep spending to claim'],
     ['claiming', strings('card.card_home.cashback_panel.claiming')],
     [
@@ -222,6 +226,23 @@ describe('CashbackPanel', () => {
     expect(pill).toHaveTextContent('$0.04');
     fireEvent.press(pill);
     expect(props.onClaim).not.toHaveBeenCalled();
+    expect(queryByTestId(CashbackPanelSelectors.PILL_SHIMMER)).toBeNull();
+  });
+
+  it('shows money that is not ready to claim yet, and lets a tap explain why', () => {
+    const { getByTestId, queryByTestId, props } = renderPanel({
+      status: 'notYetClaimable',
+      amountLabel: '$4.65',
+      hasBalance: true,
+    });
+
+    expect(getByTestId(CashbackPanelSelectors.SUBLABEL)).toHaveTextContent(
+      'Not ready to claim yet',
+    );
+    const pill = getByTestId(CashbackPanelSelectors.PILL);
+    expect(pill).toHaveTextContent('$4.65');
+    fireEvent.press(pill);
+    expect(props.onClaim).toHaveBeenCalledTimes(1);
     expect(queryByTestId(CashbackPanelSelectors.PILL_SHIMMER)).toBeNull();
   });
 

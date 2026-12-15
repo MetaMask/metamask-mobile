@@ -43,6 +43,17 @@ export interface RedeemWalletExtras {
   };
   /** A destination the source already knows, used instead of resolving one. */
   destination?: RedeemDestination;
+  /**
+   * mUSD that is earned but not claimable yet (pending, held and blocked).
+   * The Card home panel shows this when `claimable` is zero. A decimal mUSD
+   * string, same shape as `wallet.balance`.
+   */
+  awaitingBalance?: string;
+  /**
+   * Lifetime mUSD back, as a decimal string. The panel shows it in the empty
+   * state. Baanx leaves it unset because its wallet does not return it.
+   */
+  lifetimeEarned?: string;
 }
 
 interface RedeemQueryConfig {

@@ -98,6 +98,9 @@ const CardCashbackPanelView = ({
     resetWithdraw,
     destination: sourceDestination,
     labels,
+    notice,
+    awaitingBalance,
+    lifetimeEarned: lifetimeEarnedAmount,
   } = source;
 
   // A source that already knows where the payout lands (Immersve: the Money
@@ -129,6 +132,10 @@ const CardCashbackPanelView = ({
   const balance = useMemo(
     () => getCashbackBalance(wallet?.balance),
     [wallet?.balance],
+  );
+  const awaiting = useMemo(
+    () => getCashbackBalance(awaitingBalance),
+    [awaitingBalance],
   );
   const fee = getRedeemWithdrawalAmounts(
     String(balance),
@@ -173,6 +180,8 @@ const CardCashbackPanelView = ({
     status = 'unclaimable';
   } else if (balance > 0) {
     status = 'claimable';
+  } else if (awaiting > 0) {
+    status = 'notYetClaimable';
   } else {
     status = 'accruing';
   }
@@ -271,6 +280,10 @@ const CardCashbackPanelView = ({
   // the payout is a server call that needs no signature).
   const handleClaim = useCallback(() => {
     // Can't be claimed right now: explain in a sheet. No haptic, no claim.
+    if (status === 'notYetClaimable') {
+      onUnclaimable?.(notice?.description ?? labels?.actionUnavailable);
+      return;
+    }
     if (status === 'unclaimable') {
       onUnclaimable?.(labels?.actionUnavailable);
       return;
@@ -286,6 +299,7 @@ const CardCashbackPanelView = ({
     balance,
     destinationName,
     labels?.actionUnavailable,
+    notice?.description,
     onUnclaimable,
     status,
     withdraw,
@@ -309,11 +323,9 @@ const CardCashbackPanelView = ({
     startLinkFlow,
   ]);
 
-  // Lifetime card-spend cashback for the empty state, when the wallet has it
-  // (the reward wallet doesn't return it yet, so the line stays hidden).
-  const lifetimeEarned = Number(
-    (wallet as { lifetimeEarned?: string } | null)?.lifetimeEarned,
-  );
+  // Lifetime card-spend cashback for the empty state. Baanx's reward wallet
+  // doesn't return it yet, so the line stays hidden there.
+  const lifetimeEarned = Number(lifetimeEarnedAmount);
   const lifetimeEarnedLabel =
     Number.isFinite(lifetimeEarned) && lifetimeEarned > 0
       ? formatUsd(lifetimeEarned)
@@ -322,8 +334,8 @@ const CardCashbackPanelView = ({
   return (
     <CashbackPanel
       status={status}
-      amountLabel={formatUsd(balance)}
-      hasBalance={balance > 0}
+      amountLabel={formatUsd(status === 'notYetClaimable' ? awaiting : balance)}
+      hasBalance={balance > 0 || status === 'notYetClaimable'}
       lifetimeEarnedLabel={lifetimeEarnedLabel}
       percentageLabel={formatCashbackRate(cashbackRateBps)}
       onClaim={handleClaim}

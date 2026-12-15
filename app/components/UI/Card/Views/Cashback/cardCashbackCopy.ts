@@ -6,6 +6,17 @@ import { formatAmount } from '../RedeemWallet/RedeemWallet.utils';
 
 const KEY = 'card.card_home.cashback_screen';
 
+/** Buckets that are earned but not payable on the next claim. */
+const AWAITING_FIELDS = ['pending', 'held', 'blocked'] as const;
+
+function isDigits(value: string | undefined): value is string {
+  return typeof value === 'string' && /^\d+$/.test(value);
+}
+
+function isPositiveBaseUnits(value: string | undefined): boolean {
+  return isDigits(value) && value !== '0';
+}
+
 /** mUSD base units (6 decimals) as a decimal string; `0` when unreadable. */
 export function musdFromBaseUnits(value: string | undefined): string {
   if (!value || !/^\d+$/.test(value)) return '0';
@@ -64,8 +75,22 @@ export function cardCashbackCopy(
 
   switch (summary.blocking_reason) {
     case null:
+      // Recent spend can sit in `pending` while the rest is claimable.
+      if (isPositiveBaseUnits(summary.pending)) {
+        return {
+          notice: {
+            severity: 'info',
+            description: strings(`${KEY}.notice_pending`),
+          },
+          actionUnavailable: unavailable,
+          blocksClaim: false,
+        };
+      }
       return { actionUnavailable: unavailable, blocksClaim: false };
     case 'NO_ELIGIBLE_BALANCE':
+      if (isPositiveBaseUnits(summary.pending)) {
+        return blocked(strings(`${KEY}.notice_pending`));
+      }
       return {
         actionUnavailable: strings(`${KEY}.action_nothing`),
         blocksClaim: true,
@@ -95,6 +120,18 @@ export function cardCashbackCopy(
     default:
       return blocked(strings(`${KEY}.notice_generic`));
   }
+}
+
+/**
+ * mUSD earned but not payable on the next claim: pending + held + blocked.
+ * `claimed` and `voided` are left out. Unreadable buckets count as zero.
+ */
+export function cardCashbackAwaiting(summary: CardSummaryResponse): string {
+  const total = AWAITING_FIELDS.reduce((sum, field) => {
+    const value = summary[field];
+    return isDigits(value) ? sum + BigInt(value) : sum;
+  }, 0n);
+  return musdFromBaseUnits(total.toString());
 }
 
 /** Rows shown above the fee: only the buckets that hold something. */

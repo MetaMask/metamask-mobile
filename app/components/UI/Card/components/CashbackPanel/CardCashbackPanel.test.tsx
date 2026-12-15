@@ -446,6 +446,62 @@ describe('CardCashbackPanel Immersve', () => {
     );
   });
 
+  it('shows blocked funds that are not claimable yet and explains why', () => {
+    const onUnclaimable = jest.fn();
+    const notice =
+      "Claiming mUSD back isn't available yet. Your balance is safe, and you can claim it once claiming opens.";
+    jest.mocked(useImmersveCashbackWallet).mockReturnValue(
+      immersveSource({
+        wallet: { balance: '0', currency: 'musd', isWithdrawable: false },
+        awaitingBalance: '4.65',
+        notice: { severity: 'info', description: notice },
+        labels: { actionUnavailable: 'Claiming not available yet' },
+      }),
+    );
+    const { getByTestId, queryByTestId } = renderPanel({ onUnclaimable });
+
+    expect(getByTestId(CashbackPanelSelectors.SUBLABEL)).toHaveTextContent(
+      strings('card.card_home.cashback_panel.not_yet_claimable'),
+    );
+    expect(getByTestId(CashbackPanelSelectors.PILL)).toHaveTextContent('$4.65');
+    expect(queryByTestId(CashbackPanelSelectors.PILL_SHIMMER)).toBeNull();
+    fireEvent.press(getByTestId(CashbackPanelSelectors.PILL));
+
+    expect(onUnclaimable).toHaveBeenCalledWith(notice);
+    expect(mockWithdraw).not.toHaveBeenCalled();
+    expect(fireImpact).not.toHaveBeenCalled();
+  });
+
+  it('shows only the claimable amount when some cashback can be claimed', () => {
+    jest.mocked(useImmersveCashbackWallet).mockReturnValue(
+      immersveSource({
+        wallet: { balance: '1.25', currency: 'musd', isWithdrawable: true },
+        awaitingBalance: '4.65',
+      }),
+    );
+    const { getByTestId } = renderPanel();
+
+    expect(getByTestId(CashbackPanelSelectors.PILL)).toHaveTextContent('$1.25');
+    expect(getByTestId(CashbackPanelSelectors.SUBLABEL)).toHaveTextContent(
+      strings('card.card_home.cashback_panel.ready'),
+    );
+  });
+
+  it('shows the lifetime total when nothing is waiting to be claimed', () => {
+    jest.mocked(useImmersveCashbackWallet).mockReturnValue(
+      immersveSource({
+        wallet: { balance: '0', currency: 'musd', isWithdrawable: false },
+        awaitingBalance: '0',
+        lifetimeEarned: '3.40',
+      }),
+    );
+    const { getByTestId } = renderPanel();
+
+    expect(getByTestId(CashbackPanelSelectors.SUBLABEL)).toHaveTextContent(
+      '$3.40 lifetime',
+    );
+  });
+
   it('passes the blocked-claim reason when the balance cannot be claimed', () => {
     const onUnclaimable = jest.fn();
     jest

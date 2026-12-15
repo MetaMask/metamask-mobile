@@ -14,6 +14,7 @@ import type { RedeemWithdrawEstimationResponse } from '../../../../../core/Engin
 import type { CardSummaryResponse } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 import { useCardCashbackClaim } from './useCardCashbackClaim';
 import {
+  cardCashbackAwaiting,
   cardCashbackBreakdown,
   cardCashbackClaimFailure,
   cardCashbackCopy,
@@ -177,6 +178,10 @@ const useImmersveCashbackWallet = (): RedeemableWalletState => {
     monitoringError,
     resetWithdraw,
     breakdown: summary ? cardCashbackBreakdown(summary) : undefined,
+    awaitingBalance: summary ? cardCashbackAwaiting(summary) : undefined,
+    lifetimeEarned: summary
+      ? musdFromBaseUnits(summary.lifetime_total)
+      : undefined,
     notice,
     labels: {
       action: strings('card.card_home.cashback_screen.claim'),

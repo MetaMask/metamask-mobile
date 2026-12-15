@@ -1,5 +1,6 @@
 import type { CardSummaryResponse } from '../../../../../core/Engine/controllers/rewards-money-controller/types';
 import {
+  cardCashbackAwaiting,
   cardCashbackBreakdown,
   cardCashbackClaimFailure,
   cardCashbackCopy,
@@ -130,6 +131,64 @@ describe('cardCashbackCopy', () => {
     );
 
     expect(copy.actionUnavailable).toBe('Nothing to claim yet');
+    expect(copy.notice).toBeUndefined();
+  });
+
+  it('explains pending mUSD without closing a claimable balance', () => {
+    const copy = cardCashbackCopy(
+      summary({
+        blocking_reason: null,
+        claimable: '380000',
+        pending: '90000',
+      }),
+      NO_MPC,
+    );
+
+    expect(copy.blocksClaim).toBe(false);
+    expect(copy.notice?.description).toBe(
+      "Your recent mUSD back isn't ready to claim yet.",
+    );
+  });
+
+  it('explains pending mUSD when nothing is claimable yet', () => {
+    const copy = cardCashbackCopy(
+      summary({
+        blocking_reason: 'NO_ELIGIBLE_BALANCE',
+        claimable: '0',
+        pending: '90000',
+        blocked: '0',
+      }),
+      NO_MPC,
+    );
+
+    expect(copy.blocksClaim).toBe(true);
+    expect(copy.notice?.description).toBe(
+      "Your recent mUSD back isn't ready to claim yet.",
+    );
+  });
+});
+
+describe('cardCashbackAwaiting', () => {
+  it('sums pending, held and blocked, and skips claimed and voided', () => {
+    expect(
+      cardCashbackAwaiting(
+        summary({
+          pending: '100000',
+          held: '200000',
+          blocked: '300000',
+          claimed: '800000',
+          voided: '900000',
+        }),
+      ),
+    ).toBe('0.6');
+  });
+
+  it('treats an unreadable bucket as zero', () => {
+    expect(
+      cardCashbackAwaiting(
+        summary({ pending: 'nope', held: '0', blocked: '1000000' }),
+      ),
+    ).toBe('1.0');
   });
 });
 

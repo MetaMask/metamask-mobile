@@ -84,6 +84,29 @@ describe('useImmersveCashbackWallet', () => {
     const { result } = renderWallet();
 
     await waitFor(() => expect(result.current.wallet?.balance).toBe('0.38'));
+    expect(result.current.lifetimeEarned).toBe('0.38');
+    expect(result.current.awaitingBalance).toBe('0.0');
+  });
+
+  it('keeps claimable as the wallet balance and reports the rest as awaiting', async () => {
+    getCardSummary.mockResolvedValue(
+      summary({
+        claimable: '0',
+        pending: '100000',
+        held: '200000',
+        blocked: '300000',
+        voided: '900000',
+        claimed: '800000',
+        lifetime_total: '2300000',
+        blocking_reason: 'MECHANISM_NOT_CLAIMABLE',
+      }),
+    );
+
+    const { result } = renderWallet();
+
+    await waitFor(() => expect(result.current.awaitingBalance).toBe('0.6'));
+    expect(result.current.wallet?.balance).toBe('0.0');
+    expect(result.current.lifetimeEarned).toBe('2.3');
   });
 
   it('lets a claimable balance above the minimum be claimed', async () => {
