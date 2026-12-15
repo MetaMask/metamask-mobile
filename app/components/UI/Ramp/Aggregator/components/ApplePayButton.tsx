@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image } from 'react-native';
-import { Button, ButtonVariant } from '@metamask/design-system-react-native';
+import { ButtonBase, FontWeight } from '@metamask/design-system-react-native';
 import { useAssetFromTheme } from '../../../../../util/theme';
 
 /* eslint-disable import-x/no-commonjs, @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports */
@@ -18,16 +18,25 @@ const ApplePayButton = ({
   label: string;
 }) => {
   const applePayLogo = useAssetFromTheme(ApplePayLogoLight, ApplePayLogoDark);
+  // Apple's brand rules require the native Apple Pay look: a black button with
+  // a white label in light theme, and the inverse in dark theme. This button is
+  // a deliberate exception to the standard design-system Button variants.
+  const applePayColors = useAssetFromTheme(
+    { button: 'bg-black', text: 'text-white' },
+    { button: 'bg-white', text: 'text-black' },
+  );
 
   return (
-    <Button
-      variant={ButtonVariant.Primary}
+    <ButtonBase
       isFullWidth
       onPress={onPress}
+      textProps={{ fontWeight: FontWeight.Bold }}
+      textClassName={(): string => applePayColors.text}
+      className={applePayColors.button}
       endAccessory={<Image source={applePayLogo} />}
     >
       {label}
-    </Button>
+    </ButtonBase>
   );
 };
 export default ApplePayButton;
