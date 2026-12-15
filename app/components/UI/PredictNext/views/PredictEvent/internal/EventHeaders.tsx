@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { useSelector } from 'react-redux';
 import {
   Box,
   ButtonIcon,
@@ -16,7 +15,7 @@ import {
 } from '@metamask/design-system-react-native';
 import HeaderStandardGlass from '../../../../../../component-library/components-temp/HeaderStandardGlass';
 import HeaderSubpageGlass from '../../../../../../component-library/components-temp/HeaderSubpageGlass';
-import { selectPredictBrandRefreshEnabled } from '../../../../../../selectors/featureFlagController/predictBrandRefresh';
+import { useNetworkTier } from '../../../../../../hooks/useNetworkTier';
 import { strings } from '../../../../../../../locales/i18n';
 import {
   createGamePresentation,
@@ -75,6 +74,13 @@ const eventHeaderEndButtons = ({
   return buttons.length > 0 ? buttons : undefined;
 };
 
+/**
+ * Glass is blur. Offline is local-only UI on every hardware tier, so the Event
+ * header keeps the plain icons; LOW hardware already gets an opaque capsule
+ * fill from the glass material. An unknown network keeps the glass.
+ */
+const useEventHeaderGlass = () => useNetworkTier() !== 'NONE';
+
 interface EventTopBarProps {
   onBack: () => void;
   /** Shows the Event rules button when set. */
@@ -93,7 +99,7 @@ export const EventTitleHeader = ({
   onRulesPress,
   onSharePress,
 }: EventTopBarProps & { title?: string }) => {
-  const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
+  const isGlass = useEventHeaderGlass();
   return (
     <HeaderStandardGlass
       isGlass={isGlass}
@@ -193,7 +199,7 @@ export const StandardEventHeader = ({
   event: PredictEvent;
   window?: StandardEventHeaderWindow;
 }) => {
-  const isGlass = useSelector(selectPredictBrandRefreshEnabled) === true;
+  const isGlass = useEventHeaderGlass();
   // A close time that does not read as a date leaves the category in place.
   const windowEnd = windowHeader
     ? formatWindowEnd(windowHeader.endsAt)
