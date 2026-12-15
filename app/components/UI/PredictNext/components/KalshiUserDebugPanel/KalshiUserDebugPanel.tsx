@@ -18,7 +18,10 @@ import {
 } from '@metamask/design-system-react-native';
 import Engine from '../../../../../core/Engine';
 import { getIdosRelayBaseUrl } from '../../../../../core/Engine/controllers/kyc/kyc-service-init';
-import { KALSHI_VENDOR, selectKalshiFlow } from '../../../KYC/Kalshi/kalshiFlow';
+import {
+  KALSHI_VENDOR,
+  selectKalshiFlow,
+} from '../../../KYC/Kalshi/kalshiFlow';
 import type { KalshiOnboardingStatus } from '../../contracts/v1/onboarding';
 import {
   KalshiOnboardingHttpError,

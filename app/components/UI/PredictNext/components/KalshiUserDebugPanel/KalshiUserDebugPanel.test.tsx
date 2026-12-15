@@ -12,9 +12,12 @@ const mockClient = { getStatus: mockGetStatus };
 const mockGetStep = jest.fn();
 const mockGetIdosRelayBaseUrl = jest.fn();
 
-jest.mock('../../../../../core/Engine/controllers/kyc/kyc-service-init', () => ({
-  getIdosRelayBaseUrl: () => mockGetIdosRelayBaseUrl(),
-}));
+jest.mock(
+  '../../../../../core/Engine/controllers/kyc/kyc-service-init',
+  (): { getIdosRelayBaseUrl: () => string } => ({
+    getIdosRelayBaseUrl: (): string => mockGetIdosRelayBaseUrl(),
+  }),
+);
 
 jest.mock('../../../../../core/Engine', () => ({
   __esModule: true,
@@ -29,14 +32,14 @@ jest.mock('../../../../../core/Engine', () => ({
         },
       },
       KycService: {
-        getStep: (...args: unknown[]) => mockGetStep(...args),
+        getStep: (...args: unknown[]): unknown => mockGetStep(...args),
       },
     },
   },
 }));
 
 jest.mock('../../walletActivation/createKalshiActivationClient', () => ({
-  createKalshiActivationClient: () => mockClient,
+  createKalshiActivationClient: (): typeof mockClient => mockClient,
 }));
 
 const kalshiOn: PredictConfig = {
@@ -66,7 +69,7 @@ jest.mock('../../selectors/predictConfig', () => ({
 
 jest.mock('../../../KYC/Kalshi/kalshiFlow', () => ({
   KALSHI_VENDOR: 'kalshi',
-  selectKalshiFlow: () =>
+  selectKalshiFlow: (): { status: string } | undefined =>
     mockState.kalshiStatus === null
       ? undefined
       : { status: mockState.kalshiStatus },
@@ -105,7 +108,7 @@ describe('KalshiUserDebugPanel', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       status: 200,
-    }) as unknown as typeof fetch;
+    });
   });
 
   afterAll(() => {
@@ -251,9 +254,7 @@ describe('KalshiUserDebugPanel', () => {
     const button = view.getByTestId(TestIds.STEP_UP);
 
     expect(button).toBeDisabled();
-    expect(button).toHaveTextContent(
-      'Kalshi step-up (requires approved user)',
-    );
+    expect(button).toHaveTextContent('Kalshi step-up (requires approved user)');
     fireEvent.press(button);
     expect(mockGetStep).not.toHaveBeenCalled();
     expect(global.fetch).not.toHaveBeenCalled();
