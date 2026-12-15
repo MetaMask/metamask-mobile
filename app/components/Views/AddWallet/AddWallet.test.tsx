@@ -361,7 +361,7 @@ describe('AddWallet', () => {
       words: ['alpha', 'bravo', 'charlie'],
     });
 
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     expect(mockedDispatch).not.toHaveBeenCalled();
   });
 });
