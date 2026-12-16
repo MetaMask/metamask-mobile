@@ -1,6 +1,13 @@
-import { Box } from '@metamask/design-system-react-native';
+import {
+  Box,
+  BoxAlignItems,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
 import { parseCaipAssetType, type CaipAssetType } from '@metamask/utils';
 import React, { useCallback, useMemo } from 'react';
+import { strings } from '../../../../../../locales/i18n';
 import {
   SocialEvent,
   useSocialScreenAnalytics,
@@ -24,6 +31,11 @@ interface TokenDetailsFeedTabProps {
   token?: TokenDetailsRouteParams;
   /** Reports whether the feed is showing its empty state. */
   onEmptyChange?: (isEmpty: boolean) => void;
+  /**
+   * List only posts from the traders the viewer follows (`following_v1`)
+   * instead of every post about the token. Defaults to false.
+   */
+  followingOnly?: boolean;
 }
 
 const TokenDetailsFeedTab: React.FC<TokenDetailsFeedTabProps> = ({
@@ -34,6 +46,7 @@ const TokenDetailsFeedTab: React.FC<TokenDetailsFeedTabProps> = ({
   hasBalance = false,
   token,
   onEmptyChange,
+  followingOnly = false,
 }) => {
   useSocialScreenAnalytics(SocialEvent.Screen.TOKEN_DETAILS_FEED, {
     source: SocialEvent.Source.TOKEN_DETAILS_FEED,
@@ -44,20 +57,31 @@ const TokenDetailsFeedTab: React.FC<TokenDetailsFeedTabProps> = ({
   const query = useMemo(() => {
     const { chainId } = parseCaipAssetType(assetId);
     return {
-      scope: 'all' as const,
+      scope: followingOnly ? ('following_v1' as const) : ('all' as const),
       chains: [chainId],
       assetIds: [assetId],
     };
-  }, [assetId]);
+  }, [assetId, followingOnly]);
   const emptyState = useMemo(
-    () => (
-      <TokenDetailsFeedEmptyState
-        hasBalance={hasBalance}
-        token={token}
-        animate={animateEmptyState}
-      />
-    ),
-    [animateEmptyState, hasBalance, token],
+    () =>
+      followingOnly ? (
+        <Box className="w-full px-4 py-8" alignItems={BoxAlignItems.Center}>
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            className="text-center"
+          >
+            {strings('token_details_v1.following.feed_empty')}
+          </Text>
+        </Box>
+      ) : (
+        <TokenDetailsFeedEmptyState
+          hasBalance={hasBalance}
+          token={token}
+          animate={animateEmptyState}
+        />
+      ),
+    [animateEmptyState, followingOnly, hasBalance, token],
   );
   const handleListStateChange = useCallback(
     (state: SocialFeedListState) => {
