@@ -2073,7 +2073,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
         tpslLines={tpslLines}
         positionSize={existingPosition?.size}
-        szDecimals={marketData?.szDecimals}
+        // marketData still holds the previous market until the new fetch lands.
+        szDecimals={
+          marketData?.name === market.symbol ? marketData.szDecimals : undefined
+        }
         onCrosshairDataChange={setOhlcData}
         onLatestPriceChange={setAdvancedChartCurrentPrice}
         onResolved={handleAdvancedChartResolved}
@@ -2588,7 +2591,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           providerId={market?.providerId}
           symbol={market?.symbol}
           positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
+          szDecimals={
+            marketData?.name === market?.symbol
+              ? marketData.szDecimals
+              : undefined
+          }
           fallbackFetchMoreHistory={fetchMoreHistory}
         />
       )}
