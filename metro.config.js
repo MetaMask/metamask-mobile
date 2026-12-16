@@ -214,6 +214,17 @@ module.exports = function (baseConfig) {
               'node:buffer': '@craftzdog/react-native-buffer',
             },
             resolveRequest: (context, moduleName, platform) => {
+              // `#app/*` subpath imports (package.json "imports", mirrored in
+              // tsconfig/Jest). Metro's own "imports" support does not probe
+              // extensions or index files, so rewrite to an absolute path and
+              // let Metro's regular file resolution handle it.
+              if (moduleName.startsWith('#app/')) {
+                return context.resolveRequest(
+                  context,
+                  path.resolve(__dirname, 'app', moduleName.slice(5)),
+                  platform,
+                );
+              }
               // Bare package only: subpaths (e.g. jest/mock) must resolve to node_modules.
               // Jest does not remap this package — mapping breaks jest/mock's requireActual().
               if (moduleName === 'react-native-safe-area-context') {
