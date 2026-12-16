@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl } from 'react-native';
+import { ActivityIndicator, FlatList } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
+import { PullToRefresh } from '../../../../../component-library/components-temp/PullToRefresh';
 import {
   AvatarIcon,
   AvatarIconSeverity,
@@ -204,22 +205,26 @@ function TradingActivityListView<T extends { id: string }>({
   ]);
 
   return (
-    <FlatList
-      style={tw.style('flex-1')}
-      data={isInitialLoadPending ? [] : (items ?? [])}
-      keyExtractor={keyExtractor}
-      renderItem={renderListItem}
-      onEndReached={onEndReached}
-      onEndReachedThreshold={0.4}
-      ListHeaderComponent={header ?? null}
-      ListFooterComponent={renderFooter}
-      ListEmptyComponent={renderEmpty}
-      contentContainerStyle={tw.style('pb-8')}
-      testID={testIDs.LIST}
-      refreshControl={
-        <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />
-      }
-    />
+    <PullToRefresh refreshing={isRefreshing} onRefresh={refresh}>
+      {({ scrollProps, refreshControl, renderScrollComponent }) => (
+        <FlatList
+          style={tw.style('flex-1')}
+          data={isInitialLoadPending ? [] : (items ?? [])}
+          keyExtractor={keyExtractor}
+          renderItem={renderListItem}
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.4}
+          ListHeaderComponent={header ?? null}
+          ListFooterComponent={renderFooter}
+          ListEmptyComponent={renderEmpty}
+          contentContainerStyle={tw.style('pb-8')}
+          testID={testIDs.LIST}
+          {...scrollProps}
+          renderScrollComponent={renderScrollComponent}
+          refreshControl={refreshControl}
+        />
+      )}
+    </PullToRefresh>
   );
 }
 

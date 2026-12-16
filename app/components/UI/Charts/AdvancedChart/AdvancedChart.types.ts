@@ -220,6 +220,7 @@ export type RNToWebViewMessageType =
   | 'REALTIME_UPDATE'
   | 'TOGGLE_VOLUME'
   | 'SET_THEME_COLORS'
+  | 'SET_PRICE_DECIMALS'
   | 'FOCUS_TIME'
   | 'PULSE_TRADE_MARKER'
   | 'FETCH_OLDER_BARS_RESPONSE';
@@ -412,9 +413,14 @@ export type RNToWebViewMessage =
   | { type: 'REALTIME_UPDATE'; payload: RealtimeUpdatePayload }
   | { type: 'TOGGLE_VOLUME'; payload: ToggleVolumePayload }
   | { type: 'SET_THEME_COLORS'; payload: SetThemeColorsPayload }
+  | { type: 'SET_PRICE_DECIMALS'; payload: SetPriceDecimalsPayload }
   | { type: 'FOCUS_TIME'; payload: FocusTimePayload }
   | { type: 'PULSE_TRADE_MARKER'; payload: PulseTradeMarkerPayload }
   | { type: 'FETCH_OLDER_BARS_RESPONSE'; payload: FetchOlderBarsResponse };
+
+export interface SetPriceDecimalsPayload {
+  priceDecimals: number;
+}
 
 export interface IndicatorAddedPayload {
   name: IndicatorType;

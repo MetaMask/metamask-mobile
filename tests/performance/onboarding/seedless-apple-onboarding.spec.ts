@@ -48,22 +48,22 @@ test.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
     async ({ currentDeviceDetails, driver, performanceTracker }, testInfo) => {
       const platform = currentDeviceDetails.platform;
       const timer1 = new TimerHelper(
-        'Apple: Tap "Create new wallet" → OnboardingSheet visible',
+        'Create wallet tap → Onboarding sheet',
         { ios: 1500, android: 2000 },
         platform,
       );
       const timer2 = new TimerHelper(
-        'Apple: Tap Apple login → post-OAuth screen visible',
+        'Social login tap → Post-OAuth screen',
         { ios: 15000, android: 6000 },
         platform,
       );
       const timer3 = new TimerHelper(
-        'Apple: Post-OAuth action → Password fields visible',
+        'Account found login → Login screen',
         { ios: 5000, android: 4000 },
         platform,
       );
       const timer4 = new TimerHelper(
-        'Apple: Final onboarding action → wallet main screen visible',
+        'Create password → Wallet home',
         { ios: 30000, android: 5000 },
         platform,
       );
