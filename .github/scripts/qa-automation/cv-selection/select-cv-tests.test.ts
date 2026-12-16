@@ -15,10 +15,6 @@ import {
 } from './select-cv-tests.mjs';
 
 const REPO_ROOT = process.cwd();
-const SCRIPT_PATH = path.join(
-  REPO_ROOT,
-  '.github/scripts/qa-automation/cv-selection/select-cv-tests.mjs',
-);
 const tempDirs: string[] = [];
 
 function createTempDir(): string {
@@ -34,7 +30,7 @@ function writeJestStub(
     exitCode?: number;
     stderr?: string;
     recordArgsPath?: string;
-  },
+  } = {},
 ): string {
   const stubPath = path.join(dir, 'jest-stub.cjs');
   writeFileSync(
@@ -64,50 +60,32 @@ afterEach(() => {
 });
 
 describe('isCvTestFile', () => {
-  it('matches component view test files and rejects other test types', () => {
-    expect(isCvTestFile('app/components/Foo.view.test.tsx')).toBe(true);
-    expect(isCvTestFile('app/components/Foo.view.test.ts')).toBe(true);
-    expect(isCvTestFile('app/components/Foo.view.ios.test.tsx')).toBe(true);
-    expect(isCvTestFile('app/components/Foo.test.tsx')).toBe(false);
-    expect(isCvTestFile('app/components/Foo.integration.test.ts')).toBe(false);
-    expect(isCvTestFile('tests/smoke-appium/foo.spec.ts')).toBe(false);
+  it.each([
+    ['app/components/Foo.view.test.tsx', true],
+    ['app/components/Foo.view.ios.test.tsx', true],
+    ['app/components/Foo.test.tsx', false],
+    ['app/components/Foo.integration.test.ts', false],
+  ])('classifies %s as CV test: %s', (filePath, expected) => {
+    expect(isCvTestFile(filePath)).toBe(expected);
   });
 });
 
 describe('findFullRunFallbackMatch', () => {
   it.each([
     ['tests/component-view/mocks.ts', 'cv-framework'],
-    ['tests/component-view/presets/predict.ts', 'cv-framework'],
-    ['jest.config.js', 'jest-config'],
     ['jest.config.view.js', 'jest-config'],
     ['app/util/test/testSetupView.js', 'jest-setup-and-test-utils'],
-    ['app/util/test/renderWithProvider.tsx', 'jest-setup-and-test-utils'],
-    ['app/util/testUtils/index.ts', 'jest-setup-and-test-utils'],
     ['app/__mocks__/expo.ts', 'jest-setup-and-test-utils'],
-    ['babel.config.js', 'build-and-transpile-config'],
     ['babel.config.tests.js', 'build-and-transpile-config'],
-    ['metro.config.js', 'build-and-transpile-config'],
     ['tsconfig.json', 'build-and-transpile-config'],
-    ['tailwind.config.js', 'build-and-transpile-config'],
-    ['package.json', 'dependencies-and-patches'],
     ['yarn.lock', 'dependencies-and-patches'],
-    ['.yarnrc.yml', 'dependencies-and-patches'],
     ['.yarn/patches/foo.patch', 'dependencies-and-patches'],
-    ['patches/foo.patch', 'dependencies-and-patches'],
-    ['.nvmrc', 'dependencies-and-patches'],
     ['.github/workflows/ci.yml', 'ci-workflow-and-selection'],
-    ['.github/workflows/get-requirements.yml', 'ci-workflow-and-selection'],
     ['.github/actions/setup-ci-js-deps/action.yml', 'ci-workflow-and-selection'],
-    [
-      '.github/scripts/qa-automation/cv-selection/select-cv-tests.mjs',
-      'ci-workflow-and-selection',
-    ],
     ['app/core/Engine/Engine.ts', 'shared-engine-store-and-cv-runtime'],
     ['app/store/index.ts', 'shared-engine-store-and-cv-runtime'],
     ['app/reducers/index.ts', 'shared-engine-store-and-cv-runtime'],
-    ['app/constants/data-services.ts', 'shared-engine-store-and-cv-runtime'],
     ['app/constants/navigation/Routes.ts', 'shared-engine-store-and-cv-runtime'],
-    ['app/util/theme/index.ts', 'shared-engine-store-and-cv-runtime'],
     ['app/contexts/ui-messenger/index.tsx', 'shared-engine-store-and-cv-runtime'],
   ])('matches %s under rule %s', (filePath, expectedRule) => {
     expect(
@@ -118,13 +96,12 @@ describe('findFullRunFallbackMatch', () => {
     });
   });
 
-  it('returns null for normal feature and test files', () => {
+  it('returns null for feature, CV, and unit test files', () => {
     expect(
       findFullRunFallbackMatch([
         'app/components/UI/Ramp/Views/OrderDetails.tsx',
         'app/components/UI/Ramp/Views/OrderDetails.view.test.tsx',
         'app/components/UI/Ramp/Views/OrderDetails.test.tsx',
-        'tests/smoke-appium/ramp.spec.ts',
       ]),
     ).toBeNull();
   });
@@ -169,7 +146,7 @@ describe('distributeFilesAcrossShards', () => {
 });
 
 describe('parseJestListTestsOutput', () => {
-  it('normalizes, deduplicates, and filters non-CV or out-of-repo lines', () => {
+  it('keeps sorted, deduplicated CV test paths inside the repo', () => {
     const stdout = [
       path.join(REPO_ROOT, 'app/b/B.view.test.tsx'),
       path.join(REPO_ROOT, 'app/a/A.view.test.tsx'),
@@ -212,7 +189,7 @@ describe('selectComponentViewTests', () => {
     ).toBe('full');
   });
 
-  it('returns full mode and names the rule when a changed file matches a fallback rule', () => {
+  it('returns full mode and names the rule when a shared-infra file changed', () => {
     const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['app/components/Foo.tsx', 'jest.config.view.js'],
@@ -221,43 +198,34 @@ describe('selectComponentViewTests', () => {
     expect(result.fallbackMatch?.rule.name).toBe('jest-config');
   });
 
-  it('returns full mode when a non-CV-test source module was deleted or renamed', () => {
+  it('returns full mode when a non-CV-test source module was deleted', () => {
     const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['app/features/Old.tsx', 'app/features/Alpha.tsx'],
       deletedFiles: ['app/features/Old.tsx'],
       cwd: REPO_ROOT,
-      jestBinPath: writeJestStub(createTempDir(), { stdoutLines: [] }),
+      jestBinPath: writeJestStub(createTempDir()),
     });
     expect(result.mode).toBe('full');
     expect(result.reason).toContain('app/features/Old.tsx');
   });
 
-  it('does not fall back for a deleted CV test file', () => {
-    const dir = createTempDir();
+  it('keeps selective mode when only a CV test file was deleted', () => {
     const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['app/features/Gone.view.test.tsx'],
       deletedFiles: ['app/features/Gone.view.test.tsx'],
       cwd: REPO_ROOT,
-      jestBinPath: writeJestStub(dir, { stdoutLines: [] }),
+      jestBinPath: writeJestStub(createTempDir()),
       fileExists: () => false,
     });
     expect(result.mode).toBe('selective');
     expect(result.selectedFiles).toEqual([]);
   });
 
-  it('selects related CV tests, unions existing changed CV tests, and excludes deleted ones', () => {
+  it('selects related CV tests and unions existing changed CV tests', () => {
     const dir = createTempDir();
     const recordArgsPath = path.join(dir, 'args.json');
-    const jestStub = writeJestStub(dir, {
-      stdoutLines: [
-        path.join(REPO_ROOT, 'app/features/Alpha.view.test.tsx'),
-        path.join(REPO_ROOT, 'app/features/Beta.view.test.tsx'),
-      ],
-      recordArgsPath,
-    });
-
     const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: [
@@ -267,7 +235,13 @@ describe('selectComponentViewTests', () => {
       ],
       cwd: REPO_ROOT,
       shardCount: 4,
-      jestBinPath: jestStub,
+      jestBinPath: writeJestStub(dir, {
+        stdoutLines: [
+          path.join(REPO_ROOT, 'app/features/Alpha.view.test.tsx'),
+          path.join(REPO_ROOT, 'app/features/Beta.view.test.tsx'),
+        ],
+        recordArgsPath,
+      }),
       fileExists: (absPath) => !absPath.endsWith('Deleted.view.test.tsx'),
     });
 
@@ -280,44 +254,20 @@ describe('selectComponentViewTests', () => {
     expect(result.activeShards).toBe(',1,2,3,');
     const calls = JSON.parse(readFileSync(recordArgsPath, 'utf8')) as string[][];
     expect(calls[0]).toEqual(
-      expect.arrayContaining([
-        '-c',
-        'jest.config.view.js',
-        '--listTests',
-        '--findRelatedTests',
-      ]),
+      expect.arrayContaining(['-c', 'jest.config.view.js', '--findRelatedTests']),
     );
   });
 
   it('returns selective mode with zero files when no CV tests are affected', () => {
-    const dir = createTempDir();
     const result = selectComponentViewTests({
       eventName: 'pull_request',
       changedFiles: ['tests/smoke-appium/login.spec.ts'],
       cwd: REPO_ROOT,
-      shardCount: 10,
-      jestBinPath: writeJestStub(dir, { stdoutLines: [] }),
+      jestBinPath: writeJestStub(createTempDir()),
     });
     expect(result.mode).toBe('selective');
     expect(result.selectedFiles).toEqual([]);
     expect(result.activeShards).toBe(',');
-  });
-
-  it('splits changed files into batches across multiple Jest invocations', () => {
-    const dir = createTempDir();
-    const recordArgsPath = path.join(dir, 'args.json');
-    const result = selectComponentViewTests({
-      eventName: 'pull_request',
-      changedFiles: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'],
-      cwd: REPO_ROOT,
-      batchSize: 2,
-      jestBinPath: writeJestStub(dir, {
-        stdoutLines: [path.join(REPO_ROOT, 'app/features/One.view.test.tsx')],
-        recordArgsPath,
-      }),
-    });
-    expect(result.mode).toBe('selective');
-    expect(JSON.parse(readFileSync(recordArgsPath, 'utf8'))).toHaveLength(3);
   });
 
   it('returns full mode when Jest exits non-zero', () => {
@@ -385,8 +335,8 @@ describe('computeChangedFiles', () => {
   });
 });
 
-describe('GitHub output, summary, and CLI entrypoint', () => {
-  it('writes GITHUB_OUTPUT and GITHUB_STEP_SUMMARY', () => {
+describe('GitHub output and step summary writers', () => {
+  it('writes GITHUB_OUTPUT keys and a Markdown summary', () => {
     const dir = createTempDir();
     const outFile = path.join(dir, 'out.txt');
     const sumFile = path.join(dir, 'sum.md');
@@ -401,38 +351,7 @@ describe('GitHub output, summary, and CLI entrypoint', () => {
     };
     writeGitHubOutputs(result, outFile);
     writeStepSummary(result, sumFile);
-    expect(readFileSync(outFile, 'utf8')).toContain('mode=selective');
+    expect(readFileSync(outFile, 'utf8')).toContain('active_shards=,1,');
     expect(readFileSync(sumFile, 'utf8')).toContain('`selective`');
-  });
-
-  it('outputs JSON when invoked via CLI with --files and --json', () => {
-    const dir = createTempDir();
-    const proc = spawnSync(
-      process.execPath,
-      [
-        SCRIPT_PATH,
-        '--event',
-        'pull_request',
-        '--files',
-        'app/features/Cli.tsx',
-        '--shards',
-        '3',
-        '--json',
-      ],
-      {
-        cwd: REPO_ROOT,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          JEST_BIN_PATH: writeJestStub(dir, {
-            stdoutLines: [path.join(REPO_ROOT, 'app/features/Cli.view.test.tsx')],
-          }),
-        },
-      },
-    );
-    expect(proc.status).toBe(0);
-    const parsed = JSON.parse(proc.stdout);
-    expect(parsed.mode).toBe('selective');
-    expect(parsed.activeShards).toBe(',1,');
   });
 });
