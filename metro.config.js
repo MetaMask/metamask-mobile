@@ -217,7 +217,7 @@ module.exports = function (baseConfig) {
               if (moduleName.startsWith('#app/')) {
                 return context.resolveRequest(
                   context,
-                  path.resolve(__dirname, 'app', moduleName.slice(5)),
+                  path.resolve(__dirname, moduleName.slice(1)),
                   platform,
                 );
               }
