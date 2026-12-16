@@ -224,7 +224,8 @@ const SocialFeedPageProviders: React.FC<{
 
 /**
  * Social Bundle V1 Follow Trading home: Trending | Following | Leaderboard |
- * Live under a collapsing header. Opened only for TSA-1122 treatment.
+ * Live under a collapsing header. Opened only while the Social kill switch
+ * (`aiSocialLeaderboardEnabled`) is on.
  */
 const SocialV1ViewContent: React.FC = () => {
   const tw = useTailwind();
