@@ -4054,7 +4054,7 @@
         "no_transactions": "Wala pang {{type}} na mga transaksyon. Lalabas dito ang history ng pag-trade mo"
       }
     },
-    "risk_disclaimer": "Napakamapanganib ng mga perpetual contract, at maaaring mawala sa iyo ang buong pamumuhunan sa isang iglap nang walang abiso. Nagti-trade ka sa sarili mong pananagutan. Pinapagana ng {{source}}. Ang presyo ng chart ay pinapagana ng",
+    "risk_disclaimer": "Napakamapanganib ng mga perpetual contract, at maaaring mawala sa iyo ang buong pamumuhunan sa isang iglap nang walang abiso. Nagti-trade ka sa sarili mong pananagutan. Ang presyo ng chart ay pinapagana ng",
     "order_book": {
       "title": "Order Book",
       "bids": "Mga bid",
@@ -10592,7 +10592,6 @@
     "your_balance": "Iyong balanse",
     "apy_label": "{{percentage}}% APY",
     "apy_currency_suffix": " • mUSD",
-    "apy_premium_tag": "Premium",
     "apy_upgrading_pill": "Ina-upgrade sa Premium APY",
     "apy_downgrading_pill": "Inililipat sa standard APY",
     "balance_unavailable": "Hindi available ang balanse",

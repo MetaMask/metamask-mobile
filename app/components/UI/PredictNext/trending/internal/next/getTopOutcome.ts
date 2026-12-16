@@ -1,11 +1,12 @@
-import { findGameTradingQuote, getEventGame } from '../../../events/game';
+import {
+  findGameTradingQuote,
+  getEventGame,
+  getGameTeamPresentation,
+  type GameTeamPresentation,
+} from '../../../events/game';
 import { getAskPricePercent } from '../../../events/shared/formatting';
 import { isOutcomeTradeable } from '../../../events/shared/tradeable';
-import type {
-  PredictEvent,
-  PredictGameSelection,
-  PredictTeam,
-} from '../../../types';
+import type { PredictEvent, PredictGameSelection } from '../../../types';
 
 /** The most likely Outcome of an Event, as a search row names it. */
 export interface TopOutcome {
@@ -13,7 +14,7 @@ export interface TopOutcome {
   percent: number;
   label: string;
   /** The Team the Outcome backs, for a Game's moneyline. */
-  team?: PredictTeam;
+  teamPresentation?: GameTeamPresentation;
 }
 
 const GAME_SELECTIONS: readonly Exclude<PredictGameSelection, 'draw'>[] = [
@@ -51,8 +52,14 @@ export const getTopOutcome = (event: PredictEvent): TopOutcome | undefined => {
         ) {
           return [];
         }
-        const team = selection === 'home' ? game.homeTeam : game.awayTeam;
-        return [{ percent, label: team.name, team }];
+        const presentation = getGameTeamPresentation(game, selection);
+        return [
+          {
+            percent,
+            label: presentation.team.name,
+            teamPresentation: presentation,
+          },
+        ];
       }),
     );
   }

@@ -124,4 +124,26 @@ describe('useProHubBenefitDetails', () => {
       0,
     );
   });
+
+  it.each([
+    ['loading', MoneyAccountPlusBenefitsStatus.Loading, false, true],
+    ['pending', MoneyAccountPlusBenefitsStatus.Pending, false, true],
+    ['refreshing', MoneyAccountPlusBenefitsStatus.Ready, true, true],
+    ['ready and settled', MoneyAccountPlusBenefitsStatus.Ready, false, false],
+  ])(
+    'reports isLoading=%s when benefits are %s',
+    (_label, status, isRefreshing, expected) => {
+      mockBenefits = {
+        status,
+        items: [],
+        resetsOn: undefined,
+        benefitsPaused: false,
+        isRefreshing,
+      };
+
+      const { result } = renderHook(() => useProHubBenefitDetails());
+
+      expect(result.current.isLoading).toBe(expected);
+    },
+  );
 });

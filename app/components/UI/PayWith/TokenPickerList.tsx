@@ -1,63 +1,59 @@
+/* oxlint-disable typescript/explicit-function-return-type */
 import React from 'react';
-import { ScrollView } from 'react-native-gesture-handler';
+import { ScrollView } from 'react-native';
+import { useSelector } from 'react-redux';
 import {
-  AvatarTokenSize,
   ContentVariant,
   ListItemSelect,
 } from '@metamask/design-system-react-native';
-import type { BridgeToken } from '../Bridge/types';
-import QuickBuyTokenIcon from '../QuickBuy/components/QuickBuyTokenIcon';
+import type { CaipAssetType } from '@metamask/utils';
+import type { RootState } from '../../../reducers';
+import {
+  selectWalletPayTokens,
+  type WalletPayToken,
+} from '../../../selectors/payTokens';
+import { TokenIconAdapter } from './TokenIconAdapter';
 import { useFormatters } from '../../hooks/useFormatters';
-import { usePayWithTokens } from '../QuickBuy/hooks/usePayWithTokens';
 
 interface Props {
-  selectedToken: BridgeToken | null;
-  onSelect: (token: BridgeToken) => void;
-  // EVM: contract address; non-EVM: CAIP-19 asset ID (stored in BridgeToken.address)
-  allowedMethods?: string[];
+  tokens?: readonly WalletPayToken[];
+  selectedAssetId?: CaipAssetType;
+  onSelect: (token: WalletPayToken) => void;
+  allowedMethods?: readonly CaipAssetType[];
 }
 
 export function TokenPickerList({
-  selectedToken,
+  tokens,
+  selectedAssetId,
   onSelect,
   allowedMethods,
 }: Props) {
-  const { options } = usePayWithTokens();
-  const { formatCurrency, formatToken } = useFormatters();
+  const options = useSelector(
+    (state: RootState) => tokens ?? selectWalletPayTokens(state),
+  );
+  const { formatToken } = useFormatters();
   const displayTokens = allowedMethods
-    ? options.filter((t) => allowedMethods.includes(t.address))
+    ? options.filter((token) => allowedMethods.includes(token.id))
     : options;
 
   return (
     <ScrollView>
       {displayTokens.map((token) => (
         <ListItemSelect
-          key={`${token.chainId}-${token.address ?? token.symbol}`}
-          isSelected={isSameToken(token, selectedToken)}
+          key={token.id}
+          isSelected={token.id === selectedAssetId}
           variant={ContentVariant.TwoLines}
-          avatar={<QuickBuyTokenIcon token={token} size={AvatarTokenSize.Md} />}
-          title={token.name}
-          description={token.symbol}
-          value={
-            token.tokenFiatAmount != null
-              ? formatCurrency(token.tokenFiatAmount, 'USD')
-              : undefined
-          }
-          subvalue={
-            token.balance != null
-              ? formatToken(parseFloat(token.balance), token.symbol)
-              : undefined
-          }
+          avatar={<TokenIconAdapter token={token} />}
+          title={token.metadata.name}
+          description={token.metadata.symbol}
+          value={token.balanceInSelectedCurrency}
+          subvalue={formatToken(
+            Number(token.balance.amount),
+            token.metadata.symbol,
+          )}
           onPress={() => onSelect(token)}
         />
       ))}
     </ScrollView>
-  );
-}
-
-function isSameToken(a: BridgeToken, b: BridgeToken | null): boolean {
-  if (!b) return false;
-  return (
-    a.chainId === b.chainId && a.symbol === b.symbol && a.address === b.address
   );
 }

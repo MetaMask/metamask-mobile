@@ -14,10 +14,7 @@ import {
   MUSD_TOKEN_ADDRESS,
   getTokenDisplaySymbol,
 } from '../../Earn/constants/musd';
-import {
-  getWildcardTokenListFromConfig,
-  WildcardTokenList,
-} from '../../Earn/utils/wildcardTokenList';
+import { WildcardTokenList } from '../../Earn/utils/wildcardTokenList';
 import {
   Erc20TokenAddressList,
   getErc20TokenAddressListFromConfig,

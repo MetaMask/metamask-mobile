@@ -10,22 +10,23 @@ import {
 } from '@tanstack/react-query';
 import renderWithProvider from '#app/util/test/renderWithProvider';
 import { getFormatters } from '#app/components/hooks/useFormatters';
+import { usdcSolanaAsset } from '#app/components/UI/PayWith/constants';
 import { strings } from '../../../../../locales/i18n';
 import { collectiblesTestIds } from '#app/components/UI/Collectibles/Collectibles.testIds';
 import {
   collectiblesRoutes,
   type CollectiblesParamList,
 } from '#app/components/UI/Collectibles/routeNames';
+import { mockRevealedCard } from '#app/components/UI/Collectibles/mocks/revealedCard';
+import { createPack } from '#app/components/UI/Collectibles/testUtils/packPartnerFixtures';
+import { COLLECTIBLES_API_SCOPE as collectiblesApiScope } from '#app/components/UI/Collectibles/services/clients/collectiblesApiScope';
 import { CollectiblesLayout } from './CollectiblesLayout';
-
-jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
-  useHomePacks: () => ({ data: undefined }),
-}));
 
 jest.mock('#app/components/UI/Collectibles/hooks/usePacksCatalog', () => ({
   usePacksCatalog: () => ({ packs: [], categories: [], isLoading: true }),
 }));
 
+const mockWalletToken = { ...usdcSolanaAsset, balance: { amount: '10000' } };
 const mockPack = {
   code: 'fixture-pack',
   name: 'Fixture pack',
@@ -35,40 +36,56 @@ const mockPack = {
   ratio: 1,
   subtitle: '',
 };
+const mockApiPack = createPack({
+  external_id: mockPack.code,
+  name: mockPack.name,
+  price: String(mockPack.priceUsd * 1e6),
+});
 let mockHasPack = false;
+
+jest.mock('#app/components/UI/Collectibles/hooks/useHomePacks', () => ({
+  useHomePacks: () => ({ data: mockHasPack ? [mockPack] : undefined }),
+}));
 
 jest.mock(
   '#app/components/UI/Collectibles/hooks/collectibles-api/usePackType',
   () => ({
     usePackType: () => ({
-      data: {
-        packType: mockPack.code,
-        name: mockPack.name,
-        price: String(mockPack.priceUsd * 1e6),
-        instantBuybackPercent: 85,
-      },
+      data: mockApiPack,
       isPending: false,
     }),
   }),
 );
 
 jest.mock('#app/components/UI/Collectibles/hooks/useEpicHuntPacks', () => ({
-  useEpicHuntPacks: () => ({
-    data: mockHasPack ? [mockPack] : [],
-    isLoading: !mockHasPack,
-  }),
+  useEpicHuntPacks: () => ({ data: [], isLoading: true }),
 }));
 
-jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({
-    options: [
-      {
-        ...jest.requireActual('#app/components/UI/PayWith/constants')
-          .usdcSolana,
-        tokenFiatAmount: 10000,
-      },
-    ],
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/presentation/useJustOpened',
+  () => ({
+    useJustOpened: (): { data: undefined } => ({ data: undefined }),
   }),
+);
+
+jest.mock(
+  '#app/components/UI/Collectibles/hooks/collectibles-api/useCollectiblesPacks',
+  () => ({
+    useCollectiblesPacks: () => ({ data: undefined, isLoading: true }),
+  }),
+);
+
+jest.mock('#app/selectors/payTokens', () => ({
+  selectWalletPayToken: () => mockWalletToken,
+}));
+
+jest.mock('#app/components/UI/Collectibles/hooks/useBuyPacks', () => ({
+  useBuyPacks: () => {
+    const { useMutation } = jest.requireActual('@tanstack/react-query');
+    return useMutation({
+      mutationFn: async () => ({ cardId: mockRevealedCard.cardId }),
+    });
+  },
 }));
 
 jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
@@ -140,6 +157,15 @@ function openFromEntry(button = 'open', mutationCache?: MutationCache) {
       mutations: { gcTime: Infinity },
     },
   });
+  queryClient.setQueryData(
+    [
+      'CollectiblesApiDataService:getCard',
+      collectiblesApiScope,
+      mockRevealedCard.cardId,
+      true,
+    ],
+    mockRevealedCard,
+  );
   renderWithProvider(
     <QueryClientProvider client={queryClient}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -204,7 +230,7 @@ describe('CollectiblesLayout', () => {
     ).toBeOnTheScreen();
   });
 
-  it('reveals a mock pull for a multi-pack purchase with dev mode off, then returns to Popular', async () => {
+  it('reveals a mock pull for a multi-pack purchase with dev mode off, then shows the collection', async () => {
     const devGlobal = globalThis as { __DEV__?: boolean };
     const originalDev = devGlobal.__DEV__;
     devGlobal.__DEV__ = false;
@@ -219,7 +245,7 @@ describe('CollectiblesLayout', () => {
         }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
       fireEvent.press(
         await screen.findByText(
           strings('collectibles.buy_sheet.pack_count', { count: 5 }),
@@ -228,16 +254,13 @@ describe('CollectiblesLayout', () => {
       const openPack = strings('collectibles.buy_sheet.open_packs', {
         count: 5,
       });
-      fireEvent.press(await screen.findByText(openPack));
+      await act(async () => fireEvent.press(await screen.findByText(openPack)));
       await screen.findByTestId(collectiblesTestIds.revealedCard);
       fireEvent.press(screen.getByTestId(collectiblesTestIds.keepCard));
 
       expect(
-        await screen.findByRole('link', { name: buyLink }),
+        await screen.findByTestId(collectiblesTestIds.collectionView),
       ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(collectiblesTestIds.buySheetClose),
-      ).toBeNull();
     } finally {
       mockHasPack = false;
       devGlobal.__DEV__ = originalDev;
@@ -261,10 +284,12 @@ describe('CollectiblesLayout', () => {
         }),
       });
 
-      fireEvent.press(await screen.findByRole('link', { name: buyLink }));
-      fireEvent.press(
-        await screen.findByText(
-          strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+      fireEvent.press(await screen.findByRole('button', { name: buyLink }));
+      await act(async () =>
+        fireEvent.press(
+          await screen.findByText(
+            strings('collectibles.buy_sheet.open_packs', { count: 1 }),
+          ),
         ),
       );
 

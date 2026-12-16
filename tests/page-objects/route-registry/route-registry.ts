@@ -168,7 +168,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   AddDeviceToWallet: 'AddDeviceToWalletView',
   AddWallet: 'AddWalletView',
   AccountsMenuView: 'AccountMenu',
-  BrowserView: 'Browser',
+  BrowserTabHome: 'Browser',
   BuildQuote: 'BuildQuoteView',
   CardHome: 'CardHomeView',
   CardTransactionDetails: 'CardTransactionDetailsView',
@@ -231,7 +231,7 @@ const PAGE_OBJECT_ROUTES: Record<string, PageObject> = {
   MultichainAccountDetails: 'AccountDetails',
   MultichainWalletDetails: 'WalletDetails',
   WalletActions: 'WalletActionsBottomSheet',
-  WalletView: 'WalletView',
+  WalletTabHome: 'WalletView',
 };
 
 const NO_PAGE_OBJECT_ROUTES =
@@ -262,14 +262,14 @@ const NO_PAGE_OBJECT_ROUTES =
   MfaFlow MfaMethodDetails MfaPasskeys MfaSettings MissingPriceModal ModalConfirmation ModalMandatory MoneyAccountStatus
   MoneyApyInfoSheet MoneyBalanceInfoSheet MoneyConfirmations MoneyDeeplinkModal MoneyDepositDeeplink MoneyEarnCryptoInfoSheet
   MoneyEarnings MoneyEarningsInfoSheet MoneyEstimatedBalanceSheet MoneyFirstTimeDeposit MoneyGeoBlockSheet MoneyHowItWorks MoneyLinkCardSheet MoneyMfaEnabledSheet MoneyMfaIntro MoneyMfaPromptSheet MoneyMfaSettingUpSheet MoneyMoreSheet MoneyMusdRescueRecipient MoneyMusdRescueSend
-  MoneyPotentialEarnings MoneySplash MoreTokenActionsMenu MultichainAccountActions MultichainAccountDetailActions MultichainAccountGroupDetails
+  MoneyPotentialEarnings MoneySplash MoneyTooltipSheet MoreTokenActionsMenu MultichainAccountActions MultichainAccountDetailActions MultichainAccountGroupDetails
   MultichainAccountsExplorerWebview MultichainAccountsIntroModal MultichainAccountsLearnMoreBottomSheet MultichainPrivateKeyList MultichainTransactionDetails MultiRPcMigrationModal
   MyProfileView NetworkDetails NetworkSelector NetworksManagement NFTAutoDetectionModal NftDetails NftFullView NoHeaderConfirmations
   NotificationsDetails NotificationSettingsSection NotificationsSettings NotificationsView Onboarding OnboardingOAuthRehydrate OnboardingSuccess OpenLimitOrderDetailsModal
   OptinMetrics OptionsSheet OrderCompleted OrderProcessing OriginSpamModal OTAUpdatesModal OtpCode PermittedNetworksInfoSheet
   OrderDetails PerpsAdjustMargin PerpsBalanceOrder PerpsCancelAllOrders PerpsCloseAllPositions PerpsClosePosition PerpsClosePositionModals PerpsCreatePriceAlert
   PerpsCrossMarginWarning PerpsGTMModal PerpsHIP3Debug PerpsModeSelection PerpsOrderBook PerpsOrderRedirect
-  PerpsOutreachDetails PerpsPnlHeroCard PerpsPositions PerpsPriceAlerts PerpsQuoteExpiredModal PerpsSelectAdjustMarginAction PerpsSelectModifyAction
+  PerpsOutreachDetails PerpsPnlHeroCard PerpsPositions PerpsPriceAlerts PerpsQuoteExpiredModal PerpsSelectModifyAction
   PerpsSelectOrderType PerpsSettings PerpsSharePosition PerpsTooltip PerpsTPSL PerpsTradingView PerpsTrendingView PerpsTutorial
   PerpsWithdraw Pna25BottomSheet PostTradeModal PredictActivityDetail PredictBuyPreview PredictMarketDetails PredictMarketUnavailable PredictSellPreview
   PriceImpactModal ProfilesToFollowView ProHub ProHubCancelMembership ProHubCardEarnings ProHubEarned ProHubMembership ProHubMembershipValue ProHubMoneyEarnings ProHubMoneyModals ProHubPerpsEarnings ProHubPredictEarnings ProHubPrioritySupport ProHubSwapsEarnings ProHubTransactionProtection ProSubscription QRScanner
@@ -290,10 +290,10 @@ const NO_PAGE_OBJECT_ROUTES =
   RWATokensFullView SampleFeature SDKConnectV2Otp SDKDisconnect SDKFeedback SDKLoading SDKManageConnections SDKSessionsManager
   SecurityBadgeBottomSheet SecuritySettings SecurityTrust SeedphraseModal SelectHardwareWallet SelectSRP Send SendTo
   SendTransaction SettingsAdvancedFiatOnTestnetsFriction SettingsRegionSelector ShareAddressQR ShowIpfs ShowNftDisplayMedia ShowTokenId SimpleWebview
-  SitesFullView SnapsSettingsList SocialChartMarkersSheet SocialLeaderboardTab SocialPositionDetailsSheet SocialPostAppealView SocialPostComposerView SocialPostDecisionView SocialProfileGateSheet SocialTraderPreviewSheet SocialV0View
+  SitesFullView SnapsSettingsList SocialChartMarkersSheet SocialLeaderboardTab SocialPositionDetailsSheet SocialPostAppealView SocialPostComposerView SocialPostDecisionView SocialPostPage SocialProfileGateSheet SocialTraderPreviewSheet
   SocialV1ProfileView SRPRevealQuiz SRPRevealQuizInMultichainAccountDetails SsnInfoModal StakeConfirmation SuccessErrorSheet SupportConsentSheet SwapCustomSlippageModal
   SwapDefaultSlippageModal SwapsLimitOrderActivity SwapsLimitOrderCustomCostToleranceModal SwapsLimitOrderDefaultCostToleranceModal SwapsLimitOrderExpirationModal TokenSort TokenWarningModal tooltipModal
-  TraderPositionView TraderProfileView TraderSearchView TradeWalletActions TradingSignalsSetupBottomSheet TransactionDetailsBlockExplorer TrendingTokensFullView
+  TraderPositionView TraderSearchView TradeWalletActions TradingSignalsSetupBottomSheet TransactionDetailsBlockExplorer TrendingTokensFullView
   TrxLearnMore TurnOffRememberMeModal TurnOnBackupAndSync Unstake UnstakeConfirmation UnsupportedRegionModal UpdateNeededModal VerifyIdentity
   WalletConnectSessionsView WalletCreationError WalletResetNeeded WalletRestored WatchlistFullView Webview WhatsHappeningDetailView`
     .trim()
@@ -303,8 +303,7 @@ const NOT_A_SCREEN_ROUTES =
   `  AgenticCliApproval AgenticCliDashboardWebview Bridge BridgeModals CardModals CardOnboarding CardScreens Deposit
   DepositModals DepositRoot EarnModals EarnScreens Home HomeNav Main MarketInsights
   MoneyModals MoneyScreens OnboardingNav OnboardingRootNav OnboardingSuccessFlow Perps PerpsModals Predict
-  PredictModals Ramp RampModals RootModalFlow SetPasswordFlow SettingsView Social WalletTabHome BrowserTabHome
-  WalletTabStackFlow`
+  PredictModals Ramp RampModals RootModalFlow SetPasswordFlow SettingsView Social WalletView BrowserView`
     .trim()
     .split(/\s+/);
 

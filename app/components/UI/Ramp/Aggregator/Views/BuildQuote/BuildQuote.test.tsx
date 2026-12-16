@@ -1,5 +1,5 @@
 import React from 'react';
-import { Limits, Payment } from '@consensys/on-ramp-sdk';
+import { Limits, Payment } from '@metamask/money-mvmt-sdk';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { BackHandler, Pressable, Text } from 'react-native';
 import { renderScreen } from '../../../../../../util/test/renderWithProvider';
