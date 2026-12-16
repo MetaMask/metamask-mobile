@@ -78,24 +78,24 @@ describe('ContinueOnKalshi', () => {
     'alerts without leaving onboarding when opening is $status',
     async (result) => {
       openLink.mockResolvedValueOnce(result);
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation();
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation();
       const screen = render();
 
       await pressKycLink(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-      expect(alert).toHaveBeenCalledTimes(1);
+      expect(alertSpy).toHaveBeenCalledTimes(1);
       expect(screen.onBack).not.toHaveBeenCalled();
     },
   );
 
   it('ignores a repeat tap while a link is opening', async () => {
     openLink.mockResolvedValueOnce({ status: 'rejected', reason: 'in-flight' });
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation();
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation();
     const screen = render();
 
     await pressKycLink(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
-    expect(alert).not.toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 
   it('leaves the flow from Back', () => {
