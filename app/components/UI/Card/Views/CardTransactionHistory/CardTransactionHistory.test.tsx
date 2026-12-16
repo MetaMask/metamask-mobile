@@ -1,7 +1,12 @@
 import React from 'react';
-import { SectionList } from 'react-native';
+import { RefreshControl, SectionList } from 'react-native';
 import { Spinner } from '@metamask/design-system-react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  type RenderAPI,
+} from '@testing-library/react-native';
 import {
   CardTransactionStatus,
   CardTransactionType,
@@ -271,6 +276,62 @@ describe('CardTransactionHistory', () => {
     expect(getByTestId(MoneyActivityItemTestIds.FIAT_AMOUNT)).toHaveTextContent(
       '-$11.95',
     );
+  });
+
+  describe('pull to refresh', () => {
+    const pullToRefresh = (component: RenderAPI) => {
+      const refreshControl = component.UNSAFE_getByType(RefreshControl);
+      return refreshControl.props.onRefresh;
+    };
+
+    it('refetches the history and settles the spinner', async () => {
+      mockTransactions({ items: [createTransaction()] });
+
+      const component = render(<CardTransactionHistory />);
+
+      await act(async () => {
+        await pullToRefresh(component)();
+      });
+
+      expect(mockRefetch).toHaveBeenCalledTimes(1);
+      expect(component.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(
+        false,
+      );
+    });
+
+    it('settles the spinner when the refresh fails', async () => {
+      mockRefetch.mockRejectedValueOnce(new Error('refresh failed'));
+      mockTransactions({ items: [createTransaction()] });
+
+      const component = render(<CardTransactionHistory />);
+
+      await act(async () => {
+        await pullToRefresh(component)();
+      });
+
+      expect(mockRefetch).toHaveBeenCalledTimes(1);
+      expect(component.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(
+        false,
+      );
+    });
+
+    it('supports another pull once the previous one has settled', async () => {
+      mockTransactions({ items: [createTransaction()] });
+
+      const component = render(<CardTransactionHistory />);
+
+      await act(async () => {
+        await pullToRefresh(component)();
+      });
+      await act(async () => {
+        await pullToRefresh(component)();
+      });
+
+      expect(mockRefetch).toHaveBeenCalledTimes(2);
+      expect(component.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(
+        false,
+      );
+    });
   });
 
   it('masks a single amount line when privacy mode is on', () => {
