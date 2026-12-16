@@ -37,36 +37,3 @@ export const WC_SESSION_ID_NAMESPACE = '2e7bd3d3-2b90-40a0-9e86-bbbab5a1ddc5';
 export function getWalletConnectSessionId(pairingTopic: string): string {
   return uuidv5(pairingTopic, WC_SESSION_ID_NAMESPACE);
 }
-
-/**
- * Normalize a WalletConnect session's self-reported dapp URL into the origin
- * recorded on `Dapp Transaction Failed`.
- *
- * Only `scheme://host[:port]` is kept: the URL is dapp self-reported, so its
- * path, query, and fragment never reach analytics. A missing, unparsable, or
- * non-http(s) value falls back to the session's hashed `remote_session_id`
- * (`getWalletConnectSessionId`), the same non-identifying stand-in every
- * other WalletConnect analytics event uses, so the raw pairing topic / channel
- * id never enters analytics.
- *
- * @param selfReportedOrigin - The dapp URL self-reported in the session's peer
- * metadata, if any.
- * @param origin - The unspoofable channel id the session requests with.
- * @returns The URL origin, or the session's hashed id.
- */
-export function resolveSessionMetricsOrigin(
-  selfReportedOrigin: string,
-  origin: string,
-): string {
-  try {
-    if (selfReportedOrigin) {
-      const url = new URL(selfReportedOrigin);
-      if (url.protocol === 'https:' || url.protocol === 'http:') {
-        return url.origin;
-      }
-    }
-  } catch {
-    // Unparsable URL: fall back to the hashed session id below.
-  }
-  return getWalletConnectSessionId(origin);
-}

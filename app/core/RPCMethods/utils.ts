@@ -30,13 +30,18 @@ const onError = (error: unknown) => {
  * mutates `req` in place, and forwards them via `next()`, while routing
  * non-EVM requests through `MultichainRoutingService:handleRequest` itself.
  *
+ * The `getMetricsOrigin` hook is carried locally until the core hook ships in
+ * a release (mirrored by the yarn patch on the middleware package).
+ *
  * @param messenger - The messenger the handlers resolve actions through.
  * @param hooks - The hooks required by the MultiChain API method handlers.
  * @returns A JSON-RPC middleware that handles MultiChain API methods.
  */
 export const createMultichainApiMethodMiddleware = (
   messenger: MultichainApiMethodMiddlewareMessenger,
-  hooks: MultichainHandlerHooks,
+  hooks: MultichainHandlerHooks & {
+    getMetricsOrigin?: (origin: string) => string;
+  },
 ) =>
   createMethodMiddleware({
     handlers: multichainMethodHandlers,

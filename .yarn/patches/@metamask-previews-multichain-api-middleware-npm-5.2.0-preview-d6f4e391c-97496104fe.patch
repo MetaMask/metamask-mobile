@@ -1,70 +1,7 @@
-diff --git a/dist/handlers/index.d.ts b/dist/handlers/index.d.ts
-index 9e958835f1fdc9f4e83382dd966ec9a61b3b1275..4d82fff84fd2c9c7b36c858ba1c0defc274b1b59 100644
---- a/dist/handlers/index.d.ts
-+++ b/dist/handlers/index.d.ts
-@@ -3,9 +3,10 @@ import type { WalletCreateSessionHooks } from './wallet-createSession.js';
- import { walletCreateSessionHandler } from './wallet-createSession.js';
- import type { WalletGetSessionHooks } from './wallet-getSession.js';
- import { walletGetSessionHandler } from './wallet-getSession.js';
-+import type { WalletInvokeMethodHooks } from './wallet-invokeMethod.js';
- import { walletInvokeMethodHandler } from './wallet-invokeMethod.js';
- import { walletRevokeSessionHandler } from './wallet-revokeSession.js';
--export type MethodHandlerHooks = UnionToIntersection<WalletCreateSessionHooks | WalletGetSessionHooks>;
-+export type MethodHandlerHooks = UnionToIntersection<WalletCreateSessionHooks | WalletGetSessionHooks | WalletInvokeMethodHooks>;
- declare const MethodNames: {
-     readonly WalletCreateSession: 'wallet_createSession';
-     readonly WalletGetSession: 'wallet_getSession';
-diff --git a/dist/handlers/wallet-invokeMethod.d.ts b/dist/handlers/wallet-invokeMethod.d.ts
-index 6a0c5777c8e66e2b6d8818043f0dd4e3f3f117a6..2acb6805a58022f8e20dc55a2f9211a29af063d3 100644
---- a/dist/handlers/wallet-invokeMethod.d.ts
-+++ b/dist/handlers/wallet-invokeMethod.d.ts
-@@ -14,6 +14,16 @@ export type WalletInvokeMethodRequest = JsonRpcRequest<WalletInvokeMethodParams>
-     origin: string;
- };
- export type WalletInvokeMethodActions = AnalyticsControllerTrackEventAction | PermissionControllerGetCaveatAction | NetworkControllerFindNetworkClientIdByChainIdAction | NetworkControllerGetStateAction | MultichainRoutingServiceHandleRequestAction | GetSessionScopesActions;
-+/**
-+ * Hooks for the `wallet_invokeMethod` handler.
-+ */
-+export type WalletInvokeMethodHooks = {
-+    /**
-+     * Resolves the origin reported on `Dapp Transaction Failed` for the
-+     * request origin. Falls back to the request origin when not provided.
-+     */
-+    getMetricsOrigin?: (origin: string) => string;
-+};
- /**
-  * Handler for the `wallet_invokeMethod` RPC method as specified by [CAIP-27](https://chainagnostic.org/CAIPs/caip-27).
-  * The implementation below deviates from the linked spec in that it ignores the `sessionId` param
-@@ -23,16 +33,19 @@ export type WalletInvokeMethodActions = AnalyticsControllerTrackEventAction | Pe
-  * @param response - The response object. Unused.
-  * @param next - The next middleware function.
-  * @param end - The end function.
-- * @param _hooks - The hooks object. Unused.
-+ * @param hooks - The hooks object.
-  * @param messenger - The messenger.
-  * @returns Nothing.
-  */
--declare function handleWalletInvokeMethod(request: WalletInvokeMethodRequest, response: PendingJsonRpcResponse<Json>, next: JsonRpcEngineNextCallback, end: JsonRpcEngineEndCallback, _hooks: never, messenger: Messenger<string, WalletInvokeMethodActions>): Promise<void>;
--export type WalletInvokeMethodHandler = MethodHandler<never, WalletInvokeMethodActions, WalletInvokeMethodParams, Json, {
-+declare function handleWalletInvokeMethod(request: WalletInvokeMethodRequest, response: PendingJsonRpcResponse<Json>, next: JsonRpcEngineNextCallback, end: JsonRpcEngineEndCallback, hooks: WalletInvokeMethodHooks, messenger: Messenger<string, WalletInvokeMethodActions>): Promise<void>;
-+export type WalletInvokeMethodHandler = MethodHandler<WalletInvokeMethodHooks, WalletInvokeMethodActions, WalletInvokeMethodParams, Json, {
-     origin: string;
- }>;
- export declare const walletInvokeMethodHandler: {
-     implementation: typeof handleWalletInvokeMethod;
-+    hookNames: {
-+        getMetricsOrigin: true;
-+    };
-     actionNames: ("AccountTreeController:getAccountContextByAddress" | "AccountTreeController:getAccountGroupObject" | "AnalyticsController:trackEvent" | "MultichainRoutingService:getSupportedMethods" | "MultichainRoutingService:handleRequest" | "NetworkController:findNetworkClientIdByChainId" | "NetworkController:getState" | "PermissionController:getCaveat")[];
- };
- export {};
 diff --git a/dist/handlers/wallet-invokeMethod.js b/dist/handlers/wallet-invokeMethod.js
-index ad359d4162f7fea09e46558c09a874c4c38b4d07..392814c51bd8de93a01bc97fa9045655c470f8ed 100644
 --- a/dist/handlers/wallet-invokeMethod.js
 +++ b/dist/handlers/wallet-invokeMethod.js
-@@ -11,11 +11,14 @@ import { isDappTransactionErrorEnvelope, isDappTransactionMethod, trackDappTrans
-  * @param response - The response object. Unused.
-  * @param next - The next middleware function.
+@@ -13,3 +13,6 @@
   * @param end - The end function.
 - * @param _hooks - The hooks object. Unused.
 + * @param hooks - The hooks object.
@@ -72,46 +9,28 @@ index ad359d4162f7fea09e46558c09a874c4c38b4d07..392814c51bd8de93a01bc97fa9045655
 + * on `Dapp Transaction Failed` for the request origin. Falls back to the
 + * request origin when not provided.
   * @param messenger - The messenger.
-  * @returns Nothing.
+@@ -17,3 +20,3 @@
   */
 -async function handleWalletInvokeMethod(request, response, next, end, _hooks, messenger) {
 +async function handleWalletInvokeMethod(request, response, next, end, hooks, messenger) {
      if (!isObject(request.params)) {
-         return end(rpcErrors.invalidParams({ data: { request } }));
-     }
-@@ -59,6 +62,7 @@ async function handleWalletInvokeMethod(request, response, next, end, _hooks, me
-         });
-         return next();
+@@ -61,2 +64,3 @@
      }
 +    const metricsOrigin = hooks.getMetricsOrigin?.(request.origin) ?? request.origin;
      const isDappTransaction = isDappTransactionMethod(wrappedRequest.method);
-     try {
-         const result = await messenger.call('MultichainRoutingService:handleRequest', {
-@@ -72,7 +76,7 @@ async function handleWalletInvokeMethod(request, response, next, end, _hooks, me
-         response.result = result;
-         if (isDappTransaction && isDappTransactionErrorEnvelope(result)) {
+@@ -74,3 +78,3 @@
              trackDappTransactionFailed(messenger, {
 -                origin: request.origin,
 +                origin: metricsOrigin,
                  scope,
-                 method: wrappedRequest.method,
-                 error: result.error,
-@@ -82,7 +86,7 @@ async function handleWalletInvokeMethod(request, response, next, end, _hooks, me
-     catch (error) {
-         if (isDappTransaction) {
+@@ -84,3 +88,3 @@
              trackDappTransactionFailed(messenger, {
 -                origin: request.origin,
 +                origin: metricsOrigin,
                  scope,
-                 method: wrappedRequest.method,
-                 error,
-@@ -94,6 +98,9 @@ async function handleWalletInvokeMethod(request, response, next, end, _hooks, me
- }
- export const walletInvokeMethodHandler = {
+@@ -96,2 +100,5 @@
      implementation: handleWalletInvokeMethod,
 +    hookNames: {
 +        getMetricsOrigin: true,
 +    },
      actionNames: [
-         'AnalyticsController:trackEvent',
-         'PermissionController:getCaveat',

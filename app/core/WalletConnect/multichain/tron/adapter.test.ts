@@ -287,36 +287,27 @@ describe('multichain/tron', () => {
       });
     });
 
-    it('passes the scope and engine caller through to the Snap caller', async () => {
-      mockedCallTronSnap.mockResolvedValue({
-        signature: '0xsig',
-      });
+    it('routes sign messages through the engine caller with the mapped request', async () => {
+      mockedCallTronSnap.mockResolvedValue({ signature: '0xsig' });
       const callMultichainEngine = jest.fn();
 
-      await tronAdapter.handleRequest({
+      const result = await tronAdapter.handleRequest({
         scope: 'tron:728126428' as CaipChainId,
         method: 'tron_signMessage',
-        params: {
-          address: 'TTestAddress',
-          message: 'hello',
-        },
+        params: { address: 'TTestAddress', message: 'hello' },
         callMultichainEngine,
       });
 
-      expect(mockedCallTronSnap).toHaveBeenCalledWith(
-        expect.objectContaining({
-          scope: 'tron:728126428',
-          callMultichainEngine,
-          request: {
-            method: 'signMessage',
-            params: {
-              address: 'TTestAddress',
-              // The mapper base64-encodes the message for the Snap.
-              message: 'aGVsbG8=',
-            },
-          },
-        }),
-      );
+      expect(mockedCallTronSnap).toHaveBeenCalledWith({
+        scope: 'tron:728126428',
+        callMultichainEngine,
+        request: {
+          method: 'signMessage',
+          params: { address: 'TTestAddress', message: 'aGVsbG8=' },
+        },
+      });
+      // The sign-message response maps through unchanged.
+      expect(result).toStrictEqual({ signature: '0xsig' });
     });
 
     it('rejects unsupported WalletConnect methods', async () => {

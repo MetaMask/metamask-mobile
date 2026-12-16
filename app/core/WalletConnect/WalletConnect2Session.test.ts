@@ -369,20 +369,8 @@ describe('WalletConnect2Session', () => {
     expect(getOriginProvenance('test-channel')).toBeUndefined();
   });
 
-  it('routes non-EVM requests through the bridge multichain engine as wallet_invokeMethod', async () => {
-    // Arrange
-    const backgroundBridge = jest
-      .requireMock<jest.Mock>('../BackgroundBridge/BackgroundBridge')
-      .mock.results.at(-1)?.value as {
-      handleMultichainRequest: jest.Mock;
-    };
-    backgroundBridge.handleMultichainRequest.mockResolvedValue({
-      result: { signature: '0xsig' },
-    });
-    const { getPermittedCaipChainIds } = jest.requireMock('../Permissions');
-    getPermittedCaipChainIds.mockResolvedValueOnce(['tron:728126428']);
-
-    const requestEvent = {
+  const getTronSignTransactionRequestEvent = () =>
+    ({
       id: 7,
       topic: mockSession.topic,
       params: {
@@ -400,10 +388,26 @@ describe('WalletConnect2Session', () => {
           },
         },
       },
-    } as unknown as WalletKitTypes.SessionRequest;
+    }) as unknown as WalletKitTypes.SessionRequest;
+
+  const getBridgeInstance = () =>
+    jest
+      .requireMock<jest.Mock>('../BackgroundBridge/BackgroundBridge')
+      .mock.results.at(-1)?.value as {
+      handleMultichainRequest: jest.Mock;
+    };
+
+  it('routes non-EVM requests through the bridge multichain engine as wallet_invokeMethod', async () => {
+    // Arrange
+    const backgroundBridge = getBridgeInstance();
+    backgroundBridge.handleMultichainRequest.mockResolvedValue({
+      result: { signature: '0xsig' },
+    });
+    const { getPermittedCaipChainIds } = jest.requireMock('../Permissions');
+    getPermittedCaipChainIds.mockResolvedValueOnce(['tron:728126428']);
 
     // Act
-    await session.handleRequest(requestEvent);
+    await session.handleRequest(getTronSignTransactionRequestEvent());
 
     // Assert: the adapter-mapped request is wrapped in wallet_invokeMethod and
     // carries the WalletConnect request id as the JSON-RPC id.
@@ -438,39 +442,15 @@ describe('WalletConnect2Session', () => {
 
   it('rejects non-EVM requests with the message of the engine error response', async () => {
     // Arrange
-    const backgroundBridge = jest
-      .requireMock<jest.Mock>('../BackgroundBridge/BackgroundBridge')
-      .mock.results.at(-1)?.value as {
-      handleMultichainRequest: jest.Mock;
-    };
+    const backgroundBridge = getBridgeInstance();
     backgroundBridge.handleMultichainRequest.mockResolvedValue({
       error: { code: 4001, message: 'User rejected the request.' },
     });
     const { getPermittedCaipChainIds } = jest.requireMock('../Permissions');
     getPermittedCaipChainIds.mockResolvedValueOnce(['tron:728126428']);
 
-    const requestEvent = {
-      id: 7,
-      topic: mockSession.topic,
-      params: {
-        chainId: 'tron:0x2b6653dc',
-        request: {
-          method: 'tron_signTransaction',
-          params: {
-            address: 'TAddr',
-            transaction: {
-              transaction: {
-                raw_data_hex: '0xabc',
-                txID: 'tx-123',
-              },
-            },
-          },
-        },
-      },
-    } as unknown as WalletKitTypes.SessionRequest;
-
     // Act
-    await session.handleRequest(requestEvent);
+    await session.handleRequest(getTronSignTransactionRequestEvent());
 
     // Assert: the JSON-RPC error response is re-thrown and flattened into the
     // WalletConnect rejection (code 5000) with the original message.

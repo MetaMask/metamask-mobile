@@ -1,8 +1,5 @@
 import { validate as uuidValidate, version as uuidVersion } from 'uuid';
-import {
-  getWalletConnectSessionId,
-  resolveSessionMetricsOrigin,
-} from './wc-analytics';
+import { getWalletConnectSessionId } from './wc-analytics';
 
 describe('getWalletConnectSessionId', () => {
   afterEach(() => {
@@ -36,54 +33,5 @@ describe('getWalletConnectSessionId', () => {
     const pairingTopic = 'a'.repeat(64);
 
     expect(getWalletConnectSessionId(pairingTopic)).not.toContain(pairingTopic);
-  });
-});
-
-describe('resolveSessionMetricsOrigin', () => {
-  it('reports only the origin of an http(s) self-reported URL', () => {
-    // The URL is dapp self-reported, so its path, query, and fragment must
-    // never reach analytics.
-    expect(
-      resolveSessionMetricsOrigin(
-        'https://dapp.example/swap?referrer=x&token=secret#section',
-        'channel-id-1',
-      ),
-    ).toBe('https://dapp.example');
-  });
-
-  it('keeps the port of a self-reported URL that carries one', () => {
-    expect(
-      resolveSessionMetricsOrigin('http://localhost:3000/app', 'channel-id-1'),
-    ).toBe('http://localhost:3000');
-  });
-
-  it('reports the hashed session id when the session carries no self-reported URL', () => {
-    expect(resolveSessionMetricsOrigin('', 'channel-id-1')).toBe(
-      getWalletConnectSessionId('channel-id-1'),
-    );
-  });
-
-  it('reports the hashed session id for an unparsable self-reported URL', () => {
-    expect(resolveSessionMetricsOrigin('not a url', 'channel-id-1')).toBe(
-      getWalletConnectSessionId('channel-id-1'),
-    );
-  });
-
-  it('reports the hashed session id for a non-http(s) self-reported URL', () => {
-    expect(
-      resolveSessionMetricsOrigin(
-        'ftp://files.example.com/pub',
-        'channel-id-1',
-      ),
-    ).toBe(getWalletConnectSessionId('channel-id-1'));
-  });
-
-  it('never reports the raw channel id', () => {
-    const channelId = 'b'.repeat(64);
-
-    const metricsOrigin = resolveSessionMetricsOrigin('', channelId);
-
-    expect(metricsOrigin).not.toContain(channelId);
-    expect(metricsOrigin).toBe(getWalletConnectSessionId(channelId));
   });
 });

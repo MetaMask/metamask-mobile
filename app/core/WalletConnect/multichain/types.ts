@@ -70,10 +70,8 @@ export type RpcResponse<
 
 /**
  * Route a mapped Snap-spec request through the requesting connection's
- * multichain engine. The caller wraps the request in `wallet_invokeMethod`,
- * whose middleware resolves the session's CAIP-25 scopes, routes to the
- * MultichainRoutingService, and reports `Dapp Transaction Failed` for failed
- * transaction methods.
+ * multichain engine (wrapped in `wallet_invokeMethod` by the caller; see
+ * `BackgroundBridge.handleMultichainRequest`).
  */
 export type MultichainEngineCaller = (args: {
   scope: CaipChainId;
@@ -91,9 +89,8 @@ interface AdapterRequestContext {
   scope: CaipChainId;
 
   /**
-   * Route the mapped request through the requesting connection's multichain
-   * engine. Supplied by the session that owns the engine; the adapter never
-   * touches the transport or the Engine's controller messenger directly.
+   * Supplied by the session that owns the engine; the adapter never touches
+   * the transport or the Engine's controller messenger directly.
    */
   callMultichainEngine: MultichainEngineCaller;
 }

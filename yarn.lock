@@ -10532,22 +10532,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/json-rpc-engine@npm:^11.0.0":
-  version: 11.0.0
-  resolution: "@metamask/json-rpc-engine@npm:11.0.0"
-  dependencies:
-    "@metamask/messenger": "npm:^3.0.0"
-    "@metamask/rpc-errors": "npm:^7.0.2"
-    "@metamask/safe-event-emitter": "npm:^3.1.3"
-    "@metamask/utils": "npm:^11.12.0"
-    "@types/deep-freeze-strict": "npm:^1.1.0"
-    deep-freeze-strict: "npm:^1.1.1"
-    klona: "npm:^2.0.6"
-  checksum: 10/92ed14575019b84d0823324b001e115346633546213c200578a0ae59362aa7e5aa98d3e260a96fd9edf0c7fa14441d2a1a23088c9f3ec10a2ac3dc47e1abd920
-  languageName: node
-  linkType: hard
-
-"@metamask/json-rpc-engine@npm:^11.1.0":
+"@metamask/json-rpc-engine@npm:^11.0.0, @metamask/json-rpc-engine@npm:^11.1.0":
   version: 11.1.0
   resolution: "@metamask/json-rpc-engine@npm:11.1.0"
   dependencies:
@@ -11120,7 +11105,7 @@ __metadata:
 
 "@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch":
   version: 5.2.0-preview-d6f4e391c
-  resolution: "@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch::version=5.2.0-preview-d6f4e391c&hash=fcb616"
+  resolution: "@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch::version=5.2.0-preview-d6f4e391c&hash=b5dab0"
   dependencies:
     "@metamask/accounts-controller": "npm:^40.2.2"
     "@metamask/analytics-controller": "npm:^4.4.0"
@@ -11138,7 +11123,7 @@ __metadata:
     "@open-rpc/meta-schema": "npm:^1.14.9"
     "@open-rpc/schema-utils-js": "npm:^2.2.1"
     jsonschema: "npm:^1.5.0"
-  checksum: 10/f4ee7a05f357e95a4234e19559cd6a97cec5df13234f3febea15fb6b01ab175a8c64d60eca6aadbd1f846bb51f2502a4f3f661a8702a4ade3df2913e8663810d
+  checksum: 10/14914149714a967e89a7f9dfd6937e5919b946884ee0bdc541dd2b6c317ae63141758512676f254d02d8664844d2ac13d1eaafc6c74a07c7753aad84d8a2d885
   languageName: node
   linkType: hard
 

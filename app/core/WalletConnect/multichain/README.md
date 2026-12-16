@@ -62,9 +62,9 @@ resolved in two distinct roles:
 2. **Metrics origin (analytics-visible).** The `wallet_invokeMethod` handler
    reports `Dapp Transaction Failed` with the origin returned by the
    `getMetricsOrigin` hook. Each WC bridge supplies it backed by
-   `resolveSessionMetricsOrigin` (`wc-analytics.ts`): the origin of the dapp's
-   self-reported URL (`scheme://host[:port]` only — path, query, and fragment
-   are dropped), falling back to the session's hashed
+   `resolveSessionMetricsOrigin` (`multichain/router.ts`): the origin of the
+   dapp's self-reported URL (`scheme://host[:port]` only — path, query, and
+   fragment are dropped), falling back to the session's hashed
    `remote_session_id` (`uuidv5(pairingTopic, WC_SESSION_ID_NAMESPACE)`), the
    same non-identifying stand-in every other WC analytics event uses.
 

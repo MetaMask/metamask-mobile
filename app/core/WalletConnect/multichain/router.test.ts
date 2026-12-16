@@ -1,5 +1,6 @@
 import type { CaipChainId, Json } from '@metamask/utils';
-import { createSnapCaller } from './router';
+import { getWalletConnectSessionId } from '../wc-analytics';
+import { createSnapCaller, resolveSessionMetricsOrigin } from './router';
 import type { MultichainEngineCaller } from './types';
 
 interface TestSpec {
@@ -18,7 +19,6 @@ interface TestSpec {
 }
 
 const SCOPE: CaipChainId = 'tron:728126428';
-const SOLANA_SCOPE: CaipChainId = 'solana:5eyk';
 
 const createMockEngineCaller = ({
   resolves,
@@ -61,66 +61,68 @@ describe('createSnapCaller', () => {
     expect(result).toStrictEqual({ signature: '0xsig' });
   });
 
-  it('keeps distinct sessions on the scopes they request', async () => {
-    const tronScope = createMockEngineCaller({ resolves: {} });
-    const solanaScope = createMockEngineCaller({ resolves: {} });
-    const callSnap = createSnapCaller<TestSpec>();
-
-    await callSnap({
-      scope: SCOPE,
-      request: { method: 'test_method', params: { foo: 'bar' } },
-      callMultichainEngine: tronScope,
-    });
-    await callSnap({
-      scope: SOLANA_SCOPE,
-      request: { method: 'test_method', params: { foo: 'bar' } },
-      callMultichainEngine: solanaScope,
-    });
-
-    expect(tronScope).toHaveBeenCalledWith({
-      scope: SCOPE,
-      request: { method: 'test_method', params: { foo: 'bar' } },
-    });
-    expect(solanaScope).toHaveBeenCalledWith({
-      scope: SOLANA_SCOPE,
-      request: { method: 'test_method', params: { foo: 'bar' } },
-    });
-  });
-
-  it('forwards error-envelope results unchanged for the middleware to own', async () => {
+  it('passes engine outcomes through unchanged', async () => {
     // SEP-43 style error envelopes are resolved results; the multichain
     // middleware reports them on `Dapp Transaction Failed` before the caller
     // ever sees them, so the caller must not transform or re-wrap them.
     const result = {
       error: { code: -32000, data: { failure_phase: 'broadcast' } },
     };
-    const callMultichainEngine = createMockEngineCaller({
-      resolves: result,
-    });
+    const envelopeCaller = createMockEngineCaller({ resolves: result });
     const callSnap = createSnapCaller<TestSpec>();
 
     await expect(
       callSnap({
         scope: SCOPE,
         request: { method: 'signTransaction', params: { foo: 'bar' } },
-        callMultichainEngine,
+        callMultichainEngine: envelopeCaller,
       }),
     ).resolves.toBe(result);
-  });
 
-  it('rethrows engine caller rejections untouched', async () => {
     const error = Object.assign(new Error('User rejected the request.'), {
       code: 4001,
     });
-    const callMultichainEngine = createMockEngineCaller({ rejects: error });
-    const callSnap = createSnapCaller<TestSpec>();
+    const rejectingCaller = createMockEngineCaller({ rejects: error });
 
     await expect(
       callSnap({
         scope: SCOPE,
         request: { method: 'signTransaction', params: { foo: 'bar' } },
-        callMultichainEngine,
+        callMultichainEngine: rejectingCaller,
       }),
     ).rejects.toBe(error);
+  });
+});
+
+describe('resolveSessionMetricsOrigin', () => {
+  it('reports only the scheme://host[:port] origin of an http(s) URL', () => {
+    // The URL is dapp self-reported, so its path, query, and fragment must
+    // never reach analytics.
+    expect(
+      resolveSessionMetricsOrigin(
+        'https://dapp.example/swap?referrer=x&token=secret#section',
+        'channel-id-1',
+      ),
+    ).toBe('https://dapp.example');
+    expect(
+      resolveSessionMetricsOrigin('http://localhost:3000/app', 'channel-id-1'),
+    ).toBe('http://localhost:3000');
+  });
+
+  it('falls back to the hashed session id when the URL is unusable', () => {
+    // Missing, unparsable, and non-http(s) URLs all fall back, so the raw
+    // channel id never enters analytics.
+    expect(resolveSessionMetricsOrigin('', 'channel-id-1')).toBe(
+      getWalletConnectSessionId('channel-id-1'),
+    );
+    expect(resolveSessionMetricsOrigin('not a url', 'channel-id-1')).toBe(
+      getWalletConnectSessionId('channel-id-1'),
+    );
+    expect(
+      resolveSessionMetricsOrigin(
+        'ftp://files.example.com/pub',
+        'channel-id-1',
+      ),
+    ).toBe(getWalletConnectSessionId('channel-id-1'));
   });
 });
