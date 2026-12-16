@@ -110,7 +110,7 @@ describe('signDeviceRequest', () => {
   const secretKey = p256.utils.randomSecretKey();
   const publicKey = p256.getPublicKey(secretKey, false);
   const sign = jest.fn(async (message: Uint8Array) =>
-    p256.sign(message, secretKey, { prehash: true, lowS: true }).toBytes(),
+    p256.sign(message, secretKey, { prehash: true, lowS: true }),
   );
   const deps = {
     sign,

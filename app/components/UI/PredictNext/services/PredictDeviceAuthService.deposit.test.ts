@@ -170,9 +170,7 @@ beforeEach(() => {
   mockDeviceKey.sign
     .mockReset()
     .mockImplementation(async (bytes: Uint8Array) =>
-      p256
-        .sign(bytes, SECRET_KEY, { prehash: true, lowS: true })
-        .toBytes('compact'),
+      p256.sign(bytes, SECRET_KEY, { prehash: true, lowS: true }),
     );
 });
 

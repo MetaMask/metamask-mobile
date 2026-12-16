@@ -129,7 +129,7 @@ describe('createSrpSiweSigner', () => {
         await getMessageSigningPublicKey(testSeed),
       );
       const uncompressedPublicKey =
-        secp256k1.Point.fromHex(compressedPublicKey).toBytes(false);
+        secp256k1.Point.fromBytes(compressedPublicKey).toBytes(false);
       const { getSeed } = createSeedGetter();
       const signer = createSrpSiweSigner({ getSeed });
 

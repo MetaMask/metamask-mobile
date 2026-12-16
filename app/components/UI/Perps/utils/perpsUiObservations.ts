@@ -1,5 +1,5 @@
 import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import { v4 as uuidv4 } from 'uuid';
 import type {
   CancelOrderParams,
@@ -274,7 +274,7 @@ function canonical(value: unknown): string {
 
 /** SHA256 of recursively key-sorted JSON of public unsigned inputs. */
 export const perpsUiInputDigest = (value: unknown) =>
-  bytesToHex(sha256(canonical(value)));
+  bytesToHex(sha256(utf8ToBytes(canonical(value))));
 
 /** Bounded diagnostic state. It neither calls controllers nor owns trading authority. */
 export class PerpsUiObservationStore {

@@ -217,6 +217,7 @@ describe('PredictDeviceAuthService integration', () => {
         raw,
         sha256(new TextEncoder().encode(base)),
         Buffer.from(envelope.credential.deviceKey, 'base64url'),
+        { prehash: false, lowS: false },
       ),
     ).toBe(true);
     expect(
@@ -231,6 +232,7 @@ describe('PredictDeviceAuthService integration', () => {
           ),
         ),
         Buffer.from(envelope.credential.deviceKey, 'base64url'),
+        { prehash: false, lowS: false },
       ),
     ).toBe(false);
   });

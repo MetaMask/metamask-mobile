@@ -13,8 +13,8 @@
  * differ. This file's own import resolves to the real module.
  */
 import { getPublicKey } from '@metamask/native-utils';
-import * as real from '@noble/curves/secp256k1.js';
+import { secp256k1 as realSecp256k1 } from '@noble/curves/secp256k1.js';
 
 export * from '@noble/curves/secp256k1.js';
 
-export const secp256k1 = Object.freeze({ ...real.secp256k1, getPublicKey });
+export const secp256k1 = Object.freeze({ ...realSecp256k1, getPublicKey });
