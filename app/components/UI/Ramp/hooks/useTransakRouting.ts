@@ -363,11 +363,9 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
           );
         }
       } catch (error) {
-        if (error instanceof LimitExceededError || isHttpUnauthorized(error)) {
-          // Surfaced to the caller unchanged: LimitExceededError is
-          // recoverable limit data for the Headless Host, and 401 triggers
-          // re-authentication in routeAfterAuthentication. Neither is a
-          // terminal failure, so intentionally no RAMPS_ORDER_FAILED here.
+        if (error instanceof LimitExceededError) {
+          // Surfaced to the Headless Host as recoverable data, not a terminal
+          // failure - intentionally no RAMPS_ORDER_FAILED here.
           throw error;
         }
         if (headlessSessionId) {
@@ -931,9 +929,12 @@ export const useTransakRouting = (config?: UseTransakRoutingConfig) => {
               }
               return true;
             } catch (error) {
+              // Only the headless (MMPay) flow rethrows a 401 to trigger
+              // re-authentication in the outer catch. Unified Buy v2 keeps its
+              // prior handling: the 401 is wrapped as a user-facing error below.
               if (
                 error instanceof LimitExceededError ||
-                isHttpUnauthorized(error)
+                (headlessSessionId && isHttpUnauthorized(error))
               ) {
                 throw error;
               }
