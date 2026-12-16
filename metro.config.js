@@ -55,7 +55,7 @@ const getPolyfills = () => [
 const path = require('path');
 
 // Subpath import prefixes -> directories. Keep in sync with package.json "imports".
-const SUBPATH_IMPORTS = { '#app/': 'app/' };
+const subpathImports = { '#app/': 'app/' };
 const {
   wrapWithReanimatedMetroConfig,
 } = require('react-native-reanimated/metro-config');
@@ -218,7 +218,7 @@ module.exports = function (baseConfig) {
             },
             resolveRequest: (context, moduleName, platform) => {
               if (moduleName[0] === '#') {
-                const prefix = Object.keys(SUBPATH_IMPORTS).find((p) =>
+                const prefix = Object.keys(subpathImports).find((p) =>
                   moduleName.startsWith(p),
                 );
                 if (prefix) {
@@ -226,7 +226,7 @@ module.exports = function (baseConfig) {
                     context,
                     path.join(
                       __dirname,
-                      SUBPATH_IMPORTS[prefix],
+                      subpathImports[prefix],
                       moduleName.slice(prefix.length),
                     ),
                     platform,
