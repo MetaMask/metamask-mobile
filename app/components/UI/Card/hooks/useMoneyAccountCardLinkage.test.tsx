@@ -81,7 +81,7 @@ jest.mock('../../../../core/Engine', () => ({
           mockLinkMoneyAccountCard(...args),
         isLinkageInProgress: () => mockIsLinkageInProgress(),
         getCapabilities: (...args: unknown[]) => mockGetCapabilities(...args),
-        resolveCardOrangeWork: (...args: unknown[]) =>
+        resolveCardOrangeWork: (...args: unknown[]): unknown =>
           mockResolveCardOrangeWork(...args),
       },
     },
