@@ -244,12 +244,19 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
     }
   }, [dynamicLiquidationPrice, leverageChanged]);
 
+  // The estimate whose result the skeleton waits for: cross uses the account
+  // estimate, isolated uses the liquidation price hook.
+  const isEstimateCalculating =
+    marginMode === 'cross'
+      ? crossLiquidation.isCrossEstimateRecalculating
+      : isCalculating;
+
   // Clear leverageChanged when the hook is done calculating, but enforce a
   // minimum display time after user-initiated leverage changes.
   useEffect(() => {
     if (!leverageChanged) return;
 
-    if (isCalculating) {
+    if (isEstimateCalculating) {
       return;
     }
 
@@ -265,7 +272,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
     }
 
     setLeverageChanged(false);
-  }, [isCalculating, leverageChanged]);
+  }, [isEstimateCalculating, leverageChanged]);
 
   useEffect(() => {
     if (!isVisible) {
@@ -303,11 +310,13 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
     },
   });
 
-  // Cross keeps the previous estimate until the next one resolves, so show the
-  // skeleton while one is in flight instead of a price for the old leverage.
+  // Cross keeps the previous estimate until the next one resolves, so after a
+  // leverage change show the skeleton while one is in flight instead of a price
+  // for the old leverage. Passive price refreshes also re-run the estimate, and
+  // must not turn the row into a skeleton.
   const isRecalculating =
     marginMode === 'cross'
-      ? crossLiquidation.isCrossEstimateRecalculating
+      ? leverageChanged && crossLiquidation.isCrossEstimateRecalculating
       : leverageChanged;
 
   const hasValidApiPrice =
@@ -320,6 +329,18 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
       : hasValidApiPrice
         ? dynamicLiquidationPrice
         : lastValidLiquidationPrice.current;
+
+  let isolatedLiquidationPriceText: string =
+    PERPS_CONSTANTS.FallbackDataDisplay;
+  if (displayLiquidationPrice) {
+    isolatedLiquidationPriceText = formatPerpsFiat(displayLiquidationPrice, {
+      ranges: PRICE_RANGES_UNIVERSAL,
+    });
+  }
+  const liquidationPriceText =
+    marginMode === 'cross'
+      ? crossLiquidation.display
+      : isolatedLiquidationPriceText;
 
   // Core distance from the displayed quote; undefined without one, so the
   // sheet never shows an invented 100% or 1/leverage figure.
@@ -550,13 +571,7 @@ const PerpsLeverageBottomSheet: React.FC<PerpsLeverageBottomSheetProps> = ({
                         PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE
                       }
                     >
-                      {marginMode === 'cross'
-                        ? crossLiquidation.display
-                        : displayLiquidationPrice
-                          ? formatPerpsFiat(displayLiquidationPrice, {
-                              ranges: PRICE_RANGES_UNIVERSAL,
-                            })
-                          : PERPS_CONSTANTS.FallbackDataDisplay}
+                      {liquidationPriceText}
                     </Text>
                     {marginMode !== 'cross' && displayLiquidationPercentage && (
                       <>

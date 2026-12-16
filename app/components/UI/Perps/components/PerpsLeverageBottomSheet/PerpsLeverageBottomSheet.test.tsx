@@ -747,6 +747,33 @@ describe('PerpsLeverageBottomSheet', () => {
       );
     });
 
+    it('keeps the cross price on screen while a price refresh re-runs the estimate', () => {
+      mockUsePerpsCrossLiquidationEstimate.mockReturnValue({
+        estimate: { status: 'price', price: '2750' },
+        // A live price tick re-arms the request without any leverage change.
+        isCalculating: true,
+      });
+      render(
+        <PerpsLeverageBottomSheet
+          {...defaultProps}
+          marginMode="cross"
+          providerId="hyperliquid"
+          orderSize="1.5"
+        />,
+      );
+
+      expect(
+        screen.getByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_VALUE,
+        ),
+      ).toHaveTextContent('$2,750');
+      expect(
+        screen.queryByTestId(
+          PerpsLeverageBottomSheetSelectorsIDs.LIQUIDATION_PRICE_SKELETON,
+        ),
+      ).not.toBeOnTheScreen();
+    });
+
     it('shows the skeleton while the estimate for a new leverage is pending', () => {
       mockUsePerpsCrossLiquidationEstimate.mockImplementation(
         (params: { leverage: number }) => ({
