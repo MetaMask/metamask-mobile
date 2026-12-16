@@ -18,12 +18,6 @@ import {
 export interface PerpsExchangeFeeQuote {
   maker?: number;
   taker?: number;
-  /**
-   * The venue's quote could not be read. The fee is unknown — never zero —
-   * so the UI shows its explicit unavailable state instead of presenting a
-   * rate or a zero.
-   */
-  unavailable?: boolean;
 }
 
 export type PerpsExchangeFees = Partial<
@@ -36,9 +30,8 @@ export type PerpsExchangeFees = Partial<
  * venue, re-read by core on the account's own fills, an account switch, a
  * Rewards change or a trading-fee-grant expiry, with the last rates staying
  * current while a re-read is in flight. A venue whose read fails before it
- * ever quoted is marked unavailable — the fee is unknown, never zero — so the
- * UI shows that explicit state rather than a missing marker that reads as
- * loading.
+ * ever quoted stays quoted as nothing at all — the fee is unknown, never
+ * zero — so the UI shows its missing marker.
  *
  * @returns Fee quotes keyed by venue, filled in as each venue responds.
  */
@@ -59,8 +52,8 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
     // The context manager may not carry a fee-rates channel (e.g. an E2E
     // mock built before this channel existed): fall back to the real
     // singleton's channel, whose controller guard reports a missing method
-    // as a failed read. A manager with neither marks every venue
-    // unavailable, so the UI never shows a zero.
+    // as a failed read. A manager with neither quotes nothing, so the UI
+    // never shows a zero.
     const feeRatesChannel =
       contextFeeRates ??
       (getStreamManagerInstance() as Partial<PerpsStreamManager>).feeRates;
@@ -68,14 +61,6 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
       !feeRatesChannel ||
       typeof feeRatesChannel.subscribeToFeeRates !== 'function'
     ) {
-      setFees(
-        Object.fromEntries(
-          PERPS_DEFAULT_EXCHANGE_IDS.map((providerId) => [
-            providerId,
-            { unavailable: true },
-          ]),
-        ) as PerpsExchangeFees,
-      );
       return;
     }
 
@@ -114,16 +99,9 @@ export function usePerpsExchangeFees(): PerpsExchangeFees {
           if (cancelled) {
             return;
           }
-          setFees((previous) => {
-            if (previous[providerId] !== undefined) {
-              // A quoted fee stays up (core keeps the last rates current
-              // while it re-reads), and an already unavailable venue stays
-              // unavailable.
-              return previous;
-            }
-            // Nothing quoted yet: the venue's fee is unknown, not zero.
-            return { ...previous, [providerId]: { unavailable: true } };
-          });
+          // A quoted fee stays up (core keeps the last rates current while
+          // it re-reads), and a venue with nothing quoted yet stays
+          // unquoted: the fee is unknown, never zero.
           if (!loggedUnquotedErrors.current.has(providerId)) {
             loggedUnquotedErrors.current.add(providerId);
             Logger.error(ensureError(error, 'usePerpsExchangeFees.stream'), {

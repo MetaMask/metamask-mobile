@@ -107,7 +107,7 @@ describe('usePerpsExchangeFees', () => {
     });
   });
 
-  it('marks a venue unavailable instead of quoting a zero when its first read fails', async () => {
+  it('reports no quote for a venue whose first read fails', async () => {
     const { result } = renderHook(() => usePerpsExchangeFees());
 
     await act(async () => {
@@ -119,9 +119,8 @@ describe('usePerpsExchangeFees', () => {
       maker: 0.00015,
       taker: 0.00045,
     });
-    expect(result.current[PROVIDER_CONFIG.LighterProvider]).toEqual({
-      unavailable: true,
-    });
+    // Nothing quoted: unknown, never zero.
+    expect(result.current[PROVIDER_CONFIG.LighterProvider]).toBeUndefined();
     expect(Logger.error).toHaveBeenCalledTimes(1);
     expect(Logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'quote unavailable' }),
@@ -159,9 +158,6 @@ describe('usePerpsExchangeFees', () => {
       maker: 0.0002,
       taker: 0.0005,
     });
-    expect(result.current[PROVIDER_CONFIG.LighterProvider]).not.toEqual(
-      expect.objectContaining({ unavailable: true }),
-    );
   });
 
   it('clears a venue quote when the stream moves to another account', async () => {

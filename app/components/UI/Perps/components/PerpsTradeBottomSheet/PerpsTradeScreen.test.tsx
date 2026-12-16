@@ -949,27 +949,6 @@ describe('PerpsTradeScreen errors', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('names the unavailable fee instead of dropping the caption when the quote did not resolve', () => {
-    render(<PerpsTradeScreen {...defaultProps} feePercentage={undefined} />);
-
-    expect(
-      screen.getByTestId(PerpsTradeSheetSelectorsIDs.FEE_TEXT),
-    ).toHaveTextContent('Fee unavailable');
-    expect(screen.queryByText(/Includes .*% fee/)).not.toBeOnTheScreen();
-  });
-
-  it('renders a confirmed zero fee as zero instead of the unavailable label', () => {
-    // A Lighter Standard-tier account with 0 maker / 0 taker fees quotes a
-    // real zero: the caption renders it, it does not degrade to the
-    // unavailable state that a failed quote produces.
-    render(<PerpsTradeScreen {...defaultProps} feePercentage="0.000" />);
-
-    expect(
-      screen.getByTestId(PerpsTradeSheetSelectorsIDs.FEE_TEXT),
-    ).toHaveTextContent('Includes 0.000% fee');
-    expect(screen.queryByText('Fee unavailable')).not.toBeOnTheScreen();
-  });
-
   it('shows the limit price row for a limit order', () => {
     render(
       <PerpsTradeScreen

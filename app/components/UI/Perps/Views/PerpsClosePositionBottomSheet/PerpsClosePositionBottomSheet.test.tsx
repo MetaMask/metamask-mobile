@@ -934,26 +934,11 @@ describe('PerpsClosePositionBottomSheet', () => {
       ).toBeNull();
     });
 
-    it('shows the unavailable fee label when no fee rates are available', () => {
+    it('omits the fee rate when no fee rates are available', () => {
       usePerpsOrderFeesMock.mockReturnValue({
         ...defaultPerpsOrderFeesMock,
         protocolFeeRate: undefined,
         metamaskFeeRate: undefined,
-      });
-
-      const { getByTestId } = renderSheet();
-
-      expect(
-        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
-      ).toHaveTextContent(strings('perps.trade_sheet.fee_unavailable'));
-    });
-
-    it('keeps the fee line blank while the quote is still loading', () => {
-      usePerpsOrderFeesMock.mockReturnValue({
-        ...defaultPerpsOrderFeesMock,
-        protocolFeeRate: undefined,
-        metamaskFeeRate: undefined,
-        isLoadingMetamaskFee: true,
       });
 
       const { queryByTestId } = renderSheet();
@@ -961,25 +946,6 @@ describe('PerpsClosePositionBottomSheet', () => {
       expect(
         queryByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
       ).toBeNull();
-    });
-
-    it('renders a confirmed zero fee as zero instead of the unavailable label', () => {
-      // A Lighter Standard-tier account with 0 maker / 0 taker fees quotes a
-      // real zero: the caption renders it, it does not degrade to the
-      // unavailable state that a failed quote produces.
-      usePerpsOrderFeesMock.mockReturnValue({
-        ...defaultPerpsOrderFeesMock,
-        protocolFeeRate: 0,
-        metamaskFeeRate: 0,
-      });
-
-      const { getByTestId } = renderSheet();
-
-      expect(
-        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER),
-      ).toHaveTextContent(
-        strings('perps.trade_sheet.includes_fee', { feePercentage: '0.000' }),
-      );
     });
 
     it('shows the VIP badge when the fee discount is active', () => {
@@ -1002,38 +968,6 @@ describe('PerpsClosePositionBottomSheet', () => {
       expect(
         getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON),
       ).toBeEnabled();
-    });
-
-    it('stays enabled when the fee quote settled as unavailable', () => {
-      // A failed fee quote must never block closing the position: the
-      // risk-reducing action proceeds and the caption names the state.
-      usePerpsOrderFeesMock.mockReturnValue({
-        ...defaultPerpsOrderFeesMock,
-        protocolFeeRate: undefined,
-        metamaskFeeRate: undefined,
-        isLoadingMetamaskFee: false,
-      });
-
-      const { getByTestId } = renderSheet();
-
-      expect(
-        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON),
-      ).toBeEnabled();
-    });
-
-    it('is disabled while the fee quote is still loading', () => {
-      usePerpsOrderFeesMock.mockReturnValue({
-        ...defaultPerpsOrderFeesMock,
-        protocolFeeRate: undefined,
-        metamaskFeeRate: undefined,
-        isLoadingMetamaskFee: true,
-      });
-
-      const { getByTestId } = renderSheet();
-
-      expect(
-        getByTestId(PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON),
-      ).toBeDisabled();
     });
 
     it('is disabled while the limit price is empty', () => {

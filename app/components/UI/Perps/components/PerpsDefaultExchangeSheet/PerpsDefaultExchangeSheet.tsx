@@ -91,11 +91,6 @@ const STAT_ROWS: StatRow[] = [
 ];
 
 const formatFee = (quote: PerpsExchangeFeeQuote | undefined): string => {
-  if (quote?.unavailable) {
-    // The venue's quote failed after the bounded retries: the fee is
-    // unknown, which is a different state from a stat that is still loading.
-    return strings('perps.settings.fee_unavailable');
-  }
   if (quote?.maker === undefined && quote?.taker === undefined) {
     return PERPS_EXCHANGE_STAT_MISSING;
   }

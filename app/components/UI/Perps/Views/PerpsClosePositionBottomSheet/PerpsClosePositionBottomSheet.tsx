@@ -11,9 +11,6 @@ import {
   ButtonSize,
   ButtonVariant,
   SectionDivider,
-  Text,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import {
   // Locale-independent: PerpsAmountDisplay parses and localizes it once.
@@ -313,20 +310,6 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
               testID={PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER}
               className="pt-2"
             />
-          ) : !feeResults.isLoadingMetamaskFee ? (
-            // A quote that did not resolve is an unknown fee, not a free
-            // one: name the state instead of dropping the caption. While the
-            // quote is still loading — including its bounded retries — the
-            // line stays blank rather than calling a pending quote a
-            // failure.
-            <Text
-              variant={TextVariant.BodyXs}
-              color={TextColor.TextAlternative}
-              testID={PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER}
-              className="pt-2 text-center"
-            >
-              {strings('perps.trade_sheet.fee_unavailable')}
-            </Text>
           ) : null}
         </>
       )}

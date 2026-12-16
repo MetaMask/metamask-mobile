@@ -710,22 +710,6 @@ describe('PerpsOrderView', () => {
       );
     });
 
-    it('names the unavailable fee when the fee quote fails', async () => {
-      // A fee read that fails leaves the fee unknown: the caption names the
-      // state instead of hiding or pricing it at zero.
-      const calculateFees = Engine.context.PerpsController
-        .calculateFees as jest.Mock;
-      calculateFees.mockRejectedValue(
-        new Error('Lighter fee quote unavailable'),
-      );
-
-      renderTradeSheet();
-
-      expect(
-        await screen.findByTestId(PerpsTradeSheetSelectorsIDs.FEE_TEXT),
-      ).toHaveTextContent(strings('perps.trade_sheet.fee_unavailable'));
-    });
-
     it('shows the spendable Perps balance on the pay with row when it differs from the total', async () => {
       const spendableBalance = '250.5';
       const totalBalance = '5000';

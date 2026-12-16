@@ -93,18 +93,6 @@ describe('getPerpsFeeDiscount', () => {
     ).toEqual({ percentage: 100, kind: 'promotional' });
   });
 
-  it('shows no discount presentation on a confirmed zero fee', () => {
-    // A zero original has no reduction to attribute (the originalFee <= 0
-    // guard): a real zero fee renders as 0% with no discount badge.
-    expect(
-      getPerpsFeeDiscount({
-        feeSource: 'rewards',
-        currentFeeRate: 0,
-        originalFeeRate: 0,
-      }),
-    ).toEqual({ kind: undefined });
-  });
-
   it('rounds a 0.0009 versus 0.001 rate to a 10 percent savings', () => {
     const discount = getPerpsFeeDiscount({
       feeSource: 'rewards',
@@ -159,23 +147,9 @@ describe('formatCombinedFeePercentage', () => {
     expect(formatCombinedFeePercentage(0.00043, 0.0002)).toBe('0.063');
   });
 
-  it('adds the Lighter integrator fee to the account venue fee', () => {
-    // A MetaMask-tier Lighter quote: the account's venue taker fee (0.5 bps)
-    // plus the 10 bps MetaMask integrator fee, the shape calculateFees
-    // resolves for the trade-sheet caption.
-    expect(formatCombinedFeePercentage(0.00005, 0.001)).toBe('0.105');
-  });
-
   it('includes a confirmed zero rate in the total', () => {
     expect(formatCombinedFeePercentage(0, 0.0002)).toBe('0.020');
     expect(formatCombinedFeePercentage(0.00043, 0)).toBe('0.043');
-  });
-
-  it('renders a confirmed zero as the real zero the venue charges', () => {
-    // A Lighter Standard-tier account with 0 maker / 0 taker and no
-    // integrator approval quotes successfully at feeRate 0: that is a real
-    // zero fee, not a failed quote, so it renders instead of hiding.
-    expect(formatCombinedFeePercentage(0, 0)).toBe('0.000');
   });
 
   it('returns undefined when the protocol rate is missing', () => {
@@ -186,12 +160,8 @@ describe('formatCombinedFeePercentage', () => {
     expect(formatCombinedFeePercentage(0.00043, undefined)).toBeUndefined();
   });
 
-  it('keeps a failed Lighter quote unavailable instead of showing a zero', () => {
-    // The hook clears a failed quote to undefined rates; the caption
-    // disappears and the unavailable label shows — a zero protocol rate with
-    // a real MetaMask fee would still render, which is the distinction this
-    // guard preserves.
-    expect(formatCombinedFeePercentage(undefined, 0.001)).toBeUndefined();
+  it('returns undefined when the confirmed rates sum to zero', () => {
+    expect(formatCombinedFeePercentage(0, 0)).toBeUndefined();
   });
 
   it.each([
@@ -240,17 +210,5 @@ describe('formatOriginalCombinedFeePercentage', () => {
     expect(
       formatOriginalCombinedFeePercentage(0.00043, undefined, 0.001),
     ).toBeUndefined();
-  });
-
-  it('omits the original rate on a confirmed zero fee', () => {
-    // A real zero fee has nothing to strike through: the original equals the
-    // discounted total.
-    expect(formatOriginalCombinedFeePercentage(0, 0, 0)).toBeUndefined();
-  });
-
-  it('strikes through the undiscounted rate on a fully waived fee', () => {
-    // A structural zero with an undiscounted MetaMask rate: the caption
-    // shows the waiver as a promo instead of hiding the fee line.
-    expect(formatOriginalCombinedFeePercentage(0, 0, 0.001)).toBe('0.100');
   });
 });

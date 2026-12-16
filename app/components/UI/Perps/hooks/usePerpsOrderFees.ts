@@ -296,8 +296,8 @@ export function usePerpsOrderFees({
   const [isLoadingFees, setIsLoadingFees] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Whether the current stream context has delivered rates at least once.
-  // Drives the error handling: a failed read with no rates settles into the
-  // unavailable state, one with rates keeps them current (core's contract).
+  // Drives the error handling: a failed read with no rates leaves the rates
+  // undefined, one with rates keeps them current (core's contract).
   const hasQuotedRatesRef = useRef(false);
 
   // State for rewards data
@@ -451,9 +451,9 @@ export function usePerpsOrderFees({
       setError(errorMessage);
     }
     // A failed quote is an unknown fee, not a free one: the rates stay
-    // undefined — the same unavailable state a quote that reports no rates
-    // produces — so the UI shows its explicit unavailable display instead
-    // of pricing the order at a misleading $0.00 fee.
+    // undefined — the same state a quote that reports no rates produces —
+    // so the UI keeps its '--' fallback instead of pricing the order at a
+    // misleading $0.00 fee.
     setProtocolFeeRate(undefined);
     setMetamaskFeeRate(undefined);
     setOriginalMetamaskFeeRate(undefined);
@@ -511,8 +511,8 @@ export function usePerpsOrderFees({
     // The context manager may not carry a fee-rates channel (e.g. an E2E
     // mock built before this channel existed): fall back to the real
     // singleton's channel, whose controller guard reports a missing method
-    // as a failed read. A manager with neither settles unavailable, so the
-    // UI never blocks.
+    // as a failed read. A manager with neither leaves the rates undefined,
+    // so the UI never blocks.
     const feeRatesChannel =
       contextFeeRates ??
       (getStreamManagerInstance() as Partial<PerpsStreamManager>).feeRates;
@@ -545,8 +545,8 @@ export function usePerpsOrderFees({
         // taker/maker breakdown.
         const thisSide = isMaker ? rates.maker : rates.taker;
 
-        // Rates unavailable - set all states to undefined for the
-        // unavailable display instead of a misleading $0
+        // No rates on this side - set all states to undefined so the UI
+        // keeps its '--' fallback instead of a misleading $0
         if (
           thisSide.metamaskFeeRate === undefined ||
           thisSide.protocolFeeRate === undefined
@@ -664,7 +664,8 @@ export function usePerpsOrderFees({
           setError(streamError.message);
           return;
         }
-        // No rates to keep: settle into the explicit unavailable state.
+        // No rates to keep: leave the rates undefined for the UI's '--'
+        // fallback.
         // The retries are core's, so nothing restarts here — the next
         // successful read delivers through the same subscription.
         hasQuotedRatesRef.current = false;

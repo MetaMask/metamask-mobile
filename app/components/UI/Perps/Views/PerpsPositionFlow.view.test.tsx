@@ -216,64 +216,6 @@ describeForPlatforms('Position Close Flow', () => {
     },
   );
 
-  itForPlatforms(
-    'keeps the close confirmable when the fee quote fails, and labels the fee unavailable',
-    async () => {
-      // A fee read that fails must not block closing the position: the
-      // risk-reducing action proceeds and the caption names the state.
-      (
-        Engine.context.PerpsController.calculateFees as jest.Mock
-      ).mockRejectedValue(new Error('Lighter fee quote unavailable'));
-
-      const { stream } = renderPerpsMarketDetailsView({
-        overrides: eligibleOverrides,
-        initialParams: { market: ethMarket },
-        streamOverrides: {
-          account: createFundedAccountForViews('10000'),
-          positions: [ethLong],
-          orders: [],
-          marketData: [ethMarket],
-        },
-        extraRoutes: [
-          {
-            name: Routes.PERPS.CLOSE_POSITION,
-            Component:
-              PerpsClosePositionBottomSheet as unknown as React.ComponentType<unknown>,
-          },
-        ],
-      });
-
-      fireEvent.press(
-        await screen.findByTestId(
-          PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON,
-        ),
-      );
-      await screen.findByTestId(
-        PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
-      );
-
-      act(() => {
-        stream.emitPrices(ethPrices);
-      });
-
-      // The failed quote settled: the caption names the unavailable state...
-      expect(
-        await screen.findByTestId(
-          PerpsClosePositionBottomSheetSelectorsIDs.FEE_DISCLAIMER,
-        ),
-      ).toHaveTextContent('Fee unavailable');
-
-      // ...and the close stays confirmable without a quoted fee.
-      await waitFor(() => {
-        expect(
-          screen.getByTestId(
-            PerpsClosePositionBottomSheetSelectorsIDs.CONFIRM_BUTTON,
-          ),
-        ).not.toBeDisabled();
-      });
-    },
-  );
-
   // ─────────────────────────────────────────────────────────────────────────
   // Pro flow: PerpsProMarketView → PerpsClosePositionBottomSheet
   // ─────────────────────────────────────────────────────────────────────────
