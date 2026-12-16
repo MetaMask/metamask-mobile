@@ -175,6 +175,41 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     });
   }, [isEligible, handleAddFunds]);
 
+  // The exchange breakdown has no withdraw; it only offers Add funds when
+  // nothing is funded.
+  let footer: React.ReactNode = null;
+  if (!showVenueBreakdown) {
+    footer = (
+      <BottomSheetFooter
+        buttonsAlignment={ButtonsAlignment.Horizontal}
+        secondaryButtonProps={{
+          children: strings('perps.withdraw'),
+          onPress: handleWithdrawPress,
+          size: ButtonSize.Lg,
+          testID: PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON,
+        }}
+        primaryButtonProps={{
+          children: strings('perps.add_funds'),
+          onPress: handleAddFundsPress,
+          size: ButtonSize.Lg,
+          testID: PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        }}
+      />
+    );
+  } else if (showAddFundsFooter) {
+    footer = (
+      <BottomSheetFooter
+        buttonsAlignment={ButtonsAlignment.Vertical}
+        primaryButtonProps={{
+          children: strings('perps.add_funds'),
+          onPress: handleAddFundsPress,
+          size: ButtonSize.Lg,
+          testID: PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        }}
+      />
+    );
+  }
+
   if (!isVisible) return null;
 
   return (
@@ -358,36 +393,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
               />
             )}
 
-            {showVenueBreakdown ? (
-              showAddFundsFooter ? (
-                <BottomSheetFooter
-                  buttonsAlignment={ButtonsAlignment.Vertical}
-                  primaryButtonProps={{
-                    children: strings('perps.add_funds'),
-                    onPress: handleAddFundsPress,
-                    size: ButtonSize.Lg,
-                    testID:
-                      PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
-                  }}
-                />
-              ) : null
-            ) : (
-              <BottomSheetFooter
-                buttonsAlignment={ButtonsAlignment.Horizontal}
-                secondaryButtonProps={{
-                  children: strings('perps.withdraw'),
-                  onPress: handleWithdrawPress,
-                  size: ButtonSize.Lg,
-                  testID: PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON,
-                }}
-                primaryButtonProps={{
-                  children: strings('perps.add_funds'),
-                  onPress: handleAddFundsPress,
-                  size: ButtonSize.Lg,
-                  testID: PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
-                }}
-              />
-            )}
+            {footer}
           </>
         )}
       </BottomSheet>
