@@ -1,7 +1,7 @@
 import { renderHookWithProvider } from '../../../../../util/test/renderWithProvider';
 import { useDisplayCurrencyValue } from './index';
 import { getDisplayCurrencyValue } from '../../utils/exchange-rates';
-import { selectTokenMarketData } from '../../../../../selectors/tokenRatesController';
+import { selectFreshTokenMarketData } from '../../selectors/freshTokenMarketData';
 import {
   selectCurrencyRates,
   selectCurrentCurrency,
@@ -12,7 +12,7 @@ import { BridgeToken } from '../../types';
 import { CHAIN_IDS } from '@metamask/transaction-controller';
 
 jest.mock('../../utils/exchange-rates');
-jest.mock('../../../../../selectors/tokenRatesController');
+jest.mock('../../selectors/freshTokenMarketData');
 jest.mock('../../../../../selectors/currencyRateController');
 jest.mock('../../../../../selectors/networkController');
 jest.mock('../../../../../selectors/multichain', () => ({
@@ -23,9 +23,7 @@ const mockGetDisplayCurrencyValue =
   getDisplayCurrencyValue as jest.MockedFunction<
     typeof getDisplayCurrencyValue
   >;
-const mockSelectTokenMarketData = selectTokenMarketData as jest.MockedFunction<
-  typeof selectTokenMarketData
->;
+const mockSelectFreshTokenMarketData = jest.mocked(selectFreshTokenMarketData);
 const mockSelectCurrencyRates = selectCurrencyRates as jest.MockedFunction<
   typeof selectCurrencyRates
 >;
@@ -41,9 +39,14 @@ const mockSelectMultichainAssetsRates =
     typeof selectMultichainAssetsRates
   >;
 
-const MOCK_MARKET_DATA = {
-  '0x1': { '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': { price: 1 } },
-} as unknown as ReturnType<typeof selectTokenMarketData>;
+const MOCK_MARKET_DATA: ReturnType<typeof selectFreshTokenMarketData> = {
+  '0x1': {
+    '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': {
+      price: 1,
+      lastUpdated: 1700000000000,
+    },
+  },
+};
 
 const MOCK_CURRENCY_RATES = {
   ETH: { conversionRate: 2500, usdConversionRate: 2500 },
@@ -68,7 +71,7 @@ const makeToken = (overrides?: Partial<BridgeToken>): BridgeToken => ({
 describe('useDisplayCurrencyValue', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSelectTokenMarketData.mockReturnValue(MOCK_MARKET_DATA);
+    mockSelectFreshTokenMarketData.mockReturnValue(MOCK_MARKET_DATA);
     mockSelectCurrencyRates.mockReturnValue(MOCK_CURRENCY_RATES);
     mockSelectCurrentCurrency.mockReturnValue('USD');
     mockSelectNetworkConfigurations.mockReturnValue(MOCK_NETWORK_CONFIGS);
@@ -164,12 +167,12 @@ describe('useDisplayCurrencyValue', () => {
       );
     });
 
-    it('forwards evmMultiChainMarketData from selectTokenMarketData', () => {
+    it('forwards evmMultiChainMarketData from selectFreshTokenMarketData', () => {
       // Arrange
-      const customMarketData = {
-        '0x1': { '0xabc': { price: 2.5 } },
-      } as unknown as ReturnType<typeof selectTokenMarketData>;
-      mockSelectTokenMarketData.mockReturnValue(customMarketData);
+      const customMarketData: ReturnType<typeof selectFreshTokenMarketData> = {
+        '0x1': { '0xabc': { price: 2.5, lastUpdated: 1700000000000 } },
+      };
+      mockSelectFreshTokenMarketData.mockReturnValue(customMarketData);
 
       // Act
       renderHookWithProvider(() => useDisplayCurrencyValue('1', makeToken()), {
