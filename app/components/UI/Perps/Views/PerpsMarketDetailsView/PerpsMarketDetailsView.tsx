@@ -32,12 +32,12 @@ import React, {
 import {
   Linking,
   Platform,
-  RefreshControl,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
+  type ScrollView,
 } from 'react-native';
-import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
+import { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import {
   type PerpsProviderType,
@@ -57,6 +57,7 @@ import {
 import { useSelector } from 'react-redux';
 import { strings } from '../../../../../../locales/i18n';
 import { useStyles } from '../../../../../component-library/hooks';
+import { PullToRefreshScrollView } from '../../../../../component-library/components-temp/PullToRefresh';
 import Routes from '../../../../../constants/navigation/Routes';
 import Logger from '../../../../../util/Logger';
 import { ImpactMoment, playImpact } from '../../../../../util/haptics';
@@ -123,6 +124,9 @@ import PerpsTradeOnSheet from '../../components/PerpsTradeOnSheet/PerpsTradeOnSh
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import PerpsServiceInterruptionBanner from '../../components/PerpsServiceInterruptionBanner';
 import PerpsStopLossPromptBanner from '../../components/PerpsStopLossPromptBanner';
+import PerpsOtherExchangePositionBanner from '../../components/PerpsOtherExchangePositionBanner';
+import { usePerpsOtherVenueMarket } from '../../hooks/usePerpsOtherVenueMarket';
+import { useOtherExchangePositionBannerDismissal } from '../../hooks/useOtherExchangePositionBannerDismissal';
 import { type OhlcData } from '../../components/TradingViewChart';
 import PerpsAdvancedChart from '../../components/PerpsAdvancedChart/PerpsAdvancedChart';
 import {
@@ -451,6 +455,26 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   const { isMultiProviderEnabled } = usePerpsProvider();
   const dexName = market?.marketSource || undefined;
 
+  const {
+    marketKey: otherVenueMarketKey,
+    otherVenueMarket,
+    otherVenuePosition,
+  } = usePerpsOtherVenueMarket({ market });
+  const {
+    isDismissed: isOtherExchangeBannerDismissed,
+    dismiss: dismissOtherExchangeBanner,
+  } = useOtherExchangePositionBannerDismissal({
+    providerId: otherVenueMarket?.providerId,
+    marketKey: otherVenueMarketKey,
+  });
+  const otherExchangeBannerVenue =
+    isMultiProviderEnabled &&
+    otherVenuePosition &&
+    otherVenueMarket?.providerId &&
+    !isOtherExchangeBannerDismissed
+      ? otherVenueMarket
+      : undefined;
+
   const [tradeOnSheetMarket, setTradeOnSheetMarket] = useState<string | null>(
     null,
   );
@@ -484,6 +508,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     },
     [rowMarket?.symbol, selectVenue, track],
   );
+  const handleViewOtherExchangePosition = useCallback(() => {
+    if (!otherVenueMarket?.providerId) return;
+    handleTradeOnSelect(otherVenueMarket.providerId);
+  }, [handleTradeOnSelect, otherVenueMarket]);
 
   // About section: fires displayed (on render) + viewed (on scroll into view)
   // analytics and gates the section's visibility on an available description.
@@ -523,7 +551,7 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
   // Initialized to null, will be updated via useEffect when existingPosition is available
   const currentPositionRef = useRef<Position | null>(null);
   const depositPrepSessionRef = useRef<DepositPrepSession | null>(null);
-  const scrollViewRef = useRef<Animated.ScrollView>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
   const feedPageRef = useRef<SocialFeedPageHandle>(null);
 
   const isEligible = useSelector(selectPerpsEligibility);
@@ -2073,7 +2101,10 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
         height={PERPS_CHART_CONFIG.LAYOUT.DETAIL_VIEW_HEIGHT}
         tpslLines={tpslLines}
         positionSize={existingPosition?.size}
-        szDecimals={marketData?.szDecimals}
+        // marketData still holds the previous market until the new fetch lands.
+        szDecimals={
+          marketData?.name === market.symbol ? marketData.szDecimals : undefined
+        }
         onCrosshairDataChange={setOhlcData}
         onLatestPriceChange={setAdvancedChartCurrentPrice}
         onResolved={handleAdvancedChartResolved}
@@ -2145,30 +2176,44 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           testID={PerpsMarketDetailsViewSelectorsIDs.HEADER_SPACER}
         />
       )}
-      <PerpsMarketSummary
-        providerId={market?.providerId}
-        symbol={market.symbol}
-        currentPrice={syncedChartCurrentPrice}
-        testID={PerpsMarketDetailsViewSelectorsIDs.MARKET_SUMMARY}
-        testIDPrice={PerpsMarketHeaderSelectorsIDs.PRICE}
-        testIDChange={PerpsMarketHeaderSelectorsIDs.PRICE_CHANGE}
-        size="large"
-        onLayout={handleMarketSummaryLayout}
-        endAccessory={
-          isPriceAlertsEnabled ? (
-            <ButtonIcon
-              iconName={IconName.Notification}
-              size={ButtonIconSize.Md}
-              variant={ButtonIconVariant.Filled}
-              onPress={handlePriceAlertsPress}
-              isDisabled={!isMarketContextReady}
-              style={styles.marketSummaryFullscreenButton}
-              accessibilityLabel={strings('perps.price_alerts.open')}
-              testID={PerpsMarketDetailsViewSelectorsIDs.PRICE_ALERTS_BUTTON}
+      <View onLayout={handleMarketSummaryLayout}>
+        {otherExchangeBannerVenue?.providerId ? (
+          <Box className="mt-2 px-4">
+            <PerpsOtherExchangePositionBanner
+              symbol={otherExchangeBannerVenue.symbol}
+              providerId={otherExchangeBannerVenue.providerId}
+              onViewPosition={handleViewOtherExchangePosition}
+              onDismiss={dismissOtherExchangeBanner}
+              testID={
+                PerpsMarketDetailsViewSelectorsIDs.OTHER_EXCHANGE_POSITION_BANNER
+              }
             />
-          ) : undefined
-        }
-      />
+          </Box>
+        ) : null}
+        <PerpsMarketSummary
+          providerId={market?.providerId}
+          symbol={market.symbol}
+          currentPrice={syncedChartCurrentPrice}
+          testID={PerpsMarketDetailsViewSelectorsIDs.MARKET_SUMMARY}
+          testIDPrice={PerpsMarketHeaderSelectorsIDs.PRICE}
+          testIDChange={PerpsMarketHeaderSelectorsIDs.PRICE_CHANGE}
+          size="large"
+          endAccessory={
+            isPriceAlertsEnabled ? (
+              <ButtonIcon
+                iconName={IconName.Notification}
+                size={ButtonIconSize.Md}
+                variant={ButtonIconVariant.Filled}
+                onPress={handlePriceAlertsPress}
+                isDisabled={!isMarketContextReady}
+                style={styles.marketSummaryFullscreenButton}
+                accessibilityLabel={strings('perps.price_alerts.open')}
+                testID={PerpsMarketDetailsViewSelectorsIDs.PRICE_ALERTS_BUTTON}
+              />
+            ) : undefined
+          }
+        />
+      </View>
 
       {/* TradingView Chart Section */}
       <View style={[styles.section, styles.chartSection]}>
@@ -2388,25 +2433,25 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
             {isFeedTabActive ? bottomInsetSpacer : null}
           </View>
         ) : (
-          <Animated.ScrollView
+          <PullToRefreshScrollView
             ref={scrollViewRef}
-            style={styles.mainContentScrollView}
-            contentContainerStyle={styles.scrollViewContent}
-            showsVerticalScrollIndicator={false}
-            onScroll={scrollHandler}
-            scrollEventThrottle={16}
-            testID={PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW}
-            onLayout={handleScrollLayout}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={handleRefresh}
-                progressViewOffset={isScrollLaidOut ? headerInset : 0}
-              />
-            }
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            scrollY={scrollYShared}
+            indicatorTopInset={isScrollLaidOut ? headerInset : 0}
+            refreshControlTopInset={isScrollLaidOut ? headerInset : 0}
+            scrollViewProps={{
+              style: styles.mainContentScrollView,
+              contentContainerStyle: styles.scrollViewContent,
+              showsVerticalScrollIndicator: false,
+              onScroll: scrollHandler,
+              scrollEventThrottle: 16,
+              testID: PerpsMarketDetailsViewSelectorsIDs.SCROLL_VIEW,
+              onLayout: handleScrollLayout,
+            }}
           >
             {screenContent}
-          </Animated.ScrollView>
+          </PullToRefreshScrollView>
         )}
       </View>
 
@@ -2588,7 +2633,11 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
           providerId={market?.providerId}
           symbol={market?.symbol}
           positionSize={existingPosition?.size}
-          szDecimals={marketData?.szDecimals}
+          szDecimals={
+            marketData?.name === market?.symbol
+              ? marketData.szDecimals
+              : undefined
+          }
           fallbackFetchMoreHistory={fetchMoreHistory}
         />
       )}

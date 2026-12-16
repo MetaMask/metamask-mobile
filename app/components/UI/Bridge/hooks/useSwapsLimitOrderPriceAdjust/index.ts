@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { BigNumber } from 'bignumber.js';
 import { selectCurrentCurrency } from '../../../../../selectors/currencyRateController';
@@ -315,10 +315,17 @@ export const useSwapsLimitOrderPriceAdjust = ({
   const comparisonMarketFiat = isLimitFiatMode
     ? roundLimitOrderMarketFiatToInput(quotedFiatRate, fiatPriceDecimals)
     : quotedFiatRate;
-  const marketComparison = getSwapsLimitOrderPriceMarketComparison({
-    limitFiat,
-    marketFiat: comparisonMarketFiat,
-  });
+  // BridgeLimitOrderView syncs this into Redux from an effect keyed on its
+  // identity. Keep the object stable while the displayed comparison is
+  // unchanged so an unrelated re-render does not re-dispatch it.
+  const marketComparison = useMemo(
+    () =>
+      getSwapsLimitOrderPriceMarketComparison({
+        limitFiat,
+        marketFiat: comparisonMarketFiat,
+      }),
+    [limitFiat, comparisonMarketFiat],
+  );
   const isTriggerPriceNearMarket =
     hasUserEditedLimitPrice &&
     isSwapsLimitOrderPriceWithinMarketPercent({

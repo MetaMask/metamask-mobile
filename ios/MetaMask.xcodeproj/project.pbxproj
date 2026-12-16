@@ -1130,7 +1130,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 88179ADA877493E917281B0A /* Pods-MetaMask.release-internal.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Internal";
+				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-Internal$(MM_INTERNAL_APP_ICON_SUFFIX)";
 				ASSETCATALOG_COMPILER_OPTIMIZATION = time;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_ENTITLEMENTS = MetaMask/MetaMaskInternal.entitlements;

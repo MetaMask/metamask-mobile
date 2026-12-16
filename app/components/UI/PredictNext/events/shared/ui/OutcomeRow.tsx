@@ -78,7 +78,7 @@ const Price = ({
   testID,
   className = 'min-w-[64px] px-3',
 }: {
-  /** Formatted Ask Price; a dash when undefined. */
+  /** Formatted Ask Price; a muted, disabled dash when undefined. */
   price?: string;
   color: string;
   isDisabled: boolean;
@@ -88,22 +88,34 @@ const Price = ({
   /** The pill's size and padding; 48pt tall and at least 64pt wide when omitted. */
   className?: string;
 }) => (
+  // Without a price there is nothing to buy: a muted dash, never pressable,
+  // as the event cards show it. A colored em dash read as a stray line.
   <Button
     testID={testID}
     accessibilityLabel={accessibilityLabel}
-    isDisabled={isDisabled}
+    isDisabled={isDisabled || price === undefined}
     variant={ButtonVariant.Secondary}
     size={ButtonSize.Lg}
     onPress={onPress}
     className={className}
   >
-    <Text
-      variant={TextVariant.BodyMd}
-      fontWeight={FontWeight.Medium}
-      style={{ color }}
-    >
-      {price ?? '—'}
-    </Text>
+    {price === undefined ? (
+      <Text
+        variant={TextVariant.BodyMd}
+        fontWeight={FontWeight.Medium}
+        color={TextColor.TextAlternative}
+      >
+        -
+      </Text>
+    ) : (
+      <Text
+        variant={TextVariant.BodyMd}
+        fontWeight={FontWeight.Medium}
+        style={{ color }}
+      >
+        {price}
+      </Text>
+    )}
   </Button>
 );
 
