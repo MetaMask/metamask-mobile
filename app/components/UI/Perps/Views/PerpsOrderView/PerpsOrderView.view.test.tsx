@@ -2358,9 +2358,12 @@ describe('PerpsOrderView', () => {
       expect(screen.queryByText(moneyAccountName)).toBeNull();
     });
 
-    it('keeps the Pay amount through in-band mark ticks and writes a new one once the quote no longer covers', async () => {
-      // Arrange: Money account pays; the deposit token decimals come from Pay.
-      const usdcArbitrum = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+    const usdcArbitrum = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+
+    // Renders a $120 ETH long at 4x paid from the Money account, with the Pay
+    // state the order view reads: the deposit token, a payment token and a
+    // settled price. Pay amount writes are the real transaction data writes.
+    const renderPayAmountOrder = async () => {
       const payAmountWrites = jest.mocked(
         Engine.context.TransactionController.updateEditableParams,
       );
@@ -2373,30 +2376,46 @@ describe('PerpsOrderView', () => {
         protocolFeeRate: 0.00045,
         metamaskFeeRate: 0.00005,
       });
+      const { stream } = renderMoneyAccountOrder({
+        account: accountWithBalance('0'),
+        availableToTrade: { long: '0', short: '0' },
+      });
+      await waitForDeferredOrderData();
+      act(() =>
+        publishPayTransactionData(confirmationTxId, {
+          tokens: [{ address: usdcArbitrum, chainId: '0xa4b1', decimals: 6 }],
+          paymentToken: {
+            assetId: `eip155:42161/erc20:${usdcArbitrum}`,
+            balanceFiat: '1000000',
+            balanceHuman: '1000000',
+            balanceRaw: fundedMoneyBalance,
+            balanceUsd: '1000000',
+            decimals: 6,
+            symbol: 'USDC',
+          },
+        }),
+      );
+      emitEthPrice(stream);
       const writtenUsd = () =>
         payAmountWrites.mock.calls.map(
           ([, txParams]) =>
             Number(BigInt(`0x${String(txParams.data).slice(-64)}`)) / 1e6,
         );
-      const { stream } = renderMoneyAccountOrder({
-        account: accountWithBalance('0'),
-        availableToTrade: { long: '0', short: '0' },
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeGreaterThan(30);
       });
       const emitTick = async (price: string) => {
         emitEthPrice(stream, '2', price);
         await waitForDeferredOrderData();
       };
-      await waitForDeferredOrderData();
-      act(() =>
-        publishPayTransactionData(confirmationTxId, {
-          tokens: [{ address: usdcArbitrum, chainId: '0xa4b1', decimals: 6 }],
-        }),
-      );
-      emitEthPrice(stream);
-      await waitFor(() => {
-        expect(writtenUsd().at(-1)).toBeGreaterThan(30);
-      });
-      const quotedUsd = writtenUsd().at(-1);
+      return { payAmountWrites, writtenUsd, emitTick };
+    };
+
+    it('keeps the Pay amount through in-band mark ticks and writes a new one on a real change', async () => {
+      // Arrange
+      const { payAmountWrites, writtenUsd, emitTick } =
+        await renderPayAmountOrder();
+      const quotedUsd = writtenUsd().at(-1) ?? 0;
       const writesAfterQuote = payAmountWrites.mock.calls.length;
 
       // Act: mark ticks that move the required deposit by a few cents
@@ -2412,8 +2431,88 @@ describe('PerpsOrderView', () => {
 
       // Assert: a new, larger Pay amount
       await waitFor(() => {
-        expect(writtenUsd().at(-1)).toBeGreaterThan(quotedUsd ?? 0);
+        expect(writtenUsd().at(-1)).toBeGreaterThan(quotedUsd);
       });
+      const risenUsd = writtenUsd().at(-1) ?? 0;
+
+      // Act: the user commits a $60 size on the keypad
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId(
+            PerpsTradeSheetSelectorsIDs.AMOUNT_SECTION_DISABLED,
+          ),
+        ).toBeNull();
+      });
+      fireEvent.press(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
+      );
+      await screen.findByTestId(
+        PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+      );
+      for (let index = 0; index < 3; index += 1) {
+        fireEvent.press(screen.getByTestId(KeypadTestIds.DELETE_BUTTON));
+      }
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_6));
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_0));
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+        ),
+      );
+
+      // Assert: the smaller size writes a smaller Pay amount
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(risenUsd * 0.7);
+      });
+    });
+
+    it('enables placing the order once Pay has an executable quote, and drops the headroom Pay cannot fund', async () => {
+      // Arrange
+      const { writtenUsd } = await renderPayAmountOrder();
+      const bufferedUsd = writtenUsd().at(-1) ?? 0;
+
+      // Act: Pay returns an executable quote for that amount
+      act(() =>
+        publishPayTransactionData(confirmationTxId, {
+          isLoading: false,
+          quotes: [{ strategy: 'relay' }],
+        }),
+      );
+
+      // Assert
+      await waitForEnabledPlaceOrderButton();
+
+      // Act: Pay reports the quoted source amount above the balance
+      act(() =>
+        publishPayTransactionData(confirmationTxId, {
+          totals: {
+            fees: {
+              provider: { usd: '0', fiat: '0' },
+              sourceNetwork: {
+                estimate: { usd: '0', fiat: '0', raw: '0', human: '0' },
+                max: { usd: '0', fiat: '0', raw: '0', human: '0' },
+              },
+              targetNetwork: { usd: '0', fiat: '0' },
+            },
+            sourceAmount: {
+              usd: '2000000',
+              fiat: '2000000',
+              raw: '2000000000000',
+              human: '2000000',
+            },
+            targetAmount: { usd: '0', fiat: '0' },
+            total: { usd: '0', fiat: '0' },
+            estimatedDuration: 0,
+          },
+        }),
+      );
+
+      // Assert: the next Pay amount is the exact deposit, without headroom
+      await waitFor(() => {
+        expect(writtenUsd().at(-1)).toBeLessThan(bufferedUsd);
+      });
+      const exactUsd = writtenUsd().at(-1) ?? 0;
+      expect(bufferedUsd).toBeCloseTo(exactUsd * 1.01, 1);
     });
 
     it('selects the Money account once available to trade is zero', async () => {

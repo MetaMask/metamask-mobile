@@ -420,41 +420,51 @@ describe('getPayWithTokenQuoteAmount', () => {
     expect(result).toBe('15.22');
   });
 
-  it('keeps a quoted amount that still covers a lower required deposit', () => {
+  it('keeps a quoted amount within twice the headroom above a lower required deposit', () => {
+    // Arrange / Act
+    const result = getPayWithTokenQuoteAmount({
+      requiredAmount: '14.8',
+      quotedAmount: '15.05',
+    });
+
+    // Assert: 15.05 <= 14.8 * 1.02 = 15.096
+    expect(result).toBe('15.05');
+  });
+
+  it('quotes again when the required deposit drops more than twice the headroom below the quoted amount', () => {
     // Arrange / Act
     const result = getPayWithTokenQuoteAmount({
       requiredAmount: '14.7',
       quotedAmount: '15.05',
     });
 
-    // Assert
-    expect(result).toBe('15.05');
+    // Assert: 15.05 > 14.7 * 1.02, so re-quote at 14.7 * 1.01 = 14.847
+    expect(result).toBe('14.85');
   });
 
-  it('drops the headroom that Pay costs would make unaffordable', () => {
-    // Arrange / Act: $15.20 balance, $0.25 Pay cost funds at most $14.95
+  it('quotes the exact required deposit when headroom is not funded', () => {
+    // Arrange / Act
     const result = getPayWithTokenQuoteAmount({
       requiredAmount: '14.9',
       quotedAmount: '',
-      balanceUsd: '15.2',
-      payCostUsd: 0.25,
+      balanceUsd: '15.25',
+      isExact: true,
     });
 
     // Assert
-    expect(result).toBe('14.95');
+    expect(result).toBe('14.9');
   });
 
-  it('quotes again when the balance no longer funds the quoted amount', () => {
-    // Arrange / Act: the quoted 15.05 plus $0.25 Pay cost exceeds $15.20
+  it('keeps an exact quoted amount through small mark ticks', () => {
+    // Arrange / Act
     const result = getPayWithTokenQuoteAmount({
-      requiredAmount: '14.9',
-      quotedAmount: '15.05',
-      balanceUsd: '15.2',
-      payCostUsd: 0.25,
+      requiredAmount: '14.86',
+      quotedAmount: '14.9',
+      isExact: true,
     });
 
     // Assert
-    expect(result).toBe('14.95');
+    expect(result).toBe('14.9');
   });
 
   it('caps the headroom at the pay token balance', () => {

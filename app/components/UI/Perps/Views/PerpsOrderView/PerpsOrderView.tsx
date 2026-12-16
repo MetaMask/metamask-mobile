@@ -1077,38 +1077,54 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     return Number(depositAmount) > Number(payTokenBalanceUsd);
   }, [hasCustomTokenSelected, depositAmount, payToken, payTokenBalanceUsd]);
 
+  // Standard confirmation blocking alerts for pay-with-any-token flow.
+  // These validate the relay quote totals (input + fees) against the actual
+  // token balance, catching cases the margin-only check above misses.
+  const insufficientPayAlerts = useInsufficientPayTokenBalanceAlert();
   // Amount written to the Pay quote. On a market order `depositAmount` follows
   // the mark price, and every new amount re-quotes and drops the current
   // quote, so the quote never settles. Keep the quoted amount while it covers
   // the order; a new size, leverage, order type or pay token quotes again.
-  // Limit and trigger orders keep the exact required deposit.
+  // Once Pay reports the headroom as unfunded, quote the exact deposit for
+  // these inputs. Limit and trigger orders keep the exact required deposit.
   const payQuoteInputsKey = [
     orderForm.amount,
     orderForm.leverage,
     orderForm.type,
     payTokenIdentity,
   ].join('|');
-  const [payQuote, setPayQuote] = useState({ inputsKey: '', amount: '' });
+  const [payQuote, setPayQuote] = useState({
+    inputsKey: '',
+    amount: '',
+    isExact: false,
+  });
+  const isSamePayQuoteInputs = payQuote.inputsKey === payQuoteInputsKey;
+  const isPayQuoteExact =
+    isSamePayQuoteInputs &&
+    (payQuote.isExact || insufficientPayAlerts.length > 0);
   const quotedDepositAmount = isMarketOrder
     ? getPayWithTokenQuoteAmount({
         requiredAmount: depositAmount,
         quotedAmount:
-          payQuote.inputsKey === payQuoteInputsKey ? payQuote.amount : '',
+          isSamePayQuoteInputs && payQuote.isExact === isPayQuoteExact
+            ? payQuote.amount
+            : '',
         balanceUsd: payTokenBalanceUsd,
-        payCostUsd: depositFeeUsd,
+        isExact: isPayQuoteExact,
       })
     : depositAmount;
   if (
-    payQuote.inputsKey !== payQuoteInputsKey ||
-    payQuote.amount !== quotedDepositAmount
+    !isSamePayQuoteInputs ||
+    payQuote.amount !== quotedDepositAmount ||
+    payQuote.isExact !== isPayQuoteExact
   ) {
-    setPayQuote({ inputsKey: payQuoteInputsKey, amount: quotedDepositAmount });
+    setPayQuote({
+      inputsKey: payQuoteInputsKey,
+      amount: quotedDepositAmount,
+      isExact: isPayQuoteExact,
+    });
   }
 
-  // Standard confirmation blocking alerts for pay-with-any-token flow.
-  // These validate the relay quote totals (input + fees) against the actual
-  // token balance, catching cases the margin-only check above misses.
-  const insufficientPayAlerts = useInsufficientPayTokenBalanceAlert();
   const noQuotesAlerts = useNoPayTokenQuotesAlert();
 
   const blockingPayAlerts = useMemo(() => {
