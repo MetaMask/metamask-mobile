@@ -608,9 +608,9 @@ export function usePerpsClosePositionForm(
   });
 
   // The close waits for a fee quote only while one can still arrive. A quote
-  // that settled as unavailable must never block closing the position — the
-  // risk-reducing action — so the CTA re-enables, the tracked fee is omitted
-  // as unknown, and the caption names the unavailable state.
+  // that failed to resolve must never block closing the position — the
+  // risk-reducing action — so the CTA re-enables and the tracked fee is
+  // omitted as unknown rather than reported as $0.
   const isFeeQuotePending =
     feeResults.isLoadingMetamaskFee && feeResults.totalFeeRate === undefined;
 
@@ -789,8 +789,8 @@ export function usePerpsClosePositionForm(
       isPositionGone ||
       // Core tracking takes a numeric fee, so wait for the quote instead of
       // reporting an unknown fee as 0. A quoted 0 rate still submits, and a
-      // quote that settled as unavailable must not block the close: the
-      // tracked fee is omitted as unknown.
+      // quote that failed to resolve must not block the close: the tracked
+      // fee is omitted as unknown.
       isFeeQuotePending
     ) {
       return;
