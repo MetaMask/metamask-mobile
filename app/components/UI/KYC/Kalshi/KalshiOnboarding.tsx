@@ -120,6 +120,7 @@ const KalshiOnboarding = () => {
           mfaSession={mfaSession}
           onBack={exit}
           onVerified={() => setEmailReopened(false)}
+          reopened={emailReopened}
         />
       );
     case 'vendorMfa':

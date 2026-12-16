@@ -38,7 +38,8 @@ jest.mock('../../../../core/Engine', () => ({
 /**
  * A page stand-in that names itself and leaves through whichever exit the
  * router handed it. A page told when its code is checked also shows
- * `<name>:verified`, which reports the check.
+ * `<name>:verified`, which reports the check, and one told it was reopened
+ * shows `reopened`.
  *
  * @param name - The text the stand-in shows.
  * @returns The module `jest.mock` replaces the page with.
@@ -65,6 +66,7 @@ function mockPage(name: string) {
               ? props.reasons.join(',')
               : undefined,
             props.skipRetryScreen === true ? 'skip' : undefined,
+            props.reopened === true ? 'reopened' : undefined,
             props.mfaCompleted === undefined
               ? undefined
               : JSON.stringify(props.mfaCompleted),
@@ -294,7 +296,7 @@ describe('KalshiOnboarding', () => {
           <Text
             onPress={[Function]}
           >
-            email
+            email:reopened
           </Text>,
           <Text
             onPress={[Function]}
@@ -310,7 +312,7 @@ describe('KalshiOnboarding', () => {
       const screen = render('kalshi_mfa_challenge');
       fireEvent.press(screen.getByText('vendorMfa'));
 
-      fireEvent.press(screen.getByText('email'));
+      fireEvent.press(screen.getByText('email:reopened'));
 
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
@@ -341,7 +343,7 @@ describe('KalshiOnboarding', () => {
 
       expect(preventDefault).toHaveBeenCalledTimes(1);
       expect(mockGoBack).not.toHaveBeenCalled();
-      expect(screen.getByText('email')).toBeOnTheScreen();
+      expect(screen.getByText('email:reopened')).toBeOnTheScreen();
     });
 
     it('stops listening for system back once the email step is showing', () => {
@@ -350,7 +352,7 @@ describe('KalshiOnboarding', () => {
       fireEvent.press(screen.getByText('vendorMfa'));
 
       expect(mockUnsubscribe).toHaveBeenCalledTimes(1);
-      expect(screen.getByText('email')).toBeOnTheScreen();
+      expect(screen.getByText('email:reopened')).toBeOnTheScreen();
     });
 
     it('does not intercept system back on any other step', () => {

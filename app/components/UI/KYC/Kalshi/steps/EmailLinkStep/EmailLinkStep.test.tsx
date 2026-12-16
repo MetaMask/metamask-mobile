@@ -47,12 +47,14 @@ const flow = Engine.context.VendorOnboardingController as unknown as Record<
 const render = (
   mfaSession = createKalshiMfaSession(),
   onVerified?: () => void,
+  reopened?: boolean,
 ) =>
   renderWithProvider(
     <EmailLinkStep
       mfaSession={mfaSession}
       onBack={jest.fn()}
       onVerified={onVerified}
+      reopened={reopened}
     />,
   );
 
@@ -207,6 +209,43 @@ describe('EmailLinkStep', () => {
       expect(
         screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON),
       ).toBeEnabled();
+    });
+
+    it('opens on the code page and sends nothing when the user came back from the vendor MFA code', async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setEmail('ann@example.com');
+
+      const screen = render(mfaSession, undefined, true);
+
+      await screen.findByText(/a•••@example\.com/u);
+      expect(flow.startSession).not.toHaveBeenCalled();
+      expect(flow.sendEmailOtp).not.toHaveBeenCalled();
+      expect(visibleText(screen)).toMatchInlineSnapshot(`
+        [
+          "Enter Kalshi's verification code",
+          "Check your email for a 6-digit code from Kalshi. We sent it to a•••@example.com.",
+          "Paste",
+          "Resend code",
+          "Use a different email",
+        ]
+      `);
+    });
+
+    it('sends a new code on the same session only when the user taps Resend code after coming back', async () => {
+      const mfaSession = createKalshiMfaSession();
+      mfaSession.setEmail('ann@example.com');
+      const screen = render(mfaSession, undefined, true);
+      await screen.findByText(/a•••@example\.com/u);
+
+      fireEvent.press(screen.getByTestId(MfaFlowSelectorsIDs.RESEND_BUTTON));
+
+      await waitFor(() =>
+        expect(flow.sendEmailOtp).toHaveBeenCalledWith({
+          vendor: 'kalshi',
+          email: 'ann@example.com',
+        }),
+      );
+      expect(flow.startSession).not.toHaveBeenCalled();
     });
 
     it('asks MetaMask when the user asks for a code and Kalshi needs a MetaMask token', async () => {
