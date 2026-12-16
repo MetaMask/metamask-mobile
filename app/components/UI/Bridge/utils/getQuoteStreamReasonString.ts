@@ -4,6 +4,7 @@ import { navigateToMoneyHomeRoute } from '../../Money/navigation/navigateToMoney
 
 export const getQuoteStreamReasonString = (
   reason?: QuoteStreamCompleteReason,
+  moneyToken?: { symbol?: string; networkName?: string },
 ): string => {
   switch (reason) {
     case QuoteStreamCompleteReason.RETRY:
@@ -27,7 +28,10 @@ export const getQuoteStreamReasonString = (
     case QuoteStreamCompleteReason.RWA_MARKET_UNAVAILABLE:
       return strings('bridge.quote_stream_complete_rwa_market_unavailable');
     case QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION:
-      return strings('bridge.quote_stream_complete_money_account_operation');
+      return strings('bridge.quote_stream_complete_money_account_operation', {
+        symbol: moneyToken?.symbol,
+        networkName: moneyToken?.networkName,
+      });
     default:
       return strings('bridge.quote_stream_complete_retry');
   }

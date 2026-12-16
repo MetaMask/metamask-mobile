@@ -1,6 +1,7 @@
 import React from 'react';
 import { QuoteStreamCompleteReason } from '@metamask/bridge-controller';
 import { strings } from '../../../../../../../locales/i18n';
+import { useBridgeMoneyToken } from '../../../hooks/useBridgeMoneyToken';
 import { useBridgeQuoteDataContext } from '../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext';
 import { __resetStockMarketHoursClockForTest } from '../../../hooks/useStockMarketHours';
 import { SwapsBannersSelectorsIDs } from '../SwapsBanners.testIds';
@@ -14,6 +15,11 @@ import {
 
 jest.mock('../../../hooks/useBridgeQuoteData/BridgeQuoteDataContext', () => ({
   useBridgeQuoteDataContext: jest.fn(),
+}));
+
+// Vault APY and balance queries. The hook's own test covers the token shape.
+jest.mock('../../../hooks/useBridgeMoneyToken', () => ({
+  useBridgeMoneyToken: jest.fn(() => undefined),
 }));
 
 type QuoteContextValue = ReturnType<typeof useBridgeQuoteDataContext>;
@@ -70,6 +76,39 @@ describe('QuoteErrorBanner', () => {
     const { queryByTestId } = renderBanner(<QuoteErrorBanner />);
 
     expect(queryByTestId(SwapsBannersSelectorsIDs.QUOTE_ERROR)).toBeNull();
+  });
+
+  it('shows the Money account message and home action', () => {
+    jest.mocked(useBridgeMoneyToken).mockReturnValue({
+      address: '0xmusd',
+      symbol: 'MUSD',
+      decimals: 6,
+      chainId: '0x1',
+    });
+
+    const { getByText } = renderBanner(<QuoteErrorBanner />, {
+      state: createBannerState({
+        quoteStreamComplete: {
+          quoteCount: 0,
+          hasQuotes: false,
+          reason: QuoteStreamCompleteReason.MONEY_ACCOUNT_OPERATION,
+        },
+      }),
+    });
+
+    expect(
+      getByText(
+        strings('bridge.quote_stream_complete_money_account_operation', {
+          symbol: 'MUSD',
+          networkName: 'Ethereum',
+        }),
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      getByText(
+        strings('bridge.quote_stream_complete_money_account_operation_cta'),
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('hides the market-unavailable error when the dest stock market is fully closed', () => {

@@ -19,6 +19,8 @@ import {
 } from '../../../utils/getQuoteStreamReasonString';
 import { ERROR_BANNER_TW_CLASSNAME } from '../SwapsBanners.constants';
 import { SwapsBannersSelectorsIDs } from '../SwapsBanners.testIds';
+import { useBridgeSession } from '../../../hooks/useBridgeSession';
+import { NETWORK_TO_SHORT_NETWORK_NAME_MAP } from '../../../../../../constants/bridge';
 
 /**
  * Explains why the quote stream ended without a quote the user can take.
@@ -27,6 +29,18 @@ export const QuoteErrorBanner = () => {
   const quoteStreamComplete = useSelector(selectQuoteStreamComplete);
   const { quoteFetchError } = useBridgeQuoteDataContext();
   const { isStockMarketClosed } = useStockMarketHours();
+  const {
+    quoteParams: { srcToken, destToken },
+  } = useBridgeSession();
+
+  const moneyToken =
+    destToken?.isMoneyToken || srcToken?.isMoneyToken
+      ? (destToken ?? srcToken)
+      : undefined;
+  const moneyChainId = moneyToken?.chainId;
+  const networkName = moneyChainId
+    ? NETWORK_TO_SHORT_NETWORK_NAME_MAP[moneyChainId]
+    : undefined;
 
   const hideMarketUnavailableQuoteError =
     isStockMarketClosed &&
@@ -55,7 +69,10 @@ export const QuoteErrorBanner = () => {
           testID={SwapsBannersSelectorsIDs.QUOTE_ERROR}
           variant={TextVariant.BodySm}
         >
-          {getQuoteStreamReasonString(quoteStreamComplete?.reason)}
+          {getQuoteStreamReasonString(quoteStreamComplete?.reason, {
+            symbol: moneyToken?.symbol,
+            networkName,
+          })}
         </Text>
       }
       {...getQuoteStreamReasonCtaDetails(quoteStreamComplete?.reason)}
