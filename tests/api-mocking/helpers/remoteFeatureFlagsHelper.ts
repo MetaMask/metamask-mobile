@@ -108,7 +108,10 @@ const E2E_SAFE_DEFAULTS: Record<string, unknown> = {
   // openActivityFromAccountsMenu). Keep the registry at the prod value; pin the
   // Social kill switch off here so smoke keeps the legacy Activity tab. Specs
   // that need Social can override via flagOverrides.
+  // The home nav config still reads the TSA-1122 A/B arm until the nav config
+  // moves to the kill switch, so keep that arm pinned to control with it.
   aiSocialLeaderboardEnabled: { enabled: false, minimumVersion: '0.0.0' },
+  socialAiTSA1122AbtestSocialBundleV1: 'control',
   // predictHomeRedesign stays at the prod value. Predict smoke waits for
   // predict-home-container, which only mounts when the redesign is enabled.
   cardUkMigration: {
