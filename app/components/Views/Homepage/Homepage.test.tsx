@@ -878,6 +878,21 @@ describe('Homepage', () => {
     });
   });
 
+  describe('section indices — Social kill switch off', () => {
+    it('keeps Top Traders off the homepage and Tokens first, even for eligible users', () => {
+      mockUseSocialTopTradersEligible.mockReturnValue(true);
+
+      renderWithProvider(<Homepage />, { state: stateWithPreferences });
+
+      expect(callBySectionName('top_traders')).toBeUndefined();
+      expect(callBySectionName('tokens')?.sectionIndex).toBe(0);
+      expect(mockUseSocialTopTradersEligible).toHaveBeenCalledWith(
+        false,
+        false,
+      );
+    });
+  });
+
   describe('section indices — Watchlist enabled', () => {
     beforeEach(() => {
       jest
