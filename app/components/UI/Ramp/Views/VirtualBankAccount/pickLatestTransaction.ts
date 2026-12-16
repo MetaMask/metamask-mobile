@@ -1,8 +1,4 @@
-const TERMINAL_TRANSACTION_STATUSES = new Set([
-  'Completed',
-  'Failed',
-  'Cancelled',
-]);
+import { isAutorampTerminalStatus } from '../../../../../util/neobank/autorampTransactionStatus';
 
 export interface AutorampTransactionSummary {
   id: string;
@@ -40,7 +36,7 @@ export const pickLatestTransaction = (
   }
 
   const inFlight = transactions.find(
-    (transaction) => !TERMINAL_TRANSACTION_STATUSES.has(transaction.status),
+    (transaction) => !isAutorampTerminalStatus(transaction.status),
   );
   if (inFlight) {
     return inFlight;

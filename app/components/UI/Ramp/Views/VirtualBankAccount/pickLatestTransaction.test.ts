@@ -40,4 +40,16 @@ describe('pickLatestTransaction', () => {
 
     expect(latest?.id).toBe('pending');
   });
+
+  it.each(['RejectedAml', 'RejectedFraud', 'RejectedMinAmount'])(
+    'treats %s as terminal so a newer in-flight deposit is preferred',
+    (status) => {
+      const latest = pickLatestTransaction([
+        { id: 'rejected', status },
+        { id: 'pending', status: 'Pending' },
+      ]);
+
+      expect(latest?.id).toBe('pending');
+    },
+  );
 });
