@@ -344,8 +344,8 @@ export interface PayWithTokenQuoteAmountInput {
 
 /**
  * Deposit amount to quote for a pay-with-token market order. Keeps the quoted
- * amount while it covers the required deposit and is at most twice
- * `PAY_WITH_TOKEN_QUOTE_BUFFER` above it, so mark-price ticks do not re-quote.
+ * amount while it covers the required deposit, so mark-price ticks and drops
+ * do not re-quote; the caller drops it when an order input changes.
  * Otherwise quotes the required deposit plus that headroom (none when
  * `isExact`), capped at the pay token balance but never below the required
  * deposit.
@@ -364,12 +364,8 @@ export const getPayWithTokenQuoteAmount = ({
   }
 
   const required = new BigNumber(requiredAmount);
-  if (quotedAmount) {
-    const quoted = new BigNumber(quotedAmount);
-    const maxQuoted = required.times(1 + 2 * PAY_WITH_TOKEN_QUOTE_BUFFER);
-    if (quoted.gte(required) && quoted.lte(maxQuoted)) {
-      return quotedAmount;
-    }
+  if (quotedAmount && new BigNumber(quotedAmount).gte(required)) {
+    return quotedAmount;
   }
 
   if (isExact) {

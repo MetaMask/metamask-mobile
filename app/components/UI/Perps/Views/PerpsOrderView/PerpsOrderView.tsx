@@ -1085,8 +1085,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
   // the mark price, and every new amount re-quotes and drops the current
   // quote, so the quote never settles. Keep the quoted amount while it covers
   // the order; a new size, leverage, order type or pay token quotes again.
-  // Once Pay reports the headroom as unfunded, quote the exact deposit for
-  // these inputs. Limit and trigger orders keep the exact required deposit.
+  // Once Pay reports the headroom as unfunded on a result that arrived after
+  // this request, quote the exact deposit for these inputs. `payTotals` at
+  // request time tells an earlier request's alert apart. Limit and trigger
+  // orders keep the exact required deposit.
   const payQuoteInputsKey = [
     orderForm.amount,
     orderForm.leverage,
@@ -1097,11 +1099,17 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     inputsKey: '',
     amount: '',
     isExact: false,
+    payTotalsAtRequest: payTotals,
   });
   const isSamePayQuoteInputs = payQuote.inputsKey === payQuoteInputsKey;
+  const isPayResultForRequest =
+    Boolean(payTotals) &&
+    payTotals !== payQuote.payTotalsAtRequest &&
+    !isPayTotalsLoading;
   const isPayQuoteExact =
     isSamePayQuoteInputs &&
-    (payQuote.isExact || insufficientPayAlerts.length > 0);
+    (payQuote.isExact ||
+      (isPayResultForRequest && insufficientPayAlerts.length > 0));
   const quotedDepositAmount = isMarketOrder
     ? getPayWithTokenQuoteAmount({
         requiredAmount: depositAmount,
@@ -1122,6 +1130,10 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
       inputsKey: payQuoteInputsKey,
       amount: quotedDepositAmount,
       isExact: isPayQuoteExact,
+      payTotalsAtRequest:
+        payQuote.amount === quotedDepositAmount
+          ? payQuote.payTotalsAtRequest
+          : payTotals,
     });
   }
 

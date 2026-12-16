@@ -2092,6 +2092,7 @@ describe('PerpsOrderView', () => {
 
     let orderViewStore: OrderViewStore | undefined;
     let moneyBalanceFetches = 0;
+    let moneyBalance = fundedMoneyBalance;
     let restoreMessenger: (() => void) | undefined;
     let previousPayController: PayControllerStub | undefined;
     let previousFetchGasFeeEstimates: unknown;
@@ -2149,6 +2150,7 @@ describe('PerpsOrderView', () => {
 
     beforeEach(() => {
       moneyBalanceFetches = 0;
+      moneyBalance = fundedMoneyBalance;
       orderViewStore = undefined;
       const messengerCall = Engine.controllerMessenger.call as jest.Mock;
       const previousImplementation = messengerCall.getMockImplementation();
@@ -2157,8 +2159,8 @@ describe('PerpsOrderView', () => {
           moneyBalanceFetches += 1;
           return Promise.resolve({
             musdBalance: '0',
-            vmusdValueInMusd: fundedMoneyBalance,
-            totalBalance: fundedMoneyBalance,
+            vmusdValueInMusd: moneyBalance,
+            totalBalance: moneyBalance,
             source: 'api',
             usedFallback: false,
           });
@@ -2386,10 +2388,10 @@ describe('PerpsOrderView', () => {
           tokens: [{ address: usdcArbitrum, chainId: '0xa4b1', decimals: 6 }],
           paymentToken: {
             assetId: `eip155:42161/erc20:${usdcArbitrum}`,
-            balanceFiat: '1000000',
-            balanceHuman: '1000000',
-            balanceRaw: fundedMoneyBalance,
-            balanceUsd: '1000000',
+            balanceFiat: String(Number(moneyBalance) / 1e6),
+            balanceHuman: String(Number(moneyBalance) / 1e6),
+            balanceRaw: moneyBalance,
+            balanceUsd: String(Number(moneyBalance) / 1e6),
             decimals: 6,
             symbol: 'USDC',
           },
@@ -2411,6 +2413,38 @@ describe('PerpsOrderView', () => {
       return { payAmountWrites, writtenUsd, emitTick };
     };
 
+    // Pay quote totals for a source amount in USD, with the given maximum
+    // source gas paid in the same token.
+    const publishPayQuote = (sourceUsd: number, maxGasUsd: number) => {
+      const usdAmount = (usd: number) => ({
+        usd: String(usd),
+        fiat: String(usd),
+        raw: String(Math.round(usd * 1e6)),
+        human: String(usd),
+      });
+      act(() =>
+        publishPayTransactionData(confirmationTxId, {
+          isLoading: false,
+          quotes: [{ strategy: 'relay' }],
+          totals: {
+            fees: {
+              isSourceGasFeeToken: true,
+              provider: { usd: '0', fiat: '0' },
+              sourceNetwork: {
+                estimate: usdAmount(maxGasUsd),
+                max: usdAmount(maxGasUsd),
+              },
+              targetNetwork: { usd: '0', fiat: '0' },
+            },
+            sourceAmount: usdAmount(sourceUsd),
+            targetAmount: { usd: String(sourceUsd), fiat: String(sourceUsd) },
+            total: { usd: String(sourceUsd), fiat: String(sourceUsd) },
+            estimatedDuration: 0,
+          },
+        }),
+      );
+    };
+
     it('keeps the Pay amount through in-band mark ticks and writes a new one on a real change', async () => {
       // Arrange
       const { payAmountWrites, writtenUsd, emitTick } =
@@ -2425,6 +2459,17 @@ describe('PerpsOrderView', () => {
 
       // Assert: no new Pay amount
       expect(payAmountWrites.mock.calls.length).toBe(writesAfterQuote);
+
+      // Act: Pay returns an executable quote, then the mark drops
+      publishPayQuote(quotedUsd, 0);
+      await waitForEnabledPlaceOrderButton();
+      await emitTick('2450');
+
+      // Assert: the covering quote stays, and the order stays placeable
+      expect(payAmountWrites.mock.calls.length).toBe(writesAfterQuote);
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACE_ORDER_BUTTON),
+      ).not.toBeDisabled();
 
       // Act: the mark rises past what the quoted amount covers
       await emitTick('2600');
@@ -2466,53 +2511,77 @@ describe('PerpsOrderView', () => {
       });
     });
 
-    it('enables placing the order once Pay has an executable quote, and drops the headroom Pay cannot fund', async () => {
-      // Arrange
+    it('drops headroom Pay cannot fund and re-enables Place Order on the exact quote', async () => {
+      // Arrange: $32.40 funds the exact ~$32.25 deposit plus $0.10 gas, not
+      // the deposit with headroom plus gas.
+      moneyBalance = '32400000';
       const { writtenUsd } = await renderPayAmountOrder();
       const bufferedUsd = writtenUsd().at(-1) ?? 0;
 
-      // Act: Pay returns an executable quote for that amount
-      act(() =>
-        publishPayTransactionData(confirmationTxId, {
-          isLoading: false,
-          quotes: [{ strategy: 'relay' }],
-        }),
-      );
+      // Act: Pay quotes the buffered amount with $0.10 maximum gas
+      publishPayQuote(bufferedUsd, 0.1);
 
-      // Assert
-      await waitForEnabledPlaceOrderButton();
-
-      // Act: Pay reports the quoted source amount above the balance
-      act(() =>
-        publishPayTransactionData(confirmationTxId, {
-          totals: {
-            fees: {
-              provider: { usd: '0', fiat: '0' },
-              sourceNetwork: {
-                estimate: { usd: '0', fiat: '0', raw: '0', human: '0' },
-                max: { usd: '0', fiat: '0', raw: '0', human: '0' },
-              },
-              targetNetwork: { usd: '0', fiat: '0' },
-            },
-            sourceAmount: {
-              usd: '2000000',
-              fiat: '2000000',
-              raw: '2000000000000',
-              human: '2000000',
-            },
-            targetAmount: { usd: '0', fiat: '0' },
-            total: { usd: '0', fiat: '0' },
-            estimatedDuration: 0,
-          },
-        }),
-      );
-
-      // Assert: the next Pay amount is the exact deposit, without headroom
+      // Assert: the exact deposit replaces the buffered one
       await waitFor(() => {
         expect(writtenUsd().at(-1)).toBeLessThan(bufferedUsd);
       });
       const exactUsd = writtenUsd().at(-1) ?? 0;
-      expect(bufferedUsd).toBeCloseTo(exactUsd * 1.01, 1);
+      expect(exactUsd + 0.1).toBeLessThanOrEqual(32.4);
+
+      // Act: Pay returns the replacement quote for the exact amount
+      publishPayQuote(exactUsd, 0.1);
+
+      // Assert: the order can be placed
+      await waitForEnabledPlaceOrderButton();
+    });
+
+    const commitSixtyDollarSize = async () => {
+      fireEvent.press(
+        screen.getByTestId(PerpsAmountDisplaySelectorsIDs.TOUCHABLE),
+      );
+      await screen.findByTestId(
+        PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+      );
+      for (let index = 0; index < 3; index += 1) {
+        fireEvent.press(screen.getByTestId(KeypadTestIds.DELETE_BUTTON));
+      }
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_6));
+      fireEvent.press(screen.getByTestId(KeypadTestIds.KEY_0));
+      fireEvent.press(
+        screen.getByTestId(
+          PerpsTradeSheetSelectorsIDs.AMOUNT_KEYPAD_DONE_BUTTON,
+        ),
+      );
+    };
+
+    it('keeps headroom for a new size while the earlier quote still shows insufficient funds', async () => {
+      // Arrange: the $60 request with no Pay result yet
+      moneyBalance = '32400000';
+      const first = await renderPayAmountOrder();
+      await commitSixtyDollarSize();
+      await waitFor(() => {
+        expect(first.writtenUsd().at(-1)).toBeLessThan(25);
+      });
+      const sixtyWithoutAlertUsd = first.writtenUsd().at(-1);
+      await act(async () => {
+        cleanup();
+      });
+
+      // Arrange: an insufficient result for the $120 request
+      const second = await renderPayAmountOrder();
+      publishPayQuote(second.writtenUsd().at(-1) ?? 0, 0.1);
+      await waitFor(() => {
+        expect(second.writtenUsd().at(-1)).toBeLessThan(32.4);
+      });
+
+      // Act: commit the same $60 size before Pay returns anything new
+      await commitSixtyDollarSize();
+
+      // Assert: the $60 request keeps its headroom; the old alert does not apply
+      await waitFor(() => {
+        expect(second.writtenUsd().at(-1)).toBeLessThan(25);
+      });
+      expect(second.writtenUsd().at(-1)).toBe(sixtyWithoutAlertUsd);
     });
 
     it('selects the Money account once available to trade is zero', async () => {
