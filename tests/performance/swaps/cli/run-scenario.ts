@@ -8,9 +8,13 @@ import { summarizeCapture } from '../analysis/summarize';
 import {
   buildDrainDiagnosticsExpression,
   buildInstallDiagnosticsExpression,
+  buildReadQuoteVariantsExpression,
+  buildReadScenarioInputExpression,
   extractCdpEvaluationValue,
   parseRuntimeCapture,
+  QuoteVariants,
   RuntimeCapture,
+  ScenarioInputSnapshot,
 } from '../capture/hermes-collector';
 import { getInstrumentationStatus } from '../capture/source-instrumentation';
 import { resolveScenario } from '../scenarios/registry';
@@ -21,16 +25,16 @@ import {
 } from '../scenarios/types';
 import { resolveArtifactOutputPaths } from './artifact-paths';
 import {
-  appendAppStateRestorationFailure,
-  buildMmSessionProbeArgs,
+  captureBefore,
   extractInteractionText,
+  finalizeRun,
   findButtonByLabel,
   findVisibleRefAbove,
   findVisibleTestId,
   formatMmSessionSetupCommand,
   getScreenBounds,
   parseMetroPort,
-  stopDiagnosticsThenRestoreAppState,
+  requireSessionMetroPort,
 } from './runner-support';
 
 const LOG_PREFIX = '[SWAPS_PERF_ANALYSIS]';
@@ -62,6 +66,12 @@ function sanitizeFailure(message: string): string {
     .replace(/https?:\/\/\S+/gu, '[url]')
     .replace(/0x[0-9a-f]{16,}/giu, '[hex]')
     .slice(0, 500);
+}
+
+function describeError(error: unknown): string {
+  return sanitizeFailure(
+    error instanceof Error ? error.message : String(error),
+  );
 }
 
 function runYarn(args: string[], allowFailure = false): CommandResult {
@@ -133,18 +143,69 @@ function evaluateRuntime(expression: string): unknown {
   return extractCdpEvaluationValue(output);
 }
 
-function stopAndReadDiagnostics(): RuntimeCapture | null {
+function stopAndReadDiagnostics(): RuntimeCapture {
   const serialized = evaluateRuntime(buildDrainDiagnosticsExpression());
-  if (typeof serialized !== 'string') {
-    return null;
+  const parsed: unknown =
+    typeof serialized === 'string' ? JSON.parse(serialized) : null;
+  const capture = parseRuntimeCapture(parsed);
+  if (!capture || capture.enabled) {
+    throw new Error('Hermes did not return a stopped diagnostics capture.');
   }
+  return capture;
+}
 
-  try {
-    const parsed: unknown = JSON.parse(serialized);
-    return parseRuntimeCapture(parsed);
-  } catch {
-    return null;
+function readRuntimeRecord(expression: string): Record<string, unknown> {
+  const serialized = evaluateRuntime(expression);
+  const value: unknown =
+    typeof serialized === 'string' ? JSON.parse(serialized) : null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(
+      'The active dev bundle did not provide Swaps scenario data.',
+    );
   }
+  return { ...value };
+}
+
+function readScenarioInput(): ScenarioInputSnapshot {
+  const { chainId, isNative, denomination, amount } = readRuntimeRecord(
+    buildReadScenarioInputExpression(),
+  );
+  if (
+    typeof chainId !== 'string' ||
+    typeof isNative !== 'boolean' ||
+    (denomination !== 'token_amount' && denomination !== 'fiat_value') ||
+    (amount !== null && typeof amount !== 'string')
+  ) {
+    throw new Error(
+      'The active dev bundle did not report a valid Swaps input.',
+    );
+  }
+  return { chainId, isNative, denomination, amount };
+}
+
+function readQuoteVariants(): QuoteVariants {
+  const {
+    connectionWarmup,
+    immediateFirstQuoteFetch,
+    yieldAfterFirstQuote,
+    selectAssetInputCache,
+  } = readRuntimeRecord(buildReadQuoteVariantsExpression());
+  if (
+    typeof connectionWarmup !== 'string' ||
+    typeof immediateFirstQuoteFetch !== 'string' ||
+    typeof yieldAfterFirstQuote !== 'string' ||
+    typeof selectAssetInputCache !== 'string'
+  ) {
+    throw new Error(
+      'The active dev bundle did not report all quote experiment variants.',
+    );
+  }
+  return {
+    connectionWarmup,
+    immediateFirstQuoteFetch,
+    yieldAfterFirstQuote,
+    selectAssetInputCache,
+  };
 }
 
 function getCommit(): string {
@@ -259,8 +320,8 @@ function createScenarioContext(): ScenarioContext {
       );
       return extractInteractionText(output, testId);
     },
-    getExactScreenText: (testId) =>
-      extractInteractionText(runMm(['describe-screen']), testId),
+    readScenarioInput,
+    readQuoteVariants,
     findVisibleTestId: findVisible,
     waitForVisibleTestId: async (testIds, timeoutMs, timeoutMessage) =>
       waitForVisible(
@@ -292,7 +353,7 @@ export async function runSwapsPerformanceScenario(
   }-${createdAt.toISOString().replace(/[:.]/gu, '-')}`;
   let phases: ScenarioPhase[] = [];
   let preconditions: ScenarioPreconditionState = { walletUnlocked: false };
-  let capture: RuntimeCapture | null = null;
+  let quoteCutoff: number | undefined;
   let failure: string | null = null;
   let diagnosticsInstalled = false;
   let sessionAvailable = false;
@@ -314,30 +375,26 @@ export async function runSwapsPerformanceScenario(
     runYarn(['mm:doctor']);
 
     log('verifying the pre-established mm and Hermes session');
-    const sessionProbe = runYarn(['mm', ...buildMmSessionProbeArgs()], true);
-    if (!sessionProbe.ok) {
+    const targets = runMm(['hermes-targets', '--all'], true);
+    if (!targets) {
       throw new Error(
         `No active mm session is available. First run ${formatMmSessionSetupCommand(
           metroPort,
         )} and leave MetaMask unlocked on Wallet before rerunning ${scenario.metadata.id}.`,
       );
     }
+    requireSessionMetroPort(targets, metroPort);
     sessionAvailable = true;
     log(
       'reusing the active mm session without launching or refreshing the app',
     );
 
     log('waiting for the unlocked Wallet before performance measurement');
-    const startTestId =
-      findVisibleTestId(
-        parseCommandOutput(sessionProbe.stdout),
-        scenario.startingTestIds,
-      ) ??
-      (await scenarioContext.waitForVisibleTestId(
-        scenario.startingTestIds,
-        MM_COMMAND_TIMEOUT_MS,
-        'Wallet did not become ready. Check DEV_AUTO_UNLOCK_PASSWORD and METAMASK_ENVIRONMENT=dev in .js.env, then restart Metro and relaunch the dev app. Wait for Wallet before rerunning.',
-      ));
+    const startTestId = await scenarioContext.waitForVisibleTestId(
+      scenario.startingTestIds,
+      MM_COMMAND_TIMEOUT_MS,
+      'Wallet did not become ready. Check DEV_AUTO_UNLOCK_PASSWORD and METAMASK_ENVIRONMENT=dev in .js.env, then restart Metro and relaunch the dev app. Wait for Wallet before rerunning.',
+    );
 
     preconditions = { walletUnlocked: true };
 
@@ -351,82 +408,95 @@ export async function runSwapsPerformanceScenario(
     const result = await scenario.run(scenarioContext, startTestId);
     phases = result.phases;
     preconditions = result.preconditions;
-
-    await delay(500);
-    runMm(['describe-screen']);
-    runMm(['screenshot', '--name', `${runId}-quote`]);
+    quoteCutoff = phases.at(-1)?.endedAt;
     log('quote became visible');
   } catch (error) {
-    failure = sanitizeFailure(
-      error instanceof Error ? error.message : String(error),
-    );
+    failure = describeError(error);
     log(`scenario failed: ${failure}`);
-    if (sessionAvailable) {
-      runMm(['screenshot', '--name', `${runId}-failure`], true);
-    }
   } finally {
-    if (diagnosticsInstalled) {
-      if (scenarioAttempted) {
-        const cleanupResult = await stopDiagnosticsThenRestoreAppState(
-          stopAndReadDiagnostics,
-          async () => scenario.restoreAppState(scenarioContext),
-        );
-        capture = cleanupResult.capture;
-        const { restorationError } = cleanupResult;
-        if (restorationError !== null) {
-          const restorationDetail = sanitizeFailure(
-            restorationError instanceof Error
-              ? restorationError.message
-              : typeof restorationError === 'string'
-                ? restorationError
-                : 'unknown restoration error',
-          );
-          failure = appendAppStateRestorationFailure(
-            failure,
-            restorationDetail,
-          );
-          log(`app-state restoration failed: ${restorationDetail}`);
-        }
-      } else {
-        capture = stopAndReadDiagnostics();
-      }
-    }
-
-    if (!failure && (!capture || Object.keys(capture.renders).length === 0)) {
-      failure =
-        'No render probes were captured. Run yarn performance:swaps prepare before starting the scenario.';
-    }
-
-    const artifact: SwapsPerformanceArtifact = {
-      schemaVersion: 1,
-      run: {
-        id: runId,
-        scenario: scenario.metadata.slug,
-        scenarioId: scenario.metadata.id,
-        scenarioName: scenario.metadata.name,
-        scenarioDescription: scenario.metadata.description,
-        createdAt: createdAt.toISOString(),
-        commit,
-        platform: scenario.metadata.platform,
-        metroPort,
-        status: failure ? 'failed' : 'passed',
-      },
-      preconditions,
-      phases,
-      capture,
-      summary: capture ? summarizeCapture(capture, phases) : null,
+    await finalizeRun({
       failure,
-    };
-    const paths = writeArtifact(artifact);
-
-    log(`JSON artifact: ${paths.jsonPath}`);
-    log(`Markdown report: ${paths.markdownPath}`);
-    if (sessionAvailable) {
-      runMm(['cleanup'], true);
-    }
-  }
-
-  if (failure) {
-    throw new Error(failure);
+      drain: diagnosticsInstalled
+        ? (): RuntimeCapture => {
+            const capture = stopAndReadDiagnostics();
+            return quoteCutoff === undefined
+              ? capture
+              : captureBefore(capture, quoteCutoff);
+          }
+        : undefined,
+      screenshot: sessionAvailable
+        ? (): void => {
+            runMm([
+              'screenshot',
+              '--name',
+              `${runId}-${failure ? 'failure' : 'quote'}`,
+            ]);
+          }
+        : undefined,
+      validate: (capture) => {
+        if (!Object.values(capture.renders).some(({ count }) => count > 0)) {
+          throw new Error(
+            'No render probes were captured. Prepare instrumentation and restart Metro.',
+          );
+        }
+        const quotePhase = phases.at(-1);
+        const matchingQuote = capture.network.some(
+          ({ timestamp, quoteStream }) =>
+            quotePhase &&
+            timestamp >= quotePhase.startedAt &&
+            quoteStream?.matchesScenarioRequest &&
+            quoteStream.headersAt !== undefined &&
+            quoteStream.firstQuoteAt !== undefined,
+        );
+        if (!matchingQuote) {
+          throw new Error(
+            'No complete first-quote stream was observed for 1 native Mainnet ETH → Ethereum USDC.',
+          );
+        }
+        preconditions.sourceAmountAtomic = '1000000000000000000';
+        for (const [key, variant] of Object.entries(readQuoteVariants())) {
+          if (preconditions[key] !== variant) {
+            throw new Error(
+              `The resolved quote variant ${key} changed during measurement.`,
+            );
+          }
+        }
+      },
+      restore: scenarioAttempted
+        ? async (): Promise<void> => scenario.restoreAppState(scenarioContext)
+        : undefined,
+      writeArtifact: (capture, artifactFailure) => {
+        const artifact: SwapsPerformanceArtifact = {
+          schemaVersion: 1,
+          run: {
+            id: runId,
+            scenario: scenario.metadata.slug,
+            scenarioId: scenario.metadata.id,
+            scenarioName: scenario.metadata.name,
+            scenarioDescription: scenario.metadata.description,
+            createdAt: createdAt.toISOString(),
+            commit,
+            platform: scenario.metadata.platform,
+            metroPort,
+            status: artifactFailure ? 'failed' : 'passed',
+          },
+          preconditions,
+          phases,
+          capture,
+          summary: capture ? summarizeCapture(capture, phases) : null,
+          failure: artifactFailure,
+        };
+        const paths = writeArtifact(artifact);
+        log(`JSON artifact: ${paths.jsonPath}`);
+        log(`Markdown report: ${paths.markdownPath}`);
+      },
+      cleanupSession: sessionAvailable
+        ? (): void => {
+            runMm(['cleanup']);
+          }
+        : undefined,
+      describeError,
+      log,
+    });
   }
 }

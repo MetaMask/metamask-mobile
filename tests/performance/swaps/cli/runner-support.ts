@@ -1,4 +1,7 @@
+import type { RuntimeCapture } from '../capture/hermes-collector';
+
 const DEFAULT_METRO_PORT = 8081;
+const MAX_PORT = 65_535;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -192,37 +195,128 @@ export function findButtonByLabel(
   );
 }
 
-export interface PostMeasurementCleanupResult<T> {
-  capture: T;
-  restorationError: unknown | null;
+interface RunFinalization<Capture> {
+  failure: string | null;
+  drain?: () => Capture;
+  screenshot?: () => void;
+  validate?: (capture: Capture) => void;
+  restore?: () => Promise<void>;
+  writeArtifact: (capture: Capture | null, failure: string | null) => void;
+  cleanupSession?: () => void;
+  describeError: (error: unknown) => string;
+  log: (message: string) => void;
+}
+
+export function captureBefore(
+  capture: RuntimeCapture,
+  cutoff: number,
+): RuntimeCapture {
+  const renders = Object.fromEntries(
+    Object.entries(capture.renders).map(([name, entry]) => {
+      if (entry.count !== entry.timestamps.length) {
+        throw new Error(
+          `Cannot bound ${name} renders to the first quote: timestamps overflowed.`,
+        );
+      }
+      const timestamps = entry.timestamps.filter(
+        (timestamp) => timestamp < cutoff,
+      );
+      return [name, { count: timestamps.length, timestamps }];
+    }),
+  );
+  const network = capture.network
+    .filter((entry) => entry.timestamp < cutoff)
+    .map((entry) => {
+      const { durationMs, status, error, quoteStream, ...request } = entry;
+      const settled =
+        durationMs !== undefined && entry.timestamp + durationMs < cutoff;
+      return {
+        ...request,
+        ...(settled ? { durationMs, status, error } : {}),
+        ...(quoteStream
+          ? {
+              quoteStream: {
+                matchesScenarioRequest: quoteStream.matchesScenarioRequest,
+                ...(quoteStream.headersAt !== undefined &&
+                quoteStream.headersAt < cutoff
+                  ? { headersAt: quoteStream.headersAt }
+                  : {}),
+                ...(quoteStream.firstQuoteAt !== undefined &&
+                quoteStream.firstQuoteAt < cutoff
+                  ? { firstQuoteAt: quoteStream.firstQuoteAt }
+                  : {}),
+              },
+            }
+          : {}),
+      };
+    });
+  return {
+    ...capture,
+    renders,
+    network,
+    markers: capture.markers.filter((marker) => marker.timestamp < cutoff),
+    console: capture.console.filter((entry) => entry.timestamp < cutoff),
+  };
 }
 
 /**
- * Freezes and reads the measured diagnostics before allowing navigation-based
- * app-state cleanup to produce additional renders or network activity.
+ * The run's first failure never prevents evidence collection or app cleanup.
  */
-export async function stopDiagnosticsThenRestoreAppState<T>(
-  stopAndReadDiagnostics: () => T,
-  restoreAppState: () => Promise<void>,
-): Promise<PostMeasurementCleanupResult<T>> {
-  const capture = stopAndReadDiagnostics();
-
-  try {
-    await restoreAppState();
-    return { capture, restorationError: null };
-  } catch (error) {
-    return { capture, restorationError: error };
+export async function finalizeRun<Capture>({
+  failure,
+  drain,
+  screenshot,
+  validate,
+  restore,
+  writeArtifact,
+  cleanupSession,
+  describeError,
+  log,
+}: RunFinalization<Capture>): Promise<void> {
+  let capture: Capture | null = null;
+  let failureDetail = failure;
+  function recordFailure(message: string): void {
+    failureDetail = failureDetail ? `${failureDetail} ${message}` : message;
+    log(message);
   }
-}
-
-export function appendAppStateRestorationFailure(
-  currentFailure: string | null,
-  restorationDetail: string,
-): string {
-  const restorationFailure = `App-state restoration failed: ${restorationDetail} The next run may not start from clean Swaps state.`;
-  return currentFailure
-    ? `${currentFailure} ${restorationFailure}`
-    : restorationFailure;
+  try {
+    try {
+      if (drain) capture = drain();
+    } catch (error) {
+      recordFailure(`Diagnostics drain failed: ${describeError(error)}`);
+    }
+    try {
+      screenshot?.();
+    } catch (error) {
+      recordFailure(`Screenshot failed: ${describeError(error)}`);
+    }
+    if (capture !== null && !failureDetail) {
+      try {
+        validate?.(capture);
+      } catch (error) {
+        recordFailure(`Quote validation failed: ${describeError(error)}`);
+      }
+    }
+    try {
+      await restore?.();
+    } catch (error) {
+      recordFailure(
+        `App-state restoration failed: ${describeError(error)}. The next run may not start from clean Swaps state.`,
+      );
+    }
+    try {
+      writeArtifact(capture, failureDetail);
+    } catch (error) {
+      recordFailure(`Could not write artifact: ${describeError(error)}`);
+    }
+  } finally {
+    try {
+      cleanupSession?.();
+    } catch (error) {
+      recordFailure(`mm session cleanup failed: ${describeError(error)}`);
+    }
+  }
+  if (failureDetail) throw new Error(failureDetail);
 }
 
 export function parseMetroPort(argv: string[]): number {
@@ -232,14 +326,30 @@ export function parseMetroPort(argv: string[]): number {
   }
 
   const value = Number(argv[flagIndex + 1]);
-  if (!Number.isInteger(value) || value <= 0 || value > 65_535) {
+  if (!Number.isInteger(value) || value <= 0 || value > MAX_PORT) {
     throw new Error('--metro-port must be an integer between 1 and 65535');
   }
   return value;
 }
 
-export function buildMmSessionProbeArgs(): string[] {
-  return ['describe-screen'];
+export function requireSessionMetroPort(
+  output: unknown,
+  requested: number,
+): void {
+  const port = isRecord(output) ? output.sessionMetroPort : undefined;
+  if (
+    typeof port !== 'number' ||
+    !Number.isInteger(port) ||
+    port <= 0 ||
+    port > MAX_PORT
+  ) {
+    throw new Error('Could not verify the active mm session’s Metro port.');
+  }
+  if (port !== requested) {
+    throw new Error(
+      `The active mm session uses Metro port ${port}, but the run requested ${requested}. Use --metro-port ${port} or relaunch mm on ${requested}.`,
+    );
+  }
 }
 
 export function formatMmSessionSetupCommand(metroPort: number): string {

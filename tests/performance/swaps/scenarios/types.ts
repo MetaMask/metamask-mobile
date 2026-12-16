@@ -1,3 +1,8 @@
+import type {
+  QuoteVariants,
+  ScenarioInputSnapshot,
+} from '../capture/hermes-collector';
+
 export interface ScenarioMetadata {
   id: string;
   number: string;
@@ -37,7 +42,8 @@ export interface ScenarioContext {
     timeoutMessage?: string,
   ): Promise<string>;
   getVisibleText(testId: string, allowFailure?: boolean): string | null;
-  getExactScreenText(testId: string): string | null;
+  readScenarioInput(): ScenarioInputSnapshot;
+  readQuoteVariants(): QuoteVariants;
   delay(durationMs: number): Promise<void>;
   now(): number;
   measurePhase(

@@ -89,8 +89,7 @@ export function summarizeCapture(
       phase.name,
       capture.network.filter(
         (entry) =>
-          entry.timestamp >= phase.startedAt &&
-          entry.timestamp <= phase.endedAt,
+          entry.timestamp >= phase.startedAt && entry.timestamp < phase.endedAt,
       ).length,
     ]),
   );

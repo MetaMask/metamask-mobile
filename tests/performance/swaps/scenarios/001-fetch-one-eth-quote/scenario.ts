@@ -1,3 +1,4 @@
+import type { ScenarioInputSnapshot } from '../../capture/hermes-collector';
 import {
   ScenarioContext,
   ScenarioPhase,
@@ -11,6 +12,29 @@ const QUOTE_TIMEOUT_MS = 30_000;
 const QUOTE_POLL_INTERVAL_MS = 350;
 const ETHEREUM_USDC_CONTRACT = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
 const SOURCE_AMOUNT = '1';
+
+function requireEmptyMainnetEthInput(
+  context: ScenarioContext,
+): Pick<ScenarioInputSnapshot, 'chainId' | 'denomination'> {
+  const { chainId, isNative, denomination, amount } =
+    context.readScenarioInput();
+  if (chainId !== 'eip155:1' || !isNative) {
+    throw new Error(
+      'Expected native Ethereum Mainnet ETH as the source. Switch Wallet to Ethereum and retry.',
+    );
+  }
+  if (denomination !== 'token_amount') {
+    throw new Error(
+      'Expected the Swaps input to be denominated in ETH. Switch out of fiat mode and retry.',
+    );
+  }
+  if (amount && !/^0+(?:\.0*)?$/u.test(amount)) {
+    throw new Error(
+      'Expected an empty source amount before measurement. Leave Swaps through its back button before retrying.',
+    );
+  }
+  return { chainId, denomination };
+}
 
 export function hasPositiveNumericValue(text: string | null): boolean {
   if (!text) {
@@ -48,6 +72,7 @@ async function runScenario001(
   walletSwapButton: string,
 ): Promise<ScenarioRunResult> {
   const phases: ScenarioPhase[] = [];
+  const variants = context.readQuoteVariants();
 
   context.log('opening Swaps');
   phases.push(
@@ -57,25 +82,7 @@ async function runScenario001(
     }),
   );
 
-  const initialSourceAmountText = context.getVisibleText(
-    SCENARIO_001_LOCATORS.sourceAmountInput,
-  );
-  if (hasPositiveNumericValue(initialSourceAmountText)) {
-    throw new Error(
-      `Expected an empty source amount before measurement, but found ${JSON.stringify(
-        initialSourceAmountText,
-      )}. Leave Swaps through its back button before retrying.`,
-    );
-  }
-
-  const sourceTokenText = context.getExactScreenText(
-    SCENARIO_001_LOCATORS.sourceTokenSelector,
-  );
-  if (!sourceTokenText?.toUpperCase().includes('ETH')) {
-    throw new Error(
-      'Expected ETH as the source token. Switch the Wallet to Ethereum and retry.',
-    );
-  }
+  requireEmptyMainnetEthInput(context);
 
   context.log('searching for Ethereum USDC by contract address');
   phases.push(
@@ -104,6 +111,8 @@ async function runScenario001(
     }),
   );
 
+  // Rates and the effective denomination can change while the picker is open.
+  const { chainId, denomination } = requireEmptyMainnetEthInput(context);
   context.log('entering 1 ETH and waiting for the first quote');
   phases.push(
     await context.measurePhase('fetch-first-quote', async () => {
@@ -118,10 +127,13 @@ async function runScenario001(
     preconditions: {
       walletUnlocked: true,
       sourceAmountInitiallyEmpty: true,
-      sourceTokenText,
+      sourceChainId: chainId,
+      sourceAsset: 'native',
+      sourceDenomination: denomination,
       destinationToken: 'USDC',
       destinationSelection: 'contract-address-search',
       sourceAmount: SOURCE_AMOUNT,
+      ...variants,
     },
   };
 }

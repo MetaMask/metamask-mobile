@@ -4,6 +4,15 @@ import {
   summarizeNetworkRequestCounts,
 } from './summarize';
 
+function formatRequestMilestone(
+  milestoneAt: number | undefined,
+  requestStartedAt: number,
+): string {
+  return milestoneAt === undefined
+    ? '—'
+    : `${milestoneAt - requestStartedAt} ms`;
+}
+
 export function formatArtifactMarkdown(
   artifact: SwapsPerformanceArtifact,
 ): string {
@@ -50,9 +59,8 @@ export function formatArtifactMarkdown(
   );
 
   lines.push('', '## Network request counts', '');
-  const networkRequestCounts = summarizeNetworkRequestCounts(
-    artifact.capture?.network ?? [],
-  );
+  const network = artifact.capture?.network ?? [];
+  const networkRequestCounts = summarizeNetworkRequestCounts(network);
   if (networkRequestCounts.length === 0) {
     lines.push('No network requests captured.');
   } else {
@@ -64,6 +72,34 @@ export function formatArtifactMarkdown(
         } | ${entry.count} |`,
       );
     }
+  }
+
+  const quoteStreamRows = network.flatMap((entry) => {
+    const { quoteStream, timestamp } = entry;
+    if (!quoteStream) {
+      return [];
+    }
+
+    return [
+      `| ${entry.method} ${entry.host}${entry.path} | ${
+        quoteStream.matchesScenarioRequest ? 'Yes' : 'No'
+      } | ${formatRequestMilestone(
+        quoteStream.headersAt,
+        timestamp,
+      )} | ${formatRequestMilestone(quoteStream.firstQuoteAt, timestamp)} |`,
+    ];
+  });
+  if (quoteStreamRows.length > 0) {
+    lines.push(
+      '',
+      '## Quote stream milestones',
+      '',
+      'Elapsed from request start.',
+      '',
+      '| Request | Scenario match | Headers | First quote |',
+      '| --- | --- | ---: | ---: |',
+      ...quoteStreamRows,
+    );
   }
 
   lines.push('', '## Findings', '');

@@ -56,12 +56,38 @@ const TARGETS: InstrumentationTarget[] = [
       {
         label: 'BridgeMarketViewContent diagnostics import',
         before: `import { BridgeTabKey } from '../BridgeView.constants';\n`,
-        after: `import { BridgeTabKey } from '../BridgeView.constants';\nimport { recordSwapsPerformanceRender } from '../../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
+        after: `import { BridgeTabKey } from '../BridgeView.constants';\nimport { recordSwapsPerformanceRender, recordSwapsPerformanceScenarioInput } from '../../../utils/swapsPerformanceDiagnostics'; // ${INSTRUMENTATION_MARKER}\n`,
       },
       {
         label: 'BridgeMarketViewContent render probe',
         before: `}) => {\n  const [isNearBottom, setIsNearBottom] = useState(false);\n`,
         after: `}) => {\n  // ${INSTRUMENTATION_MARKER}:start BridgeMarketViewContent\n  recordSwapsPerformanceRender('BridgeMarketViewContent');\n  // ${INSTRUMENTATION_MARKER}:end BridgeMarketViewContent\n  const [isNearBottom, setIsNearBottom] = useState(false);\n`,
+      },
+      {
+        label: 'BridgeMarketViewContent source input probe',
+        before: `    onSourceAmountChange: handleSourceAmountChange,\n  });\n  const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;\n`,
+        after: `    onSourceAmountChange: handleSourceAmountChange,\n  });\n  // ${INSTRUMENTATION_MARKER}:start scenario input\n  recordSwapsPerformanceScenarioInput(\n    sourceToken,\n    sourceAmountInput.isFiatMode,\n    sourceAmountInput.balanceCheckAmount,\n  );\n  // ${INSTRUMENTATION_MARKER}:end scenario input\n  const { resetToTokenMode, syncFiatAmountToTokenAmount } = sourceAmountInput;\n`,
+      },
+    ],
+  },
+  {
+    relativePath:
+      'app/core/Engine/controllers/bridge-controller/bridge-controller-init.ts',
+    replacements: [
+      {
+        label: 'Bridge controller diagnostics imports',
+        before: `import packageJSON from '../../../../../package.json';\n`,
+        after: `import packageJSON from '../../../../../package.json';\n// ${INSTRUMENTATION_MARKER}:start quote diagnostics imports\nimport { fetchSwapsPerformanceQuoteStream, registerSwapsPerformanceQuoteVariants } from '../../../../components/UI/Bridge/utils/swapsPerformanceDiagnostics';\nimport { CONNECTION_WARMUP_AB_KEY, SELECT_ASSET_INPUT_CACHE_AB_KEY } from '../../../../components/UI/Bridge/utils/firstQuoteFlushAbTestConfig';\n// ${INSTRUMENTATION_MARKER}:end quote diagnostics imports\n`,
+      },
+      {
+        label: 'Bridge controller quote variants accessor',
+        before: `const { version: clientVersion } = packageJSON;\n`,
+        after: `const { version: clientVersion } = packageJSON;\n\n// ${INSTRUMENTATION_MARKER}:start quote variants\nregisterSwapsPerformanceQuoteVariants(() => {\n  const state = ReduxService.store.getState();\n  return {\n    connectionWarmup: selectFirstQuoteAbTestVariant(state, CONNECTION_WARMUP_AB_KEY),\n    immediateFirstQuoteFetch: selectFirstQuoteAbTestVariant(state, IMMEDIATE_FIRST_QUOTE_FETCH_AB_KEY),\n    yieldAfterFirstQuote: selectFirstQuoteAbTestVariant(state, YIELD_AFTER_FIRST_QUOTE_AB_KEY),\n    selectAssetInputCache: selectFirstQuoteAbTestVariant(state, SELECT_ASSET_INPUT_CACHE_AB_KEY),\n  };\n});\n// ${INSTRUMENTATION_MARKER}:end quote variants\n`,
+      },
+      {
+        label: 'Bridge controller expo quote stream probe',
+        before: `    if (!traceId) {\n      return expoFetch(urlString, options);\n    }\n    const response = await expoFetch(urlString, options);\n`,
+        after: `    // ${INSTRUMENTATION_MARKER}:start expo quote stream\n    if (!traceId) {\n      return fetchSwapsPerformanceQuoteStream(urlString, options, expoFetch);\n    }\n    const response = await fetchSwapsPerformanceQuoteStream(urlString, options, expoFetch);\n    // ${INSTRUMENTATION_MARKER}:end expo quote stream\n`,
       },
     ],
   },
@@ -219,7 +245,7 @@ export function getInstrumentationStatus(
 }
 
 /**
- * Inserts temporary, opt-in Swaps render probes into development source.
+ * Inserts temporary, opt-in Swaps diagnostics into development source.
  *
  * @param repoRoot - Absolute or relative MetaMask Mobile repository root.
  */
@@ -284,7 +310,7 @@ export function prepareInstrumentation(
 }
 
 /**
- * Removes only the exact temporary Swaps render probes inserted by prepare.
+ * Removes only the exact temporary Swaps diagnostics inserted by prepare.
  *
  * @param repoRoot - Absolute or relative MetaMask Mobile repository root.
  */

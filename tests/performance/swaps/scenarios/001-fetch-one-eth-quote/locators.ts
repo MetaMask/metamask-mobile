@@ -14,7 +14,6 @@ export const SCENARIO_001_LOCATORS = {
   allNetworksLabel: 'All',
   // iOS exposes the pressable wrapper; tapping it focuses the search input.
   tokenSearch: TEXTFIELD_TEST_ID,
-  sourceTokenSelector: BridgeViewSelectorsIDs.SOURCE_TOKEN_AREA,
   sourceAmountInput: BridgeViewSelectorsIDs.SOURCE_TOKEN_INPUT,
   destinationTokenSelector: BridgeViewSelectorsIDs.DESTINATION_TOKEN_AREA,
   destinationAmountInput: BridgeViewSelectorsIDs.DESTINATION_TOKEN_INPUT,

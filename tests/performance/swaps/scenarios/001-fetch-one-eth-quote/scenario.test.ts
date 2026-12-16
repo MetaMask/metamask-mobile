@@ -1,8 +1,21 @@
+import type { ScenarioInputSnapshot } from '../../capture/hermes-collector';
 import { ScenarioContext, ScenarioPhase } from '../types';
 import { SCENARIO_001_LOCATORS } from './locators';
 import { hasPositiveNumericValue, scenario001 } from './scenario';
 
 const [walletSwap, gridSwap] = SCENARIO_001_LOCATORS.openSwaps;
+const mainnetEthInput = {
+  chainId: 'eip155:1',
+  isNative: true,
+  denomination: 'token_amount',
+  amount: null,
+} as const;
+const quoteVariants = {
+  connectionWarmup: 'control',
+  immediateFirstQuoteFetch: 'control',
+  yieldAfterFirstQuote: 'treatment',
+  selectAssetInputCache: 'control',
+};
 
 function createContext(): {
   context: ScenarioContext;
@@ -20,11 +33,9 @@ function createContext(): {
     typeTestId: jest.fn(),
     waitForTestId: jest.fn(),
     waitForVisibleTestId: async (testIds) => testIds[0],
-    getVisibleText: (testId) =>
-      testId === SCENARIO_001_LOCATORS.sourceAmountInput
-        ? '0 ETH'
-        : '1.25 USDC',
-    getExactScreenText: () => 'ETH',
+    getVisibleText: () => '1.25 USDC',
+    readScenarioInput: () => mainnetEthInput,
+    readQuoteVariants: () => quoteVariants,
     findVisibleTestId: () => null,
     delay: async () => undefined,
     now: () => timestamp,
@@ -64,10 +75,13 @@ describe('Scenario 001', () => {
     expect(result.preconditions).toEqual({
       walletUnlocked: true,
       sourceAmountInitiallyEmpty: true,
-      sourceTokenText: 'ETH',
+      sourceChainId: 'eip155:1',
+      sourceAsset: 'native',
+      sourceDenomination: 'token_amount',
       destinationToken: 'USDC',
       destinationSelection: 'contract-address-search',
       sourceAmount: '1',
+      ...quoteVariants,
     });
   });
 
@@ -93,7 +107,10 @@ describe('Scenario 001', () => {
 
   it('rejects a prepopulated source amount before selecting a destination', async () => {
     const { context, clicks } = createContext();
-    context.getVisibleText = () => '1 ETH';
+    context.readScenarioInput = (): ScenarioInputSnapshot => ({
+      ...mainnetEthInput,
+      amount: '1',
+    });
 
     await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
       'Expected an empty source amount before measurement',
@@ -103,20 +120,30 @@ describe('Scenario 001', () => {
     );
   });
 
-  it('rejects a non-ETH source token', async () => {
+  it.each([
+    ['Base ETH', { chainId: 'eip155:8453' }, 'native Ethereum Mainnet ETH'],
+    ['Mainnet ERC-20', { isNative: false }, 'native Ethereum Mainnet ETH'],
+    [
+      'fiat mode',
+      { denomination: 'fiat_value' as const },
+      'denominated in ETH',
+    ],
+  ])('does not enter an amount for %s', async (_label, input, message) => {
     const { context } = createContext();
-    context.getExactScreenText = () => 'POL';
+    context.readScenarioInput = (): ScenarioInputSnapshot => ({
+      ...mainnetEthInput,
+      ...input,
+    });
 
-    await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
-      'Expected ETH as the source token',
-    );
+    await expect(scenario001.run(context, walletSwap)).rejects.toThrow(message);
+    expect(context.clickButtonByLabel).not.toHaveBeenCalled();
   });
 
   it('fails when a positive quote does not appear before the deadline', async () => {
     const { context } = createContext();
     let now = 0;
-    context.getVisibleText = () => '0';
-    context.now = () => {
+    context.getVisibleText = (): string => '0';
+    context.now = (): number => {
       now += 10_000;
       return now;
     };
@@ -129,16 +156,16 @@ describe('Scenario 001', () => {
   it('closes the token selector before returning to Wallet', async () => {
     const { context } = createContext();
     let visibleTestId: string = SCENARIO_001_LOCATORS.tokenSearch;
-    context.findVisibleTestId = (testIds) =>
+    context.findVisibleTestId = (testIds): string | null =>
       testIds.includes(visibleTestId) ? visibleTestId : null;
-    context.waitForVisibleTestId = async (testIds) => {
+    context.waitForVisibleTestId = async (testIds): Promise<string> => {
       const found = context.findVisibleTestId(testIds);
       if (found === null) {
         throw new Error('Expected screen is not visible');
       }
       return found;
     };
-    context.clickTestId = (testId) => {
+    context.clickTestId = (testId): void => {
       if (
         testId === SCENARIO_001_LOCATORS.swapsBack &&
         testId === visibleTestId
@@ -146,7 +173,7 @@ describe('Scenario 001', () => {
         visibleTestId = gridSwap;
       }
     };
-    context.clickTestIdAbove = (testId, anchorTestId) => {
+    context.clickTestIdAbove = (testId, anchorTestId): void => {
       if (
         testId === SCENARIO_001_LOCATORS.tokenSelectorHeaderIcon &&
         anchorTestId === visibleTestId

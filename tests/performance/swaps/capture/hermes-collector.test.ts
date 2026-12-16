@@ -2,6 +2,7 @@ import {
   buildDrainDiagnosticsExpression,
   buildInstallDiagnosticsExpression,
   extractCdpEvaluationValue,
+  isRuntimeNetworkEntry,
   parseRuntimeCapture,
 } from './hermes-collector';
 
@@ -60,5 +61,35 @@ describe('Swaps performance Hermes collector', () => {
     const result = parseRuntimeCapture(value);
 
     expect(result).toBeNull();
+  });
+
+  it('accepts a failed quote stream entry without response milestones', () => {
+    expect(
+      isRuntimeNetworkEntry({
+        timestamp: 100,
+        method: 'GET',
+        host: 'bridge.test',
+        path: '/getQuoteStream',
+        quoteStream: { matchesScenarioRequest: false },
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    null,
+    {},
+    { matchesScenarioRequest: 'true' },
+    { matchesScenarioRequest: true, headersAt: '100' },
+    { matchesScenarioRequest: true, firstQuoteAt: '100' },
+  ])('rejects malformed quote stream milestones (%j)', (quoteStream) => {
+    expect(
+      isRuntimeNetworkEntry({
+        timestamp: 100,
+        method: 'GET',
+        host: 'bridge.test',
+        path: '/getQuoteStream',
+        quoteStream,
+      }),
+    ).toBe(false);
   });
 });

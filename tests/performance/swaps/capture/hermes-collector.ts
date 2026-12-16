@@ -1,4 +1,7 @@
-import { SWAPS_PERFORMANCE_DIAGNOSTICS_KEY } from './render-probe-template';
+import {
+  SWAPS_PERFORMANCE_DIAGNOSTICS_KEY,
+  SWAPS_PERFORMANCE_QUOTE_VARIANTS_KEY,
+} from './render-probe-template';
 
 export interface RuntimeMarker {
   name: string;
@@ -14,6 +17,25 @@ export interface RuntimeNetworkEntry {
   durationMs?: number;
   rpcMethod?: string;
   error?: string;
+  quoteStream?: {
+    headersAt?: number;
+    firstQuoteAt?: number;
+    matchesScenarioRequest: boolean;
+  };
+}
+
+export interface ScenarioInputSnapshot {
+  chainId: string;
+  isNative: boolean;
+  denomination: 'token_amount' | 'fiat_value';
+  amount: string | null;
+}
+
+export interface QuoteVariants {
+  connectionWarmup: string;
+  immediateFirstQuoteFetch: string;
+  yieldAfterFirstQuote: string;
+  selectAssetInputCache: string;
 }
 
 export interface RuntimeConsoleEntry {
@@ -56,7 +78,14 @@ export function isRuntimeNetworkEntry(
     typeof value.timestamp === 'number' &&
     typeof value.method === 'string' &&
     typeof value.host === 'string' &&
-    typeof value.path === 'string'
+    typeof value.path === 'string' &&
+    (value.quoteStream === undefined ||
+      (isRecord(value.quoteStream) &&
+        typeof value.quoteStream.matchesScenarioRequest === 'boolean' &&
+        (value.quoteStream.headersAt === undefined ||
+          typeof value.quoteStream.headersAt === 'number') &&
+        (value.quoteStream.firstQuoteAt === undefined ||
+          typeof value.quoteStream.firstQuoteAt === 'number')))
   );
 }
 
@@ -160,7 +189,7 @@ export function buildInstallDiagnosticsExpression(): string {
       } catch (error) {
         var match = /^https?:\\/\\/([^/?#]+)([^?#]*)/.exec(raw);
         return match
-          ? { host: match[1], path: sanitizePath(match[2]) }
+          ? { host: match[1].split('@').pop(), path: sanitizePath(match[2]) }
           : { host: 'unknown', path: '/unparseable' };
       }
     }
@@ -291,6 +320,20 @@ export function buildInstallDiagnosticsExpression(): string {
       startedAt: root[key].startedAt
     });
   })()`;
+}
+
+/** Builds the expression that reads the latest rendered source input. */
+export function buildReadScenarioInputExpression(): string {
+  return `(function(){var capture=globalThis[${JSON.stringify(
+    SWAPS_PERFORMANCE_DIAGNOSTICS_KEY,
+  )}];return JSON.stringify((capture && capture.scenarioInput) || null);})()`;
+}
+
+/** Builds the expression that lazily resolves the current quote variants. */
+export function buildReadQuoteVariantsExpression(): string {
+  return `(function(){var read=globalThis[${JSON.stringify(
+    SWAPS_PERFORMANCE_QUOTE_VARIANTS_KEY,
+  )}];return JSON.stringify(typeof read==='function' ? read() : null);})()`;
 }
 
 /** Builds the expression that disables and serializes the runtime collector. */

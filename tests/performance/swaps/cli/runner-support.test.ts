@@ -1,12 +1,13 @@
 import { BridgeViewSelectorsIDs } from '../../../../app/components/UI/Bridge/Views/BridgeView/BridgeView.testIds';
 import {
-  appendAppStateRestorationFailure,
+  captureBefore,
   extractInteractionText,
+  finalizeRun,
   findButtonByLabel,
   findVisibleRefAbove,
   findVisibleTestId,
   parseMetroPort,
-  stopDiagnosticsThenRestoreAppState,
+  requireSessionMetroPort,
 } from './runner-support';
 
 describe('Swaps performance runner support', () => {
@@ -141,53 +142,116 @@ describe('Swaps performance runner support', () => {
     );
   });
 
-  it('stops diagnostics before restoring app state', async () => {
+  it('rejects a Metro port different from the active session', () => {
+    const targets = { sessionMetroPort: 8081, metroPort: 8082 };
+    expect(() => requireSessionMetroPort(targets, 8082)).toThrow(
+      'uses Metro port 8081, but the run requested 8082',
+    );
+    expect(() => requireSessionMetroPort(undefined, 8081)).toThrow(
+      'Could not verify',
+    );
+    expect(() => requireSessionMetroPort(targets, 8081)).not.toThrow();
+  });
+
+  it('stops diagnostics before the screenshot and app restoration', async () => {
     const calls: string[] = [];
 
-    const result = await stopDiagnosticsThenRestoreAppState(
-      () => {
+    await finalizeRun({
+      failure: null,
+      drain: () => {
         calls.push('stop-diagnostics');
         return { renders: 3 };
       },
-      async () => {
+      screenshot: () => calls.push('screenshot'),
+      restore: async () => {
         calls.push('restore-app-state');
       },
-    );
-
-    expect(calls).toEqual(['stop-diagnostics', 'restore-app-state']);
-    expect(result).toEqual({
-      capture: { renders: 3 },
-      restorationError: null,
+      writeArtifact: () => calls.push('write-artifact'),
+      cleanupSession: () => calls.push('cleanup-session'),
+      describeError: String,
+      log: jest.fn(),
     });
+
+    expect(calls).toEqual([
+      'stop-diagnostics',
+      'screenshot',
+      'restore-app-state',
+      'write-artifact',
+      'cleanup-session',
+    ]);
   });
 
-  it('preserves the capture when app-state restoration fails', async () => {
-    const restorationError = new Error('back navigation failed');
+  it('restores Wallet and writes a failed artifact even when the drain fails', async () => {
+    const restore = jest.fn(async () => {
+      throw new Error('back navigation failed');
+    });
+    const writeArtifact = jest.fn();
+    const cleanupSession = jest.fn();
 
-    const result = await stopDiagnosticsThenRestoreAppState(
-      () => ({ renders: 3 }),
-      async () => {
-        throw restorationError;
+    await expect(
+      finalizeRun({
+        failure: 'Quote timed out.',
+        drain: () => {
+          throw new Error('CDP disconnected');
+        },
+        restore,
+        writeArtifact,
+        cleanupSession,
+        describeError: String,
+        log: jest.fn(),
+      }),
+    ).rejects.toThrow(
+      'Quote timed out. Diagnostics drain failed: Error: CDP disconnected',
+    );
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(writeArtifact).toHaveBeenCalledWith(
+      null,
+      expect.stringContaining('App-state restoration failed'),
+    );
+    expect(cleanupSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('still ends the mm session when writing the report fails', async () => {
+    const cleanupSession = jest.fn();
+
+    await expect(
+      finalizeRun({
+        failure: null,
+        writeArtifact: () => {
+          throw new Error('disk full');
+        },
+        cleanupSession,
+        describeError: String,
+        log: jest.fn(),
+      }),
+    ).rejects.toThrow('Could not write artifact: Error: disk full');
+    expect(cleanupSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('excludes work after quote visibility, including late completions', () => {
+    const request = {
+      timestamp: 90,
+      method: 'GET',
+      host: 'example.com',
+      path: '/test',
+    };
+    const result = captureBefore(
+      {
+        enabled: false,
+        startedAt: 10,
+        renders: { BridgeView: { count: 2, timestamps: [50, 103] } },
+        network: [
+          { ...request, status: 200, durationMs: 20 },
+          { ...request, timestamp: 101 },
+        ],
+        console: [{ timestamp: 104, level: 'warn', message: 'after quote' }],
+        markers: [],
       },
+      100,
     );
 
-    expect(result).toEqual({
-      capture: { renders: 3 },
-      restorationError,
-    });
-  });
-
-  it('turns a restoration error into a scenario failure', () => {
-    expect(
-      appendAppStateRestorationFailure(null, 'back navigation failed'),
-    ).toBe(
-      'App-state restoration failed: back navigation failed The next run may not start from clean Swaps state.',
-    );
-    expect(
-      appendAppStateRestorationFailure(
-        'Quote timed out.',
-        'back navigation failed',
-      ),
-    ).toContain('Quote timed out. App-state restoration failed');
+    expect(result.renders.BridgeView).toEqual({ count: 1, timestamps: [50] });
+    expect(result.network).toEqual([request]);
+    expect(result.console).toEqual([]);
   });
 });

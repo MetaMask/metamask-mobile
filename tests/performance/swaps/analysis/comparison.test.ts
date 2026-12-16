@@ -282,6 +282,23 @@ describe('Swaps performance comparison', () => {
     );
   });
 
+  it('rejects runs with different resolved connection warmup variants', () => {
+    const first = createArtifact({
+      id: 'control',
+      createdAt: '2026-08-11T00:00:00.000Z',
+      preconditions: { connectionWarmup: 'control' },
+    });
+    const second = createArtifact({
+      id: 'treatment',
+      createdAt: '2026-08-11T00:01:00.000Z',
+      preconditions: { connectionWarmup: 'treatment' },
+    });
+
+    expect(() => compareSwapsPerformanceArtifacts([first, second])).toThrow(
+      'Run treatment has different persisted preconditions',
+    );
+  });
+
   it('requires at least two successful runs', () => {
     const passed = createArtifact({
       id: 'passed',

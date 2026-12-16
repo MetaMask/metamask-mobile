@@ -92,6 +92,39 @@ describe('Swaps performance summary', () => {
     expect(result.consoleErrors).toBe(1);
   });
 
+  it('attributes a shared boundary to the next phase and excludes the final end', () => {
+    const phases: ScenarioPhase[] = [
+      { name: 'open-swaps', startedAt: 100, endedAt: 200, durationMs: 100 },
+      {
+        name: 'fetch-first-quote',
+        startedAt: 200,
+        endedAt: 300,
+        durationMs: 100,
+      },
+    ];
+    const capture: RuntimeCapture = {
+      enabled: false,
+      startedAt: 90,
+      markers: [],
+      renders: {},
+      network: [200, 300].map((timestamp) => ({
+        timestamp,
+        method: 'GET',
+        host: 'example.test',
+        path: '/quote',
+      })),
+      console: [],
+    };
+
+    const result = summarizeCapture(capture, phases);
+
+    expect(result.networkRequestsByPhase).toEqual({
+      'open-swaps': 0,
+      'fetch-first-quote': 1,
+    });
+    expect(result.networkRequests).toBe(2);
+  });
+
   it('groups request counts by sanitized request identity', () => {
     const entries = [
       {
