@@ -88,8 +88,8 @@ const DEPENDENCIES_TO_TRANSPILE = [
   'expo(nent)?',
   '@expo(nent)?/.*',
   '@noble/.*',
-  // 10.x nests ESM-only @noble/hashes under @metamask/transaction-controller.
-  '@ethereumjs/util',
+  // The 10.x EthereumJS packages load nested ESM-only @noble/hashes.
+  '@ethereumjs/(?:common|tx|util)',
   '@nktkas/hyperliquid',
   '@metamask/abi-utils',
   '@metamask/account-tree-controller',

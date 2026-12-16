@@ -1,14 +1,12 @@
-import {
-  MpcMoneyKeyring as MpcMoneyKeyringV2,
-  type MpcMoneyKeyringOptions,
-} from '@metamask/eth-money-mpc-keyring/v2';
+import { MpcMoneyKeyring as MpcMoneyKeyringV2 } from '@metamask/eth-money-mpc-keyring/v2';
 import { MpcMoneyKeyring } from '@metamask/eth-money-mpc-keyring';
+import type { KeyringV2Builder } from '@metamask/keyring-controller';
 import { buildMpcMoneyKeyringV2Builder } from './mpc-money-keyring-builder';
 
 const legacyKeyring = {
   type: MpcMoneyKeyring.type,
   getAccounts: jest.fn(async () => []),
-} as unknown as MpcMoneyKeyringOptions['legacyKeyring'];
+} as unknown as Parameters<KeyringV2Builder>[0];
 
 describe('buildMpcMoneyKeyringV2Builder', () => {
   it('is keyed by the legacy MPC money keyring type, which is how the controller dispatches it', () => {
