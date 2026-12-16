@@ -98,11 +98,11 @@ describe('handleActivityDetailsUrl', () => {
     metadata: { name: 'Savings EVM' },
   };
   const groupA = {
-    id: 'group-a',
+    id: 'entropy:wallet-1/0' as const,
     metadata: { name: 'Account 1' },
   };
   const groupB = {
-    id: 'group-b',
+    id: 'entropy:wallet-1/1' as const,
     metadata: { name: 'Account 2' },
   };
   const txHash = `0x${'aB'.repeat(32)}`;
