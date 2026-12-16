@@ -609,9 +609,9 @@ const isAccountSetupUnavailable = async (
  * Resumes a persisted KYC session, hydrates VBA onboarding facts, and picks
  * the next destination. Does not navigate, sign, or create an autoramp. A
  * missing wallet, a failed session resume, or a thrown hydrate returns
- * `{ status: 'error' }`. A verified customer who is not offered the market's
- * destination goes straight to the unavailable screen instead of Identity
- * verified.
+ * `{ status: 'error' }`. A verified customer whose market destination is not
+ * covered by the standing delegation, or is not offered, goes straight to the
+ * unavailable screen instead of Identity verified.
  *
  * @param source - Caller/entry point for error telemetry.
  */

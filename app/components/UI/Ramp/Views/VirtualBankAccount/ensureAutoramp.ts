@@ -100,6 +100,9 @@ const isAccountCreateFailure = (autoramp: AutorampCursor) =>
 const knownCurrency = (autoramp: AutorampCursor): string | undefined =>
   autoramp.depositRailsSummary?.currency;
 
+const routeCurrency = (autoramp: AutorampCursor): string | undefined =>
+  autoramp.sourceCurrency ?? knownCurrency(autoramp);
+
 /**
  * First autoramp for this wallet that is not Rejected or Cancelled and serves
  * the requested route. Core's `autorampRouteMatches` decides what serves it, so
@@ -128,13 +131,12 @@ export const findUsableAutoramp = <T extends AutorampCursor>(
       {
         // Core reads the route's fiat before the deposit-rail summary; resolving
         // it here keeps the mobile cursor's looser summary type out of core.
-        sourceCurrency: autoramp.sourceCurrency ?? knownCurrency(autoramp),
+        sourceCurrency: routeCurrency(autoramp),
         destination: autoramp.destination,
       },
       route,
     );
-  const hasKnownFiat = (autoramp: T) =>
-    Boolean(autoramp.sourceCurrency ?? knownCurrency(autoramp));
+  const hasKnownFiat = (autoramp: T) => Boolean(routeCurrency(autoramp));
   return (
     usable.find(
       (autoramp) =>
@@ -154,7 +156,7 @@ const isTerminalForCurrency = (
 ): boolean =>
   isForWallet(autoramp, walletAddress) &&
   isTerminal(autoramp) &&
-  knownCurrency(autoramp) === sourceCurrency;
+  routeCurrency(autoramp) === sourceCurrency;
 
 const readAutoramps = (): AutorampCursor[] =>
   Engine.context.RampsController.state?.autoramps ?? [];
@@ -169,7 +171,7 @@ const throwExistingAccountCreateFailure = (
       isForWallet(autoramp, walletAddress) && isAccountCreateFailure(autoramp),
   );
   const failedAutoramp = failedAutoramps.find(
-    (autoramp) => knownCurrency(autoramp) === sourceCurrency,
+    (autoramp) => routeCurrency(autoramp) === sourceCurrency,
   );
   const result = getAccountCreateFiatFailureResult(failedAutoramp?.status);
   if (result) {
@@ -246,8 +248,8 @@ const getRailReadiness = async (
 /**
  * Creates the autoramp only once its deposit rail is Active, so MoonPay never
  * answers the create with a 422. A pending rail keeps the user waiting. A
- * customer who is not offered the destination fails without sending the
- * create.
+ * customer whose destination the standing delegation does not cover, or who is
+ * not offered it, fails without sending the create.
  */
 const createAutorampWhenRailActive = async (
   walletAddress: string,

@@ -300,8 +300,8 @@ const MoneyHomeView = () => {
   // screen hydrates and forwards to the first incomplete module.
   const usableVbaAutoramp = useSelector(selectUsableVbaAutoramp);
   // Identity verified leads to account setup, which cannot finish when the
-  // customer is not offered the market's destination, so check before showing
-  // the card.
+  // market's destination is not covered by the standing delegation or is not
+  // offered to the customer, so check before showing the card.
   const vbaAutorampAvailability = useVbaAutorampAvailability(
     vbaHomeCard.type === 'identity_verified' && !usableVbaAutoramp,
     vbaMarket?.currency,

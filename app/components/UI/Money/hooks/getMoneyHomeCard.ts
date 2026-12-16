@@ -44,7 +44,7 @@ export interface MoneyHomeCardInputs {
   isKycDecisionDismissed: boolean;
   /** The autoramp destination check for Identity verified is still running. */
   isMusdAvailabilityLoading: boolean;
-  /** The customer is not offered the market's destination, so account setup cannot finish. */
+  /** The standing delegation does not cover the market's destination, or the customer is not offered it. */
   isMusdUnavailable: boolean;
 }
 
@@ -56,8 +56,9 @@ export interface MoneyHomeCardInputs {
  * until the user dismisses it. Everything else waits for both balances. Get
  * started and Identity verified give way once the Money account is funded. A
  * usable autoramp shows nothing until then. Identity verified also gives way
- * when the customer is not offered the market's destination, since its CTA
- * could only end on the unsupported region screen.
+ * when the market's destination is not covered by the standing delegation or
+ * is not offered to the customer, since its CTA could only end on the
+ * unsupported region screen.
  *
  * @param inputs - Eligibility, balances, VBA card, and card-step state.
  * @returns The one card to mount, or `none`.

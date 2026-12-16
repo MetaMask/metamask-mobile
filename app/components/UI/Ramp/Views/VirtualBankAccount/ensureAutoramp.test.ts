@@ -132,12 +132,12 @@ describe('ensureAutoramp', () => {
   });
 
   it.each([
-    ['USD', MUSD_ON_MONAD],
-    ['BRL', MUSD_ON_MONAD],
-    ['EUR', USDC_ON_MONAD],
+    ['USD', 'mUSD on Monad', MUSD_ON_MONAD],
+    ['BRL', 'mUSD on Monad', MUSD_ON_MONAD],
+    ['EUR', 'USDC on Monad', USDC_ON_MONAD],
   ] as const)(
     'creates the autoramp in %s to %s',
-    async (currency, destination) => {
+    async (currency, _destinationLabel, destination) => {
       await expect(ensureAutoramp('0xabc', currency)).resolves.toBe('ready');
 
       expect(mockRailReadiness).toHaveBeenCalledWith(
@@ -409,6 +409,21 @@ describe('ensureAutoramp', () => {
     );
   });
 
+  it.each(['RegistrationFailed', 'AuthorizationFailed'] as const)(
+    'surfaces an existing %s autoramp that names only its sourceCurrency',
+    async (status) => {
+      setAutoramps([{ walletAddress: '0xabc', status, sourceCurrency: 'BRL' }]);
+
+      await expect(ensureAutoramp('0xabc', 'BRL')).rejects.toEqual(
+        expect.objectContaining({
+          result: { kind: 'fiat', status },
+        }),
+      );
+      expect(mockHydrate).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
+    },
+  );
+
   it('does not treat a rejected BRL autoramp as terminal for a USD request', async () => {
     setAutoramps([
       {
@@ -435,6 +450,15 @@ describe('ensureAutoramp', () => {
         status: 'Cancelled',
         depositRailsSummary: { currency: 'BRL' },
       },
+    ]);
+
+    await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('terminal');
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not replace a rejected route named only by sourceCurrency', async () => {
+    setAutoramps([
+      { walletAddress: '0xabc', status: 'Rejected', sourceCurrency: 'BRL' },
     ]);
 
     await expect(ensureAutoramp('0xabc', 'BRL')).resolves.toBe('terminal');
