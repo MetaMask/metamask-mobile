@@ -9,7 +9,6 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../locales/i18n';
-import { Pressable } from '../../primitives/Pressable';
 import { View } from '../../primitives/View';
 import { Sheet, type SheetRef } from './Sheet';
 
@@ -53,15 +52,17 @@ export function CardOptionsSheet({ ref, showTransfer, showReplay }: Props) {
 
   return (
     <Sheet ref={ref}>
-      <Text variant={TextVariant.HeadingSm} className="px-4 pb-2 text-center">
+      <Text
+        variant={TextVariant.HeadingSm}
+        accessibilityRole="header"
+        className="px-4 pb-2 text-center"
+      >
         {strings('collectibles.card_details.options')}
       </Text>
       {options.map((option) => (
-        <Pressable
+        <View
           key={option.label}
-          accessibilityRole="button"
           className="flex-row items-center gap-4 px-4 py-3"
-          pressedClassName="bg-pressed"
         >
           <Icon
             name={option.iconName}
@@ -82,7 +83,7 @@ export function CardOptionsSheet({ ref, showTransfer, showReplay }: Props) {
             size={IconSize.Sm}
             color={IconColor.IconAlternative}
           />
-        </Pressable>
+        </View>
       ))}
     </Sheet>
   );

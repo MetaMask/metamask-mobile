@@ -34,7 +34,9 @@ function InfoRow({ label, value }: RowProps) {
         fontWeight={FontWeight.Medium}
         className="flex-1 text-right"
       >
-        {value || strings('collectibles.collection.no_value')}
+        {value === ''
+          ? strings('collectibles.collection.no_value')
+          : (value ?? strings('collectibles.collection.no_value'))}
       </Text>
     </View>
   );
