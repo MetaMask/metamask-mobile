@@ -38,9 +38,10 @@ export const QuoteErrorBanner = () => {
     navigateToMoneyHome();
   };
 
-  const moneyToken =
-    destToken?.isMoneyToken || srcToken?.isMoneyToken
-      ? (destToken ?? srcToken)
+  const moneyToken = destToken?.isMoneyToken
+    ? destToken
+    : srcToken?.isMoneyToken
+      ? srcToken
       : undefined;
   const moneyChainId = moneyToken?.chainId;
   const networkName = moneyChainId
