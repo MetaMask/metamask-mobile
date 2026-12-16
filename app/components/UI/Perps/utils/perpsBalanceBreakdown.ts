@@ -1,11 +1,11 @@
-import type { PerpsProviderType } from '@metamask/perps-controller';
-import { isPerpsVenueId } from '../constants/venueIds';
-import type { PerpsVenueBalance } from '../hooks/stream';
 import {
-  calculateCrossMarginAccountSummaryFromAccount,
   getCrossMarginRatioTone,
   type CrossMarginRatioTone,
-} from './crossMarginSummary';
+  type PerpsProviderType,
+} from '@metamask/perps-controller';
+import { isPerpsVenueId } from '../constants/venueIds';
+import type { PerpsVenueBalance } from '../hooks/stream';
+import { calculateCrossMarginAccountSummaryFromAccount } from './crossMarginSummary';
 
 /**
  * P&L of an exchange with no funds. The ticket spells it `-`. Missing or
@@ -81,8 +81,6 @@ export const getPerpsBalanceBreakdown = ({
 
 export interface PerpsVenueCardFigures {
   unrealizedPnl: number;
-  /** Return on equity, as the percentage the account state reports. */
-  roe: number;
   isFunded: boolean;
   accountRatio: number | undefined;
   maintenanceMargin: number | undefined;
@@ -99,7 +97,6 @@ export const getPerpsVenueCardFigures = (
   const summary = calculateCrossMarginAccountSummaryFromAccount(state);
   return {
     unrealizedPnl: Number.parseFloat(state.unrealizedPnl || '0'),
-    roe: Number.parseFloat(state.returnOnEquity || '0'),
     isFunded: isFundedPerpsVenue(venue),
     accountRatio: summary.accountRatio,
     maintenanceMargin: summary.maintenanceMargin,

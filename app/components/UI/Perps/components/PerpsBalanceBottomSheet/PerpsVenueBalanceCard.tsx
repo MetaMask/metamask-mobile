@@ -21,11 +21,8 @@ import {
   getPerpsVenueCardFigures,
   VENUE_UNFUNDED_PNL,
 } from '../../utils/perpsBalanceBreakdown';
-import {
-  formatPercentage,
-  formatPerpsBalance,
-  formatPnl,
-} from '../../utils/formatUtils';
+import { formatPerpsBalance } from '../../utils/formatUtils';
+import { formatAccountPnl } from '../../utils/positionDisplay';
 import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
 import PerpsProviderLogos from '../PerpsProviderLogos';
 import PerpsCrossMarginSummary, {
@@ -111,7 +108,6 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
   if (venue.status === 'available') {
     const {
       unrealizedPnl,
-      roe,
       isFunded,
       accountRatio,
       maintenanceMargin,
@@ -169,9 +165,7 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
               length={SensitiveTextLength.Short}
               testID={getPerpsBalanceVenueSelector.pnl(providerId)}
             >
-              {isFunded
-                ? `${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`
-                : VENUE_UNFUNDED_PNL}
+              {isFunded ? formatAccountPnl(venue.state) : VENUE_UNFUNDED_PNL}
             </SensitiveText>
           </Box>
         </Box>

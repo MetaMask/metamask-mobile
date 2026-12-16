@@ -146,35 +146,23 @@ describe('getPerpsBalanceBreakdown', () => {
 });
 
 describe('getPerpsVenueCardFigures', () => {
-  it('reads P&L and return on equity from the venue state', () => {
+  it('reads the unrealized P&L and funded state from the venue state', () => {
     const figures = getPerpsVenueCardFigures(
-      available('hyperliquid', {
-        totalBalance: '100',
-        unrealizedPnl: '5.25',
-        returnOnEquity: '5.5',
-      }),
+      available('hyperliquid', { totalBalance: '100', unrealizedPnl: '5.25' }),
     );
 
     expect(figures).toEqual(
-      expect.objectContaining({
-        unrealizedPnl: 5.25,
-        roe: 5.5,
-        isFunded: true,
-      }),
+      expect.objectContaining({ unrealizedPnl: 5.25, isFunded: true }),
     );
   });
 
-  it('treats missing P&L fields as zero and an empty venue as unfunded', () => {
+  it('treats a missing P&L as zero and an empty venue as unfunded', () => {
     const figures = getPerpsVenueCardFigures(
-      available('lighter', { unrealizedPnl: '', returnOnEquity: '' }),
+      available('lighter', { unrealizedPnl: '' }),
     );
 
     expect(figures).toEqual(
-      expect.objectContaining({
-        unrealizedPnl: 0,
-        roe: 0,
-        isFunded: false,
-      }),
+      expect.objectContaining({ unrealizedPnl: 0, isFunded: false }),
     );
   });
 });

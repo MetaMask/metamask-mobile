@@ -32,12 +32,9 @@ import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags'
 import { selectPerpsDefaultProvider } from '../../selectors/perpsController';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
 import { usePerpsCrossMarginSummary } from '../../hooks/usePerpsCrossMarginSummary';
-import {
-  formatPercentage,
-  formatPerpsBalance,
-  formatPnl,
-} from '../../utils/formatUtils';
+import { formatPerpsBalance } from '../../utils/formatUtils';
 import { getPerpsBalanceBreakdown } from '../../utils/perpsBalanceBreakdown';
+import { formatAccountPnl } from '../../utils/positionDisplay';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import { PerpsInlineInfoScreen } from '../PerpsInlineInfoScreen/PerpsInlineInfoScreen';
 import { PerpsBalanceBottomSheetSelectorsIDs } from '../../Perps.testIds';
@@ -124,18 +121,21 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
     closeEligibilityModal,
   } = usePerpsHomeActions({ buttonLocation });
 
-  const totalBalance = perpsAccount?.totalBalance || '0';
-  const spendableBalance = perpsAccount?.spendableBalance || '0';
-  const unrealizedPnl = parseFloat(perpsAccount?.unrealizedPnl || '0');
-  const roe = parseFloat(perpsAccount?.returnOnEquity || '0');
+  // Unknown until the account loads: the formatters render the placeholder.
+  const totalBalance = perpsAccount?.totalBalance;
+  const spendableBalance = perpsAccount?.spendableBalance;
+  const unrealizedPnl = perpsAccount?.unrealizedPnl;
+  const pnlValue =
+    unrealizedPnl === undefined ? undefined : parseFloat(unrealizedPnl);
 
-  const pnlColor = privacyMode
-    ? TextColor.TextDefault
-    : unrealizedPnl > 0
-      ? TextColor.SuccessDefault
-      : unrealizedPnl < 0
-        ? TextColor.ErrorDefault
-        : TextColor.TextDefault;
+  const pnlColor =
+    privacyMode || pnlValue === undefined
+      ? TextColor.TextDefault
+      : pnlValue > 0
+        ? TextColor.SuccessDefault
+        : pnlValue < 0
+          ? TextColor.ErrorDefault
+          : TextColor.TextDefault;
 
   const handleClose = useCallback(() => {
     bottomSheetRef.current?.onCloseBottomSheet();
@@ -227,7 +227,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                     >
                       {isPartialTotal
                         ? PERPS_CONSTANTS.FallbackDataDisplay
-                        : `${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`}
+                        : formatAccountPnl(perpsAccount)}
                     </SensitiveText>
                     <Text
                       variant={TextVariant.BodySm}
@@ -308,7 +308,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                               PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE
                             }
                           >
-                            {`${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`}
+                            {formatAccountPnl(perpsAccount)}
                           </SensitiveText>
                         </Box>
                       </Box>

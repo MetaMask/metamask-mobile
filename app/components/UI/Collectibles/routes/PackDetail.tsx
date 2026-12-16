@@ -43,7 +43,7 @@ import {
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { useHomePacks } from '../hooks/useHomePacks';
 import { usePackTypes } from '../hooks/collectibles-api/usePackTypes';
-import { useOpenedPacks } from '../hooks/collectibles-api/useOpenedPacks';
+import { useCollectiblesPacks } from '../hooks/collectibles-api/useCollectiblesPacks';
 import { usdFromBaseUnits } from '../providers/pack-partner/utils/format';
 import { openingsFrom, topOpeningRequest } from '../utils/packOpenings';
 import { featuredPackTypesRequest } from '../Collectibles.constants';
@@ -72,7 +72,7 @@ function PackDetailSkeleton() {
 
 function PackStats({ cataloguePack }: { cataloguePack?: CataloguePack }) {
   const { formatCurrency, formatNumber } = useFormatters();
-  const { data: topOpenings } = useOpenedPacks(
+  const { data: topOpenings } = useCollectiblesPacks(
     topOpeningRequest(cataloguePack?.packType ?? ''),
     { enabled: Boolean(cataloguePack) },
   );
