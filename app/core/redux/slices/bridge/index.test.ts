@@ -343,51 +343,6 @@ describe('bridge slice', () => {
     });
   });
 
-  describe('setLimitOrderMarketComparison', () => {
-    it('keeps the stored comparison when the next object has the same values', () => {
-      const first = reducer(
-        initialState,
-        setLimitOrderMarketComparison({
-          label: '1.00% below market',
-          isNegative: true,
-        }),
-      );
-      const second = reducer(
-        first,
-        setLimitOrderMarketComparison({
-          label: '1.00% below market',
-          isNegative: true,
-        }),
-      );
-
-      expect(second.limitOrderMarketComparison).toBe(
-        first.limitOrderMarketComparison,
-      );
-    });
-
-    it('replaces the stored comparison when the label changes', () => {
-      const first = reducer(
-        initialState,
-        setLimitOrderMarketComparison({
-          label: '1.00% below market',
-          isNegative: true,
-        }),
-      );
-      const second = reducer(
-        first,
-        setLimitOrderMarketComparison({
-          label: '2.00% above market',
-          isNegative: false,
-        }),
-      );
-
-      expect(second.limitOrderMarketComparison).toEqual({
-        label: '2.00% above market',
-        isNegative: false,
-      });
-    });
-  });
-
   describe('selectLimitOrderExpirationMinutes', () => {
     it('returns the stored limit order expiration preset', () => {
       const state = {
@@ -403,6 +358,65 @@ describe('bridge slice', () => {
 
     it('returns undefined when no expiration preset is stored', () => {
       expect(selectLimitOrderExpirationMinutes(mockRootState)).toBeUndefined();
+    });
+  });
+
+  describe('setLimitOrderMarketComparison', () => {
+    it('keeps the stored comparison when the next object has the same values', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+
+      expect(second).toBe(first);
+      expect(second.limitOrderMarketComparison).toBe(
+        first.limitOrderMarketComparison,
+      );
+    });
+
+    it('replaces the stored comparison when the displayed label changes', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(
+        first,
+        setLimitOrderMarketComparison({
+          label: '(+2.00% from market)',
+          isNegative: false,
+        }),
+      );
+
+      expect(second.limitOrderMarketComparison).toEqual({
+        label: '(+2.00% from market)',
+        isNegative: false,
+      });
+    });
+
+    it('clears the stored comparison when undefined is set', () => {
+      const first = reducer(
+        initialState,
+        setLimitOrderMarketComparison({
+          label: '(-1.00% from market)',
+          isNegative: true,
+        }),
+      );
+      const second = reducer(first, setLimitOrderMarketComparison(undefined));
+
+      expect(second.limitOrderMarketComparison).toBeUndefined();
     });
   });
 

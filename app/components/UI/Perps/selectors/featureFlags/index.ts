@@ -414,7 +414,7 @@ export const selectPerpsSocialVersionSupported = createSelector(
 );
 
 /**
- * Perps Social follows Social V1 access (treatment bucket or early access).
+ * Perps Social follows Social V1 access (treatment bucket).
  * `perpsSocialEnabled` contributes only its `minimumVersion` floor.
  */
 export const selectIsPerpsSocialEnabled = createSelector(

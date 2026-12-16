@@ -1,10 +1,4 @@
-import React, { useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
-import { toChecksumHexAddress } from '@metamask/controller-utils';
-import {
-  BannerBase,
-  BannerBaseActionButtonLayout,
-} from '@metamask/design-system-react-native';
+import React, { useState } from 'react';
 import { strings } from '../../../../../locales/i18n';
 import Engine from '../../../../core/Engine';
 import {
@@ -12,37 +6,23 @@ import {
   type NetworkTier,
 } from '../../../../hooks/useNetworkTier';
 import {
-  selectEvmAddress,
-  selectInternalEvmAccounts,
-} from '../../../../selectors/accountsController';
-import { selectIsSignedIn } from '../../../../selectors/identity';
-import { selectIsUnlocked } from '../../../../selectors/keyringController';
-import {
   getHardwareTier,
   type HardwareTier,
 } from '../../../../util/deviceCapability';
 import { ensureError } from '../../../../util/errorUtils';
 import Logger from '../../../../util/Logger';
 import { KALSHI_VENUE_ID } from '../adapters/remote/KalshiRemoteAdapter';
-import type { KalshiOnboardingClient } from '../adapters/remote/KalshiOnboardingClient';
-import { resolveVenueAuthProfile } from '../config/predictConfig';
+import { HomeBannerRow, VerifiedArt } from '../components/HomeBannerRow';
 import { portfolioQueryFamilies } from '../queries/portfolioQueries';
-import { selectPredictConfig } from '../selectors/predictConfig';
-import type { PredictVenueId } from '../types';
 import type { VenueActionGuard } from '../venueRestrictions';
-import { createKalshiActivationClient } from './createKalshiActivationClient';
-import type { KalshiPayoutDestinationMode } from './kalshiPayoutDestination';
-import { useKalshiPayoutDestinationMode } from './useKalshiPayoutDestinationMode';
 import type { KalshiActivationStatusRead } from './useKalshiActivationStatus';
+import type { KalshiActivationSetup } from './useKalshiActivationSetup';
 import { useKalshiWalletActivation } from './useKalshiWalletActivation';
 import { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
 import { KalshiWalletActivationTestIds as TestIds } from './KalshiWalletActivation.testIds';
 
 const ActivationCardContent = ({
-  client,
-  walletAddress,
-  mode,
-  accountName,
+  setup,
   open,
   setOpen,
   onOpenPress,
@@ -50,10 +30,7 @@ const ActivationCardContent = ({
   hardwareTier,
   onActivationConfirmed,
 }: {
-  client: KalshiOnboardingClient;
-  walletAddress: string;
-  mode: KalshiPayoutDestinationMode;
-  accountName?: string;
+  setup: KalshiActivationSetup;
   open: boolean;
   setOpen: (open: boolean) => void;
   onOpenPress: () => void;
@@ -63,9 +40,9 @@ const ActivationCardContent = ({
   onActivationConfirmed: () => void;
 }) => {
   const activation = useKalshiWalletActivation({
-    client,
-    walletAddress,
-    network: mode.network,
+    client: setup.client,
+    walletAddress: setup.walletAddress,
+    network: setup.mode.network,
     pollIntervalMs:
       hardwareTier === 'LOW' ||
       networkTier === 'SLOW_CELLULAR' ||
@@ -102,25 +79,22 @@ const ActivationCardContent = ({
     }
   };
   const shownAddress =
-    activation.pinnedDestination?.walletAddress ?? walletAddress;
+    activation.pinnedDestination?.walletAddress ?? setup.walletAddress;
   return (
     <>
-      <BannerBase
+      <HomeBannerRow
+        testID={TestIds.CARD}
+        art={<VerifiedArt />}
         title={strings('predict_next.wallet_activation.card.title')}
         description={strings('predict_next.wallet_activation.card.description')}
-        actionButtonLabel={strings(
-          'predict_next.wallet_activation.card.action',
-        )}
-        actionButtonLayout={BannerBaseActionButtonLayout.End}
-        actionButtonOnPress={onOpenPress}
-        className="bg-section"
-        testID={TestIds.CARD}
+        actionLabel={strings('predict_next.wallet_activation.card.action')}
+        onPress={onOpenPress}
       />
       {open && (
         <KalshiWalletActivationSheet
           activation={activation}
           walletAddress={shownAddress}
-          accountName={accountName}
+          accountName={setup.accountName}
           onDismiss={handleDismiss}
         />
       )}
@@ -131,7 +105,8 @@ const ActivationCardContent = ({
 type SetupGuard = Pick<VenueActionGuard, 'guard'>;
 
 interface KalshiWalletActivationCardProps {
-  venueId: PredictVenueId;
+  /** The activation's setup data. The card renders only once it is known. */
+  setup: KalshiActivationSetup;
   /** Wallet activation is Account Setup: where the Venue is blocked, the
    * card's action shows the unavailable sheet instead. Entering Home never
    * opens the sheet; it opens only from the card's action. */
@@ -141,51 +116,23 @@ interface KalshiWalletActivationCardProps {
   activationStatus: KalshiActivationStatusRead;
 }
 
-const KalshiCard = ({
-  venueId,
+/**
+ * Home's wallet activation card, which replaces the verified banner while the
+ * payout wallet is not activated. It is persistent (no close control) and the
+ * whole row opens the activation sheet, so it stays the way back into setup
+ * until Kalshi reports the wallet active.
+ */
+export const KalshiWalletActivationCard = ({
+  setup,
   setupGuard,
   activationStatus: status,
 }: KalshiWalletActivationCardProps) => {
-  const config = useSelector(selectPredictConfig);
-  const signedIn = useSelector(selectIsSignedIn);
-  const unlocked = useSelector(selectIsUnlocked);
-  const accounts = useSelector(selectInternalEvmAccounts);
-  const selectedAddress = useSelector(selectEvmAddress);
-  const destination = useKalshiPayoutDestinationMode(venueId);
   const networkTier = useNetworkTier();
   const hardwareTier = getHardwareTier();
   const [open, setOpen] = useState(false);
-  const account = accounts.find(
-    (item) => item.address.toLowerCase() === selectedAddress?.toLowerCase(),
-  );
-  const mode = destination.status === 'ready' ? destination.mode : undefined;
-  const walletAddress =
-    mode?.kind === 'demo'
-      ? mode.address
-      : account
-        ? toChecksumHexAddress(account.address)
-        : undefined;
-  const enabled = Boolean(
-    resolveVenueAuthProfile(config) &&
-      signedIn &&
-      unlocked &&
-      mode &&
-      walletAddress,
-  );
-  const client = useMemo(
-    () => (enabled ? createKalshiActivationClient() : undefined),
-    [enabled],
-  );
-  if (!client || !walletAddress || !mode || status.status !== 'approved')
-    return null;
   return (
     <ActivationCardContent
-      client={client}
-      walletAddress={walletAddress}
-      mode={mode}
-      accountName={
-        mode.kind === 'production' ? account?.metadata.name : undefined
-      }
+      setup={setup}
       open={open}
       setOpen={setOpen}
       onOpenPress={() => setupGuard.guard('setup', () => setOpen(true))}
@@ -195,16 +142,3 @@ const KalshiCard = ({
     />
   );
 };
-
-export const KalshiWalletActivationCard = ({
-  venueId,
-  setupGuard,
-  activationStatus,
-}: KalshiWalletActivationCardProps) =>
-  venueId === KALSHI_VENUE_ID ? (
-    <KalshiCard
-      venueId={venueId}
-      setupGuard={setupGuard}
-      activationStatus={activationStatus}
-    />
-  ) : null;
