@@ -231,7 +231,10 @@ const TennisStatus = ({
   status: GameStatusLine;
   isLive: boolean;
 }): React.ReactElement => (
-  <Box className="flex-row items-center gap-1">
+  <Box
+    testID={PredictEventScreenTestIds.TENNIS_STATUS_ROW}
+    className="flex-row items-center justify-center gap-1"
+  >
     {isLive ? (
       <Box
         testID={PredictEventScreenTestIds.LIVE_DOT}
@@ -263,8 +266,8 @@ const TennisStatus = ({
 );
 
 /**
- * The tennis match header: the match status, the tournament and round below
- * it in capitals, and a two-row scoreboard. It sits on the screen background
+ * The tennis match header: the match status and, below it, the tournament and
+ * round in capitals, both centered over a two-row scoreboard. It sits on the screen background
  * and lines up with the back button: the list already pads it. Pre-match it shows the Players and the start;
  * live it adds the serving dot and the current game; settled it keeps the
  * final sets with the winner's sets in bold.
@@ -299,7 +302,10 @@ export const TennisEventHeader = ({
       testID={PredictEventScreenTestIds.TENNIS_HEADER}
       className="gap-4 pt-4"
     >
-      <Box className="gap-1">
+      <Box
+        testID={PredictEventScreenTestIds.TENNIS_LABELS}
+        className="items-center gap-1"
+      >
         <TennisStatus status={presentation.status.detail} isLive={isLive} />
         {tournament ? (
           <Text
@@ -308,7 +314,7 @@ export const TennisEventHeader = ({
             fontWeight={FontWeight.Medium}
             color={TextColor.TextAlternative}
             numberOfLines={1}
-            className="uppercase"
+            className="text-center uppercase"
           >
             {tournament}
           </Text>

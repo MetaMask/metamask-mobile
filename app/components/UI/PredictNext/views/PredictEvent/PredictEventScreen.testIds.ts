@@ -16,6 +16,8 @@ export const PredictEventScreenTestIds = {
   LIVE_DOT: 'predict-next-event-game-live-dot',
   TENNIS_HEADER: 'predict-next-event-tennis-header',
   TENNIS_TOURNAMENT: 'predict-next-event-tennis-tournament',
+  TENNIS_LABELS: 'predict-next-event-tennis-labels',
+  TENNIS_STATUS_ROW: 'predict-next-event-tennis-status-row',
   EVENT_RULES_BUTTON: 'predict-next-event-rules-button',
   SHARE_BUTTON: 'predict-next-event-share-button',
   WINDOW_END: 'predict-next-event-window-end',

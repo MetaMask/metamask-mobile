@@ -172,6 +172,20 @@ describe('PredictEventScreen tennis match', () => {
     expect(tournament).toHaveStyle({ textTransform: 'uppercase' });
   });
 
+  it('centers the status and the tournament over the scoreboard', async () => {
+    const { header } = await renderMatch(liveMatch);
+
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.TENNIS_LABELS),
+    ).toHaveStyle({ alignItems: 'center' });
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.TENNIS_STATUS_ROW),
+    ).toHaveStyle({ justifyContent: 'center' });
+    expect(
+      within(header).getByTestId(PredictEventScreenTestIds.TENNIS_TOURNAMENT),
+    ).toHaveStyle({ textAlign: 'center' });
+  });
+
   it('draws the scoreboard on the screen background, without a card', async () => {
     const { header } = await renderMatch(liveMatch);
 
