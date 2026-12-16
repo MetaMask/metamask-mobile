@@ -134,6 +134,23 @@ export function parseAuditOutput(text: string): ParsedAdvisory[] {
 }
 
 /**
+ * The Yarn arguments of the `audit:ci` script, which must be a plain `yarn npm audit` command.
+ * `yarn run` needs an installed project; `yarn npm audit` reads only the lockfile.
+ */
+export function auditCommandArgs(script: unknown): string[] {
+  if (
+    typeof script !== 'string' ||
+    !/^yarn npm audit(\s|$)/u.test(script) ||
+    /[^\w\s=,.:@/-]/u.test(script)
+  ) {
+    throw new Error(
+      `The audit:ci script must be a plain \`yarn npm audit\` command, not ${JSON.stringify(script)}.`,
+    );
+  }
+  return script.trim().split(/\s+/u).slice(1);
+}
+
+/**
  * Whether a `yarn npm audit` run failed rather than found advisories: Yarn exits non-zero for
  * both, but only findings come with JSON.
  */

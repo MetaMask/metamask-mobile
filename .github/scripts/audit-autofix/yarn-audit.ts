@@ -1,15 +1,18 @@
-// Runs `yarn audit:ci --json` (production, moderate and above, as the `Dependency audit` CI job
-// does) and writes the advisories to `.tmp/audit-current.json`, the file the MetaMask/github-tools
-// audit autofix reads. Needs no install.
+// Runs the `audit:ci` command with `--json` (production, moderate and above, as the `Dependency
+// audit` CI job does) and writes the advisories to `.tmp/audit-current.json`, the file the
+// MetaMask/github-tools audit autofix reads. Needs no install.
 //   node .github/scripts/audit-autofix/yarn-audit.ts
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-import { auditFailed, parseAuditOutput } from './advisories.ts';
+import { auditCommandArgs, auditFailed, parseAuditOutput } from './advisories.ts';
 
 const OUT_FILE = '.tmp/audit-current.json';
 
-const run = spawnSync('yarn', ['audit:ci', '--json'], {
+const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
+  scripts?: Record<string, unknown>;
+};
+const run = spawnSync('yarn', [...auditCommandArgs(pkg.scripts?.['audit:ci']), '--json'], {
   encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024,
 });

@@ -1,5 +1,6 @@
 import {
   advisoryIdentityKey,
+  auditCommandArgs,
   auditFailed,
   issueAdvisoryKeys,
   issueBody,
@@ -118,6 +119,36 @@ describe('parseAuditOutput', () => {
 
     expect(result.map(({ moduleName }) => moduleName)).toEqual(['a', 'b']);
     expect(result[0]?.effectiveSeverity).toBe('high');
+  });
+});
+
+describe('auditCommandArgs', () => {
+  it('returns the Yarn arguments of a yarn npm audit command', () => {
+    expect(
+      auditCommandArgs(
+        'yarn npm audit --environment production --severity moderate --no-deprecations --recursive',
+      ),
+    ).toStrictEqual([
+      'npm',
+      'audit',
+      '--environment',
+      'production',
+      '--severity',
+      'moderate',
+      '--no-deprecations',
+      '--recursive',
+    ]);
+  });
+
+  it('rejects other commands and shell syntax', () => {
+    expect(() => auditCommandArgs(undefined)).toThrow('plain `yarn npm audit`');
+    expect(() => auditCommandArgs('yarn install')).toThrow('plain `yarn npm audit`');
+    expect(() => auditCommandArgs('yarn npm audit && rm -rf /')).toThrow(
+      'plain `yarn npm audit`',
+    );
+    expect(() => auditCommandArgs('yarn npm audit $(id)')).toThrow(
+      'plain `yarn npm audit`',
+    );
   });
 });
 
