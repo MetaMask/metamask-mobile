@@ -1,18 +1,15 @@
 import {
   DECIMAL_PRECISION_CONFIG,
   formatHyperLiquidPrice,
-  getPriceDeviationBand,
   getTriggerDirection,
   isLimitExecutionOrderType,
   isPriceOutsideDeviationBand,
   isTriggerOrderType,
-  PRICE_RANGES_UNIVERSAL,
   type OrderType,
   type TriggerDirection,
   type TriggerOrderType,
 } from '@metamask/perps-controller';
 import { strings } from '../../../../../locales/i18n';
-import { formatPerpsFiat } from './formatUtils';
 
 export type TriggerPriceValidationIssue =
   | { code: 'required' }
@@ -26,7 +23,7 @@ export type TriggerPriceValidationIssue =
 export type LimitPriceValidationIssue =
   | { code: 'required' }
   | { code: 'positive' }
-  | { code: 'too_far'; min: string; max: string };
+  | { code: 'too_far' };
 
 export type OrderFormFieldIssue =
   | {
@@ -185,33 +182,13 @@ export const getTriggerPriceValidationIssue = ({
 };
 
 /**
- * Localized deviation band error, including the live acceptable range when the
- * reference price is usable.
+ * Localized deviation band error. Shows only the constraint; the acceptable
+ * range is no longer rendered.
  *
- * @param referencePrice - Live oracle price used for the band.
- * @param maxDeviation - The venue's `maxOraclePriceDeviation`.
  * @returns User-facing helper text.
  */
-export const getLimitPriceTooFarMessage = (
-  referencePrice: number,
-  maxDeviation: number,
-): string => {
-  const constraint = strings(
-    'perps.order.limit_price_modal.limit_price_too_far',
-  );
-  const band = getPriceDeviationBand(referencePrice, maxDeviation);
-  if (!band) {
-    return constraint;
-  }
-  const range = strings(
-    'perps.order.limit_price_modal.limit_price_too_far_range',
-    {
-      min: formatPerpsFiat(band.min, { ranges: PRICE_RANGES_UNIVERSAL }),
-      max: formatPerpsFiat(band.max, { ranges: PRICE_RANGES_UNIVERSAL }),
-    },
-  );
-  return `${constraint} ${range}`;
-};
+export const getLimitPriceTooFarMessage = (): string =>
+  strings('perps.order.limit_price_modal.limit_price_too_far');
 
 /**
  * Validates the structural price input for limit and trigger-limit placements,
@@ -249,14 +226,7 @@ export const getLimitPriceValidationIssue = ({
     maxDeviation !== undefined &&
     isPriceOutsideDeviationBand(parsedLimit, referencePrice, maxDeviation)
   ) {
-    const band = getPriceDeviationBand(referencePrice, maxDeviation);
-    if (band) {
-      return {
-        code: 'too_far',
-        min: formatPerpsFiat(band.min, { ranges: PRICE_RANGES_UNIVERSAL }),
-        max: formatPerpsFiat(band.max, { ranges: PRICE_RANGES_UNIVERSAL }),
-      };
-    }
+    return { code: 'too_far' };
   }
 
   return undefined;
@@ -363,17 +333,7 @@ export const getLimitPriceValidationMessage = (
   if (issue.code === 'positive') {
     return strings('perps.errors.orderValidation.pricePositive');
   }
-  const constraint = strings(
-    'perps.order.limit_price_modal.limit_price_too_far',
-  );
-  const range = strings(
-    'perps.order.limit_price_modal.limit_price_too_far_range',
-    {
-      min: issue.min,
-      max: issue.max,
-    },
-  );
-  return `${constraint} ${range}`;
+  return strings('perps.order.limit_price_modal.limit_price_too_far');
 };
 
 /**

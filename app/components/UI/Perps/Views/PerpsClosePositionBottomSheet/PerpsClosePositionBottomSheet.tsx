@@ -1,5 +1,5 @@
 import PerpsFeeCaption from '../../components/PerpsFeesDisplay/PerpsFeeCaption';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import {
@@ -37,6 +37,7 @@ import {
 import PerpsCloseTotals from './components/PerpsCloseTotals';
 import PerpsClosePositionSheetHeader from './components/PerpsClosePositionSheetHeader';
 import PerpsLimitPriceRow from './components/PerpsLimitPriceRow';
+import { usePerpsClosePositionSheetErrors } from './usePerpsClosePositionSheetErrors';
 
 /** One top-of-book button here, unlike the modal's separate bid and ask. */
 const LIMIT_PRESET_TEST_IDS = {
@@ -177,13 +178,13 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
     feeResults.originalMetamaskFeeRate,
   );
 
-  const displayedErrors = useMemo(
-    () =>
-      limitPriceInput.error
-        ? filteredErrors.filter((error) => error !== limitPriceInput.error)
-        : filteredErrors,
-    [filteredErrors, limitPriceInput.error],
-  );
+  const { displayedErrors, footerErrors } = usePerpsClosePositionSheetErrors({
+    effectiveOrderType,
+    isEditingLimitPrice,
+    filteredErrors,
+    exceedsMaxDeviation: limitPriceInput.exceedsMaxDeviation,
+    directionWarning: limitPriceInput.directionWarning,
+  });
 
   // `formattedLimitPrice` is the complete localized draft, currency included
   // (`$1,234.50`, or `1.234,50 $` in German); the row renders it as is.
@@ -253,7 +254,6 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
         <PerpsLimitPriceRow
           value={limitPriceInput.formattedLimitPrice}
           hasValue={hasLimitPriceValue}
-          error={limitPriceInput.error}
           isEditing={isEditingLimitPrice}
           onPress={handleLimitPriceRowPress}
         />
@@ -269,10 +269,9 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
       )}
 
       {/* Figma puts the keypad over the CTA, so the whole footer hides with it.
-          Blocking errors sit with the CTA they are blocking, centered
-          directly above it. Errors about the limit
-          price itself stay on that row, where they are still visible while the
-          keypad is open. */}
+          Limit price messages sit with the CTA, and only after the keypad
+          closes. Direction warnings share that list, and any message there
+          hides the fee line, without blocking the close. */}
       {!isEditingLimitPrice && !isInputFocused && (
         <>
           <PerpsRebateBanner
@@ -287,9 +286,9 @@ const PerpsClosePositionBottomSheet: React.FC = () => {
           {/* One BodySm line stays reserved so an error appearing while the
               user drags the slider does not resize the sheet under them. */}
           <Box className="min-h-[22px] justify-center px-4">
-            {displayedErrors.length > 0 ? (
+            {footerErrors.length > 0 ? (
               <PerpsValidationErrors
-                errors={displayedErrors}
+                errors={footerErrors}
                 className="justify-center"
               />
             ) : feePercentage ? (

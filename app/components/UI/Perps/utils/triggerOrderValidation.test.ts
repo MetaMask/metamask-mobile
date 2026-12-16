@@ -591,13 +591,7 @@ describe('typed order price validation', () => {
       szDecimals: 3,
     });
 
-    expect(result).toEqual(
-      expect.objectContaining({
-        code: 'too_far',
-        min: expect.any(String),
-        max: expect.any(String),
-      }),
-    );
+    expect(result).toEqual({ code: 'too_far' });
   });
 
   it('leaves a limit inside the live band without a price issue', () => {
@@ -623,19 +617,8 @@ describe('typed order price validation', () => {
     expect(result).toBeUndefined();
   });
 
-  it('explains the constraint and the live acceptable range', () => {
-    const message = getLimitPriceTooFarMessage(2500, 0.95);
-
-    expect(message).toContain(
-      'perps.order.limit_price_modal.limit_price_too_far',
-    );
-    expect(message).toContain(
-      'perps.order.limit_price_modal.limit_price_too_far_range',
-    );
-  });
-
-  it('returns only the constraint when the reference cannot form a band', () => {
-    expect(getLimitPriceTooFarMessage(0, 0.95)).toBe(
+  it('returns only the constraint without the acceptable range', () => {
+    expect(getLimitPriceTooFarMessage()).toBe(
       'perps.order.limit_price_modal.limit_price_too_far',
     );
   });

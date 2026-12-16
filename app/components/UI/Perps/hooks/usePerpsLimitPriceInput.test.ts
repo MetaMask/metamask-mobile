@@ -267,7 +267,7 @@ describe('usePerpsLimitPriceInput', () => {
       });
 
       expect(result.current.exceedsMaxDeviation).toBe(true);
-      expect(result.current.error).toBe(getLimitPriceTooFarMessage(3000, 0.95));
+      expect(result.current.error).toBe(getLimitPriceTooFarMessage());
     });
 
     it('measures the deviation band from the oracle price, not the mark price', () => {
@@ -280,9 +280,7 @@ describe('usePerpsLimitPriceInput', () => {
       const { result } = renderLimitPriceInput({ limitPrice: '500' });
 
       expect(result.current.exceedsMaxDeviation).toBe(true);
-      expect(result.current.error).toBe(
-        getLimitPriceTooFarMessage(20000, 0.95),
-      );
+      expect(result.current.error).toBe(getLimitPriceTooFarMessage());
     });
 
     it('blocks an opening price outside the venue deviation band', () => {
@@ -292,7 +290,7 @@ describe('usePerpsLimitPriceInput', () => {
       });
 
       expect(result.current.exceedsMaxDeviation).toBe(true);
-      expect(result.current.error).toBe(getLimitPriceTooFarMessage(3000, 0.95));
+      expect(result.current.error).toBe(getLimitPriceTooFarMessage());
     });
 
     it('applies no band while the venue reports no limit', () => {

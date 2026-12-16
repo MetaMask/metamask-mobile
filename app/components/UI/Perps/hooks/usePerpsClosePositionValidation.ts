@@ -232,12 +232,7 @@ export function usePerpsClosePositionValidation(
             maxOraclePriceDeviation,
           )
         ) {
-          errors.push(
-            getLimitPriceTooFarMessage(
-              bandReferencePrice,
-              maxOraclePriceDeviation,
-            ),
-          );
+          errors.push(getLimitPriceTooFarMessage());
         }
 
         // Add warning if the limit price is far from the live mark price

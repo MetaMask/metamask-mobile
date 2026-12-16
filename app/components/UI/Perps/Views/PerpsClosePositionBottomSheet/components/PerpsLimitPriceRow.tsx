@@ -5,8 +5,11 @@ import {
   Box,
   BoxAlignItems,
   BoxFlexDirection,
-  HelpText,
-  HelpTextSeverity,
+  FontWeight,
+  Icon,
+  IconColor,
+  IconName,
+  IconSize,
   Text,
   TextColor,
   TextVariant,
@@ -19,11 +22,13 @@ import { formatLimitPriceInput } from '../../../utils/formatUtils';
 /** Muted stand-in that reads as an input the keypad is waiting to fill. */
 const EMPTY_LIMIT_PRICE_DRAFT = '0.00';
 
+/** Visual row is 32px (`h-8`). 4px above and below makes the touch target 40px. */
+const LIMIT_PRICE_ROW_HIT_SLOP = { top: 4, bottom: 4, left: 0, right: 0 };
+
 export interface PerpsLimitPriceRowProps {
   /** The complete localized draft, currency included (`formatLimitPriceInput`). */
   value: string;
   hasValue: boolean;
-  error: string;
   /** Drives the caret, which sits after the digits once a price is entered. */
   isEditing: boolean;
   onPress: () => void;
@@ -37,19 +42,13 @@ export interface PerpsLimitPriceRowProps {
 const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
   value,
   hasValue,
-  error,
   isEditing,
   onPress,
 }) => {
   const tw = useTailwind();
   const cursorOpacity = useBlinkingCursor(isEditing);
 
-  let priceColor: TextColor = TextColor.TextMuted;
-  if (error) {
-    priceColor = TextColor.ErrorDefault;
-  } else if (hasValue) {
-    priceColor = TextColor.TextDefault;
-  }
+  const priceColor = hasValue ? TextColor.TextDefault : TextColor.TextMuted;
 
   const isEmptyInReview = !hasValue && !isEditing;
   const displayValue = hasValue
@@ -91,34 +90,51 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
           isEmptyInReview ? strings('perps.order.set_price') : displayValue
         }`}
         onPress={onPress}
+        hitSlop={LIMIT_PRICE_ROW_HIT_SLOP}
         testID={PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_ROW}
       >
-        <Box className="flex-row items-center justify-between px-4 py-2">
-          <Text variant={TextVariant.BodyMd} color={TextColor.TextAlternative}>
+        <Box className="h-8 flex-row items-center justify-between px-4">
+          <Text
+            variant={TextVariant.BodyMd}
+            color={TextColor.TextAlternative}
+            fontWeight={FontWeight.Medium}
+            numberOfLines={1}
+            className="mr-3 flex-1"
+          >
             {strings('perps.order.limit_price')}
           </Text>
 
           <Box
             flexDirection={BoxFlexDirection.Row}
             alignItems={BoxAlignItems.Center}
-            gap={1}
+            className="gap-0.5"
           >
             {isEmptyInReview ? (
-              <Text
-                variant={TextVariant.BodyMd}
-                color={TextColor.ErrorDefault}
-                testID={
-                  PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_INPUT
-                }
-              >
-                {strings('perps.order.set_price')}
-              </Text>
+              <>
+                <Text
+                  variant={TextVariant.BodyMd}
+                  color={TextColor.TextDefault}
+                  fontWeight={FontWeight.Medium}
+                  testID={
+                    PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_INPUT
+                  }
+                >
+                  {strings('perps.order.set_price')}
+                </Text>
+                <Icon
+                  name={IconName.ArrowRight}
+                  size={IconSize.Sm}
+                  color={IconColor.IconDefault}
+                  className="pt-0.5"
+                />
+              </>
             ) : (
               <>
                 {currencyPrefix ? (
                   <Text
                     variant={TextVariant.BodyMd}
                     color={priceColor}
+                    fontWeight={FontWeight.Medium}
                     testID={
                       PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_CURRENCY
                     }
@@ -130,6 +146,7 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
                 <Text
                   variant={TextVariant.BodyMd}
                   color={priceColor}
+                  fontWeight={FontWeight.Medium}
                   testID={
                     PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_INPUT
                   }
@@ -141,6 +158,7 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
                   <Text
                     variant={TextVariant.BodyMd}
                     color={priceColor}
+                    fontWeight={FontWeight.Medium}
                     testID={
                       PerpsClosePositionBottomSheetSelectorsIDs.LIMIT_PRICE_CURRENCY
                     }
@@ -148,19 +166,19 @@ const PerpsLimitPriceRow: React.FC<PerpsLimitPriceRowProps> = ({
                     {currencySuffix}
                   </Text>
                 ) : null}
+                {!isEditing ? (
+                  <Icon
+                    name={IconName.ArrowRight}
+                    size={IconSize.Sm}
+                    color={IconColor.IconDefault}
+                    className="pt-0.5"
+                  />
+                ) : null}
               </>
             )}
           </Box>
         </Box>
       </TouchableOpacity>
-
-      {error ? (
-        <Box className="px-4">
-          <HelpText severity={HelpTextSeverity.Danger} showIcon>
-            {error}
-          </HelpText>
-        </Box>
-      ) : null}
     </>
   );
 };

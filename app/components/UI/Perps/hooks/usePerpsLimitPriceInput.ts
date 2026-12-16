@@ -243,7 +243,7 @@ export function usePerpsLimitPriceInput({
         referencePrice,
         maxOraclePriceDeviation,
       )
-        ? getLimitPriceTooFarMessage(referencePrice, maxOraclePriceDeviation)
+        ? getLimitPriceTooFarMessage()
         : undefined,
     [limitPrice, maxOraclePriceDeviation, referencePrice],
   );
