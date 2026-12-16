@@ -9101,6 +9101,30 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@metamask-previews/multichain-api-middleware@npm:5.2.0-preview-d6f4e391c":
+  version: 5.2.0-preview-d6f4e391c
+  resolution: "@metamask-previews/multichain-api-middleware@npm:5.2.0-preview-d6f4e391c"
+  dependencies:
+    "@metamask/accounts-controller": "npm:^40.2.2"
+    "@metamask/analytics-controller": "npm:^4.4.0"
+    "@metamask/api-specs": "npm:^0.15.0"
+    "@metamask/chain-agnostic-permission": "npm:^3.1.0"
+    "@metamask/controller-utils": "npm:^13.1.0"
+    "@metamask/eip-5792-middleware": "npm:^5.0.0"
+    "@metamask/json-rpc-engine": "npm:^11.1.0"
+    "@metamask/messenger": "npm:^3.0.0"
+    "@metamask/network-controller": "npm:^38.0.2"
+    "@metamask/permission-controller": "npm:^16.0.0"
+    "@metamask/rpc-errors": "npm:^7.0.3"
+    "@metamask/snaps-controllers": "npm:^19.0.1"
+    "@metamask/utils": "npm:^12.1.0"
+    "@open-rpc/meta-schema": "npm:^1.14.9"
+    "@open-rpc/schema-utils-js": "npm:^2.2.1"
+    jsonschema: "npm:^1.5.0"
+  checksum: 10/01952ba315b1f6dc53c70ef5d7f2fea2305645cadbe84da833f016b7003579b845d3654a8bbdad4abaeb25a893d70b4c3d9e04058c040b30d5fb03dfaa75e14c
+  languageName: node
+  linkType: hard
+
 "@metamask/7715-permission-types@npm:^1.0.0":
   version: 1.0.0
   resolution: "@metamask/7715-permission-types@npm:1.0.0"
@@ -11094,9 +11118,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@metamask/multichain-api-middleware@npm:@metamask-previews/multichain-api-middleware@5.2.0-preview-d6f4e391c":
+"@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch":
   version: 5.2.0-preview-d6f4e391c
-  resolution: "@metamask-previews/multichain-api-middleware@npm:5.2.0-preview-d6f4e391c"
+  resolution: "@metamask/multichain-api-middleware@patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch::version=5.2.0-preview-d6f4e391c&hash=fcb616"
   dependencies:
     "@metamask/accounts-controller": "npm:^40.2.2"
     "@metamask/analytics-controller": "npm:^4.4.0"
@@ -11114,7 +11138,7 @@ __metadata:
     "@open-rpc/meta-schema": "npm:^1.14.9"
     "@open-rpc/schema-utils-js": "npm:^2.2.1"
     jsonschema: "npm:^1.5.0"
-  checksum: 10/01952ba315b1f6dc53c70ef5d7f2fea2305645cadbe84da833f016b7003579b845d3654a8bbdad4abaeb25a893d70b4c3d9e04058c040b30d5fb03dfaa75e14c
+  checksum: 10/f4ee7a05f357e95a4234e19559cd6a97cec5df13234f3febea15fb6b01ab175a8c64d60eca6aadbd1f846bb51f2502a4f3f661a8702a4ade3df2913e8663810d
   languageName: node
   linkType: hard
 
@@ -37786,7 +37810,7 @@ __metadata:
     "@metamask/mpc-react-native": "npm:^0.3.0"
     "@metamask/multichain-account-service": "npm:^14.1.0"
     "@metamask/multichain-api-client": "npm:^0.11.0"
-    "@metamask/multichain-api-middleware": "npm:^5.2.0"
+    "@metamask/multichain-api-middleware": "patch:@metamask-previews/multichain-api-middleware@npm%3A5.2.0-preview-d6f4e391c#~/.yarn/patches/@metamask-previews-multichain-api-middleware-npm-5.2.0-preview-d6f4e391c-97496104fe.patch"
     "@metamask/multichain-network-controller": "npm:^4.1.1"
     "@metamask/multichain-transactions-controller": "npm:^9.0.0"
     "@metamask/native-utils": "npm:^0.8.0"
