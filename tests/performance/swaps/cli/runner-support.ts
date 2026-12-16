@@ -82,18 +82,20 @@ function readBounds(value: unknown): ScreenBounds | null {
   return { x, y, width, height };
 }
 
+function getA11yNodes(output: unknown): readonly unknown[] {
+  return isRecord(output) &&
+    isRecord(output.a11y) &&
+    Array.isArray(output.a11y.nodes)
+    ? output.a11y.nodes
+    : [];
+}
+
 export function getScreenBounds(
   output: unknown,
   testId?: string,
 ): ScreenBounds | null {
-  if (
-    !isRecord(output) ||
-    !isRecord(output.a11y) ||
-    !Array.isArray(output.a11y.nodes)
-  ) {
-    return null;
-  }
-  for (const node of output.a11y.nodes) {
+  const nodes = getA11yNodes(output);
+  for (const node of nodes) {
     if (!isRecord(node)) continue;
     if (
       testId === undefined
@@ -105,7 +107,7 @@ export function getScreenBounds(
     }
   }
   // The newer idb complete tree labels its application root "Other".
-  const [root] = output.a11y.nodes;
+  const [root] = nodes;
   if (testId === undefined && isRecord(root) && root.role === 'Other') {
     const bounds = readBounds(root.bounds);
     if (bounds?.x === 0 && bounds.y === 0) return bounds;
@@ -136,6 +138,34 @@ export function findVisibleTestId(
       return bounds !== null && isCenterInside(bounds, viewport);
     }) ?? null
   );
+}
+
+export function findVisibleButtonRef(
+  output: unknown,
+  label: string,
+): string | null {
+  const viewport = getScreenBounds(output);
+  if (!viewport) return null;
+
+  let ref: string | null = null;
+  for (const node of getA11yNodes(output)) {
+    if (
+      !isRecord(node) ||
+      node.role !== 'Button' ||
+      node.name !== label ||
+      typeof node.ref !== 'string' ||
+      !node.ref
+    ) {
+      continue;
+    }
+
+    const bounds = readBounds(node.bounds);
+    if (bounds && isCenterInside(bounds, viewport)) {
+      if (ref !== null) return null;
+      ref = node.ref;
+    }
+  }
+  return ref;
 }
 
 export interface PostMeasurementCleanupResult<T> {

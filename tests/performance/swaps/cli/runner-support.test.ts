@@ -2,6 +2,7 @@ import { BridgeViewSelectorsIDs } from '../../../../app/components/UI/Bridge/Vie
 import {
   appendAppStateRestorationFailure,
   extractInteractionText,
+  findVisibleButtonRef,
   findVisibleTestId,
   parseMetroPort,
   stopDiagnosticsThenRestoreAppState,
@@ -58,6 +59,26 @@ describe('Swaps performance runner support', () => {
       expect(findVisibleTestId(output, ['wallet-swap-button'])).toBeNull();
     },
   );
+
+  it('only resolves a unique visible button with the exact label', () => {
+    const bounds = { x: 17, y: 612, width: 115, height: 48 };
+    const digit = { role: 'Button', name: '1', ref: 'e39', bounds };
+    const nodes = [
+      { role: 'Other', bounds: { x: 0, y: 0, width: 402, height: 874 } },
+      { ...digit, ref: 'e8', role: 'TextField' },
+      { ...digit, ref: 'e10', name: '10' },
+      { ...digit, ref: 'e11', bounds: { ...bounds, y: 900 } },
+      digit,
+    ];
+
+    expect(findVisibleButtonRef({ a11y: { nodes } }, '1')).toBe('e39');
+    expect(
+      findVisibleButtonRef(
+        { a11y: { nodes: [...nodes, { ...digit, ref: 'e40' }] } },
+        '1',
+      ),
+    ).toBeNull();
+  });
 
   it.each([
     [[], 8081],

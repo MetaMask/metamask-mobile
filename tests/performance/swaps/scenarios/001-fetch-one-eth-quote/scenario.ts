@@ -10,6 +10,7 @@ import { SCENARIO_001_METADATA } from './metadata';
 const QUOTE_TIMEOUT_MS = 30_000;
 const QUOTE_POLL_INTERVAL_MS = 350;
 const ETHEREUM_USDC_CONTRACT = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
+const SOURCE_AMOUNT = '1';
 
 export function hasPositiveNumericValue(text: string | null): boolean {
   if (!text) {
@@ -107,7 +108,7 @@ async function runScenario001(
   phases.push(
     await context.measurePhase('fetch-first-quote', async () => {
       context.clickTestId(SCENARIO_001_LOCATORS.sourceAmountInput);
-      context.clickTestId(SCENARIO_001_LOCATORS.keypadDigitOne);
+      await context.clickButtonByLabel(SOURCE_AMOUNT);
       await waitForPositiveQuote(context);
     }),
   );
@@ -120,7 +121,7 @@ async function runScenario001(
       sourceTokenText,
       destinationToken: 'USDC',
       destinationSelection: 'contract-address-search',
-      sourceAmount: '1',
+      sourceAmount: SOURCE_AMOUNT,
     },
   };
 }

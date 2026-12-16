@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
 import {
   Box,
   BoxFlexDirection,
@@ -41,12 +41,6 @@ const createStyles = (colors: Colors) =>
       justifyContent: 'center',
       alignItems: 'center',
     },
-    keypadButtonContent: {
-      alignSelf: 'stretch',
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
   });
 
 interface KeypadContainerProps extends BoxComponentProps {
@@ -85,20 +79,10 @@ const KeypadButton: React.FC<KeypadButtonProps> = ({
   isDisabled,
   boxWrapperProps,
   onPress,
-  testID,
+  ...props
 }) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const isIOS = Platform.OS === 'ios';
-  const label = (
-    <Text
-      className="text-center font-medium"
-      variant={TextVariant.DisplayMd}
-      accessibilityRole="none"
-    >
-      {children}
-    </Text>
-  );
 
   return (
     // Required wrapper to ensure the KeypadButton takes up space available in KeypadRow
@@ -109,26 +93,18 @@ const KeypadButton: React.FC<KeypadButtonProps> = ({
         exclusive={false}
         shouldActivateOnStart
         disallowInterruption
-        testID={isIOS ? undefined : testID}
-        accessibilityRole={isIOS ? undefined : 'button'}
-        accessible={!isIOS}
+        accessibilityRole="button"
+        accessible
         onPress={() => onPress?.()}
+        {...props}
       >
-        {/* The native gesture button does not expose its testID on iOS. */}
-        {isIOS ? (
-          <View
-            style={styles.keypadButtonContent}
-            testID={testID}
-            accessible
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isDisabled }}
-            onAccessibilityTap={isDisabled ? undefined : onPress}
-          >
-            {label}
-          </View>
-        ) : (
-          label
-        )}
+        <Text
+          className="text-center font-medium"
+          variant={TextVariant.DisplayMd}
+          accessibilityRole="none"
+        >
+          {children}
+        </Text>
       </RectButton>
     </Box>
   );
@@ -147,13 +123,10 @@ const KeypadDeleteButton: React.FC<KeypadDeleteButtonProps> = ({
   style,
   boxWrapperProps,
   onPress,
-  testID,
   ...props
 }) => {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const isIOS = Platform.OS === 'ios';
-  const icon = <Icon name={IconName.Backspace} size={IconSize.Xl} />;
 
   return (
     // Required wrapper to ensure the KeypadButton takes up space available in KeypadRow
@@ -163,25 +136,12 @@ const KeypadDeleteButton: React.FC<KeypadDeleteButtonProps> = ({
         exclusive={false}
         shouldActivateOnStart
         disallowInterruption
-        testID={isIOS ? undefined : testID}
-        accessibilityRole={isIOS ? undefined : 'button'}
-        accessible={!isIOS}
+        accessibilityRole="button"
+        accessible
         onPress={() => onPress?.()}
         {...props}
       >
-        {isIOS ? (
-          <View
-            style={styles.keypadButtonContent}
-            testID={testID}
-            accessible
-            accessibilityRole="button"
-            onAccessibilityTap={onPress}
-          >
-            {icon}
-          </View>
-        ) : (
-          icon
-        )}
+        <Icon name={IconName.Backspace} size={IconSize.Xl} />
       </RectButton>
     </Box>
   );

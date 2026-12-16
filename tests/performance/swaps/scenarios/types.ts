@@ -25,6 +25,7 @@ export type ScenarioPreconditionState = Record<
 export interface ScenarioContext {
   log(message: string): void;
   clickTestId(testId: string): void;
+  clickButtonByLabel(label: string): Promise<void>;
   clickNetworkPillIfPresent(testId: string): Promise<void>;
   typeTestId(testId: string, text: string): void;
   waitForTestId(testId: string, timeoutMs: number): void;

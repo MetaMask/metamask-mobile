@@ -14,6 +14,7 @@ function createContext(): {
   const context: ScenarioContext = {
     log: jest.fn(),
     clickTestId: (testId) => clicks.push(testId),
+    clickButtonByLabel: jest.fn(async () => undefined),
     clickNetworkPillIfPresent: async () => undefined,
     typeTestId: jest.fn(),
     waitForTestId: jest.fn(),
@@ -86,7 +87,7 @@ describe('Scenario 001', () => {
       'Ethereum USDC is not visible',
     );
     expect(clicks).not.toContain(SCENARIO_001_LOCATORS.ethereumUsdc);
-    expect(clicks).not.toContain(SCENARIO_001_LOCATORS.keypadDigitOne);
+    expect(context.clickButtonByLabel).not.toHaveBeenCalled();
   });
 
   it('rejects a prepopulated source amount before selecting a destination', async () => {

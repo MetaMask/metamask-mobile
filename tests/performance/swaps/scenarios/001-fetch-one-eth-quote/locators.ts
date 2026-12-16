@@ -1,4 +1,3 @@
-import { KeypadTestIds } from '../../../../../app/components/Base/Keypad/Keypad.testIds';
 import { BridgeViewSelectorsIDs } from '../../../../../app/components/UI/Bridge/Views/BridgeView/BridgeView.testIds';
 import { BridgeTokenSelectorSelectorsIDs } from '../../../../../app/components/UI/Bridge/components/BridgeTokenSelector/BridgeTokenSelector.testIds';
 import { getTokenSelectorItemTestId } from '../../../../../app/components/UI/Bridge/components/TokenSelectorItem.testIds';
@@ -21,5 +20,4 @@ export const SCENARIO_001_LOCATORS = {
   destinationTokenSelector: BridgeViewSelectorsIDs.DESTINATION_TOKEN_AREA,
   destinationAmountInput: BridgeViewSelectorsIDs.DESTINATION_TOKEN_INPUT,
   ethereumUsdc: getTokenSelectorItemTestId('0x1', 'USDC'),
-  keypadDigitOne: KeypadTestIds.KEY_1,
 } as const;

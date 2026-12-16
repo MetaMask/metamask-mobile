@@ -24,6 +24,7 @@ import {
   appendAppStateRestorationFailure,
   buildMmSessionProbeArgs,
   extractInteractionText,
+  findVisibleButtonRef,
   findVisibleTestId,
   formatMmSessionSetupCommand,
   getScreenBounds,
@@ -207,9 +208,31 @@ function createScenarioContext(): ScenarioContext {
     return findVisibleTestId(runMm(['describe-screen']), testIds);
   }
 
+  async function waitForVisible(
+    find: () => string | null,
+    timeoutMs: number,
+    timeoutMessage: string,
+  ): Promise<string> {
+    const deadline = Date.now() + timeoutMs;
+    do {
+      const found = find();
+      if (found) return found;
+      await delay(SCREEN_POLL_INTERVAL_MS);
+    } while (Date.now() < deadline);
+    throw new Error(timeoutMessage);
+  }
+
   return {
     log,
     clickTestId,
+    clickButtonByLabel: async (label) => {
+      const ref = await waitForVisible(
+        () => findVisibleButtonRef(runMm(['describe-screen']), label),
+        10_000,
+        `Expected exactly one visible button labeled ${JSON.stringify(label)}`,
+      );
+      runMm(['click', ref, '--timeout', '10000']);
+    },
     clickNetworkPillIfPresent,
     typeTestId: (testId, text) => {
       runMm(['type', '--testid', testId, text, '--timeout', '10000']);
@@ -227,17 +250,12 @@ function createScenarioContext(): ScenarioContext {
     getExactScreenText: (testId) =>
       extractInteractionText(runMm(['describe-screen']), testId),
     findVisibleTestId: findVisible,
-    waitForVisibleTestId: async (testIds, timeoutMs, timeoutMessage) => {
-      const deadline = Date.now() + timeoutMs;
-      do {
-        const found = findVisible(testIds);
-        if (found) return found;
-        await delay(SCREEN_POLL_INTERVAL_MS);
-      } while (Date.now() < deadline);
-      throw new Error(
+    waitForVisibleTestId: async (testIds, timeoutMs, timeoutMessage) =>
+      waitForVisible(
+        () => findVisible(testIds),
+        timeoutMs,
         timeoutMessage ?? `No visible element for: ${testIds.join(', ')}`,
-      );
-    },
+      ),
     delay,
     now: Date.now,
     measurePhase: async (name, action): Promise<ScenarioPhase> => {
