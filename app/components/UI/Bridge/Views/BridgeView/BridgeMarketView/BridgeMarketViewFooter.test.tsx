@@ -514,7 +514,7 @@ describe('BridgeMarketViewFooter', () => {
       });
     });
 
-    it('shows no-fee copy without a fee percentage for subscription discount', async () => {
+    it('shows Includes and the remaining fee for a small Orange discount', async () => {
       jest.mocked(useBridgeQuoteDataContext).mockImplementation(() => ({
         ...mockUseBridgeQuoteData,
         activeQuote: {
@@ -538,20 +538,78 @@ describe('BridgeMarketViewFooter', () => {
       await waitFor(() => {
         const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
         const content = collectRenderedOrder(disclaimer);
+        const includesIndex = content.findIndex((item) =>
+          item.includes(strings('bridge.fee_includes')),
+        );
         const baseFeeIndex = content.findIndex((item) =>
           item.includes('0.875%'),
         );
         const suffixIndex = content.findIndex((item) =>
-          item.includes(strings('bridge.no_fees_with_orange')),
+          item.includes(
+            strings('bridge.partial_orange_fee_with', {
+              feePercentage: 0.004156 / 100,
+            }),
+          ),
         );
         const badgeIndex = content.indexOf('rewards-member-badge');
 
         expect(getByTestId('rewards-member-badge')).toBeTruthy();
         expect(disclaimer).toHaveTextContent(
-          `0.875%${strings('bridge.no_fees_with_orange')}`,
+          `${strings('bridge.fee_includes')}0.875%${strings('bridge.partial_orange_fee_with', { feePercentage: 0.004156 / 100 })}`,
         );
         expect(disclaimer).not.toHaveTextContent('% MetaMask fee');
-        expect(baseFeeIndex).toBeGreaterThan(-1);
+        expect(includesIndex).toBeGreaterThan(-1);
+        expect(includesIndex).toBeLessThan(baseFeeIndex);
+        expect(baseFeeIndex).toBeLessThan(suffixIndex);
+        expect(suffixIndex).toBeLessThan(badgeIndex);
+      });
+    });
+
+    it('shows Includes, a struck base fee, and the remaining fee for a partial Orange discount', async () => {
+      jest.mocked(useBridgeQuoteDataContext).mockImplementation(() => ({
+        ...mockUseBridgeQuoteData,
+        activeQuote: {
+          ...mockQuoteWithMetadata,
+          quote: {
+            feeData: {
+              metabridge: [
+                {
+                  quoteBpsFee: 4.5,
+                  baseBpsFee: 87.5,
+                  discountType: 'subscription',
+                },
+              ],
+            },
+          } as unknown as QuoteResponse['quote'],
+        },
+      }));
+
+      const { getByTestId, getByText } = renderFooter(buildActiveQuoteState());
+
+      await waitFor(() => {
+        const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
+        const content = collectRenderedOrder(disclaimer);
+        const includesIndex = content.findIndex((item) =>
+          item.includes(strings('bridge.fee_includes')),
+        );
+        const baseFeeIndex = content.findIndex((item) =>
+          item.includes('0.875%'),
+        );
+        const suffixIndex = content.findIndex((item) =>
+          item.includes(
+            strings('bridge.partial_orange_fee_with', { feePercentage: 0.045 }),
+          ),
+        );
+        const badgeIndex = content.indexOf('rewards-member-badge');
+
+        expect(disclaimer).toHaveTextContent(
+          `${strings('bridge.fee_includes')}0.875%${strings('bridge.partial_orange_fee_with', { feePercentage: 0.045 })}`,
+        );
+        expect(getByText('0.875%')).toHaveStyle({
+          textDecorationLine: 'line-through',
+        });
+        expect(includesIndex).toBeGreaterThan(-1);
+        expect(includesIndex).toBeLessThan(baseFeeIndex);
         expect(baseFeeIndex).toBeLessThan(suffixIndex);
         expect(suffixIndex).toBeLessThan(badgeIndex);
       });

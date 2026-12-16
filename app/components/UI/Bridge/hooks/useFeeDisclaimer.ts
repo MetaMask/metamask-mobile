@@ -80,8 +80,14 @@ export const useFeeDisclaimer = ({
 
   const isSubscriptionDiscount = discountType === DiscountType.SUBSCRIPTION;
   const showDiscountedFee = Boolean(isDiscounted) && !isFree;
+  const isPartialOrangeDiscount =
+    isSubscriptionDiscount && showDiscountedFee && feePercentage > 0;
 
   const infoText = useMemo(() => {
+    if (isPartialOrangeDiscount) {
+      return strings('bridge.fee_includes');
+    }
+
     if (showDiscountedFee) {
       return;
     }
@@ -111,13 +117,16 @@ export const useFeeDisclaimer = ({
     feePercentage,
     isFree,
     baseFeePercentage,
+    isPartialOrangeDiscount,
   ]);
 
   const discountedFeeCopy = showDiscountedFee
     ? {
-        infoSuffix: isSubscriptionDiscount
-          ? strings('bridge.no_fees_with_orange')
-          : strings('bridge.fee_percentage_meta_mask', { feePercentage }),
+        infoSuffix: isPartialOrangeDiscount
+          ? strings('bridge.partial_orange_fee_with', { feePercentage })
+          : isSubscriptionDiscount
+            ? strings('bridge.no_fees_with_orange')
+            : strings('bridge.fee_percentage_meta_mask', { feePercentage }),
         baseFeePercentage: strings('bridge.fee_percentage', {
           feePercentage: baseFeePercentage,
         }),

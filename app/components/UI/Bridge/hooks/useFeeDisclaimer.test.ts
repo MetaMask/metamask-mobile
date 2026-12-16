@@ -16,11 +16,59 @@ const quoteWithFee = (metabridge: {
   }) as QuoteResponse;
 
 describe('useFeeDisclaimer', () => {
-  it('returns no-fee copy and a struck-through base fee for a subscription quote with a fee cut', () => {
+  it('returns Includes and the remaining fee for a small Orange discount', () => {
     const { result } = renderHook(() =>
       useFeeDisclaimer({
         activeQuote: quoteWithFee({
           quoteBpsFee: 0.004156,
+          baseBpsFee: 87.5,
+          discountType: DiscountType.SUBSCRIPTION,
+        }),
+      }),
+    );
+
+    expect(result.current.infoText).toBe(strings('bridge.fee_includes'));
+    expect(result.current.infoSuffix).toBe(
+      strings('bridge.partial_orange_fee_with', {
+        feePercentage: 0.004156 / 100,
+      }),
+    );
+    expect(result.current.baseFeePercentage).toBe(
+      strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+    );
+    expect(result.current.discountBadge).toEqual({
+      type: DiscountType.SUBSCRIPTION,
+    });
+  });
+
+  it('returns Includes, the struck base fee, and the remaining fee for a partial Orange discount', () => {
+    const { result } = renderHook(() =>
+      useFeeDisclaimer({
+        activeQuote: quoteWithFee({
+          quoteBpsFee: 4.5,
+          baseBpsFee: 87.5,
+          discountType: DiscountType.SUBSCRIPTION,
+        }),
+      }),
+    );
+
+    expect(result.current.infoText).toBe(strings('bridge.fee_includes'));
+    expect(result.current.baseFeePercentage).toBe(
+      strings('bridge.fee_percentage', { feePercentage: 0.875 }),
+    );
+    expect(result.current.infoSuffix).toBe(
+      strings('bridge.partial_orange_fee_with', { feePercentage: 0.045 }),
+    );
+    expect(result.current.discountBadge).toEqual({
+      type: DiscountType.SUBSCRIPTION,
+    });
+  });
+
+  it('returns no-fee copy when an Orange discount removes the whole fee', () => {
+    const { result } = renderHook(() =>
+      useFeeDisclaimer({
+        activeQuote: quoteWithFee({
+          quoteBpsFee: 0,
           baseBpsFee: 87.5,
           discountType: DiscountType.SUBSCRIPTION,
         }),
@@ -34,9 +82,6 @@ describe('useFeeDisclaimer', () => {
     expect(result.current.baseFeePercentage).toBe(
       strings('bridge.fee_percentage', { feePercentage: 0.875 }),
     );
-    expect(result.current.discountBadge).toEqual({
-      type: DiscountType.SUBSCRIPTION,
-    });
   });
 
   it('returns the regular MetaMask fee line when a subscription quote has no fee cut', () => {

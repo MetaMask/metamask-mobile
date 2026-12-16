@@ -12127,6 +12127,7 @@
     "fee_percentage": "{{feePercentage}}%",
     "fee_percentage_meta_mask": "{{feePercentage}}% τέλη στο MetaMask",
     "no_fees_with_orange": "No MetaMask fee with",
+    "partial_orange_fee_with": "{{feePercentage}}% fee with",
     "fee_disclaimer": "Περιλαμβάνει προμήθεια {{feePercentage}}% MetaMask",
     "discount_badge_promo": "Προσφορά",
     "discount_badge_free": "Δωρεάν",

@@ -789,11 +789,11 @@ describe('RecurringConfirmOrderSheet', () => {
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
     ).toHaveTextContent(
-      `${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.no_fees_with_orange')}`,
+      `${strings('bridge.fee_includes')}${strings('bridge.fee_percentage', { feePercentage: 0.875 })}${strings('bridge.partial_orange_fee_with', { feePercentage: 0.004156 / 100 })}`,
     );
     expect(
       getByTestId(RecurringConfirmOrderSheetSelectorsIDs.FEE_DISCLAIMER),
-    ).not.toHaveTextContent('MetaMask fee');
+    ).not.toHaveTextContent('% MetaMask fee');
   });
 
   it('shows the no MetaMask fee disclaimer when dest fee is zero', () => {

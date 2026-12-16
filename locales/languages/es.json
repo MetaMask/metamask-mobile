@@ -12127,6 +12127,7 @@
     "fee_percentage": "{{feePercentage}} %",
     "fee_percentage_meta_mask": "Tarifa de MetaMask del {{feePercentage}} %",
     "no_fees_with_orange": "No MetaMask fee with",
+    "partial_orange_fee_with": "{{feePercentage}}% fee with",
     "fee_disclaimer": "Incluye {{feePercentage}} % de la tarifa de MetaMask",
     "discount_badge_promo": "Promoción",
     "discount_badge_free": "Gratis",
