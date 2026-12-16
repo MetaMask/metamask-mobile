@@ -146,7 +146,7 @@ describe('selectWalletPayToken', () => {
       metadata: expect.objectContaining({ symbol: 'ETH' }),
     });
     expect(token?.fiatValue).toBeCloseTo(
-      0.008916679719112134 * 1950.5925293589,
+      Number('0.008916679719112134') * 1950.5925293589,
     );
     expect(token?.balanceInSelectedCurrency).toBe(
       formatFiat(token?.fiatValue, 'chf'),
@@ -173,14 +173,14 @@ describe('selectWalletPayToken', () => {
     const price = fixtureAssets.assetsPrice[baseEth];
 
     expect(selectWalletPayToken(state, baseEth)?.fiatValue).toBeCloseTo(
-      0.008916679719112134 * (price.usdPrice as number),
+      Number('0.008916679719112134') * (price.usdPrice as number),
     );
   });
 
   it('leaves the fiat value unknown for an unpriced token with a balance', () => {
     const token = selectWalletPayToken(
       buildState(),
-      'eip155:8453/erc20:0xfAf87e196A29969094bE35DfB0Ab9d0b8518dB84' as CaipAssetType,
+      'eip155:8453/erc20:0xfAf87e196A29969094bE35DfB0Ab9d0b8518dB84',
     );
 
     expect(token?.balance.amount).toBe('0.001');
@@ -239,7 +239,7 @@ describe('selectWalletPayToken', () => {
     expect(
       selectWalletPayToken(
         buildState(),
-        'eip155:1/erc20:0x1111111111111111111111111111111111111111' as CaipAssetType,
+        'eip155:1/erc20:0x1111111111111111111111111111111111111111',
       ),
     ).toBeUndefined();
   });
