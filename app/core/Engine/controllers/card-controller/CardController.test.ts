@@ -7129,29 +7129,18 @@ describe('CardController — sign-in resolution and migration', () => {
         CardService['getOrangeAdmission']
       > = jest.fn();
       const messenger = buildMessengerWithEvmAccount();
-      (messenger.call as jest.Mock).mockImplementation((action: string) => {
-        if (action === 'AccountsController:getState') {
-          return {
-            internalAccounts: {
-              accounts: {
-                'id-1': {
-                  address: '0xabc',
-                  type: 'eip155:eoa',
-                  scopes: ['eip155:0'],
-                },
-              },
-              selectedAccount: 'id-1',
-            },
-          };
-        }
-        if (action === 'RemoteFeatureFlagController:getState') {
-          return { remoteFeatureFlags };
-        }
-        if (action === 'AuthenticationController:getBearerToken') {
-          return 'jwt';
-        }
-        return undefined;
-      });
+      const base = (messenger.call as jest.Mock).getMockImplementation();
+      (messenger.call as jest.Mock).mockImplementation(
+        (action: string, ...args: unknown[]) => {
+          if (action === 'RemoteFeatureFlagController:getState') {
+            return { remoteFeatureFlags };
+          }
+          if (action === 'AuthenticationController:getBearerToken') {
+            return 'jwt';
+          }
+          return base?.(action, ...args);
+        },
+      );
       const controller = new CardController({
         ...hostOptions,
         isBasicFunctionalityEnabled:
