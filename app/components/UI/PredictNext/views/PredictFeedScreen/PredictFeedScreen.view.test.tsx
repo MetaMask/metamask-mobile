@@ -1875,8 +1875,25 @@ describe('Empty initial tab fallback', () => {
       view.getByTestId(PredictFeedScreenTestIds.tab('la-liga')).props
         .accessibilityState,
     ).toEqual({ selected: true });
+  });
 
-    // Manually returning to the empty tab stays on it.
+  it('stays on the empty opening tab when the user returns to it after fallback', async () => {
+    const laLigaMatch = makeEvent('sevilla-santander', 'Sevilla vs Santander');
+    configureFeeds({
+      'soccer-ucl': [],
+      'soccer-epl': [],
+      'soccer-laliga': [laLigaMatch],
+    });
+    const view = renderPredictFeedScreen({
+      venueId: KALSHI_VENUE_ID,
+      feedScreenId: 'soccer',
+      selectedTabId: 'champions-league',
+      categoryFeedId: 'soccer',
+    });
+    await view.findByTestId(
+      PredictHomeTestIds.event(KALSHI_VENUE_ID, laLigaMatch.id),
+    );
+
     fireEvent.press(
       view.getByTestId(PredictFeedScreenTestIds.tab('champions-league')),
     );
