@@ -6,11 +6,13 @@ export type MoneyHomeVbaVariant = Exclude<VbaHomeCard['type'], 'none'>;
 /**
  * The one card Money home renders.
  *
- * `vba` is an identity-status card. `onboarding` is the existing Add funds /
- * Get card stepper, which picks its own step. `none` leaves the slot empty.
+ * `srp_backup` is the funded Money account SRP backup reminder. `vba` is an
+ * identity-status card. `onboarding` is the existing Add funds / Get card
+ * stepper, which picks its own step. `none` leaves the slot empty.
  */
 export type MoneyHomeCard =
   | { type: 'none' }
+  | { type: 'srp_backup' }
   | { type: 'vba'; variant: MoneyHomeVbaVariant }
   | { type: 'onboarding' };
 
@@ -46,10 +48,13 @@ export interface MoneyHomeCardInputs {
   isMusdAvailabilityLoading: boolean;
   /** The customer is not offered mUSD, so account setup cannot finish. */
   isMusdUnavailable: boolean;
+  /** The funded SRP-backed Money account needs a backup reminder. */
+  showSrpBackupBanner: boolean;
 }
 
 /**
- * Picks the single Money home card from the rendering table.
+ * Picks the single Money home card from the rendering table. The SRP backup
+ * reminder wins the slot before VBA and onboarding cards.
  *
  * In-progress and retry KYC cards render once eligibility resolves, including
  * while balances are still loading. The terminal rejection card does too,
@@ -63,6 +68,10 @@ export interface MoneyHomeCardInputs {
  * @returns The one card to mount, or `none`.
  */
 export function getMoneyHomeCard(inputs: MoneyHomeCardInputs): MoneyHomeCard {
+  if (inputs.showSrpBackupBanner) {
+    return { type: 'srp_backup' };
+  }
+
   if (inputs.isEligibilityLoading) {
     return { type: 'none' };
   }

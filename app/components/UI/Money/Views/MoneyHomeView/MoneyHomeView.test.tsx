@@ -8,10 +8,7 @@ import {
 import type { ReactTestInstance } from 'react-test-renderer';
 import BigNumber from 'bignumber.js';
 import type { MoneyAccount } from '@metamask/money-account-controller';
-import renderWithProvider, {
-  type DeepPartial,
-} from '../../../../../util/test/renderWithProvider';
-import type { RootState } from '../../../../../reducers';
+import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { FLOATING_HEADER_FADE_TEST_ID } from '../../../../../component-library/components-temp/HeaderGlass';
 import { TabSelectionContext } from '../../../../../contexts/TabSelectionContext';
 import Engine from '../../../../../core/Engine';
@@ -51,6 +48,7 @@ import useMoneyVaultApy from '../../hooks/useMoneyVaultApy';
 import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import useMoneyAccountInterest from '../../hooks/useMoneyAccountInterest';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
+import useMoneySrpBackupBannerEligibility from '../../hooks/useMoneySrpBackupBannerEligibility';
 import { useVbaTransactionRefresh } from '../../hooks/useVbaTransactionRefresh';
 import { useMoneyDepositNavigation } from '../../hooks/useMoneyDepositNavigation';
 import { useActiveGroupCryptoPresence } from '../../hooks/useActiveGroupCryptoPresence';
@@ -70,7 +68,6 @@ import {
   selectHasCard,
   selectIsCardStateResolved,
   selectIsCardHomeDataResolved,
-  selectCardActiveProviderId,
 } from '../../../../../selectors/cardController';
 import { useMoneyAccountCardLinkage } from '../../../Card/hooks/useMoneyAccountCardLinkage';
 import { MONEY_HOME_CARD_ORIGIN } from '../../../Card/hooks/useCardPostAuthRedirect';
@@ -108,7 +105,6 @@ import {
   useVbaAccountDiscovery,
   useVbaHomeCard,
   useVbaHomeCardRefresh,
-  type VbaHomeCard,
 } from '../../../Ramp/Views/VirtualBankAccount/hooks/useVbaHomeCard';
 import {
   navigateToVbaOnboardingDestination,
@@ -361,6 +357,8 @@ jest.mock('../../../../hooks/useAnalytics/useAnalytics', () => ({
 jest.mock('../../hooks/useMoneyMfa', () => ({
   useMoneyMfa: jest.fn(),
 }));
+
+jest.mock('../../hooks/useMoneySrpBackupBannerEligibility');
 
 let mockIsOnboardingRedirectNeeded = false;
 jest.mock('../../selectors/entry', () => ({
@@ -675,7 +673,6 @@ const mockSelectIsCardStateResolved = jest.mocked(selectIsCardStateResolved);
 const mockSelectIsCardHomeDataResolved = jest.mocked(
   selectIsCardHomeDataResolved,
 );
-const mockSelectCardActiveProviderId = jest.mocked(selectCardActiveProviderId);
 const mockSelectIsMoneyAccountVisible = jest.mocked(
   selectIsMoneyAccountVisible,
 );
@@ -959,6 +956,7 @@ describe('MoneyHomeView', () => {
     global.alert = jest.fn();
     mockRouteParams = undefined;
     mockMfaStatus('unavailable');
+    jest.mocked(useMoneySrpBackupBannerEligibility).mockReturnValue(false);
 
     // clearAllMocks() resets call history but not a previously-set
     // mockReturnValue, so explicitly restore the default (visible) state.

@@ -46,6 +46,7 @@ import MoneyOnboardingCard, {
   MONEY_ONBOARDING_TOTAL_STEPS,
 } from '../../components/MoneyOnboardingCard';
 import MoneyVbaHomeCard from '../../components/MoneyVbaHomeCard';
+import MoneySrpBackupBanner from '../../components/MoneySrpBackupBanner';
 import {
   getMoneyHomeCard,
   type MoneyHomeCard,
@@ -171,6 +172,8 @@ import {
 import { TransactionMeta } from '@metamask/transaction-controller';
 import useRefreshMusdFiatRate from '../../hooks/useRefreshMusdFiatRate';
 import useMoneyAccountInterest from '../../hooks/useMoneyAccountInterest';
+import useMoneySrpBackupBannerEligibility from '../../hooks/useMoneySrpBackupBannerEligibility';
+
 const Divider = () => <Box className="my-5 h-px bg-border-muted" />;
 
 /** Row is Add + Send + Card, plus Details once the VBA account is ready. */
@@ -546,6 +549,10 @@ const MoneyHomeView = () => {
   const isMoneyAccountFunded = Boolean(
     !isBalanceLoading && tokenTotal?.isGreaterThan(0),
   );
+  const showSrpBackupBanner = useMoneySrpBackupBannerEligibility({
+    isMoneyAccountFunded,
+    mfaStatus,
+  });
   const isCardStepSkipped =
     (onboardingProgress[STEPPER_IDS.MONEY] ?? 0) >=
     MONEY_ONBOARDING_TOTAL_STEPS;
@@ -567,6 +574,7 @@ const MoneyHomeView = () => {
       vbaHomeCard.type === 'kyc_decision',
     isMusdAvailabilityLoading: musdAvailability.isLoading,
     isMusdUnavailable: musdAvailability.isUnavailable,
+    showSrpBackupBanner,
   });
 
   const metamaskCardMode = deriveMoneyMetaMaskCardMode({
@@ -663,7 +671,13 @@ const MoneyHomeView = () => {
   }, [isLayoutLoading, liveLayout]);
   const layout = isLayoutLoading && settledLayout ? settledLayout : liveLayout;
   const isEmptyState = layout.isEmptyState;
-  const moneyHomeCard = routingVbaCard ?? devOverride?.card ?? layout.homeCard;
+
+  const runtimeHomeCard: MoneyHomeCard =
+    liveHomeCard.type === 'srp_backup'
+      ? liveHomeCard
+      : (routingVbaCard ?? layout.homeCard);
+
+  const moneyHomeCard = devOverride?.card ?? runtimeHomeCard;
 
   const balanceReady = !isBalanceLoading;
   // Only ready once the preview is no longer settling, so the time-to-content
@@ -1638,6 +1652,11 @@ const MoneyHomeView = () => {
         {mfaStatus === 'not_set_up' ? (
           <MoneyMfaSetupCard onSetUp={handleMfaSetUpPress} isGlass={isGlass} />
         ) : null}
+        {moneyHomeCard.type === 'srp_backup' && (
+          <MoneySrpBackupBanner
+            analyticsContext={{ screenName: SCREEN_NAMES.MONEY_HOME }}
+          />
+        )}
         {moneyHomeCard.type === 'vba' && (
           <MoneyVbaHomeCard
             key={devOverride?.id ?? moneyHomeCard.variant}

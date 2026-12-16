@@ -80,6 +80,11 @@ export const MONEY_HOME_CARD_DEV_OVERRIDES: readonly MoneyHomeCardDevOverride[] 
       label: '11. Autoramp active: no card',
       card: { type: 'none' },
     },
+    {
+      id: 'srp_backup',
+      label: '12. Funded SRP account: Back up Secret Recovery Phrase',
+      card: { type: 'srp_backup' },
+    },
   ];
 
 const listeners = new Set<() => void>();
