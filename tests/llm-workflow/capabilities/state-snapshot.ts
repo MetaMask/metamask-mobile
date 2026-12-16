@@ -79,7 +79,7 @@ const READ_APP_STATE_EXPRESSION = `(() => {
   });
 })()`;
 
-// `hint` and `engineReady` are in ExtensionState from client-mcp-core 0.18.0.
+// `hint` and `engineReady` join ExtensionState in the next client-mcp-core release.
 type MobileStateSnapshot = StateSnapshot & {
   hint?: string;
   engineReady?: boolean;
