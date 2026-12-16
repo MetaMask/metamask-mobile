@@ -27,13 +27,13 @@ perfTest.describe(`${PerformanceLogin}`, () => {
       const { platform } = currentDeviceDetails;
 
       const metamaskTimer = new TimerHelper(
-        'Time since the user selects Metamask until Metamask app is opened',
+        'MetaMask deeplink → App opened',
         { ios: 18000, android: 22000 },
         platform,
       );
 
       const connectTimer = new TimerHelper(
-        'Time since the user taps Connect in MetaMask until Uniswap is displayed',
+        'Connect tap → Uniswap visible',
         { ios: 15000, android: 5000 },
         platform,
       );

@@ -97,7 +97,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   setup:
@@ -113,7 +112,6 @@ jobs:
       }}
     permissions:
       contents: read
-      id-token: write
     env:
       # Effective provider for this job. Steps must test this, never inputs.runner_provider
       # directly, or a provider set through the repo variables would be ignored.
