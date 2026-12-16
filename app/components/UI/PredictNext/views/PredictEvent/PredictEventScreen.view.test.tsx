@@ -1,5 +1,5 @@
 import '../../../../../../tests/component-view/mocks';
-import { lightTheme } from '@metamask/design-tokens';
+import { brandColor, darkTheme, lightTheme } from '@metamask/design-tokens';
 import {
   ButtonIcon,
   ToastSeverity,
@@ -23,6 +23,7 @@ import {
 } from '../../../../../../tests/component-view/fixtures/predictNext';
 import { renderPredictEventScreen } from '../../../../../../tests/component-view/renderers/predictNext';
 import Engine from '../../../../../core/Engine';
+import { AppThemeKey, type Theme } from '../../../../../util/theme/models';
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { focusManager } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
@@ -87,6 +88,13 @@ const routeParams = {
   venueId,
   eventId,
   titleSnapshot: 'Snapshot Event title',
+};
+const darkAppTheme: Theme = {
+  colors: darkTheme.colors,
+  themeAppearance: AppThemeKey.dark,
+  typography: darkTheme.typography,
+  shadows: darkTheme.shadows,
+  brandColors: brandColor,
 };
 
 const createScrollEvent = (
@@ -179,11 +187,35 @@ const GAME_MONEYLINE_KEY = 'moneyline';
 
 const createGameEventWithTeamMarkets = (
   overrides: Parameters<typeof createGameEvent>[0] = {},
+  teamColors: { away?: PredictHexColor; home?: PredictHexColor } = {},
 ) => {
   const gameEvent = createGameEvent(overrides);
   const { homeTeam, awayTeam } = overrides;
+  const { sports } = gameEvent;
+  const eventWithTeamColors =
+    sports?.game === undefined
+      ? gameEvent
+      : {
+          ...gameEvent,
+          sports: {
+            ...sports,
+            game: {
+              ...sports.game,
+              awayTeam: {
+                ...sports.game.awayTeam,
+                primaryColor:
+                  teamColors.away ?? sports.game.awayTeam.primaryColor,
+              },
+              homeTeam: {
+                ...sports.game.homeTeam,
+                primaryColor:
+                  teamColors.home ?? sports.game.homeTeam.primaryColor,
+              },
+            },
+          },
+        };
   const baseMarket = {
-    ...gameEvent.markets[0],
+    ...eventWithTeamColors.markets[0],
     ...fullGameMoneylineMetadata(GAME_MONEYLINE_KEY),
   };
   const awayMarket = {
@@ -217,7 +249,7 @@ const createGameEventWithTeamMarkets = (
 
   return {
     event: {
-      ...gameEvent,
+      ...eventWithTeamColors,
       title: `${awayMarket.outcomes[0].label} vs ${homeMarket.outcomes[0].label}`,
       markets: [awayMarket, homeMarket],
     },
@@ -1019,6 +1051,85 @@ describe('PredictEventScreen', () => {
         ]),
       ]),
     );
+  });
+
+  it('uses the theme fallbacks for low-contrast Team colors in the chart and moneyline card', async () => {
+    const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets(
+      {},
+      {
+        away: awayTeamColor,
+        home: `#${'004C54'}` as PredictHexColor,
+      },
+    );
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams, {
+      theme: darkAppTheme,
+    });
+    const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { width: 343, height: 250 } },
+    });
+
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${awayMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(darkTheme.colors.info.default));
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${homeMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(darkTheme.colors.success.default));
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, awayMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: darkTheme.colors.info.default });
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, homeMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: darkTheme.colors.success.default });
+  });
+
+  it('keeps high-contrast Team colors in the chart and moneyline card', async () => {
+    const highContrastAway = `#${'008E97'}` as PredictHexColor;
+    const highContrastHome = `#${'E31837'}` as PredictHexColor;
+    const { event, awayMarket, homeMarket } = createGameEventWithTeamMarkets(
+      {},
+      { away: highContrastAway, home: highContrastHome },
+    );
+    resolveEvent(event);
+    const view = renderPredictEventScreen(routeParams, {
+      theme: darkAppTheme,
+    });
+    const chart = await view.findByTestId(PredictMarketHistoryTestIds.CHART);
+
+    fireEvent(chart, 'layout', {
+      nativeEvent: { layout: { width: 343, height: 250 } },
+    });
+
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${awayMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(highContrastAway));
+    expect(
+      view.getByTestId(
+        `${PredictMarketHistoryTestIds.CHART}-line-${homeMarket.outcomes[0].id}`,
+      ).props.stroke.payload,
+    ).toEqual(processColor(highContrastHome));
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, awayMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: highContrastAway });
+    expect(
+      view.getByTestId(
+        MoneylineMarketGroupCardTestIds.line(GAME_MONEYLINE_KEY, homeMarket.id),
+      ),
+    ).toHaveStyle({ backgroundColor: highContrastHome });
   });
 
   it('plots a Team history from the Outcome that carries Game Selection', async () => {

@@ -1,4 +1,5 @@
 import { VENUE_PROFILE_REGISTRY_URL } from './venueProfileRegistryUrl';
+import { buildPredictClientHeaders } from '../utils/predictApiHeaders';
 
 /** Hard ceiling on one profile or revocation body, matching predict-api. */
 export const VENUE_PROFILE_MAX_BYTES = 64 * 1024;
@@ -136,9 +137,10 @@ export class RemoteVenueProfileClient {
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          'x-metamask-clientproduct': 'metamask-mobile',
-          'x-metamask-clientversion': this.#clientVersion,
-          'x-metamask-clientplatform': this.#clientPlatform,
+          ...buildPredictClientHeaders({
+            clientVersion: this.#clientVersion,
+            clientPlatform: this.#clientPlatform,
+          }),
           ...(etag ? { 'If-None-Match': etag } : {}),
         },
         signal: controller.signal,

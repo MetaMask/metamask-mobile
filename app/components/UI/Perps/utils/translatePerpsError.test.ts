@@ -920,7 +920,7 @@ describe('handlePerpsError', () => {
       ],
       [
         PERPS_ERROR_CODES.DEPOSIT_INVALID_CALLDATA,
-        'perps.errors.depositValidation.invalidCalldata',
+        'perps.errors.depositValidation.invalidConfirmation',
       ],
     ])('translates %s', (errorCode, expectedKey) => {
       expect(translatePerpsError(errorCode)).toBe(expectedKey);
