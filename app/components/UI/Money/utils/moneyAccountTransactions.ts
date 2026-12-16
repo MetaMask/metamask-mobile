@@ -439,6 +439,7 @@ export async function updateMoneyAccountWithdrawTokenAmount(
   );
   if (amount < 0n) return [];
 
+  // Core's multi-vault builder throws on 0n, so the zero-amount placeholder uses the single-vault builder.
   const { withdrawTxs, transferTx } =
     amount === 0n
       ? await buildMoneyAccountWithdrawBatch({
