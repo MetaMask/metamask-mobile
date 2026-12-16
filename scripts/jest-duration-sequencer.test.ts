@@ -123,7 +123,7 @@ describe('binPackByDuration', () => {
     expect(bins.slice(1).every((bin) => bin.tests.length === 0)).toBe(true);
   });
 
-  it.each([0, -2, 1.5])('throws for invalid shard count %p', (shardCount) => {
+  it.each([0, -2, 1.5])('throws when the shard count is %p', (shardCount) => {
     expect(() => binPackByDuration([], {}, shardCount)).toThrow(
       /positive integer/,
     );

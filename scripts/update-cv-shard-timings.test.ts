@@ -154,7 +154,7 @@ describe('parseArgs', () => {
   it.each([
     [['--bogus'], /Unknown argument/],
     [['--runs', '0'], /positive integer/],
-  ])('rejects invalid arguments %p', (argv, error) => {
+  ])('rejects argument %p', (argv, error) => {
     expect(() => parseArgs(argv)).toThrow(error);
   });
 });
