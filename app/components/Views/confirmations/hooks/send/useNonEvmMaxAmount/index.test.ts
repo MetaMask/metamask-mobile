@@ -140,7 +140,9 @@ describe('useNonEvmMaxAmount', () => {
     mockGetSolanaMaxSendableAmount.mockResolvedValue({ amount: '8.5' });
     mockGetBitcoinMaxSendableAmount.mockResolvedValue({ amount: '7.5' });
     mockGetStellarMaxSendableAmount.mockResolvedValue({ amount: '6.5' });
-    mockGetTronMaxSendableAmountWithFallback.mockResolvedValue({ amount: '9.5' });
+    mockGetTronMaxSendableAmountWithFallback.mockResolvedValue({
+      amount: '9.5',
+    });
   });
 
   it('routes a Solana asset to the Solana getter', async () => {
