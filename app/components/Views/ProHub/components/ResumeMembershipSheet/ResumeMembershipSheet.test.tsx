@@ -1,8 +1,7 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
-import ResumeMembershipSheet, {
-  ResumeMembershipSheetTestIds,
-} from './ResumeMembershipSheet';
+import ResumeMembershipSheet from './ResumeMembershipSheet';
+import { ResumeMembershipSheetTestIds } from './ResumeMembershipSheet.testIds';
 import { strings } from '../../../../../../locales/i18n';
 
 const mockBottomSheetProps = jest.fn();

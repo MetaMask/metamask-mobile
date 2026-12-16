@@ -1059,13 +1059,16 @@ describe('CancelMembership', () => {
       );
       expect(
         queryByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET),
-      ).toBeNull();
+      ).not.toBeOnTheScreen();
       expect(mockUnCancelSubscription).toHaveBeenCalledWith({
         subscriptionId: PLUS_SUBSCRIPTION.id,
       });
 
       fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
 
+      expect(
+        queryByTestId(CancelMembershipTestIds.POST_CANCEL_SHEET),
+      ).not.toBeOnTheScreen();
       expect(mockGoBack).toHaveBeenCalledTimes(1);
     });
   });

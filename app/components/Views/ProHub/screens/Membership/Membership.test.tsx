@@ -866,7 +866,9 @@ describe('Membership', () => {
       const { getByTestId, queryByTestId } =
         renderMembership(pendingCancellation);
 
-      expect(queryByTestId(ResumeMembershipSheetTestIds.SHEET)).toBeNull();
+      expect(
+        queryByTestId(ResumeMembershipSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen();
 
       fireEvent.press(getByTestId(MembershipTestIds.RESUME_MEMBERSHIP_ROW));
 
@@ -878,7 +880,9 @@ describe('Membership', () => {
 
       fireEvent.press(getByTestId(ResumeMembershipSheetTestIds.BUTTON));
 
-      expect(queryByTestId(ResumeMembershipSheetTestIds.SHEET)).toBeNull();
+      expect(
+        queryByTestId(ResumeMembershipSheetTestIds.SHEET),
+      ).not.toBeOnTheScreen();
     });
   });
 });

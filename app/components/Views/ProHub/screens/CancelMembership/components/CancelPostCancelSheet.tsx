@@ -92,7 +92,7 @@ const CancelPostCancelSheet = ({
           {description}
         </Text>
       </Box>
-      <Box className="gap-y-4 px-6">
+      <Box className="gap-y-4 px-6 pb-6">
         {!isImmediate && onResume ? (
           <Button
             variant={ButtonVariant.Primary}

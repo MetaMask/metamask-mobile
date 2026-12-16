@@ -101,14 +101,15 @@ describe('useResumeMembership', () => {
     mockUnCancelSubscription.mockResolvedValue(undefined);
   });
 
-  it('starts idle with no error', () => {
+  it('starts idle with no error and sheet hidden', () => {
     const { result } = renderResumeHook();
 
     expect(result.current.isResuming).toBe(false);
     expect(result.current.errorMessage).toBeNull();
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
-  it('uncancels the pending subscription', async () => {
+  it('uncancels the pending subscription, shows the sheet, and dismisses it', async () => {
     const pendingCancellation: Subscription = {
       ...subscription,
       cancelAtPeriodEnd: true,
@@ -124,6 +125,13 @@ describe('useResumeMembership', () => {
     });
     expect(result.current.isResuming).toBe(false);
     expect(result.current.errorMessage).toBeNull();
+    expect(result.current.isResumedSheetVisible).toBe(true);
+
+    act(() => {
+      result.current.dismissResumedSheet();
+    });
+
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
   it('does not uncancel when the membership cannot be resumed', async () => {
@@ -136,6 +144,7 @@ describe('useResumeMembership', () => {
     expect(mockUnCancelSubscription).not.toHaveBeenCalled();
     expect(result.current.isResuming).toBe(false);
     expect(result.current.errorMessage).toBeNull();
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
   it('does not uncancel after the period end has passed', async () => {
@@ -206,6 +215,7 @@ describe('useResumeMembership', () => {
       }),
     );
     expect(result.current.isResuming).toBe(false);
+    expect(result.current.isResumedSheetVisible).toBe(false);
   });
 
   it('clears the resume error after a later uncancel resolves', async () => {

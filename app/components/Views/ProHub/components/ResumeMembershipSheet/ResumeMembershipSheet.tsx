@@ -10,13 +10,7 @@ import {
   TextVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../locales/i18n';
-
-export const ResumeMembershipSheetTestIds = {
-  SHEET: 'resume-membership-sheet',
-  TITLE: 'resume-membership-sheet-title',
-  DESCRIPTION: 'resume-membership-sheet-description',
-  BUTTON: 'resume-membership-sheet-button',
-} as const;
+import { ResumeMembershipSheetTestIds } from './ResumeMembershipSheet.testIds';
 
 export interface ResumeMembershipSheetProps {
   /** Called when the user dismisses the sheet. */

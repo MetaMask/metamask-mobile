@@ -8,7 +8,7 @@ import { strings } from '../../../../../locales/i18n';
 import { canResumeMembership } from '../ProHub.utils';
 
 export interface UseResumeMembershipResult {
-  resumeMembership: () => Promise<boolean>;
+  resumeMembership: () => Promise<void>;
   isResuming: boolean;
   errorMessage: string | null;
   isResumedSheetVisible: boolean;
@@ -35,13 +35,13 @@ export function useResumeMembership(): UseResumeMembershipResult {
     setIsResumedSheetVisible(false);
   }, []);
 
-  const resumeMembership = useCallback(async (): Promise<boolean> => {
+  const resumeMembership = useCallback(async () => {
     if (
       isResumingRef.current ||
       !subscription ||
       !canResumeMembership(subscription)
     ) {
-      return false;
+      return;
     }
 
     isResumingRef.current = true;
@@ -53,7 +53,6 @@ export function useResumeMembership(): UseResumeMembershipResult {
         subscriptionId: subscription.id,
       });
       setIsResumedSheetVisible(true);
-      return true;
     } catch (error) {
       Logger.error(
         ensureError(error, 'useResumeMembership.unCancelSubscription'),
@@ -65,7 +64,6 @@ export function useResumeMembership(): UseResumeMembershipResult {
         },
       );
       setErrorMessage(strings('pro_hub.membership.resume_failed'));
-      return false;
     } finally {
       isResumingRef.current = false;
       setIsResuming(false);

@@ -1,5 +1,5 @@
 export {
   default,
-  ResumeMembershipSheetTestIds,
   type ResumeMembershipSheetProps,
 } from './ResumeMembershipSheet';
+export { ResumeMembershipSheetTestIds } from './ResumeMembershipSheet.testIds';
