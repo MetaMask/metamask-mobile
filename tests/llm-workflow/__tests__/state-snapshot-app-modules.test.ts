@@ -56,10 +56,7 @@ function exportsOf(modulePath: string): Map<string, ts.Node> {
   return exported;
 }
 
-function memberNames(node: ts.Node | undefined): string[] {
-  if (node && ts.isObjectLiteralExpression(node)) {
-    return node.properties.map((property) => property.name?.getText() ?? '');
-  }
+function staticMemberNames(node: ts.Node | undefined): string[] {
   if (node && ts.isClassDeclaration(node)) {
     return node.members
       .filter((member) =>
@@ -73,13 +70,10 @@ function memberNames(node: ts.Node | undefined): string[] {
 }
 
 describe('app modules read by the mobile state capability', () => {
-  it.each([
-    [APP_MODULES.engine, 'default', 'context'],
-    [APP_MODULES.navigation, 'default', 'getCurrentRoute'],
-  ])('%s exports %s with %s', (modulePath, exportName, member) => {
-    expect(memberNames(exportsOf(modulePath).get(exportName))).toContain(
-      member,
-    );
+  it('NavigationService exports a default class with getCurrentRoute', () => {
+    expect(
+      staticMemberNames(exportsOf(APP_MODULES.navigation).get('default')),
+    ).toContain('getCurrentRoute');
   });
 
   it('app/store/index.ts exports store', () => {

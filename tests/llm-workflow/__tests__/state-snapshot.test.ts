@@ -5,17 +5,72 @@ import { MetaMaskMobileStateSnapshotCapability } from '../capabilities/state-sna
 
 jest.mock('@metamask/client-mcp-core', () => ({}));
 
-type MockPlatformDriver = Pick<
-  IPlatformDriver,
-  'getAppState' | 'getTestIds' | 'cdp'
->;
-type TestIdItem = Awaited<ReturnType<IPlatformDriver['getTestIds']>>[number];
+type MockPlatformDriver = Pick<IPlatformDriver, 'getAppState' | 'cdp'>;
 
-const createTestIdItem = (testId: string): TestIdItem => ({
-  testId,
-  tag: 'View',
-  visible: true,
-});
+const ADDRESS = '0x1234567890abcdef1234567890abcdef1234abcd';
+
+const BACKGROUND_STATE = {
+  KeyringController: { isUnlocked: true, vault: 'secret', keyrings: [] },
+  AccountsController: {
+    internalAccounts: {
+      accounts: { id1: { address: ADDRESS } },
+      selectedAccount: 'id1',
+    },
+  },
+  NetworkController: {
+    selectedNetworkClientId: 'linea-mainnet',
+    networkConfigurationsByChainId: {
+      '0x1': {
+        chainId: '0x1',
+        name: 'Ethereum',
+        rpcEndpoints: [{ networkClientId: 'mainnet' }],
+      },
+      '0xe708': {
+        chainId: '0xe708',
+        name: 'Linea',
+        rpcEndpoints: [{ networkClientId: 'linea-mainnet' }],
+      },
+    },
+  },
+  MultichainNetworkController: {
+    isEvmSelected: true,
+    selectedMultichainNetworkChainId: 'solana:mainnet',
+  },
+};
+
+const metroModule = (
+  verboseName: string,
+  moduleExports: unknown,
+  isInitialized = true,
+) => ({ verboseName, isInitialized, publicModule: { exports: moduleExports } });
+
+function appModules({
+  route = 'WalletView',
+  backgroundState = BACKGROUND_STATE,
+  navigationInitialized = true,
+}: {
+  route?: string;
+  backgroundState?: object;
+  navigationInitialized?: boolean;
+} = {}) {
+  return new Map([
+    [1, metroModule('app/other.ts', {})],
+    [
+      2,
+      metroModule('app/store/index.ts', {
+        store: { getState: () => ({ engine: { backgroundState } }) },
+      }),
+    ],
+    [
+      3,
+      metroModule(
+        'app/core/NavigationService/NavigationService.ts',
+        { default: { getCurrentRoute: () => ({ name: route }) } },
+        navigationInitialized,
+      ),
+    ],
+  ]);
+}
 
 describe('MetaMaskMobileStateSnapshotCapability', () => {
   let stateSnapshotCapability: MetaMaskMobileStateSnapshotCapability;
@@ -23,6 +78,17 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
   let getPlatformDriverMock: jest.MockedFunction<
     () => IPlatformDriver | undefined
   >;
+
+  // Evaluates the expression the capability sends, against a fake registry.
+  function evaluateIn(modules: Map<number, unknown>) {
+    mockPlatformDriver.cdp.mockImplementation(async ({ params }) => {
+      const expression = (params as { expression: string }).expression;
+      const value = vm.runInNewContext(expression, {
+        __r: { getModules: () => modules },
+      });
+      return { ok: true, result: { result: { type: 'string', value } } };
+    });
+  }
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -33,7 +99,6 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
         extensionId: 'io.metamask',
         source: 'stub',
       }),
-      getTestIds: jest.fn().mockResolvedValue([]),
       cdp: jest.fn(),
     };
     getPlatformDriverMock = jest.fn(
@@ -45,89 +110,10 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
   });
 
   describe('getState', () => {
-    const ADDRESS = '0x1234567890abcdef1234567890abcdef1234abcd';
-
-    function appModules({
-      route = 'WalletView',
-      engineReady = true,
-      isEvmSelected = true,
-    }: {
-      route?: string;
-      engineReady?: boolean;
-      isEvmSelected?: boolean;
-    }) {
-      const backgroundState = {
-        KeyringController: { isUnlocked: true, vault: 'secret', keyrings: [] },
-        AccountsController: {
-          internalAccounts: {
-            accounts: { id1: { address: ADDRESS } },
-            selectedAccount: 'id1',
-          },
-        },
-        NetworkController: {
-          selectedNetworkClientId: 'linea-mainnet',
-          networkConfigurationsByChainId: {
-            '0x1': {
-              chainId: '0x1',
-              name: 'Ethereum',
-              rpcEndpoints: [{ networkClientId: 'mainnet' }],
-            },
-            '0xe708': {
-              chainId: '0xe708',
-              name: 'Linea',
-              rpcEndpoints: [{ networkClientId: 'linea-mainnet' }],
-            },
-          },
-        },
-        MultichainNetworkController: {
-          isEvmSelected,
-          selectedMultichainNetworkChainId: 'solana:mainnet',
-        },
-      };
-      const engine = {
-        get context() {
-          if (!engineReady) throw new Error('Engine does not exist');
-          return {};
-        },
-      };
-      const metroModule = (verboseName: string, moduleExports: unknown) => ({
-        verboseName,
-        isInitialized: true,
-        publicModule: { exports: moduleExports },
-      });
-      return new Map([
-        [1, metroModule('app/other.ts', {})],
-        [2, metroModule('app/core/Engine/Engine.ts', { default: engine })],
-        [
-          3,
-          metroModule('app/store/index.ts', {
-            store: { getState: () => ({ engine: { backgroundState } }) },
-          }),
-        ],
-        [
-          4,
-          metroModule('app/core/NavigationService/NavigationService.ts', {
-            default: { getCurrentRoute: () => ({ name: route }) },
-          }),
-        ],
-      ]);
-    }
-
-    // Evaluates the expression the capability sends, against a fake registry.
-    function evaluateIn(modules: Map<number, unknown>) {
-      mockPlatformDriver.cdp.mockImplementation(async ({ params }) => {
-        const expression = (params as { expression: string }).expression;
-        const value = vm.runInNewContext(expression, {
-          __r: { getModules: () => modules },
-        });
-        return { ok: true, result: { result: { type: 'string', value } } };
-      });
-    }
-
     it.each([
       ['Login', 'unlock'],
       ['WalletView', 'home'],
-      ['SettingsView', 'settings'],
+      ['Settings', 'settings'],
       ['Onboarding', 'onboarding-welcome'],
       ['AccountsMenuView', 'AccountsMenuView'],
     ])(
@@ -146,7 +132,6 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
           accountAddress: '0x1234\u2026abcd',
           chainId: 59144,
           networkName: 'Linea',
-          engineReady: true,
           currentScreen: screen,
         });
         expect(JSON.stringify(result)).not.toContain(ADDRESS);
@@ -156,42 +141,84 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
           params: { expression: expect.any(String), returnByValue: true },
           timeoutMs: 2000,
         });
-        expect(mockPlatformDriver.getTestIds).not.toHaveBeenCalled();
       },
     );
 
-    it('reports a non-EVM network by its chain id, and an Engine that is not ready', async () => {
-      evaluateIn(appModules({ engineReady: false, isEvmSelected: false }));
+    it('reports a non-EVM network by its chain id', async () => {
+      evaluateIn(
+        appModules({
+          backgroundState: {
+            ...BACKGROUND_STATE,
+            MultichainNetworkController: {
+              isEvmSelected: false,
+              selectedMultichainNetworkChainId: 'solana:mainnet',
+            },
+          },
+        }),
+      );
 
       const result = await stateSnapshotCapability.getState(undefined, {});
 
       expect(result).toMatchObject({
         chainId: null,
         networkName: 'solana:mainnet',
-        engineReady: false,
+      });
+    });
+
+    it.each([
+      ['the store is empty', { backgroundState: {} }, 'the store is not ready'],
+      [
+        'a module is not initialized',
+        { navigationInitialized: false },
+        'app modules not initialized',
+      ],
+    ])('returns the loading hint when %s', async (_name, options, detail) => {
+      evaluateIn(appModules(options));
+
+      const result = await stateSnapshotCapability.getState(undefined, {});
+
+      expect(result).toStrictEqual({
+        isLoaded: true,
+        extensionId: 'io.metamask',
+        source: 'stub',
+        hint: `The app's JS is still loading (${detail}). Retry mm get-state in a few seconds.`,
       });
     });
 
     it.each([
       [
-        'the Hermes call fails',
-        { ok: false, code: 'MM_CDP_FAILED', message: 'no target' },
-        'no target',
-      ],
-      [
-        'the expression throws',
+        'the bundle is not loaded yet',
         {
           ok: true,
           result: {
             result: { type: 'object' },
             exceptionDetails: {
               exception: {
-                description: 'ReferenceError: __r is not defined\n at x',
+                description:
+                  "ReferenceError: Property '__r' doesn't exist\n at x",
               },
             },
           },
         },
-        'ReferenceError: __r is not defined',
+        "The app's JS is still loading (ReferenceError: Property '__r' doesn't exist). Retry mm get-state in a few seconds.",
+      ],
+      [
+        'Metro is not reachable',
+        {
+          ok: false,
+          code: 'MM_CDP_FAILED',
+          message: '[HERMES_CONNECTION_FAILED] fetch failed (Metro port 8085)',
+        },
+        "The app's JS state could not be read ([HERMES_CONNECTION_FAILED] fetch failed (Metro port 8085)). Check that Metro runs on the session port and the app is attached (mm hermes-targets).",
+      ],
+      [
+        'the JS thread is busy',
+        {
+          ok: false,
+          code: 'MM_CDP_FAILED',
+          message: '[HERMES_TIMEOUT] timed out after 2000ms',
+        },
+        "The app's JS state could not be read ([HERMES_TIMEOUT] timed out after 2000ms). Check that Metro runs on the session port and the app is attached (mm hermes-targets).",
       ],
       [
         'a module is missing',
@@ -204,29 +231,25 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
             },
           },
         },
-        'modules not found: app/store/index.ts',
+        "The app's JS state could not be read (modules not found: app/store/index.ts).",
       ],
     ])(
-      'falls back to the test ID screen as a stub when %s',
-      async (_name, outcome, reason) => {
+      'returns the driver state as a stub when %s',
+      async (_name, outcome, hint) => {
         mockPlatformDriver.cdp.mockResolvedValue(outcome as never);
-        mockPlatformDriver.getTestIds.mockResolvedValue([
-          createTestIdItem('login-password-input'),
-        ]);
 
         const result = await stateSnapshotCapability.getState(undefined, {});
 
         expect(result).toStrictEqual({
           isLoaded: true,
           extensionId: 'io.metamask',
-          currentScreen: 'unlock',
           source: 'stub',
-          hint: expect.stringContaining(`(${reason})`),
+          hint,
         });
       },
     );
 
-    it('omits currentScreen in the fallback when no known testId is visible', async () => {
+    it('returns the driver state as a stub when the Hermes call throws', async () => {
       mockPlatformDriver.cdp.mockRejectedValue(new Error('socket closed'));
 
       const result = await stateSnapshotCapability.getState(undefined, {});
@@ -235,7 +258,7 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
         isLoaded: true,
         extensionId: 'io.metamask',
         source: 'stub',
-        hint: expect.stringContaining('(socket closed)'),
+        hint: "The app's JS state could not be read (socket closed).",
       });
     });
 
@@ -253,125 +276,20 @@ describe('MetaMaskMobileStateSnapshotCapability', () => {
   });
 
   describe('detectCurrentScreen', () => {
-    it('detects unlock screen from login testId', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('login'),
-      ]);
+    it('returns the screen of the app state', async () => {
+      evaluateIn(appModules({ route: 'Login' }));
 
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('unlock');
-    });
-
-    it('detects unlock screen from login-with-biometric-switch', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('login-with-biometric-switch'),
-      ]);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('unlock');
-    });
-
-    it('detects onboarding-welcome screen from onboarding-screen', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('onboarding-screen'),
-      ]);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('onboarding-welcome');
-    });
-
-    it('detects onboarding-welcome screen from create wallet button', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('wallet-setup-screen-create-new-wallet-button-id'),
-      ]);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('onboarding-welcome');
-    });
-
-    it('detects home screen from wallet-screen testId', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('wallet-screen'),
-      ]);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('home');
-    });
-
-    it('detects home screen from tab bar wallet testId', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('tab-bar-item-Wallet'),
-      ]);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('home');
-    });
-
-    it('detects settings screen', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('settings-scroll'),
-      ]);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('settings');
-    });
-
-    it('returns unknown when no matching testIds found', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('unknown-screen'),
-      ]);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('unknown');
-    });
-
-    it('returns unknown when platform driver not available', async () => {
-      getPlatformDriverMock.mockReturnValue(undefined);
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('unknown');
-    });
-
-    it('returns unknown when getTestIds throws error', async () => {
-      mockPlatformDriver.getTestIds.mockRejectedValue(
-        new Error('Failed to get testIds'),
+      expect(await stateSnapshotCapability.detectCurrentScreen(undefined)).toBe(
+        'unlock',
       );
-
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('unknown');
     });
 
-    it('detects first matching screen when multiple testIds present', async () => {
-      mockPlatformDriver.getTestIds.mockResolvedValue([
-        createTestIdItem('unknown-id'),
-        createTestIdItem('wallet-screen'),
-        createTestIdItem('settings-scroll'),
-      ]);
+    it('returns unknown when the app cannot be read', async () => {
+      mockPlatformDriver.cdp.mockRejectedValue(new Error('socket closed'));
 
-      const result =
-        await stateSnapshotCapability.detectCurrentScreen(undefined);
-
-      expect(result).toBe('home');
+      expect(await stateSnapshotCapability.detectCurrentScreen(undefined)).toBe(
+        'unknown',
+      );
     });
   });
 });
