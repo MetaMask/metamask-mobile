@@ -22,7 +22,7 @@ export function RecordRunModal({
 }: RecordRunModalProps) {
   const initialJourneyId = defaultJourneyId || journeys[0]?.id || "UKYC-NEW-1";
   const [mode, setMode] = useState<"json" | "form">("json");
-  const [jsonText, setJsonText] = useState(() => buildSampleSkillRunPayload());
+  const [jsonText, setJsonText] = useState("");
 
   const [journeyId, setJourneyId] = useState(initialJourneyId);
   const [status, setStatus] = useState<RunStatus>("passed");
@@ -47,12 +47,7 @@ export function RecordRunModal({
       .filter((j) => (j.skill ?? "Unassigned") === targetSkill)
       .map((j) => j.id);
     setJourneyId(targetId);
-    setJsonText(
-      buildSampleSkillRunPayload(
-        targetSkill,
-        skillStoryIds.length > 0 ? skillStoryIds : [targetId],
-      ),
-    );
+    setJsonText("");
     setError(null);
   }, [open, defaultJourneyId, journeys]);
 
@@ -206,6 +201,7 @@ export function RecordRunModal({
                 <textarea
                   value={jsonText}
                   onChange={(e) => setJsonText(e.target.value)}
+                  placeholder="Paste your run.json here..."
                   rows={16}
                   spellCheck={false}
                   className="w-full rounded-xl border border-slate-300 bg-slate-950 p-3.5 font-mono text-xs text-slate-100 leading-relaxed focus:border-slate-500 focus:outline-none"
