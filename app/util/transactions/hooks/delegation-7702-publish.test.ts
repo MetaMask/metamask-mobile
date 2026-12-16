@@ -11,8 +11,10 @@ import {
   type FeatureFlags,
 } from '@metamask/remote-feature-flag-controller';
 import {
+  KeyringControllerGetStateAction,
   KeyringControllerSignEip7702AuthorizationAction,
   KeyringControllerSignTypedMessageAction,
+  KeyringTypes,
 } from '@metamask/keyring-controller';
 import {
   GasFeeToken,
@@ -88,6 +90,7 @@ type RootMessenger = Messenger<
   MockAnyNamespace,
   | BridgeStatusControllerGetStateAction
   | DelegationControllerSignDelegationAction
+  | KeyringControllerGetStateAction
   | KeyringControllerSignEip7702AuthorizationAction
   | KeyringControllerSignTypedMessageAction
   | RemoteFeatureFlagControllerGetStateAction
@@ -114,6 +117,9 @@ describe('Delegation 7702 Publish Hook', () => {
 
   const signTypedMessageMock: jest.MockedFn<
     KeyringControllerSignTypedMessageAction['handler']
+  > = jest.fn();
+  const getKeyringStateMock: jest.MockedFn<
+    KeyringControllerGetStateAction['handler']
   > = jest.fn();
   const signEip7702AuthorizationMock: jest.MockedFn<
     KeyringControllerSignEip7702AuthorizationAction['handler']
@@ -149,6 +155,7 @@ describe('Delegation 7702 Publish Hook', () => {
       'TransactionController',
       | BridgeStatusControllerGetStateAction
       | DelegationControllerSignDelegationAction
+      | KeyringControllerGetStateAction
       | KeyringControllerSignEip7702AuthorizationAction
       | KeyringControllerSignTypedMessageAction
       | TransactionControllerGetStateAction
@@ -162,6 +169,7 @@ describe('Delegation 7702 Publish Hook', () => {
 
     rootMessenger.delegate({
       actions: [
+        'KeyringController:getState',
         'KeyringController:signEip7702Authorization',
         'KeyringController:signTypedMessage',
         'BridgeStatusController:getState',
@@ -174,6 +182,10 @@ describe('Delegation 7702 Publish Hook', () => {
       messenger,
     });
 
+    rootMessenger.registerActionHandler(
+      'KeyringController:getState',
+      getKeyringStateMock,
+    );
     rootMessenger.registerActionHandler(
       'KeyringController:signEip7702Authorization',
       signEip7702AuthorizationMock,
@@ -222,6 +234,16 @@ describe('Delegation 7702 Publish Hook', () => {
     getStateMock.mockReturnValue({
       transactions: [],
     } as unknown as TransactionControllerState);
+    getKeyringStateMock.mockReturnValue({
+      isUnlocked: true,
+      keyrings: [
+        {
+          type: KeyringTypes.hd,
+          accounts: [TRANSACTION_META_MOCK.txParams.from.toLowerCase()],
+          metadata: { id: '1', name: '' },
+        },
+      ],
+    });
   });
 
   afterEach(() => {
@@ -751,6 +773,97 @@ describe('Delegation 7702 Publish Hook', () => {
         ],
       }),
     );
+  });
+
+  it('sends the signer hardware type on sentinel relay metadata', async () => {
+    getKeyringStateMock.mockReturnValue({
+      isUnlocked: true,
+      keyrings: [
+        {
+          type: KeyringTypes.ledger,
+          accounts: [TRANSACTION_META_MOCK.txParams.from.toLowerCase()],
+          metadata: { id: '1', name: '' },
+        },
+      ],
+    });
+    isAtomicBatchSupportedMock.mockResolvedValueOnce([
+      {
+        chainId: TRANSACTION_META_MOCK.chainId,
+        delegationAddress: UPGRADE_CONTRACT_ADDRESS_MOCK,
+        isSupported: true,
+        upgradeContractAddress: UPGRADE_CONTRACT_ADDRESS_MOCK,
+      },
+    ]);
+
+    await hookClass.getHook()(
+      {
+        ...TRANSACTION_META_MOCK,
+        gasFeeTokens: [GAS_FEE_TOKEN_MOCK],
+        selectedGasFeeToken: GAS_FEE_TOKEN_MOCK.tokenAddress,
+      },
+      SIGNED_TX_MOCK,
+    );
+
+    expect(getKeyringStateMock).toHaveBeenCalled();
+    expect(submitRelayTransactionMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metadata: expect.objectContaining({
+          accountHardwareType: 'Ledger',
+        }),
+      }),
+    );
+  });
+
+  it('omits account hardware type for non-hardware keyrings', async () => {
+    isAtomicBatchSupportedMock.mockResolvedValueOnce([
+      {
+        chainId: TRANSACTION_META_MOCK.chainId,
+        delegationAddress: UPGRADE_CONTRACT_ADDRESS_MOCK,
+        isSupported: true,
+        upgradeContractAddress: UPGRADE_CONTRACT_ADDRESS_MOCK,
+      },
+    ]);
+
+    await hookClass.getHook()(
+      {
+        ...TRANSACTION_META_MOCK,
+        gasFeeTokens: [GAS_FEE_TOKEN_MOCK],
+        selectedGasFeeToken: GAS_FEE_TOKEN_MOCK.tokenAddress,
+      },
+      SIGNED_TX_MOCK,
+    );
+
+    const { metadata } = submitRelayTransactionMock.mock.calls[0][0];
+    expect(metadata).not.toHaveProperty('accountHardwareType');
+  });
+
+  it('still relays when the hardware type lookup fails', async () => {
+    getKeyringStateMock.mockImplementation(() => {
+      throw new Error('keyring down');
+    });
+    isAtomicBatchSupportedMock.mockResolvedValueOnce([
+      {
+        chainId: TRANSACTION_META_MOCK.chainId,
+        delegationAddress: UPGRADE_CONTRACT_ADDRESS_MOCK,
+        isSupported: true,
+        upgradeContractAddress: UPGRADE_CONTRACT_ADDRESS_MOCK,
+      },
+    ]);
+
+    const result = await hookClass.getHook()(
+      {
+        ...TRANSACTION_META_MOCK,
+        gasFeeTokens: [GAS_FEE_TOKEN_MOCK],
+        selectedGasFeeToken: GAS_FEE_TOKEN_MOCK.tokenAddress,
+      },
+      SIGNED_TX_MOCK,
+    );
+
+    expect(result).toStrictEqual({
+      transactionHash: TRANSACTION_HASH_MOCK,
+    });
+    const { metadata } = submitRelayTransactionMock.mock.calls[0][0];
+    expect(metadata).not.toHaveProperty('accountHardwareType');
   });
 
   it('merges foreign Money Account authorization with EOA upgrade authorization', async () => {
