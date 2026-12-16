@@ -127,10 +127,17 @@ import { toTokenMinimalUnit } from '../../../../util/number/bigint';
 import TransactionTypes from '../../../../core/TransactionTypes';
 import {
   readCardLinkApiEnabled,
+  readCardOrangeAdmission,
   readCardUkMigrationSignInRoutingEnabled,
   resolveCardProviderForCountry,
   FALLBACK_CARD_PROVIDER_ID,
 } from '../../../../selectors/featureFlagController/card';
+import {
+  mayStartCardOrangeWork,
+  type CardOrangeWork,
+  type CardOrangeServerAdmission,
+} from './cardOrangeWork';
+import type { SubscriptionStatus } from '@metamask/subscription-controller';
 import {
   ImmersveProvider,
   type CardResumeInfo,
@@ -662,6 +669,43 @@ export class CardController extends BaseController<
   }
 
   // -- Card links --
+
+  /**
+   * Rechecks remote flags, Basic Functionality, and card-api before new
+   * Orange work. A closed flag or disabled Basic Functionality skips the
+   * network. Card Links keeps its own switch. An unavailable or malformed
+   * admission defers the work. Standard links do not call this.
+   */
+  async resolveCardOrangeWork(params: {
+    work: CardOrangeWork;
+    subscriptionStatus?: SubscriptionStatus;
+  }): Promise<boolean> {
+    const providerId = this.state.activeProviderId;
+    if (!providerId) {
+      return false;
+    }
+    try {
+      const { remoteFeatureFlags } = this.messenger.call(
+        'RemoteFeatureFlagController:getState',
+      );
+      if (!readCardOrangeAdmission(remoteFeatureFlags, providerId)) {
+        return false;
+      }
+      if (!this.#isBasicFunctionalityEnabled()) {
+        return false;
+      }
+      const server: CardOrangeServerAdmission = await this.#withCardLinkBearer(
+        async (token) => this.cardService.getOrangeAdmission(providerId, token),
+      );
+      return mayStartCardOrangeWork({
+        work: params.work,
+        subscriptionStatus: params.subscriptionStatus,
+        server,
+      });
+    } catch {
+      return false;
+    }
+  }
 
   #isCardLinkApiEnabled(): boolean {
     if (this.state.cardLinkApiBlocked) return false;
