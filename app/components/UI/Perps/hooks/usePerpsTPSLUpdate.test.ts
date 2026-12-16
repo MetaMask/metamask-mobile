@@ -752,4 +752,103 @@ describe('usePerpsTPSLUpdate', () => {
       expect(updateTPSLInProgress.hapticsType).toBe('warning');
     });
   });
+
+  describe('concurrent updates', () => {
+    const deferUpdate = (): ((value: OrderResult) => void) => {
+      let resolve: (value: OrderResult) => void = () => undefined;
+      mockUpdatePositionTPSL.mockImplementationOnce(
+        async () =>
+          new Promise<OrderResult>((res) => {
+            resolve = res;
+          }),
+      );
+      return (value: OrderResult) => resolve(value);
+    };
+
+    it('refuses a second update for the same position while the first is pending', async () => {
+      const resolveFirst = deferUpdate();
+      const { result } = renderHookWithToast();
+      const position = createMockPosition({ providerId: 'hyperliquid' });
+
+      let firstUpdate: Promise<{ success: boolean }> | undefined;
+      let secondOutcome: { success: boolean } | undefined;
+      await act(async () => {
+        firstUpdate = result.current.handleUpdateTPSL(position, '3300', '2700');
+        secondOutcome = await result.current.handleUpdateTPSL(
+          position,
+          '3400',
+          '2600',
+        );
+      });
+
+      expect(secondOutcome).toEqual({ success: false });
+      expect(mockUpdatePositionTPSL).toHaveBeenCalledTimes(1);
+      expect(mockShowToast).toHaveBeenLastCalledWith(
+        mockPerpsToastOptions.positionManagement.tpsl.updateTPSLInProgress,
+      );
+
+      await act(async () => {
+        resolveFirst({ success: true });
+        await firstUpdate;
+      });
+    });
+
+    it('allows a new update for the position once the previous one settles', async () => {
+      const resolveFirst = deferUpdate();
+      const { result } = renderHookWithToast();
+      const position = createMockPosition({ providerId: 'hyperliquid' });
+
+      await act(async () => {
+        const firstUpdate = result.current.handleUpdateTPSL(
+          position,
+          '3300',
+          '2700',
+        );
+        resolveFirst({ success: false, error: 'rejected' });
+        await firstUpdate;
+      });
+      mockUpdatePositionTPSL.mockResolvedValueOnce({ success: true });
+      let secondOutcome: { success: boolean } | undefined;
+      await act(async () => {
+        secondOutcome = await result.current.handleUpdateTPSL(
+          position,
+          '3400',
+          '2600',
+        );
+      });
+
+      expect(secondOutcome).toEqual({ success: true });
+      expect(mockUpdatePositionTPSL).toHaveBeenCalledTimes(2);
+    });
+
+    it('allows a concurrent update for the same symbol on another provider', async () => {
+      const resolveFirst = deferUpdate();
+      mockUpdatePositionTPSL.mockResolvedValueOnce({ success: true });
+      const { result } = renderHookWithToast();
+
+      let firstUpdate: Promise<{ success: boolean }> | undefined;
+      await act(async () => {
+        firstUpdate = result.current.handleUpdateTPSL(
+          createMockPosition({ providerId: 'hyperliquid' }),
+          '3300',
+          '2700',
+        );
+        await result.current.handleUpdateTPSL(
+          createMockPosition({ providerId: 'lighter' }),
+          '3300',
+          '2700',
+        );
+      });
+
+      expect(mockUpdatePositionTPSL).toHaveBeenCalledTimes(2);
+      expect(mockUpdatePositionTPSL).toHaveBeenLastCalledWith(
+        expect.objectContaining({ symbol: 'ETH', providerId: 'lighter' }),
+      );
+
+      await act(async () => {
+        resolveFirst({ success: true });
+        await firstUpdate;
+      });
+    });
+  });
 });

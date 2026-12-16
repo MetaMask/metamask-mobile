@@ -15,7 +15,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { PERPS_ERROR_CODES, type Position } from '@metamask/perps-controller';
+import {
+  PERPS_ERROR_CODES,
+  type Order,
+  type Position,
+  type PositionTriggerOrder,
+} from '@metamask/perps-controller';
 import { PERPS_TRADE_ON_INTERACTION } from '../../constants/perpsAnalytics';
 import { PROVIDER_DISPLAY_INFO } from '../../components/PerpsProviderSelector/PerpsProviderSelector.constants';
 import {
@@ -26,6 +31,7 @@ import {
 import {
   createEthMarketForViews,
   createFundedAccountForViews,
+  createLimitOrderForViews,
   createLongPositionForViews,
 } from '../../../../../../tests/component-view/fixtures/perpsViewFixtures';
 import { renderPerpsMarketDetailsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
@@ -85,6 +91,7 @@ import {
   PerpsTutorialSelectorsIDs,
   PerpsTradeOnSelectorsIDs,
   PerpsOtherExchangePositionBannerSelectorsIDs,
+  PerpsCompactOrderRowSelectorsIDs,
 } from '../../Perps.testIds';
 import PerpsTPSLView from '../PerpsTPSLView/PerpsTPSLView';
 import PerpsMarketListView from '../PerpsMarketListView/PerpsMarketListView';
@@ -3099,5 +3106,122 @@ describe('Perps market details margin mode', () => {
     expect(
       screen.queryByTestId(getPerpsCrossMarginTagSelector('lite', 'ETH')),
     ).not.toBeOnTheScreen();
+  });
+
+  describe('Orders section with position TP/SL', () => {
+    const stopLossOrder = (orderId: string, triggerPrice: string): Order =>
+      createLimitOrderForViews({
+        orderId,
+        side: 'sell',
+        orderType: 'market',
+        detailedOrderType: 'Stop Market',
+        triggerOrderType: 'stop_market',
+        isTrigger: true,
+        reduceOnly: true,
+        size: '1',
+        originalSize: '1',
+        remainingSize: '1',
+        price: triggerPrice,
+        triggerPrice,
+      });
+    const takeProfitOrder = createLimitOrderForViews({
+      orderId: 'tp-1',
+      side: 'sell',
+      orderType: 'market',
+      detailedOrderType: 'Take Profit Market',
+      triggerOrderType: 'take_profit_market',
+      isTrigger: true,
+      reduceOnly: true,
+      size: '1',
+      originalSize: '1',
+      remainingSize: '1',
+      price: '3000',
+      triggerPrice: '3000',
+    });
+    const triggerLeg = (
+      orderId: string,
+      direction: 'take_profit' | 'stop',
+      triggerPrice: string,
+    ): PositionTriggerOrder => ({
+      orderId,
+      direction,
+      triggerPrice,
+      size: '1',
+      isPartial: false,
+      reduceOnly: true,
+    });
+
+    const renderWithProtection = (
+      position: Position,
+      orders: Order[],
+    ): ReturnType<typeof renderPerpsMarketDetailsView> =>
+      renderPerpsMarketDetailsView({
+        overrides: {
+          engine: {
+            backgroundState: {
+              PerpsController: {
+                isEligible: true,
+                isFirstTimeUser: { mainnet: false, testnet: false },
+              },
+            },
+          },
+        },
+        initialParams: { market: createEthMarketForViews() },
+        streamOverrides: {
+          account: createFundedAccountForViews('10000'),
+          positions: [position],
+          orders,
+          marketData: [createEthMarketForViews()],
+        },
+      });
+
+    it('lists every stop loss when the position has more than one', async () => {
+      renderWithProtection(
+        createLongPositionForViews({
+          stopLossCount: 2,
+          stopLossPrice: '2000',
+          stopLossOrders: [
+            triggerLeg('sl-1', 'stop', '2000'),
+            triggerLeg('sl-2', 'stop', '2100'),
+          ],
+          takeProfitCount: 1,
+          takeProfitPrice: '3000',
+          takeProfitOrders: [triggerLeg('tp-1', 'take_profit', '3000')],
+        }),
+        [
+          stopLossOrder('sl-1', '2000'),
+          stopLossOrder('sl-2', '2100'),
+          takeProfitOrder,
+        ],
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PerpsCompactOrderRowSelectorsIDs.FIRST_ROW),
+        ).toBeOnTheScreen();
+        expect(screen.getByTestId('compact-order-sl-2')).toBeOnTheScreen();
+      });
+      expect(screen.queryByTestId('compact-order-tp-1')).not.toBeOnTheScreen();
+    });
+
+    it('keeps a single stop loss in the position card only', async () => {
+      renderWithProtection(
+        createLongPositionForViews({
+          stopLossCount: 1,
+          stopLossPrice: '2000',
+          stopLossOrders: [triggerLeg('sl-1', 'stop', '2000')],
+        }),
+        [stopLossOrder('sl-1', '2000')],
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByTestId(PerpsMarketDetailsViewSelectorsIDs.CLOSE_BUTTON),
+        ).toBeOnTheScreen();
+      });
+      expect(
+        screen.queryByTestId(PerpsCompactOrderRowSelectorsIDs.FIRST_ROW),
+      ).not.toBeOnTheScreen();
+    });
   });
 });
