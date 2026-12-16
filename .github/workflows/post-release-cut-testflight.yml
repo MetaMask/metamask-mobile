@@ -16,6 +16,12 @@
 #   +1 week:   Apple approves x+2 → external testers receive it
 #              Next release cut fires (x+1 → release/x+1, main bumps to x+2)
 #
+# The side-by-side MetaMask Internal app (io.metamask.MetaMask-Internal, main-exp-internal) is
+# a separate App Store Connect app with its own Beta App Review, so the same x+2 version is
+# built and submitted to its "MetaMask Beta" external group in parallel. This runs regardless
+# of the builds.yml `distribution` map, so the version is already cleared whenever builds
+# start going to MetaMask Internal.
+#
 # Follows up the version bump made by merge-version-bump-pr.yml.
 #
 # Triggered by push to main (not pull_request) so the run's OIDC subject is
@@ -102,5 +108,37 @@ jobs:
       build_commit_sha: ${{ needs.build.outputs.built_commit_sha }}
       build_version: ${{ needs.build.outputs.semantic_version }}
       build_number: ${{ needs.build.outputs.ios_version_code }}
+      distribute_external: true
+    secrets: inherit
+
+  build-internal:
+    name: Build iOS MetaMask Internal (exp)
+    needs: [compute-version, generate-build-version]
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for code signing in build.yml
+    uses: ./.github/workflows/build.yml
+    with:
+      build_name: main-exp-internal
+      platform: ios
+      source_branch: main
+      version: ${{ needs.compute-version.outputs.next-version }}
+      build_number: ${{ needs.generate-build-version.outputs.build-version }}
+    secrets: inherit
+
+  upload-ios-testflight-internal:
+    needs: [compute-version, build-internal]
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC for the TestFlight upload in upload-to-testflight.yml
+    uses: ./.github/workflows/upload-to-testflight.yml
+    with:
+      environment: exp
+      testflight_group: 'MetaMask Beta'
+      source_branch: main
+      build_name: main-exp-internal
+      build_commit_sha: ${{ needs.build-internal.outputs.built_commit_sha }}
+      build_version: ${{ needs.build-internal.outputs.semantic_version }}
+      build_number: ${{ needs.build-internal.outputs.ios_version_code }}
       distribute_external: true
     secrets: inherit
