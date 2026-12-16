@@ -57,7 +57,7 @@ describe('ContinueOnKalshi', () => {
     expect(screen.queryByTestId(KalshiOnboardingTestIds.TERTIARY)).toBeNull();
   });
 
-  it('keeps Kalshi in-app even if the native browser is unavailable', async () => {
+  it('requests a browser sheet with an in-app WebView fallback for Kalshi', async () => {
     openLink.mockResolvedValueOnce({ status: 'opened', mode: 'webview' });
     const screen = render();
 
@@ -88,13 +88,14 @@ describe('ContinueOnKalshi', () => {
     },
   );
 
-  it('ignores a repeat tap while a link is opening', async () => {
+  it('does not alert or retry when the platform reports an in-flight link', async () => {
     openLink.mockResolvedValueOnce({ status: 'rejected', reason: 'in-flight' });
     const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation();
     const screen = render();
 
     await pressKycLink(screen.getByTestId(KalshiOnboardingTestIds.PRIMARY));
 
+    expect(openLink).toHaveBeenCalledTimes(1);
     expect(alertSpy).not.toHaveBeenCalled();
   });
 
