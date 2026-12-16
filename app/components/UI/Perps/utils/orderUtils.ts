@@ -406,6 +406,17 @@ export const isOrderAssociatedWithFullPosition = (
   return orderSize.minus(positionSize).abs().lte(FULL_POSITION_SIZE_TOLERANCE);
 };
 
+const isOneOfSeveralPositionTriggerLegs = (
+  order: Order,
+  position?: Position,
+): boolean =>
+  [position?.takeProfitOrders, position?.stopLossOrders].some(
+    (legs) =>
+      legs !== undefined &&
+      legs.length > 1 &&
+      legs.some((leg) => leg.orderId === order.orderId),
+  );
+
 /**
  * Determines whether an order should be shown in Market Details > Orders.
  *
@@ -426,6 +437,10 @@ export const shouldDisplayOrderInMarketDetailsOrders = (
   // limit-close order is a regular open order and must stay in the list even
   // when it closes the full position.
   if (!isTriggerOrder(order)) {
+    return true;
+  }
+
+  if (isOneOfSeveralPositionTriggerLegs(order, position)) {
     return true;
   }
 

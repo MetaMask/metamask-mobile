@@ -30,6 +30,11 @@ import {
   PERPS_CUF_STREAM_TIMEOUT_MS,
 } from '../constants/perpsCufTags';
 
+const positionsWithTPSLUpdateInFlight = new Set<string>();
+
+const getTPSLUpdateKey = (position: Position): string =>
+  `${position.providerId ?? ''}:${position.symbol}`;
+
 interface UseTPSLUpdateOptions {
   onSuccess?: () => void;
   onError?: (error: string) => void;
@@ -56,6 +61,13 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
       trackingData?: TPSLTrackingData,
     ): Promise<{ success: boolean }> => {
       if (guardWatchOnly()) {
+        return { success: false };
+      }
+      const updateKey = getTPSLUpdateKey(position);
+      if (positionsWithTPSLUpdateInFlight.has(updateKey)) {
+        showToast(
+          PerpsToastOptions.positionManagement.tpsl.updateTPSLInProgress,
+        );
         return { success: false };
       }
       setIsUpdating(true);
@@ -102,6 +114,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
       };
 
       try {
+        positionsWithTPSLUpdateInFlight.add(updateKey);
         const result = await updatePositionTPSL({
           symbol: position.symbol,
           takeProfitPrice,
@@ -229,6 +242,7 @@ export function usePerpsTPSLUpdate(options?: UseTPSLUpdateOptions) {
 
         return { success: false };
       } finally {
+        positionsWithTPSLUpdateInFlight.delete(updateKey);
         DevLogger.log('usePerpsTPSLUpdate: Setting isUpdating to false');
         setIsUpdating(false);
       }
