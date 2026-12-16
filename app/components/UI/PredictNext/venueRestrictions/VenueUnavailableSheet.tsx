@@ -6,7 +6,9 @@ import {
   Button,
   ButtonSize,
   ButtonVariant,
+  FontWeight,
   Text,
+  TextButton,
   TextColor,
   TextVariant,
   type BottomSheetRef,
@@ -108,17 +110,16 @@ export const VenueUnavailableSheet = ({
               {description}
             </Text>
             {termsUrl ? (
-              <Text
+              <TextButton
                 variant={bodyVariant}
-                color={TextColor.PrimaryDefault}
-                accessibilityRole="link"
+                fontWeight={FontWeight.Regular}
                 onPress={handleTermsPress}
                 testID={VenueUnavailableSheetTestIds.TERMS_LINK}
               >
                 {strings('predict_next.venue_unavailable.terms_link', {
                   venue,
                 })}
-              </Text>
+              </TextButton>
             ) : null}
           </Box>
           {offersSwitch && switchVenueName ? (
