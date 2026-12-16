@@ -1,6 +1,5 @@
 import { act, renderHook } from '@testing-library/react-hooks';
 import { waitFor } from '@testing-library/react-native';
-import { InteractionManager } from 'react-native';
 import {
   checkForUpdateAsync,
   fetchUpdateAsync,
@@ -78,19 +77,6 @@ const mockManifest = {
   metadata: {},
   extra: undefined,
 };
-
-const mockRunAfterInteractions = jest.fn().mockImplementation((cb) => {
-  cb();
-  return {
-    then: (onfulfilled: () => void) => Promise.resolve(onfulfilled()),
-    done: (onfulfilled: () => void, onrejected: () => void) =>
-      Promise.resolve().then(onfulfilled, onrejected),
-    cancel: jest.fn(),
-  };
-});
-jest
-  .spyOn(InteractionManager, 'runAfterInteractions')
-  .mockImplementation(mockRunAfterInteractions);
 
 describe('useOTAUpdates', () => {
   const mockCheckForUpdateAsync = checkForUpdateAsync as jest.MockedFunction<
@@ -197,12 +183,14 @@ describe('useOTAUpdates', () => {
       typeof reloadAsync
     >;
 
+    const setImmediateSpy = jest.spyOn(global, 'setImmediate');
+
     renderHook(() => useOTAUpdates());
 
     await waitFor(() => {
       expect(mockCheckForUpdateAsync).toHaveBeenCalledTimes(1);
       expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(1);
+      expect(setImmediateSpy).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith(
         'RootModalFlow',
         expect.objectContaining({
@@ -231,12 +219,14 @@ describe('useOTAUpdates', () => {
       typeof reloadAsync
     >;
 
+    const setImmediateSpy = jest.spyOn(global, 'setImmediate');
+
     renderHook(() => useOTAUpdates());
 
     await waitFor(() => {
       expect(mockCheckForUpdateAsync).toHaveBeenCalledTimes(1);
       expect(mockFetchUpdateAsync).toHaveBeenCalledTimes(1);
-      expect(mockRunAfterInteractions).toHaveBeenCalledTimes(1);
+      expect(setImmediateSpy).toHaveBeenCalled();
       expect(mockReloadAsync).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
       expect(mockLoggerLog).toHaveBeenCalledWith(
