@@ -3,12 +3,12 @@
 /* eslint-disable import-x/no-nodejs-modules */
 import { Buffer } from '@craftzdog/react-native-buffer';
 
-import { getPublicKey, hmacSha512, keccak256 } from '@metamask/native-utils';
+import { hmacSha512, keccak256 } from '@metamask/native-utils';
 
-// Monkey patch getPublicKey from @noble/curves with much faster C++ implementation
-// IMPORTANT: This patching works only if @noble/curves version in root package.json is same as @noble/curves version in package.json of @scure/bip32.
-const secp256k1_1 = require('@noble/curves/secp256k1.js');
-secp256k1_1.secp256k1.getPublicKey = getPublicKey;
+// secp256k1.getPublicKey from @noble/curves is replaced by the much faster C++
+// implementation through a Metro redirect (see metro.config.js and
+// app/shims/noble-curves-secp256k1.js), because @noble/curves v2 freezes the
+// curve objects and they can no longer be patched in place.
 
 // Monkey patch hmacSha512 from @noble/hashes
 const nobleHashesHmac = require('@noble/hashes/hmac.js');

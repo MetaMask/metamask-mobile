@@ -12839,7 +12839,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@noble/curves@npm:1.9.7, @noble/curves@npm:^1.0.0, @noble/curves@npm:^1.2.0, @noble/curves@npm:^1.4.2, @noble/curves@npm:^1.8.0, @noble/curves@npm:^1.8.1, @noble/curves@npm:^1.9.1, @noble/curves@npm:^1.9.2, @noble/curves@npm:^1.9.7, @noble/curves@npm:~1.9.0":
+"@noble/curves@npm:1.9.7, @noble/curves@npm:^1.0.0, @noble/curves@npm:^1.2.0, @noble/curves@npm:^1.4.2, @noble/curves@npm:^1.8.0, @noble/curves@npm:^1.8.1, @noble/curves@npm:^1.9.1, @noble/curves@npm:^1.9.2, @noble/curves@npm:^1.9.7":
   version: 1.9.7
   resolution: "@noble/curves@npm:1.9.7"
   dependencies:
@@ -12848,7 +12848,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@noble/curves@npm:^2.0.1, @noble/curves@npm:^2.5.0":
+"@noble/curves@npm:2.5.0, @noble/curves@npm:^2.0.1, @noble/curves@npm:^2.5.0":
   version: 2.5.0
   resolution: "@noble/curves@npm:2.5.0"
   dependencies:
@@ -15781,10 +15781,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@scure/base@npm:^2.4.0":
-  version: 2.4.0
-  resolution: "@scure/base@npm:2.4.0"
-  checksum: 10/acf3f04119fdba33365e387110edc01585616fe81e96b1b9685fc2e3970736c204613f94614d7b8f4a63d1d31b8b155405eed0ac7afb27d57cdaaf5ea76eb857
+"@scure/base@npm:2.5.1, @scure/base@npm:^2.4.0":
+  version: 2.5.1
+  resolution: "@scure/base@npm:2.5.1"
+  checksum: 10/ffa0b0fc8a0aee34f814366b7db513a5aaf299c1267f5fd3e945a53d7e142b5933b382f10cc8b08cbcec01fa3e4941a8d1ef58ccabb0528c5e43b77a0b36b4e6
   languageName: node
   linkType: hard
 
@@ -15795,14 +15795,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@scure/bip32@npm:1.7.0":
-  version: 1.7.0
-  resolution: "@scure/bip32@npm:1.7.0"
+"@scure/bip32@npm:2.5.0":
+  version: 2.5.0
+  resolution: "@scure/bip32@npm:2.5.0"
   dependencies:
-    "@noble/curves": "npm:~1.9.0"
-    "@noble/hashes": "npm:~1.8.0"
-    "@scure/base": "npm:~1.2.5"
-  checksum: 10/f90e0c23ab6a31a164856ae9cb9a8cae2886df608c74a6c0c4875095b017e30ffd92f28f73b8c52890d9a89fca86d19f6d60bb1ea7cad64c7987f92ae83509ad
+    "@noble/curves": "npm:2.5.0"
+    "@noble/hashes": "npm:2.5.0"
+    "@scure/base": "npm:2.5.1"
+  checksum: 10/80e0ebc9aabc5eae83ffa3a0d19b6040919016f282294f051946024bb828c5ca86e0fe9fa52a141c9479e028bd77085ef275953b3da7a477060a143f03313736
   languageName: node
   linkType: hard
 
@@ -37876,8 +37876,8 @@ __metadata:
     "@metamask/watch-only-keyring": "npm:^0.1.1"
     "@ngraveio/bc-ur": "npm:^1.1.6"
     "@nktkas/hyperliquid": "npm:^0.33.3"
-    "@noble/curves": "npm:1.9.7"
-    "@noble/hashes": "npm:1.8.0"
+    "@noble/curves": "npm:2.5.0"
+    "@noble/hashes": "npm:2.5.0"
     "@notifee/react-native": "npm:^9.1.8"
     "@octokit/rest": "npm:^21.0.0"
     "@open-rpc/meta-schema": "npm:^1.14.9"

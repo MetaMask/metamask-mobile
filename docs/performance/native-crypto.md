@@ -11,12 +11,10 @@ already cut us once.
 That matters: it can be dropped into synchronous call sites such as `@scure/bip32`'s `HDKey`
 constructor, which an async bridge module could never serve.
 
-`shimPerf.js` installs it by **mutating module instances**:
-
-```js
-const secp256k1_1 = require('@noble/curves/secp256k1');
-secp256k1_1.secp256k1.getPublicKey = getPublicKey;
-```
+`shimPerf.js` installs the hashing primitives (`hmac`, `keccak_256`) by **mutating module instances**.
+`@noble/curves` v2 freezes `secp256k1`, so it cannot be mutated. Metro redirects the app's own copy of
+`@noble/curves/secp256k1` to `app/shims/noble-curves-secp256k1.js`, which re-exports it with `getPublicKey`
+swapped for the native one (see `metro.config.js`). Nested copies keep resolving to themselves.
 
 ## The edge: it only reaches the copy it mutates
 
