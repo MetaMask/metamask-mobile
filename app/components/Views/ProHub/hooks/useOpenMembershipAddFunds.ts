@@ -72,7 +72,9 @@ export function useOpenMembershipAddFunds() {
         }
 
         if (amount === undefined) {
-          navigation.navigate(Routes.MONEY.MODALS.ROOT, {
+          // Pro Hub opens the Money sheet in its own stack. The main Money
+          // stack would replace Pro Hub and show the sheet over the menu.
+          navigation.navigate(Routes.PRO_HUB.MONEY_MODALS, {
             screen: Routes.MONEY.MODALS.ADD_MONEY_SHEET,
           });
           return;

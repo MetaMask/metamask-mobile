@@ -114,7 +114,10 @@ describe('useOpenMembershipAddFunds', () => {
 
     await act(async () => result.current.openAddFunds(subscription));
 
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PRO_HUB.MONEY_MODALS,
+      sheet,
+    );
   });
 
   it('skips the balance check when there is no subscription', async () => {
@@ -123,7 +126,10 @@ describe('useOpenMembershipAddFunds', () => {
     await act(async () => result.current.openAddFunds(undefined));
 
     expect(checkBalance).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PRO_HUB.MONEY_MODALS,
+      sheet,
+    );
   });
 
   it('logs a failed check and still opens the generic sheet', async () => {
@@ -134,7 +140,10 @@ describe('useOpenMembershipAddFunds', () => {
     await act(async () => result.current.openAddFunds(subscription));
 
     expect(Logger.error).toHaveBeenCalledWith(error);
-    expect(mockNavigate).toHaveBeenCalledWith(Routes.MONEY.MODALS.ROOT, sheet);
+    expect(mockNavigate).toHaveBeenCalledWith(
+      Routes.PRO_HUB.MONEY_MODALS,
+      sheet,
+    );
   });
 
   it('stays busy and ignores a second tap until the top-up finishes opening', async () => {
