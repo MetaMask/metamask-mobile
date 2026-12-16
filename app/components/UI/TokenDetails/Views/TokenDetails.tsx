@@ -65,11 +65,16 @@ import TokenDetailsV1TabBar, {
   useTokenDetailsV1Tabs,
 } from '../components/TokenDetailsV1TabBar';
 import SecurityTab from '../components/V1/SecurityTab/SecurityTab';
+import StatBar from '../components/V1/StatBar/StatBar';
+import {
+  NATIVE_STAT_KEYS,
+  STANDARD_STAT_KEYS,
+} from '../components/V1/StatBar/StatBar.constants';
 import { useTokenDetailsSocialTabs } from '../hooks/useTokenDetailsSocialTabs';
 import TokenDetailsFeedTab from '../components/tabs/FeedTab';
 import TokenSecurityHoldersTab from '../components/tabs/TokenSecurityHoldersTab';
 import { TokenStatKey } from '../constants/tokenStats';
-import { Text, TextVariant } from '@metamask/design-system-react-native';
+import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
 import { EXPLAINER_KEYS_BY_ROW } from '../components/V1/SecurityTab/SecurityTab.constants';
 import type { SecurityRowKey } from '../components/V1/SecurityTab/SecurityTab.types';
 import { SECURITY_ATTRIBUTION_EXPLAINER } from '../components/V1/SecurityAttribution/SecurityAttribution';
@@ -948,6 +953,17 @@ const TokenDetails: React.FC<{
             testID={TokenDetailsTestIds.HEADER_SPACER}
           />
         )
+      }
+      statBar={
+        // Matches the spacing on Token Details V1; the interval bar above
+        // the chart adds 8px of its own top padding.
+        <Box className="pb-2 pt-4">
+          <StatBar
+            statKeys={isNativeToken ? NATIVE_STAT_KEYS : STANDARD_STAT_KEYS}
+            stats={tokenStats}
+            onStatPress={handleExplain}
+          />
+        </Box>
       }
       onExitAction={onCtaClicked}
       onPerpsMarketResolved={onPerpsMarketResolved}
