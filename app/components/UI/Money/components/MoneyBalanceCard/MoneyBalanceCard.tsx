@@ -331,7 +331,7 @@ const MoneyBalanceCard = ({
               className="shrink-0"
               testID={MoneyBalanceCardTestIds.APY_TAG_SKELETON}
             />
-          ) : apyPercent !== undefined ? (
+          ) : (
             <Text
               variant={TextVariant.BodySm}
               fontWeight={FontWeight.Medium}
@@ -339,9 +339,9 @@ const MoneyBalanceCard = ({
               className="shrink-0"
               testID={MoneyBalanceCardTestIds.APY_TAG}
             >
-              {strings('money.apy_label', { percentage: apyPercent })}
+              {strings('money.apy_label', { percentage: apyPercent ?? 0 })}
             </Text>
-          ) : null}
+          )}
         </Box>
       </Box>
       <Box

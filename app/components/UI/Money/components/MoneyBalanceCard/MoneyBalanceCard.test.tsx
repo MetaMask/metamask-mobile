@@ -872,16 +872,16 @@ describe('MoneyBalanceCard', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('hides the APY tag when apyPercent is undefined', () => {
+    it('renders the APY tag with 0 when apyPercent is undefined', () => {
       mockUseMoneyVaultApy.mockReturnValue(
         createApyMock({ apyPercent: undefined }),
       );
 
-      const { queryByTestId } = renderWithProvider(<MoneyBalanceCard />);
+      const { getByTestId } = renderWithProvider(<MoneyBalanceCard />);
 
-      expect(
-        queryByTestId(MoneyBalanceCardTestIds.APY_TAG),
-      ).not.toBeOnTheScreen();
+      expect(getByTestId(MoneyBalanceCardTestIds.APY_TAG)).toHaveTextContent(
+        /0% APY/,
+      );
     });
   });
 
