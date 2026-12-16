@@ -374,6 +374,7 @@ jobs:
             echo "✅ Installed provisioning profile '$PROFILE_NAME' ($PROFILE_UUID)"
 
             # Add keychain to search list (codesign searches this; default-keychain alone is insufficient)
+            # shellcheck disable=SC2046 # intentional: one argument per existing keychain
             security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"' | xargs)
             security default-keychain -s "$KEYCHAIN_PATH"
             echo "✅ Keychain added to search list and set as default"
