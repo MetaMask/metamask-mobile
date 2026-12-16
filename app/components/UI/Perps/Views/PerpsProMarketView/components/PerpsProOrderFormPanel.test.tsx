@@ -181,6 +181,7 @@ const DEFAULT_MOCK_HOOK_RESULT = {
   refreshMarginModeLock: jest.fn(),
   onMarginModeSelect: jest.fn(),
   marginModeLockReason: undefined,
+  positionSize: '3.725',
   onLockedMarginModePress: jest.fn(),
 };
 
@@ -217,21 +218,20 @@ jest.mock('../../../components/PerpsOrderTypeBottomSheet', () => {
   };
 });
 
+const mockLeverageSheetProps = jest.fn();
 jest.mock('../../../components/PerpsLeverageBottomSheet', () => {
   const { Pressable: P } = jest.requireActual('react-native');
   const ReactActual = jest.requireActual('react');
   return {
     __esModule: true,
-    default: ({
-      isVisible,
-      onConfirm,
-      enableConfirmHaptics,
-    }: {
+    default: (props: {
       isVisible: boolean;
       onConfirm: (leverage: number) => void;
       enableConfirmHaptics?: boolean;
-    }) =>
-      isVisible
+    }) => {
+      mockLeverageSheetProps(props);
+      const { isVisible, onConfirm, enableConfirmHaptics } = props;
+      return isVisible
         ? ReactActual.createElement(P, {
             testID: 'mock-leverage-confirm',
             accessibilityLabel: enableConfirmHaptics
@@ -239,7 +239,8 @@ jest.mock('../../../components/PerpsLeverageBottomSheet', () => {
               : 'confirm-haptics-off',
             onPress: () => onConfirm(10),
           })
-        : null,
+        : null;
+    },
   };
 });
 
@@ -317,6 +318,22 @@ describe('PerpsProOrderFormPanel', () => {
     Object.assign(mockCrossMarginSummary, {
       accountRatio: undefined,
       tone: undefined,
+    });
+  });
+
+  describe('leverage sheet wiring', () => {
+    it('passes the cross margin mode and order size to the leverage sheet', () => {
+      mockHookResult.marginMode = 'cross';
+      mockHookResult.isLeverageVisible = true;
+
+      renderPanel();
+
+      expect(mockLeverageSheetProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          marginMode: 'cross',
+          orderSize: '3.725',
+        }),
+      );
     });
   });
 
