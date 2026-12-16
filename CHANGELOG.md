@@ -164,6 +164,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed social wallet unlock after app lock so password unlock returns home instead of opening MFA verification, and limited social recovery MFA to when recovery is enabled (#40595)
 - Fixed extra vertical space under cards in the Predictions Home Trending carousel and updated pagination dot spacing to 12px (#40597)
 
+## [8.23.1]
+
+### Added
+
+- Added a rewards balance row to the home screen and an indicator when rewards are claimable (#41798)
+
+### Fixed
+
+- Fixed the error message shown when a campaign couldn't be joined because the social profile had already joined it with another account (#41991)
+
 ## [8.23.0]
 
 ### Added
@@ -15910,7 +15920,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [Unreleased]: https://github.com/MetaMask/metamask-mobile/compare/v8.24.1...HEAD
 [8.24.1]: https://github.com/MetaMask/metamask-mobile/compare/v8.24.0...v8.24.1
-[8.24.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.23.0...v8.24.0
+[8.24.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.23.1...v8.24.0
+[8.23.1]: https://github.com/MetaMask/metamask-mobile/compare/v8.23.0...v8.23.1
 [8.23.0]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.3...v8.23.0
 [8.22.3]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.2...v8.22.3
 [8.22.2]: https://github.com/MetaMask/metamask-mobile/compare/v8.22.1...v8.22.2
