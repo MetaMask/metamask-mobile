@@ -1,5 +1,4 @@
-import React, { useRef, useState } from 'react';
-import { Pressable } from 'react-native';
+import React, { useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -13,10 +12,6 @@ import {
   FilterButton,
   FilterButtonGroup,
   FontFamily,
-  Icon,
-  IconColor,
-  IconName,
-  IconSize,
   KeyValueRow,
   Switch,
   Tag,
@@ -31,76 +26,57 @@ import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
 import { collectiblesTestIds } from '../Collectibles.testIds';
 import { formatChainIdToCaip } from '@metamask/bridge-controller';
-import type { BridgeToken } from '../../Bridge/types';
 import { QuantityStepper } from '../../QuantityStepper/QuantityStepper';
 import type { QuickBuySheetSource } from '../../QuickBuy/analytics';
-import { getTokenKey } from '../../QuickBuy/tokenKey';
-import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
 import { useQuickBuySheet } from '../../QuickBuy/QuickBuySheetHost';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
-import { PayWithSheet } from '../../PayWith/PayWithSheet';
-import { type SheetRef } from '../components/Sheet';
 import { usdcSolana, usdcSolanaAssetId } from '../../PayWith/constants';
 import { InlineInfo } from '../../InlineInfo/InlineInfo';
 import { useBuyFlow } from '../hooks/useBuyFlow';
 import { collectiblesRoutes } from '../routeNames';
 import { useBuyPacks } from '../hooks/useBuyPacks';
-
-function selectDefaultPayToken(options: BridgeToken[]) {
-  return (
-    options.find((t) => t.address === usdcSolanaAssetId) ??
-    options[0] ??
-    usdcSolana
-  );
-}
+import { usePackSettlementBalance } from '../hooks/usePackSettlementBalance';
+import type { CataloguePack } from '../services/clients/CollectiblesApi.types';
+import { getPackPartnerSettlement } from '../providers/pack-partner/utils/network';
+import {
+  parseBaseUnits,
+  usdFromBaseUnits,
+} from '../providers/pack-partner/utils/format';
 
 const quantityOptions = [1, 5, 10, 20];
 
 function getButtonLabel(
   quantity: number,
   isShort: boolean,
-  isUsdcSolana: boolean,
+  canAddFunds: boolean,
 ) {
   if (!isShort)
     return strings('collectibles.buy_sheet.open_packs', { count: quantity });
 
-  return isUsdcSolana
+  return canAddFunds
     ? strings('collectibles.buy_sheet.add_funds')
     : strings('collectibles.buy_sheet.insufficient_funds');
 }
 
 interface Props {
-  name: string;
-  priceUsd: number;
-  buybackPercent?: number;
+  pack: CataloguePack;
   onDismiss: (onDismissed?: () => void) => void;
 }
 
-export function BuySheetView({
-  name,
-  priceUsd,
-  buybackPercent,
-  onDismiss,
-}: Props) {
+export function BuySheetView({ pack, onDismiss }: Props) {
   const navigation = useNavigation();
   const { style } = useTailwind();
-  const { formatCurrency, formatNumber } = useFormatters();
+  const { formatCurrency, formatNumber, formatToken } = useFormatters();
   const [quantity, setQuantity] = useState(quantityOptions.at(0) ?? 1);
   const { value: isAutoBuyback, setValue: setAutoBuyback } = useBoolean();
   const { value: isSkipReveals, setValue: setSkipReveals } = useBoolean(true);
-  const [chosenTokenKey, setChosenTokenKey] = useState<string>();
-
-  const payWithRef = useRef<SheetRef>(null);
-  const openPayWithSheet = () => payWithRef.current?.present();
-
-  const { options: payWithOptions } = usePayWithTokens();
   const { openQuickBuy, quickBuySheet, isQuickBuyOpen } = useQuickBuySheet();
 
-  const payToken =
-    payWithOptions.find((t) => getTokenKey(t) === chosenTokenKey) ??
-    selectDefaultPayToken(payWithOptions);
-
-  const totalUsd = priceUsd * quantity;
+  const settlement = getPackPartnerSettlement(pack.assetId);
+  const balance = usePackSettlementBalance(pack.assetId);
+  const priceUsd = usdFromBaseUnits(pack.priceAmount);
+  const totalUsdc = parseBaseUnits(pack.priceAmount) * BigInt(quantity);
+  const totalUsd = usdFromBaseUnits(totalUsdc.toString());
   const total = formatCurrency(totalUsd, 'USD', { maximumFractionDigits: 0 });
 
   const {
@@ -109,15 +85,17 @@ export function BuySheetView({
     isError: isBuyFailed,
   } = useBuyPacks();
 
-  const { flow, funds } = useBuyFlow(payToken, totalUsd);
-  const isUsdcSolana = payToken.address === usdcSolanaAssetId;
+  const { flow, funds } = useBuyFlow(balance, totalUsdc);
+  const canAddFunds = pack.assetId === usdcSolanaAssetId;
   const isShort = funds.status === 'short';
-  const needsAddFunds = isShort && isUsdcSolana;
+  const needsAddFunds = isShort && canAddFunds;
   const isAddingFunds = flow.status === 'addingFunds';
   const isBusy = isAddingFunds || flow.status === 'buying' || isBuying;
   const canSubmit = funds.status === 'sufficient' || needsAddFunds;
 
   const handlePress = () => {
+    if (isBusy || !canSubmit) return;
+
     if (needsAddFunds) {
       openQuickBuy({
         target: {
@@ -143,26 +121,23 @@ export function BuySheetView({
   };
 
   function getStatusMessage() {
-    if (needsAddFunds && !isAddingFunds) {
-      return {
-        text: strings('collectibles.buy_sheet.add_funds_shortfall', {
-          amount: formatCurrency(funds.shortfallUsd, 'USD'),
-        }),
-        isAlert: false,
-      };
-    }
-
-    if (isShort && !isUsdcSolana) {
-      return {
-        text: strings('collectibles.buy_sheet.switch_to_usdc_solana'),
-        isAlert: true,
-      };
-    }
-
     if (isBuyFailed) {
       return {
         text: strings('collectibles.buy_sheet.purchase_failed'),
         isAlert: true,
+      };
+    }
+
+    if (needsAddFunds && !isAddingFunds) {
+      return {
+        text: strings('collectibles.buy_sheet.add_funds_shortfall', {
+          amount: formatToken(
+            usdFromBaseUnits(funds.shortfall.toString()),
+            usdcSolana.symbol,
+            { maximumFractionDigits: 6 },
+          ),
+        }),
+        isAlert: false,
       };
     }
 
@@ -177,7 +152,7 @@ export function BuySheetView({
         onClose={onDismiss}
         closeButtonProps={{ testID: collectiblesTestIds.buySheetClose }}
       >
-        {name}
+        {pack.name}
       </BottomSheetHeader>
 
       <View className="gap-4 px-4">
@@ -228,7 +203,7 @@ export function BuySheetView({
         <View className="-mx-4">
           <KeyValueRow
             keyLabel={
-              buybackPercent === undefined ? (
+              pack.instantBuybackPercent === undefined ? (
                 strings('collectibles.buy_sheet.auto_buyback')
               ) : (
                 <InlineInfo
@@ -239,7 +214,7 @@ export function BuySheetView({
                       color={TextColor.TextAlternative}
                     >
                       {strings('collectibles.buy_sheet.auto_buyback_info', {
-                        rate: formatNumber(buybackPercent / 100, {
+                        rate: formatNumber(pack.instantBuybackPercent / 100, {
                           style: 'percent',
                           maximumFractionDigits: 0,
                         }),
@@ -273,33 +248,32 @@ export function BuySheetView({
               />
             }
           />
-          <Pressable
-            onPress={openPayWithSheet}
+          <KeyValueRow
             testID={collectiblesTestIds.payWithRow}
-            accessibilityRole="button"
-            accessibilityHint={strings('collectibles.buy_sheet.pay_with_hint')}
-          >
-            <KeyValueRow
-              keyLabel={strings('collectibles.buy_sheet.pay_with')}
-              valueStartAccessory={
-                <QuickBuyTokenIcon token={payToken} size={AvatarTokenSize.Xs} />
-              }
-              value={strings('collectibles.buy_sheet.pay_with_balance', {
-                symbol: payToken.symbol,
-                balance:
-                  payToken.tokenFiatAmount === undefined
-                    ? '-'
-                    : formatCurrency(payToken.tokenFiatAmount, 'USD'),
-              })}
-              valueEndAccessory={
-                <Icon
-                  name={IconName.ArrowRight}
-                  size={IconSize.Sm}
-                  color={IconColor.IconAlternative}
+            keyLabel={strings('collectibles.buy_sheet.pay_with')}
+            valueStartAccessory={
+              settlement ? (
+                <QuickBuyTokenIcon
+                  size={AvatarTokenSize.Xs}
+                  token={{
+                    ...usdcSolana,
+                    chainId: settlement.chainId,
+                    address: pack.assetId,
+                  }}
                 />
-              }
-            />
-          </Pressable>
+              ) : undefined
+            }
+            value={strings('collectibles.buy_sheet.pay_with_balance', {
+              symbol: usdcSolana.symbol,
+              balance:
+                balance === undefined
+                  ? '-'
+                  : formatNumber(usdFromBaseUnits(balance.toString()), {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 6,
+                    }),
+            })}
+          />
           <KeyValueRow
             keyLabel={
               <InlineInfo
@@ -369,7 +343,7 @@ export function BuySheetView({
               </InlineInfo>
             }
             valueStartAccessory={
-              isUsdcSolana ? (
+              settlement ? (
                 <Tag severity={TagSeverity.Success} className="self-center">
                   {strings('collectibles.buy_sheet.no_fees')}
                 </Tag>
@@ -407,15 +381,9 @@ export function BuySheetView({
           isDisabled={isBusy || !canSubmit}
           onPress={handlePress}
         >
-          {getButtonLabel(quantity, isShort, isUsdcSolana)}
+          {getButtonLabel(quantity, isShort, canAddFunds)}
         </Button>
       </View>
-
-      <PayWithSheet
-        ref={payWithRef}
-        selectedToken={payToken}
-        onSelect={(token) => setChosenTokenKey(getTokenKey(token))}
-      />
 
       <TrueSheetOverlay>
         {isQuickBuyOpen && (

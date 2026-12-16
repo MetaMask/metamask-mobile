@@ -12,8 +12,8 @@ import {
 import { strings } from '../../../../../locales/i18n';
 import { useFormatters } from '../../../hooks/useFormatters';
 import { View } from '../../primitives/View';
-import { usdcSolanaAssetId } from '../../PayWith/constants';
-import { usePayWithTokens } from '../../QuickBuy/hooks/usePayWithTokens';
+import { usdcSolana, usdcSolanaAssetId } from '../../PayWith/constants';
+import { usePackSettlementBalance } from '../hooks/usePackSettlementBalance';
 import QuickBuyTokenIcon from '../../QuickBuy/components/QuickBuyTokenIcon';
 import { receivedAmountMarker } from '../Collectibles.constants';
 import {
@@ -30,19 +30,18 @@ interface Props {
 
 export function SoldBalancePill() {
   const { formatNumber } = useFormatters();
-  const { options } = usePayWithTokens();
-  const usdc = options.find((token) => token.address === usdcSolanaAssetId);
+  const balance = usePackSettlementBalance(usdcSolanaAssetId);
 
-  if (!usdc?.balance) return null;
+  if (balance === undefined || balance <= 0n) return null;
 
   return (
     <View
       className="flex-row items-center gap-2 rounded-full bg-muted px-3 py-1.5"
       testID={collectiblesTestIds.soldCardBalance}
     >
-      <QuickBuyTokenIcon token={usdc} size={AvatarTokenSize.Xs} />
+      <QuickBuyTokenIcon token={usdcSolana} size={AvatarTokenSize.Xs} />
       <Text variant={TextVariant.BodyMd} fontWeight={FontWeight.Medium}>
-        {formatNumber(Number(usdc.balance), {
+        {formatNumber(usdFromBaseUnits(balance.toString()), {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         })}

@@ -2,8 +2,7 @@ import React from 'react';
 import { Pressable, Text } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import { ListItemSelect } from '@metamask/design-system-react-native';
-import { TokenPickerList } from './TokenPickerList';
-import type { BridgeToken } from '#app/components/UI/Bridge/types';
+import { TokenPickerList, type PayWithOption } from './TokenPickerList';
 
 jest.mock('react-native-gesture-handler', () => {
   const RN = jest.requireActual('react-native');
@@ -19,10 +18,12 @@ jest.mock('@metamask/design-system-react-native', () => ({
 jest.mocked(ListItemSelect).mockImplementation((props) => (
   <Pressable
     testID={`row-${props.title as string}`}
+    disabled={props.disabled}
     onPress={props.onPress}
     accessibilityState={{ selected: props.isSelected ?? false }}
   >
     <Text>{props.title as string}</Text>
+    <Text>{props.value}</Text>
   </Pressable>
 ));
 
@@ -33,68 +34,82 @@ jest.mock('../QuickBuy/components/QuickBuyTokenIcon', () => ({
 
 jest.mock('../../hooks/useFormatters', () => ({
   useFormatters: () => ({
-    formatCurrency: (v: number) => `$${v}`,
     formatToken: (v: number, s: string) => `${v} ${s}`,
   }),
 }));
 
-const makeToken = (symbol: string): BridgeToken => ({
-  symbol,
-  name: `${symbol} Token`,
-  address: `0x${symbol}`,
-  chainId: '0x1',
-  decimals: 18,
-  balance: '10',
-  tokenFiatAmount: 100,
-});
+const makeToken = (symbol: string) =>
+  ({
+    id: symbol,
+    symbol,
+    name: `${symbol} Token`,
+    address: `0x${symbol}`,
+    chainId: '0x1',
+    decimals: 18,
+    balance: '10',
+    balanceFiat: 'CA$100',
+  }) satisfies PayWithOption;
 
-const USDC = makeToken('USDC');
-const ETH = makeToken('ETH');
-
-let mockTokens: BridgeToken[] = [];
-
-jest.mock('../QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({ options: mockTokens }),
-}));
+const usdc = makeToken('USDC');
+const eth = makeToken('ETH');
+const tokens = [usdc, eth];
 
 describe('TokenPickerList', () => {
-  beforeEach(() => {
-    mockTokens = [USDC, ETH];
-  });
-
   it('renders a row for each token', () => {
-    render(<TokenPickerList selectedToken={null} onSelect={jest.fn()} />);
+    render(
+      <TokenPickerList
+        options={tokens}
+        selectedOptionId={null}
+        onSelect={jest.fn()}
+      />,
+    );
 
     expect(screen.getByText('USDC Token')).toBeOnTheScreen();
     expect(screen.getByText('ETH Token')).toBeOnTheScreen();
+    expect(screen.getAllByText('CA$100')).toHaveLength(2);
   });
 
   it('marks the selected token', () => {
-    render(<TokenPickerList selectedToken={USDC} onSelect={jest.fn()} />);
+    render(
+      <TokenPickerList
+        options={tokens}
+        selectedOptionId={usdc.id}
+        onSelect={jest.fn()}
+      />,
+    );
 
     expect(screen.getByTestId('row-USDC Token')).toBeSelected();
     expect(screen.getByTestId('row-ETH Token')).not.toBeSelected();
   });
 
-  it('calls onSelect with the pressed token', () => {
+  it('calls onSelect with the pressed token ID', () => {
     const onSelect = jest.fn();
-    render(<TokenPickerList selectedToken={null} onSelect={onSelect} />);
-
-    fireEvent.press(screen.getByTestId('row-ETH Token'));
-
-    expect(onSelect).toHaveBeenCalledWith(ETH);
-  });
-
-  it('filters to tokens in allowedMethods', () => {
     render(
       <TokenPickerList
-        selectedToken={null}
-        onSelect={jest.fn()}
-        allowedMethods={['0xUSDC']}
+        options={tokens}
+        selectedOptionId={null}
+        onSelect={onSelect}
       />,
     );
 
-    expect(screen.getByText('USDC Token')).toBeOnTheScreen();
-    expect(screen.queryByText('ETH Token')).toBeNull();
+    fireEvent.press(screen.getByTestId('row-ETH Token'));
+
+    expect(onSelect).toHaveBeenCalledWith(eth.id);
+  });
+
+  it('prevents selection of a disabled option', () => {
+    const onSelect = jest.fn();
+
+    render(
+      <TokenPickerList
+        options={[{ ...usdc, disabled: true }]}
+        selectedOptionId={null}
+        onSelect={onSelect}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('row-USDC Token'));
+
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

@@ -23,20 +23,8 @@ jest.mock('../hooks/useBuyPacks', () => ({
   useBuyPacks: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
-jest.mock('#app/components/UI/QuickBuy/hooks/usePayWithTokens', () => ({
-  usePayWithTokens: () => ({
-    options: [
-      {
-        ...jest.requireActual('#app/components/UI/PayWith/constants')
-          .usdcSolana,
-        tokenFiatAmount: 10000,
-      },
-    ],
-  }),
-}));
-
-jest.mock('#app/components/UI/PayWith/PayWithSheet', () => ({
-  PayWithSheet: () => null,
+jest.mock('../hooks/usePackSettlementBalance', () => ({
+  usePackSettlementBalance: () => 10000000000n,
 }));
 
 describe('BuySheet', () => {

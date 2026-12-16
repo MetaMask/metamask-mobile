@@ -1,8 +1,24 @@
 import {
   buyFlowReducer,
+  getFundsStatus,
   type BuyFlowEvent,
   type BuyFlowState,
 } from './useBuyFlow';
+
+describe('getFundsStatus', () => {
+  it('accepts the exact pack total in base units', () => {
+    expect(getFundsStatus(25000000n, 25000000n)).toEqual({
+      status: 'sufficient',
+    });
+  });
+
+  it('reports a one-base-unit shortfall', () => {
+    expect(getFundsStatus(24999999n, 25000000n)).toEqual({
+      status: 'short',
+      shortfall: 1n,
+    });
+  });
+});
 
 describe('useBuyFlow', () => {
   it('returns to idle after adding funds settles', () => {

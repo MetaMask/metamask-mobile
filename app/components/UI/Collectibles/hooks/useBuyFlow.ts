@@ -1,5 +1,4 @@
 import { useReducer } from 'react';
-import type { BridgeToken } from '../../Bridge/types';
 
 export interface BuyFlowState {
   status: 'idle' | 'addingFunds' | 'buying' | 'purchased' | 'failed';
@@ -32,23 +31,21 @@ export function buyFlowReducer(context: BuyFlowState, event: BuyFlowEvent) {
   return on[event.type](context);
 }
 
-export function getFundsStatus(payToken: BridgeToken, totalUsd: number) {
-  if (payToken.tokenFiatAmount === undefined)
-    return { status: 'unknown' } as const;
+export function getFundsStatus(balance: bigint | undefined, total: bigint) {
+  if (balance === undefined) return { status: 'unknown' } as const;
 
-  if (payToken.tokenFiatAmount >= totalUsd)
-    return { status: 'sufficient' } as const;
+  if (balance >= total) return { status: 'sufficient' } as const;
 
   return {
     status: 'short',
-    shortfallUsd: totalUsd - payToken.tokenFiatAmount,
+    shortfall: total - balance,
   } as const;
 }
 
 export type FundsStatus = ReturnType<typeof getFundsStatus>;
 
-export function useBuyFlow(payToken: BridgeToken, totalUsd: number) {
+export function useBuyFlow(balance: bigint | undefined, total: bigint) {
   const [flow, dispatch] = useReducer(buyFlowReducer, initialContext);
 
-  return { flow, dispatch, funds: getFundsStatus(payToken, totalUsd) };
+  return { flow, dispatch, funds: getFundsStatus(balance, total) };
 }
