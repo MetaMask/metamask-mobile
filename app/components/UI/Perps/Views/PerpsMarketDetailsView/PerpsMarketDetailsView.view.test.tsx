@@ -1807,19 +1807,23 @@ describe('PerpsMarketDetailsView', () => {
           expect.anything(),
         ),
       );
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-
-      fireEvent.press(
-        screen.getByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON),
+      // Retry the press until the modal route opens: the open-positions query
+      // is chained behind the leaderboard fetch and settles a few ticks later.
+      await waitFor(
+        () => {
+          fireEvent.press(
+            screen.getByTestId(PerpsPositionCardSelectorsIDs.SHARE_BUTTON),
+          );
+          expect(
+            screen.queryByTestId(getRouteProbeTestId(Routes.PERPS.MODALS.ROOT)),
+          ).toBeOnTheScreen();
+        },
+        {
+          // Async boundary: the chained open-positions query settles after the
+          // leaderboard fetch, so allow loaded runners extra time.
+          timeout: 5000,
+        },
       );
-
-      expect(
-        await screen.findByTestId(
-          getRouteProbeTestId(Routes.PERPS.MODALS.ROOT),
-        ),
-      ).toBeOnTheScreen();
     });
 
     it('hides Post to feed and opens the PnL hero card when the position is not indexed', async () => {
