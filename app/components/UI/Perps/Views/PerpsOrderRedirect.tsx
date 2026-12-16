@@ -31,7 +31,6 @@ import {
   failPerpsTradeSheetInteractiveTrace,
   startPerpsTradeSheetInteractiveTrace,
 } from '../utils/perpsTradeSheetInteractiveTrace';
-import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component.constants';
 
 type RouteParams = RouteProp<PerpsNavigationParamList, 'PerpsOrderRedirect'>;
 
@@ -89,7 +88,6 @@ const PerpsOrderRedirect: React.FC = () => {
       source: orderSource,
       useBottomSheet: true,
       forceBottomSheet: true,
-      ...(opensSheetFirst ? { loader: ConfirmationLoader.PerpsOrder } : {}),
       ...(opensSheetFirst ? { dismissibleLoader: true } : {}),
       ...(stayOnCurrentScreen ? { stayOnCurrentScreen: true } : {}),
       ...(copyTradeOrigin ? { copyTradeOrigin } : {}),
@@ -156,10 +154,15 @@ const PerpsOrderRedirect: React.FC = () => {
     navigation.goBack();
   }, [navigation]);
 
+  // Derived so the sheet-first path keeps one timer: `isConnected` flipping
+  // must not clear and restart the 15s deadline.
+  const needsEntryTimeout =
+    Boolean(stayOnCurrentScreen) && (opensSheetFirst || !isConnected);
+
   useEffect(() => {
     // Venue-balance entries keep their original connection-only timeout. The
     // sheet-first entry instead gets one deadline for its entire preparation.
-    if (!stayOnCurrentScreen || (!opensSheetFirst && isConnected)) {
+    if (!needsEntryTimeout) {
       return;
     }
     const timeoutId = setTimeout(() => {
@@ -179,9 +182,8 @@ const PerpsOrderRedirect: React.FC = () => {
     }, SHEET_ENTRY_TIMEOUT_MS);
     return () => clearTimeout(timeoutId);
   }, [
-    stayOnCurrentScreen,
+    needsEntryTimeout,
     opensSheetFirst,
-    isConnected,
     dismissAfterFailure,
     showToast,
     PerpsToastOptions,
@@ -231,13 +233,19 @@ const PerpsOrderRedirect: React.FC = () => {
           async () => depositWithOrder(),
         );
         if (hasSheetEntrySettledRef.current) {
-          // Reject an approval created after the loader was dismissed or timed out.
-          const transactionId = await deposit.result;
-          Engine.rejectPendingApproval(
-            transactionId,
-            providerErrors.userRejectedRequest(),
-            { ignoreMissing: true, logErrors: false },
-          );
+          // This call site never passes providerId, so depositWithOrder's
+          // `result` is already the transaction id (not a user-action promise
+          // from depositWithConfirmation). Reject without awaiting so a
+          // hanging confirmation result cannot stall cleanup.
+          void deposit.result
+            .then((transactionId) => {
+              Engine.rejectPendingApproval(
+                transactionId,
+                providerErrors.userRejectedRequest(),
+                { ignoreMissing: true, logErrors: false },
+              );
+            })
+            .catch(() => undefined);
           return;
         }
         hasSheetEntrySettledRef.current = true;

@@ -21,7 +21,6 @@ import {
 } from '@metamask/design-system-react-native';
 import { useStyles } from '../../../../../component-library/hooks';
 import { UnstakeConfirmationViewProps } from '../../../../UI/Stake/Views/UnstakeConfirmationView/UnstakeConfirmationView.types';
-import { PerpsTradeSheetPlaceholder } from '../../../../UI/Perps/components/PerpsTradeBottomSheet/PerpsTradeBottomSheet';
 import useApprovalRequest from '../../hooks/useApprovalRequest';
 import { ConfirmationFirstFrameProvider } from '../../context/confirmation-first-frame-context';
 import { ConfirmationContextProvider } from '../../context/confirmation-context';
@@ -36,7 +35,6 @@ import Info from '../info-root';
 import Title from '../title';
 import { Footer, FooterSkeleton } from '../footer';
 import styleSheet from './confirm-component.styles';
-import { ConfirmationLoader } from './confirm-component.constants';
 import {
   TransactionType,
   hasTransactionType,
@@ -82,7 +80,14 @@ const TRANSACTION_TYPES_DISABLE_ALERT_BANNER = [
   TransactionType.moneyAccountWithdraw,
 ];
 
-export { ConfirmationLoader } from './confirm-component.constants';
+export enum ConfirmationLoader {
+  Default = 'default',
+  CustomAmount = 'customAmount',
+  AdvancedCustomAmount = 'advancedCustomAmount',
+  PrefillCustomAmount = 'prefillCustomAmount',
+  PredictClaim = 'predictClaim',
+  Transfer = 'transfer',
+}
 
 export enum PayWithOption {
   MoneyAccount = 'money_account',
@@ -391,8 +396,7 @@ function Loader({
     if (
       loader === ConfirmationLoader.CustomAmount ||
       loader === ConfirmationLoader.AdvancedCustomAmount ||
-      loader === ConfirmationLoader.PrefillCustomAmount ||
-      loader === ConfirmationLoader.PerpsOrder
+      loader === ConfirmationLoader.PrefillCustomAmount
     ) {
       return (
         <ScrollView
@@ -405,9 +409,7 @@ function Loader({
           ]}
           testID="confirm-loader-bottom-sheet"
         >
-          {loader === ConfirmationLoader.PerpsOrder ? (
-            <PerpsTradeSheetPlaceholder />
-          ) : loader === ConfirmationLoader.PrefillCustomAmount ? (
+          {loader === ConfirmationLoader.PrefillCustomAmount ? (
             <PrefillCustomAmountInfoSkeleton />
           ) : loader === ConfirmationLoader.AdvancedCustomAmount ? (
             <Box paddingTop={4}>

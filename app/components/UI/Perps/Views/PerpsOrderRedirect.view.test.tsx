@@ -270,10 +270,10 @@ describe('PerpsOrderRedirect', () => {
       screen.getByTestId(PerpsTradeSheetSelectorsIDs.PLACEHOLDER),
       'layout',
     );
-    await act(async () => {
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 0);
-      });
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(PerpsTradeSheetSelectorsIDs.SHEET),
+      ).toBeOnTheScreen();
     });
     const sheet = screen.getByTestId(PerpsTradeSheetSelectorsIDs.SHEET);
     const transaction =

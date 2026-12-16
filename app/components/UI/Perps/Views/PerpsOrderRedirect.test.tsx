@@ -17,7 +17,6 @@ import {
   startPerpsTradeSheetInteractiveTrace,
 } from '../utils/perpsTradeSheetInteractiveTrace';
 import { PERPS_EVENT_VALUE } from '@metamask/perps-controller';
-import { ConfirmationLoader } from '../../../Views/confirmations/components/confirm/confirm-component.constants';
 
 // Legacy deposit lifecycle cases retain the Hyperliquid route. Lighter routing
 // is covered with real Redux state in PerpsOrderRedirect.view.test.tsx.
@@ -393,7 +392,7 @@ describe('PerpsOrderRedirect', () => {
           leverage: 8,
           useBottomSheet: true,
           forceBottomSheet: true,
-          loader: ConfirmationLoader.PerpsOrder,
+          dismissibleLoader: true,
           stayOnCurrentScreen: true,
         }),
       );
@@ -433,6 +432,32 @@ describe('PerpsOrderRedirect', () => {
       });
       expect(mockDispatch).toHaveBeenCalledWith({ type: 'POP_TO_TOP' });
       expect(mockGoBack).not.toHaveBeenCalled();
+    });
+
+    it('keeps one preparation deadline when the connection comes up during a sheet-first wait', async () => {
+      jest.useFakeTimers();
+      try {
+        arrange(false);
+        mockDepositWithOrder.mockReturnValue(new Promise(() => undefined));
+
+        const { rerender } = render(<PerpsOrderRedirect />);
+        act(() => {
+          jest.advanceTimersByTime(10_000);
+        });
+        mockUsePerpsConnection.mockReturnValue({
+          isConnected: true,
+          isInitialized: true,
+        } as never);
+        rerender(<PerpsOrderRedirect />);
+        act(() => {
+          jest.advanceTimersByTime(5_000);
+        });
+
+        expect(mockShowToast).toHaveBeenCalledTimes(1);
+        expect(mockDispatch).toHaveBeenCalledWith({ type: 'POP_TO_TOP' });
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('dismisses the sheet when initialization stalls after connecting', () => {
@@ -486,11 +511,13 @@ describe('PerpsOrderRedirect', () => {
           resolveDeposit?.({ result: Promise.resolve('transaction-id') });
         });
 
-        expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
-          'transaction-id',
-          expect.any(Error),
-          { ignoreMissing: true, logErrors: false },
-        );
+        await waitFor(() => {
+          expect(Engine.rejectPendingApproval).toHaveBeenCalledWith(
+            'transaction-id',
+            expect.any(Error),
+            { ignoreMissing: true, logErrors: false },
+          );
+        });
         expect(mockShowToast).toHaveBeenCalledTimes(1);
       } finally {
         jest.useRealTimers();
