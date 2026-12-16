@@ -149,8 +149,21 @@ describe('useTransactionsQuery', () => {
     ).toHaveBeenCalledWith({
       accountIds: ['eip155:0:0xGroupAddress'],
       networks: ['eip155:137'],
+      assetIds: ['eip155:137/erc20:0xabc'],
       includeTxMetadata: true,
     });
+  });
+
+  it('filters native assets on device instead of sending assetIds', () => {
+    mockQuerySelectors();
+
+    renderHook(() =>
+      useTransactionsQuery({ assetId: 'eip155:137/slip44:966' }),
+    );
+
+    expect(
+      apiClient.accounts.getV5MultiAccountTransactionsInfiniteQueryOptions,
+    ).toHaveBeenCalledWith(expect.objectContaining({ assetIds: undefined }));
   });
 
   it('keeps paging past a matching page until the requested row count', async () => {
@@ -207,6 +220,57 @@ describe('useTransactionsQuery', () => {
       await result.current.fetchNextVisiblePage({ minVisibleItems: 3 });
     });
 
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fetch while a background refresh is running', async () => {
+    const fetchNextPage = jest.fn();
+    mockUseInfiniteQuery.mockReturnValue({
+      data: { pages: [{ data: [] }] },
+      hasNextPage: true,
+      isFetching: true,
+      isFetchingNextPage: false,
+      fetchNextPage,
+    });
+    mockQuerySelectors();
+
+    const { result } = renderHook(() => useTransactionsQuery());
+
+    await act(async () => {
+      await result.current.fetchNextVisiblePage({ minVisibleItems: 3 });
+    });
+
+    expect(fetchNextPage).not.toHaveBeenCalled();
+  });
+
+  it('counts visible items with the caller counter', async () => {
+    const pages = [
+      { data: [{ hash: '0xlocal' }] },
+      { data: [{ hash: '0xlocal' }, { hash: '0xnew' }] },
+    ];
+    const fetchNextPage = jest.fn(async () => ({
+      hasNextPage: true,
+      data: { pages },
+    }));
+    mockUseInfiniteQuery.mockReturnValue({
+      data: { pages: pages.slice(0, 1) },
+      hasNextPage: true,
+      isFetchingNextPage: false,
+      fetchNextPage,
+    });
+    mockQuerySelectors();
+
+    const { result } = renderHook(() => useTransactionsQuery());
+
+    await act(async () => {
+      await result.current.fetchNextVisiblePage({
+        minVisibleItems: 1,
+        countVisibleItems: (items) =>
+          items.filter((item) => item.hash !== '0xlocal').length,
+      });
+    });
+
+    // Without the counter, the existing 0xlocal item would satisfy the request.
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 });

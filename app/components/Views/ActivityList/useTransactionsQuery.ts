@@ -11,7 +11,10 @@ import { apiClient } from '../../../core/apiClient';
 import { selectEvmAddress } from '../../../selectors/accountsController';
 import { selectSelectedAccountGroupEvmInternalAccount } from '../../../selectors/multichainAccounts/accountTreeController';
 import { selectAllConfiguredEvmCaipNetworks } from '../../../selectors/networkController';
-import { selectApiEvmTransactions } from './helpers/transformations';
+import {
+  selectApiEvmTransactions,
+  type ActivityListItem,
+} from './helpers/transformations';
 import { MINUTE } from '../../../constants/time';
 import { selectExcludedActivityTransactionHashes } from '../../../selectors/transactionController';
 
@@ -57,10 +60,21 @@ export const useTransactionsQuery = (filters?: {
     [evmAddress],
   );
 
+  const assetIds = useMemo(() => {
+    if (!filters?.assetId) {
+      return undefined;
+    }
+    // The API can name a native by another coin type, so natives stay
+    // filtered on device (see isSameAsset).
+    const { assetNamespace } = parseCaipAssetType(filters.assetId);
+    return assetNamespace === 'slip44' ? undefined : [filters.assetId];
+  }, [filters?.assetId]);
+
   const queryOptions =
     apiClient.accounts.getV5MultiAccountTransactionsInfiniteQueryOptions({
       accountIds,
       networks,
+      assetIds,
       includeTxMetadata: true,
     }) as QueryOptions;
 
@@ -85,18 +99,26 @@ export const useTransactionsQuery = (filters?: {
     retry: false,
   });
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = query;
+  const { data, fetchNextPage, hasNextPage, isFetching } = query;
 
   const fetchNextVisiblePage = useCallback(
-    async (options?: { minVisibleItems?: number }) => {
+    async (options?: {
+      minVisibleItems?: number;
+      countVisibleItems?: (items: ActivityListItem[]) => number;
+    }) => {
       const minVisibleItems = options?.minVisibleItems ?? 1;
-      if (!hasNextPage || isFetchingNextPage || minVisibleItems <= 0) {
+      const countVisibleItems =
+        options?.countVisibleItems ??
+        ((items: ActivityListItem[]) => items.length);
+      // A running refresh would be returned instead of a new page.
+      if (!hasNextPage || isFetching || minVisibleItems <= 0) {
         return;
       }
 
       async function fetchPages() {
-        let visibleItemCount =
-          data?.pages.flatMap((page) => page.data).length ?? 0;
+        let visibleItemCount = countVisibleItems(
+          data?.pages.flatMap((page) => page.data) ?? [],
+        );
         let pageCount = data?.pages.length ?? 0;
 
         for (
@@ -113,7 +135,9 @@ export const useTransactionsQuery = (filters?: {
             break;
           }
           pageCount = nextPageCount;
-          visibleItemCount = pages.flatMap((page) => page.data).length;
+          visibleItemCount = countVisibleItems(
+            pages.flatMap((page) => page.data),
+          );
           if (!result.hasNextPage) {
             break;
           }
@@ -122,7 +146,7 @@ export const useTransactionsQuery = (filters?: {
 
       return fetchPages().catch(() => undefined);
     },
-    [data?.pages, fetchNextPage, hasNextPage, isFetchingNextPage],
+    [data?.pages, fetchNextPage, hasNextPage, isFetching],
   );
 
   return { ...query, fetchNextVisiblePage };

@@ -59,13 +59,14 @@ interface GroupedTokenActivityResult {
   groupedItems: GroupedActivityListItem[];
   transactionByActivityItem: Map<ActivityListItem, TransactionWithImportTime>;
   apiItemHashes: Set<string>;
-  apiItemCount: number;
+  newApiItemCount: number;
+  countNewApiItems: (items: ActivityListItem[]) => number;
   hasNextApiPage: boolean;
   isApiLoading: boolean;
   isFetchingNextApiPage: boolean;
-  isFetchNextApiPageError: boolean;
   fetchNextVisiblePage: (options?: {
     minVisibleItems?: number;
+    countVisibleItems?: (items: ActivityListItem[]) => number;
   }) => Promise<void | undefined>;
 }
 
@@ -157,6 +158,13 @@ function useGroupedTokenActivity({
           : [],
       ),
     );
+    // API items already in the local list add no rows, so they must not count
+    // toward "rows needed" or a page that only repeats local rows looks empty.
+    const countNewApiItems = (items: ActivityListItem[]): number =>
+      items.filter(
+        (item) => !item.hash || !localEntryByHash.has(item.hash.toLowerCase()),
+      ).length;
+
     const apiItems = tokenApiItems.flatMap((apiItem) => {
       const local = apiItem.hash
         ? localEntryByHash.get(apiItem.hash.toLowerCase())
@@ -198,7 +206,12 @@ function useGroupedTokenActivity({
       apiItems.flatMap((item) => (item.hash ? [item.hash.toLowerCase()] : [])),
     );
 
-    return { groupedItems, transactionByActivityItem, apiItemHashes };
+    return {
+      groupedItems,
+      transactionByActivityItem,
+      apiItemHashes,
+      countNewApiItems,
+    };
   }, [
     submittedTxs,
     confirmedTxs,
@@ -210,6 +223,8 @@ function useGroupedTokenActivity({
   ]);
 
   const mergedRowCount = countActivityRows(groupedActivity.groupedItems);
+  const { countNewApiItems } = groupedActivity;
+  const newApiItemCount = countNewApiItems(tokenApiItems);
 
   useEffect(() => {
     if (!autoFillKey || isFetching || !apiEvmTransactions) {
@@ -230,16 +245,17 @@ function useGroupedTokenActivity({
       return;
     }
 
-    // Counted in API items, which is what fetchNextVisiblePage tracks.
     Promise.resolve(
       fetchNextVisiblePage({
-        minVisibleItems: tokenApiItems.length + rowsNeeded,
+        minVisibleItems: newApiItemCount + rowsNeeded,
+        countVisibleItems: countNewApiItems,
       }),
     ).catch(() => undefined);
   }, [
     autoFillKey,
     apiEvmTransactions,
-    tokenApiItems.length,
+    newApiItemCount,
+    countNewApiItems,
     mergedRowCount,
     hasNextPage,
     isFetching,
@@ -250,11 +266,10 @@ function useGroupedTokenActivity({
 
   return {
     ...groupedActivity,
-    apiItemCount: tokenApiItems.length,
+    newApiItemCount,
     hasNextApiPage: apiHistoryEnabled && Boolean(hasNextPage),
     isApiLoading: apiHistoryEnabled && (isLoading || isFetchingNextPage),
     isFetchingNextApiPage: apiHistoryEnabled && isFetchingNextPage,
-    isFetchNextApiPageError: apiHistoryEnabled && Boolean(isFetchNextPageError),
     fetchNextVisiblePage,
   };
 }
@@ -352,11 +367,11 @@ const ActivityRows = ({
     groupedItems: activityGroupedItems,
     transactionByActivityItem,
     apiItemHashes,
-    apiItemCount,
+    newApiItemCount,
+    countNewApiItems,
     hasNextApiPage,
     isApiLoading,
     isFetchingNextApiPage,
-    isFetchNextApiPageError,
     fetchNextVisiblePage,
   } = useGroupedTokenActivity({
     transactions: transactions ?? [],
@@ -383,30 +398,17 @@ const ActivityRows = ({
   } = useVisibleActivityRows(finalGroupedItems);
 
   const loadedRowCount = countActivityRows(finalGroupedItems);
-  const apiHistoryKey = caipAssetId ? `${selectedAddress}:${caipAssetId}` : '';
-  // The feed pages through the whole chain, so a round can find nothing for
-  // this token. Stop offering more once that happens.
-  const [exhaustedApiHistoryKey, setExhaustedApiHistoryKey] = useState('');
-  const isApiHistoryExhausted =
-    Boolean(apiHistoryKey) && exhaustedApiHistoryKey === apiHistoryKey;
-  const [finishedFetch, setFinishedFetch] = useState<{
-    rowCountBefore: number;
-    key: string;
-  } | null>(null);
+  const [isFetchRoundFinished, setIsFetchRoundFinished] = useState(false);
 
+  // Pull the visible count back to what actually loaded, so the next tap
+  // starts from real rows.
   useEffect(() => {
-    if (!finishedFetch) {
+    if (!isFetchRoundFinished) {
       return;
     }
-    setFinishedFetch(null);
+    setIsFetchRoundFinished(false);
     limitRows(loadedRowCount);
-    if (
-      loadedRowCount <= finishedFetch.rowCountBefore &&
-      !isFetchNextApiPageError
-    ) {
-      setExhaustedApiHistoryKey(finishedFetch.key);
-    }
-  }, [finishedFetch, loadedRowCount, isFetchNextApiPageError, limitRows]);
+  }, [isFetchRoundFinished, loadedRowCount, limitRows]);
 
   const handleShowMore = useCallback(() => {
     const nextVisibleRowCount = visibleRowCount + ACTIVITY_EXPAND_STEP_ROWS;
@@ -419,20 +421,20 @@ const ActivityRows = ({
       return;
     }
     showRows(nextVisibleRowCount);
-    const rowCountBefore = loadedRowCount;
-    const key = apiHistoryKey;
     Promise.resolve(
       fetchNextVisiblePage({
-        minVisibleItems: apiItemCount + (nextVisibleRowCount - loadedRowCount),
+        minVisibleItems:
+          newApiItemCount + (nextVisibleRowCount - loadedRowCount),
+        countVisibleItems: countNewApiItems,
       }),
     )
-      .finally(() => setFinishedFetch({ rowCountBefore, key }))
+      .finally(() => setIsFetchRoundFinished(true))
       .catch(() => undefined);
   }, [
     isSimpleMode,
     loadedRowCount,
-    apiItemCount,
-    apiHistoryKey,
+    newApiItemCount,
+    countNewApiItems,
     fetchNextVisiblePage,
     hasNextApiPage,
     showRows,
@@ -441,17 +443,17 @@ const ActivityRows = ({
 
   const hasActivity = finalGroupedItems.length > 0;
 
-  // API mode stays up while loading; once loaded, no rows means no section.
+  // API history has no placeholder, so the section waits for a row instead of
+  // showing an empty header that collapses if the API finds nothing.
   const showActivitySection = isSimpleMode
     ? hasActivity
-    : [isActivityLoading, isApiLoading, hasActivity].some(Boolean);
+    : hasActivity || Boolean(isActivityLoading);
 
   const isInitialApiLoad =
     !isSimpleMode && isApiLoading && !isFetchingNextApiPage;
   const hasMore = isSimpleMode
     ? hasHiddenLoadedRows
-    : hasHiddenLoadedRows ||
-      (hasNextApiPage && !isInitialApiLoad && !isApiHistoryExhausted);
+    : hasHiddenLoadedRows || (hasNextApiPage && !isInitialApiLoad);
   const isLoadingOlderPages =
     !isSimpleMode &&
     isFetchingNextApiPage &&

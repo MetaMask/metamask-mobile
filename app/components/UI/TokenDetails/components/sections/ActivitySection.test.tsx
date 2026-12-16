@@ -281,7 +281,7 @@ describe('ActivitySection', () => {
     expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID)).toBeNull();
   });
 
-  it('keeps the activity section visible while API history is loading', () => {
+  it('hides the activity section while API history loads with no rows', () => {
     const { useTransactionsQuery } = jest.requireMock(
       '../../../../Views/ActivityList/useTransactionsQuery',
     );
@@ -293,11 +293,9 @@ describe('ActivitySection', () => {
       fetchNextVisiblePage: jest.fn(),
     });
 
-    const { getByTestId } = render(<ActivitySection token={token} />);
+    const { queryByTestId } = render(<ActivitySection token={token} />);
 
-    expect(
-      getByTestId(TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID),
-    ).toBeOnTheScreen();
+    expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID)).toBeNull();
   });
 
   it('hides the activity section when API history fails and there are no items', () => {
@@ -720,6 +718,7 @@ describe('ActivitySection', () => {
 
     expect(mockFetchNextVisiblePage).toHaveBeenCalledWith({
       minVisibleItems: 3,
+      countVisibleItems: expect.any(Function),
     });
   });
 
@@ -748,6 +747,7 @@ describe('ActivitySection', () => {
 
     expect(mockFetchNextVisiblePage).toHaveBeenCalledWith({
       minVisibleItems: 3,
+      countVisibleItems: expect.any(Function),
     });
   });
 
@@ -858,16 +858,18 @@ describe('ActivitySection', () => {
 
     expect(mockFetchNextVisiblePage).toHaveBeenCalledWith({
       minVisibleItems: 3,
+      countVisibleItems: expect.any(Function),
     });
 
     fireEvent.press(getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID));
 
     expect(mockFetchNextVisiblePage).toHaveBeenLastCalledWith({
       minVisibleItems: 8,
+      countVisibleItems: expect.any(Function),
     });
   });
 
-  it('hides View more when a fetch round finds no rows for this token', async () => {
+  it('keeps View more after a fetch round that adds no rows while older pages remain', async () => {
     const queryResult = {
       ...emptyTransactionsQueryResult(),
       data: { pages: [{ data: [apiReceive('0xOnlyOne')] }] },
@@ -876,14 +878,14 @@ describe('ActivitySection', () => {
     };
     mockUseTransactionsQuery.mockReturnValue(queryResult);
 
-    const { getByTestId, queryByTestId } = render(
-      <ActivitySection token={token} />,
-    );
+    const { getByTestId } = render(<ActivitySection token={token} />);
     await act(async () => {
       fireEvent.press(getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID));
     });
 
-    expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID)).toBeNull();
+    expect(
+      getByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID),
+    ).toBeOnTheScreen();
     expect(getByTestId('mock-api-activity-item-0xOnlyOne')).toBeOnTheScreen();
   });
 
@@ -994,20 +996,18 @@ describe('ActivitySection', () => {
     expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SHOW_MORE_TEST_ID)).toBeNull();
   });
 
-  it('hides the explorer footer while the section has no rows', () => {
+  it('hides the section and explorer footer while API history loads with no rows', () => {
     mockUseTransactionsQuery.mockReturnValue({
       ...emptyTransactionsQueryResult(),
       data: undefined,
       isLoading: true,
     });
 
-    const { getByTestId, queryByTestId } = render(
+    const { queryByTestId } = render(
       <ActivitySection token={token} showEvmFooter />,
     );
 
-    expect(
-      getByTestId(TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID),
-    ).toBeOnTheScreen();
+    expect(queryByTestId(TOKEN_DETAILS_ACTIVITY_SECTION_TEST_ID)).toBeNull();
     expect(queryByTestId('mock-evm-activity-footer')).toBeNull();
   });
 
@@ -1165,10 +1165,14 @@ describe('ActivitySection', () => {
 
     render(<ActivitySection token={token} />);
 
-    // 2 API items are already loaded; the merged list needs 1 more row.
+    // Both loaded API items repeat local rows, so 1 new API item fills the
+    // first screen, and repeats of local rows don't count toward it.
     expect(mockFetchNextVisiblePage).toHaveBeenCalledWith({
-      minVisibleItems: 3,
+      minVisibleItems: 1,
+      countVisibleItems: expect.any(Function),
     });
+    const { countVisibleItems } = mockFetchNextVisiblePage.mock.calls[0][0];
+    expect(countVisibleItems([apiReceive('tx-a'), apiReceive('tx-c')])).toBe(1);
   });
 });
 
