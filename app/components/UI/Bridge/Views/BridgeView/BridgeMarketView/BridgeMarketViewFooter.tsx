@@ -62,9 +62,7 @@ export const BridgeMarketViewFooter = ({
   const { discountBadge, infoText, infoSuffix, baseFeePercentage } =
     useFeeDisclaimer({ activeQuote });
 
-  const isRewardsTierBadge =
-    discountBadge?.type === DiscountType.VIP ||
-    discountBadge?.type === DiscountType.SUBSCRIPTION;
+  const isSubscriptionBadge = discountBadge?.type === DiscountType.SUBSCRIPTION;
 
   const isFreeBadge = discountBadge?.type === DiscountType.FREE;
 
@@ -118,19 +116,19 @@ export const BridgeMarketViewFooter = ({
             gap={2}
             testID={BridgeViewSelectorsIDs.FEE_DISCLAIMER}
           >
-            {discountBadge && !isFreeBadge ? (
-              isRewardsTierBadge ? (
-                <MembershipVipBadge
-                  hasProEntitlement={
-                    discountBadge.type === DiscountType.SUBSCRIPTION
-                  }
-                />
-              ) : (
+            {discountBadge && !isFreeBadge && !isSubscriptionBadge ? (
+              'label' in discountBadge ? (
                 <RewardsDiscountBadge label={discountBadge.label} />
+              ) : (
+                <MembershipVipBadge />
               )
             ) : null}
 
-            <Box flexDirection={BoxFlexDirection.Row} gap={1}>
+            <Box
+              flexDirection={BoxFlexDirection.Row}
+              alignItems={BoxAlignItems.Center}
+              gap={1}
+            >
               {infoText ? (
                 <Text
                   variant={TextVariant.BodyXs}
@@ -159,6 +157,10 @@ export const BridgeMarketViewFooter = ({
                   {infoSuffix}
                 </Text>
               )}
+
+              {isSubscriptionBadge ? (
+                <MembershipVipBadge hasProEntitlement />
+              ) : null}
 
               {discountBadge && isFreeBadge ? (
                 <Tag

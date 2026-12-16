@@ -12126,7 +12126,7 @@
     "fee_includes": "込み",
     "fee_percentage": "{{feePercentage}}%",
     "fee_percentage_meta_mask": "{{feePercentage}}%のMetaMask手数料",
-    "no_fees_with_orange": "No fees with Orange",
+    "no_fees_with_orange": "No MetaMask fee with",
     "fee_disclaimer": "{{feePercentage}}%のMetaMask手数料込み",
     "discount_badge_promo": "プロモ",
     "discount_badge_free": "無料",

@@ -2,7 +2,7 @@ import React from 'react';
 import renderWithProvider, {
   DeepPartial,
 } from '../../../../../../util/test/renderWithProvider';
-import { waitFor } from '@testing-library/react-native';
+import { waitFor, type ReactTestInstance } from '@testing-library/react-native';
 import { BridgeMarketViewFooter } from './BridgeMarketViewFooter';
 import { strings } from '../../../../../../../locales/i18n';
 import { SolScope } from '@metamask/keyring-api';
@@ -96,8 +96,12 @@ jest.mock('../../../../shared/MembershipVipBadge/MembershipVipBadge', () => {
   const { View } = jest.requireActual('react-native');
   return {
     __esModule: true,
-    default: () =>
-      MockReact.createElement(View, { testID: 'rewards-vip-badge' }),
+    default: ({ hasProEntitlement }: { hasProEntitlement?: boolean }) =>
+      MockReact.createElement(View, {
+        testID: hasProEntitlement
+          ? 'rewards-member-badge'
+          : 'rewards-vip-badge',
+      }),
   };
 });
 
@@ -158,6 +162,21 @@ function buildActiveQuoteState(
       ...(overrides.bridgeReducerOverrides ?? {}),
     },
   });
+}
+
+function collectRenderedOrder(node: ReactTestInstance): string[] {
+  const items: string[] = [];
+  if (typeof node.props.testID === 'string') {
+    items.push(node.props.testID);
+  }
+  node.children.forEach((child) => {
+    if (typeof child === 'string') {
+      items.push(child);
+      return;
+    }
+    items.push(...collectRenderedOrder(child));
+  });
+  return items;
 }
 
 function renderFooter(
@@ -517,13 +536,24 @@ describe('BridgeMarketViewFooter', () => {
       const { getByTestId } = renderFooter(buildActiveQuoteState());
 
       await waitFor(() => {
-        expect(getByTestId('rewards-vip-badge')).toBeTruthy();
-        expect(
-          getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER),
-        ).toHaveTextContent(`0.875%${strings('bridge.no_fees_with_orange')}`);
-        expect(
-          getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER),
-        ).not.toHaveTextContent('MetaMask fee');
+        const disclaimer = getByTestId(BridgeViewSelectorsIDs.FEE_DISCLAIMER);
+        const content = collectRenderedOrder(disclaimer);
+        const baseFeeIndex = content.findIndex((item) =>
+          item.includes('0.875%'),
+        );
+        const suffixIndex = content.findIndex((item) =>
+          item.includes(strings('bridge.no_fees_with_orange')),
+        );
+        const badgeIndex = content.indexOf('rewards-member-badge');
+
+        expect(getByTestId('rewards-member-badge')).toBeTruthy();
+        expect(disclaimer).toHaveTextContent(
+          `0.875%${strings('bridge.no_fees_with_orange')}`,
+        );
+        expect(disclaimer).not.toHaveTextContent('% MetaMask fee');
+        expect(baseFeeIndex).toBeGreaterThan(-1);
+        expect(baseFeeIndex).toBeLessThan(suffixIndex);
+        expect(suffixIndex).toBeLessThan(badgeIndex);
       });
     });
 
