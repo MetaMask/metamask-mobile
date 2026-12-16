@@ -587,27 +587,35 @@ export const selectCardDelegationToken = createSelector(
  * CTA and by `useMoneyAccountCardLinkage` to make `canLink` fail closed
  * for already-delegated users.
  */
-const selectPremiumMoneyAccountTokenAddress = (
+const selectPremiumMoneyAccountToken = (
   state: RootState,
-): string | undefined =>
-  selectMoneyAccountPremiumVaultConfig(state)?.boringVault;
+): { address: string; caipChainId: CaipChainId } | undefined => {
+  const vault = selectMoneyAccountPremiumVaultConfig(state);
+  if (!vault?.boringVault || !vault.chainId) {
+    return undefined;
+  }
+  try {
+    return {
+      address: vault.boringVault,
+      caipChainId: `eip155:${BigInt(vault.chainId).toString()}` as CaipChainId,
+    };
+  } catch {
+    return undefined;
+  }
+};
 
 export const selectIsMoneyAccountDelegatedForCard = createSelector(
   selectCardFundingTokens,
   selectPrimaryMoneyAccount,
   selectMoneyAccountVedaTokenConfig,
-  selectPremiumMoneyAccountTokenAddress,
-  (
-    fundingTokens,
-    primaryMoneyAccount,
-    vedaConfig,
-    premiumTokenAddress,
-  ): boolean =>
+  selectPremiumMoneyAccountToken,
+  (fundingTokens, primaryMoneyAccount, vedaConfig, premiumToken): boolean =>
     isMoneyAccountDelegatedForCard({
       fundingTokens,
       moneyAccountAddress: primaryMoneyAccount?.address,
       vedaConfig,
-      premiumTokenAddress,
+      premiumTokenAddress: premiumToken?.address,
+      premiumCaipChainId: premiumToken?.caipChainId,
     }),
 );
 
@@ -615,29 +623,26 @@ export const selectAreBothMoneyAccountVaultsApproved = createSelector(
   selectCardFundingTokens,
   selectPrimaryMoneyAccount,
   selectMoneyAccountVedaTokenConfig,
-  selectPremiumMoneyAccountTokenAddress,
-  (
-    fundingTokens,
-    primaryMoneyAccount,
-    vedaConfig,
-    premiumTokenAddress,
-  ): boolean =>
+  selectPremiumMoneyAccountToken,
+  (fundingTokens, primaryMoneyAccount, vedaConfig, premiumToken): boolean =>
     areBothMoneyAccountVaultsApproved({
       fundingTokens,
       moneyAccountAddress: primaryMoneyAccount?.address,
       vedaConfig,
-      premiumTokenAddress,
+      premiumTokenAddress: premiumToken?.address,
+      premiumCaipChainId: premiumToken?.caipChainId,
     }),
 );
 
 export const selectIsAnyMoneyAccountDelegatedForCard = createSelector(
   selectCardFundingTokens,
   selectMoneyAccountVedaTokenConfig,
-  selectPremiumMoneyAccountTokenAddress,
-  (fundingTokens, vedaConfig, premiumTokenAddress): boolean =>
+  selectPremiumMoneyAccountToken,
+  (fundingTokens, vedaConfig, premiumToken): boolean =>
     isAnyMoneyAccountDelegatedForCard({
       fundingTokens,
       vedaConfig,
-      premiumTokenAddress,
+      premiumTokenAddress: premiumToken?.address,
+      premiumCaipChainId: premiumToken?.caipChainId,
     }),
 );

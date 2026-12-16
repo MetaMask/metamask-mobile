@@ -86,22 +86,34 @@ describe('planAdmittedMoneyAccountLink', () => {
 });
 
 describe('validateMoneyAccountApprovalTargets', () => {
-  it('accepts the two vaults on one chain', () => {
-    expect(validateMoneyAccountApprovalTargets(targets())).toBeNull();
-  });
-
-  it('rejects one target, a shared token, or two chains', () => {
+  const both = (): [MoneyAccountApprovalTarget, MoneyAccountApprovalTarget] => {
     const [standard, premium] = targets();
     if (!standard || !premium) {
       throw new Error('Expected both vault fixtures');
     }
-    expect(validateMoneyAccountApprovalTargets([standard])).toMatch(/both/);
+    return [standard, premium];
+  };
+
+  it('accepts the two vaults on one chain', () => {
+    expect(validateMoneyAccountApprovalTargets(targets())).toBeNull();
+  });
+
+  it('rejects a single target', () => {
+    expect(validateMoneyAccountApprovalTargets([both()[0]])).toMatch(/both/);
+  });
+
+  it('rejects a shared token', () => {
+    const [standard, premium] = both();
     expect(
       validateMoneyAccountApprovalTargets([
         standard,
         { ...premium, tokenAddress: STANDARD },
       ]),
     ).toMatch(/different/);
+  });
+
+  it('rejects targets on different chains', () => {
+    const [standard, premium] = both();
     expect(
       validateMoneyAccountApprovalTargets([
         standard,
@@ -146,67 +158,106 @@ describe('partitionMoneyAccountApprovals', () => {
       }),
     ).toThrow(/Missing allowance/);
   });
+
+  it('finds a requested amount stored under a checksummed token key', () => {
+    const result = partitionMoneyAccountApprovals({
+      targets: targets(),
+      requestedByToken: { [STANDARD]: 100n, [PREMIUM]: 100n },
+      allowances: [
+        { tokenAddress: STANDARD, spender: SPENDER, allowance: '1' },
+        { tokenAddress: PREMIUM, spender: SPENDER, allowance: '1' },
+      ],
+    });
+
+    expect(result.submit).toEqual([]);
+  });
 });
 
 describe('observeApprovalTransaction', () => {
-  const target = { tokenAddress: STANDARD, spender: SPENDER, from: PREMIUM };
-  const data = `0x095ea7b3${SPENDER.slice(2).toLowerCase().padStart(64, '0')}`;
+  const target = {
+    tokenAddress: STANDARD,
+    spender: SPENDER,
+    from: PREMIUM,
+    chainId: '0x8f',
+    amount: '100',
+  };
+  const approveData = `0x095ea7b3${SPENDER.slice(2)
+    .toLowerCase()
+    .padStart(64, '0')}${100n.toString(16).padStart(64, '0')}`;
+  const transaction = {
+    id: 'tx',
+    status: TransactionStatus.submitted,
+    chainId: '0x8f',
+    to: STANDARD,
+    from: PREMIUM,
+    data: approveData,
+  };
 
-  it('waits for a pending approve and reuses a confirmed hash', () => {
+  it('waits for the newest pending approve of the requested amount', () => {
     expect(
       observeApprovalTransaction(
         [
-          {
-            id: 'old',
-            status: TransactionStatus.failed,
-            to: STANDARD,
-            from: PREMIUM,
-            data,
-          },
-          {
-            id: 'new',
-            status: TransactionStatus.submitted,
-            to: STANDARD,
-            from: PREMIUM,
-            data,
-          },
+          { ...transaction, id: 'old', status: TransactionStatus.failed },
+          transaction,
         ],
         target,
       ),
-    ).toEqual({ kind: 'pending', id: 'new' });
+    ).toEqual({ kind: 'pending', id: 'tx', amount: '100' });
+  });
 
+  it('reuses a confirmed approve that carries a hash', () => {
     expect(
       observeApprovalTransaction(
         [
           {
+            ...transaction,
             id: 'done',
             status: TransactionStatus.confirmed,
             hash: '0xabc',
-            to: STANDARD,
-            from: PREMIUM,
-            data,
           },
         ],
         target,
       ),
-    ).toEqual({ kind: 'confirmed', id: 'done', hash: '0xabc' });
+    ).toEqual({ kind: 'confirmed', id: 'done', hash: '0xabc', amount: '100' });
   });
 
   it('does not treat a confirmed approve without a hash as finished', () => {
     expect(
       observeApprovalTransaction(
-        [
-          {
-            id: 'done',
-            status: TransactionStatus.confirmed,
-            to: STANDARD,
-            from: PREMIUM,
-            data,
-          },
-        ],
+        [{ ...transaction, status: TransactionStatus.confirmed }],
         target,
       ),
     ).toEqual({ kind: 'unknown', status: TransactionStatus.confirmed });
+  });
+
+  it('ignores a transfer that happens to contain the spender address', () => {
+    const transfer = `0xa9059cbb${SPENDER.slice(2)
+      .toLowerCase()
+      .padStart(64, '0')}${100n.toString(16).padStart(64, '0')}`;
+    expect(
+      observeApprovalTransaction([{ ...transaction, data: transfer }], target),
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('ignores an approve on a different chain', () => {
+    expect(
+      observeApprovalTransaction([{ ...transaction, chainId: '0x1' }], target),
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('ignores an approve for a different amount', () => {
+    expect(
+      observeApprovalTransaction([transaction], { ...target, amount: '1' }),
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('reports a failed approve instead of reusing it', () => {
+    expect(
+      observeApprovalTransaction(
+        [{ ...transaction, status: TransactionStatus.dropped }],
+        target,
+      ),
+    ).toEqual({ kind: 'failed' });
   });
 });
 
@@ -254,16 +305,21 @@ describe('matchMoneyAccountVaultChannels', () => {
 });
 
 describe('resolveAdmittedDualLink', () => {
-  it('stays on the single link when admission is missing, closed, or throws', async () => {
-    const positions = [
-      { current_value_usd: '1', vault_kind: MoneyVaultKind.Premium },
-    ];
+  const positions = [
+    {
+      vault_key: MoneyVaultKind.Premium,
+      vault_address: PREMIUM,
+      current_value_usd: '1',
+    },
+  ];
+
+  it('stays on the single link when admission is unavailable', async () => {
     await expect(
-      resolveAdmittedDualLink({
-        positions,
-        premiumVaultAddress: PREMIUM,
-      }),
+      resolveAdmittedDualLink({ positions, premiumVaultAddress: PREMIUM }),
     ).resolves.toEqual({ kind: 'single' });
+  });
+
+  it('stays on the single link when admission is closed', async () => {
     await expect(
       resolveAdmittedDualLink({
         resolveCardOrangeWork: async () => false,
@@ -271,6 +327,9 @@ describe('resolveAdmittedDualLink', () => {
         premiumVaultAddress: PREMIUM,
       }),
     ).resolves.toEqual({ kind: 'single' });
+  });
+
+  it('stays on the single link when admission throws', async () => {
     await expect(
       resolveAdmittedDualLink({
         resolveCardOrangeWork: async () => {
@@ -286,13 +345,13 @@ describe('resolveAdmittedDualLink', () => {
     await expect(
       resolveAdmittedDualLink({
         resolveCardOrangeWork: async () => true,
-        positions: [],
+        positions,
         baseVaultAddress: STANDARD,
         premiumVaultAddress: PREMIUM,
       }),
     ).resolves.toEqual({
       kind: 'both',
-      fundedVault: MoneyAccountVault.Standard,
+      fundedVault: MoneyAccountVault.Premium,
     });
   });
 });

@@ -263,7 +263,7 @@ describe('isMoneyAccountDelegatedForCard', () => {
     ).toBe(false);
   });
 
-  it('treats the premium vault token as a link without a second row', () => {
+  it('treats the premium vault token on its configured chain as a link', () => {
     const premium = '0x2222222222222222222222222222222222222222';
     const premiumToken = createFundingToken({
       address: premium,
@@ -276,22 +276,62 @@ describe('isMoneyAccountDelegatedForCard', () => {
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
         premiumTokenAddress: premium,
+        premiumCaipChainId: 'eip155:143',
       }),
     ).toBe(true);
+  });
+
+  it('does not treat a premium token on another chain as linked', () => {
+    const premium = '0x2222222222222222222222222222222222222222';
+
+    expect(
+      isMoneyAccountDelegatedForCard({
+        fundingTokens: [
+          createFundingToken({
+            address: premium,
+            symbol: 'pvmUSD',
+            caipChainId: 'eip155:1',
+          }),
+        ],
+        moneyAccountAddress: MA_ADDRESS,
+        vedaConfig,
+        premiumTokenAddress: premium,
+        premiumCaipChainId: 'eip155:143',
+      }),
+    ).toBe(false);
+  });
+
+  it('requires both vault rows before both approvals count', () => {
+    const premium = '0x2222222222222222222222222222222222222222';
+    const premiumToken = createFundingToken({
+      address: premium,
+      symbol: 'pvmUSD',
+    });
+
     expect(
       areBothMoneyAccountVaultsApproved({
         fundingTokens: [premiumToken],
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
         premiumTokenAddress: premium,
+        premiumCaipChainId: 'eip155:143',
       }),
     ).toBe(false);
+  });
+
+  it('counts both approvals when each vault row is on the configured chain', () => {
+    const premium = '0x2222222222222222222222222222222222222222';
+
     expect(
       areBothMoneyAccountVaultsApproved({
-        fundingTokens: [createFundingToken(), premiumToken],
+        fundingTokens: [
+          createFundingToken(),
+          createFundingToken({ address: premium, symbol: 'pvmUSD' }),
+        ],
         moneyAccountAddress: MA_ADDRESS,
         vedaConfig,
         premiumTokenAddress: premium,
+        premiumCaipChainId: 'eip155:143',
       }),
     ).toBe(true);
   });
@@ -382,5 +422,20 @@ describe('isAnyMoneyAccountDelegatedForCard', () => {
         vedaConfig: null,
       }),
     ).toBe(false);
+  });
+
+  it('returns true for a premium vault token on the configured chain', () => {
+    const premium = '0x2222222222222222222222222222222222222222';
+
+    expect(
+      isAnyMoneyAccountDelegatedForCard({
+        fundingTokens: [
+          createFundingToken({ address: premium, symbol: 'pvmUSD' }),
+        ],
+        vedaConfig: null,
+        premiumTokenAddress: premium,
+        premiumCaipChainId: 'eip155:143',
+      }),
+    ).toBe(true);
   });
 });
