@@ -7,11 +7,12 @@ import KalshiOnboarding from './KalshiOnboarding';
 import { KalshiOnboardingTestIds } from './KalshiOnboarding.testIds';
 
 const mockGoBack = jest.fn();
+const mockSetParams = jest.fn();
 let mockRouteParams: { skipRetryScreen?: boolean } | undefined;
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ goBack: mockGoBack }),
+  useNavigation: () => ({ goBack: mockGoBack, setParams: mockSetParams }),
   useRoute: () => ({ params: mockRouteParams }),
 }));
 
@@ -29,7 +30,8 @@ jest.mock('../../../../core/Engine', () => ({
 
 /**
  * A page stand-in that names itself and leaves through whichever exit the
- * router handed it.
+ * router handed it. A long press reports a submission, for pages that take
+ * one.
  *
  * @param name - The text the stand-in shows.
  * @returns The module `jest.mock` replaces the page with.
@@ -45,6 +47,7 @@ function mockPage(name: string) {
         {
           onPress:
             props.onBack ?? props.onPrimary ?? props.onAction ?? props.onExit,
+          onLongPress: props.onSubmitted,
         },
         [
           name,
@@ -205,6 +208,21 @@ describe('KalshiOnboarding', () => {
       const screen = render('mfa', 'retry', false, ['edd_required']);
 
       expect(screen.getByText('confirm:false')).toBeOnTheScreen();
+    });
+
+    it('stops skipping the retry screen once SumSub takes a submission', () => {
+      const screen = render('sumsub', 'retry', undefined, [
+        'document_required',
+      ]);
+
+      fireEvent(
+        screen.getByText('sumsub:retry:document_required:skip'),
+        'longPress',
+      );
+
+      expect(mockSetParams).toHaveBeenCalledWith({
+        skipRetryScreen: undefined,
+      });
     });
   });
 
