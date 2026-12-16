@@ -168,6 +168,9 @@ jobs:
       signing_aws_role: ${{ steps.config.outputs.signing_aws_role }}
       signing_aws_secret: ${{ steps.config.outputs.signing_aws_secret }}
       signing_android_keystore_path: ${{ steps.config.outputs.signing_android_keystore_path }}
+      # Platforms the sign job should run for (JSON array). iOS is left out for simulator-only
+      # builds, which have nothing to sign, so no signer role or keychain is needed for them.
+      sign_platforms: ${{ steps.config.outputs.sign_platforms }}
       script_name: ${{ steps.config.outputs.script_name }}
       metamask_build_type: ${{ steps.config.outputs.metamask_build_type }}
       metamask_environment: ${{ steps.config.outputs.metamask_environment }}
@@ -229,6 +232,7 @@ jobs:
         id: config
         env:
           BUILD_NAME: ${{ inputs.build_name }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
           node -e "
           const yaml = require('js-yaml');
@@ -249,6 +253,12 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'profile=' + (env.PROFILE || 'release') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'is_sim_build=' + (env.IS_SIM_BUILD || 'false') + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'is_device_build=' + (env.IS_DEVICE_BUILD || 'false') + '\n');
+          const platforms = process.env.PLATFORM === 'both' ? ['android', 'ios'] : [process.env.PLATFORM];
+          const hasIosDeviceArtifact = env.IS_SIM_BUILD !== 'true' || env.IS_DEVICE_BUILD === 'true';
+          const signPlatforms = signing && signing.aws_role
+            ? platforms.filter((p) => p !== 'ios' || hasIosDeviceArtifact)
+            : [];
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'sign_platforms=' + JSON.stringify(signPlatforms) + '\n');
           "
 
   # Setup dependencies (no secrets) - uses reusable workflow on platform-specific runner
@@ -821,11 +831,14 @@ jobs:
       !failure() && !cancelled() &&
       needs.prepare.result == 'success' &&
       needs.build.result == 'success' &&
-      needs.prepare.outputs.signing_aws_role != ''
+      needs.prepare.outputs.signing_aws_role != '' &&
+      needs.prepare.outputs.sign_platforms != '[]'
     timeout-minutes: 30
     strategy:
       matrix:
-        platform: ${{ inputs.platform == 'both' && fromJSON('["android", "ios"]') || fromJSON(format('["{0}"]', inputs.platform)) }}
+        # The '[]' case is skipped by the `if` above. The placeholder keeps the matrix non-empty
+        # so the job is never evaluated with an empty matrix.
+        platform: ${{ fromJSON(needs.prepare.outputs.sign_platforms == '[]' && '["android"]' || needs.prepare.outputs.sign_platforms) }}
     runs-on: ${{ matrix.platform == 'ios' && 'namespace-profile-metamask-ios-build-tahoe-slim' || 'namespace-profile-metamask-android-build' }}
     environment: ${{ needs.prepare.outputs.github_environment }}
     permissions:
