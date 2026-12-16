@@ -1,9 +1,18 @@
 import React, { useCallback } from 'react';
-import { Box } from '@metamask/design-system-react-native';
+import {
+  Box,
+  FontWeight,
+  Text,
+  TextColor,
+  TextVariant,
+} from '@metamask/design-system-react-native';
+import { strings } from '../../../../../../locales/i18n';
 import { useTheme } from '../../../../../util/theme';
 import type { PredictGame, PredictMarket, PredictOutcome } from '../../types';
 import {
+  getGameOutcomeLabel,
   getGameTeamPresentation,
+  isDrawOutcome,
   useGameTeamColors,
   type GameSelection,
 } from '../game';
@@ -28,9 +37,31 @@ const toSelection = (outcome: PredictOutcome): GameSelection | undefined =>
     : undefined;
 
 /**
+ * The draw of a 3-way result: a neutral badge the size of a Team logo. The
+ * row's label names it, so the badge is hidden from assistive technology.
+ */
+const DrawBadge = ({ testID }: { testID: string }) => (
+  <Box
+    className="size-10 items-center justify-center rounded-full bg-muted"
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+    testID={testID}
+  >
+    <Text
+      variant={TextVariant.BodySm}
+      fontWeight={FontWeight.Bold}
+      color={TextColor.TextAlternative}
+    >
+      {strings('predict_next.event.game_draw_badge')}
+    </Text>
+  </Box>
+);
+
+/**
  * A moneyline: a choice card with no title, one row per option. Team rows
- * show the Team logo, name and color; an option without a Team (a period
- * tie) uses a neutral avatar and color.
+ * show the Team logo, name and color. The draw of a 3-way result (soccer's
+ * Match result) reads "Draw" beside a draw badge. Any other option without a
+ * Team (a period tie) uses a neutral avatar and color.
  */
 export const MoneylineMarketGroupCard = React.memo(
   ({ groupKey, markets, game, onOrder }: MoneylineMarketGroupCardProps) => {
@@ -38,6 +69,20 @@ export const MoneylineMarketGroupCard = React.memo(
     const teamColors = useGameTeamColors(game);
     const describeRow = useCallback(
       (market: PredictMarket, yes: PredictOutcome): ChoiceRowAppearance => {
+        if (isDrawOutcome(yes)) {
+          return {
+            label: getGameOutcomeLabel(yes),
+            color: colors.text.alternative,
+            leading: (
+              <DrawBadge
+                testID={MoneylineMarketGroupCardTestIds.drawBadge(
+                  groupKey,
+                  market.id,
+                )}
+              />
+            ),
+          };
+        }
         const selection = toSelection(yes);
         const presentation = selection
           ? getGameTeamPresentation(game, selection)

@@ -96,9 +96,10 @@ const getHistoryMarket = (
 
 /**
  * Market ids the header chart prices, following the same choice as
- * {@link EventLoadedHeader}: both winner lines of a Game, the top Markets of
- * a multi-Market Event, or the single history Market. Picking these Markets
- * reads only their identity, so the REST Event answers before live data does.
+ * {@link EventLoadedHeader}: the winner lines of a Game (and the draw of a
+ * 3-way result), the top Markets of a multi-Market Event, or the single
+ * history Market. Picking these Markets reads only their identity, so the
+ * REST Event answers before live data does.
  */
 const getChartMarketIds = (
   event: PredictEvent,
@@ -107,7 +108,11 @@ const getChartMarketIds = (
   const game = getEventGame(event);
   const winnerQuotes = game ? findWinnerMarketQuotes(event) : undefined;
   if (winnerQuotes) {
-    return [winnerQuotes.away.market.id, winnerQuotes.home.market.id];
+    return [
+      winnerQuotes.away.market.id,
+      winnerQuotes.home.market.id,
+      ...(winnerQuotes.draw ? [winnerQuotes.draw.market.id] : []),
+    ];
   }
   if (!game && event.markets.length > 1) {
     return topChartMarketIds;
@@ -187,6 +192,7 @@ const EventLoadedHeader = React.memo(
               outcome: winnerQuotes.away.outcome,
               team: game.awayTeam,
             }}
+            draw={winnerQuotes.draw}
           />
         );
       }
@@ -307,7 +313,9 @@ const StandardEventContent = ({
         previous.away.market === next.away.market &&
         previous.away.outcome === next.away.outcome &&
         previous.home.market === next.home.market &&
-        previous.home.outcome === next.home.outcome;
+        previous.home.outcome === next.home.outcome &&
+        previous.draw?.market === next.draw?.market &&
+        previous.draw?.outcome === next.draw?.outcome;
       if (isSame) {
         return previous;
       }

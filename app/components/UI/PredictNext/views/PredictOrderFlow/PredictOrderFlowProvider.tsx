@@ -23,6 +23,7 @@ import {
   canPerformVenueAction,
   useVenueCapabilities,
 } from '../../capabilities';
+import { getGameOutcomeLabel } from '../../events/game';
 import { formatThresholdLine } from '../../events/shared/formatting';
 import { PredictError, PredictErrorCode } from '../../errors';
 import { usePredictNextDepositAvailable } from '../../funding';
@@ -149,13 +150,14 @@ const orderOutcomeLabel = (
   market: PredictMarket,
   outcome: PredictOutcome,
 ): string => {
+  const label = getGameOutcomeLabel(outcome);
   const line = formatThresholdLine(market);
   return line
     ? strings('predict.market_groups.threshold_order_outcome', {
-        outcome: outcome.label,
+        outcome: label,
         line,
       })
-    : outcome.label;
+    : label;
 };
 
 /** Contracts available to sell from a Position's decimal share count: the

@@ -4403,6 +4403,7 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "soccer": "Soccer",
       "finance": "Finance",
       "politics": "Politics",
       "culture": "Culture",
@@ -4583,7 +4584,14 @@
         "q1": "1st quarter",
         "q2": "2nd quarter",
         "q3": "3rd quarter",
-        "q4": "4th quarter"
+        "q4": "4th quarter",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
       },
       "position": {
         "title": "{{side}} · {{name}}",
@@ -4603,6 +4611,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}, price unavailable",
       "card_volume_label": "${{volume}} vol.",
       "game_draw_label": "Draw",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "Scheduled",
         "delayed": "Delayed",

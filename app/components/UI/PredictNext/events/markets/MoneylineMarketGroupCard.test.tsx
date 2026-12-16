@@ -143,6 +143,38 @@ describe('MoneylineMarketGroupCard', () => {
     );
   });
 
+  it('renders a 3-way result with a labelled Draw between the Teams', () => {
+    const draw = createMarket({
+      id: 'GAME-TIE',
+      label: 'Tie',
+      askPrice: '0.25',
+      gameSelection: 'draw',
+      displayOrder: 1,
+    });
+    const onOrder = jest.fn();
+    renderCard([away, draw, home], onOrder);
+
+    expect(rowIds([away, draw, home])).toEqual([
+      TestIds.row(GROUP, away.id),
+      TestIds.row(GROUP, draw.id),
+      TestIds.row(GROUP, home.id),
+    ]);
+    expect(screen.getByTestId(TestIds.row(GROUP, draw.id))).toHaveTextContent(
+      /Draw.*25¢/,
+    );
+    expect(
+      screen.getByTestId(TestIds.drawBadge(GROUP, draw.id), HIDDEN),
+    ).toHaveTextContent('X');
+    expect(screen.getByTestId(TestIds.line(GROUP, draw.id))).toHaveStyle({
+      width: '25%',
+      backgroundColor: lightTheme.colors.text.alternative,
+    });
+
+    fireEvent.press(screen.getByLabelText('Draw, 25¢'));
+
+    expect(onOrder).toHaveBeenCalledWith(draw, draw.outcomes[0]);
+  });
+
   it('shows Team logos, falling back to the abbreviation', () => {
     renderCard([away, tie, home]);
 

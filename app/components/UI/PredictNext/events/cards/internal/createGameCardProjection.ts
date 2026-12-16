@@ -5,6 +5,7 @@ import {
   createGamePresentation,
   findGameTradingQuote,
   formatGameStartShort,
+  getGameLiveParts,
   getGameTeamOrder,
   type GameSelection,
   type GameSelectionQuote,
@@ -263,11 +264,7 @@ const createCardStatus = (
       : undefined;
 
   if (game.status === 'in_progress') {
-    const liveText =
-      [game.period, game.clock]
-        .map((part) => part?.trim())
-        .filter(Boolean)
-        .join(' ') || undefined;
+    const liveText = getGameLiveParts(event, game).join(' ') || undefined;
     return { isLive: true, liveText, competition };
   }
 
