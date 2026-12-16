@@ -955,9 +955,7 @@ const TokenDetails: React.FC<{
         )
       }
       statBar={
-        // Matches the spacing on Token Details V1; the interval bar above
-        // the chart adds 8px of its own top padding.
-        <Box className="pb-2 pt-4">
+        <Box>
           <StatBar
             statKeys={isNativeToken ? NATIVE_STAT_KEYS : STANDARD_STAT_KEYS}
             stats={tokenStats}
