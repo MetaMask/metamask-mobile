@@ -83,6 +83,19 @@ const PerpsPositionTransactionView: React.FC = () => {
     );
   }
 
+  const handleTradeAgain = () => {
+    if (!market) {
+      return;
+    }
+    navigation.navigate(Routes.PERPS.ROOT, {
+      screen: Routes.PERPS.MARKET_DETAILS,
+      params: {
+        market,
+        source: PERPS_EVENT_VALUE.SOURCE.TRADE_DETAILS,
+      },
+    });
+  };
+
   const handleViewOnBlockExplorer = () => {
     if (!selectedInternalAccount) {
       return;
@@ -97,19 +110,6 @@ const PerpsPositionTransactionView: React.FC = () => {
       url: explorerUrl,
     });
     navigation.navigate(...createWebviewNavDetails({ url: explorerUrl }));
-  };
-
-  const handleTradeAgain = () => {
-    if (!market) {
-      return;
-    }
-    navigation.navigate(Routes.PERPS.ROOT, {
-      screen: Routes.PERPS.MARKET_DETAILS,
-      params: {
-        market,
-        source: PERPS_EVENT_VALUE.SOURCE.TRADE_DETAILS,
-      },
-    });
   };
 
   // Main detail rows - only show if values exist

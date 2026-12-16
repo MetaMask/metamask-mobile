@@ -70,10 +70,6 @@ const PredictUnavailable = forwardRef<
     closeSheet();
   };
 
-  const handleGotItPress = () => {
-    handleClose();
-  };
-
   const handlePolymarketTermsPress = useCallback(() => {
     InteractionManager.runAfterInteractions(() => {
       navigation.navigate(
@@ -84,6 +80,10 @@ const PredictUnavailable = forwardRef<
       );
     });
   }, [navigation]);
+
+  const handleGotItPress = () => {
+    handleClose();
+  };
 
   useImperativeHandle(
     ref,

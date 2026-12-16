@@ -67,7 +67,7 @@ const createMockStore = (
   passwordSet = false,
   seedphraseBackedUp = false,
   isSeedlessOnboarding = false,
-  selectedAddress = '0x123',
+  { address = '0x123', allTokens = {}, allNfts = {} } = {},
 ) =>
   configureStore({
     reducer: {
@@ -80,15 +80,11 @@ const createMockStore = (
           TokenBalancesController: {
             tokenBalances: {},
           },
-          TokensController: {
-            allTokens: {},
-          },
-          NftController: {
-            allNfts: {},
-          },
+          TokensController: { allTokens },
+          NftController: { allNfts },
           AccountsController: {
             internalAccounts: {
-              accounts: { selected: { address: selectedAddress } },
+              accounts: { selected: { address } },
               selectedAccount: 'selected',
             },
           },
@@ -367,40 +363,59 @@ describe('ProtectWalletMandatoryModal', () => {
     });
   });
 
-  it.each([
+  describe.each([
     {
       entry: 'nested',
       state: { index: 0, routes: [{ name: 'SimpleWebview' }] },
     },
     { entry: 'direct', state: undefined },
-  ])(
-    'checks funds on account changes in $entry Webview and after Back',
-    ({ state }) => {
-      const home = { name: 'Home' };
-      mockGetState.mockReturnValue({
-        routes: [home, { name: 'Webview', state }],
-      });
-      const wallet = (address: string) => (
-        <ThemeContext.Provider value={mockTheme}>
-          <Provider store={createMockStore(true, false, false, address)}>
-            <ProtectWalletMandatoryModal />
-          </Provider>
-        </ThemeContext.Provider>
-      );
-      mockHasFunds.mockReturnValue(false);
-      const { queryByTestId, rerender } = render(wallet('0x123'));
-      expect(queryByTestId('modal-container')).toBeNull();
+  ])('$entry Webview', ({ state }) => {
+    const backup = { name: 'AccountBackupStep1B' };
+    const webview = { name: 'Webview', state };
+    const holdings = { allTokens: {}, allNfts: {} };
+    const wallet = (address: string) => (
+      <ThemeContext.Provider value={mockTheme}>
+        <Provider
+          store={createMockStore(true, false, false, { address, ...holdings })}
+        >
+          <ProtectWalletMandatoryModal />
+        </Provider>
+      </ThemeContext.Provider>
+    );
 
-      mockHasFunds.mockReturnValue(true);
+    it('shows the prompt on a funded account switch in backup help', () => {
+      mockGetState.mockReturnValue({ routes: [backup] });
+      const { getByTestId, rerender } = render(wallet('0x123'));
+      mockGetState.mockReturnValue({ routes: [backup, webview] });
+
       rerender(wallet('0x456'));
-      expect(queryByTestId('modal-container')).toBeOnTheScreen();
 
-      mockGetState.mockReturnValue({ routes: [home] });
-      mockHasFunds.mockReturnValue(false);
-      rerender(wallet('0x123'));
+      expect(getByTestId('modal-container')).toBeOnTheScreen();
+    });
+
+    it('hides the prompt on a funded account switch after Back to backup', () => {
+      mockGetState.mockReturnValue({ routes: [backup, webview] });
+      const { queryByTestId, rerender } = render(wallet('0x123'));
+      mockGetState.mockReturnValue({ routes: [backup] });
+
+      rerender(wallet('0x456'));
+
       expect(queryByTestId('modal-container')).toBeNull();
-    },
-  );
+    });
+
+    it('rechecks the funded account after Back to Home', () => {
+      const home = { name: 'Home' };
+      mockGetState.mockReturnValue({ routes: [home, webview] });
+      const { getByTestId, rerender } = render(wallet('0x123'));
+      mockHasFunds.mockClear();
+      mockGetState.mockReturnValue({ routes: [home] });
+
+      rerender(wallet('0x456'));
+
+      expect(mockHasFunds).toHaveBeenCalledTimes(1);
+      expect(getByTestId('modal-container')).toBeOnTheScreen();
+    });
+  });
 
   it('does not show modal when user has no funds and password is set', async () => {
     mockHasFunds.mockReturnValue(false);
