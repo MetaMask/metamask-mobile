@@ -5324,8 +5324,8 @@
     "unrealized_pnl_value": "{{amount}} ({{percent}})",
     "unavailable": {
       "title": "Unavailable in your region",
-      "description": "Predictions on Polymarket aren't available in your region due to legal restrictions.",
-      "description_kalshi": "You may be able to trade on Kalshi instead.",
+      "description": "Predictions aren't available in your region due to legal restrictions.",
+      "description_with_kalshi": "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead.",
       "link": "See Polymarket terms",
       "webview_title": "Polymarket Terms",
       "button": "Got it",

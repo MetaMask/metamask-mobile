@@ -731,15 +731,22 @@ export const renderPredictRoot = ({
   );
 };
 
+/** Mounted only while `Routes.PREDICT.MODALS.ROOT` is in the navigation stack. */
+export const PREDICT_MODALS_ROUTE_PROBE_TEST_ID =
+  'predict-modals-root-route-probe';
+
 const RegionBlockModalStack = (): React.JSX.Element => {
   const ModalStack = createNativeStackNavigator();
   return (
-    <ModalStack.Navigator>
-      <ModalStack.Screen
-        name={Routes.PREDICT.MODALS.UNAVAILABLE}
-        component={PredictUnavailableModal}
-      />
-    </ModalStack.Navigator>
+    <>
+      <Text testID={PREDICT_MODALS_ROUTE_PROBE_TEST_ID} />
+      <ModalStack.Navigator>
+        <ModalStack.Screen
+          name={Routes.PREDICT.MODALS.UNAVAILABLE}
+          component={PredictUnavailableModal}
+        />
+      </ModalStack.Navigator>
+    </>
   );
 };
 
@@ -756,6 +763,8 @@ const PredictRootWithRegionBlock = (): React.JSX.Element => {
 export interface RenderPredictRootWithRegionBlockOptions {
   predictConfig: PredictConfig;
   venueState?: Partial<PredictVenueControllerState>;
+  /** Params the Predict root route was opened with, such as a legacy link entry. */
+  rootParams?: Record<string, unknown>;
 }
 
 /**
@@ -765,6 +774,7 @@ export interface RenderPredictRootWithRegionBlockOptions {
 export const renderPredictRootWithRegionBlock = ({
   predictConfig,
   venueState = {},
+  rootParams,
 }: RenderPredictRootWithRegionBlockOptions): ReturnType<
   typeof renderScreenWithRoutes
 > => {
@@ -795,6 +805,7 @@ export const renderPredictRootWithRegionBlock = ({
       },
     ],
     { state },
+    rootParams,
   );
 };
 

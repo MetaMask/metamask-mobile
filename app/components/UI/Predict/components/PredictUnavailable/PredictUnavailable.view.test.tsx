@@ -2,13 +2,20 @@ import '../../../../../../tests/component-view/mocks';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { TESTID_BOTTOMSHEETFOOTER_BUTTON } from '../../../../../component-library/components/BottomSheets/BottomSheetFooter/BottomSheetFooter.constants';
 import Engine from '../../../../../core/Engine';
+import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import { updateBgState } from '../../../../../core/redux/slices/engine';
+import Routes from '../../../../../constants/navigation/Routes';
+import { analytics } from '../../../../../util/analytics/analytics';
 import { strings } from '../../../../../../locales/i18n';
 import {
   configurePredictNextFeeds,
   messengerCall,
 } from '../../../../../../tests/component-view/fixtures/predictNext';
-import { renderPredictRootWithRegionBlock } from '../../../../../../tests/component-view/renderers/predictNext';
+import { findTrackedEvent } from '../../../../../../tests/component-view/helpers/analytics';
+import {
+  PREDICT_MODALS_ROUTE_PROBE_TEST_ID,
+  renderPredictRootWithRegionBlock,
+} from '../../../../../../tests/component-view/renderers/predictNext';
 import { PredictHomeTestIds } from '../../../PredictNext/views/PredictHome/PredictHome.testIds';
 import { PredictMarketListSelectorsIDs } from '../../Predict.testIds';
 import { PREDICT_UNAVAILABLE_TEST_IDS } from './PredictUnavailable.testIds';
@@ -27,6 +34,11 @@ const KALSHI_DISABLED = {
 
 const POLYMARKET_SESSION = {
   sessionDefault: { venue: 'polymarket', source: 'geolocation' },
+} as const;
+
+const LEGACY_LINK_PARAMS = {
+  screen: Routes.PREDICT.MARKET_LIST,
+  params: { entryPoint: 'deeplink_user_shared' },
 } as const;
 
 type RootView = ReturnType<typeof renderPredictRootWithRegionBlock>;
@@ -70,12 +82,16 @@ const renderBlockedLegacyHome = (
     typeof renderPredictRootWithRegionBlock
   >[0]['predictConfig'] = BOTH_VENUES,
   venueState: VenueState = POLYMARKET_SESSION,
+  rootParams?: Parameters<
+    typeof renderPredictRootWithRegionBlock
+  >[0]['rootParams'],
 ) => {
   const rendered: { view?: RootView } = {};
   persistVenueSelectionPreference(() => rendered.view);
   rendered.view = renderPredictRootWithRegionBlock({
     predictConfig,
     venueState,
+    rootParams,
   });
   return rendered.view;
 };
@@ -102,9 +118,9 @@ describe('PredictUnavailable region block', () => {
     );
 
     expect(description).toHaveTextContent(
-      `${strings('predict.unavailable.description')} ${strings(
-        'predict.unavailable.description_kalshi',
-      )} ${strings('predict.unavailable.link')}.`,
+      `${strings('predict.unavailable.description_with_kalshi')} ${strings(
+        'predict.unavailable.link',
+      )}.`,
     );
     expect(
       view.getByTestId(PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON),
@@ -114,6 +130,9 @@ describe('PredictUnavailable region block', () => {
   it('closes the sheet and lands on the Kalshi home with Kalshi stored as the preference', async () => {
     const view = renderBlockedLegacyHome();
     await view.findByTestId(PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION);
+    expect(
+      view.getByTestId(PREDICT_MODALS_ROUTE_PROBE_TEST_ID),
+    ).toBeOnTheScreen();
 
     await act(async () => {
       fireEvent.press(
@@ -121,6 +140,11 @@ describe('PredictUnavailable region block', () => {
       );
     });
 
+    await waitFor(() => {
+      expect(
+        view.queryByTestId(PREDICT_MODALS_ROUTE_PROBE_TEST_ID),
+      ).not.toBeOnTheScreen();
+    });
     await view.findByTestId(PredictHomeTestIds.HOME);
     expect(view.getByTestId(PredictHomeTestIds.HOME)).toBeOnTheScreen();
     expect(
@@ -130,6 +154,49 @@ describe('PredictUnavailable region block', () => {
       view.queryByTestId(PredictMarketListSelectorsIDs.CONTAINER),
     ).not.toBeOnTheScreen();
     expect(storedPreference(view)).toBe('kalshi');
+  });
+
+  it('attributes the switch to the region block and keeps the visit entry', async () => {
+    const trackEvent = jest.spyOn(analytics, 'trackEvent');
+    const view = renderBlockedLegacyHome(
+      BOTH_VENUES,
+      POLYMARKET_SESSION,
+      LEGACY_LINK_PARAMS,
+    );
+    await view.findByTestId(PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION);
+
+    await act(async () => {
+      fireEvent.press(
+        view.getByTestId(PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON),
+      );
+    });
+
+    await view.findByTestId(PredictHomeTestIds.HOME);
+    await waitFor(() => {
+      expect(
+        findTrackedEvent(
+          trackEvent,
+          MetaMetricsEvents.PREDICT_HOME_VIEWED.category,
+        )?.properties,
+      ).toEqual(
+        expect.objectContaining({
+          entry_point: 'region_block',
+          attribution_source: 'share',
+          utm_source: 'user_shared',
+        }),
+      );
+    });
+    expect(
+      findTrackedEvent(
+        trackEvent,
+        MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED.category,
+      )?.properties,
+    ).toEqual(
+      expect.objectContaining({
+        selected_venue: 'kalshi',
+        venue: 'kalshi',
+      }),
+    );
   });
 
   it('shows the fallback copy and Got it when Kalshi is not selectable', async () => {

@@ -4,11 +4,8 @@ import { InteractionManager } from 'react-native';
 import PredictUnavailable, {
   PredictUnavailableRef,
 } from './PredictUnavailable';
-import { PREDICT_UNAVAILABLE_TEST_IDS } from './PredictUnavailable.testIds';
 
 const mockNavigate = jest.fn();
-const mockSelectVenue = jest.fn();
-let mockSelectableVenues: string[] = ['polymarket'];
 const runAfterInteractionsCallbacks: (() => void)[] = [];
 const mockRunAfterInteractions = jest.spyOn(
   InteractionManager,
@@ -34,27 +31,24 @@ jest.mock('react-redux', () => ({
 
 jest.mock('../../../PredictNext/venueSelection', () => ({
   useVenueSelection: () => ({
-    selectableVenues: mockSelectableVenues,
+    selectableVenues: ['polymarket'],
     activeVenue: 'polymarket',
-    selectVenue: mockSelectVenue,
+    selectVenue: jest.fn(),
   }),
 }));
 
 jest.mock('../../../../../../locales/i18n', () => ({
-  strings: (key: string) => {
+  strings: jest.fn((key: string) => {
     const mockStrings: Record<string, string> = {
       'predict.unavailable.title': 'Unavailable in your region',
       'predict.unavailable.description':
-        "Predictions on Polymarket aren't available in your region due to legal restrictions.",
-      'predict.unavailable.description_kalshi':
-        'You may be able to trade on Kalshi instead.',
+        "Predictions aren't available in your region due to legal restrictions.",
       'predict.unavailable.link': 'See Polymarket terms',
       'predict.unavailable.webview_title': 'Polymarket Terms',
       'predict.unavailable.button': 'Got it',
-      'predict.unavailable.switch_button': 'Switch to Kalshi',
     };
     return mockStrings[key] || key;
-  },
+  }),
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -141,23 +135,17 @@ jest.mock(
       }: {
         onPress?: () => void;
         buttonLabel?: string;
-        buttonPropsArray?: {
-          onPress?: () => void;
-          label?: string;
-          testID?: string;
-        }[];
+        buttonPropsArray?: { onPress?: () => void; label?: string }[];
         [key: string]: unknown;
       }) => {
         const handlePress = onPress || buttonPropsArray?.[0]?.onPress;
         const label = buttonLabel || buttonPropsArray?.[0]?.label || 'Got it';
-        const testID =
-          buttonPropsArray?.[0]?.testID ?? 'bottomsheetfooter-button';
         return ReactMock.createElement(
           View,
           { testID: 'bottomsheetfooter', ...props },
           ReactMock.createElement(
             TouchableOpacity,
-            { testID, onPress: handlePress },
+            { testID: 'bottomsheetfooter-button', onPress: handlePress },
             ReactMock.createElement(Text, null, label),
           ),
         );
@@ -182,7 +170,6 @@ describe('PredictUnavailable', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockSelectableVenues = ['polymarket'];
     runAfterInteractionsCallbacks.length = 0;
     mockRunAfterInteractions.mockImplementation(runAfterInteractionsMockImpl);
   });
@@ -219,76 +206,8 @@ describe('PredictUnavailable', () => {
     });
   });
 
-  describe('Kalshi switch', () => {
-    it('shows the Kalshi sentence and switch button when Kalshi is selectable', () => {
-      mockSelectableVenues = ['polymarket', 'kalshi'];
-      const ref = React.createRef<PredictUnavailableRef>();
-
-      render(<PredictUnavailable ref={ref} onDismiss={mockOnDismiss} />);
-      act(() => {
-        ref.current?.onOpenBottomSheet();
-      });
-
-      expect(
-        screen.getByTestId(PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION),
-      ).toHaveTextContent(
-        "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead. See Polymarket terms.",
-      );
-      expect(
-        screen.getByTestId(
-          PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON,
-        ),
-      ).toHaveTextContent('Switch to Kalshi');
-    });
-
-    it('shows the body without the Kalshi sentence and Got it when Kalshi is not selectable', () => {
-      mockSelectableVenues = ['polymarket'];
-      const ref = React.createRef<PredictUnavailableRef>();
-
-      render(<PredictUnavailable ref={ref} onDismiss={mockOnDismiss} />);
-      act(() => {
-        ref.current?.onOpenBottomSheet();
-      });
-
-      expect(
-        screen.getByTestId(PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION),
-      ).toHaveTextContent(
-        "Predictions on Polymarket aren't available in your region due to legal restrictions. See Polymarket terms.",
-      );
-      expect(
-        screen.queryByText('You may be able to trade on Kalshi instead.'),
-      ).not.toBeOnTheScreen();
-      expect(
-        screen.queryByTestId(
-          PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON,
-        ),
-      ).not.toBeOnTheScreen();
-      expect(screen.getByText('Got it')).toBeOnTheScreen();
-    });
-
-    it('closes the sheet and selects Kalshi when the switch button is pressed', () => {
-      mockSelectableVenues = ['polymarket', 'kalshi'];
-      const ref = React.createRef<PredictUnavailableRef>();
-
-      render(<PredictUnavailable ref={ref} onDismiss={mockOnDismiss} />);
-      act(() => {
-        ref.current?.onOpenBottomSheet();
-      });
-
-      fireEvent.press(
-        screen.getByTestId(
-          PREDICT_UNAVAILABLE_TEST_IDS.SWITCH_TO_KALSHI_BUTTON,
-        ),
-      );
-
-      expect(mockSelectVenue).toHaveBeenCalledTimes(1);
-      expect(mockSelectVenue).toHaveBeenCalledWith('kalshi');
-      expect(mockOnDismiss).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('interactions', () => {
-    it('calls onDismiss when Got it is pressed and Kalshi is not selectable', () => {
+    it('calls onDismiss when footer button is pressed', () => {
       const ref = React.createRef<PredictUnavailableRef>();
 
       render(<PredictUnavailable ref={ref} onDismiss={mockOnDismiss} />);
@@ -299,7 +218,6 @@ describe('PredictUnavailable', () => {
       fireEvent.press(screen.getByTestId('bottomsheetfooter-button'));
 
       expect(mockOnDismiss).toHaveBeenCalledTimes(1);
-      expect(mockSelectVenue).not.toHaveBeenCalled();
     });
 
     it('navigates to Polymarket terms webview when terms link is pressed', () => {

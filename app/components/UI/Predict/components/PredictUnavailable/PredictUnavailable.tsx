@@ -15,7 +15,7 @@ import {
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
-import { InteractionManager } from 'react-native';
+import { InteractionManager, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNavigationProp } from '../../../../../core/NavigationService/types';
 import { strings } from '../../../../../../locales/i18n';
@@ -49,7 +49,10 @@ const PredictUnavailable = forwardRef<
   const [isVisible, setIsVisible] = useState(false);
   const tw = useTailwind();
   const navigation = useNavigation<AppNavigationProp>();
-  const { selectableVenues, selectVenue } = useVenueSelection();
+  const { selectableVenues, selectVenue } = useVenueSelection({
+    component: 'region_block',
+    entryPoint: 'region_block',
+  });
   const canSwitchToKalshi = selectableVenues.includes('kalshi');
 
   const handleSheetClosed = useCallback(() => {
@@ -129,10 +132,11 @@ const PredictUnavailable = forwardRef<
   }
 
   const description = canSwitchToKalshi
-    ? `${strings('predict.unavailable.description')} ${strings(
-        'predict.unavailable.description_kalshi',
-      )}`
+    ? strings('predict.unavailable.description_with_kalshi')
     : strings('predict.unavailable.description');
+  const bodyVariant = canSwitchToKalshi
+    ? TextVariant.BodySm
+    : TextVariant.BodyMd;
 
   return (
     <BottomSheet
@@ -149,29 +153,29 @@ const PredictUnavailable = forwardRef<
         onClose={handleClose}
       />
 
-      <Box
-        alignItems={BoxAlignItems.Start}
-        justifyContent={BoxJustifyContent.Start}
-        className="px-4 pb-4"
+      <TouchableOpacity
+        onPress={handlePolymarketTermsPress}
+        testID={PREDICT_UNAVAILABLE_TEST_IDS.POLYMARKET_TERMS_LINK}
+        activeOpacity={0.8}
       >
-        <Text
-          variant={TextVariant.BodySm}
-          color={TextColor.TextAlternative}
-          testID={PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION}
+        <Box
+          alignItems={BoxAlignItems.Start}
+          justifyContent={BoxJustifyContent.Start}
+          className="px-4 pb-4"
         >
-          {description}{' '}
           <Text
-            variant={TextVariant.BodySm}
-            color={TextColor.PrimaryDefault}
-            onPress={handlePolymarketTermsPress}
-            testID={PREDICT_UNAVAILABLE_TEST_IDS.POLYMARKET_TERMS_LINK}
-            accessibilityRole="link"
+            variant={bodyVariant}
+            color={TextColor.TextAlternative}
+            testID={PREDICT_UNAVAILABLE_TEST_IDS.DESCRIPTION}
           >
-            {strings('predict.unavailable.link')}
+            {description}{' '}
+            <Text variant={bodyVariant} color={TextColor.PrimaryDefault}>
+              {strings('predict.unavailable.link')}
+            </Text>
+            .
           </Text>
-          .
-        </Text>
-      </Box>
+        </Box>
+      </TouchableOpacity>
 
       <BottomSheetFooter
         buttonPropsArray={[
