@@ -318,19 +318,6 @@ export class BaseBridge extends EventEmitter {
   }
 
   /**
-   * Gets supported methods for a given scope using the MultichainRoutingService.
-   *
-   * @param scope - The scope to get supported methods for.
-   * @returns Array of supported method names.
-   */
-  getNonEvmSupportedMethods(scope: CaipChainId) {
-    return Engine.controllerMessenger.call(
-      'MultichainRoutingService:getSupportedMethods',
-      scope,
-    );
-  }
-
-  /**
    * If it does not already exist, creates and inserts middleware to handle eth
    * subscriptions for a particular evm scope on a specific Multichain API
    * JSON-RPC pipeline by origin.
