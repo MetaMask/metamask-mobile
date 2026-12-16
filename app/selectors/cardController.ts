@@ -42,9 +42,11 @@ import {
 } from '../components/UI/Card/util/vedaToken';
 import { selectSelectedInternalAccountByScope } from './multichainAccounts/accounts';
 import {
+  areBothMoneyAccountVaultsApproved,
   isMoneyAccountDelegatedForCard,
   isAnyMoneyAccountDelegatedForCard,
 } from '../core/Engine/controllers/card-controller/utils/moneyAccountCardToken';
+import { selectMoneyAccountPremiumVaultConfig } from './featureFlagController/moneyAccount';
 import { selectPrimaryMoneyAccount } from './moneyAccountController';
 import { selectRemoteFeatureFlags } from './featureFlagController';
 import {
@@ -585,21 +587,57 @@ export const selectCardDelegationToken = createSelector(
  * CTA and by `useMoneyAccountCardLinkage` to make `canLink` fail closed
  * for already-delegated users.
  */
+const selectPremiumMoneyAccountTokenAddress = (
+  state: RootState,
+): string | undefined =>
+  selectMoneyAccountPremiumVaultConfig(state)?.boringVault;
+
 export const selectIsMoneyAccountDelegatedForCard = createSelector(
   selectCardFundingTokens,
   selectPrimaryMoneyAccount,
   selectMoneyAccountVedaTokenConfig,
-  (fundingTokens, primaryMoneyAccount, vedaConfig): boolean =>
+  selectPremiumMoneyAccountTokenAddress,
+  (
+    fundingTokens,
+    primaryMoneyAccount,
+    vedaConfig,
+    premiumTokenAddress,
+  ): boolean =>
     isMoneyAccountDelegatedForCard({
       fundingTokens,
       moneyAccountAddress: primaryMoneyAccount?.address,
       vedaConfig,
+      premiumTokenAddress,
+    }),
+);
+
+export const selectAreBothMoneyAccountVaultsApproved = createSelector(
+  selectCardFundingTokens,
+  selectPrimaryMoneyAccount,
+  selectMoneyAccountVedaTokenConfig,
+  selectPremiumMoneyAccountTokenAddress,
+  (
+    fundingTokens,
+    primaryMoneyAccount,
+    vedaConfig,
+    premiumTokenAddress,
+  ): boolean =>
+    areBothMoneyAccountVaultsApproved({
+      fundingTokens,
+      moneyAccountAddress: primaryMoneyAccount?.address,
+      vedaConfig,
+      premiumTokenAddress,
     }),
 );
 
 export const selectIsAnyMoneyAccountDelegatedForCard = createSelector(
   selectCardFundingTokens,
   selectMoneyAccountVedaTokenConfig,
-  (fundingTokens, vedaConfig): boolean =>
-    isAnyMoneyAccountDelegatedForCard({ fundingTokens, vedaConfig }),
+  selectPremiumMoneyAccountTokenAddress,
+  (fundingTokens, vedaConfig, premiumTokenAddress): boolean =>
+    isAnyMoneyAccountDelegatedForCard({
+      fundingTokens,
+      vedaConfig,
+      premiumTokenAddress,
+    }),
 );

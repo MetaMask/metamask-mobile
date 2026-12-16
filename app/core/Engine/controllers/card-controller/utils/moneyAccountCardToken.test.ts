@@ -5,6 +5,7 @@ import {
 } from '../../../../../components/UI/Card/types';
 import { getVedaTokenConfig } from '../../../../../components/UI/Card/util/vedaToken';
 import {
+  areBothMoneyAccountVaultsApproved,
   hasMoneyAccountCardRequirements,
   isAnyMoneyAccountDelegatedForCard,
   isMoneyAccountDelegatedForCard,
@@ -260,6 +261,39 @@ describe('isMoneyAccountDelegatedForCard', () => {
         vedaConfig,
       }),
     ).toBe(false);
+  });
+
+  it('treats the premium vault token as a link without a second row', () => {
+    const premium = '0x2222222222222222222222222222222222222222';
+    const premiumToken = createFundingToken({
+      address: premium,
+      symbol: 'pvmUSD',
+    });
+
+    expect(
+      isMoneyAccountDelegatedForCard({
+        fundingTokens: [premiumToken],
+        moneyAccountAddress: MA_ADDRESS,
+        vedaConfig,
+        premiumTokenAddress: premium,
+      }),
+    ).toBe(true);
+    expect(
+      areBothMoneyAccountVaultsApproved({
+        fundingTokens: [premiumToken],
+        moneyAccountAddress: MA_ADDRESS,
+        vedaConfig,
+        premiumTokenAddress: premium,
+      }),
+    ).toBe(false);
+    expect(
+      areBothMoneyAccountVaultsApproved({
+        fundingTokens: [createFundingToken(), premiumToken],
+        moneyAccountAddress: MA_ADDRESS,
+        vedaConfig,
+        premiumTokenAddress: premium,
+      }),
+    ).toBe(true);
   });
 
   it('returns false when the matching row is not Veda', () => {

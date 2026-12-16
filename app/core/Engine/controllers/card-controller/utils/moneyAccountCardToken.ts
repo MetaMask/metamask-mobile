@@ -52,35 +52,91 @@ interface MoneyAccountDelegatedForCardParams {
   fundingTokens: CardFundingToken[];
   moneyAccountAddress?: string | null;
   vedaConfig: VedaTokenConfig | null;
+  /** pvmUSD address from the premium vault config. */
+  premiumTokenAddress?: string | null;
 }
+
+const sameAddress = (
+  left: string | null | undefined,
+  right: string | null | undefined,
+): boolean =>
+  Boolean(left && right && left.toLowerCase() === right.toLowerCase());
+
+const isPremiumVaultToken = (
+  token: {
+    address?: string | null;
+    stagingTokenAddress?: string | null;
+  },
+  premiumTokenAddress: string | null | undefined,
+): boolean =>
+  sameAddress(token.address, premiumTokenAddress) ||
+  sameAddress(token.stagingTokenAddress, premiumTokenAddress);
+
+const isApprovedForMoneyAccount = (
+  token: CardFundingToken,
+  moneyAccountAddress: string,
+  vedaConfig: VedaTokenConfig | null,
+  premiumTokenAddress: string | null | undefined,
+): boolean =>
+  token.walletAddress?.toLowerCase() === moneyAccountAddress.toLowerCase() &&
+  token.fundingStatus !== FundingStatus.NotEnabled &&
+  (isVedaToken(token, vedaConfig) ||
+    isPremiumVaultToken(token, premiumTokenAddress));
 
 export const isMoneyAccountDelegatedForCard = ({
   fundingTokens,
   moneyAccountAddress,
   vedaConfig,
+  premiumTokenAddress,
 }: MoneyAccountDelegatedForCardParams): boolean => {
-  if (!moneyAccountAddress || !vedaConfig) {
+  if (!moneyAccountAddress || (!vedaConfig && !premiumTokenAddress)) {
     return false;
   }
-  const target = moneyAccountAddress.toLowerCase();
-  return fundingTokens.some(
-    (token) =>
-      token.walletAddress?.toLowerCase() === target &&
-      isVedaToken(token, vedaConfig) &&
-      token.fundingStatus !== FundingStatus.NotEnabled,
+  return fundingTokens.some((token) =>
+    isApprovedForMoneyAccount(
+      token,
+      moneyAccountAddress,
+      vedaConfig,
+      premiumTokenAddress,
+    ),
   );
+};
+
+export const areBothMoneyAccountVaultsApproved = ({
+  fundingTokens,
+  moneyAccountAddress,
+  vedaConfig,
+  premiumTokenAddress,
+}: MoneyAccountDelegatedForCardParams): boolean => {
+  if (!moneyAccountAddress || !vedaConfig?.address || !premiumTokenAddress) {
+    return false;
+  }
+  const approved = (tokenAddress: string): boolean =>
+    fundingTokens.some(
+      (token) =>
+        token.walletAddress?.toLowerCase() ===
+          moneyAccountAddress.toLowerCase() &&
+        token.fundingStatus !== FundingStatus.NotEnabled &&
+        (sameAddress(token.address, tokenAddress) ||
+          sameAddress(token.stagingTokenAddress, tokenAddress) ||
+          (sameAddress(tokenAddress, vedaConfig.address) &&
+            isVedaToken(token, vedaConfig))),
+    );
+  return approved(vedaConfig.address) && approved(premiumTokenAddress);
 };
 
 export const isAnyMoneyAccountDelegatedForCard = ({
   fundingTokens,
   vedaConfig,
+  premiumTokenAddress,
 }: {
   fundingTokens: CardFundingToken[];
   vedaConfig: VedaTokenConfig | null;
+  premiumTokenAddress?: string | null;
 }): boolean =>
-  Boolean(vedaConfig) &&
   fundingTokens.some(
     (token) =>
-      isVedaToken(token, vedaConfig) &&
-      token.fundingStatus !== FundingStatus.NotEnabled,
+      token.fundingStatus !== FundingStatus.NotEnabled &&
+      (isVedaToken(token, vedaConfig) ||
+        isPremiumVaultToken(token, premiumTokenAddress)),
   );
