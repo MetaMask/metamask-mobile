@@ -64,7 +64,7 @@ example-only-01 RDWNYVsiE5nEH12D3dCSDTiRPOqlGyMrMDJyWzH2roY
 
 ## Add the first production key
 
-**Production is pending.** Kalshi has not issued a key or confirmed the audience. Keep `allowedKeys` empty and omit `aud`. The build has no default production Predict API host yet.
+**Production is pending.** Kalshi has not issued a key or confirmed the audience. Keep `allowedKeys` empty and omit `aud`. Production builds resolve their Predict API host from `MM_API_ENV=prod`.
 
 - [ ] [Check the production key](#check-a-public-key) with Kalshi. Confirm the release build uses the approved production host.
 - [ ] Test in dev, then on the Exp build. Check the API host and flag environment first. Predict defines `dev` and `uat`, not `Exp`. If Exp does not use UAT, [test UAT separately](../active-venue.md#kalshi-deposit-signing-keys). Use each environment's own key and audience. Stop if either is unknown.
