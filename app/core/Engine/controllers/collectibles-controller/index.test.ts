@@ -94,6 +94,8 @@ describe('collectiblesControllerInit', () => {
 
   it('passes the controller messenger and default state on first initialization', () => {
     delete initRequestMock.persistedState.CollectiblesController;
+    // resetAllMocks clears the global clock used by the preview client.
+    jest.mocked(Date.now).mockReturnValue(Date.parse('2026-12-16T12:00:00Z'));
     const workflowApi = jest
       .requireActual<
         typeof import('#app/features/Collectibles/services/clients/createCollectiblesApiClient')
