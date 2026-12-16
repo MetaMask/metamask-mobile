@@ -2405,10 +2405,18 @@ const PerpsOrderViewContentBase: React.FC<PerpsOrderViewContentProps> = ({
     useUpdateTokenAmount();
 
   // Set deposit amount when depositAmount changes
+  const bugMarkerDepositRef = useRef('');
   useEffect(() => {
     if (depositAmount && depositAmount.trim() !== '' && activeTransactionMeta) {
+      if (bugMarkerDepositRef.current !== depositAmount) {
+        DevLogger.log(
+          `[TAT-5058] BUG_MARKER: pay deposit amount rewritten (re-quote) from=${bugMarkerDepositRef.current} to=${depositAmount} amountHuman=${amountHuman} orderAmount=${orderForm.amount} leverage=${orderForm.leverage} type=${orderForm.type}`,
+        );
+        bugMarkerDepositRef.current = depositAmount;
+      }
       updatePendingAmount(depositAmount);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- temporary TAT-5058 reproduction marker
   }, [depositAmount, activeTransactionMeta, updatePendingAmount]);
 
   // Update token amount when amountHuman changes (after updatePendingAmount has updated it)
