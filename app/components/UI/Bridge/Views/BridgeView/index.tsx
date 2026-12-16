@@ -296,6 +296,7 @@ const BridgeView = () => {
               onPress: handleSlippageSettingsPress,
               testID: BridgeViewSelectorsIDs.SLIPPAGE_SETTINGS_BUTTON,
               accessibilityLabel: strings('bridge.slippage'),
+              accessibilityRole: 'button',
             },
           ]
         : undefined,

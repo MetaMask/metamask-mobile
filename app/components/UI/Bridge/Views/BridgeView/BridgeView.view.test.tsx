@@ -318,7 +318,7 @@ describeForPlatforms('BridgeView', () => {
     });
 
     it('shows the market tab with its label by default, then switches to the limit tab and hides slippage settings on press', async () => {
-      const { getByTestId, queryByTestId } = renderBridgeView();
+      const { getByTestId, getByRole, queryByTestId } = renderBridgeView();
 
       expect(getByTestId(BridgeViewSelectorsIDs.TABS_BAR)).toBeOnTheScreen();
       expect(
@@ -326,6 +326,9 @@ describeForPlatforms('BridgeView', () => {
       ).toBeOnTheScreen();
       expect(
         getByTestId(BridgeViewSelectorsIDs.SLIPPAGE_SETTINGS_BUTTON),
+      ).toBeOnTheScreen();
+      expect(
+        getByRole('button', { name: strings('bridge.slippage') }),
       ).toBeOnTheScreen();
       expect(
         getByTestId(`${BridgeViewSelectorsIDs.MARKET_TAB}-label`),
