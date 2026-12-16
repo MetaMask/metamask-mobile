@@ -1524,26 +1524,22 @@ describeForPlatforms('BridgeView', () => {
     expect(await findByDisplayValue('1')).toBeOnTheScreen();
   });
 
-  it('renders enabled confirm button with tokens, amount and recommended quote', () => {
-    const now = Date.now();
-    const { getAllByTestId } = defaultBridgeWithTokens({
-      engine: {
-        backgroundState: {
-          BridgeController: {
-            quotes: [
-              mockQuoteWithMetadata as unknown as Record<string, unknown>,
-            ],
-            recommendedQuote: mockQuoteWithMetadata as unknown as Record<
-              string,
-              unknown
-            >,
-            quotesLastFetched: now,
-            quotesLoadingStatus: RequestStatus.FETCHED,
-            quoteFetchError: null,
-          },
+  it('renders enabled confirm button with tokens, amount and recommended quote', async () => {
+    const state = initialStateBridge({ deterministicFiat: true })
+      .withBridgeRecommendedQuoteEvmSimple()
+      .withOverrides({
+        bridge: {
+          ...DEFAULT_BRIDGE,
+          sourceAmount: '1',
+          selectedDestChainId: '0x1',
         },
-      },
-    });
+      } as unknown as DeepPartial<RootState>)
+      .build();
+    const { findAllByRole, getAllByTestId } = renderComponentViewScreen(
+      BridgeView,
+      { name: Routes.BRIDGE.BRIDGE_VIEW },
+      { state },
+    );
 
     // The confirm button may render in both the bottom content area and inside
     // the SwapsKeypad (which stays open until the user taps outside the input).
@@ -1554,6 +1550,12 @@ describeForPlatforms('BridgeView', () => {
       (buttons[0] as unknown as { props: { isDisabled?: boolean } }).props
         .isDisabled,
     ).not.toBe(true);
+    const confirmButtons = await findAllByRole('button', {
+      name: strings('bridge.confirm_swap'),
+    });
+    expect(confirmButtons.length).toBeGreaterThanOrEqual(1);
+    expect(confirmButtons[0]).toBeOnTheScreen();
+    expect(confirmButtons[0]).toBeEnabled();
   });
 
   it('stores custom slippage when user sets 5%', async () => {
