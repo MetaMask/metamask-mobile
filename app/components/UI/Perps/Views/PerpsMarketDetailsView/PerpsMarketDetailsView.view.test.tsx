@@ -31,10 +31,6 @@ import {
 import { renderPerpsMarketDetailsView } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
 import { getRouteProbeTestId } from '../../../../../../tests/component-view/render';
 import {
-  SOCIAL_V1_AB_KEY,
-  SocialV1Variant,
-} from '../../../../Views/SocialLeaderboard/SocialV1View/abTestConfig';
-import {
   createPerpsControllerStateHarness,
   getModifyActionLabels,
   perpsProviderState,
@@ -1611,7 +1607,6 @@ describe('PerpsMarketDetailsView', () => {
                 enabled: true,
                 minimumVersion: '0.0.0',
               },
-              [SOCIAL_V1_AB_KEY]: SocialV1Variant.Treatment,
               aiSocialLeaderboardEnabled: {
                 enabled: true,
                 minimumVersion: '0.0.0',
@@ -2264,10 +2259,6 @@ describe('PerpsMarketDetailsView', () => {
           PerpsController: { isEligible: true },
           RemoteFeatureFlagController: {
             remoteFeatureFlags: {
-              aiSocialLeaderboardEnabled: {
-                enabled: true,
-                minimumVersion: '0.0.0',
-              },
               aiSocialLeaderboardPerpsEnabled: {
                 enabled: true,
                 minimumVersion: '0.0.0',
