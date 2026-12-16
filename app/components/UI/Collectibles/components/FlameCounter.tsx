@@ -8,8 +8,9 @@ import {
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { useFormatters } from '../../../hooks/useFormatters';
 import FireSvg from '../assets/fire.svg';
+import { flameColors } from '#app/components/UI/Collectibles/Collectibles.constants';
 
-type Intensity = 'warning' | 'error' | 'default' | 'muted';
+type Intensity = keyof typeof flameColors | 'default' | 'muted';
 
 const gaugeRatioTolerance = 1e-9;
 const compactIconSize = 12;
@@ -27,7 +28,7 @@ function getFlameValues(
   if (thresholds.length === 1) {
     const showFlame = score >= thresholds[0];
     return {
-      intensity: showFlame ? 'warning' : 'default',
+      intensity: showFlame ? 'warm' : 'default',
       showFlame,
     };
   }
@@ -38,7 +39,7 @@ function getFlameValues(
 
   if (atAverageGauge) {
     return {
-      intensity: 'warning',
+      intensity: 'warm',
       showFlame: true,
     };
   }
@@ -50,12 +51,18 @@ function getFlameValues(
   }
   if (score >= high) {
     return {
-      intensity: 'error',
+      intensity: 'blazing',
+      showFlame: true,
+    };
+  }
+  if (thresholds.length > 2 && score >= thresholds[1]) {
+    return {
+      intensity: 'hot',
       showFlame: true,
     };
   }
   return {
-    intensity: 'warning',
+    intensity: 'warm',
     showFlame: true,
   };
 }
@@ -64,12 +71,19 @@ function getColorClass(intensity: Intensity) {
   switch (intensity) {
     case 'muted':
       return 'text-text-alternative';
-    case 'warning':
-      return 'text-warning-default';
-    case 'error':
-      return 'text-error-default';
     default:
       return 'text-text-default';
+  }
+}
+
+function getFlameColor(intensity: Intensity) {
+  switch (intensity) {
+    case 'warm':
+    case 'hot':
+    case 'blazing':
+      return flameColors[intensity];
+    default:
+      return undefined;
   }
 }
 
@@ -97,7 +111,8 @@ export function FlameCounter({
   const { formatNumber } = useFormatters();
   const label = displayText ?? formatNumber(value);
   const colorClass = getColorClass(intensity);
-  const color = tw.color(colorClass);
+  const flameColor = getFlameColor(intensity);
+  const color = flameColor ?? tw.color(colorClass);
   const spokenLabel = accessibilityLabel?.(label);
 
   return (
@@ -120,6 +135,7 @@ export function FlameCounter({
         variant={textVariant}
         fontWeight={FontWeight.Medium}
         className={colorClass}
+        style={flameColor ? { color: flameColor } : undefined}
       >
         {label}
       </Text>
