@@ -35,6 +35,7 @@ import PerpsLeverage from '../PerpsLeverage/PerpsLeverage';
 import PerpsTokenLogo from '../PerpsTokenLogo';
 import { PerpsMarketRowItemProps } from './PerpsMarketRowItem.types';
 import { selectPerpsShowFullAssetNamesFlag } from '../../selectors/featureFlags';
+import Logger from '../../../../../util/Logger';
 
 const titleStyle = { flexShrink: 1 };
 
@@ -214,6 +215,11 @@ const PerpsMarketRowItem = ({
     : getDisplayValue;
 
   const isPositiveChange = !displayMarket.change24h.startsWith('-');
+  if (isPositiveChange && displayMarket.change24hPercent.startsWith('-')) {
+    Logger.log(
+      `[TAT-4745] BUG_MARKER: negative change rendered green symbol=${displayMarket.symbol} change24h=${displayMarket.change24h} change24hPercent=${displayMarket.change24hPercent}`,
+    );
+  }
 
   const badgeType = getMarketBadgeType(displayMarket);
 
