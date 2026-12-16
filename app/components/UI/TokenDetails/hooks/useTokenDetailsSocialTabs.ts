@@ -40,10 +40,8 @@ export const useTokenDetailsSocialTabs = ({
 } => {
   const tabConfigOrder = useSelector(selectMemecoinTdpV1TabConfigOrder);
   const socialEnabled = useSelector(selectSocialLeaderboardEnabled);
-  const feedEnabled = useSelector(selectSocialLeaderboardEnabled);
   const canCheckFeedEligibility =
     socialEnabled &&
-    feedEnabled &&
     tabConfigOrder.includes('feed') &&
     caip19AssetId !== null &&
     orderAssetChainId !== undefined &&

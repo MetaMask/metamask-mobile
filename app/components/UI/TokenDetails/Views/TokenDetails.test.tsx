@@ -1944,7 +1944,6 @@ describe('TokenDetails', () => {
     }: { socialEnabled?: boolean } = {}) => {
       mockUseSelector.mockImplementation((selector) => {
         if (selector === selectSocialLeaderboardEnabled) return socialEnabled;
-        if (selector === selectSocialLeaderboardEnabled) return socialEnabled;
         if (selector === selectMemecoinTdpV1TabConfigOrder)
           return FULL_TAB_ORDER;
         return defaultSelectorImpl(selector);
