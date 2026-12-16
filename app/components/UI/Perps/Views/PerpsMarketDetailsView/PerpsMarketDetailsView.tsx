@@ -811,6 +811,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
     marketContextKey,
     isMarketContextReady,
     providerId: market?.providerId,
+    // Show the live price right away instead of waiting for the first candle.
+    fallbackPrice: currentPrice,
   });
   const previousPriceDeliveryRevisionRef = useRef(priceDeliveryRevision);
   useEffect(() => {
@@ -2500,10 +2502,8 @@ const PerpsMarketDetailsView: React.FC<PerpsMarketDetailsViewProps> = ({
       )}
 
       {/* More Candle Periods Bottom Sheet - Rendered at root level */}
-      {/* Remount on market change so a draft cannot carry into another market. */}
       {isTradeOnSheetVisible ? (
         <PerpsTradeOnSheet
-          key={routeMarket?.symbol}
           selectedProviderId={tradeVenueId}
           defaultProviderId={defaultProvider}
           venues={tradeOnVenues}

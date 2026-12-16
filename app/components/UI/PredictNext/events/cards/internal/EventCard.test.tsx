@@ -333,7 +333,7 @@ describe('EventCard.OutcomeRow', () => {
     expect(screen.getByLabelText('Election winner, Yes 42%')).toBeOnTheScreen();
   });
 
-  it.each([undefined, '0', '-0.1'])(
+  it.each([undefined, '0', '-0.1', '1'])(
     'shows a disabled neutral "-" pill and price unavailable label when Ask Price is %p',
     (askPrice) => {
       const onOrder = jest.fn();
@@ -358,6 +358,18 @@ describe('EventCard.OutcomeRow', () => {
 
       fireEvent.press(pill);
       expect(onOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['0.003', '<1%'],
+    ['0.999', '>99%'],
+  ])(
+    'keeps a sub-cent or near-one Ask Price of %s open as %s',
+    (askPrice, expected) => {
+      renderRow({ askPrice });
+
+      expect(screen.getByText(expected)).toBeOnTheScreen();
     },
   );
 

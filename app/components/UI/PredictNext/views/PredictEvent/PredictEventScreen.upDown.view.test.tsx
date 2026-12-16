@@ -9,7 +9,9 @@ import { MetaMetricsEvents } from '../../../../../core/Analytics';
 import Engine from '../../../../../core/Engine';
 import { analytics } from '../../../../../util/analytics/analytics';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
-import { Share } from 'react-native';
+import { ButtonIcon } from '@metamask/design-system-react-native';
+import { Share, StyleSheet } from 'react-native';
+import CapsuleGlass from '../../../../../component-library/components-temp/CapsuleGlass';
 import { getTotalMemorySync } from 'react-native-device-info';
 import NetInfo from '@react-native-community/netinfo';
 import type NetInfoMock from '../../../../../__mocks__/@react-native-community/netinfo';
@@ -23,6 +25,7 @@ import {
 } from '../../contracts/v1/marketData';
 import { MarketStandardCardTestIds } from '../../events/markets/MarketStandardCard.testIds';
 import type {
+  PredictDecimal,
   PredictEntityId,
   PredictEvent,
   PredictTimestamp,
@@ -294,6 +297,35 @@ describe('PredictEventScreen for an Up/Down window', () => {
       );
     });
 
+    it('seats the back and share buttons in 40 pt glass capsules without the brand refresh', async () => {
+      serveEvent(liveEvent);
+      const view = renderEvent(liveEvent);
+
+      await view.findByTestId(PredictEventScreenTestIds.SHARE_BUTTON);
+      const capsules = view.UNSAFE_getAllByType(CapsuleGlass);
+
+      expect(capsules).toHaveLength(2);
+      expect(
+        capsules.map((capsule) => capsule.findByType(ButtonIcon).props.testID),
+      ).toEqual(
+        expect.arrayContaining([
+          PredictEventScreenTestIds.BACK,
+          PredictEventScreenTestIds.SHARE_BUTTON,
+        ]),
+      );
+      for (const capsule of capsules) {
+        const surface = capsule.findAll(
+          (node) =>
+            typeof node.type === 'string' &&
+            StyleSheet.flatten(node.props.style)?.width === 40 &&
+            StyleSheet.flatten(node.props.style)?.height === 40,
+        );
+
+        expect(surface).toHaveLength(1);
+        expect(surface[0]).toHaveStyle({ width: 40, height: 40 });
+      }
+    });
+
     it('shares the Up/Down Event deep link from the header', async () => {
       const shareSpy = jest
         .spyOn(Share, 'share')
@@ -425,6 +457,28 @@ describe('PredictEventScreen for an Up/Down window', () => {
       expect(down).toHaveTextContent('Down · --');
       expect(down.props.accessibilityLabel).toContain('price unavailable');
       expect(down.props.accessibilityLabel).not.toContain('--');
+      expect(down.props.accessibilityState).toEqual(
+        expect.objectContaining({ disabled: true }),
+      );
+    });
+
+    it('disables a side with the empty-book Ask Price of 1', async () => {
+      const emptyBook = withMarket(liveEvent, {
+        outcomes: [
+          liveEvent.markets[0].outcomes[0],
+          {
+            ...liveEvent.markets[0].outcomes[1],
+            askPrice: '1' as PredictDecimal,
+          },
+        ],
+      });
+      serveEvent(emptyBook);
+      const view = renderEvent(emptyBook);
+
+      const down = await view.findByTestId(UpDownEventBodyTestIds.DOWN_BUTTON);
+
+      expect(down).toHaveTextContent('Down · --');
+      expect(down.props.accessibilityLabel).toContain('price unavailable');
       expect(down.props.accessibilityState).toEqual(
         expect.objectContaining({ disabled: true }),
       );
