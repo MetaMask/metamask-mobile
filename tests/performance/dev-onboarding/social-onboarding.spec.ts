@@ -143,19 +143,19 @@ perfTest.describe(`${Performance} ${System} ${PerformanceOnboarding}`, () => {
       // manually opens the terms sheet; Agree stays disabled until the terms
       // are scrolled. Connect X is skipped because it needs an external X login.
       const socialIntroTimer = new TimerHelper(
-        'Time since the user taps the Social Post button until the profile onboarding intro is visible',
+        'Post tap → Profile onboarding',
         // Dev-build runs landed between 1.4s and 2.7s.
         { ios: 2_000, android: 3_000 },
         currentDeviceDetails.platform,
       );
       const socialProfileCreatedTimer = new TimerHelper(
-        'Time since the ready step is visible until the profile is created and "Let\'s go" is enabled',
+        'Ready step → Profile created',
         // Social API. Dev-build runs landed around 1.7s.
         { ios: 2_500, android: 3_000 },
         currentDeviceDetails.platform,
       );
       const socialFinishTimer = new TimerHelper(
-        'Time since the user taps "Let\'s go" until the Trending tab is visible',
+        "Let's go tap → Trending tab",
         // Dev-build run landed at 2.0s.
         { ios: 2_000, android: 2_500 },
         currentDeviceDetails.platform,

@@ -369,11 +369,19 @@ generateIosBinary() {
 	if [ "$IS_DEVICE_BUILD" = "true" ] || [ "$IS_SIM_BUILD" != "true" ]; then
 		echo "Binary build type: Device"
 
-		# When PROFILE=development, override the signing settings so a Release
-		# archive can be signed with the development certificate and profile
-		# instead of the distribution identity hardcoded in the Xcode project.
+		# When SKIP_SIGNING=true (CI split compile/sign), archive unsigned (iOS SDK
+		# rejects ad-hoc `CODE_SIGN_IDENTITY=-`), and defer signing + IPA export to
+		# the trusted sign job.
 		local -a archiveOverrides=()
-		if [ "$profile" = "development" ] && [ "$configuration" = "Release" ]; then
+		if [ "${SKIP_SIGNING:-false}" = "true" ]; then
+			archiveOverrides=(
+				CODE_SIGNING_ALLOWED=NO
+				CODE_SIGNING_REQUIRED=NO
+				"CODE_SIGN_IDENTITY="
+				"PROVISIONING_PROFILE_SPECIFIER="
+			)
+			echo "SKIP_SIGNING=true: archiving unsigned (signing and export deferred to sign job)"
+		elif [ "$profile" = "development" ] && [ "$configuration" = "Release" ]; then
 			archiveOverrides=(
 				CODE_SIGN_STYLE=Manual
 				"PROVISIONING_PROFILE_SPECIFIER=development-metamask"
@@ -384,7 +392,7 @@ generateIosBinary() {
 
 		# CI passes the UUID of the profile it installed, so the profile can be renamed
 		# in the Apple Developer portal without editing the Xcode project.
-		if [ "$scheme" = "MetaMask-Internal" ] && [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
+		if [ "${SKIP_SIGNING:-false}" != "true" ] && [ "$scheme" = "MetaMask-Internal" ] && [ -n "${IOS_PROVISIONING_PROFILE_UUID:-}" ]; then
 			archiveOverrides=("PROVISIONING_PROFILE_SPECIFIER=$IOS_PROVISIONING_PROFILE_UUID")
 			exportOptionsPlist="$(mktemp -d)/IosExportOptionsMetaMaskInternalRelease.plist"
 			cp MetaMask/IosExportOptionsMetaMaskInternalRelease.plist "$exportOptionsPlist"
@@ -392,9 +400,20 @@ generateIosBinary() {
 			echo "Overriding signing: using provisioning profile $IOS_PROVISIONING_PROFILE_UUID"
 		fi
 
-		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}"
-		echo "Generating ipa for $scheme"
-		xcodebuild -exportArchive -archivePath build/$scheme.xcarchive -exportPath build/output -exportOptionsPlist $exportOptionsPlist
+		# MetaMask Internal shows its environment on the icon (AppIcon-Internal-<environment>).
+		# The suffix is a custom setting so Pods resource bundles don't look for the icon set.
+		if [ "$scheme" = "MetaMask-Internal" ] && [ -d "MetaMask/Images.xcassets/AppIcon-Internal-$METAMASK_ENVIRONMENT.appiconset" ]; then
+			archiveOverrides+=("MM_INTERNAL_APP_ICON_SUFFIX=-$METAMASK_ENVIRONMENT")
+			echo "Using app icon AppIcon-Internal-$METAMASK_ENVIRONMENT"
+		fi
+
+		xcodebuild -workspace MetaMask.xcworkspace -scheme "$scheme" -configuration "$configuration" archive -archivePath "build/$scheme.xcarchive" -destination generic/platform=ios "${archiveOverrides[@]}" "${e2eOverrides[@]}" || return 1
+		if [ "${SKIP_SIGNING:-false}" = "true" ]; then
+			echo "SKIP_SIGNING=true: skipping IPA export (handled by trusted sign job)"
+		else
+			echo "Generating ipa for $scheme"
+			xcodebuild -exportArchive -archivePath build/$scheme.xcarchive -exportPath build/output -exportOptionsPlist $exportOptionsPlist
+		fi
 	fi
 
 }
@@ -481,16 +500,24 @@ generateAndroidBinary() {
 		echo "Generating AAB bundle for ($flavor) flavor with ($configuration) configuration"
 		./gradlew $bundleConfiguration
 
-		# Generate checksum
-		echo "Generating checksum for ($flavor) flavor with ($configuration) configuration"
-		yarn $checkSumCommand
+		# Generate checksum (skipped when unsigned; sign job produces final signed AAB)
+		if [ "${SKIP_SIGNING:-false}" != "true" ]; then
+			echo "Generating checksum for ($flavor) flavor with ($configuration) configuration"
+			yarn $checkSumCommand
+		fi
 	fi
 
 	# Verify APK files were created
 	echo ""
 	echo "📦 Verifying APK outputs..."
 	local appApkPath="app/build/outputs/apk/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}.apk"
+	if [ "${SKIP_SIGNING:-false}" = "true" ] && [ ! -f "$appApkPath" ]; then
+		appApkPath="app/build/outputs/apk/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}-unsigned.apk"
+	fi
 	local testApkPath="app/build/outputs/apk/androidTest/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}-androidTest.apk"
+	if [ "${SKIP_SIGNING:-false}" = "true" ] && [ ! -f "$testApkPath" ]; then
+		testApkPath="app/build/outputs/apk/androidTest/${lowercaseFlavor}/${lowercaseConfiguration}/app-${lowercaseFlavor}-${lowercaseConfiguration}-androidTest-unsigned.apk"
+	fi
 	
 	# Verify APK exists
 	if [ -f "$appApkPath" ]; then
