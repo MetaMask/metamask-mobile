@@ -1649,10 +1649,17 @@ describe('SocialFeedPostShell', () => {
       translate.mockResolvedValue({ state: 'translationFailed' });
     });
 
-    it('offers translation when the Call language is missing or not English', () => {
-      renderShell(basePost({ sourceLanguage: null }), {
-        translationEnabled: true,
-      });
+    it('offers translation when the Call language differs from the user language', () => {
+      renderShell(
+        basePost({
+          sourceLanguage: null,
+          item: mockOpenPerpsFeedItem({
+            id: 'item-1',
+            comment: 'Bonjour tout le monde, très bonne position',
+          }),
+        }),
+        { translationEnabled: true },
+      );
 
       expect(screen.getByText('See translation')).toBeOnTheScreen();
     });
@@ -1660,16 +1667,24 @@ describe('SocialFeedPostShell', () => {
     it('hides translation when the feature flag is off', () => {
       renderShell(basePost({ sourceLanguage: 'ko' }));
 
-      expect(screen.queryByText('See translation')).toBeNull();
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`,
+        ),
+      ).not.toBeOnTheScreen();
       expect(screen.getByText('Amazing position')).toBeOnTheScreen();
     });
 
-    it('offers translation for an English Call', () => {
+    it('hides translation for an English Call when the user language is English', () => {
       renderShell(basePost({ sourceLanguage: 'en' }), {
         translationEnabled: true,
       });
 
-      expect(screen.getByText('See translation')).toBeOnTheScreen();
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`,
+        ),
+      ).not.toBeOnTheScreen();
       expect(screen.getByText('Amazing position')).toBeOnTheScreen();
     });
 
@@ -1678,7 +1693,11 @@ describe('SocialFeedPostShell', () => {
         translationEnabled: true,
       });
 
-      expect(screen.queryByText('See translation')).toBeNull();
+      expect(
+        screen.queryByTestId(
+          `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`,
+        ),
+      ).not.toBeOnTheScreen();
     });
 
     it('swaps in the English text after a successful translation', async () => {
@@ -1717,17 +1736,19 @@ describe('SocialFeedPostShell', () => {
       });
       expect(screen.getByText('See original')).toBeOnTheScreen();
       expect(announce).toHaveBeenCalledWith(
-        'This content is in Korean. Translated to English',
+        'This content is in Korean. Translated',
       );
       announce.mockRestore();
-      expect(screen.queryByText('이 내용은 한국어입니다.')).toBeNull();
+      expect(
+        screen.queryByText('이 내용은 한국어입니다.'),
+      ).not.toBeOnTheScreen();
       expect(translate).toHaveBeenCalledWith({
         commentId: 'comment-1',
         targetLanguage: 'en',
       });
     });
 
-    it('keeps the original text and shows the translated label when the comment is already English', async () => {
+    it('keeps the original text and hides Translate when the backend determines the comment is already in the target language', async () => {
       translate.mockResolvedValue({
         state: 'translated',
         sourceLanguage: 'en',
@@ -1735,7 +1756,7 @@ describe('SocialFeedPostShell', () => {
       });
       renderShell(
         basePost({
-          sourceLanguage: null,
+          sourceLanguage: 'ko',
           item: mockOpenPerpsFeedItem({
             id: 'item-1',
             comment: 'Already English',
@@ -1747,10 +1768,14 @@ describe('SocialFeedPostShell', () => {
       fireEvent.press(screen.getByRole('button', { name: 'See translation' }));
 
       await waitFor(() => {
-        expect(screen.getByText('Translated to English')).toBeOnTheScreen();
+        expect(
+          screen.queryByTestId(
+            `${SocialFeedPostShellSelectorsIDs.TRANSLATE}-post-1`,
+          ),
+        ).not.toBeOnTheScreen();
       });
       expect(screen.getByText('Already English')).toBeOnTheScreen();
-      expect(screen.queryByText("Couldn't translate.")).toBeNull();
+      expect(screen.queryByText("Couldn't translate.")).not.toBeOnTheScreen();
     });
 
     it('keeps the original text and offers a retry when translation fails', async () => {

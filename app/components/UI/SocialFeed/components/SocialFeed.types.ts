@@ -72,6 +72,11 @@ interface SocialFeedBaseProps extends SocialFeedQuery {
     post: SocialV1FeedPost,
     context?: SocialFeedPositionPressContext,
   ) => void;
+  /**
+   * User's normalized ISO 639-1 language code. `<SocialFeed />` reads this
+   * from `PreferencesController` and passes it down to comment translation UI.
+   */
+  userLanguage?: string;
   testID?: string;
 }
 

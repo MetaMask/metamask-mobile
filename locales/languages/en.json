@@ -1866,6 +1866,7 @@
       "see_more": "See more",
       "see_less": "See less",
       "translating": "Translating...",
+      "translated": "Translated",
       "translated_to_english": "Translated to English",
       "failed": "Couldn't translate.",
       "try_again": "Try again"
@@ -4406,6 +4407,7 @@
       "trending": "Trending",
       "football": "Football",
       "basketball": "Basketball",
+      "tennis": "Tennis",
       "finance": "Finance",
       "politics": "Politics",
       "culture": "Culture",
@@ -4586,7 +4588,22 @@
         "q1": "1st quarter",
         "q2": "2nd quarter",
         "q3": "3rd quarter",
-        "q4": "4th quarter"
+        "q4": "4th quarter",
+        "match_lines": "Match lines",
+        "sets": "Sets",
+        "games": "Games",
+        "match_winner": "Match winner"
+      },
+      "tennis": {
+        "serving": "serving",
+        "seed_accessibility_label": "seed {{seed}}",
+        "sets_won_accessibility_label": {
+          "one": "{{count}} set won",
+          "other": "{{count}} sets won"
+        },
+        "set_tiebreak_accessibility_label": "{{games}}, tiebreak {{tiebreak}}",
+        "games_accessibility_label": "games per set {{games}}",
+        "points_accessibility_label": "{{points}} in the current game"
       },
       "position": {
         "title": "{{side}} · {{name}}",
@@ -6139,6 +6156,7 @@
       },
       "add_funds": "Add funds",
       "add_funds_shortfall": "Add {{amount}} to complete this purchase.",
+      "insufficient_funds_try_usdc": "Add funds to your Solana USDC balance or choose another token.",
       "insufficient_funds": "Insufficient funds",
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
@@ -6147,6 +6165,13 @@
       "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "You must be 18 or older to purchase",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "purchase_pending": "Your purchase is still processing. Check its status to continue.",
+      "purchase_status_failed": "We couldn't check your purchase status. Try checking again.",
+      "payment_token_unavailable": "This payment token is unavailable. Choose another token to continue.",
+      "payment_asset_rejected": "This purchase can’t use the selected token. Choose another payment method.",
+      "check_purchase_status": "Check purchase status",
+      "partial_purchase": "Payment confirmed for {{purchased}} of {{quantity}} packs. Some packs did not finish opening.",
+      "view_card": "View card",
       "price_details_title": "Price details",
       "price_details_cta": "Got it",
       "price_details_packs": "Packs",
