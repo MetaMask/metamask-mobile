@@ -108,6 +108,7 @@ import useMoneyVaultState from '../../hooks/useMoneyVaultState';
 import { MoneyVaultStatus } from '../../utils/moneyVaultState';
 import useMoneyAccountInfo from '../../hooks/useMoneyAccountInfo';
 import {
+  floorFiatForDisplay,
   moneyFormatUsd,
   moneyFormatUsdBalance,
   DUST_THRESHOLD,
@@ -1358,7 +1359,7 @@ const MoneyHomeView = () => {
     }
     return usd === undefined || Number.isNaN(usd)
       ? '—'
-      : moneyFormatUsdBalance(new BigNumber(usd));
+      : moneyFormatUsdBalance(floorFiatForDisplay(usd, 'USD'));
   }, [cardPrimaryToken, currencyRates]);
 
   const cardState = deriveCardState({

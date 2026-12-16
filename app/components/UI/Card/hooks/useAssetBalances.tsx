@@ -21,7 +21,7 @@ import {
 } from '../../../../util/address';
 import { getStablecoinFiatAmount } from '../util/getStablecoinFiatAmount';
 import { getUsdToFiatConversionRate } from '../../Money/utils/moneyActivityFiat';
-import { floorToCents } from '../../Money/utils/moneyFormatFiat';
+import { floorFiatForDisplay } from '../../Money/utils/moneyFormatFiat';
 import { TOKEN_BALANCE_LOADING } from '../../Tokens/constants';
 import { safeFormatChainIdToHex } from '../util/safeFormatChainIdToHex';
 import { TokenI } from '../../Tokens/types';
@@ -866,7 +866,7 @@ export const useAssetBalances = (
       if (liveMoney.state === 'ready') {
         const { musdBalance } = liveMoney;
         const balanceFiat = formatWithThreshold(
-          floorToCents(new BigNumber(musdBalance)).toNumber(),
+          floorFiatForDisplay(musdBalance, 'USD').toNumber(),
           0.01,
           I18n.locale,
           {
@@ -983,7 +983,7 @@ export const useAssetBalances = (
               ? safeBalance * vmusdToMusdRate
               : safeBalance;
           balanceFiat = formatWithThreshold(
-            floorToCents(new BigNumber(musdBalance)).toNumber(),
+            floorFiatForDisplay(musdBalance, 'USD').toNumber(),
             0.01,
             I18n.locale,
             {

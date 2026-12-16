@@ -1,9 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import BigNumber from 'bignumber.js';
-import {
-  floorToCents,
-  moneyFormatFiat,
-} from '../../Money/utils/moneyFormatFiat';
+import { moneyFormatFiat } from '../../Money/utils/moneyFormatFiat';
 import useMoneyAccountBalance from '../../Money/hooks/useMoneyAccountBalance';
 import {
   selectCurrencyRates,
@@ -69,10 +66,39 @@ describe('useBridgeMoneyAccountBalance', () => {
     expect(result.current.withdrawableFiat?.toString()).toBe(
       new BigNumber(4).multipliedBy(usdToFiatRate).toString(),
     );
+    // 10 * (2000 / 2160) = 9.259259... floors to 9.25; 4 * (2000 / 2160) = 3.7037... floors to 3.70.
     expect(result.current.totalFiatFormatted).toBe(
-      moneyFormatFiat(floorToCents(totalFiat), 'eur'),
+      moneyFormatFiat(new BigNumber('9.25'), 'eur'),
+    );
+    expect(result.current.withdrawableFiatFormatted).toBe(
+      moneyFormatFiat(new BigNumber('3.70'), 'eur'),
     );
     expect(result.current.tokenTotal?.toString()).toBe('10');
+  });
+
+  it('floors converted balances to whole units for zero-decimal currencies like JPY', () => {
+    mockUseMoneyAccountBalance.mockReturnValue({
+      tokenTotal: new BigNumber('7.4999'),
+      withdrawableMusd: new BigNumber('3.9999'),
+    } as ReturnType<typeof useMoneyAccountBalance>);
+    mockSelectCurrentCurrency.mockReturnValue('jpy');
+    mockSelectCurrencyRates.mockReturnValue({
+      ETH: {
+        conversionRate: 100000,
+        usdConversionRate: 1000,
+        conversionDate: Date.now(),
+      },
+    });
+
+    const { result } = renderHook(() => useBridgeMoneyAccountBalance());
+
+    // 7.4999 * 100 = 749.99 floors to 749; 3.9999 * 100 = 399.99 floors to 399.
+    expect(result.current.totalFiatFormatted).toBe(
+      moneyFormatFiat(new BigNumber('749'), 'jpy'),
+    );
+    expect(result.current.withdrawableFiatFormatted).toBe(
+      moneyFormatFiat(new BigNumber('399'), 'jpy'),
+    );
   });
 
   it('omits the fiat amount when the selected currency has no rate', () => {

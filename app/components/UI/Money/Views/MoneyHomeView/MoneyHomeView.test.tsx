@@ -425,6 +425,7 @@ jest.mock('../../utils/moneyFormatFiat', () => {
     moneyFormatFiat: jest.fn(() => '$0.12'),
     moneyFormatUsd: jest.fn(() => '$0.12'),
     // Keep the real formatter so card balance text reflects the amount.
+    floorFiatForDisplay: actual.floorFiatForDisplay,
     moneyFormatUsdBalance: actual.moneyFormatUsdBalance,
   };
 });

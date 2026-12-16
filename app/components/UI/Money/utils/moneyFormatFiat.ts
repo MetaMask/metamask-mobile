@@ -68,7 +68,9 @@ const getCurrencyFractionDigits = (currency: string): number => {
 /**
  * Floors a balance to the minor units of `currency` (2 decimal places for USD,
  * 0 for JPY/KRW, etc.) so it is never rounded up past a price or threshold
- * (e.g. `4.989989` USD becomes `4.98`, `749.99` JPY becomes `749`).
+ * (e.g. `4.989989` USD becomes `4.98`, `749.99` JPY becomes `749`). Uses
+ * `ROUND_FLOOR` (toward negative infinity), so negative values such as DeFi
+ * debt also round down conservatively (`-4.989989` becomes `-4.99`).
  *
  * @param value - The balance to floor.
  * @param currency - ISO 4217 currency code (defaults to `'USD'`).
