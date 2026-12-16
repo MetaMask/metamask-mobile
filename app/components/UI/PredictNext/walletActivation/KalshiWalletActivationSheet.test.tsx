@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { KalshiWalletActivationSheet } from './KalshiWalletActivationSheet';
 import { KalshiWalletActivationTestIds as ids } from './KalshiWalletActivation.testIds';
 import type { KalshiWalletActivation } from './useKalshiWalletActivation';
@@ -30,6 +30,19 @@ describe('KalshiWalletActivationSheet', () => {
     });
     fireEvent.press(getByTestId(ids.ACTIVATE));
     expect(activation.activate).toHaveBeenCalledTimes(1);
+  });
+  it('dismisses the wallet step when the user presses Not now', async () => {
+    const { getByTestId, onDismiss } = renderSheet({
+      step: 'wallet',
+      busy: false,
+      retryable: false,
+    });
+
+    await act(async () => {
+      fireEvent.press(getByTestId(ids.NOT_NOW));
+    });
+
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
   it('displays progress while activating', () => {
     const { getByTestId } = renderSheet({

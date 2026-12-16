@@ -1,8 +1,11 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
-import type { OrdinaryOrderType } from '@metamask/perps-controller';
-import Routes from '../../../../../constants/navigation/Routes';
+import {
+  PERPS_CONSTANTS,
+  type OrdinaryOrderType,
+} from '@metamask/perps-controller';
+import { selectSelectedInternalAccountByScope } from '../../../../../selectors/multichainAccounts/accounts';
 import { expectedWebviewNavigation } from '../../../../../util/test/expectedWebviewNavigation';
 import PerpsOrderTransactionView from './PerpsOrderTransactionView';
 import {
@@ -120,9 +123,7 @@ jest.mock('react-redux', () => ({
 }));
 
 jest.mock('../../../../../selectors/multichainAccounts/accounts', () => ({
-  selectSelectedInternalAccountByScope: jest.fn(() => () => ({
-    address: '0x1234567890abcdef1234567890abcdef12345678',
-  })),
+  selectSelectedInternalAccountByScope: jest.fn(),
 }));
 
 jest.mock('../../hooks', () => ({
@@ -142,6 +143,7 @@ jest.mock('../../providers/PerpsStreamManager', () => ({
 }));
 
 describe('PerpsOrderTransactionView', () => {
+  const accountByScope = jest.fn();
   const mockUsePerpsNetwork = usePerpsNetwork as jest.MockedFunction<
     typeof usePerpsNetwork
   >;
@@ -157,10 +159,16 @@ describe('PerpsOrderTransactionView', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
-    // Mock useSelector to return a function that returns the account
-    (useSelector as jest.Mock).mockImplementation(() => () => ({
+    accountByScope.mockReturnValue({
       address: '0x1234567890abcdef1234567890abcdef12345678',
-    }));
+    });
+    jest
+      .mocked(useSelector)
+      .mockImplementation((selector) =>
+        selector === selectSelectedInternalAccountByScope
+          ? accountByScope
+          : false,
+      );
 
     mockUsePerpsNetwork.mockReturnValue('mainnet');
     mockUsePerpsBlockExplorerUrl.mockReturnValue({
@@ -212,6 +220,18 @@ describe('PerpsOrderTransactionView', () => {
     expect(getByText('100%')).toBeTruthy();
   });
 
+  it('renders the placeholder, not $0, when the order size is unknown', () => {
+    const { order: _order, ...transactionWithoutOrder } = mockTransaction;
+    mockUseRoute.mockReturnValue({
+      params: { transaction: transactionWithoutOrder },
+    });
+
+    const { getByText, queryByText } = render(<PerpsOrderTransactionView />);
+
+    expect(getByText(PERPS_CONSTANTS.FallbackPriceDisplay)).toBeTruthy();
+    expect(queryByText('$0')).toBeNull();
+  });
+
   it('provides connection and stream contexts without an external wrapper', () => {
     render(<PerpsOrderTransactionView />);
 
@@ -249,7 +269,7 @@ describe('PerpsOrderTransactionView', () => {
 
     const { getByText, queryByText } = render(<PerpsOrderTransactionView />);
 
-    expect(getByText('—')).toBeTruthy();
+    expect(getByText(PERPS_CONSTANTS.FallbackDataDisplay)).toBeTruthy();
     expect(queryByText('$0')).toBeNull();
   });
 
@@ -262,7 +282,7 @@ describe('PerpsOrderTransactionView', () => {
 
     const { getByText, queryByText } = render(<PerpsOrderTransactionView />);
 
-    expect(getByText('—')).toBeTruthy();
+    expect(getByText(PERPS_CONSTANTS.FallbackDataDisplay)).toBeTruthy();
     expect(queryByText('$0')).toBeNull();
   });
 
@@ -279,7 +299,7 @@ describe('PerpsOrderTransactionView', () => {
     expect(getByText('$0.005')).toBeTruthy();
   });
 
-  it('navigates to block explorer in browser tab when button is pressed', () => {
+  it('opens the account explorer in Webview when the button is pressed', () => {
     const mockNavigate = jest.fn();
     mockUseNavigation.mockReturnValue({
       navigate: mockNavigate,
@@ -330,8 +350,7 @@ describe('PerpsOrderTransactionView', () => {
       setOptions: jest.fn(),
     });
 
-    // Mock useSelector to return null for no account
-    (useSelector as jest.Mock).mockImplementationOnce(() => () => null);
+    accountByScope.mockReturnValue(undefined);
 
     const { getByTestId } = render(<PerpsOrderTransactionView />);
 
@@ -340,10 +359,8 @@ describe('PerpsOrderTransactionView', () => {
     );
     fireEvent.press(blockExplorerButton);
 
-    expect(mockNavigate).not.toHaveBeenCalledWith(
-      Routes.BROWSER_TAB_HOME,
-      expect.anything(),
-    );
+    expect(accountByScope).toHaveBeenCalledWith('eip155:1');
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('renders error message when transaction is not found', () => {
