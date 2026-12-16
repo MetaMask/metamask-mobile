@@ -208,7 +208,7 @@ const PerpsConfirmationSheetProviders = ({
   );
 };
 
-const PerpsConfirmScreen = () => {
+export const PerpsConfirmScreen = () => {
   const navigation = useNavigation<AppNavigationProp>();
   const { params } =
     useRoute<RouteProp<PerpsNavigationParamList, 'Confirmations'>>();
@@ -219,20 +219,35 @@ const PerpsConfirmScreen = () => {
 
   useEffect(() => {
     if (params?.useBottomSheet) {
-      navigation.setOptions({ gestureEnabled: Boolean(approvalRequest) });
+      navigation.setOptions({
+        gestureEnabled: Boolean(approvalRequest ?? params.dismissibleLoader),
+      });
     }
-  }, [approvalRequest, navigation, params?.useBottomSheet]);
+  }, [
+    approvalRequest,
+    navigation,
+    params?.useBottomSheet,
+    params?.dismissibleLoader,
+  ]);
 
   if (
+    !params?.dismissibleLoader &&
     shouldRenderPerpsConfirmationLoader(params?.useBottomSheet, approvalRequest)
   ) {
     return <Confirm />;
   }
 
   if (params?.useBottomSheet) {
+    // PerpsOrderView does not consume confirmation alerts. Keeping them off for
+    // its dismissible loader avoids approval-less alert hooks and keeps the
+    // provider tree stable when the approval arrives.
     return (
-      <PerpsConfirmationSheetProviders>
-        <ConfirmationInfo />
+      <PerpsConfirmationSheetProviders withAlerts={!params.dismissibleLoader}>
+        {params.dismissibleLoader ? (
+          <PerpsOrderView waitForApproval={!approvalRequest} />
+        ) : (
+          <ConfirmationInfo />
+        )}
       </PerpsConfirmationSheetProviders>
     );
   }
