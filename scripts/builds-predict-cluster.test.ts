@@ -24,6 +24,7 @@ const CLUSTER_OWNED_KEYS = ['MM_PREDICT_API_URL', 'MM_PREDICT_A2T_URL'];
 const CLUSTER_BY_API_ENV_VALUE: Record<string, ApiEnv> = {
   [ApiEnv.Dev]: ApiEnv.Dev,
   [ApiEnv.Uat]: ApiEnv.Uat,
+  [ApiEnv.Prod]: ApiEnv.Prod,
 };
 
 interface BuildConfig {
@@ -44,6 +45,33 @@ describe('builds.yml leaves both Predict hosts to MM_API_ENV', () => {
       .map(([name]) => name);
 
     expect(offenders).toEqual([]);
+  });
+
+  it('gives every production build the production Predict hosts', () => {
+    const productionBuilds = builds().filter(([, build]) => {
+      const rawApiEnv = String(build.env?.MM_API_ENV);
+      return (
+        (CLUSTER_BY_API_ENV_VALUE[rawApiEnv] ?? ApiEnv.Prod) === ApiEnv.Prod
+      );
+    });
+
+    expect(productionBuilds.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['main-prod', 'main-beta', 'main-rc', 'flask-prod']),
+    );
+    for (const [, build] of productionBuilds) {
+      const rawApiEnv = String(build.env?.MM_API_ENV);
+      const reading = {
+        rawApiEnv,
+        apiEnv: CLUSTER_BY_API_ENV_VALUE[rawApiEnv] ?? ApiEnv.Prod,
+        isDevelopment: false,
+      };
+      expect(resolvePredictApiUrl(reading, undefined)).toBe(
+        'https://predict-api.api.cx.metamask.io',
+      );
+      expect(resolvePredictDeviceAuthIssuerUrl(reading, undefined)).toBe(
+        'https://authentication.api.cx.metamask.io',
+      );
+    }
   });
 
   it('keeps each build on the cluster MM_API_ENV selects', () => {
