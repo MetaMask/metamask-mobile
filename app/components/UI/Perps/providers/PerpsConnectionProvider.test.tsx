@@ -307,15 +307,6 @@ describe('PerpsConnectionProvider', () => {
   });
 
   describe('connect error reporting', () => {
-    const ConnectOnMount = () => {
-      const { connect } = usePerpsConnection();
-
-      React.useEffect(() => {
-        void connect();
-      }, [connect]);
-
-      return <Text>Test</Text>;
-    };
     let loggerErrorSpy: jest.SpyInstance;
 
     beforeEach(() => {
@@ -328,46 +319,51 @@ describe('PerpsConnectionProvider', () => {
       loggerErrorSpy.mockRestore();
     });
 
+    const runConnect = async () => {
+      let connectionState: ConnectionState | undefined;
+      render(
+        <PerpsConnectionProvider>
+          <TestComponent
+            onRender={(state) => {
+              connectionState = state;
+            }}
+          />
+        </PerpsConnectionProvider>,
+      );
+      await act(async () => {
+        await connectionState?.connect();
+      });
+    };
+
     it('does not report an aborted connect to Sentry', async () => {
       const abortError = new Error('The operation was aborted.');
       abortError.name = 'AbortError';
       mockConnect.mockRejectedValueOnce(abortError);
 
-      render(
-        <PerpsConnectionProvider>
-          <ConnectOnMount />
-        </PerpsConnectionProvider>,
-      );
+      await runConnect();
 
-      await waitFor(() => {
-        expect(DevLogger.log).toHaveBeenCalledWith(
-          'PerpsConnectionProvider: connect aborted',
-          { error: 'The operation was aborted.' },
-        );
-      });
+      expect(mockConnect).toHaveBeenCalledTimes(1);
       expect(loggerErrorSpy).not.toHaveBeenCalled();
+      expect(DevLogger.log).toHaveBeenCalledWith(
+        'PerpsConnectionProvider: connect aborted',
+        expect.objectContaining({ error: abortError.message }),
+      );
     });
 
     it('reports a non-abort connect failure with connection tags', async () => {
       const networkError = new Error('net::ERR_NAME_NOT_RESOLVED');
       mockConnect.mockRejectedValueOnce(networkError);
 
-      render(
-        <PerpsConnectionProvider>
-          <ConnectOnMount />
-        </PerpsConnectionProvider>,
-      );
+      await runConnect();
 
-      await waitFor(() => {
-        expect(loggerErrorSpy).toHaveBeenCalledWith(networkError, {
-          tags: {
-            feature: 'perps',
-            component: 'PerpsConnectionManager',
-            action: 'connection_connection',
-            provider: 'hyperliquid',
-          },
-          context: { name: 'PerpsConnectionProvider.connect', data: {} },
-        });
+      expect(loggerErrorSpy).toHaveBeenCalledWith(networkError, {
+        tags: {
+          feature: 'perps',
+          component: 'PerpsConnectionManager',
+          action: 'connection_connection',
+          provider: 'hyperliquid',
+        },
+        context: { name: 'PerpsConnectionProvider.connect', data: {} },
       });
     });
   });
