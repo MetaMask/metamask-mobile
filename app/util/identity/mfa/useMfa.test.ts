@@ -89,6 +89,34 @@ describe('useMfa', () => {
     });
   });
 
+  it('starts a verifyOrEnroll flow with the controller the caller passes', async () => {
+    const controller = {
+      completeCredentialVerification: jest.fn(),
+    } as unknown as MfaControllerAdapter;
+    const reason: MfaReason = { operation: 'vba.activate' };
+
+    await renderUseMfa().verifyOrEnroll({
+      reason,
+      methods: ['email_otp'],
+      verifyWith: 'email_otp',
+      controller,
+    });
+
+    expect(mockStartMfaFlow).toHaveBeenCalledWith({
+      request: {
+        kind: 'verifyOrEnroll',
+        methods: ['email_otp'],
+        verifyWith: 'email_otp',
+      },
+      reason,
+      platform: 'mobile',
+      controller,
+      passkey: mobilePasskeyAdapter,
+      reportError: expect.any(Function),
+      trackEvent: expect.any(Function),
+    });
+  });
+
   it('starts an enroll flow with the caller reason', async () => {
     const reason: MfaReason = { operation: 'settings.addEmail' };
 

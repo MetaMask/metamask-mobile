@@ -24,7 +24,12 @@ import {
   TRANSACTION_TYPES,
   isTransactionIncomplete,
 } from '../../../util/transactions';
+import {
+  PERPS_TRANSACTION_TYPES,
+  PERPS_WITHDRAW_TYPES,
+} from '../../../util/transactions/perps';
 import { TransactionType } from '@metamask/transaction-controller';
+import { PREDICT_STANDALONE_DEPOSIT_TYPES } from '../../../constants/predict-transactions';
 import {
   decodeBatchSellTx,
   decodeBridgeTx,
@@ -50,11 +55,8 @@ import { selectContractExchangeRatesByChainId } from '../../../selectors/tokenRa
 
 const POSITIVE_TRANSFER_TRANSACTION_TYPES = [
   TransactionType.musdConversion,
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
-  TransactionType.predictDeposit,
-  TransactionType.predictKalshiDeposit,
+  ...PERPS_TRANSACTION_TYPES,
+  ...PREDICT_STANDALONE_DEPOSIT_TYPES,
   TransactionType.predictWithdraw,
   TransactionType.moneyAccountDeposit,
   TransactionType.moneyAccountWithdraw,
@@ -238,7 +240,7 @@ function getPostQuoteDisplay(tx, currentCurrency) {
   if (
     !hasTransactionType(tx, [
       TransactionType.predictWithdraw,
-      TransactionType.perpsWithdraw,
+      ...PERPS_WITHDRAW_TYPES,
     ]) ||
     !metamaskPay?.isPostQuote ||
     !metamaskPay?.targetFiat

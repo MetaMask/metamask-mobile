@@ -9,6 +9,8 @@ export const MemberPricingOnTradesTestIds = {
   PAUSED: 'pro-hub-member-pricing-paused',
   RETRY_BUTTON: 'pro-hub-member-pricing-retry-button',
   ROW: (id: TradeAllowanceItem['id']) => `pro-hub-member-pricing-row-${id}`,
+  ROW_LINK: (id: TradeAllowanceItem['id']) =>
+    `pro-hub-member-pricing-row-link-${id}`,
   VALUE: (id: TradeAllowanceItem['id']) => `pro-hub-member-pricing-value-${id}`,
   PROGRESS: (id: TradeAllowanceItem['id']) =>
     `pro-hub-member-pricing-progress-${id}`,

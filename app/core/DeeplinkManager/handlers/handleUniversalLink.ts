@@ -365,6 +365,8 @@ const resolveUniversalLinkRoute = (
         return DeepLinkRoute.SOCIAL_TRADER_POSITION;
       case 'trader':
         return DeepLinkRoute.SOCIAL_TRADER;
+      case 'post-page':
+        return DeepLinkRoute.SOCIAL_POST_PAGE;
       default:
         return DeepLinkRoute.TOP_TRADERS;
     }
@@ -382,6 +384,7 @@ async function handleUniversalLink({
   browserCallBack,
   url,
   source,
+  isColdStart,
   mode = 'execute',
 }: {
   instance: DeeplinkManager;
@@ -390,6 +393,7 @@ async function handleUniversalLink({
   browserCallBack?: (url: string) => void;
   url: string;
   source: string;
+  isColdStart?: boolean;
   mode?: DeeplinkParseMode;
 }): Promise<boolean | DeeplinkIntent | null | void> {
   const validatedUrl = new URL(url);
@@ -891,6 +895,7 @@ async function handleUniversalLink({
     case SUPPORTED_ACTIONS.SOCIAL: {
       handleSocialUrl({
         actionPath: actionBasedRampPath,
+        isColdStart,
       });
       break;
     }

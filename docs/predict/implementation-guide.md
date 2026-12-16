@@ -49,7 +49,7 @@ import {
 ### Box Component Quick Reference
 
 ```tsx
-// Layout props (prefer these over twClassName for layout)
+// Layout props (prefer these over className for layout)
 <Box
   flexDirection={BoxFlexDirection.Row}
   alignItems={BoxAlignItems.Center}
@@ -59,13 +59,13 @@ import {
   margin={2}        // 8px
 >
 
-// Use twClassName for:
+// Use className for:
 // - Width/height: w-full, h-20
 // - Positioning: absolute, relative, top-0
 // - Borders: rounded-lg, border-t
 // - Shadows: shadow-lg
 // - Overflow: overflow-hidden
-<Box twClassName="w-full h-20 rounded-lg overflow-hidden">
+<Box className="w-full h-20 rounded-lg overflow-hidden">
 ```
 
 ### Text Component Quick Reference
@@ -85,10 +85,10 @@ import {
 <Text fontWeight={FontWeight.Regular}>Regular text</Text>
 
 // Color (use semantic tokens)
-<Text twClassName="text-primary">Primary text</Text>
-<Text twClassName="text-muted">Muted text</Text>
-<Text twClassName="text-error-default">Error text</Text>
-<Text twClassName="text-success-default">Success text</Text>
+<Text className="text-primary">Primary text</Text>
+<Text className="text-muted">Muted text</Text>
+<Text className="text-error-default">Error text</Text>
+<Text className="text-success-default">Success text</Text>
 ```
 
 ---
@@ -104,7 +104,7 @@ const MyComponent = () => {
   const tw = useTailwind();
 
   return (
-    <Box twClassName="w-full bg-default p-4 rounded-lg">
+    <Box className="w-full bg-default p-4 rounded-lg">
       <Text variant={TextVariant.HeadingMd}>Title</Text>
     </Box>
   );
@@ -129,7 +129,7 @@ const InteractiveButton = () => {
         )
       }
     >
-      <Text twClassName="text-primary-inverse" fontWeight={FontWeight.Medium}>
+      <Text className="text-primary-inverse" fontWeight={FontWeight.Medium}>
         Press Me
       </Text>
     </Pressable>
@@ -141,7 +141,7 @@ const InteractiveButton = () => {
 
 ```tsx
 <ButtonBase
-  twClassName="h-20 flex-1 rounded-lg bg-muted px-0 py-4"
+  className="h-20 flex-1 rounded-lg bg-muted px-0 py-4"
   style={({ pressed }) =>
     tw.style(
       'w-full flex-row items-center justify-center',
@@ -206,7 +206,7 @@ const PredictMarketDetails = ({ marketId }) => {
   if (error) return <PredictMarketDetailsError error={error} />;
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <PredictMarketDetailsHeader market={market} />
       <PredictMarketDetailsChart market={market} />
       <PredictMarketDetailsOutcomes market={market} />
@@ -235,9 +235,9 @@ export const PredictMarketDetailsHeader = memo(
         flexDirection={BoxFlexDirection.Row}
         alignItems={BoxAlignItems.Center}
         justifyContent={BoxJustifyContent.Between}
-        twClassName="px-4 py-3"
+        className="px-4 py-3"
       >
-        <Text variant={TextVariant.HeadingMd} twClassName="flex-1">
+        <Text variant={TextVariant.HeadingMd} className="flex-1">
           {market.title}
         </Text>
         {onShare && (
@@ -327,60 +327,25 @@ export function usePredictBalance() {
 }
 ```
 
-### ✅ Correct: Unified Toast Hook
+### ✅ Correct: Predict Toast Helpers
+
+Call the shared helpers from `utils/predictToasts.tsx` directly. They wrap the MMDS `toast()` API.
 
 ```tsx
-// hooks/usePredictToast.ts
+// components/UI/Predict/hooks/<hookName>.tsx
+import { strings } from '../../../../../locales/i18n';
+import {
+  showErrorToast,
+  showPendingToast,
+  showSuccessToast,
+} from '../utils/predictToasts';
 
-type ToastType = 'deposit' | 'claim' | 'withdraw' | 'order';
-
-interface ToastConfig {
-  type: ToastType;
-}
-
-export function usePredictToast({ type }: ToastConfig) {
-  const { toastRef } = useContext(ToastContext);
-
-  const showPending = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Loading,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
-
-  const showSuccess = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Success,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
-
-  const showError = useCallback(
-    (message: string) => {
-      toastRef.current?.showToast({
-        variant: ToastVariants.Error,
-        labelOptions: { label: message },
-      });
-    },
-    [toastRef],
-  );
-
-  return { showPending, showSuccess, showError };
-}
-
-// Backward-compatible exports
-export const usePredictDepositToasts = () =>
-  usePredictToast({ type: 'deposit' });
-export const usePredictClaimToasts = () => usePredictToast({ type: 'claim' });
-export const usePredictWithdrawToasts = () =>
-  usePredictToast({ type: 'withdraw' });
+showPendingToast({ title: strings('predict.deposit.adding_funds') });
+showSuccessToast({ title: strings('predict.order.prediction_placed') });
+showErrorToast({ title: strings('predict.withdraw.error_title') });
 ```
+
+Transaction lifecycle toasts (`deposit`, `claim`, `withdraw`, `order`) are not triggered from individual screens. They are registered at the app level via `usePredictToastRegistrations` (`hooks/usePredictToastRegistrations.tsx`) through `ControllerEventToastBridge`.
 
 ---
 
@@ -645,23 +610,23 @@ const PredictPosition = ({ position }: { position: PredictPosition }) => {
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      twClassName="p-4 bg-default rounded-xl mb-2"
+      className="p-4 bg-default rounded-xl mb-2"
     >
       <Text
         variant={TextVariant.BodyMd}
         fontWeight={FontWeight.SemiBold}
-        twClassName="flex-1 text-primary"
+        className="flex-1 text-primary"
       >
         {position.marketTitle}
       </Text>
       <Box alignItems={BoxAlignItems.End}>
-        <Text variant={TextVariant.BodySm} twClassName="text-muted">
+        <Text variant={TextVariant.BodySm} className="text-muted">
           ${position.value}
         </Text>
         <Text
           variant={TextVariant.BodySm}
           fontWeight={FontWeight.Medium}
-          twClassName={isProfit ? 'text-success-default' : 'text-error-default'}
+          className={isProfit ? 'text-success-default' : 'text-error-default'}
         >
           {isProfit ? '+' : ''}
           {position.pnl}%
@@ -767,7 +732,7 @@ const PredictMarketDetails = ({ route }) => {
   if (error || !market) return <PredictMarketDetailsError error={error} />;
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <ScrollView>
         <Header market={market} />
         <Chart market={market} />
@@ -807,7 +772,7 @@ const styles = StyleSheet.create({
 <View style={styles.container}>
 
 // ✅ CORRECT
-<Box twClassName="p-4 bg-default">
+<Box className="p-4 bg-default">
 ```
 
 ### ❌ NEVER: Use raw View/Text components
@@ -830,14 +795,14 @@ import { Box, Text, TextVariant } from '@metamask/design-system-react-native';
 
 ```tsx
 // ❌ WRONG
-<Box twClassName="bg-[#3B82F6]">
+<Box className="bg-[#3B82F6]">
 <Box style={{ backgroundColor: '#FF0000' }}>
 <Text style={{ color: '#24272A' }}>
 
 // ✅ CORRECT
-<Box twClassName="bg-primary-default">
+<Box className="bg-primary-default">
 <Box backgroundColor={BoxBackgroundColor.PrimaryDefault}>
-<Text twClassName="text-primary">
+<Text className="text-primary">
 ```
 
 ### ❌ NEVER: Suppress type errors

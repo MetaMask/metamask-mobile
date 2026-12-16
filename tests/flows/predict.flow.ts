@@ -1,10 +1,16 @@
-import { Assertions, Utilities } from '../framework';
+import { Assertions, PlatformDetector, Utilities } from '../framework';
 import { withImplicitWait } from '../framework/AppiumUtilities';
+import { resolveE2EWaitTimeoutMs } from '../framework/Constants';
 import TransactionPayConfirmation from '../page-objects/Confirmation/TransactionPayConfirmation';
 import FooterActions from '../page-objects/Browser/Confirmations/FooterActions';
 import PredictHome from '../page-objects/Predict/PredictHome';
+import PredictPositions from '../page-objects/Predict/PredictPositions';
 import TabBarComponent from '../page-objects/wallet/TabBarComponent';
 import WalletActionsBottomSheet from '../page-objects/wallet/WalletActionsBottomSheet';
+import {
+  dismissToWalletHomePlaywright,
+  waitForWalletHomePlaywright,
+} from './wallet.flow';
 import {
   logSentinelMockDiagnosticsBeforeConfirm,
   resetSentinelMockDiagnostics,
@@ -28,6 +34,37 @@ export const openPredictHomeFromWallet = async (
   await PredictHome.waitForScreenToDisplay({
     description: options.description ?? 'Predict home should be visible',
   });
+};
+
+/**
+ * Opens Predict Positions from wallet via Trade -> Predict Home -> Positions.
+ * Prefer this over wallet-home Predictions-section scroll (MMQA-2676).
+ */
+export const openPredictPositionsFromWallet = async (
+  options: { homeDescription?: string; positionsDescription?: string } = {},
+): Promise<void> => {
+  await openPredictHomeFromWallet({
+    description: options.homeDescription,
+  });
+  await PredictHome.tapPositions();
+  await PredictPositions.waitForScreenToDisplay({
+    description: options.positionsDescription,
+  });
+};
+
+/**
+ * Leaves Predict Home and settles on wallet home.
+ * Nested Predict chrome can linger on Android after home back (L50), so
+ * Android uses `dismissToWalletHomePlaywright` (~30s) while iOS keeps
+ * `waitForWalletHomePlaywright` (~20s).
+ */
+export const returnToWalletHomeFromPredictHome = async (): Promise<void> => {
+  await PredictHome.tapBackButton();
+  if (PlatformDetector.isAndroid()) {
+    await dismissToWalletHomePlaywright(resolveE2EWaitTimeoutMs(30_000));
+  } else {
+    await waitForWalletHomePlaywright(resolveE2EWaitTimeoutMs(20_000));
+  }
 };
 
 export const openPredictWithdrawPayConfirmation = async (): Promise<void> => {
@@ -59,7 +96,8 @@ export const openPredictWithdrawPayConfirmation = async (): Promise<void> => {
  * After Done, review chrome can lag: TotalRow may stay on a skeleton (no
  * `total` / `receive` testID) while pay loading settles, or Done may not have
  * left the keypad stage. Re-tap Done while the continue control still exists,
- * then require `total` or `receive` before the enabled confirm poll.
+ * then require `total`, `receive`, or a non-skeleton `total-row` /
+ * `receive-row` before the enabled confirm poll.
  *
  * Do not treat `confirm-button` presence alone as ready — CustomAmountConfirm
  * mounts it while still disabled (ShowTotals pending / gas-fee-token check /
@@ -106,8 +144,35 @@ export const confirmLegacyPredictWithdraw = async (
             return;
           }
 
+          // Android often omits empty `total` Text nodes; durable chrome is the
+          // parent row once the skeleton is gone.
+          const skeletonExists = await (
+            await TransactionPayConfirmation.totalRowSkeleton
+          )
+            .unwrap()
+            .isExisting();
+          if (!skeletonExists) {
+            const totalRowExists = await (
+              await TransactionPayConfirmation.totalRow
+            )
+              .unwrap()
+              .isExisting();
+            if (totalRowExists) {
+              return;
+            }
+
+            const receiveRowExists = await (
+              await TransactionPayConfirmation.receiveRow
+            )
+              .unwrap()
+              .isExisting();
+            if (receiveRowExists) {
+              return;
+            }
+          }
+
           throw new Error(
-            'Predict withdraw review not ready after amount commit (no total/receive)',
+            'Predict withdraw review not ready after amount commit (no total/receive/row)',
           );
         }),
       {

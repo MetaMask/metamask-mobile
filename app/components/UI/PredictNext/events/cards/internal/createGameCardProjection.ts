@@ -12,8 +12,9 @@ import {
 } from '../../game';
 import {
   formatAskPrice,
+  formatPercent,
   getAskPricePercent,
-  parsePredictDecimal,
+  parseAskPrice,
 } from '../../shared/formatting';
 import { isOutcomeTradeable } from '../../shared/tradeable';
 import { formatMultiplier } from './formatMultiplier';
@@ -168,9 +169,6 @@ const resolveGameTeamShortName = (words: string[]): string => {
   return words[words.length - 1];
 };
 
-const formatPercentLabel = (percent?: number): string | undefined =>
-  percent !== undefined ? `${Math.round(percent)}%` : undefined;
-
 export const formatGameTeamLabel = (
   team: PredictTeam,
   abbreviation: string,
@@ -226,7 +224,7 @@ const createTeamProjection = (
     formattedPrice,
     multiplier: formatMultiplier(quote?.outcome.askPrice),
     percent,
-    percentLabel: formatPercentLabel(percent),
+    percentLabel: formatPercent(percent),
     canOrder: Boolean(quote && isOutcomeTradeable(quote.market, quote.outcome)),
   };
 };
@@ -246,7 +244,7 @@ const createDrawProjection = (
     quote,
     formattedPrice,
     percent,
-    percentLabel: formatPercentLabel(percent),
+    percentLabel: formatPercent(percent),
     canOrder: isOutcomeTradeable(quote.market, quote.outcome),
   };
 };
@@ -325,12 +323,8 @@ export const createGameCardProjection = (
   );
   const teamOrder = getGameTeamOrder(game);
   const [firstSelection, secondSelection] = teamOrder;
-  const first = parsePredictDecimal(
-    teams[firstSelection].quote?.outcome.askPrice,
-  );
-  const second = parsePredictDecimal(
-    teams[secondSelection].quote?.outcome.askPrice,
-  );
+  const first = parseAskPrice(teams[firstSelection].quote?.outcome.askPrice);
+  const second = parseAskPrice(teams[secondSelection].quote?.outcome.askPrice);
   const total = first && second ? first.plus(second) : undefined;
   const firstTeamProbabilityPercent =
     first && total?.gt(0)

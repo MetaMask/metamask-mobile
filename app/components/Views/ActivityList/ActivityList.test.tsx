@@ -126,6 +126,10 @@ jest.mock('react-native-reanimated', () => {
 
 const mockScrollToOffset = jest.fn();
 
+// Counts FlashList mounts so a filter change can be asserted to re-render the
+// list rather than remount it (a `key` on the list tears down every cell).
+const mockFlashListMount = jest.fn();
+
 jest.mock('@shopify/flash-list', () => {
   const ReactActual = jest.requireActual('react');
   const { Text, TouchableOpacity, View } = jest.requireActual('react-native');
@@ -160,6 +164,9 @@ jest.mock('@shopify/flash-list', () => {
         },
         ref: React.Ref<{ scrollToOffset: jest.Mock }>,
       ) => {
+        ReactActual.useEffect(() => {
+          mockFlashListMount();
+        }, []);
         ReactActual.useImperativeHandle(ref, () => ({
           scrollToOffset: mockScrollToOffset,
         }));
@@ -894,6 +901,12 @@ describe('ActivityList', () => {
   it.each([
     ['perpsDeposit', TransactionType.perpsDeposit],
     ['perpsDepositAndOrder', TransactionType.perpsDepositAndOrder],
+    ['perpsLighterDeposit', TransactionType.perpsLighterDeposit],
+    [
+      'perpsLighterDepositAndOrder',
+      TransactionType.perpsLighterDepositAndOrder,
+    ],
+    ['perpsLighterWithdraw', TransactionType.perpsLighterWithdraw],
     ['perpsWithdraw', TransactionType.perpsWithdraw],
   ])(
     'suppresses the generic EVM copy of a %s tx when perps is enabled',
@@ -917,26 +930,32 @@ describe('ActivityList', () => {
     },
   );
 
-  it('suppresses the generic EVM copy of a batch-wrapped perps withdraw when perps is enabled', () => {
-    selectorValues.perpsEnabled = true;
-    (useLocalActivityItems as jest.Mock).mockReturnValue([
-      makePerpsLocalTx(TransactionType.batch, {
-        nestedTxTypes: [TransactionType.perpsWithdraw],
-      }),
-    ]);
-    (useTransactionsQuery as jest.Mock).mockReturnValue({
-      data: { pages: [{ data: [] }] },
-      fetchNextPage: mockFetchNextPage,
-      hasNextPage: false,
-      isFetchingNextPage: false,
-      isInitialLoading: false,
-      refetch: mockRefetch,
-    });
+  it.each([
+    TransactionType.perpsLighterWithdraw,
+    TransactionType.perpsWithdraw,
+  ])(
+    'suppresses the generic EVM copy of a batch-wrapped %s when perps is enabled',
+    (nestedType) => {
+      selectorValues.perpsEnabled = true;
+      (useLocalActivityItems as jest.Mock).mockReturnValue([
+        makePerpsLocalTx(TransactionType.batch, {
+          nestedTxTypes: [nestedType],
+        }),
+      ]);
+      (useTransactionsQuery as jest.Mock).mockReturnValue({
+        data: { pages: [{ data: [] }] },
+        fetchNextPage: mockFetchNextPage,
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        isInitialLoading: false,
+        refetch: mockRefetch,
+      });
 
-    render(<ActivityList header={<></>} />);
+      render(<ActivityList header={<></>} />);
 
-    expect(screen.queryByTestId('row-0xperpsdep')).toBeNull();
-  });
+      expect(screen.queryByTestId('row-0xperpsdep')).toBeNull();
+    },
+  );
 
   // After a speed-up/cancel the group's primaryTransaction is the replacement
   // meta ('retry'/'cancel'); the perps type survives only on originalType and
@@ -1279,6 +1298,39 @@ describe('ActivityList', () => {
       offset: 0,
       animated: false,
     });
+  });
+
+  it('resets the list on a filter change without remounting it', () => {
+    const { rerender } = render(
+      <ActivityList
+        header={<></>}
+        typeFilter={ActivityTypeFilter.Transactions}
+      />,
+    );
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <ActivityList header={<></>} typeFilter={ActivityTypeFilter.Perps} />,
+    );
+
+    // The reset goes through the list ref. It must not remount the list: a
+    // remount resets the offset the same way but rebuilds every mounted cell.
+    expect(mockScrollToOffset).toHaveBeenCalledWith({
+      offset: 0,
+      animated: false,
+    });
+    expect(mockFlashListMount).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not treat a new networkFilter array with the same content as a filter change', () => {
+    const { rerender } = render(
+      <ActivityList header={<></>} networkFilter={['eip155:1']} />,
+    );
+
+    rerender(<ActivityList header={<></>} networkFilter={['eip155:1']} />);
+
+    // Parents rebuild this array on each render; only its content is the filter.
+    expect(mockScrollToOffset).not.toHaveBeenCalled();
   });
 
   it('resets scrollY to 0 when the type filter changes so the pinned filter bar unpins', () => {

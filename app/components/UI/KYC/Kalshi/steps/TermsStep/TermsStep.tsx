@@ -202,7 +202,7 @@ const TermsStep = ({ onBack }: TermsStepProps) => {
   };
 
   return (
-    <Box twClassName="flex-1 bg-default">
+    <Box className="flex-1 bg-default">
       <SafeAreaView
         edges={['right', 'bottom', 'left']}
         style={tw.style('flex-1')}

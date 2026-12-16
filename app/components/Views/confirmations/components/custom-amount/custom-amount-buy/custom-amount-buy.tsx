@@ -12,15 +12,17 @@ import {
   ButtonVariant,
 } from '@metamask/design-system-react-native';
 import { strings } from '../../../../../../../locales/i18n';
+import Logger from '../../../../../../util/Logger';
 import { useRampNavigation } from '../../../../../UI/Ramp/hooks/useRampNavigation';
 import { RAMPS_BUY_CUF_SURFACE } from '../../../../../UI/Ramp/constants/rampsBuyCufTags';
-import { useAccountTokens } from '../../../hooks/send/useAccountTokens';
+import { PERPS_DEPOSIT_TYPES } from '../../../constants/confirmations';
 import { useTransactionPayRequiredTokens } from '../../../hooks/pay/useTransactionPayData';
+import { isEvmRequiredToken } from '../../../utils/transaction-pay';
 
 export function getBuyMessage(
   transactionMeta: TransactionMeta | undefined,
 ): string | undefined {
-  if (hasTransactionType(transactionMeta, [TransactionType.perpsDeposit])) {
+  if (hasTransactionType(transactionMeta, PERPS_DEPOSIT_TYPES)) {
     return strings('confirm.custom_amount.buy_perps');
   }
 
@@ -32,31 +34,32 @@ export function getBuyMessage(
 }
 
 export function CustomAmountBuy() {
-  const tokens = useAccountTokens({ includeNoBalance: true });
   const requiredTokens = useTransactionPayRequiredTokens();
 
-  const primaryRequiredToken = requiredTokens.find(
-    (token) => token.address !== getNativeTokenAddress(token.chainId),
-  );
+  const primaryRequiredToken = requiredTokens
+    .filter(isEvmRequiredToken)
+    .find((token) => token.address !== getNativeTokenAddress(token.chainId));
 
-  const asset = tokens.find(
-    (token) =>
-      token.address?.toLowerCase() ===
-        primaryRequiredToken?.address.toLowerCase() &&
-      token.chainId === primaryRequiredToken?.chainId,
-  );
-
-  const assetId = toCaipAssetType(
-    'eip155',
-    Number(primaryRequiredToken?.chainId ?? '0x0').toString(),
-    'erc20',
-    asset?.assetId ?? '0x0',
-  );
+  const assetId = primaryRequiredToken
+    ? toCaipAssetType(
+        'eip155',
+        Number(primaryRequiredToken.chainId).toString(),
+        'erc20',
+        primaryRequiredToken.address,
+      )
+    : undefined;
 
   const { goToBuy } = useRampNavigation();
 
   const handleBuyPress = useCallback(() => {
-    goToBuy({ assetId }, { surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION });
+    goToBuy(assetId ? { assetId } : undefined, {
+      surface: RAMPS_BUY_CUF_SURFACE.CONFIRMATION,
+    }).catch((error) =>
+      Logger.error(
+        error instanceof Error ? error : new Error(String(error)),
+        'CustomAmountBuy: failed to open buy',
+      ),
+    );
   }, [assetId, goToBuy]);
 
   return (

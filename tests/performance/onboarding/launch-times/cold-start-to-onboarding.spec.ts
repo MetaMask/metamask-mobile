@@ -21,7 +21,7 @@ test.describe(`${Performance} ${PerformanceOnboarding} ${PerformanceLaunch}`, ()
     async ({ currentDeviceDetails, performanceTracker }) => {
       const platform = currentDeviceDetails.platform;
       const launchToCta = new TimerHelper(
-        'Time since the the app is installed, until onboarding screen appears',
+        'App launch → Onboarding screen',
         { ios: 3000, android: 4000 },
         platform,
       );

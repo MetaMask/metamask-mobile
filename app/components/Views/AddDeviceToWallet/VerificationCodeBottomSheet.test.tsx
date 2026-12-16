@@ -30,9 +30,11 @@ jest.mock('@metamask/design-system-react-native', () => {
       {
         children,
         goBack,
+        isInteractable,
       }: {
         children: React.ReactNode;
         goBack?: () => void;
+        isInteractable?: boolean;
       },
       ref: React.Ref<{
         onCloseBottomSheet: (callback?: () => void) => void;
@@ -49,7 +51,15 @@ jest.mock('@metamask/design-system-react-native', () => {
 
       return ReactActual.createElement(
         View,
-        { testID: 'verification-bottom-sheet', onTouchEnd: goBack },
+        {
+          testID: 'verification-bottom-sheet',
+          // Mirror production: overlay dismiss only when interactable.
+          onTouchEnd: isInteractable === false ? undefined : goBack,
+          accessibilityHint:
+            isInteractable === false
+              ? 'overlay-dismiss-disabled'
+              : 'overlay-dismiss-enabled',
+        },
         children,
       );
     },
@@ -95,6 +105,14 @@ describe('VerificationCodeBottomSheet', () => {
   });
 
   describe('rendering', () => {
+    it('disables overlay dismiss so the OTP sheet stays open', () => {
+      const { getByTestId } = renderComponent();
+
+      expect(
+        getByTestId('verification-bottom-sheet').props.accessibilityHint,
+      ).toBe('overlay-dismiss-disabled');
+    });
+
     it('renders the bottom sheet header title', () => {
       const { getByText } = renderComponent();
 

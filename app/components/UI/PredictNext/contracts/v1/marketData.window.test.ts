@@ -72,6 +72,21 @@ describe('Event window contract', () => {
     const event = parsePredictEvent(cryptoUpDownSettledEvent);
 
     expect(event.markets[0].outcomes[0].askPrice).toBe('0.01');
+  });
+
+  it('keeps an empty-book Ask Price of 1 at the contract layer', () => {
+    const [yesOutcome, noOutcome] =
+      cryptoUpDownSettledEvent.markets[0].outcomes;
+    const event = parsePredictEvent({
+      ...cryptoUpDownSettledEvent,
+      markets: [
+        {
+          ...cryptoUpDownSettledEvent.markets[0],
+          outcomes: [yesOutcome, { ...noOutcome, askPrice: '1' }],
+        },
+      ],
+    });
+
     expect(event.markets[0].outcomes[1].askPrice).toBe('1');
   });
 

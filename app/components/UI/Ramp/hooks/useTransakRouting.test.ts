@@ -811,6 +811,52 @@ describe('useTransakRouting', () => {
       );
     });
 
+    it('prefers the headless session assetId over selectedToken on 401 in headless mode', async () => {
+      const mockGetSession = jest.requireMock('../headless/sessionRegistry')
+        .getSession as jest.Mock;
+      mockGetSession.mockReturnValue({
+        id: 'headless-buy-reauth',
+        status: 'continued',
+        params: { assetId: 'eip155:143/erc20:0xheadless' },
+        callbacks: {
+          onOrderCreated: jest.fn(),
+          onError: jest.fn(),
+          onClose: jest.fn(),
+        },
+      });
+      const error = new Error('Unauthorized') as Error & {
+        httpStatus: number;
+      };
+      error.httpStatus = 401;
+      mockGetUserDetails.mockRejectedValue(error);
+      mockLogoutFromProvider.mockResolvedValue(undefined);
+
+      const { result } = renderHook(() =>
+        useTransakRouting({
+          baseRoute: 'RampHeadlessHost',
+          baseRouteParams: { headlessSessionId: 'headless-buy-reauth' },
+        }),
+      );
+
+      await act(async () => {
+        await result.current.routeAfterAuthentication(
+          mockQuote as never,
+          mockQuote.fiatAmount,
+        );
+      });
+
+      expect(mockLogoutFromProvider).toHaveBeenCalledWith(false);
+      expect(mockNavigate).toHaveBeenCalledWith(
+        'RampEnterEmail',
+        expect.objectContaining({
+          headlessSessionId: 'headless-buy-reauth',
+          amount: '100',
+          currency: 'USD',
+          assetId: 'eip155:143/erc20:0xheadless',
+        }),
+      );
+    });
+
     it('handles ADDITIONAL_FORMS_REQUIRED with PURPOSE_OF_USAGE', async () => {
       mockGetUserDetails.mockResolvedValue({
         firstName: 'John',
@@ -847,6 +893,43 @@ describe('useTransakRouting', () => {
       expect(mockSubmitPurposeOfUsageForm).toHaveBeenCalledWith([
         'Buying/selling crypto for investments',
       ]);
+    });
+
+    it('rejects when the PURPOSE_OF_USAGE form is still required after the retry limit', async () => {
+      // Drop any queued one-off results left by earlier tests.
+      mockGetKycRequirement.mockReset();
+      mockSubmitPurposeOfUsageForm.mockReset();
+      mockGetUserDetails.mockResolvedValue({
+        firstName: 'John',
+        address: {},
+      });
+      mockGetKycRequirement.mockResolvedValue({
+        status: 'ADDITIONAL_FORMS_REQUIRED',
+        kycType: 'STANDARD',
+      });
+      mockGetAdditionalRequirements.mockResolvedValue({
+        formsRequired: [{ type: 'PURPOSE_OF_USAGE' }],
+      });
+      mockSubmitPurposeOfUsageForm.mockResolvedValue(undefined);
+
+      const { result } = renderHook(() => useTransakRouting());
+
+      let thrown: unknown;
+      await act(async () => {
+        try {
+          await result.current.routeAfterAuthentication(
+            mockQuote as never,
+            mockQuote.fiatAmount,
+          );
+        } catch (error) {
+          thrown = error;
+        }
+      });
+
+      expect((thrown as Error).message).toBe(
+        'deposit.buildQuote.unexpectedError',
+      );
+      expect(mockSubmitPurposeOfUsageForm).toHaveBeenCalledTimes(5);
     });
 
     it('handles ADDITIONAL_FORMS_REQUIRED with IDPROOF', async () => {
@@ -1474,9 +1557,22 @@ describe('useTransakRouting', () => {
       expect(mockRequestOtt).toHaveBeenCalled();
     });
 
-    it('routes getUserLimits infrastructure errors through failSession when headlessSessionId is set', async () => {
+    it('rethrows getUserLimits infrastructure errors without calling failSession or emitting RAMPS_ORDER_FAILED when headlessSessionId is set', async () => {
       const mockFailSession = jest.requireMock('../headless/sessionRegistry')
         .failSession as jest.Mock;
+      const mockGetSession = jest.requireMock('../headless/sessionRegistry')
+        .getSession as jest.Mock;
+      mockFailSession.mockReset();
+      mockGetSession.mockReturnValue({
+        id: 'headless-buy-fixa',
+        status: 'continued',
+        params: { rampSurface: 'money_account', amount: 100 },
+        callbacks: {
+          onOrderCreated: jest.fn(),
+          onError: jest.fn(),
+          onClose: jest.fn(),
+        },
+      });
       mockGetUserDetails.mockResolvedValue({
         firstName: 'John',
         address: {},
@@ -1512,10 +1608,11 @@ describe('useTransakRouting', () => {
       });
       expect(caught).toBeInstanceOf(Error);
 
-      expect(mockFailSession).toHaveBeenCalledWith(
-        'headless-buy-fixa',
-        networkError,
+      expect(mockTrackEvent).not.toHaveBeenCalledWith(
+        'RAMPS_ORDER_FAILED',
+        expect.anything(),
       );
+      expect(mockFailSession).not.toHaveBeenCalled();
       expect(mockRequestOtt).not.toHaveBeenCalled();
     });
 

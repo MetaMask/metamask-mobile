@@ -17,11 +17,8 @@ export {
   useVenueRestriction,
 } from './useVenueRestriction';
 export {
-  usePredictBlockedTracking,
-  type PredictRestrictedAction,
-} from './usePredictBlockedTracking';
-export {
   useVenueActionGuard,
+  type PredictRestrictedAction,
   type VenueActionGuard,
 } from './useVenueActionGuard';
 export { VenueUnavailableSheet } from './VenueUnavailableSheet';

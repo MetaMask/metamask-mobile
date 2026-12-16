@@ -1,6 +1,5 @@
 import { SupportedCaipChainId } from '@metamask/multichain-network-controller';
 import {
-  TransactionType,
   hasTransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
@@ -134,6 +133,7 @@ import {
 } from '../ActivityScreen/types';
 import { ActivityListItemRow } from '../../UI/ActivityListItemRow/ActivityListItemRow';
 import ActivityListDateHeader from '../../UI/ActivityListItemRow/ActivityListDateHeader';
+import { PERPS_TRANSACTION_TYPES } from '../../../util/transactions/perps';
 
 const confirmedEvmOverscan = 5;
 const visibilityConfig = { itemVisiblePercentThreshold: 1 };
@@ -159,11 +159,7 @@ const generateGroupedKey = (
  */
 const getGroupedItemType = (item: GroupedActivityListItem): string => item.type;
 
-const PERPS_WALLET_TX_TYPES = [
-  TransactionType.perpsDeposit,
-  TransactionType.perpsDepositAndOrder,
-  TransactionType.perpsWithdraw,
-];
+const PERPS_WALLET_TX_TYPES = PERPS_TRANSACTION_TYPES;
 
 const isPerpsWalletTransaction = (tx: TransactionMeta) =>
   hasTransactionType(tx, PERPS_WALLET_TX_TYPES) ||
@@ -848,7 +844,9 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
 
           if (rawOrder) {
             if (resolveRampOrderTarget(rawOrder) === 'deposit-resume-buy') {
-              goToBuy(undefined, { surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY });
+              void goToBuy(undefined, {
+                surface: RAMPS_BUY_CUF_SURFACE.ACTIVITY,
+              });
               return;
             }
 
@@ -914,7 +912,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           maxVisibleIndex >=
             Math.max(lastConfirmedEvmIndex - confirmedEvmOverscan, 0)
         ) {
-          fetchNextPage();
+          void fetchNextPage();
         }
 
         // Domain sources interleave with EVM by time, so the trigger is nearing
@@ -931,7 +929,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
           perps.hasMore &&
           !perps.isFetchingMore
         ) {
-          perps.loadMore();
+          void perps.loadMore();
         }
         if (
           isPredictEnabled &&
@@ -1028,6 +1026,13 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
     // different, so keeping the prior scroll depth is disorienting. (Don't rely
     // on useTransactionAutoScroll's "new item" heuristic, which fires
     // inconsistently across filter switches.)
+    //
+    // This is the reset the list used to get from a `key` on the FlashList. The
+    // `key` reset the offset too, but it also tore down and rebuilt every
+    // mounted cell on each filter change. `networkFilterKey` collapses the
+    // array to its content, so a new array identity with the same ids is not a
+    // filter change.
+    const networkFilterKey = networkFilter?.join(',') ?? '';
     const isInitialFilterRender = useRef(true);
     useEffect(() => {
       if (isInitialFilterRender.current) {
@@ -1044,7 +1049,7 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
       if (scrollY) {
         scrollY.value = 0;
       }
-    }, [typeFilter, networkFilter, subFilterKinds, scrollY]);
+    }, [typeFilter, networkFilterKey, subFilterKinds, scrollY]);
 
     const runAutoScroll = useCallback(() => {
       handleScroll();
@@ -1204,9 +1209,6 @@ const ActivityList = forwardRef<ActivityListHandle, ActivityListProps>(
                     </View>
                   ) : (
                     <AnimatedFlashList
-                      key={`${typeFilter ?? 'all'}|${
-                        networkFilter?.join(',') ?? 'all'
-                      }`}
                       ref={listRef}
                       data={items}
                       testID={ActivityListSelectorsIDs.CONTAINER}

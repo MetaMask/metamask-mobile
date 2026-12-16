@@ -96,7 +96,7 @@ const KalshiEmailEntry = ({
           </Button>
         }
       >
-        <Box twClassName="gap-2">
+        <Box className="gap-2">
           <TextField
             testID={KalshiEmailEntrySelectorsIDs.INPUT}
             value={email}

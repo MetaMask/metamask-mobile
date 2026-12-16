@@ -6,6 +6,11 @@ export interface ShouldShowApplePaySplashParams {
   seen: boolean;
   canAddToWallet: boolean;
   isPushProvisioningLoading: boolean;
+  /**
+   * Apple Pay is not available for this user's Card region, so the splash
+   * never shows. See `useApplePayUnavailable`.
+   */
+  applePayUnavailable?: boolean;
 }
 
 /**
@@ -21,12 +26,14 @@ export function shouldShowApplePaySplash({
   seen,
   canAddToWallet,
   isPushProvisioningLoading,
+  applePayUnavailable = false,
 }: ShouldShowApplePaySplashParams): boolean {
   return (
     isIos &&
     isAuthenticated &&
     applePayCapability &&
     provisioningEnabled &&
+    !applePayUnavailable &&
     !seen &&
     !isPushProvisioningLoading &&
     canAddToWallet

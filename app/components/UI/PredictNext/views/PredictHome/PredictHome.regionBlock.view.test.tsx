@@ -72,13 +72,15 @@ describe('PredictHome where Kalshi is blocked by location', () => {
     expect(blockedEvents(trackEvent)).toEqual([
       [
         expect.objectContaining({
-          properties: {
+          // The seam stamps the shared properties on top, so assert the
+          // blocked-action properties rather than the whole bag.
+          properties: expect.objectContaining({
             venue: 'kalshi',
             predict_implementation: 'next',
             block_reason: 'geo_blocked',
             error_code: 'GEO_BLOCKED',
             attempted_action: 'deposit',
-          },
+          }),
         }),
       ],
     ]);
@@ -122,7 +124,10 @@ describe('PredictHome where Kalshi is blocked by location', () => {
 
   it('opens the unavailable sheet from the get-started banner instead of onboarding', async () => {
     const trackEvent = jest.spyOn(analytics, 'trackEvent');
-    const view = renderHomeIn(PORTUGAL);
+    const view = renderPredictNext(false, {
+      geolocation: PORTUGAL,
+      kalshiAccount: { step: 'terms', status: null },
+    });
     // The block applies once the catalog has loaded.
     await view.findByTestId(PredictHomeTestIds.BALANCE_GEO_BLOCKED);
 

@@ -250,6 +250,11 @@ describe('KalshiRemoteAdapter funding', () => {
       [409, 'client_operation_id_conflict', PredictErrorCode.DEPOSIT_MISMATCH],
       [422, 'amount_rejected', PredictErrorCode.DEPOSIT_AMOUNT_REJECTED],
       [422, 'deposit_rejected', PredictErrorCode.DEPOSIT_FAILED],
+      [
+        403,
+        'step_up_verification_required',
+        PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+      ],
       [502, 'deposit_address_invalid', PredictErrorCode.DEPOSIT_FAILED],
       [503, 'address_request_lost', PredictErrorCode.DEPOSIT_FAILED],
       [
@@ -543,6 +548,45 @@ describe('KalshiRemoteAdapter funding', () => {
       ).rejects.toMatchObject({
         code: expected,
         metadata: { phase: 'commit', outcome },
+      });
+    });
+  });
+
+  describe('withdraw step-up refusals', () => {
+    it.each([
+      [
+        'preview',
+        () =>
+          client.fetchWithdrawPreview.mockRejectedValueOnce(
+            new PredictHttpError(403, 'step_up_verification_required'),
+          ),
+        async () =>
+          adapter.funding.previewWithdraw({
+            amount: '5.00' as PredictAmount,
+          }),
+      ],
+      [
+        'commit',
+        () =>
+          client.commitWithdraw.mockRejectedValueOnce(
+            new PredictHttpError(403, 'step_up_verification_required'),
+          ),
+        async () => adapter.funding.commitWithdraw('preview-1'),
+      ],
+      [
+        'observe',
+        () =>
+          client.observeWithdraw.mockRejectedValueOnce(
+            new PredictHttpError(403, 'step_up_verification_required'),
+          ),
+        async () => adapter.funding.observeWithdraw('preview-1'),
+      ],
+    ] as const)('maps %s to the step-up error', async (phase, arrange, act) => {
+      arrange();
+
+      await expect(act()).rejects.toMatchObject({
+        code: PredictErrorCode.STEP_UP_VERIFICATION_REQUIRED,
+        metadata: { phase },
       });
     });
   });

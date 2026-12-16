@@ -297,7 +297,7 @@ describe('SocialTraderIdentityRow', () => {
       jest.useRealTimers();
     });
 
-    it('shows every stat on one line in P&L, win rate, followers order', () => {
+    it('shows win rate, a dot, then P&L, without followers', () => {
       renderWithProvider(
         <SocialTraderIdentityRow
           author={dolphinAuthor()}
@@ -309,9 +309,13 @@ describe('SocialTraderIdentityRow', () => {
         />,
       );
 
-      expect(
-        screen.getByTestId(SocialTraderIdentityRowSelectorsIDs.TRADER_STAT),
-      ).toHaveTextContent('$50K P&L (30d) · 56% win rate · 1.2K followers');
+      const statLine = screen.getByTestId(
+        SocialTraderIdentityRowSelectorsIDs.TRADER_STAT,
+      );
+      expect(statLine).toHaveTextContent('56% win rate·$50K P&L (30d)', {
+        exact: true,
+      });
+      expect(statLine).not.toHaveTextContent('followers');
     });
 
     it('does not rotate off the first stat', () => {
@@ -332,7 +336,7 @@ describe('SocialTraderIdentityRow', () => {
 
       expect(
         screen.getByTestId(SocialTraderIdentityRowSelectorsIDs.TRADER_STAT),
-      ).toHaveTextContent('$50K P&L (30d) · 56% win rate · 1.2K followers');
+      ).toHaveTextContent('56% win rate·$50K P&L (30d)', { exact: true });
     });
 
     it('omits the stat line when the trader has no stats', () => {

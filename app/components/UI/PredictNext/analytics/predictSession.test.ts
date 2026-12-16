@@ -3,6 +3,7 @@ import {
   getPredictSessionId,
   hasViewedPredictEvent,
   markPredictEventViewed,
+  markPredictSessionView,
   PREDICT_SESSION_BACKGROUND_TIMEOUT_MS,
   resetPredictSessionForTesting,
 } from './predictSession';
@@ -80,6 +81,23 @@ describe('getPredictSessionId', () => {
     advance(PREDICT_SESSION_BACKGROUND_TIMEOUT_MS * 2);
 
     expect(getPredictSessionId()).toBe(first);
+  });
+
+  it('reports only the first screen view of a visit as its start', () => {
+    getPredictSessionId();
+
+    expect(markPredictSessionView()).toBe(true);
+    expect(markPredictSessionView()).toBe(false);
+  });
+
+  it('reports the first screen view of a new visit as its start', () => {
+    markPredictSessionView();
+
+    changeAppState('background');
+    advance(PREDICT_SESSION_BACKGROUND_TIMEOUT_MS);
+    changeAppState('active');
+
+    expect(markPredictSessionView()).toBe(true);
   });
 
   describe('viewed Events', () => {

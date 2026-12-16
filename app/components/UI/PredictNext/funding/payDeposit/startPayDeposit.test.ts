@@ -1,15 +1,15 @@
+import { toast, type ToastOptions } from '@metamask/design-system-react-native';
 import { providerErrors } from '@metamask/rpc-errors';
 import { AccessibilityInfo, Linking } from 'react-native';
+import InAppBrowser from 'react-native-inappbrowser-reborn';
 import {
   TransactionStatus,
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import type { ToastRef } from '../../../../../component-library/components/Toast/Toast.types';
 import Routes from '../../../../../constants/navigation/Routes';
 import Engine from '../../../../../core/Engine';
 import NavigationService from '../../../../../core/NavigationService';
-import ToastService from '../../../../../core/ToastService';
 import { selectSelectedInternalAccountAddress } from '../../../../../selectors/accountsController';
 import { getBlockExplorerTxUrl } from '../../../../../util/networks';
 import {
@@ -80,6 +80,14 @@ jest.mock('../../../../../util/networks', () => {
 });
 jest.mock('../../../../../util/Logger', () => ({ error: jest.fn() }));
 
+jest.mock('react-native-inappbrowser-reborn', () => ({
+  __esModule: true,
+  default: {
+    isAvailable: jest.fn(),
+    open: jest.fn(),
+  },
+}));
+
 interface Result {
   resolve: (hash: string) => void;
   reject: (error: unknown) => void;
@@ -88,9 +96,11 @@ const paid = ({ resolve }: Result) => resolve(TX_HASH);
 const closed = ({ reject }: Result) =>
   reject(providerErrors.userRejectedRequest());
 const failed = ({ reject }: Result) => reject(new Error('Quote expired'));
-const withDeposit = () => updatePayDepositSession(ID, { deposit: PAY_DEPOSIT });
+const withDeposit = (ownsDeposit = true) =>
+  updatePayDepositSession(ID, { deposit: PAY_DEPOSIT, ownsDeposit });
 const { operationId } = PAY_DEPOSIT;
 const cancel = ['PredictFundingService:cancelDeposit', 'kalshi', operationId];
+const read = ['PredictFundingService:getDeposit', 'kalshi', operationId];
 const report = [
   'PredictFundingService:reportDepositTransfer',
   'kalshi',
@@ -115,6 +125,7 @@ describe('startPayDeposit', () => {
   );
   const presentConfirmation = jest.fn();
   const dismissConfirmation = jest.fn();
+  const retry = jest.fn();
   let results: Result[];
 
   const begin = (
@@ -130,7 +141,7 @@ describe('startPayDeposit', () => {
       from: FROM,
       network: NETWORK,
       presentConfirmation,
-      dismissConfirmation,
+      retry,
       ...overrides,
     });
 
@@ -160,6 +171,11 @@ describe('startPayDeposit', () => {
     clearAllSessionDepositTransfers();
     setTransactions([]);
     results = [];
+    presentConfirmation.mockResolvedValue({
+      isOpen: () => true,
+      dismiss: dismissConfirmation,
+    });
+    retry.mockImplementation(() => begin());
     findMock.mockReturnValue('base-sepolia');
     configMock.mockImplementation(() => undefined);
     hasRequestMock.mockReturnValue(true);
@@ -172,7 +188,11 @@ describe('startPayDeposit', () => {
         }),
       };
     });
-    callMock.mockImplementation(async () => PAY_DEPOSIT);
+    callMock.mockImplementation(async (...[action]: [string, ...unknown[]]) =>
+      action === 'PredictFundingService:cancelDeposit'
+        ? { ...PAY_DEPOSIT, status: 'cancelled', next: null }
+        : PAY_DEPOSIT,
+    );
   });
 
   it('opens the screen, then adds a transfer of nothing to the Funding Wallet with an exact output', async () => {
@@ -218,7 +238,9 @@ describe('startPayDeposit', () => {
   it('rejects an earlier transfer still waiting for approval before adding the next', async () => {
     await start();
     withDeposit();
-    setTransactions([tx({ status: TransactionStatus.unapproved })]);
+    setTransactions([
+      tx({ status: TransactionStatus.unapproved, hash: undefined }),
+    ]);
     rejectMock.mockImplementation((_id, error) => results[0].reject(error));
 
     await start();
@@ -227,7 +249,7 @@ describe('startPayDeposit', () => {
     expect(rejectMock.mock.invocationCallOrder[0]).toBeLessThan(
       addMock.mock.invocationCallOrder[1],
     );
-    expect(callMock.mock.calls).toStrictEqual([cancel]);
+    expect(callMock.mock.calls).toStrictEqual([read, cancel]);
     expect(listPayDepositSessions()).toMatchObject([
       { transactionId: SECOND_ID },
     ]);
@@ -257,9 +279,11 @@ describe('startPayDeposit', () => {
   });
 
   describe('deposit toast lifecycle', () => {
-    const host = {
-      showToast: jest.fn<void, Parameters<ToastRef['showToast']>>(),
-      closeToast: jest.fn(),
+    const mockToast = jest.mocked(toast);
+    const pressToastAction = (shownToast: ToastOptions): void => {
+      shownToast.actionButtonOnPress?.(
+        {} as Parameters<NonNullable<ToastOptions['actionButtonOnPress']>>[0],
+      );
     };
     const navigate = jest.mocked(NavigationService.navigation.navigate);
     const subscribe = jest.mocked(Engine.controllerMessenger.subscribe);
@@ -279,7 +303,7 @@ describe('startPayDeposit', () => {
       ) => void;
 
     beforeEach(() => {
-      ToastService.toastRef = { current: host };
+      mockToast.mockClear();
       jest
         .spyOn(AccessibilityInfo, 'announceForAccessibility')
         .mockImplementation(() => undefined);
@@ -287,7 +311,6 @@ describe('startPayDeposit', () => {
     });
 
     afterEach(() => {
-      ToastService.resetForTesting();
       jest.restoreAllMocks();
     });
 
@@ -302,15 +325,15 @@ describe('startPayDeposit', () => {
           status: 'completed',
         },
       });
-      expect(host.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
 
       await settle([tx()], paid);
 
-      expect(host.showToast).toHaveBeenCalledTimes(1);
-      const toast = host.showToast.mock.calls[0][0];
-      expect(toast.labelOptions[0].label).toBe('Adding funds');
-      expect(toast.closeButtonOptions).toMatchObject({ label: 'Track' });
-      toast.closeButtonOptions?.onPress?.();
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.title).toBe('Adding funds');
+      expect(shownToast.actionButtonLabel).toBe('Track');
+      pressToastAction(shownToast);
       expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTION_DETAILS, {
         transactionId: ID,
       });
@@ -327,7 +350,7 @@ describe('startPayDeposit', () => {
 
       await settle([tx()], paid);
 
-      expect(host.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(callMock.mock.calls).toStrictEqual([report]);
       expect(unsubscribe).toHaveBeenCalledWith(
         'PredictFundingService:depositResolved',
@@ -354,17 +377,17 @@ describe('startPayDeposit', () => {
         failed,
       );
 
-      expect(host.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
-    it('cancels a submitted transfer that does not pay the plan without showing pending', async () => {
+    it('does not cancel a submitted transfer that does not pay the plan', async () => {
       await start();
       withPlan();
 
       await settle([tx({ txParams: { from: FROM, data: '0x' } })], paid);
 
-      expect(host.showToast).not.toHaveBeenCalled();
-      expect(callMock.mock.calls).toStrictEqual([cancel]);
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(callMock).not.toHaveBeenCalled();
     });
 
     it('shows pending on Relay source acceptance and does not repeat it at settlement', async () => {
@@ -384,13 +407,13 @@ describe('startPayDeposit', () => {
       const state = { transactions: [parent, source] };
 
       onStateChange({ transactions: [source] });
-      expect(host.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       onStateChange(state);
       onStateChange(state);
-      expect(host.showToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       await settle([tx()], paid);
 
-      expect(host.showToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
       expect(unsubscribe).toHaveBeenCalledWith(
         'TransactionController:stateChange',
         onStateChange,
@@ -409,15 +432,17 @@ describe('startPayDeposit', () => {
 
       onStateChange({ transactions: [parent] });
 
-      expect(host.showToast).toHaveBeenCalledTimes(1);
-      expect(host.showToast.mock.calls[0][0].labelOptions[0].label).toBe(
-        'Adding funds',
-      );
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      expect(mockToast.mock.calls[0][0].title).toBe('Adding funds');
       await settle([tx()], paid);
-      expect(host.showToast).toHaveBeenCalledTimes(1);
+      expect(mockToast).toHaveBeenCalledTimes(1);
     });
 
     it('tracks the settlement hash in the explorer if the wallet row is gone', async () => {
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      const open = jest
+        .mocked(InAppBrowser.open)
+        .mockResolvedValue({ type: 'cancel' });
       const openURL = jest
         .spyOn(Linking, 'openURL')
         .mockResolvedValue(undefined);
@@ -425,14 +450,56 @@ describe('startPayDeposit', () => {
       withPlan();
 
       await settle([], paid);
-      const action = host.showToast.mock.calls[0][0].linkButtonOptions;
-      expect(action?.label).toBe('Track');
-      action?.onPress?.();
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
+      pressToastAction(shownToast);
+      await flushMicrotasks();
+
+      expect(open).toHaveBeenCalledWith(`https://basescan.org/tx/${TX_HASH}`);
+      expect(openURL).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the external browser when the in-app browser fails', async () => {
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      jest
+        .mocked(InAppBrowser.open)
+        .mockRejectedValue(new Error('browser unavailable'));
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockResolvedValue(undefined);
+      await start({ network: BASE_DEPOSIT_NETWORK });
+      withPlan();
+
+      await settle([], paid);
+      pressToastAction(mockToast.mock.calls[0][0]);
+      await flushMicrotasks();
 
       expect(openURL).toHaveBeenCalledWith(
         `https://basescan.org/tx/${TX_HASH}`,
       );
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens Activity when both the in-app and external browsers fail', async () => {
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      jest
+        .mocked(InAppBrowser.open)
+        .mockRejectedValue(new Error('browser unavailable'));
+      const openURL = jest
+        .spyOn(Linking, 'openURL')
+        .mockRejectedValue(new Error('no handler'));
+      await start({ network: BASE_DEPOSIT_NETWORK });
+      withPlan();
+
+      await settle([], paid);
+      pressToastAction(mockToast.mock.calls[0][0]);
+      await flushMicrotasks();
+
+      expect(openURL).toHaveBeenCalledWith(
+        `https://basescan.org/tx/${TX_HASH}`,
+      );
+      expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTIONS_VIEW);
     });
 
     it('opens Activity when building an explorer URL throws', async () => {
@@ -446,7 +513,7 @@ describe('startPayDeposit', () => {
       withPlan();
       await settle([], paid);
 
-      host.showToast.mock.calls[0][0].linkButtonOptions?.onPress?.();
+      pressToastAction(mockToast.mock.calls[0][0]);
 
       expect(openURL).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenLastCalledWith(Routes.TRANSACTIONS_VIEW);
@@ -468,7 +535,7 @@ describe('startPayDeposit', () => {
       onStateChange({ transactions: [parent, source] });
       await settle([], closed);
 
-      expect(host.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('reopens Pay only when an unsent failure is safe to retry', async () => {
@@ -479,9 +546,9 @@ describe('startPayDeposit', () => {
         [tx({ status: TransactionStatus.failed, hash: undefined })],
         failed,
       );
-      const action = host.showToast.mock.calls[0][0].linkButtonOptions;
-      expect(action?.label).toBe('Try again');
-      action?.onPress?.();
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Try again');
+      pressToastAction(shownToast);
       await flushMicrotasks();
 
       expect(presentConfirmation).toHaveBeenCalledTimes(2);
@@ -497,7 +564,7 @@ describe('startPayDeposit', () => {
       );
       // A different wallet must not reopen the original wallet's deposit.
       selectedAddress.mockReturnValue('0x123');
-      host.showToast.mock.calls[0][0].linkButtonOptions?.onPress?.();
+      pressToastAction(mockToast.mock.calls[0][0]);
       await flushMicrotasks();
 
       expect(presentConfirmation).toHaveBeenCalledTimes(1);
@@ -554,10 +621,12 @@ describe('startPayDeposit', () => {
 
         await settle([...transactions], failed);
 
-        expect(host.showToast).toHaveBeenCalledTimes(1);
-        const toast = host.showToast.mock.calls[0][0];
-        expect(toast.linkButtonOptions?.label).toBe('Track');
-        toast.linkButtonOptions?.onPress?.();
+        expect(callMock).not.toHaveBeenCalledWith(...cancel);
+        expect(mockToast).toHaveBeenCalledTimes(1);
+        const shownToast = mockToast.mock.calls[0][0];
+        expect(shownToast.actionButtonLabel).toBe('Track');
+        pressToastAction(shownToast);
+        expect(addMock).toHaveBeenCalledTimes(1);
         if (transactions.length) {
           expect(navigate).toHaveBeenLastCalledWith(
             Routes.TRANSACTION_DETAILS,
@@ -581,9 +650,9 @@ describe('startPayDeposit', () => {
 
       await settle([parent, source], closed);
 
-      expect(host.showToast).toHaveBeenCalledTimes(1);
-      const toast = host.showToast.mock.calls[0][0];
-      expect(toast.linkButtonOptions?.label).toBe('Track');
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
       expect(callMock).not.toHaveBeenCalledWith(...cancel);
     });
 
@@ -602,14 +671,15 @@ describe('startPayDeposit', () => {
 
       await settle([parent, source, approve], closed);
 
-      expect(host.showToast).not.toHaveBeenCalled();
-      expect(callMock.mock.calls).toStrictEqual([cancel]);
+      expect(mockToast).not.toHaveBeenCalled();
+      expect(callMock.mock.calls).toStrictEqual([read, cancel]);
     });
 
     it('tracks a source hash learned at rejection after the wallet row is gone', async () => {
-      const openURL = jest
-        .spyOn(Linking, 'openURL')
-        .mockResolvedValue(undefined);
+      jest.mocked(InAppBrowser.isAvailable).mockResolvedValue(true);
+      const open = jest
+        .mocked(InAppBrowser.open)
+        .mockResolvedValue({ type: 'cancel' });
       await start();
       withPlan();
       const [parent] = makePayRouteTxs(PAY_DEPOSIT, {
@@ -625,13 +695,12 @@ describe('startPayDeposit', () => {
       await settle([parent], closed);
       setTransactions([]);
 
-      expect(host.showToast).toHaveBeenCalledTimes(1);
-      const toast = host.showToast.mock.calls[0][0];
-      expect(toast.linkButtonOptions?.label).toBe('Track');
-      toast.linkButtonOptions?.onPress?.();
-      expect(openURL).toHaveBeenCalledWith(
-        `https://basescan.org/tx/${TX_HASH}`,
-      );
+      expect(mockToast).toHaveBeenCalledTimes(1);
+      const shownToast = mockToast.mock.calls[0][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
+      pressToastAction(shownToast);
+      await flushMicrotasks();
+      expect(open).toHaveBeenCalledWith(`https://basescan.org/tx/${TX_HASH}`);
     });
 
     it('replaces pending with Track, not Try again, when an accepted route fails', async () => {
@@ -653,9 +722,9 @@ describe('startPayDeposit', () => {
         failed,
       );
 
-      expect(host.showToast).toHaveBeenCalledTimes(2);
-      const toast = host.showToast.mock.calls[1][0];
-      expect(toast.linkButtonOptions?.label).toBe('Track');
+      expect(mockToast).toHaveBeenCalledTimes(2);
+      const shownToast = mockToast.mock.calls[1][0];
+      expect(shownToast.actionButtonLabel).toBe('Track');
     });
 
     it('does not toast a wallet rejection or start Pay for Polymarket', async () => {
@@ -667,7 +736,7 @@ describe('startPayDeposit', () => {
         false,
       );
 
-      expect(host.showToast).not.toHaveBeenCalled();
+      expect(mockToast).not.toHaveBeenCalled();
       expect(subscribe.mock.calls.map(([event]) => event)).toEqual([
         'TransactionController:stateChange',
         'PredictFundingService:depositResolved',
@@ -699,18 +768,23 @@ describe('startPayDeposit', () => {
   const failedTx = [tx({ status: TransactionStatus.failed, hash: undefined })];
   const relayed = makePayRouteTxs(PAY_DEPOSIT, { parent: { id: ID } });
   const untagged = [tx({ requestId: undefined })];
+  const withAdoptedPlan = () => {
+    withPlan();
+    updatePayDepositSession(ID, { ownsDeposit: false });
+  };
   it.each`
-    title                                                                          | press          | transactions   | outcome   | calls
-    ${'cancels the deposit when the submitted transfer does not pay the plan'}     | ${withPlan}    | ${unpaying}    | ${paid}   | ${[cancel]}
-    ${'cancels the deposit when the user closes the screen'}                       | ${withPlan}    | ${[]}          | ${closed} | ${[cancel]}
-    ${'cancels the deposit when the transfer fails before its route went out'}     | ${withPlan}    | ${failedTx}    | ${failed} | ${[cancel]}
-    ${'keeps the deposit when the transfer fails after its route went out'}        | ${withPlan}    | ${relayed}     | ${failed} | ${[]}
-    ${'keeps the deposit when the submitted transfer left the wallet'}             | ${withPlan}    | ${[]}          | ${paid}   | ${[]}
-    ${'cancels a deposit with no plan the transfer does not tag'}                  | ${withDeposit} | ${untagged}    | ${paid}   | ${[cancel]}
-    ${'cancels a deposit with no plan the tagged placeholder transfer never pays'} | ${withDeposit} | ${placeholder} | ${paid}   | ${[cancel]}
-    ${'reports a deposit with no plan the tagged transfer pays'}                   | ${withDeposit} | ${[tx()]}      | ${paid}   | ${[report]}
-    ${'cancels nothing when closed before Continue'}                               | ${jest.fn()}   | ${[]}          | ${closed} | ${[]}
-    ${'cancels nothing when submitted before Continue'}                            | ${jest.fn()}   | ${placeholder} | ${paid}   | ${[]}
+    title                                                                        | press              | transactions   | outcome   | calls
+    ${'keeps the deposit when the submitted transfer does not pay the plan'}     | ${withPlan}        | ${unpaying}    | ${paid}   | ${[]}
+    ${'cancels the deposit when the user closes the screen'}                     | ${withPlan}        | ${[]}          | ${closed} | ${[read, cancel]}
+    ${'keeps a deposit adopted from a conflict when the user closes the screen'} | ${withAdoptedPlan} | ${[]}          | ${closed} | ${[]}
+    ${'cancels the deposit when the transfer fails before its route went out'}   | ${withPlan}        | ${failedTx}    | ${failed} | ${[read, cancel]}
+    ${'keeps the deposit when the transfer fails after its route went out'}      | ${withPlan}        | ${relayed}     | ${failed} | ${[]}
+    ${'keeps the deposit when the submitted transfer left the wallet'}           | ${withPlan}        | ${[]}          | ${paid}   | ${[]}
+    ${'keeps a deposit with no plan when a submitted transfer lacks a tag'}      | ${withDeposit}     | ${untagged}    | ${paid}   | ${[]}
+    ${'keeps a deposit with no plan when a tagged placeholder was submitted'}    | ${withDeposit}     | ${placeholder} | ${paid}   | ${[]}
+    ${'reports a deposit with no plan the tagged transfer pays'}                 | ${withDeposit}     | ${[tx()]}      | ${paid}   | ${[report]}
+    ${'cancels nothing when closed before Continue'}                             | ${jest.fn()}       | ${[]}          | ${closed} | ${[]}
+    ${'cancels nothing when submitted before Continue'}                          | ${jest.fn()}       | ${placeholder} | ${paid}   | ${[]}
   `('$title', async ({ press, transactions, outcome, calls }) => {
     await start();
     press();

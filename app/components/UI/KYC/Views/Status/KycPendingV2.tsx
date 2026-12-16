@@ -58,7 +58,7 @@ const KycPendingV2 = ({ onLeave, onResultViewed }: KycPendingV2Props) => {
           <Box className="mb-6" testID={KycPendingV2SelectorsIDs.ILLUSTRATION}>
             <KycIllustration
               source={KycIllustrationSource.scanner}
-              twClassName="h-[104px] w-[149px]"
+              className="h-[104px] w-[149px]"
             />
           </Box>
           <Text variant={TextVariant.HeadingLg} className="text-center">

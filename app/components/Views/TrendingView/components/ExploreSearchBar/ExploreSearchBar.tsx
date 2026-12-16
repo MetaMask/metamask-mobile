@@ -36,7 +36,7 @@ interface ExploreSearchBarButtonProps {
   onPastePress?: () => void;
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
-  rowTwClassName?: string;
+  rowClassName?: string;
   /** Draws the search pill as a Liquid Glass capsule. */
   isGlass?: boolean;
 }
@@ -52,7 +52,7 @@ interface ExploreSearchBarInteractiveProps {
   onPastePress?: () => void;
   clipboardButtonTestID?: string;
   /** Tailwind gap class for the search + cancel row. Defaults to `gap-2`. */
-  rowTwClassName?: string;
+  rowClassName?: string;
   /**
    * Focus the input. Defaults to `true`; flipping it from `false` to `true`
    * focuses the input then, so callers can hold the keyboard back until their
@@ -144,10 +144,11 @@ const ExploreSearchBarButton = ({
   showPastePill,
   onPastePress,
   clipboardButtonTestID,
-  rowTwClassName = 'flex-1 gap-2',
+  rowClassName,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarButtonProps & ResolvedPlaceholder) => {
+  const resolvedRowClassName = rowClassName ?? 'flex-1 gap-2';
   const tw = useTailwind();
   const buttonPastePill =
     showPastePill && onPastePress ? (
@@ -198,7 +199,7 @@ const ExploreSearchBarButton = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={rowTwClassName}
+      className={resolvedRowClassName}
     >
       {isGlass ? (
         <Box className="flex-1">
@@ -230,12 +231,13 @@ const ExploreSearchBarInteractive = ({
   showPastePill: showPastePillProp,
   onPastePress,
   clipboardButtonTestID,
-  rowTwClassName = 'gap-2',
+  rowClassName,
   autoFocus = true,
   dismissVariant,
   isGlass = false,
   resolvedPlaceholder,
 }: ExploreSearchBarInteractiveProps & ResolvedPlaceholder) => {
+  const resolvedRowClassName = rowClassName ?? 'gap-2';
   const tw = useTailwind();
   const theme = useTheme();
   // Left unset, the input keeps the system keyboard, which stays light in dark mode.
@@ -311,7 +313,7 @@ const ExploreSearchBarInteractive = ({
     <Box
       flexDirection={BoxFlexDirection.Row}
       alignItems={BoxAlignItems.Center}
-      className={rowTwClassName}
+      className={resolvedRowClassName}
     >
       <Box
         className="flex-1"

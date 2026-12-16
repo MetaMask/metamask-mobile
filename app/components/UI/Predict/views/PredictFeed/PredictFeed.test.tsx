@@ -1,8 +1,9 @@
 /**
  * Unit tests for PredictFeed.
  */
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { Platform, type ScrollViewProps } from 'react-native';
 import {
   PredictMarketListSelectorsIDs,
   PredictSearchSelectorsIDs,
@@ -13,13 +14,22 @@ import {
 import { PREDICT_WIMBLEDON_DEFAULT_QUERY_PARAMS } from '../../constants/flags';
 import { PredictFeedBannerPosition } from '../../constants/feedBanner';
 import Routes from '../../../../../constants/navigation/Routes';
+import {
+  __resetMockNetInfo,
+  __setMockNetInfo,
+} from '../../../../../__mocks__/@react-native-community/netinfo';
 
 jest.mock('react-native-reanimated', () => {
   const Reanimated = jest.requireActual('react-native-reanimated/mock');
   Reanimated.default.createAnimatedComponent = (
     Component: React.ComponentType,
   ) => Component;
-  return Reanimated;
+  return {
+    ...Reanimated,
+    useComposedEventHandler: (handlers: unknown[]) =>
+      handlers.find(Boolean) ?? jest.fn(),
+    useReducedMotion: () => false,
+  };
 });
 
 const mockTrackSearchInteracted = jest.fn();
@@ -237,6 +247,9 @@ jest.mock('@shopify/flash-list', () => {
         data,
         renderItem,
         keyExtractor,
+        contentInset,
+        contentOffset,
+        refreshControl,
         testID,
         ListFooterComponent,
       }: {
@@ -247,13 +260,21 @@ jest.mock('@shopify/flash-list', () => {
         }) => React.ReactNode;
         keyExtractor: (item: { id: string }) => string;
         testID?: string;
+        contentInset?: ScrollViewProps['contentInset'];
+        contentOffset?: ScrollViewProps['contentOffset'];
+        refreshControl?: ScrollViewProps['refreshControl'];
         ListFooterComponent?: React.ComponentType | React.ReactElement | null;
       },
       ref: React.Ref<unknown>,
     ) => {
       MockReact.useImperativeHandle(ref, () => ({}));
       return (
-        <ScrollView testID={testID}>
+        <ScrollView
+          testID={testID}
+          contentInset={contentInset}
+          contentOffset={contentOffset}
+          refreshControl={refreshControl}
+        >
           {data?.map((item, index) => (
             <View key={keyExtractor?.(item) ?? item.id}>
               {renderItem({ item, index })}
@@ -431,6 +452,8 @@ describe('PredictFeed', () => {
   });
 
   afterEach(() => {
+    __resetMockNetInfo();
+    jest.restoreAllMocks();
     jest.clearAllMocks();
   });
 
@@ -619,6 +642,24 @@ describe('PredictFeed', () => {
   });
 
   describe('market list rendering', () => {
+    it('keeps the iOS starting offset when the refresh mode changes after mount', () => {
+      jest.replaceProperty(Platform, 'OS', 'ios');
+      __setMockNetInfo({ type: 'wifi', isInternetReachable: true });
+      const testID = getPredictFeedSelector.marketList('trending');
+      const { getByTestId, rerender } = render(<PredictFeed />);
+      const getList = () => getByTestId(testID);
+      expect(getList().props.refreshControl.props.enabled).toBe(false);
+      const startingOffset = getList().props.contentOffset;
+      expect(startingOffset).toEqual({ x: 0, y: -154 });
+
+      __setMockNetInfo({ type: 'none', isInternetReachable: false });
+      rerender(<PredictFeed />);
+
+      expect(getList().props.refreshControl.props.enabled).toBe(true);
+      expect(getList().props.contentInset).toEqual({ top: 154 });
+      expect(getList().props.contentOffset).toBe(startingOffset);
+    });
+
     it('does not re-render market list items when feed props are unchanged', () => {
       const { rerender } = render(<PredictFeed />);
       const initialRenderCount = mockPredictMarket.mock.calls.length;

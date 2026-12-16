@@ -222,7 +222,7 @@ const XProfileIdentityStep: React.FC<XProfileIdentityStepProps> = ({
     >
       <MarketingMomentTitle
         variant={TextVariant.DisplayLg}
-        twClassName="w-full px-2 text-center"
+        className="w-full px-2 text-center"
       >
         {strings('social_leaderboard.profile_onboarding.choose_x_identity')}
       </MarketingMomentTitle>

@@ -34,7 +34,7 @@ const STATE = {
   engine: {
     backgroundState: {
       VendorOnboardingController: {
-        vendors: { kalshi: { step: 'sumsub', status: 'pending' } },
+        vendors: { kalshi: { step: { id: 'sumsub' }, status: 'pending' } },
       },
     },
   },
@@ -152,6 +152,22 @@ describe('usePredictAnalytics', () => {
     expect(sentProperties()).toEqual({
       venue: 'polymarket',
       predict_implementation: 'legacy',
+    });
+  });
+
+  it('describes the surface Venue in every shared property but venue', () => {
+    const { result } = renderPredictAnalytics({ entry: SHARE_ENTRY });
+
+    result.current.trackEvent(
+      MetaMetricsEvents.PREDICT_VENUE_SELECTION_CHANGED,
+      { venue: 'polymarket' },
+      { surfaceVenue: 'kalshi' },
+    );
+
+    expect(sentProperties()).toMatchObject({
+      venue: 'polymarket',
+      predict_implementation: 'next',
+      entry_point: 'deeplink',
     });
   });
 

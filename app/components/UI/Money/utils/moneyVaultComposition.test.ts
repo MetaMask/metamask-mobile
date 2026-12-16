@@ -1,5 +1,4 @@
 import { createVaultCompositionComponent } from '../__fixtures__/moneyVaultComposition';
-import type { VaultCompositionComponent } from '../types/moneyVaultComposition';
 import {
   formatVaultCompositionLabel,
   formatVaultCompositionProtocolName,
@@ -46,7 +45,7 @@ describe('formatVaultCompositionLabel', () => {
     expect(
       formatVaultCompositionLabel(
         createVaultCompositionComponent({
-          protocol: 'compound_v3' as VaultCompositionComponent['protocol'],
+          protocol: 'compound_v3',
           assets: [
             {
               asset_symbol: 'USDC',

@@ -14,6 +14,7 @@ import {
   type StorageServiceEvents,
 } from '@metamask/storage-service';
 import { COLLECTIBLES_API_SCOPE } from '../clients/collectiblesApiScope';
+import walletCards from '../clients/fixtures/walletCards.json';
 import {
   CollectiblesApiDataService,
   type CollectiblesApiDataServiceMessenger,
@@ -73,11 +74,7 @@ describe('collectiblesApiDataServiceInit owned collection', () => {
         COLLECTIBLES_API_SCOPE,
         'wallet',
       ),
-    ).resolves.toMatchObject({
-      items: [],
-      totalInsuredValue: '0',
-      nextCursor: null,
-    });
+    ).resolves.toEqual(walletCards);
   });
 });
 

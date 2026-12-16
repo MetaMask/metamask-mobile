@@ -2,6 +2,14 @@ import trackErrorAsAnalytics from './trackErrorAsAnalytics';
 import { AnalyticsEventBuilder } from '../../../util/analytics/AnalyticsEventBuilder';
 import { analytics } from '../../../util/analytics/analytics';
 import { EVENT_NAME } from '../../../core/Analytics';
+import Logger from '../../Logger';
+
+jest.mock('../../Logger', () => ({
+  __esModule: true,
+  default: {
+    error: jest.fn(),
+  },
+}));
 
 // create mock for shouldTrackExpectedErrors
 const shouldTrackMock = jest.requireMock(
@@ -18,14 +26,10 @@ jest.mock('../../../util/analytics/analytics', () => ({
   },
 }));
 
-const { InteractionManager } = jest.requireActual('react-native');
-InteractionManager.runAfterInteractions = jest.fn(async (callback) => {
-  await callback();
-});
-
 describe('trackErrorAsAnalytics', () => {
   beforeEach(() => {
     shouldTrackMock.shouldTrackExpectedErrors.mockResolvedValue(true);
+    jest.mocked(analytics.trackEvent).mockReset();
     jest.clearAllMocks();
   });
 
@@ -39,7 +43,6 @@ describe('trackErrorAsAnalytics', () => {
     const otherInfo = 'Other info about the error';
 
     await trackErrorAsAnalytics(testEvent, errorMessage, otherInfo);
-    await new Promise(process.nextTick);
 
     const expectedEvent = AnalyticsEventBuilder.createEventBuilder({
       category: EVENT_NAME.ERROR,
@@ -60,7 +63,6 @@ describe('trackErrorAsAnalytics', () => {
     const otherInfo = 'Other info about the error';
 
     await trackErrorAsAnalytics(testEventName, errorMessage, otherInfo);
-    await new Promise(process.nextTick);
 
     const expectedEvent = AnalyticsEventBuilder.createEventBuilder({
       category: EVENT_NAME.ERROR,
@@ -80,7 +82,6 @@ describe('trackErrorAsAnalytics', () => {
     const errorMessage = 'This is an error message';
 
     await trackErrorAsAnalytics(testEvent, errorMessage);
-    await new Promise(process.nextTick);
 
     const expectedEvent = AnalyticsEventBuilder.createEventBuilder({
       category: EVENT_NAME.ERROR,
@@ -98,8 +99,43 @@ describe('trackErrorAsAnalytics', () => {
     shouldTrackMock.shouldTrackExpectedErrors.mockResolvedValue(false);
 
     await trackErrorAsAnalytics('testEvent', 'This is an error message');
-    await new Promise(process.nextTick);
 
     expect(analytics.trackEvent).not.toHaveBeenCalled();
+  });
+
+  it('tracks once after expected-error tracking is allowed', async () => {
+    let allowTracking: (shouldTrack: boolean) => void = () => undefined;
+    shouldTrackMock.shouldTrackExpectedErrors.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        allowTracking = resolve;
+      }),
+    );
+    const pending = trackErrorAsAnalytics(
+      'testEvent',
+      'This is an error message',
+    );
+
+    await Promise.resolve();
+
+    expect(analytics.trackEvent).not.toHaveBeenCalled();
+
+    allowTracking(true);
+    await pending;
+
+    expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(Logger.error)).not.toHaveBeenCalled();
+  });
+
+  it('resolves when analytics throws', async () => {
+    jest.mocked(analytics.trackEvent).mockImplementationOnce(() => {
+      throw new Error('analytics down');
+    });
+
+    await expect(
+      trackErrorAsAnalytics('testEvent', 'This is an error message'),
+    ).resolves.toBeUndefined();
+
+    expect(analytics.trackEvent).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(Logger.error)).toHaveBeenCalledTimes(1);
   });
 });

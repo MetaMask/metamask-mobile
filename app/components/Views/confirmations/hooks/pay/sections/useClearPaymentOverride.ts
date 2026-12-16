@@ -4,11 +4,7 @@ import { hasTransactionType } from '@metamask/transaction-controller';
 
 import Engine from '../../../../../../core/Engine';
 import { RootState } from '../../../../../../reducers';
-import {
-  selectPaymentOverrideByTransactionId,
-  selectTransactionPayIsMaxAmountByTransactionId,
-} from '../../../../../../selectors/transactionPayController';
-import { isTransactionPayWithdraw } from '../../../utils/transaction';
+import { selectPaymentOverrideByTransactionId } from '../../../../../../selectors/transactionPayController';
 import { useTransactionMetadataRequest } from '../../transactions/useTransactionMetadataRequest';
 import { MONEY_ACCOUNT_DEPOSIT_TYPES } from '../../../constants/confirmations';
 
@@ -27,14 +23,10 @@ export function useClearPaymentOverride() {
   const paymentOverride = useSelector((state: RootState) =>
     selectPaymentOverrideByTransactionId(state, transactionId),
   );
-  const isMaxAmount = useSelector((state: RootState) =>
-    selectTransactionPayIsMaxAmountByTransactionId(state, transactionId),
-  );
   const isMoneyAccountDeposit = hasTransactionType(
     transactionMeta,
     MONEY_ACCOUNT_DEPOSIT_TYPES,
   );
-  const isWithdraw = isTransactionPayWithdraw(transactionMeta);
 
   return useCallback(() => {
     if (transactionId && paymentOverride) {
@@ -46,17 +38,8 @@ export function useClearPaymentOverride() {
           if (!isMoneyAccountDeposit) {
             config.atomic = undefined;
           }
-          if (isMaxAmount && !isWithdraw && !isMoneyAccountDeposit) {
-            config.isMaxAmount = false;
-          }
         },
       );
     }
-  }, [
-    isMaxAmount,
-    isMoneyAccountDeposit,
-    isWithdraw,
-    paymentOverride,
-    transactionId,
-  ]);
+  }, [isMoneyAccountDeposit, paymentOverride, transactionId]);
 }

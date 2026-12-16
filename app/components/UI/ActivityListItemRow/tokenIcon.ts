@@ -25,6 +25,8 @@ export function getTokenIconUrl(
     .join('/')}.png`;
 }
 
+const tokenIconBySymbol = imageIcons as Record<string, unknown>;
+
 /**
  * Resolves the image source for a {@link TokenAmount}: a locally-bundled icon
  * when the symbol is known, otherwise the remote CDN url derived from its asset
@@ -35,8 +37,10 @@ export function getTokenImageSource(
 ): TokenIconSource | undefined {
   const symbol = token?.symbol;
 
-  if (symbol && Object.keys(imageIcons).includes(symbol)) {
-    const localIcon = imageIcons[symbol as keyof typeof imageIcons];
+  // Direct lookup: `Object.keys(imageIcons).includes(symbol)` allocated the key
+  // array on every call, on every row render.
+  if (symbol && Object.hasOwn(tokenIconBySymbol, symbol)) {
+    const localIcon = tokenIconBySymbol[symbol];
     if (typeof localIcon !== 'function' && typeof localIcon !== 'string') {
       return localIcon as TokenIconSource;
     }

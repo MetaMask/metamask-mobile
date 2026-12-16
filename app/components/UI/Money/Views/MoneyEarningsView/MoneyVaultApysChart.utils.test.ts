@@ -1,9 +1,13 @@
-import { strings } from '../../../../../../locales/i18n';
 import type {
-  VaultApyHistoryDailyPoint,
-  VaultApyHistoryPeriod,
-  VaultApyHistoryResponse,
-} from '../../types/moneyHistoricalVaultApys';
+  ApyHistoryAvailableDailyApy,
+  ApyHistoryAvailablePeriod,
+  ApyHistoryDailyApy,
+  ApyHistoryPeriod,
+  ApyHistoryResponse,
+  ApyHistoryUnavailableDailyApy,
+  ApyHistoryUnavailablePeriod,
+} from '@metamask/money-account-api-data-service';
+import { strings } from '../../../../../../locales/i18n';
 import {
   buildApyChartModel,
   formatApyDate,
@@ -21,8 +25,8 @@ import type {
 } from './MoneyVaultApysChart.types';
 
 const createPeriod = (
-  overrides: Partial<VaultApyHistoryPeriod> = {},
-): VaultApyHistoryPeriod => ({
+  overrides: Partial<ApyHistoryAvailablePeriod> = {},
+): ApyHistoryAvailablePeriod => ({
   status: 'available',
   start_timestamp: '2026-11-01T00:00:00.000Z',
   end_timestamp: '2026-11-08T00:00:00.000Z',
@@ -40,8 +44,8 @@ const createPeriod = (
 
 const createDailyPoint = (
   index: number,
-  overrides: Partial<VaultApyHistoryDailyPoint> = {},
-): VaultApyHistoryDailyPoint => ({
+  overrides: Partial<ApyHistoryAvailableDailyApy> = {},
+): ApyHistoryAvailableDailyApy => ({
   boundary_at: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
   status: 'available',
   apy: '0.05',
@@ -49,10 +53,39 @@ const createDailyPoint = (
   ...overrides,
 });
 
+const createUnavailableDailyPoint = (
+  index: number,
+  overrides: Partial<ApyHistoryUnavailableDailyApy> = {},
+): ApyHistoryUnavailableDailyApy => ({
+  boundary_at: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+  status: 'unavailable',
+  apy: null,
+  unavailable_reason: 'insufficient trailing window',
+  ...overrides,
+});
+
+const createUnavailablePeriod = (
+  overrides: Partial<ApyHistoryUnavailablePeriod> = {},
+): ApyHistoryUnavailablePeriod => ({
+  status: 'unavailable',
+  start_timestamp: '2026-11-01T00:00:00.000Z',
+  end_timestamp: '2026-11-08T00:00:00.000Z',
+  previous_start_timestamp: '2026-10-25T00:00:00.000Z',
+  previous_end_timestamp: '2026-11-01T00:00:00.000Z',
+  average_apy: null,
+  realized_period_apy: null,
+  previous_average_apy: null,
+  absolute_change: null,
+  relative_change: null,
+  direction: null,
+  unavailable_reason: 'insufficient period history',
+  ...overrides,
+});
+
 const createResponse = (
-  dailyApy: VaultApyHistoryDailyPoint[] = [createDailyPoint(0)],
-  periodOverrides: Partial<VaultApyHistoryPeriod> = {},
-): VaultApyHistoryResponse => ({
+  dailyApy: ApyHistoryDailyApy[] = [createDailyPoint(0)],
+  sevenDayPeriod: ApyHistoryPeriod = createPeriod(),
+): ApyHistoryResponse => ({
   chain_id: 1,
   vaults: [
     {
@@ -60,7 +93,7 @@ const createResponse = (
       vault_address: '0x0000000000000000000000000000000000000001',
       daily_apy: dailyApy,
       periods: {
-        '7d': createPeriod(periodOverrides),
+        '7d': sevenDayPeriod,
         '30d': createPeriod(),
         '90d': createPeriod(),
         '180d': createPeriod(),
@@ -152,8 +185,10 @@ describe('MoneyVaultApysChart.utils', () => {
 
     it('omits unavailable and null leading snapshots', () => {
       const dailyApy = [
-        createDailyPoint(0, { status: 'unavailable', apy: null }),
-        createDailyPoint(1, { apy: null }),
+        createUnavailableDailyPoint(0),
+        createUnavailableDailyPoint(1, {
+          unavailable_reason: 'missing boundary rate',
+        }),
         createDailyPoint(2, { apy: '0.071' }),
       ];
 
@@ -194,11 +229,14 @@ describe('MoneyVaultApysChart.utils', () => {
       );
 
       const result = buildApyChartModel(
-        createResponse(dailyApy, {
-          realized_period_apy: '0.071',
-          absolute_change: '-0.001',
-          direction: 'decrease',
-        }),
+        createResponse(
+          dailyApy,
+          createPeriod({
+            realized_period_apy: '0.071',
+            absolute_change: '-0.001',
+            direction: 'decrease',
+          }),
+        ),
         '1W',
       );
 
@@ -268,10 +306,10 @@ describe('MoneyVaultApysChart.utils', () => {
     it('preserves small nonzero APY values in the chart model', () => {
       const response = createResponse(
         [createDailyPoint(0, { apy: '0.0004' })],
-        {
+        createPeriod({
           realized_period_apy: '0.0004',
           absolute_change: '0.0004',
-        },
+        }),
       );
 
       const result = buildApyChartModel(response, '1W');
@@ -284,10 +322,7 @@ describe('MoneyVaultApysChart.utils', () => {
 
     it('leaves live APY values unavailable when seven-day period values are missing', () => {
       const result = buildApyChartModel(
-        createResponse(undefined, {
-          realized_period_apy: null,
-          absolute_change: null,
-        }),
+        createResponse(undefined, createUnavailablePeriod()),
         '1W',
       );
 

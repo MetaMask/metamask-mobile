@@ -4,12 +4,10 @@ import {
   TransactionType,
   type TransactionMeta,
 } from '@metamask/transaction-controller';
-import { TransactionPayStrategy } from '@metamask/transaction-pay-controller';
 import { RPC } from '../../../../constants/network';
 import Engine from '../../../../core/Engine';
 import NavigationService from '../../../../core/NavigationService';
 import ReduxService from '../../../../core/redux';
-import ToastService from '../../../../core/ToastService';
 import { selectSelectedInternalAccountAddress } from '../../../../selectors/accountsController';
 import { selectNetworkConfigurations } from '../../../../selectors/networkController';
 import { isUserRejectedError } from '../../../../util/errorHandling/isUserRejectedError';
@@ -23,6 +21,7 @@ import {
   isValidTxHash,
 } from '../funding/deposit/reconcileDepositTransfer';
 import type { PredictFundingServiceDepositResolvedEvent } from '../services/PredictFundingService';
+import { openPredictLink } from '../utils/openPredictLink';
 import {
   showDepositFailedToast,
   showDepositPendingToast,
@@ -62,9 +61,17 @@ const trackPayDeposit = (
       );
       const { url } = getBlockExplorerTxUrl(RPC, fallback.hash, explorer);
       if (url) {
-        Linking.openURL(url).catch(() =>
-          navigateToTransactionDetails(NavigationService.navigation),
-        );
+        // The in-app browser first. If it cannot open the explorer, keep the
+        // old chain: the external browser, then Activity.
+        openPredictLink(url, {
+          fallback: async () => {
+            try {
+              await Linking.openURL(url);
+            } catch {
+              navigateToTransactionDetails(NavigationService.navigation);
+            }
+          },
+        }).catch(() => undefined);
         return;
       }
     } catch {
@@ -98,11 +105,9 @@ export const watchPayDepositSubmission = (
       return;
     }
     trackingHash = hash;
-    const host = ToastService.toastRef?.current;
-    if (host && !shown) {
+    if (!shown) {
       shown = true;
       showDepositPendingToast({
-        host,
         onTrack: () => trackPayDeposit(transactionId, trackingHash),
       });
     }
@@ -162,13 +167,9 @@ export const notifyPayDepositUnknown = (
   transactionId: string,
   fallback?: TrackingHash,
 ): void => {
-  const host = ToastService.toastRef?.current;
-  if (host) {
-    showDepositUnknownToast({
-      host,
-      onTrack: () => trackPayDeposit(transactionId, fallback),
-    });
-  }
+  showDepositUnknownToast({
+    onTrack: () => trackPayDeposit(transactionId, fallback),
+  });
 };
 
 /** Offer a new attempt only for the same funding wallet, never auto-submit. */
@@ -176,16 +177,11 @@ export const notifyPayDepositFailed = (
   from: string,
   retry: () => void,
 ): void => {
-  const host = ToastService.toastRef?.current;
-  if (!host) {
-    return;
-  }
   const isFundingWalletSelected = (): boolean =>
     selectSelectedInternalAccountAddress(
       ReduxService.store.getState(),
     )?.toLowerCase() === from.toLowerCase();
   showDepositFailedToast({
-    host,
     onRetry: isFundingWalletSelected()
       ? (): void => {
           if (isFundingWalletSelected()) {
@@ -208,6 +204,8 @@ export const classifyPayDepositSubmitError = (
   const wasSent =
     observedSubmission ||
     Boolean(transaction?.hash) ||
+    Boolean(transaction?.rawTx) ||
+    transaction?.status === TransactionStatus.signed ||
     (transaction !== undefined &&
       hasDispatchedPayRoute(transaction, transactions));
   if (
@@ -217,16 +215,7 @@ export const classifyPayDepositSubmitError = (
   ) {
     return 'rejected';
   }
-  // An external provider can accept a route without returning a source hash.
-  // A signed direct send can also fail locally after the RPC accepted it.
-  const strategy = transaction?.metamaskPay?.strategy;
-  return !observedSubmission &&
-    transaction?.status === TransactionStatus.failed &&
-    !transaction.hash &&
-    !transaction.rawTx &&
-    !transaction.isExternalSign &&
-    (!strategy || strategy === TransactionPayStrategy.None) &&
-    !hasDispatchedPayRoute(transaction, transactions)
+  return !wasSent && transaction?.status === TransactionStatus.failed
     ? 'failed'
     : 'unknown';
 };

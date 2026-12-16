@@ -11,6 +11,7 @@ import {
   type AvatarMarker,
   type PositionLineColors,
 } from '../AdvancedChart.types';
+import { AdvancedChartSelectorsIDs } from '../AdvancedChart.testIds';
 import { mockTheme } from '../../../../../util/theme';
 
 const mockInAppBrowserOpen = jest.fn();
@@ -61,7 +62,7 @@ describe('AdvancedChart', () => {
 
   it('renders without crashing', () => {
     const { getByTestId } = render(<AdvancedChart ohlcvData={MOCK_BARS} />);
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
   });
 
   it.each(['omitted', 'default'] as const)(
@@ -76,7 +77,9 @@ describe('AdvancedChart', () => {
       );
 
       expect(
-        StyleSheet.flatten(getByTestId('advanced-chart-skeleton').props.style),
+        StyleSheet.flatten(
+          getByTestId(AdvancedChartSelectorsIDs.SKELETON).props.style,
+        ),
       ).toEqual(expect.objectContaining({ height: 240, width: '100%' }));
       expect(queryByTestId(CANDLE_SKELETON_ID)).not.toBeOnTheScreen();
     },
@@ -92,7 +95,7 @@ describe('AdvancedChart', () => {
     );
 
     const candleSkeleton = within(
-      getByTestId('advanced-chart-skeleton'),
+      getByTestId(AdvancedChartSelectorsIDs.SKELETON),
     ).getByTestId(CANDLE_SKELETON_ID);
 
     expect(StyleSheet.flatten(candleSkeleton.props.style).height).toBe(240);
@@ -107,9 +110,9 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(
-      within(getByTestId('advanced-chart-skeleton')).getByTestId(
+      within(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).getByTestId(
         CANDLE_SKELETON_ID,
       ),
     ).toBeOnTheScreen();
@@ -127,7 +130,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(queryByTestId(CANDLE_SKELETON_ID)).not.toBeOnTheScreen();
     expect(getByTestId('mock-webview')).toBeOnTheScreen();
   });
@@ -142,18 +147,74 @@ describe('AdvancedChart', () => {
     expect(webView.props.source.html).toMatch(/priceDecimals:\s*4/);
   });
 
+  describe('price decimals', () => {
+    const priceDecimalsMessages = () =>
+      mockPostMessage.mock.calls.filter(([raw]) =>
+        String(raw).includes('"SET_PRICE_DECIMALS"'),
+      );
+
+    it('keeps the WebView document and posts the new decimals when the value changes', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={1} />,
+      );
+      const htmlBefore = getByTestId('mock-webview').props.source.html;
+      act(() => {
+        getByTestId('mock-webview').props.onLoadEnd();
+      });
+      mockPostMessage.mockClear();
+
+      rerender(<AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={4} />);
+
+      expect(getByTestId('mock-webview').props.source.html).toBe(htmlBefore);
+      expect(priceDecimalsMessages()).toEqual([
+        [
+          JSON.stringify({
+            type: 'SET_PRICE_DECIMALS',
+            payload: { priceDecimals: 4 },
+          }),
+        ],
+      ]);
+    });
+
+    it('posts the current decimals once the WebView has loaded', () => {
+      const { getByTestId } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={4} />,
+      );
+      expect(priceDecimalsMessages()).toHaveLength(0);
+
+      act(() => {
+        getByTestId('mock-webview').props.onLoadEnd();
+      });
+
+      expect(priceDecimalsMessages()).toHaveLength(1);
+    });
+
+    it('rebuilds the template when market-aware precision turns on', () => {
+      const { getByTestId, rerender } = render(
+        <AdvancedChart ohlcvData={MOCK_BARS} />,
+      );
+      const htmlBefore = getByTestId('mock-webview').props.source.html;
+
+      rerender(<AdvancedChart ohlcvData={MOCK_BARS} priceDecimals={2} />);
+
+      expect(getByTestId('mock-webview').props.source.html).not.toBe(
+        htmlBefore,
+      );
+    });
+  });
+
   it('keeps loading overlay while isLoading until parent clears it', () => {
     const { getByTestId, queryByTestId, rerender } = render(
       <AdvancedChart ohlcvData={MOCK_BARS} isLoading />,
     );
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     const webView = getByTestId('mock-webview');
     act(() => {
       webView.props.onLoadEnd();
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     act(() => {
       webView.props.onMessage({
@@ -163,11 +224,13 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     rerender(<AdvancedChart ohlcvData={MOCK_BARS} isLoading={false} />);
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
   });
 
   it('shows skeleton until CHART_LAYOUT_SETTLED after full SET_OHLCV when chart is ready', () => {
@@ -193,11 +256,13 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
 
     rerender(<AdvancedChart ohlcvData={altBars} ohlcvSeriesKey="range-b" />);
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     const webViewAfterRerender = getByTestId('mock-webview');
     act(() => {
@@ -219,7 +284,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
   });
 
   it('sends OHLCV data on WebView load end', () => {
@@ -794,7 +861,7 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(onSkeletonHidden).not.toHaveBeenCalled();
 
     rerender(
@@ -805,7 +872,9 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -847,7 +916,9 @@ describe('AdvancedChart', () => {
     });
 
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
 
     onSkeletonHidden.mockClear();
     rerender(
@@ -858,7 +929,7 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     const webViewAfter = getByTestId('mock-webview');
     act(() => {
@@ -879,7 +950,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
   });
 
@@ -907,7 +980,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(queryByTestId('mock-webview')).not.toBeOnTheScreen();
     expect(onSkeletonHidden).not.toHaveBeenCalled();
   });
@@ -942,7 +1017,7 @@ describe('AdvancedChart', () => {
     );
     expect(onError).not.toHaveBeenCalled();
     expect(queryByText(/Failed to load chart/)).not.toBeOnTheScreen();
-    expect(queryByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(queryByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(getByTestId('mock-webview')).toBeOnTheScreen();
   });
 
@@ -967,7 +1042,7 @@ describe('AdvancedChart', () => {
     expect(onInitFailed).toHaveBeenCalledWith('WebView failed to load');
     expect(onError).not.toHaveBeenCalled();
     expect(queryByText(/Failed to load chart/)).not.toBeOnTheScreen();
-    expect(queryByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(queryByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(getByTestId('mock-webview')).toBeOnTheScreen();
   });
 
@@ -991,7 +1066,9 @@ describe('AdvancedChart', () => {
     expect(
       getByText(/Failed to load chart: early init error/),
     ).toBeOnTheScreen();
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(queryByTestId('mock-webview')).not.toBeOnTheScreen();
   });
 
@@ -1721,6 +1798,64 @@ describe('AdvancedChart', () => {
     );
   });
 
+  it('re-sends chartType after CHART_READY so a missed load-time message is recovered', () => {
+    const { getByTestId } = render(
+      <AdvancedChart ohlcvData={MOCK_BARS} chartType={ChartType.Candles} />,
+    );
+
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+    act(() => {
+      webView.props.onMessage({
+        nativeEvent: {
+          data: JSON.stringify({ type: 'CHART_READY', payload: {} }),
+        },
+      });
+    });
+
+    expect(mockPostMessage).toHaveBeenCalledWith(
+      JSON.stringify({
+        type: 'SET_CHART_TYPE',
+        payload: { type: ChartType.Candles },
+      }),
+    );
+  });
+
+  it('sends SET_CHART_TYPE before ADD_INDICATOR when CHART_READY and CHART_LAYOUT_SETTLED commit together', () => {
+    const { getByTestId } = render(
+      <AdvancedChart
+        ohlcvData={MOCK_BARS}
+        chartType={ChartType.Candles}
+        indicators={['MA50']}
+      />,
+    );
+    const webView = getByTestId('mock-webview');
+    act(() => {
+      webView.props.onLoadEnd();
+    });
+    mockPostMessage.mockClear();
+
+    act(() => {
+      ['CHART_READY', 'CHART_LAYOUT_SETTLED'].forEach((type) =>
+        webView.props.onMessage({
+          nativeEvent: { data: JSON.stringify({ type, payload: {} }) },
+        }),
+      );
+    });
+
+    const types = mockPostMessage.mock.calls.map(
+      (call) => JSON.parse(call[0] as string).type,
+    );
+    expect(types).toContain('ADD_INDICATOR');
+    expect(types.indexOf('SET_CHART_TYPE')).toBeGreaterThanOrEqual(0);
+    expect(types.indexOf('SET_CHART_TYPE')).toBeLessThan(
+      types.indexOf('ADD_INDICATOR'),
+    );
+  });
+
   it('includes current price and volume colors in SET_THEME_COLORS updates', async () => {
     const currentPriceColor = mockTheme.colors.text.default;
     const volumeSuccessColor = 'rgba(0, 255, 0, 0.3)';
@@ -1791,7 +1926,7 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     act(() => {
       webView.props.onLoadEnd();
@@ -1995,7 +2130,7 @@ describe('AdvancedChart', () => {
     });
 
     expect(queryByText(/Load failed/)).not.toBeOnTheScreen();
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
   });
 
   it('waits for indicator and legend WebView messages before hiding skeleton', () => {
@@ -2021,7 +2156,7 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
     expect(onSkeletonHidden).not.toHaveBeenCalled();
 
     act(() => {
@@ -2045,7 +2180,7 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(getByTestId('advanced-chart-skeleton')).toBeOnTheScreen();
+    expect(getByTestId(AdvancedChartSelectorsIDs.SKELETON)).toBeOnTheScreen();
 
     act(() => {
       webView.props.onMessage({
@@ -2055,7 +2190,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
 
     act(() => {
@@ -2311,7 +2448,9 @@ describe('AdvancedChart', () => {
     });
 
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
 
     rerender(
       <AdvancedChart
@@ -2322,7 +2461,9 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
   });
 
@@ -2534,7 +2675,9 @@ describe('AdvancedChart', () => {
       });
     });
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
 
     rerender(
@@ -2546,7 +2689,9 @@ describe('AdvancedChart', () => {
       />,
     );
 
-    expect(queryByTestId('advanced-chart-skeleton')).not.toBeOnTheScreen();
+    expect(
+      queryByTestId(AdvancedChartSelectorsIDs.SKELETON),
+    ).not.toBeOnTheScreen();
     expect(onSkeletonHidden).toHaveBeenCalledTimes(1);
   });
 });

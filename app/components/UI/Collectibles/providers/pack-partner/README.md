@@ -12,6 +12,14 @@ behavior is required to exercise the provider.
 API responses are trusted. Account changes or wallet reset while a command is
 pending are unsupported. Signed bytes and reveal state stay in memory.
 
+Mobile owns the approved purchase quantity (default: one). `generatePack()`
+requires a positive safe integer and keeps only the first requested number of
+transactions, in API order, before creating operations or batch memos. Surplus
+transactions never enter the session, including its completion and recovery paths.
+An invalid quantity returns `CONFIGURATION_ERROR`; fewer transactions than requested
+returns `INVALID_RESPONSE`. Both errors occur before state changes or signing.
+The Snap continues to validate each transaction independently.
+
 ## Failure recovery
 
 HTTP 429, 408 and 5xx failures remain recoverable without automatically replaying

@@ -3,7 +3,7 @@ import {
   getVenueLiveCompanionFeedId,
   type PredictVenueCapabilities,
 } from '../capabilities';
-import type { PredictFeedId } from '../types';
+import type { PredictFeedId, PredictFeedKey } from '../types';
 import { strings } from '../../../../../locales/i18n';
 
 /**
@@ -24,6 +24,9 @@ export type FeedScreenId = string;
 export interface FeedScreenTab {
   id: string;
   label: string;
+  /** The tab's venue-neutral Feed key, for example `nfl-games`. */
+  feedKey: PredictFeedKey;
+  /** The Venue's own Feed ID for {@link feedKey}. */
   feedId: PredictFeedId;
   /**
    * The live Up/Down Feed shown as cards above the tab's list: the companion
@@ -83,6 +86,7 @@ export const getFeedScreen = (
           {
             id: tab.id,
             label: localized(`tabs.${screen.id}.${tab.id}`, tab.title),
+            feedKey: tab.feed,
             feedId,
             ...(liveFeedId ? { liveFeedId } : {}),
           },

@@ -37,7 +37,8 @@ jest.mock('../../../selectors/bridgeStatusController', () => ({
   selectBridgeHistoryForAccount: () => ({}),
 }));
 
-// Focus on screen behaviour; the template dispatch is covered separately.
+// Focus on screen behaviour; the perps template owns its providers and both
+// are covered by TemplateLoader.test.tsx.
 jest.mock('./templates/TemplateLoader', () => {
   const ReactActual = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -52,16 +53,6 @@ jest.mock('./templates/TemplateLoader', () => {
 // tests.
 jest.mock('../ActivityList/useUnifiedTxActions', () => ({
   useUnifiedTxActions: jest.fn(),
-}));
-
-jest.mock('../../UI/Perps/providers/PerpsConnectionProvider', () => ({
-  PerpsConnectionProvider: ({ children }: { children: React.ReactNode }) =>
-    children,
-}));
-
-jest.mock('../../UI/Perps/providers/PerpsStreamManager', () => ({
-  PerpsStreamProvider: ({ children }: { children: React.ReactNode }) =>
-    children,
 }));
 
 jest.mock(

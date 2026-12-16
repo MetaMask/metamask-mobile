@@ -10,6 +10,15 @@ import { strings } from '../../../../../locales/i18n';
 import { toast, ToastSeverity } from '@metamask/design-system-react-native';
 import { MUSD_TOKEN_ADDRESS } from '../../Earn/constants/musd';
 
+jest.mock('@metamask/design-system-react-native', () => {
+  const actual = jest.requireActual('@metamask/design-system-react-native');
+  return {
+    ...actual,
+    toast: Object.assign(jest.fn(), { dismiss: jest.fn() }),
+    Spinner: 'Spinner',
+  };
+});
+
 jest.mock('../../../../util/theme', () => ({
   ...jest.requireActual('../../../../util/theme'),
   useAppThemeFromContext: () => ({

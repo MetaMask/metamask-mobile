@@ -1,76 +1,76 @@
-import React, { useCallback, useEffect, useRef } from 'react';
-import { Alert, Linking } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { KycStepStatus } from '@metamask/kyc-controller';
 import {
-  AvatarIcon,
-  AvatarIconSeverity,
-  AvatarIconSize,
   Box,
   BoxAlignItems,
   BoxJustifyContent,
-  IconName,
-  ListItem,
-  ListItemVariant,
-  Text,
-  TextButton,
-  TextColor,
-  TextVariant,
 } from '@metamask/design-system-react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import { getMfaErrorCode } from '@metamask/profile-sync-controller/sdk';
 import I18n, { strings } from '../../../../../../../locales/i18n';
 import Engine from '../../../../../../core/Engine';
 import VbaFoxLoader from '../../../../Ramp/Views/VirtualBankAccount/VbaFoxLoader';
-import { IDENTITY_VERIFICATION_LEARN_MORE_URL } from '../../../constants';
 import { toSumSubLocale } from '../../../utils/toSumSubLocale';
 import { KalshiOnboardingTestIds } from '../../KalshiOnboarding.testIds';
-import KalshiStepLayout from '../../components/KalshiStepLayout';
+import KalshiStatusScreen from '../../components/KalshiStatusScreen';
 import { useKalshiAction } from '../../hooks/useKalshiAction';
-import { KALSHI_VENDOR } from '../../kalshiFlow';
-
-/**
- * What SumSub still asks for is not known here, so the retry page names only
- * the first two checks and never changes with the missing piece.
- */
-const RETRY_ROWS = [
-  {
-    id: 'photograph-id',
-    icon: IconName.Card,
-    title: 'kyc.verify_identity.step_photograph_id',
-  },
-  {
-    id: 'take-selfie',
-    icon: IconName.FaceId,
-    title: 'kyc.verify_identity.step_take_selfie',
-  },
-] as const;
+import { KALSHI_VENDOR, refreshKalshiStep } from '../../kalshiFlow';
+import { getKalshiRetryScreenContent } from '../../kalshiStatusScreenContent';
 
 interface SumSubStepProps {
   onBack: () => void;
   /**
-   * How kyc-api reports verification. `retry` shows a page before SumSub
-   * opens. Any other value, or none, opens SumSub as soon as the page mounts.
+   * How kyc-api reports verification. `retry` shows the reason-specific retry
+   * screen before SumSub opens. Any other value, or none, opens SumSub as soon
+   * as the page mounts.
    */
   status?: KycStepStatus | null;
+  /** Retry reasons reported by kyc-api when `status === 'retry'`. */
+  reasons?: readonly string[] | null;
+  /**
+   * Opens SumSub at once on a `retry` too, without the retry screen. Closing
+   * SumSub then leaves the flow, as it does for a first submission. If SumSub
+   * still wants something after it, the retry screen shows.
+   */
+  skipRetryScreen?: boolean;
 }
 
 /**
  * Opens SumSub as soon as the phone code is accepted.
  *
- * The fox stays underneath the SumSub experience. If SumSub cannot open, a
- * dialog offers another try or a way out. Closing SumSub early leaves the flow.
+ * The fox stays underneath the SumSub experience. If SumSub cannot open, the
+ * step is read again, since kyc-api may have moved the user past SumSub. If
+ * it has not, a dialog offers another try or a way out. Closing SumSub early
+ * leaves the flow.
  *
  * When SumSub still wants something after a submission (`retry`), nothing
- * opens by itself. A page says so and the user chooses to continue. Closing
- * SumSub from that page returns to it.
+ * opens by itself. A screen mapped from `reasons` explains what is needed and
+ * the user chooses to continue. Closing SumSub from that screen returns to it.
+ * With `skipRetryScreen` the screen is left out and SumSub opens as it does
+ * for a first submission.
  */
-const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
+const SumSubStep = ({
+  onBack,
+  status,
+  reasons,
+  skipRetryScreen = false,
+}: SumSubStepProps) => {
   const tw = useTailwind();
   const { run, busy } = useKalshiAction();
   const isRetry = status === 'retry';
   /** The SDK opens by itself once per visit. Continue and Try again do not count. */
-  const autoStartedRef = useRef(false);
+  const [autoStarted, setAutoStarted] = useState(false);
+  /** SumSub has been through a submission, so what it still wants is news. */
+  const [submitted, setSubmitted] = useState(false);
+  /**
+   * The retry screen has been on screen this visit. Skipping it after that
+   * would open SumSub without the user asking, so the skip no longer applies.
+   */
+  const [retryScreenShown, setRetryScreenShown] = useState(false);
+  const skipsRetryScreen = skipRetryScreen && !retryScreenShown;
+  const waitsForUser = isRetry && !skipsRetryScreen;
   const launchRef = useRef<(returnToPage: boolean) => void>(() => undefined);
 
   const launchSumSub = useCallback(
@@ -113,9 +113,17 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
           return;
         }
         if (outcome === 'failed') {
+          // kyc-api refuses a journey for a session already past SumSub
+          // (`session_already_finalized`), and the controller reports that as
+          // `failed` without the code. A step that moved on routes away.
+          const step = await refreshKalshiStep();
+          if (step && step.id !== 'sumsub') {
+            return;
+          }
           openRetryDialog();
           throw new Error(strings('kyc.sumsub_kyc.error_description'));
         }
+        setSubmitted(true);
       });
     },
     [onBack, run],
@@ -124,22 +132,22 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   launchRef.current = launchSumSub;
 
   useEffect(() => {
-    if (isRetry || busy || autoStartedRef.current) {
+    if (busy || autoStarted) {
       return;
     }
-    autoStartedRef.current = true;
+    if (waitsForUser) {
+      setRetryScreenShown(true);
+      return;
+    }
+    setAutoStarted(true);
     launchSumSub(false);
-  }, [busy, isRetry, launchSumSub]);
+  }, [autoStarted, busy, launchSumSub, waitsForUser]);
 
   const handleContinue = useCallback(() => {
     launchSumSub(true);
   }, [launchSumSub]);
 
-  const handleLearnMore = useCallback(() => {
-    void Linking.openURL(IDENTITY_VERIFICATION_LEARN_MORE_URL);
-  }, []);
-
-  if (!isRetry || busy) {
+  if (!isRetry || busy || (skipsRetryScreen && !submitted)) {
     return (
       <SafeAreaView
         edges={['right', 'bottom', 'left']}
@@ -158,49 +166,12 @@ const SumSubStep = ({ onBack, status }: SumSubStepProps) => {
   }
 
   return (
-    <KalshiStepLayout
+    <KalshiStatusScreen
+      content={getKalshiRetryScreenContent(reasons)}
+      onPrimary={handleContinue}
+      onSecondary={onBack}
       onBack={onBack}
-      title={strings('kyc.kalshi_onboarding.sumsub_retry_title')}
-      primary={{
-        label: strings('kyc.kalshi_onboarding.continue'),
-        onPress: handleContinue,
-      }}
-      secondary={{
-        label: strings('kyc.kalshi_onboarding.not_now'),
-        onPress: onBack,
-      }}
-    >
-      <Text
-        variant={TextVariant.BodyMd}
-        color={TextColor.TextAlternative}
-        twClassName="mt-2"
-      >
-        {strings('kyc.kalshi_onboarding.sumsub_retry_body')}{' '}
-        <TextButton
-          variant={TextVariant.BodyMd}
-          onPress={handleLearnMore}
-          testID={KalshiOnboardingTestIds.LEARN_MORE}
-        >
-          {strings('kyc.verify_identity.learn_more')}
-        </TextButton>
-      </Text>
-      <Box twClassName="mt-4">
-        {RETRY_ROWS.map((row) => (
-          <ListItem
-            key={row.id}
-            variant={ListItemVariant.OneLine}
-            avatar={
-              <AvatarIcon
-                iconName={row.icon}
-                severity={AvatarIconSeverity.Neutral}
-                size={AvatarIconSize.Lg}
-              />
-            }
-            title={strings(row.title)}
-          />
-        ))}
-      </Box>
-    </KalshiStepLayout>
+    />
   );
 };
 

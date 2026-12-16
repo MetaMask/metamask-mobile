@@ -89,6 +89,7 @@ app/
 ├── selectors/            # Redux selectors (use reselect)
 ├── util/                 # Utility functions
 ├── hooks/                # Custom React hooks
+├── platform/             # Typed APIs that hide native platform differences
 └── styles/               # Global styles
 
 tests/smoke-appium        # Appium Smoke E2E tests
@@ -219,7 +220,6 @@ Git hooks (Husky) are opt-in, so the pre-commit hook may not be installed in you
 | E2E Testing               | `/docs/readme/e2e-testing.md`                |
 | Debugging                 | `/docs/readme/debugging.md`                  |
 | Performance               | `/docs/performance/`                         |
-| Storybook                 | `/docs/readme/storybook.md`                  |
 | Troubleshooting           | `/docs/readme/troubleshooting.md`            |
 | MetaMask Contributor Docs | https://github.com/MetaMask/contributor-docs |
 | E2E CI Decision Tree      | `.github/guidelines/E2E_DECISION_TREE.md`    |

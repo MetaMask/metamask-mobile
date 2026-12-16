@@ -6,15 +6,13 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Image,
-  Linking,
-  Pressable,
-} from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable } from 'react-native';
+import { useSelector } from 'react-redux';
+import { Image as ExpoImage } from 'expo-image';
 import { v4 as uuidv4 } from 'uuid';
 import {
+  BannerAlert,
+  BannerAlertSeverity,
   BottomSheet,
   Box,
   Button,
@@ -38,9 +36,16 @@ import {
 } from '../../../components/PredictAmountEntry';
 import { PredictFlowSheetHost } from '../../../components/PredictFlowSheetHost';
 import { strings } from '../../../../../../../locales/i18n';
+import { selectIsSignedIn } from '../../../../../../selectors/identity';
 import Logger from '../../../../../../util/Logger';
 import { useBalance } from '../../../hooks/useBalance';
 import { useVenueStatus } from '../../../hooks/useVenueStatus';
+import {
+  getOppositePositionNote,
+  resolveOppositePositionSideLabels,
+} from './oppositePositionNote';
+import { useOppositePosition } from './useOppositePosition';
+import { KALSHI_VENUE_ID } from '../../../adapters/remote/KalshiRemoteAdapter';
 import { usePredictImplementation } from '../../../implementation';
 import { getVenueCapabilitySource } from '../../../capabilities/venueCapabilities';
 import { PredictError, PredictErrorCode } from '../../../errors';
@@ -58,6 +63,7 @@ import type {
 } from '../../../types';
 import { formatCents } from '../../../utils/formatCents';
 import { formatUsd } from '../../../utils/formatUsd';
+import { openPredictLink } from '../../../utils/openPredictLink';
 import { formatContractCount } from '../../../utils/formatShares';
 import { sanitizeContractsInput } from '../../../utils/sanitizeContractsInput';
 import { sanitizeUsdInput } from '../../../utils/sanitizeUsdInput';
@@ -71,7 +77,10 @@ import {
   useOrderSheetAnalytics,
   type OrderSheetAnalytics,
 } from '../analytics/useOrderSheetAnalytics';
-import type { PredictOrderAmountEntryMethod } from '../analytics/orderAnalytics';
+import type {
+  PredictOrderAmountEntryMethod,
+  PredictOrderRefreshTrigger,
+} from '../analytics/orderAnalytics';
 import { OrderBreakdownSheet } from './OrderBreakdownSheet';
 import { formatOdds } from './OrderDetailsRows';
 import { OrderQuickAmounts } from './OrderQuickAmounts';
@@ -83,6 +92,7 @@ import {
 } from './OrderReceiptOutcome';
 import { OrderSummaryRows } from './OrderSummaryRows';
 import { PredictOrderFlowTestIds } from './PredictOrderFlow.testIds';
+import { useReportBlockedAction } from '../../../analytics/useVenueEvents';
 
 const QUOTE_DEBOUNCE_MS = 500;
 const MINIMUM_AMOUNT = 1;
@@ -108,9 +118,12 @@ export type PredictOrderFlowIntent =
       /** The Event's Category, which location rules may block. */
       category?: string;
       askPrice?: PredictDecimal;
-      /** The Market's `fractionalTradingEnabled`: the buy may sign
-       * hundredths of a contract. */
-      fractionalTradingEnabled?: boolean;
+      /** The bought Outcome's own label ("Up", "Yes", "Lakers"), without
+       * the threshold line the sheet title adds. Falls back to the localized
+       * side when a caller does not supply it. */
+      outcomeSideLabel?: string;
+      /** The opposite Outcome's own label in the same Market. */
+      oppositeOutcomeSideLabel?: string;
     }
   | {
       action: 'sell';
@@ -172,6 +185,20 @@ const SELL_PRESET_METHOD: Record<
 const toAmountInput = (value: BigNumber): string =>
   value.toFixed(2).replace(/\.00$/u, '');
 
+/** Why the user pressed Refresh, as `Predict Order`'s refresh trigger. */
+const readRefreshReason = (
+  isExpired: boolean,
+  isSigningRefusal: boolean,
+): PredictOrderRefreshTrigger => {
+  if (isExpired) {
+    return 'expired';
+  }
+  if (isSigningRefusal) {
+    return 'signing_refused';
+  }
+  return 'quote_error';
+};
+
 export const PredictOrderFlowSheet = ({
   intent,
   analytics,
@@ -202,6 +229,23 @@ export const PredictOrderFlowSheet = ({
   // nothing about it.
   const [hasCheckFailed, setHasCheckFailed] = useState(false);
   const [commitError, setCommitError] = useState<PredictError | null>(null);
+  const { reportBlocked, resetAttempts: resetBlockedAttempts } =
+    useReportBlockedAction(intent.venueId, 'order_sheet');
+  // Read from the quote effect without re-running it: a new callback
+  // identity must never re-quote.
+  const reportQuoteBlockedRef = useRef<(error: PredictError) => void>(
+    () => undefined,
+  );
+  reportQuoteBlockedRef.current = (error: PredictError) =>
+    // One open sheet is one attempt: re-quoting as the amount changes is
+    // not another.
+    reportBlocked(error, intent.action, {
+      attemptKey: 'quote',
+      resolutionOffered:
+        onAddFunds && error.code === PredictErrorCode.INSUFFICIENT_BALANCE
+          ? 'deposit'
+          : 'retry',
+    });
   // This sheet's Commit lost its answer, so a `not_placed` resolution is the
   // answer to "did I buy", not a refused quote.
   const isOutcomeUnknownRef = useRef(false);
@@ -275,7 +319,7 @@ export const PredictOrderFlowSheet = ({
   /** The service resolved the operation this sheet shows, possibly from its
    * background observation after this sheet's own Commit call returned. */
   const handleResolution = useCallback(
-    ({ outcome }: PredictOrderResolution) => {
+    ({ outcome, previewId }: PredictOrderResolution) => {
       resolutionCountRef.current += 1;
       setHasCheckFailed(false);
       if (outcome.status === 'settled') {
@@ -294,12 +338,31 @@ export const PredictOrderFlowSheet = ({
         setCommitError(null);
         setVenueExpired(true);
       } else {
-        setCommitError(PredictError.from(outcome.code));
+        const error = PredictError.from(outcome.code);
+        setCommitError(error);
+        reportBlocked(error, intent.action, {
+          attemptKey: previewId,
+          resolutionOffered: 'retry',
+        });
       }
     },
-    [],
+    [intent.action, reportBlocked],
   );
 
+  const isSignedIn = useSelector(selectIsSignedIn);
+  const showOrderControls = intent.action === 'sell' || isSignedIn;
+  const oppositePosition = useOppositePosition({
+    venueId: intent.venueId,
+    marketId: intent.marketId,
+    side: intent.side,
+    // Opposite-side netting is Kalshi-specific; a stale sheet must not
+    // keep paginating the previous Venue's Positions.
+    enabled:
+      intent.action === 'buy' &&
+      showOrderControls &&
+      !isStale &&
+      intent.venueId === KALSHI_VENUE_ID,
+  });
   const balanceQuery = useBalance(intent.venueId);
   const availableBalance = balanceQuery.data?.available;
   const venueStatusQuery = useVenueStatus(intent.venueId);
@@ -332,7 +395,8 @@ export const PredictOrderFlowSheet = ({
     setVenueExpired(false);
     requestIdRef.current += 1;
     releasePresentation();
-  }, [intent, releasePresentation]);
+    resetBlockedAttempts();
+  }, [intent, releasePresentation, resetBlockedAttempts]);
 
   // Pre-submit work dies with the Venue change: a quote that was never
   // committed goes back to an empty amount entry.
@@ -384,7 +448,8 @@ export const PredictOrderFlowSheet = ({
 
   const isQuotable =
     intent.action === 'buy'
-      ? /^\d{1,9}(\.\d{1,2})?$/u.test(amount) &&
+      ? showOrderControls &&
+        /^\d{1,9}(\.\d{1,2})?$/u.test(amount) &&
         Number(amount) >= MINIMUM_AMOUNT
       : /^\d{1,9}(\.\d{1,2})?$/u.test(contracts) &&
         contractCount.isGreaterThanOrEqualTo(minimumContracts) &&
@@ -403,6 +468,7 @@ export const PredictOrderFlowSheet = ({
     // The venue's expiry applied to the Preview being replaced.
     setVenueExpired(false);
     if (!isQuotable) {
+      setIsBreakdownVisible(false);
       setIsQuoting(false);
       setPreview(null);
       setQuoteError(null);
@@ -426,8 +492,6 @@ export const PredictOrderFlowSheet = ({
               side: intent.side,
               action: 'buy',
               amount: amount as PredictAmount,
-              fractionalTradingEnabled:
-                intent.fractionalTradingEnabled === true,
               idempotencyKey,
             }
           : {
@@ -458,6 +522,7 @@ export const PredictOrderFlowSheet = ({
           // rejected amount (Max included) never loops.
           setPreview(null);
           setQuoteError(error);
+          reportQuoteBlockedRef.current(error);
           orderAnalytics.previewFailed(
             error instanceof PredictError
               ? error.code
@@ -507,7 +572,7 @@ export const PredictOrderFlowSheet = ({
   const [signedDisplay, setSignedDisplay] = useState<PredictOrderReview>();
   useEffect(() => {
     setSignedDisplay(undefined);
-    if (!preview) {
+    if (!showOrderControls || !preview) {
       return undefined;
     }
     let current = true;
@@ -530,7 +595,7 @@ export const PredictOrderFlowSheet = ({
     return () => {
       current = false;
     };
-  }, [intent.venueId, orderAnalytics, preview, service]);
+  }, [intent.venueId, orderAnalytics, preview, service, showOrderControls]);
 
   // The signed figures for the Preview on screen, never a previous quote's.
   const currentReview =
@@ -586,15 +651,20 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     leaveCommit();
+    // Refresh is the user trying again: a new attempt.
+    resetBlockedAttempts();
     orderAnalytics.refreshRequested(
-      isExpired
-        ? 'expired'
-        : isSigningRefusal
-          ? 'signing_refused'
-          : 'quote_error',
+      readRefreshReason(isExpired, isSigningRefusal),
     );
     setQuoteNonce((nonce) => nonce + 1);
-  }, [isExpired, isSigningRefusal, isStale, leaveCommit, orderAnalytics]);
+  }, [
+    isExpired,
+    isSigningRefusal,
+    isStale,
+    leaveCommit,
+    orderAnalytics,
+    resetBlockedAttempts,
+  ]);
 
   /** A re-quote from a receipt outcome: fresh quote for the entered amount,
    * discarding the receipt. */
@@ -639,6 +709,37 @@ export const PredictOrderFlowSheet = ({
       }
     },
     [intent.venueId, orderAnalytics, service],
+  );
+
+  /** A Commit the service refused or failed, after the whole-Commit
+   * outcomes are handled: report the block, then show the refusal or the
+   * not-placed state. */
+  const handleCommitFailure = useCallback(
+    (error: unknown, previewId: string) => {
+      // The service proved this attempt unsent: the preview may be approved
+      // again, or re-quoted.
+      setPhase('input');
+      reportBlocked(error, intent.action, {
+        attemptKey: previewId,
+        resolutionOffered: 'retry',
+      });
+      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
+        orderAnalytics.previewExpired(previewId, error.code, 'submit');
+        setCommitError(null);
+        setVenueExpired(true);
+        return;
+      }
+      orderAnalytics.notPlaced(
+        previewId,
+        error instanceof PredictError ? error.code : PredictErrorCode.UNKNOWN,
+      );
+      setCommitError(
+        error instanceof PredictError
+          ? error
+          : PredictError.from(PredictErrorCode.UNKNOWN),
+      );
+    },
+    [intent.action, orderAnalytics, reportBlocked],
   );
 
   /** Commits the approved Preview from the Buy or Cash out tap. The Commit
@@ -689,28 +790,12 @@ export const PredictOrderFlowSheet = ({
         await readUnconfirmedOrder(preview.previewId);
         return;
       }
-      // The service proved this attempt unsent: the preview may be approved
-      // again, or re-quoted.
-      setPhase('input');
-      if (error instanceof PredictError && isPreviewRefusal(error.code)) {
-        orderAnalytics.previewExpired(preview.previewId, error.code, 'submit');
-        setCommitError(null);
-        setVenueExpired(true);
-      } else {
-        orderAnalytics.notPlaced(
-          preview.previewId,
-          error instanceof PredictError ? error.code : PredictErrorCode.UNKNOWN,
-        );
-        setCommitError(
-          error instanceof PredictError
-            ? error
-            : PredictError.from(PredictErrorCode.UNKNOWN),
-        );
-      }
+      handleCommitFailure(error, preview.previewId);
     }
   }, [
     canCommit,
     guardCommit,
+    handleCommitFailure,
     handleResolution,
     intent.venueId,
     orderAnalytics,
@@ -814,14 +899,14 @@ export const PredictOrderFlowSheet = ({
     }
     setAmount((current) => sanitizeUsdInput(current.slice(0, -1)));
   }, [intent.action, isAmountEditable, leaveCommit, orderAnalytics]);
-  /** Sets a quick-amount chip's fraction of the balance, in whole cents. */
+  /** Sets the entered amount to a dollar quick-amount chip's value. */
   const handleSetAmount = useCallback(
-    (next: BigNumber, preset: '25' | '50' | '75') => {
+    (next: BigNumber, preset: '10' | '25' | '50') => {
       if (!isAmountEditable) {
         return;
       }
       leaveCommit();
-      orderAnalytics.amountEntered(`preset_${preset}`);
+      orderAnalytics.amountEntered(`preset_usd_${preset}`);
       setAmount(sanitizeUsdInput(toAmountInput(next)));
     },
     [isAmountEditable, leaveCommit, orderAnalytics],
@@ -865,11 +950,9 @@ export const PredictOrderFlowSheet = ({
       return;
     }
     orderAnalytics.interacted('venue_terms_opened');
-    Linking.openURL(termsUrl).catch((error: Error) => {
-      // Opening the terms page must never break the Order flow; the link is
-      // informational, so a failure is only logged.
-      Logger.error(error, 'PredictNext: failed to open the terms URL');
-    });
+    // Opening the terms page must never break the Order flow; the helper
+    // logs a failure, so nothing is left to handle here.
+    openPredictLink(termsUrl).catch(() => undefined);
   }, [orderAnalytics, termsUrl]);
 
   /** Closes the sheet, reporting how. A close that unmounts the sheet
@@ -907,6 +990,33 @@ export const PredictOrderFlowSheet = ({
     : (preview?.averagePrice ?? contextPrice);
   const buyOdds =
     intent.action === 'buy' ? formatOdds(displayedPrice) : undefined;
+  const oppositePositionNote = useMemo(() => {
+    const buyPreview = preview?.action === 'buy' ? preview : undefined;
+    if (
+      intent.action !== 'buy' ||
+      !oppositePosition ||
+      !buyPreview ||
+      isQuoting ||
+      !new BigNumber(buyPreview.requestedAmount).isEqualTo(amount)
+    ) {
+      return undefined;
+    }
+    const { heldSideLabel, boughtSideLabel } =
+      resolveOppositePositionSideLabels({
+        boughtSide: intent.side,
+        boughtLabels: [intent.outcomeSideLabel],
+        heldLabels: [
+          intent.oppositeOutcomeSideLabel,
+          oppositePosition.context?.outcomeLabel,
+        ],
+      });
+    return getOppositePositionNote({
+      heldShares: oppositePosition.shares,
+      orderShares: buyPreview.estimatedContracts,
+      heldSideLabel,
+      boughtSideLabel,
+    });
+  }, [amount, intent, isQuoting, oppositePosition, preview]);
   const toWinLabel = formatUsd(
     preview?.action === 'buy' ? preview.potentialPayout : '0.00',
   );
@@ -1053,6 +1163,9 @@ export const PredictOrderFlowSheet = ({
         </Box>
       );
     }
+    if (!showOrderControls) {
+      return null;
+    }
     if (canRefresh) {
       return (
         <Button
@@ -1132,15 +1245,24 @@ export const PredictOrderFlowSheet = ({
       >
         <Box className="flex-row items-center gap-3 px-4 pb-3 pt-1">
           {/* The event mark is unboxed, as the Kalshi x Predict design
-           * does with team logos. */}
+           * does with team logos. Inner padding keeps edge-to-edge
+           * artwork off the frame. */}
           {intent.eventImageUrl ? (
-            <Image
-              source={{ uri: intent.eventImageUrl }}
-              style={tw.style('h-10 w-10')}
-              resizeMode="contain"
-            />
+            <Box
+              className="size-10 p-1"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <ExpoImage
+                source={intent.eventImageUrl}
+                recyclingKey={intent.eventImageUrl}
+                contentFit="cover"
+                style={tw.style('h-full w-full rounded-lg')}
+                accessible={false}
+              />
+            </Box>
           ) : (
-            <Box className="size-10 rounded-full bg-muted" />
+            <Box className="size-10 rounded-lg bg-muted" />
           )}
           <Box className="min-w-0 flex-1">
             <Text
@@ -1224,6 +1346,13 @@ export const PredictOrderFlowSheet = ({
                 />
                 {isQuoting ? (
                   <Skeleton width={140} height={24} />
+                ) : !showOrderControls ? (
+                  <Text
+                    variant={TextVariant.BodyMd}
+                    color={TextColor.TextAlternative}
+                  >
+                    {strings('predict_next.order_preview.sign_in_for_quote')}
+                  </Text>
                 ) : (
                   // The only entry point to the details sheet: live
                   // once a quote exists, inert while quoting or without
@@ -1297,26 +1426,36 @@ export const PredictOrderFlowSheet = ({
                   isDisabled={!isAmountEditable}
                 />
               )}
-              <Box className="py-3">
-                {intent.action === 'sell' ? (
-                  // The Cash out tap approves proceeds that assume a full
-                  // fill, so the caveat stays beside it, never behind a tap.
-                  <Text
-                    variant={TextVariant.BodyXs}
-                    color={TextColor.TextAlternative}
-                    className="text-center"
-                    testID={PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER}
-                  >
-                    {strings(
-                      'predict_next.order_preview.partial_fill_proceeds_description',
-                    )}
-                  </Text>
-                ) : (
-                  <OrderSummaryRows balance={balanceLabel} />
-                )}
-              </Box>
+              {showOrderControls && (
+                <Box className="py-3">
+                  {oppositePositionNote ? (
+                    <BannerAlert
+                      severity={BannerAlertSeverity.Info}
+                      description={oppositePositionNote}
+                      testID={PredictOrderFlowTestIds.OPPOSITE_POSITION_NOTE}
+                      className="mb-2"
+                    />
+                  ) : null}
+                  {intent.action === 'sell' ? (
+                    // The Cash out tap approves proceeds that assume a full
+                    // fill, so the caveat stays beside it, never behind a tap.
+                    <Text
+                      variant={TextVariant.BodyXs}
+                      color={TextColor.TextAlternative}
+                      className="text-center"
+                      testID={PredictOrderFlowTestIds.PARTIAL_FILL_DISCLAIMER}
+                    >
+                      {strings(
+                        'predict_next.order_preview.partial_fill_proceeds_description',
+                      )}
+                    </Text>
+                  ) : (
+                    <OrderSummaryRows balance={balanceLabel} />
+                  )}
+                </Box>
+              )}
               <Box className="gap-2">
-                {commitError ? (
+                {commitError && (showOrderControls || hasCommitted) ? (
                   <Text
                     variant={TextVariant.BodySm}
                     color={TextColor.ErrorDefault}
@@ -1329,28 +1468,30 @@ export const PredictOrderFlowSheet = ({
                 ) : null}
                 {statusMessage}
                 {renderCta()}
-                <Box className="flex-row flex-wrap justify-center gap-1">
-                  <Text
-                    variant={TextVariant.BodyXs}
-                    color={TextColor.TextAlternative}
-                  >
-                    {venueDisplayName
-                      ? strings('predict_next.order_preview.venue_terms', {
-                          venue: venueDisplayName,
-                        })
-                      : strings('predict_next.order_preview.terms')}
-                  </Text>
-                  {termsUrl ? (
+                {showOrderControls && (
+                  <Box className="flex-row flex-wrap justify-center gap-1">
                     <Text
                       variant={TextVariant.BodyXs}
-                      color={TextColor.InfoDefault}
-                      onPress={handleTermsPress}
-                      suppressHighlighting
+                      color={TextColor.TextAlternative}
                     >
-                      {strings('predict_next.order_preview.learn_more')}
+                      {venueDisplayName
+                        ? strings('predict_next.order_preview.venue_terms', {
+                            venue: venueDisplayName,
+                          })
+                        : strings('predict_next.order_preview.terms')}
                     </Text>
-                  ) : null}
-                </Box>
+                    {termsUrl ? (
+                      <Text
+                        variant={TextVariant.BodyXs}
+                        color={TextColor.InfoDefault}
+                        onPress={handleTermsPress}
+                        suppressHighlighting
+                      >
+                        {strings('predict_next.order_preview.learn_more')}
+                      </Text>
+                    ) : null}
+                  </Box>
+                )}
               </Box>
             </>
           )}
