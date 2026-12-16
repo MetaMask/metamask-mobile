@@ -1001,6 +1001,29 @@ export const PerpsMarketBalanceActionsSelectorsIDs = {
 // PERPS BALANCE BOTTOM SHEET SELECTORS
 // ========================================
 
+/** Test-ID prefix of the combined account summary on the balance sheet. */
+export const PERPS_CROSS_MARGIN_SUMMARY_DEFAULT_TEST_ID_PREFIX =
+  'perps-balance-bottom-sheet';
+
+/**
+ * Test IDs of a cross margin summary, from its prefix. The component and the
+ * tests both build them here, so the two cannot drift. The balance sheet uses
+ * the default prefix; a per-exchange card passes its own.
+ */
+export const getPerpsCrossMarginSummarySelectors = (
+  prefix: string = PERPS_CROSS_MARGIN_SUMMARY_DEFAULT_TEST_ID_PREFIX,
+) => ({
+  summary: `${prefix}-cross-margin-summary`,
+  accountRatioValue: `${prefix}-account-ratio-value`,
+  accountRatioLabel: `${prefix}-account_ratio-label`,
+  maintenanceMarginValue: `${prefix}-maintenance-margin-value`,
+  maintenanceMarginLabel: `${prefix}-maintenance_margin-label`,
+  accountLeverageValue: `${prefix}-account-leverage-value`,
+  accountLeverageLabel: `${prefix}-account_leverage-label`,
+  crossMarginUsageValue: `${prefix}-cross-margin-usage-value`,
+  crossMarginUsageLabel: `${prefix}-cross_margin_usage-label`,
+});
+
 export const PerpsBalanceBottomSheetSelectorsIDs = {
   CONTAINER: 'perps-balance-bottom-sheet',
   CLOSE_BUTTON: 'perps-balance-bottom-sheet-close-button',
@@ -1012,13 +1035,14 @@ export const PerpsBalanceBottomSheetSelectorsIDs = {
   ADD_FUNDS_BUTTON: 'perps-balance-bottom-sheet-add-funds-button',
   GEO_BLOCK_BOTTOM_SHEET_TOOLTIP:
     'perps-balance-bottom-sheet-geo-block-tooltip',
-  CROSS_MARGIN_SUMMARY: 'perps-balance-bottom-sheet-cross-margin-summary',
-  ACCOUNT_RATIO_VALUE: 'perps-balance-bottom-sheet-account-ratio-value',
+  CROSS_MARGIN_SUMMARY: getPerpsCrossMarginSummarySelectors().summary,
+  ACCOUNT_RATIO_VALUE: getPerpsCrossMarginSummarySelectors().accountRatioValue,
   MAINTENANCE_MARGIN_VALUE:
-    'perps-balance-bottom-sheet-maintenance-margin-value',
-  ACCOUNT_LEVERAGE_VALUE: 'perps-balance-bottom-sheet-account-leverage-value',
+    getPerpsCrossMarginSummarySelectors().maintenanceMarginValue,
+  ACCOUNT_LEVERAGE_VALUE:
+    getPerpsCrossMarginSummarySelectors().accountLeverageValue,
   CROSS_MARGIN_USAGE_VALUE:
-    'perps-balance-bottom-sheet-cross-margin-usage-value',
+    getPerpsCrossMarginSummarySelectors().crossMarginUsageValue,
 };
 
 /**
@@ -1033,6 +1057,9 @@ export const getPerpsBalanceVenueSelector = {
   pnl: (providerId: string) => `perps-balance-venue-pnl-${providerId}`,
   error: (providerId: string) => `perps-balance-venue-error-${providerId}`,
   metrics: (providerId: string) => `perps-balance-venue-${providerId}`,
+  /** Test IDs of the card's cross margin metric rows. */
+  metricSelectors: (providerId: string) =>
+    getPerpsCrossMarginSummarySelectors(`perps-balance-venue-${providerId}`),
 };
 
 /** Venue badge on the Perps home position card at `index`. */
@@ -1041,7 +1068,7 @@ export const getPerpsHomePositionCardVenueBadgeSelector = (index: number) =>
 
 /** Tappable label of a cross margin summary row, keyed by its tooltip key. */
 export const getPerpsCrossMarginSummaryLabelSelector = (tooltipKey: string) =>
-  `perps-balance-bottom-sheet-${tooltipKey}-label`;
+  `${PERPS_CROSS_MARGIN_SUMMARY_DEFAULT_TEST_ID_PREFIX}-${tooltipKey}-label`;
 
 export const PerpsChartAuxiliaryLinesSelectorsIDs = {
   // Auxiliary lines container (TP/SL lines)

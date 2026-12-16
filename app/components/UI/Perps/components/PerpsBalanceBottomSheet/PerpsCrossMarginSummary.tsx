@@ -29,6 +29,7 @@ import {
 import type { CrossMarginRatioTone } from '../../utils/crossMarginSummary';
 import { PERPS_INFO_BUTTON_HIT_SLOP } from '../../constants/perpsConfig';
 import type { PerpsTooltipContentKey } from '../PerpsBottomSheetTooltip/PerpsBottomSheetTooltip.types';
+import { getPerpsCrossMarginSummarySelectors } from '../../Perps.testIds';
 
 export type PerpsCrossMarginSummaryTooltipKey = Extract<
   PerpsTooltipContentKey,
@@ -37,10 +38,6 @@ export type PerpsCrossMarginSummaryTooltipKey = Extract<
   | 'account_leverage'
   | 'cross_margin_usage'
 >;
-
-/** Test-ID prefix of the combined account summary on the balance sheet. */
-export const PERPS_CROSS_MARGIN_SUMMARY_DEFAULT_TEST_ID_PREFIX =
-  'perps-balance-bottom-sheet';
 
 interface PerpsCrossMarginSummaryProps extends PerpsAccountSummary {
   /** Risk tone of the account ratio, from `usePerpsCrossMarginSummary`. */
@@ -174,64 +171,67 @@ const PerpsCrossMarginSummary: React.FC<PerpsCrossMarginSummaryProps> = ({
   accountRatioTone,
   privacyMode,
   onInfoPress,
-  testIdPrefix = PERPS_CROSS_MARGIN_SUMMARY_DEFAULT_TEST_ID_PREFIX,
+  testIdPrefix,
   embedded = false,
-}) => (
-  <Box
-    className={embedded ? undefined : 'mx-4 mb-3 rounded-xl bg-muted p-4'}
-    gap={3}
-    testID={`${testIdPrefix}-cross-margin-summary`}
-  >
-    <SummaryRow
-      tooltipKey="account_ratio"
-      value={
-        accountRatio === undefined
-          ? PERPS_CONSTANTS.FallbackDataDisplay
-          : formatCrossMarginRatio(accountRatio)
-      }
-      tone={accountRatioTone}
-      privacyMode={privacyMode}
-      testID={`${testIdPrefix}-account-ratio-value`}
-      labelTestID={`${testIdPrefix}-account_ratio-label`}
-      onInfoPress={onInfoPress}
-    />
-    <SummaryRow
-      tooltipKey="maintenance_margin"
-      value={
-        maintenanceMargin === undefined
-          ? PERPS_CONSTANTS.FallbackDataDisplay
-          : formatPerpsFiat(maintenanceMargin)
-      }
-      privacyMode={privacyMode}
-      testID={`${testIdPrefix}-maintenance-margin-value`}
-      labelTestID={`${testIdPrefix}-maintenance_margin-label`}
-      onInfoPress={onInfoPress}
-    />
-    <SummaryRow
-      tooltipKey="account_leverage"
-      value={
-        accountLeverage === undefined
-          ? PERPS_CONSTANTS.FallbackDataDisplay
-          : formatAccountLeverage(accountLeverage)
-      }
-      privacyMode={privacyMode}
-      testID={`${testIdPrefix}-account-leverage-value`}
-      labelTestID={`${testIdPrefix}-account_leverage-label`}
-      onInfoPress={onInfoPress}
-    />
-    <SummaryRow
-      tooltipKey="cross_margin_usage"
-      value={
-        crossMarginUsage === undefined
-          ? PERPS_CONSTANTS.FallbackDataDisplay
-          : formatCrossMarginRatio(crossMarginUsage)
-      }
-      privacyMode={privacyMode}
-      testID={`${testIdPrefix}-cross-margin-usage-value`}
-      labelTestID={`${testIdPrefix}-cross_margin_usage-label`}
-      onInfoPress={onInfoPress}
-    />
-  </Box>
-);
+}) => {
+  const ids = getPerpsCrossMarginSummarySelectors(testIdPrefix);
+  return (
+    <Box
+      className={embedded ? undefined : 'mx-4 mb-3 rounded-xl bg-muted p-4'}
+      gap={3}
+      testID={ids.summary}
+    >
+      <SummaryRow
+        tooltipKey="account_ratio"
+        value={
+          accountRatio === undefined
+            ? PERPS_CONSTANTS.FallbackDataDisplay
+            : formatCrossMarginRatio(accountRatio)
+        }
+        tone={accountRatioTone}
+        privacyMode={privacyMode}
+        testID={ids.accountRatioValue}
+        labelTestID={ids.accountRatioLabel}
+        onInfoPress={onInfoPress}
+      />
+      <SummaryRow
+        tooltipKey="maintenance_margin"
+        value={
+          maintenanceMargin === undefined
+            ? PERPS_CONSTANTS.FallbackDataDisplay
+            : formatPerpsFiat(maintenanceMargin)
+        }
+        privacyMode={privacyMode}
+        testID={ids.maintenanceMarginValue}
+        labelTestID={ids.maintenanceMarginLabel}
+        onInfoPress={onInfoPress}
+      />
+      <SummaryRow
+        tooltipKey="account_leverage"
+        value={
+          accountLeverage === undefined
+            ? PERPS_CONSTANTS.FallbackDataDisplay
+            : formatAccountLeverage(accountLeverage)
+        }
+        privacyMode={privacyMode}
+        testID={ids.accountLeverageValue}
+        labelTestID={ids.accountLeverageLabel}
+        onInfoPress={onInfoPress}
+      />
+      <SummaryRow
+        tooltipKey="cross_margin_usage"
+        value={
+          crossMarginUsage === undefined
+            ? PERPS_CONSTANTS.FallbackDataDisplay
+            : formatCrossMarginRatio(crossMarginUsage)
+        }
+        privacyMode={privacyMode}
+        testID={ids.crossMarginUsageValue}
+        labelTestID={ids.crossMarginUsageLabel}
+        onInfoPress={onInfoPress}
+      />
+    </Box>
+  );
+};
 
 export default PerpsCrossMarginSummary;

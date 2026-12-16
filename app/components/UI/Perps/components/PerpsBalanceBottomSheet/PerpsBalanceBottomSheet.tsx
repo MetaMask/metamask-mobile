@@ -22,16 +22,12 @@ import {
   TextVariant,
   TitleHub,
 } from '@metamask/design-system-react-native';
+import { PERPS_CONSTANTS } from '@metamask/perps-controller';
 import { strings } from '../../../../../../locales/i18n';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { PROVIDER_CONFIG } from '../../constants/perpsConfig';
-import { isPerpsVenueId } from '../../constants/venueIds';
 import { usePerpsProvider } from '../../hooks/usePerpsProvider';
-import {
-  usePerpsLiveAccount,
-  usePerpsVenueBalances,
-  type PerpsVenueBalance,
-} from '../../hooks/stream';
+import { usePerpsLiveAccount, usePerpsVenueBalances } from '../../hooks/stream';
 import { selectPerpsCrossMarginEnabledFlag } from '../../selectors/featureFlags';
 import { selectPerpsDefaultProvider } from '../../selectors/perpsController';
 import { usePerpsHomeActions } from '../../hooks/usePerpsHomeActions';
@@ -41,6 +37,7 @@ import {
   formatPerpsBalance,
   formatPnl,
 } from '../../utils/formatUtils';
+import { getPerpsBalanceBreakdown } from '../../utils/perpsBalanceBreakdown';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import { PerpsInlineInfoScreen } from '../PerpsInlineInfoScreen/PerpsInlineInfoScreen';
 import { PerpsBalanceBottomSheetSelectorsIDs } from '../../Perps.testIds';
@@ -49,11 +46,7 @@ import ModalSafeAreaProvider from '../../../../../component-library/components-t
 import PerpsCrossMarginSummary, {
   type PerpsCrossMarginSummaryTooltipKey,
 } from './PerpsCrossMarginSummary';
-import PerpsVenueBalanceCard, {
-  formatVenuePercentage,
-  isFundedPerpsVenue,
-  VENUE_NO_VALUE,
-} from './PerpsVenueBalanceCard';
+import PerpsVenueBalanceCard from './PerpsVenueBalanceCard';
 
 /**
  * Perps account balance bottom sheet.
@@ -82,38 +75,26 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
   const isCrossMarginEnabled = useSelector(selectPerpsCrossMarginEnabledFlag);
   const defaultProvider =
     useSelector(selectPerpsDefaultProvider) ?? PROVIDER_CONFIG.DefaultProvider;
-  const orderedVenues = useMemo(
-    () =>
-      venues
-        .filter((venue): venue is PerpsVenueBalance =>
-          isPerpsVenueId(venue.providerId),
-        )
-        .sort((a, b) => {
-          if (a.providerId === defaultProvider) return -1;
-          if (b.providerId === defaultProvider) return 1;
-          return a.providerId.localeCompare(b.providerId);
-        }),
-    [defaultProvider, venues],
-  );
   // With two or more venues reporting, the sheet is the per-exchange breakdown:
-  // each exchange card carries its own figures, and the cross
-  // margin metrics are shown per exchange, never summed. One venue, or Lighter
-  // off, keeps the full single-pool sheet below, where the cross margin
-  // summary follows `providerId` (else the order venue).
-  const showVenueBreakdown = isMultiProviderEnabled && orderedVenues.length > 1;
-  // The header total is a sum of the venues that reported. When a venue is
-  // unavailable or pending, that sum is partial, so it is not shown as the
-  // full total. Before the stream connects there is no aggregate metadata, so
-  // the venue statuses decide as well.
-  const isPartialTotal =
-    showVenueBreakdown &&
-    (aggregate?.status === 'partial' ||
-      orderedVenues.some((venue) => venue.status !== 'available'));
-  // Nothing funded and every venue has reported: offer the top-up.
-  const showAddFundsFooter =
-    showVenueBreakdown &&
-    orderedVenues.every((venue) => venue.status === 'available') &&
-    !orderedVenues.some(isFundedPerpsVenue);
+  // each exchange card carries its own figures, and the cross margin metrics
+  // are shown per exchange, never summed. One venue, or Lighter off, keeps the
+  // full single-pool sheet below, where the cross margin summary follows
+  // `providerId` (else the order venue).
+  const {
+    orderedVenues,
+    showVenueBreakdown,
+    isPartialTotal,
+    showAddFundsFooter,
+  } = useMemo(
+    () =>
+      getPerpsBalanceBreakdown({
+        venues,
+        defaultProvider,
+        isMultiProviderEnabled,
+        aggregateStatus: aggregate?.status,
+      }),
+    [aggregate?.status, defaultProvider, isMultiProviderEnabled, venues],
+  );
   const {
     hasCrossExposure,
     accountRatio,
@@ -228,7 +209,7 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                     testID={PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE}
                   >
                     {isPartialTotal
-                      ? VENUE_NO_VALUE
+                      ? PERPS_CONSTANTS.FallbackPriceDisplay
                       : formatPerpsBalance(totalBalance)}
                   </SensitiveText>
                   <Box
@@ -245,8 +226,8 @@ const PerpsBalanceBottomSheet: React.FC<PerpsBalanceBottomSheetProps> = ({
                       testID={PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE}
                     >
                       {isPartialTotal
-                        ? VENUE_NO_VALUE
-                        : `${formatPnl(unrealizedPnl)} (${formatVenuePercentage(roe)})`}
+                        ? PERPS_CONSTANTS.FallbackDataDisplay
+                        : `${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`}
                     </SensitiveText>
                     <Text
                       variant={TextVariant.BodySm}

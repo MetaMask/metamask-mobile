@@ -18,6 +18,7 @@ import {
 } from '@testing-library/react-native';
 import {
   MarketCategory,
+  PERPS_CONSTANTS,
   PERPS_EVENT_VALUE,
   type PerpsMarketData,
 } from '@metamask/perps-controller';
@@ -40,6 +41,7 @@ import {
 import type { RootState } from '../../../../../reducers';
 import type { DeepPartial } from '../../../../../util/test/renderWithProvider';
 import {
+  renderPerpsComponent,
   renderPerpsHomeView,
   type PerpsStreamControls,
 } from '../../../../../../tests/component-view/renderers/perpsViewRenderer';
@@ -58,6 +60,7 @@ import {
   PerpsTradeSheetSelectorsIDs,
   PerpsWatchlistSelectorsIDs,
 } from '../../Perps.testIds';
+import PerpsBalanceBottomSheet from '../../components/PerpsBalanceBottomSheet';
 import { clearExploreSessionTab } from '../../components/PerpsExploreSection/exploreSessionTab';
 import { EXPLORE_WATCHLIST_TAB_ID } from '../../components/PerpsExploreSection/PerpsExploreSection.types';
 import {
@@ -169,6 +172,7 @@ describe('PerpsHomeView', () => {
     // On CI this case runs first in a fresh worker, where cold post-mount work
     // can outlast any `findBy*` budget. Wait for the answer, not a deadline.
     await act(() => waitForPerpsOutreachQuery(queryClient));
+
     expect(
       screen.getByTestId(PerpsOutreachBannerSelectorsIDs.BANNER),
     ).toBeOnTheScreen();
@@ -548,16 +552,13 @@ describe('PerpsHomeView', () => {
       ).toHaveTextContent(strings('perps.trade_on.default_tag'));
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
-      ).toHaveTextContent('$100.00');
+      ).toHaveTextContent(formatPerpsBalance('100'));
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
-      ).toHaveTextContent('$50.00');
+      ).toHaveTextContent(formatPerpsBalance('50'));
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.pnl('hyperliquid')),
       ).toBeOnTheScreen();
-      expect(
-        screen.queryByTestId('perps-balance-venue-withdraw-hyperliquid'),
-      ).toBeNull();
     });
 
     it('shows a zero balance for an exchange that loaded empty', async () => {
@@ -567,10 +568,19 @@ describe('PerpsHomeView', () => {
       await waitFor(() => {
         expect(
           screen.getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
-        ).toHaveTextContent('$0.00');
+        ).toHaveTextContent(formatPerpsBalance('0'));
       });
       expect(
         screen.queryByTestId(getPerpsBalanceVenueSelector.error('lighter')),
+      ).toBeNull();
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.pnl('lighter')),
+      ).toHaveTextContent(/^-$/);
+      expect(
+        screen.queryByTestId(
+          getPerpsBalanceVenueSelector.metricSelectors('lighter')
+            .accountRatioValue,
+        ),
       ).toBeNull();
     });
 
@@ -592,7 +602,7 @@ describe('PerpsHomeView', () => {
           screen.getByTestId(
             getPerpsBalanceVenueSelector.balance('hyperliquid'),
           ),
-        ).toHaveTextContent('$100.00');
+        ).toHaveTextContent(formatPerpsBalance('100'));
       });
       expect(
         screen.getByTestId(getPerpsBalanceVenueSelector.error('lighter')),
@@ -602,6 +612,40 @@ describe('PerpsHomeView', () => {
       expect(
         screen.queryByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
       ).toBeNull();
+      expect(
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
+      ).toHaveTextContent(PERPS_CONSTANTS.FallbackPriceDisplay);
+      expect(
+        screen.getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
+      ).toHaveTextContent(
+        new RegExp(`^${PERPS_CONSTANTS.FallbackDataDisplay}$`),
+      );
+    });
+
+    it('offers Add funds on the sheet when both exchanges reported and neither is funded', async () => {
+      renderPerpsComponent(
+        PerpsBalanceBottomSheet as unknown as ComponentType<
+          Record<string, unknown>
+        >,
+        {
+          isVisible: true,
+          onClose: jest.fn(),
+          buttonLocation: PERPS_EVENT_VALUE.BUTTON_LOCATION.PERPS_HOME,
+        },
+        perpsTwoExchangeState('noneFunded'),
+      );
+
+      expect(
+        await screen.findByTestId(
+          PerpsBalanceBottomSheetSelectorsIDs.ADD_FUNDS_BUTTON,
+        ),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.row('hyperliquid')),
+      ).toBeOnTheScreen();
+      expect(
+        screen.getByTestId(getPerpsBalanceVenueSelector.row('lighter')),
+      ).toBeOnTheScreen();
     });
 
     it('shows a card per exchange with a total and P&L header when two exchanges report without cross exposure', async () => {
@@ -628,7 +672,8 @@ describe('PerpsHomeView', () => {
       ).toBeNull();
       expect(
         screen.queryByTestId(
-          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+          getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+            .accountRatioValue,
         ),
       ).toBeNull();
       expect(
@@ -653,7 +698,8 @@ describe('PerpsHomeView', () => {
       await waitFor(() => {
         expect(
           screen.getByTestId(
-            `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+            getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+              .accountRatioValue,
           ),
         ).toHaveTextContent(formatCrossMarginRatio(0.25));
       });

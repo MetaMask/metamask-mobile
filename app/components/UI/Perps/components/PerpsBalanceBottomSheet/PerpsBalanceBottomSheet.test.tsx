@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent } from '@testing-library/react-native';
 import { BottomSheet } from '@metamask/design-system-react-native';
+import { strings } from '../../../../../../locales/i18n';
 import PerpsBalanceBottomSheet from './PerpsBalanceBottomSheet';
 import PerpsBottomSheetTooltip from '../PerpsBottomSheetTooltip';
 import {
@@ -12,6 +13,7 @@ import {
 import renderWithProvider from '../../../../../util/test/renderWithProvider';
 import { backgroundState } from '../../../../../util/test/initial-root-state';
 import {
+  PERPS_CONSTANTS,
   PERPS_EVENT_VALUE,
   type AccountState,
 } from '@metamask/perps-controller';
@@ -466,13 +468,15 @@ describe('PerpsBalanceBottomSheet', () => {
       mockVenues = [hyperliquidFunded(), lighterEmpty()];
       const { getByText, getByTestId, queryByTestId } = renderSheet();
 
-      expect(getByText('Your perps account')).toBeOnTheScreen();
+      expect(
+        getByText(strings('perps.balance_bottom_sheet.title')),
+      ).toBeOnTheScreen();
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
       ).toHaveTextContent('$1,234.56');
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-      ).toHaveTextContent('+$50.25 (5.5%)');
+      ).toHaveTextContent('+$50.25 (+5.5%)');
       expect(
         queryByTestId(PerpsBalanceBottomSheetSelectorsIDs.AVAILABLE_VALUE),
       ).not.toBeOnTheScreen();
@@ -487,7 +491,7 @@ describe('PerpsBalanceBottomSheet', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('shows a negative P&L percentage with a minus and no plus', () => {
+    it('shows a negative P&L percentage with a minus', () => {
       mockVenues = [
         hyperliquidFunded({ unrealizedPnl: '-5.25', returnOnEquity: '-5.5' }),
         lighterEmpty(),
@@ -505,16 +509,31 @@ describe('PerpsBalanceBottomSheet', () => {
 
       expect(
         getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
-      ).toHaveTextContent('$70.00');
+      ).toHaveTextContent('$70');
       expect(
         getByTestId(getPerpsBalanceVenueSelector.pnl('hyperliquid')),
-      ).toHaveTextContent('+$5.25 (5.5%)');
+      ).toHaveTextContent('+$5.25 (+5.5%)');
       expect(
         getByTestId(getPerpsBalanceVenueSelector.balance('lighter')),
-      ).toHaveTextContent('$0.00');
+      ).toHaveTextContent('$0');
       expect(
         getByTestId(getPerpsBalanceVenueSelector.pnl('lighter')),
-      ).toHaveTextContent('-');
+      ).toHaveTextContent(/^-$/);
+    });
+
+    it('truncates Available to cents so it never exceeds what can be withdrawn', () => {
+      mockVenues = [
+        hyperliquidFunded({
+          totalBalance: '12.345678',
+          spendableBalance: '12.345678',
+        }),
+        lighterEmpty(),
+      ];
+      const { getByTestId } = renderSheet();
+
+      expect(
+        getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
+      ).toHaveTextContent('$12.34');
     });
 
     it('shows the Default tag on the default exchange only', () => {
@@ -536,17 +555,20 @@ describe('PerpsBalanceBottomSheet', () => {
 
       expect(
         getByTestId(
-          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+          getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+            .accountRatioValue,
         ),
       ).toBeOnTheScreen();
       expect(
         getByTestId(
-          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-cross-margin-usage-value`,
+          getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+            .crossMarginUsageValue,
         ),
       ).toBeOnTheScreen();
       expect(
         queryByTestId(
-          `${getPerpsBalanceVenueSelector.metrics('lighter')}-account-ratio-value`,
+          getPerpsBalanceVenueSelector.metricSelectors('lighter')
+            .accountRatioValue,
         ),
       ).not.toBeOnTheScreen();
     });
@@ -558,7 +580,8 @@ describe('PerpsBalanceBottomSheet', () => {
 
       expect(
         queryByTestId(
-          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+          getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+            .accountRatioValue,
         ),
       ).not.toBeOnTheScreen();
     });
@@ -570,7 +593,8 @@ describe('PerpsBalanceBottomSheet', () => {
 
       fireEvent.press(
         getByTestId(
-          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account_ratio-label`,
+          getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+            .accountRatioLabel,
         ),
       );
 
@@ -599,10 +623,11 @@ describe('PerpsBalanceBottomSheet', () => {
       ).not.toBeOnTheScreen();
       expect(
         getByTestId(getPerpsBalanceVenueSelector.balance('hyperliquid')),
-      ).toHaveTextContent('$70.00');
+      ).toHaveTextContent('$70');
       expect(
         getByTestId(
-          `${getPerpsBalanceVenueSelector.metrics('hyperliquid')}-account-ratio-value`,
+          getPerpsBalanceVenueSelector.metricSelectors('hyperliquid')
+            .accountRatioValue,
         ),
       ).toBeOnTheScreen();
     });
@@ -617,11 +642,13 @@ describe('PerpsBalanceBottomSheet', () => {
 
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
-      ).toHaveTextContent(/^-$/);
+      ).toHaveTextContent(PERPS_CONSTANTS.FallbackPriceDisplay);
       expect(queryByText('$1,234.56')).toBeNull();
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-      ).toHaveTextContent('-');
+      ).toHaveTextContent(
+        new RegExp(`^${PERPS_CONSTANTS.FallbackDataDisplay}$`),
+      );
     });
 
     it('shows no total when every exchange is unavailable and there is no aggregate yet', () => {
@@ -634,10 +661,12 @@ describe('PerpsBalanceBottomSheet', () => {
 
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.BALANCE_VALUE),
-      ).toHaveTextContent(/^-$/);
+      ).toHaveTextContent(PERPS_CONSTANTS.FallbackPriceDisplay);
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.PNL_VALUE),
-      ).toHaveTextContent('-');
+      ).toHaveTextContent(
+        new RegExp(`^${PERPS_CONSTANTS.FallbackDataDisplay}$`),
+      );
     });
 
     it('offers Add funds when nothing is funded and every exchange reported', () => {
@@ -677,23 +706,13 @@ describe('PerpsBalanceBottomSheet', () => {
       ).not.toBeOnTheScreen();
     });
 
-    it('has no per-exchange withdraw or deposit buttons', () => {
-      mockVenues = [hyperliquidFunded(), lighterEmpty()];
-      const { queryByTestId } = renderSheet();
-
-      expect(
-        queryByTestId('perps-balance-venue-withdraw-hyperliquid'),
-      ).not.toBeOnTheScreen();
-      expect(
-        queryByTestId('perps-balance-venue-deposit-lighter'),
-      ).not.toBeOnTheScreen();
-    });
-
     it('keeps the single-pool sheet when only one venue reports', () => {
       mockVenues = [hyperliquidFunded()];
       const { getByTestId, queryByText } = renderSheet();
 
-      expect(queryByText('Your perps account')).toBeNull();
+      expect(
+        queryByText(strings('perps.balance_bottom_sheet.title')),
+      ).toBeNull();
       expect(
         getByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
       ).toBeOnTheScreen();
@@ -705,7 +724,7 @@ describe('PerpsBalanceBottomSheet', () => {
     mockVenues = [hyperliquidFunded(), lighterEmpty()];
     const { getByTestId, queryByTestId, queryByText } = renderSheet();
 
-    expect(queryByText('Your perps account')).toBeNull();
+    expect(queryByText(strings('perps.balance_bottom_sheet.title'))).toBeNull();
     expect(
       getByTestId(PerpsBalanceBottomSheetSelectorsIDs.WITHDRAW_BUTTON),
     ).toBeOnTheScreen();

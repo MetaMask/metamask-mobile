@@ -18,12 +18,12 @@ import { isPerpsVenueId } from '../../constants/venueIds';
 import type { PerpsVenueBalance } from '../../hooks/stream';
 import { getPerpsBalanceVenueSelector } from '../../Perps.testIds';
 import {
-  calculateCrossMarginAccountSummaryFromAccount,
-  getCrossMarginRatioTone,
-} from '../../utils/crossMarginSummary';
+  getPerpsVenueCardFigures,
+  VENUE_UNFUNDED_PNL,
+} from '../../utils/perpsBalanceBreakdown';
 import {
   formatPercentage,
-  formatPerpsFiat,
+  formatPerpsBalance,
   formatPnl,
 } from '../../utils/formatUtils';
 import { PROVIDER_DISPLAY_INFO } from '../PerpsProviderSelector/PerpsProviderSelector.constants';
@@ -33,29 +33,6 @@ import PerpsCrossMarginSummary, {
 } from './PerpsCrossMarginSummary';
 
 const VENUE_CARD_LOGO_SIZE = PERPS_AVAILABLE_BALANCE_LOGO_SIZE * 2;
-
-/** Placeholder for an exchange P&L with no positions to report. */
-export const VENUE_NO_VALUE = '-';
-
-/**
- * An exchange is funded when its own account reports a positive total. Only
- * funded exchanges show their cross margin metrics.
- */
-export const isFundedPerpsVenue = (venue: PerpsVenueBalance): boolean =>
-  venue.status === 'available' &&
-  Number.parseFloat(venue.state.totalBalance) > 0;
-
-/** Venue amounts keep two decimals, so an empty exchange reads $0.00. */
-const formatVenueAmount = (value: string): string =>
-  formatPerpsFiat(Number.parseFloat(value) || 0, {
-    minimumDecimals: 2,
-    maximumDecimals: 2,
-    stripTrailingZeros: false,
-  });
-
-/** P&L percentages read "(3.1%)": one decimal, a minus when negative, no plus. */
-export const formatVenuePercentage = (value: number): string =>
-  formatPercentage(value, { decimals: 1, sign: 'auto' });
 
 const getPnlColor = (
   unrealizedPnl: number,
@@ -131,14 +108,17 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
     return null;
   }
   const name = PROVIDER_DISPLAY_INFO[providerId].name;
-  const isFunded = isFundedPerpsVenue(venue);
-
   if (venue.status === 'available') {
-    const { state } = venue;
-    const unrealizedPnl = Number.parseFloat(state.unrealizedPnl || '0');
-    const roe = Number.parseFloat(state.returnOnEquity || '0');
-    const summary = calculateCrossMarginAccountSummaryFromAccount(state);
-    const tone = getCrossMarginRatioTone(summary.accountRatio);
+    const {
+      unrealizedPnl,
+      roe,
+      isFunded,
+      accountRatio,
+      maintenanceMargin,
+      accountLeverage,
+      crossMarginUsage,
+      accountRatioTone,
+    } = getPerpsVenueCardFigures(venue);
 
     return (
       <Box
@@ -171,7 +151,7 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
               length={SensitiveTextLength.Short}
               testID={getPerpsBalanceVenueSelector.balance(providerId)}
             >
-              {formatVenueAmount(state.spendableBalance)}
+              {formatPerpsBalance(venue.state.spendableBalance)}
             </SensitiveText>
           </Box>
           <Box>
@@ -190,8 +170,8 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
               testID={getPerpsBalanceVenueSelector.pnl(providerId)}
             >
               {isFunded
-                ? `${formatPnl(unrealizedPnl)} (${formatVenuePercentage(roe)})`
-                : VENUE_NO_VALUE}
+                ? `${formatPnl(unrealizedPnl)} (${formatPercentage(roe, 1)})`
+                : VENUE_UNFUNDED_PNL}
             </SensitiveText>
           </Box>
         </Box>
@@ -200,11 +180,11 @@ const PerpsVenueBalanceCard: React.FC<PerpsVenueBalanceCardProps> = ({
             <Box className="h-px w-full bg-default" accessible={false} />
             <PerpsCrossMarginSummary
               embedded
-              accountRatio={summary.accountRatio}
-              maintenanceMargin={summary.maintenanceMargin}
-              accountLeverage={summary.accountLeverage}
-              crossMarginUsage={summary.crossMarginUsage}
-              accountRatioTone={tone}
+              accountRatio={accountRatio}
+              maintenanceMargin={maintenanceMargin}
+              accountLeverage={accountLeverage}
+              crossMarginUsage={crossMarginUsage}
+              accountRatioTone={accountRatioTone}
               privacyMode={privacyMode}
               onInfoPress={onInfoPress}
               testIdPrefix={getPerpsBalanceVenueSelector.metrics(providerId)}
