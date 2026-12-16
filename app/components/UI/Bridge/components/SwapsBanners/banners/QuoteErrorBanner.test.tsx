@@ -102,7 +102,7 @@ describe('QuoteErrorBanner', () => {
           isMoneyToken: true,
         },
       },
-    } as ReturnType<typeof useBridgeSession>);
+    } as unknown as ReturnType<typeof useBridgeSession>);
 
     const { getByText } = renderBanner(<QuoteErrorBanner />, {
       state: createBannerState({
