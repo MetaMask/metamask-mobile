@@ -53,6 +53,8 @@ jobs:
   ios-rc:
     name: Nightly iOS rc
     needs: [ios-exp]
+    # ios-exp also builds Internal exp, and its job result fails when only that build fails.
+    if: ${{ !cancelled() && needs.ios-exp.outputs.main_result == 'success' }}
     permissions:
       contents: read
       id-token: write # AWS OIDC for signing and the TestFlight upload in build-and-upload-to-testflight.yml
@@ -68,8 +70,11 @@ jobs:
 
   ios-beta-internal:
     name: Nightly iOS beta (MetaMask Internal)
+    # Waits for ios-exp only to get a higher build number than Internal exp, so it runs even if ios-exp failed.
     needs: [ios-exp, resolve-app-distribution]
-    if: ${{ contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'beta') }}
+    if: >-
+      ${{ !cancelled() && needs.resolve-app-distribution.result == 'success' &&
+          contains(fromJSON(needs.resolve-app-distribution.outputs.internal_environments), 'beta') }}
     permissions:
       contents: read
       id-token: write # AWS OIDC for signing and the TestFlight upload in build-and-upload-to-testflight.yml
@@ -169,7 +174,8 @@ jobs:
   size-analysis-ios:
     name: Sentry Size Analysis (iOS)
     needs: [ios-rc]
-    if: success()
+    # success() would also require ios-exp, which ios-rc no longer needs to succeed.
+    if: ${{ !cancelled() && needs.ios-rc.result == 'success' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
