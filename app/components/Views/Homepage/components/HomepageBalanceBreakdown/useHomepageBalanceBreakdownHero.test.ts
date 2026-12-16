@@ -182,4 +182,16 @@ describe('useHomepageBalanceBreakdownHero', () => {
     expect(cancelAnimation).toHaveBeenCalled();
     expect(withRepeat).not.toHaveBeenCalled();
   });
+
+  it('floors hero totalFiat to currency minor units for display without triggering empty state', () => {
+    const { result } = renderHook(() =>
+      useHomepageBalanceBreakdownHero({
+        ...baseHero,
+        totalFiat: 4.989989,
+      }),
+    );
+
+    expect(result.current.displayBalance).toBe('$4.98');
+    expect(result.current.shouldShowEmptyState).toBe(false);
+  });
 });

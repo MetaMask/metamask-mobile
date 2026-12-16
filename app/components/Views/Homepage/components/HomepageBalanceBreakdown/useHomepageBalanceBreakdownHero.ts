@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
+import BigNumber from 'bignumber.js';
 import {
   cancelAnimation,
   useAnimatedStyle,
@@ -19,6 +20,7 @@ import { selectAccountGroupBalanceForEmptyState } from '../../../../../selectors
 import { selectEvmChainId } from '../../../../../selectors/networkController';
 import { selectPrivacyMode } from '../../../../../selectors/preferencesController';
 import { getAppLocale, useFormatters } from '../../../../hooks/useFormatters';
+import { floorToCents } from '../../../../UI/Money/utils/moneyFormatFiat';
 import type { HeroData } from '../../BalanceBreakdown/types';
 
 const getDeltaColor = (
@@ -61,7 +63,13 @@ export function useHomepageBalanceBreakdownHero(hero: HeroData) {
   const displayBalance =
     hero.status === 'error' || hero.status === 'ineligible'
       ? '—'
-      : formatCurrency(hero.totalFiat, hero.userCurrency);
+      : formatCurrency(
+          floorToCents(
+            new BigNumber(hero.totalFiat),
+            hero.userCurrency,
+          ).toNumber(),
+          hero.userCurrency,
+        );
   const zeroBalance = formatCurrency(0, hero.userCurrency);
   const skipBalanceAnimation = previousPrivacyMode.current && !privacyMode;
   const amountText = useMemo(
