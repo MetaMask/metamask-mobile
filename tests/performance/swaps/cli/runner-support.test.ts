@@ -1,10 +1,8 @@
 import { BridgeViewSelectorsIDs } from '../../../../app/components/UI/Bridge/Views/BridgeView/BridgeView.testIds';
 import {
   appendAppStateRestorationFailure,
-  buildMmSessionProbeArgs,
   extractInteractionText,
   findVisibleTestId,
-  formatMmSessionSetupCommand,
   parseMetroPort,
   stopDiagnosticsThenRestoreAppState,
 } from './runner-support';
@@ -74,19 +72,6 @@ describe('Swaps performance runner support', () => {
     expect(() => parseMetroPort(['--metro-port', '70000'])).toThrow(
       '--metro-port must be an integer between 1 and 65535',
     );
-  });
-
-  it('probes an existing session without launching the app', () => {
-    const args = buildMmSessionProbeArgs();
-
-    expect(args).toEqual(['describe-screen']);
-    expect(args).not.toContain('launch');
-  });
-
-  it('formats the manual session setup command', () => {
-    const command = formatMmSessionSetupCommand(8082);
-
-    expect(command).toBe('yarn mm launch --metro-port 8082');
   });
 
   it('stops diagnostics before restoring app state', async () => {

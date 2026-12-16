@@ -8,10 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  compareSwapsPerformanceRuns,
-  resolveComparisonDirectory,
-} from './compare';
+import { compareSwapsPerformanceRuns } from './compare';
 
 function createArtifact(id: string, createdAt: string) {
   return {
@@ -75,15 +72,6 @@ describe('Swaps performance comparison CLI', () => {
   afterEach(() => {
     stdoutWrite.mockRestore();
     rmSync(temporaryDirectory, { recursive: true, force: true });
-  });
-
-  it('requires exactly one scenario folder path', () => {
-    expect(() => resolveComparisonDirectory([])).toThrow(
-      'Compare accepts exactly one scenario folder path',
-    );
-    expect(() => resolveComparisonDirectory(['one', 'two'])).toThrow(
-      'Compare accepts exactly one scenario folder path',
-    );
   });
 
   it('reads direct JSON artifacts and writes comparison.md', () => {

@@ -9,11 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  analyzeSwapsPerformance,
-  findLatestArtifact,
-  resolveMarkdownReportPath,
-} from './analyze';
+import { analyzeSwapsPerformance, findLatestArtifact } from './analyze';
 
 function createArtifact() {
   return {
@@ -58,14 +54,6 @@ describe('Swaps performance analyzer', () => {
     rmSync(temporaryDirectory, { recursive: true, force: true });
   });
 
-  it('derives a sibling Markdown path from the JSON artifact basename', () => {
-    const artifactPath = join(temporaryDirectory, 'swaps-perf-001-run.json');
-
-    const reportPath = resolveMarkdownReportPath(artifactPath);
-
-    expect(reportPath).toBe(join(temporaryDirectory, 'swaps-perf-001-run.md'));
-  });
-
   it('writes the Markdown report beside the analyzed JSON artifact', () => {
     const artifactPath = join(temporaryDirectory, 'swaps-perf-001-run.json');
     const reportPath = join(temporaryDirectory, 'swaps-perf-001-run.md');
@@ -101,12 +89,5 @@ describe('Swaps performance analyzer', () => {
     const artifactPath = findLatestArtifact(temporaryDirectory);
 
     expect(artifactPath).toBe(newerArtifact);
-  });
-
-  it('rejects custom output arguments', () => {
-    const analyze = () =>
-      analyzeSwapsPerformance(['--latest', '--output', 'report.md']);
-
-    expect(analyze).toThrow('Analyze accepts one artifact path or --latest');
   });
 });

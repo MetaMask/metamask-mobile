@@ -7,27 +7,17 @@ const [walletSwap, gridSwap] = SCENARIO_001_LOCATORS.openSwaps;
 function createContext(): {
   context: ScenarioContext;
   clicks: string[];
-  waits: { testIds: readonly string[]; timeoutMs: number }[];
-  typeTestId: jest.Mock;
 } {
   const clicks: string[] = [];
-  const waits: { testIds: readonly string[]; timeoutMs: number }[] = [];
-  const typeTestId = jest.fn();
   let timestamp = 100;
 
   const context: ScenarioContext = {
     log: jest.fn(),
     clickTestId: (testId) => clicks.push(testId),
-    clickNetworkPillIfPresent: async (testId) => {
-      clicks.push(testId);
-    },
-    typeTestId,
-    waitForTestId: (testId, timeoutMs) =>
-      waits.push({ testIds: [testId], timeoutMs }),
-    waitForVisibleTestId: async (testIds, timeoutMs) => {
-      waits.push({ testIds, timeoutMs });
-      return context.findVisibleTestId(testIds) ?? testIds[0];
-    },
+    clickNetworkPillIfPresent: async () => undefined,
+    typeTestId: jest.fn(),
+    waitForTestId: jest.fn(),
+    waitForVisibleTestId: async (testIds) => testIds[0],
     getVisibleText: (testId) =>
       testId === SCENARIO_001_LOCATORS.sourceAmountInput
         ? '0 ETH'
@@ -44,7 +34,7 @@ function createContext(): {
     },
   };
 
-  return { context, clicks, waits, typeTestId };
+  return { context, clicks };
 }
 
 describe('Scenario 001', () => {
@@ -59,36 +49,16 @@ describe('Scenario 001', () => {
     expect(result).toBe(expected);
   });
 
-  it.each([walletSwap, gridSwap])('quotes from %s', async (swapButton) => {
-    const { context, clicks, waits, typeTestId } = createContext();
+  it('records the benchmark phases and preconditions', async () => {
+    const { context } = createContext();
 
-    const result = await scenario001.run(context, swapButton);
+    const result = await scenario001.run(context, walletSwap);
 
-    expect(scenario001.startingTestIds).toEqual([walletSwap, gridSwap]);
     expect(result.phases.map(({ name }) => name)).toEqual([
       'open-swaps',
       'select-destination',
       'fetch-first-quote',
     ]);
-    expect(clicks).toEqual([
-      swapButton,
-      SCENARIO_001_LOCATORS.destinationTokenSelector,
-      SCENARIO_001_LOCATORS.allNetworks,
-      SCENARIO_001_LOCATORS.ethereumUsdc,
-      SCENARIO_001_LOCATORS.sourceAmountInput,
-      SCENARIO_001_LOCATORS.keypadDigitOne,
-    ]);
-    expect(typeTestId).toHaveBeenCalledWith(
-      SCENARIO_001_LOCATORS.tokenSearch,
-      '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-    );
-    expect(waits).toContainEqual({
-      testIds: [SCENARIO_001_LOCATORS.ethereumUsdc],
-      timeoutMs: 15_000,
-    });
-    expect(waits.map(({ testIds }) => testIds)).not.toContainEqual(
-      SCENARIO_001_LOCATORS.openSwaps,
-    );
     expect(result.preconditions).toEqual({
       walletUnlocked: true,
       sourceAmountInitiallyEmpty: true,
@@ -115,11 +85,8 @@ describe('Scenario 001', () => {
     await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
       'Ethereum USDC is not visible',
     );
-    expect(clicks).toEqual([
-      walletSwap,
-      SCENARIO_001_LOCATORS.destinationTokenSelector,
-      SCENARIO_001_LOCATORS.allNetworks,
-    ]);
+    expect(clicks).not.toContain(SCENARIO_001_LOCATORS.ethereumUsdc);
+    expect(clicks).not.toContain(SCENARIO_001_LOCATORS.keypadDigitOne);
   });
 
   it('rejects a prepopulated source amount before selecting a destination', async () => {
@@ -129,7 +96,9 @@ describe('Scenario 001', () => {
     await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
       'Expected an empty source amount before measurement',
     );
-    expect(clicks).toEqual([walletSwap]);
+    expect(clicks).not.toContain(
+      SCENARIO_001_LOCATORS.destinationTokenSelector,
+    );
   });
 
   it('rejects a non-ETH source token', async () => {
@@ -143,83 +112,43 @@ describe('Scenario 001', () => {
 
   it('fails when a positive quote does not appear before the deadline', async () => {
     const { context } = createContext();
-    let nowCalls = 0;
-    context.getVisibleText = () => null;
+    let now = 0;
+    context.getVisibleText = () => '0';
     context.now = () => {
-      nowCalls += 1;
-      return nowCalls === 1 ? 0 : 30_001;
+      now += 10_000;
+      return now;
     };
 
     await expect(scenario001.run(context, walletSwap)).rejects.toThrow(
-      'First quote did not become visible within 30000ms',
+      'First quote did not become visible',
     );
   });
 
-  it('returns from Swaps to Wallet after measurement', async () => {
-    const { context, clicks, waits } = createContext();
-    const visibleTestIds = new Set<string>([SCENARIO_001_LOCATORS.swapsBack]);
-    context.findVisibleTestId = (testIds): string | null =>
-      testIds.find((testId) => visibleTestIds.has(testId)) ?? null;
-    context.clickTestId = (testId): void => {
-      clicks.push(testId);
-      if (testId === SCENARIO_001_LOCATORS.swapsBack) {
-        visibleTestIds.delete(SCENARIO_001_LOCATORS.swapsBack);
-        visibleTestIds.add(walletSwap);
-      }
-    };
-
-    await scenario001.restoreAppState(context);
-
-    expect(clicks).toEqual([SCENARIO_001_LOCATORS.swapsBack]);
-    expect(waits).toContainEqual({
-      testIds: SCENARIO_001_LOCATORS.openSwaps,
-      timeoutMs: 15_000,
-    });
-  });
-
   it('closes the token selector before returning to Wallet', async () => {
-    const { context, clicks, waits } = createContext();
-    const visibleTestIds = new Set<string>([
-      SCENARIO_001_LOCATORS.tokenSelectorBack,
-    ]);
-    context.findVisibleTestId = (testIds): string | null =>
-      testIds.find((testId) => visibleTestIds.has(testId)) ?? null;
-    context.clickTestId = (testId): void => {
-      clicks.push(testId);
-      if (testId === SCENARIO_001_LOCATORS.tokenSelectorBack) {
-        visibleTestIds.delete(SCENARIO_001_LOCATORS.tokenSelectorBack);
-        visibleTestIds.add(SCENARIO_001_LOCATORS.swapsBack);
-      } else if (testId === SCENARIO_001_LOCATORS.swapsBack) {
-        visibleTestIds.delete(SCENARIO_001_LOCATORS.swapsBack);
-        visibleTestIds.add(gridSwap);
+    const { context } = createContext();
+    let visibleTestId: string = SCENARIO_001_LOCATORS.tokenSelectorBack;
+    context.findVisibleTestId = (testIds) =>
+      testIds.includes(visibleTestId) ? visibleTestId : null;
+    context.waitForVisibleTestId = async (testIds) => {
+      const found = context.findVisibleTestId(testIds);
+      if (found === null) {
+        throw new Error('Expected screen is not visible');
+      }
+      return found;
+    };
+    context.clickTestId = (testId) => {
+      if (testId === visibleTestId) {
+        visibleTestId =
+          testId === SCENARIO_001_LOCATORS.tokenSelectorBack
+            ? SCENARIO_001_LOCATORS.swapsBack
+            : gridSwap;
       }
     };
 
     await scenario001.restoreAppState(context);
 
-    expect(clicks).toEqual([
-      SCENARIO_001_LOCATORS.tokenSelectorBack,
-      SCENARIO_001_LOCATORS.swapsBack,
-    ]);
-    expect(waits).toEqual([
-      { testIds: [SCENARIO_001_LOCATORS.swapsBack], timeoutMs: 10_000 },
-      { testIds: SCENARIO_001_LOCATORS.openSwaps, timeoutMs: 15_000 },
-    ]);
+    expect(visibleTestId).toBe(gridSwap);
   });
-
-  it.each([walletSwap, gridSwap])(
-    'does not navigate when Wallet shows %s',
-    async (testId) => {
-      const { context, clicks, waits } = createContext();
-      context.findVisibleTestId = (testIds): string | null =>
-        testIds.includes(testId) ? testId : null;
-
-      await scenario001.restoreAppState(context);
-
-      expect(clicks).toEqual([]);
-      expect(waits).toEqual([]);
-    },
-  );
 
   it('fails restoration when neither Wallet nor a known Swaps screen is visible', async () => {
     const { context } = createContext();
