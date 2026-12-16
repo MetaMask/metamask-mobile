@@ -77,6 +77,145 @@ const FULL_SUITE_TRIGGER_PATTERNS = [
 ];
 
 const SELECTIVE_EVENTS = new Set(['pull_request', 'merge_group']);
+const SETUP_FILE_PATH = 'app/util/test/testSetup.js';
+const CONTRACT_TEST_TRIGGER_RE = /^(?:\.github\/workflows\/|tests\/smoke-appium\/)/;
+const CONTRACT_TEST_ROOTS = ['tests', '.github', 'scripts'];
+const CONTRACT_TEST_EXCLUDED_DIR_RE =
+  /^(?:tests\/(?:integration|llm-workflow|smoke-appium)(?:\/|$))/;
+const CONTRACT_TEST_EXCLUDED_FILE_RE =
+  /\.(?:integration|view(?:\.[^.]+)?)\.test\.ts$/;
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.json'];
+
+/**
+ * Extracts local relative module paths loaded by `app/util/test/testSetup.js`
+ * (static imports, `require`, `jest.requireActual`, and automocked `jest.mock`
+ * calls without a factory). Changes to those modules affect every unit test
+ * even though Jest's `--findRelatedTests` does not traverse `setupFilesAfterEnv`.
+ *
+ * @param {string} [repoRoot] - Repository root directory.
+ * @returns {Array<{ prefix: string, exact: boolean }>}
+ */
+export function getSetupFileDependencyTriggers(repoRoot = process.cwd()) {
+  const fullSetupPath = path.join(repoRoot, SETUP_FILE_PATH);
+  if (!fs.existsSync(fullSetupPath)) {
+    return [];
+  }
+
+  const content = fs.readFileSync(fullSetupPath, 'utf8');
+  const specifiers = new Set();
+
+  // Static imports, require(), and jest.requireActual() with relative paths.
+  const importOrRequireRe =
+    /(?:import\s+(?:[^'"]+\s+from\s+)?|require\s*\(\s*|jest\.requireActual\s*\(\s*)['"](\.\.?\/[^'"]+)['"]/g;
+  for (const match of content.matchAll(importOrRequireRe)) {
+    specifiers.add(match[1]);
+  }
+
+  // Automocked jest.mock('./...') calls (no factory argument) load the real module.
+  const automockRe = /jest\.mock\s*\(\s*['"](\.\.?\/[^'"]+)['"]\s*\)/g;
+  for (const match of content.matchAll(automockRe)) {
+    specifiers.add(match[1]);
+  }
+
+  const setupDir = path.dirname(fullSetupPath);
+  const triggers = [];
+  const seen = new Set();
+
+  for (const specifier of specifiers) {
+    const resolvedBase = path.resolve(setupDir, specifier);
+    const relBase = path.relative(repoRoot, resolvedBase).split(path.sep).join('/');
+
+    if (
+      relBase.startsWith('..') ||
+      relBase.startsWith('app/util/test/') ||
+      relBase.includes('/__mocks__/')
+    ) {
+      continue;
+    }
+
+    if (
+      fs.existsSync(resolvedBase) &&
+      fs.statSync(resolvedBase).isDirectory()
+    ) {
+      const prefix = `${relBase}/`;
+      if (!seen.has(prefix)) {
+        seen.add(prefix);
+        triggers.push({ prefix, exact: false });
+      }
+      continue;
+    }
+
+    let matchedFile = null;
+    if (fs.existsSync(resolvedBase) && fs.statSync(resolvedBase).isFile()) {
+      matchedFile = relBase;
+    } else {
+      for (const ext of SOURCE_EXTENSIONS) {
+        if (fs.existsSync(`${resolvedBase}${ext}`)) {
+          matchedFile = `${relBase}${ext}`;
+          break;
+        }
+      }
+    }
+
+    if (matchedFile && !seen.has(matchedFile)) {
+      seen.add(matchedFile);
+      triggers.push({ prefix: matchedFile, exact: true });
+    }
+  }
+
+  return triggers;
+}
+
+/**
+ * Checks whether a file path matches any resolved `testSetup.js` dependency.
+ *
+ * @param {string} filePath - Repo-relative file path.
+ * @param {Array<{ prefix: string, exact: boolean }>} setupTriggers
+ * @returns {boolean}
+ */
+export function matchesSetupFileDependency(filePath, setupTriggers) {
+  return setupTriggers.some(({ prefix, exact }) =>
+    exact ? filePath === prefix : filePath.startsWith(prefix),
+  );
+}
+
+/**
+ * Collects cheap non-`app/` unit/contract tests (`tests/**`, `.github/**`,
+ * `scripts/**`) that may read workflow or E2E files from disk via `readFileSync`.
+ *
+ * @param {string} [repoRoot] - Repository root directory.
+ * @returns {string[]} Repo-relative test file paths.
+ */
+export function collectNonAppContractTests(repoRoot = process.cwd()) {
+  const results = [];
+
+  const walk = (absDir) => {
+    if (!fs.existsSync(absDir)) {
+      return;
+    }
+    for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+      const absPath = path.join(absDir, entry.name);
+      const relPath = path.relative(repoRoot, absPath).split(path.sep).join('/');
+      if (entry.isDirectory()) {
+        if (!CONTRACT_TEST_EXCLUDED_DIR_RE.test(relPath)) {
+          walk(absPath);
+        }
+      } else if (
+        entry.isFile() &&
+        relPath.endsWith('.test.ts') &&
+        !CONTRACT_TEST_EXCLUDED_FILE_RE.test(relPath)
+      ) {
+        results.push(relPath);
+      }
+    }
+  };
+
+  for (const root of CONTRACT_TEST_ROOTS) {
+    walk(path.join(repoRoot, root));
+  }
+
+  return results.sort();
+}
 
 /**
  * Parses `git diff --name-status -z` output into structured entries.
@@ -152,9 +291,16 @@ export function isDeleteOrRenameFullSuiteTrigger(filePath) {
  * @param {object} options
  * @param {string} [options.eventName] - GitHub event name (`GITHUB_EVENT_NAME`).
  * @param {Array<{ status: string, path: string, previousPath?: string }>} options.diffEntries
+ * @param {Array<{ prefix: string, exact: boolean }>} [options.setupDependencyTriggers]
+ * @param {string[]} [options.contractTests]
  * @returns {{ mode: 'full' | 'selective', reason: string, changedFiles: string[] }}
  */
-export function resolveUnitTestMode({ eventName, diffEntries }) {
+export function resolveUnitTestMode({
+  eventName,
+  diffEntries,
+  setupDependencyTriggers = getSetupFileDependencyTriggers(),
+  contractTests,
+}) {
   if (!SELECTIVE_EVENTS.has(eventName)) {
     return {
       mode: 'full',
@@ -198,6 +344,18 @@ export function resolveUnitTestMode({ eventName, diffEntries }) {
         changedFiles: [],
       };
     }
+
+    if (
+      matchesSetupFileDependency(entry.path, setupDependencyTriggers) ||
+      (entry.previousPath &&
+        matchesSetupFileDependency(entry.previousPath, setupDependencyTriggers))
+    ) {
+      return {
+        mode: 'full',
+        reason: `testSetup.js dependency (${entry.path})`,
+        changedFiles: [],
+      };
+    }
   }
 
   const changedFiles = diffEntries
@@ -209,6 +367,19 @@ export function resolveUnitTestMode({ eventName, diffEntries }) {
       mode: 'full',
       reason: `changed file count (${changedFiles.length}) exceeds limit (${MAX_SELECTIVE_FILES})`,
       changedFiles: [],
+    };
+  }
+
+  const hasContractTestTrigger = changedFiles.some((file) =>
+    CONTRACT_TEST_TRIGGER_RE.test(file),
+  );
+  if (hasContractTestTrigger) {
+    const extraTests = contractTests ?? collectNonAppContractTests();
+    const merged = Array.from(new Set([...changedFiles, ...extraTests]));
+    return {
+      mode: 'selective',
+      reason: `${eventName} with ${changedFiles.length} changed file(s) + ${extraTests.length} contract test(s)`,
+      changedFiles: merged,
     };
   }
 

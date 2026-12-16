@@ -4,9 +4,12 @@ import {
   MAX_SELECTIVE_FILES,
   UNIT_TEST_PATH_IGNORE_PATTERN,
   buildJestArgs,
+  collectNonAppContractTests,
   getScopedCoverageTargets,
+  getSetupFileDependencyTriggers,
   isDeleteOrRenameFullSuiteTrigger,
   matchFullSuiteTrigger,
+  matchesSetupFileDependency,
   parseNameStatusOutput,
   resolveUnitTestMode,
 } from './selective-unit-tests.mjs';
@@ -368,5 +371,86 @@ describe('selective-unit-tests', () => {
       expect(args).toContain('--testPathPattern=^$');
       expect(args).not.toContain('--findRelatedTests');
     });
+  });
+
+  describe('testSetup.js dependency triggers', () => {
+    it('discovers local dependencies loaded by app/util/test/testSetup.js', () => {
+      const triggers = getSetupFileDependencyTriggers();
+
+      expect(triggers).toEqual(
+        expect.arrayContaining([
+          { prefix: 'app/util/theme/', exact: false },
+          { prefix: 'app/lib/snaps/preinstalled-snaps.ts', exact: true },
+          { prefix: 'app/core/NotificationManager.js', exact: true },
+        ]),
+      );
+    });
+
+    it('triggers full suite when a testSetup.js dependency changes', () => {
+      const result = resolveUnitTestMode({
+        eventName: 'pull_request',
+        diffEntries: [{ status: 'M', path: 'app/util/theme/index.ts' }],
+        setupDependencyTriggers: [{ prefix: 'app/util/theme/', exact: false }],
+      });
+
+      expect(result.mode).toBe('full');
+      expect(result.reason).toContain('testSetup.js dependency');
+    });
+
+    it('matches exact file triggers without matching unrelated siblings', () => {
+      const triggers = [
+        { prefix: 'app/core/NotificationManager.js', exact: true },
+      ];
+
+      expect(
+        matchesSetupFileDependency('app/core/NotificationManager.js', triggers),
+      ).toBe(true);
+      expect(
+        matchesSetupFileDependency(
+          'app/core/NotificationManager.test.js',
+          triggers,
+        ),
+      ).toBe(false);
+    });
+  });
+
+  describe('non-app contract tests on workflow and smoke-appium changes', () => {
+    it('collects non-app unit tests while excluding integration and llm-workflow suites', () => {
+      const tests = collectNonAppContractTests();
+
+      expect(tests.length).toBeGreaterThan(0);
+      expect(tests).toContain('.github/scripts/selective-unit-tests.test.ts');
+      expect(
+        tests.some((file) => file.startsWith('tests/integration/')),
+      ).toBe(false);
+      expect(
+        tests.some((file) => file.startsWith('tests/llm-workflow/')),
+      ).toBe(false);
+    });
+
+    it.each([
+      '.github/workflows/ci.yml',
+      'tests/smoke-appium/specs/send.spec.ts',
+    ])(
+      'appends contract tests in selective mode when %s changes',
+      (changedPath) => {
+        const result = resolveUnitTestMode({
+          eventName: 'pull_request',
+          diffEntries: [{ status: 'M', path: changedPath }],
+          setupDependencyTriggers: [],
+          contractTests: [
+            'tests/analytics/official-rc-attribution-contract.test.ts',
+            '.github/scripts/selective-unit-tests.test.ts',
+          ],
+        });
+
+        expect(result.mode).toBe('selective');
+        expect(result.changedFiles).toEqual([
+          changedPath,
+          'tests/analytics/official-rc-attribution-contract.test.ts',
+          '.github/scripts/selective-unit-tests.test.ts',
+        ]);
+      },
+    );
   });
 });
